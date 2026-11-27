@@ -225,7 +225,7 @@ public final class PipePart extends VoxelPart {
     }
 
     static PipePart read(CompoundTag t, int blockY) {
-        PipePart p = new PipePart(Math.max(0, Math.min(GRID.length - 1, t.getIntOr("tier", 0))), t.getIntArray("pts").orElse(new int[0]));
+        PipePart p = new PipePart(Math.max(0, Math.min(GRID.length - 1, t.getIntOr("tier", 0))), t.getIntArrayOpt("pts").orElse(new int[0]));
         p.burst = t.getBooleanOr("burst", false);
         p.burstDir = t.getIntOr("burstDir", -1);
         double[] saved = t.contains("w") ? new double[]{t.getDoubleOr("w", 0), t.getDoubleOr("a", 0), t.getDoubleOr("u", 0)} : null;

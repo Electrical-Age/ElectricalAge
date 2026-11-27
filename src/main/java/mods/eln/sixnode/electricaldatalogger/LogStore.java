@@ -230,10 +230,10 @@ public final class LogStore {
         emitted = Math.min(ticks, Math.max(0, nbt.getLongOr("emitted", ticks)));
         for (int c = 0; c < channels; c++)
             for (int k = 0; k < TIERS; k++) {
-                unpack(nbt.getByteArray("c" + c + "t" + k + "mean").orElse(new byte[0]), mean[c][k], k);
+                unpack(nbt.getByteArrayOpt("c" + c + "t" + k + "mean").orElse(new byte[0]), mean[c][k], k);
                 if (k > 0) {
-                    unpack(nbt.getByteArray("c" + c + "t" + k + "min").orElse(new byte[0]), min[c][k], k);
-                    unpack(nbt.getByteArray("c" + c + "t" + k + "max").orElse(new byte[0]), max[c][k], k);
+                    unpack(nbt.getByteArrayOpt("c" + c + "t" + k + "min").orElse(new byte[0]), min[c][k], k);
+                    unpack(nbt.getByteArrayOpt("c" + c + "t" + k + "max").orElse(new byte[0]), max[c][k], k);
                 }
             }
     }

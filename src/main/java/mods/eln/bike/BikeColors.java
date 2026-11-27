@@ -106,7 +106,7 @@ public final class BikeColors {
     /** An item's colours (all DEFAULT if it has none). */
     public static int[] of(ItemStack s) {
         CustomData d = s.get(DataComponents.CUSTOM_DATA);
-        int[] c = d == null ? new int[0] : d.copyTag().getIntArray(KEY).orElse(new int[0]);
+        int[] c = d == null ? new int[0] : d.copyTag().getIntArrayOpt(KEY).orElse(new int[0]);
         int[] out = new int[GROUPS];
         for (int g = 0; g < GROUPS; g++) out[g] = g < c.length ? c[g] : DEFAULT;
         return out;

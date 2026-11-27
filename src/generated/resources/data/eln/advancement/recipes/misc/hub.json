@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:hub"
+        "recipe": "eln:hub"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

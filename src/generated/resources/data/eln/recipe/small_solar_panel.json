@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:low_voltage_cable",
-    "I": "minecraft:iron_ingot",
-    "S": "#eln:high_quality_plates/silicon"
+    "C": {
+      "item": "eln:low_voltage_cable"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "tag": "eln:high_quality_plates/silicon"
+    }
   },
   "pattern": [
     "III",

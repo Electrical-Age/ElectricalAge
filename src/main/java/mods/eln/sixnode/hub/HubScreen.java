@@ -2,10 +2,10 @@ package mods.eln.sixnode.hub;
 
 import mods.eln.client.gui.ElnScreen;
 import mods.eln.gui.ElnNodeMenu;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
+import mods.eln.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -76,12 +76,14 @@ public class HubScreen extends ElnScreen {
         }
 
         @Override
-        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        public void onClick(double mouseX0, double mouseY0) {
+        MouseButtonEvent event = new MouseButtonEvent(mouseX0, mouseY0, 0);
+        boolean doubleClick = false;
             render.clientSetByte(HubElement.clientConnectionGridToggle, (byte) id);
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float a) {
+        protected void renderWidget(GuiGraphics g, int mx, int my, float a) {
             boolean hover = isMouseOver(mx, my) || isFocused();
             boolean on = render.connectionGrid[id];
             if (hover && id < 4) g.fill(getX(), getY(), getX() + width, getY() + height, 0x30FFFFFF);

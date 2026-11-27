@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:smelting_lead_ore"
+        "recipe": "eln:smelting_lead_ore"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:200v_macerator"
+        "recipe": "eln:200v_macerator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

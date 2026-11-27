@@ -81,7 +81,7 @@ public final class FluidSaves {
     /** The other species saved under tag (extra[i] is species i + 2), or null. */
     public static double[] extra(CompoundTag nbt, String tag) {
         double[] extra = null;
-        var s = nbt.getCompound(tag);
+        var s = nbt.getCompoundOpt(tag);
         if (s.isPresent()) {
             SpeciesRegistry reg = SpeciesRegistry.get();
             for (String k : s.get().keySet()) {

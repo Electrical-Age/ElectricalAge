@@ -20,11 +20,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.energy.EnergyHandler;
-import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import mods.eln.transfer.Capabilities;
+import mods.eln.transfer.energy.EnergyHandler;
+import mods.eln.transfer.transaction.SnapshotJournal;
+import mods.eln.transfer.transaction.Transaction;
+import mods.eln.transfer.transaction.TransactionContext;
 import org.jspecify.annotations.Nullable;
 
 import java.io.DataInputStream;

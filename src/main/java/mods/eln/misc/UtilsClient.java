@@ -3,7 +3,7 @@ package mods.eln.misc;
 import mods.eln.gl.GL11;
 import mods.eln.misc.Obj3D.Obj3DPart;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
@@ -77,9 +77,9 @@ public final class UtilsClient {
     public static Hooks hooks = new Hooks() {
     };
 
-    public static final Identifier WHITE = Identifier.fromNamespaceAndPath("eln", "textures/misc/white.png");
+    public static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("eln", "textures/misc/white.png");
 
-    public static void bindTexture(Identifier resource) {
+    public static void bindTexture(ResourceLocation resource) {
         GL11.bindTexture(resource);
     }
 

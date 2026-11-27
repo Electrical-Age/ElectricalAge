@@ -8,7 +8,7 @@ public final class LogWatch {
 
     /** Call while the graph is wanted; true when an ask is due (send it). */
     public boolean due() {
-        long now = net.minecraft.util.Util.getMillis();
+        long now = net.minecraft.Util.getMillis();
         if (now - last < 1000) return false;
         last = now;
         return true;

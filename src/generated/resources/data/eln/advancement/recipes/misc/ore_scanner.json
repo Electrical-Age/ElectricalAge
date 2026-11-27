@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:ore_scanner"
+        "recipe": "eln:ore_scanner"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

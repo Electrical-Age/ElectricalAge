@@ -249,7 +249,7 @@ public final class CableConverter {
             // (and its neighbours: a block at an edge waited for this chunk to load)
             var set = PENDING.computeIfAbsent(level, l -> new java.util.HashSet<>());
             for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++) set.add(net.minecraft.world.level.ChunkPos.pack(cp.x() + dx, cp.z() + dz));
+                for (int dz = -1; dz <= 1; dz++) set.add(net.minecraft.world.level.ChunkPos.asLong(cp.x() + dx, cp.z() + dz));
         });
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, e -> {
             if (PENDING.isEmpty()) return;
@@ -261,7 +261,7 @@ public final class CableConverter {
                 java.util.Set<Long> later = new java.util.HashSet<>();
                 for (NodeBase n : new ArrayList<>(NodeManager.instance.getNodes())) {
                     if (!(n instanceof SixNode s) || n instanceof VoxelNode || n.coordonate.world() != level) continue;
-                    long cp = net.minecraft.world.level.ChunkPos.pack(n.coordonate.x >> 4, n.coordonate.z >> 4);
+                    long cp = net.minecraft.world.level.ChunkPos.asLong(n.coordonate.x >> 4, n.coordonate.z >> 4);
                     if (!chunks.contains(cp)) continue;
                     if (done >= PER_TICK) {
                         later.add(cp);

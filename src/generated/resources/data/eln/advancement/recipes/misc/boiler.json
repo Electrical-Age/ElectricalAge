@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:boiler"
+        "recipe": "eln:boiler"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": {
+    "eln:charcoal_nugget": {
+      "burn_time": 400
+    }
+  }
+}

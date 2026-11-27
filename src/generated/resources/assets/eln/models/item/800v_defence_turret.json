@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/800v_defence_turret"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/800v_defence_turret_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/800v_defence_turret_icon"
+    }
   }
 }

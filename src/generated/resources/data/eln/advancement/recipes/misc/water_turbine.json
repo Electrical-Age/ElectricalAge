@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:water_turbine"
+        "recipe": "eln:water_turbine"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

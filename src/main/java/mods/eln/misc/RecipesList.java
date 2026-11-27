@@ -82,7 +82,7 @@ public class RecipesList {
         if (server != null) {
             for (net.minecraft.world.item.crafting.RecipeHolder<?> h : server.getRecipeManager().getRecipes()) {
                 if (!(h.value() instanceof net.minecraft.world.item.crafting.SmeltingRecipe r)) continue;
-                for (net.minecraft.core.Holder<net.minecraft.world.item.Item> in : r.input().items().toList()) {
+                for (net.minecraft.core.Holder<net.minecraft.world.item.Item> in : java.util.Arrays.stream(r.getIngredients().get(0).getItems()).map(ItemStack::getItemHolder).toList()) {
                     ItemStack li = new ItemStack(in);
                     ItemStack stack = Utils.smeltResult(server.overworld(), li);
                     if (Utils.areSame(output, stack)) {

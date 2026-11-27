@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/small_active_thermal_dissipator"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/small_active_thermal_dissipator_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/small_active_thermal_dissipator_icon"
+    }
   }
 }

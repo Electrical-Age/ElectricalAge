@@ -9,7 +9,6 @@ import mods.eln.registry.ElnRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -72,10 +71,10 @@ public final class BikeCases {
         /** The player's eye at the bike + (dx, dy, dz), looking (yaw, pitch); right-click with dye. */
         static void paint(net.minecraft.world.entity.player.Player p, ElectricBike b, double dx, double dy, double dz, float yaw, float pitch,
                           net.minecraft.world.item.Item dye) {
-            p.snapTo(b.getX() + dx, b.getY() + dy - p.getEyeHeight(), b.getZ() + dz, yaw, pitch);
+            p.moveTo(b.getX() + dx, b.getY() + dy - p.getEyeHeight(), b.getZ() + dz, yaw, pitch);
             p.setYHeadRot(yaw);
             if (!p.getMainHandItem().is(dye)) p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(dye, 2));
-            b.interact(p, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            b.interact(p, InteractionHand.MAIN_HAND);
         }
 
         public void measure(TestContext ctx) {
@@ -83,32 +82,32 @@ public final class BikeCases {
             ElectricBike placed = null;
             try {
                 int red = net.minecraft.world.item.DyeColor.RED.getTextureDiffuseColor() & 0xFFFFFF;
-                paint(p, bike, 0, 0.7, 2.0, 180, 0, Items.DYE.red());   // from in front, at the fork
+                paint(p, bike, 0, 0.7, 2.0, 180, 0, Items.RED_DYE);   // from in front, at the fork
                 ctx.check("red dye on the fork paints the fork, nothing else, and uses one dye",
                     bike.color(mods.eln.bike.BikeColors.FORK) == red && bike.color(mods.eln.bike.BikeColors.FRAME) == mods.eln.bike.BikeColors.DEFAULT
                         && p.getMainHandItem().getCount() == 1, java.util.Arrays.toString(bike.colors()) + ", dye left " + p.getMainHandItem().getCount());
-                paint(p, bike, 0, 0.7, 2.0, 180, 0, Items.DYE.red());
+                paint(p, bike, 0, 0.7, 2.0, 180, 0, Items.RED_DYE);
                 ctx.check("the same colour again uses no dye", p.getMainHandItem().getCount() == 1, "" + p.getMainHandItem().getCount());
                 // a dye aimed past the bike paints nothing, uses nothing, and doesn't put the player on it
-                p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DYE.blue(), 2));
-                paint(p, bike, 1.5, 0.9, 2.0, 180, 0, Items.DYE.blue());   // (along the bike, a block and a half to its side)
+                p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BLUE_DYE, 2));
+                paint(p, bike, 1.5, 0.9, 2.0, 180, 0, Items.BLUE_DYE);   // (along the bike, a block and a half to its side)
                 ctx.check("a dye aimed past it: no paint, no dye used, not mounted", bike.color(mods.eln.bike.BikeColors.TRUNK) == mods.eln.bike.BikeColors.DEFAULT
                     && p.getMainHandItem().getCount() == 2 && p.getVehicle() == null, p.getMainHandItem().getCount() + " " + p.getVehicle());
-                paint(p, bike, 0, 0.9, -2.0, 0, 0, Items.DYE.blue());   // from behind, at the trunk
-                paint(p, bike, 0, 2.5, -0.2, 0, 90, Items.DYE.white());   // from above, at the saddle
-                paint(p, bike, 2.0, 0.6, 0, 90, 0, Items.DYE.lime());   // from the side, at the frame
+                paint(p, bike, 0, 0.9, -2.0, 0, 0, Items.BLUE_DYE);   // from behind, at the trunk
+                paint(p, bike, 0, 2.5, -0.2, 0, 90, Items.WHITE_DYE);   // from above, at the saddle
+                paint(p, bike, 2.0, 0.6, 0, 90, 0, Items.LIME_DYE);   // from the side, at the frame
                 int[] want = {net.minecraft.world.item.DyeColor.LIME.getTextureDiffuseColor() & 0xFFFFFF, red,
                     net.minecraft.world.item.DyeColor.BLUE.getTextureDiffuseColor() & 0xFFFFFF, net.minecraft.world.item.DyeColor.WHITE.getTextureDiffuseColor() & 0xFFFFFF};
                 ctx.check("each part takes its own dye: frame lime, fork red, trunk blue, saddle white",
                     java.util.Arrays.equals(bike.colors(), want), java.util.Arrays.toString(bike.colors()));
                 // over a save
-                var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess());
+                var out = new net.minecraft.nbt.CompoundTag();
                 bike.saveWithoutId(out);
-                ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(ctx.level(), EntitySpawnReason.LOAD);
-                copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess(), out.buildResult()));
+                ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(ctx.level());
+                copy.load(out);
                 ctx.check("the paint survives a save", java.util.Arrays.equals(copy.colors(), want), java.util.Arrays.toString(copy.colors()));
                 // picked up (broken up) and put down again
-                bike.hurtServer(ctx.level(), ctx.level().damageSources().generic(), 100);
+                bike.hurt(ctx.level().damageSources().generic(), 100);
                 var drops = ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(bike.blockPosition()).inflate(3));
                 ItemStack item = drops.stream().map(ItemEntity::getItem).filter(s -> s.is(ElnRegistry.ELECTRIC_BIKE.get())).findFirst().orElse(ItemStack.EMPTY);
                 drops.forEach(net.minecraft.world.entity.Entity::discard);
@@ -146,7 +145,7 @@ public final class BikeCases {
         int n = p.getInventory().countItem(item);
         for (int k = 1; k < ElectricBike.TRUNK_SLOTS; k++) for (ItemStack s : shulker(b, k)) if (s.is(item)) n += s.getCount();
         var bundle = b.trunk.getItem(2).get(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS);
-        if (bundle != null) for (var t : bundle.items()) if (t.item().value() == item) n += t.count();
+        if (bundle != null) for (var t : bundle.items()) if (t.getItem() == item) n += t.getCount();
         return n;
     }
 
@@ -225,7 +224,12 @@ public final class BikeCases {
                 int dirt = p.getInventory().countItem(Items.DIRT);
                 slot.set(new ItemStack(Items.DIRT, 3));
                 ctx.check("set on an inert slot gives it back", p.getInventory().countItem(Items.DIRT) == dirt + 3, "");
-                // a bundle: 64 dirt fill it; ender pearls then don't fit
+                // a bundle: 64 dirt fill it; ender pearls then don't fit. (1.21.1: bundles are experimental and have no
+                // item handler, so they get no panel: nothing to check)
+                if (!mods.eln.bike.BikeTrunkMenu.opens(new ItemStack(Items.BUNDLE))) {
+                    ctx.line("bundles have no item handler on 1.21.1: no bundle panel");
+                    return;
+                }
                 bike.trunk.setItem(2, new ItemStack(Items.BUNDLE));
                 m.clickMenuButton(p, 2);
                 p.getInventory().clearContent();
@@ -237,7 +241,7 @@ public final class BikeCases {
                     if (m.slots.get(i).getItem().is(Items.ENDER_PEARL)) m.quickMoveStack(p, i);
                 var bc = bike.trunk.getItem(2).get(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS);
                 int pearlsIn = 0;
-                if (bc != null) for (var t : bc.items()) if (t.item().value() == Items.ENDER_PEARL) pearlsIn += t.count();
+                if (bc != null) for (var t : bc.items()) if (t.getItem() == Items.ENDER_PEARL) pearlsIn += t.getCount();
                 ctx.check("a bundle takes 64 dirt, then no pearl (its weight limit), nothing lost",
                     count(p, bike, Items.DIRT) == 64 && p.getInventory().countItem(Items.DIRT) == 0 && pearlsIn == 0
                         && p.getInventory().countItem(Items.ENDER_PEARL) + bike.trunk.countItem(Items.ENDER_PEARL) == 4,
@@ -355,10 +359,10 @@ public final class BikeCases {
                 new ItemStack(Items.CHEST), new ItemStack(Items.LEATHER), ItemStack.EMPTY,
                 iron, motor, iron.copy(),
                 rubber, ItemStack.EMPTY, rubber.copy()));
-            var found = w.recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, w);
-            ItemStack out = found.map(h -> h.value().assemble(grid)).orElse(ItemStack.EMPTY);
+            var found = w.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, w);
+            ItemStack out = found.map(h -> h.value().assemble(grid, mods.eln.misc.Utils.registries())).orElse(ItemStack.EMPTY);
             ctx.check("chest, leather, iron, an electrical motor and rubber make an electric bike", out.is(ElnRegistry.ELECTRIC_BIKE.get()),
-                found.map(h -> h.id().identifier().toString()).orElse("no recipe") + " -> " + out);
+                found.map(h -> h.id().toString()).orElse("no recipe") + " -> " + out);
         }
     }
 
@@ -368,8 +372,8 @@ public final class BikeCases {
 
     static ElectricBike spawn(TestContext ctx, BlockPos p, float yaw, mods.eln.bike.BikeType type) {
         ServerLevel w = ctx.level();
-        ElectricBike b = type.entityType().create(w, EntitySpawnReason.TRIGGERED);
-        b.snapTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, yaw, 0);
+        ElectricBike b = type.entityType().create(w);
+        b.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, yaw, 0);
         w.addFreshEntity(b);
         return b;
     }
@@ -440,10 +444,10 @@ public final class BikeCases {
                 bb.setEnergy(bike.trunk.getItem(0), bb.getEnergyMax(bike.trunk.getItem(0)));
                 bike.serverTick();
                 bike.toggleLamp();
-                var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess());
+                var out = new net.minecraft.nbt.CompoundTag();
                 bike.saveWithoutId(out);
-                ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(ctx.level(), EntitySpawnReason.LOAD);
-                copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess(), out.buildResult()));
+                ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(ctx.level());
+                copy.load(out);
                 ctx.check("on, it stays on over a save", bike.lampOn() && copy.lampOn(), bike.lampOn() + " " + copy.lampOn());
             } finally {
                 p.stopRiding();
@@ -515,9 +519,9 @@ public final class BikeCases {
                 ctx.check("it is a terrain bike, with its own default colours, and drops its own item", b.bikeType() == T
                     && mods.eln.bike.BikeColors.tint(T, 0, -1) != mods.eln.bike.BikeColors.tint(mods.eln.bike.BikeType.ELECTRIC, 0, -1)
                     && b.asItem().is(ElnRegistry.TERRAIN_BIKE.get()), b.bikeType() + " " + b.asItem());
-                var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess());
+                var out = new net.minecraft.nbt.CompoundTag();
                 b.save(out);
-                String id = out.buildResult().getStringOr("id", "");
+                String id = out.getStringOr("id", "");
 ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln:terrain_bike"), id);
             } finally {
                 b.discard();
@@ -530,8 +534,8 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
                 plate, motor, plate.copy(),
                 rubber, new ItemStack(ElnRegistry.ELECTRIC_BIKE.get()), rubber.copy(),
                 ItemStack.EMPTY, block, ItemStack.EMPTY));
-            var found = w.recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, w);
-            ItemStack made = found.map(h -> h.value().assemble(grid)).orElse(ItemStack.EMPTY);
+            var found = w.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, w);
+            ItemStack made = found.map(h -> h.value().assemble(grid, mods.eln.misc.Utils.registries())).orElse(ItemStack.EMPTY);
             ctx.check("an electric bike rebuilt with a 200 V motor, alloy plates, rubber and an advanced machine block is a terrain bike",
                 made.is(ElnRegistry.TERRAIN_BIKE.get()), "" + made);
         }
@@ -539,19 +543,19 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
 
     /** A rider: a plain mock player, as vanilla's GameTestHelper.makeMockPlayer (NeoForge's fake players can't ride). */
     static net.minecraft.world.entity.player.Player rider(TestContext ctx, String name, ElectricBike near) {
-        var p = new net.minecraft.world.entity.player.Player(ctx.level(), new com.mojang.authlib.GameProfile(
+        var p = new net.minecraft.world.entity.player.Player(ctx.level(), net.minecraft.core.BlockPos.ZERO, 0f, new com.mojang.authlib.GameProfile(
             java.util.UUID.nameUUIDFromBytes(("eln-bike-" + name).getBytes()), "bike_" + name)) {
             @Override
-            public net.minecraft.world.level.GameType gameMode() {
-                return net.minecraft.world.level.GameType.SURVIVAL;
+            public boolean isSpectator() {
+                return false;
             }
 
             @Override
-            public boolean isClientAuthoritative() {
+            public boolean isCreative() {
                 return false;
             }
         };
-        p.snapTo(near.getX() + 1, near.getY(), near.getZ(), 0, 0);
+        p.moveTo(near.getX() + 1, near.getY(), near.getZ(), 0, 0);
         return p;
     }
 
@@ -593,14 +597,14 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
             bike.trunk.setItem(2, new ItemStack(Items.DIRT, 7));
             ctx.check("charge reads the battery's", Math.abs(bike.charge() - 0.5f) < 1e-3, "" + bike.charge());
             // over a save
-            var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, w.registryAccess());
+            var out = new net.minecraft.nbt.CompoundTag();
             bike.saveWithoutId(out);
-            ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(w, EntitySpawnReason.LOAD);
-            copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, w.registryAccess(), out.buildResult()));
+            ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(w);
+            copy.load(out);
             ctx.check("the trunk survives a save", copy.trunk.getItem(2).getCount() == 7 && ElectricBike.accepts(copy.trunk.getItem(0))
                 && Math.abs(copy.charge() - 0.5f) < 1e-3, copy.trunk.getItem(2) + " " + copy.trunk.getItem(0));
             // broken up: the bike and what was in it on the ground
-            bike.hurtServer(w, w.damageSources().generic(), 100);
+            bike.hurt(w.damageSources().generic(), 100);
             AABB box = new AABB(bike.blockPosition()).inflate(3);
             List<ItemEntity> drops = w.getEntitiesOfClass(ItemEntity.class, box);
             boolean item = drops.stream().anyMatch(e -> e.getItem().is(ElnRegistry.ELECTRIC_BIKE.get()));
@@ -651,7 +655,7 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
                 ctx.check("stopped with a rider, it goes over, but not in the first 5 s", fell >= ElectricBike.STILL_TICKS, "after " + fell + " ticks");
                 ctx.check("and the rider comes off with it", !bike.isVehicle() && fp.getVehicle() == null, "");
                 ctx.check("fallen, nobody can get on", !fp3.startRiding(bike), "");
-                bike.interact(fp, InteractionHand.MAIN_HAND, bike.position());
+                bike.interact(fp, InteractionHand.MAIN_HAND);
                 ctx.check("a right-click stands it up again", bike.mode() == ElectricBike.Mode.PARKED, "" + bike.mode());
             } finally {
                 fp.stopRiding();

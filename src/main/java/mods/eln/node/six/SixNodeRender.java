@@ -7,31 +7,16 @@ import mods.eln.gl.GL11;
 import mods.eln.gl.GlFrame;
 import mods.eln.misc.Direction;
 import mods.eln.misc.UtilsClient;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Draws a six-node block's elements (1.12 SixNodeRender TESR). Each element render runs its 1.12 draw() against the
  * GL11 shim inside a GlFrame; the frame's batches are submitted as custom geometry. The render objects are read in
- * submit (not copied in extract): extract and submit run on the render thread in the same frame (P3 plan, point 5).
+ * submit (not copied in extract): 1.21.1: drawn straight from the block entity in render().
  */
-public class SixNodeRender<E extends SixNodeEntity> implements BlockEntityRenderer<E, SixNodeRender.State> {
-    public static class State extends BlockEntityRenderState {
-        SixNodeElementRender[] renders = new SixNodeElementRender[SixNode.SLOTS];
-        /** A voxel block's glowing thermal cable boxes (Incandescence). */
-        java.util.List<float[]> glow = java.util.List.of();
-        int daylight;
-    }
-
-    @Override
-    public State createRenderState() {
-        return new State();
-    }
+public class SixNodeRender<E extends SixNodeEntity> implements BlockEntityRenderer<E> {
 
     /** Only blocks with elements or glowing cables (voxel blocks of plain cables and pipes are drawn by their block model). */
     @Override
@@ -54,21 +39,15 @@ public class SixNodeRender<E extends SixNodeEntity> implements BlockEntityRender
     }
 
     @Override
-    public void extractRenderState(E be, State state, float partialTicks, Vec3 cameraPosition,
-                                   ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
-        BlockEntityRenderer.super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress);
-        System.arraycopy(be.elementRenderList, 0, state.renders, 0, SixNode.SLOTS);
-        state.glow = be instanceof mods.eln.node.voxel.VoxelNodeEntity v ? v.clientGlow : java.util.List.of();
-        state.daylight = state.glow.isEmpty() ? 0 : mods.eln.misc.UtilsClient.hooks.skyLight(be.getLevel(), be.getBlockPos());
-    }
-
-    @Override
-    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+    public void render(E be, float partialTicks, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
+        SixNodeElementRender[] renders = be.elementRenderList;
+        java.util.List<float[]> glow = be instanceof mods.eln.node.voxel.VoxelNodeEntity v ? v.clientGlow : java.util.List.of();
+        int daylight = glow.isEmpty() ? 0 : mods.eln.misc.UtilsClient.hooks.skyLight(be.getLevel(), be.getBlockPos());
         GlFrame frame = GlSubmit.open(poseStack);
         try {
             GL11.glTranslatef(.5f, .5f, .5f);
             for (int idx = 0; idx < SixNode.SLOTS; idx++) {
-                SixNodeElementRender render = state.renders[idx];
+                SixNodeElementRender render = renders[idx];
                 if (render == null) continue;
                 UtilsClient.glDefaultColor();
                 GL11.glPushMatrix();
@@ -94,12 +73,12 @@ public class SixNodeRender<E extends SixNodeEntity> implements BlockEntityRender
                     frame.soot = false;
                 }
             }
-            mods.eln.misc.Incandescence.drawCableGlow(state.glow, state.daylight);
+            mods.eln.misc.Incandescence.drawCableGlow(glow, daylight);
         } catch (RuntimeException e) {
             ElnRenderErrors.report("six-node", e);
         } finally {
             GlFrame.close();
         }
-        GlSubmit.submit(frame, poseStack, collector, state.lightCoords);
+        GlSubmit.submit(frame, poseStack, buffers, light);
     }
 }

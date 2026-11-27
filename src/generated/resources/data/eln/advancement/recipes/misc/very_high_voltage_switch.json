@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:very_high_voltage_switch"
+        "recipe": "eln:very_high_voltage_switch"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

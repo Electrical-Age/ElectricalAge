@@ -2,14 +2,12 @@ package mods.eln.client.entity;
 
 import mods.eln.bike.ElectricBike;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.util.context.ContextKey;
 
 /**
  * A player riding the electric bike sits on its saddle with feet on the pedals and hands on the grips (Baughn
  * 2026-10-28). The crank angle (ElectricBike.crank: it turns with the wheel, freewheeling while the bike slows) goes
- * into the player's render state through a NeoForge render-state modifier, so other players' riders pedal too;
+ * into the pose from the riding entity (1.21.1), so other players' riders pedal too;
  * HumanoidModelMixin calls apply after vanilla's setupAnim. The player model has no knees: each leg points from the hip
  * at its pedal, and when the pedal is nearer than a leg's length the hip rises by the difference so the foot still
  * meets it (within 2 px; at the bottom of the stroke the hip drops up to 1.5 px). Geometry from BikeModel and ElectricBike.SEAT_Y, in model pixels (y down, front toward -z), relative to
@@ -19,8 +17,6 @@ public final class RiderPose {
     private RiderPose() {
     }
 
-    public static final ContextKey<Float> CRANK = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "bike_crank"));
-
     /** The bottom bracket below and ahead of the hips; crank length to the pedal; the grips from the shoulders. */
     static final float BB_DOWN = 10.8f, BB_AHEAD = 2.5f, CRANK_LEN = 3.5f, LEG = 12;
     /**
@@ -29,19 +25,11 @@ public final class RiderPose {
      */
     static final float LEAN = 0.35f, GRIP_Y = 9.82f, GRIP_Z = -9.32f, HAND = 9.3f;
 
-    /** The render-state modifier (players, AvatarRenderer): one on an ElectricBike carries its crank angle. */
-    public static void extract(net.minecraft.world.entity.Entity avatar, HumanoidRenderState state) {
-        if (avatar.getVehicle() instanceof ElectricBike b) {
-            float a = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-            state.setRenderData(CRANK, Mth.lerp(a, b.crankO, b.crank));
-        } else {
-            state.setRenderData(CRANK, null);
-        }
-    }
-
-    public static void apply(HumanoidModel<?> m, HumanoidRenderState state) {
-        Float crank = state.getRenderData(CRANK);
-        if (crank == null) return;
+    /** 1.21.1: after vanilla's setupAnim (HumanoidModelMixin), from the entity itself: a player on an ElectricBike. */
+    public static void apply(HumanoidModel<?> m, net.minecraft.world.entity.Entity entity) {
+        if (!(entity.getVehicle() instanceof ElectricBike b)) return;
+        float a = net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float crank = Mth.lerp(a, b.crankO, b.crank);
         // the bike's left crank (model -x) is under the rider's right leg (also -x); the other is half a turn on
         leg(m.rightLeg, crank, -1.9f);
         leg(m.leftLeg, crank + Mth.PI, 1.9f);

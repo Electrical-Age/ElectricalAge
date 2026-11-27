@@ -74,7 +74,7 @@ public final class CablePlacer {
         String why = lapse(plan, now, holding, plan.dim == p.level().dimension(), p.position());
         if (why == null) return;
         PLANS.remove(p.getUUID());
-        p.sendOverlayMessage(Component.literal("Cable route dropped (" + why + ")"));
+        p.displayClientMessage(Component.literal("Cable route dropped (" + why + ")"), true);
     }
 
     public static void forgetAll() {
@@ -438,7 +438,7 @@ public final class CablePlacer {
         long now = level.getGameTime();
         if (plan != null && (plan.tier != tier || lapse(plan, now, true, plan.dim == level.dimension(), player.position()) != null)) {
             PLANS.remove(player.getUUID());
-            if (plan.tier != tier) player.sendOverlayMessage(Component.literal("Cable route cancelled (another kind of cable in hand)"));
+            if (plan.tier != tier) player.displayClientMessage(Component.literal("Cable route cancelled (another kind of cable in hand)"), true);
             plan = null;
         }
         if (plan != null) plan.touched = now;
@@ -446,17 +446,17 @@ public final class CablePlacer {
             if (plan == null) return false;
             if (plan.waypoints.isEmpty()) {
                 PLANS.remove(player.getUUID());
-                player.sendOverlayMessage(Component.literal("Cable route cancelled"));
+                player.displayClientMessage(Component.literal("Cable route cancelled"), true);
             } else {
                 plan.waypoints.remove(plan.waypoints.size() - 1);
-                player.sendOverlayMessage(Component.literal("Waypoint taken back (" + plan.waypoints.size() + " left)"));
+                player.displayClientMessage(Component.literal("Waypoint taken back (" + plan.waypoints.size() + " left)"), true);
             }
             return true;
         }
         long[][] join = new long[1][];
         CableRouter.End at = endAt(level, pos, face, hit, plan == null, join, tier);
         if (at == null) {
-            player.sendOverlayMessage(Component.literal(noEnd(level, pos)));
+            player.displayClientMessage(Component.literal(noEnd(level, pos)), true);
             return true;
         }
         boolean device = at.dir() >= 0;
@@ -464,7 +464,7 @@ public final class CablePlacer {
             Plan p = new Plan(tier, at, join[0], level.dimension());
             p.touched = now;
             PLANS.put(player.getUUID(), p);
-            player.sendOverlayMessage(Component.literal("Cable route started: click faces for waypoints, a device or cable (or the last waypoint again) to finish, sneak-click to undo"));
+            player.displayClientMessage(Component.literal("Cable route started: click faces for waypoints, a device or cable (or the last waypoint again) to finish, sneak-click to undo"), true);
             return true;
         }
         CableRouter.End last = plan.waypoints.isEmpty() ? null : plan.waypoints.get(plan.waypoints.size() - 1);
@@ -474,9 +474,9 @@ public final class CablePlacer {
             CableRouter.Result r = route(level, plan, null, null);
             if (r.error != null) {
                 plan.waypoints.remove(plan.waypoints.size() - 1);
-                player.sendOverlayMessage(Component.literal("Can't reach that waypoint: " + r.error + " (sneak-click to cancel the route)"));
+                player.displayClientMessage(Component.literal("Can't reach that waypoint: " + r.error + " (sneak-click to cancel the route)"), true);
             } else {
-                player.sendOverlayMessage(Component.literal(String.format("Waypoint %d: %.1f blocks so far", plan.waypoints.size(), r.length() / 16.0)));
+                player.displayClientMessage(Component.literal(String.format("Waypoint %d: %.1f blocks so far", plan.waypoints.size(), r.length() / 16.0)), true);
                 show(player, level, r.steps);
             }
             return true;
@@ -486,20 +486,20 @@ public final class CablePlacer {
         CableRouter.Result r = route(level, plan, end, join[0]);
         if (r.error != null) {
             if (again) plan.waypoints.add(end);
-            player.sendOverlayMessage(Component.literal("No route: " + r.error + " (sneak-click to cancel the route)"));
+            player.displayClientMessage(Component.literal("No route: " + r.error + " (sneak-click to cancel the route)"), true);
             return true;
         }
         int len = r.length();
         boolean creative = player.isCreative();
         if (!creative && KitItem.length(kit) < len) {
             if (again) plan.waypoints.add(end);
-            player.sendOverlayMessage(Component.literal(String.format("This route takes %.1f blocks of cable; the kit holds %.1f", len / 16.0, KitItem.length(kit) / 16.0)));
+            player.displayClientMessage(Component.literal(String.format("This route takes %.1f blocks of cable; the kit holds %.1f", len / 16.0, KitItem.length(kit) / 16.0)), true);
             show(player, level, r.steps);
             return true;
         }
         String err = lay(level, tier, r.steps, player);
         if (err != null) {
-            player.sendOverlayMessage(Component.literal("Can't lay it: " + err));
+            player.displayClientMessage(Component.literal("Can't lay it: " + err), true);
             return true;
         }
         PLANS.remove(player.getUUID());
@@ -508,7 +508,7 @@ public final class CablePlacer {
             if (left <= 0) kit.shrink(1);
             else KitItem.setLength(kit, left);
         }
-        player.sendOverlayMessage(Component.literal(String.format("Laid %.1f blocks of cable", len / 16.0)));
+        player.displayClientMessage(Component.literal(String.format("Laid %.1f blocks of cable", len / 16.0)), true);
         return true;
     }
 
@@ -577,14 +577,14 @@ public final class CablePlacer {
     }
 
     static void show(ServerPlayer player, ServerLevel level, List<CableRouter.Step> steps) {
-        var dust = new net.minecraft.core.particles.DustParticleOptions(0xFFB040, 0.7f);
+        var dust = mods.eln.misc.Utils.dust(0xFFB040, 0.7f);
         for (int i = 1; i < steps.size(); i++) {
             CableRouter.Step a = steps.get(i - 1), b = steps.get(i);
             int n = (int) Math.max(1, (Math.abs(b.x() - a.x()) + Math.abs(b.y() - a.y()) + Math.abs(b.z() - a.z())) / 4);
             double[] off = {CableRouter.DV[b.attach()][0] * -0.05, CableRouter.DV[b.attach()][1] * -0.05, CableRouter.DV[b.attach()][2] * -0.05};
             for (int k = 0; k <= n; k++) {
                 double t = k / (double) n;
-                level.sendParticles(player, dust, true, false, (a.x() + (b.x() - a.x()) * t) / 16.0 + off[0], (a.y() + (b.y() - a.y()) * t) / 16.0 + off[1],
+                level.sendParticles(player, dust, true, (a.x() + (b.x() - a.x()) * t) / 16.0 + off[0], (a.y() + (b.y() - a.y()) * t) / 16.0 + off[1],
                     (a.z() + (b.z() - a.z()) * t) / 16.0 + off[2], 1, 0, 0, 0, 0);
             }
         }

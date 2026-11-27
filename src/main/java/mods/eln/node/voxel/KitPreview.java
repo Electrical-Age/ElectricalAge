@@ -73,7 +73,7 @@ public final class KitPreview {
         boolean device = at != null && CablePlacer.isDevice(level, bh.getBlockPos(), bh.getLocation());
         if (at == null) {
             send(p, false, boxes);
-            p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(CablePlacer.noEnd(level, bh.getBlockPos())));
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal(CablePlacer.noEnd(level, bh.getBlockPos())), true);
             return;
         }
         if (plan == null || plan.tier != kit.tier) {   // (where it would start: at once)
@@ -104,7 +104,7 @@ public final class KitPreview {
                 }
                 send(now, a.ok, bs, device && a.ok);
                 // (always a line: a "can't reach" left over from a moment ago read as if the route drawn now were wrong)
-                now.sendOverlayMessage(net.minecraft.network.chat.Component.literal(a.message));
+                now.displayClientMessage(net.minecraft.network.chat.Component.literal(a.message), true);
             });
         });
     }
@@ -273,7 +273,7 @@ public final class KitPreview {
                 ServerPlayer now = server.getPlayerList().getPlayer(id);
                 if (now == null) return;
                 send(now, ans.ok(), ans.boxes(), ans.ok() && toPort);
-                now.sendOverlayMessage(net.minecraft.network.chat.Component.literal(ans.message()));
+                now.displayClientMessage(net.minecraft.network.chat.Component.literal(ans.message()), true);
             });
         });
     }

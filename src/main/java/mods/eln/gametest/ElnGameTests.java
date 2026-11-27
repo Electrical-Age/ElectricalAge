@@ -1,21 +1,15 @@
 package mods.eln.gametest;
 
 import mods.eln.Eln;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestData;
-import net.minecraft.gametest.framework.TestEnvironmentDefinition;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.gametest.framework.TestFunction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Registers every {@link TestCase} as a GameTest eln:&lt;id&gt; in structure eln:floor_WxHxD. Run them headless with
@@ -24,9 +18,6 @@ import java.util.function.Consumer;
 public final class ElnGameTests {
     private ElnGameTests() {
     }
-
-    static final DeferredRegister<Consumer<GameTestHelper>> FUNCTIONS =
-        DeferredRegister.create(BuiltInRegistries.TEST_FUNCTION, Eln.MODID);
 
     /** The cases; ported 1.12 selftest cases are added here batch by batch. */
     static List<TestCase> cases() {
@@ -95,10 +86,8 @@ public final class ElnGameTests {
     }
 
     public static void register(IEventBus modBus) {
-        for (TestCase c : cases()) FUNCTIONS.register(c.id(), () -> helper -> run(helper, c));
-        FUNCTIONS.register(modBus);
         TestEnergySinks.register(modBus);
-        modBus.addListener(RegisterGameTestsEvent.class, ElnGameTests::registerTests);
+        modBus.addListener(RegisterGameTestsEvent.class, e -> e.register(ElnGameTests.class));
     }
 
     /**
@@ -111,7 +100,7 @@ public final class ElnGameTests {
 
     /** The chunks under the structure and its padding stay loaded for the test (the server forces only the structure's). */
     public static void forceLoadPadding(GameTestHelper helper) {
-        net.minecraft.world.phys.AABB b = helper.getBoundsWithPadding();
+        net.minecraft.world.phys.AABB b = helper.getBounds().inflate(PADDING);
         for (int cx = (int) Math.floor(b.minX) >> 4; cx <= (int) Math.floor(b.maxX) >> 4; cx++)
             for (int cz = (int) Math.floor(b.minZ) >> 4; cz <= (int) Math.floor(b.maxZ) >> 4; cz++)
                 helper.getLevel().setChunkForced(cx, cz, true);   // (the runner releases every forced chunk after the batch)
@@ -154,17 +143,20 @@ public final class ElnGameTests {
         });
     }
 
-    static void registerTests(RegisterGameTestsEvent event) {
-        Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(
-            Identifier.fromNamespaceAndPath(Eln.MODID, "default"), new TestEnvironmentDefinition.AllOf(List.of()));
+    /**
+     * 1.21.1: one test function per case, generated (the test name is the case id; the namespace filter
+     * neoforge.enabledGameTestNamespaces goes by the structure's namespace, eln). The batch is the case's, so
+     * cases run one batch at a time as in 26.x.
+     */
+    @GameTestGenerator
+    public static Collection<TestFunction> tests() {
+        List<TestFunction> out = new ArrayList<>();
         for (TestCase c : cases()) {
-            Identifier id = Identifier.fromNamespaceAndPath(Eln.MODID, c.id());
-            Identifier structure = Identifier.fromNamespaceAndPath(Eln.MODID,
-                "floor_" + c.width() + "x" + c.height() + "x" + c.depth());
-            ResourceKey<Consumer<GameTestHelper>> fn = ResourceKey.create(Registries.TEST_FUNCTION, id);
-            event.registerTest(id, new FunctionGameTestInstance(fn, new TestData<>(env, net.minecraft.world.level.Level.OVERWORLD,
-                structure, c.ticks() + 40, 0, true, net.minecraft.world.level.block.Rotation.NONE, false, 1, 1, false, PADDING)));
+            String structure = Eln.MODID + ":floor_" + c.width() + "x" + c.height() + "x" + c.depth();
+            out.add(new TestFunction("eln", Eln.MODID + "." + c.id(), structure, net.minecraft.world.level.block.Rotation.NONE,
+                c.ticks() + 40, 0L, true, false, 1, 1, false, helper -> run(helper, c)));
         }
+        return out;
     }
 
     /**

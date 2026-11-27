@@ -40,12 +40,12 @@ public final class CableKitRecipes {
         return d == null ? ItemStack.EMPTY : d.newItemStack();
     }
 
-    public static final class FromCoils extends CustomRecipe {
+    public static final class FromCoils extends mods.eln.compat.ElnCustomRecipe {
         /** Any tier (tests). The recipes themselves are one per tier (data/eln/recipe/cable_kit_from_coils_*.json). */
         public static final FromCoils INSTANCE = new FromCoils(-1);
         public static final MapCodec<FromCoils> MAP_CODEC = tierCodec(FromCoils::new, r -> r.tier);
         public static final StreamCodec<RegistryFriendlyByteBuf, FromCoils> STREAM_CODEC = tierStream(FromCoils::new, r -> r.tier);
-        public static final RecipeSerializer<FromCoils> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
+        public static final RecipeSerializer<FromCoils> SERIALIZER = new mods.eln.compat.SimpleRecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
 
         /**
          * One recipe per tier (AdventurAgent: with one recipe for all tiers the book offered every tier's kit from LV
@@ -110,19 +110,15 @@ public final class CableKitRecipes {
             return tier < 0;
         }
 
-        @Override
-        public net.minecraft.world.item.crafting.PlacementInfo placementInfo() {
+            @Override
+        protected List<ItemStack> bookIngredients() {
             ItemStack c = tier < 0 ? ItemStack.EMPTY : coil(tier);
-            return c.isEmpty() ? net.minecraft.world.item.crafting.PlacementInfo.NOT_PLACEABLE
-                : net.minecraft.world.item.crafting.PlacementInfo.create(net.minecraft.world.item.crafting.Ingredient.of(c.getItem()));
+            return c.isEmpty() ? List.of() : List.of(c);
         }
 
         @Override
-        public List<net.minecraft.world.item.crafting.display.RecipeDisplay> display() {
-            ItemStack c = tier < 0 ? ItemStack.EMPTY : coil(tier);
-            if (c.isEmpty()) return List.of();
-            return List.of(new net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay(
-                List.of(slot(c)), slot(CableKitItem.kit(tier, 16)), table()));
+        protected ItemStack bookResult() {
+            return tier < 0 ? ItemStack.EMPTY : CableKitItem.kit(tier, 16);
         }
     }
 
@@ -131,7 +127,7 @@ public final class CableKitRecipes {
         public static final ToCoil INSTANCE = new ToCoil(-1);
         public static final MapCodec<ToCoil> MAP_CODEC = tierCodec(ToCoil::new, r -> r.tier);
         public static final StreamCodec<RegistryFriendlyByteBuf, ToCoil> STREAM_CODEC = tierStream(ToCoil::new, r -> r.tier);
-        public static final RecipeSerializer<ToCoil> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
+        public static final RecipeSerializer<ToCoil> SERIALIZER = new mods.eln.compat.SimpleRecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
 
         public ToCoil(int tier) {
             super(tier);
@@ -175,39 +171,30 @@ public final class CableKitRecipes {
         return net.minecraft.network.codec.ByteBufCodecs.VAR_INT.<RegistryFriendlyByteBuf>cast().map(make::apply, tier::applyAsInt);
     }
 
-    static net.minecraft.world.item.crafting.display.SlotDisplay slot(ItemStack s) {
-        return new net.minecraft.world.item.crafting.display.SlotDisplay.ItemStackSlotDisplay(net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(s));
-    }
 
-    static net.minecraft.world.item.crafting.display.SlotDisplay table() {
-        return new net.minecraft.world.item.crafting.display.SlotDisplay.ItemSlotDisplay(net.minecraft.world.item.Items.CRAFTING_TABLE.builtInRegistryHolder());
-    }
 
     /** Example recipes for JEI (compat/jei), which can't list these itself: per tier, 1 and 9 cables to a kit, a kit to a cable. */
     public static List<net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe>> examples() {
         List<net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe>> out = new java.util.ArrayList<>();
-        var info = new net.minecraft.world.item.crafting.Recipe.CommonInfo(false);
-        var book = new net.minecraft.world.item.crafting.CraftingRecipe.CraftingBookInfo(net.minecraft.world.item.crafting.CraftingBookCategory.MISC, "eln_cable_kit");
         for (int t = 0; t < CablePart.TIERS.length; t++) {
             ItemStack c = coil(t);
             if (c.isEmpty()) continue;
             var ing = net.minecraft.world.item.crafting.Ingredient.of(c.getItem());
             for (int n : new int[]{9}) {   // (the one-cable recipe JEI lists itself, from display(): AdventurAgent saw it twice)
-                List<net.minecraft.world.item.crafting.Ingredient> ings = new java.util.ArrayList<>();
+                net.minecraft.core.NonNullList<net.minecraft.world.item.crafting.Ingredient> ings = net.minecraft.core.NonNullList.create();
                 for (int i = 0; i < n; i++) ings.add(ing);
                 out.add(new net.minecraft.world.item.crafting.RecipeHolder<>(key("cable_kit_from_coils_" + t + "_" + n),
-                    new net.minecraft.world.item.crafting.ShapelessRecipe(info, book, net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(CableKitItem.kit(t, 16 * n)), ings)));
+                    new net.minecraft.world.item.crafting.ShapelessRecipe("eln_cable_kit", net.minecraft.world.item.crafting.CraftingBookCategory.MISC, CableKitItem.kit(t, 16 * n), ings)));
             }
             var kit = CableKitItem.kit(t, 32);
             out.add(new net.minecraft.world.item.crafting.RecipeHolder<>(key("cable_kit_to_coil_" + t),
-                new net.minecraft.world.item.crafting.ShapelessRecipe(info, book, net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(c),
-                    List.of(net.minecraft.world.item.crafting.Ingredient.of(kit.getItem())))));
+                new net.minecraft.world.item.crafting.ShapelessRecipe("eln_cable_kit", net.minecraft.world.item.crafting.CraftingBookCategory.MISC, c,
+                    net.minecraft.core.NonNullList.of(net.minecraft.world.item.crafting.Ingredient.EMPTY, net.minecraft.world.item.crafting.Ingredient.of(kit.getItem())))));
         }
         return out;
     }
 
-    private static net.minecraft.resources.ResourceKey<net.minecraft.world.item.crafting.Recipe<?>> key(String path) {
-        return net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE,
-            net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "jei/" + path));
+    private static net.minecraft.resources.ResourceLocation key(String path) {
+        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "jei/" + path);
     }
 }

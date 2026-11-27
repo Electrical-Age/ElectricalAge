@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:electrical_furnace"
+        "recipe": "eln:electrical_furnace"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

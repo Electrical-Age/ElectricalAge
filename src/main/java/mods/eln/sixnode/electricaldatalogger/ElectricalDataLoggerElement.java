@@ -128,7 +128,7 @@ public class ElectricalDataLoggerElement extends SixNodeElement {
      * are replayed into the store as recorded, and the scale becomes channel 0's.
      */
     void migrate(CompoundTag nbt) {
-        byte[] log = nbt.getByteArray("logslog").orElse(new byte[0]);
+        byte[] log = nbt.getByteArrayOpt("logslog").orElse(new byte[0]);
         float period = nbt.getFloatOr("logssamplingPeriod", 0.5f);
         channels[0].min = nbt.getFloatOr("logsminValue", 0f);
         channels[0].max = nbt.getFloatOr("logsmaxValue", 100f);

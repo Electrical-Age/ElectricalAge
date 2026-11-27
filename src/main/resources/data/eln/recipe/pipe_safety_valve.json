@@ -1,7 +1,17 @@
 {
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
-  "ingredients": ["eln:pipe_valve", "minecraft:gold_nugget", "minecraft:iron_nugget"],
+  "ingredients": [
+    {
+      "item": "eln:pipe_valve"
+    },
+    {
+      "item": "minecraft:gold_nugget"
+    },
+    {
+      "item": "minecraft:iron_nugget"
+    }
+  ],
   "result": {
     "id": "eln:pipe_safety_valve"
   }

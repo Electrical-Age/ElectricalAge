@@ -73,7 +73,7 @@ public final class AgeFixCases {
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, main);
             player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, off);
             var r = main.getItem().use(ctx.level(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
-            if (!r.consumesAction()) off.getItem().use(ctx.level(), player, net.minecraft.world.InteractionHand.OFF_HAND);
+            if (!r.getResult().consumesAction()) off.getItem().use(ctx.level(), player, net.minecraft.world.InteractionHand.OFF_HAND);
             mainOn = lamp.isLit(player.getMainHandItem());
             offOff = !lamp.isLit(player.getOffhandItem());
             // an off-hand flashlight still works when the main hand is empty

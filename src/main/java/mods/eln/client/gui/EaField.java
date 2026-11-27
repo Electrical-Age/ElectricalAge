@@ -2,7 +2,6 @@ package mods.eln.client.gui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.Consumer;
@@ -28,13 +27,13 @@ public class EaField extends EditBox {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN
-            || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN
+            || keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) {
             fire();
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override

@@ -17,9 +17,8 @@ import mods.eln.sixnode.logicgate.PalElement
 import mods.eln.sixnode.logicgate.PalRender
 import mods.eln.sixnode.SummingUnitElement
 import mods.eln.sixnode.SummingUnitRender
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.Identifier
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.Inventory
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
@@ -46,7 +45,7 @@ class PIDRegulatorScreen(menu: ElnNodeMenu, inventory: Inventory, title: Compone
 
     override fun init() {
         super.init()
-        canvas("diagram") { g, q -> g.blit(RenderPipelines.GUI_TEXTURED, PID, q.x(), q.y(), 91f, 17f, q.w(), q.h(), 256, 256) }
+        canvas("diagram") { g, q -> g.blit(PID, q.x(), q.y(), 91f, 17f, q.w(), q.h(), 256, 256) }
         fun k(id: String, name: String, max: Double, event: Int, value: () -> Float) =
             slider(id, 0.0, max, max / 50, value().toDouble(), { v -> Component.literal("$name = ${num(v)}") }) { v ->
                 send(render) { it.writeByte(event); it.writeFloat(v.toFloat()) }
@@ -57,7 +56,7 @@ class PIDRegulatorScreen(menu: ElnNodeMenu, inventory: Inventory, title: Compone
     }
 
     companion object {
-        val PID: Identifier = Identifier.fromNamespaceAndPath("eln", "sprites/gui/pid.png")
+        val PID: ResourceLocation = ResourceLocation.fromNamespaceAndPath("eln", "sprites/gui/pid.png")
     }
 }
 
@@ -154,7 +153,7 @@ class PalScreen(menu: ElnNodeMenu, inventory: Inventory, title: Component, r: An
 
     override fun init() {
         super.init()
-        canvas("diagram") { g, q -> g.blit(RenderPipelines.GUI_TEXTURED, PAL, q.x(), q.y(), 16f, 8f, q.w(), q.h(), 256, 256) }
+        canvas("diagram") { g, q -> g.blit(PAL, q.x(), q.y(), 16f, 8f, q.w(), q.h(), 256, 256) }
         text("legend0") { "§4A: " + tr("back (red)") }
         text("legend1") { "§2B: " + tr("left (green)") }
         text("legend2") { "§1C: " + tr("right (blue)") }
@@ -171,7 +170,7 @@ class PalScreen(menu: ElnNodeMenu, inventory: Inventory, title: Component, r: An
     }
 
     companion object {
-        val PAL: Identifier = Identifier.fromNamespaceAndPath("eln", "sprites/gui/pal.png")
+        val PAL: ResourceLocation = ResourceLocation.fromNamespaceAndPath("eln", "sprites/gui/pal.png")
     }
 }
 

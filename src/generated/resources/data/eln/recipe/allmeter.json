@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "eln:multimeter",
-    "eln:thermometer"
+    {
+      "item": "eln:multimeter"
+    },
+    {
+      "item": "eln:thermometer"
+    }
   ],
   "result": {
     "id": "eln:universal_meter"

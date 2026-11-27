@@ -4,12 +4,10 @@ import mods.eln.node.voxel.KitItem;
 import mods.eln.node.voxel.VoxelNodeEntity;
 import mods.eln.node.voxel.VoxelPart;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,27 +21,22 @@ public final class VoxelOutline {
     private VoxelOutline() {
     }
 
-    public static void onExtract(ExtractBlockOutlineRenderStateEvent e) {
+    public static void onHighlight(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block e) {
         var player = Minecraft.getInstance().player;
         if (player == null || player.getMainHandItem().getItem() instanceof KitItem
             || player.getMainHandItem().getItem() instanceof mods.eln.node.voxel.ChiselItem) return;
-        BlockPos at = e.getBlockPos();
-        if (!(e.getLevel().getBlockEntity(at) instanceof VoxelNodeEntity v)) return;
-        Vec3 h = e.getHitResult().getLocation().subtract(at.getX(), at.getY(), at.getZ());
+        BlockPos at = e.getTarget().getBlockPos();
+        if (Minecraft.getInstance().level == null || !(Minecraft.getInstance().level.getBlockEntity(at) instanceof VoxelNodeEntity v)) return;
+        Vec3 h = e.getTarget().getLocation().subtract(at.getX(), at.getY(), at.getZ());
         List<int[]> boxes = aimed(v, h.x, h.y, h.z);
         if (boxes == null) return;
         VoxelShape s = Shapes.empty();
         for (int[] b : boxes)
             s = Shapes.or(s, Shapes.box(b[0] / 16.0, b[1] / 16.0, b[2] / 16.0, b[3] / 16.0, b[4] / 16.0, b[5] / 16.0));
         VoxelShape shape = s;
-        e.addCustomRenderer((state, collector, pose, lrs) -> {
-            Vec3 cam = lrs.cameraRenderState.pos;
-            pose.pushPose();
-            pose.translate(at.getX() - cam.x, at.getY() - cam.y, at.getZ() - cam.z);
-            collector.submitShapeOutline(pose, shape, RenderTypes.linesTranslucent(), 0x66000000, 2f, false);
-            pose.popPose();
-            return true;
-        });
+        Vec3 cam = e.getCamera().getPosition();
+        OutlineDraw.shape(e.getPoseStack(), e.getMultiBufferSource(), shape, at.getX() - cam.x, at.getY() - cam.y, at.getZ() - cam.z, 0x66000000);
+        e.setCanceled(true);
     }
 
     /** The boxes of what the block-local point is on, or null (the imitated block, or nothing of ours). */

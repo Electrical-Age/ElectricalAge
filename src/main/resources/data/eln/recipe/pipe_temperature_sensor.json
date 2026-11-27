@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "eln:pipe_valve",
-    "eln:signal_cable",
-    "minecraft:copper_ingot"
+    {
+      "item": "eln:pipe_valve"
+    },
+    {
+      "item": "eln:signal_cable"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    }
   ],
   "result": {
     "id": "eln:pipe_temperature_sensor"

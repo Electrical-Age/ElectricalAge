@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/fuel_heat_furnace"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/fuel_heat_furnace_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/fuel_heat_furnace_icon"
+    }
   }
 }

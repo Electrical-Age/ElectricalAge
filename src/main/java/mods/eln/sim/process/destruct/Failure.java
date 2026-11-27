@@ -326,7 +326,7 @@ public class Failure implements IDestructable {
             double d = Math.sqrt(ent.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5));
             if (d > r) continue;
             ent.igniteForSeconds((float) Math.ceil(8 * (1 - d / r)) + 1);
-            ent.hurtServer(sl, w.damageSources().inFire(), (float) (10 * (1 - d / r)) + 1);
+            ent.hurt(w.damageSources().inFire(), (float) (10 * (1 - d / r)) + 1);
         }
     }
 

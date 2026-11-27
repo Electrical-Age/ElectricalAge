@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:simple_lamp_socket"
+        "recipe": "eln:simple_lamp_socket"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

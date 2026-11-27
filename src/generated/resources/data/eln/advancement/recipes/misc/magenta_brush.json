@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:magenta_brush"
+        "recipe": "eln:magenta_brush"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

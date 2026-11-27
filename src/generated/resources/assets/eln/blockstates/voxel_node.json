@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "type": "eln:voxel_node"
+      "model": "eln:block/voxel_node"
     }
   }
 }

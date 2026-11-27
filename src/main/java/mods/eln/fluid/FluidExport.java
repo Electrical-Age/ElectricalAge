@@ -3,9 +3,9 @@ package mods.eln.fluid;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.Capabilities;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.transaction.Transaction;
 
 /**
  * A device's outlet (Baughn 2026-11-03: the oil devices' drawn outlets did nothing): it pushes its tank into whatever

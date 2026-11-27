@@ -45,7 +45,7 @@ public final class Reservoirs {
     static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, "eln");
     /** A chunk's reservoir cells (ChunkCells), saved with the chunk. */
     public static final java.util.function.Supplier<AttachmentType<ChunkCells.All>> CELLS = ATTACHMENTS.register("reservoir_cells",
-        () -> AttachmentType.builder(ChunkCells.All::new).serialize(ChunkCells.All.CODEC, a -> !a.isEmpty()).build());
+        () -> AttachmentType.builder(ChunkCells.All::new).serialize(ChunkCells.All.CODEC.codec(), a -> !a.isEmpty()).build());
 
     static final Map<String, ReservoirKind> KINDS = new HashMap<>();
     static final Map<String, BiFunction<ServerLevel, CompoundTag, Basin>> BASINS = new HashMap<>();
@@ -183,7 +183,7 @@ public final class Reservoirs {
         try {
             for (ServerLevel level : e.getServer().getAllLevels()) {
                 if (level.getGameTime() % RESWEEP == 0) {
-                    var data = level.getDataStorage().get(ReservoirData.TYPE);
+                    var data = ReservoirData.TYPE.get(level.getDataStorage());
                     if (data != null) for (Reservoir r : data.all()) refresh(level, r);
                 }
                 // (more a tick while a big lake's chunks are queued: AdventurAgent saw a step on the horizon for a while)
@@ -224,7 +224,7 @@ public final class Reservoirs {
         if (est != null) for (int k = 0; k < est.length; k++) r.addArea(r.minY + k, -est[k]);
         for (int k = 0; k < 256; k++)
             if (c.bottom[k] != Basin.NONE) for (int y = c.bottom[k]; y < c.top[k]; y++) r.addArea(y, 1);
-        r.calibrated.add(ChunkPos.pack(cx, cz));
+        r.calibrated.add(ChunkPos.asLong(cx, cz));
         return c;
     }
 
@@ -254,11 +254,11 @@ public final class Reservoirs {
         ReservoirData data = ReservoirData.get(level);
         boolean reshape = false;
         if (c == null) {
-            if (r.calibrated.contains(ChunkPos.pack(cx, cz))) return;   // (no cells here)
+            if (r.calibrated.contains(ChunkPos.asLong(cx, cz))) return;   // (no cells here)
             c = calibrate(level, r, chunk);
             all.byId.put(r.id, c);
             chunk.setData(CELLS, all);
-            chunk.markUnsaved();
+            chunk.setUnsaved(true);
             reshape = true;
         }
         int h = r.surface();
@@ -326,7 +326,7 @@ public final class Reservoirs {
             }
         }
         if (reshape) {
-            chunk.markUnsaved();
+            chunk.setUnsaved(true);
             data.changed();
             if (r.surface() != h) refresh(level, r);
         }
@@ -334,7 +334,7 @@ public final class Reservoirs {
             c.shown = h;
             changed = true;
         }
-        if (changed) chunk.markUnsaved();
+        if (changed) chunk.setUnsaved(true);
         if (r.shown != h) {
             r.shown = h;
             data.changed();

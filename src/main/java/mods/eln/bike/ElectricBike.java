@@ -21,7 +21,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HasCustomInventoryScreen;
-import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PlayerRideableJumping;
@@ -32,8 +31,6 @@ import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -166,9 +163,54 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         return BikePhysics.GRAVITY;
     }
 
+    // 1.21.1: the client eases toward the server's position over 3 ticks (26.x: a linear interpolation handler)
+    private int lerpSteps;
+    private double lerpX, lerpY, lerpZ, lerpYRot, lerpXRot;
+
     @Override
-    protected InterpolationHandler createInterpolationHandler() {
-        return net.minecraft.world.entity.LinearInterpolationHandler.create(this, 3);
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        lerpX = x;
+        lerpY = y;
+        lerpZ = z;
+        lerpYRot = yRot;
+        lerpXRot = xRot;
+        lerpSteps = 3;
+    }
+
+    @Override
+    public double lerpTargetX() {
+        return lerpSteps > 0 ? lerpX : getX();
+    }
+
+    @Override
+    public double lerpTargetY() {
+        return lerpSteps > 0 ? lerpY : getY();
+    }
+
+    @Override
+    public double lerpTargetZ() {
+        return lerpSteps > 0 ? lerpZ : getZ();
+    }
+
+    @Override
+    public float lerpTargetXRot() {
+        return lerpSteps > 0 ? (float) lerpXRot : getXRot();
+    }
+
+    @Override
+    public float lerpTargetYRot() {
+        return lerpSteps > 0 ? (float) lerpYRot : getYRot();
+    }
+
+    private void tickLerp() {
+        if (isControlledByLocalInstance()) {
+            lerpSteps = 0;
+            syncPacketPositionCodec(getX(), getY(), getZ());
+        }
+        if (lerpSteps > 0) {
+            lerpPositionAndRotationStep(lerpSteps, lerpX, lerpY, lerpZ, lerpYRot, lerpXRot);
+            lerpSteps--;
+        }
     }
 
     @Override
@@ -195,7 +237,8 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         if (getDamage() > 0) setDamage(getDamage() - 1);
         super.tick();
         if (jumpCooldown > 0) jumpCooldown--;
-        if (isLocalInstanceAuthoritative()) drive();
+        tickLerp();
+        if (isControlledByLocalInstance()) drive();
         else setDeltaMovement(Vec3.ZERO);
         if (level().isClientSide()) clientTick();
         else serverTick();
@@ -258,8 +301,8 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         // "press shift to dismount" (60 ticks) is gone, or it overwrote ours (AdventurAgent)
         if (hintTicks > 0 && --hintTicks == 0 && mode() == Mode.RIDDEN && getControllingPassenger() instanceof Player p
             && syncedCharge() <= 0)
-            p.sendOverlayMessage(Component.translatable(syncedCharge() < 0 ? "message.eln.electric_bike.no_battery"
-                : "message.eln.electric_bike.flat_battery").withStyle(net.minecraft.ChatFormatting.GRAY));
+            p.displayClientMessage(Component.translatable(syncedCharge() < 0 ? "message.eln.electric_bike.no_battery"
+                : "message.eln.electric_bike.flat_battery").withStyle(net.minecraft.ChatFormatting.GRAY), true);
         // water over the hubs: you come off and it goes down (AdventurAgent found it riding along a pool's bottom)
         if (mode() == Mode.RIDDEN && getFluidHeight(net.minecraft.tags.FluidTags.WATER) > DEEP_WATER) fall();
         // stopped with you on it: after 5 s, 10% a second that it goes over (Baughn)
@@ -382,12 +425,12 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
 
     /** Broken up: drop the item with its paint (VehicleEntity drops a plain one). */
     @Override
-    public void destroy(ServerLevel level, Item dropItem) {
-        kill(level);
-        if (level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.ENTITY_DROPS)) {
+    public void destroy(Item dropItem) {
+        kill();
+        if (level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOENTITYDROPS)) {
             ItemStack s = asItem();
             s.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, getCustomName());
-            spawnAtLocation(level, s);
+            spawnAtLocation(s);
         }
     }
 
@@ -400,7 +443,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     /** A dye on the part the player looks at: that group takes its colour (one dye, unless creative). */
     InteractionResult dye(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        net.minecraft.world.item.DyeColor dye = held.get(net.minecraft.core.component.DataComponents.DYE);
+        net.minecraft.world.item.DyeColor dye = held.getItem() instanceof net.minecraft.world.item.DyeItem di ? di.getDyeColor() : null;
         if (dye == null) return InteractionResult.PASS;
         // with a dye in hand a click only ever paints: no part hit, or that colour already, is nothing (no mounting)
         int g = BikeColors.pick(player.getEyePosition(), player.getViewVector(1), position(), getYRot());
@@ -417,8 +460,8 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     // ---------------------------------------------------------------- riding
 
     @Override
-    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
-        InteractionResult sup = super.interact(player, hand, location);
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        InteractionResult sup = super.interact(player, hand);
         if (sup != InteractionResult.PASS) return sup;
         InteractionResult dyed = dye(player, hand);
         if (dyed != InteractionResult.PASS) return dyed;   // (SUCCESS painted; FAIL: a dye in hand, nothing to paint)
@@ -514,7 +557,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
 
     @Override
     public void onPlayerJump(int amount) {
-        if (amount > 0 && mode() == Mode.RIDDEN) pendingJump = getPlayerJumpPendingScale(amount);
+        if (amount > 0 && mode() == Mode.RIDDEN) pendingJump = amount >= 90 ? 1f : 0.4f + 0.4f * amount / 90f;   // (the horse's charge)
     }
 
     @Override
@@ -567,18 +610,18 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     // ---------------------------------------------------------------- saving
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput out) {
+    protected void addAdditionalSaveData(net.minecraft.nbt.CompoundTag out) {
         out.putInt("mode", mode() == Mode.RIDDEN ? Mode.PARKED.ordinal() : mode().ordinal());
-        net.minecraft.world.ContainerHelper.saveAllItems(out, trunk.getItems());
+        net.minecraft.world.ContainerHelper.saveAllItems(out, trunk.getItems(), registryAccess());
         out.putIntArray("colors", colors());
         out.putBoolean("lamp", lampOn());
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput in) {
+    protected void readAdditionalSaveData(net.minecraft.nbt.CompoundTag in) {
         setMode(Mode.values()[Math.floorMod(in.getIntOr("mode", Mode.PARKED.ordinal()), Mode.values().length)]);
-        net.minecraft.world.ContainerHelper.loadAllItems(in, trunk.getItems());
-        in.getIntArray("colors").ifPresent(this::setColors);
+        net.minecraft.world.ContainerHelper.loadAllItems(in, trunk.getItems(), registryAccess());
+        in.getIntArrayOpt("colors").ifPresent(this::setColors);
         entityData.set(DATA_LAMP, in.getBooleanOr("lamp", false));
     }
 }

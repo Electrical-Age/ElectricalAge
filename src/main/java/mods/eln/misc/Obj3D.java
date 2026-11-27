@@ -2,7 +2,7 @@ package mods.eln.misc;
 
 import mods.eln.gl.GL11;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.*;
@@ -31,11 +31,11 @@ public class Obj3D {
     private String dirPath;
     /** Bind a texture from this model's folder (screens, reflections). */
     public void bindTexture(String texFilename) {
-        mods.eln.gl.GL11.bindTexture(Identifier.fromNamespaceAndPath("eln", ("model/" + dirPath + "/" + texFilename).toLowerCase(java.util.Locale.ROOT)));
+        mods.eln.gl.GL11.bindTexture(ResourceLocation.fromNamespaceAndPath("eln", ("model/" + dirPath + "/" + texFilename).toLowerCase(java.util.Locale.ROOT)));
     }
     public static class FaceGroup {
         String mtlName = null;
-        public Identifier textureResource;
+        public ResourceLocation textureResource;
         List<Face> face = new ArrayList<Face>();
         boolean listReady = false;
         int glList;
@@ -359,12 +359,12 @@ public class Obj3D {
         public int vertexNbr;
     }
 
-    public Identifier getModelResourceLocation(String name) {
+    public ResourceLocation getModelResourceLocation(String name) {
         if (name == null) return null; // 1.12 built "model/<dir>/null" for a missing key; nothing to load either way
         // 26.x: resource paths must be lower case (the asset files are), and some MTL files name textures by an
         // absolute Windows path of the original author's machine: keep the file name only (1.12 was lenient)
         String file = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
-        Identifier id = Identifier.tryBuild("eln", ("model/" + dirPath + "/" + file).toLowerCase(java.util.Locale.ROOT));
+        ResourceLocation id = ResourceLocation.tryBuild("eln", ("model/" + dirPath + "/" + file).toLowerCase(java.util.Locale.ROOT));
         if (id == null) mods.eln.Eln.LOG.warn("Electrical Age: bad texture name '{}' in model {}", name, dirPath);
         return id;
     }
@@ -378,7 +378,7 @@ public class Obj3D {
     @Nullable
     private BufferedReader getResourceAsStream(String filePath, boolean trySource) {
         BufferedReader reader = null;
-        // 1.12 port: asset files are lower case (Identifier lower-cases paths); .obj/.mtl references keep their case
+        // 1.12 port: asset files are lower case (ResourceLocation lower-cases paths); .obj/.mtl references keep their case
         filePath = filePath.toLowerCase(java.util.Locale.ROOT);
         if (trySource) {
             final String path = "../src/main/resources/assets/eln/" + filePath;

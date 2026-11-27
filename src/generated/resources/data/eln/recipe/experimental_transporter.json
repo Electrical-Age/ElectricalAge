@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "M": "eln:advanced_machine_block",
-    "R": "#c:circuits/advanced"
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "R": {
+      "tag": "c:circuits/advanced"
+    }
   },
   "pattern": [
     "RMR",

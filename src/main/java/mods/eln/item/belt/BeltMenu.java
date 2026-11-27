@@ -76,7 +76,7 @@ public class BeltMenu extends AbstractContainerMenu {
 
     public static void open(ServerPlayer p, InteractionHand hand) {
         ItemStack belt = p.getItemInHand(hand);
-        int slot = hand == InteractionHand.MAIN_HAND ? p.getInventory().getSelectedSlot() : -1;
+        int slot = hand == InteractionHand.MAIN_HAND ? p.getInventory().selected : -1;
         p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new BeltMenu(id, inv, belt, slot),
             Component.translatable("item.eln.battery_belt")));
     }

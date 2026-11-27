@@ -254,7 +254,7 @@ public final class OilCases {
                 "in " + in + ", out " + out + ", recipes " + mods.eln.Eln.separatorRecipes.getRecipes().size() + ", can " + proc.smeltCan()
                     + ", extra " + proc.extraCondition.getAsBoolean() + ", P " + proc.getPower() + ", state " + proc.processState());
             ctx.check("oil: 100 mB crude in its tank", tank.getFluidAmount() == 100, tank.getFluidAmount() + " mB");
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, sep.node.coordonate.pos(), null);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, sep.node.coordonate.pos(), null);
             ctx.check("oil: the tank is the block's fluid capability (pipes can drain it)", cap == tank, "" + cap);
         }
     }
@@ -422,9 +422,9 @@ public final class OilCases {
         }
 
         static void put(TestContext ctx, BlockPos p, net.minecraft.world.level.material.Fluid f, int mB) {
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, p, net.minecraft.core.Direction.UP);
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                cap.insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(f), mB, tx);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, p, net.minecraft.core.Direction.UP);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                cap.insert(mods.eln.transfer.fluid.FluidResource.of(f), mB, tx);
                 tx.commit();
             }
         }
@@ -491,7 +491,7 @@ public final class OilCases {
                     // (routed as a player's pipe kit routes it: the flange is 6 px across, off the router's lattice)
                     var a = mods.eln.node.voxel.PipePlacer.portAtForTests(ctx.level(), w, net.minecraft.core.Direction.EAST);
                     var b = mods.eln.node.voxel.PipePlacer.portAtForTests(ctx.level(), e, net.minecraft.core.Direction.WEST);
-                    if (a == null || b == null || a.y() % 16 != at / 17) err = "ports: " + a + " " + b;
+                    if (a == null || b == null || Math.floorMod(a.y(), 16) != at / 17) err = "ports: " + a + " " + b;   // (floorMod: the 1.21.1 test world sits below y 0)
                     else {
                         var r = mods.eln.node.voxel.PipeRouter.route(mods.eln.node.voxel.PipePlacer.space(ctx.level()), 4, a, java.util.List.of(), b);
                         err = r.error != null ? r.error : mods.eln.node.voxel.PipePlacer.lay(ctx.level(), 0, r.points, null);
@@ -513,10 +513,10 @@ public final class OilCases {
                         // (each into an empty one, a bucket's worth, as a bucket pours it: FluidBuckets)
                         var p = ctx.at(0, 1, 0);
                         var fe = ctx.placeTransparent(Wp10bCases.FUEL_HEAT_FURNACE, p);
-                        var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, p, net.minecraft.core.Direction.UP);
+                        var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, p, net.minecraft.core.Direction.UP);
                         int got;
-                        try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                            got = cap.insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(f), 1000, tx);
+                        try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                            got = cap.insert(mods.eln.transfer.fluid.FluidResource.of(f), 1000, tx);
                         }
                         bucketed += net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(f).getPath() + "=" + got + " ";
                         if (got != 1000) allBuckets = false;
@@ -560,7 +560,7 @@ public final class OilCases {
                 }
                 case "fuel_furnace_buckets" -> ctx.check("oil: the fuel heat furnace takes a bucket of every EA oil a burner fires", allBuckets, bucketed);
                 case "fuel_furnace_in", "fuel_furnace_crude" -> {
-                    var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, ctx.at(3, 1, 1), net.minecraft.core.Direction.UP);
+                    var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, ctx.at(3, 1, 1), net.minecraft.core.Direction.UP);
                     long got = cap == null ? 0 : cap.getAmountAsLong(0);
                     ctx.check("oil on pipes: the fuel heat furnace's tank filled from the pipe on its front flange", got > 10, got + " mB, " + east.getWaila());
                 }
@@ -646,19 +646,19 @@ public final class OilCases {
             ctx.check("oil: gasoline doesn't coke it", clean.getCoke() == 0 && clean.heatPower() > 0, clean.getCoke() + ", " + clean.heatPower() + " W");
             ctx.check("oil: a half-coked burner gives half the heat", Math.abs(coked.heatPower() / clean.heatPower() - 0.5) < 0.02,
                 coked.heatPower() + " W against " + clean.heatPower() + " W");
-            var player = new net.minecraft.world.entity.player.Player(ctx.level(), new com.mojang.authlib.GameProfile(
+            var player = new net.minecraft.world.entity.player.Player(ctx.level(), net.minecraft.core.BlockPos.ZERO, 0f, new com.mojang.authlib.GameProfile(
                 java.util.UUID.nameUUIDFromBytes("eln-coke".getBytes()), "coke")) {
-                @Override
-                public net.minecraft.world.level.GameType gameMode() {
-                    return net.minecraft.world.level.GameType.SURVIVAL;
-                }
+            @Override
+            public boolean isSpectator() {
+                return false;
+            }
 
-                @Override
-                public boolean isClientAuthoritative() {
-                    return false;
-                }
-            };
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.level.block.Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), 3));
+            @Override
+            public boolean isCreative() {
+                return false;
+            }
+        };
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.level.block.Blocks.WHITE_WOOL, 3));
             boolean used = wooled.onBlockActivated(player, mods.eln.misc.Direction.YP, 0.5f, 0.5f, 0.5f);
             ctx.check("oil: wool cleans a coked burner, one used", used && wooled.getCoke() == 0 && player.getMainHandItem().getCount() == 2,
                 used + ", " + wooled.getCoke() + ", " + player.getMainHandItem());
@@ -764,8 +764,8 @@ public final class OilCases {
         return t -> {
             int n = boiler.tanks.steam();
             if (n <= 0) return;
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                taken[0] += boiler.tanks.extract(1, net.neoforged.neoforge.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.STEAM.get()), n, tx);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                taken[0] += boiler.tanks.extract(1, mods.eln.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.STEAM.get()), n, tx);
                 tx.commit();
             }
         };
@@ -813,7 +813,7 @@ public final class OilCases {
             double c = boiler.vessel.T() - mods.eln.sim.fluid.Water.T0;
             ctx.check("oil: a cold boiler gives other mods' pipes no steam, and stays at ambient", taken[0] == 0 && c > 19,
                 String.format("%d mB taken, %.1f C", taken[0], c));
-            Object cap = ctx.world().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, ctx.at(3, 1, 1), net.minecraft.core.Direction.UP);
+            Object cap = ctx.world().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, ctx.at(3, 1, 1), net.minecraft.core.Direction.UP);
             ctx.check("oil: the steam turbine has no fluid capability (steam only by its EA port)", cap == null && turbine.getFluidHandler() == null, String.valueOf(cap));
         }
     }
@@ -871,7 +871,7 @@ public final class OilCases {
             ctx.check("oil: the steam piped off is the water the vessel lost (1 mB of steam = 1 mg)", Math.abs(steam - lost) < 2, steam + " vs " + lost);
             // energy: 60 s x ~1 kW = ~60 kJ at 2257 J/g: at most ~27 B of steam
             ctx.check("oil: no more steam than the heat allows", steam <= 60 * 1000 / 2.257 * 1.05, steam + " mB");
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, boiler.node.coordonate.pos(), null);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, boiler.node.coordonate.pos(), null);
             ctx.check("oil: the boiler's tanks are its fluid capability", cap == boiler.tanks, "" + cap);
         }
     }
@@ -985,7 +985,7 @@ public final class OilCases {
         public void measure(TestContext ctx) {
             mods.eln.Eln.simulator.removeSlowProcess(feed);
             ctx.line("oil: on 3 bar " + low.getWaila() + "; on 10 bar " + rated.getWaila());
-            var adv = ctx.level().getServer().getAdvancements().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "guide/low_pressure"));
+            var adv = ctx.level().getServer().getAdvancements().get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "guide/low_pressure"));
             ctx.check("oil: the Under Pressure advancement exists", adv != null, "");
             ctx.check("oil: loaded on 3 bar for 30 s, the tip is due", low.lowPressureTips >= 1, "" + low.lowPressureTips);
             ctx.check("oil: on 10 bar, no tip", rated.lowPressureTips == 0, "" + rated.lowPressureTips);
@@ -2141,7 +2141,7 @@ public final class OilCases {
             // walls around the pipe but on one side: the jet goes there, where the pig stands
             for (var d : new net.minecraft.core.Direction[]{net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.WEST})
                 ctx.level().setBlock(at.relative(d), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-            pig = (net.minecraft.world.entity.LivingEntity) net.minecraft.world.entity.EntityTypes.PIG.create(ctx.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            pig = (net.minecraft.world.entity.LivingEntity) net.minecraft.world.entity.EntityType.PIG.create(ctx.level());
             pig.setPos(at.getX() + 1.5, at.getY(), at.getZ() + 0.5);
             if (pig instanceof net.minecraft.world.entity.Mob m) m.setNoAi(true);
             ctx.level().addFreshEntity(pig);
@@ -2291,7 +2291,7 @@ public final class OilCases {
             for (int c = 0; c < 5; c++)
                 ctx.check("oil: column " + names[c] + " is " + (int) (y[c] * 100) + "% of the crude", Math.abs(got[c] - used * y[c]) <= 2, got[c] + " of " + used);
             ctx.check("oil: the top segment holds natural gas", seg[3].tank.getFluid().getFluid().isSame(mods.eln.oil.Oil.Cut.NATURALGAS.source.get()), "" + seg[3].tank.getFluid().getFluid());
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, seg[1].node.coordonate.pos(), null);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, seg[1].node.coordonate.pos(), null);
             ctx.check("oil: a segment's tank is its fluid capability", cap == seg[1].tank, "" + cap);
         }
     }
@@ -2402,8 +2402,7 @@ public final class OilCases {
             ctx.check("oil: below y 0, draining 2 of 7 cells lowers it to y -19", deep.surface() == -19 * 8, "" + deep.surface());
             ReservoirData.get(ctx.level()).remove(deep);
             ctx.check("oil: the lake structure is registered",
-                ctx.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
-                    .get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "oil_lake")).isPresent(), "");
+                ctx.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).getOptional(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "oil_lake")).isPresent(), "");
         }
     }
 

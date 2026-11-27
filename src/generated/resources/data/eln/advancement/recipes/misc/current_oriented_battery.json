@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:current_oriented_battery"
+        "recipe": "eln:current_oriented_battery"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

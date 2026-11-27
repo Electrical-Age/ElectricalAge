@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:charcoal"
+    {
+      "item": "minecraft:charcoal"
+    }
   ],
   "result": {
     "count": 4,

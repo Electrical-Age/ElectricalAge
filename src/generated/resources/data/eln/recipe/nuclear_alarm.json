@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "minecraft:iron_ingot",
-    "M": "minecraft:note_block",
-    "T": "minecraft:redstone_torch",
-    "c": "eln:signal_cable"
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "minecraft:note_block"
+    },
+    "T": {
+      "item": "minecraft:redstone_torch"
+    },
+    "c": {
+      "item": "eln:signal_cable"
+    }
   },
   "pattern": [
     "ITI",

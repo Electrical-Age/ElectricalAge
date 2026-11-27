@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "S": "eln:signal_cable",
-    "T": "minecraft:redstone_torch"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "S": {
+      "item": "eln:signal_cable"
+    },
+    "T": {
+      "item": "minecraft:redstone_torch"
+    }
   },
   "pattern": [
     "TCS"

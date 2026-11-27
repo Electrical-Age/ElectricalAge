@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "r": "minecraft:redstone"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "r": {
+      "item": "minecraft:redstone"
+    }
   },
   "pattern": [
     " r ",

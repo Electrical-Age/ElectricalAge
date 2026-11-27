@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:counterflow_heat_exchanger"
+        "recipe": "eln:counterflow_heat_exchanger"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:long_suspended_lamp_socket"
+        "recipe": "eln:long_suspended_lamp_socket"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

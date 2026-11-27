@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "minecraft:redstone",
-    "R": "#c:rubbers",
-    "c": "#eln:high_quality_plates/copper",
-    "w": "eln:copper_cable"
+    "C": {
+      "item": "minecraft:redstone"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    },
+    "c": {
+      "tag": "eln:high_quality_plates/copper"
+    },
+    "w": {
+      "item": "eln:copper_cable"
+    }
   },
   "pattern": [
     "RcR",

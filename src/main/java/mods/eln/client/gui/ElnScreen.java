@@ -2,12 +2,10 @@ package mods.eln.client.gui;
 
 import mods.eln.gui.ElnNodeMenu;
 import mods.eln.gui.SlotSpec;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
@@ -18,9 +16,9 @@ import net.minecraft.world.inventory.Slot;
  * client tick). Without a subclass this is the generic screen: slots only.
  */
 public class ElnScreen extends net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<ElnNodeMenu> {
-    public static final Identifier PANEL = Identifier.fromNamespaceAndPath("eln", "panel");
-    public static final Identifier INSET = Identifier.fromNamespaceAndPath("eln", "inset");
-    public static final Identifier SLOT = Identifier.withDefaultNamespace("container/slot");
+    public static final ResourceLocation PANEL = ResourceLocation.fromNamespaceAndPath("eln", "panel");
+    public static final ResourceLocation INSET = ResourceLocation.fromNamespaceAndPath("eln", "inset");
+    public static final ResourceLocation SLOT = ResourceLocation.withDefaultNamespace("container/slot");
     public static final int LABEL = 0xFF404040;
 
     /** The device's laid-out screen (assets/eln/gui), or null: then the screen places things itself. */
@@ -41,7 +39,9 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
     }
 
     public ElnScreen(ElnNodeMenu menu, Inventory inventory, Component title, int width, int height) {
-        super(menu, inventory, title, width, height);
+        super(menu, inventory, title);
+        this.imageWidth = width;
+        this.imageHeight = height;
         this.layout = ElnLayouts.layout(ElnScreens.descriptor(menu));
         this.inventoryLabelY = menu.spec.inventoryY() - 11;
         this.inventoryLabelX = menu.spec.inventoryX();
@@ -50,7 +50,7 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
     // ---- builders by layout id (the layout file says where; the screen says what)
 
     private final java.util.List<Runnable> drawers = new java.util.ArrayList<>();
-    private GuiGraphicsExtractor drawing;
+    private GuiGraphics drawing;
 
     protected mods.eln.gui.layout.Layout.Rect rect(String kind, String id) {
         var r = layout == null ? null : layout.get(kind, id);
@@ -76,7 +76,7 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
         var t = layout.get("text", id);
         EaSlider s = addRenderableWidget(new EaSlider(leftPos + r.x(), topPos + r.y(), r.w(), min, max, step, initial,
             t == null ? label : v -> Component.empty(), commit));
-        if (t != null) drawers.add(() -> drawing.text(font, label.apply(s.get()), leftPos + t.x(), topPos + t.y(), LABEL, false));
+        if (t != null) drawers.add(() -> drawing.drawString(font, label.apply(s.get()), leftPos + t.x(), topPos + t.y(), LABEL, false));
         return s;
     }
 
@@ -87,7 +87,7 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
     }
 
     /** An area drawn by the screen (screen coordinates passed to the painter). */
-    protected void canvas(String id, java.util.function.BiConsumer<GuiGraphicsExtractor, mods.eln.gui.layout.Layout.Rect> painter) {
+    protected void canvas(String id, java.util.function.BiConsumer<GuiGraphics, mods.eln.gui.layout.Layout.Rect> painter) {
         var r = rect("canvas", id);
         var abs = new mods.eln.gui.layout.Layout.Rect(leftPos + r.x(), topPos + r.y(), r.w(), r.h());
         drawers.add(() -> painter.accept(drawing, abs));
@@ -112,7 +112,7 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
         return button(buttonId, () -> {
             int c = get.getAsInt();
             return mods.eln.bus.BusChannel.valid(c) ? mods.eln.bus.BusChannel.label(c) : mods.eln.i18n.I18N.tr("Unused");
-        }, () -> set.accept(mods.eln.bus.BusChannel.cycle(get.getAsInt(), net.minecraft.client.Minecraft.getInstance().hasShiftDown())), tips);
+        }, () -> set.accept(mods.eln.bus.BusChannel.cycle(get.getAsInt(), net.minecraft.client.gui.screens.Screen.hasShiftDown())), tips);
     }
 
     /** A live text line at its layout place. */
@@ -122,19 +122,22 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
 
     protected void text(String id, java.util.function.Supplier<String> s, java.util.function.IntSupplier color) {
         var r = rect("text", id);
-        drawers.add(() -> drawing.text(font, s.get(), leftPos + r.x(), topPos + r.y(), color.getAsInt(), false));
+        drawers.add(() -> drawing.drawString(font, s.get(), leftPos + r.x(), topPos + r.y(), color.getAsInt(), false));
     }
 
-    static final net.minecraft.resources.Identifier ARROW = net.minecraft.resources.Identifier.withDefaultNamespace("container/furnace/burn_progress");
+    static final net.minecraft.resources.ResourceLocation ARROW = net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/furnace/burn_progress");
 
     /** The furnace arrow, filled to the fraction. */
     protected void progress(String id, java.util.function.DoubleSupplier f) {
         var r = rect("progress", id);
         drawers.add(() -> {
             int ax = leftPos + r.x(), ay = topPos + r.y();
-            drawing.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW, ax, ay, 24, 16, 0.25f);
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            drawing.setColor(1, 1, 1, 0.25f);
+            drawing.blitSprite(ARROW, ax, ay, 24, 16);
+            drawing.setColor(1, 1, 1, 1);
             int w = (int) Math.ceil(24 * Math.max(0, Math.min(1, f.getAsDouble())));
-            if (w > 0) drawing.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW, 24, 16, 0, 0, ax, ay, w, 16);
+            if (w > 0) drawing.blitSprite(ARROW, 24, 16, 0, 0, ax, ay, w, 16);
         });
     }
 
@@ -189,8 +192,8 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
     }
 
     /** A text line (panel coordinates) re-read every frame. */
-    protected void label(GuiGraphicsExtractor g, int x, int y, String text) {
-        g.text(font, text, leftPos + x, topPos + y, LABEL, false);
+    protected void label(GuiGraphics g, int x, int y, String text) {
+        g.drawString(font, text, leftPos + x, topPos + y, LABEL, false);
     }
 
     /** Number formatting for fields: no trailing zeros. */
@@ -201,16 +204,15 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractBackground(g, mouseX, mouseY, a);
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL, leftPos, topPos, imageWidth, imageHeight);
+    protected void renderBg(GuiGraphics g, float a, int mouseX, int mouseY) {
+        g.blitSprite(PANEL, leftPos, topPos, imageWidth, imageHeight);
         for (Slot s : menu.slots) {
             if (s.x < -100 || s.y < -100) continue; // 1.12 hid some slots off-screen (thermal isolator)
             boolean big = s instanceof mods.eln.gui.ElnSlot es && SlotSpec.BIG.equals(es.spec.skin());
             int frame = s instanceof mods.eln.gui.ElnSlot es2 ? slotFrame(es2.getContainerSlot()) : 0;
             if (frame != 0) g.fill(leftPos + s.x - 3, topPos + s.y - 3, leftPos + s.x + 19, topPos + s.y + 19, frame);
-            if (big) g.blitSprite(RenderPipelines.GUI_TEXTURED, INSET, leftPos + s.x - 5, topPos + s.y - 5, 26, 26);
-            else g.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT, leftPos + s.x - 1, topPos + s.y - 1, 18, 18);
+            if (big) g.blitSprite(INSET, leftPos + s.x - 5, topPos + s.y - 5, 26, 26);
+            else g.blitSprite(SLOT, leftPos + s.x - 1, topPos + s.y - 1, 18, 18);
         }
         drawing = g;
         for (Runnable d : drawers) d.run();
@@ -223,42 +225,42 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
     }
 
     /** Device graphics under the widgets (progress arrows, gauges' backgrounds). Screen coordinates. */
-    protected void extractDevice(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    protected void extractDevice(GuiGraphics g, int mouseX, int mouseY, float a) {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int xm, int ym) {
+    protected void renderLabels(GuiGraphics g, int xm, int ym) {
         if (layout != null) {
             var t = layout.get("text", "title");
-            if (t != null) g.text(font, title, t.x(), t.y(), LABEL, false);
+            if (t != null) g.drawString(font, title, t.x(), t.y(), LABEL, false);
             var i = layout.get("text", "inventory");
-            if (i != null) g.text(font, playerInventoryTitle, i.x(), i.y(), LABEL, false);
+            if (i != null) g.drawString(font, playerInventoryTitle, i.x(), i.y(), LABEL, false);
             return;
         }
         // 1.12's small panels (inventory near the top) had no labels: there is no room for them
         if (menu.spec.playerInventory() && menu.spec.inventoryY() < 60) return;
-        g.text(font, title, titleLabelX, titleLabelY, LABEL, false);
-        if (menu.spec.playerInventory()) g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL, false);
+        g.drawString(font, title, titleLabelX, titleLabelY, LABEL, false);
+        if (menu.spec.playerInventory()) g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL, false);
     }
 
     /** An empty device slot says what goes in it (1.12's slot comments). */
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractRenderState(g, mouseX, mouseY, a);
+    public void render(GuiGraphics g, int mouseX, int mouseY, float a) {
+        super.render(g, mouseX, mouseY, a);
         if (hoveredSlot instanceof mods.eln.gui.ElnSlot es && !es.hasItem() && menu.getCarried().isEmpty()
             && es.spec.comment() != null && es.spec.comment().length > 0) {
             java.util.List<Component> lines = new java.util.ArrayList<>();
             for (String c : es.spec.comment()) lines.add(Component.literal(c));
-            g.setTooltipForNextFrame(font, lines, java.util.Optional.empty(), mouseX, mouseY);
+            g.renderTooltip(font, lines, java.util.Optional.empty(), mouseX, mouseY);
         }
     }
 
     /** Typing in a text box must not close the screen (the inventory key) or move hotbar items. */
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (getFocused() instanceof EditBox box && box.isFocused() && event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE)
-            return box.keyPressed(event) || box.canConsumeInput();
-        return super.keyPressed(event);
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (getFocused() instanceof EditBox box && box.isFocused() && keyCode != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE)
+            return box.keyPressed(keyCode, scanCode, modifiers) || box.canConsumeInput();
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     /**

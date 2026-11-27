@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:dusts/coal",
-    "G": "minecraft:glass_pane",
-    "I": "minecraft:iron_ingot"
+    "C": {
+      "tag": "c:dusts/coal"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
   },
   "pattern": [
     "GCG",

@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/experimental_transporter"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/experimental_transporter_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/experimental_transporter_icon"
+    }
   }
 }

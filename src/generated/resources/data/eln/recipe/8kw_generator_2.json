@@ -14,11 +14,21 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "E": "eln:high_voltage_cable",
-    "G": "eln:generator",
-    "M": "eln:advanced_machine_block",
-    "a": "#c:ingots/iron",
-    "m": "eln:advanced_electrical_motor"
+    "E": {
+      "item": "eln:high_voltage_cable"
+    },
+    "G": {
+      "item": "eln:generator"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "a": {
+      "tag": "c:ingots/iron"
+    },
+    "m": {
+      "item": "eln:advanced_electrical_motor"
+    }
   },
   "pattern": [
     "mmm",

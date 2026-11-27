@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:repeater",
-    "#c:circuits/basic"
+    {
+      "item": "minecraft:repeater"
+    },
+    {
+      "tag": "c:circuits/basic"
+    }
   ],
   "result": {
     "id": "eln:electrical_timer"

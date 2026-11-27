@@ -25,7 +25,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -101,7 +101,7 @@ public class ElectricalAnvilElement extends TransparentNodeElement {
     }
 
     static Item item(String key) {
-        return BuiltInRegistries.ITEM.getValue(Identifier.parse(key));
+        return BuiltInRegistries.ITEM.get(ResourceLocation.parse(key));
     }
 
     /** Items whose bar is their charge, not wear (EA's tools and batteries, Stasis suits): not the desk's to mend. */
@@ -150,10 +150,10 @@ public class ElectricalAnvilElement extends TransparentNodeElement {
             double units = AnvilRules.unitsFor(restore, max);
             return new Job(false, restore, units, null, true, ElectricalAnvilDescriptor.joulesPerUnit * units);
         }
-        String id = !m.isEmpty() && tool.isValidRepairItem(m) ? key(m.getItem()) : null;
+        String id = !m.isEmpty() && tool.getItem().isValidRepairItem(tool, m) ? key(m.getItem()) : null;
         if (id == null)
             for (var e : credit.entrySet())
-                if (e.getValue() > 1e-9 && tool.isValidRepairItem(new ItemStack(item(e.getKey())))) {
+                if (e.getValue() > 1e-9 && tool.getItem().isValidRepairItem(tool, new ItemStack(item(e.getKey())))) {
                     id = e.getKey();
                     break;
                 }
@@ -376,7 +376,7 @@ public class ElectricalAnvilElement extends TransparentNodeElement {
         for (String k : c.keySet()) credit.put(k, c.getDoubleOr(k, 0));
         energy = nbt.getDoubleOr("energy", 0);
         burstStart = nbt.getDoubleOr("burstStart", 0);
-        pendingName = nbt.getString("pendingName").orElse(null);
+        pendingName = nbt.getStringOpt("pendingName").orElse(null);
         ItemStack tool = inventory.getItem(TOOL);
         Job j = job();
         jobKey = j == null ? "" : (j.rename() ? "name:" : "fix:") + key(tool.getItem());

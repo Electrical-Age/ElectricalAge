@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:joint_hub"
+        "recipe": "eln:joint_hub"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

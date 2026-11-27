@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "R": "minecraft:redstone",
-    "S": "#c:ingots/silicon"
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "tag": "c:ingots/silicon"
+    }
   },
   "pattern": [
     " R ",

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:bus_i_o_module"
+        "recipe": "eln:bus_i_o_module"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

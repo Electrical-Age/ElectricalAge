@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:plant_steam_condenser"
+        "recipe": "eln:plant_steam_condenser"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

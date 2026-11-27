@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:medium_voltage_cable",
-    "I": "minecraft:iron_ingot",
-    "M": "eln:advanced_magnet",
-    "R": "minecraft:redstone"
+    "C": {
+      "item": "eln:medium_voltage_cable"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "eln:advanced_magnet"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "pattern": [
     "RCR",

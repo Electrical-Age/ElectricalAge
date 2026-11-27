@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "D": "minecraft:diamond",
-    "I": "#eln:high_quality_plates/iron"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "I": {
+      "tag": "eln:high_quality_plates/iron"
+    }
   },
   "pattern": [
     "I D",

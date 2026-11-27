@@ -56,7 +56,7 @@ public final class BreakToolCases {
             var level = ctx.level();
             var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            player.snapTo(eye.x, eye.y - player.getEyeHeight(), eye.z, 0, 0);
+            player.moveTo(eye.x, eye.y - player.getEyeHeight(), eye.z, 0, 0);
             player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);
             player.setItemInHand(InteractionHand.MAIN_HAND, item);
             float p = level.getBlockState(pos).getDestroyProgress(player, level, pos);
@@ -93,10 +93,10 @@ public final class BreakToolCases {
             // a very fast tool still takes two ticks (vanilla breaks a block at once, every tick, past one a tick)
             var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(ctx.level());
             player.setOnGround(true);
-            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.HASTE, 100, 20));
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DIG_SPEED, 100, 20));
             Vec3 t = new Vec3(pipe.getX() + 0.5, pipe.getY() + 0.5, pipe.getZ() + 0.5);
             float fast = progress(ctx, pipe, t.add(0.01, 2, 0), t, new ItemStack(Items.DIAMOND_PICKAXE));
-            player.removeEffect(net.minecraft.world.effect.MobEffects.HASTE);
+            player.removeEffect(net.minecraft.world.effect.MobEffects.DIG_SPEED);
             player.setOnGround(false);
             ctx.check("a diamond pickaxe with Haste XXI still takes two ticks", fast == 0.5f, "progress " + fast + "/tick");
             float[] hand = fromAbove(ctx, pipe, 0.5);

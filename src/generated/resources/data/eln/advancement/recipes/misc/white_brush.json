@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:white_brush"
+        "recipe": "eln:white_brush"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -104,7 +104,7 @@ public class ElnLang extends LanguageProvider {
         add("advancements.eln.guide.fuse.description", "A fuse dies so your machines don't.");
         add("advancements.eln.guide.lamp.title", "Light Bulb Moment");
         add("advancements.eln.guide.lamp.description", "Bulbs wear out.");
-        add("key.category.eln.keys", "Electrical Age");
+        add("key.categories.eln", "Electrical Age");   // (1.21.1: key categories are lang keys)
         for (var h : ElnRegistry.ALL_ITEMS) {
             Item item = h.get();
             String path = BuiltInRegistries.ITEM.getKey(item).getPath();

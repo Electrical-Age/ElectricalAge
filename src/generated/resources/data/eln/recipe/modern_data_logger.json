@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "G": "minecraft:glass_pane",
-    "R": "#c:rubbers"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     "RRR",

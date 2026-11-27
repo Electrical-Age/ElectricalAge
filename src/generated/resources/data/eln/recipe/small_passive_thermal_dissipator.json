@@ -10,8 +10,12 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:copper_thermal_cable",
-    "I": "#c:ingots/copper"
+    "C": {
+      "item": "eln:copper_thermal_cable"
+    },
+    "I": {
+      "tag": "c:ingots/copper"
+    }
   },
   "pattern": [
     "I I",

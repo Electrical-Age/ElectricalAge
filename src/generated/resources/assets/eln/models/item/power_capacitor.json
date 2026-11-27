@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/power_capacitor"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/power_capacitor_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/power_capacitor_icon"
+    }
   }
 }

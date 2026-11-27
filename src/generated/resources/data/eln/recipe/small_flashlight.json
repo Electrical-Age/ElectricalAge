@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "eln:portable_battery",
-    "G": "minecraft:glass_pane",
-    "I": "minecraft:iron_ingot",
-    "L": "eln:50v_incandescent_light_bulb"
+    "B": {
+      "item": "eln:portable_battery"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "eln:50v_incandescent_light_bulb"
+    }
   },
   "pattern": [
     "GLG",

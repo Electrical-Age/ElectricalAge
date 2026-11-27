@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/redstone_to_voltage_converter"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/redstone_to_voltage_converter_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/redstone_to_voltage_converter_icon"
+    }
   }
 }

@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "G": "eln:robust_lamp_socket",
-    "I": "minecraft:iron_ingot"
+    "G": {
+      "item": "eln:robust_lamp_socket"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
   },
   "pattern": [
     "I",

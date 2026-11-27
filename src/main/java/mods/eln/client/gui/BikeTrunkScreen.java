@@ -2,10 +2,9 @@ package mods.eln.client.gui;
 
 import mods.eln.bike.BikeTrunkMenu;
 import mods.eln.bike.ElectricBike;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import mods.eln.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -19,7 +18,9 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
         PANEL_TOP = BikeTrunkMenu.PANEL_Y - 14, PANEL_W = 9 * 18 + 16;
 
     public BikeTrunkScreen(BikeTrunkMenu menu, Inventory inv, Component title) {
-        super(menu, inv, title, 176, 133);
+        super(menu, inv, title);
+        imageWidth = 176;
+        imageHeight = 133;
         inventoryLabelY = BikeTrunkMenu.INV_Y - 11;
     }
 
@@ -51,14 +52,13 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractBackground(g, mouseX, mouseY, a);
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos, topPos, imageWidth, imageHeight);
+    protected void renderBg(GuiGraphics g, float a, int mouseX, int mouseY) {
+        g.blitSprite(ElnScreen.PANEL, leftPos, topPos, imageWidth, imageHeight);
         boolean open = menu.openTab() != 0 && menu.panelSize() > 0;
         if (open)
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos + PANEL_LEFT, topPos + PANEL_TOP, PANEL_W, 14 + panelRows() * 18 + 8);
+            g.blitSprite(ElnScreen.PANEL, leftPos + PANEL_LEFT, topPos + PANEL_TOP, PANEL_W, 14 + panelRows() * 18 + 8);
         for (var s : menu.slots)
-            if (s.isActive()) g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.SLOT, leftPos + s.x - 1, topPos + s.y - 1, 18, 18);
+            if (s.isActive()) g.blitSprite(ElnScreen.SLOT, leftPos + s.x - 1, topPos + s.y - 1, 18, 18);
         // the charge: a bar under the battery slot
         int x = leftPos + BikeTrunkMenu.BATTERY_X - 1, y = topPos + BikeTrunkMenu.SLOT_Y + 18;
         g.fill(x, y, x + 18, y + 3, 0xFF202020);
@@ -78,17 +78,19 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int xm, int ym) {
-        g.text(font, title, titleLabelX, titleLabelY, ElnScreen.LABEL, false);
-        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, ElnScreen.LABEL, false);
-        g.text(font, Component.literal(Math.round(menu.charge() * 100) + "%"), BikeTrunkMenu.BATTERY_X + 20, BikeTrunkMenu.SLOT_Y + 5, ElnScreen.LABEL, false);
+    protected void renderLabels(GuiGraphics g, int xm, int ym) {
+        g.drawString(font, title, titleLabelX, titleLabelY, ElnScreen.LABEL, false);
+        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, ElnScreen.LABEL, false);
+        g.drawString(font, Component.literal(Math.round(menu.charge() * 100) + "%"), BikeTrunkMenu.BATTERY_X + 20, BikeTrunkMenu.SLOT_Y + 5, ElnScreen.LABEL, false);
         int k = menu.openTab();
         if (k != 0 && menu.panelSize() > 0)
-            g.text(font, menu.slots.get(k).getItem().getHoverName(), PANEL_LEFT + 8, PANEL_TOP + 4, ElnScreen.LABEL, false);
+            g.drawString(font, menu.slots.get(k).getItem().getHoverName(), PANEL_LEFT + 8, PANEL_TOP + 4, ElnScreen.LABEL, false);
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
+    public boolean mouseClicked(double mouseX0, double mouseY0, int button0) {
+        MouseButtonEvent e = new MouseButtonEvent(mouseX0, mouseY0, button0);
+        boolean doubleClick = false;
         if (e.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)
             for (int k = 1; k < ElectricBike.TRUNK_SLOTS; k++) {
                 int tx = tabX(k), ty = topPos + TAB_Y;
@@ -97,14 +99,14 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
                     return true;
                 }
             }
-        return super.mouseClicked(e, doubleClick);
+        return super.mouseClicked(e.x(), e.y(), e.button());
     }
 
     /** A click on the open panel isn't a click outside (which would drop what you hold). */
     @Override
-    protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
+    protected boolean hasClickedOutside(double mx, double my, int xo, int yo, int button) {
         if (menu.openTab() != 0 && menu.panelSize() > 0 && mx >= xo + PANEL_LEFT && mx < xo + PANEL_LEFT + PANEL_W
             && my >= yo + PANEL_TOP && my < yo + PANEL_TOP + 14 + panelRows() * 18 + 8) return false;
-        return super.hasClickedOutside(mx, my, xo, yo);
+        return super.hasClickedOutside(mx, my, xo, yo, button);
     }
 }

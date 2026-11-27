@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:lead_fuse_for_medium_voltage_cables"
+        "recipe": "eln:lead_fuse_for_medium_voltage_cables"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

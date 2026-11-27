@@ -302,7 +302,7 @@ public class SixNode extends Node {
 
             short sideElementId = nbt.getShortOr("EID" + idx, (short) 0);
             // (slots past the six faces: their face and offset, "EP<slot>" = {face, ox, oy, oz})
-            int[] at = idx < 6 ? new int[]{idx, 0, 0, 0} : nbt.getIntArray("EP" + idx).orElse(new int[0]);
+            int[] at = idx < 6 ? new int[]{idx, 0, 0, 0} : nbt.getIntArrayOpt("EP" + idx).orElse(new int[0]);
             if (at.length != 4 || Direction.fromInt(at[0]) == null) at = null;
             if (sideElementId != 0 && at == null) {
                 Eln.LOG.warn("Electrical Age: six-node slot {} at {} has no valid place; dropped from the save", idx, coordonate);
@@ -359,7 +359,7 @@ public class SixNode extends Node {
             if (sideElement == null && keptSides[idx] != null) {
                 nbt.putShort("EID" + idx, keptSides[idx].getShortOr("EID", (short) 0));
                 nbt.put("ED" + idx, keptSides[idx].getCompoundOrEmpty("ED").copy());
-                if (idx >= 6) nbt.putIntArray("EP" + idx, keptSides[idx].getIntArray("EP").orElse(new int[0]));
+                if (idx >= 6) nbt.putIntArray("EP" + idx, keptSides[idx].getIntArrayOpt("EP").orElse(new int[0]));
             } else if (sideElement == null) {
                 if (idx < 6) nbt.putShort("EID" + idx, (short) 0);   // (empty slots past the faces: no keys)
             } else {

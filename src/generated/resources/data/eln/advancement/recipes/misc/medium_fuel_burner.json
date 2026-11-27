@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:medium_fuel_burner"
+        "recipe": "eln:medium_fuel_burner"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

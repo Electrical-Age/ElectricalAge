@@ -339,7 +339,7 @@ public final class Wp9bCases {
                 light = Mth.clamp(Math.round((float) i1 * Mth.cos(f)), 0, 15);
             }
             ctx.line("daylight: sky light " + WorldCompat.getSavedLightValue(w, net.minecraft.world.level.LightLayer.SKY, p.getX(), p.getY(), p.getZ())
-                + ", skylightSubtracted " + w.getSkyDarken() + ", world time " + w.getOverworldClockTime() + " -> level " + light);
+                + ", skylightSubtracted " + w.getSkyDarken() + ", world time " + w.getDayTime() + " -> level " + light);
             // the sensor sampled up to one refresh period earlier: +-1 level (SVU/15), as the core lamp test
             double ud = sDay.getElectricalLoad(LRDU.Up).getU();
             ctx.check("daylight sensor = SVU*level/15 +-1 level", Math.abs(ud - svu * light / 15.0) <= svu / 15.0 * 1.01,

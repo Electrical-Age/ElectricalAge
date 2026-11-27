@@ -5,14 +5,14 @@ import mods.eln.misc.UtilsClient;
 import mods.eln.misc.LRDU;
 import mods.eln.misc.Obj3D;
 import mods.eln.misc.Obj3D.Obj3DPart;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import mods.eln.gl.GL11;
 
 public class LampSocketSuspendedObjRender implements LampSocketObjRender {
 
     private Obj3D obj;
     private Obj3DPart socket, chain, base, lightAlphaPlaneNoDepth;
-    Identifier tOn, tOff;
+    ResourceLocation tOn, tOff;
     private boolean onOffModel;
     private int length;
     float baseLength, chainLength, chainFactor;

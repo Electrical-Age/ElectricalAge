@@ -24,8 +24,12 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "#c:ingots/steel",
-    "W": "#minecraft:logs"
+    "I": {
+      "tag": "c:ingots/steel"
+    },
+    "W": {
+      "tag": "minecraft:logs"
+    }
   },
   "pattern": [
     "WWW",

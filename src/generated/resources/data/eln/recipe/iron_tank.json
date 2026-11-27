@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "P": "minecraft:glass_pane",
-    "i": "minecraft:iron_ingot"
+    "P": {
+      "item": "minecraft:glass_pane"
+    },
+    "i": {
+      "item": "minecraft:iron_ingot"
+    }
   },
   "pattern": [
     "iPi",

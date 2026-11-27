@@ -44,7 +44,7 @@ public class ElectricalDataLoggerScreen extends ElnScreen {
         return CHANNEL_COLOURS[c];
     }
 
-    void graph(net.minecraft.client.gui.GuiGraphicsExtractor g, mods.eln.gui.layout.Layout.Rect r) {
+    void graph(net.minecraft.client.gui.GuiGraphics g, mods.eln.gui.layout.Layout.Rect r) {
         LogGraph.draw(g, font, r.x(), r.y(), r.w(), r.h(), render.log, this::colour, false);
     }
 

@@ -15,7 +15,7 @@ import mods.eln.sound.SoundCommand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LightLayer;
@@ -86,7 +86,7 @@ public class LampSocketRender extends SixNodeElementRender {
             for (Object o : entityList) {
                 Entity e = (Entity) o;
                 float eFactor = 0;
-                if (e instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow)
+                if (e instanceof net.minecraft.world.entity.projectile.AbstractArrow)
                     eFactor = 1f;
                 if (e instanceof net.minecraft.world.entity.LivingEntity)
                     eFactor = 4f;

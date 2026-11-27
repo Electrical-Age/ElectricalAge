@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:portable_electrical_mining_drill"
+        "recipe": "eln:portable_electrical_mining_drill"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

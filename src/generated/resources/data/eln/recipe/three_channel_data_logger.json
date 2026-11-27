@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "eln:data_logger",
-    "#c:circuits/basic",
-    "#c:circuits/basic"
+    {
+      "item": "eln:data_logger"
+    },
+    {
+      "tag": "c:circuits/basic"
+    },
+    {
+      "tag": "c:circuits/basic"
+    }
   ],
   "result": {
     "id": "eln:three_channel_data_logger"

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:flare_stack"
+        "recipe": "eln:flare_stack"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

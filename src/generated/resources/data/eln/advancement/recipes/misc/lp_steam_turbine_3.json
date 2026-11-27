@@ -40,7 +40,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:lp_steam_turbine_3"
+        "recipe": "eln:lp_steam_turbine_3"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

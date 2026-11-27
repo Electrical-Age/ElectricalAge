@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:orange_brush"
+        "recipe": "eln:orange_brush"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

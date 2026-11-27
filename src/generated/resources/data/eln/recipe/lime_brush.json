@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:lime_dye",
-    "eln:white_brush"
+    {
+      "item": "minecraft:lime_dye"
+    },
+    {
+      "item": "eln:white_brush"
+    }
   ],
   "result": {
     "id": "eln:lime_brush"

@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
-    "c": "eln:medium_voltage_cable"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "c": {
+      "item": "eln:medium_voltage_cable"
+    }
   },
   "pattern": [
     "RIR",

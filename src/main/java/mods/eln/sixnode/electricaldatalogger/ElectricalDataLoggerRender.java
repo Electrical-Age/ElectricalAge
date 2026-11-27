@@ -83,9 +83,9 @@ public class ElectricalDataLoggerRender extends SixNodeElementRender {
             }
         }
         // the graph as a texture, painted when a point comes (LogTexture)
-        net.minecraft.resources.Identifier graph = null;
+        net.minecraft.resources.ResourceLocation graph = null;
         if (descriptor.mx > 0 && descriptor.my > 0) {
-            if (texture == null && !noTexture) noTexture = (texture = LogTexture.of(descriptor.mx / descriptor.my)) == null;
+            if (texture == null && !noTexture) noTexture = !net.neoforged.fml.loading.FMLEnvironment.dist.isClient() || (texture = LogTexture.of(descriptor.mx / descriptor.my)) == null;
             if (texture != null) graph = texture.update(log, this::ink);
         }
         descriptor.draw(log, side, front, pinEdge(), this.tileEntity.getBlockPos().getX(), this.tileEntity.getBlockPos().getZ(), graph);

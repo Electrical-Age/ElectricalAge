@@ -51,11 +51,11 @@ public class SixNodeBlock extends NodeBlock implements net.minecraft.world.level
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks,
-            BlockPos pos, net.minecraft.core.Direction dir, BlockPos neighbourPos, BlockState neighbour, net.minecraft.util.RandomSource random) {
+    protected BlockState updateShape(BlockState state, net.minecraft.core.Direction dir, BlockState neighbour,
+            net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
         if (state.getValue(WATERLOGGED))
-            ticks.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
-        return super.updateShape(state, level, ticks, pos, dir, neighbourPos, neighbour, random);
+            level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
+        return super.updateShape(state, dir, neighbour, level, pos, neighbourPos);
     }
 
     /** The state to place at pos: waterlogged if a water source is there. */
@@ -131,23 +131,24 @@ public class SixNodeBlock extends NodeBlock implements net.minecraft.world.level
      */
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player,
-                                       net.minecraft.world.item.ItemStack tool, boolean willHarvest, net.minecraft.world.level.material.FluidState fluid) {
+                                       boolean willHarvest, net.minecraft.world.level.material.FluidState fluid) {
+        net.minecraft.world.item.ItemStack tool = player == null ? net.minecraft.world.item.ItemStack.EMPTY : player.getMainHandItem();
         SixNodeEntity e = tileAt(level, pos, SixNodeEntity.class);
-        if (e == null || player == null) return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+        if (e == null || player == null) return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         if (level.isClientSide())   // (no prediction while other faces stay: the server's update follows)
-            return Integer.bitCount(e.getSideMask()) <= 1 && super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+            return Integer.bitCount(e.getSideMask()) <= 1 && super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         if (!(e.getNode() instanceof SixNode node) || !(player instanceof net.minecraft.server.level.ServerPlayer sp))
-            return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+            return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         Direction side = null;
         var pick = player.pick(player.blockInteractionRange() + 1, 1f, false);
         if (pick instanceof net.minecraft.world.phys.BlockHitResult bh && bh.getBlockPos().equals(pos)) side = sideAt(e, pos, bh);
         if (side == null) {   // (no element under the crosshair: take the first one)
             for (int i = 0; i < 6 && side == null; i++) if ((e.getSideMask() & (1 << i)) != 0) side = Direction.fromInt(i);
-            if (side == null) return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+            if (side == null) return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         }
         if (!node.playerAskToBreakSubBlock(sp, side)) return false;
         if (node.getIfSideRemain()) return false;
-        return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+        return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
     }
 
     @Override

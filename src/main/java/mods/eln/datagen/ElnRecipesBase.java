@@ -3,8 +3,7 @@ package mods.eln.datagen;
 import mods.eln.Eln;
 import mods.eln.generic.ItemNbt;
 import mods.eln.misc.OreDictTags;
-import net.minecraft.advancements.triggers.Criterion;
-import net.minecraft.core.HolderGetter;
+import net.minecraft.advancements.Criterion;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,11 +14,10 @@ import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
 import net.minecraft.data.recipes.SimpleCookingRecipeBuilder;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CookingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -44,7 +42,6 @@ import java.util.function.Function;
  * known to be deferred (DEFERRED: ported later), which are skipped and listed.
  */
 public abstract class ElnRecipesBase {
-    static HolderGetter<Item> items;
     static RecipeOutput out;
     static Function<ItemLike, Criterion<?>> hasItem;
     static Function<TagKey<Item>, Criterion<?>> hasTag;
@@ -134,7 +131,7 @@ public abstract class ElnRecipesBase {
         if (it == null) {
             // plain items (copper tools/armour, E-Coal armour): their 1.12 names are the lang names
             for (Map.Entry<String, String> e : ElnLang.PLAIN.entrySet())
-                if (e.getValue().equals(name)) it = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(Eln.MODID, e.getKey()));
+                if (e.getValue().equals(name)) it = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(Eln.MODID, e.getKey()));
         }
         if (it == null || it == Items.AIR) {
             it = null;
@@ -158,7 +155,7 @@ public abstract class ElnRecipesBase {
     static final String[] WOODS = {"oak", "spruce", "birch", "jungle", "acacia", "dark_oak"};
 
     static RStack vanilla(String path) {
-        Item i = BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(path));
+        Item i = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(path));
         if (i == Items.AIR) throw new IllegalStateException("no minecraft:" + path);
         return stack(i);
     }
@@ -197,13 +194,13 @@ public abstract class ElnRecipesBase {
         return n == 1 ? base : base + "_" + n;
     }
 
-    static ResourceKey<Recipe<?>> key(String name) {
-        return ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath(Eln.MODID, name));
+    static ResourceLocation key(String name) {
+        return ResourceLocation.fromNamespaceAndPath(Eln.MODID, name);
     }
 
     static Ingredient ingredient(Object o) {
-        if (o instanceof String ore) return Ingredient.of(items.getOrThrow(OreDictTags.recipeTag(ore)));
-        if (o instanceof TagKey<?> t) return Ingredient.of(items.getOrThrow(itemTag(t)));
+        if (o instanceof String ore) return Ingredient.of(OreDictTags.recipeTag(ore));
+        if (o instanceof TagKey<?> t) return Ingredient.of(itemTag(t));
         if (o instanceof RStack s) return Ingredient.of(s.item());
         if (o instanceof ItemLike l) return Ingredient.of(l);
         throw new IllegalArgumentException("ingredient " + o);
@@ -227,7 +224,7 @@ public abstract class ElnRecipesBase {
      * tag (ignoring the random "rand"): the item makes that tag itself when first used, and one fixed "rand" in a
      * recipe would be shared by every crafted item. A changed tag (the empty brush: life 0) is kept.
      */
-    static ItemStackTemplate result(RStack output) {
+    static net.minecraft.world.item.ItemStack result(RStack output) {
         DataComponentPatch patch = DataComponentPatch.EMPTY;
         if (output.tag() != null) {
             CompoundTag def = defaultTag(output.item());
@@ -237,7 +234,9 @@ public abstract class ElnRecipesBase {
             if (!a.equals(b))
                 patch = DataComponentPatch.builder().set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(output.tag())).build();
         }
-        return new ItemStackTemplate(output.item(), output.count(), patch);
+        net.minecraft.world.item.ItemStack s = new net.minecraft.world.item.ItemStack(output.item(), output.count());
+        s.applyComponents(patch);
+        return s;
     }
 
     /**
@@ -253,7 +252,7 @@ public abstract class ElnRecipesBase {
             if (!(o instanceof String ore) || o instanceof String && isPatternRow(ore, params)) continue;
             if (OreDictTags.EA_ENTRIES.containsKey(ore) || !seen.add(ore)) continue;
             c.add(new net.neoforged.neoforge.common.conditions.NotCondition(
-                new net.neoforged.neoforge.common.conditions.TagEmptyCondition<>(OreDictTags.recipeTag(ore))));
+                new net.neoforged.neoforge.common.conditions.TagEmptyCondition(OreDictTags.recipeTag(ore).location())));
         }
         return c.isEmpty() ? null : c.toArray(new ICondition[0]);
     }
@@ -304,7 +303,7 @@ public abstract class ElnRecipesBase {
             List<ICondition> cond = new ArrayList<>();
             for (int c = 0; c < choices.size(); c++) {
                 FirstOf f = (FirstOf) params[choices.get(c)];
-                var tag = new net.neoforged.neoforge.common.conditions.TagEmptyCondition<>(OreDictTags.recipeTag(f.first()));
+                var tag = new net.neoforged.neoforge.common.conditions.TagEmptyCondition(OreDictTags.recipeTag(f.first()).location());
                 if ((mask & (1 << c)) == 0) {
                     p[choices.get(c)] = f.first();
                     cond.add(new net.neoforged.neoforge.common.conditions.NotCondition(tag));
@@ -325,7 +324,7 @@ public abstract class ElnRecipesBase {
         try {
             if (!complete(name, output, params)) return;
             Object[] p = sanitizeShaped(name, params);
-            ShapedRecipeBuilder b = ShapedRecipeBuilder.shaped(items, RecipeCategory.MISC, result(output));
+            ShapedRecipeBuilder b = ShapedRecipeBuilder.shaped(RecipeCategory.MISC, result(output));
             int i = 0;
             for (; i < p.length && p[i] instanceof String; i++) b.pattern((String) p[i]);
             Object first = null;
@@ -349,7 +348,7 @@ public abstract class ElnRecipesBase {
         String name = nextName(output);
         try {
             if (!complete(name, output, params)) return;
-            ShapelessRecipeBuilder b = ShapelessRecipeBuilder.shapeless(items, RecipeCategory.MISC, result(output));
+            ShapelessRecipeBuilder b = ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, result(output));
             for (Object o : params) b.requires(ingredient(o));
             b.unlockedBy("has_ingredient", criterion(params[0]));
             ICondition[] all = conditions(null, params);
@@ -408,7 +407,7 @@ public abstract class ElnRecipesBase {
             return;
         }
         String name = "smelting_" + nextName(stack(parentItem));
-        SimpleCookingRecipeBuilder.smelting(Ingredient.of(parentItem), RecipeCategory.MISC, CookingBookCategory.MISC,
+        SimpleCookingRecipeBuilder.smelting(Ingredient.of(parentItem), RecipeCategory.MISC,
                 result(result), xp, 200)
             .unlockedBy("has_ingredient", hasItem.apply(parentItem))
             .save(out, key(name));
@@ -419,7 +418,7 @@ public abstract class ElnRecipesBase {
     public static void addBlasting(Item parentItem, RStack result, float xp) {
         if (parentItem == null || parentItem == Items.AIR || result.isEmpty()) return;
         String name = "blasting_" + nextName(stack(parentItem));
-        SimpleCookingRecipeBuilder.blasting(Ingredient.of(parentItem), RecipeCategory.MISC, CookingBookCategory.MISC,
+        SimpleCookingRecipeBuilder.blasting(Ingredient.of(parentItem), RecipeCategory.MISC,
                 result(result), xp, 100)
             .unlockedBy("has_ingredient", hasItem.apply(parentItem))
             .save(out, key(name));

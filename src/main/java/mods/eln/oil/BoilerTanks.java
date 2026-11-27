@@ -6,8 +6,8 @@ import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sim.fluid.Water;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.transaction.Transaction;
 
 /**
  * The boiler's vessel as a fluid capability (NodeFluidView): water goes in (LIQUID) up to its rated fill, steam comes

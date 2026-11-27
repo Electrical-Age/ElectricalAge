@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:50v_tar_sand_separator"
+        "recipe": "eln:50v_tar_sand_separator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

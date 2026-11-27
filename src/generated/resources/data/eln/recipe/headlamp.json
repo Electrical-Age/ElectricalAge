@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "eln:small_flashlight",
-    "minecraft:leather",
-    "minecraft:leather",
-    "minecraft:string"
+    {
+      "item": "eln:small_flashlight"
+    },
+    {
+      "item": "minecraft:leather"
+    },
+    {
+      "item": "minecraft:leather"
+    },
+    {
+      "item": "minecraft:string"
+    }
   ],
   "result": {
     "id": "eln:headlamp"

@@ -1,6 +1,6 @@
 package mods.eln.node.voxel;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,18 +22,18 @@ final class LegacyVoxelGeometry {
      * wound counter-clockwise seen from outside), UVs (0..1 of the sprite, u v each), and the block face it lies on
      * (3D value; -1 if inside the block), for culling.
      */
-    record Quad(Identifier sprite, int argb, float[] xyz, float[] uv, int face) {
+    record Quad(ResourceLocation sprite, int argb, float[] xyz, float[] uv, int face) {
     }
 
     /** Each pipe tier's sprite (PipePart.TIER_NAME order; the large alloy pipe is the alloy's metal, drawn wider). */
-    public static final Identifier[] PIPE = {Identifier.fromNamespaceAndPath("eln", "block/pipe_iron"),
-        Identifier.fromNamespaceAndPath("eln", "block/pipe_alloy"), Identifier.fromNamespaceAndPath("eln", "block/pipe_alloy")};
+    public static final ResourceLocation[] PIPE = {ResourceLocation.fromNamespaceAndPath("eln", "block/pipe_iron"),
+        ResourceLocation.fromNamespaceAndPath("eln", "block/pipe_alloy"), ResourceLocation.fromNamespaceAndPath("eln", "block/pipe_alloy")};
     static final int SIDES = 12;
 
     /** The cable texture of a tier (the six-node cable's, copied onto the block atlas: textures/block/cable/). */
-    public static Identifier cableSprite(int tier) {
-        if (CablePart.TIERS[tier].thermal()) return Identifier.fromNamespaceAndPath("eln", "block/cable/thermal");
-        return Identifier.fromNamespaceAndPath("eln", CablePart.TIERS[tier].height() > 1 && CablePart.TIERS[tier].name().startsWith("Very")
+    public static ResourceLocation cableSprite(int tier) {
+        if (CablePart.TIERS[tier].thermal()) return ResourceLocation.fromNamespaceAndPath("eln", "block/cable/thermal");
+        return ResourceLocation.fromNamespaceAndPath("eln", CablePart.TIERS[tier].height() > 1 && CablePart.TIERS[tier].name().startsWith("Very")
             ? "block/cable/cablevhv" : "block/cable/cable");
     }
 
@@ -280,7 +280,7 @@ final class LegacyVoxelGeometry {
 
     static final class Builder {
         final List<Quad> out = new ArrayList<>();
-        Identifier sprite;
+        ResourceLocation sprite;
         int argb = 0xFFFFFFFF;
         /** UVs for box faces (corners, the face's normal axis), or null for planar. */
         java.util.function.BiFunction<double[][], Integer, float[]> uvs;

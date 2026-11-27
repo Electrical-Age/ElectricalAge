@@ -60,7 +60,7 @@ public class ReservoirOilBlock extends Block implements BucketPickup {
     }
 
     @Override
-    public ItemStack pickupBlock(@Nullable LivingEntity user, LevelAccessor level, BlockPos pos, BlockState state) {
+    public ItemStack pickupBlock(net.minecraft.world.entity.player.@Nullable Player user, LevelAccessor level, BlockPos pos, BlockState state) {
         // the client can't see the record: predict a full bucket (the server decides)
         if (!(level instanceof ServerLevel sl)) return new ItemStack(Oil.CRUDE_BUCKET.get());
         mods.eln.reservoir.Reservoir r = mods.eln.reservoir.ReservoirData.get(sl).at(sl, pos);

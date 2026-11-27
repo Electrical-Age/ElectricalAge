@@ -200,7 +200,7 @@ public class TurretSlowProcess extends StateMachine {
                         entity.getX(), entity.getY() + entity.getEyeHeight(), entity.getZ());
                     boolean visible = true;
                     for (Block b : blockList)
-                        if (b.defaultBlockState().isSolidRender()) {
+                        if (b.defaultBlockState().isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)) {
                             visible = false;
                             break;
                         }
@@ -295,7 +295,7 @@ public class TurretSlowProcess extends StateMachine {
             List<Block> blockList = Utils.traceRay(coord.world(), coord.x + 0.5, coord.y + 0.5, coord.z + 0.5,
                 target.getX(), target.getY() + target.getEyeHeight(), target.getZ());
             for (Block b : blockList)
-                if (b.defaultBlockState().isSolidRender())
+                if (b.defaultBlockState().isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO))
                     return new SeekingState();
 
             if (element.getGunPosition() == 1 && element.isTargetReached() &&
@@ -320,7 +320,7 @@ public class TurretSlowProcess extends StateMachine {
         @Override
         public void enter() {
             if (target != null && target.level() instanceof net.minecraft.server.level.ServerLevel sl)
-                target.hurtServer(sl, sl.damageSources().generic(), 5); // 1.12: new DamageSource("Unknown")
+                target.hurt(sl.damageSources().generic(), 5); // 1.12: new DamageSource("Unknown")
             element.shoot();
             element.play(new SoundCommand("eln:LaserGun"));
         }

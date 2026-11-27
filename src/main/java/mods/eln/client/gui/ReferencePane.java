@@ -3,10 +3,10 @@ package mods.eln.client.gui;
 import mods.eln.sixnode.electricalmath.FunctionReference;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.MouseButtonEvent;
+import mods.eln.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -74,7 +74,7 @@ public class ReferencePane extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float a) {
         Font font = Minecraft.getInstance().font;
         int x0 = getX(), y0 = getY();
         List<Row> rows = rows(font);
@@ -85,7 +85,7 @@ public class ReferencePane extends AbstractWidget {
         g.fill(x0 + 1, y0 + 1, x0 + width - 1, y0 + height - 1, PAPER);
         for (int r = 0; r <= visibleRows(); r++) g.fill(x0 + 1, y0 + TOP + r * ROW - 1, x0 + width - 1, y0 + TOP + r * ROW, RULE);
         g.fill(x0 + 9, y0 + 1, x0 + 10, y0 + height - 1, MARGIN);
-        g.text(font, "Quick reference", textX(), y0 + 3, HEAD, false);
+        g.drawString(font, "Quick reference", textX(), y0 + 3, HEAD, false);
         int hover = isMouseOver(mouseX, mouseY) ? rowAt(mouseY) : -1;
         Row hovered = hover >= 0 && hover < rows.size() ? rows.get(hover) : null;
         for (int r = 0; r < visibleRows() && r + scroll < rows.size(); r++) {
@@ -94,7 +94,7 @@ public class ReferencePane extends AbstractWidget {
             // the hovered entry (all its lines) or category
             if (hovered != null && (row.entry() != null && row.entry() == hovered.entry() || row.category() != null && row == hovered))
                 g.fill(x0 + 10, y, x0 + width - 1, y + ROW - 1, HOVER);
-            g.text(font, row.text(), row.category() != null ? x0 + 4 : textX(), y + 1, row.colour(), false);
+            g.drawString(font, row.text(), row.category() != null ? x0 + 4 : textX(), y + 1, row.colour(), false);
         }
         if (rows.size() > visibleRows()) {
             // where the page is: a thin bar at the edge
@@ -103,11 +103,13 @@ public class ReferencePane extends AbstractWidget {
             g.fill(x0 + width - 3, by, x0 + width - 1, by + bar, 0x60806040);
         }
         if (hovered != null && hovered.entry() != null)
-            g.setTooltipForNextFrame(Component.literal("Click to insert " + hovered.entry().insert().trim()), mouseX, mouseY);
+            g.renderTooltip(font, Component.literal("Click to insert " + hovered.entry().insert().trim()), mouseX, mouseY);
     }
 
     @Override
-    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+    public void onClick(double mouseX0, double mouseY0) {
+        MouseButtonEvent event = new MouseButtonEvent(mouseX0, mouseY0, 0);
+        boolean doubleClick = false;
         List<Row> rows = rows(Minecraft.getInstance().font);
         int r = rowAt(event.y());
         if (r < 0 || r >= rows.size()) return;

@@ -2,7 +2,7 @@ package mods.eln.cable;
 
 import mods.eln.misc.UtilsClient;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public class CableRenderDescriptor {
 
@@ -15,10 +15,10 @@ public class CableRenderDescriptor {
         this.width = width / 16;
         this.height = height / 16;
         this.widthDiv2 = width / 16 / 2;
-        this.cableTexture = Identifier.fromNamespaceAndPath(modName, cableTexture.toLowerCase(java.util.Locale.ROOT));
+        this.cableTexture = ResourceLocation.fromNamespaceAndPath(modName, cableTexture.toLowerCase(java.util.Locale.ROOT));
     }
 
-    public Identifier cableTexture;
+    public ResourceLocation cableTexture;
 
     public void bindCableTexture() {
         UtilsClient.bindTexture(cableTexture);

@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "c": "#c:circuits/advanced",
-    "m": "eln:electrical_motor"
+    "c": {
+      "tag": "c:circuits/advanced"
+    },
+    "m": {
+      "item": "eln:electrical_motor"
+    }
   },
   "pattern": [
     "m",

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:fractionating_column_segment"
+        "recipe": "eln:fractionating_column_segment"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

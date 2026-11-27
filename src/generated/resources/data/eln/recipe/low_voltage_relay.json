@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:low_voltage_cable",
-    "G": "minecraft:glass_pane",
-    "I": "eln:copper_cable",
-    "O": "minecraft:iron_ingot",
-    "R": "minecraft:redstone"
+    "C": {
+      "item": "eln:low_voltage_cable"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "I": {
+      "item": "eln:copper_cable"
+    },
+    "O": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "pattern": [
     "GGG",

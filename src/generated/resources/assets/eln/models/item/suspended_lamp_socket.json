@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/suspended_lamp_socket"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/suspended_lamp_socket_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/suspended_lamp_socket_icon"
+    }
   }
 }

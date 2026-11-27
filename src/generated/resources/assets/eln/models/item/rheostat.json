@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/rheostat"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/rheostat_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/rheostat_icon"
+    }
   }
 }

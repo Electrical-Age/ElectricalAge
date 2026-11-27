@@ -702,7 +702,7 @@ public final class ShaftArtCases {
             if (Math.abs(after[0] - box0 - 1000) > 5 || Math.abs(after[1] - lone0 - 1000) > 5) bad += "a water bucket didn't put 1000 mB in; ";
             if (Math.abs(after[0] - after[2] - 1000) > 5 || Math.abs(after[1] - after[3] - 1000) > 5) bad += "an empty bucket didn't take 1000 mB out; ";
             var t = TankBoxReloads.at(ctx, lone);
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, lone, null);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, lone, null);
             if (cap != t.water) bad += "the tank's water isn't its fluid capability (" + cap + "); ";
             ctx.check("tanks take and give buckets of water, lone or in a box", bad.isEmpty(), bad);
         }

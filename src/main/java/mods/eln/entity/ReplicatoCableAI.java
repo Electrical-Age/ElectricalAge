@@ -126,7 +126,7 @@ public class ReplicatoCableAI extends Goal implements ITimeRemoverObserver {
             double u = cable.electricalLoad.getU();
             double nextRp = Math.pow(u / Eln.LVU, -0.3) * u * u / (50);
             if (resistorLoad.getR() < 0.8 * nextRp) {
-                if (entity.level() instanceof net.minecraft.server.level.ServerLevel sl) entity.hurtServer(sl, sl.damageSources().magic(), 5);
+                if (entity.level() instanceof net.minecraft.server.level.ServerLevel sl) entity.hurt(sl.damageSources().magic(), 5);
             } else {
                 entity.eatElectricity(resistorLoad.getP() * 0.05);
             }

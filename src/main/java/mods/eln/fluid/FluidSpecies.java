@@ -5,7 +5,7 @@ import mods.eln.sim.fluid.Species;
 import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sim.fluid.Water;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
@@ -44,7 +44,7 @@ public final class FluidSpecies {
         if (id == SpeciesRegistry.AIR) return null;
         var names = vapour ? SpeciesLoader.vapourFluids(SpeciesRegistry.get().byId(id).key) : SpeciesLoader.liquidFluids(SpeciesRegistry.get().byId(id).key);
         for (String n : names) {
-            Fluid f = BuiltInRegistries.FLUID.getValue(Identifier.parse(n));
+            Fluid f = BuiltInRegistries.FLUID.get(ResourceLocation.parse(n));
             if (f != null && f != Fluids.EMPTY) return f;
         }
         return null;

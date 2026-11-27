@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 
 /**
@@ -37,7 +37,7 @@ final class DrillSpin {
 
     /** Is the local player digging with a charged drill (the attack key held on a block)? */
     static boolean digging(Minecraft mc) {
-        if (mc.player == null || mc.gameMode == null || mc.gui.screen() != null) return false;
+        if (mc.player == null || mc.gameMode == null || mc.screen != null) return false;
         var stack = mc.player.getMainHandItem();
         var drill = drill(stack);
         if (drill == null || !drill.canDig(stack)) return false;
@@ -56,7 +56,7 @@ final class DrillSpin {
             var stack = p.getMainHandItem();
             if (drill(stack) == null && !spins.containsKey(p.getUUID())) continue;
             here.add(p.getUUID());
-            boolean on = p == mc.player ? digging(mc) : drill(stack) != null && p.getCurrentSwing() != null;
+            boolean on = p == mc.player ? digging(mc) : drill(stack) != null && p.swinging;
             float[] st = spins.computeIfAbsent(p.getUUID(), k -> new float[3]);
             st[0] = on ? Math.min(1, st[0] + 0.1f) : Math.max(0, st[0] - 0.05f);
             st[1] = st[2];
@@ -66,7 +66,7 @@ final class DrillSpin {
         float[] mine = mc.player == null ? null : spins.get(mc.player.getUUID());
         spin = mine == null ? 0 : mine[0];
         if (spin > 0 && (playing == null || playing.isStopped()) && mc.player != null) {
-            var e = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.fromNamespaceAndPath("eln", "drill"));
+            var e = BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.fromNamespaceAndPath("eln", "drill"));
             if (e != null) mc.getSoundManager().play(playing = new Sound(e));
         }
     }
@@ -92,25 +92,26 @@ final class DrillSpin {
                                  float partial, float equip) {
         if (spin <= 0.05f || drill(stack) == null) return false;
         int invert = arm == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
-        float t = (net.minecraft.util.Util.getMillis() % 100000) / 1000f;
+        float t = (net.minecraft.Util.getMillis() % 100000) / 1000f;
         float shake = 0.006f * spin;
         pose.translate(invert * 0.56F + shake * (float) Math.sin(t * 91), -0.52F + equip * -0.6F + shake * (float) Math.sin(t * 77), -0.72F - 0.04f * spin);
         return true;
     }
 
-    /** Registers the steady hold for the drills' items. */
-    static void registerExtensions(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) {
-        java.util.List<net.minecraft.world.item.Item> items = new java.util.ArrayList<>();
-        for (var d : mods.eln.Eln.sharedItemStackOne.all().values())
-            if (d instanceof ElectricalPickaxe && d.parentItem != null) items.add(d.parentItem);
-        if (items.isEmpty()) return;
-        e.registerItem(new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+    /** The steady hold for the drills' items (1.21.1: registered with their other client extensions, ElnItemExtensions). */
+    static void install() {
+        mods.eln.client.render.ElnItemExtensions.hold = new mods.eln.client.render.ElnItemExtensions.Hold() {
             @Override
-            public boolean applyForgeHandTransform(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.state.level.PlayerRenderState state,
-                                                   net.minecraft.world.entity.HumanoidArm arm, net.minecraft.world.item.ItemStack stack, float partial, float equip, float swing) {
+            public boolean isDrill(net.minecraft.world.item.Item item) {
+                return item instanceof mods.eln.generic.IDescriptorItem d && d.getEaDescriptor() instanceof ElectricalPickaxe;
+            }
+
+            @Override
+            public boolean transform(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.world.entity.HumanoidArm arm,
+                                     net.minecraft.world.item.ItemStack stack, float partial, float equip) {
                 return handTransform(pose, arm, stack, partial, equip);
             }
-        }, items.toArray(new net.minecraft.world.item.Item[0]));
+        };
     }
 
     static final class Sound extends AbstractTickableSoundInstance {

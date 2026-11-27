@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/bus_io_module"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/bus_io_module_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/bus_io_module_icon"
+    }
   }
 }

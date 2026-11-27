@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:auto_miner"
+        "recipe": "eln:auto_miner"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

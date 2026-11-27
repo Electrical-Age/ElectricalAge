@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "c": "eln:copper_cable"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "c": {
+      "item": "eln:copper_cable"
+    }
   },
   "pattern": [
     " c ",

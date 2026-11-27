@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:low_power_receiver_antenna"
+        "recipe": "eln:low_power_receiver_antenna"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

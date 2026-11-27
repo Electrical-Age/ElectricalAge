@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -27,7 +27,7 @@ public final class SteamJet {
     private SteamJet() {
     }
 
-    public static final ResourceKey<DamageType> SCALD = ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("eln", "scald"));
+    public static final ResourceKey<DamageType> SCALD = ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("eln", "scald"));
     static final double SCALD_K = 328.15, MAX_LENGTH = 4, DAMAGE_PER_10KW = 3.5, MAX_DAMAGE = 8;
     static final int DAMAGE_EVERY = 5;
 
@@ -110,7 +110,7 @@ public final class SteamJet {
             for (int i = 0; i < n; i++) {
                 Vec3 p = origin.add(step.scale(len * (i + 0.5) / n));
                 if (colour >= 0)
-                    level.sendParticles(new net.minecraft.core.particles.DustParticleOptions(colour, 1.2f), p.x, p.y, p.z, 2, 0.08, 0.08, 0.08, 0.3);
+                    level.sendParticles(mods.eln.misc.Utils.dust(colour, 1.2f), p.x, p.y, p.z, 2, 0.08, 0.08, 0.08, 0.3);
                 else level.sendParticles(gas ? ParticleTypes.CLOUD : ParticleTypes.SPLASH, p.x, p.y, p.z, 1, 0.08, 0.08, 0.08,
                     gas ? 0.08 : 0.3);
             }
@@ -129,7 +129,7 @@ public final class SteamJet {
                 double d = e.position().add(0, e.getBbHeight() / 2, 0).subtract(origin).dot(step);
                 double fall = 1 - 0.7 * Math.max(0, Math.min(1, d / Math.max(0.5, len)));
                 float dmg = (float) Math.min(MAX_DAMAGE, DAMAGE_PER_10KW * 2 * q / 10000 * fall);   // (hearts -> HP: x2)
-                if (dmg >= 0.5f) e.hurtServer(level, src, dmg);
+                if (dmg >= 0.5f) e.hurt(src, dmg);
             }
         }
         return q;

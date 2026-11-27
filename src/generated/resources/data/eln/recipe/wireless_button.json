@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "R": "minecraft:redstone",
-    "a": "eln:signal_antenna",
-    "r": "#c:rubbers"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "a": {
+      "item": "eln:signal_antenna"
+    },
+    "r": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     " a ",

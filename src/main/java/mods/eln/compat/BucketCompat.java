@@ -20,8 +20,8 @@ public final class BucketCompat {
     /** Fluid in a filled bucket (FluidContainerRegistry.getFluidForFilledItem for buckets), or null. */
     public static FluidStack filledBucketFluid(ItemStack stack) {
         if (Utils.isEmpty(stack)) return null;
-        if (!(stack.getItem() instanceof BucketItem bucket) || bucket.getContent() == Fluids.EMPTY) return null;
-        return new FluidStack(bucket.getContent(), FluidType.BUCKET_VOLUME);
+        if (!(stack.getItem() instanceof BucketItem bucket) || bucket.content == Fluids.EMPTY) return null;
+        return new FluidStack(bucket.content, FluidType.BUCKET_VOLUME);
     }
 
     /** The empty container left by a filled bucket (FluidContainerRegistry.drainFluidContainer). */

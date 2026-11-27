@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "M": "eln:advanced_electrical_motor",
-    "P": "minecraft:diamond_pickaxe",
-    "T": "eln:mining_pipe"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "M": {
+      "item": "eln:advanced_electrical_motor"
+    },
+    "P": {
+      "item": "minecraft:diamond_pickaxe"
+    },
+    "T": {
+      "item": "eln:mining_pipe"
+    }
   },
   "pattern": [
     "MCM",

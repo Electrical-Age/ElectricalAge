@@ -10,7 +10,7 @@ import mods.eln.Eln;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * JEI (loaded only when JEI is installed): the cable-kit recipes, which are custom recipes JEI can't list itself, as
@@ -20,13 +20,13 @@ import net.minecraft.resources.Identifier;
 @JeiPlugin
 public class ElnJeiPlugin implements IModPlugin {
     @Override
-    public Identifier getPluginUid() {
-        return Identifier.fromNamespaceAndPath("eln", "jei");
+    public ResourceLocation getPluginUid() {
+        return ResourceLocation.fromNamespaceAndPath("eln", "jei");
     }
 
     /** The machines' recipe lists, by key (MachineCategory). */
     static final java.util.Map<String, java.util.function.Supplier<mods.eln.misc.RecipesList>> MACHINES = new java.util.LinkedHashMap<>();
-    static final java.util.Map<String, mezz.jei.api.recipe.types.IRecipeType<mods.eln.misc.Recipe>> TYPES = new java.util.LinkedHashMap<>();
+    static final java.util.Map<String, mezz.jei.api.recipe.RecipeType<mods.eln.misc.Recipe>> TYPES = new java.util.LinkedHashMap<>();
 
     static {
         MACHINES.put("macerator", () -> Eln.maceratorRecipes);
@@ -34,7 +34,7 @@ public class ElnJeiPlugin implements IModPlugin {
         MACHINES.put("plate_machine", () -> Eln.plateMachineRecipes);
         MACHINES.put("magnetiser", () -> Eln.magnetiserRecipes);
         MACHINES.put("separator", () -> Eln.separatorRecipes);
-        for (String k : MACHINES.keySet()) TYPES.put(k, mezz.jei.api.recipe.types.IRecipeType.create("eln", k, mods.eln.misc.Recipe.class));
+        for (String k : MACHINES.keySet()) TYPES.put(k, mezz.jei.api.recipe.RecipeType.create("eln", k, mods.eln.misc.Recipe.class));
     }
 
     /**
@@ -104,9 +104,9 @@ public class ElnJeiPlugin implements IModPlugin {
         for (var e : MACHINES.entrySet()) {
             var list = e.getValue().get();
             if (list.getRecipes().isEmpty()) continue;
-            for (ItemStack m : list.getMachines()) registration.addCraftingStation(TYPES.get(e.getKey()), m);
+            for (ItemStack m : list.getMachines()) registration.addRecipeCatalyst(m, TYPES.get(e.getKey()));
         }
         ItemStack collector = Eln.findItemStack("Tree Resin Collector", 1);
-        if (!collector.isEmpty()) registration.addCraftingStation(ResinCategory.TYPE, collector);
+        if (!collector.isEmpty()) registration.addRecipeCatalyst(collector, ResinCategory.TYPE);
     }
 }

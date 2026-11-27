@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:allmeter"
+        "recipe": "eln:allmeter"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

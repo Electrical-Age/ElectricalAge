@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "b": "eln:portable_battery_pack",
-    "c": "eln:medium_voltage_cable",
-    "g": "minecraft:glass_pane",
-    "l": "eln:200v_led_bulb"
+    "b": {
+      "item": "eln:portable_battery_pack"
+    },
+    "c": {
+      "item": "eln:medium_voltage_cable"
+    },
+    "g": {
+      "item": "minecraft:glass_pane"
+    },
+    "l": {
+      "item": "eln:200v_led_bulb"
+    }
   },
   "pattern": [
     "cbc",

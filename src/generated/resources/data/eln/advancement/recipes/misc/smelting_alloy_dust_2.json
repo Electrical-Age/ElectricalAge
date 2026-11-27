@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:smelting_alloy_dust_2"
+        "recipe": "eln:smelting_alloy_dust_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

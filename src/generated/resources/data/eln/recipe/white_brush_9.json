@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:light_gray_wool",
-    "minecraft:iron_ingot"
+    {
+      "item": "minecraft:light_gray_wool"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    }
   ],
   "result": {
     "components": {

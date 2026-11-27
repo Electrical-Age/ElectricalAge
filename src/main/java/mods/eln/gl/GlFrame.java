@@ -1,6 +1,6 @@
 package mods.eln.gl;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -28,7 +28,7 @@ public final class GlFrame {
      * What selects the RenderType of a vertex batch. texture null = untextured (drawn with a white texture);
      * fullBright = the 1.12 lightmap override (drawn at full light); lit = GL_LIGHTING (directional shading).
      */
-    public record Key(Identifier texture, Blend blend, boolean cull, boolean fullBright, boolean lit) {
+    public record Key(ResourceLocation texture, Blend blend, boolean cull, boolean fullBright, boolean lit) {
     }
 
     /** LINES: a line batch (GL_LINES and strips); u holds the line width, the normal the line's direction. */
@@ -144,11 +144,11 @@ public final class GlFrame {
     private int depth;
     private float r = 1, g = 1, b = 1, a = 1;
     private float nx, ny = 1, nz, u, v;
-    private Identifier texture;
+    private ResourceLocation texture;
     private boolean texture2d = true, lighting = true, blend, cull = true, fullBright;
     private Blend blendMode = Blend.ALPHA;
 
-    private record Attrib(float r, float g, float b, float a, Identifier texture, boolean texture2d, boolean lighting,
+    private record Attrib(float r, float g, float b, float a, ResourceLocation texture, boolean texture2d, boolean lighting,
                           boolean blend, boolean cull, boolean fullBright, Blend blendMode) {
     }
 
@@ -345,7 +345,7 @@ public final class GlFrame {
         this.v = v;
     }
 
-    void texture(Identifier t) {
+    void texture(ResourceLocation t) {
         if (record(f -> f.texture(t))) return;
         texture = t;
     }
@@ -423,7 +423,7 @@ public final class GlFrame {
 
     /** The batch for the current state (cached while the state doesn't change). */
     private Batch batch() {
-        Identifier t = texture2d ? texture : null;
+        ResourceLocation t = texture2d ? texture : null;
         Blend bl = soot ? Blend.MULTIPLY : ghost != 0 ? Blend.ALPHA : blend ? blendMode : Blend.NONE;
         Key k = lastKey;
         if (k == null || k.texture != t || k.blend != bl || k.cull != cull || k.fullBright != fullBright || k.lit != lighting) {

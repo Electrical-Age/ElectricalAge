@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/pid_regulator"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/pid_regulator_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/pid_regulator_icon"
+    }
   }
 }

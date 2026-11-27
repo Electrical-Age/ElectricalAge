@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/voltage_oriented_battery"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/voltage_oriented_battery_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/voltage_oriented_battery_icon"
+    }
   }
 }

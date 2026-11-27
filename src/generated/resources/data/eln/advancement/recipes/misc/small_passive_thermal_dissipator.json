@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:small_passive_thermal_dissipator"
+        "recipe": "eln:small_passive_thermal_dissipator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

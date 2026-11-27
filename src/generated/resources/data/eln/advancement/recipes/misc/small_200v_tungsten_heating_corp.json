@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:small_200v_tungsten_heating_corp"
+        "recipe": "eln:small_200v_tungsten_heating_corp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

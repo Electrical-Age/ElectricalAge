@@ -1,7 +1,20 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": [" C ", "CBC", " C "],
-  "key": {"C": "eln:copper_cable", "B": "minecraft:book"},
-  "result": {"id": "eln:handbook"}
+  "pattern": [
+    " C ",
+    "CBC",
+    " C "
+  ],
+  "key": {
+    "C": {
+      "item": "eln:copper_cable"
+    },
+    "B": {
+      "item": "minecraft:book"
+    }
+  },
+  "result": {
+    "id": "eln:handbook"
+  }
 }

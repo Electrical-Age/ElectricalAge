@@ -1,6 +1,6 @@
 package mods.eln.client.entity;
 
-import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -8,7 +8,7 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import mods.eln.bike.BikeGeometry;
 import net.minecraft.util.Mth;
 
@@ -21,10 +21,10 @@ import net.minecraft.util.Mth;
  * ground at 24, the front toward -z. Wheels are octagon rims with four spokes across; they turn with the distance rolled.
  * The texture (textures/entity/electric_bike.png, drawn by tools/bike/texture.py) is regions of one material each.
  */
-public class LegacyBikeModel extends EntityModel<BikeRenderState> {
-    public static final ModelLayerLocation LAYER = new ModelLayerLocation(Identifier.fromNamespaceAndPath("eln", "electric_bike"), "main");
+public class LegacyBikeModel extends Model {
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("eln", "electric_bike"), "main");
     /** The terrain bike (Baughn 2026-10-29): the same bike, fatter: knobbly tyres, a suspension fork, thicker tubes. */
-    public static final ModelLayerLocation LAYER_TERRAIN = new ModelLayerLocation(Identifier.fromNamespaceAndPath("eln", "terrain_bike"), "main");
+    public static final ModelLayerLocation LAYER_TERRAIN = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("eln", "terrain_bike"), "main");
 
     /** Wheel radius in pixels (ElectricBike.WHEEL_RADIUS in blocks), hub heights, and where things sit along z. */
     static final float R = BikeGeometry.R, HUB_Y = BikeGeometry.HUB_Y, FRONT_Z = BikeGeometry.FRONT_Z, REAR_Z = BikeGeometry.REAR_Z;
@@ -60,8 +60,11 @@ public class LegacyBikeModel extends EntityModel<BikeRenderState> {
         this(root, false);
     }
 
+    private final ModelPart root;
+
     public LegacyBikeModel(ModelPart root, boolean terrain) {
-        super(root);
+        super(net.minecraft.client.renderer.RenderType::entityCutoutNoCull);
+        this.root = root;
         frontWheel = root.getChild("front_wheel");
         rearWheel = root.getChild("rear_wheel");
         kickstand = root.getChild("kickstand");
@@ -197,8 +200,12 @@ public class LegacyBikeModel extends EntityModel<BikeRenderState> {
     }
 
     @Override
+    public void renderToBuffer(com.mojang.blaze3d.vertex.PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer buffer, int light, int overlay, int color) {
+        root.render(pose, buffer, light, overlay, color);
+    }
+
     public void setupAnim(BikeRenderState s) {
-        super.setupAnim(s);
+        root.getAllParts().forEach(ModelPart::resetPose);
         // one dye group per draw (BikeRenderer draws each with its colour)
         for (var e : parts) e.getKey().visible = e.getValue().name().equals(s.group.name());
         frontWheel.xRot = s.wheel;

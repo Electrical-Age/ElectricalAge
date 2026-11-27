@@ -10,8 +10,12 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "#c:storage_blocks/aluminum",
-    "P": "eln:small_rotating_solar_panel"
+    "I": {
+      "tag": "c:storage_blocks/aluminum"
+    },
+    "P": {
+      "item": "eln:small_rotating_solar_panel"
+    }
   },
   "pattern": [
     "PPP",

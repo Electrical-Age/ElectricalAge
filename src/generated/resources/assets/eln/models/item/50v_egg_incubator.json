@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/50v_egg_incubator"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/50v_egg_incubator_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/50v_egg_incubator_icon"
+    }
   }
 }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:xor_chip"
+        "recipe": "eln:xor_chip"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

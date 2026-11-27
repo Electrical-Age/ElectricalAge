@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#eln:high_quality_plates/alloy",
-    "c": "eln:copper_cable"
+    "C": {
+      "tag": "eln:high_quality_plates/alloy"
+    },
+    "c": {
+      "item": "eln:copper_cable"
+    }
   },
   "pattern": [
     " C ",

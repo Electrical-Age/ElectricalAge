@@ -306,8 +306,7 @@ public final class Wp10aCases {
             f.getInventory().setItem(ElectricalFurnaceElement.inSlotId, new ItemStack(Items.RAW_IRON));
             ItemStack ore = p.getSmeltResult();
             t.Tc = 0;
-            var fuel = new ItemStack(nugget).get(net.minecraft.core.component.DataComponents.COOKING_FUEL);
-            int burn = fuel != null && fuel.burnTime() instanceof net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt.Constant k ? k.value() : 0;
+            int burn = new ItemStack(nugget).getBurnTime(net.minecraft.world.item.crafting.RecipeType.SMELTING);
             got = "250 C: " + cool + ", 270 C: " + hot + ", raw iron at 270 C: " + ore + ", nugget burns " + burn;
             ok = cool.is(Items.COOKED_BEEF) && hot.is(nugget) && ore.is(Items.IRON_INGOT) && burn == 400;
             f.getInventory().setItem(ElectricalFurnaceElement.inSlotId, ItemStack.EMPTY);

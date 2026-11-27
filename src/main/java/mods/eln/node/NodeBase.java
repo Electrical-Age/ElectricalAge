@@ -119,7 +119,7 @@ public abstract class NodeBase {
             BlockPos np = new BlockPos(vector[0], vector[1], vector[2]);
             net.minecraft.world.level.block.state.BlockState bs = world.getBlockState(np);
             Block b = bs.getBlock();
-            // 1.12 port, known bug fixed: 1.7.10 had `if (b.isSolidRender()) ;` (empty statement), so every neighbour
+            // 1.12 port, known bug fixed: 1.7.10 had `if (b.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)) ;` (empty statement), so every neighbour
             // counted as opaque and TransparentNodeElement.checkCanStay never removed unsupported devices. Same rule as
             // TransparentNodeDescriptor.holds (a full face toward this block; a hopper counts as a floor).
             if (bs.isFaceSturdy(world, np, direction.getInverse().toEnumFacing(), net.minecraft.world.level.block.SupportType.FULL)
@@ -615,7 +615,7 @@ public abstract class NodeBase {
         if (!(w instanceof ServerLevel)) return;
         for (ServerPlayer player : ((ServerLevel) w).players()) {
             if (coordonate.distanceTo(player) > range) continue;
-            if (!((ServerLevel) w).getChunkSource().chunkMap.isChunkTracked(player, coordonate.x >> 4, coordonate.z >> 4)) continue;
+            if (!player.getChunkTrackingView().contains(coordonate.x >> 4, coordonate.z >> 4)) continue;
             Utils.sendPacketToClient(bos, player);
         }
     }
@@ -667,7 +667,7 @@ public abstract class NodeBase {
     public void dropItem(ItemStack itemStack) {
         if (Utils.isEmpty(itemStack)) return;
         Level w = coordonate.world();
-        if (w instanceof ServerLevel && ((ServerLevel) w).getGameRules().get(net.minecraft.world.level.gamerules.GameRules.BLOCK_DROPS)) {
+        if (w instanceof ServerLevel && ((ServerLevel) w).getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) {
             net.minecraft.world.level.block.Block.popResource(w, coordonate.pos(), itemStack);
         }
     }

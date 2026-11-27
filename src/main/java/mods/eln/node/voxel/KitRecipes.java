@@ -113,7 +113,7 @@ public final class KitRecipes {
      * pipe kits: PipeKitRecipes.PER_BLOCK plates; Baughn: the same way for both, not halving pipe kits, whose shift-click
      * halved again and again). Shift-click unrolls the kit. One recipe per tier; -1 matches any (tests).
      */
-    public abstract static class Unroll extends net.minecraft.world.item.crafting.CustomRecipe {
+    public abstract static class Unroll extends mods.eln.compat.ElnCustomRecipe {
         public final int tier;
 
         protected Unroll(int tier) {
@@ -171,18 +171,15 @@ public final class KitRecipes {
             return tier < 0;
         }
 
-        @Override
-        public net.minecraft.world.item.crafting.PlacementInfo placementInfo() {
-            if (tier < 0) return net.minecraft.world.item.crafting.PlacementInfo.NOT_PLACEABLE;
-            return net.minecraft.world.item.crafting.PlacementInfo.create(net.minecraft.world.item.crafting.Ingredient.of(kit(tier, 32).getItem()));
+            @Override
+        protected List<ItemStack> bookIngredients() {
+            ItemStack u = tier < 0 ? ItemStack.EMPTY : unit(tier);
+            return u.isEmpty() ? List.of() : List.of(kit(tier, 32));
         }
 
         @Override
-        public List<net.minecraft.world.item.crafting.display.RecipeDisplay> display() {
-            ItemStack u = tier < 0 ? ItemStack.EMPTY : unit(tier);
-            if (u.isEmpty()) return List.of();
-            return List.of(new net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay(
-                List.of(CableKitRecipes.slot(kit(tier, 32))), CableKitRecipes.slot(u), CableKitRecipes.table()));
+        protected ItemStack bookResult() {
+            return tier < 0 ? ItemStack.EMPTY : unit(tier);
         }
     }
 }

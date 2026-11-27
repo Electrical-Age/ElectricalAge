@@ -5,14 +5,14 @@ import mods.eln.gui.code.CodeBuffer;
 import mods.eln.gui.code.LanguageAdapter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import mods.eln.client.input.CharacterEvent;
+import mods.eln.client.input.KeyEvent;
+import mods.eln.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
+import net.minecraft.Util;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -126,16 +126,15 @@ public class CodeEditor extends AbstractWidget {
     @Override
     public void setFocused(boolean focused) {
         super.setFocused(focused);
-        Minecraft.getInstance().onTextInputFocusChange(this, focused);
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float a) {
         Font font = Minecraft.getInstance().font;
         int x0 = getX(), y0 = getY(), gw = gutter();
         g.fill(x0, y0, x0 + width, y0 + height, BACKGROUND);
         g.fill(x0, y0, x0 + gw, y0 + height, GUTTER);
-        if (isFocused()) g.outline(x0, y0, width, height, 0xFF5A6080);
+        if (isFocused()) g.renderOutline(x0, y0, width, height, 0xFF5A6080);
         g.enableScissor(x0, y0, x0 + width, y0 + height);
         int tx = textX(), ty = textY();
         int[] sel = buffer.selection();
@@ -155,7 +154,7 @@ public class CodeEditor extends AbstractWidget {
             String n = String.valueOf(l + 1);
             boolean bad = false;
             for (var p : problems) bad |= p.line() == l;
-            g.text(font, n, x0 + gw - PAD - font.width(n), y, bad ? ERROR : GUTTER_TEXT, false);
+            g.drawString(font, n, x0 + gw - PAD - font.width(n), y, bad ? ERROR : GUTTER_TEXT, false);
             if (bad) g.fill(x0 + 1, y + 2, x0 + 3, y + 6, ERROR);
             // text
             String s = buffer.line(l);
@@ -167,7 +166,7 @@ public class CodeEditor extends AbstractWidget {
                 String ch = String.valueOf(s.charAt(c));
                 if (ch.equals(" ")) continue;
                 int cx = tx + (c - scrollCol) * CELL + (CELL - font.width(ch)) / 2;
-                g.text(font, ch, cx, y, COLOURS.getOrDefault(k, 0xFFE6E6E6), false);
+                g.drawString(font, ch, cx, y, COLOURS.getOrDefault(k, 0xFFE6E6E6), false);
             }
             // problems: a dotted red underline
             for (var p : problems)
@@ -187,10 +186,8 @@ public class CodeEditor extends AbstractWidget {
             int cx = tx + (buffer.cursorCol() - scrollCol) * CELL;
             if (r >= 0 && r <= rows() && cx >= tx) {
                 if ((Util.getMillis() - lastKey) / 500 % 2 == 0) g.fill(cx, ty + r * LINE - 1, cx + 1, ty + r * LINE + LINE - 1, CURSOR);
-                Minecraft.getInstance().textInputManager().setTextInputArea(cx, ty + r * LINE, cx + 1, ty + r * LINE + LINE);
             }
         }
-        if (isHovered()) g.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.IBEAM);
         g.disableScissor();
         // on hover: a problem's message (its underline or its line number), else what the language says of the word
         if (isMouseOver(mouseX, mouseY) && mouseY >= ty) {
@@ -199,12 +196,12 @@ public class CodeEditor extends AbstractWidget {
             boolean shown = false;
             for (var p : problems)
                 if (p.line() == l && (mouseX < x0 + gw || c >= p.start() && c <= Math.max(p.end(), p.start() + 1))) {
-                    g.setTooltipForNextFrame(Component.literal(p.message()), mouseX, mouseY);
+                    g.renderTooltip(font, Component.literal(p.message()), mouseX, mouseY);
                     shown = true;
                 }
             if (!shown && c >= 0 && l < buffer.lineCount()) {
                 List<String> info = hover(l, c);
-                if (!info.isEmpty()) g.setTooltipForNextFrame(font, tooltip(font, info), mouseX, mouseY);
+                if (!info.isEmpty()) g.renderTooltip(font, tooltip(font, info), mouseX, mouseY);
             }
         }
     }
@@ -249,7 +246,9 @@ public class CodeEditor extends AbstractWidget {
     }
 
     @Override
-    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+    public void onClick(double mouseX0, double mouseY0) {
+        MouseButtonEvent event = new MouseButtonEvent(mouseX0, mouseY0, 0);
+        boolean doubleClick = false;
         int[] p = at(event.x(), event.y());
         if (doubleClick) {
             buffer.moveTo(p[0], p[1], false);
@@ -260,7 +259,8 @@ public class CodeEditor extends AbstractWidget {
     }
 
     @Override
-    protected void onDrag(MouseButtonEvent event, double dx, double dy) {
+    protected void onDrag(double mouseX0, double mouseY0, double dx, double dy) {
+        MouseButtonEvent event = new MouseButtonEvent(mouseX0, mouseY0, 0);
         int[] p = at(event.x(), event.y());
         buffer.moveTo(p[0], p[1], true);
         follow();
@@ -269,13 +269,14 @@ public class CodeEditor extends AbstractWidget {
     @Override
     public boolean mouseScrolled(double x, double y, double sx, double sy) {
         if (!isMouseOver(x, y)) return false;
-        if (sx != 0 || Minecraft.getInstance().hasShiftDown()) scrollCol = Math.max(0, scrollCol - (int) Math.signum(sx != 0 ? sx : sy) * 4);
+        if (sx != 0 || net.minecraft.client.gui.screens.Screen.hasShiftDown()) scrollCol = Math.max(0, scrollCol - (int) Math.signum(sx != 0 ? sx : sy) * 4);
         else scrollLine = Math.max(0, Math.min(Math.max(0, buffer.lineCount() - rows()), scrollLine - (int) Math.signum(sy) * 3));
         return true;
     }
 
     @Override
-    public boolean charTyped(CharacterEvent event) {
+    public boolean charTyped(char char0, int modifiers0) {
+        CharacterEvent event = new CharacterEvent(char0, modifiers0);
         if (!isFocused() || !event.isAllowedChatCharacter()) return false;
         buffer.insert(event.codepointAsString());
         edited();
@@ -288,7 +289,8 @@ public class CodeEditor extends AbstractWidget {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent e) {
+    public boolean keyPressed(int keyCode0, int scanCode0, int modifiers0) {
+        KeyEvent e = new KeyEvent(keyCode0, scanCode0, modifiers0);
         if (!isFocused()) return false;
         boolean shift = e.hasShiftDown(), ctrl = e.hasControlDownWithQuirk();
         var clip = Minecraft.getInstance().keyboardHandler;

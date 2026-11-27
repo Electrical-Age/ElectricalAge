@@ -6,14 +6,14 @@ import mods.eln.misc.LRDU;
 import mods.eln.misc.Obj3D;
 import mods.eln.misc.Obj3D.Obj3DPart;
 import mods.eln.misc.Utils;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import mods.eln.gl.GL11;
 
 public class LampSocketStandardObjRender implements LampSocketObjRender {
 
     private Obj3D obj;
     private Obj3DPart socket, socket_unlightable, socket_lightable, lampOn, lampOff, lightAlphaPlane, lightAlphaPlaneNoDepth;
-    Identifier tOn, tOff;
+    ResourceLocation tOn, tOff;
     private boolean onOffModel;
 
     public LampSocketStandardObjRender(Obj3D obj, boolean onOffModel) {

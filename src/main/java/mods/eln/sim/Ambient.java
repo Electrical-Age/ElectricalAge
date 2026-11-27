@@ -33,7 +33,7 @@ public final class Ambient {
     public static double celsius(Level level, BlockPos pos) {
         Double fixed = fixedC;
         if (fixed != null) return fixed;
-        if (level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES, pos)) return netherC;
+        if (level.dimensionType().ultraWarm()) return netherC;   // (1.21.1: where water evaporates)
         var climate = level.getBiome(pos).value().getModifiedClimateSettings();
         double t = climate.temperatureModifier().modifyTemperature(pos, climate.temperature());
         return blend(surfaceC(t, pos.getY()), surfaceY(level, pos) - 1 - pos.getY());

@@ -125,8 +125,8 @@ public final class AmbientCases {
                 new net.minecraft.core.BlockPos(Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ())),
                 level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME).getOrThrow(biome));
             // (no change needed counts: the test world may already be desert there)
-            boolean ok = r.left().isPresent() || r.right().get().getType() == net.minecraft.server.commands.FillBiomeCommand.ERROR_NO_BIOMES_SET;
-            ctx.check("ambient: fillbiome " + biome.identifier().getPath(), ok,
+            boolean ok = r.left().isPresent();   // (1.21.1: no change counts as done too)
+            ctx.check("ambient: fillbiome " + biome.location().getPath(), ok,
                 r.right().map(Object::toString).orElse(r.left().map(n -> n + " cells").orElse("?")));
         }
 

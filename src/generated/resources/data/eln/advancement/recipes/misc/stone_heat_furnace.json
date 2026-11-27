@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:stone_heat_furnace"
+        "recipe": "eln:stone_heat_furnace"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

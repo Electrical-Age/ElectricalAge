@@ -329,7 +329,7 @@ public class LampSocketProcess implements IProcess, INBTTReady /*,LightBlockObse
 
     public boolean isOpaque(Coordonate coord) {
         Block block = coord.getBlock();
-        boolean isNotOpaque = Utils.isAirBlock(block) || !block.defaultBlockState().isSolidRender();
+        boolean isNotOpaque = Utils.isAirBlock(block) || !block.defaultBlockState().isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
         if (block == Blocks.FARMLAND)
             isNotOpaque = false;
         return !isNotOpaque;

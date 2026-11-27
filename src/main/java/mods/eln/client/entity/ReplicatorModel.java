@@ -1,6 +1,6 @@
 package mods.eln.client.entity;
 
-import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -8,22 +8,26 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The replicator (1.12 ReplicatorModel, Techne): a low spider, legs spread nearly flat, 64x64 texture. 1.12 drew it
  * static (no leg animation); the head follows the look direction here, as the spider's does.
  */
-public class ReplicatorModel extends EntityModel<LivingEntityRenderState> {
+public class ReplicatorModel extends HierarchicalModel<mods.eln.entity.ReplicatorEntity> {
     public static final ModelLayerLocation LAYER =
-        new ModelLayerLocation(Identifier.fromNamespaceAndPath("eln", "replicator"), "main");
+        new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("eln", "replicator"), "main");
 
-    private final ModelPart head;
+    private final ModelPart root, head;
 
     public ReplicatorModel(ModelPart root) {
-        super(root);
+        this.root = root;
         this.head = root.getChild("head");
+    }
+
+    @Override
+    public ModelPart root() {
+        return root;
     }
 
     public static LayerDefinition createLayer() {
@@ -47,9 +51,9 @@ public class ReplicatorModel extends EntityModel<LivingEntityRenderState> {
     }
 
     @Override
-    public void setupAnim(LivingEntityRenderState state) {
-        super.setupAnim(state);
-        head.yRot = state.yRot * (float) (Math.PI / 180.0);
-        head.xRot = state.xRot * (float) (Math.PI / 180.0);
+    public void setupAnim(mods.eln.entity.ReplicatorEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,
+                          float netHeadYaw, float headPitch) {
+        head.yRot = netHeadYaw * (float) (Math.PI / 180.0);
+        head.xRot = headPitch * (float) (Math.PI / 180.0);
     }
 }

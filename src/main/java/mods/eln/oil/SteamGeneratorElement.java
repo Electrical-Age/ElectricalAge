@@ -205,7 +205,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
     void awardLowPressure() {
         if (!(node.coordonate.world() instanceof net.minecraft.server.level.ServerLevel sl)) return;
         var player = sl.getServer().getPlayerList().getPlayer(placer);
-        var adv = sl.getServer().getAdvancements().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "guide/low_pressure"));
+        var adv = sl.getServer().getAdvancements().get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "guide/low_pressure"));
         if (player != null && adv != null) player.getAdvancements().award(adv, "low");
     }
 

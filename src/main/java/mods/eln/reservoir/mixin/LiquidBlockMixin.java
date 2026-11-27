@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LiquidBlock.class)
 public class LiquidBlockMixin {
     @Inject(method = "pickupBlock", at = @At("HEAD"), cancellable = true)
-    private void eln$reservoir(LivingEntity user, LevelAccessor level, BlockPos pos, BlockState state, CallbackInfoReturnable<ItemStack> cir) {
+    private void eln$reservoir(net.minecraft.world.entity.player.Player user, LevelAccessor level, BlockPos pos, BlockState state, CallbackInfoReturnable<ItemStack> cir) {
         if (level instanceof ServerLevel sl && state.getFluidState().isSource() && !Reservoirs.bucket(sl, pos)) cir.setReturnValue(ItemStack.EMPTY);
     }
 }

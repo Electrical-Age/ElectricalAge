@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:2x3_solar_panel_8"
+        "recipe": "eln:2x3_solar_panel_8"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

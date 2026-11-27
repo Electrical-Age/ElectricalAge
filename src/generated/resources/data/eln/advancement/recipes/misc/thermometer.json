@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:thermometer"
+        "recipe": "eln:thermometer"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

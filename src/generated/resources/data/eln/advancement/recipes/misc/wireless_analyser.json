@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:wireless_analyser"
+        "recipe": "eln:wireless_analyser"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:smelting_raw_tungsten"
+        "recipe": "eln:smelting_raw_tungsten"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

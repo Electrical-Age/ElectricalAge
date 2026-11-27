@@ -6,11 +6,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import mods.eln.sim.fluid.Species;
 import mods.eln.sim.fluid.SpeciesRegistry;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 
 import java.io.Reader;
 import java.util.ArrayList;
@@ -47,8 +47,8 @@ public final class SpeciesLoader extends SimplePreparableReloadListener<Map<Stri
     /** The NeoForge fluids (ids) each species is, as liquid and as vapour (by species key), from the last load. */
     private static volatile Map<String, List<String>> liquidFluids = Map.of(), vapourFluids = Map.of();
 
-    public static void onAddListeners(AddServerReloadListenersEvent e) {
-        e.addListener(Identifier.fromNamespaceAndPath("eln", "fluid_species"), new SpeciesLoader());
+    public static void onAddListeners(AddReloadListenerEvent e) {
+        e.addListener(new SpeciesLoader());
     }
 
     /** The fluid ids that are species key as a liquid (empty if none). */
@@ -65,7 +65,7 @@ public final class SpeciesLoader extends SimplePreparableReloadListener<Map<Stri
     protected Map<String, JsonObject> prepare(ResourceManager manager, ProfilerFiller profiler) {
         Map<String, JsonObject> out = new TreeMap<>();   // (sorted: ids are given in key order, the same every load)
         for (var e : manager.listResources(DIRECTORY, id -> id.getPath().endsWith(".json")).entrySet()) {
-            Identifier file = e.getKey();
+            ResourceLocation file = e.getKey();
             String path = file.getPath().substring(DIRECTORY.length() + 1, file.getPath().length() - ".json".length());
             try (Reader r = e.getValue().openAsReader()) {
                 out.put(file.getNamespace() + ":" + path, JsonParser.parseReader(r).getAsJsonObject());

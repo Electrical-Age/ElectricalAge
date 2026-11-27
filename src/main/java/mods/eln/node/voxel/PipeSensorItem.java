@@ -37,10 +37,10 @@ public class PipeSensorItem extends Item implements PipeTool {
         Player player = ctx.getPlayer();
         String err = place(level, ctx.getClickedPos(), ctx.getClickedFace(), ctx.getClickLocation(), sensing, player);
         if (err != null) {
-            if (player != null) player.sendOverlayMessage(Component.literal(err));
+            if (player != null) player.displayClientMessage(Component.literal(err), true);
             return InteractionResult.FAIL;
         }
-        if (player != null) player.sendOverlayMessage(Component.literal("Now lay pipe from its port to the pipe to measure"));
+        if (player != null) player.displayClientMessage(Component.literal("Now lay pipe from its port to the pipe to measure"), true);
         if (player == null || !player.isCreative()) ctx.getItemInHand().shrink(1);
         return InteractionResult.SUCCESS;
     }

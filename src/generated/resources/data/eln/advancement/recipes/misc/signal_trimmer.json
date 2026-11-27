@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:signal_trimmer"
+        "recipe": "eln:signal_trimmer"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -23,12 +23,12 @@ public final class ReservoirWater {
     public static final String KIND = "water";
 
     static final DeferredRegister<net.minecraft.world.level.material.Fluid> FLUIDS = DeferredRegister.create(Registries.FLUID, "eln");
-    static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("eln");
+    static final mods.eln.registry.ElnDeferred.Blocks BLOCKS = new mods.eln.registry.ElnDeferred.Blocks("eln");
 
     public static final DeferredHolder<net.minecraft.world.level.material.Fluid, ReservoirWaterFluid> FLUID =
         FLUIDS.register("reservoir_water", ReservoirWaterFluid::new);
     public static final DeferredBlock<ReservoirWaterBlock> BLOCK = BLOCKS.registerBlock("reservoir_water", ReservoirWaterBlock::new,
-        p -> p.mapColor(MapColor.WATER).replaceable().noCollision().strength(100f).pushReaction(PushReaction.POPPED).noLootTable()
+        p -> p.mapColor(MapColor.WATER).replaceable().noCollission().strength(100f).pushReaction(PushReaction.DESTROY).noLootTable()
             .liquid().sound(net.minecraft.world.level.block.SoundType.EMPTY));
 
     static void register(IEventBus modBus) {

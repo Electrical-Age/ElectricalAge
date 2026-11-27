@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "L": "minecraft:iron_ingot"
+    "L": {
+      "item": "minecraft:iron_ingot"
+    }
   },
   "pattern": [
     "LLL",

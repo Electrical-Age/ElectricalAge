@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "R": "minecraft:redstone",
-    "r": "#c:rubbers"
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "r": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     " r ",

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:portable_battery"
+        "recipe": "eln:portable_battery"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

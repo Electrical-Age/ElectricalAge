@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:red_brush"
+        "recipe": "eln:red_brush"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

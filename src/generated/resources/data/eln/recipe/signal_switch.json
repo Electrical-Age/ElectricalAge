@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "R": "minecraft:redstone",
-    "c": "eln:signal_cable",
-    "r": "#c:rubbers"
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "c": {
+      "item": "eln:signal_cable"
+    },
+    "r": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     " r ",

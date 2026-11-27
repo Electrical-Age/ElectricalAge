@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "minecraft:bucket",
-    "H": "eln:200v_copper_heating_corp",
-    "I": "#c:ingots/alloy",
-    "M": "eln:advanced_machine_block",
-    "c": "eln:advanced_electrical_motor"
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "H": {
+      "item": "eln:200v_copper_heating_corp"
+    },
+    "I": {
+      "tag": "c:ingots/alloy"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "c": {
+      "item": "eln:advanced_electrical_motor"
+    }
   },
   "pattern": [
     "IBI",

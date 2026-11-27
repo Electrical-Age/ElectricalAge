@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:tilted_terminal_logger"
+        "recipe": "eln:tilted_terminal_logger"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

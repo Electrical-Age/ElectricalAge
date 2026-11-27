@@ -69,6 +69,6 @@ public class FluidSavesTest {
         // and it is written back under the same key
         CompoundTag t2 = new CompoundTag();
         FluidSaves.put(t2, "p", m);
-        assertEquals(0.75, t2.getCompound("pS").get().getDoubleOr("othermod:mystery_goo", 0), 0);
+        assertEquals(0.75, t2.getCompound("pS").getDoubleOr("othermod:mystery_goo", 0), 0);
     }
 }

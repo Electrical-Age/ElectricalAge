@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "D": "eln:cheap_electrical_drill",
-    "R": "minecraft:redstone",
-    "d": "minecraft:diamond"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "D": {
+      "item": "eln:cheap_electrical_drill"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "d": {
+      "item": "minecraft:diamond"
+    }
   },
   "pattern": [
     "RCR",

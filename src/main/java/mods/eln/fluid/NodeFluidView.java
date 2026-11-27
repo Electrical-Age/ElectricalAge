@@ -5,9 +5,9 @@ import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sim.fluid.Water;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.fluid.FluidStacksResourceHandler;
+import mods.eln.transfer.transaction.TransactionContext;
 
 /**
  * A fluid-core node as a fluid capability (buckets, other mods' pipes): the one view every EA device with a node uses

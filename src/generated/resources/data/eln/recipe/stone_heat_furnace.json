@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "minecraft:stone",
-    "I": "eln:combustion_chamber",
-    "i": "eln:copper_thermal_cable"
+    "B": {
+      "item": "minecraft:stone"
+    },
+    "I": {
+      "item": "eln:combustion_chamber"
+    },
+    "i": {
+      "item": "eln:copper_thermal_cable"
+    }
   },
   "pattern": [
     "BBB",

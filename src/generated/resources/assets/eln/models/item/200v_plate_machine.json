@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/200v_plate_machine"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/200v_plate_machine_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/200v_plate_machine_icon"
+    }
   }
 }

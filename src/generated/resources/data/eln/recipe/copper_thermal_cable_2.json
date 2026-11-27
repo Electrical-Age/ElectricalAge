@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:copper_cable",
-    "S": "minecraft:cobblestone"
+    "C": {
+      "item": "eln:copper_cable"
+    },
+    "S": {
+      "item": "minecraft:cobblestone"
+    }
   },
   "pattern": [
     "S",

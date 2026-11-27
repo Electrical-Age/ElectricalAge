@@ -2,7 +2,7 @@ package mods.eln.client;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import mods.eln.item.belt.BatteryBeltItem;
 
 /**
@@ -13,7 +13,7 @@ public final class BeltHud {
     private BeltHud() {
     }
 
-    static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
+    static void render(GuiGraphics g, DeltaTracker dt) {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return;
         var belt = BatteryBeltItem.worn(mc.player);

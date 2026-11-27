@@ -1,0 +1,4 @@
+{
+  "//": "1.21.1 backport: the voxel node block model (client/render/VoxelModel), baked from the block entity's parts",
+  "loader": "eln:voxel_node"
+}

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:silver_brush"
+        "recipe": "eln:silver_brush"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

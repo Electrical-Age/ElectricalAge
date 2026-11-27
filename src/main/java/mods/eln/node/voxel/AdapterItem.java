@@ -28,7 +28,7 @@ public class AdapterItem extends Item implements PipeTool {
             if (err != null) n.removePart(n.parts.size() - 1, false);
         }
         if (err != null) {
-            if (player != null) player.sendOverlayMessage(Component.literal("Can't fit an adapter here: " + err));
+            if (player != null) player.displayClientMessage(Component.literal("Can't fit an adapter here: " + err), true);
             return InteractionResult.FAIL;
         }
         if (player == null || !player.isCreative()) ctx.getItemInHand().shrink(1);

@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "E": "minecraft:redstone",
-    "G": "minecraft:glass_pane",
-    "R": "#c:rubbers",
-    "S": "eln:signal_antenna"
+    "E": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    },
+    "S": {
+      "item": "eln:signal_antenna"
+    }
   },
   "pattern": [
     " S ",

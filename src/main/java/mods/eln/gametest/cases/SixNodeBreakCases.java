@@ -45,7 +45,7 @@ public final class SixNodeBreakCases {
             var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             var state = level.getBlockState(p);
-            boolean destroyed = state.onDestroyedByPlayer(level, p, player, ItemStack.EMPTY, true, level.getFluidState(p));
+            boolean destroyed = state.onDestroyedByPlayer(level, p, player, true, level.getFluidState(p));
             stayed = !destroyed && level.getBlockState(p).is(mods.eln.node.six.SixNodeBlock.get());
             afterPick = drops(ctx);
             level.removeBlock(p, false);
@@ -148,7 +148,7 @@ public final class SixNodeBreakCases {
             level.setBlock(p, mods.eln.registry.ElnRegistry.VOXEL_NODE_BLOCK.get().defaultBlockState(), 3);
             var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            destroyed = level.getBlockState(p).onDestroyedByPlayer(level, p, player, ItemStack.EMPTY, true, level.getFluidState(p));
+            destroyed = level.getBlockState(p).onDestroyedByPlayer(level, p, player, true, level.getFluidState(p));
             air = level.getBlockState(p).isAir();
             nodeGone = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, level)) == null;
         }

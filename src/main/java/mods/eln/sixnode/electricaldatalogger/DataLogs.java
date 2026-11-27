@@ -163,7 +163,7 @@ public class DataLogs {
             DataLogs d = new DataLogs(1);
             d.samplingPeriod = nbt.getFloatOr("samplingPeriod", 0.5f);
             d.channels[0] = new LogChannel(nbt.getFloatOr("minValue", 0f), nbt.getFloatOr("maxValue", 0f), LogChannel.oldUnit(nbt.getByteOr("unitType", (byte) 0)));
-            byte[] log = nbt.getByteArray("log").orElse(new byte[0]);
+            byte[] log = nbt.getByteArrayOpt("log").orElse(new byte[0]);
             for (int j = Math.min(log.length, POINTS) - 1; j >= 0; j--) {
                 float v = oldSample(log[j]);
                 d.add(new float[][]{{v, v, v}});
@@ -177,7 +177,7 @@ public class DataLogs {
         int count = POINTS;
         for (int c = 0; c < n; c++) {
             d.channels[c].readFromNBT(nbt, "c" + c);
-            pts[c] = nbt.getByteArray("c" + c + "points").orElse(new byte[0]);
+            pts[c] = nbt.getByteArrayOpt("c" + c + "points").orElse(new byte[0]);
             count = Math.min(count, pts[c].length / 6);
         }
         for (int j = 0; j < count; j++) {
@@ -215,7 +215,7 @@ public class DataLogs {
      * As draw; with a texture (LogTexture, in the world), the graph is that texture over [0, margeX] x [0, margeY],
      * full bright, and only the labels are drawn here (prints keep the lines).
      */
-    void draw(float margeX, float margeY, String textHeader, float[][] ink, net.minecraft.resources.Identifier texture) {
+    void draw(float margeX, float margeY, String textHeader, float[][] ink, net.minecraft.resources.ResourceLocation texture) {
         GL11.glLineWidth(1f);
         if (texture != null) {
             GL11.bindTexture(texture);

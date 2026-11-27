@@ -22,7 +22,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipes": "eln:cable_kit_to_coil_lv"
+        "recipe": "eln:cable_kit_to_coil_lv"
       }
     }
   },

@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "A": "#c:ingots/alloy"
+    "A": {
+      "tag": "c:ingots/alloy"
+    }
   },
   "pattern": [
     "A",

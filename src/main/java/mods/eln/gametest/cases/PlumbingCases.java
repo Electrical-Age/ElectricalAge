@@ -67,8 +67,8 @@ public final class PlumbingCases {
             return 30;
         }
 
-        net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.fluid.FluidResource> cap(TestContext ctx) {
-            return ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.UP);
+        mods.eln.transfer.ResourceHandler<mods.eln.transfer.fluid.FluidResource> cap(TestContext ctx) {
+            return ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.UP);
         }
 
         public void build(TestContext ctx) {
@@ -76,9 +76,9 @@ public final class PlumbingCases {
             t = tank(ctx, IRON_TANK, at, Direction.XN);
             var cap = cap(ctx);
             if (cap == null) return;
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                putGas = cap.insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.Cut.GASOLINE.source.get()), 2000, tx);
-                lava = cap.insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.LAVA), 1000, tx);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                putGas = cap.insert(mods.eln.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.Cut.GASOLINE.source.get()), 2000, tx);
+                lava = cap.insert(mods.eln.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.LAVA), 1000, tx);
                 tx.commit();
             }
         }
@@ -92,8 +92,8 @@ public final class PlumbingCases {
             ctx.check("tank: 2000 mB of gasoline went in", putGas == 2000, putGas + " mB");
             ctx.check("tank: it is gasoline in the vessel", inTank > 1990 && inTank < 2001, inTank + " mB");
             ctx.check("tank: lava (no species) is refused", lava == 0, lava + " mB");
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                putWater = cap.insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER), 1000, tx);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                putWater = cap.insert(mods.eln.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER), 1000, tx);
                 tx.commit();
             }
             t.syncWater();
@@ -102,8 +102,8 @@ public final class PlumbingCases {
             ctx.check("tank: the water settles under the gasoline", t.vessel.layerOf(mods.eln.sim.fluid.SpeciesRegistry.WATER) == 0 && t.vessel.layerOf(gas) == 1,
                 "water layer " + t.vessel.layerOf(mods.eln.sim.fluid.SpeciesRegistry.WATER) + ", gasoline " + t.vessel.layerOf(gas));
             shownAfter = String.valueOf(cap.getResource(0).getFluid());
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                took = cap.extract(net.neoforged.neoforge.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.Cut.GASOLINE.source.get()), 500, tx);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                took = cap.extract(mods.eln.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.Cut.GASOLINE.source.get()), 500, tx);
                 tx.commit();
             }
             ctx.check("tank: it shows the top layer, gasoline, and gives it back", took == 500, took + " mB, shown " + shownAfter);

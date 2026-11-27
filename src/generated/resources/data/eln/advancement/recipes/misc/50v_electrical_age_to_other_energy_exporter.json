@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:50v_electrical_age_to_other_energy_exporter"
+        "recipe": "eln:50v_electrical_age_to_other_energy_exporter"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

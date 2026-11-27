@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "S": "eln:signal_cable",
-    "T": "minecraft:redstone_torch",
-    "W": "minecraft:spruce_planks"
+    "S": {
+      "item": "eln:signal_cable"
+    },
+    "T": {
+      "item": "minecraft:redstone_torch"
+    },
+    "W": {
+      "item": "minecraft:spruce_planks"
+    }
   },
   "pattern": [
     " W ",

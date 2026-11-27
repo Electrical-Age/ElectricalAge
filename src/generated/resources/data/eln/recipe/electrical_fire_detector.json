@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "b": "#c:circuits/basic",
-    "c": "eln:signal_cable",
-    "p": "#eln:high_quality_plates/copper",
-    "r": "#c:rubbers"
+    "b": {
+      "tag": "c:circuits/basic"
+    },
+    "c": {
+      "item": "eln:signal_cable"
+    },
+    "p": {
+      "tag": "eln:high_quality_plates/copper"
+    },
+    "r": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     "cbr",

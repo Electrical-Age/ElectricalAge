@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/analog_gauge"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/analog_gauge_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/analog_gauge_icon"
+    }
   }
 }

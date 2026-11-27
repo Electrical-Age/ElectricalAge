@@ -9,9 +9,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.ResourceHandler;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.transaction.Transaction;
 
 /**
  * 26.x (Baughn): buckets work on every EA fluid device, so players can bootstrap by hand before they have pumps and
@@ -44,8 +44,8 @@ public final class FluidBuckets {
             }
             return true;   // nothing to take: don't open a GUI with a bucket in hand
         }
-        if (held.getItem() instanceof BucketItem bucket && bucket.getContent() != Fluids.EMPTY) {
-            FluidResource r = FluidResource.of(bucket.getContent());
+        if (held.getItem() instanceof BucketItem bucket && bucket.content != Fluids.EMPTY) {
+            FluidResource r = FluidResource.of(bucket.content);
             try (Transaction tx = Transaction.openRoot()) {
                 if (h.insert(r, FluidType.BUCKET_VOLUME, tx) != FluidType.BUCKET_VOLUME) return true;
                 tx.commit();

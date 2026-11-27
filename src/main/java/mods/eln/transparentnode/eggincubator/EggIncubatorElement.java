@@ -18,9 +18,7 @@ import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.nbt.NbtElectricalLoad;
 import mods.eln.sim.process.destruct.VoltageStateWatchDog;
 import mods.eln.sim.process.destruct.Failure;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -61,16 +59,15 @@ public class EggIncubatorElement extends TransparentNodeElement {
     /** Eggs it takes (Baughn: all eggs, not only white hen eggs): every chicken egg (#minecraft:eggs, blue and brown
      *  too), turtle and sniffer eggs. */
     public static boolean incubates(ItemStack s) {
-        return s.is(net.minecraft.tags.ItemTags.EGGS) || s.is(net.minecraft.world.item.Items.TURTLE_EGG) || s.is(net.minecraft.world.item.Items.SNIFFER_EGG);
+        return s.is(net.minecraft.world.item.Items.EGG) || s.is(net.minecraft.world.item.Items.TURTLE_EGG) || s.is(net.minecraft.world.item.Items.SNIFFER_EGG);
     }
 
     /** What hatches from an egg: a chick of the egg's variant (as a thrown egg's), a baby turtle, a snifflet. */
     public static net.minecraft.world.entity.AgeableMob hatch(ItemStack egg, net.minecraft.world.level.Level level) {
-        if (egg.is(net.minecraft.world.item.Items.TURTLE_EGG)) return net.minecraft.world.entity.EntityTypes.TURTLE.create(level, EntitySpawnReason.TRIGGERED);
-        if (egg.is(net.minecraft.world.item.Items.SNIFFER_EGG)) return net.minecraft.world.entity.EntityTypes.SNIFFER.create(level, EntitySpawnReason.TRIGGERED);
-        Chicken chicken = net.minecraft.world.entity.EntityTypes.CHICKEN.create(level, EntitySpawnReason.TRIGGERED);
-        if (chicken != null) java.util.Optional.ofNullable(egg.get(net.minecraft.core.component.DataComponents.CHICKEN_VARIANT)).ifPresent(chicken::setVariant);
-        return chicken;
+        if (egg.is(net.minecraft.world.item.Items.TURTLE_EGG)) return net.minecraft.world.entity.EntityType.TURTLE.create(level);
+        if (egg.is(net.minecraft.world.item.Items.SNIFFER_EGG)) return net.minecraft.world.entity.EntityType.SNIFFER.create(level);
+        // (1.21.1 has one chicken egg and no chicken variants)
+        return net.minecraft.world.entity.EntityType.CHICKEN.create(level);
     }
 
     class EggIncubatorProcess implements IProcess, INBTTReady {
@@ -95,7 +92,7 @@ public class EggIncubatorElement extends TransparentNodeElement {
                     var baby = hatch(egg, node.coordonate.world());
                     if (baby != null) {
                         baby.setAge(-24000);
-                        baby.snapTo(node.coordonate.x + 0.5, node.coordonate.y + 0.5, node.coordonate.z + 0.5, Mth.wrapDegrees(node.coordonate.world().getRandom().nextFloat() * 360.0F), 0.0F);
+                        baby.moveTo(node.coordonate.x + 0.5, node.coordonate.y + 0.5, node.coordonate.z + 0.5, Mth.wrapDegrees(node.coordonate.world().getRandom().nextFloat() * 360.0F), 0.0F);
                         baby.yHeadRot = baby.getYRot();
                         baby.yBodyRot = baby.getYRot();
                         node.coordonate.world().addFreshEntity(baby);

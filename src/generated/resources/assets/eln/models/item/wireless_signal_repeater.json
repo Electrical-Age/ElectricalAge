@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/wireless_signal_repeater"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/wireless_signal_repeater_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/wireless_signal_repeater_icon"
+    }
   }
 }

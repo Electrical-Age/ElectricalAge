@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:mining_pipe"
+        "recipe": "eln:mining_pipe"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

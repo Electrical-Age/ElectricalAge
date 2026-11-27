@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 
 /**
@@ -33,7 +33,7 @@ public class BikeSound extends AbstractTickableSoundInstance {
     public static void tick(ElectricBike bike) {
         BikeSound playing = PLAYING.get(bike);
         if (playing != null && !playing.isStopped() || !running(bike)) return;
-        var e = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.fromNamespaceAndPath("eln", "rotor_tone"));
+        var e = BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.fromNamespaceAndPath("eln", "rotor_tone"));
         if (e == null) return;
         BikeSound s = new BikeSound(bike, e);
         PLAYING.put(bike, s);

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:voltage_to_redstone_converter"
+        "recipe": "eln:voltage_to_redstone_converter"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

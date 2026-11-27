@@ -183,7 +183,7 @@ public class WirelessUtils {
                     Level w = c.world();
 
                     virtualDistance +=
-                        b.defaultBlockState().isSolidRender() &&
+                        b.defaultBlockState().isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO) &&
                         !WorldCompat.isAir(w, c.x, c.y, c.z) ?
                         2.0 : 0.0;
                 }

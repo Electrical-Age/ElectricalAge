@@ -3,7 +3,7 @@ package mods.eln.sound;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,7 +25,7 @@ import java.util.Map;
  * SoundEvents. Every event in assets/eln/sounds.json is registered as eln:&lt;key&gt; (both sides; the registry is
  * synced) and EA's track names are resolved here, in one place:
  * <ul>
- * <li>EA tracks: "eln:Motor" -&gt; eln:motor (asset names are lower case, Identifier lower-cases anyway);</li>
+ * <li>EA tracks: "eln:Motor" -&gt; eln:motor (asset names are lower case, ResourceLocation lower-cases anyway);</li>
  * <li>1.7.10 vanilla names that EA used -&gt; their 1.12 events ({@link #LEGACY}).</li>
  * </ul>
  * The category comes from the event's "category" in sounds.json (1.7.10 file; 1.12 ignores it there), default BLOCKS.
@@ -40,7 +40,7 @@ public final class ElnSounds {
         LEGACY.put("random.click", "minecraft:block.lever.click"); // 1.7.10 random.click = random/click.ogg
     }
 
-    private static final Map<Identifier, SoundSource> categories = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, SoundSource> categories = new LinkedHashMap<>();
 
     private ElnSounds() {
     }
@@ -52,7 +52,7 @@ public final class ElnSounds {
                 for (Map.Entry<String, JsonElement> e : root.entrySet()) {
                     JsonElement cat = e.getValue().getAsJsonObject().get("category");
                     SoundSource category = cat == null ? null : byName(cat.getAsString());
-                    categories.put(Identifier.fromNamespaceAndPath("eln", e.getKey()), category != null ? category : SoundSource.BLOCKS);
+                    categories.put(ResourceLocation.fromNamespaceAndPath("eln", e.getKey()), category != null ? category : SoundSource.BLOCKS);
                 }
             }
         } catch (Exception e) {
@@ -61,27 +61,27 @@ public final class ElnSounds {
     }
 
     /** The registered EA sound event names (from sounds.json). */
-    public static Iterable<Identifier> names() {
+    public static Iterable<ResourceLocation> names() {
         return Collections.unmodifiableSet(categories.keySet());
     }
 
     /** Register every EA sound event on the mod bus (26.x: a DeferredRegister instead of RegistryEvent.Register). */
     public static void register(IEventBus modBus) {
         DeferredRegister<SoundEvent> reg = DeferredRegister.create(Registries.SOUND_EVENT, "eln");
-        for (Identifier name : categories.keySet())
+        for (ResourceLocation name : categories.keySet())
             reg.register(name.getPath(), () -> SoundEvent.createVariableRangeEvent(name));
         reg.register(modBus);
     }
 
     /** EA track name (1.7.10 style) -> sound event location. */
-    public static Identifier location(String track) {
+    public static ResourceLocation location(String track) {
         String legacy = LEGACY.get(track);
-        return Identifier.parse(legacy != null ? legacy : track.toLowerCase(Locale.ROOT));
+        return ResourceLocation.parse(legacy != null ? legacy : track.toLowerCase(Locale.ROOT));
     }
 
     /** The registered event for a track, or null (unknown name). */
     public static SoundEvent event(String track) {
-        return BuiltInRegistries.SOUND_EVENT.getValue(location(track));
+        return BuiltInRegistries.SOUND_EVENT.get(location(track));
     }
 
     public static SoundSource category(String track) {

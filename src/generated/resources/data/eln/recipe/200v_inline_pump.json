@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "E": "eln:medium_voltage_cable",
-    "M": "eln:machine_block",
-    "m": "eln:electrical_motor",
-    "p": "minecraft:iron_ingot"
+    "E": {
+      "item": "eln:medium_voltage_cable"
+    },
+    "M": {
+      "item": "eln:machine_block"
+    },
+    "m": {
+      "item": "eln:electrical_motor"
+    },
+    "p": {
+      "item": "minecraft:iron_ingot"
+    }
   },
   "pattern": [
     " m ",

@@ -9,7 +9,6 @@ import mods.eln.node.six.SixNodeItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -40,14 +39,15 @@ public final class DevicePreviewRender {
         shown = side == null || front == null ? null : new Shown(state == 1, pos, side, ox, oy, oz, front, id);
     }
 
-    public static void onExtract(ExtractBlockOutlineRenderStateEvent e) {
+    public static void onHighlight(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block e) {
         var player = Minecraft.getInstance().player;
         Shown s = shown;
         if (s == null || player == null || !(player.getMainHandItem().getItem() instanceof SixNodeItem item)
             || item.descriptor.parentItemDamage != s.id) return;
         var d = item.descriptor;
-        e.addCustomRenderer((state, collector, pose, lrs) -> {
-            Vec3 cam = lrs.cameraRenderState.pos;
+        {
+            var pose = e.getPoseStack();
+            Vec3 cam = e.getCamera().getPosition();
             pose.pushPose();
             pose.translate(s.pos.getX() - cam.x, s.pos.getY() - cam.y, s.pos.getZ() - cam.z);
             GlFrame frame = mods.eln.client.render.GlSubmit.open(pose);
@@ -62,9 +62,8 @@ public final class DevicePreviewRender {
             } finally {
                 GlFrame.close();
             }
-            mods.eln.client.render.GlSubmit.submit(frame, pose, collector, 0xF000F0);
+            mods.eln.client.render.GlSubmit.submit(frame, pose, e.getMultiBufferSource(), 0xF000F0);
             pose.popPose();
-            return false;
-        });
+        }
     }
 }

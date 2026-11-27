@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:not_chip"
+        "recipe": "eln:not_chip"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

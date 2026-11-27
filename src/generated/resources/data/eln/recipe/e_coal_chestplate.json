@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "P": "#eln:high_quality_plates/coal"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "P": {
+      "tag": "eln:high_quality_plates/coal"
+    }
   },
   "pattern": [
     "P P",

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:analogic_regulator"
+        "recipe": "eln:analogic_regulator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

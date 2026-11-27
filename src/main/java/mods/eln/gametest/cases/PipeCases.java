@@ -598,7 +598,7 @@ public final class PipeCases {
         }
 
         public void measure(TestContext ctx) {
-            var iron = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("eln:iron_plate")));
+            var iron = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("eln:iron_plate")));
             ctx.check("plates: EA's iron plate is a high-quality iron plate", iron.is(mods.eln.misc.OreDictTags.highQualityPlates("iron")), "");
             ItemStack[] grid = new ItemStack[9];
             java.util.Arrays.fill(grid, iron.copy());
@@ -607,8 +607,7 @@ public final class PipeCases {
             ctx.line("plates: a ring of 8 EA iron plates makes " + casing);
             ctx.check("plates: a recipe that takes the tag accepts EA's plates", !casing.isEmpty(), "" + casing);
             var level = ctx.level();
-            var recipe = level.getServer().getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE,
-                net.minecraft.resources.Identifier.parse("eln:casing")));
+            var recipe = level.getServer().getRecipeManager().byKey(net.minecraft.resources.ResourceLocation.parse("eln:casing"));
             ctx.check("plates: the casing recipe exists", recipe.isPresent(), "");
             ctx.check("plates: pipe kits take what the tag holds", mods.eln.node.voxel.PipeKitRecipes.plateTier(iron) == 0
                 && mods.eln.node.voxel.PipeKitRecipes.plateTier(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT)) == -1, "");
@@ -635,9 +634,9 @@ public final class PipeCases {
                 "fuse", "lamp"};
             java.util.List<String> missing = new java.util.ArrayList<>();
             for (String k : keys)
-                if (adv.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "guide/" + k)) == null) missing.add(k);
+                if (adv.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "guide/" + k)) == null) missing.add(k);
             ctx.check("guide advancements: all " + keys.length + " load", missing.isEmpty(), missing.toString());
-            var root = adv.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "guide/copper_cable"));
+            var root = adv.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "guide/copper_cable"));
             ctx.check("guide advancements: under the rubber root", root != null && root.value().parent().map(Object::toString).orElse("").equals("eln:guide/root"),
                 root == null ? "-" : String.valueOf(root.value().parent()));
         }
@@ -916,10 +915,10 @@ public final class PipeCases {
             var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ctx.at(1, 1, 1)),
                 net.minecraft.core.Direction.EAST, ctx.at(1, 1, 1), false);
             item.useOn(new net.minecraft.world.item.context.UseOnContext(ctx.level(), null, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
             if (cap == null) return;
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                put = cap.insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER), 150, tx);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                put = cap.insert(mods.eln.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER), 150, tx);
                 tx.commit();
             }
         }
@@ -933,19 +932,19 @@ public final class PipeCases {
             double run = stub == null ? 0 : mods.eln.fluid.FluidWorld.nodeFor(stub.fluid).mWater / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER;
             ctx.check("pipe: 150 mB of water went in through the capability (the stub holds ~190)", put == 150, put + " mB");
             ctx.check("pipe: it is in the run (some evaporates into its air)", run > 145 && run < 155, run + " mB");
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                took = cap.extract(net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER), 100, tx);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                took = cap.extract(mods.eln.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER), 100, tx);
                 tx.commit();
             }
             ctx.check("pipe: water comes back out through it", took == 100, took + " mB");
-            var other = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.UP);
+            var other = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.UP);
             ctx.check("pipe: only on the adapter's face", other == null, "" + other);
 
             // a cache held by another mod's pipe sees the adapter go and come back on the same block
             int west = net.minecraft.core.Direction.WEST.get3DDataValue();
             var cache = net.neoforged.neoforge.capabilities.BlockCapabilityCache.create(
-                net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, ctx.level(), at, net.minecraft.core.Direction.WEST);
+                mods.eln.transfer.Capabilities.Fluid.BLOCK, ctx.level(), at, net.minecraft.core.Direction.WEST);
             boolean held = cache.getCapability() != null;
             int i = n.parts.indexOf(n.adapterOn(west));
             n.removePart(i, false);
@@ -985,11 +984,11 @@ public final class PipeCases {
             var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ctx.at(1, 1, 1)),
                 net.minecraft.core.Direction.EAST, ctx.at(1, 1, 1), false);
             item.useOn(new net.minecraft.world.item.context.UseOnContext(ctx.level(), null, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
             if (cap == null) return;
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                put = cap.insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.CRUDE.get()), 120, tx);
-                lava = cap.insert(net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.LAVA), 100, tx);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                put = cap.insert(mods.eln.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.CRUDE.get()), 120, tx);
+                lava = cap.insert(mods.eln.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.LAVA), 100, tx);
                 tx.commit();
             }
         }
@@ -1008,10 +1007,10 @@ public final class PipeCases {
             ctx.check("pipe: 120 mB of crude oil went in through the adapter", put == 120, put + " mB");
             ctx.check("pipe: it is crude oil in the run", inRun > 119 && inRun < 121, inRun + " mB, water " + (run == null ? 0 : run.mWater));
             ctx.check("pipe: lava (no species) is refused", lava == 0, lava + " mB");
-            var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
+            var cap = ctx.level().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
             int took;
-            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
-                took = cap.extract(net.neoforged.neoforge.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.CRUDE.get()), 50, tx);
+            try (var tx = mods.eln.transfer.transaction.Transaction.openRoot()) {
+                took = cap.extract(mods.eln.transfer.fluid.FluidResource.of(mods.eln.oil.Oil.CRUDE.get()), 50, tx);
                 tx.commit();
             }
             ctx.check("pipe: crude oil comes back out through it", took == 50, took + " mB");
@@ -1334,7 +1333,7 @@ public final class PipeCases {
             var in = net.minecraft.world.item.crafting.CraftingInput.of(w, h, java.util.Arrays.asList(items));
             var level = ctx.level();
             var r = level.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, in, level);
-            return r.map(x -> x.value().assemble(in)).orElse(ItemStack.EMPTY);
+            return r.map(x -> x.value().assemble(in, mods.eln.misc.Utils.registries())).orElse(ItemStack.EMPTY);
         }
 
         static java.util.List<ItemStack> remaining(TestContext ctx, int w, int h, ItemStack... items) {
@@ -1401,7 +1400,7 @@ public final class PipeCases {
                 net.minecraft.world.inventory.ContainerLevelAccess.create(ctx.level(), BlockPos.ZERO));
             for (int i = 0; i < items.length; i++) cm.getSlot(1 + i).set(items[i]);
             cm.slotsChanged(cm.getSlot(1).container);
-            cm.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, fp);
+            cm.clicked(0, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, fp);
             var inv = new java.util.ArrayList<Integer>();
             int plates = 0;
             for (int i = 0; i < fp.getInventory().getContainerSize(); i++) {

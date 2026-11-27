@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:combustion_chamber"
+        "recipe": "eln:combustion_chamber"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

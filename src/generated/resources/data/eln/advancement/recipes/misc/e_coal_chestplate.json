@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:e_coal_chestplate"
+        "recipe": "eln:e_coal_chestplate"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

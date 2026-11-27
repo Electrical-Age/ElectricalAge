@@ -4,7 +4,7 @@ import mods.eln.Eln;
 import mods.eln.misc.Coordonate;
 import mods.eln.misc.Utils;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
-import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Monster;
 
 import java.util.List;
@@ -51,7 +51,7 @@ public class MonsterPopFreeProcess implements IProcess {
                     if (coordonate.distanceTo(mob) < range) {
                         //Utils.println("MonsterPopFreeProcess : Must die");
                         // 1.12 also spared the replicator (Wp12, not ported yet: it is no Monster subclass check here)
-                        if (!(o instanceof WitherBoss) && !(o instanceof Enderman)) {
+                        if (!(o instanceof WitherBoss) && !(o instanceof EnderMan)) {
                             mob.discard();
                             Utils.println("MonsterPopFreeProcess : Dead");
                         }

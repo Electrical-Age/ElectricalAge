@@ -2,7 +2,9 @@
   "type": "minecraft:smelting",
   "cookingtime": 200,
   "experience": 0.3,
-  "ingredient": "eln:tungsten_dust",
+  "ingredient": {
+    "item": "eln:tungsten_dust"
+  },
   "result": {
     "id": "eln:tungsten_ingot"
   }

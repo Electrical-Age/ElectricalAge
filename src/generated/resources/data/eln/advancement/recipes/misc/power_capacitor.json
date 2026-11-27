@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:power_capacitor"
+        "recipe": "eln:power_capacitor"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

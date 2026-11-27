@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:tree_resin_collector_2"
+        "recipe": "eln:tree_resin_collector_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

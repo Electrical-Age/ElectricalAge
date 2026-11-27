@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/lowpass_filter"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/lowpass_filter_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/lowpass_filter_icon"
+    }
   }
 }

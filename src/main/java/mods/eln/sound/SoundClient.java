@@ -37,7 +37,7 @@ public final class SoundClient {
         SoundEvent e = event(p.track);
         if (e == null) return;
         double d = Math.max(distance, 0.001);
-        mc.getSoundManager().play(new SimpleSoundInstance(e.location(), ElnSounds.category(p.track), volume, p.pitch,
+        mc.getSoundManager().play(new SimpleSoundInstance(e.getLocation(), ElnSounds.category(p.track), volume, p.pitch,
             net.minecraft.util.RandomSource.create(), false, 0, net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE,
             player.getX() + 2 * dx / d, player.getY() + 2 * dy / d, player.getZ() + 2 * dz / d, false));
     }

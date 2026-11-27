@@ -29,7 +29,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:8kw_generator"
+        "recipe": "eln:8kw_generator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -28,7 +28,7 @@ public class ElectricalWatchRender extends SixNodeElementRender {
         super.draw();
         long time;
         if (upToDate)
-            time = tileEntity.getLevel().getOverworldClockTime();
+            time = tileEntity.getLevel().getDayTime();
         else
             time = oldDate;
         time += 6000;

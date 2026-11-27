@@ -1,0 +1,8 @@
+{
+  "net/minecraft/nbt/CompoundTag": [
+    "mods/eln/compat/nbt/ElnCompoundTag"
+  ],
+  "net/minecraft/world/level/ChunkPos": [
+    "mods/eln/compat/nbt/ElnChunkPos"
+  ]
+}

@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
-    "S": "eln:signal_antenna"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "eln:signal_antenna"
+    }
   },
   "pattern": [
     "S S",

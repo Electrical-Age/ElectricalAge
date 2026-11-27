@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "E": "eln:medium_voltage_cable",
-    "I": "#c:rubbers",
-    "M": "eln:advanced_machine_block",
-    "m": "eln:advanced_electrical_motor"
+    "E": {
+      "item": "eln:medium_voltage_cable"
+    },
+    "I": {
+      "tag": "c:rubbers"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "m": {
+      "item": "eln:advanced_electrical_motor"
+    }
   },
   "pattern": [
     "ImI",

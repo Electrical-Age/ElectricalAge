@@ -98,9 +98,9 @@ public class ElectricalMathRender extends SixNodeElementRender {
         }
 
         // the tiny logger screen only near enough to read (its data comes only then too)
-        net.minecraft.resources.Identifier graph = null;
+        net.minecraft.resources.ResourceLocation graph = null;
         if (UtilsClient.distanceFromClientPlayer(tileEntity) < WATCH_RANGE && log.size() >= 2) {
-            if (texture == null && !noTexture) noTexture = (texture = mods.eln.sixnode.electricaldatalogger.LogTexture.of(descriptor.screenAspect())) == null;
+            if (texture == null && !noTexture) noTexture = !net.neoforged.fml.loading.FMLEnvironment.dist.isClient() || (texture = mods.eln.sixnode.electricaldatalogger.LogTexture.of(descriptor.screenAspect())) == null;
             if (texture != null) graph = texture.update(log, c -> {
                 float[] k = ElectricalMathDescriptor.INK[c % ElectricalMathDescriptor.INK.length];
                 return 0xFF000000 | Math.round(k[0] * 255) << 16 | Math.round(k[1] * 255) << 8 | Math.round(k[2] * 255);

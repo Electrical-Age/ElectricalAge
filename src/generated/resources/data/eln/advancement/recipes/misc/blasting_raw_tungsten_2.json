@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:blasting_raw_tungsten_2"
+        "recipe": "eln:blasting_raw_tungsten_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

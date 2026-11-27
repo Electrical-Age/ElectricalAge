@@ -7,7 +7,7 @@ import mods.eln.gui.MenuSpec;
 import mods.eln.gui.SlotSpec;
 import mods.eln.gui.layout.Layout;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.io.Reader;
 import java.util.ArrayList;
@@ -45,7 +45,7 @@ public final class ElnLayouts {
 
     static JsonObject json(String name) {
         var rm = Minecraft.getInstance().getResourceManager();
-        var res = rm.getResource(Identifier.fromNamespaceAndPath(Eln.MODID, "gui/" + name + ".json"));
+        var res = rm.getResource(ResourceLocation.fromNamespaceAndPath(Eln.MODID, "gui/" + name + ".json"));
         if (res.isEmpty()) return null;
         try (Reader r = res.get().openAsReader()) {
             return JsonParser.parseReader(r).getAsJsonObject();

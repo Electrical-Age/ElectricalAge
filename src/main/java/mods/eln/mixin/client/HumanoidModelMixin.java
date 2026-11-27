@@ -2,7 +2,6 @@ package mods.eln.mixin.client;
 
 import mods.eln.client.entity.RiderPose;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,8 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(HumanoidModel.class)
 public abstract class HumanoidModelMixin {
-    @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V", at = @At("TAIL"))
-    private void eln$bikeRider(HumanoidRenderState state, CallbackInfo ci) {
-        RiderPose.apply((HumanoidModel<?>) (Object) this, state);
+    @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+    private void eln$bikeRider(net.minecraft.world.entity.LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,
+                               float netHeadYaw, float headPitch, CallbackInfo ci) {
+        RiderPose.apply((HumanoidModel<?>) (Object) this, entity);
     }
 }

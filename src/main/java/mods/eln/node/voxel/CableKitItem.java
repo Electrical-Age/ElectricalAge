@@ -33,7 +33,7 @@ public class CableKitItem extends Item implements PipeTool, KitItem {
     }
 
     @Override
-    public boolean isCombineRepairable(ItemStack stack) {
+    public boolean isRepairable(ItemStack stack) {
         return false;
     }
 

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:e_coal_boots"
+        "recipe": "eln:e_coal_boots"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

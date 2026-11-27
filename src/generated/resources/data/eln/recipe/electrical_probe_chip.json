@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:high_voltage_cable",
-    "R": "minecraft:redstone"
+    "C": {
+      "item": "eln:high_voltage_cable"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "pattern": [
     " R ",

@@ -7,7 +7,9 @@
     "PPP"
   ],
   "key": {
-    "P": "eln:alloy_plate"
+    "P": {
+      "item": "eln:alloy_plate"
+    }
   },
   "result": {
     "id": "eln:pipe_kit_large_alloy",

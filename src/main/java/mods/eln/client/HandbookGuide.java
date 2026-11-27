@@ -1,7 +1,7 @@
 package mods.eln.client;
 
 import mods.eln.handbook.Handbook;
-import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 
 /**
  * Builds the Ledger's GuideME guide (client only, when GuideME is present). It is built when the client reload
@@ -14,7 +14,7 @@ final class HandbookGuide {
 
     private static boolean built;
 
-    static void onAddReloadListeners(AddClientReloadListenersEvent e) {
+    static void onAddReloadListeners(RegisterClientReloadListenersEvent e) {
         if (built) return;
         built = true;
         guideme.Guide.builder(Handbook.GUIDE)

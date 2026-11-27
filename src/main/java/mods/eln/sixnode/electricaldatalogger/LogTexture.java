@@ -3,7 +3,7 @@ package mods.eln.sixnode.electricaldatalogger;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * A logger's in-world graph as a small texture, painted again when a point comes (Baughn 2026-10-31: the in-world
@@ -15,7 +15,7 @@ public final class LogTexture {
     static int next;
     static final int BACKGROUND = 0xFF101814, GRID = 0xFF22302A, FRAME = 0xFF8A948E;
 
-    public final Identifier id;
+    public final ResourceLocation id;
     final DynamicTexture texture;
     final int w, h;
     int drawn = -1;
@@ -23,8 +23,8 @@ public final class LogTexture {
     public LogTexture(int w, int h) {
         this.w = w;
         this.h = h;
-        id = Identifier.fromNamespaceAndPath("eln", "dynamic/log_graph_" + next++);
-        texture = new DynamicTexture(() -> "eln logger graph", w, h, true);
+        id = ResourceLocation.fromNamespaceAndPath("eln", "dynamic/log_graph_" + next++);
+        texture = new DynamicTexture(w, h, true);
         Minecraft.getInstance().getTextureManager().register(id, texture);
     }
 
@@ -38,21 +38,21 @@ public final class LogTexture {
     }
 
     /** Paints the graph if the log changed since; colour(c) is channel c's ink (ARGB). Returns the texture to bind. */
-    public Identifier update(DataLogs log, java.util.function.IntUnaryOperator colour) {
+    public ResourceLocation update(DataLogs log, java.util.function.IntUnaryOperator colour) {
         if (log.version == drawn) return id;
         drawn = log.version;
         NativeImage img = texture.getPixels();
         if (img == null) return id;
-        img.fillRect(0, 0, w, h, BACKGROUND);
+        img.fillRect(0, 0, w, h, abgr(BACKGROUND));
         int gh = h - 2, gw = w - 2;   // (the frame's row and column)
         for (int k = 1; k < 4; k++) {
             int y = gh - k * gh / 4;
-            for (int x = 0; x < gw; x++) img.setPixel(x, y, GRID);
+            for (int x = 0; x < gw; x++) setPixel(img, x, y, GRID);
         }
         LogChannel first = log.channels[0];
         if (first.min < 0 && first.max > 0 || first.min > 0 && first.max < 0) {
             int y = Math.round(first.max / (first.max - first.min) * (gh - 1));
-            for (int x = 0; x < gw; x++) img.setPixel(x, Math.max(0, Math.min(gh - 1, y)), 0xFF46524C);
+            for (int x = 0; x < gw; x++) setPixel(img, x, Math.max(0, Math.min(gh - 1, y)), 0xFF46524C);
         }
         int n = log.size();
         for (int c = 0; c < log.channelCount() && n > 0; c++) {
@@ -65,14 +65,14 @@ public final class LogTexture {
                     continue;
                 }
                 int yHi = row(v[2], gh), yLo = row(v[1], gh), y = row(v[0], gh);
-                for (int yy = yHi; yy <= yLo; yy++) if (img.getPixel(px, yy) != ink) img.setPixel(px, yy, band);
+                for (int yy = yHi; yy <= yLo; yy++) if (getPixel(img, px, yy) != ink) setPixel(img, px, yy, band);
                 int y0 = prev == Integer.MIN_VALUE ? y : Math.min(prev, y), y1 = prev == Integer.MIN_VALUE ? y : Math.max(prev, y);
-                for (int yy = y0; yy <= y1; yy++) img.setPixel(px, yy, ink);
+                for (int yy = y0; yy <= y1; yy++) setPixel(img, px, yy, ink);
                 prev = y;
             }
         }
-        for (int x = 0; x < w; x++) img.setPixel(x, h - 1, FRAME);
-        for (int y = 0; y < h; y++) img.setPixel(w - 1, y, FRAME);
+        for (int x = 0; x < w; x++) setPixel(img, x, h - 1, FRAME);
+        for (int y = 0; y < h; y++) setPixel(img, w - 1, y, FRAME);
         texture.upload();
         return id;
     }
@@ -90,5 +90,18 @@ public final class LogTexture {
 
     public void close() {
         Minecraft.getInstance().getTextureManager().release(id);
+    }
+
+    /** 1.21.1 backport: NativeImage holds ABGR; the graph code works in ARGB as 26.x's setPixel/getPixel do. */
+    static int abgr(int argb) {
+        return argb & 0xFF00FF00 | (argb >> 16) & 0xFF | (argb & 0xFF) << 16;
+    }
+
+    static void setPixel(NativeImage img, int x, int y, int argb) {
+        img.setPixelRGBA(x, y, abgr(argb));
+    }
+
+    static int getPixel(NativeImage img, int x, int y) {
+        return abgr(img.getPixelRGBA(x, y));
     }
 }

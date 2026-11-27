@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/medium_power_receiver_antenna"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/medium_power_receiver_antenna_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/medium_power_receiver_antenna_icon"
+    }
   }
 }

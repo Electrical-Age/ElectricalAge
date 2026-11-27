@@ -61,8 +61,9 @@ public final class MinerCableCases {
             var player = Wp9cCases.player(c);
             var kit = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CABLE_KITS.get(1).get());
             var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p), Direction.NORTH, p, false);
-            InteractionResult r = c.level().getBlockState(p).useItemOn(kit, c.level(), player, InteractionHand.MAIN_HAND, hit);
-            c.check("autominer: the ghost port passes a kit's click on to the kit", r == InteractionResult.PASS, String.valueOf(r));
+            var r = c.level().getBlockState(p).useItemOn(kit, c.level(), player, InteractionHand.MAIN_HAND, hit);
+            c.check("autominer: the ghost port passes a kit's click on to the kit",
+                r == net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION, String.valueOf(r));
             mods.eln.node.transparent.TransparentNode miner = null;
             for (int x = 0; x < 9; x++) for (int y = 1; y < 7; y++) for (int z = 0; z < 7; z++)
                 if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(c.at(x, y, z), c.level()))

@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "D": "eln:10a_diode"
+    "D": {
+      "item": "eln:10a_diode"
+    }
   },
   "pattern": [
     "D",

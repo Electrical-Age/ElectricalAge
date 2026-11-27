@@ -750,11 +750,11 @@ public final class CableCases {
                 var fp = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(c.level());
                 var cm = new net.minecraft.world.inventory.CraftingMenu(7, fp.getInventory(),
                     net.minecraft.world.inventory.ContainerLevelAccess.create(c.level(), net.minecraft.core.BlockPos.ZERO));
-                cm.getSlot(1).set(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
-                    net.minecraft.resources.Identifier.parse(t[0] == 0 ? "eln:iron_plate" : "eln:alloy_plate")), t[1]));
+                cm.getSlot(1).set(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                    net.minecraft.resources.ResourceLocation.parse(t[0] == 0 ? "eln:iron_plate" : "eln:alloy_plate")), t[1]));
                 cm.slotsChanged(cm.getSlot(1).container);
                 results[q] = cm.getSlot(0).getItem().copy();
-                cm.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, fp);
+                cm.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, fp);
                 cm.setCarried(net.minecraft.world.item.ItemStack.EMPTY);
                 menus[q] = cm;
             }
@@ -763,73 +763,72 @@ public final class CableCases {
         public void measure(TestContext c) {
             var coil = mods.eln.node.voxel.CableKitRecipes.coil(LV);
             var in = net.minecraft.world.item.crafting.CraftingInput.of(2, 2, List.of(coil.copy(), coil.copy(), coil.copy(), net.minecraft.world.item.ItemStack.EMPTY));
-            var kit = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(in);
+            var kit = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(in, mods.eln.misc.Utils.registries());
             c.check("cable kit: three coils make a 48-voxel kit", mods.eln.node.voxel.KitItem.length(kit) == 48 && kit.getItem() instanceof mods.eln.node.voxel.CableKitItem k && k.tier == LV,
                 kit + " " + mods.eln.node.voxel.KitItem.length(kit));
             // in the recipe book and JEI (Baughn: they weren't): learnable, shown per tier, unlocked by holding cable
             // one recipe per tier (AdventurAgent: one for all tiers let the book fill the MV kit with LV cable)
             var rm = c.level().getServer().getRecipeManager();
             int learnable = 0;
-            for (var h : rm.getLearnableRecipes())
-                if (h.value() instanceof mods.eln.node.voxel.CableKitRecipes.FromCoils || h.value() instanceof mods.eln.node.voxel.CableKitRecipes.ToCoil) learnable++;
-            var mvKey = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE,
-                net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "cable_kit_from_coils_mv"));
+            for (var h : rm.getRecipes())
+                if (!h.value().isSpecial()) if (h.value() instanceof mods.eln.node.voxel.CableKitRecipes.FromCoils || h.value() instanceof mods.eln.node.voxel.CableKitRecipes.ToCoil) learnable++;
+            var mvKey = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "cable_kit_from_coils_mv");
             var mv = rm.byKey(mvKey).map(h -> h.value()).orElse(null);
-            var adv = c.level().getServer().getAdvancements().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "recipes/misc/cable_kit_from_coils"));
+            var adv = c.level().getServer().getAdvancements().get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "recipes/misc/cable_kit_from_coils"));
             c.check("cable kit: in the recipe book, one recipe per tier each way, unlocked by cable",
                 learnable == 2 * CablePart.TIERS.length && adv != null, learnable + " learnable, advancement " + (adv != null));
-            var mvIngs = mv == null ? List.<net.minecraft.world.item.crafting.Ingredient>of() : mv.placementInfo().ingredients();
+            var mvIngs = mv == null ? List.<net.minecraft.world.item.crafting.Ingredient>of() : mv.getIngredients();
             var mvIn = net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(mods.eln.node.voxel.CableKitRecipes.coil(LV + 1)));
             c.check("cable kit: the MV recipe places MV cable only and takes no LV", mv instanceof mods.eln.node.voxel.CableKitRecipes.FromCoils
                 && mvIngs.size() == 1 && mvIngs.get(0).test(mods.eln.node.voxel.CableKitRecipes.coil(LV + 1)) && !mvIngs.get(0).test(coil)
                 && !((mods.eln.node.voxel.CableKitRecipes.FromCoils) mv).matches(net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(coil.copy())), c.level())
-                && ((mods.eln.node.voxel.CableKitRecipes.FromCoils) mv).matches(mvIn, c.level()) && mv.display().size() == 1, String.valueOf(mv));
+                && ((mods.eln.node.voxel.CableKitRecipes.FromCoils) mv).matches(mvIn, c.level()) && !mv.getIngredients().isEmpty(), String.valueOf(mv));
             c.check("cable kit: JEI examples per tier", mods.eln.node.voxel.CableKitRecipes.examples().size() >= 10,
                 mods.eln.node.voxel.CableKitRecipes.examples().size() + " examples");
             // whole stacks (Baughn: a grid of cable stacks gave one cable's worth per slot, and shift-click a heap of kits)
             var four = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
             for (int q = 0; q < 4; q++) four.add(coil.copyWithCount(10));
-            var k40 = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 2, four));
+            var k40 = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 2, four), mods.eln.misc.Utils.registries());
             int[] use4 = mods.eln.node.voxel.CableKitRecipes.FromCoils.useForTests(four);
             c.check("cable kit: 2x2 stacks of 10 make one 40-cable kit and use them all", mods.eln.node.voxel.KitItem.length(k40) == 640
                 && use4 != null && use4[0] + use4[1] + use4[2] + use4[3] == 40, mods.eln.node.voxel.KitItem.length(k40) + " " + java.util.Arrays.toString(use4));
             var nine = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
             for (int q = 0; q < 9; q++) nine.add(coil.copyWithCount(64));
-            var kFull = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3, 3, nine));
+            var kFull = mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3, 3, nine), mods.eln.misc.Utils.registries());
             int[] use9 = mods.eln.node.voxel.CableKitRecipes.FromCoils.useForTests(nine);
             int sum9 = 0, min9 = 99;
             for (int q = 0; use9 != null && q < 9; q++) { sum9 += use9[q]; min9 = Math.min(min9, use9[q]); }
             c.check("cable kit: 3x3 stacks of 64 make a full kit, at least one from each slot, the rest left", mods.eln.node.voxel.KitItem.length(kFull) == 1024
                 && sum9 == 64 && min9 >= 1, mods.eln.node.voxel.KitItem.length(kFull) + " " + java.util.Arrays.toString(use9));
             var in2 = net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(kit.copy()));
-            var back = mods.eln.node.voxel.CableKitRecipes.ToCoil.INSTANCE.assemble(in2);
+            var back = mods.eln.node.voxel.CableKitRecipes.ToCoil.INSTANCE.assemble(in2, mods.eln.misc.Utils.registries());
             var rest = mods.eln.node.voxel.CableKitRecipes.ToCoil.INSTANCE.getRemainingItems(in2);
             c.check("cable kit: a kit gives a coil back and keeps 32", mods.eln.node.voxel.CableKitRecipes.coilTier(back) == LV
                 && mods.eln.node.voxel.KitItem.length(rest.get(0)) == 32, back + " / " + rest);
             var mixed = net.minecraft.world.item.crafting.CraftingInput.of(2, 1, List.of(coil.copy(), mods.eln.node.voxel.CableKitRecipes.coil(LV + 1)));
             c.check("cable kit: coils of two tiers don't mix", !mods.eln.node.voxel.CableKitRecipes.FromCoils.INSTANCE.matches(mixed, c.level()), "");
             var m = mods.eln.node.voxel.PipeKitRecipes.Merge.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 1,
-                List.of(mods.eln.node.voxel.CableKitItem.kit(LV, 100), mods.eln.node.voxel.CableKitItem.kit(LV, 28))));
+                List.of(mods.eln.node.voxel.CableKitItem.kit(LV, 100), mods.eln.node.voxel.CableKitItem.kit(LV, 28))), mods.eln.misc.Utils.registries());
             c.check("cable kit: two kits merge", mods.eln.node.voxel.KitItem.length(m) == 128 && m.getItem() instanceof mods.eln.node.voxel.CableKitItem, m.toString());
             // pipe kits as cable kits (Baughn: they didn't stack up or craft many at a time): whole stacks of plates
-            var plate = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
-                net.minecraft.resources.Identifier.parse("eln:iron_plate")));
+            var plate = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                net.minecraft.resources.ResourceLocation.parse("eln:iron_plate")));
             var plates = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
             for (int q = 0; q < 4; q++) plates.add(plate.copyWithCount(10));
-            var pk = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 2, plates));
+            var pk = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(2, 2, plates), mods.eln.misc.Utils.registries());
             int[] pu = mods.eln.node.voxel.PipeKitRecipes.FromPlates.use(plates);
             c.check("pipe kit: 2x2 stacks of 10 iron plates make one 20-block kit and use them all", mods.eln.node.voxel.PipeKitItem.length(pk) == 320
                 && pu != null && pu[0] + pu[1] + pu[2] + pu[3] == 40, mods.eln.node.voxel.PipeKitItem.length(pk) + " " + java.util.Arrays.toString(pu));
-            var one = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(plate.copy())));
+            var one = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(1, 1, List.of(plate.copy())), mods.eln.misc.Utils.registries());
             c.check("pipe kit: a single plate makes nothing (two to a block)", one.isEmpty(), one.toString());
             // EA's casing (8 iron plates in a ring) still crafts: the kit recipe steps aside for another recipe
             var ring = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
-            var ip = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("eln:iron_plate")));
+            var ip = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("eln:iron_plate")));
             for (int q = 0; q < 9; q++) ring.add(q == 4 ? net.minecraft.world.item.ItemStack.EMPTY : ip.copy());
             var ringIn = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, ring);
-            var got = c.level().recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, ringIn, c.level());
-            c.check("casing: a ring of iron plates is still a casing", got.isPresent() && got.get().value().assemble(ringIn).getItem().toString().contains("casing"),
-                got.map(h -> h.value().assemble(ringIn).toString()).orElse("none"));
+            var got = c.level().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, ringIn, c.level());
+            c.check("casing: a ring of iron plates is still a casing", got.isPresent() && got.get().value().assemble(ringIn, mods.eln.misc.Utils.registries()).getItem().toString().contains("casing"),
+                got.map(h -> h.value().assemble(ringIn, mods.eln.misc.Utils.registries()).toString()).orElse("none"));
             // the table crafts from build()
             for (int q = 0; q < TABLE.length; q++) {
                 int[] t = TABLE[q];

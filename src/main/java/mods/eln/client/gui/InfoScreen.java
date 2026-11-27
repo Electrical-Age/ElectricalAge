@@ -1,7 +1,7 @@
 package mods.eln.client.gui;
 
 import mods.eln.gui.ElnNodeMenu;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -19,7 +19,7 @@ public class InfoScreen extends ElnScreen {
     }
 
     @Override
-    protected void extractDevice(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    protected void extractDevice(GuiGraphics g, int mouseX, int mouseY, float a) {
         List<String> ls = lines.apply(menu.deviceInventory);
         if (layout != null) {
             for (int i = 0; i < ls.size(); i++) {

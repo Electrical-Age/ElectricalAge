@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:electrical_probe_chip",
-    "E": "minecraft:redstone",
-    "G": "minecraft:glass_pane",
-    "R": "#c:rubbers"
+    "C": {
+      "item": "eln:electrical_probe_chip"
+    },
+    "E": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     "RGR",

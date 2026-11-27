@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "M": "eln:electrical_motor",
-    "P": "minecraft:iron_pickaxe",
-    "T": "eln:mining_pipe"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "M": {
+      "item": "eln:electrical_motor"
+    },
+    "P": {
+      "item": "minecraft:iron_pickaxe"
+    },
+    "T": {
+      "item": "eln:mining_pipe"
+    }
   },
   "pattern": [
     "CMC",

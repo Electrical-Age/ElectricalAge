@@ -91,7 +91,7 @@ public interface RouteView {
                 for (int x = Math.max(x0, cx << 4); x <= Math.min(x1, (cx << 4) + 15); x++)
                     for (int z = Math.max(z0, cz << 4); z <= Math.min(z1, (cz << 4) + 15); z++)
                         for (int y = y0; y <= y1; y++) {
-                            BlockState s = y < level.getMinY() || y > level.getMaxY() ? Blocks.AIR.defaultBlockState()
+                            BlockState s = y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight() ? Blocks.AIR.defaultBlockState()
                                 : chunk.getBlockState(new BlockPos(x, y, z));
                             states[((x - x0) * ny + (y - y0)) * nz + (z - z0)] = s;
                         }

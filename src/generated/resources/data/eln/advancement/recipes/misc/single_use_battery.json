@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:single_use_battery"
+        "recipe": "eln:single_use_battery"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

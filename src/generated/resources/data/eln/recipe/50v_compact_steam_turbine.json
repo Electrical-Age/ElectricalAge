@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "minecraft:bucket",
-    "C": "#eln:high_quality_plates/copper",
-    "E": "eln:low_voltage_cable",
-    "I": "minecraft:iron_ingot",
-    "m": "eln:electrical_motor"
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "C": {
+      "tag": "eln:high_quality_plates/copper"
+    },
+    "E": {
+      "item": "eln:low_voltage_cable"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "m": {
+      "item": "eln:electrical_motor"
+    }
   },
   "pattern": [
     "CBC",

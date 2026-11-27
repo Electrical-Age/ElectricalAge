@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:field_bus_cable"
+        "recipe": "eln:field_bus_cable"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

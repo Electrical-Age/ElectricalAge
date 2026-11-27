@@ -3,10 +3,10 @@ package mods.eln.oil;
 import com.mojang.serialization.Codec;
 import mods.eln.reservoir.Reservoir;
 import mods.eln.reservoir.Reservoirs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import mods.eln.compat.SavedDataType;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -23,7 +23,7 @@ import java.util.Map;
  * The steam's credit is kept per lake (SavedData eln:oil_recovery). Water lakes (Watershed) are not touched: they run
  * dry (Baughn: no infinite water).
  */
-public final class OilRecovery extends SavedData {
+public final class OilRecovery extends mods.eln.compat.CodecSavedData {
     /** Config (ElnConfig oil.*): the tail's start (share of capacity), seepage (share of a pump's nominal rate), and
      *  the steam injected per bucket of crude recovered (kg). */
     public static volatile double tailShare = 0.2, seepShare = 0.18, steamKgPerBucket = 0.2;
@@ -57,11 +57,11 @@ public final class OilRecovery extends SavedData {
     static final Codec<OilRecovery> CODEC = Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).xmap(OilRecovery::new, r -> r.boost)
         .fieldOf("boost").codec();
 
-    static final SavedDataType<OilRecovery> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath("eln", "oil_recovery"),
+    static final SavedDataType<OilRecovery> TYPE = new SavedDataType<>(ResourceLocation.fromNamespaceAndPath("eln", "oil_recovery"),
         () -> new OilRecovery(Map.of()), CODEC);
 
     public static OilRecovery get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.computeIfAbsent(level.getDataStorage());
     }
 
     /** Is it an oil lake (not a water one)? */

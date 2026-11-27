@@ -8,13 +8,13 @@ version = mod_version
 group = mod_group_id
 base { archivesName = mod_id }
 
-// Mojang ships Java 25 with 26.3
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
-kotlin { jvmToolchain(25) }
+// Mojang ships Java 21 with 1.21.1
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+kotlin { jvmToolchain(21) }
 
 repositories {
     mavenCentral()
-    // Jade (the WAILA of 26.x), compile-only: EA's tooltip plugin loads only when Jade is installed
+    // Jade (the WAILA of 1.21.x), compile-only: EA's tooltip plugin loads only when Jade is installed
     exclusiveContent {
         forRepository { maven { url = "https://api.modrinth.com/maven" } }
         filter { includeGroup "maven.modrinth" }
@@ -53,10 +53,22 @@ sourceSets.main.resources.srcDir(generateCadModels)
 neoForge {
     version = project.neo_version
 
+    // 1.21.1 backport: the 1.21.5+ methods the 26.x code calls, as interfaces on 1.21.1's classes at compile time;
+    // mixins in mods.eln.compat.mixin add the same interfaces at run time.
+    interfaceInjectionData {
+        from(file('interfaces.json'))
+    }
+
     runs {
         client {
             client()
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // 1.21.1 backport smoke test: -PelnSmoke=WORLD quick-plays run/saves/WORLD, lays the device gallery, takes
+            // screenshots (run/screenshots/eln_smoke_*.png) and quits (client/SmokeTest)
+            if (project.hasProperty('elnSmoke')) {
+                systemProperty 'eln.smoke', 'true'
+                programArguments.addAll '--quickPlaySingleplayer', project.property('elnSmoke')
+            }
         }
         server {
             server()
@@ -76,9 +88,9 @@ neoForge {
                 if (project.hasProperty('elnBenchNoRthCache')) systemProperty 'eln.bench.noRthCache', 'true'
             }
         }
-        // Datagen (P5): lang, item tags, recipes -> src/generated/resources (committed)
-        clientData {
-            clientData()
+        // Datagen (P5): lang, item tags, models, recipes -> src/generated/resources (committed). `gradlew runData`
+        data {
+            data()
             programArguments.addAll '--mod', project.mod_id, '--all',
                 '--output', file('src/generated/resources/').getAbsolutePath(),
                 '--existing', file('src/main/resources/').getAbsolutePath()
@@ -106,15 +118,22 @@ dependencies {
     // (KFF 6.3.0 supports Minecraft up to 26.2 only). Several mods jarJar'ing it is fine: NeoForge loads the newest.
     implementation "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     jarJar("org.jetbrains.kotlin:kotlin-stdlib:[${kotlin_version},)") { version { prefer kotlin_version } }
+    // @Nullable on the 26.x code (NeoForge 26.x has JSpecify on its classpath; 21.1 does not). Annotations only.
+    compileOnly 'org.jspecify:jspecify:1.0.0'
+    testCompileOnly 'org.jspecify:jspecify:1.0.0'
     // The MNA solver's QR decomposition
     implementation "org.apache.commons:commons-math3:${commons_math_version}"
+    // 1.21.1 dev runs: libraries that aren't mods must be on the game's runtime classpath explicitly (the jar carries
+    // them by jarJar)
+    additionalRuntimeClasspath "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
+    additionalRuntimeClasspath "org.apache.commons:commons-math3:${commons_math_version}"
     jarJar("org.apache.commons:commons-math3:[${commons_math_version},)") { version { prefer commons_math_version } }
 
-    compileOnly "maven.modrinth:jade:26.3.5+neoforge"
-    // JEI (the pack's version), compile-only: EA's plugin shows the cable-kit recipes, which JEI can't list itself
-    compileOnly "maven.modrinth:jei:31.12.0.65"
-    // Curios (the pack's version): the battery belt's belt slot. Optional at runtime.
-    compileOnly "maven.modrinth:curios:17.0.0-beta.3+26.3"
+    compileOnly "maven.modrinth:jade:${jade_version}"
+    // JEI, compile-only: EA's plugin shows the cable-kit recipes, which JEI can't list itself
+    compileOnly "maven.modrinth:jei:${jei_version}"
+    // Curios: the battery belt's belt slot. Optional at runtime.
+    compileOnly "maven.modrinth:curios:${curios_version}"
     // GuideME (the pack's version, also AE2's): the Electrical Engineer's Ledger is a GuideME guide. Optional at runtime.
     compileOnly "org.appliedenergistics:guideme:${guideme_version}:api"
     runtimeOnly "org.appliedenergistics:guideme:${guideme_version}"
@@ -159,6 +178,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
             neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,

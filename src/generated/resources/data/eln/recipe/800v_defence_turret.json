@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "M": "eln:advanced_machine_block",
-    "R": "minecraft:redstone_block",
-    "c": "eln:high_voltage_cable"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "c": {
+      "item": "eln:high_voltage_cable"
+    }
   },
   "pattern": [
     " R ",
