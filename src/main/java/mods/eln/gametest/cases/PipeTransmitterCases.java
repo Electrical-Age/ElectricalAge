@@ -63,7 +63,8 @@ public final class PipeTransmitterCases {
     /**
      * A pressure sensor clicked onto the middle of a floor, a pipe kit's route laid from its port (aimed at the device) to
      * the open end of a two-block run, the run full of steam: it reads the run's absolute pressure, and its signal cable
-     * carries reading / 25 bar x SVU. An empty-hand right-click steps the full scale to 50 bar, which a save keeps.
+     * carries reading / 25 bar x SVU. Its screen (Baughn 2026-11-27: a right-click opens it) sets the full scale on a
+     * slider: 37 bar is taken, 1000 is held to the slider's 100, NaN changes nothing, and a save keeps it.
      */
     static final class FloorPressure implements TestCase {
         BlockPos a, b, c2;
@@ -117,16 +118,33 @@ public final class PipeTransmitterCases {
             c.check("pipe transmitter: Jade gives mode, reading, full scale and volts", t.getWaila().containsKey("Pressure sensor")
                 && t.getWaila().containsKey("Full scale") && t.getWaila().containsKey("Output"), "" + t.getWaila());
             c.check("pipe transmitter: no viscosity on a run of steam (liquids only)", !t.getWaila().containsKey(mods.eln.i18n.I18N.tr("Viscosity")), "" + t.getWaila());
-            // an empty-hand right-click steps the full scale; it survives the element's NBT
+            // an empty-hand right-click is left to its screen; the screen's packet sets the full scale, which a save keeps
             var fp = c.player();
             fp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
-            c.voxelByEntity(a).onSlotActivated(fp, t.slot, (8 + t.ox) / 16f, 1 / 16f, (8 + t.oz) / 16f);
+            boolean used = t.onBlockActivated(fp, t.side, (8 + t.ox) / 16f, 1 / 16f, (8 + t.oz) / 16f);
+            c.check("pipe transmitter: an empty-hand right-click opens its screen, the full scale unchanged", !used && t.hasGui() && t.scale == 25, used + " / " + t.scale);
+            double[] set = new double[3];
+            float[] sent = {37, 1000, Float.NaN};
+            for (int k = 0; k < 3; k++) {
+                float v = sent[k];
+                t.networkUnserialize(c.stream(o -> {
+                    o.writeByte(mods.eln.sixnode.pipetransmitter.PipeTransmitterElement.setScaleId);
+                    o.writeFloat(v);
+                }));
+                set[k] = t.scale;
+            }
+            c.check("pipe transmitter: the screen sets 37 bar; 1000 is held to 100; NaN changes nothing", set[0] == 37 && set[1] == 100 && set[2] == 100,
+                java.util.Arrays.toString(set));
+            t.networkUnserialize(c.stream(o -> {
+                o.writeByte(mods.eln.sixnode.pipetransmitter.PipeTransmitterElement.setScaleId);
+                o.writeFloat(37);
+            }));
+            Wp9cCases.within(c, "pipe transmitter: at 37 bar full scale it puts out reading / 37 x SVU", t.outputGateProcess.getU(), t.reading / 37 * mods.eln.Eln.SVU, 0.01 * mods.eln.Eln.SVU);
             var tag = new net.minecraft.nbt.CompoundTag();
             t.writeToNBT(tag);
-            double stepped = t.scale;
             t.scale = 1;
             t.readFromNBT(tag);
-            c.check("pipe transmitter: a right-click steps 25 -> 50 bar, and a save keeps it", stepped == 50 && t.scale == 50, stepped + " / " + t.scale);
+            c.check("pipe transmitter: a save keeps the full scale", t.scale == 37, "" + t.scale);
         }
     }
 

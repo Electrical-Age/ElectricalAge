@@ -28,6 +28,14 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         WETNESS_PCT = {5, 10, 25, 50, 100};
     public static final double DEFAULT_BAR = 25, DEFAULT_C = 200, DEFAULT_PCT = 10;
 
+    /**
+     * The pipe sensor device's full-scale slider (PipeTransmitterScreen, Baughn 2026-11-27) for a kind of sensor: its
+     * min, max and step (bar, degrees C or % wet).
+     */
+    public static double[] scaleRange(int sensing) {
+        return sensing == PRESSURE ? new double[]{2, 100, 1} : sensing == TEMPERATURE ? new double[]{50, 500, 5} : new double[]{1, 100, 1};
+    }
+
     /** The default full scale for a kind of sensor. */
     public static double defaultScale(int sensing) {
         return sensing == PRESSURE ? DEFAULT_BAR : sensing == TEMPERATURE ? DEFAULT_C : DEFAULT_PCT;

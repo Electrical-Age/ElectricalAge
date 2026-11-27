@@ -149,7 +149,7 @@ public class PipeSensorItem extends Item implements PipeTool {
         list.add(mods.eln.i18n.I18N.tr(sensing == PipeSensorPart.PRESSURE ? "Reads pipe pressure (0–5 V signal)."
             : sensing == PipeSensorPart.TEMPERATURE ? "Reads pipe temperature (0–5 V signal)." : "Reads steam quality (0–5 V signal)."));
         mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Fits on a straight pipe; lay a signal cable to the pin on its dial."),
-            mods.eln.i18n.I18N.tr("Right-click with empty hand to cycle full scale."));
+            mods.eln.i18n.I18N.tr("Right-click it to set its full scale."));
         return list;
     }
 }

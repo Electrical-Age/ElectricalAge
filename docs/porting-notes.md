@@ -521,8 +521,9 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   `6402`-`6404` beside the probes) anywhere on a floor, wall or ceiling of a voxel block, its centre on the pipe
   routers' 4-voxel lattice. It has a pale signal pin on its front and a pipe port 4 voxels over its centre; a pipe kit
   route starts or ends at the port when the device is clicked (`PipePlacer.devicePort`), and the pipe ends capped
-  there. It reads the run of the pipe through or ending at its port, same modes, full scales, right-click stepping and
-  0-5 V as before; without a pipe it says "not connected to a pipe" and gives 0 V. It holds no fluid, so the fluid
+  there. It reads the run of the pipe through or ending at its port, same modes and output as before; a right-click opens
+  its screen: the reading and a full-scale slider (Baughn 2026-11-27; 2-100 bar, 50-500 C, 1-100 % wet), where an
+  empty-hand right-click stepped through a few; without a pipe it says "not connected to a pipe" and gives 0 V. It holds no fluid, so the fluid
   sim is unchanged; breaking it drops the sensor item and leaves the pipe (the player's own, paid for from the kit).
   Chosen over a stub the device would lay and own: a free stub dropped a pipe kit when mined (free pipe each place and
   break), had to reach a block face with free space to start a route, and lost its identity once a route joined it.

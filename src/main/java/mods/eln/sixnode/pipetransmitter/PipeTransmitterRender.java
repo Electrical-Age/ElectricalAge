@@ -23,6 +23,27 @@ public class PipeTransmitterRender extends SixNodeElementRender {
         this.descriptor = (PipeTransmitterDescriptor) descriptor;
     }
 
+    /** Published (PipeTransmitterElement.networkSerialize): full scale, reading, a pipe at the port; scaleNew when the
+     *  full scale changed (the screen's slider follows it). */
+    float scale, reading;
+    boolean connected, scaleNew;
+
+    @Override
+    public void publishUnserialize(java.io.DataInputStream stream) {
+        super.publishUnserialize(stream);
+        try {
+            float s = stream.readFloat();
+            if (s != scale) {
+                scale = s;
+                scaleNew = true;
+            }
+            reading = stream.readFloat();
+            connected = stream.readBoolean();
+        } catch (java.io.IOException e) {
+            e.printStackTrace();
+        }
+    }
+
     @Override
     public void draw() {
         super.draw();
