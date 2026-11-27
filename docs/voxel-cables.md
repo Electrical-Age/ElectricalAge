@@ -320,7 +320,11 @@ descriptors (six-node ids 6402-6404) stay registered. `PipeSensorItem.placeDevic
   device, for a route's start and its finish (laid with `lay`; the piece ends capped at the port). `KitPreview` does
   the same.
 - The element reads `VoxelNode.pipeAt(port)` (any pipe through or ending at the port) via `FluidWorld.nodeFor` each
-  slow step, no fluid of its own; `PipeSensorPart.reading/nextScale/name/unit` are shared with the fitted sensor.
+  slow step, no fluid of its own; `PipeSensorPart.reading/name/unit` are shared with the fitted sensor.
+- A right-click opens its screen (`PipeTransmitterScreen`, `gui/pipe_sensor.json`; Baughn 2026-11-27): the reading,
+  and the full scale on a slider or typed (`PipeSensorPart.scaleRange`: 2-100 bar, 50-500 C, 1-100 % wet; the packet
+  and a save clamped to it). The element publishes full scale, reading and connection, the reading at most twice a
+  second and only when it changed. The fitted sensor still steps its full scale on an empty-hand right-click.
 
 ## Safety, purge and breather valves: on a pipe, on its end, on a tank
 
@@ -1051,7 +1055,7 @@ previews `CableLookPreviewTest`.
   `pipe_join_mid_run`, `pipe_kit_crafting`, `pipe_burst_vents`, `pipe_valve`, `pipe_adapter_capability`,
   `pipe_valve_by_player`, `pipe_kit_pickup_merges`.
 - `gametest/cases/PipeTransmitterCases.java`: `pipe_transmitter_floor_pressure` (a route laid to the port, pressure,
-  volts on its signal cable, Jade, scale step kept by NBT), `pipe_transmitter_wall_temperature` (wall, signal pin down,
+  volts on its signal cable, Jade, the screen's full scale clamped and kept by NBT), `pipe_transmitter_wall_temperature` (wall, signal pin down,
   temperature; a ceiling one not connected), `pipe_transmitter_break_and_refuse` (lattice snap, drop, pipe stays,
   refused in mid-air and on a pipe), `pipe_transmitter_joins_a_run` (a route from its port joins a run mid-way), `pipe_transmitter_lab_fixes` (beside or under a
   pipe, aim, a second route refused, Jade's headline, the creative tab).

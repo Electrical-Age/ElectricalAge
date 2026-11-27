@@ -45,8 +45,8 @@ public class PipeTransmitterElement extends SixNodeElement {
     public boolean connected;
     /** The screen's packet: the full scale (a float). */
     public static final byte setScaleId = 1;
-    /** The reading's share of full scale and the connection as last published (the screen's readout). */
-    private double publishedShare = -1;
+    /** The reading and connection as last published (the screen's readout), and the time to the next look (s). */
+    private double publishedReading = Double.NaN, publishIn;
     private boolean publishedConnected;
 
     public PipeTransmitterElement(SixNode sixNode, Direction side, SixNodeDescriptor descriptor) {
@@ -63,6 +63,11 @@ public class PipeTransmitterElement extends SixNodeElement {
         @Override
         public void process(double time) {
             read();
+            publishIn -= time;
+            if (publishIn < 0) {
+                publishIn = 0.5;
+                publishReading();
+            }
         }
     }
 
@@ -83,11 +88,15 @@ public class PipeTransmitterElement extends SixNodeElement {
         connected = pipe != null && pipe.fluid != null;
         reading = connected ? PipeSensorPart.reading(descriptor.sensing, mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid)) : 0;
         outputGateProcess.setOutputNormalized(reading / scale);
-        if (connected != publishedConnected || Math.abs(reading / scale - publishedShare) > 0.01) {
-            publishedConnected = connected;
-            publishedShare = reading / scale;
-            needPublish();
-        }
+    }
+
+    /** The screen's readout, at most twice a second (Reader) and only when it changed: a publish sends the whole block
+     *  to everyone near it. */
+    void publishReading() {
+        if (connected == publishedConnected && reading == publishedReading) return;
+        publishedConnected = connected;
+        publishedReading = reading;
+        needPublish();
     }
 
     /** Share of full scale (0..1). */
@@ -114,19 +123,25 @@ public class PipeTransmitterElement extends SixNodeElement {
         return readingText(descriptor.sensing, reading);
     }
 
+    /** "Not connected" where no pipe is at its port (the meter, Jade and the screen). */
+    static String noPipe() {
+        return mods.eln.i18n.I18N.tr("Not connected");
+    }
+
     /** A reading as Jade and the screen show it. */
     static String readingText(int sensing, double reading) {
-        return String.format(sensing == PipeSensorPart.PRESSURE ? "%.2f %s absolute" : "%.0f %s", reading, PipeSensorPart.unit(sensing));
+        return sensing == PipeSensorPart.TEMPERATURE ? mods.eln.api.Meters.celsius(reading)
+            : String.format(sensing == PipeSensorPart.PRESSURE ? "%.2f %s absolute" : "%.0f %s", reading, PipeSensorPart.unit(sensing));
     }
 
     /** A full scale as Jade and the screen show it. */
     static String scaleText(int sensing, double scale) {
-        return String.format("%.0f %s at %.0f V", scale, PipeSensorPart.unit(sensing), Eln.SVU);
+        return String.format("%.0f %s at ", scale, PipeSensorPart.unit(sensing)) + mods.eln.api.Meters.volts(Eln.SVU);
     }
 
     @Override
     public String multiMeterString() {
-        return (connected ? readingText() : "No pipe") + "  " + Utils.plotVolt("Uout:", outputGate.getU());
+        return (connected ? readingText() : noPipe()) + "  " + Utils.plotVolt("Uout:", outputGate.getU());
     }
 
     @Override
@@ -137,7 +152,7 @@ public class PipeTransmitterElement extends SixNodeElement {
     @Override
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of()
-            .headline(PipeSensorPart.name(descriptor.sensing), connected ? readingText() : mods.eln.i18n.I18N.tr("Not connected"))
+            .headline(PipeSensorPart.name(descriptor.sensing), connected ? readingText() : noPipe())
             .headline(mods.eln.i18n.I18N.tr("Output"), Utils.plotVolt("", outputGate.getU()))
             .headline(mods.eln.i18n.I18N.tr("Full scale"), scaleText(descriptor.sensing, scale));
         PipePart pipe = pipe();
@@ -198,8 +213,8 @@ public class PipeTransmitterElement extends SixNodeElement {
     @Override
     public void readFromNBT(CompoundTag nbt) {
         super.readFromNBT(nbt);
-        scale = nbt.getDoubleOr("scale", descriptor.defaultScale());
-        if (!(scale > 0)) scale = descriptor.defaultScale();
+        double[] r = PipeSensorPart.scaleRange(descriptor.sensing);
+        scale = mods.eln.network.ClientValues.load(nbt.getDoubleOr("scale", descriptor.defaultScale()), r[0], r[1], descriptor.defaultScale());
     }
 
     @Override

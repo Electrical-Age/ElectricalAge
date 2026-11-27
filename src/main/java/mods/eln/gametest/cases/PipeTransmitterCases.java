@@ -122,7 +122,8 @@ public final class PipeTransmitterCases {
             var fp = c.player();
             fp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             boolean used = t.onBlockActivated(fp, t.side, (8 + t.ox) / 16f, 1 / 16f, (8 + t.oz) / 16f);
-            c.check("pipe transmitter: an empty-hand right-click opens its screen, the full scale unchanged", !used && t.hasGui() && t.scale == 25, used + " / " + t.scale);
+            c.voxelByEntity(a).onSlotActivated(fp, t.slot, (8 + t.ox) / 16f, 1 / 16f, (8 + t.oz) / 16f);
+            c.check("pipe transmitter: an empty-hand right-click is left to its screen, the full scale unchanged", !used && t.hasGui() && t.scale == 25, used + " / " + t.scale);
             double[] set = new double[3];
             float[] sent = {37, 1000, Float.NaN};
             for (int k = 0; k < 3; k++) {

@@ -10,7 +10,11 @@
   },
   {
    "text": "scale",
-   "sample": "Full scale: 500 °C at 5 V"
+   "sample": "Full scale: 100 % wet at 5.00V"
+  },
+  {
+   "field": "scaleField",
+   "sample": "    500.0"
   },
   {
    "slider": "scale",
