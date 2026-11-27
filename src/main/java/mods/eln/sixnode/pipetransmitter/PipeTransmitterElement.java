@@ -46,7 +46,7 @@ public class PipeTransmitterElement extends SixNodeElement {
     /** The screen's packet: the full scale (a float). */
     public static final byte setScaleId = 1;
     /** The reading and connection as last published (the screen's readout), and the time to the next look (s). */
-    private double publishedReading = Double.NaN, publishIn;
+    private double publishedReading = Double.NaN, publishIn = Math.random() * 0.5;
     private boolean publishedConnected;
 
     public PipeTransmitterElement(SixNode sixNode, Direction side, SixNodeDescriptor descriptor) {
@@ -93,7 +93,7 @@ public class PipeTransmitterElement extends SixNodeElement {
     /** The screen's readout, at most twice a second (Reader) and only when it changed: a publish sends the whole block
      *  to everyone near it. */
     void publishReading() {
-        if (connected == publishedConnected && reading == publishedReading) return;
+        if (connected == publishedConnected && Math.abs(reading - publishedReading) < 0.001 * scale) return;
         publishedConnected = connected;
         publishedReading = reading;
         needPublish();
@@ -191,7 +191,9 @@ public class PipeTransmitterElement extends SixNodeElement {
         try {
             if (stream.readByte() == setScaleId) {
                 double[] r = PipeSensorPart.scaleRange(descriptor.sensing);
-                scale = mods.eln.network.ClientValues.clamp(stream.readFloat(), r[0], r[1], scale);
+                // snapped to the slider's step (a typed 37.4 bar is 37, as Jade and the slider show it)
+                double v = mods.eln.network.ClientValues.clamp(stream.readFloat(), r[0], r[1], scale);
+                scale = Math.max(r[0], Math.min(r[1], Math.round(v / r[2]) * r[2]));
                 read();
                 needPublish();
             }
