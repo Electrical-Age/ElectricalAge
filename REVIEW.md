@@ -35,6 +35,7 @@ here.
 | Wrench turning | six-node: `SixNodeElement.onBlockActivatedRotate` (`wrenchStep` for half turns); transparent: override `TransparentNodeElement.wrenchTurn`; voxel: `VoxelNode.wrenchTurn` (a device off centre; a fitting's head: `wrenchTurn(part)`); fluid devices: implement `fluid/FluidPlacement.Turnable` (the base wrenchTurn turns it); a wire's brush: `SixNodeElement.brushPaint` | a per-device rotate handler; a wrench turn in onBlockActivated |
 | GUI text colours | `ElnScreen.LABEL`, `ERROR_TEXT` (a fault, a missing input), `ERROR_TEXT_BRIGHT`, `OK_TEXT` (at work) | a literal `0xFFA02020` / `0xFF206020` in a screen |
 | A battery-charge bar | `client/gui/EaGauge.chargeBar` (`chargeColor`) | another bar fill or charge palette |
+| Is anything on a signal input; its default when nothing is | `NbtElectricalGateInput.isConnected()`, `normalizedOr(unconnected)` | `getConnectedComponents().isEmpty()` / `connectedComponents.count() > 0` inline |
 | Clamping | `misc/Utils.limit` | another local `clamp` |
 | A saved or computed value that may be NaN/infinite | `misc/Utils.finiteOr(v, fallback)` | `if (isNaN(x)) x = 0; if (x == POSITIVE_INFINITY) …` |
 | A client packet to the server | `ElnNet.sendToServer(byte[])` (or the stream form) | a ByteArrayOutputStream filled only to be sent |
