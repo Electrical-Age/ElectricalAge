@@ -74,11 +74,14 @@ public final class PlumbingCases {
      * (sneaking skips the block's use, so that one worked before);</li>
      * <li>SIDE: on its east face, beside it, one box 2 x 1 x 1;</li>
      * <li>BUCKET: a water bucket empties into the tank and an empty bucket takes it back out; nothing is placed;</li>
-     * <li>VALVE: a breather valve on its top builds its stub (ValveOnTank) and no tank or block is placed.</li>
+     * <li>VALVE: a breather valve on its top builds its stub (ValveOnTank) and no tank or block is placed;</li>
+     * <li>GUI: on a device with a screen (the Electrical Furnace) the screen opens and nothing is placed;</li>
+     * <li>WRENCH: with the wrench key held, on a device that doesn't turn (a Small Passive Thermal Dissipator), nothing
+     * is placed: a wrench click never places.</li>
      * </ul>
      */
     static final class TankOnTank implements TestCase {
-        enum Row { TOP, TOP_SNEAK, SIDE, BUCKET, VALVE }
+        enum Row { TOP, TOP_SNEAK, SIDE, BUCKET, VALVE, GUI, WRENCH }
 
         final Row row;
         TankElement t;
@@ -102,7 +105,9 @@ public final class PlumbingCases {
 
         public void build(TestContext ctx) {
             BlockPos at = ctx.at(2, 1, 1), up = at.above(), east = at.east();
-            t = (TankElement) ctx.placeTransparent(IRON_TANK, at);
+            if (row == Row.GUI) ctx.placeTransparent(Ids.transparent("Electrical Furnace"), at);
+            else if (row == Row.WRENCH) ctx.placeTransparent(Ids.transparent("Small Passive Thermal Dissipator"), at);
+            else t = (TankElement) ctx.placeTransparent(IRON_TANK, at);
             var p = ctx.listener();
             p.getInventory().clearContent();
             p.setShiftKeyDown(row == Row.TOP_SNEAK);
@@ -137,6 +142,23 @@ public final class PlumbingCases {
                         check("a breather valve on its top builds the stub with the valve on it", r.consumesAction() && ValveOnTank.valve(v) != null
                             && ValveOnTank.pipe(v) != null && p.getMainHandItem().isEmpty(), r + ", " + ctx.level().getBlockState(up) + ", " + p.lastActionBar());
                         check("no tank is placed", !(ctx.nodeAt(up) instanceof mods.eln.node.transparent.TransparentNode), "" + ctx.nodeAt(up));
+                    }
+                    case GUI, WRENCH -> {
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.Eln.transparentNodeItem.getDescriptor(IRON_TANK).newItemStack(2));
+                        Object[] opened = {null};
+                        if (row == Row.GUI) mods.eln.node.NodeMenus.openedHook = (pl, m) -> opened[0] = m;
+                        else mods.eln.server.PlayerKeys.set(p, mods.eln.server.PlayerKeys.WRENCH, true);
+                        net.minecraft.world.InteractionResult r;
+                        try {
+                            r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        } finally {
+                            mods.eln.node.NodeMenus.openedHook = null;
+                            mods.eln.server.PlayerKeys.set(p, mods.eln.server.PlayerKeys.WRENCH, false);
+                        }
+                        if (row == Row.GUI) check("the furnace's screen opens", r.consumesAction() && opened[0] != null, r + ", " + opened[0]);
+                        else check("the wrench click is taken", r.consumesAction(), "" + r);
+                        check("nothing is placed over it, no tank used", ctx.level().getBlockState(up).isAir() && p.getMainHandItem().getCount() == 2,
+                            ctx.level().getBlockState(up) + ", " + p.getMainHandItem());
                     }
                 }
             } finally {

@@ -18,6 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -36,10 +37,34 @@ public class SoundSubtitlesTest {
     /** Events left without a subtitle on purpose (none: identical subtitles show as one line, and loops only while heard). */
     static final Set<String> SILENT = Set.of();
 
-    /** Where the code names an EA sound by a literal: the event lookups, sound commands, looped sounds, descriptor sound
-     *  setters, Failure's sound(w, pos, name, ...), the bike's and drill's registry lookups. */
-    static final Pattern NAMED = Pattern.compile(
-        "(?:ElnSounds\\.event|SoundCommand|LoopedSound|set\\w*Sound|\\bsound\\(w, pos,)\\(?\\s*\"([^\"]+)\"|SOUND_EVENT\\.getValue\\(Identifier\\.fromNamespaceAndPath\\(\"eln\", \"([^\"]+)\"\\)");
+    /** An EA name literal ("eln:..."). */
+    static final Pattern LITERAL = Pattern.compile("\"eln:([A-Za-z0-9_]+)\"");
+    /** The bike's and drill's registry lookups by path. */
+    static final Pattern LOOKUP = Pattern.compile("SOUND_EVENT\\.getValue\\(Identifier\\.fromNamespaceAndPath\\(\"eln\", \"([^\"]+)\"\\)");
+    /** Descriptors that take their sound as a constructor argument, written over several lines: their arguments. */
+    static final Pattern SOUND_DESCRIPTORS = Pattern.compile("new (?:ElectricalAlarm|WindTurbine|WaterTurbine)Descriptor\\((.*?)\\);", Pattern.DOTALL);
+
+    /**
+     * The EA sounds a source names: every "eln:..." literal on a line that mentions a sound (event lookups, sound commands,
+     * looped sounds and their ternaries, descriptor sound setters, driveSound, Failure's sound(...)), the arguments of
+     * the descriptors that take a sound, and the registry lookups by path. Lower case, without "eln:".
+     */
+    static Set<String> named(String src) {
+        Set<String> out = new TreeSet<>();
+        for (String line : src.split("\n"))
+            if (line.toLowerCase(Locale.ROOT).contains("sound")) {
+                Matcher m = LITERAL.matcher(line);
+                while (m.find()) out.add(m.group(1).toLowerCase(Locale.ROOT));
+            }
+        Matcher d = SOUND_DESCRIPTORS.matcher(src);
+        while (d.find()) {
+            Matcher m = LITERAL.matcher(d.group(1));
+            while (m.find()) out.add(m.group(1).toLowerCase(Locale.ROOT));
+        }
+        Matcher l = LOOKUP.matcher(src);
+        while (l.find()) out.add(l.group(1).toLowerCase(Locale.ROOT));
+        return out;
+    }
 
     static JsonObject json(Path p) throws IOException {
         assertTrue(Files.isRegularFile(p), "no " + p.toAbsolutePath());
@@ -63,19 +88,27 @@ public class SoundSubtitlesTest {
         assertTrue(problems.isEmpty(), String.join("\n", problems));
     }
 
+    /** Each way the code names a sound is seen (and an item id on a line without one is not). */
+    @Test
+    void findsEveryForm() {
+        assertEquals(Set.of("gas_turbine_roar", "steam_hiss"), named("new LoopedSound(gas ? \"eln:gas_turbine_roar\" : \"eln:steam_hiss\", at) {"));
+        assertEquals(Set.of("floppy_insert", "floppy_eject"), named("driveSound(m != null ? \"eln:floppy_insert\" : \"eln:floppy_eject\", 0.6f, 1f);"));
+        assertEquals(Set.of("burn_out"), named("sound(w, pos, \"eln:burn_out\", 1.0f, 1.6f);"));
+        assertEquals(Set.of("separator"), named("desc.setRunningSound(\"eln:separator\");"));
+        assertEquals(Set.of("alarma"), named("desc = new ElectricalAlarmDescriptor(name,\n    obj.getObj(\"alarmmedium\"), 7, \"eln:alarma\", 11, 1f);"));
+        assertEquals(Set.of("rotor_tone"), named("BuiltInRegistries.SOUND_EVENT.getValue(Identifier.fromNamespaceAndPath(\"eln\", \"rotor_tone\"));"));
+        assertEquals(Set.of(), named("ItemStack s = stack(\"eln:copper_cable\");"));
+    }
+
     @Test
     void everySoundTheCodeNamesIsAnEvent() throws IOException {
         JsonObject sounds = json(SOUNDS);
         Set<String> named = new TreeSet<>(), missing = new TreeSet<>();
         try (Stream<Path> files = Files.walk(SOURCES)) {
             for (Path f : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java") || p.toString().endsWith(".kt"))::iterator) {
-                Matcher m = NAMED.matcher(Files.readString(f, StandardCharsets.UTF_8));
-                while (m.find()) {
-                    String name = m.group(1) != null ? m.group(1) : "eln:" + m.group(2);
-                    if (!name.startsWith("eln:")) continue;   // (1.7.10 vanilla names: ElnSounds.LEGACY)
-                    String key = name.substring(4).toLowerCase(Locale.ROOT);
+                for (String key : named(Files.readString(f, StandardCharsets.UTF_8))) {
                     named.add(key);
-                    if (!sounds.has(key)) missing.add(name + " (" + SOURCES.relativize(f) + ")");
+                    if (!sounds.has(key)) missing.add("eln:" + key + " (" + SOURCES.relativize(f) + ")");
                 }
             }
         }

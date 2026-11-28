@@ -1302,9 +1302,7 @@ public final class PipeCases {
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             var stack = new ItemStack(mods.eln.registry.ElnRegistry.PIPE_VALVE.get());
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
-            var hit = new net.minecraft.world.phys.BlockHitResult(new net.minecraft.world.phys.Vec3(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.62),
-                net.minecraft.core.Direction.SOUTH, at, false);
-            var r = p.gameMode.useItemOn(p, ctx.level(), stack, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            var r = ctx.rightClick(p, at, net.minecraft.core.Direction.SOUTH, new net.minecraft.world.phys.Vec3(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.62));
             result = r.toString();
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         }

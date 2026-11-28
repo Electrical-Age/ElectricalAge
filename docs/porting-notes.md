@@ -1065,7 +1065,8 @@ In the port:
   sneaking skipped the block and worked. Now `TransparentNodeBlock.useItemOn` passes a transparent-node item on to its
   own placing when the node didn't use the click (`NodeBlockEntity.used`): on a tank's top or side the new tank stands
   there and joins its box. What the device uses comes first, as before: a wrench turn, a meter, a repair, a bucket, its
-  screen; pipe tools (kits, valves, sensors) go to the item before the block. Other items (vanilla blocks too) are
+  screen; a click with the wrench key held never places (a device that can't turn says nothing); pipe tools (kits,
+  valves, sensors) go to the item before the block. Other items (vanilla blocks too) are
   still swallowed by a device, and six-node and voxel blocks are unchanged. GameTests `tank_on_tank_*`.
 
 ## Deferred

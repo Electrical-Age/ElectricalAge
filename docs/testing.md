@@ -52,7 +52,7 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
 | `node/voxel/CableArmsPropertyTest` (jqwik) | `CableConverter.plan` + `CablePart.arms`: one conductor, opens at edge middles, inner-corner joins. |
 | `node/voxel/CableRouterTest`, `PipeRouterTest` | Routers on synthetic worlds. |
 | `node/voxel/ChiselBrushTest` | Chisel brush boxes (cube, flat, tunnel) for every axis, size and hit voxel; brush validation. |
-| `sound/SoundSubtitlesTest` | Every `sounds.json` event has a `subtitles.eln.*` subtitle present in the generated en_us.json (allow-list `SILENT`, empty); every EA sound named by a literal in the code (`ElnSounds.event`, `SoundCommand`, `LoopedSound`, `set*Sound`, the bike's and drill's lookups) is an event there. |
+| `sound/SoundSubtitlesTest` | Every `sounds.json` event has a `subtitles.eln.*` subtitle present in the generated en_us.json (allow-list `SILENT`, empty); every EA sound the code names is an event there: each `"eln:..."` literal on a line that mentions a sound (lookups, commands, loops and their ternaries, `set*Sound`, `driveSound`, `Failure.sound`), the arguments of the alarm and wind and water turbine descriptors, the bike's and drill's lookups by path (`findsEveryForm` pins each form). |
 | `client/gui/RadialMenuTest` | Radial menu hit test (ring and segment under the mouse). |
 | `gui/LayoutTest` | Layout engine; every `assets/eln/gui/*.json` has no overlaps and nothing outside its panel. |
 | `sixnode/hub/HubSlotsTest` | The hub screen against the world: the slot and link seen at each place on every face for every way the player faces, never mirrored; the device's slot -> world side and link tables (saved data) are unchanged; `gui/hub.json` has the places. |

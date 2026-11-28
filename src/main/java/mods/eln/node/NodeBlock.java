@@ -135,7 +135,8 @@ public abstract class NodeBlock extends Block implements EntityBlock {
 
     /**
      * The click to the block's node. The device swallows it (SUCCESS) whether the node used it or not, unless there is
-     * no node; with passUnused, a click the node didn't use goes on to the item in hand (PASS). On the client the
+     * no node; with passUnused, a click the node didn't use goes on to the item in hand (PASS), but never a click with
+     * the wrench key held (a device that can't turn says nothing, and the item would be placed). On the client the
      * server decides: SUCCESS (the use packet goes to the server whatever the client's answer).
      */
     protected InteractionResult activate(Level level, BlockPos pos, Player player, BlockHitResult hit, boolean passUnused) {
@@ -144,7 +145,8 @@ public abstract class NodeBlock extends Block implements EntityBlock {
         Direction side = Direction.fromIntMinecraftSide(hit.getDirection().get3DDataValue());
         float vx = (float) (hit.getLocation().x - pos.getX()), vy = (float) (hit.getLocation().y - pos.getY()),
             vz = (float) (hit.getLocation().z - pos.getZ());
-        boolean took = passUnused ? e.used(player, side, vx, vy, vz) : e.onBlockActivated(player, side, vx, vy, vz);
+        boolean took = passUnused ? e.used(player, side, vx, vy, vz) || mods.eln.misc.Utils.isPlayerUsingWrench(player)
+            : e.onBlockActivated(player, side, vx, vy, vz);
         return took ? InteractionResult.SUCCESS : InteractionResult.PASS;
     }
 

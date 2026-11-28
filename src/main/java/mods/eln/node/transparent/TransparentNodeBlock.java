@@ -27,7 +27,8 @@ public class TransparentNodeBlock extends NodeBlock implements net.minecraft.wor
     /**
      * A device in hand goes beside this one, as against any block, when this one doesn't use the click (Lashtear
      * 2026-11-28, todo #662: a tank clicked on a tank's top placed nothing and took a helper block). What the device
-     * uses still comes first: a wrench turn, a meter, a repair, a bucket, its screen (TransparentNode.onBlockActivated);
+     * uses still comes first: a wrench turn (and a wrench click never places), a meter, a repair, a bucket, its screen
+     * (TransparentNode.onBlockActivated);
      * pipe tools (kits, valves) go to the item before the block (NodeBlock.useItemOn).
      */
     @Override
