@@ -81,7 +81,7 @@ public class ElnLang extends LanguageProvider {
         add("subtitles.eln.electric_hum", "Electric machine hums");
         add("subtitles.eln.rotor_tone", "Rotor whirs");   // (and rotor_air: one line for both layers)
         add("subtitles.eln.arc_weld", "Arc welder crackles");
-        add("subtitles.eln.overspeed_whistle", "Turbine whistles over speed");
+        add("subtitles.eln.overspeed_whistle", "Turbine over speed");   // (one wording with turbine_overspeed: AdventurAgent)
         add("subtitles.eln.drill", "Drill spins");
         add("subtitles.eln.gas_turbine_roar", "Gas turbine roars");
         add("subtitles.eln.steam_knock", "Turbine knocks on wet steam");
