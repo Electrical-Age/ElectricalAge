@@ -3,6 +3,7 @@ package mods.eln.bike;
 import mods.eln.item.belt.BatteryBeltItem;
 import mods.eln.item.electricalinterface.IItemEnergyBattery;
 import mods.eln.registry.ElnRegistry;
+import mods.eln.sound.ElnSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -232,7 +233,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
             if (pendingJump > 0 && onGround()) {
                 vy = BikePhysics.jumpVelocity(pendingJump, bikeType.jumpVy());
                 jumpCooldown = 10;
-                playSound(SoundEvents.CHAIN_PLACE, 0.6f, 0.7f);
+                playSound(ElnSounds.event("eln:bike_jump"), 0.6f, 0.7f);
             }
             pendingJump = 0;
         } else {
@@ -305,7 +306,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     public void toggleLamp() {
         boolean on = !lampOn() && syncedCharge() > 0;
         entityData.set(DATA_LAMP, on);
-        playSound(SoundEvents.LEVER_CLICK, 0.4f, on ? 1.4f : 1.1f);
+        playSound(ElnSounds.event("eln:bike_lamp"), 0.4f, on ? 1.4f : 1.1f);
     }
 
     /** BikeLamp from a client: only its rider can switch it. */
@@ -356,8 +357,8 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         ejectPassengers();
         setMode(Mode.FALLEN);
         stillTicks = 0;
-        playSound(SoundEvents.ANVIL_LAND, 0.25f, 1.7f);
-        playSound(SoundEvents.CHAIN_BREAK, 0.8f, 0.9f);
+        playSound(ElnSounds.event("eln:bike_crash"), 0.25f, 1.7f);
+        playSound(ElnSounds.event("eln:bike_crash_chain"), 0.8f, 0.9f);
     }
 
     /** BikeCrash from a client: only its rider can throw itself off. */
@@ -433,7 +434,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         if (mode() == Mode.FALLEN) {   // stand it back up
             if (!level().isClientSide()) {
                 setMode(Mode.PARKED);
-                playSound(SoundEvents.CHAIN_PLACE, 0.8f, 1.2f);
+                playSound(ElnSounds.event("eln:bike_kickstand"), 0.8f, 1.2f);
             }
             return InteractionResult.SUCCESS;
         }
@@ -457,7 +458,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         if (!level().isClientSide()) {
             setMode(Mode.RIDDEN);
             stillTicks = 0;
-            playSound(SoundEvents.CHAIN_PLACE, 0.5f, 1.5f);   // (the kickstand folds)
+            playSound(ElnSounds.event("eln:bike_kickstand"), 0.5f, 1.5f);   // (the kickstand folds)
             syncCharge();
             hintTicks = HINT_DELAY;
         }
@@ -469,7 +470,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         physics.reset();
         if (!level().isClientSide() && mode() == Mode.RIDDEN) {
             setMode(Mode.PARKED);
-            playSound(SoundEvents.CHAIN_PLACE, 0.6f, 1.3f);   // (the kickstand goes down)
+            playSound(ElnSounds.event("eln:bike_kickstand"), 0.6f, 1.3f);   // (the kickstand goes down)
         }
     }
 

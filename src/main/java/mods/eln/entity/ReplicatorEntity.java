@@ -1,9 +1,9 @@
 package mods.eln.entity;
 
 import mods.eln.misc.Utils;
+import mods.eln.sound.ElnSounds;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -120,17 +120,17 @@ public class ReplicatorEntity extends Monster {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return SoundEvents.SILVERFISH_AMBIENT; // 1.7.10 "mob.silverfish.say"
+        return ElnSounds.event("eln:replicator_ambient"); // 1.7.10 "mob.silverfish.say", under its own subtitle
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return SoundEvents.SILVERFISH_HURT;
+        return ElnSounds.event("eln:replicator_hurt");
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.SILVERFISH_DEATH;
+        return ElnSounds.event("eln:replicator_death");
     }
 
     @Override

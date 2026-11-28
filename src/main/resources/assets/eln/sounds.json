@@ -1,6 +1,7 @@
 {
     "smallalarm_critical": {
         "category": "record",
+        "subtitle": "subtitles.eln.smallalarm_critical",
         "sounds": [
             {
                 "name": "eln:smallalarm_critical",
@@ -10,6 +11,7 @@
     },
     "alarma": {
         "category": "record",
+        "subtitle": "subtitles.eln.alarma",
         "sounds": [
             {
                 "name": "eln:alarma",
@@ -19,6 +21,7 @@
     },
     "wind_turbine": {
         "category": "block",
+        "subtitle": "subtitles.eln.wind_turbine",
         "sounds": [
             {
                 "name": "eln:wind_turbine",
@@ -28,6 +31,7 @@
     },
     "water_turbine": {
         "category": "block",
+        "subtitle": "subtitles.eln.water_turbine",
         "sounds": [
             {
                 "name": "eln:water_turbine",
@@ -37,6 +41,7 @@
     },
     "autominer": {
         "category": "block",
+        "subtitle": "subtitles.eln.autominer",
         "sounds": [
             {
                 "name": "eln:autominer",
@@ -46,6 +51,7 @@
     },
     "compressor_run": {
         "category": "block",
+        "subtitle": "subtitles.eln.compressor_run",
         "sounds": [
             {
                 "name": "eln:compressor_run",
@@ -55,6 +61,7 @@
     },
     "compressor_end": {
         "category": "block",
+        "subtitle": "subtitles.eln.compressor_end",
         "sounds": [
             {
                 "name": "eln:compressor_end",
@@ -64,6 +71,7 @@
     },
     "macerator": {
         "category": "block",
+        "subtitle": "subtitles.eln.macerator",
         "sounds": [
             {
                 "name": "eln:macerator",
@@ -73,6 +81,7 @@
     },
     "separator": {
         "category": "block",
+        "subtitle": "subtitles.eln.separator",
         "sounds": [
             {
                 "name": "eln:separator",
@@ -82,6 +91,7 @@
     },
     "plate_machine": {
         "category": "block",
+        "subtitle": "subtitles.eln.plate_machine",
         "sounds": [
             {
                 "name": "eln:plate_machine",
@@ -91,6 +101,7 @@
     },
     "timer": {
         "category": "block",
+        "subtitle": "subtitles.eln.timer",
         "sounds": [
             {
                 "name": "eln:timer",
@@ -100,6 +111,7 @@
     },
     "transporter": {
         "category": "block",
+        "subtitle": "subtitles.eln.transporter",
         "sounds": [
             {
                 "name": "eln:transporter",
@@ -109,6 +121,7 @@
     },
     "neon_lfnoise": {
         "category": "block",
+        "subtitle": "subtitles.eln.neon_lfnoise",
         "sounds": [
             {
                 "name": "eln:neon_lfnoise",
@@ -118,6 +131,7 @@
     },
     "windturbine_big_ff": {
         "category": "block",
+        "subtitle": "subtitles.eln.wind_turbine",
         "sounds": [
             {
                 "name": "eln:windturbine_big_ff",
@@ -127,6 +141,7 @@
     },
     "windturbine_big_sf": {
         "category": "block",
+        "subtitle": "subtitles.eln.wind_turbine",
         "sounds": [
             {
                 "name": "eln:windturbine_big_sf",
@@ -136,6 +151,7 @@
     },
     "neon_lamp": {
         "category": "block",
+        "subtitle": "subtitles.eln.neon_lamp",
         "sounds": [
             {
                 "name": "eln:neon_lamp",
@@ -145,6 +161,7 @@
     },
     "transformer": {
         "category": "block",
+        "subtitle": "subtitles.eln.transformer",
         "sounds": [
             {
                 "name": "eln:transformer",
@@ -154,6 +171,7 @@
     },
     "motor": {
         "category": "block",
+        "subtitle": "subtitles.eln.motor",
         "sounds": [
             {
                 "name": "eln:motor",
@@ -163,6 +181,7 @@
     },
     "lasergun": {
         "category": "block",
+        "subtitle": "subtitles.eln.lasergun",
         "sounds": [
             {
                 "name": "eln:lasergun",
@@ -172,6 +191,7 @@
     },
     "turretactivated": {
         "category": "block",
+        "subtitle": "subtitles.eln.turretactivated",
         "sounds": [
             {
                 "name": "eln:turretactivated",
@@ -181,6 +201,7 @@
     },
     "turretdeactivated": {
         "category": "block",
+        "subtitle": "subtitles.eln.turretdeactivated",
         "sounds": [
             {
                 "name": "eln:turretdeactivated",
@@ -190,6 +211,7 @@
     },
     "turretfire": {
         "category": "block",
+        "subtitle": "subtitles.eln.turretfire",
         "sounds": [
             {
                 "name": "eln:turretfire",
@@ -199,6 +221,7 @@
     },
     "fuelgenerator": {
         "category": "block",
+        "subtitle": "subtitles.eln.fuelgenerator",
         "sounds": [
             {
                 "name": "eln:fuelgenerator",
@@ -208,6 +231,7 @@
     },
     "firealarm": {
         "category": "block",
+        "subtitle": "subtitles.eln.firealarm",
         "sounds": [
             {
                 "name": "eln:firealarm",
@@ -217,6 +241,7 @@
     },
     "fuelheatfurnace": {
         "category": "block",
+        "subtitle": "subtitles.eln.fuelheatfurnace",
         "sounds": [
             {
                 "name": "eln:fuelheatfurnace",
@@ -226,6 +251,7 @@
     },
     "generator": {
         "category": "block",
+        "subtitle": "subtitles.eln.generator",
         "sounds": [
             {
                 "name": "eln:generator",
@@ -235,6 +261,7 @@
     },
     "gas_turbine": {
         "category": "block",
+        "subtitle": "subtitles.eln.gas_turbine",
         "sounds": [
             {
                 "name": "eln:gas_turbine",
@@ -244,6 +271,7 @@
     },
     "steam_turbine": {
         "category": "block",
+        "subtitle": "subtitles.eln.steam_turbine",
         "sounds": [
             {
                 "name": "eln:steam_turbine",
@@ -253,6 +281,7 @@
     },
     "steam_hiss": {
         "category": "block",
+        "subtitle": "subtitles.eln.steam_hiss",
         "sounds": [
             {
                 "name": "eln:steam_hiss",
@@ -262,6 +291,7 @@
     },
     "boiler_boil": {
         "category": "block",
+        "subtitle": "subtitles.eln.boiler_boil",
         "sounds": [
             {
                 "name": "eln:boiler_boil",
@@ -271,6 +301,7 @@
     },
     "heat_furnace_fire": {
         "category": "block",
+        "subtitle": "subtitles.eln.heat_furnace_fire",
         "sounds": [
             {
                 "name": "eln:heat_furnace_fire",
@@ -280,6 +311,7 @@
     },
     "electric_hum": {
         "category": "block",
+        "subtitle": "subtitles.eln.electric_hum",
         "sounds": [
             {
                 "name": "eln:electric_hum",
@@ -289,6 +321,7 @@
     },
     "rotor_tone": {
         "category": "block",
+        "subtitle": "subtitles.eln.rotor_tone",
         "sounds": [
             {
                 "name": "eln:rotor_tone",
@@ -298,6 +331,7 @@
     },
     "rotor_air": {
         "category": "block",
+        "subtitle": "subtitles.eln.rotor_tone",
         "sounds": [
             {
                 "name": "eln:rotor_air",
@@ -307,6 +341,7 @@
     },
     "arc_weld": {
         "category": "block",
+        "subtitle": "subtitles.eln.arc_weld",
         "sounds": [
             {
                 "name": "eln:arc_weld",
@@ -316,6 +351,7 @@
     },
     "overspeed_whistle": {
         "category": "block",
+        "subtitle": "subtitles.eln.overspeed_whistle",
         "sounds": [
             {
                 "name": "eln:overspeed_whistle",
@@ -325,6 +361,7 @@
     },
     "drill": {
         "category": "player",
+        "subtitle": "subtitles.eln.drill",
         "sounds": [
             {
                 "name": "eln:drill",
@@ -334,6 +371,7 @@
     },
     "gas_turbine_roar": {
         "category": "block",
+        "subtitle": "subtitles.eln.gas_turbine_roar",
         "sounds": [
             {
                 "name": "eln:gas_turbine_roar",
@@ -343,6 +381,7 @@
     },
     "steam_knock": {
         "category": "block",
+        "subtitle": "subtitles.eln.steam_knock",
         "sounds": [
             {
                 "name": "eln:steam_knock",
@@ -352,6 +391,7 @@
     },
     "pump_cavitation": {
         "category": "block",
+        "subtitle": "subtitles.eln.pump_cavitation",
         "sounds": [
             {
                 "name": "eln:pump_cavitation",
@@ -361,6 +401,7 @@
     },
     "floppy_spin": {
         "category": "block",
+        "subtitle": "subtitles.eln.floppy_spin",
         "sounds": [
             {
                 "name": "eln:floppy_spin",
@@ -370,6 +411,7 @@
     },
     "floppy_step": {
         "category": "block",
+        "subtitle": "subtitles.eln.floppy_step",
         "sounds": [
             {
                 "name": "eln:floppy_step",
@@ -379,6 +421,7 @@
     },
     "floppy_seek": {
         "category": "block",
+        "subtitle": "subtitles.eln.floppy_seek",
         "sounds": [
             {
                 "name": "eln:floppy_seek",
@@ -388,6 +431,7 @@
     },
     "floppy_insert": {
         "category": "block",
+        "subtitle": "subtitles.eln.floppy_insert",
         "sounds": [
             {
                 "name": "eln:floppy_insert",
@@ -397,6 +441,7 @@
     },
     "floppy_eject": {
         "category": "block",
+        "subtitle": "subtitles.eln.floppy_eject",
         "sounds": [
             {
                 "name": "eln:floppy_eject",
@@ -430,6 +475,136 @@
         "sounds": [
             {
                 "name": "minecraft:block.note_block.flute",
+                "type": "event"
+            }
+        ]
+    },
+    "leak_gas": {
+        "category": "block",
+        "subtitle": "subtitles.eln.leak_gas",
+        "sounds": [
+            {
+                "name": "minecraft:block.fire.extinguish",
+                "type": "event"
+            }
+        ]
+    },
+    "leak_liquid": {
+        "category": "block",
+        "subtitle": "subtitles.eln.leak_liquid",
+        "sounds": [
+            {
+                "name": "minecraft:item.bucket.empty",
+                "type": "event"
+            }
+        ]
+    },
+    "burn_out": {
+        "category": "block",
+        "subtitle": "subtitles.eln.burn_out",
+        "sounds": [
+            {
+                "name": "minecraft:block.fire.extinguish",
+                "type": "event"
+            }
+        ]
+    },
+    "arc_flash": {
+        "category": "block",
+        "subtitle": "subtitles.eln.arc_flash",
+        "sounds": [
+            {
+                "name": "minecraft:entity.lightning_bolt.thunder",
+                "type": "event"
+            }
+        ]
+    },
+    "repaired": {
+        "category": "block",
+        "subtitle": "subtitles.eln.repaired",
+        "sounds": [
+            {
+                "name": "minecraft:block.anvil.use",
+                "type": "event"
+            }
+        ]
+    },
+    "bike_jump": {
+        "category": "neutral",
+        "subtitle": "subtitles.eln.bike_jump",
+        "sounds": [
+            {
+                "name": "minecraft:block.chain.place",
+                "type": "event"
+            }
+        ]
+    },
+    "bike_kickstand": {
+        "category": "neutral",
+        "subtitle": "subtitles.eln.bike_kickstand",
+        "sounds": [
+            {
+                "name": "minecraft:block.chain.place",
+                "type": "event"
+            }
+        ]
+    },
+    "bike_lamp": {
+        "category": "neutral",
+        "subtitle": "subtitles.eln.bike_lamp",
+        "sounds": [
+            {
+                "name": "minecraft:block.lever.click",
+                "type": "event"
+            }
+        ]
+    },
+    "bike_crash": {
+        "category": "neutral",
+        "subtitle": "subtitles.eln.bike_crash",
+        "sounds": [
+            {
+                "name": "minecraft:block.anvil.land",
+                "type": "event"
+            }
+        ]
+    },
+    "bike_crash_chain": {
+        "category": "neutral",
+        "subtitle": "subtitles.eln.bike_crash",
+        "sounds": [
+            {
+                "name": "minecraft:block.chain.break",
+                "type": "event"
+            }
+        ]
+    },
+    "replicator_ambient": {
+        "category": "hostile",
+        "subtitle": "subtitles.eln.replicator_ambient",
+        "sounds": [
+            {
+                "name": "minecraft:entity.silverfish.ambient",
+                "type": "event"
+            }
+        ]
+    },
+    "replicator_hurt": {
+        "category": "hostile",
+        "subtitle": "subtitles.eln.replicator_hurt",
+        "sounds": [
+            {
+                "name": "minecraft:entity.silverfish.hurt",
+                "type": "event"
+            }
+        ]
+    },
+    "replicator_death": {
+        "category": "hostile",
+        "subtitle": "subtitles.eln.replicator_death",
+        "sounds": [
+            {
+                "name": "minecraft:entity.silverfish.death",
                 "type": "event"
             }
         ]

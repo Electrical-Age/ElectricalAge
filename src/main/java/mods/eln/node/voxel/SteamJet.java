@@ -135,8 +135,8 @@ public final class SteamJet {
             }
         }
         if (t % 10 == 0)
-            level.playSound(null, BlockPos.containing(origin), gas ? net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH
-                : net.minecraft.sounds.SoundEvents.BUCKET_EMPTY, net.minecraft.sounds.SoundSource.BLOCKS,
+            level.playSound(null, BlockPos.containing(origin), gas ? mods.eln.sound.ElnSounds.event("eln:leak_gas")
+                : mods.eln.sound.ElnSounds.event("eln:leak_liquid"), net.minecraft.sounds.SoundSource.BLOCKS,
                 (float) Math.min(1.5, 0.3 + q / 20000), gas ? 0.6f : 1.4f);
         if (t % FIRE_EVERY == 0 && len > 0) burn(level, origin, step, len, edge);
         if (t % DAMAGE_EVERY == 0 && len > 0) {

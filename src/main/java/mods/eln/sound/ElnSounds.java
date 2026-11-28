@@ -29,6 +29,8 @@ import java.util.Map;
  * <li>1.7.10 vanilla names that EA used -&gt; their 1.12 events ({@link #LEGACY}).</li>
  * </ul>
  * The category comes from the event's "category" in sounds.json (1.7.10 file; 1.12 ignores it there), default BLOCKS.
+ * Every event has a subtitle; a vanilla sound whose own subtitle would say something else is an event here aliasing it
+ * ("type": "event"), played as event("eln:...") (SoundSubtitlesTest).
  */
 public final class ElnSounds {
     public static final ElnSounds EVENTS = new ElnSounds();

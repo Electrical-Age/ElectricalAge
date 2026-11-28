@@ -6,10 +6,10 @@ import mods.eln.misc.Utils;
 import mods.eln.node.NodeBase;
 import mods.eln.node.six.SixNodeElement;
 import mods.eln.node.transparent.TransparentNodeElement;
+import mods.eln.sound.ElnSounds;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
@@ -301,10 +301,10 @@ public class Failure implements IDestructable {
         particles(w, pos, ParticleTypes.LARGE_SMOKE, 12, 0.3);
         if (cause.electrical()) {
             particles(w, pos, ParticleTypes.CRIT, 20, 0.5);
-            sound(w, pos, SoundEvents.FIRE_EXTINGUISH, 1.0f, 1.6f);
+            sound(w, pos, "eln:burn_out", 1.0f, 1.6f);
         } else {
             particles(w, pos, ParticleTypes.LAVA, 4, 0.2);
-            sound(w, pos, SoundEvents.FIRE_EXTINGUISH, 0.8f, 0.8f);
+            sound(w, pos, "eln:burn_out", 0.8f, 0.8f);
         }
     }
 
@@ -329,7 +329,7 @@ public class Failure implements IDestructable {
     /** A flash and a bang; everything nearby gets burnt. Strength grows with the voltage. */
     private static void arcFlash(Level w, BlockPos pos, double voltage) {
         double r = Math.min(8, 2 + Math.abs(voltage) / ARC_FLASH_VOLTAGE);
-        sound(w, pos, SoundEvents.LIGHTNING_BOLT_THUNDER, 1.5f, 1.8f);
+        sound(w, pos, "eln:arc_flash", 1.5f, 1.8f);
         particles(w, pos, ParticleTypes.FIREWORK, 60, 0.8);
         particles(w, pos, ParticleTypes.FLAME, 30, 0.6);
         AABB box = new AABB(pos).inflate(r);
@@ -349,8 +349,10 @@ public class Failure implements IDestructable {
         }
     }
 
-    private static void sound(Level w, BlockPos pos, SoundEvent s, float volume, float pitch) {
-        w.playSound(null, pos, s, SoundSource.BLOCKS, volume, pitch);
+    /** An EA sound event (assets/eln/sounds.json: vanilla sounds under subtitles of their own) at pos. */
+    private static void sound(Level w, BlockPos pos, String event, float volume, float pitch) {
+        SoundEvent s = ElnSounds.event(event);
+        if (s != null) w.playSound(null, pos, s, SoundSource.BLOCKS, volume, pitch);
     }
 
     @Override
