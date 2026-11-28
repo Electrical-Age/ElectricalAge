@@ -178,13 +178,18 @@ public abstract class NodeBlockEntity extends BlockEntity implements INodeEntity
         super.setRemoved();
     }
 
+    /** A right-click, to the node: true (a device swallows every click, used or not) unless the server has no node. */
     public boolean onBlockActivated(Player entityPlayer, Direction side, float vx, float vy, float vz) {
-        if (level != null && !level.isClientSide()) {
-            Node n = getNode();
-            if (n == null) return false;
-            n.onBlockActivated(entityPlayer, side, vx, vy, vz);
-        }
+        if (level != null && !level.isClientSide() && getNode() == null) return false;
+        used(entityPlayer, side, vx, vy, vz);
         return true;
+    }
+
+    /** A right-click, to the node: whether it used it. On the client true: the server's node decides. */
+    public boolean used(Player entityPlayer, Direction side, float vx, float vy, float vz) {
+        if (level == null || level.isClientSide()) return true;
+        Node n = getNode();
+        return n != null && n.onBlockActivated(entityPlayer, side, vx, vy, vz);
     }
 
     public void onNeighborBlockChange() {

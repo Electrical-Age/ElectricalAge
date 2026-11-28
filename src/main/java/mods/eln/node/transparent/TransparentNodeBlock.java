@@ -24,6 +24,20 @@ public class TransparentNodeBlock extends NodeBlock implements net.minecraft.wor
         registerDefaultState(stateDefinition.any().setValue(WATERLOGGED, false));
     }
 
+    /**
+     * A device in hand goes beside this one, as against any block, when this one doesn't use the click (Lashtear
+     * 2026-11-28, todo #662: a tank clicked on a tank's top placed nothing and took a helper block). What the device
+     * uses still comes first: a wrench turn, a meter, a repair, a bucket, its screen (TransparentNode.onBlockActivated);
+     * pipe tools (kits, valves) go to the item before the block (NodeBlock.useItemOn).
+     */
+    @Override
+    protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, net.minecraft.world.level.Level level,
+            BlockPos pos, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+        if (hand == net.minecraft.world.InteractionHand.MAIN_HAND && stack.getItem() instanceof TransparentNodeItem)
+            return activate(level, pos, player, hit, true);
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
     @Override
     protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
         builder.add(WATERLOGGED);

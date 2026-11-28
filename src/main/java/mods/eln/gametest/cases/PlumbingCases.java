@@ -61,6 +61,102 @@ public final class PlumbingCases {
         for (ValveOnTank.Row r : ValveOnTank.Row.values()) cases.add(new ValveOnTank(r));
         cases.add(new ValveDrawsAtItsPlace());
         cases.add(new HighFlangeTakesLiquid());
+        for (TankOnTank.Row r : TankOnTank.Row.values()) cases.add(new TankOnTank(r));
+    }
+
+    /**
+     * A tank in hand clicked on a tank places beside it as against any block (Lashtear 2026-11-28, todo #662: on a
+     * tank's top it did nothing and took a helper block; the tank swallowed the click), and joins its box; what the tank
+     * itself uses keeps working. Each through a player's whole right-click (TestContext.rightClick: the block's use, then
+     * the item's; TestContext.useOn skips the block).
+     * <ul>
+     * <li>TOP, TOP_SNEAK: an Iron Tank on the top of an Iron Tank stands on it, one box 1 x 2 x 1, one tank used up
+     * (sneaking skips the block's use, so that one worked before);</li>
+     * <li>SIDE: on its east face, beside it, one box 2 x 1 x 1;</li>
+     * <li>BUCKET: a water bucket empties into the tank and an empty bucket takes it back out; nothing is placed;</li>
+     * <li>VALVE: a breather valve on its top builds its stub (ValveOnTank) and no tank or block is placed.</li>
+     * </ul>
+     */
+    static final class TankOnTank implements TestCase {
+        enum Row { TOP, TOP_SNEAK, SIDE, BUCKET, VALVE }
+
+        final Row row;
+        TankElement t;
+        final List<String[]> checks = new java.util.ArrayList<>();
+
+        TankOnTank(Row row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "tank_on_tank_" + row.name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public int ticks() {
+            return 20;
+        }
+
+        void check(String what, boolean ok, String detail) {
+            checks.add(new String[]{ok ? "1" : "0", "tank on tank (" + row + "): " + what, detail});
+        }
+
+        public void build(TestContext ctx) {
+            BlockPos at = ctx.at(2, 1, 1), up = at.above(), east = at.east();
+            t = (TankElement) ctx.placeTransparent(IRON_TANK, at);
+            var p = ctx.listener();
+            p.getInventory().clearContent();
+            p.setShiftKeyDown(row == Row.TOP_SNEAK);
+            net.minecraft.world.phys.Vec3 top = net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(0.3, 1, 0.6);
+            try {
+                switch (row) {
+                    case TOP, TOP_SNEAK, SIDE -> {
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.Eln.transparentNodeItem.getDescriptor(IRON_TANK).newItemStack(2));
+                        var r = row == Row.SIDE ? ctx.rightClick(p, at, net.minecraft.core.Direction.EAST, net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(1, 0.5, 0.5))
+                            : ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        BlockPos to = row == Row.SIDE ? east : up;
+                        boolean placed = ctx.nodeAt(to) instanceof mods.eln.node.transparent.TransparentNode n && n.element instanceof TankElement;
+                        check("the click places a tank " + (row == Row.SIDE ? "beside it" : "on it"), r.consumesAction() && placed,
+                            r + ", " + ctx.level().getBlockState(to) + ", " + p.lastActionBar());
+                        check("one tank of the two held is used", p.getMainHandItem().getCount() == 1, "" + p.getMainHandItem());
+                    }
+                    case BUCKET -> {
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+                        var r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        check("a water bucket empties into it", r.consumesAction() && p.getMainHandItem().is(net.minecraft.world.item.Items.BUCKET),
+                            r + ", " + p.getMainHandItem());
+                        r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        check("the empty bucket takes it back out", r.consumesAction() && p.getMainHandItem().is(net.minecraft.world.item.Items.WATER_BUCKET),
+                            r + ", " + p.getMainHandItem());
+                        check("nothing is placed over it", ctx.level().getBlockState(up).isAir(), "" + ctx.level().getBlockState(up));
+                    }
+                    case VALVE -> {
+                        p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kit(0, 64));
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(ValveOnTank.item(ValveOnTank.BREATHER)));
+                        var r = ctx.rightClick(p, at, net.minecraft.core.Direction.UP, top);
+                        var v = ctx.voxelAt(up);
+                        check("a breather valve on its top builds the stub with the valve on it", r.consumesAction() && ValveOnTank.valve(v) != null
+                            && ValveOnTank.pipe(v) != null && p.getMainHandItem().isEmpty(), r + ", " + ctx.level().getBlockState(up) + ", " + p.lastActionBar());
+                        check("no tank is placed", !(ctx.nodeAt(up) instanceof mods.eln.node.transparent.TransparentNode), "" + ctx.nodeAt(up));
+                    }
+                }
+            } finally {
+                p.setShiftKeyDown(false);
+                p.getInventory().clearContent();
+            }
+        }
+
+        public void measure(TestContext ctx) {
+            for (String[] c : checks) ctx.check(c[1], "1".equals(c[0]), c[2]);
+            if (row == Row.TOP || row == Row.TOP_SNEAK || row == Row.SIDE) {
+                BlockPos other = row == Row.SIDE ? t.node.coordonate.pos().east() : t.node.coordonate.pos().above();
+                TankElement o = ctx.nodeAt(other) instanceof mods.eln.node.transparent.TransparentNode n && n.element instanceof TankElement te ? te : null;
+                var g = t.group;
+                boolean one = o != null && g != null && o.group == g && g.members.size() == 2
+                    && (row == Row.SIDE ? g.sx == 2 && g.sy == 1 : g.sx == 1 && g.sy == 2) && g.sz == 1;
+                ctx.check("tank on tank (" + row + "): the two are one box, as if placed against a helper block", one,
+                    g == null ? "no box" : g.sx + " x " + g.sy + " x " + g.sz + ", " + g.members.size() + " tanks");
+            }
+        }
     }
 
     /**

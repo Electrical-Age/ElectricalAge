@@ -1059,6 +1059,14 @@ In the port:
   by code with no viewer (`partAt`) gives the nearest part, not the newest. Kits, the Toolbag's shears, valves and
   device placing pick what is clicked the same way (Jade shows while they are held), keeping the hit point for where
   on it; the client picks from the eye at the frame's partial tick. GameTests `voxel_pick_*`.
+- A device in hand clicked on another device that doesn't use the click is placed beside it, as against any block
+  (Lashtear 2026-11-28, todo #662: "Clicking a tank's top with an Iron Tank in hand doesn't stack it; I had to place
+  against a helper block"). A device's block took every right-click, used or not, so the item never got its turn;
+  sneaking skipped the block and worked. Now `TransparentNodeBlock.useItemOn` passes a transparent-node item on to its
+  own placing when the node didn't use the click (`NodeBlockEntity.used`): on a tank's top or side the new tank stands
+  there and joins its box. What the device uses comes first, as before: a wrench turn, a meter, a repair, a bucket, its
+  screen; pipe tools (kits, valves, sensors) go to the item before the block. Other items (vanilla blocks too) are
+  still swallowed by a device, and six-node and voxel blocks are unchanged. GameTests `tank_on_tank_*`.
 
 ## Deferred
 

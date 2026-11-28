@@ -97,6 +97,17 @@ public interface TestContext {
             new net.minecraft.world.phys.BlockHitResult(hit, face, on, false)));
     }
 
+    /**
+     * A right-click on a block as the server runs it for p (ServerPlayerGameMode.useItemOn): the block's use first, then,
+     * if the block passes it on or p sneaks with something in hand, the item's (useOn). The block at on, its face, the
+     * point hit (world coordinates); p is not moved.
+     */
+    default net.minecraft.world.InteractionResult rightClick(net.minecraft.server.level.ServerPlayer p, BlockPos on, net.minecraft.core.Direction face,
+                                                             net.minecraft.world.phys.Vec3 hit) {
+        return p.gameMode.useItemOn(p, p.level(), p.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND,
+            new net.minecraft.world.phys.BlockHitResult(hit, face, on, false));
+    }
+
     /** Put a stone block at the absolute position p (support for a device outside the floor). */
     void floor(BlockPos p);
 

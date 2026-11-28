@@ -130,12 +130,22 @@ public abstract class NodeBlock extends Block implements EntityBlock {
     }
 
     protected InteractionResult activate(Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        return activate(level, pos, player, hit, false);
+    }
+
+    /**
+     * The click to the block's node. The device swallows it (SUCCESS) whether the node used it or not, unless there is
+     * no node; with passUnused, a click the node didn't use goes on to the item in hand (PASS). On the client the
+     * server decides: SUCCESS (the use packet goes to the server whatever the client's answer).
+     */
+    protected InteractionResult activate(Level level, BlockPos pos, Player player, BlockHitResult hit, boolean passUnused) {
         NodeBlockEntity e = tileAt(level, pos, NodeBlockEntity.class);
         if (e == null) return InteractionResult.PASS;
         Direction side = Direction.fromIntMinecraftSide(hit.getDirection().get3DDataValue());
         float vx = (float) (hit.getLocation().x - pos.getX()), vy = (float) (hit.getLocation().y - pos.getY()),
             vz = (float) (hit.getLocation().z - pos.getZ());
-        return e.onBlockActivated(player, side, vx, vy, vz) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        boolean took = passUnused ? e.used(player, side, vx, vy, vz) : e.onBlockActivated(player, side, vx, vy, vz);
+        return took ? InteractionResult.SUCCESS : InteractionResult.PASS;
     }
 
     @Override
