@@ -349,18 +349,18 @@ public final class CableAirCases {
             // under a pin pointing down: the column at block (6, *, 2)
             long tx = c.at(6, 0, 0).getX() * 16L + 8, tz = c.at(0, 0, 2).getZ() * 16L + 8;
             reach.put("floor beside, up to the pin", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
-                new mods.eln.node.voxel.CableRouter.End(tx - 8, floorY, tz, 0, -1), new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, -1, 1)}));
+                new mods.eln.node.voxel.CableRouter.End(tx - 8, floorY, tz, 0, -1), new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, -1, 1, true)}));
             reach.put("floor right under, up to the pin", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
-                new mods.eln.node.voxel.CableRouter.End(tx, floorY, tz, 0, -1), new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, -1, 1)}));
+                new mods.eln.node.voxel.CableRouter.End(tx, floorY, tz, 0, -1), new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, -1, 1, true)}));
             reach.put("pin down to the floor beside", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
-                new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, 2, 0), new mods.eln.node.voxel.CableRouter.End(tx - 8, floorY, tz, 0, -1)}));
+                new mods.eln.node.voxel.CableRouter.End(tx, floorY + n, tz, 2, 0, true), new mods.eln.node.voxel.CableRouter.End(tx - 8, floorY, tz, 0, -1)}));
             // a wall (a stone column at block (1, 1..5, 5)), a pin pointing west at it
             for (int y = 1; y <= 5; y++) c.floor(c.at(1, y, 5));
             long wx = c.at(2, 0, 0).getX() * 16L, wy = c.at(0, 2, 0).getY() * 16L + 8, wz = c.at(0, 0, 5).getZ() * 16L + 8;
             reach.put("wall, sideways to the pin", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
-                new mods.eln.node.voxel.CableRouter.End(wx, wy - 8, wz, 4, -1), new mods.eln.node.voxel.CableRouter.End(wx + n, wy, wz, -1, 5)}));
+                new mods.eln.node.voxel.CableRouter.End(wx, wy - 8, wz, 4, -1), new mods.eln.node.voxel.CableRouter.End(wx + n, wy, wz, -1, 5, true)}));
             reach.put("pin sideways to the wall", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
-                new mods.eln.node.voxel.CableRouter.End(wx + n, wy, wz, 2, 4), new mods.eln.node.voxel.CableRouter.End(wx, wy - 8, wz, 4, -1)}));
+                new mods.eln.node.voxel.CableRouter.End(wx + n, wy, wz, 2, 4, true), new mods.eln.node.voxel.CableRouter.End(wx, wy - 8, wz, 4, -1)}));
             // laid: an iron pipe in the block above the floor-level block (and in the one above that), a control valve on
             // it, a route from the floor to 2 voxels into that block under the valve (where its pin's tip is, head down)
             for (int up = 1; up <= 2; up++) {
@@ -369,7 +369,7 @@ public final class CableAirCases {
                 c.voxelByEntity(pipe).addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.CONTROL);
                 long px = pipe.getX() * 16L + 8, pz = pipe.getZ() * 16L + 8, tip = pipe.getY() * 16L + 2;
                 String r = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), SIGNAL, new mods.eln.node.voxel.CableRouter.End(px - 8, floorY, pz, 0, -1),
-                    new mods.eln.node.voxel.CableRouter.End(px, tip, pz, -1, 1));
+                    new mods.eln.node.voxel.CableRouter.End(px, tip, pz, -1, 1, true));
                 StringBuilder h = new StringBuilder();
                 for (int y = 1; y <= 1 + up; y++)
                     if (voxel(c, pipe.atY(c.at(0, y, 0).getY())) instanceof VoxelNode v)
@@ -400,15 +400,15 @@ public final class CableAirCases {
     }
 
     /**
-     * The doubled allowance is only for an air stretch that ends at the pin (Q3 (c)), not for one that lands on a floor
-     * before it: a strip of stone in mid-air (nothing under it) with a gap in it, a route from the near part's top to an
-     * end with a direction (as a device's pin) 2 voxels onto the far part. Rows: over a one-block gap (16 voxels) it
-     * routes; over a two-block gap (32) there is no route (it would have lain across, landing on the far part and walking
-     * on to the end, had the allowance been doubled for it).
+     * The doubled allowance is only for an air stretch that touches a pin in mid-air (Q3 (c)), never floor to floor: a
+     * strip of stone in mid-air (nothing under it) with a gap in it. Three routes: from the near part's top to an
+     * off-centre device's pin 2 voxels onto the far part (the stretch lands before it); from a pin at the near part's
+     * edge pointing out over the gap to the far part's top; and that the other way round (the pin stands on the strip:
+     * no doubling either way). Over a one-block gap (16 voxels) all three route; over a two-block gap (32) none does.
      */
     static final class BridgeToPinCase implements TestCase {
         final int gap;
-        String err;
+        final String[] err = new String[3];
 
         BridgeToPinCase(int gap) {
             this.gap = gap;
@@ -443,23 +443,19 @@ public final class CableAirCases {
         public void build(TestContext c) {
             for (int x = 8; x < 16; x++) if (x < 11 || x >= 11 + gap) c.floor(c.at(x, 4, 12));
             long top = c.at(0, 5, 0).getY() * 16L, wz = c.at(0, 0, 12).getZ() * 16L + 8;
-            var a = new mods.eln.node.voxel.CableRouter.End(c.at(9, 0, 0).getX() * 16L + 8, top, wz, 0, -1);
-            var b = new mods.eln.node.voxel.CableRouter.End(c.at(11 + gap, 0, 0).getX() * 16L + 2, top, wz, 0, 5);
-            var r = mods.eln.node.voxel.CablePlacer.routeForTests(c.level(), ReachToPinCase.SIGNAL, a, b);
-            err = r.error;
-            if (r.steps != null) {
-                StringBuilder sb = new StringBuilder();
-                for (var st : r.steps) sb.append(String.format("(%d %d %d a%d) ", st.x() - a.x(), st.y() - a.y(), st.z() - a.z(), st.attach()));
-                path = r.length() + " voxels: " + sb;
-            }
+            long near = c.at(9, 0, 0).getX() * 16L + 8, edge = c.at(11, 0, 0).getX() * 16L, far = c.at(11 + gap, 0, 0).getX() * 16L;
+            var cr = new mods.eln.node.voxel.CableRouter.End[][]{
+                {new mods.eln.node.voxel.CableRouter.End(near, top, wz, 0, -1), new mods.eln.node.voxel.CableRouter.End(far + 2, top, wz, 0, 5, true)},
+                {new mods.eln.node.voxel.CableRouter.End(edge, top, wz, 0, 5, true), new mods.eln.node.voxel.CableRouter.End(far + 8, top, wz, 0, -1)},
+                {new mods.eln.node.voxel.CableRouter.End(far + 8, top, wz, 0, -1), new mods.eln.node.voxel.CableRouter.End(edge, top, wz, 0, 4, true)}};
+            for (int k = 0; k < 3; k++) err[k] = mods.eln.node.voxel.CablePlacer.routeForTests(c.level(), ReachToPinCase.SIGNAL, cr[k][0], cr[k][1]).error;
         }
 
-        String path = "";
-
         public void measure(TestContext c) {
-            c.line(id() + ": " + path);
-            if (gap == 1) c.check(id() + ": over a one-block gap it routes", err == null, String.valueOf(err));
-            else c.check(id() + ": over a two-block gap, landing before the end, it doesn't", err != null, String.valueOf(err));
+            String[] what = {"to a pin past the gap", "from a pin at the edge", "to a pin at the edge"};
+            for (int k = 0; k < 3; k++)
+                if (gap == 1) c.check(id() + ": over a one-block gap, " + what[k] + ", it routes", err[k] == null, String.valueOf(err[k]));
+                else c.check(id() + ": over a two-block gap, " + what[k] + ", it doesn't", err[k] != null, String.valueOf(err[k]));
         }
     }
 }

@@ -41,7 +41,10 @@ public final class FittingPinCases {
             for (String kind : new String[]{"control", "sensor"})
                 for (int up = 0; up <= 1; up++) cases.add(new KitToPin(tier, kind, up));
         cases.add(new OutOfReach());
-        for (String how : new String[]{"kept", "wrenched", "wired"}) cases.add(new OldValve(how));
+        for (String how : new String[]{"kept", "kept_rules", "start_cancelled", "wrenched", "in_place", "wired"}) cases.add(new OldValve(how));
+        cases.add(new OldFormatTags());
+        for (String kind : new String[]{"control", "sensor"})
+            for (boolean broken : new boolean[]{false, true}) cases.add(new AcrossNeighbour(kind, broken));
         for (String row : new String[]{"control", "blocked", "wired", "handwheel", "old_sensor"}) cases.add(new WrenchTurn(row));
     }
 
@@ -117,6 +120,23 @@ public final class FittingPinCases {
                     if (at != null) return (ElectricalLoad) at[0];
                 }
         return null;
+    }
+
+    /** What the player rewired to its pin is told (CablePlacer.REWIRED). */
+    static final String REWIRED = mods.eln.i18n.I18N.tr("Rewired to its pin: the old cable no longer drives it");
+
+    /** A right-click on a fitting's head holding the wrench key, empty-handed, as the server runs it (TestContext.rightClick:
+     *  the block's use); what the action bar then says ("" for nothing), and whether the click was used, as "used|said". */
+    static String wrenchClick(TestContext c, BlockPos p, SignalFitting f) {
+        var lp = c.listener();
+        double[] h = headMiddle(f);
+        mods.eln.server.PlayerKeys.set(lp, mods.eln.server.PlayerKeys.WRENCH, true);
+        try {
+            var r = c.rightClick(lp, p, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16));
+            return r.consumesAction() + "|" + lp.lastActionBar();
+        } finally {
+            mods.eln.server.PlayerKeys.set(lp, mods.eln.server.PlayerKeys.WRENCH, false);
+        }
     }
 
     static VoltageSource hold(ElectricalLoad l, double u) {
@@ -361,17 +381,20 @@ public final class FittingPinCases {
 
     /**
      * A control valve saved before the pins (its tag without "pin" and "head", loaded as a world load does: Reload),
-     * with a signal cable on the floor under it at 5 V. Kept: it loads pinless, its head up as before, and the floor cable
-     * drives it (the old rule); Jade says it is on old wiring. Wrenched: the wrench turns its head and gives it its pin;
-     * the floor cable drives it no more. Wired: a cable kit from its head to the floor cable gives it its pin and lays a
-     * cable from the pin to the floor cable, which drives it again.
+     * with a signal cable on the floor under it at 5 V. Rows: kept (it loads pinless, its head up as before, and the floor
+     * cable drives it, the old rule; Jade says it is on old wiring; a signal kit's preview and a sneak-click change
+     * nothing); kept_rules (the same with the links made by the rules, [cables] linksBuild off); start_cancelled (a kit
+     * route started at it, then cancelled, and another started and let lapse: still on the floor cable); wrenched (the
+     * wrench turns it and gives it its pin, and says so; the floor cable drives it no more); in_place (the other three
+     * ways blocked: the wrench gives it its pin where it is); wired (a kit route from it to the floor cable, laid: its pin
+     * then, and that cable drives it again through the pin; the player is told).
      */
     static final class OldValve extends Scene {
         final String how;
         ValvePart v;
-        String err = "", jade = "", turned = "";
+        String err = "", jade = "", turned = "", said = "";
         int boxesAtLoad;
-        boolean pinAtLoad;
+        boolean pinAtLoad, pinMidway;
         int headAtLoad;
 
         OldValve(String how) {
@@ -384,6 +407,8 @@ public final class FittingPinCases {
 
         public void build(TestContext c) {
             BlockPos p = c.at(4, 1, 3);
+            if (how.equals("in_place"))   // (pipes where its head would go: south, down and north)
+                for (int[] q : new int[][]{{0, 8, 12, 16, 8, 12}, {0, 4, 8, 16, 4, 8}, {0, 8, 4, 16, 8, 4}}) PipeCases.lay(c, p, 0, q);
             fit(c, p, 0, "control", false);
             VoxelNode n = oldSave(c, p);
             v = (ValvePart) fitting(n);
@@ -397,36 +422,48 @@ public final class FittingPinCases {
             }
             jade = n.getWaila(true, n.parts.indexOf(v)).toString();
             var player = c.player();
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.clearNoteForTests(player.getUUID());
+            var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
+            var upFace = net.minecraft.core.Direction.UP;
             double[] h = headMiddle(v);
-            if (how.equals("kept")) {   // (a signal kit's preview and a sneak-click on it don't give it its pin)
-                mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-                mods.eln.node.voxel.KitPreview.forget(player.getUUID());
-                var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
-                Vec3 hit = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
-                turned = "preview \"" + mods.eln.node.voxel.KitPreview.previewForTests(player, supply, p, net.minecraft.core.Direction.UP, hit) + "\"";
-                c.kitClick(player, supply, p, net.minecraft.core.Direction.UP, hit, true);
-                mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-            }
-            if (how.equals("wrenched")) {
-                mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, true);
-                try {
-                    n.onBlockActivated(player, mods.eln.misc.Direction.YP, (float) h[0] / 16, (float) h[1] / 16, (float) h[2] / 16);
-                } finally {
-                    mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, false);
+            Vec3 head = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
+            try {
+                switch (how) {
+                    case "kept" -> {
+                        turned = "preview \"" + mods.eln.node.voxel.KitPreview.previewForTests(player, supply, p, upFace, head) + "\"";
+                        c.kitClick(player, supply, p, upFace, head, true);
+                    }
+                    case "kept_rules" -> {
+                        VoxelNode.linksBuild = false;
+                        try {
+                            n.reconnect();
+                        } finally {
+                            VoxelNode.linksBuild = true;
+                        }
+                    }
+                    case "start_cancelled" -> {
+                        boolean a = c.kitClick(player, supply, p, upFace, head, false);
+                        pinMidway = v.pin;
+                        boolean b = c.kitClick(player, supply, p, upFace, head, true);   // (sneak: cancels the route)
+                        boolean d = c.kitClick(player, supply, p, upFace, head, false);
+                        pinMidway |= v.pin;
+                        mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());   // (as a route lapses)
+                        turned = "clicks " + a + " " + b + " " + d;
+                    }
+                    case "wrenched", "in_place" -> said = wrenchClick(c, p, v);
+                    default -> {
+                        boolean a = c.kitClick(player, supply, p, upFace, head, false);
+                        pinMidway = v.pin;
+                        boolean b = c.kitClick(player, supply, p, upFace, Vec3.atLowerCornerOf(p).add(4 / 16.0, 1 / 16.0, 0.5), false);
+                        turned = "clicks " + a + " " + b;
+                        said = String.valueOf(mods.eln.node.voxel.KitPreview.lastNoteForTests(player.getUUID()));
+                    }
                 }
-            }
-            if (how.equals("wired")) {
-                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            } finally {
                 mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-                var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
-                var upFace = net.minecraft.core.Direction.UP;
-                try {
-                    boolean a = c.kitClick(player, supply, p, upFace, Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16), false);
-                    boolean b = c.kitClick(player, supply, p, upFace, Vec3.atLowerCornerOf(p).add(4 / 16.0, 1 / 16.0, 0.5), false);
-                    turned = "clicks " + a + " " + b + ", " + player.getClass().getSimpleName();
-                } finally {
-                    mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-                }
             }
             sources.add(hold((ElectricalLoad) n.cableAt(2, 0, 8)[0], mods.eln.Eln.SVU));
         }
@@ -435,16 +472,21 @@ public final class FittingPinCases {
             unhold();
             c.check(id() + ": built", err.isEmpty(), err);
             if (!err.isEmpty()) return;
-            c.line(String.format("%s: at load %d boxes, pin %s, head %d; now head %d, pin %s, %.0f%% open; %s; Jade %s", id(), boxesAtLoad, pinAtLoad, headAtLoad, v.head, v.pin,
-                v.opening() * 100, turned, jade));
+            c.line(String.format("%s: at load %d boxes, pin %s, head %d; now head %d, pin %s, %.0f%% open; %s; said \"%s\"; Jade %s", id(), boxesAtLoad, pinAtLoad,
+                headAtLoad, v.head, v.pin, v.opening() * 100, turned, said, jade));
             c.check(id() + ": it loads pinless with its head up, no pin box grown", !pinAtLoad && headAtLoad == 1 && boxesAtLoad == 3, boxesAtLoad + " " + pinAtLoad + " " + headAtLoad);
             c.check(id() + ": Jade says it is on old wiring", jade.contains("old wiring"), jade);
             switch (how) {
-                case "kept" -> c.check(id() + ": the floor cable under it drives it (the old rule), a kit's preview and sneak-click left it pinless",
+                case "kept", "kept_rules" -> c.check(id() + ": the floor cable under it drives it (the old rule), still pinless",
                     !v.pin && v.head == 1 && v.opening() > 0.95, v.pin + " " + v.head + " " + v.opening());
-                case "wrenched" -> c.check(id() + ": turned, it has its pin and the floor cable drives it no more", v.pin && v.head != 1 && v.opening() < 0.05,
-                    v.head + " " + v.pin + " " + v.opening());
-                default -> c.check(id() + ": wired from its pin to the floor cable, that cable drives it again", v.pin && v.opening() > 0.95, v.head + " " + v.pin + " " + v.opening());
+                case "start_cancelled" -> c.check(id() + ": a route started at it and cancelled or lapsed leaves it pinless, driven by the floor cable",
+                    !pinMidway && !v.pin && v.opening() > 0.95, pinMidway + " " + v.pin + " " + v.opening());
+                case "wrenched" -> c.check(id() + ": turned, it has its pin, says so, and the floor cable drives it no more",
+                    v.pin && v.head != 1 && v.opening() < 0.05 && said.equals("true|" + REWIRED), v.head + " " + v.pin + " " + v.opening() + " " + said);
+                case "in_place" -> c.check(id() + ": no other way free, the wrench gives it its pin where it is, and says so",
+                    v.pin && v.head == 1 && v.opening() < 0.05 && said.equals("true|" + REWIRED), v.head + " " + v.pin + " " + v.opening() + " " + said);
+                default -> c.check(id() + ": pinless until the route laid; then wired from its pin to the floor cable, which drives it again; the player told",
+                    !pinMidway && v.pin && v.opening() > 0.95 && REWIRED.equals(said), pinMidway + " " + v.head + " " + v.pin + " " + v.opening() + " " + said);
             }
         }
     }
@@ -452,7 +494,8 @@ public final class FittingPinCases {
     /**
      * The wrench on a fitting (Baughn 2026-11-29, Q9): a control valve's head turns a quarter turn about the pipe, its pin
      * with it; one way blocked (a second pipe beside the first) is skipped; refused while a cable is joined at its pin, in
-     * the devices' words; a handwheel valve turns too (no pin); an old pinless sensor turns and gets its pin.
+     * the devices' words; a handwheel valve turns too (no pin); an old pinless sensor turns and gets its pin. Clicked as
+     * the server runs a right-click (TestContext.rightClick), the wrench key held, empty-handed.
      */
     static final class WrenchTurn extends Scene {
         final String row;
@@ -485,16 +528,10 @@ public final class FittingPinCases {
             }
             before = f.head();
             pinBefore = f.pinned();
-            double[] h = headMiddle(f);
-            var player = c.player();
-            mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, true);
-            try {
-                used = n.onBlockActivated(player, mods.eln.misc.Direction.YP, (float) h[0] / 16, (float) h[1] / 16, (float) h[2] / 16);
-            } finally {
-                mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, false);
-            }
+            String r = wrenchClick(c, p, f);
+            used = r.startsWith("true|");
+            said = r.substring(r.indexOf('|') + 1);
             after = f.head();
-            if (row.equals("wired")) said = String.valueOf(n.wrenchTurn(n.parts.indexOf((VoxelPart) f)));
         }
 
         public void measure(TestContext c) {
@@ -512,8 +549,127 @@ public final class FittingPinCases {
                     && said.equals(mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins")), after + " " + said);
                 case "handwheel" -> c.check(id() + ": a handwheel turns, no pin", after == ring[(at + 1) % 4] && f.pin() == null && ((VoxelPart) f).boxes().size() == 3,
                     after + " " + ((VoxelPart) f).boxes().size());
-                default -> c.check(id() + ": an old sensor turns and gets its pin", !pinBefore && after != before && f.pinned(), before + " -> " + after + " " + f.pinned());
+                default -> c.check(id() + ": an old sensor turns and gets its pin, and says so", !pinBefore && after != before && f.pinned() && said.equals(REWIRED),
+                    before + " -> " + after + " " + f.pinned() + " " + said);
             }
+        }
+    }
+    /**
+     * Tags as the code before the pins wrote them, built key by key (not a new tag stripped): an iron control valve at the
+     * block's middle on a pipe along x, and a pressure sensor on it with its dial up. Each loads pinless with the boxes it
+     * had then (literal), and writes back byte for byte the same tag.
+     */
+    static final class OldFormatTags extends Scene {
+        public String id() {
+            return "fitting_pin_old_format_tags";
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        static String boxes(VoxelPart p) {
+            StringBuilder b = new StringBuilder();
+            for (int[] x : p.boxes()) b.append(java.util.Arrays.toString(x));
+            return b.toString();
+        }
+
+        public void measure(TestContext c) {
+            var valve = new net.minecraft.nbt.CompoundTag();
+            valve.putString("kind", ValvePart.KIND);
+            valve.putIntArray("at", new int[]{8, 8, 8, 0, 2});
+            valve.putBoolean("g", true);
+            valve.putBoolean("open", true);
+            valve.putInt("mode", ValvePart.CONTROL);
+            valve.putFloat("valveSignalUc", 0f);
+            var sensor = new net.minecraft.nbt.CompoundTag();
+            sensor.putString("kind", PipeSensorPart.KIND);
+            sensor.putIntArray("at", new int[]{8, 8, 8, 1, 2, PipeSensorPart.PRESSURE});
+            sensor.putBoolean("g", true);
+            sensor.putDouble("scale", 25);
+            sensor.putBoolean("sensorOutProcesshighImpedance", false);
+            sensor.putDouble("sensorOutProcessU", 0);
+            String[][] want = {{"[6, 6, 6, 10, 10, 10][7, 10, 7, 9, 12, 9][6, 12, 6, 10, 13, 10]"}, {"[6, 9, 6, 10, 12, 10]"}};
+            int k = 0;
+            for (var tag : List.of(valve, sensor)) {
+                VoxelPart p = VoxelPart.load(tag.copy());
+                var back = new net.minecraft.nbt.CompoundTag();
+                back.putString("kind", p.kind());
+                p.write(back);
+                boolean pinless = p instanceof SignalFitting f && !f.pinned() && f.pin() == null;
+                c.check(id() + ": an old " + p.kind() + " loads pinless with its old boxes", pinless && boxes(p).equals(want[k][0]), pinless + " " + boxes(p));
+                c.check(id() + ": an old " + p.kind() + " writes back the same tag", back.equals(tag), tag + " -> " + back);
+                k++;
+            }
+        }
+    }
+
+    /**
+     * A large pipe's fitting with its pin's tip on the block's face, in a block with no cables, over a voxel block that
+     * already holds the cable reaching the pin's contact (laid first). Fitted (a control valve, or a pipe sensor given its
+     * pin), it is joined to that cable at once: the cable at 3 V drives the valve, the sensor drives the cable; the wrench
+     * won't turn it. Broken: the cable below is free again, no joint or link to the block above, and a broken sensor no
+     * longer drives it.
+     */
+    static final class AcrossNeighbour extends Scene {
+        final String kind;
+        final boolean broken;
+        SignalFitting f;
+        VoxelNode below;
+        ElectricalLoad cable;
+        String err = "", refusal = "";
+
+        AcrossNeighbour(String kind, boolean broken) {
+            this.kind = kind;
+            this.broken = broken;
+        }
+
+        public String id() {
+            return "fitting_pin_across_a_face_" + kind + (broken ? "_broken" : "");
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(4, 2, 3), b = p.below();
+            long tip = p.getY() * 16L;   // (a large fitting at the middle, head down: its tip on the block's floor)
+            String e = CablePlacer.routeAndLayForTests(c.level(), SIGNAL, new CableRouter.End(b.getX() * 16L, b.getY() * 16L, b.getZ() * 16L + 8, 0, -1),
+                new CableRouter.End(p.getX() * 16L + 8, tip, p.getZ() * 16L + 8, -1, 1, true));
+            if (e != null) {
+                err = "cable below: " + e;
+                return;
+            }
+            below = c.voxelByEntity(b);
+            f = fit(c, p, 2, kind, true);
+            VoxelNode n = c.voxelByEntity(p);
+            if (f.head() != 0 || !SignalFitting.across(f.pin())) {
+                err = "head " + f.head() + ", not on the face";
+                return;
+            }
+            cable = atPin(n, f);
+            refusal = wrenchClick(c, p, f);
+            if (broken) n.removePart(n.parts.indexOf((VoxelPart) f), false);
+            else if (f instanceof ValvePart && cable != null) sources.add(hold(cable, U));
+        }
+
+        public void measure(TestContext c) {
+            double fu = f == null || broken ? 0 : load(f).getU(), cu = cable == null ? 0 : cable.getU();
+            unhold();
+            c.check(id() + ": built", err.isEmpty() && cable != null, err + " cable " + cable);
+            if (!err.isEmpty() || cable == null) return;
+            c.line(String.format("%s: fitting %.2f V, cable below %.2f V, wrench said %s", id(), fu, cu, refusal));
+            c.check(id() + ": the wrench won't turn it (a cable at its pin, in the next block)", refusal.equals("true|" + mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins")), refusal);
+            if (!broken) {
+                if (f instanceof ValvePart) c.check(id() + ": the cable below drives it", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
+                else c.check(id() + ": it drives the cable below", fu > 0.05 && Math.abs(cu - fu) < 0.02, String.format("%.2f / %.2f V", fu, cu));
+                return;
+            }
+            boolean joint = false;
+            for (VoxelPart q : below.parts)
+                if (q instanceof CablePart cp) for (int[] j : cp.joints) joint |= j[0] % 256 == mods.eln.node.voxel.CableLinks.TERM_FITTING;
+            c.check(id() + ": broken, no fitting joint is left on the cable below", !joint, "");
+            c.check(id() + ": broken, nothing drives the cable below", Math.abs(cu) < 0.01, String.format("%.3f V", cu));
         }
     }
 }

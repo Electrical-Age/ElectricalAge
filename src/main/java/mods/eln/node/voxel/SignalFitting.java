@@ -10,7 +10,7 @@ import java.util.List;
  * large pipe's fitting at the block's middle) takes a cable in the next block, as a device's pin at a block's edge. A signal cable whose box takes
  * the contact is joined to it (VoxelNode.connectFittings; Q4: every cable touching it). A fitting from a save before
  * the pins is pinless and keeps the old rule (the nearest signal cable in its block, VoxelNode.fittingCable) until a
- * wrench turn or a cable kit's click gives it its pin (plan option B; Q5).
+ * wrench turn or a signal route laid to it gives it its pin (plan option B; Q5).
  */
 public interface SignalFitting {
     /** Its point in the block (block voxels, on the pipe's lattice). */

@@ -74,10 +74,22 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     private void markUsed() {
         stamp++;
         used.clear();
-        for (VoxelPart p : parts) for (int[] b : p.boxes()) fill(used, b);
-        for (int f = 0; f < 6; f++) if (sideElementList[f] != null || isSideKept(f)) fill(used, plate(f));
-        for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) for (int[] b : elementBoxes(i)) fill(used, b);
-        for (int[] b : hostBoxes()) fill(used, b);
+        fillUsed(used, java.util.Set.of());
+    }
+
+    /** Mark in s the voxels taken by everything in the block (parts, devices, the imitated block) but the parts in skip. */
+    private void fillUsed(BitSet s, java.util.Set<VoxelPart> skip) {
+        for (VoxelPart p : parts) if (!skip.contains(p)) for (int[] b : p.boxes()) fill(s, b);
+        for (int f = 0; f < 6; f++) if (sideElementList[f] != null || isSideKept(f)) fill(s, plate(f));
+        for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) for (int[] b : elementBoxes(i)) fill(s, b);
+        for (int[] b : hostBoxes()) fill(s, b);
+    }
+
+    /** Are the boxes' voxels all clear of taken? */
+    private static boolean free(List<int[]> boxes, BitSet taken) {
+        BitSet want = new BitSet(4096);
+        for (int[] b : boxes) fill(want, b);
+        return !want.intersects(taken);
     }
 
     /** The imitated block was mined: it drops, the parts stay (or the block goes if nothing is left). */
@@ -236,9 +248,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Would this part fit (no voxel already used)? */
     public boolean fits(VoxelPart p) {
-        BitSet want = new BitSet(4096);
-        for (int[] b : p.boxes()) fill(want, b);
-        return !want.intersects(used);
+        return free(p.boxes(), used);
     }
 
     /** Could the part go in (null), else why not. */
@@ -283,6 +293,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         markUsed();
         if (drop && !partItem(p).isEmpty()) dropItem(partItem(p));
         changed();
+        // a fitting's signal load (and a sensor's output process) leaves the simulation with it: the reconnect above let
+        // go of its links, and disconnectJob only takes the loads of the parts still here
+        ElectricalLoad gone = fittingLoad(p);
+        if (gone != null && isAdded()) {
+            if (p instanceof PipeSensorPart sp) Eln.simulator.removeElectricalComponent(sp.outProcess);
+            Eln.simulator.removeElectricalLoad(gone);
+        }
         return isEmptyNode();
     }
 
@@ -549,9 +566,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (hasFluid()) FluidWorld.add(this);
             FluidWorld.changed(this);
             // cables: rebuild the conductors and their links (reconnect keeps their state through the pieces)
+            // (and fittings with a signal: a pin on the face takes a cable in the next block, which must be joined or let
+            // go when the fitting comes, turns or goes, cables here or not)
             boolean cable = false;
-            for (VoxelPart p : parts) if (p instanceof CablePart) cable = true;
-            if (cable || cablesBuilt) reconnect();
+            for (VoxelPart p : parts) if (p instanceof CablePart || fittingLoad(p) != null) cable = true;
+            if (cable || cablesBuilt || fittingsBuilt) reconnect();
         }
         setNeedPublish(true);
         invalidateCapabilities();   // (an adapter added, removed or its pipe changed: pipes holding a cache look again)
@@ -559,6 +578,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Were there conductors at the last connect (a removed last cable must reconnect too)? */
     private boolean cablesBuilt;
+    /** Were there fittings with a signal at the last connect (a removed one's links across a face must go too)? */
+    private boolean fittingsBuilt;
 
     // ---- fluid
 
@@ -924,10 +945,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** The voxels taken by everything in the block (parts, devices, the imitated block) but the parts in skip. */
     BitSet usedExcept(java.util.Set<VoxelPart> skip) {
         BitSet out = new BitSet(4096);
-        for (VoxelPart p : parts) if (!skip.contains(p)) for (int[] b : p.boxes()) fill(out, b);
-        for (int f = 0; f < 6; f++) if (sideElementList[f] != null || isSideKept(f)) fill(out, plate(f));
-        for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) for (int[] b : elementBoxes(i)) fill(out, b);
-        for (int[] b : hostBoxes()) fill(out, b);
+        fillUsed(out, skip);
         return out;
     }
 
@@ -948,12 +966,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Do a fitting's boxes with its head toward dir (and its pin, if pin) lie inside the block, clear of others? The pin's
      *  contact too, but for a tip on the face toward dir (the cable it takes is in the next block: connectFittingsAcross). */
     static boolean headFits(SignalFitting f, int dir, boolean pin, BitSet others) {
-        for (int[] b : f.boxesToward(dir, pin)) {
-            for (int a = 0; a < 3; a++) if (b[a] < 0 || b[a + 3] > 16) return false;
-            for (int x = b[0]; x < b[3]; x++)
-                for (int y = b[1]; y < b[4]; y++)
-                    for (int z = b[2]; z < b[5]; z++) if (others.get(voxel(x, y, z))) return false;
-        }
+        List<int[]> boxes = f.boxesToward(dir, pin);
+        for (int[] b : boxes) for (int a = 0; a < 3; a++) if (b[a] < 0 || b[a + 3] > 16) return false;
+        if (!free(boxes, others)) return false;
         if (pin) {
             int[][] g = f.pinToward(dir);
             int ha = CableRouter.axis(dir);
@@ -1009,8 +1024,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /**
      * The wrench on a fitting (plan #653; Baughn 2026-11-29, Q9: the handwheel valves too): its head turns about the pipe
      * to the next way, a quarter turn at a time, where it (and its pin, for a fitting with a signal) fits. An old pinless
-     * fitting with a signal gets its pin with the turn, and its nearest-cable rule is gone for good. Refused while a
-     * cable is joined at its pin, in the devices' words (wrenchTurn(element)). Null if turned, else why not.
+     * fitting with a signal gets its pin with the turn (in place if no other way has room), and its nearest-cable rule
+     * is gone for good. Refused while a cable is joined at its pin, in the devices' words (wrenchTurn(element)). What to
+     * tell the player: null (turned), CablePlacer.REWIRED (an old fitting rewired to its pin), or why it didn't turn.
      */
     public String wrenchTurn(int part) {
         if (part < 0 || part >= parts.size() || !(parts.get(part) instanceof SignalFitting f)) return null;
@@ -1019,6 +1035,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int at = 0;
         for (int k = 0; k < 4; k++) if (ring[k] == f.head()) at = k;
         BitSet others = aroundFitting(f);
+        boolean old = f.hasSignal() && !f.pinned();
         for (int k = 1; k < 4; k++) {
             int d = ring[(at + k) % 4];
             if (!headFits(f, d, f.hasSignal(), others)) continue;
@@ -1026,7 +1043,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (f.hasSignal()) f.pinned(true);
             markUsed();
             changed();
-            return null;
+            return old ? CablePlacer.REWIRED : null;
+        }
+        // an old fitting whose own way is the only one with room: its pin there, unturned
+        if (old && headFits(f, f.head(), true, others)) {
+            f.pinned(true);
+            markUsed();
+            changed();
+            return CablePlacer.REWIRED;
         }
         return mods.eln.i18n.I18N.tr("No other orientation fits: %1$", mods.eln.i18n.I18N.tr("something is in the way"));
     }
@@ -1048,7 +1072,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /**
-     * Where an old pinless fitting with a signal would get its pin (a cable kit's click, plan #653): the way headFor
+     * Where an old pinless fitting with a signal would get its pin (a cable kit's ends and the route laid there, plan #653): the way headFor
      * gives with everything else in the block as it is; -1 if it has no room, or it isn't such a fitting.
      */
     int pinWay(int part) {
@@ -1064,10 +1088,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Give an old pinless fitting with a signal its pin (pinWay), dropping its nearest-cable rule; false if it has no
      *  room for one. */
     boolean givePin(int part) {
-        int d = pinWay(part);
-        if (d < 0) return false;
-        SignalFitting f = (SignalFitting) parts.get(part);
-        f.head(d);
+        return givePin(part, pinWay(part));
+    }
+
+    /** ... with its head toward way, if it and its pin fit there (a route laid to the pin worked out earlier: lay). */
+    boolean givePin(int part, int way) {
+        if (way < 0 || part < 0 || part >= parts.size() || !(parts.get(part) instanceof SignalFitting f) || !f.hasSignal() || f.pinned()
+            || !headFits(f, way, true, aroundFitting(f))) return false;
+        f.head(way);
         f.pinned(true);
         markUsed();
         changed();
@@ -1243,10 +1271,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int el = a.element(), pi = a.part();
         if (el >= 0) return onSlotActivated(player, el, vx, vy, vz);
         if (pi >= 0 && parts.get(pi) instanceof CablePart c && c.spec != null && recolour(player, pi, c)) return true;
-        // the wrench on a fitting turns its head (as TransparentNode's wrench: before the item's use or the hand's)
+        // the wrench on a fitting turns its head (as TransparentNode's wrench, before the empty hand's use; a pipe tool
+        // in hand, a valve or kit, is used on the block by the item itself, not here)
         if (pi >= 0 && parts.get(pi) instanceof SignalFitting && mods.eln.misc.Utils.isPlayerUsingWrench(player)) {
-            String err = wrenchTurn(pi);
-            if (err != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(err));
+            String say = wrenchTurn(pi);
+            if (say != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(say));
             return true;
         }
         if (player.getMainHandItem().isEmpty()) {
@@ -1979,6 +2008,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         pinsChanged();
         connectFittings();
         cablesBuilt = !cables.conductors.isEmpty();
+        fittingsBuilt = parts.stream().anyMatch(q -> fittingLoad(q) != null);
         for (Direction dir : Direction.values()) {
             mods.eln.node.NodeBase other = getNeighbor(dir);
             if (other == null || !other.isAdded()) continue;
@@ -2028,6 +2058,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         pinsChanged();
         fittingsFromJoints();
         cablesBuilt = !cables.conductors.isEmpty();
+        fittingsBuilt = parts.stream().anyMatch(q -> fittingLoad(q) != null);
         for (Direction dir : Direction.values()) {
             mods.eln.node.NodeBase other = getNeighbor(dir);
             if (other == null || !other.isAdded()) continue;
