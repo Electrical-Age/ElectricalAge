@@ -327,6 +327,9 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   pin fit inside the block clear of everything but the fitting's own pipe (`headFits`), and the line on from the
   tip meets a solid block past a lattice step of air within a cable's reach of a pin (40 voxels, `solidAhead`); else
   the first that fits not pointing straight into a block; else the first that fits; none: "no room for its pin".
+  So a large pipe's (bore 8) head goes to a side when the pipe lies low in its block (no room below for the head) or
+  at the middle of a block resting on the ground (the pin's tip would sit on it, a cable can't come in); a large pipe
+  with air below takes it down as an iron pipe does (GameTest `pipe_sensor_default_head`).
 - **The wrench** (`VoxelNode.wrenchTurn(part)`, dispatched where `onBlockActivated` handles part clicks, before the
   hand's use, as `TransparentNode`'s wrench): the head turns a quarter turn about the pipe (`SignalFitting.round`)
   to the next way where it and its pin fit, skipping the rest; an old fitting whose own way is the only one with room
@@ -355,9 +358,12 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   voxels before, 40 now, from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
 - **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`): each head turned with it, every model inside its part's boxes,
   built in the fitting's own frame (`VoxelGeometry.Local`: along the pipe, out along the head, across). Own models since
-  step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case facing along the pipe, a white
-  dial whose needle rises clockwise from half past seven at zero to half past four at full scale with the published
-  reading: the section re-meshes on a 5 % change, as the old dial's colour did; its pin comes out of the case's top),
+  step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case whose white dial faces across
+  both the pipe and the head, always toward +across, so up when the head is sideways on a level pipe; twelve o'clock
+  is world up, or away from the pipe on a dial facing up, and the needle rises clockwise from half past seven at zero
+  to half past four at full scale with the published reading: the section re-meshes on a 5 % change, as the old
+  dial's colour did; the CAD rows draw it at 0, 0.5 and 1 on every outlet, and `VoxelPreviewTest.gaugeNeedle` draws
+  it with the head down, up and sideways; its pin comes out of the case's top),
   the temperature sensor a thermowell (hex boss, thin well, round copper head), the steam quality sensor a sampling
   probe (thin tube, square calorimeter can lying across, green band); told apart by shape. The control valve's actuator
   is a diaphragm "pancake" (two shallow cones) on a two-post yoke, coloured by its opening; the handwheels as before.

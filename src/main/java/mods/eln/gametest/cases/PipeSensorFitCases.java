@@ -33,6 +33,8 @@ public final class PipeSensorFitCases {
         for (int s = 0; s < 3; s++) cases.add(new ReadsAsTheDevice(s));
         for (String row : new String[]{"sensors_and_safety_valve", "valve_half", "end_valve"}) cases.add(new PipeTakesItsFittings(row));
         cases.add(new OldDeviceItem());
+        for (int tier : new int[]{0, 2})
+            for (int up = 0; up <= 1; up++) cases.add(new DefaultHead(tier, up));
     }
 
     static ItemStack item(int sensing) {
@@ -407,6 +409,42 @@ public final class PipeSensorFitCases {
             c.check(id() + ": the old item fits a sensor on the pipe", fitted == 1, "" + fitted);
             c.check(id() + ": and places nothing on a face", !faceBlock && onFloor.equals(mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", mods.eln.i18n.I18N.tr("must fit on a pipe"))),
                 faceBlock + " " + onFloor);
+        }
+    }
+    /**
+     * Where a fitted sensor's head points (as a new valve's: down first, toward a surface a cable can come from): on an
+     * iron and a large pipe, in the floor-level block and the block above, clicked on the pipe's side.
+     */
+    static final class DefaultHead extends FittingPinCases.Scene {
+        final int tier, up;
+        String got = "";
+        int head = -1;
+
+        DefaultHead(int tier, int up) {
+            this.tier = tier;
+            this.up = up;
+        }
+
+        public String id() {
+            return "pipe_sensor_default_head_" + (tier == 0 ? "iron" : "large") + (up == 0 ? "_floor_level" : "_block_above");
+        }
+
+        public void build(TestContext c) {
+            BlockPos a = c.at(3, 1 + up, 3);
+            PipeCases.lay(c, a, tier, 0, 8, 8, 16, 8, 8);
+            VoxelNode n = c.voxelByEntity(a);
+            // (clicked on the pipe's side, from the north, as a player beside it)
+            Vec3 mid = Vec3.atCenterOf(a), eye = mid.add(0.2, 0.1, -2.5);
+            Vec3 h = hit(c, a, eye, mid);
+            got = h == null ? "no hit" : String.valueOf(n.addSensorAimed(eye, h, PipeSensorPart.PRESSURE));
+            if (!sensors(n).isEmpty()) head = sensors(n).get(0).outlet;
+        }
+
+        public void measure(TestContext c) {
+            c.line(id() + ": " + got + ", head " + head);
+            // (a large pipe at the middle of the floor-level block: down would put its pin's tip on the floor: a side)
+            boolean down = !(tier == 2 && up == 0);
+            c.check(id() + ": its head points " + (down ? "down" : "to a side"), down ? head == 0 : head >= 2, got + " " + head);
         }
     }
 }

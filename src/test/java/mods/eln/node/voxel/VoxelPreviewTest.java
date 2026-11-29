@@ -136,8 +136,9 @@ public class VoxelPreviewTest {
         Raster.writeRow(Path.of(dir, "pressure-valve-arrow.png"), row);
     }
     /**
-     * The fittings' own models (plan #653 step 3): each sensor kind and the control and pressure valves, pinned, head up,
-     * on a half block of iron and of large pipe, from two sides (into the dial's face, and the other way); one row per
+     * The fittings' own models (plan #653 step 3): each sensor kind and the control and pressure valves, pinned, head up
+     * and head down (as fitted in play), on a half block of iron and of large pipe, from two sides (the second into the
+     * gauge's dial, which faces across); one row per
      * tier and view: pressure, temperature, steam quality sensor, control valve, pressure valve.
      * Run before and after a change for the pair to compare: -PcadPreviews=DIR.
      */
@@ -145,15 +146,16 @@ public class VoxelPreviewTest {
     void fittingModels() throws Exception {
         String dir = System.getProperty("cad.previews");
         Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
-        for (int tier : new int[]{0, 2}) {
+        for (int tier : new int[]{0, 2})
+            for (int headWay : new int[]{1, 0}) {
             int bore = PipePart.GRID[tier];
-            for (double[] view : new double[][]{{35, 25}, {215, 20}}) {
+            for (double[] view : new double[][]{{35, 25}, {125, 10}}) {
                 List<Raster> row = new ArrayList<>();
                 for (int k = 0; k < 5; k++) {
                     List<VoxelPart> ps = new ArrayList<>();
                     if (k < 3) {
                         ps.add(new PipePart(tier, new int[]{4, 8, 8, 12, 8, 8}));
-                        PipeSensorPart sp = new PipeSensorPart(8, 8, 8, 1, bore, k, 1);
+                        PipeSensorPart sp = new PipeSensorPart(8, 8, 8, headWay, bore, k, 1);
                         sp.shown = 0.3;
                         sp.pin = true;
                         ps.add(sp);
@@ -162,13 +164,38 @@ public class VoxelPreviewTest {
                         ps.add(new PipePart(tier, new int[]{8, 8, 8, 12, 8, 8}));
                         ValvePart v = new ValvePart(8, 8, 8, 0, bore, k == 3 ? ValvePart.CONTROL : ValvePart.PRESSURE);
                         v.pin = true;
+                        v.head = headWay;
                         v.shown = 0.6;
                         ps.add(v);
                     }
                     row.add(pic(faces(VoxelGeometry.of(ps)), new double[]{2, 2, 3, 14, 16, 13}, view[0], view[1], false));
                 }
-                Raster.writeRow(Path.of(dir, "fitting-models-" + PipePart.TIER_NAME[tier].replace(' ', '-') + "-" + (int) view[0] + ".png"), row);
+                Raster.writeRow(Path.of(dir, "fitting-models-" + PipePart.TIER_NAME[tier].replace(' ', '-') + "-head-" + (headWay == 1 ? "up" : "down") + "-"
+                    + (int) view[0] + ".png"), row);
             }
+            }
+    }
+    /**
+     * The pressure gauge's dial and needle (plan #653 step 3): on a half block of iron pipe, the head down (as fitted in
+     * play), up and to a side, the needle at zero, half and full scale; one row per head way, seen from the dial's side
+     * (yaw: the view's turn).
+     */
+    @Test
+    void gaugeNeedle() throws Exception {
+        String dir = System.getProperty("cad.previews");
+        Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
+        double yaw = Double.parseDouble(System.getProperty("cad.yaw", "125"));
+        String[] way = {"down", "up", "north"};
+        for (int k = 0; k < 3; k++) {
+            List<Raster> row = new ArrayList<>();
+            for (double f : new double[]{0, 0.5, 1}) {
+                PipeSensorPart g = new PipeSensorPart(8, 8, 8, k, 2, PipeSensorPart.PRESSURE, 1);
+                g.pin = true;
+                g.shown = f;
+                List<VoxelPart> ps = List.of(new PipePart(0, new int[]{4, 8, 8, 12, 8, 8}), g);
+                row.add(pic(faces(VoxelGeometry.of(ps)), new double[]{4, 2, 2, 12, 14, 14}, yaw, k == 2 ? -75 : 10, false));
+            }
+            Raster.writeRow(Path.of(dir, "gauge-head-" + way[k] + ".png"), row);
         }
     }
 }

@@ -88,9 +88,9 @@ final class VoxelCases {
                         pinned.shown = 0.5;
                         pinned.pin = true;
                         if (whole(pinned.boxes().get(0), 3) && inBlock(pinned)) out.add(new Case(t + " sensor " + s + " pinned" + where, List.of(pipe, pinned)));
-                        // the gauge's needle at zero, a third and full scale (turned: the checker sees it rotated)
+                        // the gauge's needle at zero, half and full scale (turned: the checker sees it rotated)
                         if (s == PipeSensorPart.PRESSURE && whole(pinned.boxes().get(0), 3) && inBlock(pinned))
-                            for (double shown : new double[]{0, 0.3, 1}) {
+                            for (double shown : new double[]{0, 0.5, 1}) {
                                 PipeSensorPart g = new PipeSensorPart(c[0], c[1], c[2], outlet, bore, s, 1);
                                 g.pin = true;
                                 g.shown = shown;

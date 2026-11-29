@@ -482,8 +482,9 @@ public final class VoxelGeometry {
      * each inside its box (PipeSensorPart.boxes: 4 across, 3 out from the pipe's grid width), standing on the pipe from
      * its axis:
      * <ul>
-     * <li>pressure: a bourdon gauge: a steel siphon stem, a round steel case facing along the pipe, a white dial with a
-     * needle swept by the reading's share of full scale (shown: published on a 5 % change, as the old dial's colour);</li>
+     * <li>pressure: a bourdon gauge: a steel siphon stem, an eight-sided steel case facing across the pipe and the head, a
+     * white dial with a needle swept by the reading's share of full scale (shown: published on a 5 % change, as the old
+     * dial's colour), twelve o'clock up;</li>
      * <li>temperature: a thermowell: a hex boss on the pipe, a thin well, a round copper head;</li>
      * <li>steam quality: a sampling probe: a thin sample tube up to a small square calorimeter can lying across, a green
      * band round one end.</li>
@@ -501,20 +502,28 @@ public final class VoxelGeometry {
         Solid hit = box(m, ps.boxes().get(0), null).named("sensor hitbox").ghost();
         Solid stem, head;
         if (ps.sensing == PipeSensorPart.PRESSURE) {
-            // (r: the case's flat radius, its flats facing the head's way and across; between the box's near side, the grid
-            // width's half, and its far side)
-            double r = Math.min(1.9, (top - Math.max(rp, ps.bore / 2.0) - 0.3) / 2), mid = top - r, t = 1.0;   // (t: half its thickness, well over the pin's)
+            // (r: the case's flat radius, its flats facing the head's way and along the pipe; between the box's near side,
+            // the grid width's half, and its far side; its dial faces across the pipe and the head, toward +across, so it is
+            // read from beside the pipe; with a level pipe and the head to a side that is up)
+            double r = Math.min(1.8, (top - Math.max(rp, ps.bore / 2.0) - 0.3) / 2), mid = top - r, t = 1.0;   // (t: half its thickness, over the pin's)
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.35 * s + 0.15, 0, mid - r).named("sensor siphon").rgb(0.62f, 0.63f, 0.66f);
             double k8 = Math.cos(Math.PI / 8);   // (eight sides)
-            head = l.frustum(m, 'p', 0, mid, 0, r / k8, r / k8, -t, t, 8).named("gauge case").rgb(0.7f, 0.7f, 0.72f);
-            Solid face = l.frustum(m, 'p', 0, mid, 0, (r - 0.25) / k8, (r - 0.25) / k8, t, t + 0.1, 8).named("gauge dial").rgb(0.95f, 0.95f, 0.92f);
-            // the needle, from the dial's centre toward the head's way (12 o'clock), turned about the dial's normal (+p):
-            // from half past seven at zero clockwise (seen from the dial) to half past four at full scale; a positive turn
-            // about +p is anticlockwise seen from there
-            double f = Math.max(0, Math.min(1, ps.shown)), ang = Math.toRadians(135 - 270 * f);
-            Solid needle = l.box(m, t + 0.1, t + 0.18, mid - 0.15, mid + 0.9 * (r - 0.25), -0.15, 0.15).named("gauge needle").rgb(0.75f, 0.1f, 0.08f);
+            head = l.frustum(m, 'w', 0, mid, 0, r / k8, r / k8, -t, t, 8).named("gauge case").rgb(0.7f, 0.7f, 0.72f);
+            Solid face = l.frustum(m, 'w', 0, mid, 0, (r - 0.25) / k8, (r - 0.25) / k8, t, t + 0.1, 8).named("gauge dial").rgb(0.95f, 0.95f, 0.92f);
+            // the needle: built along +h from the dial's centre, turned about the dial's normal (+across) so it reads as a
+            // gauge does in the world: twelve o'clock up (or, on a dial facing up, away from the pipe), from half past seven
+            // at zero clockwise (seen from the dial) to half past four at full scale; a positive turn about +across is
+            // anticlockwise seen from there
+            Solid needle = l.box(m, -0.15, 0.15, mid - 0.15, mid + 0.9 * (r - 0.25), t + 0.1, t + 0.18).named("gauge needle").rgb(0.75f, 0.1f, 0.08f);
+            double f = Math.max(0, Math.min(1, ps.shown));
+            double[] hv = new double[3], up = {0, 1, 0};
+            hv[l.ha] = l.sg;
+            int e1 = (l.wa + 1) % 3, e2 = (l.wa + 2) % 3;   // (right-handed about +across)
+            double hAng = Math.atan2(hv[e2], hv[e1]);
+            double upAng = Math.abs(up[e1]) + Math.abs(up[e2]) < 1e-9 ? hAng : Math.atan2(up[e2], up[e1]);
+            double ang = upAng + Math.toRadians(135 - 270 * f) - hAng;
             double[] at = {l.world(0, 0, mid, 0), l.world(1, 0, mid, 0), l.world(2, 0, mid, 0)};
-            org.erisia.cad.Frame turn = pa == 0 ? org.erisia.cad.Frame.rotX(ang) : pa == 1 ? org.erisia.cad.Frame.rotY(ang) : org.erisia.cad.Frame.rotZ(ang);
+            org.erisia.cad.Frame turn = l.wa == 0 ? org.erisia.cad.Frame.rotX(ang) : l.wa == 1 ? org.erisia.cad.Frame.rotY(ang) : org.erisia.cad.Frame.rotZ(ang);
             needle.at(org.erisia.cad.Frame.translation(at[0], at[1], at[2]).then(turn).then(org.erisia.cad.Frame.translation(-at[0], -at[1], -at[2])));
             m.abut(stem, head).abut(face, head).abut(needle, face).within(head, hit).within(face, hit)
                 .ratio("gauge radius / pipe radius", r / rp, 0.4, 3.5);
