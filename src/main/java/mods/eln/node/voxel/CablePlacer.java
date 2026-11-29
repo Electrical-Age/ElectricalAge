@@ -295,6 +295,8 @@ public final class CablePlacer {
     static String noEnd(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
         var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
         if (n instanceof VoxelNode v && hit != null) {
+            int pi = v.met(eye, hit).what().part();
+            if (pi >= 0 && v.parts.get(pi) instanceof SignalFitting f && f.pinned() && v.pinCable(f) != null) return PIN_TAKEN;
             int el = v.aimed(eye, hit).element();
             if (el >= 0 && v.sideElementList[el] instanceof mods.eln.sixnode.lampsocket.LampSocketElement ls && ls.poweredByLampSupply())
                 return LAMP_SUPPLY;
@@ -333,7 +335,7 @@ public final class CablePlacer {
             if (el >= 0) return deviceEnd(v, pos, el, new double[]{met.x(), met.y(), met.z()}, start, tier);
             // a fitting with a signal (a control or pressure valve, a pipe sensor; AdventurAgent: clicking its actuator or
             // dial was "not a place for a cable"): its pin (plan #653)
-            if (idx >= 0 && v.parts.get(idx) instanceof SignalFitting f && f.hasSignal()) return fittingEnd(v, pos, idx, start, tier);
+            if (idx >= 0 && v.parts.get(idx) instanceof SignalFitting f && f.hasSignal()) return fittingEnd(v, pos, idx, start, tier, join);
             if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) {
                 // a branch of a cable of the kit's own tier: the clicked one, or the nearest such in the block
                 // (AdventurAgent: a bus kit started on a signal cable crossing the cell began a separate bus, "Laid")
@@ -435,8 +437,32 @@ public final class CablePlacer {
      * was laid, if it has no room for a pin or the kit isn't a signal kit.
      */
     static CableRouter.End fittingEnd(VoxelNode v, BlockPos pos, int idx, boolean start, int tier) {
+        return fittingEnd(v, pos, idx, start, tier, new long[1][]);
+    }
+
+    /**
+     * ... join (out) the junction point when its pin already has a cable whose far end is free (a stub left when the
+     * block the rest of it lay in went: setblock, an explosion, a break): the end is then that end, the new cable
+     * continuing it, arriving along the pin's line (a lab test: the stub on the pin left every route from the floor
+     * searching to its limit). A pin whose cable runs on elsewhere: no end (noEnd says why).
+     */
+    static CableRouter.End fittingEnd(VoxelNode v, BlockPos pos, int idx, boolean start, int tier, long[][] join) {
         SignalFitting f = (SignalFitting) v.parts.get(idx);
         boolean signal = DevicePlacer.fits(VoxelNode.maskElectricalGate, tier);
+        if (signal && f.pinned()) {
+            Object[] w = v.pinCable(f);
+            if (w != null) {
+                VoxelNode cn = (VoxelNode) w[0];
+                CablePart c = (CablePart) w[1];
+                int far = v.farEnd(f, cn, c);
+                if (far < 0) return null;
+                int[] e = c.ends()[far];
+                long[] p = {cn.coordonate.x * 16L + e[0], cn.coordonate.y * 16L + e[1], cn.coordonate.z * 16L + e[2]};
+                join[0] = p;
+                int toward = f.head() ^ 1;   // (along the pin's line, toward its tip)
+                return new CableRouter.End(p[0], p[1], p[2], c.face, start ? f.head() : toward, true);
+            }
+        }
         int way = f.pinned() ? f.head() : signal ? v.pinWay(idx) : -1;
         if (way < 0) return f.pinned() ? null : new CableRouter.End(pos.getX() * 16L + f.x(), pos.getY() * 16L, pos.getZ() * 16L + f.z(), 0, -1);
         if (!signal) return null;
@@ -448,6 +474,9 @@ public final class CablePlacer {
         return new CableRouter.End(pos.getX() * 16L + tip[0], pos.getY() * 16L + tip[1], pos.getZ() * 16L + tip[2], start ? attach : -1,
             start ? way : CableRouter.reverse(way), true, fit);
     }
+
+    /** A kit clicked on a fitting whose pin's cable runs on elsewhere (route from that cable instead). */
+    static final String PIN_TAKEN = mods.eln.i18n.I18N.tr("Its pin already has a cable");
 
     /** What a signal kit's laid route did to an old fitting at its ends (lay): the player is told. */
     public static final String REWIRED = mods.eln.i18n.I18N.tr("Rewired to its pin: the old cable no longer drives it");

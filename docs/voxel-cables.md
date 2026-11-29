@@ -423,7 +423,10 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   tangled"; `RouterPinTest`). A pin whose line meets a part before anything a cable could come from (an old floor
   cable right under it, as in a lab world) is refused at once, "something blocks the line to the pin", not searched to
   the expansion limit; a route started on such a cable right under the pin may lift off there straight up the line
-  (`underPin`), so a route from that cable to the pin, or from the pin onto it, lays. A failed leg
+  (`underPin`), so a route from that cable to the pin, or from the pin onto it, lays. A pin that already has a cable:
+  a click on its fitting ends at that cable's far end when nothing continues it there (a stub left on the pin when the
+  block the rest lay in went: setblock, an explosion, a break), the new cable continuing it; else "Its pin already has
+  a cable". A route given the tip itself while a cable is on it is refused at once (the same blocked line). A failed leg
   to or from a pin in mid-air says its reach, "max gap 2.5 blocks".
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a

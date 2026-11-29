@@ -144,9 +144,9 @@ public final class Router {
         int d = start ? CableRouter.reverse(e.dir()) : e.dir(), r = CableRouter.reverse(d), lattice = kind.lattice();
         long[] t = {e.x(), e.y(), e.z()};
         long[] tail = approachCost(space, kind, t, d);
-        if (tail == null) return false;
+        int steps = tail == null ? 0 : tail.length - 1;   // (none: something is in reach at the pin's tip itself, a cable left on it say)
         long[] p = t.clone();
-        for (int i = 0; i < 3; i++) p[i] += (long) CableRouter.DV[r][i] * lattice * (tail.length - 1);
+        for (int i = 0; i < 3; i++) p[i] += (long) CableRouter.DV[r][i] * lattice * steps;
         for (int f = 0; f < 6; f++) {
             if (CableRouter.axis(f) == CableRouter.axis(d)) continue;
             if (surfaceSupported(space, kind, p, f, d) || surfaceSupported(space, kind, p, f, r)) return false;
@@ -159,7 +159,12 @@ public final class Router {
         }
         lo[a] = r % 2 == 1 ? p[a] : p[a] - 1;
         hi[a] = lo[a] + 1;
-        return !space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) && (tail.length - 1) * lattice <= 2L * kind.airLimit();
+        if (space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) || (long) steps * lattice > 2L * kind.airLimit()) return false;
+        if (steps > 0) return true;
+        // (at the tip itself: only if the line's first step is what's in the way)
+        for (int f = 0; f < 6; f++)
+            if (CableRouter.axis(f) != CableRouter.axis(d) && surfaceStepBlocked(space, kind, p, f, r, true)) return true;
+        return false;
     }
 
     /** Is a route end in mid-air on its line (nothing in reach where the cable must arrive, or leave from a start)? */

@@ -43,7 +43,8 @@ public final class FittingPinCases {
         cases.add(new OutOfReach());
         for (String row : new String[]{"pillar_west", "open", "pillars_both_sides", "wall_west", "far_from_pillar", "low_pillars", "low_pillars_far"})
             cases.add(new ByAPillar(row));
-        for (String row : new String[]{"from_the_floor", "from_the_cable_under_it", "to_the_cable_under_it"}) cases.add(new OverAnOldCable(row));
+        for (String row : new String[]{"from_the_floor", "from_the_cable_under_it", "to_the_cable_under_it", "rewired_block_set_to_air", "rewired_block_broken"})
+            cases.add(new OverAnOldCable(row));
         for (String kind : new String[]{"control", "pressure", "sensor"})
             for (String from : new String[]{"floor", "cable"}) cases.add(new KitWithEye(kind, from));
         for (String how : new String[]{"kept", "kept_rules", "start_cancelled", "wrenched", "in_place", "wired"}) cases.add(new OldValve(how));
@@ -993,7 +994,10 @@ public final class FittingPinCases {
      * the middle and on east ({8,0,0, 8,0,8, 16,0,8}): the foot of the pin's line. A cable reaches the pin only up that
      * line, from the floor, so routes from the floor north or south can't (they searched to 400 001 expansions and said
      * "too far or tangled"): they are refused at once, "something blocks the line to the pin". A route started on that
-     * cable right under the pin rises from it into the pin, and one from the pin finishes on it.
+     * cable right under the pin rises from it into the pin, and one from the pin finishes on it. Rewired that way, then
+     * the block under the valve removed (set to air, or broken part by part as a player does), a stub of the riser is
+     * left on the pin in the valve's block: a click on the valve then ends at the stub's free end, and a route from the
+     * floor lays (it searched to its limit, the stub in the pin's line).
      */
     static final class OverAnOldCable extends Scene {
         final String row;
@@ -1044,6 +1048,28 @@ public final class FittingPinCases {
                     result = a == null || join[0] == null ? "no join on the cable: " + a
                         : String.valueOf(CablePlacer.routeAndLayJoinedForTests(c.level(), SIGNAL, a, join[0], pinEnd, null));
                 }
+                case "rewired_block_set_to_air", "rewired_block_broken" -> {
+                    // (wired from the old cable under it, as the lab did; then the block under the valve goes, the old
+                    // floor piece and the riser's lower part with it, the rest of the old run left live beside the foot)
+                    long[][] join = new long[1][];
+                    var a = CablePlacer.endAtForTests(c.level(), under, net.minecraft.core.Direction.UP, onCable, true, join, SIGNAL);
+                    String w = a == null || join[0] == null ? "no join" : CablePlacer.routeAndLayJoinedForTests(c.level(), SIGNAL, a, join[0], pinEnd, null);
+                    if (row.endsWith("air")) c.level().setBlockAndUpdate(under, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    else {
+                        // (a voxel block breaks a part at a time, as a player's break does: until it is gone)
+                        VoxelNode un = c.voxelByEntity(under);
+                        for (int k = 0; k < 10 && un != null && !un.parts.isEmpty(); k++) un.playerAskToBreakPart(null, 0);
+                    }
+                    StringBuilder left = new StringBuilder();
+                    for (VoxelPart q : c.voxelByEntity(p).parts) if (q instanceof CablePart cp) left.append(java.util.Arrays.toString(cp.points));
+                    var end = clickEnd(c, p);
+                    String r = end == null ? "no end at the valve" : CablePlacer.routeAndLayJoinedForTests(c.level(), SIGNAL,
+                        new CableRouter.End(p.getX() * 16L + 20, floorY, p.getZ() * 16L - 14, 0, -1), null, end, endJoin);
+                    var direct = CablePlacer.routeForTests(c.level(), SIGNAL, new CableRouter.End(p.getX() * 16L + 20, floorY, p.getZ() * 16L - 14, 0, -1), pinEnd);
+                    directTip = direct.error + " (" + mods.eln.node.voxel.Router.lastExpansionsForTests() + " expansions)";
+                    result = "wired " + w + ", block under " + c.level().getBlockState(under).getBlock() + ", cable left in the valve's block "
+                        + left + "; then from the floor: " + r + " (" + mods.eln.node.voxel.Router.lastExpansionsForTests() + " expansions)";
+                }
                 default -> {
                     long[][] join = new long[1][];
                     var b = CablePlacer.endAtForTests(c.level(), under, net.minecraft.core.Direction.UP, onCable, false, join, SIGNAL);
@@ -1055,13 +1081,33 @@ public final class FittingPinCases {
             if (cable != null) sources.add(hold(cable, U));
         }
 
+        /** Where a kit's click on the valve's head would end (CablePlacer.endAt by the point). */
+        CableRouter.End clickEnd(TestContext c, BlockPos p) {
+            double[] h = headMiddle(f);
+            long[][] j = new long[1][];
+            var e = CablePlacer.endAtForTests(c.level(), p, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16), false,
+                j, SIGNAL);
+            endJoin = j[0];
+            return e;
+        }
+
+        long[] endJoin;
+        /** A route given the pin's tip itself (as an older click or a replay token) while the stub is on it. */
+        String directTip = "";
+
         public void measure(TestContext c) {
             double fu = f == null ? 0 : load(f).getU();
             unhold();
             c.check(id() + ": built", err.isEmpty(), err);
             if (!err.isEmpty()) return;
             c.line(String.format("%s: %s; valve %.2f V", id(), result, fu));
-            if (row.equals("from_the_floor"))
+            if (row.startsWith("rewired")) {
+                c.check(id() + ": after the block under it went, a route from the floor lays to the pin again, and drives the valve", result.endsWith("expansions)")
+                    && result.contains("from the floor: null") && cable != null && Math.abs(fu - U) < 0.05, result + String.format(" %.2f V", fu));
+                c.check(id() + ": a route to the tip itself, the stub on it, is refused at once", directTip.equals(mods.eln.node.voxel.Router.PIN_BLOCKED + " (0 expansions)"),
+                    directTip);
+            }
+            else if (row.equals("from_the_floor"))
                 c.check(id() + ": refused at once (no search), saying why", result.equals(mods.eln.node.voxel.Router.PIN_BLOCKED + " (0 expansions); "
                     + mods.eln.node.voxel.Router.PIN_BLOCKED + " (0 expansions); "), result);
             else {

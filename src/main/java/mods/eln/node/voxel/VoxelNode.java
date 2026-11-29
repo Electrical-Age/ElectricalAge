@@ -1055,6 +1055,42 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return mods.eln.i18n.I18N.tr("No other orientation fits: %1$", mods.eln.i18n.I18N.tr("something is in the way"));
     }
 
+    /** The signal cable piece joined at a fitting's pin (taking its contact, here or, for a tip on the face, in the next
+     *  block): {its block, the piece}, or null. */
+    Object[] pinCable(SignalFitting f) {
+        int[][] pin = f.pin();
+        if (pin == null) return null;
+        VoxelNode b = this;
+        int[] contact = pin[2];
+        if (SignalFitting.across(pin)) {
+            Direction dir = Direction.fromEnumFacing(net.minecraft.core.Direction.from3DDataValue(f.head()));
+            if (!(getNeighbor(dir) instanceof VoxelNode v) || !v.isAdded()) return null;
+            b = v;
+            contact = shifted(contact, dir, 1);
+        }
+        for (Taking t : cableTaking(b, contact, maskElectricalGate)) if (fittingCable(t.k())) return new Object[]{b, t.at()};
+        return null;
+    }
+
+    /** The end index of piece c (in block cn) away from fitting f's pin tip, if nothing continues it there (no
+     *  continuation or splice joint, no other piece of its run touching): a stub on the pin; else -1. */
+    int farEnd(SignalFitting f, VoxelNode cn, CablePart c) {
+        int[] tip = f.pin()[0];
+        long tx = coordonate.x * 16L + tip[0], ty = coordonate.y * 16L + tip[1], tz = coordonate.z * 16L + tip[2];
+        int[][] e = c.ends();
+        double[] d = new double[2];
+        for (int i = 0; i < 2; i++) {
+            double dx = cn.coordonate.x * 16L + e[i][0] - tx, dy = cn.coordonate.y * 16L + e[i][1] - ty, dz = cn.coordonate.z * 16L + e[i][2] - tz;
+            d[i] = dx * dx + dy * dy + dz * dz;
+        }
+        int far = d[0] > d[1] ? 0 : 1;
+        for (int[] j : c.joints)
+            if ((CableLinks.kind(j) == CableLinks.CONT || CableLinks.kind(j) == CableLinks.SPLICE) && j[1] == far) return -1;
+        for (VoxelPart q : cn.parts)
+            if (q != c && q instanceof CablePart o && o.sameCable(c) && o.passes(e[far][0], e[far][1], e[far][2])) return -1;
+        return far;
+    }
+
     /** Is a signal cable joined at a fitting's pin (taking its contact, here or, for a tip on the face, in the next block)? */
     boolean pinWired(SignalFitting f) {
         int[][] pin = f.pin();
