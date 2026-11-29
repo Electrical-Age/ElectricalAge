@@ -3569,7 +3569,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /** The multimeter on a part: its cable's voltage and current, or its pipe run's pressure and contents (the run's
-     *  lump: the piece's own node is only written back after each step). */
+     *  lump: the piece's own node is only written back after each step); the temperature is the thermometer's part (an
+     *  all-meter shows both). */
     public String multiMeterString(int part) {
         CableNet.Conductor k = conductorOf(part);
         if (k != null && k.load != null)
@@ -3577,7 +3578,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         PipePart pipe = pipeOf(part);
         if (pipe == null) return "";
         var n = mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid);
-        return EaUnits.pressureLine(n) + (pipe.burst ? ", " + mods.eln.i18n.I18N.tr("BURST") : "") + "; " + EaUnits.composition(n) + "  ";
+        return EaUnits.pressureOf(n) + (pipe.burst ? ", " + mods.eln.i18n.I18N.tr("BURST") : "") + "; " + EaUnits.composition(n) + "  ";
     }
 
     /** The thermometer on a part: its cable's or its pipe run's temperature. */
