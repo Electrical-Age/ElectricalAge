@@ -105,10 +105,25 @@ public final class Router {
         // with an air allowance: first on supports only (as before air runs: fast), then with the air in what time is left.
         // The air search finds the cheaper route when it finishes; when it can't in the time left, the supported route
         // stands (on real terrain the air states made long ordinary routes give up at the click's budget: elnlab routetime)
+        // (an end, or a start, in mid-air on a pin's line: no route on supports alone can reach it, and that search,
+        // which then runs to its end among many surfaces, would take the time the air search needs: a pressure valve's
+        // pin beside a pillar said "too far or tangled")
+        boolean midAir = inAir(space, kind, end, false) || waypoints.isEmpty() && inAir(space, kind, start, true);
+        LAST_SUPPORT_PASS.set(!midAir);
+        if (midAir) return surfaceUntil(space, kind, start, waypoints, end, deadline);
         CableRouter.Result onSupport = surfaceUntil(space, kind.withAir(RouteKind.NO_AIR), start, waypoints, end, deadline);
         CableRouter.Result withAir = surfaceUntil(space, kind, start, waypoints, end, deadline);
         if (withAir.error == null || onSupport.error != null) return withAir;
         return onSupport;
+    }
+
+    /** Did this thread's last surface route run the supports-only search first (tests)? */
+    static final ThreadLocal<Boolean> LAST_SUPPORT_PASS = ThreadLocal.withInitial(() -> false);
+
+    /** Is a route end in mid-air on its line (nothing in reach where the cable must arrive, or leave from a start)? */
+    static boolean inAir(CableRouter.Space space, RouteKind kind, CableRouter.End e, boolean start) {
+        if (e.dir() < 0) return false;
+        return approachCost(space, kind, new long[]{e.x(), e.y(), e.z()}, start ? CableRouter.reverse(e.dir()) : e.dir()) != null;
     }
 
     /** One search over all legs, until deadline (nanoTime). */
@@ -146,7 +161,9 @@ public final class Router {
                 }
             }
         } catch (PipeRouter.GaveUp e) {
-            return new CableRouter.Result(null, kind.airLimit() > 0 ? GAVE_UP + "; max gap " + blocks(kind.airLimit()) : GAVE_UP);
+            // (to or from a pin in mid-air: its reach)
+            boolean pin = end.pin() && inAir(space, kind, end, false) || start.pin() && inAir(space, kind, start, true);
+            return new CableRouter.Result(null, kind.airLimit() > 0 ? GAVE_UP + "; max gap " + blocks((pin ? 2 : 1) * kind.airLimit()) : GAVE_UP);
         }
         return new CableRouter.Result(CableRouter.simplify(out), null);
     }

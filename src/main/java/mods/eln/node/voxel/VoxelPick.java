@@ -203,6 +203,11 @@ public final class VoxelPick {
             if (!junctions && parts.get(i) instanceof JunctionPart) continue;
             List<int[]> boxes = parts.get(i).boxes();
             for (int[] box : boxes) best.enter(a, b, box, rank(parts.get(i)), boxes.get(0), -1, i);
+            // a fitting's signal pin (its last box) aimed at a voxel round, as a device's pin is in the outline
+            // (VoxelNodeEntity.PIN_AIM): the cable laid to it ends at its tip, and the line onto the stub's foot grazed
+            // that cable first, which Jade and the outline then named (a client test, plan #653)
+            if (parts.get(i) instanceof SignalFitting sf && sf.pin() != null)
+                best.enter(a, b, VoxelNodeEntity.grown(boxes.get(boxes.size() - 1), VoxelNodeEntity.PIN_AIM), rank(parts.get(i)), boxes.get(0), -1, i);
         }
         for (int f = 0; f < s.devices().size(); f++)
             for (int[] box : s.devices().get(f)) best.enter(a, b, box, DEVICE, new int[]{f}, f, -1);

@@ -417,7 +417,10 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   face connector is no pin and gets no doubling. A step up to the limit costs what it did; past it, it is priced by
   its distance to the pin (or landing), and such states (on the pin's line only) skip the per-air pruning. An end in
   mid-air gets the least cost of its compulsory last stretch in the heuristic (`approachCost`: a floor two blocks under
-  a pin gave up on the budget without it), and one with nothing in reach on its line is refused at once. A failed leg
+  a pin gave up on the budget without it), and one with nothing in reach on its line is refused at once. For such an end
+  (or a start pin in mid-air) the supports-only search that runs first for other routes is skipped: it can't reach it,
+  and among many surfaces it took the whole time budget (a pressure valve's pin beside a pillar said "too far or
+  tangled"; `RouterPinTest`). A failed leg
   to or from a pin in mid-air says its reach, "max gap 2.5 blocks".
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a
@@ -639,6 +642,8 @@ first.
   voxels proud, so at an angle it was up to a few voxels short). So with a kit or the Toolbag in hand the shears
   cut, and the kit joins, the cable Jade names. A point 0.3 voxels off a
   device's pin and 1.7 from a cable is the device (the outline is fattened round pins for kit clicks, `PIN_AIM`).
+  A fitting's signal pin is entered a voxel round (`VoxelNodeEntity.PIN_AIM`, as a device pin in the outline), so a
+  line onto the stub's foot that grazes the cable laid to its tip names the fitting (a client test named the cable).
   `VoxelNode.holdingForTests` (the exact pass alone) is for GameTests of a model box's extent; `placeFaceForTests`
   and `addSensorNearForTests` are the point forms GameTests use.
 - Jade (`compat/jade/VoxelProbe`): the server sends an entry for every device and part of the block (`elnParts`: the

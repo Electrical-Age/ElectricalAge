@@ -38,9 +38,11 @@ public final class FittingPinCases {
     public static void addTo(List<TestCase> cases) {
         for (String kind : new String[]{"control", "pressure", "sensor"}) cases.add(new Links(kind));
         for (int tier : new int[]{0, 2})
-            for (String kind : new String[]{"control", "sensor"})
+            for (String kind : new String[]{"control", "pressure", "sensor"})
                 for (int up = 0; up <= 1; up++) cases.add(new KitToPin(tier, kind, up));
         cases.add(new OutOfReach());
+        for (String kind : new String[]{"control", "pressure", "sensor"})
+            for (String from : new String[]{"floor", "cable"}) cases.add(new KitWithEye(kind, from));
         for (String how : new String[]{"kept", "kept_rules", "start_cancelled", "wrenched", "in_place", "wired"}) cases.add(new OldValve(how));
         cases.add(new OldFormatTags());
         for (String row : new String[]{"floor_end", "floor_cable_extended", "not_aimed", "two_in_one_block"}) cases.add(new OldEnds(row));
@@ -836,6 +838,89 @@ public final class FittingPinCases {
             after = objects.stream().noneMatch(live::contains);
             c.check(id() + ": in the simulation before (the census sees them)", before, "");
             c.check(id() + ": gone from it after the block is broken", after, "");
+        }
+    }
+    /**
+     * A cable kit to a fitting's pin as a real player clicks: each click with the eye it was traced from (RoutePlacer.use
+     * with an eye, the pick by the line of sight), the fitting on an iron pipe in the block above the floor-level block,
+     * its pin under its head. Rows: a control valve, a pressure valve (the pin under its dome) and an old pipe sensor;
+     * the route started on the bare floor north of it, or on a signal cable there. The finishing click, seen from the
+     * north and a little above at the head, lays the route to the pin and the fitting is joined to it.
+     */
+    static final class KitWithEye extends Scene {
+        final String kind, from;
+        SignalFitting f;
+        String err = "", what = "", note = "";
+        ElectricalLoad cable;
+
+        KitWithEye(String kind, String from) {
+            this.kind = kind;
+            this.from = from;
+        }
+
+        public String id() {
+            return "fitting_pin_kit_with_eye_" + kind + "_from_" + from;
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(4, 2, 3), north = c.at(4, 0, 1);
+            f = fit(c, p, 0, kind, false);
+            VoxelNode n = c.voxelByEntity(p);
+            var player = c.player();
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.clearNoteForTests(player.getUUID());
+            var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
+            var up = net.minecraft.core.Direction.UP;
+            var level = c.level();
+            BlockPos startBlock = north.above();
+            Vec3 startHit = Vec3.atLowerCornerOf(north).add(0.5, 1, 0.5);
+            if (from.equals("cable")) {
+                String e = PipeKitItem.place(level, startBlock, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
+                if (e != null) {
+                    err = "start cable: " + e;
+                    return;
+                }
+                startHit = Vec3.atLowerCornerOf(startBlock).add(0.5, 0.5 / 16, 0.5);
+            }
+            double[] h = headMiddle(f);
+            Vec3 at = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
+            Vec3 eye = at.add(0.2, 0.6, -2.5);
+            var shape = level.getBlockState(p).getShape(level, p);
+            var clip = shape.clip(eye, eye.add(at.subtract(eye).normalize().scale(8)), p);
+            if (clip == null) {
+                err = "the line misses the block";
+                return;
+            }
+            Vec3 startEye = startHit.add(0, 1.6, -1);
+            double px = player.getX(), py = player.getY(), pz = player.getZ();
+            try {
+                // (the player stands where each eye is: a click must be within reach)
+                player.snapTo(startEye.x, startEye.y - player.getEyeHeight(), startEye.z, 0, 60);
+                boolean a = mods.eln.node.voxel.RoutePlacer.use(player, level, from.equals("cable") ? startBlock : north, up, supply, startHit, startEye, false);
+                what = n.nameOf(n.aimed(eye, clip.getLocation()));
+                player.snapTo(eye.x, eye.y - player.getEyeHeight(), eye.z, 0, 20);
+                boolean b = mods.eln.node.voxel.RoutePlacer.use(player, level, p, clip.getDirection(), supply, clip.getLocation(), eye, false);
+                note = "clicks " + a + " " + b + ", note " + mods.eln.node.voxel.KitPreview.lastNoteForTests(player.getUUID());
+            } finally {
+                mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+                player.snapTo(px, py, pz, 0, 0);
+            }
+            cable = f.pin() == null ? null : atPin(n, f);
+            if (cable != null && f instanceof ValvePart) sources.add(hold(cable, U));
+        }
+
+        public void measure(TestContext c) {
+            double fu = err.isEmpty() ? load(f).getU() : 0, cu = cable == null ? 0 : cable.getU();
+            unhold();
+            c.check(id() + ": built", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            c.line(String.format("%s: the line names %s; %s; fitting %.2f V, cable %.2f V", id(), what, note, fu, cu));
+            c.check(id() + ": a cable takes its pin", cable != null, note);
+            if (cable == null) return;
+            if (f instanceof ValvePart) c.check(id() + ": it reads that cable", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
+            else c.check(id() + ": it drives that cable", fu > 0.05 && Math.abs(cu - fu) < 0.02, String.format("%.2f / %.2f V", fu, cu));
         }
     }
 }

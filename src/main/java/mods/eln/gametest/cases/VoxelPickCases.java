@@ -42,6 +42,7 @@ public final class VoxelPickCases {
         cases.add(new Rays("voxel_pick_junction", VoxelPickCases::junction));
         cases.add(new Rays("voxel_pick_behind_imitated_block", VoxelPickCases::underSlab));
         cases.add(new Rays("voxel_pick_device_beside_cable", VoxelPickCases::device));
+        cases.add(new Rays("voxel_pick_wired_pin", VoxelPickCases::wiredPin));
         cases.add(new Agree());
         cases.add(new ItemClicks());
         cases.add(new NeverNothing());
@@ -279,6 +280,49 @@ public final class VoxelPickCases {
         int[] sb = ts.boxes().get(ts.boxes().size() - 1);
         double[] sm = {(sb[0] + sb[3]) / 2.0, (sb[1] + sb[4]) / 2.0, (sb[2] + sb[5]) / 2.0};
         rows.add(new Row(su, "pipe sensor with its pin: the pin from the side", new double[]{sm[0], sm[1], -30}, sm, ts, ts));
+        return rows;
+    }
+
+    /**
+     * A control valve on a pipe in the block above the floor-level block, a signal cable laid up to its pin (plan #653):
+     * the pin stub is the valve's, from the side, from below at a slant, from a player on the floor two blocks off all
+     * round (on its middle and its foot, just over the tip), and from straight below up the cable into it; the cable a
+     * voxel and a half under the tip is the cable.
+     */
+    static List<Row> wiredPin(TestContext c, BlockPos at) {
+        BlockPos p = at.above();
+        PipeCases.lay(c, p, 0, 0, 8, 8, 16, 8, 8);
+        VoxelNode v = c.voxelByEntity(p);
+        String err = v.addValve(8, 8, 8, ValvePart.CONTROL);
+        if (err != null) throw new IllegalStateException("control valve: " + err);
+        ValvePart cv = null;
+        for (VoxelPart q : v.parts) if (q instanceof ValvePart x) cv = x;
+        err = FittingPinCases.layToPin(c, p, cv, p.getY() * 16L - 16);
+        if (err != null) throw new IllegalStateException("cable to the pin: " + err);
+        int[] pb = cv.pin()[1], tip = cv.pin()[0];
+        VoxelPart cable = null;
+        for (VoxelPart q : v.parts) if (q instanceof CablePart cp) cable = cp;
+        if (cable == null) throw new IllegalStateException("no cable piece in the valve's block: " + v.parts);
+        double[] pm = {(pb[0] + pb[3]) / 2.0, (pb[1] + pb[4]) / 2.0, (pb[2] + pb[5]) / 2.0};
+        double[] under = {tip[0], tip[1] - 1.5, tip[2]};   // (past the voxel round the pin that aims at it, PIN_AIM)
+        List<Row> rows = new ArrayList<>();
+        // (as a player standing on the floor two blocks off sees it: eye about 26 voxels over the floor, all round, on
+        // the stub's middle and just over the tip)
+        for (int k = 0; k < 8; k++) {
+            double ang = k * Math.PI / 4;
+            for (double y : new double[]{pm[1], tip[1] + 0.15}) {
+                double[] aim = {pm[0], y, pm[2]};
+                rows.add(new Row(p, "wired pin: the stub from the floor two blocks off, bearing " + 45 * k + ", at y " + y,
+                    new double[]{8 + 32 * Math.cos(ang), 10, 8 + 32 * Math.sin(ang)}, aim, cv, null));
+            }
+        }
+        rows.addAll(List.of(
+            new Row(p, "wired pin: the stub from the side", new double[]{pm[0], pm[1], -30}, pm, cv, null),
+            new Row(p, "wired pin: the stub from the side, a little above", new double[]{pm[0], pm[1] + 6, -30}, pm, cv, null),
+            new Row(p, "wired pin: the stub from below at a slant", new double[]{pm[0] + 10, -20, pm[2] - 10}, pm, cv, null),
+            new Row(p, "wired pin: its foot, a line grazing the cable's box just under the tip",
+                new double[]{7.5 + 12, tip[1] - 0.5 - 8, 8.5}, new double[]{7.5, tip[1] + 0.2, 8.5}, cv, null),
+            new Row(p, "wired pin: the cable just under the tip, from the side", new double[]{under[0], under[1], -30}, under, cable, null)));
         return rows;
     }
 
