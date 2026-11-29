@@ -363,9 +363,7 @@ public class HeatFurnaceElement extends TransparentNodeElement implements mods.e
         info.detail(I18N.tr("Control"), controlExternal ? I18N.tr("External signal")
             : regulated ? I18N.tr("Regulator (%1$)", Utils.plotCelsius(regulator.getTarget()))
             : I18N.tr("Manual (%1$)", Utils.plotPercent(furnaceProcess.getGain())));
-        if (flue.node != null) info.detail(I18N.tr("Flue"),
-            flue.piped() ? String.format(I18N.tr("Piped, %.2f bar"), mods.eln.fluid.FluidWorld.nodeFor(flue.node).P() / 1e5)
-            : I18N.tr("Open stack"));
+        info.detail(I18N.tr("Flue"), flue.jade());
         return info;
     }
 }

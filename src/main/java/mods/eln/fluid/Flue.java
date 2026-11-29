@@ -195,11 +195,11 @@ public final class Flue {
         if (node != null && !piped()) node.fill(0, Water.P_ATM, ambientK);
     }
 
-    /** Jade's line. */
+    /** Jade's Flue line (both heat furnaces): "Piped, 1.20 bar" or "Open stack"; null before it has a node. */
     public String jade() {
-        if (node == null) return "";
-        return piped() ? String.format(mods.eln.i18n.I18N.tr("piped, %.2f bar"), FluidWorld.nodeFor(node).P() / 1e5)
-            : mods.eln.i18n.I18N.tr("smoke out of its stack (a pipe on its top flange takes it)");
+        if (node == null) return null;
+        return piped() ? String.format(mods.eln.i18n.I18N.tr("Piped, %.2f bar"), FluidWorld.nodeFor(node).P() / 1e5)
+            : mods.eln.i18n.I18N.tr("Open stack");
     }
 
     public void write(CompoundTag nbt) {

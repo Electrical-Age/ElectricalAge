@@ -955,9 +955,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         }
         if (coke > 0.01 && coke <= 0.25 && !waterAtBurner) info.detail(I18N.tr("Burner"), String.format(I18N.tr("%.0f%% coked (%.0f%% output)"), coke * 100, (1 - coke) * 100))
         if (air != null && !airStarved) info.detail(I18N.tr("Air"), air)
-        if (flue.node != null) info.detail(I18N.tr("Flue"),
-            if (flue.piped()) String.format(I18N.tr("Piped, %.2f bar"), mods.eln.fluid.FluidWorld.nodeFor(flue.node).P() / 1e5)
-            else I18N.tr("Open stack"))
+        info.detail(I18N.tr("Flue"), flue.jade())
         return info
     }
 
