@@ -252,6 +252,33 @@ public final class VoxelPickCases {
         rows.add(new Row(s, "pipe sensor: from its own side", eye, mid, sensor, sensor));
         VoxelPart run = n.parts.get(n.partAt(2 / 16.0, 0.5, 0.5));
         rows.add(new Row(s, "pipe sensor: the pipe 6 voxels along from it", new double[]{2, 8, -30}, new double[]{2, 8, 8}, run, run));
+
+        // a control valve with its signal pin (plan #653) on a pipe in the block above: its head down, the pin under the
+        // actuator (its last box); the pin is the valve's, from the side and from below; a sensor given its pin, turned
+        // down too, in the block above the sensor
+        BlockPos up = at.above();
+        PipeCases.lay(c, up, 0, 0, 8, 8, 16, 8, 8);
+        VoxelNode u = c.voxelByEntity(up);
+        err = u.addValve(8, 8, 8, ValvePart.CONTROL);
+        if (err != null) throw new IllegalStateException("control valve: " + err);
+        ValvePart cv = null;
+        for (VoxelPart p : u.parts) if (p instanceof ValvePart x) cv = x;
+        int[] pb = cv.boxes().get(cv.boxes().size() - 1);
+        if (cv.head != 0 || !Arrays.equals(pb, cv.pin()[1])) throw new IllegalStateException("control valve: head " + cv.head + ", last box " + Arrays.toString(pb));
+        double[] pm = {(pb[0] + pb[3]) / 2.0, (pb[1] + pb[4]) / 2.0, (pb[2] + pb[5]) / 2.0};
+        rows.add(new Row(up, "control valve: its pin from the side", new double[]{pm[0], pm[1], -30}, pm, cv, cv));
+        rows.add(new Row(up, "control valve: its pin from below", new double[]{pm[0], -30, pm[2]}, pm, cv, cv));
+        BlockPos su = s.above();
+        PipeCases.lay(c, su, 0, 0, 8, 8, 16, 8, 8);
+        VoxelNode sn = c.voxelByEntity(su);
+        err = sn.addSensorNearForTests(0.5, 0.5, 0.5, PipeSensorPart.TEMPERATURE);
+        if (err != null) throw new IllegalStateException("sensor above: " + err);
+        PipeSensorPart ts = null;
+        for (VoxelPart p : sn.parts) if (p instanceof PipeSensorPart x) ts = x;
+        if (!sn.givePinForTests(sn.parts.indexOf(ts))) throw new IllegalStateException("sensor above: no room for a pin");
+        int[] sb = ts.boxes().get(ts.boxes().size() - 1);
+        double[] sm = {(sb[0] + sb[3]) / 2.0, (sb[1] + sb[4]) / 2.0, (sb[2] + sb[5]) / 2.0};
+        rows.add(new Row(su, "pipe sensor with its pin: the pin from the side", new double[]{sm[0], sm[1], -30}, sm, ts, ts));
         return rows;
     }
 

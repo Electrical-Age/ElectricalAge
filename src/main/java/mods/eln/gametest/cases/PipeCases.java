@@ -44,7 +44,8 @@ public final class PipeCases {
         cases.add(new KitCrafting());
         cases.add(new ThrottleAndControlValves());
         cases.add(new Burst());
-        cases.add(new ValveRefitAndOneCable());
+        cases.add(new ValveRefitAndOneCable(false));
+        cases.add(new ValveRefitAndOneCable(true));
         cases.add(new Valve());
         cases.add(new Adapter());
         cases.add(new AdapterOil());
@@ -584,11 +585,16 @@ public final class PipeCases {
             ctx.check("pressure sensor: its signal is the reading over 25 bar", Math.abs(ps.out.getU() - ps.reading / 25 * mods.eln.Eln.SVU) < 0.01 * mods.eln.Eln.SVU, String.format("%.2f V", ps.out.getU()));
             ctx.check("temperature sensor reads the run", Math.abs(ts.reading - (n.T() - 273.15)) < 1 && ts.reading > 50, String.format("%.0f", ts.reading));
             ctx.check("temperature sensor: its signal is the reading over 200 C (SVU over it)", Math.abs(ts.out.getU() - Math.min(1, ts.reading / 200) * mods.eln.Eln.SVU) < 0.01 * mods.eln.Eln.SVU, String.format("%.2f V", ts.out.getU()));
-            // a cable kit clicked on the sensor lays to the floor under it (AdventurAgent: "not a place for a cable")
+            // a cable kit clicked on the sensor (fitted before the pins: pinless) ends where its pin will be, its head
+            // turned down to the floor (plan #653: the click gives it its pin); a kit that isn't a signal kit, on the floor
+            // under it as before (AdventurAgent: "not a place for a cable")
             int[] db = ps.boxes().get(0);
-            var end = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), a, net.minecraft.core.Direction.UP,
-                new net.minecraft.world.phys.Vec3(a.getX() + (db[0] + db[3]) / 32.0, a.getY() + (db[1] + db[4]) / 32.0, a.getZ() + (db[2] + db[5]) / 32.0), true, new long[1][]);
-            ctx.check("a cable ends on the floor under a pipe sensor", end != null && end.y() == a.getY() * 16L && end.attach() == 0, "" + end);
+            var dial = new net.minecraft.world.phys.Vec3(a.getX() + (db[0] + db[3]) / 32.0, a.getY() + (db[1] + db[4]) / 32.0, a.getZ() + (db[2] + db[5]) / 32.0);
+            var end = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), a, net.minecraft.core.Direction.UP, dial, true, new long[1][]);
+            ctx.check("a signal kit aimed at an old pipe sensor ends where its pin will be (down)", !ps.pin && end != null && end.y() == a.getY() * 16L + 2 && end.dir() == 0, "" + end);
+            var lvEnd = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), a, net.minecraft.core.Direction.UP, dial, true, new long[1][],
+                mods.eln.node.voxel.CablePart.tierOf("Low Voltage Cable"));
+            ctx.check("another kit aimed at an old pipe sensor ends on the floor under it", lvEnd != null && lvEnd.y() == a.getY() * 16L && lvEnd.attach() == 0, "" + lvEnd);
             double before = ps.scale;
             var player = ctx.player();
             int idx = ctx.voxelByEntity(a).parts.indexOf(ps);
@@ -1633,20 +1639,34 @@ public final class PipeCases {
             ctx.check("pipe: a throttle valve set to 100% by its screen passes", valve(ctx, runs[1][1]).setting == 1 && Math.abs(b[0] - b[1]) < 0.3e5, "");
             ctx.check("pipe: a control valve on SVU is open and passes", control.opening() > 0.95 && Math.abs(c[0] - c[1]) < 0.3e5, "");
             ctx.check("pipe: a control valve without a signal holds", d[0] > 3e5 && d[1] < 1.5e5, "");
-            // a cable kit clicked on a control valve lays to the floor under it (AdventurAgent: "not a place for a cable")
+            // a cable kit clicked on a control valve ends at its pin (AdventurAgent: "not a place for a cable"; plan #653:
+            // the pin's tip, its head turned down to the floor, Baughn 2026-11-29 Q2)
             var pos = runs[3][1];
+            var cv = valve(ctx, pos);
+            int[] act = cv.boxes().get(2), tip = cv.pin()[0];
             var e = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), pos, net.minecraft.core.Direction.UP,
-                new net.minecraft.world.phys.Vec3(pos.getX() + 0.5, pos.getY() + 14.5 / 16, pos.getZ() + 0.5), true, new long[1][]);
-            ctx.check("pipe: a cable ends on the floor under a control valve", e != null && e.y() == pos.getY() * 16L && e.attach() == 0, "" + e);
+                new net.minecraft.world.phys.Vec3(pos.getX() + (act[0] + act[3]) / 32.0, pos.getY() + (act[1] + act[4]) / 32.0, pos.getZ() + (act[2] + act[5]) / 32.0),
+                true, new long[1][]);
+            ctx.check("pipe: a cable starts at a control valve's pin, left straight down", cv.head == 0 && e != null && e.x() == pos.getX() * 16L + tip[0]
+                && e.y() == pos.getY() * 16L + tip[1] && e.z() == pos.getZ() * 16L + tip[2] && e.dir() == 0, cv.head + " " + e);
         }
     }
 
     /**
      * Lashtear's two valve reports (2026-11-28). A valve taken out leaves one pipe holding what the halves held, and a
-     * valve fits there again. A control valve reads the signal cable under it, not every signal cable in its block: of
-     * two cables through the block, the far one at 5 V leaves the valve shut and the near one at 0 V.
+     * valve fits there again. A control valve reads one signal cable, not every signal cable in its block: since the pins
+     * (plan #653) the cable at its pin; of a floor cable and that one, the floor cable at 5 V leaves the valve and the pin's
+     * cable shut and at 0 V, and the pin's cable at 5 V opens it. Old (a valve saved before the pins, loaded pinless: the
+     * nearest-cable rule): of two cables through the block, the far one at 5 V leaves the valve shut and the near one at
+     * 0 V, and the one under it drives it.
      */
     static final class ValveRefitAndOneCable implements TestCase {
+        final boolean old;
+
+        ValveRefitAndOneCable(boolean old) {
+            this.old = old;
+        }
+
         BlockPos a, b;
         String err = "", onValve;
         double before, after;
@@ -1658,7 +1678,7 @@ public final class PipeCases {
         mods.eln.node.voxel.ValvePart[] control = new mods.eln.node.voxel.ValvePart[2];
 
         public String id() {
-            return "pipe_valve_refit_and_one_cable";
+            return "pipe_valve_refit_and_one_cable" + (old ? "_old_save" : "");
         }
 
         public int width() {
@@ -1710,16 +1730,23 @@ public final class PipeCases {
                 VoxelNode m = ctx.voxelByEntity(b);
                 e = m.addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.CONTROL);
                 if (e != null) err += "control: " + e + "; ";
+                if (old) m = FittingPinCases.oldSave(ctx, b);
+                // (old: the near cable under the valve, the far one older, a voxel of air between; pins: a floor cable
+                // clear of the route up to the pin, and that route)
                 var under = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 8, 16, 0, 8});
-                var far = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 6, 16, 0, 6});   // (older, a voxel of air between)
-                for (var c : List.of(far, under)) {
+                var far = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, old ? 6 : 4, 16, 0, old ? 6 : 4});
+                for (var c : old ? List.of(far, under) : List.of(far)) {
                     e = PipeKitItem.place(ctx.level(), b, c, null);
                     if (e != null) err += "cable: " + e + "; ";
                 }
-                if (!err.isEmpty()) return;
                 control[r] = ThrottleAndControlValves.valve(ctx, b);
-                near[r] = (mods.eln.sim.ElectricalLoad) m.cableAt(8, 0, 8)[0];
-                var farLoad = (mods.eln.sim.ElectricalLoad) m.cableAt(8, 0, 6)[0];
+                if (!old) {
+                    e = FittingPinCases.layToPin(ctx, b, control[r], b.getY() * 16L);
+                    if (e != null) err += "route to the pin: " + e + "; ";
+                }
+                if (!err.isEmpty()) return;
+                near[r] = old ? (mods.eln.sim.ElectricalLoad) m.cableAt(8, 0, 8)[0] : FittingPinCases.atPin(m, control[r]);
+                var farLoad = (mods.eln.sim.ElectricalLoad) m.cableAt(8, 0, old ? 6 : 4)[0];
                 if (near[r] == null || farLoad == null || near[r] == farLoad) {
                     err += "the two cables are not two conductors; ";
                     return;
@@ -1740,9 +1767,11 @@ public final class PipeCases {
             ctx.check("valve refit: a safety valve, a valve or a sensor clicked onto the valve is told a valve is there",
                 onValve.equals("a valve is already there / a valve is already there / a valve is already there"), onValve);
             ctx.check("valve refit: the pipe holds what the halves held", before > 0 && Math.abs(after - before) < 1e-9 * before, before + " " + after);
-            ctx.check("valve signal: a cable elsewhere in the block doesn't drive the valve or the cable under it",
+            String which = old ? "the cable under it" : "the cable at its pin";
+            ctx.check("valve signal: a cable elsewhere in the block doesn't drive the valve or " + which,
                 control[0].opening() < 0.05 && Math.abs(near[0].getU()) < 0.25, control[0].opening() + " " + near[0].getU());
-            ctx.check("valve signal: the cable under the valve drives it", control[1].opening() > 0.95, "" + control[1].opening());
+            ctx.check("valve signal: " + which + " drives it" + (old ? " (an old valve, pinless)" : ""), control[1].opening() > 0.95 && control[1].pin != old,
+                control[1].opening() + " pin " + control[1].pin);
         }
     }
 

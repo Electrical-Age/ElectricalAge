@@ -6,7 +6,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 
 /** A pipe valve: right-click a straight stretch of pipe to fit it there (at the lattice point nearest the click). Of a
- *  kind (ValvePart.ON_OFF, CONTROL, THROTTLE). */
+ *  kind (ValvePart.ON_OFF, CONTROL, THROTTLE, PRESSURE); a control or pressure valve with its signal pin (SignalFitting). */
 public class ValveItem extends Item implements PipeTool {
     final int mode;
 
@@ -62,14 +62,16 @@ public class ValveItem extends Item implements PipeTool {
         switch (mode) {
             case ValvePart.CONTROL -> {
                 list.add(mods.eln.i18n.I18N.tr("Signal-controlled pipe valve (0–5 V)."));
-                mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Driven by the nearest signal cable in its block."));
+                mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Driven by a signal cable laid to the pin on its actuator."),
+                    mods.eln.i18n.I18N.tr("The wrench turns its head round the pipe."));
             }
             case ValvePart.THROTTLE -> list.add(mods.eln.i18n.I18N.tr("Manually adjustable pipe throttle valve."));
             case ValvePart.PRESSURE -> {
                 list.add(mods.eln.i18n.I18N.tr("One-way pressure valve (relief or reducing)."));
                 mods.eln.client.ItemTooltips.detail(list,
                     mods.eln.i18n.I18N.tr("Relief holds upstream pressure; reducing holds downstream pressure."),
-                    mods.eln.i18n.I18N.tr("Optionally controlled by the nearest signal cable in its block."));
+                    mods.eln.i18n.I18N.tr("Optionally set by a signal cable laid to the pin on its dome."),
+                    mods.eln.i18n.I18N.tr("The wrench turns its head round the pipe."));
             }
             default -> list.add(mods.eln.i18n.I18N.tr("Manual shut-off valve for pipes."));
         }

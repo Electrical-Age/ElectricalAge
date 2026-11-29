@@ -208,10 +208,11 @@ public final class VoxelGeometry {
     // --- the parts ---
 
     /**
-     * A flat arrow lying on a face at height top on the stem axis: a shaft along axis from behind c to its middle, then a
-     * head of three steps narrowing toward flow's side (px; 0.5 px proud of the face).
+     * A flat arrow lying on a face at height top on the normal axis, facing out along it (out: +1, or -1 toward -axis): a
+     * shaft along axis from behind c to its middle, then a head of three steps narrowing toward flow's side, centred on
+     * c across (px; 0.5 px proud of the face; widths times scale).
      */
-    static void arrow(Model m, int axis, int side, int stem, double[] c, int flow, double top) {
+    static void arrow(Model m, int axis, int across, int normal, int out, double[] c, int flow, double top, double scale) {
         double[][] seg = {{-1.8, 0, 0.35}, {0, 0.6, 1.8}, {0.6, 1.2, 1.2}, {1.2, 1.8, 0.6}};   // (from, to along the flow; half width)
         String[] name = {"flow arrow shaft", "flow arrow head", "flow arrow head 2", "flow arrow tip"};
         for (int i = 0; i < seg.length; i++) {
@@ -219,42 +220,52 @@ public final class VoxelGeometry {
             double a0 = c[axis] + flow * seg[i][0], a1 = c[axis] + flow * seg[i][1];
             lo[axis] = Math.min(a0, a1);
             hi[axis] = Math.max(a0, a1);
-            lo[side] = c[side] - seg[i][2];
-            hi[side] = c[side] + seg[i][2];
-            lo[stem] = top;
-            hi[stem] = top + 0.5;
+            lo[across] = c[across] - seg[i][2] * scale;
+            hi[across] = c[across] + seg[i][2] * scale;
+            lo[normal] = Math.min(top, top + out * 0.5);
+            hi[normal] = Math.max(top, top + out * 0.5);
             boxD(m, lo, hi, PIPE[0]).named(name[i]).rgb(0.85f, 0.85f, 0.2f);
         }
+    }
+
+    /** A box from a to b along axis (either order), lo..hi across it. */
+    static double[][] span(int axis, double a, double b, double[] lo, double[] hi) {
+        lo[axis] = Math.min(a, b);
+        hi[axis] = Math.max(a, b);
+        return new double[][]{lo, hi};
     }
 
     /**
      * A gate valve: a body round the pipe, a stem, and a round handwheel wider than the pipe (Baughn: they looked like
      * buttons); the wheel red when shut, green when open. The control valve has a square actuator, the pressure valve a
-     * dome and a nub showing its flow.
+     * dome and a nub showing its flow. All toward its head (ValvePart.head), and a control or pressure valve's signal pin
+     * past it (pin; the pinned pressure valve's flow arrows on the dome's flanks, the pin standing on its top).
      */
     static void valve(Model m, ValvePart v) {
         int h = v.bore / 2 + 1, r = v.wheel(), s = v.reach();
         double[] c = {v.x, v.y, v.z};
         int[] o = others(v.axis);
         tube(m, v.axis, c[o[0]], c[o[1]], h, c[v.axis] - h, c[v.axis] + h, PIPE[0]).named("valve body").rgb(0.45f, 0.45f, 0.5f);
-        int stem = v.axis == 1 ? 0 : 1;   // (the stem's axis: up, or along x for a vertical pipe)
+        int stem = CableRouter.axis(v.head), sg = v.head % 2 == 1 ? 1 : -1;   // (the stem's axis and way: up, or east on an upright pipe, until turned)
         int[] so = others(stem);
-        tube(m, stem, c[so[0]], c[so[1]], 0.75, c[stem] + h - 0.5, c[stem] + s, PIPE[0]).named("valve stem").rgb(0.45f, 0.45f, 0.5f);
+        double s0 = c[stem] + sg * (h - 0.5), s1 = c[stem] + sg * s;
+        tube(m, stem, c[so[0]], c[so[1]], 0.75, Math.min(s0, s1), Math.max(s0, s1), PIPE[0]).named("valve stem").rgb(0.45f, 0.45f, 0.5f);
         // (the control and throttle valves: red shut, through yellow, to green open)
         float op = (float) (v.mode == ValvePart.ON_OFF ? (v.open ? 1 : 0) : v.opening());
         int shown = rgb(0.8f - 0.5f * op, 0.2f + 0.55f * op, 0.15f + 0.15f * op);
-        double plane = c[stem] + s;
+        double plane = c[stem] + sg * s;
+        boolean pinned = v.pin() != null;
         if (v.mode == ValvePart.PRESSURE) {
             // the pressure valve: a dome actuator (brass relieving, steel reducing) and a nub on the body's downstream
             // side showing its flow (Baughn 2026-10-29)
+            double dome = 1.5;
             double[] lo = new double[3], hi = new double[3];
-            lo[stem] = plane;
-            hi[stem] = plane + 1.5;
+            span(stem, plane, plane + sg * dome, lo, hi);
             lo[so[0]] = c[so[0]] - 2;
             hi[so[0]] = c[so[0]] + 2;
             lo[so[1]] = c[so[1]] - 2;
             hi[so[1]] = c[so[1]] + 2;
-            boxD(m, lo, hi, PIPE[0]).named("pressure dome").argb(v.pmode == ValvePart.RELIEF ? rgb(0.75f, 0.6f, 0.25f) : rgb(0.6f, 0.62f, 0.68f));
+            Solid d = boxD(m, lo, hi, PIPE[0]).named("pressure dome").argb(v.pmode == ValvePart.RELIEF ? rgb(0.75f, 0.6f, 0.25f) : rgb(0.6f, 0.62f, 0.68f));
             double[] nlo = new double[3], nhi = new double[3];
             double tip = c[v.axis] + v.flow * (h + 1);
             int side = so[0] == v.axis ? so[1] : so[0];
@@ -262,39 +273,64 @@ public final class VoxelGeometry {
             nhi[v.axis] = Math.max(c[v.axis] + v.flow * h, tip);
             nlo[side] = c[side] - 0.75;
             nhi[side] = c[side] + 0.75;
-            nlo[stem] = c[stem] + h - 1.5;
-            nhi[stem] = c[stem] + h;
+            span(stem, c[stem] + sg * (h - 1.5), c[stem] + sg * h, nlo, nhi);
             boxD(m, nlo, nhi, PIPE[0]).named("flow nub").rgb(0.85f, 0.85f, 0.2f);
             // and an arrow on the dome's top along the pipe (Baughn 2026-11-15: the nub, a 1.5 px tab under the dome,
-            // showed no direction to a player; the tooltip says "one way along its arrow")
-            arrow(m, v.axis, side, stem, c, v.flow, plane + 1.5);
+            // showed no direction to a player; the tooltip says "one way along its arrow"); with a pin standing there, a
+            // narrower one on each of the dome's flanks
+            if (!pinned) arrow(m, v.axis, side, stem, sg, c, v.flow, plane + sg * dome, 1);
+            else {
+                double[] mid = c.clone();
+                mid[stem] = plane + sg * dome / 2;
+                for (int f = -1; f <= 1; f += 2) arrow(m, v.axis, stem, side, f, mid, v.flow, c[side] + f * 2, dome / 2 / 1.8 * 0.9);
+                m.abut(pin(m, v, plane + sg * dome), d);
+            }
             return;
         }
         if (v.mode == ValvePart.CONTROL) {
-            // an actuator: a square box on the stem, coloured by the opening (its signal: a cable laid into the block)
+            // an actuator: a square box on the stem, coloured by the opening (its signal: on its pin)
             double[] lo = new double[3], hi = new double[3];
-            lo[stem] = plane;
-            hi[stem] = plane + 1;
+            span(stem, plane, plane + sg, lo, hi);
             lo[so[0]] = c[so[0]] - 2;
             hi[so[0]] = c[so[0]] + 2;
             lo[so[1]] = c[so[1]] - 2;
             hi[so[1]] = c[so[1]] + 2;
-            boxD(m, lo, hi, PIPE[0]).named("actuator").argb(shown);
+            Solid a = boxD(m, lo, hi, PIPE[0]).named("actuator").argb(shown);
+            if (pinned) m.abut(pin(m, v, plane + sg), a);
             return;
         }
         // the rim: a ring (AdventurAgent: 16 cubes read as beads); two spokes across
-        Ring rim = m.add(new Ring(stem, c[so[0]], c[so[1]], r - 1.1, r, plane, plane + 1, 16));
+        Ring rim = m.add(new Ring(stem, c[so[0]], c[so[1]], r - 1.1, r, Math.min(plane, plane + sg), Math.max(plane, plane + sg), 16));
         rim.named("handwheel").material(PIPE[0]).argb(shown).uv(RING_UV);
         for (int a = 0; a < 2; a++) {
             double[] lo = new double[3], hi = new double[3];
-            lo[stem] = plane + 0.2;
-            hi[stem] = plane + 0.8;
+            span(stem, plane + sg * 0.2, plane + sg * 0.8, lo, hi);
             lo[so[a]] = c[so[a]] - r + 0.5;
             hi[so[a]] = c[so[a]] + r - 0.5;
             lo[so[1 - a]] = c[so[1 - a]] - 0.4;
             hi[so[1 - a]] = c[so[1 - a]] + 0.4;
             boxD(m, lo, hi, PIPE[0]).named("spoke " + a).argb(shown);
         }
+    }
+
+    /** A signal pin's half width as drawn (px): a little under its box's, so it reads as a stub on the head. */
+    static final double PIN_HALF = 0.75;
+
+    /**
+     * A fitting's signal pin (SignalFitting.pin): a stub in the device pins' signal colour (PinBox.SIGNAL_RGB) from
+     * where its head is drawn to end (from, on the head's axis) to the pin's tip.
+     */
+    static Solid pin(Model m, SignalFitting f, double from) {
+        int[] tip = f.pin()[0];
+        int ax = CableRouter.axis(f.head());
+        double[] lo = new double[3], hi = new double[3];
+        for (int i = 0; i < 3; i++) {
+            lo[i] = tip[i] - PIN_HALF;
+            hi[i] = tip[i] + PIN_HALF;
+        }
+        span(ax, from, tip[ax], lo, hi);
+        float[] rgb = mods.eln.node.six.PinBox.SIGNAL_RGB;
+        return boxD(m, lo, hi, PIPE[0]).named("signal pin").rgb(rgb[0], rgb[1], rgb[2]);
     }
 
     /** The drawn radius of the pipe a fitting sits on (the one through its point), or the narrowest of its grid width. */
@@ -406,6 +442,7 @@ public final class VoxelGeometry {
         Solid hit = box(m, ps.boxes().get(0), null).named("sensor hitbox").ghost();
         m.attach(stem, pipe, rp).abut(stem, dial).within(dial, hit).disjoint(dial, pipe)
             .ratio("sensor dial radius / pipe radius", 2 * s / rp, 0.5, 2);
+        if (ps.pin() != null) m.abut(pin(m, ps, end), dial);
     }
 
     /** A pipe: a round tube along each straight piece, a fitting ring at each bend, a flange where it meets a face. */

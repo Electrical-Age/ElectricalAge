@@ -44,7 +44,7 @@ public class VoxelGeometryCadTest {
 
     /**
      * The blocks whose drawing was fixed: the safety valve and sensor (resized), adapters (no pipe flange or cap under
-     * the adapter's), cable bends and branches (boxes trimmed where they overlapped), the large pipe's S (its second
+     * the adapter's), valves whose head is turned or that have a signal pin (new), cable bends and branches (boxes trimmed where they overlapped), the large pipe's S (its second
      * fitting ring a layer out). The Field Bus Cable is new since, drawn violet.
      */
     static boolean changed(VoxelCases.Case c) {
@@ -53,6 +53,8 @@ public class VoxelGeometryCadTest {
             || c.name().contains("Field Bus")
             // the pressure valve's flow arrow on its dome (2026-11-15: its nub alone showed no direction)
             || c.parts().stream().anyMatch(p -> p instanceof ValvePart v && v.mode == ValvePart.PRESSURE)
+            // a valve's head turned from up (or east), and the signal pin of a control valve (plan #653, 2026-11-29)
+            || c.parts().stream().anyMatch(p -> p instanceof ValvePart v && (v.pin || v.head != ValvePart.defaultHead(v.axis)))
             // power cables draw their spec's cross-section and insulation colour (Baughn 2026-11-06, Wires stage 3)
             || c.parts().stream().anyMatch(p -> p instanceof CablePart cp && cp.spec != null);
     }

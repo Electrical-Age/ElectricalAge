@@ -7,6 +7,9 @@ public final class PinBox {
     private PinBox() {
     }
 
+    /** A signal pin's pale colour (RGB 0..1): a device's signal pins and a pipe fitting's (VoxelGeometry.pin). */
+    public static final float[] SIGNAL_RGB = {0.9f, 0.9f, 0.86f};
+
     /**
      * The four visible faces (top, end, two sides; none on the face it lies on) of a box on the face toward edge l, from
      * `from` to `to` off the centre, w wide and h high, in the element frame (x off the face, Left/Right along z, Down/Up

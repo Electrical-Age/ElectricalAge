@@ -29,10 +29,24 @@ public final class CablePlacer {
         @Override
         RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click) {
             long[][] join = new long[1][];
-            CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, eye, start, join, tier);
+            CableRouter.End at = null;
+            boolean converted = false;
+            // an old pinless fitting clicked with a signal kit gets its pin now (plan #653: its nearest-cable rule goes),
+            // and the click ends there (its head may have turned away from the line of sight); the preview shows where
+            // that pin will be without giving it
+            if (click && DevicePlacer.fits(VoxelNode.maskElectricalGate, tier)
+                && mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level)) instanceof VoxelNode v) {
+                int i = v.met(eye, hit).what().part();
+                if (i >= 0 && v.parts.get(i) instanceof SignalFitting f && f.hasSignal() && !f.pinned() && v.givePin(i)) {
+                    at = fittingEnd(v, pos, i, start, tier);
+                    converted = true;
+                }
+            }
+            if (at == null) at = CablePlacer.endAt(level, pos, face, hit, eye, start, join, tier);
             if (at == null) return RoutePlacer.Click.none(noEnd(level, pos, hit, eye));
             // a machine's port: snapped to it and in its own colour (Baughn: it wasn't obvious that cables connect to machines)
-            return new RoutePlacer.Click(at, join[0], at.dir() >= 0, isDevice(level, pos, hit, eye), null);
+            boolean fitting = at != null && at.dir() >= 0 && (converted || isFitting(level, pos, hit, eye));
+            return new RoutePlacer.Click(at, join[0], at.dir() >= 0, isDevice(level, pos, hit, eye) || fitting, null);
         }
 
         @Override
@@ -315,13 +329,9 @@ public final class CablePlacer {
             VoxelPick.Met met = v.met(eye, hit);
             int el = met.what().element(), idx = met.what().part();
             if (el >= 0) return deviceEnd(v, pos, el, new double[]{met.x(), met.y(), met.z()}, start, tier);
-            // a control valve: its signal comes from a signal cable laid into its block: the floor under it (Baughn
-            // 2026-10-26; AdventurAgent: clicking its actuator was "not a place for a cable")
-            if (idx >= 0 && v.parts.get(idx) instanceof ValvePart cv && (cv.mode == ValvePart.CONTROL || cv.mode == ValvePart.PRESSURE))
-                return new CableRouter.End(pos.getX() * 16L + cv.x, pos.getY() * 16L, pos.getZ() * 16L + cv.z, 0, -1);
-            // a pipe sensor likewise (AdventurAgent: its dial and the pipe were "not a place for a cable")
-            if (idx >= 0 && v.parts.get(idx) instanceof PipeSensorPart ps)
-                return new CableRouter.End(pos.getX() * 16L + ps.x, pos.getY() * 16L, pos.getZ() * 16L + ps.z, 0, -1);
+            // a fitting with a signal (a control or pressure valve, a pipe sensor; AdventurAgent: clicking its actuator or
+            // dial was "not a place for a cable"): its pin (plan #653)
+            if (idx >= 0 && v.parts.get(idx) instanceof SignalFitting f && f.hasSignal()) return fittingEnd(v, pos, idx, start, tier);
             if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) {
                 // a branch of a cable of the kit's own tier: the clicked one, or the nearest such in the block
                 // (AdventurAgent: a bus kit started on a signal cable crossing the cell began a separate bus, "Laid")
@@ -414,6 +424,33 @@ public final class CablePlacer {
         CableRouter.End snapped = snapToPort(level, pos, face, hx, hy, hz, start, join, tier);
         if (snapped != null) return snapped;
         return surface(pos, face, hx, hy, hz);
+    }
+
+    /**
+     * The end at a fitting with a signal (SignalFitting, plan #653): its pin's tip, left straight out along the head or
+     * reached arriving along it, for a signal kit (any: tier -1); null for another kit. An old pinless fitting: where its
+     * pin will be (a signal kit's click gives it one first: ROUTE.endAt), or the floor under it, as the old rule's cable
+     * was laid, if it has no room for a pin or the kit isn't a signal kit.
+     */
+    static CableRouter.End fittingEnd(VoxelNode v, BlockPos pos, int idx, boolean start, int tier) {
+        SignalFitting f = (SignalFitting) v.parts.get(idx);
+        boolean signal = DevicePlacer.fits(VoxelNode.maskElectricalGate, tier);
+        int way = f.pinned() ? f.head() : signal ? v.pinWay(idx) : -1;
+        if (way < 0) return f.pinned() ? null : new CableRouter.End(pos.getX() * 16L + f.x(), pos.getY() * 16L, pos.getZ() * 16L + f.z(), 0, -1);
+        if (!signal) return null;
+        int[] tip = f.pinToward(way)[0];
+        // (leaving it, the cable lies against a face across the pin; arriving, it may come in any way: Router.surfaceLeg)
+        int attach = CableRouter.axis(way) == 1 ? 2 : 0;
+        return new CableRouter.End(pos.getX() * 16L + tip[0], pos.getY() * 16L + tip[1], pos.getZ() * 16L + tip[2], start ? attach : -1,
+            start ? way : CableRouter.reverse(way));
+    }
+
+    /** Is the part aimed at a fitting with a signal (its pin a machine's port, for the preview's colour)? */
+    static boolean isFitting(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
+        var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
+        if (!(n instanceof VoxelNode v)) return false;
+        int i = v.aimed(eye, hit).part();
+        return i >= 0 && v.parts.get(i) instanceof SignalFitting f && f.hasSignal();
     }
 
     /**

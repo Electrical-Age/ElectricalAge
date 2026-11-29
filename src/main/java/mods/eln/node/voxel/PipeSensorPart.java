@@ -5,19 +5,21 @@ import net.minecraft.nbt.CompoundTag;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * A pipe sensor (Baughn 2026-10-27): a dial on a short stem, fitted on a straight stretch of pipe like the safety valve,
  * reading the pressure (absolute) or the temperature of the run it sits on. Its reading goes out as a 0-5 V signal (0 at
- * zero, 50 V at full scale) on the signal cable nearest it in its block, as a control valve takes its signal
- * (VoxelNode.connectSensors). An empty-hand right-click steps its full scale through {@link #PRESSURE_BAR},
+ * zero, 5 V at full scale) on the pin of its dial (SignalFitting); one from an older save, pinless, on the signal cable
+ * nearest it in its block, until a wrench turn or a cable kit gives it its pin (VoxelNode.connectFittings). An
+ * empty-hand right-click steps its full scale through {@link #PRESSURE_BAR},
  * {@link #TEMPERATURE_C} or {@link #WETNESS_PCT}. The steam quality sensor (Baughn 2026-10-29, the shaft redo: a turbine's
  * blades die of wet steam) reads the run's wetness: the share of its water that is liquid, in percent. Since 2026-11-02
  * the pipe sensor items place a device on a face instead (PipeTransmitterElement, Baughn); sensors already fitted load and
- * work as before.
+ * work as before. Its head (stem and dial) points along its outlet, which the wrench turns about the pipe.
  */
-public final class PipeSensorPart extends VoxelPart {
+public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     public static final String KIND = "pipe_sensor";
     public static final int PRESSURE = 0, TEMPERATURE = 1, QUALITY = 2;
     /** Full scales to step through: bar (absolute) and degrees C. */
@@ -29,7 +31,11 @@ public final class PipeSensorPart extends VoxelPart {
     public static double defaultScale(int sensing) {
         return sensing == PRESSURE ? DEFAULT_BAR : sensing == TEMPERATURE ? DEFAULT_C : DEFAULT_PCT;
     }
-    public final int x, y, z, outlet, bore, sensing;
+    public final int x, y, z, bore, sensing;
+    /** The way its stem and dial point (net.minecraft.core.Direction 3D value), across the pipe. */
+    public int outlet;
+    /** Wired by its pin, not by the nearest cable (SignalFitting). */
+    public boolean pin;
     /** Full scale: bar or degrees C. */
     public double scale;
     /** Server: the signal out (in the simulation while the block is). */
@@ -53,6 +59,52 @@ public final class PipeSensorPart extends VoxelPart {
     @Override
     public String kind() {
         return KIND;
+    }
+
+    @Override
+    public int x() {
+        return x;
+    }
+
+    @Override
+    public int y() {
+        return y;
+    }
+
+    @Override
+    public int z() {
+        return z;
+    }
+
+    @Override
+    public int head() {
+        return outlet;
+    }
+
+    @Override
+    public void head(int dir) {
+        outlet = dir;
+    }
+
+    @Override
+    public boolean hasSignal() {
+        return true;
+    }
+
+    @Override
+    public boolean pinned() {
+        return pin;
+    }
+
+    @Override
+    public void pinned(boolean pin) {
+        this.pin = pin;
+    }
+
+    /** The stack's far end (voxels from its point), where the pin starts. */
+    @Override
+    public int headEnd() {
+        return bore / 2 + 3;
     }
 
     public String name() {
@@ -102,11 +154,18 @@ public final class PipeSensorPart extends VoxelPart {
         return s[0];
     }
 
-    /** The stem and dial: a stack 4 voxels across, 3 out from the pipe, towards the outlet. */
+    /** The stem and dial: a stack 4 voxels across, 3 out from the pipe, towards the outlet; then its pin, if it has one. */
     @Override
     public List<int[]> boxes() {
+        List<int[]> out = new ArrayList<>();
+        for (int[] b : boxesToward(outlet, pin)) out.add(ValvePart.clamp(b));
+        return out;
+    }
+
+    @Override
+    public List<int[]> boxesToward(int dir, boolean withPin) {
         int h = bore / 2;
-        int[] b = switch (outlet) {
+        int[] b = switch (dir) {
             case 0 -> new int[]{x - 2, y - h - 3, z - 2, x + 2, y - h, z + 2};
             case 1 -> new int[]{x - 2, y + h, z - 2, x + 2, y + h + 3, z + 2};
             case 2 -> new int[]{x - 2, y - 2, z - h - 3, x + 2, y + 2, z - h};
@@ -114,7 +173,10 @@ public final class PipeSensorPart extends VoxelPart {
             case 4 -> new int[]{x - h - 3, y - 2, z - 2, x - h, y + 2, z + 2};
             default -> new int[]{x + h, y - 2, z - 2, x + h + 3, y + 2, z + 2};
         };
-        return List.of(ValvePart.clamp(b));
+        List<int[]> out = new ArrayList<>();
+        out.add(b);
+        if (withPin) out.add(pinToward(dir)[1]);
+        return out;
     }
 
     @Override
@@ -122,6 +184,7 @@ public final class PipeSensorPart extends VoxelPart {
         t.putIntArray("at", new int[]{x, y, z, outlet, bore, sensing});
         t.putBoolean("g", true);   // (grid widths: PipePart.GRID)
         t.putDouble("scale", scale);
+        if (pin) t.putBoolean("pin", true);   // (absent: a sensor from before the pins, on the nearest-cable rule)
         if (outProcess != null) outProcess.writeToNBT(t, "");
     }
 
@@ -129,6 +192,7 @@ public final class PipeSensorPart extends VoxelPart {
         int[] a = t.getIntArray("at").orElse(new int[]{8, 8, 8, 1, 4, PRESSURE});
         int sensing = a.length > 5 ? a[5] : PRESSURE;
         var p = new PipeSensorPart(a[0], a[1], a[2], a[3], t.getBooleanOr("g", false) ? a[4] : PipePart.oldBore(a[4]), sensing, t.getDoubleOr("scale", defaultScale(sensing)));
+        p.pin = t.getBooleanOr("pin", false);
         p.outProcess.readFromNBT(t, "");
         return p;
     }
@@ -138,7 +202,7 @@ public final class PipeSensorPart extends VoxelPart {
         o.writeByte(x);
         o.writeByte(y);
         o.writeByte(z);
-        o.writeByte(outlet | sensing << 4);
+        o.writeByte(outlet | sensing << 4 | (pin ? 0x40 : 0));
         o.writeByte(bore);
         o.writeFloat((float) scale);
         o.writeByte((int) Math.round(share() * 255));
@@ -146,7 +210,8 @@ public final class PipeSensorPart extends VoxelPart {
 
     static PipeSensorPart deserialize(DataInputStream in) throws IOException {
         int x = in.readByte(), y = in.readByte(), z = in.readByte(), a = in.readByte(), b = in.readByte();
-        var p = new PipeSensorPart(x, y, z, a & 15, b, (a >> 4) & 3, in.readFloat());
+        var p = new PipeSensorPart(x, y, z, a & 7, b, (a >> 4) & 3, in.readFloat());
+        p.pin = (a & 0x40) != 0;
         p.out = null;   // (client: the published reading only)
         p.outProcess = null;
         p.shown = (in.readByte() & 0xff) / 255.0;

@@ -218,7 +218,7 @@ public abstract class SixNodeElementRender {
      *  thermal cable, pale for signal cable, dark grey for the power cables. */
     protected static void pinColour(CableRenderDescriptor r) {
         if (r != null && r == mods.eln.registry.ElnDeviceRegistry.copperThermalCableDescriptor.render) GL11.glColor3f(0.85f, 0.48f, 0.22f);
-        else if (r != null && r == mods.eln.registry.ElnDeviceRegistry.signalCableDescriptor.render) GL11.glColor3f(0.9f, 0.9f, 0.86f);
+        else if (r != null && r == mods.eln.registry.ElnDeviceRegistry.signalCableDescriptor.render) GL11.glColor3f(PinBox.SIGNAL_RGB[0], PinBox.SIGNAL_RGB[1], PinBox.SIGNAL_RGB[2]);
         else GL11.glColor3f(0.35f, 0.35f, 0.38f);
     }
 

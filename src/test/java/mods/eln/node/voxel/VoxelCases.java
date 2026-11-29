@@ -83,6 +83,11 @@ final class VoxelCases {
                         PipeSensorPart ps = new PipeSensorPart(c[0], c[1], c[2], outlet, bore, s, 1);
                         ps.shown = 0.5;
                         if (whole(ps.boxes().get(0), 3)) out.add(new Case(t + " sensor " + s + where, List.of(pipe, ps)));
+                        // with its signal pin (plan #653), where the pin fits in the block
+                        PipeSensorPart pinned = new PipeSensorPart(c[0], c[1], c[2], outlet, bore, s, 1);
+                        pinned.shown = 0.5;
+                        pinned.pin = true;
+                        if (whole(pinned.boxes().get(0), 3) && inBlock(pinned)) out.add(new Case(t + " sensor " + s + " pinned" + where, List.of(pipe, pinned)));
                     }
                 }
         // on the upper end of a stub standing in the block (VoxelNode.addSafetyValveOnEnd: the tank shortcut's stub, and one cut short)
@@ -102,9 +107,27 @@ final class VoxelCases {
                     out.add(new Case(t + " valve mode " + mode + " " + variant + " on " + AXIS[a],
                         List.of(new PipePart(tier, cat(at(c, a, 0), c)), new PipePart(tier, cat(c, at(c, a, 16))), v)));
                 }
+        // every way the head may point (the wrench turns it, plan #653), a control or pressure valve with its pin
+        for (int a = 0; a < 3; a++)
+            for (int mode : new int[]{ValvePart.ON_OFF, ValvePart.CONTROL, ValvePart.THROTTLE, ValvePart.PRESSURE})
+                for (int head : SignalFitting.round(a)) {
+                    ValvePart v = new ValvePart(8, 8, 8, a, bore, mode);
+                    v.head = head;
+                    v.pin = v.hasSignal();
+                    if (!inBlock(v)) continue;
+                    out.add(new Case(t + " valve mode " + mode + " head " + head + (v.pin ? " pinned" : "") + " on " + AXIS[a],
+                        List.of(new PipePart(tier, cat(at(c, a, 0), c)), new PipePart(tier, cat(c, at(c, a, 16))), v)));
+                }
         for (int face = 0; face < 6; face++)
             out.add(new Case(t + " adapter " + face, List.of(new AdapterPart(face), new PipePart(tier, AdapterPart.stub(face)))));
         return out;
+    }
+
+    /** Are a fitting's boxes, its pin's included, inside the block, not cut off (VoxelNode.headFits)? */
+    static boolean inBlock(SignalFitting f) {
+        for (int[] b : f.boxesToward(f.head(), f.pinned()))
+            for (int a = 0; a < 3; a++) if (b[a] < 0 || b[a + 3] > 16) return false;
+        return true;
     }
 
     /** Not cut off by the block's edge: at least n voxels on every axis (the placers' test). */

@@ -14,18 +14,20 @@ import java.util.List;
  * piece of pipe would; shut, nothing. Three kinds (Baughn 2026-10-26: two more pipe modules):
  * <ul>
  * <li>{@link #ON_OFF}: a right-click turns it open or shut.</li>
- * <li>{@link #CONTROL}: opened by a signal (0-5 V): a signal cable laid into its block (on the floor under it)
- * connects (VoxelNode.connectValves). A turbine's throttle.</li>
+ * <li>{@link #CONTROL}: opened by a signal (0-5 V) on the pin of its actuator (SignalFitting; a valve from an older
+ * save: the signal cable nearest it in its block). A turbine's throttle.</li>
  * <li>{@link #THROTTLE}: a handwheel set anywhere from shut to open on a screen with a slider (right-click).</li>
  * <li>{@link #PRESSURE}: the pressure valve (Baughn 2026-10-29, the shaft redo): one way, in the direction of its
  * arrow; RELIEF holds the pressure before it at its set point (opens as that rises over it: a back-pressure or dump
  * valve, e.g. a turbine bypass), REDUCING holds the pressure after it at its set point (shuts as that rises to it).
- * Throttling is isenthalpic (the network carries enthalpy). Set point on a screen, or a 0-5 V signal from a signal
- * cable laid into its block (0 to MAX_BAR) when one is there. It works as a pressure offset on its link (boost), which
+ * Throttling is isenthalpic (the network carries enthalpy). Set point on a screen, or a 0-5 V signal on the pin of
+ * its dome (0 to MAX_BAR) when a cable is joined there. It works as a pressure offset on its link (boost), which
  * the network solves within the step: no overshoot, no flapping.</li>
  * </ul>
+ * Its head (stem and handwheel, actuator or dome) points out across the pipe ({@link #head}) and turns with the wrench
+ * (Baughn 2026-11-29, Q9: the handwheels too).
  */
-public final class ValvePart extends VoxelPart {
+public final class ValvePart extends VoxelPart implements SignalFitting {
     public static final String KIND = "valve";
     public static final int ON_OFF = 0, CONTROL = 1, THROTTLE = 2, PRESSURE = 3;
     /** PRESSURE: its modes, the set point's range (bar), its band and averaging time (s). */
@@ -45,6 +47,10 @@ public final class ValvePart extends VoxelPart {
     public int pmode = RELIEF;
     public double setPa = 10e5, lift;
     public int flow = 1;
+    /** The way its head points (net.minecraft.core.Direction 3D value): up, or east on an upright pipe, until turned. */
+    public int head;
+    /** CONTROL, PRESSURE: wired by its pin (fitted since the pins), not by the nearest cable (SignalFitting). */
+    public boolean pin;
 
     public ValvePart(int x, int y, int z, int axis, int bore) {
         this(x, y, z, axis, bore, ON_OFF);
@@ -57,7 +63,59 @@ public final class ValvePart extends VoxelPart {
         this.axis = axis;
         this.bore = bore;
         this.mode = mode;
+        this.head = defaultHead(axis);
         if (mode == CONTROL || mode == PRESSURE) signal = new mods.eln.sim.nbt.NbtElectricalGateInput("valveSignal");
+    }
+
+    /** The head's way on a valve from before heads turned: up, or east on an upright pipe. */
+    static int defaultHead(int axis) {
+        return axis == 1 ? 5 : 1;
+    }
+
+    @Override
+    public int x() {
+        return x;
+    }
+
+    @Override
+    public int y() {
+        return y;
+    }
+
+    @Override
+    public int z() {
+        return z;
+    }
+
+    @Override
+    public int head() {
+        return head;
+    }
+
+    @Override
+    public void head(int dir) {
+        head = dir;
+    }
+
+    @Override
+    public boolean hasSignal() {
+        return mode == CONTROL || mode == PRESSURE;
+    }
+
+    @Override
+    public boolean pinned() {
+        return pin;
+    }
+
+    @Override
+    public void pinned(boolean pin) {
+        this.pin = pin;
+    }
+
+    /** The actuator's or dome's far side (voxels from its point), where the pin starts. */
+    @Override
+    public int headEnd() {
+        return reach() + 1;
     }
 
     /** How far open (0..1) it is now. */
@@ -110,21 +168,38 @@ public final class ValvePart extends VoxelPart {
         return bore / 2 + 3;
     }
 
-    /** The body (a cube a little wider than the bore), the stem, and the handwheel's disc at its end (on top, or on the
-     *  side for a vertical pipe). */
+    /** The body (a cube a little wider than the bore), the stem, the handwheel's disc at its end (the control and
+     *  pressure valves: a square actuator), toward its head; then its pin, if it has one (last: the pick and the
+     *  outline take boxes().get(0) as the body). */
     @Override
     public List<int[]> boxes() {
+        List<int[]> out = new ArrayList<>();
+        for (int[] b : boxesToward(head, hasSignal() && pin)) out.add(clamp(b));
+        return out;
+    }
+
+    @Override
+    public List<int[]> boxesToward(int dir, boolean withPin) {
         int h = bore / 2 + 1, r = wheel(), s = reach();
         List<int[]> out = new ArrayList<>();
-        out.add(clamp(new int[]{x - h, y - h, z - h, x + h, y + h, z + h}));
+        out.add(new int[]{x - h, y - h, z - h, x + h, y + h, z + h});
         int a = mode == CONTROL || mode == PRESSURE ? 2 : r;   // (the control and pressure valves: a square actuator, not a handwheel)
-        if (axis == 1) {
-            out.add(clamp(new int[]{x + h, y - 1, z - 1, x + s, y + 1, z + 1}));
-            out.add(clamp(new int[]{x + s, y - a, z - a, x + s + 1, y + a, z + a}));
-        } else {
-            out.add(clamp(new int[]{x - 1, y + h, z - 1, x + 1, y + s, z + 1}));
-            out.add(clamp(new int[]{x - a, y + s, z - a, x + a, y + s + 1, z + a}));
+        int ax = CableRouter.axis(dir), sg = dir % 2 == 1 ? 1 : -1;
+        int[] c = {x, y, z}, stem = new int[6], disc = new int[6];
+        for (int i = 0; i < 3; i++) {
+            if (i == ax) continue;
+            stem[i] = c[i] - 1;
+            stem[i + 3] = c[i] + 1;
+            disc[i] = c[i] - a;
+            disc[i + 3] = c[i] + a;
         }
+        stem[ax] = sg > 0 ? c[ax] + h : c[ax] - s;
+        stem[ax + 3] = sg > 0 ? c[ax] + s : c[ax] - h;
+        disc[ax] = sg > 0 ? c[ax] + s : c[ax] - s - 1;
+        disc[ax + 3] = disc[ax] + 1;
+        out.add(stem);
+        out.add(disc);
+        if (withPin && hasSignal()) out.add(pinToward(dir)[1]);
         return out;
     }
 
@@ -145,6 +220,8 @@ public final class ValvePart extends VoxelPart {
             t.putDouble("set", setPa);
             t.putInt("flow", flow);
         }
+        if (head != defaultHead(axis)) t.putInt("head", head);   // (absent: as before heads turned)
+        if (pin) t.putBoolean("pin", true);   // (absent: a valve from before the pins, on the nearest-cable rule)
         if (signal != null) signal.writeToNBT(t, "");
     }
 
@@ -156,6 +233,9 @@ public final class ValvePart extends VoxelPart {
         v.pmode = t.getIntOr("pmode", RELIEF);
         v.setPa = t.getDoubleOr("set", 10e5);
         v.flow = t.getIntOr("flow", 1) < 0 ? -1 : 1;
+        int head = t.getIntOr("head", v.head);
+        if (head >= 0 && head < 6 && CableRouter.axis(head) != v.axis) v.head = head;
+        v.pin = t.getBooleanOr("pin", false);
         if (v.signal != null) v.signal.readFromNBT(t, "");
         return v;
     }
@@ -166,15 +246,18 @@ public final class ValvePart extends VoxelPart {
         out.writeByte(y);
         out.writeByte(z);
         out.writeByte(axis | (open ? 0x10 : 0) | (flow < 0 ? 0x20 : 0) | pmode << 6);
-        out.writeByte(mode);
+        out.writeByte(mode | head << 2 | (pin ? 0x80 : 0));
         out.writeByte(bore);
         if (mode != ON_OFF) out.writeByte((int) Math.round(opening() * 255));
         if (mode == PRESSURE) out.writeFloat((float) setPa);
     }
 
     static ValvePart deserialize(DataInputStream in) throws IOException {
-        int x = in.readByte(), y = in.readByte(), z = in.readByte(), a = in.readByte(), mode = in.readByte(), b = in.readByte();
+        int x = in.readByte(), y = in.readByte(), z = in.readByte(), a = in.readByte(), m = in.readByte(), b = in.readByte();
+        int mode = m & 3;
         ValvePart v = new ValvePart(x, y, z, a & 3, b, mode);
+        v.head = (m >> 2) & 7;
+        v.pin = (m & 0x80) != 0;
         v.flow = (a & 0x20) != 0 ? -1 : 1;
         v.pmode = (a >> 6) & 3;
         v.signal = null;   // (client: the published opening)
