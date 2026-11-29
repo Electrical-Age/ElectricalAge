@@ -16,7 +16,9 @@ import java.util.Set;
  * its slot, edge and the terminal's place along the edge (SixNodeElement.edgePins; 0 for the edge's middle).</li>
  * <li>TERM_NEIGHBOUR {kind, end, dir, lrdu, sub, ...}: the machine in the non-voxel neighbour toward dir: sub
  * TERM_EDGE (EA's edge rule), TERM_BUS (a BusPeer's bus port) or TERM_PIN (a FacePins pin, its leftward follows).</li>
- * <li>TERM_FITTING {kind, -1, x, y, z}: a control valve's or pipe sensor's signal, in this block, at its point.</li>
+ * <li>TERM_FITTING {kind, -1, x, y, z}: a control valve's or pipe sensor's signal, in this block, at its point; or
+ * {kind, -1, x, y, z, dx, dy, dz}: one in the face neighbour at (dx, dy, dz), whose pin's tip is on the face between
+ * (a large pipe's fitting at the block's middle: SignalFitting).</li>
  * <li>TOUCH {kind, -1, dx, dy, dz, id}: two pieces in face neighbours whose bodies touch across the face though no end
  * meets an end (VoxelNode.connectTouching). Kept on both pieces.</li>
  * </ul>
@@ -45,7 +47,7 @@ public final class CableLinks {
     static int[] offset(int[] j) {
         return switch (kind(j)) {
             case CONT, SPLICE, TERM_ELEMENT, TOUCH -> new int[]{j[2], j[3], j[4]};
-            case TERM_FITTING -> new int[]{0, 0, 0};
+            case TERM_FITTING -> j.length >= 8 ? new int[]{j[5], j[6], j[7]} : new int[]{0, 0, 0};
             default -> null;
         };
     }

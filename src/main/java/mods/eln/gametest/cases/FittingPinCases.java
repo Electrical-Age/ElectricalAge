@@ -100,7 +100,15 @@ public final class FittingPinCases {
 
     /** The working cable's load whose box takes the voxel just past a fitting's pin tip (its contact), or null. */
     static ElectricalLoad atPin(VoxelNode n, SignalFitting f) {
-        int[] k = f.pin()[2];
+        int[] k = f.pin()[2].clone();
+        if (SignalFitting.across(f.pin())) {   // (its tip on the face: the cable is in the next block)
+            var d = net.minecraft.core.Direction.from3DDataValue(f.head());
+            if (!(n.getNeighbor(mods.eln.misc.Direction.fromEnumFacing(d)) instanceof VoxelNode nb)) return null;
+            int a = d.getAxis().ordinal(), shift = d.getAxisDirection() == net.minecraft.core.Direction.AxisDirection.POSITIVE ? -16 : 16;
+            k[a] += shift;
+            k[a + 3] += shift;
+            n = nb;
+        }
         for (int x = k[0]; x < k[3]; x++)
             for (int y = k[1]; y < k[4]; y++)
                 for (int z = k[2]; z < k[5]; z++) {
@@ -213,7 +221,8 @@ public final class FittingPinCases {
 
     /**
      * A cable kit from the floor to a fitting's pin, through the air (rows: iron or large pipe, control valve or an old
-     * pipe sensor (the kit's click gives it its pin), the pipe in the floor-level block or the block above): the
+     * pipe sensor (the kit's click gives it its pin), the pipe in the floor-level block or the block above; a large pipe's
+     * pin is on the block's face, its cable in the next block; one at the floor-level points at a wall): the
      * preview aimed at the fitting says the click connects, the click on its head lays the route to the pin's tip, and
      * the cable there is the fitting's.
      */
@@ -237,6 +246,9 @@ public final class FittingPinCases {
 
         public void build(TestContext c) {
             BlockPos p = c.at(4, 1 + up, 3), start = c.at(2, 0, 3);
+            // (a large pipe at the middle of the floor-level block: its pin's tip down would be on the floor, so it points
+            // at a wall two blocks north, Q2)
+            if (tier == 2 && up == 0) for (int y = 1; y <= 3; y++) c.floor(c.at(4, y, 1));
             f = fit(c, p, tier, kind, false);
             VoxelNode n = c.voxelByEntity(p);
             var player = c.player();

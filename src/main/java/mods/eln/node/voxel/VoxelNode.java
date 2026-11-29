@@ -946,7 +946,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /** Do a fitting's boxes with its head toward dir (and its pin, if pin) lie inside the block, clear of others? The pin's
-     *  contact too (a cable must be able to reach its tip from inside the block). */
+     *  contact too, but for a tip on the face toward dir (the cable it takes is in the next block: connectFittingsAcross). */
     static boolean headFits(SignalFitting f, int dir, boolean pin, BitSet others) {
         for (int[] b : f.boxesToward(dir, pin)) {
             for (int a = 0; a < 3; a++) if (b[a] < 0 || b[a + 3] > 16) return false;
@@ -955,8 +955,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     for (int z = b[2]; z < b[5]; z++) if (others.get(voxel(x, y, z))) return false;
         }
         if (pin) {
-            int[] c = f.pinToward(dir)[2];
-            for (int a = 0; a < 3; a++) if (c[a] < 0 || c[a + 3] > 16) return false;
+            int[][] g = f.pinToward(dir);
+            int ha = CableRouter.axis(dir);
+            for (int a = 0; a < 3; a++)
+                if ((g[2][a] < 0 || g[2][a + 3] > 16) && !(a == ha && (g[0][a] == 0 || g[0][a] == 16))) return false;
         }
         return true;
     }
@@ -964,26 +966,30 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /**
      * The way a signal fitting's head points when it gets its pin (Baughn 2026-11-29, Q2): the first of down, the two
      * sides, up (SignalFitting.preference) where its head and pin fit (headFits) and the straight line on from the pin's
-     * tip meets a solid block a cable can come from (surfaceAhead); else the first where they fit; -1 if none does.
+     * tip meets a solid block a cable can come from (solidAhead: past a lattice step of air, within a cable's reach of
+     * a pin); else the first where they fit not pointing straight into a block (a large pipe's at the middle of the
+     * floor-level block: its tip on the floor); else the first where they fit; -1 if none does.
      */
     int headFor(SignalFitting f, int pipeAxis, BitSet others) {
-        int first = -1;
+        int open = -1, first = -1;
         for (int d : SignalFitting.preference(pipeAxis)) {
             if (!headFits(f, d, true, others)) continue;
             if (first < 0) first = d;
-            if (surfaceAhead(f.pinToward(d)[0], d)) return d;
+            int ahead = solidAhead(f.pinToward(d)[0], d);
+            if (ahead >= CableRouter.LATTICE && ahead <= 2 * RouteKind.cable("cable", 2, 1).airLimit()) return d;
+            if (open < 0 && ahead != 0 && ahead != 1) open = d;   // (not straight into a block: a cable can come in somehow)
         }
-        return first;
+        return open >= 0 ? open : first;
     }
 
     /**
-     * Does the line on from a pin's tip (block voxels) along dir meet a solid block within a cable's reach of a pin
-     * (twice the air limit: a pin counts as a support, Baughn 2026-11-29 Q3), with a lattice step of air at least before
-     * it (room for the cable's last step)? The cable's cross-section (2 voxels) along the line, in the world.
+     * How far the line on from a pin's tip (block voxels) along dir runs through air before it meets a solid block (the
+     * cable's cross-section, 2 voxels, along it, in the world), up to twice the air limit (a pin counts as a support,
+     * Baughn 2026-11-29 Q3); -1 if it meets none that near.
      */
-    boolean surfaceAhead(int[] tip, int dir) {
+    int solidAhead(int[] tip, int dir) {
         var level = coordonate.world();
-        if (level == null) return false;
+        if (level == null) return -1;
         CableRouter.Space space = CablePlacer.space(level);
         int reach = 2 * RouteKind.cable("cable", 2, 1).airLimit(), a = CableRouter.axis(dir), sg = dir % 2 == 1 ? 1 : -1;
         long[] base = {coordonate.x * 16L + tip[0], coordonate.y * 16L + tip[1], coordonate.z * 16L + tip[2]};
@@ -995,9 +1001,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
             lo[a] = sg > 0 ? base[a] + m - 1 : base[a] - m;
             hi[a] = lo[a] + 1;
-            if (space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return m - 1 >= CableRouter.LATTICE;
+            if (space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return m - 1;
         }
-        return false;
+        return -1;
     }
 
     /**
@@ -1008,10 +1014,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     public String wrenchTurn(int part) {
         if (part < 0 || part >= parts.size() || !(parts.get(part) instanceof SignalFitting f)) return null;
-        int[][] pin = f.pin();
-        if (pin != null)
-            for (Taking t : cableTaking(this, pin[2], maskElectricalGate))
-                if (fittingCable(t.k())) return mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins");
+        if (pinWired(f)) return mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins");
         int[] ring = SignalFitting.round(pipeAxisOf(f));
         int at = 0;
         for (int k = 0; k < 4; k++) if (ring[k] == f.head()) at = k;
@@ -1026,6 +1029,22 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             return null;
         }
         return mods.eln.i18n.I18N.tr("No other orientation fits: %1$", mods.eln.i18n.I18N.tr("something is in the way"));
+    }
+
+    /** Is a signal cable joined at a fitting's pin (taking its contact, here or, for a tip on the face, in the next block)? */
+    boolean pinWired(SignalFitting f) {
+        int[][] pin = f.pin();
+        if (pin == null) return false;
+        VoxelNode b = this;
+        int[] contact = pin[2];
+        if (SignalFitting.across(pin)) {
+            Direction dir = Direction.fromEnumFacing(net.minecraft.core.Direction.from3DDataValue(f.head()));
+            if (!(getNeighbor(dir) instanceof VoxelNode v) || !v.isAdded()) return false;
+            b = v;
+            contact = shifted(contact, dir, 1);
+        }
+        for (Taking t : cableTaking(b, contact, maskElectricalGate)) if (fittingCable(t.k())) return true;
+        return false;
     }
 
     /**
@@ -1965,6 +1984,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (other instanceof VoxelNode v) {
                 connectVoxel(dir, v);
                 connectPinsAcross(dir, v);
+                connectFittingsAcross(dir, v);
             } else connectLegacy(dir, other);
         }
     }
@@ -1988,6 +2008,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (other instanceof VoxelNode v && other.isAdded()) {
                     connectVoxel(dir, v);
                     connectPinsAcross(dir, v);
+                    connectFittingsAcross(dir, v);
                 }
             }
         } finally {
@@ -2078,7 +2099,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         }
         java.util.Set<List<Object>> done = new java.util.HashSet<>();
         forConfirmed((k, j) -> {
-            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || !fittingCable(k)) return;
+            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length >= 8 || !fittingCable(k)) return;   // (across a face: acrossFromJoints)
             Object[] t = terminal(j);
             if (t == null || t[0] == null || !done.add(List.of(t[0], k))) return;
             link((ElectricalLoad) t[0], k.load, null, null);
@@ -2114,6 +2135,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         v.forConfirmed((k, j) -> {
             if (CableLinks.kind(j) != CableLinks.TERM_ELEMENT || j[2] != -dx || j[3] != -dy || j[4] != -dz) return;
             elementAcross(dir.getInverse(), this, v, k, j, pinDone);
+        });
+        // fittings' pins across the face: my pieces' joints toward one in v, v's toward one here (as connectFittingsAcross)
+        java.util.Set<List<Object>> fitDone = new java.util.HashSet<>();
+        forConfirmed((k, j) -> {
+            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length < 8 || j[5] != dx || j[6] != dy || j[7] != dz || !fittingCable(k)) return;
+            Object[] t = terminal(j);
+            if (t != null && t[0] != null && fitDone.add(List.of(t[0], k))) across(dir, v, (ElectricalLoad) t[0], k.load, null, null);
+        });
+        v.forConfirmed((k, j) -> {
+            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length < 8 || j[5] != -dx || j[6] != -dy || j[7] != -dz || !fittingCable(k)) return;
+            Object[] t = v.terminal(j);
+            if (t != null && t[0] != null && fitDone.add(List.of(t[0], k))) across(dir, v, (ElectricalLoad) t[0], k.load, null, null);
         });
     }
 
@@ -2448,7 +2481,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     private void connectFittings() {
         for (VoxelPart p : parts) {
-            ElectricalLoad load = p instanceof ValvePart v ? v.signal : p instanceof PipeSensorPart sp ? sp.out : null;
+            ElectricalLoad load = fittingLoad(p);
             if (load == null) continue;
             if (!recordOnly) {
                 Eln.simulator.addElectricalLoad(load);
@@ -2458,7 +2491,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             int[][] pin = f.pin();
             List<Taking> to = new ArrayList<>();
             if (pin != null) {
-                for (Taking t : cableTaking(this, pin[2], maskElectricalGate)) if (fittingCable(t.k())) to.add(t);
+                if (!SignalFitting.across(pin))   // (a tip on the face: connectFittingsAcross)
+                    for (Taking t : cableTaking(this, pin[2], maskElectricalGate)) if (fittingCable(t.k())) to.add(t);
             } else {
                 CableNet.Conductor k = fittingCable(f.x(), f.y(), f.z());
                 if (k != null) to.add(new Taking(k, k.parts.get(0)));
@@ -2466,6 +2500,41 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             for (Taking t : to) {
                 CableLinks.add(t.at(), CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z()));
                 if (!recordOnly) link(load, t.k().load, null, null);
+            }
+        }
+    }
+
+    /** A fitting's signal load: a valve's input, a sensor's output; null for other parts (and on the client). */
+    static ElectricalLoad fittingLoad(VoxelPart p) {
+        return p instanceof ValvePart v ? v.signal : p instanceof PipeSensorPart sp ? sp.out : null;
+    }
+
+    /**
+     * Fittings' pins whose tip is on the face toward the voxel block v (a large pipe's fitting at the block's middle,
+     * SignalFitting): the signal cables there taking the pin's contact are joined to it across the face, mine against
+     * theirs and theirs against mine, as a device's pin across a face (pinToCables).
+     */
+    private void connectFittingsAcross(Direction dir, VoxelNode v) {
+        if (nonCableOnly) return;
+        fittingsToCables(dir, this, v);
+        fittingsToCables(dir.getInverse(), v, this);
+    }
+
+    /** a's fittings whose pin's tip is on its face toward dir, against b's cables (b the neighbour that way). */
+    private void fittingsToCables(Direction dir, VoxelNode a, VoxelNode b) {
+        int face = dir.toEnumFacing().get3DDataValue();
+        var back = dir.getInverse().toEnumFacing();   // (from b's block to a's)
+        for (VoxelPart p : a.parts) {
+            ElectricalLoad load = fittingLoad(p);
+            if (load == null || !(p instanceof SignalFitting f) || f.head() != face) continue;
+            int[][] pin = f.pin();
+            if (pin == null || !SignalFitting.across(pin)) continue;
+            for (Taking t : cableTaking(b, shifted(pin[2], dir, 1), maskElectricalGate)) {
+                if (!fittingCable(t.k())) continue;
+                CableLinks.add(t.at(), CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z(), back.getStepX(), back.getStepY(), back.getStepZ()));
+                if (recordOnly) continue;
+                if (a == this) across(dir, b, load, t.k().load, null, null);
+                else across(dir.getInverse(), a, t.k().load, load, null, null);
             }
         }
     }
@@ -2918,7 +2987,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 }
             }
             case CableLinks.TERM_FITTING -> {
-                for (VoxelPart p : parts) {
+                VoxelNode n = j.length >= 8 ? at(j[5], j[6], j[7]) : this;   // (a fitting in the neighbour: its pin's tip on the face)
+                if (n == null) return null;
+                for (VoxelPart p : n.parts) {
                     if (p instanceof ValvePart v && v.x == j[2] && v.y == j[3] && v.z == j[4] && v.signal != null) return new Object[]{v.signal, null, null};
                     if (p instanceof PipeSensorPart s && s.x == j[2] && s.y == j[3] && s.z == j[4] && s.out != null) return new Object[]{s.out, null, null};
                 }

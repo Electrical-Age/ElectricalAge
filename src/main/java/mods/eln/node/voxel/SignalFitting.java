@@ -6,7 +6,8 @@ import java.util.List;
  * A pipe fitting with a signal: a control or pressure valve's input, a pipe sensor's output (plan #653, Baughn
  * 2026-11-28). Its head (a valve's stem and actuator, a sensor's stem and dial) turns about the pipe and carries one
  * signal pin pointing out along it (Baughn 2026-11-29, Q1: P2): a 2 x 2 stub from the head's end to a tip on the cable
- * lattice, its contact box the voxel just past the tip, as a device's pin (VoxelNode.Pin). A signal cable whose box takes
+ * lattice, its contact box the voxel just past the tip, as a device's pin (VoxelNode.Pin). A tip on the block's face (a
+ * large pipe's fitting at the block's middle) takes a cable in the next block, as a device's pin at a block's edge. A signal cable whose box takes
  * the contact is joined to it (VoxelNode.connectFittings; Q4: every cable touching it). A fitting from a save before
  * the pins is pinless and keeps the old rule (the nearest signal cable in its block, VoxelNode.fittingCable) until a
  * wrench turn or a cable kit's click gives it its pin (plan option B; Q5).
@@ -46,6 +47,14 @@ public interface SignalFitting {
     /** The pin it would have with its head toward dir. */
     default int[][] pinToward(int dir) {
         return pinAt(x(), y(), z(), dir, headEnd());
+    }
+
+    /** Is a pin's contact past the block's face (its tip on the face toward dir: a large pipe's fitting at the middle),
+     *  so the cable it takes is in the neighbouring block? */
+    static boolean across(int[][] pin) {
+        int[] c = pin[2];
+        for (int a = 0; a < 3; a++) if (c[a] < 0 || c[a + 3] > 16) return true;
+        return false;
     }
 
     /** Voxels from a fitting's point to its pin's tip for a head reaching headEnd: past the head, on the 2-voxel cable
