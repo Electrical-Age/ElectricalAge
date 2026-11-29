@@ -290,17 +290,19 @@ public final class CableAirCases {
         }
     }
     /**
-     * How far a cable reaches a pin in mid-air (plan #653, Baughn 2026-11-29, Q3 (c): a pin counts as a support for the air
-     * limit). Routes are swept over the pin's distance from its support, 2 voxels at a time: from the floor straight up to
-     * a pin pointing down (the floor end beside the pin's column, and right under it), from that pin down to the floor,
-     * and sideways from a wall to a pin pointing at it and back. Logged as the farthest distance that routes; then one
-     * route from the floor to a pin 18 voxels up (a control valve's on an iron pipe in the block above the floor-level
-     * block) is laid, and whether its air span hangs (CableHang) is logged.
+     * How far a cable reaches a pin in mid-air (plan #653; Baughn 2026-11-29, Q3 (c): a pin counts as a support for the
+     * air limit). Routes are swept over the pin's distance from its support, 2 voxels at a time: from the floor straight
+     * up to a pin pointing down (the floor end beside the pin's column, and right under it), from that pin down to the
+     * floor, and sideways from a wall to a pin pointing at it and back. Each reaches twice the air limit (40 voxels; 20
+     * before, the limit measured from the floor or wall alone). Then routes from the floor to where a control valve's pin
+     * is, head down, on an iron pipe in the block above the floor-level block (18 voxels up) and in the one above that
+     * (34) are laid; how their air spans hang (CableHang: from the floor up into the pin) is logged.
      */
     static final class ReachToPinCase implements TestCase {
         static final int SIGNAL = CablePart.tierOf("Signal Cable");
         final java.util.Map<String, Integer> reach = new java.util.LinkedHashMap<>();
-        String laid, hang = "";
+        static final List<String> why = new java.util.ArrayList<>();
+        final List<String> laid = new java.util.ArrayList<>();
 
         public String id() {
             return "cable_air_reach_to_pin";
@@ -332,7 +334,10 @@ public final class CableAirCases {
             for (int n = 2; n <= 48; n += 2) {
                 var e = ends.apply(n);
                 var r = mods.eln.node.voxel.CablePlacer.routeForTests(c.level(), SIGNAL, e[0], e[1]);
-                if (r.error != null) break;
+                if (r.error != null) {
+                    why.add(n + ": " + r.error);
+                    break;
+                }
                 best = n;
             }
             return best;
@@ -355,25 +360,41 @@ public final class CableAirCases {
                 new mods.eln.node.voxel.CableRouter.End(wx, wy - 8, wz, 4, -1), new mods.eln.node.voxel.CableRouter.End(wx + n, wy, wz, -1, 5)}));
             reach.put("pin sideways to the wall", sweep(c, n -> new mods.eln.node.voxel.CableRouter.End[]{
                 new mods.eln.node.voxel.CableRouter.End(wx + n, wy, wz, 2, 4), new mods.eln.node.voxel.CableRouter.End(wx, wy - 8, wz, 4, -1)}));
-            // laid: an iron pipe in the block above the floor-level block, a control valve on it, a route from the floor to
-            // 2 voxels into that block under the valve (where its pin's tip is with its head down)
-            BlockPos pipe = c.at(3, 2, 1);
-            PipeCases.lay(c, pipe, 0, 0, 8, 8, 16, 8, 8);
-            c.voxelByEntity(pipe).addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.CONTROL);
-            long px = pipe.getX() * 16L + 8, pz = pipe.getZ() * 16L + 8, tip = pipe.getY() * 16L + 2;
-            laid = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), SIGNAL, new mods.eln.node.voxel.CableRouter.End(px - 8, floorY, pz, 0, -1),
-                new mods.eln.node.voxel.CableRouter.End(px, tip, pz, -1, 1));
-            for (int y = 1; y <= 2; y++)
-                if (voxel(c, pipe.atY(c.at(0, y, 0).getY())) instanceof VoxelNode v)
-                    for (var part : v.parts)
-                        if (part instanceof CablePart cp && !mods.eln.node.voxel.CablePlacer.supported(c.level(), v.coordonate.pos(), cp))
-                            hang += "y" + y + " " + java.util.Arrays.toString(cp.points) + (cp.hang2 == null ? " straight" : " hangs") + "; ";
+            // laid: an iron pipe in the block above the floor-level block (and in the one above that), a control valve on
+            // it, a route from the floor to 2 voxels into that block under the valve (where its pin's tip is, head down)
+            for (int up = 1; up <= 2; up++) {
+                BlockPos pipe = c.at(3, 1 + up, 2 * up - 1);
+                PipeCases.lay(c, pipe, 0, 0, 8, 8, 16, 8, 8);
+                c.voxelByEntity(pipe).addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.CONTROL);
+                long px = pipe.getX() * 16L + 8, pz = pipe.getZ() * 16L + 8, tip = pipe.getY() * 16L + 2;
+                String r = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), SIGNAL, new mods.eln.node.voxel.CableRouter.End(px - 8, floorY, pz, 0, -1),
+                    new mods.eln.node.voxel.CableRouter.End(px, tip, pz, -1, 1));
+                StringBuilder h = new StringBuilder();
+                for (int y = 1; y <= 1 + up; y++)
+                    if (voxel(c, pipe.atY(c.at(0, y, 0).getY())) instanceof VoxelNode v)
+                        for (var part : v.parts)
+                            if (part instanceof CablePart cp && !mods.eln.node.voxel.CablePlacer.supported(c.level(), v.coordonate.pos(), cp)) {
+                                double off = 0, top = -1;
+                                for (var d : cp.drawn())
+                                    for (double[] q : d.pts()) {
+                                        off = Math.max(off, Math.max(Math.abs(q[0] - 8), Math.abs(q[2] - 8)));
+                                        top = Math.max(top, q[1]);
+                                    }
+                                h.append(String.format("y%d %s %s, %.1f voxels off the line, drawn to y %.1f; ", y, java.util.Arrays.toString(cp.points),
+                                    cp.hang2 == null ? "straight" : "hangs", off, top));
+                            }
+                laid.add((16 * up + 2) + " voxels up: " + (r == null ? "laid" : r) + "; " + h);
+            }
         }
 
         public void measure(TestContext c) {
             for (var e : reach.entrySet()) c.line("reach to a pin: " + e.getKey() + ": " + e.getValue() + " voxels");
-            c.line("reach to a pin: laid to a valve's pin 18 voxels up: " + laid + "; air pieces: " + hang);
-            c.check("reach to a pin: every row routes 2 voxels", reach.values().stream().allMatch(v -> v >= 2), reach.toString());
+            c.line("reach to a pin: first refusals: " + why);
+            for (String l : laid) c.line("reach to a pin: laid to a valve's pin " + l);
+            // (Q3 (c): no point of the stretch further than the air limit from the floor, wall or pin: twice the limit)
+            int twice = 2 * mods.eln.node.voxel.RouteKind.cable("cable", 2, 1).airLimit();
+            for (var e : reach.entrySet()) c.check("reach to a pin: " + e.getKey() + " reaches " + twice + " voxels", e.getValue() == twice, e.getValue() + " voxels");
+            for (String l : laid) c.check("reach to a pin: a route to a pin " + l.substring(0, l.indexOf(':')) + " lays", l.contains(": laid;"), l);
         }
     }
 }

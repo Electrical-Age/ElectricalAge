@@ -179,13 +179,20 @@ public final class Router {
         // with an air allowance: a state reached as cheaply with no more air behind it makes this one pointless (it can do
         // everything this one can); without that pruning the air states multiplied the search past its budget wherever
         // the air opened new ground (a gap over a floor: 250 ms for a 5-block bridge)
-        int airSlots = kind.airLimit() / lattice + 1;
+        // (a pin counts as a support for the air limit, Baughn 2026-11-29: a stretch ending or starting at one may reach
+        // twice the limit, so air runs up to that on the pin's line)
+        int airSlots = 2 * kind.airLimit() / lattice + 1;
         Map<SKey, long[]> byAir = new HashMap<>();
+        long land = leavePort ? landing(space, kind, s, attach0, a.dir()) : -1;
         // the end: at t, on its face, arriving along arriveDir; or round an outer corner at t from the face whose support
         // lies toward arriveDir, the way a route that starts at a device may leave it (a pin at the edge of a block on a
         // pillar: up the pillar's side and over its edge onto the pin. Baughn 2026-11-18, #514: routes started at the
         // three-channel logger's inputs went down the side, routes to them found no way)
-        SKey goal = search(k0, k -> h(new long[]{k.x(), k.y(), k.z()}, t),
+        // (an end in mid-air reached along arriveDir: the air stretch to it is compulsory, and a heuristic that knows its
+        // least cost keeps the search off the open ground round it: a floor 2 blocks under a pin gave up on the budget)
+        long[] tail = arriveDir >= 0 ? approachCost(space, kind, t, arriveDir) : null;
+        if (tail != null && (tail.length - 1) * lattice > 2 * kind.airLimit()) return null;   // (nothing within reach of it: no route can end there)
+        SKey goal = search(k0, k -> h(new long[]{k.x(), k.y(), k.z()}, t) + (tail == null ? 0 : approachLeft(tail, k, t, arriveDir, lattice)),
             k -> k.x() == t[0] && k.y() == t[1] && k.z() == t[2] && (b.attach() < 0 || k.attach() == b.attach())
                 && (arriveDir < 0 || k.dir() == arriveDir
                     || k.dir() < 0 && outer.getOrDefault(k, false) && from.get(k) != null && from.get(k).attach() == arriveDir),
@@ -223,7 +230,8 @@ public final class Router {
                     int nAir = 0, airCost = 0;
                     if (!surfaceSupported(space, kind, p, k.attach(), d)) {
                         nAir = k.air() + lattice;
-                        airCost = kind.airCost(nAir);
+                        // past the limit only on a straight stretch to or from a pin, priced by the distance to that end
+                        airCost = kind.airCost(nAir <= kind.airLimit() ? nAir : toPin(q, d, nAir, s, a.dir(), land, t, arriveDir, kind.airLimit()));
                         if (airCost < 0 || surfaceStepBlocked(space, kind, p, k.attach(), d, true)) continue;
                     } else if (surfaceStepBlocked(space, kind, p, k.attach(), d, false)) continue;
                     long[] cp = CableRouter.cell(p, k.attach(), d), cq = CableRouter.cell(q, k.attach(), CableRouter.reverse(d));
@@ -267,6 +275,86 @@ public final class Router {
         List<CableRouter.Step> path = new ArrayList<>();
         for (SKey c = goal; c != null; c = from.get(c)) path.add(0, new CableRouter.Step(c.x(), c.y(), c.z(), c.attach(), outer.getOrDefault(c, false)));
         return path;
+    }
+
+    /**
+     * A pin counts as a support for the air limit (Baughn 2026-11-29, plan #653 Q3 (c)): the air allowance is measured
+     * from the nearest support at either end of an air stretch, so a straight stretch from a floor or wall to a pin, or
+     * from a pin to where it lands, may be twice the allowance. For a step to q along d with nAir voxels of air behind
+     * it: its distance from the end ahead when that end is the leg's pin (t, arrived at along arriveDir) or, on the
+     * stretch leaving the start's pin (s, along startDir), the landing found before the search (land voxels from s);
+     * else nAir (no pin ahead).
+     */
+    static int toPin(long[] q, int d, int nAir, long[] s, int startDir, long land, long[] t, int arriveDir, int limit) {
+        if (arriveDir >= 0 && d == arriveDir) {
+            long ahead = along(q, t, d);
+            // (the whole stretch at most twice the limit: its middle no further than the limit from either end)
+            if (ahead >= 0 && nAir + ahead <= 2L * limit) return (int) ahead;
+        }
+        if (startDir >= 0 && d == startDir && land > 0 && along(s, q, d) == nAir) return (int) Math.max(0, land - nAir);
+        return nAir;
+    }
+
+    /**
+     * The least extra air cost of the straight stretch that must end at t along d, by the steps left: tail[i] for the
+     * last i steps (tail.length - 1: the whole stretch, from the nearest point behind t at which anything is in reach,
+     * a support or an obstacle). Each step is priced at least as toPin prices it (by the nearer of its distances from
+     * the stretch's two ends), so the heuristic stays admissible. Null if t has something in reach (no compulsory air).
+     */
+    static long[] approachCost(CableRouter.Space space, RouteKind kind, long[] t, int d) {
+        if (kind.airLimit() == 0) return null;
+        int lattice = kind.lattice(), r = CableRouter.reverse(d), steps = 0;
+        long[] p = t.clone();
+        for (; steps * lattice <= 2 * kind.airLimit() + lattice; steps++) {
+            boolean near = false;
+            for (int f = 0; f < 6 && !near; f++) {
+                if (CableRouter.axis(f) == CableRouter.axis(d)) continue;
+                near = surfaceSupported(space, kind, p, f, d) || surfaceSupported(space, kind, p, f, r) || surfaceStepBlocked(space, kind, p, f, r, true);
+            }
+            if (near) break;
+            for (int i = 0; i < 3; i++) p[i] += (long) CableRouter.DV[r][i] * lattice;
+        }
+        if (steps == 0) return null;
+        int top = kind.airTiers()[kind.airTiers().length - 1][1], whole = steps * lattice;
+        long[] tail = new long[steps + 1];
+        for (int i = 1; i <= steps; i++) {
+            int m = (i - 1) * lattice, c = kind.airCost(Math.max(0, Math.min(m, whole - m)));
+            tail[i] = tail[i - 1] + (c < 0 ? top : c);
+        }
+        return tail;
+    }
+
+    /** The heuristic's share of approachCost for state k: the steps left on t's line, or the whole stretch off it. */
+    private static long approachLeft(long[] tail, SKey k, long[] t, int d, int lattice) {
+        long j = along(new long[]{k.x(), k.y(), k.z()}, t, d);
+        int whole = tail.length - 1;
+        return j >= 0 && j / lattice < whole ? tail[(int) (j / lattice)] : tail[whole];
+    }
+
+    /** How far b lies ahead of a along d (voxels), or -1 if b is not on that line ahead of a. */
+    static long along(long[] a, long[] b, int d) {
+        int ax = CableRouter.axis(d);
+        for (int i = 0; i < 3; i++) if (i != ax && a[i] != b[i]) return -1;
+        long m = (b[ax] - a[ax]) * (d % 2 == 1 ? 1 : -1);
+        return m >= 0 ? m : -1;
+    }
+
+    /**
+     * Where a stretch leaving the pin at s along d (lying against attach) lands, in voxels from s: the first point at
+     * which the next step is supported or a wall or floor stands ahead; -1 if it runs into something or into nothing
+     * within twice the air limit. (A route leaving a pin runs straight out until it lands: Router.surfaceLeg.)
+     */
+    static long landing(CableRouter.Space space, RouteKind kind, long[] s, int attach, int d) {
+        if (kind.airLimit() == 0 || attach < 0 || CableRouter.axis(attach) == CableRouter.axis(d)) return -1;
+        int lattice = kind.lattice();
+        long[] p = s.clone();
+        for (int m = 0; m * lattice <= 2 * kind.airLimit(); m++) {
+            if (m > 0 && solidBeyond(space, kind, p, attach, d, false)) return (long) m * lattice;
+            if (surfaceSupported(space, kind, p, attach, d)) return (long) m * lattice;
+            if (surfaceStepBlocked(space, kind, p, attach, d, true)) return -1;
+            for (int i = 0; i < 3; i++) p[i] += (long) CableRouter.DV[d][i] * lattice;
+        }
+        return -1;
     }
 
     /** The cable's cross-section swept from p one step along d (world voxels), with its clearance (on the support side
