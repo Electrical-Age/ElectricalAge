@@ -80,7 +80,7 @@ final class XRayCase implements TestCase {
         ctx.check("xray: every ore and every ore's drop finds that ore", bad.isEmpty() && ores >= 20,
             ores + " ores, " + drops + " drops; failing: " + bad);
         for (var b : new net.minecraft.world.level.block.Block[]{Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE,
-            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "tungsten_ore"))})
+            net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "tungsten_ore"))})
             ctx.check("xray: " + b + " is an ore", XRayFilter.allOres().contains(b), "");
         ctx.check("xray: coal finds coal ore, raw tungsten finds tungsten ore",
             XRayFilter.blockSlots(List.of(new ItemStack(Items.COAL))).containsKey(Blocks.DEEPSLATE_COAL_ORE)

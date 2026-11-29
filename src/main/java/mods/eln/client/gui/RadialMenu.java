@@ -1,10 +1,10 @@
 package mods.eln.client.gui;
 
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
+import mods.eln.client.input.KeyEvent;
+import mods.eln.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -93,8 +93,7 @@ public class RadialMenu extends Screen {
 
     /** No blur or dimming: the world stays visible round the menu (subtitles still drawn, as Screen does). */
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        minecraft.gui.hud.extractDeferredSubtitles();
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float a) {
     }
 
     @Override
@@ -104,12 +103,12 @@ public class RadialMenu extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float a) {
+    public void render(GuiGraphics g, int mx, int my, float a) {
         mouseX = mx;
         mouseY = my;
         int cx = width / 2, cy = height / 2, outer = inner(rings.size() - 1) + RING;
         int[] counts = counts(), hover = hovered();
-        // the rings, a row of spans at a time (GuiGraphicsExtractor only fills rectangles); 1-pixel gaps between segments
+        // the rings, a row of spans at a time (GuiGraphics only fills rectangles); 1-pixel gaps between segments
         for (int y = -outer; y < outer; y++) {
             int runStart = -outer, runCol = 0;
             for (int x = -outer; x <= outer; x++) {
@@ -127,12 +126,12 @@ public class RadialMenu extends Screen {
             for (int i = 0; i < ring.size(); i++) {
                 double ang = i * 2 * Math.PI / ring.size();
                 var s = ring.get(i);
-                g.centeredText(font, s.label(), cx + (int) Math.round(r * Math.sin(ang)), cy - (int) Math.round(r * Math.cos(ang)) - 4,
+                g.drawCenteredString(font, s.label(), cx + (int) Math.round(r * Math.sin(ang)), cy - (int) Math.round(r * Math.cos(ang)) - 4,
                     s.current().getAsBoolean() ? COL_TEXT : COL_TEXT_DIM);
             }
         }
-        g.centeredText(font, centre.get(), cx, cy - 4, COL_TEXT);
-        g.centeredText(font, title, cx, cy - outer - 12, COL_TEXT);
+        g.drawCenteredString(font, centre.get(), cx, cy - 4, COL_TEXT);
+        g.drawCenteredString(font, title, cx, cy - outer - 12, COL_TEXT);
     }
 
     int colourAt(double x, double y, int[] counts, int[] hover) {
@@ -160,8 +159,10 @@ public class RadialMenu extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-        if (holdKey.matchesMouse(e)) {
+    public boolean mouseClicked(double mouseX0, double mouseY0, int button0) {
+        MouseButtonEvent e = new MouseButtonEvent(mouseX0, mouseY0, button0);
+        boolean doubleClick = false;
+        if (holdKey.matchesMouse(e.button())) {
             if (!held) finish();   // (as keyPressed: the key bound to a mouse button)
             return true;
         }
@@ -177,29 +178,32 @@ public class RadialMenu extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent e) {
-        if (held && holdKey.matchesMouse(e)) {
+    public boolean mouseReleased(double mouseX0, double mouseY0, int button0) {
+        MouseButtonEvent e = new MouseButtonEvent(mouseX0, mouseY0, button0);
+        if (held && holdKey.matchesMouse(e.button())) {
             finish();
             return true;
         }
-        return super.mouseReleased(e);
+        return super.mouseReleased(e.x(), e.y(), e.button());
     }
 
     @Override
-    public boolean keyPressed(KeyEvent e) {
-        if (holdKey.matches(e)) {
+    public boolean keyPressed(int keyCode0, int scanCode0, int modifiers0) {
+        KeyEvent e = new KeyEvent(keyCode0, scanCode0, modifiers0);
+        if (holdKey.matches(e.key(), e.scancode())) {
             if (!held) finish();   // (opened by a tap: the key again takes the choices; while held, key repeats)
             return true;
         }
-        return super.keyPressed(e);
+        return super.keyPressed(e.key(), e.scancode(), e.modifiers());
     }
 
     @Override
-    public boolean keyReleased(KeyEvent e) {
-        if (held && holdKey.matches(e)) {
+    public boolean keyReleased(int keyCode0, int scanCode0, int modifiers0) {
+        KeyEvent e = new KeyEvent(keyCode0, scanCode0, modifiers0);
+        if (held && holdKey.matches(e.key(), e.scancode())) {
             finish();
             return true;
         }
-        return super.keyReleased(e);
+        return super.keyReleased(e.key(), e.scancode(), e.modifiers());
     }
 }

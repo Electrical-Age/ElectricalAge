@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:large_rheostat"
+        "recipe": "eln:large_rheostat"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

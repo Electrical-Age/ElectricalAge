@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "eln:electric_bike",
-    "M": "eln:advanced_machine_block",
-    "P": "#eln:high_quality_plates/alloy",
-    "R": "#c:rubbers",
-    "m": "eln:advanced_electrical_motor"
+    "B": {
+      "item": "eln:electric_bike"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "P": {
+      "tag": "eln:high_quality_plates/alloy"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    },
+    "m": {
+      "item": "eln:advanced_electrical_motor"
+    }
   },
   "pattern": [
     "PmP",

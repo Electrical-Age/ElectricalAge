@@ -37,19 +37,19 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks,
-            BlockPos pos, net.minecraft.core.Direction dir, BlockPos neighbourPos, BlockState neighbour, net.minecraft.util.RandomSource random) {
+    protected BlockState updateShape(BlockState state, net.minecraft.core.Direction dir, BlockState neighbour,
+            net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
         if (state.getValue(WATERLOGGED))
-            ticks.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
+            level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
         // an imitated fence or wall keeps its connections (Mimic)
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode v && v.host != null) {
-            BlockState h = v.host.updateShape(level, ticks, pos, dir, neighbourPos, neighbour, random);
+            BlockState h = v.host.updateShape(dir, neighbour, level, pos, neighbourPos);
             if (h != v.host && !h.isAir()) {
                 v.host = h;
                 v.elementsChanged();
             }
         }
-        return super.updateShape(state, level, ticks, pos, dir, neighbourPos, neighbour, random);
+        return super.updateShape(state, dir, neighbour, level, pos, neighbourPos);
     }
 
     /** The voxel block to imitate host with: the variant carrying its fence or wall tags (neighbours join it), else the
@@ -80,9 +80,9 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
     /** A pipe or cable kit in hand lays against a pipe as against any block (no sneaking: AdventurAgent); a six-node
      *  item goes onto a free face of the block (SixNodeItem). */
     @Override
-    protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
+    protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
             net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
-        if (stack.getItem() instanceof PipeTool || stack.getItem() instanceof mods.eln.node.six.SixNodeItem) return net.minecraft.world.InteractionResult.PASS;
+        if (stack.getItem() instanceof PipeTool || stack.getItem() instanceof mods.eln.node.six.SixNodeItem) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
@@ -202,12 +202,13 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
     /** Breaking takes the part under the crosshair; the block stays while others remain. */
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player,
-                                       net.minecraft.world.item.ItemStack tool, boolean willHarvest, net.minecraft.world.level.material.FluidState fluid) {
+                                       boolean willHarvest, net.minecraft.world.level.material.FluidState fluid) {
+        net.minecraft.world.item.ItemStack tool = player == null ? net.minecraft.world.item.ItemStack.EMPTY : player.getMainHandItem();
         VoxelNodeEntity e = tileAt(level, pos, VoxelNodeEntity.class);
-        if (e == null || player == null) return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+        if (e == null || player == null) return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         if (level.isClientSide())
-            return e.parts().size() + e.deviceCount() <= 1 && super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
-        if (!(e.getNode() instanceof VoxelNode node)) return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+            return e.parts().size() + e.deviceCount() <= 1 && super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
+        if (!(e.getNode() instanceof VoxelNode node)) return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         int index = -1, el = -1;
         var pick = player.pick(player.blockInteractionRange() + 1, 1f, false);
         if (pick instanceof net.minecraft.world.phys.BlockHitResult bh && bh.getBlockPos().equals(pos)) {
@@ -228,7 +229,7 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
             // only faces this version could not load are left (no part, plate or host to aim at): the block goes, as a
             // six-node block's does; onBreakBlock logs each discarded face. Else the block could never be broken.
             if (node.parts.isEmpty() && e.deviceCount() == 0)
-                return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+                return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
             return false;
         }
         node.breakingByPlayer = true;
@@ -244,6 +245,6 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
             node.removeEmptyBlock();
             return false;
         }
-        return super.onDestroyedByPlayer(state, level, pos, player, tool, willHarvest, fluid);
+        return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
     }
 }

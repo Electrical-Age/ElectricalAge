@@ -10,7 +10,9 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "#c:ingots/copper"
+    "I": {
+      "tag": "c:ingots/copper"
+    }
   },
   "pattern": [
     "III"

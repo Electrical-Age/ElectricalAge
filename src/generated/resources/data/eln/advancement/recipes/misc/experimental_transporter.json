@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:experimental_transporter"
+        "recipe": "eln:experimental_transporter"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

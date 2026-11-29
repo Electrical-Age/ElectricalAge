@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "#c:dusts/iron",
-    "#c:dusts/iron",
-    "#c:dusts/coal",
-    "#eln:dusts/tungsten"
+    {
+      "tag": "c:dusts/iron"
+    },
+    {
+      "tag": "c:dusts/iron"
+    },
+    {
+      "tag": "c:dusts/coal"
+    },
+    {
+      "tag": "eln:dusts/tungsten"
+    }
   ],
   "result": {
     "count": 2,

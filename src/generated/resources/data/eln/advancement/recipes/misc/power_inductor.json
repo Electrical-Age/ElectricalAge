@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:power_inductor"
+        "recipe": "eln:power_inductor"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

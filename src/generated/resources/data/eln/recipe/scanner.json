@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:comparator",
-    "#c:circuits/advanced"
+    {
+      "item": "minecraft:comparator"
+    },
+    {
+      "tag": "c:circuits/advanced"
+    }
   ],
   "result": {
     "id": "eln:scanner"

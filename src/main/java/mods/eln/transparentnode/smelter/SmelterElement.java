@@ -23,11 +23,11 @@ import mods.eln.sim.process.destruct.VoltageStateWatchDog;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.Capabilities;
+import mods.eln.transfer.ResourceHandler;
+import mods.eln.transfer.item.ItemResource;
+import mods.eln.transfer.item.VanillaContainerWrapper;
+import mods.eln.transfer.transaction.Transaction;
 
 import java.io.DataOutputStream;
 import java.io.IOException;

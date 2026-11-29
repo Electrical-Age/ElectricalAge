@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.core.BlockPos
-import net.neoforged.neoforge.capabilities.Capabilities
+import mods.eln.transfer.Capabilities
 import java.io.DataInputStream
 import java.io.DataOutputStream
 
@@ -95,8 +95,8 @@ class ScannerElement(sixNode: SixNode, side: Direction, descriptor: SixNodeDescr
         val state = world.getBlockState(pos)
         // 1.12: comparator input has no side parameter any more (1.7.10 passed targetSide)
         if (state.hasAnalogOutputSignal()) {
-            return state.getAnalogOutputSignal(world, pos, targetSide) / 15.0
-        } else if (state.isSolidRender) {
+            return state.getAnalogOutputSignal(world, pos) / 15.0
+        } else if (state.isSolidRender(world, pos)) {
             return 1.0
         } else if (state.isAir) {
             return 0.0

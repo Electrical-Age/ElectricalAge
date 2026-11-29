@@ -924,7 +924,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         var steel = OreDictTags.tag("ingotSteel");
         for (var t : new String[]{"ingotAluminum", "ingotSteel"}) {
             addRecipeIf(findItemStack("Utility Pole"),
-                new ICondition[]{new NotCondition(new TagEmptyCondition<>(OreDictTags.tag(t)))},
+                new ICondition[]{new NotCondition(new TagEmptyCondition((OreDictTags.tag(t)).location()))},
                 "WWW",
                 "IWI",
                 " W ",
@@ -936,7 +936,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         // pack never loaded this fallback (it had aluminium). On 26.x without those mods it is the default, so the
         // logs the other variants use are keyed in (26.x port fix).
         addRecipeIf(findItemStack("Utility Pole"),
-            new ICondition[]{new TagEmptyCondition<>(aluminum), new TagEmptyCondition<>(steel)},
+            new ICondition[]{new TagEmptyCondition((aluminum).location()), new TagEmptyCondition((steel).location())},
             "WWW",
             "IWI",
             " W ",
@@ -1851,7 +1851,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         // Field Bus Cable: signal cable in violet jackets, gold on the contacts (mods.eln.bus)
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get(), 4),
             findItemStack("Signal Cable"), findItemStack("Signal Cable"), findItemStack("Signal Cable"), findItemStack("Signal Cable"),
-            stack(net.minecraft.world.item.Items.DYE.purple()), stack(net.minecraft.world.item.Items.GOLD_NUGGET));
+            stack(net.minecraft.world.item.Items.PURPLE_DYE), stack(net.minecraft.world.item.Items.GOLD_NUGGET));
         addSmelting(mods.eln.registry.ElnRegistry.RAW_LEAD.get(), 0, findItemStack("ingotLead"));
         addSmelting(mods.eln.registry.ElnRegistry.RAW_TUNGSTEN.get(), 0, findItemStack("Tungsten Ingot"));
         addBlasting(mods.eln.registry.ElnRegistry.RAW_LEAD.get(), findItemStack("ingotLead"), 0.7f);

@@ -6,10 +6,10 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import mods.eln.compat.SavedDataType;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /** A level's reservoirs (Reservoir), saved with it, with a chunk index from their basins. */
-public final class ReservoirData extends SavedData {
+public final class ReservoirData extends mods.eln.compat.CodecSavedData {
     public static final Codec<ReservoirData> CODEC = RecordCodecBuilder.create(i -> i.group(
         Codec.INT.fieldOf("next_id").forGetter(d -> d.nextId),
         Reservoir.CODEC.listOf().fieldOf("reservoirs").forGetter(d -> new ArrayList<>(d.byId.values())),
@@ -26,7 +26,7 @@ public final class ReservoirData extends SavedData {
     ).apply(i, ReservoirData::new));
 
     public static final SavedDataType<ReservoirData> TYPE = new SavedDataType<>(
-        Identifier.fromNamespaceAndPath("eln", "reservoirs"), ReservoirData::new, CODEC);
+        ResourceLocation.fromNamespaceAndPath("eln", "reservoirs"), ReservoirData::new, CODEC);
 
     private int nextId;
     private final Map<Integer, Reservoir> byId = new LinkedHashMap<>();
@@ -47,7 +47,7 @@ public final class ReservoirData extends SavedData {
     }
 
     public static ReservoirData get(ServerLevel level) {
-        ReservoirData d = level.getDataStorage().computeIfAbsent(TYPE);
+        ReservoirData d = TYPE.computeIfAbsent(level.getDataStorage());
         d.resolve(level);
         return d;
     }
@@ -121,7 +121,7 @@ public final class ReservoirData extends SavedData {
     }
 
     public List<Reservoir> inChunk(int cx, int cz) {
-        List<Reservoir> l = byChunk.get(net.minecraft.world.level.ChunkPos.pack(cx, cz));
+        List<Reservoir> l = byChunk.get(net.minecraft.world.level.ChunkPos.asLong(cx, cz));
         return l == null ? List.of() : l;
     }
 

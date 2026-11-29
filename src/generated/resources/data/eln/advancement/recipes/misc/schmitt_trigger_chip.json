@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:schmitt_trigger_chip"
+        "recipe": "eln:schmitt_trigger_chip"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

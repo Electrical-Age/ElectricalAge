@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#eln:high_quality_plates/copper",
-    "D": "eln:coal_dust",
-    "c": "eln:copper_cable",
-    "d": "eln:dielectric",
-    "s": "#c:circuits/basic"
+    "C": {
+      "tag": "eln:high_quality_plates/copper"
+    },
+    "D": {
+      "item": "eln:coal_dust"
+    },
+    "c": {
+      "item": "eln:copper_cable"
+    },
+    "d": {
+      "item": "eln:dielectric"
+    },
+    "s": {
+      "tag": "c:circuits/basic"
+    }
   },
   "pattern": [
     "CdC",

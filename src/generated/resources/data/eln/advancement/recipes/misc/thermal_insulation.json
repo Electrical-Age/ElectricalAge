@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:thermal_insulation"
+        "recipe": "eln:thermal_insulation"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

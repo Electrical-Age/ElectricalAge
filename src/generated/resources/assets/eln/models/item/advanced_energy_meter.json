@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/advanced_energy_meter"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/advanced_energy_meter_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/advanced_energy_meter_icon"
+    }
   }
 }

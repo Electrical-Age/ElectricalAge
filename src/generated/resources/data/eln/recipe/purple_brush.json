@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:purple_dye",
-    "eln:white_brush"
+    {
+      "item": "minecraft:purple_dye"
+    },
+    {
+      "item": "eln:white_brush"
+    }
   ],
   "result": {
     "id": "eln:purple_brush"

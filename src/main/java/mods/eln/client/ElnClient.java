@@ -26,30 +26,20 @@ public final class ElnClient {
         mods.eln.sound.SoundCommand.clientPlayer = mods.eln.sound.SoundClient::play;
         UtilsClient.hooks = new ClientHooks();
         ClientRenders.registerAll();
-        // oil: crude (still/flowing) and lake oil, opaque (AdventurAgent: tinted water textures let the lake bed show through)
-        modBus.addListener(net.neoforged.neoforge.client.event.RegisterFluidModelsEvent.class, e -> {
-            var tint = net.neoforged.neoforge.client.fluid.FluidTintSources.constant(0xFFFFFFFF);
-            var still = new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "block/oil_still"));
-            var flow = new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "block/oil_flow"));
-            e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(still, flow, null, tint),
-                mods.eln.oil.Oil.CRUDE, mods.eln.oil.Oil.CRUDE_FLOWING);
-            e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(still, flow, null, tint), mods.eln.oil.Oil.RESERVOIR_OIL);
-            // a water reservoir's partial surface (Watershed's lakes): water's textures and biome tint
-            e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(
-                new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.withDefaultNamespace("block/water_still")),
-                new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.withDefaultNamespace("block/water_flow")),
-                new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.withDefaultNamespace("block/water_overlay")),
-                net.neoforged.neoforge.client.fluid.FluidTintSources.water()), mods.eln.reservoir.ReservoirWater.FLUID);
+        // oil: crude (still/flowing) and lake oil, opaque (AdventurAgent: tinted water textures let the lake bed show through).
+        // 1.21.1: per fluid type (the water reservoir's partial surface is vanilla water's type, drawn as water)
+        modBus.addListener(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent.class, e -> {
+            var oilStill = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "block/oil_still");
+            var oilFlow = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "block/oil_flow");
+            var wStill = net.minecraft.resources.ResourceLocation.withDefaultNamespace("block/water_still");
+            var wFlow = net.minecraft.resources.ResourceLocation.withDefaultNamespace("block/water_flow");
+            e.registerFluidType(fluidLook(oilStill, oilFlow, 0xFFFFFFFF), mods.eln.oil.Oil.CRUDE_TYPE.get());
             // the column's cuts: water's (greyscale) textures tinted, so each bucket differs from crude and the others
-            var wStill = new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.withDefaultNamespace("block/water_still"));
-            var wFlow = new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.withDefaultNamespace("block/water_flow"));
-            for (var c : mods.eln.oil.Oil.Cut.values()) {
-                var t = net.neoforged.neoforge.client.fluid.FluidTintSources.constant(c.color);
-                e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null, t), c.source, c.flowing);
-            }
-            e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null,
-                net.neoforged.neoforge.client.fluid.FluidTintSources.constant(0xFFE8ECF0)), mods.eln.oil.Oil.STEAM, mods.eln.oil.Oil.STEAM_FLOWING);
+            for (var c : mods.eln.oil.Oil.Cut.values()) e.registerFluidType(fluidLook(wStill, wFlow, c.color), c.type.get());
+            e.registerFluidType(fluidLook(wStill, wFlow, 0xFFE8ECF0), mods.eln.oil.Oil.STEAM_TYPE.get());
         });
+        modBus.addListener(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent.class,
+            mods.eln.client.render.ElnItemExtensions::register);
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, e -> {
             e.registerBlockEntityRenderer(ElnRegistry.SIX_NODE_ENTITY.get(), ctx -> new SixNodeRender<>());
             e.registerBlockEntityRenderer(ElnRegistry.TRANSPARENT_NODE_ENTITY.get(), ctx -> new TransparentNodeRender());
@@ -60,19 +50,16 @@ public final class ElnClient {
             e.registerEntityRenderer(ElnRegistry.ELECTRIC_BIKE_ENTITY.get(), mods.eln.client.entity.BikeRenderer::new);
             e.registerEntityRenderer(ElnRegistry.TERRAIN_BIKE_ENTITY.get(), ctx -> new mods.eln.client.entity.BikeRenderer(ctx, true));
         });
-        modBus.addListener(net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent.class,
-            e -> e.register(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "device"),
-                mods.eln.client.render.ElnItemRenderer.Unbaked.MAP_CODEC));
-        modBus.addListener(net.neoforged.neoforge.client.event.RegisterBlockStateModels.class,
-            e -> e.registerModel(mods.eln.client.render.VoxelModel.ID, mods.eln.client.render.VoxelModel.Unbaked.CODEC));
-        modBus.addListener(net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent.class,
-            e -> e.register(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "lit"), mods.eln.client.render.LitProperty.MAP_CODEC));
+        modBus.addListener(net.neoforged.neoforge.client.event.ModelEvent.RegisterGeometryLoaders.class,
+            e -> e.register(mods.eln.client.render.VoxelModel.ID, mods.eln.client.render.VoxelModel.Loader.INSTANCE));
+        modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class,
+            e -> e.enqueueWork(mods.eln.client.render.LitProperty::register));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
-            net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "battery_belt"), BeltHud::render));
+            net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "battery_belt"), BeltHud::render));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
-            net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "bike_speedometer"), BikeHud::render));
+            net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "bike_speedometer"), BikeHud::render));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class,
-            e -> e.registerAboveAll(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "tutorial_sign"),
+            e -> e.registerAboveAll(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "tutorial_sign"),
                 mods.eln.sixnode.tutorialsign.TutorialSignHud::render));
         modBus.addListener(EntityRenderersEvent.RegisterLayerDefinitions.class,
             e -> {
@@ -80,39 +67,33 @@ public final class ElnClient {
                 e.registerLayerDefinition(mods.eln.client.entity.BikeModel.LAYER, mods.eln.client.entity.BikeModel::createLayer);
                 e.registerLayerDefinition(mods.eln.client.entity.BikeModel.LAYER_TERRAIN, mods.eln.client.entity.BikeModel::createLayerTerrain);
             });
-        // a bike rider's legs follow the pedals (RiderPose, HumanoidModelMixin)
-        modBus.addListener(net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent.class,
-            e -> e.registerAvatarEntityModifier(new net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier() {
-                @Override
-                public <T extends net.minecraft.world.entity.Avatar & net.minecraft.client.entity.ClientAvatarEntity> void accept(T avatar,
-                        net.minecraft.client.renderer.entity.state.AvatarRenderState state) {
-                    mods.eln.client.entity.RiderPose.extract(avatar, state);
-                }
-            }));
+        // a bike rider's legs follow the pedals (RiderPose, HumanoidModelMixin: 1.21.1 poses from the entity itself)
         // riding a bike, a right-click with an empty hand switches its front lamp (on foot it mounts, as before)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered.class, e -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (e.isUseItem() && e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && mc.player != null
                 && mc.player.getVehicle() instanceof mods.eln.bike.ElectricBike && mc.player.getMainHandItem().isEmpty()) {
-                net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(mods.eln.bike.BikeLamp.INSTANCE);
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(mods.eln.bike.BikeLamp.INSTANCE);
                 e.setSwingHand(false);
                 e.setCanceled(true);
             }
         });
         mods.eln.bike.ElectricBike.clientSound = mods.eln.client.entity.BikeSound::tick;
-        mods.eln.bike.ElectricBike.clientCrash = b -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.bike.BikeCrash(b.getId()));
+        mods.eln.bike.ElectricBike.clientCrash = b -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new mods.eln.bike.BikeCrash(b.getId()));
         if (mods.eln.handbook.Handbook.guideAvailable())
-            modBus.addListener(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent.class, HandbookGuide::onAddReloadListeners);
+            modBus.addListener(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent.class, HandbookGuide::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, FrameTime::onFrame);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent.class, mods.eln.client.render.ChiselOutline::onExtract);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent.class, mods.eln.client.render.KitOutline::onExtract);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent.class, mods.eln.client.render.VoxelOutline::onExtract);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent.class, mods.eln.client.render.DevicePreviewRender::onExtract);
+        // (outlines: the kit preview and the device preview draw beside the block's outline; the chisel's and the voxel
+        // block's replace it, so they come last)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block.class, mods.eln.client.render.KitOutline::onHighlight);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block.class, mods.eln.client.render.DevicePreviewRender::onHighlight);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block.class, mods.eln.client.render.ChiselOutline::onHighlight);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block.class, mods.eln.client.render.VoxelOutline::onHighlight);
         ClientScreens.registerAll();
         mods.eln.client.render.WornCurios.register(modBus);
         mods.eln.gui.ElnNodeMenu.clientLayout = mods.eln.client.gui.ElnLayouts::apply;
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent.class, ClientKeys::register);
-        modBus.addListener(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent.class, DrillSpin::registerExtensions);
+        DrillSpin.install();
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, ClientKeys::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered.class, ClientKeys::beforeClick);
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent.class,
@@ -123,20 +104,40 @@ public final class ElnClient {
                 e.register(ElnRegistry.BIKE_TRUNK_MENU.get(), mods.eln.client.gui.BikeTrunkScreen::new);
             });
         XRayScan.install();
+        SmokeTest.install();   // (only with -Deln.smoke)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent.class, ItemTooltips::onTooltip);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> XRayScan.tick());
         // the hand drill's bit spin and sound
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> DrillSpin.tick());
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> DrillSpin.frame(e.getPartialTick().getGameTimeDeltaPartialTick(true)));
-        modBus.addListener(net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent.class,
-            e -> mods.eln.client.render.ElnPipelines.ALL.forEach(e::registerPipeline));
         // the optional schematic icon set (Options -> Resource Packs): overrides textures/item/<id>.png
         modBus.addListener(net.neoforged.neoforge.event.AddPackFindersEvent.class,
-            e -> e.addPackFinders(net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, "resourcepacks/schematic_icons"),
+            e -> e.addPackFinders(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Eln.MODID, "resourcepacks/schematic_icons"),
                 net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
                 net.minecraft.network.chat.Component.literal("Electrical Age: schematic icons"),
                 net.minecraft.server.packs.repository.PackSource.BUILT_IN, false,
                 net.minecraft.server.packs.repository.Pack.Position.TOP));
+    }
+
+    /** A fluid type's look: still and flowing textures and a constant tint (1.21.1 client fluid extensions). */
+    static net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions fluidLook(
+            net.minecraft.resources.ResourceLocation still, net.minecraft.resources.ResourceLocation flow, int tint) {
+        return new net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions() {
+            @Override
+            public net.minecraft.resources.ResourceLocation getStillTexture() {
+                return still;
+            }
+
+            @Override
+            public net.minecraft.resources.ResourceLocation getFlowingTexture() {
+                return flow;
+            }
+
+            @Override
+            public int getTintColor() {
+                return tint;
+            }
+        };
     }
 
     static final class ClientHooks implements UtilsClient.Hooks {
@@ -162,7 +163,7 @@ public final class ElnClient {
 
         @Override
         public org.joml.Quaternionf cameraRotation() {
-            return Minecraft.getInstance().gameRenderer.mainCamera().rotation();
+            return Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
         }
 
         @Override

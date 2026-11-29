@@ -124,7 +124,7 @@ public class XRayScannerDescriptor extends GenericItemUsingDamageDescriptor impl
         if (w.isClientSide()) return s;
         if (p.isShiftKeyDown()) {
             if (p instanceof ServerPlayer sp) {
-                int slot = p.getMainHandItem() == s ? p.getInventory().getSelectedSlot() : XRayScannerMenu.OFFHAND;
+                int slot = p.getMainHandItem() == s ? p.getInventory().selected : XRayScannerMenu.OFFHAND;
                 sp.openMenu(new SimpleMenuProvider((id, inv, pl) -> new XRayScannerMenu(id, inv, slot),
                     Component.literal(name)), buf -> buf.writeInt(slot));
             }

@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "A": "eln:analogic_regulator",
-    "B": "eln:advanced_machine_block",
-    "C": "eln:medium_voltage_cable",
-    "I": "#eln:high_quality_plates/iron",
-    "M": "eln:advanced_electrical_motor"
+    "A": {
+      "item": "eln:analogic_regulator"
+    },
+    "B": {
+      "item": "eln:advanced_machine_block"
+    },
+    "C": {
+      "item": "eln:medium_voltage_cable"
+    },
+    "I": {
+      "tag": "eln:high_quality_plates/iron"
+    },
+    "M": {
+      "item": "eln:advanced_electrical_motor"
+    }
   },
   "pattern": [
     "III",

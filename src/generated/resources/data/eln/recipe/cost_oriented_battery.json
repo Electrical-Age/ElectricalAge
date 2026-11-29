@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:low_voltage_cable",
-    "P": "#c:ingots/lead"
+    "C": {
+      "item": "eln:low_voltage_cable"
+    },
+    "P": {
+      "tag": "c:ingots/lead"
+    }
   },
   "pattern": [
     "C C",

@@ -1,36 +1,40 @@
-# Electrical Age, Minecraft 26.x port
+# Electrical Age, Minecraft 1.21.1 backport (of the 26.x port)
 
 Electrical Age (mod id `eln`) simulates electrical, thermal and mechanical networks in Minecraft. It uses a
-circuit (MNA) solver, a thermal network and a fluid sim. This branch ports the 1.12 version (upstream branch
-`ports/1.12`) to Minecraft 26.3 on NeoForge 26.3 (beta, pinned in `gradle.properties`), with Java 25 and Kotlin.
-`README.md` and `CONTRIBUTING.md` still describe older versions. For this port, use this file and `docs/`.
+circuit (MNA) solver, a thermal network and a fluid sim. This tree is the upstream 26.x port (branch `ports/26.3`,
+commit 6fc512d) backported to **Minecraft 1.21.1 on NeoForge 21.1.259**, with **Java 21** and Kotlin.
+`docs/backport-1.21.1.md` lists how the 26.x APIs map onto 1.21.1 (compat shims, rewritten subsystems); the other
+`docs/` pages describe the 26.x design, which the backport keeps. `README.md` and `CONTRIBUTING.md` describe older
+versions.
 
 ## Build and test
 
-JDKs: Gradle and the mod use JDK 25, and NeoForge's data and game-test runs also want JDK 21.
-`gradle.properties` reads both from the `JDK25` and `JDK21` environment variables (no auto-download).
-`nix develop` (flake.nix) sets them, along with `JAVA_HOME`, Python for `tools/icons`, and the client libraries.
+JDK: 21 (Mojang ships 21 with 1.21.1). `build121.sh [tasks]` runs Gradle with `JAVA_HOME`/`JDK21` set to
+`$JDK21`, or else to `~/.jdks/jdk-21*` when present. Without either, Gradle looks for a JDK 21 itself (JAVA_HOME,
+installed JDKs) and downloads one through the foojay resolver if none is found.
 
 | Task | Command |
 |---|---|
-| Build the jar (`build/libs/eln-26.3-0.1.0-port.jar`) | `./gradlew build` |
+| Build the jar (`build/libs/eln-1.21.1-0.1.0-port.jar`) | `./build121.sh build` |
 | Unit and property tests (JUnit 5 + vintage, jqwik) | `./gradlew test` |
 | All GameTests headless (exit code = number of failed tests) | `./gradlew runGameTestServer` |
 | Cable benchmark instead of the tests | `./gradlew runGameTestServer -PelnBench=result.json [-PelnBenchLabel=name]` |
-| Datagen: lang, tags, recipes, item models into `src/generated/resources` | `./gradlew runClientData` |
+| Datagen: lang, tags, recipes, item models into `src/generated/resources` | `./gradlew runData` |
 | Dev client / server | `./gradlew runClient` / `./gradlew runServer` |
 
-- `src/generated/resources` is committed. Rerun `runClientData` after you change items, models, recipes or lang,
+- `src/generated/resources` is committed. Rerun `runData` after you change items, models, recipes or lang,
   and commit the output with the change.
-- A local wrapper script (for example `build26.sh [task]`) only needs to set the JDK variables and capture the
-  log. The build needs nothing else.
+- `build121.sh` only sets the JDK variables. The build needs nothing else.
 - Before you push, `build`, `test` and `runGameTestServer` should all pass. The golden comparisons
   (`golden/1.12/*.json`) are GameTests. Every difference from them must be explained (see `docs/testing.md`).
 
 ## Commits and branches
 
-- Work on `port-26` (or a topic branch off it). Push with `git push upstream HEAD:ports/26.3`; upstream is
-  github.com/Electrical-Age/ElectricalAge.
+- Work on `ports/1.21.1` (or a topic branch off it); its history starts from upstream `ports/26.3` at 6fc512d.
+  Push to `origin` (the backport's own repository). `upstream` is github.com/Electrical-Age/ElectricalAge: fetch
+  `ports/26.3` from it to merge later 26.x changes, and never push to it.
+- `.github/workflows/build.yml` runs `build` and `runGameTestServer` on every push and pull request; a `v*` tag
+  also attaches the jar to a GitHub release.
 - One logical change per commit. Messages are plain English: a short subject that says what changed for the
   player or the code (e.g. "Keep nodes this version cannot load instead of deleting them"), then a body that
   says why and notes any save-format or gameplay impact. Note Baughn's decisions where they drove the change.

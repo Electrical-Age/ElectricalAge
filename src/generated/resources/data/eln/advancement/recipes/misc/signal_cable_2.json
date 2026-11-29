@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:signal_cable_2"
+        "recipe": "eln:signal_cable_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

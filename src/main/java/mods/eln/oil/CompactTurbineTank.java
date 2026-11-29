@@ -1,9 +1,9 @@
 package mods.eln.oil;
 
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.fluid.FluidStacksResourceHandler;
+import mods.eln.transfer.transaction.TransactionContext;
 
 /**
  * The compact turbine's water tank as a fluid capability: water goes in, nothing comes out. The element keeps the

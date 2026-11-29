@@ -10,7 +10,9 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "W": "#minecraft:planks"
+    "W": {
+      "tag": "minecraft:planks"
+    }
   },
   "pattern": [
     "W W",

@@ -198,11 +198,11 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
      * so inventoryChange) to the commit of the outermost transaction.
      */
     @Nullable
-    public net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> getItemHandler(
+    public mods.eln.transfer.ResourceHandler<mods.eln.transfer.item.ItemResource> getItemHandler(
         @Nullable net.minecraft.core.Direction side) {
         if (side == null || isBurnt()) return null;
         if (!(getInventory() instanceof net.minecraft.world.WorldlyContainer wc) || wc.getSlotsForFace(side).length == 0) return null;
-        return new net.neoforged.neoforge.transfer.item.WorldlyContainerWrapper(wc, side);
+        return new mods.eln.transfer.item.WorldlyContainerWrapper(wc, side);
     }
 
 
@@ -211,7 +211,7 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
      * hides it while burnt.
      */
     @Nullable
-    public net.neoforged.neoforge.transfer.energy.EnergyHandler getEnergyHandler(@Nullable net.minecraft.core.Direction side) {
+    public mods.eln.transfer.energy.EnergyHandler getEnergyHandler(@Nullable net.minecraft.core.Direction side) {
         return null;
     }
 

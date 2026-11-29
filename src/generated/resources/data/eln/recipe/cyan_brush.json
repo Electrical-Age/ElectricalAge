@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:cyan_dye",
-    "eln:white_brush"
+    {
+      "item": "minecraft:cyan_dye"
+    },
+    {
+      "item": "eln:white_brush"
+    }
   ],
   "result": {
     "id": "eln:cyan_brush"

@@ -14,7 +14,6 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 
 import javax.annotation.Nullable;
@@ -97,7 +96,7 @@ public abstract class NodeBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighborPos, boolean movedByPiston) {
         if (!level.isClientSide()) {
             NodeBlockEntity e = tileAt(level, pos, NodeBlockEntity.class);
             if (e != null) e.onNeighborBlockChange();
@@ -110,19 +109,29 @@ public abstract class NodeBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+    protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         // a pipe kit routes from and to devices' ports: the kit's use, not the device's (AdventurAgent)
-        if (stack.getItem() instanceof mods.eln.node.voxel.PipeTool) return InteractionResult.PASS;
-        return activate(level, pos, player, hit);
+        if (stack.getItem() instanceof mods.eln.node.voxel.PipeTool) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        return itemResult(activate(level, pos, player, hit));
+    }
+
+    /** 1.21.1: a 26.x-style result for useItemOn (PASS: on to the item's own use, as 26.x). */
+    public static net.minecraft.world.ItemInteractionResult itemResult(InteractionResult r) {
+        return switch (r) {
+            case SUCCESS, SUCCESS_NO_ITEM_USED -> net.minecraft.world.ItemInteractionResult.SUCCESS;
+            case CONSUME -> net.minecraft.world.ItemInteractionResult.CONSUME;
+            case CONSUME_PARTIAL -> net.minecraft.world.ItemInteractionResult.CONSUME_PARTIAL;
+            case FAIL -> net.minecraft.world.ItemInteractionResult.FAIL;
+            default -> net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        };
     }
 
     /** Middle-click (the server picks, 26.x): the device, cable or pipe under the crosshair, as its item (#161). */
     @Override
-    public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
+    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult pick, net.minecraft.world.level.LevelReader level, BlockPos pos, Player player) {
         NodeBlockEntity e = tileAt(level, pos, NodeBlockEntity.class);
         if (e == null || player == null || !(e.getNode() instanceof Node n)) return ItemStack.EMPTY;
-        var pick = player.pick(player.blockInteractionRange() + 1, 1f, false);
         return n.pickItem(pick instanceof BlockHitResult bh && bh.getBlockPos().equals(pos) ? bh : null, level);
     }
 
@@ -133,10 +142,5 @@ public abstract class NodeBlock extends Block implements EntityBlock {
         float vx = (float) (hit.getLocation().x - pos.getX()), vy = (float) (hit.getLocation().y - pos.getY()),
             vz = (float) (hit.getLocation().z - pos.getZ());
         return e.onBlockActivated(player, side, vx, vy, vz) ? InteractionResult.SUCCESS : InteractionResult.PASS;
-    }
-
-    @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 }

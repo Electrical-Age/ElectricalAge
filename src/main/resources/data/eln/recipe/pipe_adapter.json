@@ -1,7 +1,17 @@
 {
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
-  "ingredients": ["eln:iron_plate", "eln:iron_plate", "minecraft:copper_ingot"],
+  "ingredients": [
+    {
+      "item": "eln:iron_plate"
+    },
+    {
+      "item": "eln:iron_plate"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    }
+  ],
   "result": {
     "id": "eln:pipe_adapter"
   }

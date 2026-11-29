@@ -10,8 +10,12 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "#c:ingots/copper",
-    "S": "minecraft:stick"
+    "I": {
+      "tag": "c:ingots/copper"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
   },
   "pattern": [
     " I ",

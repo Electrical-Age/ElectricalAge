@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/voltage_controlled_sawtooth_oscillator"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/voltage_controlled_sawtooth_oscillator_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/voltage_controlled_sawtooth_oscillator_icon"
+    }
   }
 }

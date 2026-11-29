@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:lamp_supply"
+        "recipe": "eln:lamp_supply"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

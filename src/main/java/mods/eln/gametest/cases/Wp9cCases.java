@@ -670,7 +670,8 @@ public final class Wp9cCases {
 
         String pick(TestContext ctx, BlockPos p) {
             var st = ctx.level().getBlockState(p);
-            return st.getCloneItemStack(p, ctx.level(), false, player(ctx)).getHoverName().getString();
+            return st.getCloneItemStack(new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(p), net.minecraft.core.Direction.UP, p, false),
+                ctx.level(), p, player(ctx)).getHoverName().getString();
         }
 
         public void build(TestContext ctx) {

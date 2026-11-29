@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:electrical_breaker"
+        "recipe": "eln:electrical_breaker"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

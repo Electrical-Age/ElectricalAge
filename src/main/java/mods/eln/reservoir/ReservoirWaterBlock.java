@@ -57,7 +57,7 @@ public class ReservoirWaterBlock extends Block implements BucketPickup, net.mine
     }
 
     @Override
-    public ItemStack pickupBlock(@Nullable LivingEntity user, LevelAccessor level, BlockPos pos, BlockState state) {
+    public ItemStack pickupBlock(net.minecraft.world.entity.player.@Nullable Player user, LevelAccessor level, BlockPos pos, BlockState state) {
         // the client can't see the record: predict a bucket (the server decides)
         if (level instanceof net.minecraft.server.level.ServerLevel sl && !Reservoirs.bucket(sl, pos)) return ItemStack.EMPTY;
         return new ItemStack(Items.WATER_BUCKET);
@@ -65,7 +65,7 @@ public class ReservoirWaterBlock extends Block implements BucketPickup, net.mine
 
     /** Water poured onto the surface goes back into the reservoir's record (AdventurAgent: it did nothing). */
     @Override
-    public boolean canPlaceLiquid(@Nullable LivingEntity user, net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state,
+    public boolean canPlaceLiquid(net.minecraft.world.entity.player.@Nullable Player user, net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state,
                                   net.minecraft.world.level.material.Fluid fluid) {
         return fluid == net.minecraft.world.level.material.Fluids.WATER;
     }

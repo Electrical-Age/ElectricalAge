@@ -10,8 +10,12 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "#c:ingots/copper",
-    "p": "minecraft:coal"
+    "I": {
+      "tag": "c:ingots/copper"
+    },
+    "p": {
+      "item": "minecraft:coal"
+    }
   },
   "pattern": [
     "ppp",

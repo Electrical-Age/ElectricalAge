@@ -36,10 +36,10 @@ public final class OilWorldgen {
 
     static void register(IEventBus modBus) {
         TAR_SAND = Oil.BLOCKS.registerSimpleBlock("tar_sand", p -> p.mapColor(MapColor.TERRACOTTA_BLACK).strength(0.9f).sound(SoundType.SAND));
-        TAR_SAND_ITEM = Oil.ITEMS.registerItem("tar_sand", p -> new BlockItem(TAR_SAND.get(), p.useBlockDescriptionPrefix()));
+        TAR_SAND_ITEM = Oil.ITEMS.registerItem("tar_sand", p -> new BlockItem(TAR_SAND.get(), p));
         WELL_CASING = Oil.BLOCKS.registerSimpleBlock("well_casing", p -> p.mapColor(MapColor.METAL).strength(3f, 6f)
             .sound(SoundType.METAL).requiresCorrectToolForDrops());
-        WELL_CASING_ITEM = Oil.ITEMS.registerItem("well_casing", p -> new BlockItem(WELL_CASING.get(), p.useBlockDescriptionPrefix()));
+        WELL_CASING_ITEM = Oil.ITEMS.registerItem("well_casing", p -> new BlockItem(WELL_CASING.get(), p));
         STRUCTURE_TYPES.register(modBus);
         PIECES.register(modBus);
     }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:cyan_brush"
+        "recipe": "eln:cyan_brush"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

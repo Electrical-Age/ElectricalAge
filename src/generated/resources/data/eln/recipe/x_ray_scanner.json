@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "eln:portable_battery",
-    "C": "#c:circuits/advanced",
-    "G": "eln:ore_scanner",
-    "P": "minecraft:iron_ingot"
+    "B": {
+      "item": "eln:portable_battery"
+    },
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "G": {
+      "item": "eln:ore_scanner"
+    },
+    "P": {
+      "item": "minecraft:iron_ingot"
+    }
   },
   "pattern": [
     "PGP",

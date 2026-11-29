@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:configurable_summing_unit"
+        "recipe": "eln:configurable_summing_unit"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

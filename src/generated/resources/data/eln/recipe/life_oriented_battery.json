@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "eln:cost_oriented_battery",
-    "P": "minecraft:gold_ingot"
+    "B": {
+      "item": "eln:cost_oriented_battery"
+    },
+    "P": {
+      "item": "minecraft:gold_ingot"
+    }
   },
   "pattern": [
     "P P",

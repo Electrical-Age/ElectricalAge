@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "G": "minecraft:gold_ingot",
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "pattern": [
     "IGI",

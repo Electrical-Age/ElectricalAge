@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "#eln:ingots/tungsten"
+    "I": {
+      "tag": "eln:ingots/tungsten"
+    }
   },
   "pattern": [
     "III"

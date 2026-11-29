@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "P": "minecraft:glass_pane",
-    "T": "eln:iron_tank",
-    "a": "eln:alloy_ingot"
+    "P": {
+      "item": "minecraft:glass_pane"
+    },
+    "T": {
+      "item": "eln:iron_tank"
+    },
+    "a": {
+      "item": "eln:alloy_ingot"
+    }
   },
   "pattern": [
     "aPa",

@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/50v_macerator"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/50v_tar_sand_separator_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/50v_tar_sand_separator_icon"
+    }
   }
 }

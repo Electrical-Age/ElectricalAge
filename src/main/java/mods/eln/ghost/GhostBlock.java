@@ -72,10 +72,12 @@ public class GhostBlock extends Block {
     }
 
     @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        GhostElement element = getElement(level, pos);
-        if (element != null) element.breakBlock();
-        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!level.isClientSide() && !state.is(newState.getBlock())) {
+            GhostElement element = getElement(level, pos);
+            if (element != null) element.breakBlock();
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
@@ -84,11 +86,11 @@ public class GhostBlock extends Block {
     }
 
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+    protected net.minecraft.world.ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         // a kit routes to a machine's port on its ghost (the Auto Miner's power: Baughn, a click there opened its screen)
-        if (stack.getItem() instanceof mods.eln.node.voxel.PipeTool) return InteractionResult.PASS;
-        return activate(level, pos, player, hit);
+        if (stack.getItem() instanceof mods.eln.node.voxel.PipeTool) return net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        return mods.eln.node.NodeBlock.itemResult(activate(level, pos, player, hit));
     }
 
     private InteractionResult activate(Level level, BlockPos pos, Player player, BlockHitResult hit) {
@@ -105,8 +107,8 @@ public class GhostBlock extends Block {
 
     /** Middle-click on a machine's ghost: the machine (#161). */
     @Override
-    public ItemStack getCloneItemStack(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState state, boolean includeData,
-                                      net.minecraft.world.entity.player.Player player) {
+    public ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, net.minecraft.world.level.LevelReader level,
+                                      BlockPos pos, net.minecraft.world.entity.player.Player player) {
         if (!(level instanceof Level world) || world.isClientSide()) return ItemStack.EMPTY;
         GhostElement g = getElement(world, pos);
         if (g == null) return ItemStack.EMPTY;

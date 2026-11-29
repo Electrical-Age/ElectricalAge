@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:advanced_energy_meter"
+        "recipe": "eln:advanced_energy_meter"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

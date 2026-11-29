@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/wind_turbine"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/wind_turbine_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/wind_turbine_icon"
+    }
   }
 }

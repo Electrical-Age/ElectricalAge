@@ -111,7 +111,7 @@ public class ElectricalFireDetectorSlowProcess implements IProcess {
                                 detectionBBCenter.x + dx + 0.5, detectionBBCenter.y + dy + 0.5, detectionBBCenter.z + dz + 0.5);
 
                             for (Block b : blockList)
-                                if (b.defaultBlockState().isSolidRender()) {
+                                if (b.defaultBlockState().isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)) {
                                     fireDetected = false;
                                     break;
                                 }

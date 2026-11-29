@@ -124,7 +124,7 @@ public final class WorldCompat {
     }
 
     public static int getBlockLightOpacity(Level world, int x, int y, int z) {
-        return world.getBlockState(pos(x, y, z)).getLightDampening();
+        return world.getBlockState(pos(x, y, z)).getLightBlock(world, pos(x, y, z));
     }
 
     public static int x(BlockEntity te) {

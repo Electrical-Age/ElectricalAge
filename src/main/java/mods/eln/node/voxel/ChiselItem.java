@@ -121,7 +121,7 @@ public class ChiselItem extends Item implements PipeTool {
 
     /** Why a stroke did nothing, on the action bar (#163: a chisel on a block it can't work was silent). */
     static void tell(ServerPlayer sp, String why) {
-        if (why != null) sp.sendOverlayMessage(net.minecraft.network.chat.Component.literal(why));
+        if (why != null) sp.displayClientMessage(net.minecraft.network.chat.Component.literal(why), true);
     }
 
     /** carve with a cube brush. */

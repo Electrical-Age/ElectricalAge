@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:oscillator_chip"
+        "recipe": "eln:oscillator_chip"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

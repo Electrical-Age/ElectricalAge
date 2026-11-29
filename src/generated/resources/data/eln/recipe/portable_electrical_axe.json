@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "eln:portable_battery",
-    "I": "minecraft:iron_ingot",
-    "M": "eln:electrical_motor",
-    "T": "minecraft:iron_axe"
+    "B": {
+      "item": "eln:portable_battery"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "eln:electrical_motor"
+    },
+    "T": {
+      "item": "minecraft:iron_axe"
+    }
   },
   "pattern": [
     " T ",

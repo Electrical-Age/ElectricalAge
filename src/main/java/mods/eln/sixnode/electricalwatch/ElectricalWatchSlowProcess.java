@@ -37,7 +37,7 @@ public class ElectricalWatchSlowProcess implements IProcess, INBTTReady {
         if (battery == null || (energy = battery.getEnergy(batteryStack)) < element.descriptor.powerConsumtion * time * 4) {
             if (upToDate) {
                 upToDate = false;
-                oldDate = element.sixNode.coordonate.world().getOverworldClockTime();
+                oldDate = element.sixNode.coordonate.world().getDayTime();
                 if (!Utils.isEmpty(batteryStack)) battery.setEnergy(batteryStack, 0);
                 element.needPublish();
             }

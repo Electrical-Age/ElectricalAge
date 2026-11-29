@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:smelting_gold_dust"
+        "recipe": "eln:smelting_gold_dust"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

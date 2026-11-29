@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:copper_cable"
+        "recipe": "eln:copper_cable"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

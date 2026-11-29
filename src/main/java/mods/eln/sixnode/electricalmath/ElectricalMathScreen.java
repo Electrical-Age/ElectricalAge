@@ -5,8 +5,8 @@ import mods.eln.client.gui.ElnScreen;
 import mods.eln.client.gui.ReferencePane;
 import mods.eln.gui.ElnNodeMenu;
 import mods.eln.solver.Program;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.gui.GuiGraphics;
+import mods.eln.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -123,30 +123,31 @@ public class ElectricalMathScreen extends ElnScreen {
     }
 
     @Override
-    protected void extractDevice(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    protected void extractDevice(GuiGraphics g, int mouseX, int mouseY, float a) {
         // the logger: a device frame round its graph
         int x = leftPos + LEFT_X, y = topPos + EDIT_Y;
         g.fill(x, y, x + LEFT_W, y + 92, 0xFF4A4E58);
         g.fill(x + 1, y + 1, x + LEFT_W - 1, y + 91, 0xFF6A6F7A);
         mods.eln.sixnode.electricaldatalogger.LogGraph.draw(g, font, x + 3, y + 3, LEFT_W - 6, 86, render.log, ElectricalMathScreen::colour, true);
-        g.text(font, tr("Period"), x, topPos + 139, LABEL, false);
-        g.text(font, tr("Edit"), x, topPos + 161, LABEL, false);
-        g.text(font, tr("Chips"), leftPos + CHIP_X - 4 - font.width(tr("Chips")), topPos + CHIP_Y + 5, LABEL, false);
+        g.drawString(font, tr("Period"), x, topPos + 139, LABEL, false);
+        g.drawString(font, tr("Edit"), x, topPos + 161, LABEL, false);
+        g.drawString(font, tr("Chips"), leftPos + CHIP_X - 4 - font.width(tr("Chips")), topPos + CHIP_Y + 5, LABEL, false);
         String s = status();
         var lines = font.split(Component.literal(s), EDIT_W);
-        g.text(font, lines.isEmpty() ? Component.empty().getVisualOrderText() : lines.get(0), editor.textX(), topPos + EDIT_Y + EDIT_H + 3, statusColor(), false);
+        g.drawString(font, lines.isEmpty() ? Component.empty().getVisualOrderText() : lines.get(0), editor.textX(), topPos + EDIT_Y + EDIT_H + 3, statusColor(), false);
         if (lines.size() > 1 && mouseY >= topPos + EDIT_Y + EDIT_H + 2 && mouseY < topPos + EDIT_Y + EDIT_H + 12 && mouseX >= leftPos + EDIT_X
             && mouseX < leftPos + EDIT_X + EDIT_W)
-            g.setTooltipForNextFrame(Component.literal(s), mouseX, mouseY);
+            g.renderTooltip(font, Component.literal(s), mouseX, mouseY);
     }
 
     /** Typing in the editor goes to the editor (the inventory key and the hotbar numbers don't act). */
     @Override
-    public boolean keyPressed(KeyEvent event) {
+    public boolean keyPressed(int keyCode0, int scanCode0, int modifiers0) {
+        KeyEvent event = new KeyEvent(keyCode0, scanCode0, modifiers0);
         if (editor != null && editor.isFocused() && event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
-            editor.keyPressed(event);
+            editor.keyPressed(event.key(), event.scancode(), event.modifiers());
             return true;
         }
-        return super.keyPressed(event);
+        return super.keyPressed(event.key(), event.scancode(), event.modifiers());
     }
 }

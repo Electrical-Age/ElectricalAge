@@ -94,7 +94,7 @@ public class ElectricalDataLoggerDescriptor extends SixNodeDescriptor {
      * The model, its terminals on the inputs' edge (pinEdge; the strip is modelled on the back, front.inverse()), and the
      * graph: graph, a texture (LogTexture) in the world, else the 1.12 lines (item, prints).
      */
-    void draw(DataLogs log, Direction side, LRDU front, LRDU pinEdge, int objPosMX, int objPosMZ, net.minecraft.resources.Identifier graph) {
+    void draw(DataLogs log, Direction side, LRDU front, LRDU pinEdge, int objPosMX, int objPosMZ, net.minecraft.resources.ResourceLocation graph) {
         boolean turned = onFloor || side.isY();
         if (terminals != null) {
             // drawn as if the logger faced away from its inputs' edge: the strip lands on that edge

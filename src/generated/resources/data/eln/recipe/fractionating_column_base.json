@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "minecraft:bucket",
-    "C": "eln:machine_block",
-    "I": "minecraft:iron_ingot",
-    "t": "eln:copper_thermal_cable"
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "C": {
+      "item": "eln:machine_block"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "t": {
+      "item": "eln:copper_thermal_cable"
+    }
   },
   "pattern": [
     "IBI",

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:50v_farming_lamp"
+        "recipe": "eln:50v_farming_lamp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

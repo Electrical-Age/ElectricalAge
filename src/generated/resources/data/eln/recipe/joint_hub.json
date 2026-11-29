@@ -10,8 +10,12 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "i": "#c:ingots/iron",
-    "m": "eln:machine_block"
+    "i": {
+      "tag": "c:ingots/iron"
+    },
+    "m": {
+      "item": "eln:machine_block"
+    }
   },
   "pattern": [
     " i ",

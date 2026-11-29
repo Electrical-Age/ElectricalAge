@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:amplifier"
+        "recipe": "eln:amplifier"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/modbus_rtu"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/modbus_rtu_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/modbus_rtu_icon"
+    }
   }
 }

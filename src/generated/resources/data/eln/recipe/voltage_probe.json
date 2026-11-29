@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:signal_cable",
-    "S": "eln:electrical_probe_chip"
+    "C": {
+      "item": "eln:signal_cable"
+    },
+    "S": {
+      "item": "eln:electrical_probe_chip"
+    }
   },
   "pattern": [
     "SC"

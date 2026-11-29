@@ -1,12 +1,24 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "eln:signal_cable",
-    "eln:signal_cable",
-    "eln:signal_cable",
-    "eln:signal_cable",
-    "minecraft:purple_dye",
-    "minecraft:gold_nugget"
+    {
+      "item": "eln:signal_cable"
+    },
+    {
+      "item": "eln:signal_cable"
+    },
+    {
+      "item": "eln:signal_cable"
+    },
+    {
+      "item": "eln:signal_cable"
+    },
+    {
+      "item": "minecraft:purple_dye"
+    },
+    {
+      "item": "minecraft:gold_nugget"
+    }
   ],
   "result": {
     "count": 4,

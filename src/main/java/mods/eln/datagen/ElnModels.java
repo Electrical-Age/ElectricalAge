@@ -123,7 +123,7 @@ public class ElnModels implements DataProvider {
                 continue;   // oil: hand-written in src/main/resources (fluids)
             } else if (b instanceof mods.eln.node.voxel.VoxelNodeBlock) {
                 // baked from its parts (client/render/VoxelModel)
-                out.add(DataProvider.saveStable(cache, obj("variants", obj("", obj("type", "eln:voxel_node"))), assets.resolve("blockstates/" + name + ".json")));
+                out.add(DataProvider.saveStable(cache, obj("variants", obj("", obj("model", "eln:block/voxel_node"))), assets.resolve("blockstates/" + name + ".json")));
                 continue;
             } else if (b instanceof mods.eln.sixnode.lampsocket.LightBlock) {
                 model = "eln:block/particle_none";
@@ -134,20 +134,31 @@ public class ElnModels implements DataProvider {
             parts.add(obj("apply", obj("model", model)));
             out.add(DataProvider.saveStable(cache, obj("multipart", parts), assets.resolve("blockstates/" + name + ".json")));
         }
-        // items
+        // items (1.21.1: models/item/<name>.json is the item's model; 3D items are builtin/entity outside the GUI,
+        // with their flat icon in the GUI through neoforge:separate_transforms)
         for (var h : ElnRegistry.ALL_ITEMS) {
             Item item = h.get();
             String name = BuiltInRegistries.ITEM.getKey(item).getPath();
-            String model = "eln:item/" + name;
+            Object d = item instanceof mods.eln.generic.IDescriptorItem di ? di.getEaDescriptor() : null;
+            boolean drawn = d instanceof mods.eln.generic.GenericItemBlockUsingDamageDescriptor gd && gd.hasItemDraw()
+                || d instanceof mods.eln.generic.GenericItemUsingDamageDescriptor gi && gi.hasItemDraw();
+            // the flat icon's model: the item's own, or <name>_icon for items drawn in 3D
+            String flatName = drawn ? name + "_icon" : name;
+            String model = "eln:item/" + flatName;
             if (item instanceof mods.eln.node.transparent.TransparentNodeItem ti && ti.descriptor instanceof mods.eln.transparentnode.energyconverter.EnergyConverterElnToOtherDescriptor) {
                 model = converterModel(name);
+                out.add(DataProvider.saveStable(cache, obj("parent", model), assets.resolve("models/item/" + name + ".json")));
+                continue;
             } else if (name.equals("headlamp")) {
                 // (its model, models/item/headlamp, is the checked model library's: src/cadmodels Headlamp, built at compile time)
+                continue;
             } else if (name.equals("replicator_spawn_egg")) {
-                out.add(DataProvider.saveStable(cache, obj("parent", "minecraft:item/generated", "textures",
-                    obj("layer0", "minecraft:item/egg")), assets.resolve("models/item/" + name + ".json")));
+                // (1.21.1: a tinted vanilla spawn egg)
+                out.add(DataProvider.saveStable(cache, obj("parent", "minecraft:item/template_spawn_egg"), assets.resolve("models/item/" + name + ".json")));
+                continue;
             } else if (item instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof mods.eln.ore.OreBlock) {
-                model = "eln:block/" + name;
+                out.add(DataProvider.saveStable(cache, obj("parent", "eln:block/" + name), assets.resolve("models/item/" + name + ".json")));
+                continue;
             } else {
                 String tex = itemTexture(name, item);
                 if (tex == null) {
@@ -156,69 +167,54 @@ public class ElnModels implements DataProvider {
                 }
                 // the data-log print had an empty icon (1.12 drew the graph over it): vanilla paper in the GUI
                 String layer = name.equals("data_logger_print") ? "minecraft:item/paper" : "eln:" + tex;
-                out.add(DataProvider.saveStable(cache, obj("parent", HANDHELD.contains(name) ? "minecraft:item/handheld" : "minecraft:item/generated",
-                    "textures", obj("layer0", layer)), assets.resolve("models/item/" + name + ".json")));
+                JsonObject flat = obj("parent", HANDHELD.contains(name) ? "minecraft:item/handheld" : "minecraft:item/generated",
+                    "textures", obj("layer0", layer));
+                if (d instanceof mods.eln.item.electricalitem.ElectricalLampItem lamp) {
+                    // R5: flashlights show their "on" icon while lit (item property eln:lit)
+                    String onTex = textureExists("item/" + name + "_on") ? "item/" + name + "_on"
+                        : iconTexture(lamp.getIconName().replaceAll("off$", "on"), false);
+                    if (onTex != null) {
+                        out.add(DataProvider.saveStable(cache, obj("parent", "minecraft:item/generated", "textures", obj("layer0", "eln:" + onTex)),
+                            assets.resolve("models/item/" + name + "_on.json")));
+                        JsonArray overrides = new JsonArray();
+                        overrides.add(obj("predicate", obj("eln:lit", new com.google.gson.JsonPrimitive(1)), "model", "eln:item/" + name + "_on"));
+                        flat.add("overrides", overrides);
+                    } else missing.add("lit icon " + name);
+                }
+                out.add(DataProvider.saveStable(cache, flat, assets.resolve("models/item/" + flatName + ".json")));
             }
-            JsonObject flat = obj("type", "minecraft:model", "model", model);
-            Object d = item instanceof mods.eln.generic.IDescriptorItem di ? di.getEaDescriptor() : null;
-            if (d instanceof mods.eln.generic.GenericItemBlockUsingDamageDescriptor gd && gd.hasItemDraw()) {
-                // R5: the flat icon in the GUI, the device's 3D draw everywhere else (eln:device, ElnItemRenderer);
-                // the pose per context is the base model's display block (device_six / device_transparent)
-                String base = "eln:item/" + name + "_3d";
+            if (!drawn) continue;
+            String base = "eln:item/" + name + "_3d";
+            String particle = "eln:" + (itemTexture(name, item) == null ? "items/missing" : itemTexture(name, item));
+            if (d instanceof mods.eln.generic.GenericItemBlockUsingDamageDescriptor) {
+                // R5: the device's 3D draw (ElnItemRenderer); the pose per context is the base model's display block
                 String parent = d instanceof mods.eln.node.six.SixNodeDescriptor ? "eln:item/device_six" : "eln:item/device_transparent";
-                String particle = "eln:" + (itemTexture(name, item) == null ? "items/missing" : itemTexture(name, item));
                 out.add(DataProvider.saveStable(cache, obj("parent", parent, "textures", obj("particle", particle)),
                     assets.resolve("models/item/" + name + "_3d.json")));
-                JsonArray cases = new JsonArray();
-                cases.add(obj("when", "gui", "model", flat));
-                JsonArray entity = new JsonArray();
-                for (String c : new String[]{"ground", "fixed", "head"}) entity.add(c);
-                cases.add(obj("when", entity, "model", obj("type", "minecraft:special", "base", base,
-                    "model", obj("type", "eln:device", "context", "entity"))));
-                out.add(DataProvider.saveStable(cache, obj("model", obj("type", "minecraft:select", "property", "minecraft:display_context",
-                    "cases", cases, "fallback", obj("type", "minecraft:special", "base", base,
-                        "model", obj("type", "eln:device", "context", "hand")))), assets.resolve("items/" + name + ".json")));
-                continue;
+            } else if (((mods.eln.generic.GenericItemUsingDamageDescriptor) d).itemDrawParent() != null) {
+                // model items (X-ray scanner): a base model with their own pose
+                out.add(DataProvider.saveStable(cache, obj("parent", ((mods.eln.generic.GenericItemUsingDamageDescriptor) d).itemDrawParent(),
+                    "textures", obj("particle", particle)), assets.resolve("models/item/" + name + "_3d.json")));
+            } else {
+                // item descriptors with a live look (data-log print): drawn in a generated item's pose
+                out.add(DataProvider.saveStable(cache, generatedPose3d(), assets.resolve("models/item/" + name + "_3d.json")));
             }
-            if (d instanceof mods.eln.generic.GenericItemUsingDamageDescriptor gi && gi.hasItemDraw()) {
-                // R5: item descriptors with a live look (data-log print): drawn in the flat model's pose, GUI = icon;
-                // model items (X-ray scanner) get a base model with their own pose
-                String base = "eln:item/" + name;
-                if (gi.itemDrawParent() != null) {
-                    base = "eln:item/" + name + "_3d";
-                    out.add(DataProvider.saveStable(cache, obj("parent", gi.itemDrawParent(), "textures",
-                        obj("particle", "eln:" + (itemTexture(name, item) == null ? "items/missing" : itemTexture(name, item)))),
-                        assets.resolve("models/item/" + name + "_3d.json")));
-                }
-                JsonArray cases = new JsonArray();
-                cases.add(obj("when", "gui", "model", flat));
-                JsonArray entity = new JsonArray();
-                for (String c : new String[]{"ground", "fixed", "head"}) entity.add(c);
-                cases.add(obj("when", entity, "model", obj("type", "minecraft:special", "base", base,
-                    "model", obj("type", "eln:device", "context", "entity"))));
-                out.add(DataProvider.saveStable(cache, obj("model", obj("type", "minecraft:select", "property", "minecraft:display_context",
-                    "cases", cases, "fallback", obj("type", "minecraft:special", "base", base,
-                        "model", obj("type", "eln:device", "context", "hand")))), assets.resolve("items/" + name + ".json")));
-                continue;
-            }
-            if (d instanceof mods.eln.item.electricalitem.ElectricalLampItem lamp) {
-                // R5: flashlights show their "on" icon while lit (client condition eln:lit)
-                String onTex = textureExists("item/" + name + "_on") ? "item/" + name + "_on"
-                    : iconTexture(lamp.getIconName().replaceAll("off$", "on"), false);
-                if (onTex != null) {
-                    out.add(DataProvider.saveStable(cache, obj("parent", "minecraft:item/generated", "textures", obj("layer0", "eln:" + onTex)),
-                        assets.resolve("models/item/" + name + "_on.json")));
-                    out.add(DataProvider.saveStable(cache, obj("model", obj("type", "minecraft:condition", "property", "eln:lit",
-                        "on_true", obj("type", "minecraft:model", "model", "eln:item/" + name + "_on"), "on_false", flat)),
-                        assets.resolve("items/" + name + ".json")));
-                    continue;
-                }
-                missing.add("lit icon " + name);
-            }
-            out.add(DataProvider.saveStable(cache, obj("model", flat), assets.resolve("items/" + name + ".json")));
+            out.add(DataProvider.saveStable(cache, obj("loader", "neoforge:separate_transforms", "base", obj("parent", base),
+                "perspectives", obj("gui", obj("parent", model))), assets.resolve("models/item/" + name + ".json")));
         }
         if (!missing.isEmpty()) Eln.LOG.warn("ElnModels: no texture for {} entries: {}", missing.size(), missing);
         return CompletableFuture.allOf(out.toArray(CompletableFuture[]::new));
+    }
+
+    /** A builtin/entity model posed as vanilla's generated items (the data-log print drawn in 3D). */
+    static JsonObject generatedPose3d() {
+        com.google.gson.JsonObject d = com.google.gson.JsonParser.parseString("""
+            {"ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
+             "head": {"rotation": [0, 180, 0], "translation": [0, 13, 7], "scale": [1, 1, 1]},
+             "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 3, 1], "scale": [0.55, 0.55, 0.55]},
+             "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68]},
+             "fixed": {"rotation": [0, 180, 0], "scale": [1, 1, 1]}}""").getAsJsonObject();
+        return obj("parent", "builtin/entity", "display", d);
     }
 
     @Override

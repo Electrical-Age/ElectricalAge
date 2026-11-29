@@ -15,9 +15,9 @@ import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sim.fluid.Water;
 import net.minecraft.core.BlockPos;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.Capabilities;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.transaction.Transaction;
 
 import java.util.ArrayList;
 import java.util.List;

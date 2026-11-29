@@ -15,11 +15,11 @@ public class HandbookItem extends Item {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
         if (player instanceof ServerPlayer sp) {
             if (Handbook.guideAvailable()) GuideMeBridge.open(sp);
             else sp.sendSystemMessage(Component.translatable("item.eln.handbook.no_guideme"));
         }
-        return InteractionResult.SUCCESS;
+        return net.minecraft.world.InteractionResultHolder.success(player.getItemInHand(hand));
     }
 }

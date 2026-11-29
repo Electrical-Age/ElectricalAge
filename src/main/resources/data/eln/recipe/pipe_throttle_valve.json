@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "eln:pipe_valve",
-    "eln:iron_plate"
+    {
+      "item": "eln:pipe_valve"
+    },
+    {
+      "item": "eln:iron_plate"
+    }
   ],
   "result": {
     "id": "eln:pipe_throttle_valve"

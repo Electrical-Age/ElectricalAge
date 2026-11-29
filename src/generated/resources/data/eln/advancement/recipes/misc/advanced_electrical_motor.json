@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:advanced_electrical_motor"
+        "recipe": "eln:advanced_electrical_motor"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

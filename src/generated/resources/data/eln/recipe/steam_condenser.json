@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#eln:high_quality_plates/copper",
-    "M": "eln:advanced_machine_block",
-    "P": "#eln:high_quality_plates/alloy",
-    "m": "eln:advanced_electrical_motor"
+    "C": {
+      "tag": "eln:high_quality_plates/copper"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "P": {
+      "tag": "eln:high_quality_plates/alloy"
+    },
+    "m": {
+      "item": "eln:advanced_electrical_motor"
+    }
   },
   "pattern": [
     "PCP",

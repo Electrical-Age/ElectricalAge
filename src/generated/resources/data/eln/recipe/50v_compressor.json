@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "F": "#eln:high_quality_plates/iron",
-    "I": "minecraft:iron_ingot",
-    "M": "eln:machine_block",
-    "R": "minecraft:redstone",
-    "c": "eln:electrical_motor"
+    "F": {
+      "tag": "eln:high_quality_plates/iron"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "eln:machine_block"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "c": {
+      "item": "eln:electrical_motor"
+    }
   },
   "pattern": [
     "IRI",

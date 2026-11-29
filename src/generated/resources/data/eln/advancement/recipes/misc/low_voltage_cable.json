@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:low_voltage_cable"
+        "recipe": "eln:low_voltage_cable"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

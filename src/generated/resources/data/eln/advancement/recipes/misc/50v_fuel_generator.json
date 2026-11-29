@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:50v_fuel_generator"
+        "recipe": "eln:50v_fuel_generator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -2,7 +2,7 @@ package mods.eln.gl;
 
 import mods.eln.misc.UtilsClient;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The subset of OpenGL 1.1 that EA's 1.12 render code uses, recorded instead of executed (P3, the "draw shim").
@@ -166,7 +166,7 @@ public final class GL11 {
     }
 
     /** EA's texture binding (1.12 UtilsClient.bindTexture). */
-    public static void bindTexture(Identifier texture) {
+    public static void bindTexture(ResourceLocation texture) {
         f().texture(texture);
     }
 

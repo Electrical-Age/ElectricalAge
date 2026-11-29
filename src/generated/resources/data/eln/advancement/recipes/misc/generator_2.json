@@ -26,7 +26,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:generator_2"
+        "recipe": "eln:generator_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

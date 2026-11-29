@@ -555,7 +555,7 @@
   "jei.eln.machine.separator": "Separator",
   "jei.eln.tree_resin_collector": "Tree Resin Collector",
   "jei.eln.tree_resin_collector.how": "On the side of a log under leaves. Right-click it to empty it.",
-  "key.category.eln.keys": "Electrical Age",
+  "key.categories.eln": "Electrical Age",
   "key.eln.headlamp": "Lights on/off (headlamp, flashlights in hand)",
   "key.eln.wrench": "Wrench (hold: a switch's screen on click; the chisel's brush menu)",
   "message.eln.electric_bike.flat_battery": "The battery is flat: pedalling only",

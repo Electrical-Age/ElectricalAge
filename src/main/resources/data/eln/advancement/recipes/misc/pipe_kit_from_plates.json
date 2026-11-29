@@ -17,7 +17,7 @@
     "has_the_recipe": {
       "trigger": "minecraft:recipe_unlocked",
       "conditions": {
-        "recipes": "eln:pipe_kit_iron"
+        "recipe": "eln:pipe_kit_iron"
       }
     }
   },

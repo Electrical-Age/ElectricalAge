@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:charcoal_nugget"
+        "recipe": "eln:charcoal_nugget"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

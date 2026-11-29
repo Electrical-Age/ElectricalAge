@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "minecraft:iron_ingot",
-    "Q": "minecraft:quartz",
-    "R": "minecraft:redstone",
-    "V": "minecraft:glass_pane"
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "Q": {
+      "item": "minecraft:quartz"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "V": {
+      "item": "minecraft:glass_pane"
+    }
   },
   "pattern": [
     "VVV",

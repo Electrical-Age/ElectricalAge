@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "S": "minecraft:stone",
-    "W": "#minecraft:wool"
+    "S": {
+      "item": "minecraft:stone"
+    },
+    "W": {
+      "tag": "minecraft:wool"
+    }
   },
   "pattern": [
     "WSW",

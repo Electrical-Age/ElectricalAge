@@ -1,0 +1,63 @@
+# Builds the 1.21.1 backport and runs every test: unit and property tests (part of `build`), then all GameTests
+# headless (runGameTestServer exits with the number of failed tests). A v* tag also publishes the jar as a release.
+name: Build
+
+on:
+  push:
+    branches: ['ports/1.21.1']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build, unit and property tests
+        run: ./gradlew build --console=plain
+      - name: GameTests
+        run: ./gradlew runGameTestServer --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eln-jar
+          path: build/libs/*.jar
+          if-no-files-found: error
+      - name: Test reports and logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            build/reports/tests/
+            run/logs/latest.log
+            run/crash-reports/
+          if-no-files-found: ignore
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: eln-jar
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: '*.jar'
+          generate_release_notes: true

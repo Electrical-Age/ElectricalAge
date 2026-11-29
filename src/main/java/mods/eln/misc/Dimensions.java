@@ -22,7 +22,7 @@ public final class Dimensions {
         if (key == Level.OVERWORLD) return 0;
         if (key == Level.NETHER) return -1;
         if (key == Level.END) return 1;
-        int h = key.identifier().toString().hashCode();
+        int h = key.location().toString().hashCode();
         if (h == 0 || h == -1 || h == 1 || h == INVALID) h ^= 0x5bd1e995;
         return h;
     }

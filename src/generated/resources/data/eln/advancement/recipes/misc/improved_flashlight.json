@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:improved_flashlight"
+        "recipe": "eln:improved_flashlight"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

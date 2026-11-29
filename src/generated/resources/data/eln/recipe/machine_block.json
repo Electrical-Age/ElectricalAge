@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "L": "minecraft:iron_ingot",
-    "c": "eln:copper_cable"
+    "L": {
+      "item": "minecraft:iron_ingot"
+    },
+    "c": {
+      "item": "eln:copper_cable"
+    }
   },
   "pattern": [
     "LLL",

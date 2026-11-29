@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/x_ray_scanner"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/x_ray_scanner_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/x_ray_scanner_icon"
+    }
   }
 }

@@ -1,5 +1,6 @@
 {
  "//": "R5: pose of EA model items (X-ray scanner) drawn in 3D as items (eln:device special model); start: minecraft:block/block. Tune here (F3+T reloads).",
+ "parent": "builtin/entity",
  "display": {
   "ground": {
    "rotation": [

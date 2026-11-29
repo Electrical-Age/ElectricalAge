@@ -17,12 +17,10 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.ArrayList;
 import java.util.Random;
@@ -82,29 +80,30 @@ public class ReplicatorEntity extends Monster {
     }
 
     @Override
-    public boolean doHurtTarget(ServerLevel level, Entity e) {
+    public boolean doHurtTarget(Entity e) {
         if (e instanceof ReplicatorEntity r) {
             this.hunger -= 0.4;
             r.hunger += 0.4;
         }
-        return super.doHurtTarget(level, e);
+        return super.doHurtTarget(e);
     }
 
     @Override
-    protected void customServerAiStep(ServerLevel level) { // 1.12 updateAITasks
-        super.customServerAiStep(level);
+    protected void customServerAiStep() { // 1.12 updateAITasks
+        super.customServerAiStep();
+        if (!(level() instanceof ServerLevel level)) return;
         hunger += 0.05 / hungerTime;
 
         if (hunger > 1 && Math.random() < 0.05 / 5) {
-            hurtServer(level, level.damageSources().starve(), 1);
+            hurt(level.damageSources().starve(), 1);
         }
         if (hunger < 0.5 && Math.random() * 10 < 0.05) {
             heal(1f);
         }
         if (hunger < hungerToDuplicate) {
-            ReplicatorEntity child = mods.eln.registry.ElnRegistry.REPLICATOR.get().create(level, net.minecraft.world.entity.EntitySpawnReason.BREEDING);
+            ReplicatorEntity child = mods.eln.registry.ElnRegistry.REPLICATOR.get().create(level);
             if (child != null) {
-                child.snapTo(getX(), getY(), getZ(), 0f, 0f);
+                child.moveTo(getX(), getY(), getZ(), 0f, 0f);
                 child.yHeadRot = child.getYRot();
                 child.yBodyRot = child.getYRot();
                 level.addFreshEntity(child);
@@ -136,21 +135,21 @@ public class ReplicatorEntity extends Monster {
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean killedByPlayer) {
         super.dropCustomDeathLoot(level, source, killedByPlayer);
-        if (!dropList.isEmpty()) this.spawnAtLocation(level, dropList.get(new Random().nextInt(dropList.size())).copy(), 0.5f);
+        if (!dropList.isEmpty()) this.spawnAtLocation(dropList.get(new Random().nextInt(dropList.size())).copy(), 0.5f);
         if (isSpawnedFromWeather && Math.random() < 0.33) {
-            this.spawnAtLocation(level, new ItemStack(mods.eln.registry.ElnRegistry.REPLICATOR_SPAWN_EGG.get()), 0.5f);
+            this.spawnAtLocation(new ItemStack(mods.eln.registry.ElnRegistry.REPLICATOR_SPAWN_EGG.get()), 0.5f);
         }
     }
 
     @Override
-    protected void addAdditionalSaveData(ValueOutput out) {
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag out) {
         super.addAdditionalSaveData(out);
         out.putDouble("ElnHunger", hunger);
         out.putBoolean("isSpawnedFromWeather", isSpawnedFromWeather);
     }
 
     @Override
-    protected void readAdditionalSaveData(ValueInput in) {
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag in) {
         super.readAdditionalSaveData(in);
         hunger = in.getDoubleOr("ElnHunger", 0.0);
         isSpawnedFromWeather = in.getBooleanOr("isSpawnedFromWeather", false);

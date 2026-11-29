@@ -6,47 +6,28 @@ import mods.eln.client.render.GlSubmit;
 import mods.eln.gl.GL11;
 import mods.eln.gl.GlFrame;
 import mods.eln.misc.UtilsClient;
-import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /** Draws a transparent-node device (1.12 TransparentNodeRender TESR) through the GL11 shim; see SixNodeRender. */
-public class TransparentNodeRender implements BlockEntityRenderer<TransparentNodeEntity, TransparentNodeRender.State> {
-    public static class State extends BlockEntityRenderState {
-        TransparentNodeElementRender render;
-    }
+public class TransparentNodeRender implements BlockEntityRenderer<TransparentNodeEntity> {
 
     @Override
-    public State createRenderState() {
-        return new State();
-    }
-
-    @Override
-    public void extractRenderState(TransparentNodeEntity be, State state, float partialTicks, Vec3 cameraPosition,
-                                   ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
-        BlockEntityRenderer.super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress);
-        state.render = be.elementRender;
-    }
-
-    @Override
-    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (state.render == null) return;
+    public void render(TransparentNodeEntity be, float partialTicks, PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
+        TransparentNodeElementRender render = be.elementRender;
+        if (render == null) return;
         GlFrame frame = GlSubmit.open(poseStack);
         try {
             GL11.glTranslatef(.5f, .5f, .5f);
             UtilsClient.glDefaultColor();
             GL11.glPushMatrix();
-            state.render.draw();
+            render.draw();
             GL11.glPopMatrix();
-            if (state.render.burnt) {
+            if (render.burnt) {
                 frame.soot = true;
                 UtilsClient.glDefaultColor();
-                state.render.draw();
+                render.draw();
                 frame.soot = false;
             }
         } catch (RuntimeException e) {
@@ -54,7 +35,7 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
         } finally {
             GlFrame.close();
         }
-        GlSubmit.submit(frame, poseStack, collector, state.lightCoords);
+        GlSubmit.submit(frame, poseStack, buffers, light);
     }
 
     /** Multiblock devices (turbines, solar panels, poles) reach past their block: don't cull them by it. */

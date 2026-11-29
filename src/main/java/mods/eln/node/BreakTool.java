@@ -29,7 +29,7 @@ public final class BreakTool {
 
         /** The vanilla block the tool's speed is taken from. */
         BlockState reference() {
-            return this == SHEARS ? Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState() : Blocks.STONE.defaultBlockState();
+            return this == SHEARS ? Blocks.WHITE_WOOL.defaultBlockState() : Blocks.STONE.defaultBlockState();
         }
     }
 
@@ -43,7 +43,7 @@ public final class BreakTool {
         if (hardness == -1.0F) return 0.0F;
         var held = player.getMainHandItem();
         float efficiency = (float) player.getAttributeValue(Attributes.MINING_EFFICIENCY);
-        float speed = player.getDestroySpeed(state, pos) * withEfficiency(held.getDestroySpeed(kind.reference()), efficiency)
+        float speed = player.getDigSpeed(state, pos) * withEfficiency(held.getDestroySpeed(kind.reference()), efficiency)
             / withEfficiency(held.getDestroySpeed(state), efficiency);
         int modifier = net.neoforged.neoforge.event.EventHooks.doPlayerHarvestCheck(player, state, level, pos) ? 30 : 100;
         return Math.min(speed / hardness / modifier, MAX_PROGRESS);

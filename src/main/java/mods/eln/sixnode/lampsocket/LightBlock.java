@@ -23,6 +23,13 @@ import org.jspecify.annotations.Nullable;
  * no drops, replaceable; the light level comes from META (block properties' lightLevel, see ElnRegistry).
  */
 public class LightBlock extends BaseEntityBlock {
+    public static final com.mojang.serialization.MapCodec<LightBlock> CODEC = simpleCodec(LightBlock::new);
+
+    @Override
+    protected com.mojang.serialization.MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
     public LightBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(BlockMeta.META, 0));

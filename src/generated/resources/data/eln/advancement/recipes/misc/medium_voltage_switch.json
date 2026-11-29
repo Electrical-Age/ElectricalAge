@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:medium_voltage_switch"
+        "recipe": "eln:medium_voltage_switch"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

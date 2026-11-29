@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:200v_battery_charger"
+        "recipe": "eln:200v_battery_charger"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

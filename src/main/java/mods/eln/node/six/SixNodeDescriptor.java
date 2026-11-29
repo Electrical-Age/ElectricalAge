@@ -5,7 +5,7 @@ import mods.eln.ghost.GhostGroup;
 import mods.eln.misc.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import static mods.eln.i18n.I18N.tr;
 

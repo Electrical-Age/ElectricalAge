@@ -5,7 +5,7 @@ import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.category.AbstractRecipeCategory;
-import mezz.jei.api.recipe.types.IRecipeType;
+import mezz.jei.api.recipe.RecipeType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -18,7 +18,7 @@ public class ResinCategory extends AbstractRecipeCategory<ResinCategory.Resin> {
     public record Resin(ItemStack collector, ItemStack resin) {
     }
 
-    public static final IRecipeType<Resin> TYPE = IRecipeType.create("eln", "tree_resin_collector", Resin.class);
+    public static final RecipeType<Resin> TYPE = RecipeType.create("eln", "tree_resin_collector", Resin.class);
 
     public ResinCategory(IGuiHelper gui, ItemStack collector) {
         super(TYPE, Component.translatable("jei.eln.tree_resin_collector"), gui.createDrawableItemStack(collector), 150, 72);
@@ -26,10 +26,9 @@ public class ResinCategory extends AbstractRecipeCategory<ResinCategory.Resin> {
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder b, Resin r, IFocusGroup focuses) {
-        b.addInputSlot(1, 6).setStandardSlotBackground().add(net.minecraft.world.item.crafting.Ingredient.of(
-            net.minecraft.core.registries.BuiltInRegistries.ITEM.getOrThrow(net.minecraft.tags.ItemTags.LOGS)));
-        b.addInputSlot(23, 6).setStandardSlotBackground().add(r.collector());
-        b.addOutputSlot(75, 6).setOutputSlotBackground().add(r.resin());
+        b.addInputSlot(1, 6).setStandardSlotBackground().addIngredients(net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.tags.ItemTags.LOGS));
+        b.addInputSlot(23, 6).setStandardSlotBackground().addItemStack(r.collector());
+        b.addOutputSlot(75, 6).setOutputSlotBackground().addItemStack(r.resin());
     }
 
     @Override

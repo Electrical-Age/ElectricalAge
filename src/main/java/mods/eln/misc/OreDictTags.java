@@ -1,7 +1,7 @@
 package mods.eln.misc;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 
@@ -62,7 +62,7 @@ public final class OreDictTags {
     }
 
     public static TagKey<Item> tag(String oreName) {
-        return TagKey.create(Registries.ITEM, Identifier.parse(tagId(oreName)));
+        return TagKey.create(Registries.ITEM, ResourceLocation.parse(tagId(oreName)));
     }
 
     /**
@@ -76,7 +76,7 @@ public final class OreDictTags {
     }
 
     public static TagKey<Item> highQualityPlates(String metal) {
-        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("eln", "high_quality_plates/" + metal));
+        return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("eln", "high_quality_plates/" + metal));
     }
 
     /** "CertusQuartz" -> "certus_quartz". */

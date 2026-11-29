@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "minecraft:iron_bars",
-    "I": "#c:ingots/alloy",
-    "c": "eln:advanced_electrical_motor",
-    "p": "eln:pipe_kit_iron"
+    "B": {
+      "item": "minecraft:iron_bars"
+    },
+    "I": {
+      "tag": "c:ingots/alloy"
+    },
+    "c": {
+      "item": "eln:advanced_electrical_motor"
+    },
+    "p": {
+      "item": "eln:pipe_kit_iron"
+    }
   },
   "pattern": [
     " p ",

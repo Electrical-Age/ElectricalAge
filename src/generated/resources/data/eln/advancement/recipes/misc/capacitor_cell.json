@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:capacitor_cell"
+        "recipe": "eln:capacitor_cell"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

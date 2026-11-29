@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:turbine_blade_set"
+        "recipe": "eln:turbine_blade_set"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

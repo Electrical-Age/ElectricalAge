@@ -10,8 +10,12 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:ingots/copper",
-    "R": "#c:rubbers"
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     "RRR",

@@ -2,10 +2,8 @@ package mods.eln.client.render;
 
 import mods.eln.node.voxel.KitItem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
-import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -29,22 +27,17 @@ public final class KitOutline {
         boxes = l;
     }
 
-    public static void onExtract(ExtractBlockOutlineRenderStateEvent e) {
+    public static void onHighlight(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block e) {
         var player = Minecraft.getInstance().player;
         List<int[]> bs = boxes;
         if (player == null || bs.isEmpty() || !(player.getMainHandItem().getItem() instanceof KitItem)) return;   // (cable and pipe kits)
         int st = state;
         int color = st == 2 ? 0xE040D8FF : st == 1 ? 0xC040FF60 : 0xC0FF4040;   // (cyan: into a machine's port)
-        e.addCustomRenderer((state, collector, pose, lrs) -> {
-            Vec3 cam = lrs.cameraRenderState.pos;
-            for (int[] b : bs) {
-                pose.pushPose();
-                pose.translate(b[0] / 16.0 - cam.x, b[1] / 16.0 - cam.y, b[2] / 16.0 - cam.z);
-                collector.submitShapeOutline(pose, Shapes.box(0, 0, 0, (b[3] - b[0]) / 16.0, (b[4] - b[1]) / 16.0, (b[5] - b[2]) / 16.0),
-                    RenderTypes.linesTranslucent(), color, 2.5f, false);
-                pose.popPose();
-            }
-            return false;   // (and the block's own outline)
-        });
+        Vec3 cam = e.getCamera().getPosition();
+        for (int[] b : bs)
+            OutlineDraw.shape(e.getPoseStack(), e.getMultiBufferSource(),
+                Shapes.box(0, 0, 0, (b[3] - b[0]) / 16.0, (b[4] - b[1]) / 16.0, (b[5] - b[2]) / 16.0),
+                b[0] / 16.0 - cam.x, b[1] / 16.0 - cam.y, b[2] / 16.0 - cam.z, color);
+        // (and the block's own outline)
     }
 }

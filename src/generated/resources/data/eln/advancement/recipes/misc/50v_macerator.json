@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:50v_macerator"
+        "recipe": "eln:50v_macerator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

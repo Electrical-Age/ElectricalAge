@@ -4,7 +4,7 @@ import mods.eln.node.six.SixNodeElementRender;
 import mods.eln.node.six.SixNodeEntity;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 
 /**
@@ -17,7 +17,7 @@ public final class TutorialSignHud {
 
     private static TutorialSignRender lit;
 
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         if (lit != null) {
@@ -43,13 +43,13 @@ public final class TutorialSignHud {
         if (best == null || best.texts == null) return;
         lit = best;
         best.lightInterpol.setTarget(1f);
-        g.pose().pushMatrix();
-        g.pose().scale(0.5f, 0.5f);
+        g.pose().pushPose();
+        g.pose().scale(0.5f, 0.5f, 1f);
         int y = 10;
         for (String line : best.texts) {
-            g.text(mc.font, line, 10, y, 0xFFFFFFFF, true);
+            g.drawString(mc.font, line, 10, y, 0xFFFFFFFF, true);
             y += 10;
         }
-        g.pose().popMatrix();
+        g.pose().popPose();
     }
 }

@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "D": "minecraft:diamond",
-    "I": "#c:ingots/alloy",
-    "M": "eln:advanced_machine_block",
-    "c": "eln:advanced_electrical_motor"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "I": {
+      "tag": "c:ingots/alloy"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "c": {
+      "item": "eln:advanced_electrical_motor"
+    }
   },
   "pattern": [
     "ICI",

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:electrical_fuse_holder"
+        "recipe": "eln:electrical_fuse_holder"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

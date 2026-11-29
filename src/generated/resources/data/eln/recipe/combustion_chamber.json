@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "L": "minecraft:stone"
+    "L": {
+      "item": "minecraft:stone"
+    }
   },
   "pattern": [
     " L ",

@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "F": "minecraft:charcoal",
-    "G": "minecraft:glass_pane",
-    "S": "eln:low_voltage_cable"
+    "F": {
+      "item": "minecraft:charcoal"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "S": {
+      "item": "eln:low_voltage_cable"
+    }
   },
   "pattern": [
     " G ",

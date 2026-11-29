@@ -8,12 +8,12 @@ import mods.eln.reservoir.Reservoir;
 import mods.eln.reservoir.ReservoirData;
 import mods.eln.reservoir.ReservoirKind;
 import mods.eln.reservoir.Reservoirs;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import mods.eln.compat.SavedDataType;
 
 import java.util.Arrays;
 import java.util.List;
@@ -115,7 +115,7 @@ public final class OilReservoirs {
     ).apply(i, Old::new));
 
     /** The old data, read once and emptied (kept as an empty file so the upgrade isn't repeated). */
-    static final class OldData extends SavedData {
+    static final class OldData extends mods.eln.compat.CodecSavedData {
         List<Old> lakes;
         Map<String, Integer> keys;
 
@@ -130,14 +130,14 @@ public final class OilReservoirs {
         ).apply(i, OldData::new));
     }
 
-    static final SavedDataType<OldData> OLD_TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath("eln", "oil_reservoirs"),
+    static final SavedDataType<OldData> OLD_TYPE = new SavedDataType<>(ResourceLocation.fromNamespaceAndPath("eln", "oil_reservoirs"),
         () -> new OldData(List.of(), Map.of()), OldData.CODEC);
 
     static final java.util.Set<ServerLevel> UPGRADED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     static void upgrade(ServerLevel level) {
         if (!UPGRADED.add(level)) return;
-        OldData old = level.getDataStorage().get(OLD_TYPE);
+        OldData old = OLD_TYPE.get(level.getDataStorage());
         if (old == null || old.lakes.isEmpty()) return;
         Map<Integer, String> keyOf = new java.util.HashMap<>();
         old.keys.forEach((k, v) -> keyOf.put(v, "oil:" + k));

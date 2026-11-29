@@ -23,7 +23,7 @@ import java.util.Map;
  * c:ores whose drops aren't the block itself (ancient debris, an ore that only drops itself, gets no recipe).
  */
 public class OreLootRecipe extends Recipe {
-    public static final TagKey<Item> ORES = TagKey.create(Registries.ITEM, net.minecraft.resources.Identifier.parse("c:ores"));
+    public static final TagKey<Item> ORES = TagKey.create(Registries.ITEM, net.minecraft.resources.ResourceLocation.parse("c:ores"));
     /** The energy of an operation (J): as an iron ore block's. */
     public static final double ENERGY = 6000;
     private static final int SAMPLES = 64;

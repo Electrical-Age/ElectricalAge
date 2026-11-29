@@ -4,17 +4,14 @@ import mods.eln.ElnContent;
 import mods.eln.item.electricalitem.ElectricalArmor;
 import mods.eln.registry.ElnRegistry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ToolMaterial;
-import net.minecraft.world.item.equipment.ArmorMaterial;
-import net.minecraft.world.item.equipment.ArmorType;
-import net.minecraft.world.item.equipment.EquipmentAsset;
-import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 import java.util.EnumMap;
@@ -28,25 +25,17 @@ import java.util.Map;
 public class Wp12dContent implements ElnContent {
     public static DeferredItem<ElectricalArmor> helmetECoal, plateECoal, legsECoal, bootsECoal;
 
-    static ResourceKey<EquipmentAsset> asset(String name) {
-        return ResourceKey.create(EquipmentAssets.ROOT_ID, Identifier.fromNamespaceAndPath("eln", name));
-    }
-
-    static Map<ArmorType, Integer> defense(int boots, int legs, int chest, int helmet) {
-        Map<ArmorType, Integer> m = new EnumMap<>(ArmorType.class);
-        m.put(ArmorType.BOOTS, boots);
-        m.put(ArmorType.LEGGINGS, legs);
-        m.put(ArmorType.CHESTPLATE, chest);
-        m.put(ArmorType.HELMET, helmet);
-        return m;
-    }
-
     /**
      * 1.12 E-Coal: durability 10, enchantability 0 (ElectricalArmor.getItemEnchantability), not repairable; no armour
-     * points (1.12 ISpecialArmor ignored them: protection is the energy ratio).
+     * points (1.12 ISpecialArmor ignored them: protection is the energy ratio). 1.21.1: a registered armour material,
+     * its texture textures/models/armor/ecoal_layer_1/2.png.
      */
-    static final ArmorMaterial ECOAL = new ArmorMaterial(10, defense(0, 0, 0, 0), 1, SoundEvents.ARMOR_EQUIP_GENERIC, 0.0F, 0.0F,
-        TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("eln", "repairs_e_coal_armor")), asset("ecoal"));
+    static final net.minecraft.core.Holder<ArmorMaterial> ECOAL = ElnRegistry.ARMOR_MATERIALS.register("ecoal", () -> {
+        Map<ArmorItem.Type, Integer> defense = new EnumMap<>(ArmorItem.Type.class);
+        for (ArmorItem.Type t : ArmorItem.Type.values()) defense.put(t, 0);
+        return new ArmorMaterial(defense, 0, SoundEvents.ARMOR_EQUIP_GENERIC, () -> net.minecraft.world.item.crafting.Ingredient.EMPTY,
+            java.util.List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath("eln", "ecoal"))), 0.0F, 0.0F);
+    });
 
     @Override
     public void preInit() {
@@ -59,25 +48,21 @@ public class Wp12dContent implements ElnContent {
         return i;
     }
 
-    static DeferredItem<ElectricalArmor> eCoal(String name, ArmorType type, int armor, int armorMarge) {
+    static DeferredItem<ElectricalArmor> eCoal(String name, ArmorItem.Type type, int armor, int armorMarge) {
         double energyPerDamage = 500;
-        DeferredItem<ElectricalArmor> i = ElnRegistry.ITEMS.registerItem(name, p -> new ElectricalArmor(p,
+        DeferredItem<ElectricalArmor> i = ElnRegistry.ITEMS.registerItem(name, p -> new ElectricalArmor(ECOAL, type, p,
             (armor + armorMarge) * energyPerDamage, 250.0, // energyStorage, chargePower
             armor / 20.0, armor * energyPerDamage, // ratioMax, ratioMaxEnergy
-            energyPerDamage), p -> p.durability(type.getDurability(ECOAL.durability()))
-            // humanoidArmor without enchantable (1.12 enchantability 0) and without a repair ingredient (not repairable)
-            .attributes(ECOAL.createAttributes(type))
-            .component(net.minecraft.core.component.DataComponents.EQUIPPABLE, net.minecraft.world.item.equipment.Equippable
-                .builder(type.getSlot()).setEquipSound(ECOAL.equipSound()).setAsset(ECOAL.assetId()).build()));
+            energyPerDamage), p -> p.durability(type.getDurability(10)));
         ElnRegistry.ALL_ITEMS.add(i);
         return i;
     }
 
     public static void registerArmor() {
         // 1.7.10 E-Coal armour points {2, 6, 5, 2} (helmet, chest, legs, boots) became the energy ratios
-        helmetECoal = eCoal("e_coal_helmet", ArmorType.HELMET, 2, 1);
-        plateECoal = eCoal("e_coal_chestplate", ArmorType.CHESTPLATE, 6, 2);
-        legsECoal = eCoal("e_coal_leggings", ArmorType.LEGGINGS, 5, 2);
-        bootsECoal = eCoal("e_coal_boots", ArmorType.BOOTS, 2, 1);
+        helmetECoal = eCoal("e_coal_helmet", ArmorItem.Type.HELMET, 2, 1);
+        plateECoal = eCoal("e_coal_chestplate", ArmorItem.Type.CHESTPLATE, 6, 2);
+        legsECoal = eCoal("e_coal_leggings", ArmorItem.Type.LEGGINGS, 5, 2);
+        bootsECoal = eCoal("e_coal_boots", ArmorItem.Type.BOOTS, 2, 1);
     }
 }

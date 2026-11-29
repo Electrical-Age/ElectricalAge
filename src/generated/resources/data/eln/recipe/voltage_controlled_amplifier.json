@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "c": "eln:copper_cable",
-    "r": "minecraft:redstone",
-    "s": "eln:signal_cable"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "c": {
+      "item": "eln:copper_cable"
+    },
+    "r": {
+      "item": "minecraft:redstone"
+    },
+    "s": {
+      "item": "eln:signal_cable"
+    }
   },
   "pattern": [
     " sr",

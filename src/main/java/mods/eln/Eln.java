@@ -222,7 +222,8 @@ public class Eln {
         new mods.eln.node.DescriptorRegistry<>(mods.eln.node.transparent.TransparentNodeDescriptor.class);
 
     public Eln(IEventBus modBus, net.neoforged.fml.ModContainer container) {
-        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SYNCED, ElnConfig.SPEC);
+        // 1.21.1: no SYNCED config type; COMMON loads at startup as SYNCED did (eln-synced.toml, not synced to clients)
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, ElnConfig.SPEC, "eln-synced.toml");
         // another mod's wind (Watershed's wind map) for the wind turbine and sensor: IMC "wind", a supplier of
         // ToDoubleBiFunction<Level, BlockPos> (m/s; NaN = none there), see Utils.windSource
         modBus.addListener(net.neoforged.fml.event.lifecycle.InterModProcessEvent.class, e -> e.getIMCStream("wind"::equals).forEach(m -> {
@@ -281,7 +282,7 @@ public class Eln {
             ghostManager.clear();
             mods.eln.sim.fluid.SpeciesRegistry.get().reset();   // (the next world loads its own datapacks' species)
         });
-        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.AddServerReloadListenersEvent.class, mods.eln.fluid.SpeciesLoader::onAddListeners);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.AddReloadListenerEvent.class, mods.eln.fluid.SpeciesLoader::onAddListeners);
         // 1.12 ran the simulator in ServerTickEvent phase START
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, e -> simulator.tick());
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre.class, mods.eln.node.voxel.KitItem::onPickup);
@@ -329,7 +330,7 @@ public class Eln {
         // TransparentNodeEntityWithFluid); server side only, elements live there
         // pipe adapters (voxel nodes): the fluid capability on the adapter's face, a view of the pipe run behind it
         modBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, e ->
-            e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+            e.registerBlockEntity(mods.eln.transfer.Capabilities.Fluid.BLOCK,
                 mods.eln.registry.ElnRegistry.VOXEL_NODE_ENTITY.get(), (be, side) -> {
                     if (side == null || be.getLevel() == null || be.getLevel().isClientSide()) return null;
                     if (!(be.getNode() instanceof mods.eln.node.voxel.VoxelNode n)) return null;
@@ -337,7 +338,7 @@ public class Eln {
                     return a == null ? null : a.tanks;
                 }));
         modBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, e ->
-            e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
+            e.registerBlockEntity(mods.eln.transfer.Capabilities.Fluid.BLOCK,
                 mods.eln.registry.ElnRegistry.TRANSPARENT_NODE_ENTITY.get(), (be, side) -> {
                     if (be.getLevel() == null || be.getLevel().isClientSide()) return null;
                     mods.eln.node.NodeBase node = be.getNode();
@@ -345,14 +346,14 @@ public class Eln {
                     if (tn.getFluidHandler() instanceof mods.eln.fluid.ElementFluidHandler h) return h;
                     // 26.x oil: devices with more than one tank (the boiler's water in, steam out)
                     @SuppressWarnings("unchecked")
-                    var multi = tn.getFluidHandler() instanceof net.neoforged.neoforge.transfer.ResourceHandler<?> r
-                        ? (net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.fluid.FluidResource>) r : null;
+                    var multi = tn.getFluidHandler() instanceof mods.eln.transfer.ResourceHandler<?> r
+                        ? (mods.eln.transfer.ResourceHandler<mods.eln.transfer.fluid.FluidResource>) r : null;
                     return multi;
                 }));
         // machines' items to hoppers and pipes (never worked in any EA version): the element's own sided-inventory
         // rules; null on faces without slots, for the null side and while burnt (TransparentNodeElement.getItemHandler)
         modBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, e ->
-            e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
+            e.registerBlockEntity(mods.eln.transfer.Capabilities.Item.BLOCK,
                 mods.eln.registry.ElnRegistry.TRANSPARENT_NODE_ENTITY.get(), (be, side) -> {
                     if (side == null || be.getLevel() == null || be.getLevel().isClientSide()) return null;
                     return be.getNode() instanceof mods.eln.node.transparent.TransparentNode tn ? tn.getItemHandler(side) : null;
@@ -364,11 +365,14 @@ public class Eln {
         // FE out of a device's face (the exporters' back face; 1.12: CapabilityEnergy.ENERGY on the entity): the
         // element's handler, null on the client, for the null side and while burnt (TransparentNode.getEnergyHandler)
         modBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, e ->
-            e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK,
+            e.registerBlockEntity(mods.eln.transfer.Capabilities.Energy.BLOCK,
                 mods.eln.registry.ElnRegistry.TRANSPARENT_NODE_ENTITY.get(), (be, side) -> {
                     if (side == null || be.getLevel() == null || be.getLevel().isClientSide()) return null;
                     return be.getNode() instanceof mods.eln.node.transparent.TransparentNode tn ? tn.getEnergyHandler(side) : null;
                 }));
+        // 1.21.1 backport: EA's capabilities <-> NeoForge 21.1's IFluidHandler / IItemHandler / IEnergyStorage
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
+            net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, mods.eln.transfer.bridge.CapabilityBridge::register);
         modBus.addListener(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent.class, e -> {
             sixNodeBlock = mods.eln.registry.ElnRegistry.SIX_NODE_BLOCK.get();
             ghostBlock = mods.eln.registry.ElnRegistry.GHOST_BLOCK.get();

@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/schmitt_trigger_chip"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/schmitt_trigger_chip_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/schmitt_trigger_chip_icon"
+    }
   }
 }

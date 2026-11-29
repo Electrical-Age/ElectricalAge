@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
-    "S": "eln:signal_cable",
-    "W": "minecraft:spruce_planks",
-    "r": "minecraft:red_dye"
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "eln:signal_cable"
+    },
+    "W": {
+      "item": "minecraft:spruce_planks"
+    },
+    "r": {
+      "item": "minecraft:red_dye"
+    }
   },
   "pattern": [
     "WWW",

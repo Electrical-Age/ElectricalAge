@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:light_gray_dye",
-    "eln:white_brush"
+    {
+      "item": "minecraft:light_gray_dye"
+    },
+    {
+      "item": "eln:white_brush"
+    }
   ],
   "result": {
     "id": "eln:silver_brush"

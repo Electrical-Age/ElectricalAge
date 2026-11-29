@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:wireless_switch"
+        "recipe": "eln:wireless_switch"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

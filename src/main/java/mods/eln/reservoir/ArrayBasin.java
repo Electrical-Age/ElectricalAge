@@ -21,8 +21,8 @@ public final class ArrayBasin implements Basin {
         minZ = t.getIntOr("min_z", 0);
         sizeX = t.getIntOr("size_x", 0);
         sizeZ = t.getIntOr("size_z", 0);
-        bottom = t.getIntArray("bottom").orElse(new int[0]);
-        height = t.getIntArray("height").orElse(new int[0]);
+        bottom = t.getIntArrayOpt("bottom").orElse(new int[0]);
+        height = t.getIntArrayOpt("height").orElse(new int[0]);
     }
 
     /** The spec for a box of columns (bottom: NONE for none). */
@@ -57,7 +57,7 @@ public final class ArrayBasin implements Basin {
         long[] out = new long[((minX + sizeX - 1 >> 4) - (minX >> 4) + 1) * ((minZ + sizeZ - 1 >> 4) - (minZ >> 4) + 1)];
         int n = 0;
         for (int cx = minX >> 4; cx <= (minX + sizeX - 1) >> 4; cx++)
-            for (int cz = minZ >> 4; cz <= (minZ + sizeZ - 1) >> 4; cz++) out[n++] = ChunkPos.pack(cx, cz);
+            for (int cz = minZ >> 4; cz <= (minZ + sizeZ - 1) >> 4; cz++) out[n++] = ChunkPos.asLong(cx, cz);
         return out;
     }
 

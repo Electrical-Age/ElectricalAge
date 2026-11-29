@@ -29,7 +29,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:flywheel"
+        "recipe": "eln:flywheel"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

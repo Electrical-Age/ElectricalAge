@@ -4,6 +4,11 @@
 # Note that there are a couple of TOML lists in this file.
 # Find more information on toml format here:  https://github.com/toml-lang/toml
 
+# The name of the mod loader type to load (1.21.1 / FML 4: required; 26.x dropped it).
+modLoader="javafml" #mandatory
+# A version range to match for said mod loader
+loaderVersion="[4,)" #mandatory
+
 # The license for you mod. This is mandatory metadata and allows for easier comprehension of your redistributive properties.
 # Review your options at https://choosealicense.com/. All rights reserved is the default copyright stance, and is thus the default here.
 license="${mod_license}"
@@ -36,17 +41,21 @@ displayName="${mod_name}" #mandatory
 #credits="" #optional
 
 # The authors of the mod, displayed in the mod UI (optional)
-authors="Dolu1990 and the Electrical Age contributors; 26.x port: tsugumi-lab"
+authors="Dolu1990 and the Electrical Age contributors; 26.x port: tsugumi-lab; 1.21.1 backport"
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-Electrical Age: electrical and mechanical simulation (MNA solver), ported to Minecraft 26.x.
+Electrical Age: electrical and mechanical simulation (MNA solver), ported to Minecraft 1.21.1 (NeoForge), backported from the 26.x port.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.
 # (reservoirs: vanilla water and reservoir water as one fluid; buckets take from a reservoir's record)
 [[mixins]]
 config="${mod_id}.mixins.json"
+
+# 1.21.1 backport: the 1.21.5+ API the 26.x code calls (CompoundTag accessors), added to 1.21.1's classes.
+[[mixins]]
+config="${mod_id}.compat.mixins.json"
 
 # Client look-only mixins (not required: if one can't apply, only that look is lost): a bike rider's legs on the pedals.
 [[mixins]]
@@ -68,7 +77,7 @@ config="${mod_id}.client.mixins.json"
     # Optional field describing why the dependency is required or why it is incompatible
     # reason="..."
     # The version range of the dependency
-    versionRange="[${neo_version},)" #mandatory
+    versionRange="${neo_version_range}" #mandatory
     # An ordering relationship for the dependency.
     # BEFORE - This mod is loaded BEFORE the dependency
     # AFTER - This mod is loaded AFTER the dependency
@@ -89,7 +98,7 @@ config="${mod_id}.client.mixins.json"
 [[dependencies.${mod_id}]]
     modId="guideme"
     type="optional"
-    versionRange="[26.3.3-alpha,)"
+    versionRange="[21.1.0,)"
     ordering="NONE"
     side="BOTH"
 

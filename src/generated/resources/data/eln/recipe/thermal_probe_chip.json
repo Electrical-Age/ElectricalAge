@@ -10,9 +10,15 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:ingots/copper",
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone"
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
   },
   "pattern": [
     " C ",

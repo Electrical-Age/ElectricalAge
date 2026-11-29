@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:pid_regulator"
+        "recipe": "eln:pid_regulator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

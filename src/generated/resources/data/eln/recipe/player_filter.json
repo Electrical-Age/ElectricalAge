@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "c": "minecraft:green_dye",
-    "g": "minecraft:glass_pane"
+    "c": {
+      "item": "minecraft:green_dye"
+    },
+    "g": {
+      "item": "minecraft:glass_pane"
+    }
   },
   "pattern": [
     " g",

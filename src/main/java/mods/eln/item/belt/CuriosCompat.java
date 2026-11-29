@@ -110,7 +110,7 @@ public final class CuriosCompat {
             var sh = top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(p).flatMap(h -> h.getStacksHandler(id)).orElse(null);
             if (sh == null || index < 0 || index >= sh.getStacks().getSlots()) return null;
             return new top.theillusivec4.curios.common.inventory.CurioSlot(p, sh.getStacks(), index, id, x, y, sh.getRenders(),
-                sh.getActiveStates(), sh.canToggleRendering(), false);
+                sh.getActiveStates(), sh.canToggleRendering(), false, false);
         }
 
         static ItemStack headlamp(Player p) {

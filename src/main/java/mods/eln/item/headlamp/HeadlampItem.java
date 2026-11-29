@@ -22,12 +22,13 @@ import java.util.function.Consumer;
  * and on, it lights the way the wearer looks, as the flashlight does in hand, from its own charge (an EA item battery:
  * chargers fill it). The small flashlight's light: 10, 6 blocks, 20 W, 6 kJ.
  */
-public class HeadlampItem extends Item implements IItemEnergyBattery {
+public class HeadlampItem extends net.minecraft.world.item.ArmorItem implements IItemEnergyBattery {
     public static final int LIGHT = 10, RANGE = 6;
     public static final double POWER = 20, STORAGE = 6000, CHARGE = 100;
 
     public HeadlampItem(Properties p) {
-        super(p);
+        // (1.21.1: a leather helmet's armour; 26.x gave it the same through humanoidArmor)
+        super(net.minecraft.world.item.ArmorMaterials.LEATHER, Type.HELMET, p);
     }
 
     static CompoundTag tag(ItemStack s) {
@@ -70,8 +71,9 @@ public class HeadlampItem extends Item implements IItemEnergyBattery {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
-        if (slot == EquipmentSlot.HEAD) wornTick(stack, owner, 0.05);
+    public void inventoryTick(ItemStack stack, net.minecraft.world.level.Level level, Entity owner, int slotId, boolean selected) {
+        if (level instanceof ServerLevel && owner instanceof LivingEntity le && le.getItemBySlot(EquipmentSlot.HEAD) == stack)
+            wornTick(stack, owner, 0.05);
     }
 
     /** The headlamp the player wears: the helmet slot, else Curios' head slot; EMPTY if none. */
@@ -103,17 +105,16 @@ public class HeadlampItem extends Item implements IItemEnergyBattery {
             if (mods.eln.misc.Utils.getItemObject(s) instanceof mods.eln.item.electricalitem.ElectricalLampItem lamp)
                 said.add("Flashlight" + (hand == net.minecraft.world.InteractionHand.OFF_HAND ? " (off hand) " : " ") + lamp.step(s));
         }
-        p.sendOverlayMessage(said.isEmpty() ? Component.translatable("eln.headlamp.none") : Component.literal(String.join(", ", said)));
+        p.displayClientMessage(said.isEmpty() ? Component.translatable("eln.headlamp.none") : Component.literal(String.join(", ", said)), true);
     }
 
     @Override
-    public void appendHoverText(ItemStack s, Item.TooltipContext ctx, net.minecraft.world.item.component.TooltipDisplay display, Consumer<Component> out,
-                                net.minecraft.world.item.TooltipFlag flag) {
-        out.accept(Component.translatable("eln.headlamp.tip.wear").withStyle(net.minecraft.ChatFormatting.GRAY));
-        out.accept(Component.translatable("eln.headlamp.tip.key", Component.keybind("key.eln.headlamp")).withStyle(net.minecraft.ChatFormatting.GRAY));
-        out.accept(Component.translatable("eln.headlamp.tip.power", (int) POWER));
-        out.accept(Component.translatable("eln.headlamp.tip.energy", (int) Math.round(getEnergy(s)), (int) Math.round(100 * getEnergy(s) / STORAGE)));
-        out.accept(Component.translatable(isOn(s) ? "eln.headlamp.state.on" : "eln.headlamp.state.off"));
+    public void appendHoverText(ItemStack s, Item.TooltipContext ctx, java.util.List<Component> out, net.minecraft.world.item.TooltipFlag flag) {
+        out.add(Component.translatable("eln.headlamp.tip.wear").withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.add(Component.translatable("eln.headlamp.tip.key", Component.keybind("key.eln.headlamp")).withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.add(Component.translatable("eln.headlamp.tip.power", (int) POWER));
+        out.add(Component.translatable("eln.headlamp.tip.energy", (int) Math.round(getEnergy(s)), (int) Math.round(100 * getEnergy(s) / STORAGE)));
+        out.add(Component.translatable(isOn(s) ? "eln.headlamp.state.on" : "eln.headlamp.state.off"));
     }
 
     // ---- an EA item battery (chargers fill it)

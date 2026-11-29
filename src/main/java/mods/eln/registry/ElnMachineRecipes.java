@@ -5,7 +5,7 @@ import mods.eln.misc.Recipe;
 import mods.eln.misc.RecipesList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -82,7 +82,7 @@ public final class ElnMachineRecipes {
         for (Map.Entry<String, List<Object>> e : OreDictTags.EA_ENTRIES.entrySet())
             if (e.getValue().contains(d)) tags.add(OreDictTags.tag(e.getKey()));
         String v = VANILLA_ORE_NAMES.get(input.getItem());
-        if (v != null) tags.add(TagKey.create(Registries.ITEM, Identifier.parse(v)));
+        if (v != null) tags.add(TagKey.create(Registries.ITEM, ResourceLocation.parse(v)));
         return tags;
     }
 
@@ -93,8 +93,8 @@ public final class ElnMachineRecipes {
     /** 1.12 recipeMaceratorModOre: every item of the input ore name -> (count x) the first item of the output name. */
     public static void recipeMaceratorModOre(float f, String inputName, String outputName, int outputCount) {
         TagKey<Item> in = OreDictTags.tag(inputName), out = OreDictTags.tag(outputName);
-        var outItems = BuiltInRegistries.ITEM.get(out).map(h -> h.stream().toList()).orElse(List.of());
-        var inItems = BuiltInRegistries.ITEM.get(in).map(h -> h.stream().toList()).orElse(List.of());
+        var outItems = BuiltInRegistries.ITEM.getTag(out).map(h -> h.stream().toList()).orElse(List.of());
+        var inItems = BuiltInRegistries.ITEM.getTag(in).map(h -> h.stream().toList()).orElse(List.of());
         if (inItems.isEmpty() || outItems.isEmpty()) return;
         ItemStack output = new ItemStack(outItems.get(0), outputCount);
         maceratorRecipes.addRecipe(new Recipe(new ItemStack(inItems.get(0)), output, f).withTags(List.of(in)));
@@ -112,7 +112,7 @@ public final class ElnMachineRecipes {
         add(maceratorRecipes, new Recipe(new ItemStack(Blocks.IRON_ORE), new ItemStack(Items.RAW_IRON), 1.5 * f).withExtra(2, 1, 1));
         add(maceratorRecipes, new Recipe(new ItemStack(Blocks.GOLD_ORE), new ItemStack(Items.RAW_GOLD), 3.0 * f).withExtra(2, 1, 1));
         maceratorRecipes.addRecipe(new Recipe(new ItemStack(Blocks.COPPER_ORE), new ItemStack(Items.RAW_COPPER, 3), 1.0 * f)
-            .withExtra(1, 1, 1, 1, 1, 1).withTags(List.of(TagKey.create(Registries.ITEM, Identifier.parse("c:ores/copper")))));
+            .withExtra(1, 1, 1, 1, 1, 1).withTags(List.of(TagKey.create(Registries.ITEM, ResourceLocation.parse("c:ores/copper")))));
         add(maceratorRecipes, new Recipe(new ItemStack(Items.RAW_IRON), new ItemStack[]{findItemStack("Iron Dust", 1)}, 1.5 * f).withExtra(4, 1));
         add(maceratorRecipes, new Recipe(new ItemStack(Items.RAW_GOLD), new ItemStack[]{findItemStack("Gold Dust", 1)}, 3.0 * f).withExtra(4, 1));
         add(maceratorRecipes, new Recipe(new ItemStack(Items.RAW_COPPER), new ItemStack[]{findItemStack("Copper Dust", 1)}, 1.0 * f).withExtra(4, 1));

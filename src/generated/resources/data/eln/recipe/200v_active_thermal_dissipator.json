@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "D": "eln:small_passive_thermal_dissipator",
-    "M": "eln:advanced_electrical_motor",
-    "R": "#c:rubbers"
+    "D": {
+      "item": "eln:small_passive_thermal_dissipator"
+    },
+    "M": {
+      "item": "eln:advanced_electrical_motor"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     "RMR",

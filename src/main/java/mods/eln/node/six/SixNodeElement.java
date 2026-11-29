@@ -92,7 +92,7 @@ public abstract class SixNodeElement implements GhostObserver, IPlayer, INodeEle
                 String[] err = new String[1];
                 next = v.wrenchTurn(this, err);
                 if (next == null) {
-                    if (entityPlayer != null) entityPlayer.sendOverlayMessage(net.minecraft.network.chat.Component.literal(err[0]));
+                    if (entityPlayer != null) entityPlayer.displayClientMessage(net.minecraft.network.chat.Component.literal(err[0]), true);
                     return true;
                 }
             }

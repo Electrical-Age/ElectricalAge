@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/very_high_voltage_relay"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/very_high_voltage_relay_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/very_high_voltage_relay_icon"
+    }
   }
 }

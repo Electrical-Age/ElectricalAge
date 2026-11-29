@@ -78,7 +78,7 @@ public class ElectricalEntitySensorSlowProcess implements IProcess, INBTTReady {
                     boolean view = true;
 
                     for (Block b : blockList) {
-                        if (b.defaultBlockState().isSolidRender()) {
+                        if (b.defaultBlockState().isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)) {
                             view = false;
                             break;
                         }

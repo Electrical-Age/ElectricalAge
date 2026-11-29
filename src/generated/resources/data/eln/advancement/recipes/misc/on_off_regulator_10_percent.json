@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:on_off_regulator_10_percent"
+        "recipe": "eln:on_off_regulator_10_percent"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

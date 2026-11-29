@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "B": "eln:cost_oriented_battery",
-    "P": "minecraft:iron_ingot"
+    "B": {
+      "item": "eln:cost_oriented_battery"
+    },
+    "P": {
+      "item": "minecraft:iron_ingot"
+    }
   },
   "pattern": [
     "PPP",

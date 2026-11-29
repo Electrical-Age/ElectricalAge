@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:machine_booster"
+        "recipe": "eln:machine_booster"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

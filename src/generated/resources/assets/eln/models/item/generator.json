@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/generator"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/generator_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/generator_icon"
+    }
   }
 }

@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:50v_economic_light_bulb"
+        "recipe": "eln:50v_economic_light_bulb"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

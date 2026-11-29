@@ -35,11 +35,11 @@ public class TransparentNodeBlock extends NodeBlock implements net.minecraft.wor
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess ticks,
-            BlockPos pos, net.minecraft.core.Direction dir, BlockPos neighbourPos, BlockState neighbour, net.minecraft.util.RandomSource random) {
+    protected BlockState updateShape(BlockState state, net.minecraft.core.Direction dir, BlockState neighbour,
+            net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
         if (state.getValue(WATERLOGGED))
-            ticks.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
-        return super.updateShape(state, level, ticks, pos, dir, neighbourPos, neighbour, random);
+            level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
+        return super.updateShape(state, dir, neighbour, level, pos, neighbourPos);
     }
 
     /** The state placed for a device facing FRONT (TransparentNodeItem); one without a front state: the default. */

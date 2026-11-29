@@ -1,10 +1,11 @@
 package mods.eln.client.entity;
 
 import mods.eln.bike.ElectricBike;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 /** What the bike's renderer needs for a frame (BikeRenderer.extractRenderState). */
-public class BikeRenderState extends EntityRenderState {
+public class BikeRenderState {
+    /** 1.21.1: the packed light and outline colour 26.x's EntityRenderState carried. */
+    public int lightCoords, outlineColor;
     public float yRot, wheel, crank, stand, hurtTime, damageTime;
     public int hurtDir;
     public ElectricBike.Mode mode = ElectricBike.Mode.PARKED;

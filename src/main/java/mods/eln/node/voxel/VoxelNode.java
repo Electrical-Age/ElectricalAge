@@ -292,7 +292,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (a.element() >= 0 && getElement(a.element()) != null) return getElement(a.element()).getDropItemStack();
             if (a.part() >= 0 && !pickPart(parts.get(a.part())).isEmpty()) return pickPart(parts.get(a.part()));
         }
-        if (host != null) return host.getCloneItemStack(level, coordonate.pos(), false);
+        if (host != null) return host.getBlock().getCloneItemStack(level, coordonate.pos(), host);
         for (VoxelPart p : parts) if (!pickPart(p).isEmpty()) return pickPart(p);
         return super.pickItem(hit, level);
     }
@@ -675,19 +675,19 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
             if (i >= 0 && parts.get(i) instanceof PipeSensorPart s) {
                 s.scale = s.nextScale();
-                player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(String.format("%s: full scale (50 V) %.0f %s", s.name(), s.scale, s.unit())));
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal(String.format("%s: full scale (50 V) %.0f %s", s.name(), s.scale, s.unit())), true);
                 setNeedPublish(true);
                 return true;
             }
             if (i >= 0 && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.ON_OFF) {
                 v.open = !v.open;
-                player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(v.open ? "Valve open" : "Valve shut"));
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal(v.open ? "Valve open" : "Valve shut"), true);
                 changed();
                 return true;
             }
             if (i >= 0 && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.CONTROL) {
-                player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(String.format("Control valve %.0f%% open: a signal cable laid into its block sets it",
-                    v.opening() * 100)));
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal(String.format("Control valve %.0f%% open: a signal cable laid into its block sets it",
+                    v.opening() * 100)), true);
                 return true;
             }
             if (i >= 0 && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.PRESSURE && player instanceof net.minecraft.server.level.ServerPlayer sp) {
@@ -1773,9 +1773,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         boolean six = nbt.contains("node");
         coordonate.readFromNBT(six ? nbt.getCompoundOrEmpty("node") : nbt, "c");
         parts.clear();
-        legacy = nbt.getCompound("legacy").orElse(null);
-        host = nbt.getCompound("host").map(t -> net.minecraft.nbt.NbtUtils.readBlockState(net.minecraft.core.registries.BuiltInRegistries.BLOCK, t)).orElse(null);
-        carved = nbt.getLongArray("carved").map(BitSet::valueOf).orElse(null);
+        legacy = nbt.getCompoundOpt("legacy").orElse(null);
+        host = nbt.getCompoundOpt("host").map(t -> net.minecraft.nbt.NbtUtils.readBlockState(net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), t)).orElse(null);
+        carved = nbt.getLongArrayOpt("carved").map(BitSet::valueOf).orElse(null);
         int n = nbt.getIntOr("parts", 0);
         for (int i = 0; i < n; i++) {
             VoxelPart p = VoxelPart.read(nbt.getCompoundOrEmpty("p" + i), coordonate.y);

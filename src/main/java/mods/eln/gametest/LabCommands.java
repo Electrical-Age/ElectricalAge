@@ -41,7 +41,7 @@ public final class LabCommands {
 
     public static void register() {
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, e -> e.getDispatcher().register(
-            Commands.literal("elnlab").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+            Commands.literal("elnlab").requires(s -> s.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("gallery").then(Commands.argument("pos", BlockPosArgument.blockPos())
                     .executes(c -> gallery(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos")))))
                 .then(Commands.literal("voxelgallery").executes(c -> voxelGallery(c.getSource(), BlockPos.containing(c.getSource().getPosition()).below()))

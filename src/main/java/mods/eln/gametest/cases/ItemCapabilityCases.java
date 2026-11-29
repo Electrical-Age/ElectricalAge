@@ -17,10 +17,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.Capabilities;
+import mods.eln.transfer.ResourceHandler;
+import mods.eln.transfer.item.ItemResource;
+import mods.eln.transfer.transaction.Transaction;
 
 import java.util.List;
 
@@ -142,16 +142,14 @@ public final class ItemCapabilityCases {
             ctx.check("egg incubator: half a block high to stand on", Math.abs(incTop - 0.5) < 1e-6, "" + incTop);
             // (the slot holds the white eggs now: the filter itself, which the slot and the capability both use)
             java.util.function.Predicate<ItemStack> takes = mods.eln.transparentnode.eggincubator.EggIncubatorElement::incubates;
-            ctx.check("egg incubator: blue and brown eggs, turtle and sniffer eggs too, not sticks", takes.test(new ItemStack(Items.BLUE_EGG))
-                && takes.test(new ItemStack(Items.BROWN_EGG)) && takes.test(new ItemStack(Items.TURTLE_EGG)) && takes.test(new ItemStack(Items.SNIFFER_EGG))
+            ctx.check("egg incubator: eggs, turtle and sniffer eggs too, not sticks", takes.test(new ItemStack(Items.EGG))
+                && takes.test(new ItemStack(Items.TURTLE_EGG)) && takes.test(new ItemStack(Items.SNIFFER_EGG))
                 && !takes.test(new ItemStack(Items.STICK)), "");
-            var chick = mods.eln.transparentnode.eggincubator.EggIncubatorElement.hatch(new ItemStack(Items.BLUE_EGG), ctx.level());
-            var want = new ItemStack(Items.BLUE_EGG).get(net.minecraft.core.component.DataComponents.CHICKEN_VARIANT);
-            ctx.check("egg incubator: a blue egg hatches a chick of the blue egg's variant",
-                chick instanceof net.minecraft.world.entity.animal.chicken.Chicken ch && want != null && ch.getVariant().equals(want),
-                chick + " " + want);
+            var chick = mods.eln.transparentnode.eggincubator.EggIncubatorElement.hatch(new ItemStack(Items.EGG), ctx.level());
+            ctx.check("egg incubator: an egg hatches a chick (1.21.1: no egg variants)",
+                chick instanceof net.minecraft.world.entity.animal.Chicken, "" + chick);
             var turtle = mods.eln.transparentnode.eggincubator.EggIncubatorElement.hatch(new ItemStack(Items.TURTLE_EGG), ctx.level());
-            ctx.check("egg incubator: a turtle egg hatches a turtle", turtle instanceof net.minecraft.world.entity.animal.turtle.Turtle, "" + turtle);
+            ctx.check("egg incubator: a turtle egg hatches a turtle", turtle instanceof net.minecraft.world.entity.animal.Turtle, "" + turtle);
             if (chick != null) chick.discard();
             if (turtle != null) turtle.discard();
         }

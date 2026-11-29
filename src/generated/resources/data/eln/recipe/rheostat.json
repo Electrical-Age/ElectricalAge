@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "M": "eln:electrical_motor",
-    "R": "eln:power_resistor",
-    "S": "eln:signal_cable",
-    "c": "eln:copper_coil",
-    "m": "eln:machine_block"
+    "M": {
+      "item": "eln:electrical_motor"
+    },
+    "R": {
+      "item": "eln:power_resistor"
+    },
+    "S": {
+      "item": "eln:signal_cable"
+    },
+    "c": {
+      "item": "eln:copper_coil"
+    },
+    "m": {
+      "item": "eln:machine_block"
+    }
   },
   "pattern": [
     " R ",

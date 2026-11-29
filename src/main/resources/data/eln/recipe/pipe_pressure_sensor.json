@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "eln:pipe_valve",
-    "eln:signal_cable",
-    "minecraft:redstone"
+    {
+      "item": "eln:pipe_valve"
+    },
+    {
+      "item": "eln:signal_cable"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
   ],
   "result": {
     "id": "eln:pipe_pressure_sensor"

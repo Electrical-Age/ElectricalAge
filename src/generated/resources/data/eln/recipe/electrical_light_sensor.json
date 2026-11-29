@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "minecraft:daylight_detector",
-    "minecraft:quartz",
-    "eln:redstone_to_voltage_converter"
+    {
+      "item": "minecraft:daylight_detector"
+    },
+    {
+      "item": "minecraft:quartz"
+    },
+    {
+      "item": "eln:redstone_to_voltage_converter"
+    }
   ],
   "result": {
     "id": "eln:electrical_light_sensor"

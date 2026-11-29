@@ -2,8 +2,8 @@ package mods.eln.node.voxel;
 
 import mods.eln.oil.Oil;
 import net.minecraft.nbt.CompoundTag;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.fluid.FluidStacksResourceHandler;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;

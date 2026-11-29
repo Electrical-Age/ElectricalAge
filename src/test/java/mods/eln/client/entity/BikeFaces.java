@@ -18,25 +18,38 @@ final class BikeFaces {
     private BikeFaces() {
     }
 
+    static Object field(Object o, String name) {
+        try {
+            var f = o.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(o);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     static List<Face> of(ModelPart root, Map<String, ?> groups) {
         List<Face> out = new ArrayList<>();
         root.visit(new PoseStack(), (pose, path, index, cube) -> {
             String top = path.split("/").length > 1 ? path.split("/")[1] : path;
             Object group = groups.get(top);
             int argb = group == null ? 0xFFFFFFFF : 0xFF000000 | (group.toString().hashCode() & 0xFFFFFF);
-            for (ModelPart.Polygon poly : cube.polygons) {
-                int n = poly.vertices().length;
+            // (1.21.1: the cube's polygons and their vertices are package-private: read by reflection)
+            for (Object poly : (Object[]) field(cube, "polygons")) {
+                Object[] verts = (Object[]) field(poly, "vertices");
+                int n = verts.length;
                 double[] xyz = new double[3 * n];
                 float[] uv = new float[2 * n];
                 for (int i = 0; i < n; i++) {
                     // reversed: the reflection in y turns the winding round
-                    ModelPart.Vertex v = poly.vertices()[n - 1 - i];
-                    Vector3f p = pose.pose().transformPosition(v.x() / 16, v.y() / 16, v.z() / 16, new Vector3f());
+                    Object v = verts[n - 1 - i];
+                    Vector3f pos = (Vector3f) field(v, "pos");
+                    Vector3f p = pose.pose().transformPosition(pos.x() / 16, pos.y() / 16, pos.z() / 16, new Vector3f());
                     xyz[3 * i] = p.x * 16;
                     xyz[3 * i + 1] = 24 - p.y * 16;
                     xyz[3 * i + 2] = p.z * 16;
-                    uv[2 * i] = v.u();
-                    uv[2 * i + 1] = v.v();
+                    uv[2 * i] = (float) field(v, "u");
+                    uv[2 * i + 1] = (float) field(v, "v");
                 }
                 out.add(Flat.face(xyz, uv, argb, "bike texture", path + "#" + index));
             }

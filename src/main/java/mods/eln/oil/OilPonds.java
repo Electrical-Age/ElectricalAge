@@ -7,14 +7,14 @@ import mods.eln.reservoir.Reservoir;
 import mods.eln.reservoir.ReservoirData;
 import mods.eln.reservoir.Reservoirs;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import mods.eln.compat.SavedDataType;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -43,7 +43,7 @@ public final class OilPonds {
         return ((h ^ (h >>> 29)) & 0x100) != 0;
     }
 
-    static final class Done extends SavedData {
+    static final class Done extends mods.eln.compat.CodecSavedData {
         final Set<String> lakes;
 
         Done(List<String> lakes) {
@@ -53,7 +53,7 @@ public final class OilPonds {
         static final Codec<Done> CODEC = Codec.STRING.listOf().xmap(Done::new, d -> new ArrayList<>(d.lakes)).fieldOf("lakes").codec();
     }
 
-    static final SavedDataType<Done> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath("eln", "oil_ponds"),
+    static final SavedDataType<Done> TYPE = new SavedDataType<>(ResourceLocation.fromNamespaceAndPath("eln", "oil_ponds"),
         () -> new Done(List.of()), Done.CODEC);
 
     /** Main thread, from OilReservoirs.tick: every 2 s, try the lakes not done yet. */
@@ -61,7 +61,7 @@ public final class OilPonds {
         if (e.getServer().getTickCount() % CHECK_TICKS != 0) return;
         for (ServerLevel level : e.getServer().getAllLevels()) {
             ReservoirData data = ReservoirData.get(level);
-            Done done = level.getDataStorage().computeIfAbsent(TYPE);
+            Done done = TYPE.computeIfAbsent(level.getDataStorage());
             for (String key : List.copyOf(data.keys())) {
                 if (!key.startsWith(LAKE) || done.lakes.contains(key)) continue;
                 Reservoir lake = data.byKey(key);

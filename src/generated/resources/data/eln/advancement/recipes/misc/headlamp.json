@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:headlamp"
+        "recipe": "eln:headlamp"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

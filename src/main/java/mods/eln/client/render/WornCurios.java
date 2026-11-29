@@ -4,10 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -25,7 +23,7 @@ public final class WornCurios {
     }
 
     /** The belt's item texture: its 16x16 icon is the belt seen from the front (pouches with cells, the buckle in the middle). */
-    static final Identifier BELT = Identifier.fromNamespaceAndPath("eln", "textures/item/battery_belt.png");
+    static final ResourceLocation BELT = ResourceLocation.fromNamespaceAndPath("eln", "textures/item/battery_belt.png");
 
     /** How far the belt band stands off the body, in model pixels: just over a chestplate's 1 px. */
     static final float BELT_GAP = 1.2f;
@@ -56,23 +54,22 @@ public final class WornCurios {
 
     private static final class Impl {
         static void register() {
-            top.theillusivec4.curios.api.client.ICurioRenderer.register(mods.eln.registry.ElnRegistry.BATTERY_BELT.get(), () -> new Belt());
-            top.theillusivec4.curios.api.client.ICurioRenderer.register(mods.eln.registry.ElnRegistry.HEADLAMP.get(), () -> new Headlamp());
+            top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(mods.eln.registry.ElnRegistry.BATTERY_BELT.get(), () -> new Belt());
+            top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(mods.eln.registry.ElnRegistry.HEADLAMP.get(), () -> new Headlamp());
         }
     }
 
     /** The battery belt: a band round the waist, following the body (sneaking leans it). */
     static final class Belt implements top.theillusivec4.curios.api.client.ICurioRenderer {
         @Override
-        public <S extends LivingEntityRenderState, M extends net.minecraft.client.model.EntityModel<? super S>> void render(
-            ItemStack stack, top.theillusivec4.curios.api.SlotContext ctx, PoseStack pose, SubmitNodeCollector out, int light, S state,
-            net.minecraft.client.renderer.entity.RenderLayerParent<S, M> parent,
-            net.minecraft.client.renderer.entity.EntityRendererProvider.Context context, float yRot, float xRot) {
+        public <T extends net.minecraft.world.entity.LivingEntity, M extends net.minecraft.client.model.EntityModel<T>> void render(
+            ItemStack stack, top.theillusivec4.curios.api.SlotContext ctx, PoseStack pose,
+            net.minecraft.client.renderer.entity.RenderLayerParent<T, M> parent, net.minecraft.client.renderer.MultiBufferSource buffers,
+            int light, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
             if (!(parent.getModel() instanceof HumanoidModel<?> m)) return;
             pose.pushPose();
-            m.root().translateAndRotate(pose);
             m.body.translateAndRotate(pose);
-            out.submitCustomGeometry(pose, net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(BELT), (p, vc) -> belt(p, vc, light));
+            belt(pose.last(), buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutout(BELT)), light);
             pose.popPose();
         }
     }
@@ -85,30 +82,28 @@ public final class WornCurios {
         static final float SCALE = 1.15f;
 
         @Override
-        public <S extends LivingEntityRenderState, M extends net.minecraft.client.model.EntityModel<? super S>> void render(
-            ItemStack stack, top.theillusivec4.curios.api.SlotContext ctx, PoseStack pose, SubmitNodeCollector out, int light, S state,
-            net.minecraft.client.renderer.entity.RenderLayerParent<S, M> parent,
-            net.minecraft.client.renderer.entity.EntityRendererProvider.Context context, float yRot, float xRot) {
+        public <T extends net.minecraft.world.entity.LivingEntity, M extends net.minecraft.client.model.EntityModel<T>> void render(
+            ItemStack stack, top.theillusivec4.curios.api.SlotContext ctx, PoseStack pose,
+            net.minecraft.client.renderer.entity.RenderLayerParent<T, M> parent, net.minecraft.client.renderer.MultiBufferSource buffers,
+            int light, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
             if (!(parent.getModel() instanceof HumanoidModel<?> m)) return;
             pose.pushPose();
-            m.root().translateAndRotate(pose);
             m.head.translateAndRotate(pose);
             // the band's middle (1 px below the model's centre) at 5.5 px above the neck, just over the eyes; the model
             // upright (the head's space is y down) with its lamp to the front (-z in both)
             pose.translate(0, -(5.5f + SCALE) / 16f, 0);
-            pose.rotateDegrees(Axis.ZP, 180);
+            pose.mulPose(Axis.ZP.rotationDegrees(180));
             pose.scale(SCALE, SCALE, SCALE);
-            item(stack, ctx, pose, out, light, state);
+            item(stack, ctx, pose, buffers, light);
             pose.popPose();
         }
     }
 
     /** The item's own model, centred at the pose's origin (no display transform). */
-    static void item(ItemStack stack, top.theillusivec4.curios.api.SlotContext ctx, PoseStack pose, SubmitNodeCollector out, int light,
-                     LivingEntityRenderState state) {
-        var r = new net.minecraft.client.renderer.item.ItemStackRenderState();
-        net.minecraft.client.Minecraft.getInstance().getItemModelResolver()
-            .updateForLiving(r, stack, net.minecraft.world.item.ItemDisplayContext.NONE, ctx.entity());
-        r.submit(pose, out, light, OverlayTexture.NO_OVERLAY, state.outlineColor);
+    static void item(ItemStack stack, top.theillusivec4.curios.api.SlotContext ctx, PoseStack pose,
+                     net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        mc.getItemRenderer().renderStatic(ctx.entity(), stack, net.minecraft.world.item.ItemDisplayContext.NONE, false, pose, buffers,
+            ctx.entity().level(), light, OverlayTexture.NO_OVERLAY, ctx.entity().getId());
     }
 }

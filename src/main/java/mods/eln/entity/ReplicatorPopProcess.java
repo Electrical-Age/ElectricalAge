@@ -9,7 +9,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.LightLayer;
 
 /**
@@ -48,12 +47,12 @@ public class ReplicatorPopProcess implements IProcess {
 
                     while (!Utils.isAirBlock(WorldCompat.getBlock(world, x, y, z)) || Utils.getLight(world, LightLayer.BLOCK, x, y, z) > 6) {
                         y++;
-                        if (y >= world.getMaxY()) break;
+                        if (y >= world.getMaxBuildHeight() - 1) break;
                     }
 
-                    ReplicatorEntity entityliving = ElnRegistry.REPLICATOR.get().create(world, EntitySpawnReason.EVENT);
+                    ReplicatorEntity entityliving = ElnRegistry.REPLICATOR.get().create(world);
                     if (entityliving == null) continue;
-                    entityliving.snapTo(x + 0.5, y, z + 0.5, 0f, 0f);
+                    entityliving.moveTo(x + 0.5, y, z + 0.5, 0f, 0f);
                     entityliving.yHeadRot = entityliving.getYRot();
                     entityliving.yBodyRot = entityliving.getYRot();
                     entityliving.isSpawnedFromWeather = true;

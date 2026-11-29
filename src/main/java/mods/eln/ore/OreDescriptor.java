@@ -45,9 +45,11 @@ public class OreDescriptor extends GenericItemBlockUsingDamageDescriptor {
      */
     static final class LiveOreFeature extends OreFeature {
         private final int veinSize;
+        private final net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration config;
 
         LiveOreFeature(Block block, int size) {
-            super(new BlockMatchTest(Blocks.STONE), block.defaultBlockState(), size);
+            super(net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration.CODEC);
+            config = new net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration(new BlockMatchTest(Blocks.STONE), block.defaultBlockState(), size);
             veinSize = size;
         }
 
@@ -67,7 +69,7 @@ public class OreDescriptor extends GenericItemBlockUsingDamageDescriptor {
             int zStart = origin.getZ() - net.minecraft.util.Mth.ceil(spreadXY) - maxRadius;
             int sizeXZ = 2 * (net.minecraft.util.Mth.ceil(spreadXY) + maxRadius);
             int sizeY = 2 * (2 + maxRadius);
-            return doPlace(level, random, x0, x1, z0, z1, y0, y1, xStart, yStart, zStart, sizeXZ, sizeY);
+            return doPlace(level, random, config, x0, x1, z0, z1, y0, y1, xStart, yStart, zStart, sizeXZ, sizeY);
         }
     }
 

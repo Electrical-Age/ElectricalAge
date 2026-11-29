@@ -107,14 +107,14 @@ public class TransparentNode extends Node {
     }
 
     /** Item handler of the element on a face (26.x item capability), null if none or burnt. */
-    public net.neoforged.neoforge.transfer.ResourceHandler<net.neoforged.neoforge.transfer.item.ItemResource> getItemHandler(
+    public mods.eln.transfer.ResourceHandler<mods.eln.transfer.item.ItemResource> getItemHandler(
         net.minecraft.core.Direction side) {
         if (element == null || element.isBurnt()) return null;
         return element.getItemHandler(side);
     }
 
     /** Forge Energy handler of the element on a face (26.x energy capability), null if none or burnt. */
-    public net.neoforged.neoforge.transfer.energy.EnergyHandler getEnergyHandler(net.minecraft.core.Direction side) {
+    public mods.eln.transfer.energy.EnergyHandler getEnergyHandler(net.minecraft.core.Direction side) {
         if (element == null || element.isBurnt()) return null;
         return element.getEnergyHandler(side);
     }

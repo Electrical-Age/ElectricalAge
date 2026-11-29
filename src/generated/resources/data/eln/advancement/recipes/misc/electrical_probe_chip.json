@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:electrical_probe_chip"
+        "recipe": "eln:electrical_probe_chip"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

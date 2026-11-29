@@ -4,6 +4,22 @@
 [![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2FElectrical-Age%2FElectricalAge.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2FElectrical-Age%2FElectricalAge?ref=badge_shield)
 [![Codacy Badge](https://api.codacy.com/project/badge/Grade/0dd12c97357f4542903a667fa82a852c)](https://www.codacy.com/app/Baughn/ElectricalAge?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=Electrical-Age/ElectricalAge&amp;utm_campaign=Badge_Grade)
 
+> ## Minecraft 1.21.1 backport (NeoForge 21.1)
+>
+> This branch backports the Electrical Age 26.3 port (upstream branch `ports/26.3`, commit 6fc512d) to **Minecraft
+> 1.21.1 / NeoForge 21.1.259+ / Java 21**. Gameplay, simulation and saves are the 26.x port's; only the layer that
+> talks to Minecraft changed. `docs/backport-1.21.1.md` lists what changed.
+>
+> - **Install:** NeoForge 21.1.259 or newer for Minecraft 1.21.1, then put the jar from the Releases page in `mods/`.
+>   Kotlin and the solver library are inside the jar.
+> - **Optional mods** (their 1.21.1 NeoForge builds): Jade (tooltips), JEI (recipes, cable kits), Curios (the battery
+>   belt's slot), GuideME (the Electrical Engineer's Ledger).
+> - **Tested:** the unit and property tests and all 465 GameTests pass; a client smoke test lays out and renders the device
+>   gallery; the mod runs in a 1.21.1 pack with Create 6.0.10, Jade and JEI.
+> - **Multiplayer:** the server and every client need the same build (the build's commit is checked at login).
+> - **Building:** `./gradlew build` with a JDK 21 (Gradle downloads one if it finds none), or `./build121.sh build`
+>   (`JDK21=/path` picks the JDK). The jar is `build/libs/eln-1.21.1-0.1.0-port.jar`.
+
 > ## Minecraft 26.3 port — alpha
 >
 > This branch ports Electrical Age 1.17.0 (1.7.10) to **Minecraft 26.3 / NeoForge**.
@@ -26,7 +42,7 @@ Look at the official project website [electrical-age.net](https://electrical-age
 
 ## How to get started
 
-**ElectricalAge is Minecraft 26.3 compatible only. NeoForge is needed.**
+**This tree targets Minecraft 1.21.1 with NeoForge 21.1.**
 
 1. Download the [last mod release](https://minecraft.curseforge.com/projects/electrical-age) (other versions are available through the same link). Copy the Jar file to the `.minecraft/mods/` directory (or related folder depending on your platform).
 2. Get started with the tutorial map or start playing on the offical demonstration map. The two official maps can be [downloaded from here](https://github.com/Electrical-Age/ElectricalAge/releases/download/BETA-1.10/ElectricalAge_tutorialMap_BETA-1.9_r41.zip). They must be copied to the `.minecraft/saves/` (or related) directory.

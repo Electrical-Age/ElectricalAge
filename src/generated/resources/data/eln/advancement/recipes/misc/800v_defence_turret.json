@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:800v_defence_turret"
+        "recipe": "eln:800v_defence_turret"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -4,7 +4,7 @@ import mods.eln.bike.BikePhysics;
 import mods.eln.bike.ElectricBike;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 
 /**
@@ -22,7 +22,7 @@ public final class BikeHud {
     static final float START = 225, SWEEP = 270;
     static float shownSpeed;
 
-    static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
+    static void render(GuiGraphics g, DeltaTracker dt) {
         var mc = Minecraft.getInstance();
         if (mc.player == null || !(mc.player.getVehicle() instanceof ElectricBike bike)) {
             shownSpeed = 0;
@@ -50,7 +50,7 @@ public final class BikeHud {
         g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFFB0B8C0);
         // readout, in the open bottom of the dial
         String s = String.valueOf(Math.round(kmh));
-        g.text(mc.font, s, cx - mc.font.width(s) / 2, cy + 5, 0xFFFFFFFF, false);
+        g.drawString(mc.font, s, cx - mc.font.width(s) / 2, cy + 5, 0xFFFFFFFF, false);
         // the battery, left of the dial
         battery(g, cx - R - 12, cy - 9, bike.syncedCharge(), mc.player.tickCount);
     }
@@ -60,12 +60,12 @@ public final class BikeHud {
         return (float) Math.toRadians(START - SWEEP * share);
     }
 
-    static void dot(GuiGraphicsExtractor g, float x, float y, int color) {
+    static void dot(GuiGraphics g, float x, float y, int color) {
         int ix = Math.round(x), iy = Math.round(y);
         g.fill(ix, iy, ix + 1, iy + 1, color);
     }
 
-    static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
+    static void disc(GuiGraphics g, int cx, int cy, int r, int color) {
         for (int dy = -r; dy <= r; dy++) {
             int dx = (int) Math.floor(Math.sqrt(r * r - dy * dy + 0.5));
             g.fill(cx - dx, cy + dy, cx + dx + 1, cy + dy + 1, color);
@@ -73,7 +73,7 @@ public final class BikeHud {
     }
 
     /** An upright battery 8 x 18 at (x, y): filled by charge, green to red; with none or flat, a red outline with a slash. */
-    static void battery(GuiGraphicsExtractor g, int x, int y, float charge, int ticks) {
+    static void battery(GuiGraphics g, int x, int y, float charge, int ticks) {
         boolean empty = charge <= 0.001f;
         int bw = 8, bh = 18;
         if (empty) {

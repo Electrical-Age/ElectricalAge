@@ -7,7 +7,7 @@ import com.google.gson.JsonParser;
 import mods.eln.registry.ElnRegistry;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -116,7 +116,7 @@ final class GoldenRecipesCase implements TestCase {
         } else {
             return null; // another mod
         }
-        Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(path));
+        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(path));
         if (item == Items.AIR) {
             unknown.add(id + "@" + damage + " -> " + path);
             return null;
@@ -138,7 +138,7 @@ final class GoldenRecipesCase implements TestCase {
     }
 
     static boolean accepts(Ingredient ing, List<Item> items) {
-        for (Item i : items) if (!ing.acceptsItem(BuiltInRegistries.ITEM.wrapAsHolder(i))) return false;
+        for (Item i : items) if (!ing.test(new net.minecraft.world.item.ItemStack(i))) return false;
         return true;
     }
 
@@ -161,7 +161,8 @@ final class GoldenRecipesCase implements TestCase {
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++) slots.add(grid.get(y * w0 + x));
         if (r.getWidth() != w || r.getHeight() != h) return false;
-        List<Optional<Ingredient>> ings = r.getIngredients();
+        List<Optional<Ingredient>> ings = new ArrayList<>();   // (1.21.1: empty slots are Ingredient.EMPTY)
+        for (Ingredient g : r.getIngredients()) ings.add(g.isEmpty() ? Optional.empty() : Optional.of(g));
         for (int i = 0; i < slots.size(); i++) {
             Slot s = slots.get(i);
             Optional<Ingredient> ing = ings.get(i);
@@ -172,7 +173,7 @@ final class GoldenRecipesCase implements TestCase {
     }
 
     static boolean matchShapeless(ShapelessRecipe r, List<Slot> slots) {
-        List<Ingredient> ings = new ArrayList<>(r.placementInfo().ingredients());
+        List<Ingredient> ings = new ArrayList<>(r.getIngredients());
         if (ings.size() != slots.size()) return false;
         // most specific golden slots first, greedy pairing
         List<Slot> order = new ArrayList<>(slots);
@@ -203,11 +204,11 @@ final class GoldenRecipesCase implements TestCase {
             return;
         }
         List<RecipeHolder<?>> mine = new ArrayList<>();
-        for (RecipeHolder<?> h : ctx.world().recipeAccess().getRecipes())
-            if (h.id().identifier().getNamespace().equals("eln")) mine.add(h);
+        for (RecipeHolder<?> h : ctx.world().getRecipeManager().getRecipes())
+            if (h.id().getNamespace().equals("eln")) mine.add(h);
         List<String> unknown = new ArrayList<>();
         List<String> failed = new ArrayList<>();
-        Set<Identifier> used = new HashSet<>();
+        Set<ResourceLocation> used = new HashSet<>();
         int matched = 0, conditional = 0;
         List<String> conditionalNames = new ArrayList<>(), deferred = new ArrayList<>();
         for (JsonElement e : golden.getAsJsonArray("crafting")) {
@@ -228,9 +229,9 @@ final class GoldenRecipesCase implements TestCase {
                 boolean has = false;
                 for (RecipeHolder<?> h : mine) {
                     Recipe<?> r = h.value();
-                    ItemStack res = r instanceof ShapedRecipe sr ? sr.assemble(CraftingInput.EMPTY)
-                        : r instanceof ShapelessRecipe sl ? sl.assemble(CraftingInput.EMPTY) : ItemStack.EMPTY;
-                    if (res.getItem() == out) { has = true; used.add(h.id().identifier()); }
+                    ItemStack res = r instanceof ShapedRecipe sr ? sr.assemble(CraftingInput.EMPTY, mods.eln.misc.Utils.registries())
+                        : r instanceof ShapelessRecipe sl ? sl.assemble(CraftingInput.EMPTY, mods.eln.misc.Utils.registries()) : ItemStack.EMPTY;
+                    if (res.getItem() == out) { has = true; used.add(h.id()); }
                 }
                 if (!has) failed.add(g.get("id").getAsString() + ": changed on purpose, but no 26.x recipe makes it");
                 else matched++;
@@ -249,15 +250,15 @@ final class GoldenRecipesCase implements TestCase {
                 Recipe<?> r = h.value();
                 ItemStack res;
                 boolean custom = false;
-                if (shaped && r instanceof ShapedRecipe sr) res = sr.assemble(CraftingInput.EMPTY);
-                else if (!shaped && r instanceof ShapelessRecipe sl) res = sl.assemble(CraftingInput.EMPTY);
+                if (shaped && r instanceof ShapedRecipe sr) res = sr.assemble(CraftingInput.EMPTY, mods.eln.misc.Utils.registries());
+                else if (!shaped && r instanceof ShapelessRecipe sl) res = sl.assemble(CraftingInput.EMPTY, mods.eln.misc.Utils.registries());
                 else if (!shaped && r instanceof net.minecraft.world.item.crafting.CustomRecipe cr) {
                     // (a custom recipe in a 1.12 shapeless one's place, e.g. the battery pack that keeps its batteries'
                     // charge: the 1.12 grid, first choice per slot, must make the same item)
                     List<ItemStack> grid = new ArrayList<>();
                     for (Slot sl : slots) if (!sl.empty()) grid.add(new ItemStack(sl.items().get(0)));
                     var in = CraftingInput.of(grid.size(), 1, grid);
-                    res = cr.matches(in, ctx.level()) ? cr.assemble(in) : ItemStack.EMPTY;
+                    res = cr.matches(in, ctx.level()) ? cr.assemble(in, mods.eln.misc.Utils.registries()) : ItemStack.EMPTY;
                     custom = true;
                 } else continue;
                 if (res.getItem() != out || res.getCount() != count) continue;
@@ -265,13 +266,13 @@ final class GoldenRecipesCase implements TestCase {
                     : matchShapeless((ShapelessRecipe) r, slots));
                 if (ok) {
                     hit = h;
-                    if (!used.contains(h.id().identifier())) break; // prefer a recipe not matched yet
+                    if (!used.contains(h.id())) break; // prefer a recipe not matched yet
                 }
             }
             if (hit == null) failed.add(g.get("id").getAsString() + " (" + outJ.get("name").getAsString() + ")");
             else {
                 matched++;
-                used.add(hit.id().identifier());
+                used.add(hit.id());
             }
         }
         ctx.line(String.format("golden recipes: %d crafting matched, %d need other mods' items (left out by load conditions), "
@@ -281,7 +282,7 @@ final class GoldenRecipesCase implements TestCase {
         ctx.line("  deferred outputs (ported later): " + deferred);
         List<String> extra = new ArrayList<>();
         for (RecipeHolder<?> h : mine)
-            if (!used.contains(h.id().identifier()) && !(h.value() instanceof SmeltingRecipe)) extra.add(h.id().identifier().getPath());
+            if (!used.contains(h.id()) && !(h.value() instanceof SmeltingRecipe)) extra.add(h.id().getPath());
         ctx.line("  26.x recipes without a 1.12 twin (load-condition variants): " + extra);
         for (String u : new java.util.TreeSet<>(unknown))
             if (!u.endsWith("eln:x_ray_scanner")) ctx.line("  unknown golden item: " + u);
@@ -298,8 +299,8 @@ final class GoldenRecipesCase implements TestCase {
             int count = g.getAsJsonObject("output").has("count") ? g.getAsJsonObject("output").get("count").getAsInt() : 1;
             boolean ok = false;
             for (RecipeHolder<?> h : mine) {
-                if (h.value() instanceof SmeltingRecipe sr && accepts(sr.input(), List.of(in))) {
-                    ItemStack res = sr.assemble(new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(in)));
+                if (h.value() instanceof SmeltingRecipe sr && accepts(sr.getIngredients().get(0), List.of(in))) {
+                    ItemStack res = sr.assemble(new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(in)), mods.eln.misc.Utils.registries());
                     ok = res.getItem() == out && res.getCount() == count;
                     break;
                 }

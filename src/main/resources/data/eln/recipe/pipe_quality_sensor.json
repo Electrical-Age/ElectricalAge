@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "eln:pipe_valve",
-    "eln:signal_cable",
-    "minecraft:glass_pane"
+    {
+      "item": "eln:pipe_valve"
+    },
+    {
+      "item": "eln:signal_cable"
+    },
+    {
+      "item": "minecraft:glass_pane"
+    }
   ],
   "result": {
     "id": "eln:pipe_quality_sensor"

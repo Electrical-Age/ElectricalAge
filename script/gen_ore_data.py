@@ -23,18 +23,23 @@ ORES = [
 ]
 
 
+SILK_TOUCH = {'condition': 'minecraft:match_tool', 'predicate': {'predicates': {'minecraft:enchantments': [
+    {'enchantments': 'minecraft:silk_touch', 'levels': {'min': 1}}]}}}
+
+
 def loot(block, raw):
+    # (1.21.1 loot format: "conditions"/"functions" lists, typed by "condition"/"function")
     if raw is None:
         return {'type': 'minecraft:block',
-                'pools': [{'condition': {'type': 'minecraft:survives_explosion'},
+                'pools': [{'conditions': [{'condition': 'minecraft:survives_explosion'}],
                            'entries': [{'type': 'minecraft:item', 'name': f'eln:{block}'}], 'rolls': 1}],
                 'random_sequence': f'eln:blocks/{block}'}
     return {'type': 'minecraft:block',
             'pools': [{'entries': [{'type': 'minecraft:alternatives', 'children': [
-                {'type': 'minecraft:item', 'condition': 'minecraft:tool/can_silk_touch', 'name': f'eln:{block}'},
-                {'type': 'minecraft:item', 'modifier': [
-                    {'type': 'minecraft:apply_bonus', 'enchantment': 'minecraft:fortune', 'formula': 'minecraft:ore_drops'},
-                    {'type': 'minecraft:explosion_decay'}], 'name': f'eln:{raw}'}]}], 'rolls': 1}],
+                {'type': 'minecraft:item', 'conditions': [SILK_TOUCH], 'name': f'eln:{block}'},
+                {'type': 'minecraft:item', 'functions': [
+                    {'function': 'minecraft:apply_bonus', 'enchantment': 'minecraft:fortune', 'formula': 'minecraft:ore_drops'},
+                    {'function': 'minecraft:explosion_decay'}], 'name': f'eln:{raw}'}]}], 'rolls': 1}],
             'random_sequence': f'eln:blocks/{block}'}
 
 
@@ -53,12 +58,13 @@ for name, gen, rate, smin, smax, hmin, hmax, raw, deep, dist in ORES:
         write(f'eln/loot_table/blocks/{deep}.json', loot(deep, raw))
     if not gen:
         continue
-    targets = [{'state': f'eln:{name}', 'target': {'predicate_type': 'minecraft:block_match', 'block': 'minecraft:stone'}}]
+    # (1.21.1: a target's state is a block state object, the feature's settings sit under "config")
+    targets = [{'state': {'Name': f'eln:{name}'}, 'target': {'predicate_type': 'minecraft:block_match', 'block': 'minecraft:stone'}}]
     if deep:   # (as vanilla's ores: stone and its kin, deepslate and tuff)
-        targets = [{'state': f'eln:{name}', 'target': {'predicate_type': 'minecraft:tag_match', 'tag': 'minecraft:stone_ore_replaceables'}},
-                   {'state': f'eln:{deep}', 'target': {'predicate_type': 'minecraft:tag_match', 'tag': 'minecraft:deepslate_ore_replaceables'}}]
-    write(f'eln/worldgen/feature/{name}.json', {
-        'type': 'minecraft:ore', 'discard_chance_on_air_exposure': 0.0, 'size': round((smin + smax - 1) / 2), 'targets': targets})
+        targets = [{'state': {'Name': f'eln:{name}'}, 'target': {'predicate_type': 'minecraft:tag_match', 'tag': 'minecraft:stone_ore_replaceables'}},
+                   {'state': {'Name': f'eln:{deep}'}, 'target': {'predicate_type': 'minecraft:tag_match', 'tag': 'minecraft:deepslate_ore_replaceables'}}]
+    write(f'eln/worldgen/configured_feature/{name}.json', {
+        'type': 'minecraft:ore', 'config': {'discard_chance_on_air_exposure': 0.0, 'size': round((smin + smax - 1) / 2), 'targets': targets}})
     write(f'eln/worldgen/placed_feature/{name}.json', {
         'feature': f'eln:{name}',
         'placement': [{'type': 'minecraft:count', 'count': rate}, {'type': 'minecraft:in_square'},

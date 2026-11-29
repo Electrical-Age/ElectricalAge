@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:optimal_ferromagnetic_core"
+        "recipe": "eln:optimal_ferromagnetic_core"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

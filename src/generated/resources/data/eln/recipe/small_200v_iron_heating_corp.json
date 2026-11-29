@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:50v_iron_heating_corp"
+    "C": {
+      "item": "eln:50v_iron_heating_corp"
+    }
   },
   "pattern": [
     "CC"

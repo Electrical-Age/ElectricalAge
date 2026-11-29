@@ -31,7 +31,7 @@ public class BatteryBeltItem extends Item implements IItemEnergyBattery {
 
     /** Items another mod lets into the pockets (Stasis: rift capacitors). */
     public static final net.minecraft.tags.TagKey<Item> EXTRAS = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
-        net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "battery_belt_items"));
+        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("eln", "battery_belt_items"));
     /** Another mod's HUD bar sits just above the belt's (Stasis: the suit gauge, while it shows): the belt's bar is
      *  then slimmer, under it (Baughn: the two stacked). Client. */
     public static volatile java.util.function.BooleanSupplier hudAbove = () -> false;
@@ -162,22 +162,21 @@ public class BatteryBeltItem extends Item implements IItemEnergyBattery {
     }
 
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (player.isShiftKeyDown()) return InteractionResult.PASS;   // (sneaking: Curios puts it on)
+    public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+        if (player.isShiftKeyDown()) return net.minecraft.world.InteractionResultHolder.pass(player.getItemInHand(hand));   // (sneaking: Curios puts it on)
         if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp) BeltMenu.open(sp, hand);
-        return InteractionResult.SUCCESS;
+        return net.minecraft.world.InteractionResultHolder.success(player.getItemInHand(hand));
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
-                                java.util.function.Consumer<Component> out, net.minecraft.world.item.TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, java.util.List<Component> out, net.minecraft.world.item.TooltipFlag flag) {
         int n = 0;
         for (ItemStack s : contents(stack)) if (!s.isEmpty()) n++;
         double share = batteryShare(stack);
-        out.accept(Component.literal(String.format("%d of %d pockets used%s", n, SLOTS,
+        out.add(Component.literal(String.format("%d of %d pockets used%s", n, SLOTS,
             Double.isNaN(share) ? "" : String.format("; batteries %.0f%%", share * 100))).withStyle(net.minecraft.ChatFormatting.GRAY));
-        out.accept(Component.literal("Worn as a belt, its batteries power your tools (and a Stasis suit)").withStyle(net.minecraft.ChatFormatting.GRAY));
-        out.accept(Component.literal("Right-click to open, sneak-right-click to put on; an EA charger charges what's inside").withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.add(Component.literal("Worn as a belt, its batteries power your tools (and a Stasis suit)").withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.add(Component.literal("Right-click to open, sneak-right-click to put on; an EA charger charges what's inside").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
     @Override

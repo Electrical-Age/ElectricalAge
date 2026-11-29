@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:advanced_chip"
+        "recipe": "eln:advanced_chip"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

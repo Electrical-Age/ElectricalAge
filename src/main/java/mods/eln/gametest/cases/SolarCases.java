@@ -49,7 +49,7 @@ public final class SolarCases {
         public void build(TestContext ctx) {
             var server = ctx.level().getServer();
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "time set noon");
-            server.setWeatherParameters(100000, 0, false, false);
+            ctx.level().setWeatherParameters(100000, 0, false, false);
             panel = (SolarPanelElement) ctx.placeTransparent(transparent("Small Solar Panel"), ctx.at(1, 1, 1));
         }
 

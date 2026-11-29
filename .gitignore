@@ -25,6 +25,8 @@ eclipse
 !golden/**/*.json
 !src/generated/**/*.json
 !tools/**/*.json
+# MDG interface injection (the 1.21.1 backport's compat layer)
+!/interfaces.json
 # kate
 *.kate-swp
 *.launch
@@ -53,3 +55,5 @@ result
 __pycache__/
 *.pyc
 tools/icons/refs/
+# Kotlin compiler session data
+.kotlin/

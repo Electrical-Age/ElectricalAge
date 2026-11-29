@@ -520,8 +520,10 @@ public final class Wp9aCases {
          *  clicking the +Z face (MC side 3) of the platform block at p - (0,0,1); element on the ZN face of p.
          *  ctx.placeSix only does floors, so these blocks are removed by this case (removeWall), not by SelfTest. */
         SixNodeElement placeOnWall(TestContext ctx, int damage, BlockPos p) {
-            // the wall block at p - (0,0,1) holds it (26.x: placeSix on face ZN; the stone is laid here)
+            // the wall block at p - (0,0,1) holds it (26.x: placeSix on face ZN; the stone is laid here); the lane itself
+            // is air (1.21.1: the test structure's own floor reaches under it)
             ctx.floor(p.north());
+            ctx.world().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             ctx.placeSix(damage, p, Direction.ZN);
             wall.add(p);
             NodeBase node = NodeManager.instance.getNodeFromCoordonate(new Coordonate(p.getX(), p.getY(), p.getZ(), ctx.world()));

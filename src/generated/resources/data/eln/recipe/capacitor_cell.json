@@ -1,9 +1,15 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "R": "minecraft:redstone_block",
-    "d": "eln:dielectric",
-    "p": "#eln:high_quality_plates/copper"
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "d": {
+      "item": "eln:dielectric"
+    },
+    "p": {
+      "tag": "eln:high_quality_plates/copper"
+    }
   },
   "pattern": [
     "dpd",

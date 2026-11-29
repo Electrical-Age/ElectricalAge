@@ -70,7 +70,7 @@ public class ElectricalMathDescriptor extends SixNodeDescriptor {
     }
 
     /** ... graph: the logger's graph as a texture (LogTexture), or null: none. */
-    void draw(boolean ledOn[], mods.eln.sixnode.electricaldatalogger.DataLogs log, int modules, net.minecraft.resources.Identifier graph) {
+    void draw(boolean ledOn[], mods.eln.sixnode.electricaldatalogger.DataLogs log, int modules, net.minecraft.resources.ResourceLocation graph) {
         if (main != null) main.draw();
         if (terminals != null) terminals.draw();
         for (int idx = 0; idx < Math.min(modules, MODULES); idx++) if (module[idx] != null) module[idx].draw();
@@ -119,7 +119,7 @@ public class ElectricalMathDescriptor extends SixNodeDescriptor {
      * The logger's graph (a texture, newest on the right as one faces the screen) on the screen, 0.1 px over the glass,
      * full bright.
      */
-    void drawGraph(net.minecraft.resources.Identifier graph) {
+    void drawGraph(net.minecraft.resources.ResourceLocation graph) {
         float x = screenX + 0.1f / 16;
         GL11.bindTexture(graph);
         GL11.setFullBright(true);

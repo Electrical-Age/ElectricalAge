@@ -392,7 +392,7 @@ public final class PipeTransmitterCases {
             c.check("pipe transmitter: Jade's first three lines are reading, volts and full scale", keys.size() == 3 && keys.get(0).equals("Pressure sensor")
                 && keys.get(1).equals("Output") && keys.get(2).equals("Full scale"), "" + t.getWaila());
             // its own items stay out of the creative tab
-            var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.getValue(net.minecraft.resources.Identifier.parse("eln:eln"));
+            var tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.get(net.minecraft.resources.ResourceLocation.parse("eln:eln"));
             boolean listed = false;
             if (tab != null) {
                 tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(c.level().enabledFeatures(), false, c.level().registryAccess()));

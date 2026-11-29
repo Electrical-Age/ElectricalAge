@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:portable_condensator_pack"
+        "recipe": "eln:portable_condensator_pack"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

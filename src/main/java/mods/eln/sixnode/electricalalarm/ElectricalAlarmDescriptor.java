@@ -11,7 +11,7 @@ import mods.eln.wiki.Data;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collections;
 import java.util.List;
@@ -26,7 +26,7 @@ public class ElectricalAlarmDescriptor extends SixNodeDescriptor {
     Obj3D obj;
     Obj3DPart main, rot, lightPart;
 
-    Identifier onTexture, offTexture;
+    ResourceLocation onTexture, offTexture;
     String soundName;
     double soundTime;
     float soundLevel;

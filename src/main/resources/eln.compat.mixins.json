@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "mods.eln.compat.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CompoundTagMixin",
+    "ChunkPosMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

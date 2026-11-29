@@ -174,7 +174,7 @@ public final class PortHelperCases {
             mods.eln.fluid.ElementFluidHandler lavaOnly = new mods.eln.fluid.ElementFluidHandler(1000);
             lavaOnly.setFilter(new net.minecraft.world.level.material.Fluid[]{net.minecraft.world.level.material.Fluids.LAVA});
             ctx.check("fluid tank: a lava-only filter refuses water", lavaOnly.fill(water, true) == 0 && lavaOnly.getFluidAmount() == 0, "");
-            Object cap = ctx.world().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, ctx.at(1, 1, 1), net.minecraft.core.Direction.UP);
+            Object cap = ctx.world().getCapability(mods.eln.transfer.Capabilities.Fluid.BLOCK, ctx.at(1, 1, 1), net.minecraft.core.Direction.UP);
             ctx.check("fuel heat furnace exposes its tank as the fluid capability", cap != null && cap == furnace.getFluidHandler(), String.valueOf(cap));
         }
     }

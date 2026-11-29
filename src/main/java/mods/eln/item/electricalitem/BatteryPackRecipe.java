@@ -7,13 +7,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.item.crafting.display.RecipeDisplay;
-import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
-import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
@@ -22,11 +17,11 @@ import java.util.List;
  * Three portable batteries make a portable battery pack that holds their charge (Baughn: a pack of three full batteries
  * came out empty; the plain shapeless recipe dropped it). The pack stores exactly three batteries' worth.
  */
-public final class BatteryPackRecipe extends CustomRecipe {
+public final class BatteryPackRecipe extends mods.eln.compat.ElnCustomRecipe {
     public static final BatteryPackRecipe INSTANCE = new BatteryPackRecipe();
     public static final MapCodec<BatteryPackRecipe> MAP_CODEC = MapCodec.unit(INSTANCE);
     public static final StreamCodec<RegistryFriendlyByteBuf, BatteryPackRecipe> STREAM_CODEC = StreamCodec.unit(INSTANCE);
-    public static final RecipeSerializer<BatteryPackRecipe> SERIALIZER = new RecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
+    public static final RecipeSerializer<BatteryPackRecipe> SERIALIZER = new mods.eln.compat.SimpleRecipeSerializer<>(MAP_CODEC, STREAM_CODEC);
 
     static final int BATTERIES = 3;
 
@@ -87,23 +82,13 @@ public final class BatteryPackRecipe extends CustomRecipe {
     }
 
     @Override
-    public PlacementInfo placementInfo() {
-        ItemStack b = battery();
-        if (b.isEmpty()) return PlacementInfo.NOT_PLACEABLE;
-        Ingredient ing = Ingredient.of(b.getItem());
-        return PlacementInfo.create(List.of(ing, ing, ing));
+    protected List<ItemStack> bookIngredients() {
+        ItemStack b = battery(), p = pack();
+        return b.isEmpty() || p.isEmpty() ? List.of() : List.of(b, b, b);
     }
 
     @Override
-    public List<RecipeDisplay> display() {
-        ItemStack b = battery(), p = pack();
-        if (b.isEmpty() || p.isEmpty()) return List.of();
-        SlotDisplay s = slot(b);
-        return List.of(new ShapelessCraftingRecipeDisplay(List.of(s, s, s), slot(p),
-            new SlotDisplay.ItemSlotDisplay(net.minecraft.world.item.Items.CRAFTING_TABLE.builtInRegistryHolder())));
-    }
-
-    static SlotDisplay slot(ItemStack s) {
-        return new SlotDisplay.ItemStackSlotDisplay(net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(s));
+    protected ItemStack bookResult() {
+        return pack();
     }
 }

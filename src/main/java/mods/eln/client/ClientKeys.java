@@ -5,7 +5,7 @@ import mods.eln.Eln;
 import mods.eln.network.ElnNet;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
@@ -21,14 +21,13 @@ final class ClientKeys {
     private ClientKeys() {
     }
 
-    static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath(Eln.MODID, "keys"));
+    static final String CATEGORY = "key.categories.eln";   // (1.21.1: categories are lang keys)
     static final KeyMapping WRENCH = new KeyMapping("key.eln.wrench", InputConstants.KEY_C, CATEGORY);
     /** Lights on/off: the worn headlamp and the flashlights in hand (Baughn 2026-10-30; K: free in the pack, L is advancements). */
     static final KeyMapping HEADLAMP = new KeyMapping("key.eln.headlamp", InputConstants.KEY_K, CATEGORY);
     static boolean wrenchDown;
 
     static void register(RegisterKeyMappingsEvent e) {
-        e.registerCategory(CATEGORY);
         e.register(WRENCH);
         e.register(HEADLAMP);
     }
@@ -48,14 +47,14 @@ final class ClientKeys {
     static void tick(ClientTickEvent.Post e) {
         var mc = Minecraft.getInstance();
         if (mc.getConnection() == null) return;
-        while (HEADLAMP.consumeClick()) if (mc.gui.screen() == null) send(mods.eln.server.PlayerKeys.HEADLAMP, true);
+        while (HEADLAMP.consumeClick()) if (mc.screen == null) send(mods.eln.server.PlayerKeys.HEADLAMP, true);
         boolean clicked = false;
         while (WRENCH.consumeClick()) clicked = true;
         boolean down = WRENCH.isDown();
-        if ((down || clicked) && !wrenchDown && mc.gui.screen() == null && mc.player != null
+        if ((down || clicked) && !wrenchDown && mc.screen == null && mc.player != null
             && mc.player.getMainHandItem().getItem() instanceof mods.eln.node.voxel.ChiselItem) {
             // (a tap shorter than a tick leaves only the click: the menu then stays open until a choice or Esc)
-            mc.gui.setScreen(ChiselRadial.create(mc.player.getMainHandItem(), WRENCH, down));
+            mc.setScreen(ChiselRadial.create(mc.player.getMainHandItem(), WRENCH, down));
             return;
         }
         syncWrench(down);

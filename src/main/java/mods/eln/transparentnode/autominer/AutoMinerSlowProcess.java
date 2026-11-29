@@ -2,12 +2,12 @@ package mods.eln.transparentnode.autominer;
 
 
 
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.Capabilities;
+import mods.eln.transfer.ResourceHandler;
+import mods.eln.transfer.ResourceHandlerUtil;
+import mods.eln.transfer.item.ItemResource;
+import mods.eln.transfer.item.VanillaContainerWrapper;
+import mods.eln.transfer.transaction.Transaction;
 import mods.eln.registry.ElnDeviceRegistry;
 import mods.eln.compat.WorldCompat;
 import mods.eln.Eln;
@@ -321,7 +321,7 @@ public class AutoMinerSlowProcess implements IProcess, INBTTReady {
             }
 
             if (!jobFind) {
-                if (jobCoord.y < jobCoord.world().getMinY() + 3) { // 1.12: y < 3 (bedrock at 0..4); 26.x worlds go down to the min build height
+                if (jobCoord.y < jobCoord.world().getMinBuildHeight() + 3) { // 1.12: y < 3 (bedrock at 0..4); 26.x worlds go down to the min build height
                     jobFind = true;
                     setJob(jobType.done);
                 } else {

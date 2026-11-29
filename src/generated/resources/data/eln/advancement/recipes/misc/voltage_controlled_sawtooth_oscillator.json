@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:voltage_controlled_sawtooth_oscillator"
+        "recipe": "eln:voltage_controlled_sawtooth_oscillator"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -114,7 +114,7 @@ public class ItemEnergyInventoryProcess implements IProcess {
                 }
             }
 
-            for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+            for (ItemStack stack : player.getInventory().items) {
                 if (stack.getItem() instanceof IItemEnergySelfManaged) continue;
                 Object o = Utils.getItemObject(stack);
 

@@ -52,9 +52,9 @@ public final class HeadlampCases {
             // (a fake player of its own: the shared one's view places other tests' devices)
             p = FakePlayerFactory.get(ctx.level(), new com.mojang.authlib.GameProfile(java.util.UUID.fromString("e1a0b2c3-0000-4000-8000-000000000147"), "eln_headlamp"));
             BlockPos at = ctx.at(1, 1, 1);
-            p.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, -90, 0);   // (yaw -90: looking along +x)
+            p.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, -90, 0);   // (yaw -90: looking along +x)
             lamp = new ItemStack(ElnRegistry.HEADLAMP.get());
-            var attrs = lamp.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+            var attrs = lamp.getAttributeModifiers();   // (1.21.1: an ArmorItem's armour is its default modifiers, not the component)
             armour = attrs != null && attrs.modifiers().stream().anyMatch(m -> m.attribute().is(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR)
                 && m.modifier().amount() == 1);
             p.setItemSlot(EquipmentSlot.HEAD, lamp);
@@ -194,7 +194,7 @@ public final class HeadlampCases {
                 bats.add(s);
             }
             var in = net.minecraft.world.item.crafting.CraftingInput.of(3, 1, bats);
-            ItemStack pack = r.assemble(in);
+            ItemStack pack = r.assemble(in, mods.eln.misc.Utils.registries());
             var pd = pack.isEmpty() ? null : (mods.eln.item.electricalitem.BatteryItem) mods.eln.generic.GenericItemUsingDamageDescriptor.getDescriptor(pack);
             ctx.check("battery pack: three batteries make a pack", r.matches(in, ctx.level()) && pd != null
                 && pack.getItem() == mods.eln.Eln.findItemStack("Portable Battery Pack").getItem(), pack.toString());
@@ -204,7 +204,7 @@ public final class HeadlampCases {
                 !r.matches(net.minecraft.world.item.crafting.CraftingInput.of(2, 1, bats.subList(0, 2)), ctx.level()), "");
             ctx.check("battery pack: a stray item doesn't match", !r.matches(net.minecraft.world.item.crafting.CraftingInput.of(2, 2,
                 List.of(bats.get(0), bats.get(1), bats.get(2), new ItemStack(net.minecraft.world.item.Items.IRON_INGOT))), ctx.level()), "");
-            var found = ctx.level().recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, in, ctx.level());
+            var found = ctx.level().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, in, ctx.level());
             ctx.check("battery pack: the server's recipe for the grid is this one", found.isPresent()
                 && found.get().value() instanceof mods.eln.item.electricalitem.BatteryPackRecipe, found.map(h -> h.id().toString()).orElse("none"));
         }

@@ -18,14 +18,14 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
  * done in {@link #onIncomingDamage} (NeoForge LivingIncomingDamageEvent), the Forge 1.12 ArmorProperties maths:
  * damage scaled by 25, ratios summed and capped at 1, armour-bypassing damage ignored.
  */
-public class ElectricalArmor extends Item implements IItemEnergyBattery {
+public class ElectricalArmor extends net.minecraft.world.item.ArmorItem implements IItemEnergyBattery {
     private final double energyStorage;
     final double chargePower;
     private final double ratioMax, ratioMaxEnergy, energyPerDamage;
 
-    public ElectricalArmor(Properties properties, double energyStorage, double chargePower, double ratioMax, double ratioMaxEnergy,
-                           double energyPerDamage) {
-        super(properties);
+    public ElectricalArmor(net.minecraft.core.Holder<net.minecraft.world.item.ArmorMaterial> material, Type type, Properties properties,
+                           double energyStorage, double chargePower, double ratioMax, double ratioMaxEnergy, double energyPerDamage) {
+        super(material, type, properties);
         this.energyStorage = energyStorage;
         this.chargePower = chargePower;
         this.ratioMax = ratioMax;

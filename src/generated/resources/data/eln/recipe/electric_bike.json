@@ -1,11 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "minecraft:chest",
-    "I": "minecraft:iron_ingot",
-    "L": "minecraft:leather",
-    "R": "#c:rubbers",
-    "m": "eln:electrical_motor"
+    "C": {
+      "item": "minecraft:chest"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    },
+    "m": {
+      "item": "eln:electrical_motor"
+    }
   },
   "pattern": [
     "CL ",

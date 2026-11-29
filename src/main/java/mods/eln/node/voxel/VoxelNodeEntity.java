@@ -17,11 +17,11 @@ import java.util.List;
  */
 public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
     /** Model data: the parts, for the block model (client/render/VoxelModel, baked into the chunk mesh). */
-    public static final net.neoforged.neoforge.model.data.ModelProperty<List<VoxelPart>> PARTS = new net.neoforged.neoforge.model.data.ModelProperty<>();
+    public static final net.neoforged.neoforge.client.model.data.ModelProperty<List<VoxelPart>> PARTS = new net.neoforged.neoforge.client.model.data.ModelProperty<>();
 
     @Override
-    public net.neoforged.neoforge.model.data.ModelData getModelData() {
-        var b = net.neoforged.neoforge.model.data.ModelData.builder().with(PARTS, clientParts).with(HOST, clientHost).with(LUGS, clientLugs);
+    public net.neoforged.neoforge.client.model.data.ModelData getModelData() {
+        var b = net.neoforged.neoforge.client.model.data.ModelData.builder().with(PARTS, clientParts).with(HOST, clientHost).with(LUGS, clientLugs);
         if (clientCarved != null && !clientCarved.isEmpty()) b.with(CARVED, hostBoxes());
         return b.build();
     }
@@ -31,7 +31,7 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
      * (index 3D value - 2; 0 = none). A floor cable ending at one draws a lug there, as six-node cables do (Baughn: the
      * steam turbine showed a bare cable end; the same code for every machine).
      */
-    public static final net.neoforged.neoforge.model.data.ModelProperty<float[]> LUGS = new net.neoforged.neoforge.model.data.ModelProperty<>();
+    public static final net.neoforged.neoforge.client.model.data.ModelProperty<float[]> LUGS = new net.neoforged.neoforge.client.model.data.ModelProperty<>();
 
     /** Client: the terminal heights the mesh was built with; rechecked twice a second (a device's front can come later). */
     public volatile float[] clientLugs = new float[4];
@@ -67,10 +67,10 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
     }
 
     /** Model data: what's left of a carved block (boxes), drawn in its textures instead of its model. */
-    public static final net.neoforged.neoforge.model.data.ModelProperty<List<int[]>> CARVED = new net.neoforged.neoforge.model.data.ModelProperty<>();
+    public static final net.neoforged.neoforge.client.model.data.ModelProperty<List<int[]>> CARVED = new net.neoforged.neoforge.client.model.data.ModelProperty<>();
 
     /** Model data: the imitated block (Mimic), drawn with the parts. */
-    public static final net.neoforged.neoforge.model.data.ModelProperty<BlockState> HOST = new net.neoforged.neoforge.model.data.ModelProperty<>();
+    public static final net.neoforged.neoforge.client.model.data.ModelProperty<BlockState> HOST = new net.neoforged.neoforge.client.model.data.ModelProperty<>();
 
     /** Has the chisel taken anything from the imitated block? */
     public boolean isCarved() {

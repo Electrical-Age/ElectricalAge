@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:well_casing"
+        "recipe": "eln:well_casing"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

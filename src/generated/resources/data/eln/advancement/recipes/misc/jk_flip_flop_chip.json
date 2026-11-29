@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:jk_flip_flop_chip"
+        "recipe": "eln:jk_flip_flop_chip"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

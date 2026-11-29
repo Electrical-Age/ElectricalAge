@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:iron_cable",
-    "R": "#c:rubbers"
+    "C": {
+      "item": "eln:iron_cable"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     "R",

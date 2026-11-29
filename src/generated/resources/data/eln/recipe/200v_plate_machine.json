@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/advanced",
-    "D": "#eln:high_quality_plates/alloy",
-    "M": "eln:advanced_machine_block",
-    "c": "eln:advanced_electrical_motor"
+    "C": {
+      "tag": "c:circuits/advanced"
+    },
+    "D": {
+      "tag": "eln:high_quality_plates/alloy"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "c": {
+      "item": "eln:advanced_electrical_motor"
+    }
   },
   "pattern": [
     "DCD",

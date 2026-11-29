@@ -3,8 +3,8 @@ package mods.eln.oil;
 import mods.eln.fluid.ElementFluidHandler;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.transaction.TransactionContext;
 
 /** A machine's output tank: pipes and buckets take from it, but only the machine fills it ({@link #put}). */
 public class OutputTank extends ElementFluidHandler {

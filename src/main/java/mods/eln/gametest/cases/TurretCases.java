@@ -8,8 +8,7 @@ import mods.eln.misc.Direction;
 import mods.eln.transparentnode.turret.TurretContainer;
 import mods.eln.transparentnode.turret.TurretElement;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -84,7 +83,7 @@ public final class TurretCases {
         Mob mob(TestContext ctx, Post p, BlockPos at, Direction front, int f, int l, boolean husk) {
             net.minecraft.core.Direction fw = front.toEnumFacing(), left = fw.getCounterClockWise();
             BlockPos q = at.relative(fw, f).relative(left, l);
-            Mob m = (husk ? EntityTypes.HUSK : EntityTypes.COW).create(ctx.level(), EntitySpawnReason.COMMAND);
+            Mob m = (husk ? EntityType.HUSK : EntityType.COW).create(ctx.level());
             m.setPos(q.getX() + 0.5, q.getY(), q.getZ() + 0.5);
             m.setNoAi(true);
             m.setPersistenceRequired();

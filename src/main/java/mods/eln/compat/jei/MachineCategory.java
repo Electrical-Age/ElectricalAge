@@ -5,7 +5,7 @@ import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.category.AbstractRecipeCategory;
-import mezz.jei.api.recipe.types.IRecipeType;
+import mezz.jei.api.recipe.RecipeType;
 import mods.eln.misc.Recipe;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 public class MachineCategory extends AbstractRecipeCategory<Recipe> {
     final String key;
 
-    public MachineCategory(IGuiHelper gui, IRecipeType<Recipe> type, String key, ItemStack icon) {
+    public MachineCategory(IGuiHelper gui, RecipeType<Recipe> type, String key, ItemStack icon) {
         super(type, Component.translatable("jei.eln.machine." + key), gui.createDrawableItemStack(icon), 140, 40);
         this.key = key;
     }
@@ -26,13 +26,13 @@ public class MachineCategory extends AbstractRecipeCategory<Recipe> {
     @Override
     public void setRecipe(IRecipeLayoutBuilder b, Recipe r, IFocusGroup focuses) {
         var in = b.addInputSlot(6, 6).setStandardSlotBackground();
-        in.add(r.input.copy());
+        in.addItemStack(r.input.copy());
         for (var t : r.inputTags)
             for (var h : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(t)) {
                 ItemStack s = new ItemStack(h.value(), r.input.getCount());
-                if (!s.is(r.input.getItem())) in.add(s);
+                if (!s.is(r.input.getItem())) in.addItemStack(s);
             }
-        for (int i = 0; i < r.output.length; i++) b.addOutputSlot(62 + 20 * i, 6).setOutputSlotBackground().add(r.output[i].copy());
+        for (int i = 0; i < r.output.length; i++) b.addOutputSlot(62 + 20 * i, 6).setOutputSlotBackground().addItemStack(r.output[i].copy());
     }
 
     @Override

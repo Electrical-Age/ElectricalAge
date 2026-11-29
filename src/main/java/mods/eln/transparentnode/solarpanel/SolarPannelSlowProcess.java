@@ -86,7 +86,7 @@ public class SolarPannelSlowProcess implements IProcess {
             x += xD;
             y += yD;
             count++;
-            if (y > world.getMaxY()) break; // 26.x: build height is no longer 256
+            if (y >= world.getMaxBuildHeight()) break; // 26.x: build height is no longer 256
         }
 //		Utils.print("count : " + count + "   ");
         return light;

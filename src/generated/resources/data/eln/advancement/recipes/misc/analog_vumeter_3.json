@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:analog_vumeter_3"
+        "recipe": "eln:analog_vumeter_3"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

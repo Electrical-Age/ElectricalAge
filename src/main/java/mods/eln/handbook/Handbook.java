@@ -3,7 +3,7 @@ package mods.eln.handbook;
 import mods.eln.Eln;
 import mods.eln.registry.ElnRegistry;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -20,19 +20,19 @@ public final class Handbook {
     private Handbook() {
     }
 
-    public static final Identifier GUIDE = Identifier.fromNamespaceAndPath(Eln.MODID, "handbook");
+    public static final ResourceLocation GUIDE = ResourceLocation.fromNamespaceAndPath(Eln.MODID, "handbook");
     /** Player persisted NBT: the Ledger has been given. */
     public static final String GIVEN_TAG = "eln_handbook_given";
     private static final int CHECK_TICKS = 40;
 
-    private static volatile Identifier startPage = Identifier.fromNamespaceAndPath(Eln.MODID, "index.md");
+    private static volatile ResourceLocation startPage = ResourceLocation.fromNamespaceAndPath(Eln.MODID, "index.md");
 
     /** Makes the guide open on this page; call it from a mod constructor (the guide is built after them all). */
-    public static void setStartPage(Identifier page) {
+    public static void setStartPage(ResourceLocation page) {
         startPage = page;
     }
 
-    public static Identifier startPage() {
+    public static ResourceLocation startPage() {
         return startPage;
     }
 

@@ -1,7 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "c": "eln:iron_cable"
+    "c": {
+      "item": "eln:iron_cable"
+    }
   },
   "pattern": [
     "c",

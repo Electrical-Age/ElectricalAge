@@ -43,7 +43,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
         // device parts, not placed (Baughn 2026-10-18); a cable kit lays cable
         if (mods.eln.node.voxel.CableConverter.convertOnLoad && (descriptor instanceof mods.eln.sixnode.electricalcable.ElectricalCableDescriptor
             || descriptor instanceof mods.eln.sixnode.thermalcable.ThermalCableDescriptor) && mods.eln.node.voxel.CablePart.tierOf(descriptor.name) >= 0) {
-            if (ctx.getPlayer() != null) ctx.getPlayer().sendOverlayMessage(net.minecraft.network.chat.Component.literal("Cables are laid with a cable kit (craft one from these)"));
+            if (ctx.getPlayer() != null) ctx.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.literal("Cables are laid with a cable kit (craft one from these)"), true);
             return InteractionResult.FAIL;
         }
         // holding the use key repeats the click every few ticks: a repeat on the block just placed in places nothing and
@@ -96,7 +96,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             if ((error = descriptor.checkCanPlace(coord, direction, LRDU.Up)) != null) {
                 // on the action bar, where the voxel blocks' refusals show (AdventurAgent: a socket clicked on a floor
                 // seemed to do nothing)
-                if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(error));
+                if (player != null) player.displayClientMessage(net.minecraft.network.chat.Component.literal(error), true);
                 return false;
             }
             if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, NO_SUPPORT);
@@ -111,7 +111,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                     // an empty block: it fits, unless the device may not go on that side (the anemometer on a floor)
                     String err = v.placeAnywhere(stack, direction, at[0], at[1], at[2], player);
                     if (err != null) {
-                        if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(err));
+                        if (player != null) player.displayClientMessage(net.minecraft.network.chat.Component.literal(err), true);
                         return false;
                     }
                 } else v.createSubBlock(stack, direction, player);
@@ -130,18 +130,18 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             if (anywhere) {
                 if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, NO_SUPPORT);
                 String err = v.placeAnywhere(stack, direction, at[0], at[1], at[2], player);
-                if (err != null && player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(err));
+                if (err != null && player != null) player.displayClientMessage(net.minecraft.network.chat.Component.literal(err), true);
                 return err == null;
             }
             if (v.isSideKept(direction.getInt())) return v.createSubBlock(stack, direction, player);   // (refuses, and says why)
             if (!v.canPlaceElement(direction.getInt())) {
-                if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("No room for it on that face"));
+                if (player != null) player.displayClientMessage(net.minecraft.network.chat.Component.literal("No room for it on that face"), true);
                 return false;
             }
             if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, NO_SUPPORT);
             String error = descriptor.checkCanPlace(new Coordonate(pos, world), direction, LRDU.Up);
             if (error != null) {
-                if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(error));
+                if (player != null) player.displayClientMessage(net.minecraft.network.chat.Component.literal(error), true);
                 return false;
             }
             return v.createSubBlock(stack, direction, player);
@@ -171,7 +171,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
 
     /** Every refusal says why, on the action bar (AdventurAgent: a click that did nothing and said nothing). */
     static boolean refuse(Player player, String why) {
-        if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(why));
+        if (player != null) player.displayClientMessage(net.minecraft.network.chat.Component.literal(why), true);
         return false;
     }
 }

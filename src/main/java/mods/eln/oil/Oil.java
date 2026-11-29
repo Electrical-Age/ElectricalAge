@@ -32,8 +32,8 @@ public final class Oil {
 
     static final DeferredRegister<FluidType> TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.FLUID_TYPES, Eln.MODID);
     static final DeferredRegister<Fluid> FLUIDS = DeferredRegister.create(Registries.FLUID, Eln.MODID);
-    static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Eln.MODID);
-    static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Eln.MODID);
+    static final mods.eln.registry.ElnDeferred.Blocks BLOCKS = new mods.eln.registry.ElnDeferred.Blocks(Eln.MODID);
+    static final mods.eln.registry.ElnDeferred.Items ITEMS = new mods.eln.registry.ElnDeferred.Items(Eln.MODID);
 
     public static final DeferredHolder<FluidType, FluidType> CRUDE_TYPE = TYPES.register("crude_oil", () -> new CrudeType(
         FluidType.Properties.create().descriptionId("block.eln.crude_oil").density(850).viscosity(6000).temperature(290)
@@ -51,7 +51,7 @@ public final class Oil {
         }
 
         @Override
-        public boolean move(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.phys.Vec3 input, double gravity) {
+        public boolean move(net.minecraft.world.level.material.FluidState state, net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.phys.Vec3 input, double gravity) {
             double oldY = entity.getY();
             entity.moveRelative(0.015f, input);
             entity.move(net.minecraft.world.entity.MoverType.SELF, entity.getDeltaMovement());
@@ -127,7 +127,7 @@ public final class Oil {
     }
 
     static BlockBehaviour.Properties liquidProps(BlockBehaviour.Properties p) {
-        return p.mapColor(MapColor.COLOR_BLACK).replaceable().noCollision().strength(100f).pushReaction(PushReaction.POPPED)
+        return p.mapColor(MapColor.COLOR_BLACK).replaceable().noCollission().strength(100f).pushReaction(PushReaction.DESTROY)
             .noLootTable().liquid().sound(SoundType.EMPTY);
     }
 

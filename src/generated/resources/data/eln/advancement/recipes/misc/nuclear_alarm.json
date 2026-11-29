@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:nuclear_alarm"
+        "recipe": "eln:nuclear_alarm"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

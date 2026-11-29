@@ -62,14 +62,14 @@ public class ElnItem extends Item implements IDescriptorItem {
      * action pass, as before.
      */
     @Override
-    public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (!rightClick) return InteractionResult.PASS;
-        if (hand == InteractionHand.OFF_HAND && player.getMainHandItem().getItem() instanceof ElnItem main && main.rightClick)
-            return InteractionResult.PASS;   // (the main hand had it)
+    public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack s = player.getItemInHand(hand);
+        if (!rightClick) return net.minecraft.world.InteractionResultHolder.pass(s);
+        if (hand == InteractionHand.OFF_HAND && player.getMainHandItem().getItem() instanceof ElnItem main && main.rightClick)
+            return net.minecraft.world.InteractionResultHolder.pass(s);   // (the main hand had it)
         ItemStack r = descriptor.onItemRightClick(s, level, player);
         if (r != s) player.setItemInHand(hand, r);
-        return InteractionResult.SUCCESS;
+        return net.minecraft.world.InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
     }
 
     @Override
@@ -82,8 +82,9 @@ public class ElnItem extends Item implements IDescriptorItem {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, EquipmentSlot slot) {
-        descriptor.onUpdate(stack, level, entity, slot == null ? -1 : slot.getIndex(), slot == EquipmentSlot.MAINHAND);
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean selected) {
+        // (1.21.1 ticks items on both sides; the 26.x code ran on the server only)
+        if (level instanceof ServerLevel sl) descriptor.onUpdate(stack, sl, entity, slotId, selected);
     }
 
     // ---- mining (1.12 GenericItemUsingDamage). 1.12 gave every EA item dig speed 0.2 and harvest rights on every

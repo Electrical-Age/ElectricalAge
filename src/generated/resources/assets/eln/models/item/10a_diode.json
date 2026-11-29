@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/10a_diode"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/10a_diode_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/10a_diode_icon"
+    }
   }
 }

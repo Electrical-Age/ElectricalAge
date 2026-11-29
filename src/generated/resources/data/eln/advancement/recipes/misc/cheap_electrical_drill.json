@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:cheap_electrical_drill"
+        "recipe": "eln:cheap_electrical_drill"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

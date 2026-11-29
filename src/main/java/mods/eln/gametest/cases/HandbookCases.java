@@ -6,7 +6,7 @@ import mods.eln.handbook.Handbook;
 import mods.eln.registry.ElnRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -35,13 +35,13 @@ public final class HandbookCases {
             }
 
             public void measure(TestContext ctx) {
-                var cable = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("eln:copper_cable")));
+                var cable = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("eln:copper_cable")));
                 var grid = new ArrayList<ItemStack>();
                 for (int i = 0; i < 9; i++)
                     grid.add(i == 4 ? new ItemStack(Items.BOOK) : i % 2 == 1 ? cable.copy() : ItemStack.EMPTY);
                 var in = CraftingInput.of(3, 3, grid);
-                var got = ctx.level().recipeAccess().getRecipeFor(RecipeType.CRAFTING, in, ctx.level());
-                var out = got.map(h -> h.value().assemble(in)).orElse(ItemStack.EMPTY);
+                var got = ctx.level().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, in, ctx.level());
+                var out = got.map(h -> h.value().assemble(in, mods.eln.misc.Utils.registries())).orElse(ItemStack.EMPTY);
                 ctx.check("a book ringed by 4 copper cables makes the Ledger", out.is(ElnRegistry.HANDBOOK.get()), out.toString());
             }
         });

@@ -29,7 +29,8 @@ public final class GameTestContext implements TestContext {
 
     @Override
     public BlockPos at(int dx, int dy, int dz) {
-        return helper.absolutePos(new BlockPos(dx, dy, dz));
+        // 1.21.1: absolutePos counts from the structure block, one below the structure (26.x: from its corner)
+        return helper.absolutePos(new BlockPos(dx, dy + 1, dz));
     }
 
     @Override

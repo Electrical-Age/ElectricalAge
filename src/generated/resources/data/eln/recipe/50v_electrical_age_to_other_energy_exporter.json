@@ -10,10 +10,18 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:circuits/basic",
-    "I": "minecraft:iron_ingot",
-    "R": "#c:ingots/copper",
-    "c": "eln:low_voltage_cable"
+    "C": {
+      "tag": "c:circuits/basic"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "tag": "c:ingots/copper"
+    },
+    "c": {
+      "item": "eln:low_voltage_cable"
+    }
   },
   "pattern": [
     "III",

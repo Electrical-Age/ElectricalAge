@@ -10,8 +10,12 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:ingots/copper",
-    "S": "minecraft:cobblestone"
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "S": {
+      "item": "minecraft:cobblestone"
+    }
   },
   "pattern": [
     "SSS",

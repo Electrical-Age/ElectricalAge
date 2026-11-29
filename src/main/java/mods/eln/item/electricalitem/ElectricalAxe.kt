@@ -387,7 +387,7 @@ fun removeBlockWithDrops(player: Player, tool: ElectricalTool, stack: ItemStack,
                 // which would call the tool's mineBlock again (the drill's 3x3 would cascade)
                 val te = world.getBlockEntity(pos)
                 val localState = block.playerWillDestroy(world, pos, world.getBlockState(pos), player)
-                if (localState.onDestroyedByPlayer(world, pos, player, stack, true, world.getFluidState(pos))) {
+                if (localState.onDestroyedByPlayer(world, pos, player, true, world.getFluidState(pos))) {
                     block.destroy(world, pos, localState)
                     if (world is net.minecraft.server.level.ServerLevel && player is net.minecraft.server.level.ServerPlayer)
                         block.playerDestroy(world, player, pos, localState, te, stack)

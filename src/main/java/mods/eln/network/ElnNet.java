@@ -5,7 +5,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
@@ -29,7 +29,7 @@ public final class ElnNet {
     }
 
     public record Data(byte[] bytes) implements CustomPacketPayload {
-        public static final Type<Data> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Eln.MODID, "data"));
+        public static final Type<Data> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Eln.MODID, "data"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Data> CODEC =
             ByteBufCodecs.BYTE_ARRAY.<RegistryFriendlyByteBuf>cast().map(Data::new, Data::bytes);
 
@@ -48,8 +48,9 @@ public final class ElnNet {
 
     public static void register(IEventBus modBus) {
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1")).playBidirectional(Data.TYPE, Data.CODEC,
-            (Data d, IPayloadContext ctx) -> serverHandler.accept(d.bytes(), (ServerPlayer) ctx.player()),
-            (Data d, IPayloadContext ctx) -> clientHandler.accept(d.bytes()))
+            new net.neoforged.neoforge.network.handling.DirectionalPayloadHandler<>(
+                (Data d, IPayloadContext ctx) -> clientHandler.accept(d.bytes()),
+                (Data d, IPayloadContext ctx) -> serverHandler.accept(d.bytes(), (ServerPlayer) ctx.player())))
             .playToServer(mods.eln.bike.BikeCrash.TYPE, mods.eln.bike.BikeCrash.CODEC,
                 (mods.eln.bike.BikeCrash c, IPayloadContext ctx) -> mods.eln.bike.ElectricBike.onCrash((ServerPlayer) ctx.player(), c.entityId()))
             .playToServer(mods.eln.bike.BikeLamp.TYPE, mods.eln.bike.BikeLamp.CODEC,
@@ -71,6 +72,6 @@ public final class ElnNet {
 
     /** Client -> server (GUI packets). Only call on the client. */
     public static void sendToServer(ByteArrayOutputStream bos) {
-        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new Data(bos.toByteArray()));
+        PacketDistributor.sendToServer(new Data(bos.toByteArray()));
     }
 }

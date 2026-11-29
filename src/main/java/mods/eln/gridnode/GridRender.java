@@ -6,7 +6,7 @@ import mods.eln.gl.GL11;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
 import mods.eln.node.transparent.TransparentNodeElementRender;
 import mods.eln.node.transparent.TransparentNodeEntity;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 import java.io.DataInputStream;
@@ -20,7 +20,7 @@ import static mods.eln.gl.GL11.*;
  */
 public abstract class GridRender extends TransparentNodeElementRender {
     private final GridDescriptor descriptor;
-    private final Identifier cableTexture;
+    private final ResourceLocation cableTexture;
     private ArrayList<Catenary> catenaries = new ArrayList<Catenary>();
     private float idealRenderingAngle;
 
@@ -28,7 +28,7 @@ public abstract class GridRender extends TransparentNodeElementRender {
         super(tileEntity, descriptor);
         this.descriptor = (GridDescriptor) descriptor;
 
-        cableTexture = Identifier.fromNamespaceAndPath("eln", this.descriptor.cableTexture);
+        cableTexture = ResourceLocation.fromNamespaceAndPath("eln", this.descriptor.cableTexture);
     }
 
     @Override

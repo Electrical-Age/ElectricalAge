@@ -2,7 +2,7 @@ package mods.eln.sixnode.electricaldatalogger;
 
 import mods.eln.misc.Utils;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 
 import java.util.List;
 import java.util.function.IntUnaryOperator;
@@ -21,7 +21,7 @@ public final class LogGraph {
     }
 
     /** The graph in (x, y, w, h); colour(c) is channel c's colour. */
-    public static void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int h, DataLogs log, IntUnaryOperator colour, boolean compact) {
+    public static void draw(GuiGraphics g, Font f, int x, int y, int w, int h, DataLogs log, IntUnaryOperator colour, boolean compact) {
         g.fill(x, y, x + w, y + h, BACKGROUND);
         int gy = y + 5, gh = h - 5 - 11;
         if (gh < 8 || w < 20) return;
@@ -32,15 +32,15 @@ public final class LogGraph {
         }
         int n = log.size();
         String span = "-" + Utils.plotTime(n * log.samplingPeriod).trim(), now = "0";
-        g.text(f, span, x + 2, gy + gh + 2, TEXT, false);
-        g.text(f, now, x + w - 2 - f.width(now), gy + gh + 2, TEXT, false);
+        g.drawString(f, span, x + 2, gy + gh + 2, TEXT, false);
+        g.drawString(f, now, x + w - 2 - f.width(now), gy + gh + 2, TEXT, false);
     }
 
     static String label(double v, LogChannel s) {
         return DataLogs.format(v, s.unit).trim();
     }
 
-    static void lines(GuiGraphicsExtractor g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour, boolean compact) {
+    static void lines(GuiGraphics g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour, boolean compact) {
         var axes = LogAxes.layout(log.channelList());
         int ticksMax = compact ? 2 : Math.max(2, gh / 12 + 1);
         String[][] labels = new String[axes.size()][];
@@ -78,13 +78,13 @@ public final class LogGraph {
                 int lw = f.width(labels[i][t]);
                 int tx = compact ? (i == 0 ? gx + 1 : gx + gw - 1 - lw) : i == 0 ? gx - 2 - lw : gx + gw + colX[i] + 2;
                 int ly = compact ? (t == 0 ? gy + gh - 9 : gy + 1) : ty - 4;
-                g.text(f, labels[i][t], tx, Math.max(gy - 4, Math.min(gy + gh - 4, ly)), textColour, false);
+                g.drawString(f, labels[i][t], tx, Math.max(gy - 4, Math.min(gy + gh - 4, ly)), textColour, false);
             }
         }
     }
 
     /** Channel c's band and line over (gx, gy, gw, gh), signal lo..hi mapped to the bottom..top. */
-    static void series(GuiGraphicsExtractor g, int gx, int gy, int gw, int gh, DataLogs log, int c, int ink, float lo, float hi) {
+    static void series(GuiGraphics g, int gx, int gy, int gw, int gh, DataLogs log, int c, int ink, float lo, float hi) {
         int n = log.size();
         if (n < 1 || gw < 2) return;
         int band = ink & 0x00FFFFFF | 0x50000000;
@@ -120,7 +120,7 @@ public final class LogGraph {
         return cnt == 0 ? null : new float[]{sum / cnt, lo, hi};
     }
 
-    static void stacked(GuiGraphicsExtractor g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour, boolean compact) {
+    static void stacked(GuiGraphics g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour, boolean compact) {
         int n = log.size(), nc = log.channelCount();
         double top = 0;
         for (LogChannel c : log.channels) top += Math.max(0, Math.max(c.max, c.min));
@@ -143,11 +143,11 @@ public final class LogGraph {
                 if (y1 < y0) g.fill(gx + px, y1, gx + px + 1, y0, colour.applyAsInt(c) & 0x00FFFFFF | 0xC0000000);
             }
         }
-        g.text(f, hi, gx + 1, gy + 1, TEXT, false);
-        if (!compact) g.text(f, mid, gx + 1, gy + gh / 2 + 1, TEXT, false);
+        g.drawString(f, hi, gx + 1, gy + 1, TEXT, false);
+        if (!compact) g.drawString(f, mid, gx + 1, gy + gh / 2 + 1, TEXT, false);
     }
 
-    static void lanes(GuiGraphicsExtractor g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour) {
+    static void lanes(GuiGraphics g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour) {
         int nc = Math.max(1, log.channelCount());
         int gx = x + 2, gw = w - 4;
         for (int c = 0; c < log.channelCount(); c++) {
@@ -158,7 +158,7 @@ public final class LogGraph {
             String name = ch.name.isEmpty() ? "" : ch.name + " ";
             String text = name + label(ch.max, ch);
             g.fill(gx, ly, gx + f.width(text) + 2, ly + 9, 0xB0181C1A);   // over the data, on a dark backing
-            g.text(f, text, gx + 1, ly + 1, colour.applyAsInt(c), false);
+            g.drawString(f, text, gx + 1, ly + 1, colour.applyAsInt(c), false);
         }
     }
 

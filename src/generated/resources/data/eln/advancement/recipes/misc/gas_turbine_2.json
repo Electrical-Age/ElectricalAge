@@ -40,7 +40,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:gas_turbine_2"
+        "recipe": "eln:gas_turbine_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

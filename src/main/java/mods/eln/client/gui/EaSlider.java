@@ -1,7 +1,6 @@
 package mods.eln.client.gui;
 
 import net.minecraft.client.gui.components.AbstractSliderButton;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.function.DoubleConsumer;
@@ -41,7 +40,7 @@ public class EaSlider extends AbstractSliderButton {
 
     /** Follow the device's value unless the player is moving the slider. */
     public void setFromDevice(double v) {
-        if (held || isFocused() && dragging) return;
+        if (held) return;
         value = toUnit(v);
         updateMessage();
     }
@@ -61,21 +60,21 @@ public class EaSlider extends AbstractSliderButton {
     }
 
     @Override
-    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+    public void onClick(double mouseX, double mouseY) {
         held = true;
-        super.onClick(event, doubleClick);
+        super.onClick(mouseX, mouseY);
     }
 
     @Override
-    public void onRelease(MouseButtonEvent event) {
-        super.onRelease(event);
+    public void onRelease(double mouseX, double mouseY) {
+        super.onRelease(mouseX, mouseY);
         held = false;
         onCommit.accept(get());
     }
 
     @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-        boolean r = super.keyPressed(event);
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        boolean r = super.keyPressed(keyCode, scanCode, modifiers);
         if (r) onCommit.accept(get());
         return r;
     }

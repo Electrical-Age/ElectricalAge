@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:wireless_button"
+        "recipe": "eln:wireless_button"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

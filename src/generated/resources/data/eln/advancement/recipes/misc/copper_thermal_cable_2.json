@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:copper_thermal_cable_2"
+        "recipe": "eln:copper_thermal_cable_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

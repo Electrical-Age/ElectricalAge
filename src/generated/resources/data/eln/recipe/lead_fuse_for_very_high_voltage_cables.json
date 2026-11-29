@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "c": "eln:very_high_voltage_cable",
-    "r": "eln:rubber"
+    "c": {
+      "item": "eln:very_high_voltage_cable"
+    },
+    "r": {
+      "item": "eln:rubber"
+    }
   },
   "pattern": [
     "rcr"

@@ -10,10 +10,18 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "c": "eln:signal_cable",
-    "i": "#c:ingots/iron",
-    "m": "eln:machine_block",
-    "p": "eln:electrical_probe_chip"
+    "c": {
+      "item": "eln:signal_cable"
+    },
+    "i": {
+      "tag": "c:ingots/iron"
+    },
+    "m": {
+      "item": "eln:machine_block"
+    },
+    "p": {
+      "item": "eln:electrical_probe_chip"
+    }
   },
   "pattern": [
     "p  ",

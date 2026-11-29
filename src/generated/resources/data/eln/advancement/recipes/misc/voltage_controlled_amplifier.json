@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:voltage_controlled_amplifier"
+        "recipe": "eln:voltage_controlled_amplifier"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

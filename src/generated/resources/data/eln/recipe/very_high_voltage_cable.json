@@ -1,8 +1,12 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "#c:ingots/alloy",
-    "R": "#c:rubbers"
+    "C": {
+      "tag": "c:ingots/alloy"
+    },
+    "R": {
+      "tag": "c:rubbers"
+    }
   },
   "pattern": [
     "RRR",

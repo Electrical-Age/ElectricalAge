@@ -1,7 +1,7 @@
 package mods.eln.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -73,7 +73,7 @@ public class ThrottleValveScreen extends Screen {
         int index = in.readByte();
         double value = in.readFloat();
         int kind = in.readByte();
-        Minecraft.getInstance().gui.setScreen(new ThrottleValveScreen(pos, index, kind, value));
+        Minecraft.getInstance().setScreen(new ThrottleValveScreen(pos, index, kind, value));
     }
 
     @Override
@@ -131,10 +131,10 @@ public class ThrottleValveScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
-        super.extractRenderState(g, mouseX, mouseY, partial);
-        g.centeredText(font, title, width / 2, height / 2 - 30, 0xFFFFFFFF);
-        g.centeredText(font, Component.literal(kind == mods.eln.node.voxel.VoxelNode.SCREEN_SAFETY
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        super.render(g, mouseX, mouseY, partial);
+        g.drawCenteredString(font, title, width / 2, height / 2 - 30, 0xFFFFFFFF);
+        g.drawCenteredString(font, Component.literal(kind == mods.eln.node.voxel.VoxelNode.SCREEN_SAFETY
             ? "Opens over this; wide open at +10%"
             : kind == mods.eln.node.voxel.VoxelNode.SCREEN_PRESSURE ? "One way, along its arrow"
             : "Shut at 0%, fully open at 100%"), width / 2, height / 2 + 16, 0xFFA0A0A0);

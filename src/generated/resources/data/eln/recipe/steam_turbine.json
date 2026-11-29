@@ -31,9 +31,15 @@
   ],
   "type": "minecraft:crafting_shaped",
   "key": {
-    "A": "#c:storage_blocks/aluminum",
-    "M": "eln:advanced_machine_block",
-    "a": "#c:ingots/aluminum"
+    "A": {
+      "tag": "c:storage_blocks/aluminum"
+    },
+    "M": {
+      "item": "eln:advanced_machine_block"
+    },
+    "a": {
+      "tag": "c:ingots/aluminum"
+    }
   },
   "pattern": [
     " a ",

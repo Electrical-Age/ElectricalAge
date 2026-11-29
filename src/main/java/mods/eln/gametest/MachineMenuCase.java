@@ -4,7 +4,7 @@ import mods.eln.gui.ElnNodeMenu;
 import mods.eln.misc.Direction;
 import mods.eln.node.NodeMenus;
 import mods.eln.node.transparent.TransparentNode;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -32,7 +32,7 @@ final class MachineMenuCase implements TestCase {
         FakePlayer fp = FakePlayerFactory.getMinecraft(ctx.level());
         menu = NodeMenus.menu(1, fp, node, Direction.YN);
         menu.setCarried(new ItemStack(Items.IRON_ORE, 8));
-        menu.clicked(4, 0, ContainerInput.PICKUP, fp);
+        menu.clicked(4, 0, ClickType.PICKUP, fp);
         ctx.check("macerator: iron ore taken by the input slot", menu.getSlot(4).getItem().is(Items.IRON_ORE),
             "slot 4 holds " + menu.getSlot(4).getItem() + ", carried " + menu.getCarried());
         // shift-click (Baughn: items went into the output slots): a stack the macerator has no recipe for goes nowhere

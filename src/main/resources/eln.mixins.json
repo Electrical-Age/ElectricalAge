@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "mods.eln.reservoir.mixin",
-  "compatibilityLevel": "JAVA_25",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "LiquidBlockMixin",
     "WaterFluidMixin"

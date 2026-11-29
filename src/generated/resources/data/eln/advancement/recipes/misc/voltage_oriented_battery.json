@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:voltage_oriented_battery"
+        "recipe": "eln:voltage_oriented_battery"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

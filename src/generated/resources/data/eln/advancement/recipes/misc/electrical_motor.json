@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:electrical_motor"
+        "recipe": "eln:electrical_motor"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

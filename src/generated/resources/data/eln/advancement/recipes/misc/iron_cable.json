@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:iron_cable"
+        "recipe": "eln:iron_cable"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

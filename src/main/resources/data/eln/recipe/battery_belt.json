@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "L": "minecraft:leather",
-    "C": "eln:low_voltage_cable",
-    "I": "minecraft:iron_ingot"
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "C": {
+      "item": "eln:low_voltage_cable"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
   },
   "pattern": [
     "LLL",

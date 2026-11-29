@@ -31,7 +31,7 @@ public class OilLakeStructure extends Structure {
         int baseY = Math.min(-20 + rnd.nextInt(51), surface - 24);
         float scale = (float) sizeMultiplier;
         // (its deepest oil, and the floor under it, stay above the bedrock)
-        if (baseY - LakeShape.maxDepth(scale) < ctx.heightAccessor().getMinY() + 6) return Optional.empty();
+        if (baseY - LakeShape.maxDepth(scale) < ctx.heightAccessor().getMinBuildHeight() + 6) return Optional.empty();
         int r = 28 + rnd.nextInt(29);
         float aspect = 0.7f + 0.6f * rnd.nextFloat();
         LakeShape shape = new LakeShape(((long) ctx.chunkPos().x() << 32) ^ (ctx.chunkPos().z() & 0xffffffffL), cx, cz, baseY,

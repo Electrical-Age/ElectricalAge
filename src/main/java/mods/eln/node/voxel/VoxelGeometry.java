@@ -1,6 +1,6 @@
 package mods.eln.node.voxel;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import org.erisia.cad.Box;
 import org.erisia.cad.Face;
 import org.erisia.cad.Frustum;
@@ -31,18 +31,18 @@ public final class VoxelGeometry {
      * wound counter-clockwise seen from outside), UVs (0..1 of the sprite, u v each), and the block face it lies on
      * (3D value; -1 if inside the block), for culling.
      */
-    public record Quad(Identifier sprite, int argb, float[] xyz, float[] uv, int face) {
+    public record Quad(ResourceLocation sprite, int argb, float[] xyz, float[] uv, int face) {
     }
 
     /** Each pipe tier's sprite (PipePart.TIER_NAME order; the large alloy pipe is the alloy's metal, drawn wider). */
-    public static final Identifier[] PIPE = {Identifier.fromNamespaceAndPath("eln", "block/pipe_iron"),
-        Identifier.fromNamespaceAndPath("eln", "block/pipe_alloy"), Identifier.fromNamespaceAndPath("eln", "block/pipe_alloy")};
+    public static final ResourceLocation[] PIPE = {ResourceLocation.fromNamespaceAndPath("eln", "block/pipe_iron"),
+        ResourceLocation.fromNamespaceAndPath("eln", "block/pipe_alloy"), ResourceLocation.fromNamespaceAndPath("eln", "block/pipe_alloy")};
     static final int SIDES = 12;
 
     /** The cable texture of a tier (the six-node cable's, copied onto the block atlas: textures/block/cable/). */
-    public static Identifier cableSprite(int tier) {
-        if (CablePart.TIERS[tier].thermal()) return Identifier.fromNamespaceAndPath("eln", "block/cable/thermal");
-        return Identifier.fromNamespaceAndPath("eln", CablePart.TIERS[tier].height() > 1 && CablePart.TIERS[tier].name().startsWith("Very")
+    public static ResourceLocation cableSprite(int tier) {
+        if (CablePart.TIERS[tier].thermal()) return ResourceLocation.fromNamespaceAndPath("eln", "block/cable/thermal");
+        return ResourceLocation.fromNamespaceAndPath("eln", CablePart.TIERS[tier].height() > 1 && CablePart.TIERS[tier].name().startsWith("Very")
             ? "block/cable/cablevhv" : "block/cable/cable");
     }
 
@@ -249,7 +249,7 @@ public final class VoxelGeometry {
     }
 
     /** A pipe: a round tube along each straight piece, a fitting ring at each bend, a flange where it meets a face. */
-    static void pipe(Model m, PipePart pipe, Identifier sprite, int argb, boolean[] adapters) {
+    static void pipe(Model m, PipePart pipe, ResourceLocation sprite, int argb, boolean[] adapters) {
         double r = pipe.drawn() / 2.0;
         int[] p = pipe.points;
         int n = p.length / 3;
@@ -383,7 +383,7 @@ public final class VoxelGeometry {
         lugBox(m, along, across, H - 0.85, H + 0.85, mid, Math.max(0.75, w2 - 0.25), edge, edge + in * 0.25, PIPE[0]).named("lug palm").argb(copper);
     }
 
-    static Solid lugBox(Model m, int along, int across, double y0, double y1, double mid, double half, double a0, double a1, Identifier sprite) {
+    static Solid lugBox(Model m, int along, int across, double y0, double y1, double mid, double half, double a0, double a1, ResourceLocation sprite) {
         double[] lo = new double[3], hi = new double[3];
         lo[1] = y0;
         hi[1] = y1;
@@ -409,12 +409,12 @@ public final class VoxelGeometry {
     }
 
     /** A box in fractional voxels, its faces never culled against the block's. */
-    static Solid boxD(Model m, double[] lo, double[] hi, Identifier sprite) {
+    static Solid boxD(Model m, double[] lo, double[] hi, ResourceLocation sprite) {
         return m.add(new Box(lo, hi)).material(sprite).uv(BOX_UV);
     }
 
     /** A box in voxels (empty: none), its faces on the block's faces culled against the neighbour, UVs planar. */
-    static Solid box(Model m, int[] bx, Identifier sprite) {
+    static Solid box(Model m, int[] bx, ResourceLocation sprite) {
         Box b = new Box(bx[0], bx[1], bx[2], bx[3], bx[4], bx[5]);
         if (sprite != null) b.material(sprite).uv(BOX_UV).culled();
         if (bx[3] <= bx[0] || bx[4] <= bx[1] || bx[5] <= bx[2]) b.ghost();   // (nothing to draw)
@@ -422,7 +422,7 @@ public final class VoxelGeometry {
     }
 
     /** A capped tube along axis, centred at (c1, c2) on the other two, from a0 to a1 (voxels); caps on the block's faces culled. */
-    static Solid tube(Model m, int axis, double c1, double c2, double r, double a0, double a1, Identifier sprite) {
+    static Solid tube(Model m, int axis, double c1, double c2, double r, double a0, double a1, ResourceLocation sprite) {
         return m.add(Frustum.cylinder(axis, c1, c2, r, a0, a1)).material(sprite).uv(TUBE_UV).culled();
     }
 
@@ -478,6 +478,6 @@ public final class VoxelGeometry {
     static Quad quad(Face f) {
         float[] xyz = new float[12];
         for (int i = 0; i < 12; i++) xyz[i] = (float) (f.xyz[i] / 16);
-        return new Quad((Identifier) f.solid.material, f.solid.argb, xyz, f.uv, cullFace(f));
+        return new Quad((ResourceLocation) f.solid.material, f.solid.argb, xyz, f.uv, cullFace(f));
     }
 }

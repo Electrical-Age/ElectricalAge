@@ -50,7 +50,7 @@ public class HeatFurnaceScreen extends ElnScreen {
         var s = deviceItem(HeatFurnaceContainer.combustibleId);
         var mc = net.minecraft.client.Minecraft.getInstance();
         // (the client has no server for burn times: AdventurAgent saw "last fuel" with coal going in; any cooking fuel)
-        return render.takeFuel && !s.isEmpty() && s.has(net.minecraft.core.component.DataComponents.COOKING_FUEL);
+        return render.takeFuel && !s.isEmpty() && s.getBurnTime(net.minecraft.world.item.crafting.RecipeType.SMELTING) > 0;
     }
 
     /** Baughn: the burner UI shows how the true power setting lags the player's. */

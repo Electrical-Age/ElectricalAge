@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:optimal_ferromagnetic_core",
-    "H": "eln:high_voltage_cable",
-    "P": "eln:utility_pole",
-    "T": "eln:dc_dc_converter"
+    "C": {
+      "item": "eln:optimal_ferromagnetic_core"
+    },
+    "H": {
+      "item": "eln:high_voltage_cable"
+    },
+    "P": {
+      "item": "eln:utility_pole"
+    },
+    "T": {
+      "item": "eln:dc_dc_converter"
+    }
   },
   "pattern": [
     "HHH",

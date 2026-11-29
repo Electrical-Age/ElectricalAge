@@ -3,13 +3,13 @@ package mods.eln.fluid;
 import mods.eln.misc.INBTTReady;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.fluid.FluidStacksResourceHandler;
+import mods.eln.transfer.transaction.Transaction;
 
 /**
  * Use one of these if you want your block to support fluids! See the steam turbine for an example.
@@ -113,9 +113,9 @@ public class ElementFluidHandler extends FluidStacksResourceHandler implements I
     @Override
     public void readFromNBT(CompoundTag nbt, String str) {
         CompoundTag t = nbt.getCompoundOrEmpty(str + "tank");
-        Identifier id = Identifier.tryParse(t.getStringOr("FluidName", ""));
+        ResourceLocation id = ResourceLocation.tryParse(t.getStringOr("FluidName", ""));
         int amount = t.getIntOr("Amount", 0);
-        Fluid fluid = id == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.getValue(id);
+        Fluid fluid = id == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.get(id);
         stacks.set(0, fluid == Fluids.EMPTY || amount <= 0 ? FluidStack.EMPTY : new FluidStack(fluid, amount));
         fluid_heat_mb = nbt.getFloatOr(str + "fhm", 0f);
     }

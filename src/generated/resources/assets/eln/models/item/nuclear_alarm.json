@@ -1,6 +1,11 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "eln:item/nuclear_alarm"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "eln:item/nuclear_alarm_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "eln:item/nuclear_alarm_icon"
+    }
   }
 }

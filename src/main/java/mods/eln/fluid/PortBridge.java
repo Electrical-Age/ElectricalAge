@@ -5,9 +5,9 @@ import mods.eln.sim.fluid.FluidDevice;
 import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.fluid.Water;
 import net.minecraft.nbt.CompoundTag;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.fluid.FluidResource;
-import net.neoforged.neoforge.transfer.transaction.Transaction;
+import mods.eln.transfer.ResourceHandler;
+import mods.eln.transfer.fluid.FluidResource;
+import mods.eln.transfer.transaction.Transaction;
 
 /**
  * A device's own tank on an EA pipe (Baughn 2026-11-03: the oil devices on EA pipes, the fluids data): one small port

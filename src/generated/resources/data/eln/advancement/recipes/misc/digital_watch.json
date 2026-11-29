@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:digital_watch"
+        "recipe": "eln:digital_watch"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

@@ -6,8 +6,7 @@ import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
 import mods.eln.sixnode.lampsocket.LampSocketElement;
 import mods.eln.sixnode.lampsupply.LampSupplyElement;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Monster;
 
 import java.util.List;
@@ -71,7 +70,7 @@ public final class LampMonsterCases {
         public void measure(TestContext ctx) {
             Object process = Wp10aCases.field(lamp, "lampProcess");
             int light = Wp10aCases.<Integer>field(process, "light");
-            Monster zombie = EntityTypes.ZOMBIE.create(ctx.level(), EntitySpawnReason.NATURAL);
+            Monster zombie = EntityType.ZOMBIE.create(ctx.level());
             var p = ctx.at(3, 1, 1);
             zombie.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
             ctx.level().addFreshEntity(zombie);

@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "I": "minecraft:iron_ingot",
-    "P": "#eln:high_quality_plates/copper",
-    "c": "eln:copper_coil",
-    "s": "#c:dusts/silicon"
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "tag": "eln:high_quality_plates/copper"
+    },
+    "c": {
+      "item": "eln:copper_coil"
+    },
+    "s": {
+      "tag": "c:dusts/silicon"
+    }
   },
   "pattern": [
     " P ",

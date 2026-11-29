@@ -1,10 +1,18 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "C": "eln:machine_block",
-    "H": "eln:50v_copper_heating_corp",
-    "I": "minecraft:iron_ingot",
-    "t": "eln:copper_thermal_cable"
+    "C": {
+      "item": "eln:machine_block"
+    },
+    "H": {
+      "item": "eln:50v_copper_heating_corp"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "t": {
+      "item": "eln:copper_thermal_cable"
+    }
   },
   "pattern": [
     "IHI",

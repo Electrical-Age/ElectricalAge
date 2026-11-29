@@ -36,7 +36,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:utility_pole_2"
+        "recipe": "eln:utility_pole_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

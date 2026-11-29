@@ -22,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:electrical_anvil"
+        "recipe": "eln:electrical_anvil"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

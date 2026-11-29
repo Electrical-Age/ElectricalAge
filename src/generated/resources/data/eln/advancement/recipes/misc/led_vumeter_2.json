@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:led_vumeter_2"
+        "recipe": "eln:led_vumeter_2"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

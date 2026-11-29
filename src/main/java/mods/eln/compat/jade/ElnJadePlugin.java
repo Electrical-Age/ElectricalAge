@@ -6,7 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.IServerDataProvider;
@@ -26,7 +26,7 @@ import java.util.Map;
  */
 @WailaPlugin
 public class ElnJadePlugin implements IWailaPlugin {
-    static final Identifier UID = Identifier.fromNamespaceAndPath("eln", "node");
+    static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath("eln", "node");
     /** Lines shown without details. */
     static final int HEADLINE = 3;
 
@@ -139,7 +139,7 @@ public class ElnJadePlugin implements IWailaPlugin {
         }
 
         @Override
-        public Identifier getUid() {
+        public ResourceLocation getUid() {
             return UID;
         }
     }
@@ -155,14 +155,14 @@ public class ElnJadePlugin implements IWailaPlugin {
             boolean details = mods.eln.Eln.wailaEasyMode || acc.showDetails() || acc.getPlayer() != null && acc.getPlayer().isShiftKeyDown();
             int n = details ? list.size() : Math.min(HEADLINE, list.size());
             for (int i = 0; i < n; i++) {
-                String s = list.getStringOr(i, "");
+                String s = list.getString(i);
                 int t = s.indexOf('\t');
                 tooltip.add(t < 0 ? Component.literal(s) : Component.literal(s.substring(0, t) + ": ").append(Component.literal(s.substring(t + 1).trim())));
             }
         }
 
         @Override
-        public Identifier getUid() {
+        public ResourceLocation getUid() {
             return UID;
         }
     }

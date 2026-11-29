@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:utility_pole_w_dc_dc_converter"
+        "recipe": "eln:utility_pole_w_dc_dc_converter"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
