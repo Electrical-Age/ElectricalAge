@@ -133,7 +133,7 @@ public final class Router {
                     // (a leg to or from a pin in mid-air reaches twice as far through the air: say that reach)
                     boolean one = stops.size() == 2;
                     boolean pin = leg + 2 == stops.size() && b.pin() && b.dir() >= 0 && approachCost(space, kind, new long[]{b.x(), b.y(), b.z()}, b.dir()) != null
-                        || leg == 0 && a.pin() && a.dir() >= 0 && landing(space, kind, new long[]{a.x(), a.y(), a.z()}, a.dir()) > 0;
+                        || leg == 0 && a.pin() && a.dir() >= 0 && approachCost(space, kind, new long[]{a.x(), a.y(), a.z()}, CableRouter.reverse(a.dir())) != null;
                     String why = (one ? "no path" : "no path on leg " + (leg + 1))
                         + (kind.airLimit() > 0 ? "; max gap " + blocks((pin ? 2 : 1) * kind.airLimit()) + (one ? " blocks" : "") : "");
                     return new CableRouter.Result(null, why);

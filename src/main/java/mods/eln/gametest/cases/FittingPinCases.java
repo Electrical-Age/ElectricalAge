@@ -43,6 +43,8 @@ public final class FittingPinCases {
         cases.add(new OutOfReach());
         for (String how : new String[]{"kept", "kept_rules", "start_cancelled", "wrenched", "in_place", "wired"}) cases.add(new OldValve(how));
         cases.add(new OldFormatTags());
+        for (String row : new String[]{"floor_end", "floor_cable_extended", "not_aimed", "two_in_one_block"}) cases.add(new OldEnds(row));
+        cases.add(new BrokenWhole());
         for (String kind : new String[]{"control", "sensor"})
             for (boolean broken : new boolean[]{false, true}) cases.add(new AcrossNeighbour(kind, broken));
         for (String row : new String[]{"control", "blocked", "wired", "handwheel", "old_sensor"}) cases.add(new WrenchTurn(row));
@@ -123,7 +125,7 @@ public final class FittingPinCases {
     }
 
     /** What the player rewired to its pin is told (CablePlacer.REWIRED). */
-    static final String REWIRED = mods.eln.i18n.I18N.tr("Rewired to its pin: the old cable no longer drives it");
+    static final String REWIRED = CablePlacer.REWIRED;
 
     /** A right-click on a fitting's head holding the wrench key, empty-handed, as the server runs it (TestContext.rightClick:
      *  the block's use); what the action bar then says ("" for nothing), and whether the click was used, as "used|said". */
@@ -313,7 +315,7 @@ public final class FittingPinCases {
                 f.pin() == null ? "none" : java.util.Arrays.toString(f.pin()[0]), laid, fu, cu));
             c.check(id() + ": the preview aimed at it says the click connects", preview != null && preview.endsWith(" — connects"), preview);
             c.check(id() + ": started and finished", started && finished && err.isEmpty(), started + " " + finished + " " + err);
-            if (kind.equals("sensor")) c.check(id() + ": the preview leaves the old sensor pinless (only the click gives it its pin)", !pinnedAfterPreview, "");
+            if (kind.equals("sensor")) c.check(id() + ": the preview leaves the old sensor pinless (the laid route gives it its pin)", !pinnedAfterPreview, "");
             c.check(id() + ": a cable takes its pin", cable != null, laid);
             c.check(id() + ": the wrench won't turn it now (a cable at its pin)", mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins").equals(refusal), refusal);
             if (cable == null) return;
@@ -670,6 +672,170 @@ public final class FittingPinCases {
                 if (q instanceof CablePart cp) for (int[] j : cp.joints) joint |= j[0] % 256 == mods.eln.node.voxel.CableLinks.TERM_FITTING;
             c.check(id() + ": broken, no fitting joint is left on the cable below", !joint, "");
             c.check(id() + ": broken, nothing drives the cable below", Math.abs(cu) < 0.01, String.format("%.3f V", cu));
+        }
+    }
+    /**
+     * Which old fitting a laid route gives its pin (CableRouter.End.fit: the one a kit's end was aimed at, nothing else).
+     * Rows: floor_end (an old large-pipe valve with no room for a pin in any way, pipes and cables round it: the kit ends
+     * on the floor under it,
+     * which is its downward pin's tip, and that route lays, the valve still pinless); floor_cable_extended (an old-rule
+     * floor cable ending under an old large-pipe valve, at its downward tip: a route from that end lays, the valve
+     * pinless); not_aimed (a route laid to an old valve's would-be pin by an end that names no fitting: the valve left
+     * alone); two_in_one_block (an old valve and an old sensor on one pipe, a kit route from the valve's head to the
+     * sensor's: both get their pins, checked together before laying, and the sensor drives the valve).
+     */
+    static final class OldEnds extends Scene {
+        final String row;
+        String err = "", laid = "", said = "";
+        ValvePart v;
+        PipeSensorPart sensor;
+
+        OldEnds(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "fitting_pin_old_" + row;
+        }
+
+        static double[] mid(int[] b) {
+            return new double[]{(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0};
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(4, 1, 3), west = c.at(2, 0, 3), east = c.at(6, 0, 3);
+            var player = c.player();
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.clearNoteForTests(player.getUUID());
+            var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
+            var up = net.minecraft.core.Direction.UP;
+            try {
+                switch (row) {
+                    case "floor_end" -> {
+                        // (a large valve, its head up; then pipes where its head would go north or south)
+                        fit(c, p, 2, "control", false);
+                        VoxelNode n = oldSave(c, p);
+                        v = (ValvePart) fitting(n);
+                        for (int[] q : new int[][]{{0, 8, 2, 16, 8, 2}, {0, 8, 14, 16, 8, 14}}) PipeCases.lay(c, p, 0, q);
+                        // (a cable along the ceiling over it, where its pin would stand up, and a (tall) copper thermal cable on the
+                        // floor beside the spot under it, where its head would go down; the floor under it stays free)
+                        String e = PipeKitItem.place(c.level(), p, new CablePart(SIGNAL, 1, new int[]{0, 16, 8, 16, 16, 8}), null);
+                        if (e == null) e = PipeKitItem.place(c.level(), p, new CablePart(CablePart.tierOf("Copper Thermal Cable"), 0, new int[]{0, 0, 10, 16, 0, 10}), null);
+                        if (e != null) err = "cables: " + e;
+                        double[] h = headMiddle(v);
+                        Vec3 head = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
+                        boolean a = c.kitClick(player, supply, west, up, Vec3.atLowerCornerOf(west).add(0.5, 1, 0.5), false);
+                        boolean b = c.kitClick(player, supply, p, up, head, false);   // (a waypoint on the floor under it)
+                        boolean d = c.kitClick(player, supply, p, up, head, false);   // (again: the route ends there)
+                        laid = "clicks " + a + " " + b + " " + d + "; note " + mods.eln.node.voxel.KitPreview.lastNoteForTests(player.getUUID());
+                    }
+                    case "floor_cable_extended" -> {
+                        fit(c, p, 2, "control", false);
+                        VoxelNode n = oldSave(c, p);
+                        v = (ValvePart) fitting(n);
+                        String e = PipeKitItem.place(c.level(), p, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 8, 0, 8}), null);
+                        if (e != null) err = "floor cable: " + e;
+                        boolean a = c.kitClick(player, supply, p, up, Vec3.atLowerCornerOf(p).add(7.5 / 16, 1 / 16.0, 0.5), false);
+                        boolean b = c.kitClick(player, supply, east, up, Vec3.atLowerCornerOf(east).add(0.5, 1, 0.5), false);
+                        boolean d = c.kitClick(player, supply, east, up, Vec3.atLowerCornerOf(east).add(0.5, 1, 0.5), false);
+                        laid = "clicks " + a + " " + b + " " + d + "; note " + mods.eln.node.voxel.KitPreview.lastNoteForTests(player.getUUID());
+                    }
+                    case "not_aimed" -> {
+                        fit(c, p, 0, "control", false);
+                        VoxelNode n = oldSave(c, p);
+                        v = (ValvePart) fitting(n);
+                        int[] tip = v.pinToward(0)[0];   // (its way down: where its pin would be)
+                        String e = CablePlacer.routeAndLayForTests(c.level(), SIGNAL, new CableRouter.End(p.getX() * 16L, p.getY() * 16L, p.getZ() * 16L + 8, 0, -1),
+                            new CableRouter.End(p.getX() * 16L + tip[0], p.getY() * 16L + tip[1], p.getZ() * 16L + tip[2], -1, 1, true));
+                        laid = e == null ? "laid" : e;
+                    }
+                    default -> {
+                        fit(c, p, 0, "control", false);
+                        VoxelNode n = oldSave(c, p);
+                        v = (ValvePart) fitting(n);
+                        String e = n.addSensorNearForTests(4 / 16.0, 0.5, 0.5, PipeSensorPart.PRESSURE);
+                        if (e != null) {
+                            err = "sensor: " + e;
+                            return;
+                        }
+                        sensor = (PipeSensorPart) n.parts.stream().filter(q -> q instanceof PipeSensorPart).findFirst().orElseThrow();
+                        double[] h = headMiddle(v), s = mid(sensor.boxes().get(0));
+                        boolean a = c.kitClick(player, supply, p, up, Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16), false);
+                        boolean b = c.kitClick(player, supply, p, up, Vec3.atLowerCornerOf(p).add(s[0] / 16, s[1] / 16, s[2] / 16), false);
+                        laid = "clicks " + a + " " + b;
+                        said = String.valueOf(mods.eln.node.voxel.KitPreview.lastNoteForTests(player.getUUID()));
+                    }
+                }
+            } finally {
+                mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            }
+        }
+
+        /** The signal cable pieces on the floor of the fitting's block. */
+        int cablePieces(TestContext c) {
+            int n = 0;
+            for (VoxelPart q : c.voxelByEntity(c.at(4, 1, 3)).parts) if (q instanceof CablePart cp && cp.tier == SIGNAL && cp.face == 0) n++;
+            return n;
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            int pieces = cablePieces(c);
+            c.line(id() + ": " + laid + "; valve head " + v.head + " pin " + v.pin + (sensor == null ? "" : "; sensor head " + sensor.outlet + " pin " + sensor.pin
+                + String.format(", sensor %.2f V, valve %.2f V", sensor.out.getU(), v.signal.getU())) + "; " + pieces + " cable piece(s) in its block; note " + said);
+            switch (row) {
+                case "floor_end" -> c.check(id() + ": the route to the floor under it lays; it stays pinless", pieces > 0 && !v.pin && v.head == 1, laid);
+                case "floor_cable_extended" -> c.check(id() + ": the old floor cable is extended; the valve stays pinless", pieces > 1 && !v.pin && v.head == 1, laid);
+                case "not_aimed" -> c.check(id() + ": laid, the valve left alone (no end named it)", "laid".equals(laid) && !v.pin && v.head == 1, laid);
+                default -> c.check(id() + ": both get their pins, the player told, and the sensor drives the valve through the route",
+                    v.pin && sensor.pin && REWIRED.equals(said) && sensor.out.getU() > 0.05 && Math.abs(v.signal.getU() - sensor.out.getU()) < 0.02,
+                    laid + " " + v.pin + " " + sensor.pin + " " + said);
+            }
+        }
+    }
+
+    /**
+     * A voxel block with a control valve wired at its pin and a pipe sensor, broken whole (the block destroyed): the
+     * valve's signal input, the sensor's output and its process leave the simulation (they stayed there: the parts were
+     * cleared before the disconnect, which takes only the parts still in the block).
+     */
+    static final class BrokenWhole extends Scene {
+        final List<Object> objects = new ArrayList<>();
+        boolean before, after;
+        String err = "";
+
+        public String id() {
+            return "fitting_pin_block_broken_whole";
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(4, 1, 3);
+            SignalFitting f = fit(c, p, 0, "control", false);
+            VoxelNode n = c.voxelByEntity(p);
+            String e = layToPin(c, p, f, p.getY() * 16L);
+            if (e == null) e = n.addSensorNearForTests(12 / 16.0, 0.5, 0.5, PipeSensorPart.TEMPERATURE);
+            if (e != null) {
+                err = e;
+                return;
+            }
+            PipeSensorPart s = (PipeSensorPart) n.parts.stream().filter(q -> q instanceof PipeSensorPart).findFirst().orElseThrow();
+            n.reconnect();
+            objects.addAll(List.of(((ValvePart) f).signal, s.out, s.outProcess));
+            var live = RouteLeakCases.LayBreakRelay.reachable();
+            before = objects.stream().allMatch(live::contains);
+            c.level().destroyBlock(p, false);
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            var live = RouteLeakCases.LayBreakRelay.reachable();
+            after = objects.stream().noneMatch(live::contains);
+            c.check(id() + ": in the simulation before (the census sees them)", before, "");
+            c.check(id() + ": gone from it after the block is broken", after, "");
         }
     }
 }

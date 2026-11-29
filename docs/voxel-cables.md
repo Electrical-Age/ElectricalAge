@@ -296,12 +296,16 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   kit) is used by the item, not here.
 - A block with a fitting with a signal (or one at its last connect: `fittingsBuilt`) reconnects on every change, cables
   or not, so a pin on the face is joined or let go of when its fitting comes, turns or goes; a removed fitting's load
-  (and a sensor's output process) leaves the simulation with it.
+  (and a sensor's output process) leaves the simulation with it, and so do all of them when the block is broken whole.
+- The route debug kit's replay token ends with which of its ends are pins (a token without it reads as none).
 - **Kits** (`CablePlacer.fittingEnd`): a signal kit clicked on a fitting with a pin starts at its tip, leaving
   straight out along the head (lying against a face across it), or ends there, arriving along it (attach -1); the
   click finishes the route and the preview says " — connects" in the machine port's colour. On an old fitting the
-  preview and the clicks end where its pin will be, and it gets the pin only when the route lays (`CablePlacer.lay`:
-  the way is checked again, and the lay refused if the pin no longer has room there): a route started at a live old
+  preview and the clicks end where its pin will be, and it gets the pin only when the route lays (`CablePlacer.lay`).
+  Only the fitting an end was aimed at, named by the end (`CableRouter.End.fit`: block, part id, way); an end that
+  names none (the floor under it, an old floor cable's end, another pin) changes nothing. Before laying, the heads and
+  pins are checked against the blocks as they will be, the route's pieces in and the other changing fittings turned
+  (`VoxelNode.pinsFit`, two old fittings in one block wired to each other too), and the lay refused if one has no room: a route started at a live old
   valve and cancelled, lapsed, short of cable or failed leaves it on its old cable. The player is told "Rewired to its
   pin: the old cable no longer drives it" (the kit's note; the wrench says the same on the action bar when it rewires
   one). Another kit on an old fitting ends on the floor under it, as before; on a pinned one it has no end. A route to a

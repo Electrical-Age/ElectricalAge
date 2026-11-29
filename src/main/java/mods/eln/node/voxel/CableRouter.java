@@ -33,11 +33,21 @@ public final class CableRouter {
      *  end, the direction the cable must arrive along (or leave along, for a start); -1 for a free point. RoutePlacer's
      *  end for both kinds: a pipe's has attach -1 and its dir as a face too (PipePlacer.end adapts it). pin: a pin's tip
      *  (a fitting's or an off-centre device's), which counts as a support for a cable's air limit (Router.toPin; Baughn
-     *  2026-11-29, plan #653 Q3 (c)); a device's or machine's face connector is no pin. */
-    public record End(long x, long y, long z, int attach, int dir, boolean pin) {
+     *  2026-11-29, plan #653 Q3 (c)); a device's or machine's face connector is no pin. fit: an old pinless fitting
+     *  this end is its would-be pin of (it gets the pin when the route lays: CablePlacer.lay), else null. */
+    public record End(long x, long y, long z, int attach, int dir, boolean pin, Fit fit) {
         public End(long x, long y, long z, int attach, int dir) {
-            this(x, y, z, attach, dir, false);
+            this(x, y, z, attach, dir, false, null);
         }
+
+        public End(long x, long y, long z, int attach, int dir, boolean pin) {
+            this(x, y, z, attach, dir, pin, null);
+        }
+    }
+
+    /** An old pinless fitting a route end was aimed at: its block (BlockPos.asLong), its part id, and the way its head
+     *  will point when it gets its pin (SignalFitting). */
+    public record Fit(long block, int part, int way) {
     }
 
     /** One step of a route: the point, the face the cable lies against there, and whether it came round an outer

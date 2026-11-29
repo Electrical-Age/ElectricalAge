@@ -102,6 +102,13 @@ public final class RoutePlacer {
         /** Lay a route found by route (all or nothing, joins included); null if laid, else why not. */
         abstract String lay(Level level, int tier, CableSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player);
 
+        /** ... knowing the route's two ends (the cable kit gives an old fitting an end was aimed at its pin then:
+         *  CableRouter.End.fit, CablePlacer.lay). */
+        String lay(Level level, int tier, CableSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player, CableRouter.End start,
+                   CableRouter.End end) {
+            return lay(level, tier, spec, r, startJoin, endJoin, player);
+        }
+
         /** The parts a route found by route would lay, as boxes in world voxels (the preview's outline). */
         abstract List<int[]> boxes(Routed<P> r, int tier, CableSpec spec);
 
@@ -379,7 +386,7 @@ public final class RoutePlacer {
             show(player, level, k, r);
             return true;
         }
-        String err = k.lay(level, plan.tier, plan.spec, r, plan.startJoin, c.join(), player);
+        String err = k.lay(level, plan.tier, plan.spec, r, plan.startJoin, c.join(), player, plan.start, end);
         if (err != null) {
             if (again) plan.waypoints.add(end);
             KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't lay: %1$", err));

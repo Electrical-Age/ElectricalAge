@@ -50,6 +50,12 @@ public final class CablePlacer {
         }
 
         @Override
+        String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
+                   net.minecraft.world.entity.player.Player player, CableRouter.End start, CableRouter.End end) {
+            return CablePlacer.lay(level, tier, spec, r.path(), player, List.of(start, end));
+        }
+
+        @Override
         List<int[]> boxes(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
             CablePart.Tier t = tierOf(tier, spec);
             List<int[]> boxes = new ArrayList<>();
@@ -437,42 +443,15 @@ public final class CablePlacer {
         int[] tip = f.pinToward(way)[0];
         // (leaving it, the cable lies against a face across the pin; arriving, it may come in any way: Router.surfaceLeg)
         int attach = CableRouter.axis(way) == 1 ? 2 : 0;
+        // (an old fitting: which one and its way go with the end, for the lay to give it its pin)
+        CableRouter.Fit fit = f.pinned() ? null : new CableRouter.Fit(pos.asLong(), ((VoxelPart) f).id, way);
         return new CableRouter.End(pos.getX() * 16L + tip[0], pos.getY() * 16L + tip[1], pos.getZ() * 16L + tip[2], start ? attach : -1,
-            start ? way : CableRouter.reverse(way), true);
+            start ? way : CableRouter.reverse(way), true, fit);
     }
 
     /** What a signal kit's laid route did to an old fitting at its ends (lay): the player is told. */
-    static final String REWIRED = mods.eln.i18n.I18N.tr("Rewired to its pin: the old cable no longer drives it");
+    public static final String REWIRED = mods.eln.i18n.I18N.tr("Rewired to its pin: the old cable no longer drives it");
 
-    /**
-     * The old pinless fittings with a signal (SignalFitting, plan #653) a route's ends are at the would-be pins of: each
-     * {node, part index, way}. A route given an end there when its pin's way was worked out (fittingEnd) still ends there only
-     * if that way still fits; an end at another of its ways' tips (the way changed since) is refused: why, in err[0].
-     */
-    static List<Object[]> oldFittingsAt(Level level, List<long[]> ends, String[] err) {
-        List<Object[]> out = new ArrayList<>();
-        for (long[] e : ends) {
-            java.util.Set<BlockPos> blocks = new java.util.LinkedHashSet<>();
-            for (int dx = -1; dx <= 0; dx++)
-                for (int dy = -1; dy <= 0; dy++)
-                    for (int dz = -1; dz <= 0; dz++)
-                        blocks.add(new BlockPos((int) Math.floorDiv(e[0] + dx, 16L), (int) Math.floorDiv(e[1] + dy, 16L), (int) Math.floorDiv(e[2] + dz, 16L)));
-            for (BlockPos b : blocks) {
-                if (!(mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(b, level)) instanceof VoxelNode v)) continue;
-                for (int i = 0; i < v.parts.size(); i++) {
-                    if (!(v.parts.get(i) instanceof SignalFitting f) || !f.hasSignal() || f.pinned()) continue;
-                    int way = v.pinWay(i);
-                    for (int d : SignalFitting.round(v.pipeAxisOf(f))) {
-                        int[] tip = f.pinToward(d)[0];
-                        if (b.getX() * 16L + tip[0] != e[0] || b.getY() * 16L + tip[1] != e[1] || b.getZ() * 16L + tip[2] != e[2]) continue;
-                        if (d == way) out.add(new Object[]{v, i, d});
-                        else err[0] = mods.eln.i18n.I18N.tr("its pin has no room there now");
-                    }
-                }
-            }
-        }
-        return out;
-    }
 
     /** Is the part aimed at a fitting with a signal (its pin a machine's port, for the preview's colour)? */
     static boolean isFitting(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
@@ -825,7 +804,7 @@ public final class CablePlacer {
         CablePart.Tier t = tierOf(tier, null);   // (the preset's cross-section, as lay() lays it)
         var r = CableRouter.route(space(level), t.width(), t.height(), start, List.of(), end);
         if (r.error != null) return r.error;
-        return lay(level, tier, r.steps, null);
+        return lay(level, tier, null, r.steps, null, List.of(start, end));   // (an end aimed at an old fitting gives it its pin, as a kit's)
     }
 
     /** Lay a route: a cable part per block piece (and the knuckles); checked first, all or nothing. */
@@ -834,6 +813,18 @@ public final class CablePlacer {
     }
 
     public static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player) {
+        return lay(level, tier, spec, steps, player, List.of());
+    }
+
+    /**
+     * ... and give the old fittings the ends were aimed at their pins (CableRouter.End.fit, plan #653: once the route is
+     * laid, not before, so a live valve on old wiring stays on its old cable through a cancelled or failed route). Their
+     * heads and pins are checked first against the block as it will be (the route's pieces in, the other fittings
+     * turned: VoxelNode.pinsFit), and the lay refused if one has no room now. An end not aimed at an old fitting (a
+     * floor, the old rule's floor end, another pin) never changes one.
+     */
+    public static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player,
+                             List<CableRouter.End> ends) {
         CablePart.Tier ti = tierOf(tier, spec);
         List<CableRouter.Piece> pieces = CableRouter.pieces(steps, ti.width(), ti.height());
         List<BlockPos> at = new ArrayList<>();
@@ -846,20 +837,29 @@ public final class CablePlacer {
             parts.add(part);
             at.add(new BlockPos((int) p.bx(), (int) p.by(), (int) p.bz()));
         }
-        // a signal route ending at an old fitting's would-be pin gives it the pin once laid, not before (plan #653: a live
-        // valve on old wiring stays driven by its old cable through a cancelled or failed route)
-        List<Object[]> old = List.of();
-        if (!steps.isEmpty() && DevicePlacer.fits(VoxelNode.maskElectricalGate, tier)) {
-            CableRouter.Step first = steps.get(0), last = steps.get(steps.size() - 1);
-            String[] why = new String[1];
-            old = oldFittingsAt(level, List.of(new long[]{first.x(), first.y(), first.z()}, new long[]{last.x(), last.y(), last.z()}), why);
-            if (why[0] != null) return why[0];
+        List<VoxelNode.PinChange> old = new ArrayList<>();
+        for (CableRouter.End e : ends) {
+            if (e == null || !e.pin() || e.fit() == null || !DevicePlacer.fits(VoxelNode.maskElectricalGate, tier)) continue;
+            if (!(mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(BlockPos.of(e.fit().block()), level)) instanceof VoxelNode v)
+                || !(v.partById(e.fit().part()) instanceof SignalFitting f) || !f.hasSignal())
+                return mods.eln.i18n.I18N.tr("the fitting it ends at is gone");
+            if (f.pinned()) {
+                if (f.head() != e.fit().way()) return mods.eln.i18n.I18N.tr("its pin has no room there now");
+                continue;
+            }
+            old.add(new VoxelNode.PinChange(v, f, e.fit().way()));
         }
+        if (!old.isEmpty() && VoxelNode.pinsFit(old, at, parts) != null) return mods.eln.i18n.I18N.tr("its pin has no room there now");
         String err = Laying.lay(level, at, parts, player);   // (all or nothing)
         if (err != null) return err;
-        boolean rewired = false;
-        for (Object[] f : old) rewired |= ((VoxelNode) f[0]).givePin((int) f[1], (int) f[2]);
-        if (rewired && player instanceof net.minecraft.server.level.ServerPlayer sp) KitPreview.note(sp, REWIRED);
+        if (old.isEmpty()) return null;
+        boolean given = VoxelNode.pinsFit(old, List.of(), List.of()) == null;   // (again: what was laid is in the blocks now)
+        if (given) VoxelNode.applyPins(old);
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp) KitPreview.note(sp, given ? REWIRED : PIN_LOST);
         return null;
     }
+
+    /** A route laid to an old fitting whose pin then had no room after all (it stays on its old cable; not expected:
+     *  checked before laying). */
+    static final String PIN_LOST = mods.eln.i18n.I18N.tr("Laid, but the fitting had no room for its pin: still on its old cable");
 }

@@ -1080,6 +1080,45 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return headFor(f, pipeAxisOf(f), aroundFitting(f));
     }
 
+    /** An old fitting in block v to get its pin with its head toward way (a laid route's end: CablePlacer.lay). */
+    record PinChange(VoxelNode v, SignalFitting f, int way) {
+    }
+
+    /**
+     * Would the changes all fit, applied in order, with the planned parts (planned.get(k) in the block at at.get(k)) in
+     * too? Each fitting's head and pin against its block as it will be: everything but itself, the other changing
+     * fittings' old heads and the pipes through its point, plus the planned parts there and the earlier changes' new
+     * heads. Null if they fit, else the first fitting that doesn't.
+     */
+    static SignalFitting pinsFit(List<PinChange> changes, List<net.minecraft.core.BlockPos> at, List<VoxelPart> planned) {
+        for (int i = 0; i < changes.size(); i++) {
+            PinChange c = changes.get(i);
+            java.util.Set<VoxelPart> skip = new java.util.HashSet<>();
+            for (PinChange o : changes) if (o.v() == c.v()) skip.add((VoxelPart) o.f());
+            for (VoxelPart p : c.v().parts) if (p instanceof PipePart pipe && pipe.passes(c.f().x(), c.f().y(), c.f().z())) skip.add(p);
+            BitSet base = c.v().usedExcept(skip);
+            for (int k = 0; k < planned.size(); k++) if (at.get(k).equals(c.v().coordonate.pos())) for (int[] b : planned.get(k).boxes()) fill(base, b);
+            for (int j = 0; j < i; j++)
+                if (changes.get(j).v() == c.v()) for (int[] b : changes.get(j).f().boxesToward(changes.get(j).way(), true)) fill(base, b);
+            if (!headFits(c.f(), c.way(), true, base)) return c.f();
+        }
+        return null;
+    }
+
+    /** Give the fittings their pins (pinsFit said they fit): all heads turned first, then each block reconnects once. */
+    static void applyPins(List<PinChange> changes) {
+        for (PinChange c : changes) {
+            c.f().head(c.way());
+            c.f().pinned(true);
+        }
+        java.util.Set<VoxelNode> done = new java.util.LinkedHashSet<>();
+        for (PinChange c : changes) done.add(c.v());
+        for (VoxelNode v : done) {
+            v.markUsed();
+            v.changed();
+        }
+    }
+
     /** givePin, for GameTests. */
     public boolean givePinForTests(int part) {
         return givePin(part);
@@ -3107,8 +3146,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     public void onBreakBlock() {
         CableLinks.forget(this);
         for (VoxelPart p : parts) if (!partItem(p).isEmpty()) dropItem(partItem(p));
+        // (the fittings' signal loads and sensors' output processes: disconnectJob takes only the parts still here, so
+        // they are taken once the disconnect has let go of their links)
+        List<VoxelPart> fittings = new ArrayList<>();
+        for (VoxelPart p : parts) if (fittingLoad(p) != null) fittings.add(p);
+        boolean added = isAdded();
         parts.clear();
         super.onBreakBlock();
+        if (added)
+            for (VoxelPart p : fittings) {
+                if (p instanceof PipeSensorPart sp) Eln.simulator.removeElectricalComponent(sp.outProcess);
+                Eln.simulator.removeElectricalLoad(fittingLoad(p));
+            }
         invalidateCapabilities();
     }
 

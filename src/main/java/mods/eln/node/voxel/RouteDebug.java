@@ -47,7 +47,8 @@ public final class RouteDebug {
     /** A pipe route's token starts with this (a cable's with its tier). */
     static final String PIPE = "p_";
 
-    /** The replay token for a route: tier, the start, its join, the waypoints, the end and its join. */
+    /** The replay token for a route: tier, the start, its join, the waypoints, the end and its join, then which ends are
+     *  pins (bit 0 the start, bit 1 the end; a token without it reads as none). */
     static String token(RoutePlacer.Spec<?> k, int tier, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End at, long[] endJoin) {
         List<Long> v = new ArrayList<>();
         v.add((long) tier);
@@ -57,6 +58,7 @@ public final class RouteDebug {
         for (CableRouter.End e : wps) end(v, e);
         end(v, at);
         join(v, endJoin);
+        v.add((start.pin() ? 1L : 0L) | (at.pin() ? 2L : 0L));   // (which ends are pins: after the rest, so older tokens still read)
         StringBuilder sb = new StringBuilder();
         for (Long x : v) sb.append(sb.isEmpty() ? "" : ".").append(Long.toString(x, 36));
         return (k == PipePlacer.ROUTE ? PIPE : "") + sb;
@@ -100,6 +102,9 @@ public final class RouteDebug {
         for (int w = 0; w < nw; w++) wps.add(readEnd(v, i));
         CableRouter.End at = readEnd(v, i);
         long[] ej = readJoin(v, i);
+        long pins = i[0] < v.length ? v[i[0]++] : 0;   // (absent in a token from before pins counted as supports)
+        if ((pins & 1) != 0) start = new CableRouter.End(start.x(), start.y(), start.z(), start.attach(), start.dir(), true);
+        if ((pins & 2) != 0) at = new CableRouter.End(at.x(), at.y(), at.z(), at.attach(), at.dir(), true);
         List<long[]> ends = new ArrayList<>();
         ends.add(new long[]{start.x(), start.y(), start.z()});
         for (CableRouter.End e : wps) ends.add(new long[]{e.x(), e.y(), e.z()});
