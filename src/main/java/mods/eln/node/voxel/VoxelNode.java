@@ -286,6 +286,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Take a part out (it drops if a player broke it). Returns true if the block is now empty. */
     public boolean removePart(int index, boolean drop) {
         if (index < 0 || index >= parts.size()) return parts.isEmpty();
+        if (parts.get(index) instanceof CablePart gone) {   // (an old fitting on it moves to the nearest piece left of its cable)
+            CableNet.Conductor k = conductorOf(index);
+            handOnWire(gone, k == null ? List.of() : k.parts);
+        }
         VoxelPart p = parts.remove(index);
         if (p instanceof CablePart) CableLinks.forgetPiece(this, p.id);
         if (p instanceof PipePart) pruneJunctions();
@@ -1040,7 +1044,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             int d = ring[(at + k) % 4];
             if (!headFits(f, d, f.hasSignal(), others)) continue;
             f.head(d);
-            if (f.hasSignal()) f.pinned(true);
+            if (f.hasSignal()) {
+                f.pinned(true);
+                f.wire(-1);
+            }
             markUsed();
             changed();
             return old ? CablePlacer.REWIRED : null;
@@ -1048,6 +1055,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // an old fitting whose own way is the only one with room: its pin there, unturned
         if (old && headFits(f, f.head(), true, others)) {
             f.pinned(true);
+            f.wire(-1);
             markUsed();
             changed();
             return CablePlacer.REWIRED;
@@ -1703,6 +1711,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (cut != null) {
             ensureIds();   // (the cut's pieces: their ids, before the joints that point at them)
             CableLinks.cut(this, old, cut.a(), cut.b());
+            java.util.List<CablePart> now = new ArrayList<>();
+            if (cut.a() != null) now.add(cut.a());
+            if (cut.b() != null) now.add(cut.b());
+            handOnWire(old, now);
             changed();   // (the cable's conductors and links rebuilt round the device)
             // the cut-out cable back to the player: cable is neither made nor lost
             ItemStack back = CableKitItem.kit(old.tier, old.spec, cut.returned());
@@ -2096,7 +2108,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Build voxel cables' connections from their joints (routing phase 3b; config [cables] linksBuild). */
     public static volatile boolean linksBuild = true;
-    /** The connection rules only record joints (no simulator objects, no flags): the first half of connectFromJoints. */
+    /** The connection rules only record joints (no simulator objects, no flags; an old fitting's noted cable,
+     *  oldRuleCable, is noted alike in both passes): the first half of connectFromJoints. */
     private boolean recordOnly;
     /** The connection rules make only what isn't a cable's (pin to pin, element to element): connectFromJoints' rest. */
     private boolean nonCableOnly;
@@ -2576,54 +2589,74 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /**
-     * The signal cable a pinless fitting (from a save before the pins, SignalFitting) at (x, y, z) reads or drives: of
+     * The signal cable the old rule gives a pinless fitting (from a save before the pins, SignalFitting) at (x, y, z): of
      * the block's live signal conductors, the one nearest the line from the fitting down to the floor under it (where a
-     * cable kit clicked on it laid to); null
-     * if the block has none. One, not all of them (Lashtear 2026-11-28: signal cables running side by side under three
-     * valves were all tied to each valve's input, so to each other: one at 5 V and two at 0 gave 33% on all three).
+     * cable kit clicked on it laid to), with its nearest piece; null if the block has none. One, not all of them
+     * (Lashtear 2026-11-28: signal cables running side by side under three valves were all tied to each valve's input,
+     * so to each other: one at 5 V and two at 0 gave 33% on all three).
      */
-    CableNet.Conductor fittingCable(int x, int y, int z) {
-        CableNet.Conductor best = null;
+    Taking fittingCable(int x, int y, int z) {
+        Taking best = null;
         double bd = Double.MAX_VALUE;
         for (CableNet.Conductor k : cables.live()) {
             if (!fittingCable(k)) continue;
-            for (CablePart c : k.parts)
-                for (int[] b : c.boxes()) {
-                    // (a box takes voxels b[0]..b[3]-1: the cable laid to the fitting starts at its point, one beside it
-                    // ends there, and doesn't tie with it)
-                    double dx = Math.max(0, Math.max(b[0] - x, x - (b[3] - 1))), dz = Math.max(0, Math.max(b[2] - z, z - (b[5] - 1)));
-                    double dy = Math.max(0, b[1] - y);   // (the line runs from the floor, 0, up to y)
-                    double d = dx * dx + dy * dy + dz * dz;
-                    if (d < bd) {
-                        bd = d;
-                        best = k;
-                    }
+            for (CablePart c : k.parts) {
+                double d = lineDistance(c, x, y, z);
+                if (d < bd) {
+                    bd = d;
+                    best = new Taking(k, c);
                 }
+            }
         }
         return best;
     }
 
-    /**
-     * An old pinless fitting's cable. In a block with no pins (no fitting with its pin, no device off centre with pins):
-     * the nearest-cable rule's choice (fittingCable), exactly as before, which is noted (SignalFitting.wire). In a block
-     * with pins: the cable it was on, while that piece is in a working signal cable here; a cable laid to a new pin there
-     * (a sensor fitted beside it, a device's pin) could lie nearer its line to the floor and pull it off its own, two
-     * outputs then on one cable. Kept, rather than skipping the pins' cables, since a player may have wired a pin into the
-     * old fitting's own cable on purpose (a new sensor driving an old valve, a signal source on its floor cable).
-     */
-    CableNet.Conductor oldRuleCable(SignalFitting f) {
-        if (f.wire() >= 0 && hasPins() && partById(f.wire()) instanceof CablePart c && c.burnt == null)
-            for (CableNet.Conductor k : cables.live()) if (k.parts.contains(c) && fittingCable(k)) return k;
-        CableNet.Conductor k = fittingCable(f.x(), f.y(), f.z());
-        if (k != null && k.parts.get(0).id >= 0) f.wire(k.parts.get(0).id);
-        return k;
+    /** How near a cable piece comes to the line from (x, y, z) down to the floor under it (squared voxels). */
+    static double lineDistance(CablePart c, int x, int y, int z) {
+        double bd = Double.MAX_VALUE;
+        for (int[] b : c.boxes()) {
+            // (a box takes voxels b[0]..b[3]-1: the cable laid to the fitting starts at its point, one beside it
+            // ends there, and doesn't tie with it)
+            double dx = Math.max(0, Math.max(b[0] - x, x - (b[3] - 1))), dz = Math.max(0, Math.max(b[2] - z, z - (b[5] - 1)));
+            double dy = Math.max(0, b[1] - y);   // (the line runs from the floor, 0, up to y)
+            bd = Math.min(bd, dx * dx + dy * dy + dz * dz);
+        }
+        return bd;
     }
 
-    /** Has this block pins: a fitting with its pin, or a device off centre (whose ports are pins)? */
-    boolean hasPins() {
-        for (VoxelPart p : parts) if (p instanceof SignalFitting o && o.pin() != null) return true;
-        for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) return true;
-        return false;
+    /**
+     * An old pinless fitting's cable (Baughn: the old rule lasts until the player rewires; the coordinator's call
+     * 2026-11-30): the cable it has, while its noted piece (SignalFitting.wire) is a working signal cable piece here; a
+     * cable laid later nearer its line never takes it over (a cable to a new pin in the block would pull it off its own,
+     * two outputs then on one). With none noted, or that cable gone: the old rule's choice (fittingCable), its nearest
+     * piece noted. Both connect passes note the same. The way to rewire is its pin (a laid route, the wrench), which
+     * clears the note; a piece cut or removed hands it on to the nearest piece left of its cable (handOnWire).
+     */
+    Taking oldRuleCable(SignalFitting f) {
+        if (f.wire() >= 0 && partById(f.wire()) instanceof CablePart c && c.burnt == null)
+            for (CableNet.Conductor k : cables.live()) if (k.parts.contains(c) && fittingCable(k)) return new Taking(k, c);
+        Taking t = fittingCable(f.x(), f.y(), f.z());
+        f.wire(t != null && t.at().id >= 0 ? t.at().id : -1);
+        return t;
+    }
+
+    /** A cable piece of this block goes or is cut (removed, or replaced by the pieces now): an old fitting noting it
+     *  notes the nearest of now instead (its cable's pieces left here), or none. */
+    void handOnWire(CablePart gone, List<CablePart> now) {
+        for (VoxelPart p : parts) {
+            if (!(p instanceof SignalFitting f) || f.wire() != gone.id || gone.id < 0) continue;
+            CablePart best = null;
+            double bd = Double.MAX_VALUE;
+            for (CablePart c : now) {
+                if (c == null || c == gone || c.burnt != null || c.id < 0 || !parts.contains(c)) continue;
+                double d = lineDistance(c, f.x(), f.y(), f.z());
+                if (d < bd) {
+                    bd = d;
+                    best = c;
+                }
+            }
+            f.wire(best == null ? -1 : best.id);
+        }
     }
 
     /** Does a fitting's pin take this conductor: a working signal cable (the same test fittingsFromJoints links by)? */
@@ -2651,8 +2684,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (!SignalFitting.across(pin))   // (a tip on the face: connectFittingsAcross)
                     for (Taking t : cableTaking(this, pin[2], maskElectricalGate)) if (fittingCable(t.k())) to.add(t);
             } else {
-                CableNet.Conductor k = oldRuleCable(f);
-                if (k != null) to.add(new Taking(k, k.parts.get(0)));
+                Taking t = oldRuleCable(f);
+                if (t != null) to.add(new Taking(t.k(), t.k().parts.get(0)));   // (its joint on the conductor's first piece, as before)
             }
             for (Taking t : to) {
                 CableLinks.add(t.at(), CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z()));
@@ -3502,7 +3535,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // a fitting from before the pins, still on the nearest cable (plan #653: until wrenched or wired)
         for (VoxelPart p : parts)
             if (p instanceof SignalFitting f && f.hasSignal() && !f.pinned())
-                out.headline(mods.eln.i18n.I18N.tr("Signal"), mods.eln.i18n.I18N.tr("old wiring (nearest cable): lay a signal cable to its pin"));
+                out.headline(mods.eln.i18n.I18N.tr("Signal"), mods.eln.i18n.I18N.tr("old wiring: lay a signal cable to its pin"));
         String visc = EaUnits.viscosity(n);
         if (visc != null) {
             if (visc.contains(";") || visc.startsWith(mods.eln.i18n.I18N.tr("thick")) || visc.startsWith(mods.eln.i18n.I18N.tr("tarry")))

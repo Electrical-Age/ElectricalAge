@@ -302,11 +302,13 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   head where it was, and keeps the old rule exactly: the signal cable nearest the line from it to the floor under it
   (`fittingCable(x, y, z)`, Lashtear 2026-11-28: one cable, never all of them). No pin box grows at load, so no cable
   is swapped under a live valve. It gets its pin, and loses the old rule for good, when the wrench turns it or a
-  signal route is laid to it (`givePin`, head by the placing rule below). Its rule's choice is noted (`wire`, a cable
-  piece id, saved) and, in a block with pins (a fitting with its pin, a device off centre), kept: a cable laid to a new
-  pin nearer its line would otherwise pull it off its own cable, two outputs then on one (`VoxelNode.oldRuleCable`; in a
-  block with no pins it chooses as before). Jade shows "Signal: old wiring
-  (nearest cable): lay a signal cable to its pin" on it. Fittings fitted since are pin-only.
+  signal route is laid to it (`givePin`, head by the placing rule below). It keeps the cable it has
+  (`VoxelNode.oldRuleCable`; Baughn: the old rule lasts until the player rewires; the coordinator's call 2026-11-30): its
+  first choice under this jar, by the old rule, is noted (`wire`: its nearest piece's id, saved), and used while that
+  piece is a working signal cable piece in the block; a cable laid later nearer its line never takes it over (a cable to
+  a new pin beside it would pull it off its own, two outputs then on one). A noted piece removed (trimmed, shorn) or cut
+  by a device hands the note to the nearest piece left of the same cable (`handOnWire`); only with its cable gone does
+  it choose again. The pin (a laid route, the wrench) clears the note. Jade shows "Signal: old wiring: lay a signal cable to its pin" on it. Fittings fitted since are pin-only.
 - **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
   down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and
   pin fit inside the block clear of everything but the fitting's own pipe (`headFits`), and the line on from the

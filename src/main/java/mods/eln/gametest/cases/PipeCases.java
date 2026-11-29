@@ -1733,15 +1733,16 @@ public final class PipeCases {
                 VoxelNode m = ctx.voxelByEntity(b);
                 e = m.addValve(8, 8, 8, mods.eln.node.voxel.ValvePart.CONTROL);
                 if (e != null) err += "control: " + e + "; ";
-                if (old) m = FittingPinCases.oldSave(ctx, b);
-                // (old: the near cable under the valve, the far one older, a voxel of air between; pins: a floor cable
-                // clear of the route up to the pin, and that route)
+                // (old: the near cable under the valve, the far one older, a voxel of air between, both there when the old
+                // save loads (an old valve keeps the cable it first has); pins: a floor cable clear of the route up to the
+                // pin, and that route)
                 var under = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 8, 16, 0, 8});
                 var far = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, old ? 6 : 4, 16, 0, old ? 6 : 4});
                 for (var c : old ? List.of(far, under) : List.of(far)) {
                     e = PipeKitItem.place(ctx.level(), b, c, null);
                     if (e != null) err += "cable: " + e + "; ";
                 }
+                if (old) m = FittingPinCases.oldSave(ctx, b);
                 control[r] = ThrottleAndControlValves.valve(ctx, b);
                 if (!old) {
                     e = FittingPinCases.layToPin(ctx, b, control[r], b.getY() * 16L);

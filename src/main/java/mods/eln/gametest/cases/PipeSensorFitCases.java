@@ -55,7 +55,7 @@ public final class PipeSensorFitCases {
                                                        Vec3 hit, Vec3 eye) {
         var ctx = new net.minecraft.world.item.context.UseOnContext(p, net.minecraft.world.InteractionHand.MAIN_HAND,
             new net.minecraft.world.phys.BlockHitResult(hit, face, on, false));
-        return ((PipeSensorItem) p.getMainHandItem().getItem()).useOn(ctx, eye);
+        return ((PipeSensorItem) p.getMainHandItem().getItem()).useOnForTests(ctx, eye);
     }
 
     /** The sensor items lying round pos (within 3 blocks), taken away: how many. */

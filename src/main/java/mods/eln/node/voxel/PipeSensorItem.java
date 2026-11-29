@@ -34,11 +34,15 @@ public class PipeSensorItem extends Item implements PipeTool {
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
-        return useOn(ctx, VoxelNode.eyeOf(ctx.getPlayer()));
+        return use(ctx, VoxelNode.eyeOf(ctx.getPlayer()));
     }
 
     /** The click with the eye the line of sight comes from (GameTests: a fake player has none, VoxelNode.eyeOf). */
-    public InteractionResult useOn(UseOnContext ctx, Vec3 eye) {
+    public InteractionResult useOnForTests(UseOnContext ctx, Vec3 eye) {
+        return use(ctx, eye);
+    }
+
+    private InteractionResult use(UseOnContext ctx, Vec3 eye) {
         return ValveItem.useOnPipe(ctx, eye, (n, e, hit) -> n.addSensorAimed(e, hit, sensing), null, err -> mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", err));
     }
 

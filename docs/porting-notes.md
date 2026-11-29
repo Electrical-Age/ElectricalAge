@@ -569,7 +569,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   may be 40 voxels, no point more than 20 from the floor, wall or pin (fittings' pins and off-centre devices' pins in
   mid-air; never floor to floor, and not a machine's face connector; costs as before up to 20). Valves and sensors in
   existing worlds stay pinless on the nearest-cable rule (plan option B) until a wrench turn or a laid signal route to
-  them gives them a pin (Q5), which the player is told. Saves: valve `head`, `pin`; sensor
+  them gives them a pin (Q5), which the player is told. Behaviour change for those old fittings (2026-11-30): each keeps
+  the cable the old rule first gave it (noted, saved as `wire`) and no longer jumps to a nearer cable laid later; to
+  rewire one, lay a cable to its pin or turn it with the wrench. A cable to a new pin beside an old fitting had pulled it
+  off its own (two outputs on one cable). `fitting_pin_old_wiring_kept_*`. Saves: valve `head`, `pin`; sensor
   `pin`. `fitting_pin_*`, `wrench_turn_fitting_*`, `cable_air_reach_to_pin`, `pipe_valve_refit_and_one_cable*`.
 - 50V/200V steam turbines take water damage: over 10% of the inlet liquid while the shaft turns above 20% speed burns them out (`FailureCause.WATER`, repairable; the repair drains the inlet). Baughn 2026-10-26; `oil_steam_turbine_floods`. A casing drain throws away 0.5% of the inlet volume a second in liquid water (Baughn 2026-10-29: condensate must get out, slugs stay fatal).
 - Cable slots removed: meters, electrical/voltage/thermal probes and lamp sockets have a built-in cable (LV, MV for the

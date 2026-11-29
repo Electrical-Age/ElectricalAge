@@ -196,9 +196,9 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 - Fitting pins (plan #653, 2026-11-29; voxel-cables.md "Fitting pins"): a `valve` part's `head` (int, the way its head
   points, a Direction 3D value; written only when it isn't the old way: up, or east on an upright pipe, so an absent
   key reads as before) and `pin` (true: wired by its pin; written only when true); a `pipe_sensor` part's `pin` (its
-  head's way is its `outlet`, in `at` as before). An old pinless valve's or sensor's `wire` (int, the id of a piece of
-  the signal cable the nearest-cable rule chose for it, kept in a block with pins so a cable laid nearer later doesn't
-  take it over; absent until it has had a choice). A valve or sensor saved without `pin` loads pinless, on the
+  head's way is its `outlet`, in `at` as before). An old pinless valve's or sensor's `wire` (int, the id of the nearest
+  piece of the signal cable the nearest-cable rule chose for it at its first connect under this jar; it keeps that
+  cable, so a cable laid nearer later doesn't take it over; absent until it has had a choice, cleared with its pin). A valve or sensor saved without `pin` loads pinless, on the
   nearest-cable rule, until a wrench turn or a signal route laid to it gives it its pin, which is then saved. An older jar
   ignores both keys (the valve's head drawn up again, the fitting on the nearest-cable rule). Cable joints may hold a
   TERM_FITTING with the fitting's block offset appended (`{kind, -1, x, y, z, dx, dy, dz}`, a pin whose tip is on the
