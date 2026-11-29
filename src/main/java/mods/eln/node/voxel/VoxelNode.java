@@ -3554,7 +3554,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (!details) return out;
         out.detail(mods.eln.i18n.I18N.tr("Liquid"), EaUnits.volume(n.liquidVolume() * mods.eln.sim.fluid.Water.RHO_L / EaUnits.KG_PER_MB_WATER));
         out.detail(mods.eln.i18n.I18N.tr("Run volume"), String.format("%.2f L", n.volume * 1000));
-        out.detail(mods.eln.i18n.I18N.tr("Rating"), String.format("%.0f bar working, %.0f bar burst", workPa / 1e5, burstPa / 1e5));
+        out.detail(mods.eln.i18n.I18N.tr("Rated"), EaUnits.rating(workPa, burstPa));
         for (VoxelPart p : parts) if (p instanceof AdapterPart a) out.detail(mods.eln.i18n.I18N.tr("Adapter"), net.minecraft.core.Direction.from3DDataValue(a.face).getName());
         return out;
     }

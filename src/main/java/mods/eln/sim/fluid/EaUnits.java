@@ -64,6 +64,19 @@ public final class EaUnits {
         return pressureOf(n.P(), contents(n));
     }
 
+    /**
+     * A vessel's or pipe's pressure rating (Pa), the value only: "20 bar, bursts at 50 bar". A pipe's Jade puts it under
+     * the key "Rated"; tooltips say ratedLine.
+     */
+    public static String rating(double workPa, double burstPa) {
+        return mods.eln.i18n.I18N.tr("%1$ bar, bursts at %2$ bar", String.format("%.0f", workPa / 1e5), String.format("%.0f", burstPa / 1e5));
+    }
+
+    /** rating(work, burst) as a tooltip says it: "Rated 20 bar, bursts at 50 bar" (the tank's, the pipe kit's). */
+    public static String ratedLine(double workPa, double burstPa) {
+        return mods.eln.i18n.I18N.tr("Rated %1$", rating(workPa, burstPa));
+    }
+
     /** A node's pressure, what it is of and its temperature, Jade's Pressure line: "2.00 bar of steam, 120°C". */
     public static String pressureLine(FluidNode n) {
         return pressureOf(n) + ", " + mods.eln.api.Meters.celsius(n.T() - Water.T0);

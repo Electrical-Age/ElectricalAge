@@ -74,8 +74,8 @@ public class PipeKitItem extends Item implements PipeTool, KitItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
                                 java.util.function.Consumer<Component> out, net.minecraft.world.item.TooltipFlag flag) {
         String flow = tier == 0 ? "1x" : tier == 1 ? "2.25x" : "72x";
-        out.accept(Component.literal(String.format("Rated %.0f bar (bursts %.0f bar), %s flow",
-            PipePart.WORKING_PA[tier] / 1e5, PipePart.BURST_PA[tier] / 1e5, flow)).withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.accept(Component.literal(mods.eln.sim.fluid.EaUnits.ratedLine(PipePart.WORKING_PA[tier], PipePart.BURST_PA[tier]) + ", "
+            + mods.eln.i18n.I18N.tr("%1$ flow", flow)).withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
     /**
