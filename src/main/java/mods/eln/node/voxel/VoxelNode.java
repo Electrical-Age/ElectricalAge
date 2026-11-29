@@ -3550,12 +3550,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (VoxelPart p : parts)
             if (p instanceof SignalFitting f && f.hasSignal() && !f.pinned())
                 out.headline(mods.eln.i18n.I18N.tr("Signal"), mods.eln.i18n.I18N.tr("old wiring: lay a signal cable to its pin"));
-        String visc = EaUnits.viscosity(n);
-        if (visc != null) {
-            if (visc.contains(";") || visc.startsWith(mods.eln.i18n.I18N.tr("thick")) || visc.startsWith(mods.eln.i18n.I18N.tr("tarry")))
-                out.headline(mods.eln.i18n.I18N.tr("Viscosity"), visc);
-            else if (details) out.detail(mods.eln.i18n.I18N.tr("Viscosity"), visc);
-        }
+        EaUnits.putViscosity(out, n, details);
         if (!details) return out;
         out.detail(mods.eln.i18n.I18N.tr("Liquid"), EaUnits.volume(n.liquidVolume() * mods.eln.sim.fluid.Water.RHO_L / EaUnits.KG_PER_MB_WATER));
         out.detail(mods.eln.i18n.I18N.tr("Run volume"), String.format("%.2f L", n.volume * 1000));

@@ -756,7 +756,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   give the liquid's viscosity in words, with mPa s under 1 Pa s and the ratio to the game's water (whose 0.25 mPa s
   is what flow compares against): "thick heavy oil, 199 mPa s, 800x water; heat or dilute" (bands by Neon: thin
   under 15x, syrupy, thick from 200x, tarry from 5000x; the engines' lines without the fix, as engines ignore it). A
-  thick liquid's line is third, in the headline, so cold residue that won't flow says why without sneaking. None for water or gas (`EaUnits.viscosity`, `putViscosity`).
+  thick liquid's line is in the headline, so cold residue that won't flow says why without sneaking; else it is a detail
+  (one rule for every container, Baughn 2026-11-28). None for water or gas (`EaUnits.viscosity`, `putViscosity`).
   The pipe sensors gained the line, not a viscosity signal. `pipe_jade_viscosity`, `FuelQualityTest.viscosityForPlayers`.
 - An edge's liquid viscosity is its two ends' by their shares of its resistance (Baughn 2026-11-26, option A'): an edge
   between two nodes is the two halves of a resistance in series (FluidWorld's couplings: `k = 1 / (rA + rB)`), and each

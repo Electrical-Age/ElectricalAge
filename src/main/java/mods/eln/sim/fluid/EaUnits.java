@@ -213,26 +213,23 @@ public final class EaUnits {
     }
 
     /**
-     * Put a fluid container's Viscosity line (viscosity(n); none for water or gas only) into its Jade lines: last, or third
-     * if the liquid is thick, so cold residue that won't flow says why without sneaking (Jade shows three lines).
+     * Put a fluid container's Viscosity line (viscosity(n); none for water or gas only) into its Jade lines: a headline
+     * where it stands if a layer is thick, so cold residue that won't flow says why without sneaking; else a detail (the
+     * one rule for every container: tanks, the Still Pot, the Pipe Heater, pipes, pipe sensors).
      */
-    public static void putViscosity(java.util.Map<String, String> info, FluidNode n) {
+    public static void putViscosity(mods.eln.compat.jade.ProbeLines info, FluidNode n) {
+        putViscosity(info, n, true);
+    }
+
+    /** putViscosity(info, n), its detail left out without details (a pipe's Jade builds its details only on request). */
+    public static void putViscosity(mods.eln.compat.jade.ProbeLines info, FluidNode n, boolean details) {
         var layers = layerViscosities(n);
         String v = viscosityLine(layers);
         if (v == null) return;
-        String key = mods.eln.i18n.I18N.tr("Viscosity");
         boolean thick = false;
         for (double[] l : layers) thick |= thick(l[0]);
-        if (!thick || info.size() < 2) {
-            info.put(key, v);
-            return;
-        }
-        var rest = new java.util.LinkedHashMap<String, String>();
-        int i = 0;
-        for (var e : info.entrySet()) if (i++ >= 2) rest.put(e.getKey(), e.getValue());
-        for (String k : rest.keySet()) info.remove(k);
-        info.put(key, v);
-        info.putAll(rest);
+        if (thick) info.headline(mods.eln.i18n.I18N.tr("Viscosity"), v);
+        else if (details) info.detail(mods.eln.i18n.I18N.tr("Viscosity"), v);
     }
 
     /** Two significant figures or so: 0.012, 0.12, 1.2, 12, 120. */

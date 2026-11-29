@@ -117,8 +117,7 @@ public class PipeTransmitterElement extends SixNodeElement {
             .headline(mods.eln.i18n.I18N.tr("Output"), Utils.plotVolt("", outputGate.getU()))
             .headline(mods.eln.i18n.I18N.tr("Full scale"), String.format("%.0f %s at %.0f V", scale, PipeSensorPart.unit(descriptor.sensing), Eln.SVU));
         PipePart pipe = pipe();
-        String visc = pipe == null || pipe.fluid == null ? null : mods.eln.sim.fluid.EaUnits.viscosity(mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid));
-        if (visc != null) info.detail(mods.eln.i18n.I18N.tr("Viscosity"), visc);
+        if (pipe != null && pipe.fluid != null) mods.eln.sim.fluid.EaUnits.putViscosity(info, mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid));
         return info;
     }
 

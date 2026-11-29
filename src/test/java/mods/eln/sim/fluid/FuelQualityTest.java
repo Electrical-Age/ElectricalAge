@@ -136,18 +136,20 @@ class FuelQualityTest {
         // oil over water: the oil only
         FluidNode ow = TestSpecies.node(0.1, 0, 1, 293.15, 1e5, SpeciesRegistry.WATER, 10.0, TestSpecies.id("diesel"), 10.0);
         assertEquals(EaUnits.viscosity(n), EaUnits.viscosity(ow));
-        // thick: third in the Jade lines, so it shows without sneaking; else last
+        // thick: a headline where it is put, so it shows without sneaking; else a detail (shown only on request)
         FluidNode cold = TestSpecies.node(0.1, 0, 1, 293.15, 1e5, TestSpecies.id("heavy_oil"), 10.0);
         assertTrue(EaUnits.viscosity(cold).startsWith("thick ") && EaUnits.viscosity(cold).endsWith("; heat or dilute"), EaUnits.viscosity(cold));
-        var info = new java.util.LinkedHashMap<String, String>();
-        info.put("Pressure", "p");
-        info.put("Contents", "c");
-        info.put("Liquid", "l");
+        var info = mods.eln.compat.jade.ProbeLines.of().headline("Pressure", "p").headline("Contents", "c");
         EaUnits.putViscosity(info, cold);
+        info.headline("Liquid", "l");
         assertEquals(java.util.List.of("Pressure", "Contents", "Viscosity", "Liquid"), new java.util.ArrayList<>(info.keySet()));
-        info.remove("Viscosity");
+        info = mods.eln.compat.jade.ProbeLines.of().headline("Pressure", "p").headline("Contents", "c");
         EaUnits.putViscosity(info, n);
+        info.headline("Liquid", "l");
         assertEquals(java.util.List.of("Pressure", "Contents", "Liquid", "Viscosity"), new java.util.ArrayList<>(info.keySet()));
+        info = mods.eln.compat.jade.ProbeLines.of();
+        EaUnits.putViscosity(info, n, false);
+        assertTrue(info.isEmpty(), "no details asked: a thin liquid's line left out");
     }
 
     /**

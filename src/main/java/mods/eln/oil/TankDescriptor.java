@@ -85,11 +85,7 @@ public class TankDescriptor extends TransparentNodeDescriptor {
         info.headline(mods.eln.i18n.I18N.tr("Contents"), mods.eln.sim.fluid.EaUnits.composition(v, mods.eln.sim.fluid.EaUnits.TRACE_MB));
         info.headline(mods.eln.i18n.I18N.tr("Liquid"), mods.eln.sim.fluid.EaUnits.volume(v.liquidVolume() * mods.eln.sim.fluid.Water.RHO_L
             / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER) + ", " + mods.eln.misc.Utils.plotPercent(fill));
-        String visc = mods.eln.sim.fluid.EaUnits.viscosity(v);
-        if (visc != null) {
-            if (visc.contains(mods.eln.i18n.I18N.tr("heat or dilute"))) info.headline(mods.eln.i18n.I18N.tr("Viscosity"), visc);
-            else info.detail(mods.eln.i18n.I18N.tr("Viscosity"), visc);
-        }
+        mods.eln.sim.fluid.EaUnits.putViscosity(info, v);
     }
 
     /** The vessel's shell (a box's render scales it to the box). */
