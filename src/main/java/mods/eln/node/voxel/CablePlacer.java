@@ -724,6 +724,12 @@ public final class CablePlacer {
         return lay(level, tier, r.path(), null);
     }
 
+    /** Route between two ends with a kit of that tier, without laying (GameTests: how far a route reaches). */
+    public static CableRouter.Result routeForTests(Level level, int tier, CableRouter.End start, CableRouter.End end) {
+        CablePart.Tier t = tierOf(tier, null);
+        return CableRouter.route(space(level), t.width(), t.height(), start, List.of(), end);
+    }
+
     /** Route between two ends and lay it (GameTests). Null if done, else why not. */
     /**
      * Lab timing (elnlab routetime): an LV route between the tops of two blocks' columns on the live world, with and
