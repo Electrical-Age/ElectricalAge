@@ -353,16 +353,18 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
 - **Reach** (Baughn 2026-11-29, Q3 (c)): a pin counts as a support for the air limit (Routers, air runs), so a pipe
   up to 2.5 blocks over a floor or out from a wall can be wired straight from it. `cable_air_reach_to_pin`: 20
   voxels before, 40 now, from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
-- **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`; own models since step 3, each inside its part's boxes, built in
-  the fitting's own frame, `VoxelGeometry.Local`: along the pipe, out along the head, across): the pressure sensor a
-  bourdon gauge (steel siphon, an eight-sided steel case facing along the pipe, a white dial whose needle sweeps 270
-  degrees with the published reading: the section re-meshes on a 5 % change, as the old dial's colour did), the
-  temperature sensor a thermowell (hex boss, thin well, round copper head), the steam quality sensor a sampling probe
-  (thin tube, square calorimeter can lying across, green band); told apart by shape. The control valve's actuator is a
-  diaphragm "pancake" (two shallow cones) on a two-post yoke, coloured by its opening; the pressure valve and handwheels
-  as before. Pictures: `VoxelPreviewTest.fittingModels` (-PcadPreviews=DIR). Before step 3: the head as before, turned with it; the pin a stub in the
-  signal colour of device pins (`PinBox.SIGNAL_RGB`). A pinned pressure valve's flow arrows are on the dome's
-  flanks, the pin standing on its top. CAD rows for every head way (`VoxelCases`), exempt from the old drawing.
+- **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`): each head turned with it, every model inside its part's boxes,
+  built in the fitting's own frame (`VoxelGeometry.Local`: along the pipe, out along the head, across). Own models since
+  step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case facing along the pipe, a white
+  dial whose needle rises clockwise from half past seven at zero to half past four at full scale with the published
+  reading: the section re-meshes on a 5 % change, as the old dial's colour did; its pin comes out of the case's top),
+  the temperature sensor a thermowell (hex boss, thin well, round copper head), the steam quality sensor a sampling
+  probe (thin tube, square calorimeter can lying across, green band); told apart by shape. The control valve's actuator
+  is a diaphragm "pancake" (two shallow cones) on a two-post yoke, coloured by its opening; the handwheels as before.
+  The pin is a stub in the signal colour of device pins (`PinBox.SIGNAL_RGB`). A pinned pressure valve's flow arrows
+  are on the dome's flanks, the pin standing on its top. CAD rows for every head way (`VoxelCases`, the gauge's needle
+  at zero, a third and full scale), exempt from the old drawing. Pictures: `VoxelPreviewTest.fittingModels`
+  (-PcadPreviews=DIR).
 - Publish: the valve's mode byte carries `head << 2` and the pin (0x80), the sensor's outlet byte its pin (0x40).
 - Tests: `FittingPinCases` (`fitting_pin_links_one_cable_<control|pressure|sensor>`,
   `fitting_pin_kit_<iron|large>_<control|sensor>_<floor_level|block_above>`, `fitting_pin_kit_out_of_reach`,

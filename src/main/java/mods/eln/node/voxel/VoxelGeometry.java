@@ -293,6 +293,12 @@ public final class VoxelGeometry {
             Local l = new Local(c, v.axis, v.head);
             Solid lower = l.frustum(m, 'h', 0, 0, 0, 1.2, 2, s, s + 0.45, 12).named("actuator diaphragm").argb(shown);
             Solid upper = l.frustum(m, 'h', 0, 0, 0, 2, 1.0, s + 0.45, s + 1, 12).named("actuator cover").argb(shown);
+            // (no caps where the two meet: they'd lie in one plane, hidden)
+            double seam = l.world(l.ha, 0, s + 0.45, 0);
+            for (Solid half : List.of(lower, upper)) {
+                Frustum fr = (Frustum) half;
+                fr.open(fr.a0 == seam, fr.a1 == seam);
+            }
             for (int k = -1; k <= 1; k += 2)
                 m.abut(l.box(m, k * 0.95, k * 0.75, h - 0.3, s, -0.25, 0.25).named("actuator yoke " + (k < 0 ? "a" : "b")).rgb(0.45f, 0.45f, 0.5f), lower);
             m.abut(upper, lower);
@@ -471,11 +477,6 @@ public final class VoxelGeometry {
         }
     }
 
-    /** A 12-sided cylinder's corner radius for a flat radius (its flats face the axes: Frustum.cylinder). */
-    static double corner(double flat) {
-        return flat / Math.cos(Math.PI / 12);
-    }
-
     /**
      * The pipe sensors (Baughn 2026-10-27; own models, plan #653 step 3), told apart by shape alone (colourblind-safe),
      * each inside its box (PipeSensorPart.boxes: 4 across, 3 out from the pipe's grid width), standing on the pipe from
@@ -500,21 +501,25 @@ public final class VoxelGeometry {
         Solid hit = box(m, ps.boxes().get(0), null).named("sensor hitbox").ghost();
         Solid stem, head;
         if (ps.sensing == PipeSensorPart.PRESSURE) {
-            // (r: the case's flat radius, its flats facing the head's way and across: the stem and pin meet them)
-            double r = Math.min(1.9, (top - rp - 0.3) / 2), mid = top - r, t = Math.min(0.6, 0.8 * r);
+            // (r: the case's flat radius, its flats facing the head's way and across; between the box's near side, the grid
+            // width's half, and its far side)
+            double r = Math.min(1.9, (top - Math.max(rp, ps.bore / 2.0) - 0.3) / 2), mid = top - r, t = 1.0;   // (t: half its thickness, well over the pin's)
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.35 * s + 0.15, 0, mid - r).named("sensor siphon").rgb(0.62f, 0.63f, 0.66f);
-            // (eight sides: a flat on top wide enough for the pin to stand on, on the large pipe too)
-            double k8 = Math.cos(Math.PI / 8);
+            double k8 = Math.cos(Math.PI / 8);   // (eight sides)
             head = l.frustum(m, 'p', 0, mid, 0, r / k8, r / k8, -t, t, 8).named("gauge case").rgb(0.7f, 0.7f, 0.72f);
             Solid face = l.frustum(m, 'p', 0, mid, 0, (r - 0.25) / k8, (r - 0.25) / k8, t, t + 0.1, 8).named("gauge dial").rgb(0.95f, 0.95f, 0.92f);
-            // the needle: a sliver from the dial's centre, swept 270 degrees from 7 o'clock by the reading
-            double f = Math.max(0, Math.min(1, ps.shown)), ang = Math.toRadians(-135 + 270 * f);
-            Solid needle = l.box(m, t + 0.1, t + 0.18, mid - 0.08, mid + 0.75 * (r - 0.25), -0.09, 0.09).named("gauge needle").rgb(0.75f, 0.1f, 0.08f);
+            // the needle, from the dial's centre toward the head's way (12 o'clock), turned about the dial's normal (+p):
+            // from half past seven at zero clockwise (seen from the dial) to half past four at full scale; a positive turn
+            // about +p is anticlockwise seen from there
+            double f = Math.max(0, Math.min(1, ps.shown)), ang = Math.toRadians(135 - 270 * f);
+            Solid needle = l.box(m, t + 0.1, t + 0.18, mid - 0.15, mid + 0.9 * (r - 0.25), -0.15, 0.15).named("gauge needle").rgb(0.75f, 0.1f, 0.08f);
             double[] at = {l.world(0, 0, mid, 0), l.world(1, 0, mid, 0), l.world(2, 0, mid, 0)};
             org.erisia.cad.Frame turn = pa == 0 ? org.erisia.cad.Frame.rotX(ang) : pa == 1 ? org.erisia.cad.Frame.rotY(ang) : org.erisia.cad.Frame.rotZ(ang);
             needle.at(org.erisia.cad.Frame.translation(at[0], at[1], at[2]).then(turn).then(org.erisia.cad.Frame.translation(-at[0], -at[1], -at[2])));
-            m.abut(stem, head).abut(face, head).abut(needle, face).within(face, hit)
+            m.abut(stem, head).abut(face, head).abut(needle, face).within(head, hit).within(face, hit)
                 .ratio("gauge radius / pipe radius", r / rp, 0.4, 3.5);
+            // (its pin comes out of the case's top, from just over the dial: the case's top flat is narrower than the pin)
+            if (ps.pin() != null) m.attach(pin(m, ps, l.world(l.ha, 0, mid + r - 0.2, 0)), head, 0.21);
         } else if (ps.sensing == PipeSensorPart.TEMPERATURE) {
             double boss = rp + 0.6 * s, r = Math.min(1.4, 0.9 + 0.5 * s), h0 = top - 1.6 * s - 0.4;
             stem = l.frustum(m, 'h', 0, 0, 0, 0.8 * s + 0.45, 0.8 * s + 0.45, 0, boss, 6).named("thermowell boss").rgb(0.62f, 0.63f, 0.66f);
@@ -532,7 +537,7 @@ public final class VoxelGeometry {
             if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, mid + r, 0)), head);
         }
         m.attach(stem, pipe, rp).disjoint(head, pipe);
-        if (ps.pin() != null && ps.sensing != PipeSensorPart.QUALITY) m.abut(pin(m, ps, l.world(l.ha, 0, top, 0)), head);
+        if (ps.pin() != null && ps.sensing == PipeSensorPart.TEMPERATURE) m.abut(pin(m, ps, l.world(l.ha, 0, top, 0)), head);
     }
 
     /** A pipe: a round tube along each straight piece, a fitting ring at each bend, a flange where it meets a face. */
