@@ -319,8 +319,11 @@ public final class VoxelGeometry {
         }
     }
 
-    /** A signal pin's half width as drawn (px): a little under its box's, so it reads as a stub on the head. */
-    static final double PIN_HALF = 0.75;
+    /**
+     * A signal pin's half width as drawn (px): well under its box's (the pick and contact boxes keep their size), so it
+     * reads as a thin stub on the head (Baughn 2026-11-29: thinner; a device's pins are drawn on their own, PinBox).
+     */
+    static final double PIN_HALF = 0.5;
 
     /**
      * A fitting's signal pin (SignalFitting.pin): a stub in the device pins' signal colour (PinBox.SIGNAL_RGB) from
@@ -485,10 +488,12 @@ public final class VoxelGeometry {
      * <li>pressure: a bourdon gauge: a steel siphon stem, an eight-sided steel case facing across the pipe and the head, a
      * white dial with a needle swept by the reading's share of full scale (shown: published on a 5 % change, as the old
      * dial's colour), twelve o'clock up;</li>
-     * <li>temperature: a thermowell: a hex boss on the pipe, a thin well, a round copper head;</li>
-     * <li>steam quality: a sampling probe: a thin sample tube up to a small square calorimeter can lying across, a green
-     * band round one end.</li>
+     * <li>temperature: a thermowell: a hex boss on the pipe, a thin well, a round copper head with a band round it;</li>
+     * <li>steam quality: a sampling probe: a thin sample tube up to a small square calorimeter can lying across, a band
+     * round one end.</li>
      * </ul>
+     * The temperature and quality sensors' bands show the reading as the old dial did, green at zero to red at full
+     * scale (Baughn 2026-11-29), so all three kinds show it.
      * Sized to the pipe as drawn (the old dial's step, fittingScale), its pin from the top of the head's box.
      */
     static void sensor(Model m, PipeSensorPart ps, List<VoxelPart> parts) {
@@ -534,19 +539,28 @@ public final class VoxelGeometry {
             stem = l.frustum(m, 'h', 0, 0, 0, 0.8 * s + 0.45, 0.8 * s + 0.45, 0, boss, 6).named("thermowell boss").rgb(0.62f, 0.63f, 0.66f);
             Solid well = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, boss, h0).named("thermowell").rgb(0.7f, 0.7f, 0.72f);
             head = l.cylinder(m, 'h', 0, 0, 0, r, h0, top).named("thermowell head").rgb(0.8f, 0.5f, 0.3f);
-            m.abut(well, stem).abut(well, head).within(head, hit).ratio("thermowell head radius / pipe radius", r / rp, 0.4, 3);
+            // (the reading band round the head's middle, a tenth proud of it, as the calorimeter's)
+            double hm = (h0 + top) / 2, bw = Math.min(0.4, (top - h0) / 4);
+            Solid band = l.cylinder(m, 'h', 0, 0, 0, r + 0.1, hm - bw, hm + bw).named("thermowell band").argb(readingRgb(ps.shown));
+            m.abut(well, stem).abut(well, head).within(head, hit).within(band, hit).ratio("thermowell head radius / pipe radius", r / rp, 0.4, 3);
         } else {
-            // (a square can lying across, its top a tenth under the box's far side, where the pin stands on it; a green band
-            // round it off the pin's side, a tenth proud of it all round)
+            // (a square can lying across, its top a tenth under the box's far side, where the pin stands on it; the reading
+            // band round it off the pin's side, a tenth proud of it all round)
             double r = Math.min(0.9, (top - rp - 0.6) / 2), mid = top - 0.1 - r, len = Math.min(1.8, 1.2 + s);
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
             head = l.box(m, -r, r, mid - r, mid + r, -len, len).named("calorimeter can").rgb(0.7f, 0.7f, 0.72f);
-            Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").rgb(0.25f, 0.7f, 0.3f);
+            Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").argb(readingRgb(ps.shown));
             m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / rp, 0.3, 2.5);
             if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, mid + r, 0)), head);
         }
         m.attach(stem, pipe, rp).disjoint(head, pipe);
         if (ps.pin() != null && ps.sensing == PipeSensorPart.TEMPERATURE) m.abut(pin(m, ps, l.world(l.ha, 0, top, 0)), head);
+    }
+
+    /** A sensor's reading colour (as the old dial's): green at zero, through amber, to red at full scale (share 0..1). */
+    static int readingRgb(double share) {
+        float f = (float) Math.max(0, Math.min(1, share));
+        return rgb(0.2f + 0.7f * f, 0.75f - 0.55f * f, 0.15f);
     }
 
     /** A pipe: a round tube along each straight piece, a fitting ring at each bend, a flange where it meets a face. */

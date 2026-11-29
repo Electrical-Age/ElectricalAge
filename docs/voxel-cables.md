@@ -364,13 +364,18 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   to half past four at full scale with the published reading: the section re-meshes on a 5 % change, as the old
   dial's colour did; the CAD rows draw it at 0, 0.5 and 1 on every outlet, and `VoxelPreviewTest.gaugeNeedle` draws
   it with the head down, up and sideways; its pin comes out of the case's top),
-  the temperature sensor a thermowell (hex boss, thin well, round copper head), the steam quality sensor a sampling
-  probe (thin tube, square calorimeter can lying across, green band); told apart by shape. The control valve's actuator
+  the temperature sensor a thermowell (hex boss, thin well, round copper head with a band round it), the steam quality
+  sensor a sampling probe (thin tube, square calorimeter can lying across, a band round one end); told apart by shape.
+  Their bands show the published reading as the old dial did, green at zero to red at full scale (`readingRgb`;
+  Baughn 2026-11-29), so all three kinds show it. The control valve's actuator
   is a diaphragm "pancake" (two shallow cones) on a two-post yoke, coloured by its opening; the handwheels as before.
-  The pin is a stub in the signal colour of device pins (`PinBox.SIGNAL_RGB`). A pinned pressure valve's flow arrows
+  The pin is a stub in the signal colour of device pins (`PinBox.SIGNAL_RGB`), 1 voxel across (`PIN_HALF`; Baughn
+  2026-11-29: thinner), centred in its 2 x 2 box, which with the pick (grown by `PIN_AIM`) and the kit's marker keeps its
+  size; device pins are drawn on their own (`PinBox`) and unchanged. A pinned pressure valve's flow arrows
   are on the dome's flanks, the pin standing on its top. CAD rows for every head way (`VoxelCases`, the gauge's needle
-  at zero, a third and full scale), exempt from the old drawing. Pictures: `VoxelPreviewTest.fittingModels`
-  (-PcadPreviews=DIR).
+  at zero, half and full scale), exempt from the old drawing. Pictures: `VoxelPreviewTest.fittingModels`,
+  `gaugeNeedle`, `sensorBands` (-PcadPreviews=DIR; lit about twice as strongly as the game, `Raster.ambient`, `direct`,
+  `headlight`, so the white dial reads white: in play every part is tinted onto the pipe's texture).
 - Publish: the valve's mode byte carries `head << 2` and the pin (0x80), the sensor's outlet byte its pin (0x40).
 - Tests: `FittingPinCases` (`fitting_pin_links_one_cable_<control|pressure|sensor>`,
   `fitting_pin_kit_<iron|large>_<control|sensor>_<floor_level|block_above>`, `fitting_pin_kit_out_of_reach`,

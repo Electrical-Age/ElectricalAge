@@ -29,6 +29,13 @@ public final class Raster {
     }
 
     /**
+     * The lighting: ambient, plus direct times the light's cosine on a face (the light from the upper left front), plus
+     * headlight times the eye's (a light at the eye, so faces turned to the viewer read bright whatever the view);
+     * colours clip at full. Defaults: the old one light.
+     */
+    public double ambient = 0.45, direct = 0.55, headlight = 0;
+
+    /**
      * Draw the faces seen from yaw (about y, degrees) and pitch (degrees, looking down), scaled to fit the box
      * {x0 y0 z0 x1 y1 z1} into the picture. Y is up.
      */
@@ -52,7 +59,7 @@ public final class Raster {
             }
             double nz1 = sy * f.nx + cy * f.nz, nvz = sp * f.ny + cp * nz1;
             if (nvz >= 0) continue;   // facing away
-            double light = 0.45 + 0.55 * Math.max(0, (f.nx * lx + f.ny * ly + f.nz * lz) / ll);
+            double light = ambient + direct * Math.max(0, (f.nx * lx + f.ny * ly + f.nz * lz) / ll) + headlight * -nvz;
             for (int t = 1; t + 1 < f.n; t++) tri(f, s, v, 0, t, t + 1, light);
         }
     }

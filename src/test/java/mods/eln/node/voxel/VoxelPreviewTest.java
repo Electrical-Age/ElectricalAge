@@ -66,7 +66,20 @@ public class VoxelPreviewTest {
 
     /** ... marked: faces that z-fight drawn magenta-striped (the checker's pairs). */
     static Raster pic(List<Face> faces, double[] fit, double yaw, double pitch, boolean mark) {
+        return pic(faces, fit, yaw, pitch, mark, false);
+    }
+
+    /**
+     * ... bright: lit about twice as strongly as the game draws (ambient, the light and a headlight), so a white dial
+     * reads white on the textures the tints multiply (Baughn 2026-11-29: brighter pictures); else the default light.
+     */
+    static Raster pic(List<Face> faces, double[] fit, double yaw, double pitch, boolean mark, boolean bright) {
         Raster r = new Raster(320, 0xFF2B2F36);
+        if (bright) {
+            r.ambient = 0.9;
+            r.direct = 0.75;
+            r.headlight = 0.6;
+        }
         java.util.Set<Face> fighting = new java.util.HashSet<>();
         if (mark) for (Face[] p : org.erisia.cad.Checker.fights(faces)) java.util.Collections.addAll(fighting, p);
         r.draw(faces, (f, u, v) -> fighting.contains(f) && ((int) (u * 64 + v * 64) & 1) == 0 ? 0xFFFF00FF : SAMPLE.at(f, u, v), yaw, pitch, fit);
@@ -168,7 +181,7 @@ public class VoxelPreviewTest {
                         v.shown = 0.6;
                         ps.add(v);
                     }
-                    row.add(pic(faces(VoxelGeometry.of(ps)), new double[]{2, 2, 3, 14, 16, 13}, view[0], view[1], false));
+                    row.add(pic(faces(VoxelGeometry.of(ps)), new double[]{2, 2, 3, 14, 16, 13}, view[0], view[1], false, true));
                 }
                 Raster.writeRow(Path.of(dir, "fitting-models-" + PipePart.TIER_NAME[tier].replace(' ', '-') + "-head-" + (headWay == 1 ? "up" : "down") + "-"
                     + (int) view[0] + ".png"), row);
@@ -193,9 +206,31 @@ public class VoxelPreviewTest {
                 g.pin = true;
                 g.shown = f;
                 List<VoxelPart> ps = List.of(new PipePart(0, new int[]{4, 8, 8, 12, 8, 8}), g);
-                row.add(pic(faces(VoxelGeometry.of(ps)), new double[]{4, 2, 2, 12, 14, 14}, yaw, k == 2 ? -75 : 10, false));
+                row.add(pic(faces(VoxelGeometry.of(ps)), new double[]{4, 2, 2, 12, 14, 14}, yaw, k == 2 ? -75 : 10, false, true));
             }
             Raster.writeRow(Path.of(dir, "gauge-head-" + way[k] + ".png"), row);
+        }
+    }
+
+    /**
+     * The temperature and steam quality sensors' reading bands (Baughn 2026-11-29): on a half block of iron pipe, the
+     * head down, the reading at zero, half and full scale (green to red); one row per kind.
+     */
+    @Test
+    void sensorBands() throws Exception {
+        String dir = System.getProperty("cad.previews");
+        Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
+        String[] kind = {"", "temperature", "quality"};
+        for (int k : new int[]{PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY}) {
+            List<Raster> row = new ArrayList<>();
+            for (double f : new double[]{0, 0.5, 1}) {
+                PipeSensorPart g = new PipeSensorPart(8, 8, 8, 0, 2, k, 1);
+                g.pin = true;
+                g.shown = f;
+                List<VoxelPart> ps = List.of(new PipePart(0, new int[]{4, 8, 8, 12, 8, 8}), g);
+                row.add(pic(faces(VoxelGeometry.of(ps)), new double[]{4, 2, 2, 12, 14, 14}, 35, 15, false, true));
+            }
+            Raster.writeRow(Path.of(dir, "sensor-band-" + kind[k] + ".png"), row);
         }
     }
 }
