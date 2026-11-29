@@ -452,8 +452,9 @@ One router for cables and pipes (Baughn 2026-11-11): `Router` holds the A* core 
 wall-clock deadline) and the moves by the `RouteKind`'s placement; `RouteKind` carries what the search needs
 (placement, cross-section, lattice, bend and block costs, clearance, margin, support). `CableRouter` and `PipeRouter`
 are the kinds' entry points (same signatures) and output stages (`pieces`, `perBlock`). On random little worlds,
-`CableRoutePropertyTest` and `PipeRoutePropertyTest` check every route they return (whole, out of the way, axis-aligned,
-through its waypoints). The frozen copies of the routers before the merge, and the test comparing against them, were
+`CableRoutePropertyTest`, `CableRouteSeededTest` (every tier, waypoints, device ends, off-centre points) and
+`PipeRoutePropertyTest` check every route they return (from start to end through its waypoints, whole, clear of solid
+voxels). The frozen copies of the routers before the merge, and the test comparing against them, were
 retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baughn).
 - SURFACE kinds (cables): lattice 2 voxels, states (point, attach face, last dir), moves along a face / inner corner /
   outer corner (knuckle); `BEND` 4, `BLOCK_ENTERED` 1, `MAX_EXPANSIONS` 400000, budget `PipeRouter.TIME_BUDGET_MS`

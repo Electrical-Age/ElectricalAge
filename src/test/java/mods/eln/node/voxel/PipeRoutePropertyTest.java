@@ -11,8 +11,9 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * The pipe router on thousands of random little worlds of blocks and slabs (CableRoutePropertyTest's), every pipe tier,
  * random ends (ports on top of a column, which need a jog out, and free points in the air) and waypoints: every route
- * runs from its start to its end, axis-aligned, through each waypoint, in pieces that are valid pipes. With no time
- * budget, so a deadline never decides. Enough of the cases must find a route, from and to ports and through waypoints,
+ * runs from its start to its end, axis-aligned, through each waypoint, in pieces that are valid pipes whose bore is
+ * clear of every solid voxel. With no time
+ * budget, so a deadline never decides. Enough of the cases must find a route (it finds about 2200 of 3000), from and to ports and through waypoints,
  * or the test proves little. (The cable router's own: CableRoutePropertyTest. This was the pipe half of the comparison
  * with the routers before their merge, retired 2026-11-29 once a router change passed it unchanged; Baughn.)
  */
@@ -42,6 +43,14 @@ public class PipeRoutePropertyTest {
 
     static boolean at(long[] p, PipeRouter.End e) {
         return p[0] == e.x() && p[1] == e.y() && p[2] == e.z();
+    }
+
+    /** Is the voxel in the block a port (up, on a top face) stands on, within the bore's half-width of it: the end cap of
+     *  the bore box reaches past the flange into it. */
+    static boolean underPort(long x, long y, long z, int h, PipeRouter.End... ends) {
+        for (PipeRouter.End e : ends)
+            if (e.dir() == 3 && Math.abs(x + 0.5 - e.x()) < h && Math.abs(z + 0.5 - e.z()) < h && y < e.y() && y >= e.y() - h) return true;
+        return false;
     }
 
     @Test
@@ -99,7 +108,17 @@ public class PipeRoutePropertyTest {
                 assertTrue(seen, what + ": passes its waypoint");
             }
             for (var e : PipeRouter.perBlock(pts).entrySet())
-                for (int[] p : e.getValue()) assertTrue(new PipePart(tier, p).valid(), what + ": a valid pipe in block " + e.getKey() + ": " + java.util.Arrays.toString(p));
+                for (int[] p : e.getValue()) {
+                    PipePart part = new PipePart(tier, p);
+                    assertTrue(part.valid(), what + ": a valid pipe in block " + e.getKey() + ": " + java.util.Arrays.toString(p));
+                    long ox = e.getKey().get(0) * 16, oy = e.getKey().get(1) * 16, oz = e.getKey().get(2) * 16;
+                    for (int[] q : part.boxes())   // (its bore clear of every solid voxel)
+                        for (long x = ox + q[0]; x < ox + q[3]; x++)
+                            for (long y = oy + q[1]; y < oy + q[4]; y++)
+                                for (long z = oz + q[2]; z < oz + q[5]; z++)
+                                    if (CableRoutePropertyTest.voxel(w, x, y, z) && !underPort(x, y, z, bore / 2, na, nb))
+                                        fail(what + ": a pipe's bore in a solid voxel at " + x + "," + y + "," + z + ", piece " + java.util.Arrays.toString(p) + " in block " + e.getKey() + "; route " + na + " via " + nw + " to " + nb + ": " + pts.stream().map(java.util.Arrays::toString).toList());
+                }
             found++;
             if (portA) jogs++;
             if (!nw.isEmpty()) withWaypoints++;
@@ -107,6 +126,6 @@ public class PipeRoutePropertyTest {
         }
         String cov = "found " + found + ", from ports (jogs) " + jogs + ", with waypoints " + withWaypoints + ", to ports " + toPort;
         System.out.println("pipe routes: " + cov);
-        assertTrue(found > CASES / 4 && jogs > 100 && withWaypoints > 50 && toPort > 50, cov);
+        assertTrue(found >= 2000 && jogs > 100 && withWaypoints > 50 && toPort > 50, cov);
     }
 }

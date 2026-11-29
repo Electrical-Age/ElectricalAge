@@ -120,7 +120,13 @@ public class CableRoutePropertyTest {
         CablePart.Tier t = CablePart.TIERS[tier];
         CableRouter.Result r = CableRouter.route(space(w), t.width(), t.height(), a, List.of(), b, 2000);
         if (r.error != null) return;   // (no route is allowed; a wrong one isn't)
-        List<CableRouter.Piece> ps = CableRouter.pieces(r.steps, t.width(), t.height());
+        assertWhole(w, tier, t, r.steps);
+    }
+
+    /** A route's pieces are valid, none inside a solid voxel, and one unbroken run (the properties above; also
+     *  CableRouteSeededTest's). */
+    static void assertWhole(int[][][] w, int tier, CablePart.Tier t, List<CableRouter.Step> steps) {
+        List<CableRouter.Piece> ps = CableRouter.pieces(steps, t.width(), t.height());
         for (CableRouter.Piece p : ps) {
             CablePart part = p.face() < 0 ? CablePart.knuckle(tier, p.points()[0], p.points()[1], p.points()[2]) : new CablePart(tier, p.face(), p.points());
             assertTrue(part.valid(), "invalid piece " + p + " " + java.util.Arrays.toString(p.points()));
@@ -137,7 +143,7 @@ public class CableRoutePropertyTest {
             final int k = i;
             assertTrue(touch, () -> "tier " + tier + ": a gap between pieces " + (k - 1) + " and " + k + ": " + ps.get(k - 1) + " "
                 + java.util.Arrays.toString(ps.get(k - 1).points()) + " " + boxesText(tier, ps.get(k - 1)) + " / " + ps.get(k) + " "
-                + java.util.Arrays.toString(ps.get(k).points()) + " " + boxesText(tier, ps.get(k)) + "; steps " + r.steps);
+                + java.util.Arrays.toString(ps.get(k).points()) + " " + boxesText(tier, ps.get(k)) + "; steps " + steps);
         }
     }
 }
