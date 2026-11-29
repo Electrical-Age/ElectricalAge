@@ -192,6 +192,7 @@ public final class Router {
         // least cost keeps the search off the open ground round it: a floor 2 blocks under a pin gave up on the budget)
         long[] tail = arriveDir >= 0 ? approachCost(space, kind, t, arriveDir) : null;
         if (tail != null && (tail.length - 1) * lattice > 2 * kind.airLimit()) return null;   // (nothing within reach of it: no route can end there)
+        long approach = tail == null ? -1 : (long) (tail.length - 1) * lattice;   // (the air that must lie straight before t)
         SKey goal = search(k0, k -> h(new long[]{k.x(), k.y(), k.z()}, t) + (tail == null ? 0 : approachLeft(tail, k, t, arriveDir, lattice)),
             k -> k.x() == t[0] && k.y() == t[1] && k.z() == t[2] && (b.attach() < 0 || k.attach() == b.attach())
                 && (arriveDir < 0 || k.dir() == arriveDir
@@ -231,7 +232,7 @@ public final class Router {
                     if (!surfaceSupported(space, kind, p, k.attach(), d)) {
                         nAir = k.air() + lattice;
                         // past the limit only on a straight stretch to or from a pin, priced by the distance to that end
-                        airCost = kind.airCost(nAir <= kind.airLimit() ? nAir : toPin(q, d, nAir, s, a.dir(), land, t, arriveDir, kind.airLimit()));
+                        airCost = kind.airCost(nAir <= kind.airLimit() ? nAir : toPin(q, d, nAir, s, a.dir(), land, t, arriveDir, approach, kind.airLimit()));
                         if (airCost < 0 || surfaceStepBlocked(space, kind, p, k.attach(), d, true)) continue;
                     } else if (surfaceStepBlocked(space, kind, p, k.attach(), d, false)) continue;
                     long[] cp = CableRouter.cell(p, k.attach(), d), cq = CableRouter.cell(q, k.attach(), CableRouter.reverse(d));
@@ -281,15 +282,16 @@ public final class Router {
      * A pin counts as a support for the air limit (Baughn 2026-11-29, plan #653 Q3 (c)): the air allowance is measured
      * from the nearest support at either end of an air stretch, so a straight stretch from a floor or wall to a pin, or
      * from a pin to where it lands, may be twice the allowance. For a step to q along d with nAir voxels of air behind
-     * it: its distance from the end ahead when that end is the leg's pin (t, arrived at along arriveDir) or, on the
-     * stretch leaving the start's pin (s, along startDir), the landing found before the search (land voxels from s);
-     * else nAir (no pin ahead).
+     * it: its distance from the end ahead when that end is the leg's pin (t, arrived at along arriveDir) reached through
+     * the air (within approach voxels of it, the air before it: approachCost; -1 for an end on a support, which a
+     * stretch lands before reaching) or, on the stretch leaving the start's pin (s, along startDir), the landing found
+     * before the search (land voxels from s); else nAir (no pin ahead).
      */
-    static int toPin(long[] q, int d, int nAir, long[] s, int startDir, long land, long[] t, int arriveDir, int limit) {
+    static int toPin(long[] q, int d, int nAir, long[] s, int startDir, long land, long[] t, int arriveDir, long approach, int limit) {
         if (arriveDir >= 0 && d == arriveDir) {
             long ahead = along(q, t, d);
             // (the whole stretch at most twice the limit: its middle no further than the limit from either end)
-            if (ahead >= 0 && nAir + ahead <= 2L * limit) return (int) ahead;
+            if (ahead >= 0 && ahead <= approach && nAir + ahead <= 2L * limit) return (int) ahead;
         }
         if (startDir >= 0 && d == startDir && land > 0 && along(s, q, d) == nAir) return (int) Math.max(0, land - nAir);
         return nAir;

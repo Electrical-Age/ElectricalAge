@@ -296,7 +296,8 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   straight out along the head (lying against a face across it), or ends there, arriving along it (attach -1); the
   click finishes the route and the preview says " — connects" in the machine port's colour. On an old fitting the
   preview shows where its pin will be; the click gives it the pin first. Another kit on an old fitting ends on the
-  floor under it, as before; on a pinned one it has no end. A failed route to a pin adds "wrench turns its pin".
+  floor under it, as before; on a pinned one it has no end. A failed route to a pin says "Can't reach: pin out of reach; the wrench turns it" (the router's max gap is a
+  support's, not a pin's).
 - **Reach** (Baughn 2026-11-29, Q3 (c)): a pin counts as a support for the air limit (Routers, air runs), so a pipe
   up to 2.5 blocks over a floor or out from a wall can be wired straight from it. `cable_air_reach_to_pin`: 20
   voxels before, 40 now, from the floor up to a pin, a pin down to the floor, a wall to a pin and back.

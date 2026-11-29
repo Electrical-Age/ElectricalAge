@@ -231,8 +231,8 @@ public final class FittingPinCases {
         final int tier, up;
         final String kind;
         SignalFitting f;
-        String err = "", preview, laid = "";
-        boolean started, finished;
+        String err = "", preview, laid = "", refusal;
+        boolean started, finished, pinnedAfterPreview;
         ElectricalLoad cable;
 
         KitToPin(int tier, String kind, int up) {
@@ -270,6 +270,7 @@ public final class FittingPinCases {
                 } finally {
                     player.snapTo(x, y, z, 0, 0);
                 }
+                pinnedAfterPreview = f.pinned();
                 finished = c.kitClick(player, supply, p, upFace, hit, false);
             } finally {
                 mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
@@ -279,6 +280,7 @@ public final class FittingPinCases {
                 return;
             }
             cable = atPin(n, f);
+            refusal = n.wrenchTurn(n.parts.indexOf((VoxelPart) f));
             for (VoxelPart q : n.parts)
                 if (q instanceof CablePart cp) laid += java.util.Arrays.toString(cp.points) + " ";
             if (cable != null && f instanceof ValvePart) sources.add(hold(cable, U));
@@ -291,7 +293,9 @@ public final class FittingPinCases {
                 f.pin() == null ? "none" : java.util.Arrays.toString(f.pin()[0]), laid, fu, cu));
             c.check(id() + ": the preview aimed at it says the click connects", preview != null && preview.endsWith(" — connects"), preview);
             c.check(id() + ": started and finished", started && finished && err.isEmpty(), started + " " + finished + " " + err);
+            if (kind.equals("sensor")) c.check(id() + ": the preview leaves the old sensor pinless (only the click gives it its pin)", !pinnedAfterPreview, "");
             c.check(id() + ": a cable takes its pin", cable != null, laid);
+            c.check(id() + ": the wrench won't turn it now (a cable at its pin)", mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins").equals(refusal), refusal);
             if (cable == null) return;
             if (f instanceof ValvePart) c.check(id() + ": it reads that cable", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
             else c.check(id() + ": it drives that cable", fu > 0.05 && Math.abs(cu - fu) < 0.02, String.format("%.2f / %.2f V", fu, cu));
@@ -351,7 +355,7 @@ public final class FittingPinCases {
         public void measure(TestContext c) {
             c.line(id() + ": head " + head + ", preview \"" + preview + "\"");
             c.check(id() + ": the preview says it can't reach, and that the wrench turns the pin", preview != null && preview.startsWith("Can't reach")
-                && preview.endsWith(mods.eln.i18n.I18N.tr("wrench turns its pin")), preview);
+                && preview.endsWith(mods.eln.i18n.I18N.tr("pin out of reach; the wrench turns it")), preview);
         }
     }
 
@@ -394,6 +398,15 @@ public final class FittingPinCases {
             jade = n.getWaila(true, n.parts.indexOf(v)).toString();
             var player = c.player();
             double[] h = headMiddle(v);
+            if (how.equals("kept")) {   // (a signal kit's preview and a sneak-click on it don't give it its pin)
+                mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+                mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+                var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
+                Vec3 hit = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
+                turned = "preview \"" + mods.eln.node.voxel.KitPreview.previewForTests(player, supply, p, net.minecraft.core.Direction.UP, hit) + "\"";
+                c.kitClick(player, supply, p, net.minecraft.core.Direction.UP, hit, true);
+                mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            }
             if (how.equals("wrenched")) {
                 mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, true);
                 try {
@@ -427,7 +440,8 @@ public final class FittingPinCases {
             c.check(id() + ": it loads pinless with its head up, no pin box grown", !pinAtLoad && headAtLoad == 1 && boxesAtLoad == 3, boxesAtLoad + " " + pinAtLoad + " " + headAtLoad);
             c.check(id() + ": Jade says it is on old wiring", jade.contains("old wiring"), jade);
             switch (how) {
-                case "kept" -> c.check(id() + ": the floor cable under it drives it (the old rule)", !v.pin && v.opening() > 0.95, "" + v.opening());
+                case "kept" -> c.check(id() + ": the floor cable under it drives it (the old rule), a kit's preview and sneak-click left it pinless",
+                    !v.pin && v.head == 1 && v.opening() > 0.95, v.pin + " " + v.head + " " + v.opening());
                 case "wrenched" -> c.check(id() + ": turned, it has its pin and the floor cable drives it no more", v.pin && v.head != 1 && v.opening() < 0.05,
                     v.head + " " + v.pin + " " + v.opening());
                 default -> c.check(id() + ": wired from its pin to the floor cable, that cable drives it again", v.pin && v.opening() > 0.95, v.head + " " + v.pin + " " + v.opening());

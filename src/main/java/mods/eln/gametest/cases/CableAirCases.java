@@ -28,6 +28,7 @@ public final class CableAirCases {
         cases.add(new AfterLayingCase());
         cases.add(new ToPinOnPillarCase());
         cases.add(new ReachToPinCase());
+        for (int g = 1; g <= 2; g++) cases.add(new BridgeToPinCase(g));
     }
 
     static VoxelNode voxel(TestContext c, BlockPos p) {
@@ -395,6 +396,70 @@ public final class CableAirCases {
             int twice = 2 * mods.eln.node.voxel.RouteKind.cable("cable", 2, 1).airLimit();
             for (var e : reach.entrySet()) c.check("reach to a pin: " + e.getKey() + " reaches " + twice + " voxels", e.getValue() == twice, e.getValue() + " voxels");
             for (String l : laid) c.check("reach to a pin: a route to a pin " + l.substring(0, l.indexOf(':')) + " lays", l.contains(": laid;"), l);
+        }
+    }
+
+    /**
+     * The doubled allowance is only for an air stretch that ends at the pin (Q3 (c)), not for one that lands on a floor
+     * before it: a strip of stone in mid-air (nothing under it) with a gap in it, a route from the near part's top to an
+     * end with a direction (as a device's pin) 2 voxels onto the far part. Rows: over a one-block gap (16 voxels) it
+     * routes; over a two-block gap (32) there is no route (it would have lain across, landing on the far part and walking
+     * on to the end, had the allowance been doubled for it).
+     */
+    static final class BridgeToPinCase implements TestCase {
+        final int gap;
+        String err;
+
+        BridgeToPinCase(int gap) {
+            this.gap = gap;
+        }
+
+        public String id() {
+            return "cable_air_double_reach_only_to_a_pin_gap_" + gap;
+        }
+
+        /** (A big box: its walls and ceiling are solid, a support a cable could climb round the gap by.) */
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        /** (No floor under the strip: the floor's one row is twelve blocks off.) */
+        public int floorDepth() {
+            return 1;
+        }
+
+        public int ticks() {
+            return 2;
+        }
+
+        public void build(TestContext c) {
+            for (int x = 8; x < 16; x++) if (x < 11 || x >= 11 + gap) c.floor(c.at(x, 4, 12));
+            long top = c.at(0, 5, 0).getY() * 16L, wz = c.at(0, 0, 12).getZ() * 16L + 8;
+            var a = new mods.eln.node.voxel.CableRouter.End(c.at(9, 0, 0).getX() * 16L + 8, top, wz, 0, -1);
+            var b = new mods.eln.node.voxel.CableRouter.End(c.at(11 + gap, 0, 0).getX() * 16L + 2, top, wz, 0, 5);
+            var r = mods.eln.node.voxel.CablePlacer.routeForTests(c.level(), ReachToPinCase.SIGNAL, a, b);
+            err = r.error;
+            if (r.steps != null) {
+                StringBuilder sb = new StringBuilder();
+                for (var st : r.steps) sb.append(String.format("(%d %d %d a%d) ", st.x() - a.x(), st.y() - a.y(), st.z() - a.z(), st.attach()));
+                path = r.length() + " voxels: " + sb;
+            }
+        }
+
+        String path = "";
+
+        public void measure(TestContext c) {
+            c.line(id() + ": " + path);
+            if (gap == 1) c.check(id() + ": over a one-block gap it routes", err == null, String.valueOf(err));
+            else c.check(id() + ": over a two-block gap, landing before the end, it doesn't", err != null, String.valueOf(err));
         }
     }
 }
