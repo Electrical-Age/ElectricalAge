@@ -1093,8 +1093,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /**
      * Fit a pipe sensor (Baughn 2026-10-27) on the pipe under the click, as a safety valve: at the lattice point nearest
-     * the click on a straight stretch, its dial out of the pipe's most open side (up first). One per block: its output
-     * joins the signal cable nearest it in the block (fittingCable), so two could drive the same wire.
+     * the click on a straight stretch, its dial out of the pipe's most open side (up first). One per block. As fitted
+     * before 2026-11-02 (the items place a device since): pinless, its output on the signal cable nearest it in the block
+     * (fittingCable) until it gets its pin (givePin; SignalFitting).
      */
     public String addSensorNearForTests(double hx, double hy, double hz, int sensing) {
         for (VoxelPart q : parts)

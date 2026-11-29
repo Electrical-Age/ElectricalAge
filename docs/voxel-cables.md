@@ -11,7 +11,8 @@ unless a path says otherwise. Fluid physics and the MNA itself: see simulation.m
 | `VoxelNode` | server | `extends SixNode implements FluidDevice`; uuid `"v"` (registered in `Eln.java` via `NodeManager.registerUuid`). Holds `parts`, a `used` voxel BitSet, `legacy` (six-node NBT for revert), `host` (imitated BlockState), `carved` |
 | `VoxelPart` | both | Base of the parts; `read`/`deserialize` dispatch on `kind` |
 | `CablePart` (`"cable"`) | both | Polyline on one face (`face` 0..5, 3D value) or a knuckle (`face == -1`, a point on an edge); `TIERS[]` maps tiers to the six-node cable descriptors by name (Signal, LV, MV, HV, VHV, Copper Thermal, Field Bus, then 1 kV at index 7, appended: tiers are stored by index in kits, windings and packets; compare power tiers by `CableSpec.rank`, voltage order `CableSpec.POWER_TIERS`) |
-| `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output joined to the nearest signal cable in its block (`VoxelNode.fittingCable`: nearest the line from the fitting to the floor under it; one cable, never all of them), as a control valve's input; no longer made since 2026-11-02, loaded and working where fitted); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
+| `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output on a pin, as a control valve's input (see Fitting pins); no longer made since 2026-11-02, loaded and working where fitted); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
+| `SignalFitting` | both (pure) | A fitting with a signal (control and pressure valves, pipe sensors; `ValvePart` and `PipeSensorPart` implement it): its head's way, its pin's geometry (`pinAt`: tip, box, contact), the wrench's order round the pipe (`round`) and the placing order (`preference`). See Fitting pins |
 | `CableNet` | server | Groups a node's cable pieces into `Conductor`s and builds their loads |
 | `CableRouter`, `PipeRouter` | server | A* routers, pure Java (world behind a `Space` interface) |
 | `RoutePlacer`, `CablePlacer`, `PipePlacer`, `KitPreview` | server | Kit UX, one flow for both kinds: `RoutePlacer` holds the route (start, waypoints, finish, undo, lapse); `CablePlacer.ROUTE` and `PipePlacer.ROUTE` are the kinds' specs (where a click ends, routing, laying, the preview's answer); `KitPreview` one preview through the spec, outlines sent as `Eln.packetKitPreview`; a failed click's reason (no route, can't reach a waypoint, can't lay) as `Eln.packetRouteNote`, drawn by client `RouteNoteHud` above the action bar for 3 s, since the preview's length line takes the action bar at once (Baughn 2026-11-18, #521) |
@@ -66,10 +67,11 @@ Every part has an id unique in its block, never reused (`VoxelPart.id`, `VoxelNo
 knuckle's port index) or its body (-1) connects to: CONT (the next piece, here or across a face; on both pieces), SPLICE
 (an end on another piece's line; on the branch), TERM_ELEMENT (a device in this or the neighbouring voxel block: slot,
 edge, terminal offset), TERM_NEIGHBOUR (a machine in a non-voxel neighbour: EA's edge rule, a bus peer, a face pin),
-TERM_FITTING (a valve's or pipe sensor's signal), TOUCH (bodies touching across a face). Networks are still built by
+TERM_FITTING (a valve's or pipe sensor's signal, at its point; with the fitting's block offset appended when its pin's
+tip is on the face and the cable in the next block), TOUCH (bodies touching across a face). Networks are still built by
 the rules above; the joints are kept alongside:
 - **Implied** joints (flag `IMPLIED`): every rule that links a piece records one (`CableNet.build`, `connectElementsToCables`,
-  `connectPins`, valves and sensors, `connectVoxel`, `connectTouching`, `pinToCables`, `newConnectionAt`, bus peers,
+  `connectPins`, fittings (`connectFittings`, `connectFittingsAcross`), `connectVoxel`, `connectTouching`, `pinToCables`, `newConnectionAt`, bus peers,
   `connectPeerPins`). `CableLinks.clearImplied` drops them at each `connectJob` (and the neighbours' into the block),
   so they say what the network had; joints toward a block out of the simulation and burnt pieces' are kept.
 - **Editors' joints:** `Laying.lay` writes CONT/SPLICE between consecutive pieces of a route (`CableLinks.laid`; the
@@ -256,6 +258,58 @@ One part, `SafetyValvePart` (modes SAFETY, PURGE, BREATHER), one item class, `Sa
   `pipe_breather_valve_saves` checks an old valve's tag loads and writes back unchanged. The model:
   `VoxelCases.fittings` ("safety valve on a stub's end").
 
+## Fitting pins
+
+Plan #653, step 1 (Baughn 2026-11-28/29). A control or pressure valve's signal input and a pipe sensor's output
+(`SignalFitting`) are a pin on the fitting's head: the valve's stem and actuator or dome, the sensor's stem and dial.
+The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) and carries the pin (Q1: P2).
+
+- **Geometry:** the pin is a 2 x 2 stub from the head's end (`headEnd`: the actuator's far side, `reach() + 1`; the
+  sensor's stack, `bore / 2 + 3`) to a tip on the 2-voxel cable lattice one voxel or more past it
+  (`SignalFitting.tipDistance`); its contact box is the voxel just past the tip, 2 x 2 across, as a device's pin
+  (`VoxelNode.Pin`). The pin's box is the part's last box (`boxes().get(0)` stays the body), so the outline, the used
+  voxels and the pick follow it. Iron and alloy fittings at a block's middle have their tip 6 voxels out (2 or 14);
+  large pipe fittings reach 7 (a sensor 6), so their tip is on the block's face and the contact in the next block.
+- **Linking** (`VoxelNode.connectFittings`, one rule for valves and sensors, in both connect passes): every working
+  signal cable (`fittingCable(k)`: a load and a signal descriptor, the test `fittingsFromJoints` links by too) whose
+  boxes take the contact is joined to the fitting (Q4: a pin ties all the cables touching it), by the one conductor
+  test device pins use (`cableTaking(block, contact, mask)`; also `connectPins`, `pinToCables`). Each records a
+  TERM_FITTING joint on the piece taking the contact. A tip on the block's face takes a cable in the face neighbour
+  (`connectFittingsAcross`, from either block's connect, a NodeConnection either drops; the joint carries the
+  fitting's block offset, and `acrossFromJoints` links those).
+- **Old fittings** (plan option B): a valve or sensor saved before the pins (no `pin` key) loads pinless with its
+  head where it was, and keeps the old rule exactly: the signal cable nearest the line from it to the floor under it
+  (`fittingCable(x, y, z)`, Lashtear 2026-11-28: one cable, never all of them). No pin box grows at load, so no cable
+  is swapped under a live valve. It gets its pin, and loses the old rule for good, when the wrench turns it or a
+  signal kit's click is taken on it (`givePin`, head by the placing rule below). Jade shows "Signal: old wiring
+  (nearest cable): lay a signal cable to its pin" on it. Fittings fitted since are pin-only.
+- **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
+  down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and
+  pin fit inside the block clear of everything but the fitting's own pipe (`headFits`), and the line on from the
+  tip meets a solid block past a lattice step of air within a cable's reach of a pin (40 voxels, `solidAhead`); else
+  the first that fits not pointing straight into a block; else the first that fits; none: "no room for its pin".
+- **The wrench** (`VoxelNode.wrenchTurn(part)`, dispatched where `onBlockActivated` handles part clicks, before the
+  hand's use, as `TransparentNode`'s wrench): the head turns a quarter turn about the pipe (`SignalFitting.round`)
+  to the next way where it and its pin fit, skipping the rest; refused while a signal cable is joined at its pin, in
+  the devices' words ("Can't turn without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9).
+- **Kits** (`CablePlacer.fittingEnd`): a signal kit clicked on a fitting with a pin starts at its tip, leaving
+  straight out along the head (lying against a face across it), or ends there, arriving along it (attach -1); the
+  click finishes the route and the preview says " — connects" in the machine port's colour. On an old fitting the
+  preview shows where its pin will be; the click gives it the pin first. Another kit on an old fitting ends on the
+  floor under it, as before; on a pinned one it has no end. A failed route to a pin adds "wrench turns its pin".
+- **Reach** (Baughn 2026-11-29, Q3 (c)): a pin counts as a support for the air limit (Routers, air runs), so a pipe
+  up to 2.5 blocks over a floor or out from a wall can be wired straight from it. `cable_air_reach_to_pin`: 20
+  voxels before, 40 now, from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
+- **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`): the head as before, turned with it; the pin a stub in the
+  signal colour of device pins (`PinBox.SIGNAL_RGB`). A pinned pressure valve's flow arrows are on the dome's
+  flanks, the pin standing on its top. CAD rows for every head way (`VoxelCases`), exempt from the old drawing.
+- Publish: the valve's mode byte carries `head << 2` and the pin (0x80), the sensor's outlet byte its pin (0x40).
+- Tests: `FittingPinCases` (`fitting_pin_links_one_cable_<control|pressure|sensor>`,
+  `fitting_pin_kit_<iron|large>_<control|sensor>_<floor_level|block_above>`, `fitting_pin_kit_out_of_reach`,
+  `fitting_pin_old_valve_<kept|wrenched|wired>`, `wrench_turn_fitting_<control|blocked|wired|handwheel|old_sensor>`),
+  `voxel_pick_fittings` (the pin, with the client's view), `pipe_valve_refit_and_one_cable` (and `_old_save`),
+  `cable_air_reach_to_pin`.
+
 ## Burn chain
 
 Conductor watchdogs (`ThermalLoadWatchDog`, `VoltageStateWatchDog`, both in one slow process) -> `Failure(...).cable()`
@@ -274,8 +328,9 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
   converter), `"paid"` (voxels returned on break), `"u"`, `"t"` (voltage, temperature: `CableNet.save()` copies them in
   before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"j"` (joints: a list of int arrays, sorted; see Stored links).
 - Each part `"id"` (in its `p<i>` compound), the node `"nextPartId"`.
-- `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`. `ValvePart`: `"at"`, `"open"`.
-  `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
+- `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`. `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
+  or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).
+  `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, `"pin"` (as a valve's), its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
 - Client publish: part count, then kind + length-prefixed bytes per part, then SixNode's elements
   (`publishBeforeElements`).
 
@@ -339,6 +394,14 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   dearer. A state reached as cheaply with no more air behind it prunes this one. An air piece is an ordinary flat
   piece whose plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes
   on its face (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
+- A pin counts as a support (Baughn 2026-11-29, plan #653 Q3 (c)): the allowance is measured from the nearest support
+  at either end of an air stretch, so a straight stretch ending at the leg's end pin (arriving along its `dir`) or
+  leaving the start's pin may be twice the limit (40 voxels), no point more than 20 from the floor, wall or pin
+  (`Router.toPin`; the stretch leaving a pin is walked to where it lands before the search, `Router.landing`). Every
+  pin and machine connector, not only fittings'. A step up to the limit costs what it did; past it, it is priced by its
+  distance to the pin (or landing). An end in mid-air gets the least cost of its compulsory last stretch in the
+  heuristic (`approachCost`: a floor two blocks under a pin gave up on the budget without it), and one with nothing in
+  reach on its line is refused at once.
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a
   drop past an air block onto a floor is one span) and searches, for each, where it leaves the surface before (peeling
@@ -415,7 +478,7 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   `PipeEndAdapterTest`); the routers and their direction orders are unchanged.
 - The preview (`KitPreview.tick`, one for both): the start before a route, then the route to the aim on the preview
   thread over a snapshot (`KitPreview.Job`, one `KitPreview.answer` through the spec: "Can't reach: ...", "Too long:
-  ...", or "Cable: 7.5 blocks") ending with what the click would do: " — connects" at a machine, " — joins", " — open
+  ...", or "Cable: 7.5 blocks") ending with what the click would do: " — connects" at a machine or a fitting's pin, " — joins", " — open
   end" at the last waypoint, or " — waypoint" (wording: Neon). It shows the click's refusals too: back at the start
   spot (`RoutePlacer.startRefusal`), a pipe sensor's port that has a pipe. Slow steps go to the log (`KitPreview.slow`) and the
   route debug kit (`RouteDebug`, `/elnlab debugkit` on a cable or pipe kit; a pipe's replay token starts `p_`) reports
@@ -573,7 +636,8 @@ first.
 - GameTests `gametest/cases/VoxelPickCases.java`: `voxel_pick_parallel_cables`, `_fittings`, `_junction`,
   `_behind_imitated_block`, `_device_beside_cable` (rows of lines of sight and points; each also checks the client's
   view: parts read back from their publish bytes, devices from their published place),
-  `voxel_pick_never_nothing`, `voxel_pick_at_the_end_of_reach`,
+  `voxel_pick_never_nothing`, `voxel_pick_at_the_end_of_reach`, (fittings: a control valve's pin and a sensor's,
+  from the side and below),
   `voxel_pick_outline_jade_and_break_agree`, `voxel_pick_item_clicks_follow_the_line` (clicks with an eye: kit,
   shears, Toolbag replay, valve), `voxel_pick_jade_entry_per_part`; the sensor device's rays in
   `pipe_transmitter_lab_fixes`.

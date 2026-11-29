@@ -506,7 +506,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   `fluid_safety_valve_*`.
 - Pipe Pressure Sensor and Pipe Temperature Sensor (new, Baughn 2026-10-27; `PipeSensorPart`): fitted on a straight pipe
   like the safety valve, one per block; the run's absolute pressure or temperature as 0-50 V on every signal cable in the
-  block (full scale stepped by an empty-hand right-click: 2-100 bar, 100-500 C); the dial goes green to red.
+  block (since 2026-11-28 the nearest one; since the fitting pins, its pin's: below) (full scale stepped by an empty-hand right-click: 2-100 bar, 100-500 C); the dial goes green to red.
   `pipe_pressure_and_temperature_sensors`.
 - Pipe sensors as devices (Baughn 2026-11-02: fitted on a pipe the sensor ended up in mid-air, where signal cables
   can't go): the three pipe sensor items now place a small device (`sixnode/pipetransmitter`, hidden six-node ids
@@ -553,6 +553,17 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   not "short of heat" (AdventurAgent's handbook replay, 2026-11-21). `compact_turbine_*`.
 - Pipe Control Valve (signal 0-50 V on its actuator's top) and Pipe Throttle Valve (slider screen), kinds of ValvePart
   (Baughn 2026-10-26). `pipe_throttle_and_control_valves`.
+- Signal pins on pipe fittings (plan #653, step 1; Baughn 2026-11-28/29): a control or pressure valve's input and a
+  fitted pipe sensor's output are a real pin on the fitting's head (the actuator, dome or dial), pointing out along it;
+  the head turns about the pipe and carries the pin (Q1: P2). It links as a device's pin does, to every signal cable
+  taking the voxel past its tip (Q4); a cable elsewhere in the block no longer drives it (it was the nearest signal
+  cable in the block, before that every one). A new valve points its head at a surface a cable can come from, down
+  first, then the sides, then up (Q2); the wrench turns it, and a handwheel valve's head (Q9). A cable reaches the pin
+  along its line only, so a pin counts as a support for a cable's air limit (Q3 (c)): an air stretch to or from a pin
+  may be 40 voxels, no point more than 20 from the floor, wall or pin (every pin and machine connector, not only
+  fittings'; costs as before up to 20). Valves and sensors in existing worlds stay pinless on the nearest-cable rule
+  (plan option B) until a wrench turn or a signal kit's click gives them a pin (Q5). Saves: valve `head`, `pin`; sensor
+  `pin`. `fitting_pin_*`, `wrench_turn_fitting_*`, `cable_air_reach_to_pin`, `pipe_valve_refit_and_one_cable*`.
 - 50V/200V steam turbines take water damage: over 10% of the inlet liquid while the shaft turns above 20% speed burns them out (`FailureCause.WATER`, repairable; the repair drains the inlet). Baughn 2026-10-26; `oil_steam_turbine_floods`. A casing drain throws away 0.5% of the inlet volume a second in liquid water (Baughn 2026-10-29: condensate must get out, slugs stay fatal).
 - Cable slots removed: meters, electrical/voltage/thermal probes and lamp sockets have a built-in cable (LV, MV for the
   200V socket, copper thermal cable); Ground Cable has no GUI. Kept: transformer (turns), hub (side selection); the
