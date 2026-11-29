@@ -3519,8 +3519,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         String pWarn = pipe.burst ? ", " + mods.eln.i18n.I18N.tr("BURST")
             : n.P() >= 0.85 * burstPa ? ", " + mods.eln.i18n.I18N.tr("near bursting")
             : n.P() > workPa ? ", " + mods.eln.i18n.I18N.tr("over working pressure") : "";
-        out.headline(mods.eln.i18n.I18N.tr("Pressure"), String.format("%.2f bar of %s, %s%s", n.P() / 1e5, EaUnits.contents(n),
-            mods.eln.api.Meters.celsius(n.T() - 273.15), pWarn));
+        out.headline(mods.eln.i18n.I18N.tr("Pressure"), EaUnits.pressureLine(n) + pWarn);
         out.headline(mods.eln.i18n.I18N.tr("Contents"), EaUnits.composition(n));
         for (VoxelPart p : parts)
             if (p instanceof SafetyValvePart sv && sv.breather) {
@@ -3583,7 +3582,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         PipePart pipe = pipeOf(part);
         if (pipe == null) return "";
         var n = mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid);
-        return String.format("%.2f bar of %s  %s%s  ", n.P() / 1e5, EaUnits.contents(n), EaUnits.composition(n), pipe.burst ? "  BURST" : "");
+        return EaUnits.pressureLine(n) + (pipe.burst ? ", " + mods.eln.i18n.I18N.tr("BURST") : "") + "; " + EaUnits.composition(n) + "  ";
     }
 
     /** The thermometer on a part: its cable's or its pipe run's temperature. */

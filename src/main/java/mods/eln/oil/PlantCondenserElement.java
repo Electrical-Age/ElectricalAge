@@ -261,8 +261,7 @@ public class PlantCondenserElement extends TransparentNodeElement implements Flu
         if (n != null) {
             info.headline(I18N.tr("Water level"), String.format("%.0f%% (%s)%s", v.floodShare() / PlantCondenserDescriptor.FLOOD * 100,
                 EaUnits.volume(n.mLiquid() / EaUnits.KG_PER_MB_WATER), v.floodShare() > PlantCondenserDescriptor.FLOOD ? " — " + I18N.tr("FLOODING") : ""));
-            info.headline(I18N.tr("Pressure"), String.format("%.2f bar of %s, %s", n.P() / 1e5, EaUnits.contents(n),
-                mods.eln.api.Meters.celsius(n.T() - Water.T0)));
+            info.headline(I18N.tr("Pressure"), EaUnits.pressureLine(n));
             info.detail(I18N.tr("Contents"), EaUnits.composition(n));
         }
         info.detail(I18N.tr("Thermal power"), Utils.plotPower("", v.heatW).trim() + " " + I18N.tr("shell") + ", " + Utils.plotPower("", tubesW).trim() + " " + I18N.tr("cooling"));

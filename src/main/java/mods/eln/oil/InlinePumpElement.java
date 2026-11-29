@@ -267,7 +267,7 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
         info.detail(I18N.tr("Power"), Utils.plotPower("", resistor.getP()));
         if (inlet != null) {
             var n = FluidWorld.nodeFor(inlet);
-            info.detail(I18N.tr("Inlet"), String.format("%.2f bar of %s, %s", n.P() / 1e5, EaUnits.contents(n), mods.eln.api.Meters.celsius(n.T() - Water.T0)));
+            info.detail(I18N.tr("Inlet"), EaUnits.pressureLine(n));
         }
         return info;
     }

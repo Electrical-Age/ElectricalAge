@@ -540,8 +540,7 @@ public class ShaftSteamTurbineElement extends SimpleShaftElement implements Flui
         info.headline(I18N.tr("Shaft power"), Utils.plotPower("", shaftW));
         if (inlet != null) {
             boolean highP = inlet.P() > 0.85 * spec.burstPa;
-            String pStr = String.format("%.2f bar of %s%s", inlet.P() / 1e5, EaUnits.contents(inlet),
-                highP ? " (" + I18N.tr("near bursting") + ")" : "");
+            String pStr = EaUnits.pressureOf(inlet) + (highP ? " (" + I18N.tr("near bursting") + ")" : "");
             if (highP) info.headline(I18N.tr("Inlet pressure"), pStr);
             else info.detail(I18N.tr("Inlet pressure"), pStr);
         }

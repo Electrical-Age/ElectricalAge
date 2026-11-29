@@ -541,10 +541,10 @@ public class HeatExchangerElement extends TransparentNodeElement implements Flui
         if (a == null) return info;
         HeatExchangerElement h = head();
         boolean read = h.tAin > 0;
-        info.headline(I18N.tr("Stream A"), String.format("%s → %s, %.2f bar of %s", mods.eln.api.Meters.celsius((read ? h.tAin : a.T()) - Water.T0), mods.eln.api.Meters.celsius((read ? h.tAout : a.T()) - Water.T0), a.P() / 1e5,
-            mods.eln.sim.fluid.EaUnits.contents(a)));
-        info.headline(I18N.tr("Stream B"), String.format("%s → %s, %.2f bar of %s", mods.eln.api.Meters.celsius((read ? h.tBin : b.T()) - Water.T0), mods.eln.api.Meters.celsius((read ? h.tBout : b.T()) - Water.T0), b.P() / 1e5,
-            mods.eln.sim.fluid.EaUnits.contents(b)));
+        info.headline(I18N.tr("Stream A"), String.format("%s → %s, %s", mods.eln.api.Meters.celsius((read ? h.tAin : a.T()) - Water.T0), mods.eln.api.Meters.celsius((read ? h.tAout : a.T()) - Water.T0),
+            mods.eln.sim.fluid.EaUnits.pressureOf(a)));
+        info.headline(I18N.tr("Stream B"), String.format("%s → %s, %s", mods.eln.api.Meters.celsius((read ? h.tBin : b.T()) - Water.T0), mods.eln.api.Meters.celsius((read ? h.tBout : b.T()) - Water.T0),
+            mods.eln.sim.fluid.EaUnits.pressureOf(b)));
         info.headline(I18N.tr("Heat A → B"), Utils.plotPower("", h.qShown));
         info.detail(I18N.tr("A holds"), mods.eln.sim.fluid.EaUnits.composition(a));
         info.detail(I18N.tr("B holds"), mods.eln.sim.fluid.EaUnits.composition(b));

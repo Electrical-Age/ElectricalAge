@@ -365,7 +365,7 @@ public class BoilerElement extends TransparentNodeElement implements FluidDevice
             info.headline(I18N.tr("Warning"), I18N.tr("Low water (%1$ submerged)", Utils.plotPercent((wet - DRY_SHARE) / (1 - DRY_SHARE))));
         if (vessel != null) {
             String warn = vessel.P() > 0.85 * desc.burstPa ? " (" + I18N.tr("near bursting") + ")" : "";
-            info.headline(I18N.tr("Pressure"), String.format("%.2f bar of %s%s", vessel.P() / 1e5, EaUnits.contents(vessel), warn));
+            info.headline(I18N.tr("Pressure"), EaUnits.pressureOf(vessel) + warn);
         }
         int water = vessel != null ? (int) Math.floor(vessel.mLiquid() / EaUnits.KG_PER_MB_WATER) : tanks.water();
         info.headline(I18N.tr("Water"), mods.eln.sim.fluid.EaUnits.tank(water, desc.waterMb) + (water > desc.waterMb ? " (" + I18N.tr("overfull") + ")" : ""));

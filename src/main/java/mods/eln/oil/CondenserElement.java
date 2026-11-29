@@ -223,8 +223,7 @@ public class CondenserElement extends TransparentNodeElement implements FluidDev
         var info = mods.eln.compat.jade.ProbeLines.of();
         if (turbine == null) info.headline(I18N.tr("Turbine"), I18N.tr("Not connected"));
         if (vessel != null) {
-            info.headline(I18N.tr("Pressure"), String.format("%.2f bar of %s, %s", vessel.P() / 1e5, EaUnits.contents(vessel),
-                mods.eln.api.Meters.celsius(vessel.T() - Water.T0)));
+            info.headline(I18N.tr("Pressure"), EaUnits.pressureLine(vessel));
             info.headline(I18N.tr("Water level"), String.format("%.0f%% (%s)", floodShare() / CondenserDescriptor.FLOOD * 100,
                 EaUnits.volume(vessel.mLiquid() / EaUnits.KG_PER_MB_WATER)));
         }

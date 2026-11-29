@@ -510,7 +510,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         info.headline(I18N.tr("Speed"), Utils.plotPercent(omega));
         if (inlet != null) {
             String warn = inlet.P() > 0.85 * SteamGeneratorDescriptor.BURST_PA ? " (" + I18N.tr("near bursting") + ")" : "";
-            info.headline(I18N.tr("Inlet pressure"), String.format("%.2f bar of %s%s", inlet.P() / 1e5, EaUnits.contents(inlet), warn));
+            info.headline(I18N.tr("Inlet pressure"), EaUnits.pressureOf(inlet) + warn);
         }
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", load.getU()));
         info.detail(I18N.tr("Steam used"), EaUnits.steamGrams(steamRate) + "/s");

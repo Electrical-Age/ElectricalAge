@@ -170,7 +170,7 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
         var info = mods.eln.compat.jade.ProbeLines.of();
         info.headline(I18N.tr("Lake"), I18N.tr(lake));
         info.headline(I18N.tr("Steam in"), why.isEmpty() ? String.format("%.1f g/s", kgPerS * 1000) : I18N.tr(why));
-        if (inlet != null) info.headline(I18N.tr("Inlet pressure"), String.format("%.2f bar of %s", inlet.P() / 1e5, EaUnits.contents(inlet)));
+        if (inlet != null) info.headline(I18N.tr("Inlet pressure"), EaUnits.pressureOf(inlet));
         return info;
     }
 }

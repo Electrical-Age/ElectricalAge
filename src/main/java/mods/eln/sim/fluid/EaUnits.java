@@ -54,6 +54,21 @@ public final class EaUnits {
         return b.length() == 0 ? "gas" : b.toString();
     }
 
+    /** A pressure and what it is of, as Jade and tooltips word it: "2.00 bar of steam" (absolute pressure, Pa). */
+    public static String pressureOf(double pa, String contents) {
+        return String.format("%.2f bar of %s", pa / 1e5, contents);
+    }
+
+    /** A node's pressure and what it is of: "2.00 bar of steam" (the devices whose Jade shows temperature apart). */
+    public static String pressureOf(FluidNode n) {
+        return pressureOf(n.P(), contents(n));
+    }
+
+    /** A node's pressure, what it is of and its temperature, Jade's Pressure line: "2.00 bar of steam, 120°C". */
+    public static String pressureLine(FluidNode n) {
+        return pressureOf(n) + ", " + mods.eln.api.Meters.celsius(n.T() - Water.T0);
+    }
+
     /**
      * Everything that makes up more than 1% of a node's volume, by name and compact, liquids in mB and gases in
      * grams: "2.1 g steam, 2.0 B water" (Baughn 2026-11-04, mB his call: Jade named only the gas that made the pressure; one

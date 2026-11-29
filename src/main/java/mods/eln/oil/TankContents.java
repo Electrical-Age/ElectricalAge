@@ -109,6 +109,6 @@ public record TankContents(double water, double air, double energy, Map<String, 
     public java.util.List<String> lines() {
         return java.util.List.of(
             mods.eln.i18n.I18N.tr("Contents") + ": " + composition,
-            String.format("%s: %.2f bar of %s", mods.eln.i18n.I18N.tr("Pressure"), pascal / 1e5, contents));
+            mods.eln.i18n.I18N.tr("Pressure") + ": " + mods.eln.sim.fluid.EaUnits.pressureOf(pascal, contents));
     }
 }
