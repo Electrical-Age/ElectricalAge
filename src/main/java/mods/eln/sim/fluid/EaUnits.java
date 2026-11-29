@@ -56,7 +56,7 @@ public final class EaUnits {
 
     /** A pressure and what it is of, as Jade and tooltips word it: "2.00 bar of steam" (absolute pressure, Pa). */
     public static String pressureOf(double pa, String contents) {
-        return String.format("%.2f bar of %s", pa / 1e5, contents);
+        return mods.eln.i18n.I18N.tr("%1$ bar of %2$", String.format("%.2f", pa / 1e5), contents);
     }
 
     /** A node's pressure and what it is of: "2.00 bar of steam" (the devices whose Jade shows temperature apart). */
