@@ -194,6 +194,18 @@ the retired device reads at the same run (`PipeSensorPart.reading`, shared). Tes
 (`pipe_sensor_fits_on_pipe_<kind>`, `pipe_sensors_several_in_one_block`, `pipe_sensor_reads_as_the_device_<kind>`),
 `fitting_pin_kit_*_new_sensor_*`.
 
+- The retired devices' own items (`eln:pipe_{pressure,temperature,quality}_transmitter`, kept registered, in old
+  inventories) fit a sensor on a pipe in the same click (`PipeSensorItem.fitByClick`, from `SixNodeItem.useOn`), and show
+  no device preview: no new device goes on a face (`pipe_sensor_old_device_item_fits_on_pipe`).
+- Valves, safety valves and sensors take the nearest free lattice point where the pipe runs straight
+  (`VoxelNode.fittingPoint`; a safety valve also a free upward end): a point another fitting holds is skipped, and with
+  none "no free straight stretch of pipe here" (a valve clicked beside a sensor tried the sensor's point and said "no
+  room for its pin"; a sensor at a pipe's end said "the pipe turns there"; a purge valve where two pipes meet at a valve
+  said "the pipe ends there").
+- A mined pipe takes what is fitted on it (`removePart`): its sensors, safety, purge and breather valves (side or end),
+  each dropping its item, and a valve between two halves when either half goes (it can't work on one; its cut isn't
+  mended). A whole block broken drops everything once, as before (`pipe_mined_takes_its_fittings_*`).
+
 ## Pipe sensor devices (retired)
 
 Retired by plan #653 step 2 (Baughn 2026-11-29, option b): the pipe sensor items no longer place them; those placed keep
@@ -239,7 +251,8 @@ One part, `SafetyValvePart` (modes SAFETY, PURGE, BREATHER), one item class, `Sa
   second pipe, valve, sensor or pipe sensor device's port), the valve stands on the end in place of the cap, outlet
   up, and draws at the top of the run. An end pointing sideways or down is refused ("only an end pointing up takes
   one"). The part's `end` flag says so (saved as `"end"`, absent on the others); it is set when fitted and stays if
-  the pipe is later cut or broken (the valve stands where it stood, as any fitting); the fluid reads only the outlet.
+  the pipe is later cut (the valve stands where it stood, as any fitting); mined, the pipe takes it (below); the fluid
+  reads only the outlet.
   Its box starts on top of the pipe's own box (which runs half the grid width past the pipe's last point) and is
   exactly as tall as the valve is drawn there (`SafetyValvePart.endHeight`: 3 voxels on iron and alloy, 4 on the large
   pipe; 4 across), so an iron end at 8 has the valve at 9..12 and needs it inside the block ("no room over the pipe's

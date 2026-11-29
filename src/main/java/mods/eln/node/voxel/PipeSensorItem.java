@@ -43,6 +43,11 @@ public class PipeSensorItem extends Item implements PipeTool {
     }
 
     private InteractionResult use(UseOnContext ctx, Vec3 eye) {
+        return fitByClick(ctx, eye, sensing);
+    }
+
+    /** A sensor of a kind fitted by a click (this item's, and the retired devices' own items', SixNodeItem.useOn). */
+    public static InteractionResult fitByClick(UseOnContext ctx, Vec3 eye, int sensing) {
         return ValveItem.useOnPipe(ctx, eye, (n, e, hit) -> n.addSensorAimed(e, hit, sensing), null, err -> mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", err));
     }
 

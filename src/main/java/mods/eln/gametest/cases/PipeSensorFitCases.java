@@ -31,6 +31,8 @@ public final class PipeSensorFitCases {
         for (int s = 0; s < 3; s++) cases.add(new FitsOnPipe(s));
         cases.add(new TwoInOneBlock());
         for (int s = 0; s < 3; s++) cases.add(new ReadsAsTheDevice(s));
+        for (String row : new String[]{"sensors_and_safety_valve", "valve_half", "end_valve"}) cases.add(new PipeTakesItsFittings(row));
+        cases.add(new OldDeviceItem());
     }
 
     static ItemStack item(int sensing) {
@@ -290,6 +292,121 @@ public final class PipeSensorFitCases {
             if (sensing == PipeSensorPart.QUALITY) c.check(id() + ": wet steam reads above 0", s.reading > 0.5, "" + s.reading);
             c.check(id() + ": the same reading, within a step", t.connected && Math.abs(t.reading - s.reading) < tol, t.reading + " " + s.reading);
             c.check(id() + ": the same output, within a step", Math.abs(t.outputGate.getU() - s.out.getU()) < 0.02 * mods.eln.Eln.SVU, t.outputGate.getU() + " " + s.out.getU());
+        }
+    }
+    /** The items lying round pos (within 3 blocks), taken away: "id x n" each, sorted. */
+    static String drops(TestContext c, BlockPos pos) {
+        java.util.Map<String, Integer> n = new java.util.TreeMap<>();
+        for (var ent : c.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(3))) {
+            n.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ent.getItem().getItem()).getPath(), ent.getItem().getCount(), Integer::sum);
+            ent.discard();
+        }
+        return n.toString();
+    }
+
+    /**
+     * Mining a pipe takes what is fitted on it (a client test: sensors left floating, reading nothing): rows: two pressure
+     * sensors and a safety valve on one pipe (one item each, and the pipe's kit; nothing left); a control valve between
+     * two halves, one half mined (the valve goes with it, its item dropped, the other half stays); a safety valve on a
+     * pipe's upper end (it goes with the pipe).
+     */
+    static final class PipeTakesItsFittings extends FittingPinCases.Scene {
+        final String row;
+        String err = "", dropped = "", left = "";
+
+        PipeTakesItsFittings(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "pipe_mined_takes_its_fittings_" + row;
+        }
+
+        public void build(TestContext c) {
+            BlockPos a = c.at(3, 1, 3);
+            var breaker = c.player();
+            breaker.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            VoxelNode n;
+            String e;
+            switch (row) {
+                case "sensors_and_safety_valve" -> {
+                    PipeCases.lay(c, a, 0, 0, 8, 8, 16, 8, 8);
+                    n = c.voxelByEntity(a);
+                    e = n.addSafetyValveNear(0.5, 0.5, 0.5);
+                    if (e == null) e = n.addSensorAimed(null, Vec3.atLowerCornerOf(a).add(0.25, 0.5, 0.5), PipeSensorPart.PRESSURE);
+                    if (e == null) e = n.addSensorAimed(null, Vec3.atLowerCornerOf(a).add(0.75, 0.5, 0.5), PipeSensorPart.PRESSURE);
+                }
+                case "valve_half" -> {
+                    PipeCases.lay(c, a, 0, 0, 8, 8, 16, 8, 8);
+                    n = c.voxelByEntity(a);
+                    e = n.addValve(8, 8, 8, ValvePart.CONTROL);
+                }
+                default -> {
+                    PipeCases.lay(c, a, 0, 8, 0, 8, 8, 8, 8);
+                    n = c.voxelByEntity(a);
+                    e = n.addSafetyValveNear(0.5, 8 / 16.0, 0.5);
+                }
+            }
+            if (e != null) {
+                err = e;
+                return;
+            }
+            drops(c, a);
+            int pipe = -1;
+            for (int k = 0; k < n.parts.size(); k++) if (n.parts.get(k) instanceof PipePart pp && (pipe < 0 || !row.equals("valve_half") || pp.points[0] == 0)) pipe = k;
+            n.playerAskToBreakPart(breaker, pipe);
+            dropped = drops(c, a);
+            VoxelNode now = c.voxelByEntity(a);
+            if (now != null) for (VoxelPart q : now.parts) left += q.kind() + " ";
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            c.line(id() + ": dropped " + dropped + "; left: " + left);
+            switch (row) {
+                case "sensors_and_safety_valve" -> c.check(id() + ": one item for each fitting and the pipe's kit, nothing left",
+                    dropped.contains("pipe_pressure_sensor=2") && dropped.contains("safety_valve=1") && dropped.contains("kit") && left.isEmpty(), dropped + " / " + left);
+                case "valve_half" -> c.check(id() + ": the valve goes with the half (its item), the other half stays", dropped.contains("control_valve=1") && left.trim().equals("pipe"),
+                    dropped + " / " + left);
+                default -> c.check(id() + ": the end valve goes with its pipe", dropped.contains("safety_valve=1") && left.isEmpty(), dropped + " / " + left);
+            }
+        }
+    }
+
+    /**
+     * The retired devices' own items (eln:pipe_pressure_transmitter and its kin, in old inventories) fit a sensor on a
+     * pipe as the pipe sensor items do, and place nothing on a face: refused there, "Can't fit sensor: must fit on a pipe".
+     */
+    static final class OldDeviceItem extends FittingPinCases.Scene {
+        String err = "", onFloor = "";
+        int fitted;
+        boolean faceBlock;
+
+        public String id() {
+            return "pipe_sensor_old_device_item_fits_on_pipe";
+        }
+
+        public void build(TestContext c) {
+            BlockPos a = c.at(3, 1, 3), floor = c.at(6, 0, 3);
+            PipeCases.lay(c, a, 0, 0, 8, 8, 16, 8, 8);
+            var lp = c.listener();
+            lp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            lp.snapTo(a.getX() + 0.5, a.getY() + 30, a.getZ() + 0.5, 0, -90);   // (looking at the sky: no looked-at pipe)
+            var d = PipeSensorItem.device(PipeSensorPart.PRESSURE);
+            lp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(d.parentItem, 2));
+            c.useOn(lp, a, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(a).add(0.5, 9 / 16.0, 0.5));
+            fitted = sensors(c.voxelByEntity(a)).size();
+            c.useOn(lp, floor, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5));
+            onFloor = lp.lastActionBar();
+            faceBlock = !c.level().getBlockState(floor.above()).isAir();
+        }
+
+        public void measure(TestContext c) {
+            c.line(id() + ": " + fitted + " sensor(s) on the pipe; on the floor \"" + onFloor + "\", a block placed there " + faceBlock);
+            c.check(id() + ": the old item fits a sensor on the pipe", fitted == 1, "" + fitted);
+            c.check(id() + ": and places nothing on a face", !faceBlock && onFloor.equals(mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", mods.eln.i18n.I18N.tr("must fit on a pipe"))),
+                faceBlock + " " + onFloor);
         }
     }
 }

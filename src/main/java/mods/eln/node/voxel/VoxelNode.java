@@ -286,6 +286,27 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Take a part out (it drops if a player broke it). Returns true if the block is now empty. */
     public boolean removePart(int index, boolean drop) {
         if (index < 0 || index >= parts.size()) return parts.isEmpty();
+        // a pipe goes with what is fitted on it (a client test: sensors left floating, reading nothing, when the pipe was
+        // mined): sensors, safety, purge and breather valves (on its side or its end), and a valve it is a half of (a
+        // valve between two halves can't work on one)
+        if (parts.get(index) instanceof PipePart pipe) {
+            List<VoxelPart> on = new ArrayList<>();
+            for (VoxelPart q : parts)
+                if (q instanceof SignalFitting f && !(q instanceof ValvePart) && pipe.passes(f.x(), f.y(), f.z())
+                    || q instanceof SafetyValvePart sv && pipe.passes(sv.x, sv.y, sv.z)
+                    || q instanceof ValvePart v && pipe.passes(v.x, v.y, v.z)) on.add(q);
+            if (!on.isEmpty()) {
+                VoxelPart self = parts.get(index);
+                keepCut = true;   // (the valve's halves aren't mended: one of them is going)
+                try {
+                    for (VoxelPart q : on) removePart(parts.indexOf(q), drop);
+                } finally {
+                    keepCut = false;
+                }
+                index = parts.indexOf(self);
+                if (index < 0) return isEmptyNode();
+            }
+        }
         if (parts.get(index) instanceof CablePart gone) {   // (an old fitting on it moves to the nearest piece left of its cable)
             CableNet.Conductor k = conductorOf(index);
             handOnWire(gone, k == null ? List.of() : k.parts);
@@ -293,7 +314,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         VoxelPart p = parts.remove(index);
         if (p instanceof CablePart) CableLinks.forgetPiece(this, p.id);
         if (p instanceof PipePart) pruneJunctions();
-        if (p instanceof ValvePart v) mergePipesAt(v.x, v.y, v.z);
+        if (p instanceof ValvePart v && !keepCut) mergePipesAt(v.x, v.y, v.z);
         markUsed();
         if (drop && !partItem(p).isEmpty()) dropItem(partItem(p));
         changed();
@@ -306,6 +327,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         }
         return isEmptyNode();
     }
+
+    /** A valve going with one of its halves (removePart): its cut stays. */
+    private boolean keepCut;
 
     /**
      * The two pipes a valve stood between become one pipe again, holding what both held (Lashtear 2026-11-28: the cut
@@ -729,6 +753,41 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return addValve(8, 8, 8);
     }
 
+    /**
+     * The free lattice point (4, 8, 12 each way) on pipe nearest the block-local point (hx, hy, hz; 0..1) for a fitting:
+     * {x, y, z, axis}, the pipe's axis there (-1 where it doesn't run straight 2 voxels either way: an end, a bend), or
+     * null. straight: only where it runs straight. Points a valve, safety valve or sensor already holds are skipped (a
+     * click beside a sensor fitted the valve on the sensor's point, and said there was no room for its pin).
+     */
+    int[] fittingPoint(PipePart pipe, double hx, double hy, double hz, boolean straight) {
+        int[] best = null;
+        double bd = Double.MAX_VALUE;
+        for (int x = 4; x <= 12; x += 4)
+            for (int y = 4; y <= 12; y += 4)
+                for (int z = 4; z <= 12; z += 4) {
+                    if (!pipe.passes(x, y, z) || fittingAt(x, y, z)) continue;
+                    int axis = -1;
+                    for (int a = 0; a < 3; a++) {
+                        int[] lo = {x, y, z}, hi = {x, y, z};
+                        lo[a] -= 2;
+                        hi[a] += 2;
+                        if (pipe.passes(lo[0], lo[1], lo[2]) && pipe.passes(hi[0], hi[1], hi[2])) axis = a;
+                    }
+                    if (straight && axis < 0) continue;
+                    double d = (x - hx * 16) * (x - hx * 16) + (y - hy * 16) * (y - hy * 16) + (z - hz * 16) * (z - hz * 16);
+                    if (d < bd) {
+                        bd = d;
+                        best = new int[]{x, y, z, axis};
+                    }
+                }
+        return best;
+    }
+
+    /** A fitting's refusal where the pipe clicked has no free straight point in the block. */
+    static String noStraightPoint() {
+        return mods.eln.i18n.I18N.tr("no free straight stretch of pipe here");
+    }
+
     /** The pipe a safety valve sits on (the pipe passing through its point). */
     PipePart pipeUnder(SafetyValvePart v) {
         for (VoxelPart p : parts) if (p instanceof PipePart pipe && pipe.fluid != null && pipe.passes(v.x, v.y, v.z)) return pipe;
@@ -819,29 +878,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         String taken = safetyValveTaken();
         if (taken != null) return taken;
         if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
-        int[] best = null;
-        double bd = Double.MAX_VALUE;
-        for (int x = 4; x <= 12; x += 4)
-            for (int y = 4; y <= 12; y += 4)
-                for (int z = 4; z <= 12; z += 4) {
-                    if (!pipe.passes(x, y, z)) continue;
-                    double d = (x - hx * 16) * (x - hx * 16) + (y - hy * 16) * (y - hy * 16) + (z - hz * 16) * (z - hz * 16);
-                    if (d < bd) {
-                        bd = d;
-                        best = new int[]{x, y, z};
-                    }
-                }
-        if (best == null) return "the pipe has no room for it here";
-        // (the click is nearest the pipe's own end inside the block: the valve goes on the end)
-        if (endsAt(pipe, best[0], best[1], best[2])) return addSafetyValveOnEnd(pipe, best[0], best[1], best[2], mode, Double.NaN);
-        int axis = -1;
-        for (int a = 0; a < 3; a++) {
-            int[] lo = best.clone(), hi = best.clone();
-            lo[a] -= 2;
-            hi[a] += 2;
-            if (pipe.passes(lo[0], lo[1], lo[2]) && pipe.passes(hi[0], hi[1], hi[2])) axis = a;
-        }
-        if (axis < 0) return "the pipe turns there";
+        int[] best = fittingPoint(pipe, hx, hy, hz, false);
+        if (best == null) return noStraightPoint();
+        // (the click is nearest the pipe's own end inside the block, the run's only arm there: the valve goes on the end;
+        // where two pipes meet it is no end, a purge valve clicked there said "the pipe ends there")
+        if (endsAt(pipe, best[0], best[1], best[2]) && armsAt(best[0], best[1], best[2]).size() == 1)
+            return addSafetyValveOnEnd(pipe, best[0], best[1], best[2], mode, Double.NaN);
+        if (best[3] < 0) best = fittingPoint(pipe, hx, hy, hz, true);
+        if (best == null) return noStraightPoint();
+        int axis = best[3];
         // outlet: up if the pipe isn't vertical and there's room, else the most open side
         int outlet = -1;
         for (int d : axis == 1 ? new int[]{2, 3, 4, 5} : new int[]{1, 2, 3, 4, 5, 0}) {
@@ -881,19 +926,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     private String addValveNear(int idx, double hx, double hy, double hz, int mode) {
         if (idx >= 0 && fittingThere(parts.get(idx)) != null) return fittingThere(parts.get(idx));
         if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
-        int[] best = null;
-        double bd = Double.MAX_VALUE;
-        for (int x = 4; x <= 12; x += 4)
-            for (int y = 4; y <= 12; y += 4)
-                for (int z = 4; z <= 12; z += 4) {
-                    if (!pipe.passes(x, y, z)) continue;
-                    double d = (x - hx * 16) * (x - hx * 16) + (y - hy * 16) * (y - hy * 16) + (z - hz * 16) * (z - hz * 16);
-                    if (d < bd) {
-                        bd = d;
-                        best = new int[]{x, y, z};
-                    }
-                }
-        return best == null ? "the pipe has no room for a valve here" : addValve(best[0], best[1], best[2], mode);
+        int[] best = fittingPoint(pipe, hx, hy, hz, true);
+        return best == null ? noStraightPoint() : addValve(best[0], best[1], best[2], mode);
     }
 
     public String addValve(int x, int y, int z) {
@@ -902,6 +936,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     public String addValve(int x, int y, int z, int mode) {
         for (VoxelPart p : parts) if (p instanceof ValvePart) return "there is a valve here already";
+        for (VoxelPart p : parts)
+            if (p instanceof SafetyValvePart sv && sv.x == x && sv.y == y && sv.z == z || p instanceof PipeSensorPart ps && ps.x == x && ps.y == y && ps.z == z)
+                return fittingThere(p);
         if (mergePipesAt(x, y, z)) {   // (a cut an earlier valve left, from before removal mended it)
             markUsed();
             changed();
@@ -1230,32 +1267,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     private String addSensor(int idx, double hx, double hy, double hz, int sensing, boolean pinned) {
         if (idx >= 0 && fittingThere(parts.get(idx)) != null) return fittingThere(parts.get(idx));
         if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
-        int[] best = null;
-        double bd = Double.MAX_VALUE;
-        for (int x = 4; x <= 12; x += 4)
-            for (int y = 4; y <= 12; y += 4)
-                for (int z = 4; z <= 12; z += 4) {
-                    if (!pipe.passes(x, y, z)) continue;
-                    boolean taken = false;
-                    for (VoxelPart q : parts)
-                        if (q instanceof ValvePart v && v.x == x && v.y == y && v.z == z || q instanceof SafetyValvePart v2 && v2.x == x && v2.y == y && v2.z == z
-                            || q instanceof PipeSensorPart s && s.x == x && s.y == y && s.z == z) taken = true;
-                    if (taken) continue;
-                    double d = (x - hx * 16) * (x - hx * 16) + (y - hy * 16) * (y - hy * 16) + (z - hz * 16) * (z - hz * 16);
-                    if (d < bd) {
-                        bd = d;
-                        best = new int[]{x, y, z};
-                    }
-                }
-        if (best == null) return mods.eln.i18n.I18N.tr("the pipe has no room for it here");
-        int axis = -1;
-        for (int a = 0; a < 3; a++) {
-            int[] lo = best.clone(), hi = best.clone();
-            lo[a] -= 2;
-            hi[a] += 2;
-            if (pipe.passes(lo[0], lo[1], lo[2]) && pipe.passes(hi[0], hi[1], hi[2])) axis = a;
-        }
-        if (axis < 0) return mods.eln.i18n.I18N.tr("the pipe turns there");
+        // (the nearest free point where the pipe runs straight: at a pipe's end it said "the pipe turns there")
+        int[] best = fittingPoint(pipe, hx, hy, hz, true);
+        if (best == null) return noStraightPoint();
+        int axis = best[3];
         double scale = PipeSensorPart.defaultScale(sensing);
         if (pinned) {
             var s = new PipeSensorPart(best[0], best[1], best[2], axis == 1 ? 5 : 1, pipe.bore(), sensing, scale);

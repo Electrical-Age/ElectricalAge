@@ -59,10 +59,16 @@ public final class DevicePreview {
         }
     }
 
+    /** Does this device item show where a click would put it: one that goes anywhere, but the retired pipe sensor
+     *  devices' items (they fit a sensor on a pipe now: SixNodeItem.useOn). */
+    static boolean previews(SixNodeItem item) {
+        return item.descriptor.placeAnywhere() && !(item.descriptor instanceof mods.eln.sixnode.pipetransmitter.PipeTransmitterDescriptor);
+    }
+
     /** The preview for the device in p's main hand, turned `turn` quarters clockwise from the player's facing. */
     static Shown compute(ServerPlayer p, int turn) {
         if (!(p.level() instanceof ServerLevel level)) return Shown.NONE;
-        if (p.getMainHandItem().getItem() instanceof SixNodeItem item && item.descriptor.placeAnywhere() && CableConverter.convertOnLoad
+        if (p.getMainHandItem().getItem() instanceof SixNodeItem item && previews(item) && CableConverter.convertOnLoad
             && p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             var face = bh.getDirection();
             BlockPos pos = bh.getBlockPos().relative(face);
@@ -160,7 +166,7 @@ public final class DevicePreview {
      * that turns it.
      */
     public static void wrenchPressed(Player pl) {
-        if (!(pl instanceof ServerPlayer p) || !(p.getMainHandItem().getItem() instanceof SixNodeItem item) || !item.descriptor.placeAnywhere()
+        if (!(pl instanceof ServerPlayer p) || !(p.getMainHandItem().getItem() instanceof SixNodeItem item) || !previews(item)
             || !CableConverter.convertOnLoad) return;
         if (p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = bh.getBlockPos();

@@ -38,6 +38,10 @@ public class SixNodeItem extends Item implements IDescriptorItem {
     public InteractionResult useOn(UseOnContext ctx) {
         Level world = ctx.getLevel();
         if (world.isClientSide()) return InteractionResult.SUCCESS;
+        // the retired pipe sensor devices' own items (in old inventories): they fit a sensor on a pipe, as the pipe
+        // sensor items do (plan #653 step 2, Baughn 2026-11-29, option b: no new devices on a face)
+        if (descriptor instanceof mods.eln.sixnode.pipetransmitter.PipeTransmitterDescriptor t)
+            return mods.eln.node.voxel.PipeSensorItem.fitByClick(ctx, mods.eln.node.voxel.VoxelNode.eyeOf(ctx.getPlayer()), t.sensing);
         // the block in front of the clicked face, and the element faces back toward the clicked block
         // once cables are voxel cables (ElnConfig [cables] convertOnLoad), the old cable items are coils: ingredients and
         // device parts, not placed (Baughn 2026-10-18); a cable kit lays cable
