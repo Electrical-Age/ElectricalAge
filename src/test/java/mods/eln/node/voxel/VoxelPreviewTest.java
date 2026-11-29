@@ -135,4 +135,40 @@ public class VoxelPreviewTest {
         }
         Raster.writeRow(Path.of(dir, "pressure-valve-arrow.png"), row);
     }
+    /**
+     * The fittings' own models (plan #653 step 3): each sensor kind and the control and pressure valves, pinned, head up,
+     * on a half block of iron and of large pipe, from two sides (into the dial's face, and the other way); one row per
+     * tier and view: pressure, temperature, steam quality sensor, control valve, pressure valve.
+     * Run before and after a change for the pair to compare: -PcadPreviews=DIR.
+     */
+    @Test
+    void fittingModels() throws Exception {
+        String dir = System.getProperty("cad.previews");
+        Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
+        for (int tier : new int[]{0, 2}) {
+            int bore = PipePart.GRID[tier];
+            for (double[] view : new double[][]{{35, 25}, {215, 20}}) {
+                List<Raster> row = new ArrayList<>();
+                for (int k = 0; k < 5; k++) {
+                    List<VoxelPart> ps = new ArrayList<>();
+                    if (k < 3) {
+                        ps.add(new PipePart(tier, new int[]{4, 8, 8, 12, 8, 8}));
+                        PipeSensorPart sp = new PipeSensorPart(8, 8, 8, 1, bore, k, 1);
+                        sp.shown = 0.3;
+                        sp.pin = true;
+                        ps.add(sp);
+                    } else {
+                        ps.add(new PipePart(tier, new int[]{4, 8, 8, 8, 8, 8}));
+                        ps.add(new PipePart(tier, new int[]{8, 8, 8, 12, 8, 8}));
+                        ValvePart v = new ValvePart(8, 8, 8, 0, bore, k == 3 ? ValvePart.CONTROL : ValvePart.PRESSURE);
+                        v.pin = true;
+                        v.shown = 0.6;
+                        ps.add(v);
+                    }
+                    row.add(pic(faces(VoxelGeometry.of(ps)), new double[]{2, 2, 3, 14, 16, 13}, view[0], view[1], false));
+                }
+                Raster.writeRow(Path.of(dir, "fitting-models-" + PipePart.TIER_NAME[tier].replace(' ', '-') + "-" + (int) view[0] + ".png"), row);
+            }
+        }
+    }
 }

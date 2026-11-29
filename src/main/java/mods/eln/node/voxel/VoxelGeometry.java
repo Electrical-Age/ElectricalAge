@@ -288,15 +288,15 @@ public final class VoxelGeometry {
             return;
         }
         if (v.mode == ValvePart.CONTROL) {
-            // an actuator: a square box on the stem, coloured by the opening (its signal: on its pin)
-            double[] lo = new double[3], hi = new double[3];
-            span(stem, plane, plane + sg, lo, hi);
-            lo[so[0]] = c[so[0]] - 2;
-            hi[so[0]] = c[so[0]] + 2;
-            lo[so[1]] = c[so[1]] - 2;
-            hi[so[1]] = c[so[1]] + 2;
-            Solid a = boxD(m, lo, hi, PIPE[0]).named("actuator").argb(shown);
-            if (pinned) m.abut(pin(m, v, plane + sg), a);
+            // a diaphragm actuator (plan #653 step 3): a "pancake" of two shallow cones back to back on a yoke of two posts
+            // either side of the stem, coloured by the opening (its signal: on its pin); inside the disc's box
+            Local l = new Local(c, v.axis, v.head);
+            Solid lower = l.frustum(m, 'h', 0, 0, 0, 1.2, 2, s, s + 0.45, 12).named("actuator diaphragm").argb(shown);
+            Solid upper = l.frustum(m, 'h', 0, 0, 0, 2, 1.0, s + 0.45, s + 1, 12).named("actuator cover").argb(shown);
+            for (int k = -1; k <= 1; k += 2)
+                m.abut(l.box(m, k * 0.95, k * 0.75, h - 0.3, s, -0.25, 0.25).named("actuator yoke " + (k < 0 ? "a" : "b")).rgb(0.45f, 0.45f, 0.5f), lower);
+            m.abut(upper, lower);
+            if (pinned) m.abut(pin(m, v, plane + sg), upper);
             return;
         }
         // the rim: a ring (AdventurAgent: 16 cubes read as beads); two spokes across
@@ -422,27 +422,117 @@ public final class VoxelGeometry {
     }
 
     /**
-     * The pipe sensor (Baughn 2026-10-27): a stem (steel for pressure, copper for temperature, blue for steam quality)
-     * standing on the pipe, and a dial stacked on it whose face goes green to red with the reading's share of full
-     * scale; sized to the pipe as drawn, as the safety valve.
+     * A fitting's own frame (plan #653 step 3): coordinates along the pipe (p), out along the head (h, from the pipe's
+     * axis toward the head's way) and across both (w), round the fitting's point; solids built in it land on the block's
+     * axes (no rotation: boxes and cylinders stay axis-aligned, as the checker likes them).
+     */
+    static final class Local {
+        final double[] c;
+        final int pa, ha, wa, sg;
+
+        Local(double[] c, int pipeAxis, int head) {
+            this.c = c;
+            this.pa = pipeAxis;
+            this.ha = CableRouter.axis(head);
+            this.wa = 3 - pipeAxis - ha;
+            this.sg = head % 2 == 1 ? 1 : -1;
+        }
+
+        /** The world coordinate on axis a of a point (p, h, w). */
+        double world(int a, double p, double h, double w) {
+            return a == pa ? c[a] + p : a == ha ? c[a] + sg * h : c[a] + w;
+        }
+
+        /** A box from (p0, h0, w0) to (p1, h1, w1). */
+        Solid box(Model m, double p0, double p1, double h0, double h1, double w0, double w1) {
+            double[] lo = new double[3], hi = new double[3];
+            for (int a = 0; a < 3; a++) {
+                double u = world(a, p0, h0, w0), v = world(a, p1, h1, w1);
+                lo[a] = Math.min(u, v);
+                hi[a] = Math.max(u, v);
+            }
+            return boxD(m, lo, hi, PIPE[0]);
+        }
+
+        /** A frustum along the local axis along ('p', 'h' or 'w'), centred at (p, h, w) across it, r0 at a0 and r1 at a1
+         *  (local coordinates along it), sides corners (phase 0.5: flats facing the axes). */
+        Solid frustum(Model m, char along, double p, double h, double w, double r0, double r1, double a0, double a1, int sides) {
+            int ax = along == 'p' ? pa : along == 'h' ? ha : wa;
+            int[] o = others(ax);
+            double[] at = {world(0, p, h, w), world(1, p, h, w), world(2, p, h, w)};
+            double b0 = along == 'p' ? world(ax, a0, h, w) : along == 'h' ? world(ax, p, a0, w) : world(ax, p, h, a0);
+            double b1 = along == 'p' ? world(ax, a1, h, w) : along == 'h' ? world(ax, p, a1, w) : world(ax, p, h, a1);
+            Frustum f = b0 <= b1 ? new Frustum(ax, at[o[0]], at[o[1]], r0, r1, b0, b1, sides, 0.5) : new Frustum(ax, at[o[0]], at[o[1]], r1, r0, b1, b0, sides, 0.5);
+            return m.add(f).material(PIPE[0]).uv(TUBE_UV).culled();
+        }
+
+        Solid cylinder(Model m, char along, double p, double h, double w, double r, double a0, double a1) {
+            return frustum(m, along, p, h, w, r, r, a0, a1, 12);
+        }
+    }
+
+    /** A 12-sided cylinder's corner radius for a flat radius (its flats face the axes: Frustum.cylinder). */
+    static double corner(double flat) {
+        return flat / Math.cos(Math.PI / 12);
+    }
+
+    /**
+     * The pipe sensors (Baughn 2026-10-27; own models, plan #653 step 3), told apart by shape alone (colourblind-safe),
+     * each inside its box (PipeSensorPart.boxes: 4 across, 3 out from the pipe's grid width), standing on the pipe from
+     * its axis:
+     * <ul>
+     * <li>pressure: a bourdon gauge: a steel siphon stem, a round steel case facing along the pipe, a white dial with a
+     * needle swept by the reading's share of full scale (shown: published on a 5 % change, as the old dial's colour);</li>
+     * <li>temperature: a thermowell: a hex boss on the pipe, a thin well, a round copper head;</li>
+     * <li>steam quality: a sampling probe: a thin sample tube up to a small square calorimeter can lying across, a green
+     * band round one end.</li>
+     * </ul>
+     * Sized to the pipe as drawn (the old dial's step, fittingScale), its pin from the top of the head's box.
      */
     static void sensor(Model m, PipeSensorPart ps, List<VoxelPart> parts) {
         double rp = pipeRadius(parts, ps.x, ps.y, ps.z, ps.bore), s = fittingScale(rp);
-        int ax = outletAxis(ps.outlet), dir = ps.outlet % 2 == 1 ? 1 : -1;
+        int ax = outletAxis(ps.outlet);
         double[] c = {ps.x, ps.y, ps.z};
-        int[] o = others(ax);
-        double base = c[ax], top = base + dir * (rp + 2 * s), end = top + dir * s;
-        int stemRgb = ps.sensing == PipeSensorPart.PRESSURE ? rgb(0.7f, 0.7f, 0.72f) : ps.sensing == PipeSensorPart.TEMPERATURE ? rgb(0.8f, 0.5f, 0.3f)
-            : rgb(0.35f, 0.55f, 0.85f);
-        Solid stem = tube(m, ax, c[o[0]], c[o[1]], 0.6 * s, Math.min(base, top), Math.max(base, top), PIPE[0]).named("sensor stem").argb(stemRgb);
-        float f = (float) Math.max(0, Math.min(1, ps.shown));
-        Solid dial = tube(m, ax, c[o[0]], c[o[1]], 2 * s, Math.min(top, end), Math.max(top, end), PIPE[0]).named("sensor dial")
-            .rgb(0.2f + 0.7f * f, 0.75f - 0.55f * f, 0.15f);
-        Solid pipe = pipeUnder(m, pipeAxis(parts, ps.x, ps.y, ps.z, ax), c, rp);
+        int pa = pipeAxis(parts, ps.x, ps.y, ps.z, ax);
+        Local l = new Local(c, pa, ps.outlet);
+        double top = ps.bore / 2.0 + 3;   // (the box's far side: the head reaches it, the pin starts there)
+        Solid pipe = pipeUnder(m, pa, c, rp);
         Solid hit = box(m, ps.boxes().get(0), null).named("sensor hitbox").ghost();
-        m.attach(stem, pipe, rp).abut(stem, dial).within(dial, hit).disjoint(dial, pipe)
-            .ratio("sensor dial radius / pipe radius", 2 * s / rp, 0.5, 2);
-        if (ps.pin() != null) m.abut(pin(m, ps, end), dial);
+        Solid stem, head;
+        if (ps.sensing == PipeSensorPart.PRESSURE) {
+            // (r: the case's flat radius, its flats facing the head's way and across: the stem and pin meet them)
+            double r = Math.min(1.9, (top - rp - 0.3) / 2), mid = top - r, t = Math.min(0.6, 0.8 * r);
+            stem = l.cylinder(m, 'h', 0, 0, 0, 0.35 * s + 0.15, 0, mid - r).named("sensor siphon").rgb(0.62f, 0.63f, 0.66f);
+            // (eight sides: a flat on top wide enough for the pin to stand on, on the large pipe too)
+            double k8 = Math.cos(Math.PI / 8);
+            head = l.frustum(m, 'p', 0, mid, 0, r / k8, r / k8, -t, t, 8).named("gauge case").rgb(0.7f, 0.7f, 0.72f);
+            Solid face = l.frustum(m, 'p', 0, mid, 0, (r - 0.25) / k8, (r - 0.25) / k8, t, t + 0.1, 8).named("gauge dial").rgb(0.95f, 0.95f, 0.92f);
+            // the needle: a sliver from the dial's centre, swept 270 degrees from 7 o'clock by the reading
+            double f = Math.max(0, Math.min(1, ps.shown)), ang = Math.toRadians(-135 + 270 * f);
+            Solid needle = l.box(m, t + 0.1, t + 0.18, mid - 0.08, mid + 0.75 * (r - 0.25), -0.09, 0.09).named("gauge needle").rgb(0.75f, 0.1f, 0.08f);
+            double[] at = {l.world(0, 0, mid, 0), l.world(1, 0, mid, 0), l.world(2, 0, mid, 0)};
+            org.erisia.cad.Frame turn = pa == 0 ? org.erisia.cad.Frame.rotX(ang) : pa == 1 ? org.erisia.cad.Frame.rotY(ang) : org.erisia.cad.Frame.rotZ(ang);
+            needle.at(org.erisia.cad.Frame.translation(at[0], at[1], at[2]).then(turn).then(org.erisia.cad.Frame.translation(-at[0], -at[1], -at[2])));
+            m.abut(stem, head).abut(face, head).abut(needle, face).within(face, hit)
+                .ratio("gauge radius / pipe radius", r / rp, 0.4, 3.5);
+        } else if (ps.sensing == PipeSensorPart.TEMPERATURE) {
+            double boss = rp + 0.6 * s, r = Math.min(1.4, 0.9 + 0.5 * s), h0 = top - 1.6 * s - 0.4;
+            stem = l.frustum(m, 'h', 0, 0, 0, 0.8 * s + 0.45, 0.8 * s + 0.45, 0, boss, 6).named("thermowell boss").rgb(0.62f, 0.63f, 0.66f);
+            Solid well = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, boss, h0).named("thermowell").rgb(0.7f, 0.7f, 0.72f);
+            head = l.cylinder(m, 'h', 0, 0, 0, r, h0, top).named("thermowell head").rgb(0.8f, 0.5f, 0.3f);
+            m.abut(well, stem).abut(well, head).within(head, hit).ratio("thermowell head radius / pipe radius", r / rp, 0.4, 3);
+        } else {
+            // (a square can lying across, its top a tenth under the box's far side, where the pin stands on it; a green band
+            // round it off the pin's side, a tenth proud of it all round)
+            double r = Math.min(0.9, (top - rp - 0.6) / 2), mid = top - 0.1 - r, len = Math.min(1.8, 1.2 + s);
+            stem = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
+            head = l.box(m, -r, r, mid - r, mid + r, -len, len).named("calorimeter can").rgb(0.7f, 0.7f, 0.72f);
+            Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").rgb(0.25f, 0.7f, 0.3f);
+            m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / rp, 0.3, 2.5);
+            if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, mid + r, 0)), head);
+        }
+        m.attach(stem, pipe, rp).disjoint(head, pipe);
+        if (ps.pin() != null && ps.sensing != PipeSensorPart.QUALITY) m.abut(pin(m, ps, l.world(l.ha, 0, top, 0)), head);
     }
 
     /** A pipe: a round tube along each straight piece, a fitting ring at each bend, a flange where it meets a face. */
