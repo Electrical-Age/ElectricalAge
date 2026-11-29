@@ -41,6 +41,9 @@ public final class FittingPinCases {
             for (String kind : new String[]{"control", "pressure", "sensor"})
                 for (int up = 0; up <= 1; up++) cases.add(new KitToPin(tier, kind, up));
         cases.add(new OutOfReach());
+        for (String row : new String[]{"pillar_west", "open", "pillars_both_sides", "wall_west", "far_from_pillar", "low_pillars", "low_pillars_far"})
+            cases.add(new ByAPillar(row));
+        for (String row : new String[]{"from_the_floor", "from_the_cable_under_it", "to_the_cable_under_it"}) cases.add(new OverAnOldCable(row));
         for (String kind : new String[]{"control", "pressure", "sensor"})
             for (String from : new String[]{"floor", "cable"}) cases.add(new KitWithEye(kind, from));
         for (String how : new String[]{"kept", "kept_rules", "start_cancelled", "wrenched", "in_place", "wired"}) cases.add(new OldValve(how));
@@ -921,6 +924,150 @@ public final class FittingPinCases {
             if (cable == null) return;
             if (f instanceof ValvePart) c.check(id() + ": it reads that cable", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
             else c.check(id() + ": it drives that cable", fu > 0.05 && Math.abs(cu - fu) < 0.02, String.format("%.2f / %.2f V", fu, cu));
+        }
+    }
+    /**
+     * A client test's scene (lab, 2026-11-30): stone pillars two blocks high, an iron pipe a block up starting at the
+     * west pillar's east face, a pressure valve in the next block east (its pin's tip 18 voxels over the floor, 8 voxels
+     * east of the pillar), and routes to its pin from the floor north and south of it. Rows: the pillar to the west (as
+     * reported: "too far or tangled" at 400 001 expansions), none, one each side, a wall, and the valve 3 blocks on (it
+     * connected).
+     */
+    static final class ByAPillar extends Scene {
+        final String row;
+        final List<String> got = new ArrayList<>();
+        String err = "";
+
+        ByAPillar(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "fitting_pin_by_a_pillar_" + row;
+        }
+
+        public void build(TestContext c) {
+            int x0 = 1, z0 = 3;   // (the west pillar's column; the valve's block is at x0 + 1, or x0 + 4 far from it)
+            boolean low = row.startsWith("low_pillars");   // (one block high, the pipe over them: x0 to x0 + 6)
+            if (low) {
+                c.floor(c.at(x0, 1, z0));
+                c.floor(c.at(x0 + 6, 1, z0));
+            } else if (!row.equals("open")) for (int y = 1; y <= 2; y++) c.floor(c.at(x0, y, z0));
+            if (row.equals("pillars_both_sides")) for (int y = 1; y <= 2; y++) c.floor(c.at(x0 + 2, y, z0));
+            if (row.equals("wall_west")) for (int z = 0; z < 7; z++) for (int y = 1; y <= 3; y++) c.floor(c.at(x0, y, z));
+            int vx = row.endsWith("far_from_pillar") || row.equals("low_pillars_far") ? x0 + 4 : x0 + 1;
+            if (low) PipeCases.lay(c, c.at(x0, 2, z0), 0, 8, 8, 8, 16, 8, 8);
+            for (int x = x0 + 1; x <= x0 + 5; x++)
+                if (!(row.equals("pillars_both_sides") && x == x0 + 2)) PipeCases.lay(c, c.at(x, 2, z0), 0, 0, 8, 8, 16, 8, 8);
+            BlockPos p = c.at(vx, 2, z0);
+            String e = c.voxelByEntity(p).addValve(8, 8, 8, ValvePart.PRESSURE);
+            if (e != null) {
+                err = "valve: " + e;
+                return;
+            }
+            SignalFitting f = fitting(c.voxelByEntity(p));
+            int[] tip = f.pin()[0];
+            var pin = new CableRouter.End(p.getX() * 16L + tip[0], p.getY() * 16L + tip[1], p.getZ() * 16L + tip[2], -1, f.head() ^ 1, true);
+            long floorY = c.at(0, 1, 0).getY() * 16L;
+            long[][] starts = {{p.getX() * 16L + 20, floorY, p.getZ() * 16L - 14}, {p.getX() * 16L + 8, floorY, p.getZ() * 16L + 24}};
+            String[] names = {"north", "south"};
+            for (int k = 0; k < 2; k++) {
+                long t0 = System.nanoTime();
+                var r = CablePlacer.routeForTests(c.level(), SIGNAL, new CableRouter.End(starts[k][0], starts[k][1], starts[k][2], 0, -1), pin);
+                got.add(names[k] + ": " + (r.error == null ? r.length() + " voxels" : r.error) + ", " + mods.eln.node.voxel.Router.lastExpansionsForTests()
+                    + " expansions, " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+            }
+            got.add("head " + f.head() + " tip " + java.util.Arrays.toString(tip));
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            c.line(id() + ": " + got);
+            for (int k = 0; k < 2; k++) c.check(id() + ": routes to the pin, " + got.get(k), got.get(k).contains(" voxels,"), got.get(k));
+        }
+    }
+    /**
+     * The client test's failing scene as it stood in the lab world (read from its save, 2026-11-30): the pressure valve a
+     * block up beside the 2-high pillar, and an older signal cable on the floor right under it, from the north edge to
+     * the middle and on east ({8,0,0, 8,0,8, 16,0,8}): the foot of the pin's line. A cable reaches the pin only up that
+     * line, from the floor, so routes from the floor north or south can't (they searched to 400 001 expansions and said
+     * "too far or tangled"): they are refused at once, "something blocks the line to the pin". A route started on that
+     * cable right under the pin rises from it into the pin, and one from the pin finishes on it.
+     */
+    static final class OverAnOldCable extends Scene {
+        final String row;
+        String result = "", err = "";
+        int expansions;
+        SignalFitting f;
+        ElectricalLoad cable;
+
+        OverAnOldCable(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "fitting_pin_over_an_old_cable_" + row;
+        }
+
+        public void build(TestContext c) {
+            int x0 = 1, z0 = 3;
+            for (int y = 1; y <= 2; y++) c.floor(c.at(x0, y, z0));
+            for (int x = x0 + 1; x <= x0 + 5; x++) PipeCases.lay(c, c.at(x, 2, z0), 0, 0, 8, 8, 16, 8, 8);
+            BlockPos p = c.at(x0 + 1, 2, z0), under = p.below();
+            String e = c.voxelByEntity(p).addValve(8, 8, 8, ValvePart.PRESSURE);
+            if (e == null) e = PipeKitItem.place(c.level(), under, new CablePart(SIGNAL, 0, new int[]{8, 0, 0, 8, 0, 8, 16, 0, 8}), null);
+            if (e != null) {
+                err = e;
+                return;
+            }
+            f = fitting(c.voxelByEntity(p));
+            int[] tip = f.pin()[0];
+            long floorY = under.getY() * 16L;
+            var pinEnd = new CableRouter.End(p.getX() * 16L + tip[0], p.getY() * 16L + tip[1], p.getZ() * 16L + tip[2], -1, f.head() ^ 1, true);
+            var pinStart = new CableRouter.End(pinEnd.x(), pinEnd.y(), pinEnd.z(), 2, f.head(), true);
+            Vec3 onCable = Vec3.atLowerCornerOf(under).add(0.5, 0.5 / 16, 0.5);   // (the old cable right under the pin)
+            switch (row) {
+                case "from_the_floor" -> {
+                    StringBuilder sb = new StringBuilder();
+                    long[][] starts = {{p.getX() * 16L + 20, floorY, p.getZ() * 16L - 14}, {p.getX() * 16L + 8, floorY, p.getZ() * 16L + 24}};
+                    for (long[] st : starts) {
+                        var r = CablePlacer.routeForTests(c.level(), SIGNAL, new CableRouter.End(st[0], st[1], st[2], 0, -1), pinEnd);
+                        sb.append(r.error).append(" (").append(mods.eln.node.voxel.Router.lastExpansionsForTests()).append(" expansions); ");
+                        expansions = Math.max(expansions, mods.eln.node.voxel.Router.lastExpansionsForTests());
+                    }
+                    result = sb.toString();
+                }
+                case "from_the_cable_under_it" -> {
+                    long[][] join = new long[1][];
+                    var a = CablePlacer.endAtForTests(c.level(), under, net.minecraft.core.Direction.UP, onCable, true, join, SIGNAL);
+                    result = a == null || join[0] == null ? "no join on the cable: " + a
+                        : String.valueOf(CablePlacer.routeAndLayJoinedForTests(c.level(), SIGNAL, a, join[0], pinEnd, null));
+                }
+                default -> {
+                    long[][] join = new long[1][];
+                    var b = CablePlacer.endAtForTests(c.level(), under, net.minecraft.core.Direction.UP, onCable, false, join, SIGNAL);
+                    result = b == null || join[0] == null ? "no join on the cable: " + b
+                        : String.valueOf(CablePlacer.routeAndLayJoinedForTests(c.level(), SIGNAL, pinStart, null, b, join[0]));
+                }
+            }
+            cable = atPin(c.voxelByEntity(p), f);
+            if (cable != null) sources.add(hold(cable, U));
+        }
+
+        public void measure(TestContext c) {
+            double fu = f == null ? 0 : load(f).getU();
+            unhold();
+            c.check(id() + ": built", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            c.line(String.format("%s: %s; valve %.2f V", id(), result, fu));
+            if (row.equals("from_the_floor"))
+                c.check(id() + ": refused at once (no search), saying why", result.equals(mods.eln.node.voxel.Router.PIN_BLOCKED + " (0 expansions); "
+                    + mods.eln.node.voxel.Router.PIN_BLOCKED + " (0 expansions); "), result);
+            else {
+                c.check(id() + ": laid", result.equals("null"), result);
+                c.check(id() + ": the cable takes the pin, and the old cable's signal drives the valve", cable != null && Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
+            }
         }
     }
 }

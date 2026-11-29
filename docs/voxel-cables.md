@@ -420,7 +420,10 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   a pin gave up on the budget without it), and one with nothing in reach on its line is refused at once. For such an end
   (or a start pin in mid-air) the supports-only search that runs first for other routes is skipped: it can't reach it,
   and among many surfaces it took the whole time budget (a pressure valve's pin beside a pillar said "too far or
-  tangled"; `RouterPinTest`). A failed leg
+  tangled"; `RouterPinTest`). A pin whose line meets a part before anything a cable could come from (an old floor
+  cable right under it, as in a lab world) is refused at once, "something blocks the line to the pin", not searched to
+  the expansion limit; a route started on such a cable right under the pin may lift off there straight up the line
+  (`underPin`), so a route from that cable to the pin, or from the pin onto it, lays. A failed leg
   to or from a pin in mid-air says its reach, "max gap 2.5 blocks".
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a

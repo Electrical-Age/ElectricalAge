@@ -86,6 +86,11 @@ public final class Router {
     /** The expansions of this thread's last search (tests and benchmarks). */
     static final ThreadLocal<Integer> LAST_EXPANSIONS = ThreadLocal.withInitial(() -> 0);
 
+    /** LAST_EXPANSIONS, for GameTests. */
+    public static int lastExpansionsForTests() {
+        return LAST_EXPANSIONS.get();
+    }
+
     static long h(long[] p, long[] t) {
         return Math.abs(p[0] - t[0]) + Math.abs(p[1] - t[1]) + Math.abs(p[2] - t[2]);
     }
@@ -108,6 +113,12 @@ public final class Router {
         // (an end, or a start, in mid-air on a pin's line: no route on supports alone can reach it, and that search,
         // which then runs to its end among many surfaces, would take the time the air search needs: a pressure valve's
         // pin beside a pillar said "too far or tangled")
+        // (a pin whose line meets a part before anything a cable could come from: no route can reach it; say so at once
+        // rather than search everything: a client test's valve had an old floor cable right under its pin)
+        if (end.pin() && lineBlocked(space, kind, end, false) || waypoints.isEmpty() && start.pin() && lineBlocked(space, kind, start, true)) {
+            LAST_EXPANSIONS.set(0);   // (no search)
+            return new CableRouter.Result(null, PIN_BLOCKED);
+        }
         boolean midAir = inAir(space, kind, end, false) || waypoints.isEmpty() && inAir(space, kind, start, true);
         LAST_SUPPORT_PASS.set(!midAir);
         if (midAir) return surfaceUntil(space, kind, start, waypoints, end, deadline);
@@ -119,6 +130,37 @@ public final class Router {
 
     /** Did this thread's last surface route run the supports-only search first (tests)? */
     static final ThreadLocal<Boolean> LAST_SUPPORT_PASS = ThreadLocal.withInitial(() -> false);
+
+    /** Why a route to or from a pin can't be: something (a part, no block) is in the way on its line. */
+    public static final String PIN_BLOCKED = "something blocks the line to the pin";
+
+    /**
+     * Does a pin's line (the straight air stretch a cable must take to it, or from it for a start) meet something in the
+     * way, a part, before anything a cable could come from (a support beside it, or a block to land on)? approachCost's
+     * walk, and at the point it stops: no support there and no solid block one step on.
+     */
+    static boolean lineBlocked(CableRouter.Space space, RouteKind kind, CableRouter.End e, boolean start) {
+        if (e.dir() < 0 || kind.airLimit() == 0) return false;
+        int d = start ? CableRouter.reverse(e.dir()) : e.dir(), r = CableRouter.reverse(d), lattice = kind.lattice();
+        long[] t = {e.x(), e.y(), e.z()};
+        long[] tail = approachCost(space, kind, t, d);
+        if (tail == null) return false;
+        long[] p = t.clone();
+        for (int i = 0; i < 3; i++) p[i] += (long) CableRouter.DV[r][i] * lattice * (tail.length - 1);
+        for (int f = 0; f < 6; f++) {
+            if (CableRouter.axis(f) == CableRouter.axis(d)) continue;
+            if (surfaceSupported(space, kind, p, f, d) || surfaceSupported(space, kind, p, f, r)) return false;
+        }
+        int a = CableRouter.axis(r);
+        long[] lo = new long[3], hi = new long[3];
+        for (int i = 0; i < 3; i++) {
+            lo[i] = p[i] - 1;
+            hi[i] = p[i] + 1;
+        }
+        lo[a] = r % 2 == 1 ? p[a] : p[a] - 1;
+        hi[a] = lo[a] + 1;
+        return !space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) && (tail.length - 1) * lattice <= 2L * kind.airLimit();
+    }
 
     /** Is a route end in mid-air on its line (nothing in reach where the cable must arrive, or leave from a start)? */
     static boolean inAir(CableRouter.Space space, RouteKind kind, CableRouter.End e, boolean start) {
@@ -214,6 +256,9 @@ public final class Router {
         // (nothing within reach of it: no route can end there; a pin is reached from twice as far, Q3 (c))
         if (tail != null && (tail.length - 1) * lattice > (b.pin() ? 2 : 1) * kind.airLimit()) return null;
         long approach = tail == null || !b.pin() ? -1 : (long) (tail.length - 1) * lattice;   // (the air that must lie straight before a pin)
+        // (a start on the pin's line, under it: it may lift off straight there, toward the pin, as if a step had brought it
+        // there; a route started on a cable right under a pin rises from it)
+        boolean underPin = approach > 0 && along(s, t, arriveDir) >= 0 && along(s, t, arriveDir) <= approach;
         SKey goal = search(k0, k -> h(new long[]{k.x(), k.y(), k.z()}, t) + (tail == null ? 0 : approachLeft(tail, k, t, arriveDir, lattice)),
             k -> k.x() == t[0] && k.y() == t[1] && k.z() == t[2] && (b.attach() < 0 || k.attach() == b.attach())
                 && (arriveDir < 0 || k.dir() == arriveDir
@@ -282,7 +327,7 @@ public final class Router {
                     // if a wall stood straight ahead; the steps after it are air steps until it lands. Only from a support,
                     // and only ahead: toward another side the turn would wrap round the support's own edge, which is an
                     // outer corner (a knuckle), not this
-                    if (airy && e == k.dir() && k.air() == 0) {
+                    if (airy && k.air() == 0 && (e == k.dir() || underPin && k.equals(k0) && k.dir() < 0)) {
                         SKey nk = new SKey(p[0], p[1], p[2], e, -1, 0);
                         if (push.push(k, nk, g0 + kind.bend())) outer.remove(nk);
                     }
