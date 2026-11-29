@@ -97,7 +97,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   full old vessel was over FLOOD at once and burnt its turbine). The Plant Steam Condenser keeps its 60 L
   (~889 000 mB, 74 buckets). `oil_condenser_old_save_trimmed`.
 - Steam condenser makeup signal (Baughn 2026-11-03: no interlock to the boiler, which the condenser can't know; the
-  boiler's analog fill, through a comparator, can say when the plant wants water): a 0-50 V input on its left flank
+  boiler's analog fill, through a comparator, can say when the plant wants water): a 0-5 V input on its left flank
   scales what its float valve lets in, 0 V shut; unconnected, the float valve alone as before. That flank takes no
   thermal cable now. Jade's Makeup valve says whether its signal holds it. `oil_condenser_makeup_signal`.
 - Steam condenser makeup float valve: its opening goes with the cube of the level's distance under its shut mark, as
@@ -112,10 +112,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   rated at rated speed (an unloaded turbine can't run away on the valve's leak); the 50V/200V turbines' controls and
   screen (`SteamValveControl`); casing bursts over 60 bar; water strips its blades, repaired with a cheap Turbine
   Blade Set. No fluid capability; an old turbine's tank is dropped on load. New: an 8 kW Generator (the 4 kW one is
-  drawn thinner) and a 200V Shaft Motor (spins a shaft to a signal's speed, 0-50 V: 0-800 rad/s, 2 kW, 85 %).
+  drawn thinner) and a 200V Shaft Motor (spins a shaft to a signal's speed, 0-5 V: 0-800 rad/s, 2 kW, 85 %).
   `shaft_steam_turbine_*`, `shaft_motor_spins_up_generator`.
 - Shaft redo, part 2: plumbing (Baughn 2026-10-29). Pipe Pressure Valve (a ValvePart mode, one way along its arrow;
-  relief holds the pressure before it, reducing the pressure after it; set point on its screen or a 0-50 V signal for
+  relief holds the pressure before it, reducing the pressure after it; set point on its screen or a 0-5 V signal for
   0-150 bar; done as a negative boost on its link, which the network solves within the step: no overshoot). Pipe Steam
   Quality Sensor (PipeSensorPart QUALITY: % of the run's water that is liquid). Iron / Alloy Tank (3 L, 10/40 and
   100/300 bar; vapour ports on top and high on three sides, liquid underneath and low; sight glass). 200V Inline Pump
@@ -505,7 +505,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   open 10% over its setting (was the instant pressure and 5%: a boiler's tick-to-tick jitter made it pulse shut/open).
   `fluid_safety_valve_*`.
 - Pipe Pressure Sensor and Pipe Temperature Sensor (new, Baughn 2026-10-27; `PipeSensorPart`): fitted on a straight pipe
-  like the safety valve, one per block; the run's absolute pressure or temperature as 0-50 V on every signal cable in the
+  like the safety valve, one per block; the run's absolute pressure or temperature as 0-5 V on every signal cable in the
   block (since 2026-11-28 the nearest one; since the fitting pins, its pin's: below) (full scale stepped by an empty-hand right-click: 2-100 bar, 100-500 C); the dial goes green to red.
   `pipe_pressure_and_temperature_sensors`.
 - Pipe sensors as devices (Baughn 2026-11-02: fitted on a pipe the sensor ended up in mid-air, where signal cables
@@ -514,7 +514,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   routers' 4-voxel lattice. It has a pale signal pin on its front and a pipe port 4 voxels over its centre; a pipe kit
   route starts or ends at the port when the device is clicked (`PipePlacer.devicePort`), and the pipe ends capped
   there. It reads the run of the pipe through or ending at its port, same modes, full scales, right-click stepping and
-  0-50 V as before; without a pipe it says "not connected to a pipe" and gives 0 V. It holds no fluid, so the fluid
+  0-5 V as before; without a pipe it says "not connected to a pipe" and gives 0 V. It holds no fluid, so the fluid
   sim is unchanged; breaking it drops the sensor item and leaves the pipe (the player's own, paid for from the kit).
   Chosen over a stub the device would lay and own: a free stub dropped a pipe kit when mined (free pipe each place and
   break), had to reach a block face with free space to start a route, and lost its identity once a route joined it.
@@ -551,7 +551,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   its built-in condenser over 150 C (3.5 kW, costs fuel), safety valve over 180 C (costs water); 3% makeup water.
   Dry it stops without failing. Shorted (at its current limit under 12 V: a Ground Cable on its line) its state says so,
   not "short of heat" (AdventurAgent's handbook replay, 2026-11-21). `compact_turbine_*`.
-- Pipe Control Valve (signal 0-50 V on its actuator's top) and Pipe Throttle Valve (slider screen), kinds of ValvePart
+- Pipe Control Valve (signal 0-5 V on its actuator's top) and Pipe Throttle Valve (slider screen), kinds of ValvePart
   (Baughn 2026-10-26). `pipe_throttle_and_control_valves`.
 - Signal pins on pipe fittings (plan #653, step 1; Baughn 2026-11-28/29): a control or pressure valve's input and a
   fitted pipe sensor's output are a real pin on the fitting's head (the actuator, dome or dial), pointing out along it;
@@ -560,9 +560,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   cable in the block, before that every one). A new valve points its head at a surface a cable can come from, down
   first, then the sides, then up (Q2); the wrench turns it, and a handwheel valve's head (Q9). A cable reaches the pin
   along its line only, so a pin counts as a support for a cable's air limit (Q3 (c)): an air stretch to or from a pin
-  may be 40 voxels, no point more than 20 from the floor, wall or pin (every pin and machine connector, not only
-  fittings'; costs as before up to 20). Valves and sensors in existing worlds stay pinless on the nearest-cable rule
-  (plan option B) until a wrench turn or a signal kit's click gives them a pin (Q5). Saves: valve `head`, `pin`; sensor
+  may be 40 voxels, no point more than 20 from the floor, wall or pin (fittings' pins and off-centre devices' pins in
+  mid-air; never floor to floor, and not a machine's face connector; costs as before up to 20). Valves and sensors in
+  existing worlds stay pinless on the nearest-cable rule (plan option B) until a wrench turn or a laid signal route to
+  them gives them a pin (Q5), which the player is told. Saves: valve `head`, `pin`; sensor
   `pin`. `fitting_pin_*`, `wrench_turn_fitting_*`, `cable_air_reach_to_pin`, `pipe_valve_refit_and_one_cable*`.
 - 50V/200V steam turbines take water damage: over 10% of the inlet liquid while the shaft turns above 20% speed burns them out (`FailureCause.WATER`, repairable; the repair drains the inlet). Baughn 2026-10-26; `oil_steam_turbine_floods`. A casing drain throws away 0.5% of the inlet volume a second in liquid water (Baughn 2026-10-29: condensate must get out, slugs stay fatal).
 - Cable slots removed: meters, electrical/voltage/thermal probes and lamp sockets have a built-in cable (LV, MV for the

@@ -281,7 +281,7 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   head where it was, and keeps the old rule exactly: the signal cable nearest the line from it to the floor under it
   (`fittingCable(x, y, z)`, Lashtear 2026-11-28: one cable, never all of them). No pin box grows at load, so no cable
   is swapped under a live valve. It gets its pin, and loses the old rule for good, when the wrench turns it or a
-  signal kit's click is taken on it (`givePin`, head by the placing rule below). Jade shows "Signal: old wiring
+  signal route is laid to it (`givePin`, head by the placing rule below). Jade shows "Signal: old wiring
   (nearest cable): lay a signal cable to its pin" on it. Fittings fitted since are pin-only.
 - **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
   down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and
@@ -290,14 +290,23 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   the first that fits not pointing straight into a block; else the first that fits; none: "no room for its pin".
 - **The wrench** (`VoxelNode.wrenchTurn(part)`, dispatched where `onBlockActivated` handles part clicks, before the
   hand's use, as `TransparentNode`'s wrench): the head turns a quarter turn about the pipe (`SignalFitting.round`)
-  to the next way where it and its pin fit, skipping the rest; refused while a signal cable is joined at its pin, in
-  the devices' words ("Can't turn without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9).
+  to the next way where it and its pin fit, skipping the rest; an old fitting whose own way is the only one with room
+  gets its pin there, unturned; refused while a signal cable is joined at its pin, in the devices' words ("Can't turn
+  without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9). A pipe tool in hand (a valve, a
+  kit) is used by the item, not here.
+- A block with a fitting with a signal (or one at its last connect: `fittingsBuilt`) reconnects on every change, cables
+  or not, so a pin on the face is joined or let go of when its fitting comes, turns or goes; a removed fitting's load
+  (and a sensor's output process) leaves the simulation with it.
 - **Kits** (`CablePlacer.fittingEnd`): a signal kit clicked on a fitting with a pin starts at its tip, leaving
   straight out along the head (lying against a face across it), or ends there, arriving along it (attach -1); the
   click finishes the route and the preview says " — connects" in the machine port's colour. On an old fitting the
-  preview shows where its pin will be; the click gives it the pin first. Another kit on an old fitting ends on the
-  floor under it, as before; on a pinned one it has no end. A failed route to a pin says "Can't reach: pin out of reach; the wrench turns it" (the router's max gap is a
-  support's, not a pin's).
+  preview and the clicks end where its pin will be, and it gets the pin only when the route lays (`CablePlacer.lay`:
+  the way is checked again, and the lay refused if the pin no longer has room there): a route started at a live old
+  valve and cancelled, lapsed, short of cable or failed leaves it on its old cable. The player is told "Rewired to its
+  pin: the old cable no longer drives it" (the kit's note; the wrench says the same on the action bar when it rewires
+  one). Another kit on an old fitting ends on the floor under it, as before; on a pinned one it has no end. A route to a
+  fitting's pin that finds no path says "Can't reach: pin out of reach; the wrench turns it"; other failures (too far
+  or tangled, a leg before it) keep their words.
 - **Reach** (Baughn 2026-11-29, Q3 (c)): a pin counts as a support for the air limit (Routers, air runs), so a pipe
   up to 2.5 blocks over a floor or out from a wall can be wired straight from it. `cable_air_reach_to_pin`: 20
   voxels before, 40 now, from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
@@ -395,14 +404,17 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   dearer. A state reached as cheaply with no more air behind it prunes this one. An air piece is an ordinary flat
   piece whose plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes
   on its face (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
-- A pin counts as a support (Baughn 2026-11-29, plan #653 Q3 (c)): the allowance is measured from the nearest support
-  at either end of an air stretch, so a straight stretch ending at the leg's end pin (arriving along its `dir`) or
-  leaving the start's pin may be twice the limit (40 voxels), no point more than 20 from the floor, wall or pin
-  (`Router.toPin`; the stretch leaving a pin is walked to where it lands before the search, `Router.landing`). Every
-  pin and machine connector, not only fittings'. A step up to the limit costs what it did; past it, it is priced by its
-  distance to the pin (or landing). An end in mid-air gets the least cost of its compulsory last stretch in the
-  heuristic (`approachCost`: a floor two blocks under a pin gave up on the budget without it), and one with nothing in
-  reach on its line is refused at once.
+- A pin counts as a support (Baughn 2026-11-29, plan #653 Q3 (c)): an air stretch that touches a pin in mid-air, one
+  straight stretch from a floor or wall to the pin or from the pin to where it lands, may be twice the limit (40
+  voxels), no point more than 20 from the floor, wall or pin (`Router.toPin`). Never floor to floor: a stretch that
+  lands before the pin, or a pin standing on a support (nothing to double), gets the plain limit, the same either way
+  round (the stretch before an end pin and after a start pin are found by one test, `approachCost`, `landing`). Pins
+  are the ends marked `CableRouter.End.pin`: a fitting's pin and an off-centre device's pin; a device's or machine's
+  face connector is no pin and gets no doubling. A step up to the limit costs what it did; past it, it is priced by
+  its distance to the pin (or landing), and such states (on the pin's line only) skip the per-air pruning. An end in
+  mid-air gets the least cost of its compulsory last stretch in the heuristic (`approachCost`: a floor two blocks under
+  a pin gave up on the budget without it), and one with nothing in reach on its line is refused at once. A failed leg
+  to or from a pin in mid-air says its reach, "max gap 2.5 blocks".
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a
   drop past an air block onto a floor is one span) and searches, for each, where it leaves the surface before (peeling
