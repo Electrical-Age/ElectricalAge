@@ -34,31 +34,12 @@ public class PipeSensorItem extends Item implements PipeTool {
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
-        var level = ctx.getLevel();
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
-        Player player = ctx.getPlayer();
-        var pos = ctx.getClickedPos();
-        var hit = ctx.getClickLocation();
-        // (thin pipes are easy to miss: if the click went past, the pipe the player looks at)
-        var look = ValveItem.lookedAt(level, pos, player);
-        if (look != null) {
-            pos = look.getBlockPos();
-            hit = look.getLocation();
-        }
-        String err = fit(level, pos, hit, VoxelNode.eyeOf(player), sensing);
-        if (err != null) {
-            if (player != null) player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", err)));
-            return InteractionResult.FAIL;
-        }
-        if (player == null || !player.isCreative()) ctx.getItemInHand().shrink(1);
-        return InteractionResult.SUCCESS;
+        return useOn(ctx, VoxelNode.eyeOf(ctx.getPlayer()));
     }
 
-    /** Fit a sensor of a kind on the pipe in the voxel block at pos that the line of sight from eye through hit (world
-     *  coordinates; eye null: the point hit) meets (VoxelNode.addSensorAimed). Null if fitted, else why not. */
-    public static String fit(Level level, BlockPos pos, Vec3 hit, Vec3 eye, int sensing) {
-        if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) return n.addSensorAimed(eye, hit, sensing);
-        return mods.eln.i18n.I18N.tr("must fit on a pipe");
+    /** The click with the eye the line of sight comes from (GameTests: a fake player has none, VoxelNode.eyeOf). */
+    public InteractionResult useOn(UseOnContext ctx, Vec3 eye) {
+        return ValveItem.useOnPipe(ctx, eye, (n, e, hit) -> n.addSensorAimed(e, hit, sensing), null, err -> mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", err));
     }
 
     /** The device descriptor of a kind of sensor. */

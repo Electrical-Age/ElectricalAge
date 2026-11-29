@@ -1146,6 +1146,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (PinChange c : changes) {
             c.f().head(c.way());
             c.f().pinned(true);
+            c.f().wire(-1);
         }
         java.util.Set<VoxelNode> done = new java.util.LinkedHashSet<>();
         for (PinChange c : changes) done.add(c.v());
@@ -1172,6 +1173,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             || !headFits(f, way, true, aroundFitting(f))) return false;
         f.head(way);
         f.pinned(true);
+        f.wire(-1);
         markUsed();
         changed();
         return true;
@@ -1250,9 +1252,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (pinned) {
             var s = new PipeSensorPart(best[0], best[1], best[2], axis == 1 ? 5 : 1, pipe.bore(), sensing, scale);
             s.pin = true;
-            java.util.Set<VoxelPart> skip = new java.util.HashSet<>();
-            for (VoxelPart q : parts) if (q instanceof PipePart pp && pp.passes(best[0], best[1], best[2])) skip.add(q);
-            int way = headFor(s, axis, usedExcept(skip));
+            int way = headFor(s, axis, aroundFitting(s));
             if (way < 0) return mods.eln.i18n.I18N.tr("no room for its pin");
             s.outlet = way;
             parts.add(s);
@@ -2603,6 +2603,29 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return best;
     }
 
+    /**
+     * An old pinless fitting's cable. In a block with no pins (no fitting with its pin, no device off centre with pins):
+     * the nearest-cable rule's choice (fittingCable), exactly as before, which is noted (SignalFitting.wire). In a block
+     * with pins: the cable it was on, while that piece is in a working signal cable here; a cable laid to a new pin there
+     * (a sensor fitted beside it, a device's pin) could lie nearer its line to the floor and pull it off its own, two
+     * outputs then on one cable. Kept, rather than skipping the pins' cables, since a player may have wired a pin into the
+     * old fitting's own cable on purpose (a new sensor driving an old valve, a signal source on its floor cable).
+     */
+    CableNet.Conductor oldRuleCable(SignalFitting f) {
+        if (f.wire() >= 0 && hasPins() && partById(f.wire()) instanceof CablePart c && c.burnt == null)
+            for (CableNet.Conductor k : cables.live()) if (k.parts.contains(c) && fittingCable(k)) return k;
+        CableNet.Conductor k = fittingCable(f.x(), f.y(), f.z());
+        if (k != null && k.parts.get(0).id >= 0) f.wire(k.parts.get(0).id);
+        return k;
+    }
+
+    /** Has this block pins: a fitting with its pin, or a device off centre (whose ports are pins)? */
+    boolean hasPins() {
+        for (VoxelPart p : parts) if (p instanceof SignalFitting o && o.pin() != null) return true;
+        for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) return true;
+        return false;
+    }
+
     /** Does a fitting's pin take this conductor: a working signal cable (the same test fittingsFromJoints links by)? */
     static boolean fittingCable(CableNet.Conductor k) {
         return k.load != null && k.d != null && k.d.signalWire;
@@ -2628,7 +2651,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (!SignalFitting.across(pin))   // (a tip on the face: connectFittingsAcross)
                     for (Taking t : cableTaking(this, pin[2], maskElectricalGate)) if (fittingCable(t.k())) to.add(t);
             } else {
-                CableNet.Conductor k = fittingCable(f.x(), f.y(), f.z());
+                CableNet.Conductor k = oldRuleCable(f);
                 if (k != null) to.add(new Taking(k, k.parts.get(0)));
             }
             for (Taking t : to) {
@@ -3433,16 +3456,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
             return out;
         }
-        // (a pipe sensor aimed at: its own reading first, its entry's headline)
-        if (aimed instanceof PipeSensorPart own) {
-            int k = 0;
-            for (VoxelPart p : parts)
-                if (p instanceof PipeSensorPart s && s.sensing == own.sensing) {
-                    k++;
-                    if (s == own) break;
-                }
-            out.headline(k <= 1 ? own.name() : own.name() + " " + k, sensorLine(own));
-        }
+        // (pipe sensors: several to a block, plan #653; same-kind ones numbered by their place in the block, so each keeps
+        // its key whichever is aimed at; the one aimed at first, its entry's headline)
+        java.util.Map<VoxelPart, String> sensorKeys = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Integer> seen = new java.util.HashMap<>();
+        for (VoxelPart p : parts)
+            if (p instanceof PipeSensorPart s) {
+                int k = seen.merge(s.name(), 1, Integer::sum);
+                sensorKeys.put(s, k == 1 ? s.name() : s.name() + " " + k);
+            }
+        if (aimed instanceof PipeSensorPart own) out.headline(sensorKeys.get(own), sensorLine(own));
         var n = mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid);
         double workPa = pipe.workingPa(n.T()), burstPa = pipe.burstPa(n.T());
         String pWarn = pipe.burst ? ", " + mods.eln.i18n.I18N.tr("BURST")
@@ -3474,15 +3497,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     v.pmode == ValvePart.RELIEF ? mods.eln.i18n.I18N.tr("Relief") : mods.eln.i18n.I18N.tr("Reducing"),
                     v.setPoint() / 1e5, v.signalled() ? " (" + mods.eln.i18n.I18N.tr("signal") + ")" : "", v.opening() * 100)
                 : String.format("%.0f%% open", v.opening() * 100));
-        // (pipe sensors: several to a block, plan #653; same-kind ones numbered by their place in the block, so each keeps
-        // its key whichever is aimed at)
-        java.util.Map<VoxelPart, String> sensorKeys = new java.util.LinkedHashMap<>();
-        java.util.Map<String, Integer> seen = new java.util.HashMap<>();
-        for (VoxelPart p : parts)
-            if (p instanceof PipeSensorPart s) {
-                int k = seen.merge(s.name(), 1, Integer::sum);
-                sensorKeys.put(s, k == 1 ? s.name() : s.name() + " " + k);
-            }
         for (VoxelPart p : parts)
             if (p instanceof PipeSensorPart s) out.headline(sensorKeys.get(s), sensorLine(s));
         // a fitting from before the pins, still on the nearest cable (plan #653: until wrenched or wired)

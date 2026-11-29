@@ -10,8 +10,9 @@ import mods.eln.node.voxel.PipeSensorPart;
  * A pipe sensor as a device (Baughn 2026-11-02: the sensor fitted on a pipe ended up in mid-air, where signal cables can't
  * go): a small terminal placed anywhere on a floor, wall or ceiling of a voxel block, with a signal pin on its front
  * and a pipe port 4 voxels above its centre (PORT_HEIGHT, on the pipe routers' lattice). The player lays pipe from the
- * port to the pipe to measure; it reads the run of whatever pipe passes through or ends at the port. Placed by the
- * pipe sensor items (PipeSensorItem); one descriptor per kind (PipeSensorPart.PRESSURE, TEMPERATURE, QUALITY). It wears
+ * port to the pipe to measure; it reads the run of whatever pipe passes through or ends at the port. Retired (plan #653
+ * step 2, Baughn 2026-11-29, option b): the pipe sensor items fit a sensor on the pipe now; those placed keep working and
+ * drop the item when broken (PipeSensorItem.placeDeviceForTests places one for GameTests). One descriptor per kind (PipeSensorPart.PRESSURE, TEMPERATURE, QUALITY). It wears
  * the Voltage Probe's model, with a short iron stem up to the port drawn by its render.
  */
 public class PipeTransmitterDescriptor extends SixNodeDescriptor {

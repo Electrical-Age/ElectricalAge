@@ -599,6 +599,7 @@ public final class PipeCases {
             ctx.check("another kit aimed at an old pipe sensor ends on the floor under it", lvEnd != null && lvEnd.y() == a.getY() * 16L && lvEnd.attach() == 0, "" + lvEnd);
             double before = ps.scale;
             var player = ctx.player();
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);   // (the shared fake player: an empty hand steps it)
             int idx = ctx.voxelByEntity(a).parts.indexOf(ps);
             int[] bx = ps.boxes().get(0);
             ctx.voxelByEntity(a).onBlockActivated(player, mods.eln.misc.Direction.YP, (bx[0] + bx[3]) / 32f, (bx[1] + bx[4]) / 32f, (bx[2] + bx[5]) / 32f);

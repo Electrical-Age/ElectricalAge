@@ -33,6 +33,12 @@ public interface SignalFitting {
 
     void pinned(boolean pin);
 
+    /** An old pinless fitting's cable: the id of a piece of the signal cable the nearest-cable rule chose for it, kept
+     *  (and saved) so a cable laid later nearer its line doesn't take it over (VoxelNode.oldRuleCable); -1: none yet. */
+    int wire();
+
+    void wire(int piece);
+
     /** How far its head reaches from its point (voxels): where the pin starts. */
     int headEnd();
 

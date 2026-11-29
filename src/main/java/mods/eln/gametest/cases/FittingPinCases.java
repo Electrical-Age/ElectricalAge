@@ -49,6 +49,7 @@ public final class FittingPinCases {
             for (String from : new String[]{"floor", "cable"}) cases.add(new KitWithEye(kind, from));
         for (String how : new String[]{"kept", "kept_rules", "start_cancelled", "wrenched", "in_place", "wired"}) cases.add(new OldValve(how));
         cases.add(new OldFormatTags());
+        for (String row : new String[]{"sensor_beside_a_new_sensor", "valve_beside_a_device_pin", "no_pins_nearer_cable"}) cases.add(new OldWiringKept(row));
         for (String row : new String[]{"floor_end", "floor_cable_extended", "not_aimed", "two_in_one_block"}) cases.add(new OldEnds(row));
         cases.add(new BrokenWhole());
         for (String kind : new String[]{"control", "sensor"})
@@ -1114,6 +1115,89 @@ public final class FittingPinCases {
             else {
                 c.check(id() + ": laid", result.equals("null"), result);
                 c.check(id() + ": the cable takes the pin, and the old cable's signal drives the valve", cable != null && Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
+            }
+        }
+    }
+    /**
+     * An old pinless fitting keeps its cable when a cable is laid nearer its line in a block with pins (VoxelNode
+     * oldRuleCable): an old pressure sensor on its floor cable (z 4), a new temperature sensor fitted beside it and a
+     * cable laid to its pin along the floor right under the old one: each drives its own cable. An old control valve on
+     * its floor cable (held at 5 V), a device off centre (a Wireless Signal Receiver, its output 0 V) and a cable from its
+     * pin nearer the valve's line: the valve stays open. With no pins in the block the rule chooses as before: a nearer cable
+     * laid under an old valve takes it.
+     */
+    static final class OldWiringKept extends Scene {
+        final String row;
+        String err = "";
+        PipeSensorPart old, fresh;
+        ValvePart valve;
+        ElectricalLoad own, other;
+
+        OldWiringKept(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "fitting_pin_old_wiring_kept_" + row;
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(3, 1, 3);
+            long floorY = p.getY() * 16L;
+            try {
+                if (row.startsWith("sensor")) {
+                    fit(c, p, 0, "sensor", false);
+                    VoxelNode n = c.voxelByEntity(p);
+                    old = (PipeSensorPart) fitting(n);
+                    place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}));
+                    String e = n.addSensorAimed(null, Vec3.atLowerCornerOf(p).add(0.25, 0.5, 0.5), PipeSensorPart.TEMPERATURE);
+                    if (e != null) throw new IllegalStateException("new sensor: " + e);
+                    for (VoxelPart q : n.parts) if (q instanceof PipeSensorPart ps && ps != old) fresh = ps;
+                    int[] tip = fresh.pin()[0];
+                    e = CablePlacer.routeAndLayForTests(c.level(), SIGNAL, new CableRouter.End(p.getX() * 16L + 12, floorY, p.getZ() * 16L + 8, 0, -1),
+                        new CableRouter.End(p.getX() * 16L + tip[0], p.getY() * 16L + tip[1], p.getZ() * 16L + tip[2], -1, fresh.outlet ^ 1, true));
+                    if (e != null) throw new IllegalStateException("route to the new pin: " + e);
+                    own = (ElectricalLoad) n.cableAt(8, 0, 4)[0];
+                    other = atPin(n, fresh);
+                } else {
+                    fit(c, p, 0, "control", false);
+                    VoxelNode n = oldSave(c, p);
+                    valve = (ValvePart) fitting(n);
+                    place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}));
+                    // (the device's cable 2 voxels from the valve's line, the old one 3)
+                    if (row.startsWith("valve")) {
+                        var rx = VoxelDeviceCases.put(c, n, "Wireless Signal Receiver", mods.eln.misc.Direction.YN, 4, 0, 2, mods.eln.misc.Direction.XN);
+                        VoxelDeviceCases.cableOut(c, n, p, rx, mods.eln.misc.Direction.XN, SIGNAL, 0);
+                    } else place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 10, 16, 0, 10}));
+                    own = (ElectricalLoad) n.cableAt(8, 0, 4)[0];
+                    other = (ElectricalLoad) n.cableAt(2, 0, 10)[0];
+                    sources.add(hold(own, mods.eln.Eln.SVU));
+                }
+            } catch (IllegalStateException ex) {
+                err = ex.getMessage();
+            }
+        }
+
+        static void place(TestContext c, BlockPos p, CablePart part) {
+            String e = PipeKitItem.place(c.level(), p, part, null);
+            if (e != null) throw new IllegalStateException("cable: " + e);
+        }
+
+        public void measure(TestContext c) {
+            double ou = own == null ? 0 : own.getU(), xu = other == null ? 0 : other.getU();
+            unhold();
+            c.check(id() + ": built", err.isEmpty() && own != null && other != null && own != other, err + " " + own + " " + other);
+            if (!err.isEmpty() || own == null || other == null) return;
+            if (old != null) {
+                c.line(String.format("%s: old sensor %.2f V, its cable %.2f V; new sensor %.2f V, its cable %.2f V", id(), old.out.getU(), ou, fresh.out.getU(), xu));
+                c.check(id() + ": the old sensor still drives its own cable, the new one its own", Math.abs(ou - old.out.getU()) < 0.02 && Math.abs(xu - fresh.out.getU()) < 0.02
+                    && Math.abs(old.out.getU() - fresh.out.getU()) > 0.1, String.format("%.2f %.2f %.2f %.2f", old.out.getU(), ou, fresh.out.getU(), xu));
+            } else if (row.startsWith("valve")) {
+                c.line(String.format("%s: valve %.0f%% open, its cable %.2f V, the device's cable %.2f V", id(), valve.opening() * 100, ou, xu));
+                c.check(id() + ": the old valve stays on its own cable (5 V, open), not the device's (0 V)", valve.opening() > 0.95 && Math.abs(xu) < 0.05, valve.opening() + " " + xu);
+            } else {
+                c.line(String.format("%s: valve %.0f%% open, its old cable %.2f V, the nearer cable %.2f V", id(), valve.opening() * 100, ou, xu));
+                c.check(id() + ": with no pins in the block the nearer cable takes it, as before (shut: that cable is at 0 V)", valve.opening() < 0.05, "" + valve.opening());
             }
         }
     }

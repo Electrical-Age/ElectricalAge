@@ -514,7 +514,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   from; several to a block (Q6). The block-face devices are retired, option b: no longer placed, those placed keep
   working, and a broken one drops the item, which now fits on a pipe. `pipe_sensor_fits_on_pipe_*`,
   `pipe_sensors_several_in_one_block`, `pipe_sensor_reads_as_the_device_*`.
-- Pipe sensors as devices (Baughn 2026-11-02, retired 2026-11-30 above: fitted on a pipe the sensor ended up in mid-air,
+- Pipe sensors as devices (Baughn 2026-11-02, retired 2026-11-29 above: fitted on a pipe the sensor ended up in mid-air,
   where signal cables can't go): the three pipe sensor items placed a small device (`sixnode/pipetransmitter`, hidden six-node ids
   `6402`-`6404` beside the probes) anywhere on a floor, wall or ceiling of a voxel block, its centre on the pipe
   routers' 4-voxel lattice. It has a pale signal pin on its front and a pipe port 4 voxels over its centre; a pipe kit

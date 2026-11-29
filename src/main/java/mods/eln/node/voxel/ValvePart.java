@@ -107,6 +107,19 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
         return pin;
     }
 
+    /** Its old-rule cable (SignalFitting.wire): a piece id, or -1. */
+    public int wire = -1;
+
+    @Override
+    public int wire() {
+        return wire;
+    }
+
+    @Override
+    public void wire(int piece) {
+        wire = piece;
+    }
+
     @Override
     public void pinned(boolean pin) {
         this.pin = pin;
@@ -222,6 +235,7 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
         }
         if (head != defaultHead(axis)) t.putInt("head", head);   // (absent: as before heads turned)
         if (pin) t.putBoolean("pin", true);   // (absent: a valve from before the pins, on the nearest-cable rule)
+        else if (wire >= 0) t.putInt("wire", wire);   // (its old-rule cable, kept: SignalFitting.wire)
         if (signal != null) signal.writeToNBT(t, "");
     }
 
@@ -236,6 +250,7 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
         int head = t.getIntOr("head", v.head);
         if (head >= 0 && head < 6 && CableRouter.axis(head) != v.axis) v.head = head;
         v.pin = t.getBooleanOr("pin", false);
+        v.wire = v.pin ? -1 : t.getIntOr("wire", -1);
         if (v.signal != null) v.signal.readFromNBT(t, "");
         return v;
     }

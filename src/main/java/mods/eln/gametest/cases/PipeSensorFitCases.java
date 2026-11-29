@@ -50,20 +50,40 @@ public final class PipeSensorFitCases {
         return r == null ? null : r.getLocation();
     }
 
+    /** The sensor item's click as player p, on face of the block at on, at hit (world), the line of sight from eye. */
+    static net.minecraft.world.InteractionResult click(TestContext c, net.minecraft.world.entity.player.Player p, BlockPos on, net.minecraft.core.Direction face,
+                                                       Vec3 hit, Vec3 eye) {
+        var ctx = new net.minecraft.world.item.context.UseOnContext(p, net.minecraft.world.InteractionHand.MAIN_HAND,
+            new net.minecraft.world.phys.BlockHitResult(hit, face, on, false));
+        return ((PipeSensorItem) p.getMainHandItem().getItem()).useOn(ctx, eye);
+    }
+
+    /** The sensor items lying round pos (within 3 blocks), taken away: how many. */
+    static int pickUp(TestContext c, BlockPos pos, int sensing) {
+        int n = 0;
+        for (var ent : c.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(3)))
+            if (ent.getItem().is(item(sensing).getItem())) {
+                n += ent.getItem().getCount();
+                ent.discard();
+            }
+        return n;
+    }
+
     /**
-     * A sensor of a kind fitted through the item's own path with an eye (PipeSensorItem.fit, a line of sight from the
-     * north onto the middle of a pipe in the floor-level block): on the pipe at the block's middle, its pin under its dial
-     * (down, at the floor). Through the item's click (no eye: by the point) a second at the next lattice point, the stack
-     * one smaller. Refused off a pipe ("must fit on a pipe") and on a valve ("a valve is already there") in the "Can't fit
-     * sensor" frame. Broken, it drops its item.
+     * A sensor of a kind through the item's click (PipeSensorItem.useOn with an eye: a line of sight from the north onto the
+     * middle of a pipe in the floor-level block): on the pipe at the block's middle, its pin under its dial (down, at the
+     * floor), the stack one smaller. Through the item's click with no eye (by the point) a second a quarter block along;
+     * in creative a third, the stack unchanged. A click on the floor below a pipe it looks at fits one on that pipe
+     * (ValveItem.lookedAt). One beside a valve and a safety valve on one pipe. Refused off a pipe, looking at nothing
+     * ("must fit on a pipe") and on a valve ("a valve is already there"), in the "Can't fit sensor" frame. Broken by a
+     * player it drops its item, once; the block broken whole drops one for each sensor left.
      */
     static final class FitsOnPipe extends FittingPinCases.Scene {
         final int sensing;
-        String err = "", offPipe = "", onValve = "";
-        int head = -1, left, dropped;
+        String err = "", offPipe = "", onValve = "", beside = "";
+        int head = -1, afterEye, afterPoint, afterCreative, count, dropped, droppedWhole, sensorsLeft, lookedAtSensors;
         int[] tip;
         boolean pinned;
-        int count;
 
         FitsOnPipe(int sensing) {
             this.sensing = sensing;
@@ -74,55 +94,86 @@ public final class PipeSensorFitCases {
         }
 
         public void build(TestContext c) {
-            BlockPos a = c.at(2, 1, 3), v = c.at(5, 1, 3), floor = c.at(2, 0, 5);
-            PipeCases.lay(c, a, 0, 0, 8, 8, 16, 8, 8);
-            PipeCases.lay(c, v, 0, 0, 8, 8, 16, 8, 8);
+            BlockPos a = c.at(2, 1, 3), v = c.at(5, 1, 3), floor = c.at(7, 0, 6), look = c.at(2, 2, 5), side = c.at(5, 1, 1);
+            for (BlockPos q : new BlockPos[]{a, v, look, side}) PipeCases.lay(c, q, 0, 0, 8, 8, 16, 8, 8);
             String e = c.voxelByEntity(v).addValve(8, 8, 8, ValvePart.ON_OFF);
+            if (e == null) e = c.voxelByEntity(side).addValve(8, 8, 8, ValvePart.ON_OFF);
+            if (e == null) e = c.voxelByEntity(side).addSafetyValveNear(0.25, 0.5, 0.5);
             if (e != null) {
-                err = "valve: " + e;
+                err = "fittings: " + e;
                 return;
             }
+            var lp = c.listener();
+            lp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            ItemStack stack = item(sensing);
+            stack.setCount(5);
+            lp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            // (the listener stands far up, looking at the sky: its own look meets no voxel block, so lookedAt leaves the click alone)
+            lp.snapTo(a.getX() + 0.5, a.getY() + 30, a.getZ() + 0.5, 0, -90);
             Vec3 mid = Vec3.atCenterOf(a), eye = mid.add(0.1, 0.4, -2.5);
             Vec3 h = hit(c, a, eye, mid);
-            e = h == null ? "the line misses the block" : PipeSensorItem.fit(c.level(), a, h, eye, sensing);
-            if (e != null) {
-                err = "fit: " + e;
+            if (h == null) {
+                err = "the line misses the block";
                 return;
             }
+            click(c, lp, a, net.minecraft.core.Direction.NORTH, h, eye);
+            afterEye = lp.getMainHandItem().getCount();
             VoxelNode n = c.voxelByEntity(a);
+            if (sensors(n).isEmpty()) {
+                err = "no sensor after the click with an eye: " + lp.lastActionBar();
+                return;
+            }
             PipeSensorPart s = sensors(n).get(0);
             head = s.outlet;
             pinned = s.pin;
             tip = s.pin()[0];
-            // through the item's click (no eye), a quarter block along the pipe
-            var lp = c.listener();
-            ItemStack stack = item(sensing);
-            stack.setCount(3);
-            lp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
             c.useOn(lp, a, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(a).add(0.25, 9 / 16.0, 0.5));
-            left = lp.getMainHandItem().getCount();
+            afterPoint = lp.getMainHandItem().getCount();
+            lp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            c.useOn(lp, a, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(a).add(0.75, 9 / 16.0, 0.5));
+            afterCreative = lp.getMainHandItem().getCount();
+            lp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             count = sensors(n).size();
             c.useOn(lp, floor, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5));
             offPipe = lp.lastActionBar();
             c.useOn(lp, v, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(v).add(0.5, 0.5, 0.5));
             onValve = lp.lastActionBar();
-            // broken: its item drops
-            n.removePart(n.parts.indexOf(s), true);
-            for (var ent : c.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(a).inflate(2)))
-                if (ent.getItem().is(item(sensing).getItem())) dropped += ent.getItem().getCount();
+            var r = c.useOn(lp, side, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(side).add(0.75, 9 / 16.0, 0.5));
+            beside = r.consumesAction() ? sensors(c.voxelByEntity(side)).size() + " sensor(s) beside " + c.voxelByEntity(side).parts.size() + " parts" : lp.lastActionBar();
+            // a click on the floor under a pipe the player looks at fits it on that pipe
+            Vec3 lookAt = Vec3.atCenterOf(look);
+            lp.snapTo(lookAt.x, lookAt.y - 0.6 - lp.getEyeHeight(), lookAt.z - 2.5, 0, -13.5f);   // (yaw 0: south; looking up at the pipe)
+            BlockPos under = look.below(2);
+            c.useOn(lp, under, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(under).add(0.5, 1, 0.5));
+            lookedAtSensors = sensors(c.voxelByEntity(look)).size();
+            // broken by a player: its item, once; the block broken whole: one for each sensor left
+            var breaker = c.player();
+            breaker.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            pickUp(c, a, sensing);
+            n.playerAskToBreakPart(breaker, n.parts.indexOf(s));
+            dropped = pickUp(c, a, sensing);
+            sensorsLeft = sensors(n).size();
+            c.level().destroyBlock(a, false);
+            droppedWhole = pickUp(c, a, sensing);
         }
 
         public void measure(TestContext c) {
             c.check(id() + ": built", err.isEmpty(), err);
             if (!err.isEmpty()) return;
-            c.line(id() + ": head " + head + ", tip " + java.util.Arrays.toString(tip) + ", " + count + " sensor(s) after the click, " + left + " left; off a pipe \""
-                + offPipe + "\"; on a valve \"" + onValve + "\"; " + dropped + " dropped");
-            c.check(id() + ": fitted with its pin, the dial down toward the floor", pinned && head == 0 && tip[1] == 2, head + " " + java.util.Arrays.toString(tip));
-            c.check(id() + ": the item's click fits a second in the block, the stack one smaller", count == 2 && left == 2, count + " " + left);
+            c.line(id() + ": head " + head + ", tip " + java.util.Arrays.toString(tip) + ", stack 5 -> " + afterEye + " -> " + afterPoint + " -> " + afterCreative + " (creative), "
+                + count + " sensor(s); off a pipe \"" + offPipe + "\"; on a valve \"" + onValve + "\"; beside: " + beside + "; looked at: " + lookedAtSensors
+                + "; broken " + dropped + ", block broken whole " + droppedWhole + " for " + sensorsLeft);
+            c.check(id() + ": fitted through the click with an eye, its pin, the dial down toward the floor", pinned && head == 0 && tip[1] == 2 && afterEye == 4,
+                head + " " + java.util.Arrays.toString(tip) + " " + afterEye);
+            c.check(id() + ": the click with no eye fits a second, the stack one smaller", afterPoint == 3, "" + afterPoint);
+            c.check(id() + ": in creative a third, the stack unchanged", count == 3 && afterCreative == 3, count + " " + afterCreative);
             String frame = mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", "");
             c.check(id() + ": refused off a pipe", offPipe.equals(frame + mods.eln.i18n.I18N.tr("must fit on a pipe")), offPipe);
             c.check(id() + ": refused on a valve", onValve.equals(frame + mods.eln.i18n.I18N.tr("a valve is already there")), onValve);
-            c.check(id() + ": broken, it drops its item", dropped >= 1, "" + dropped);
+            c.check(id() + ": fits beside a valve and a safety valve on one pipe", beside.startsWith("1 sensor(s) beside"), beside);
+            c.check(id() + ": a click on the floor under a pipe looked at fits it on the pipe", lookedAtSensors == 1, "" + lookedAtSensors);
+            c.check(id() + ": broken by a player, it drops its item once", dropped == 1, "" + dropped);
+            c.check(id() + ": the block broken whole drops one for each sensor left", sensorsLeft == 2 && droppedWhole == 2, sensorsLeft + " " + droppedWhole);
         }
     }
 

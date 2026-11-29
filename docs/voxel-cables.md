@@ -302,7 +302,10 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   head where it was, and keeps the old rule exactly: the signal cable nearest the line from it to the floor under it
   (`fittingCable(x, y, z)`, Lashtear 2026-11-28: one cable, never all of them). No pin box grows at load, so no cable
   is swapped under a live valve. It gets its pin, and loses the old rule for good, when the wrench turns it or a
-  signal route is laid to it (`givePin`, head by the placing rule below). Jade shows "Signal: old wiring
+  signal route is laid to it (`givePin`, head by the placing rule below). Its rule's choice is noted (`wire`, a cable
+  piece id, saved) and, in a block with pins (a fitting with its pin, a device off centre), kept: a cable laid to a new
+  pin nearer its line would otherwise pull it off its own cable, two outputs then on one (`VoxelNode.oldRuleCable`; in a
+  block with no pins it chooses as before). Jade shows "Signal: old wiring
   (nearest cable): lay a signal cable to its pin" on it. Fittings fitted since are pin-only.
 - **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
   down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and

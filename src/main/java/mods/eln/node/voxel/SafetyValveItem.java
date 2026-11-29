@@ -25,35 +25,17 @@ public class SafetyValveItem extends Item implements PipeTool {
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
-        var level = ctx.getLevel();
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
-        var pos = ctx.getClickedPos();
-        var player = ctx.getPlayer();
-        var hit = ctx.getClickLocation();
-        var look = ValveItem.lookedAt(level, pos, player);
-        if (look != null) {
-            pos = look.getBlockPos();
-            hit = look.getLocation();
-        }
-        String err;
-        if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n)
-            err = n.addSafetyValveAimed(VoxelNode.eyeOf(player), hit, mode);
-        else if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level))
-            instanceof mods.eln.node.transparent.TransparentNode t && t.element instanceof mods.eln.oil.TankElement tank)
-            // (only its top: a click meant for a thin pipe running past a tank that lands on the tank builds nothing)
-            err = ctx.getClickedFace() == net.minecraft.core.Direction.UP ? onTank(level, pos, tank, player, mode)
-                : mods.eln.i18n.I18N.tr("click the tank's top to fit it on a stub");
-        else err = mods.eln.i18n.I18N.tr("must fit on a pipe, or on a tank's top");
-        if (err != null) {
-            if (player != null) player.sendOverlayMessage(Component.literal(switch (mode) {
+        return ValveItem.useOnPipe(ctx, VoxelNode.eyeOf(ctx.getPlayer()), (n, eye, hit) -> n.addSafetyValveAimed(eye, hit, mode), (level, pos, face, player) ->
+                mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level))
+                    instanceof mods.eln.node.transparent.TransparentNode t && t.element instanceof mods.eln.oil.TankElement tank
+                    // (only its top: a click meant for a thin pipe running past a tank that lands on the tank builds nothing)
+                    ? face == net.minecraft.core.Direction.UP ? onTank(level, pos, tank, player, mode) : mods.eln.i18n.I18N.tr("click the tank's top to fit it on a stub")
+                    : mods.eln.i18n.I18N.tr("must fit on a pipe, or on a tank's top"),
+            err -> switch (mode) {
                 case SafetyValvePart.PURGE -> mods.eln.i18n.I18N.tr("Can't fit purge valve: %1$", err);
                 case SafetyValvePart.BREATHER -> mods.eln.i18n.I18N.tr("Can't fit breather valve: %1$", err);
                 default -> mods.eln.i18n.I18N.tr("Can't fit safety valve: %1$", err);
-            }));
-            return InteractionResult.FAIL;
-        }
-        if (player == null || !player.isCreative()) ctx.getItemInHand().shrink(1);
-        return InteractionResult.SUCCESS;
+            });
     }
 
     /** The stub a valve clicked on a tank stands on: this far up out of its top port (voxels; half a block of pipe). */

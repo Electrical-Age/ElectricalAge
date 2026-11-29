@@ -15,9 +15,10 @@ import java.util.List;
  * nearest it in its block, until a wrench turn or a cable kit gives it its pin (VoxelNode.connectFittings). An
  * empty-hand right-click steps its full scale through {@link #PRESSURE_BAR},
  * {@link #TEMPERATURE_C} or {@link #WETNESS_PCT}. The steam quality sensor (Baughn 2026-10-29, the shaft redo: a turbine's
- * blades die of wet steam) reads the run's wetness: the share of its water that is liquid, in percent. Since 2026-11-02
- * the pipe sensor items place a device on a face instead (PipeTransmitterElement, Baughn); sensors already fitted load and
- * work as before. Its head (stem and dial) points along its outlet, which the wrench turns about the pipe.
+ * blades die of wet steam) reads the run's wetness: the share of its water that is liquid, in percent. From 2026-11-02
+ * the pipe sensor items placed a device on a face instead (PipeTransmitterElement, Baughn); since plan #653 step 2 they
+ * fit this on the pipe again, with its pin, several to a block (PipeSensorItem). Its head (stem and dial) points along
+ * its outlet, which the wrench turns about the pipe.
  */
 public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     public static final String KIND = "pipe_sensor";
@@ -94,6 +95,19 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     @Override
     public boolean pinned() {
         return pin;
+    }
+
+    /** Its old-rule cable (SignalFitting.wire): a piece id, or -1. */
+    public int wire = -1;
+
+    @Override
+    public int wire() {
+        return wire;
+    }
+
+    @Override
+    public void wire(int piece) {
+        wire = piece;
     }
 
     @Override
@@ -185,6 +199,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         t.putBoolean("g", true);   // (grid widths: PipePart.GRID)
         t.putDouble("scale", scale);
         if (pin) t.putBoolean("pin", true);   // (absent: a sensor from before the pins, on the nearest-cable rule)
+        else if (wire >= 0) t.putInt("wire", wire);   // (its old-rule cable, kept: SignalFitting.wire)
         if (outProcess != null) outProcess.writeToNBT(t, "");
     }
 
@@ -193,6 +208,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         int sensing = a.length > 5 ? a[5] : PRESSURE;
         var p = new PipeSensorPart(a[0], a[1], a[2], a[3], t.getBooleanOr("g", false) ? a[4] : PipePart.oldBore(a[4]), sensing, t.getDoubleOr("scale", defaultScale(sensing)));
         p.pin = t.getBooleanOr("pin", false);
+        p.wire = p.pin ? -1 : t.getIntOr("wire", -1);
         p.outProcess.readFromNBT(t, "");
         return p;
     }

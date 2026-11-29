@@ -21,11 +21,34 @@ public class ValveItem extends Item implements PipeTool {
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
+        return useOnPipe(ctx, VoxelNode.eyeOf(ctx.getPlayer()), (n, eye, hit) -> n.addValveAimed(eye, hit, mode), null,
+            err -> mods.eln.i18n.I18N.tr("Can't fit valve: %1$", err));
+    }
+
+    /** A pipe fitting item's work on the voxel block clicked: the line of sight from eye (null: the point) through hit
+     *  (world coordinates); null if fitted, else why not. */
+    interface OnPipe {
+        String fit(VoxelNode n, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit);
+    }
+
+    /** ... on another block (a tank's top for a safety valve); null if done, else why not. */
+    interface Elsewhere {
+        String fit(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction face,
+                   net.minecraft.world.entity.player.Player player);
+    }
+
+    /**
+     * The one click of the items that fit on a pipe (valves, safety, purge and breather valves, pipe sensors): a click
+     * that went past a thin pipe takes the pipe the player looks at (lookedAt); on a voxel block onPipe, else elsewhere
+     * (null: "must fit on a pipe"); refused, the reason in the item's frame on the action bar; fitted, one from the stack
+     * but in creative.
+     */
+    static InteractionResult useOnPipe(UseOnContext ctx, net.minecraft.world.phys.Vec3 eye, OnPipe onPipe, Elsewhere elsewhere,
+                                       java.util.function.UnaryOperator<String> frame) {
         var level = ctx.getLevel();
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         var pos = ctx.getClickedPos();
         var player = ctx.getPlayer();
-        // (thin pipes are easy to miss: if the click went past, the pipe the player looks at)
         var hit = ctx.getClickLocation();
         var look = lookedAt(level, pos, player);
         if (look != null) {
@@ -33,14 +56,10 @@ public class ValveItem extends Item implements PipeTool {
             hit = look.getLocation();   // (AdventurAgent: with the other block's click spot, no part was found there)
         }
         String err;
-        if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n)
-            err = n.addValveAimed(VoxelNode.eyeOf(player), hit, mode);
-        else {
-            err = mods.eln.i18n.I18N.tr("must fit on a pipe");
-            mods.eln.misc.Utils.println("Valve: no pipe at " + pos.toShortString() + ": " + level.getBlockState(pos));
-        }
+        if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) err = onPipe.fit(n, eye, hit);
+        else err = elsewhere != null ? elsewhere.fit(level, pos, ctx.getClickedFace(), player) : mods.eln.i18n.I18N.tr("must fit on a pipe");
         if (err != null) {
-            if (player != null) player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Can't fit valve: %1$", err)));
+            if (player != null) player.sendOverlayMessage(Component.literal(frame.apply(err)));
             return InteractionResult.FAIL;
         }
         if (player == null || !player.isCreative()) ctx.getItemInHand().shrink(1);
