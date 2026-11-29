@@ -32,7 +32,30 @@ public final class KitPreview {
 
     private static final Map<UUID, Last> LAST = new HashMap<>();
 
+    /**
+     * Per player: the block a route was just laid to, while the aim stays on it with no route started. The preview's
+     * "no end here" line is not said there: aimed at a fitting's pin or a pipe just taken, it said "Not a place for a
+     * cable" right after "Laid" (AdventurAgent, every lay at a pin; todo #665); the lay's line stays.
+     */
+    private static final Map<UUID, BlockPos> JUST_LAID = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A route was laid by the click at pos (RoutePlacer.use). */
+    static void laidAt(ServerPlayer p, BlockPos pos) {
+        JUST_LAID.put(p.getUUID(), pos.immutable());
+    }
+
+    /** Is a refusal aimed at pos unsaid (JUST_LAID: still on the block just laid to, no route started)? Aimed elsewhere
+     *  or with a route, the mark goes. */
+    static boolean quiet(UUID id, BlockPos aimed, boolean routing) {
+        BlockPos b = JUST_LAID.get(id);
+        if (b == null) return false;
+        if (!routing && b.equals(aimed)) return true;
+        JUST_LAID.remove(id);
+        return false;
+    }
+
     public static void forget(UUID player) {
+        JUST_LAID.remove(player);
         LAST.remove(player);
         GEN.remove(player);
         SNAPS.remove(player);
@@ -70,14 +93,16 @@ public final class KitPreview {
         long tAim = System.nanoTime();
         boolean debug = RouteDebug.on(p);
         List<int[]> boxes = new ArrayList<>();
-        if (!(h instanceof BlockHitResult bh) || h.getType() != HitResult.Type.BLOCK || p.isSecondaryUseActive()) {
+        boolean onBlock = h instanceof BlockHitResult && h.getType() == HitResult.Type.BLOCK;
+        boolean quiet = quiet(p.getUUID(), onBlock ? ((BlockHitResult) h).getBlockPos() : null, plan != null);
+        if (!(h instanceof BlockHitResult bh) || !onBlock || p.isSecondaryUseActive()) {
             send(p, true, boxes);
             return;
         }
         RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), plan == null, false);
         if (c.at() == null) {
             send(p, false, boxes);
-            if (c.refusal() != null) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(c.refusal()));
+            if (c.refusal() != null && !quiet) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(c.refusal()));
             return;
         }
         if (plan == null) {   // (where it would start: at once)
@@ -181,8 +206,9 @@ public final class KitPreview {
         ServerLevel level = (ServerLevel) p.level();
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         if (plan != null && plan.kind != RoutePlacer.of(kit)) plan = null;
+        boolean quiet = quiet(p.getUUID(), pos, plan != null);
         RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), plan == null, false);
-        if (c.at() == null) return c.refusal();
+        if (c.at() == null) return quiet ? null : c.refusal();
         return plan == null ? null : job(p, level, kit, plan, c).answer().message;
     }
 

@@ -393,6 +393,7 @@ public final class RoutePlacer {
             return true;
         }
         PLANS.remove(id);
+        KitPreview.laidAt(player, pos);   // (the preview aimed there next says no "Not a place" over the line below)
         if (!creative) kit.take(len);
         player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ blocks of %2$", String.format("%.1f", len / 16.0), k.noun)));
         return true;

@@ -374,8 +374,9 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   size; device pins are drawn on their own (`PinBox`) and unchanged. A pinned pressure valve's flow arrows
   are on the dome's flanks, the pin standing on its top. CAD rows for every head way (`VoxelCases`, the gauge's needle
   at zero, half and full scale), exempt from the old drawing. Pictures: `VoxelPreviewTest.fittingModels`,
-  `gaugeNeedle`, `sensorBands` (-PcadPreviews=DIR; lit about twice as strongly as the game, `Raster.ambient`, `direct`,
-  `headlight`, so the white dial reads white: in play every part is tinted onto the pipe's texture).
+  `gaugeNeedle`, `sensorBands` (-PcadPreviews=DIR; lit more strongly than the game, `Raster.ambient`, `direct`,
+  `headlight`; `gauge-head-down-game-light` in the game's light: the dial, needle, pins and bands are drawn on the
+  light `PLAIN` sprite so they read in their own colours in play too).
 - Publish: the valve's mode byte carries `head << 2` and the pin (0x80), the sensor's outlet byte its pin (0x40).
 - Tests: `FittingPinCases` (`fitting_pin_links_one_cable_<control|pressure|sensor>`,
   `fitting_pin_kit_<iron|large>_<control|sensor>_<floor_level|block_above>`, `fitting_pin_kit_out_of_reach`,
@@ -565,7 +566,10 @@ holds them to frozen copies of the routers before the merge (`LegacyCableRouter`
   thread over a snapshot (`KitPreview.Job`, one `KitPreview.answer` through the spec: "Can't reach: ...", "Too long:
   ...", or "Cable: 7.5 blocks") ending with what the click would do: " — connects" at a machine or a fitting's pin, " — joins", " — open
   end" at the last waypoint, or " — waypoint" (wording: Neon). It shows the click's refusals too: back at the start
-  spot (`RoutePlacer.startRefusal`), a pipe sensor's port that has a pipe. Slow steps go to the log (`KitPreview.slow`) and the
+  spot (`RoutePlacer.startRefusal`), a pipe sensor's port that has a pipe. Right after a lay, while the aim stays on the
+  block the route finished at with no route started, it says no "no end here" line (`KitPreview.laidAt`, `quiet`: aimed
+  at a fitting's pin just taken it said "Not a place for a cable" over "Laid", todo #665; GameTests
+  `kit_lay_quiet_after_<floor|device>` and the `fitting_pin_kit_*` cases). Slow steps go to the log (`KitPreview.slow`) and the
   route debug kit (`RouteDebug`, `/elnlab debugkit` on a cable or pipe kit; a pipe's replay token starts `p_`) reports
   each preview, for both kinds.
 - Breaking a pipe deletes what was in it (Baughn 2026-11-25), whichever way it goes (mined, the shears, `removePart`, the
@@ -733,7 +737,11 @@ first.
 
 `VoxelGeometry` (quads) -> `VoxelModel` (NeoForge dynamic block-state model, `{"type": "eln:voxel_node"}`,
 registered in `client/ElnClient.java`), reading parts from `VoxelNodeEntity.getModelData()`; a publish that changes
-parts re-meshes the section. Hosted elements are drawn by the six-node renderer. `cable/CableTerminals.java` (lugs at
+parts re-meshes the section. Every sprite the geometry uses is resolved when the model bakes (`VoxelModel.bake`:
+`PIPE`, `BURNT`, `PLAIN`, the cable tiers'); a new one goes there, its PNG under `textures/block/` (the block atlas
+takes that folder). Parts are tinted onto their sprite, so a colour that must read as itself (the gauge's white dial,
+needle, pins, reading bands) uses `PLAIN` (`block/fitting_plain`, near white), not the pipe's metal (about 45 % grey).
+Hosted elements are drawn by the six-node renderer. `cable/CableTerminals.java` (lugs at
 device terminal plates) applies to six-node floor cables only, not voxel cables.
 
 ## Tests

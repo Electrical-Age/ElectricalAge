@@ -70,15 +70,15 @@ public class VoxelPreviewTest {
     }
 
     /**
-     * ... bright: lit about twice as strongly as the game draws (ambient, the light and a headlight), so a white dial
-     * reads white on the textures the tints multiply (Baughn 2026-11-29: brighter pictures); else the default light.
+     * ... bright: lit about half as strongly again as the game draws (ambient, the light and a headlight), so the dark
+     * metal parts read (Baughn 2026-11-29: brighter pictures); else the default light, about the game's.
      */
     static Raster pic(List<Face> faces, double[] fit, double yaw, double pitch, boolean mark, boolean bright) {
         Raster r = new Raster(320, 0xFF2B2F36);
         if (bright) {
-            r.ambient = 0.9;
-            r.direct = 0.75;
-            r.headlight = 0.6;
+            r.ambient = 0.7;
+            r.direct = 0.5;
+            r.headlight = 0.4;
         }
         java.util.Set<Face> fighting = new java.util.HashSet<>();
         if (mark) for (Face[] p : org.erisia.cad.Checker.fights(faces)) java.util.Collections.addAll(fighting, p);
@@ -210,6 +210,15 @@ public class VoxelPreviewTest {
             }
             Raster.writeRow(Path.of(dir, "gauge-head-" + way[k] + ".png"), row);
         }
+        // (and head down in the default light, about as bright as the game draws it: the dial still white)
+        List<Raster> row = new ArrayList<>();
+        for (double f : new double[]{0, 0.5, 1}) {
+            PipeSensorPart g = new PipeSensorPart(8, 8, 8, 0, 2, PipeSensorPart.PRESSURE, 1);
+            g.pin = true;
+            g.shown = f;
+            row.add(pic(faces(VoxelGeometry.of(List.of(new PipePart(0, new int[]{4, 8, 8, 12, 8, 8}), g))), new double[]{4, 2, 2, 12, 14, 14}, yaw, 10, false));
+        }
+        Raster.writeRow(Path.of(dir, "gauge-head-down-game-light.png"), row);
     }
 
     /**

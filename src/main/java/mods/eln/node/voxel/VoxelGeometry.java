@@ -40,6 +40,13 @@ public final class VoxelGeometry {
         Identifier.fromNamespaceAndPath("eln", "block/pipe_alloy"), Identifier.fromNamespaceAndPath("eln", "block/pipe_alloy")};
     static final int SIDES = 12;
 
+    /**
+     * A plain light sprite (near white, a little grain) for the parts that must read in their own colour: every other
+     * part is tinted onto the pipe's metal (about 45 % grey), where the gauge's white dial read mid grey in play
+     * (Baughn 2026-11-29: a white texture). The dial, the needle, the fittings' pins and the sensors' reading bands.
+     */
+    public static final Identifier PLAIN = Identifier.fromNamespaceAndPath("eln", "block/fitting_plain");
+
     /** A burnt cable's texture: charred insulation with ember cracks, untinted (Baughn 2026-11-11: a failed cable must
      *  look obviously failed; the old scorched-brown tint matched the 48 V cable's brown). */
     public static final Identifier BURNT = Identifier.fromNamespaceAndPath("eln", "block/cable/burnt");
@@ -339,7 +346,7 @@ public final class VoxelGeometry {
         }
         span(ax, from, tip[ax], lo, hi);
         float[] rgb = mods.eln.node.six.PinBox.SIGNAL_RGB;
-        return boxD(m, lo, hi, PIPE[0]).named("signal pin").rgb(rgb[0], rgb[1], rgb[2]);
+        return boxD(m, lo, hi, PLAIN).named("signal pin").rgb(rgb[0], rgb[1], rgb[2]);
     }
 
     /** The drawn radius of the pipe a fitting sits on (the one through its point), or the narrowest of its grid width. */
@@ -514,12 +521,12 @@ public final class VoxelGeometry {
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.35 * s + 0.15, 0, mid - r).named("sensor siphon").rgb(0.62f, 0.63f, 0.66f);
             double k8 = Math.cos(Math.PI / 8);   // (eight sides)
             head = l.frustum(m, 'w', 0, mid, 0, r / k8, r / k8, -t, t, 8).named("gauge case").rgb(0.7f, 0.7f, 0.72f);
-            Solid face = l.frustum(m, 'w', 0, mid, 0, (r - 0.25) / k8, (r - 0.25) / k8, t, t + 0.1, 8).named("gauge dial").rgb(0.95f, 0.95f, 0.92f);
+            Solid face = l.frustum(m, 'w', 0, mid, 0, (r - 0.25) / k8, (r - 0.25) / k8, t, t + 0.1, 8).named("gauge dial").material(PLAIN).rgb(0.95f, 0.95f, 0.92f);
             // the needle: built along +h from the dial's centre, turned about the dial's normal (+across) so it reads as a
             // gauge does in the world: twelve o'clock up (or, on a dial facing up, away from the pipe), from half past seven
             // at zero clockwise (seen from the dial) to half past four at full scale; a positive turn about +across is
             // anticlockwise seen from there
-            Solid needle = l.box(m, -0.15, 0.15, mid - 0.15, mid + 0.9 * (r - 0.25), t + 0.1, t + 0.18).named("gauge needle").rgb(0.75f, 0.1f, 0.08f);
+            Solid needle = l.box(m, -0.15, 0.15, mid - 0.15, mid + 0.9 * (r - 0.25), t + 0.1, t + 0.18).named("gauge needle").material(PLAIN).rgb(0.75f, 0.1f, 0.08f);
             double f = Math.max(0, Math.min(1, ps.shown));
             double[] hv = new double[3], up = {0, 1, 0};
             hv[l.ha] = l.sg;
@@ -541,7 +548,7 @@ public final class VoxelGeometry {
             head = l.cylinder(m, 'h', 0, 0, 0, r, h0, top).named("thermowell head").rgb(0.8f, 0.5f, 0.3f);
             // (the reading band round the head's middle, a tenth proud of it, as the calorimeter's)
             double hm = (h0 + top) / 2, bw = Math.min(0.4, (top - h0) / 4);
-            Solid band = l.cylinder(m, 'h', 0, 0, 0, r + 0.1, hm - bw, hm + bw).named("thermowell band").argb(readingRgb(ps.shown));
+            Solid band = l.cylinder(m, 'h', 0, 0, 0, r + 0.1, hm - bw, hm + bw).named("thermowell band").material(PLAIN).argb(readingRgb(ps.shown));
             m.abut(well, stem).abut(well, head).within(head, hit).within(band, hit).ratio("thermowell head radius / pipe radius", r / rp, 0.4, 3);
         } else {
             // (a square can lying across, its top a tenth under the box's far side, where the pin stands on it; the reading
@@ -549,7 +556,7 @@ public final class VoxelGeometry {
             double r = Math.min(0.9, (top - rp - 0.6) / 2), mid = top - 0.1 - r, len = Math.min(1.8, 1.2 + s);
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
             head = l.box(m, -r, r, mid - r, mid + r, -len, len).named("calorimeter can").rgb(0.7f, 0.7f, 0.72f);
-            Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").argb(readingRgb(ps.shown));
+            Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").material(PLAIN).argb(readingRgb(ps.shown));
             m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / rp, 0.3, 2.5);
             if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, mid + r, 0)), head);
         }

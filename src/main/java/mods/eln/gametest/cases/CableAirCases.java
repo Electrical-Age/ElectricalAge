@@ -26,6 +26,7 @@ public final class CableAirCases {
         cases.add(new BridgeCase());
         cases.add(new DeviceInAirCase());
         cases.add(new AfterLayingCase());
+        for (boolean device : new boolean[]{false, true}) cases.add(new QuietAfterLayCase(device));
         cases.add(new ToPinOnPillarCase());
         cases.add(new ReachToPinCase());
         for (int g = 1; g <= 2; g++) cases.add(new BridgeToPinCase(g));
@@ -204,6 +205,88 @@ public final class CableAirCases {
             c.check(name() + ": laid", err == null, String.valueOf(err));
             c.check(name() + ": aiming at its end starts a route there", !"null".equals(onCable), onCable);
             c.check(name() + ": aiming just beside it in the block too", !"null".equals(beside), beside + " " + besideMsg);
+        }
+    }
+
+    /**
+     * A route laid with a kit (the click itself, RoutePlacer.use) and the preview still aimed where it finished says no
+     * refusal over the lay's "Laid" line (todo #665: after a lay at a fitting's pin it said "Not a place for a cable";
+     * FittingPinCases.KitToPin checks the pins): finished on the floor, or on a 48 V heater's flank (a device's
+     * connector). Aimed at another block, a refusal is still said: a second heater's thermal back, no LV connector.
+     */
+    static final class QuietAfterLayCase implements TestCase {
+        final boolean device;
+        boolean started, laid;
+        String before, after, elsewhere;
+
+        QuietAfterLayCase(boolean device) {
+            this.device = device;
+        }
+
+        public String name() {
+            return "kit_lay_quiet_after_" + (device ? "device" : "floor");
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public void build(TestContext c) {
+            var player = c.player();
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 20));
+            var up = net.minecraft.core.Direction.UP;
+            BlockPos a = c.at(1, 0, 4);
+            BlockPos end;
+            net.minecraft.core.Direction face;
+            Vec3 hit;
+            if (device) {
+                // (a heater facing west, laid to its left flank, its LV connector, from the floor two blocks out)
+                var heater = (mods.eln.node.transparent.TransparentNodeElement) Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), c.at(4, 1, 2), Direction.XN);
+                var other = (mods.eln.node.transparent.TransparentNodeElement) Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), c.at(7, 1, 2), Direction.XN);
+                end = heater.node.coordonate.pos();
+                face = heater.front.left().toEnumFacing();
+                a = end.below().relative(face, 2);   // (the floor two blocks out from that flank)
+                hit = Vec3.atCenterOf(end).add(face.getStepX() * 0.5, -0.4, face.getStepZ() * 0.5);
+                BlockPos op = other.node.coordonate.pos();
+                var back = other.front.back().toEnumFacing();
+                started = c.kitClick(player, kit, a, up, Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+                before = previewAt(player, kit, end, face, hit);
+                laid = c.kitClick(player, kit, end, face, hit, false) && !mods.eln.node.voxel.RoutePlacer.active(player.getUUID());
+                after = previewAt(player, kit, end, face, hit);
+                elsewhere = previewAt(player, kit, op, back, Vec3.atCenterOf(op).add(back.getStepX() * 0.5, -0.4, back.getStepZ() * 0.5));
+            } else {
+                end = c.at(5, 0, 4);
+                face = up;
+                hit = Vec3.atLowerCornerOf(end).add(0.5, 1, 0.5);
+                started = c.kitClick(player, kit, a, up, Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+                c.kitClick(player, kit, end, face, hit, false);   // (a waypoint, then again there: the route ends)
+                laid = c.kitClick(player, kit, end, face, hit, false) && !mods.eln.node.voxel.RoutePlacer.active(player.getUUID());
+                after = previewAt(player, kit, end, face, hit);
+                elsewhere = "";
+            }
+            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+        }
+
+        /** The preview's line aimed at hit, the player standing over it (as kitClick stands it). */
+        static String previewAt(net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply kit, BlockPos on, net.minecraft.core.Direction face, Vec3 hit) {
+            double x = p.getX(), y = p.getY(), z = p.getZ();
+            p.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);
+            try {
+                return mods.eln.node.voxel.KitPreview.previewForTests(p, kit, on, face, hit);
+            } finally {
+                p.snapTo(x, y, z, 0, 0);
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.line(name() + ": preview before the last click \"" + before + "\", after the lay \"" + after + "\", at another block \"" + elsewhere + "\"");
+            c.check(name() + ": started and laid", started && laid, started + " " + laid);
+            c.check(name() + ": aimed where it finished, the preview says no refusal", after == null, String.valueOf(after));
+            if (device) c.check(name() + ": aimed at another block, a refusal is still said", elsewhere != null && !elsewhere.isEmpty(), String.valueOf(elsewhere));
         }
     }
 

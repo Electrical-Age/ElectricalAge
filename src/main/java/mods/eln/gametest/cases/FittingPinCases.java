@@ -272,7 +272,7 @@ public final class FittingPinCases {
         final int tier, up;
         final String kind;
         SignalFitting f;
-        String err = "", preview, laid = "", refusal;
+        String err = "", preview, laid = "", refusal, afterLay;
         boolean started, finished, pinnedAfterPreview;
         ElectricalLoad cable;
 
@@ -313,6 +313,13 @@ public final class FittingPinCases {
                 }
                 pinnedAfterPreview = f.pinned();
                 finished = c.kitClick(player, supply, p, upFace, hit, false);
+                // (and the preview at once, still aimed there with no route now, as KitPreview.tick does next tick)
+                player.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);
+                try {
+                    afterLay = mods.eln.node.voxel.KitPreview.previewForTests(player, supply, p, upFace, hit);
+                } finally {
+                    player.snapTo(x, y, z, 0, 0);
+                }
             } finally {
                 mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
             }
@@ -330,6 +337,9 @@ public final class FittingPinCases {
         public void measure(TestContext c) {
             double fu = err.isEmpty() ? load(f).getU() : 0, cu = cable == null ? 0 : cable.getU();
             unhold();
+            c.line(id() + ": aimed there right after the lay, the preview says \"" + afterLay + "\"");
+            // (todo #665: it said "Not a place for a cable" after the lay's "Laid")
+            c.check(id() + ": aimed there right after the lay, the preview says no refusal", afterLay == null, String.valueOf(afterLay));
             c.line(String.format("%s: preview \"%s\"; head %d, pin %s; pieces in its block: %s; fitting %.2f V, cable %.2f V", id(), preview, f.head(),
                 f.pin() == null ? "none" : java.util.Arrays.toString(f.pin()[0]), laid, fu, cu));
             c.check(id() + ": the preview aimed at it says the click connects", preview != null && preview.endsWith(" — connects"), preview);
