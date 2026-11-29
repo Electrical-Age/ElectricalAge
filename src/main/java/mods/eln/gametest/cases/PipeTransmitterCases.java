@@ -88,7 +88,7 @@ public final class PipeTransmitterCases {
             c2 = c.at(3, 1, 1);
             PipeCases.lay(c, b, 0, 0, 4, 8, 16, 4, 8);
             PipeCases.lay(c, c2, 0, 0, 4, 8, 16, 4, 8);
-            err = PipeSensorItem.place(c.level(), a.below(), net.minecraft.core.Direction.UP, new Vec3(a.getX() + 0.5, a.getY(), a.getZ() + 0.5),
+            err = PipeSensorItem.placeDeviceForTests(c.level(), a.below(), net.minecraft.core.Direction.UP, new Vec3(a.getX() + 0.5, a.getY(), a.getZ() + 0.5),
                 PipeSensorPart.PRESSURE, c.player());
             if (err != null) return;
             var t = device(c, a);
@@ -157,9 +157,9 @@ public final class PipeTransmitterCases {
             ceil = c.at(3, 1, 1);
             c.floor(p.north());
             c.floor(ceil.above());
-            err = PipeSensorItem.place(c.level(), p.north(), net.minecraft.core.Direction.SOUTH, new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ()),
+            err = PipeSensorItem.placeDeviceForTests(c.level(), p.north(), net.minecraft.core.Direction.SOUTH, new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ()),
                 PipeSensorPart.TEMPERATURE, c.player());
-            errCeil = PipeSensorItem.place(c.level(), ceil.above(), net.minecraft.core.Direction.DOWN, new Vec3(ceil.getX() + 0.5, ceil.getY() + 1, ceil.getZ() + 0.5),
+            errCeil = PipeSensorItem.placeDeviceForTests(c.level(), ceil.above(), net.minecraft.core.Direction.DOWN, new Vec3(ceil.getX() + 0.5, ceil.getY() + 1, ceil.getZ() + 0.5),
                 PipeSensorPart.QUALITY, c.player());
             if (err != null) return;
             var t = device(c, p);
@@ -216,17 +216,17 @@ public final class PipeTransmitterCases {
             a = c.at(1, 1, 1);
             run = c.at(3, 1, 1);
             air = c.at(1, 3, 1);
-            err = PipeSensorItem.place(c.level(), a.below(), net.minecraft.core.Direction.UP, new Vec3(a.getX() + 0.3, a.getY(), a.getZ() + 0.3),
+            err = PipeSensorItem.placeDeviceForTests(c.level(), a.below(), net.minecraft.core.Direction.UP, new Vec3(a.getX() + 0.3, a.getY(), a.getZ() + 0.3),
                 PipeSensorPart.PRESSURE, c.player());
             if (err == null) {
                 int[] o = device(c, a).port();
                 String e = c.voxelByEntity(a).addPart(new PipePart(0, new int[]{o[0], o[1], o[2], 16, o[1], o[2]}));
                 if (e != null) err = "pipe: " + e;
             }
-            midAir = PipeSensorItem.place(c.level(), air, net.minecraft.core.Direction.UP, new Vec3(air.getX() + 0.5, air.getY() + 1, air.getZ() + 0.5),
+            midAir = PipeSensorItem.placeDeviceForTests(c.level(), air, net.minecraft.core.Direction.UP, new Vec3(air.getX() + 0.5, air.getY() + 1, air.getZ() + 0.5),
                 PipeSensorPart.PRESSURE, c.player());
             PipeCases.lay(c, run, 0, 0, 8, 8, 16, 8, 8);
-            onPipe = PipeSensorItem.place(c.level(), run, net.minecraft.core.Direction.UP, new Vec3(run.getX() + 0.5, run.getY() + 9 / 16.0, run.getZ() + 0.5),
+            onPipe = PipeSensorItem.placeDeviceForTests(c.level(), run, net.minecraft.core.Direction.UP, new Vec3(run.getX() + 0.5, run.getY() + 9 / 16.0, run.getZ() + 0.5),
                 PipeSensorPart.PRESSURE, c.player());
         }
 
@@ -273,7 +273,7 @@ public final class PipeTransmitterCases {
             a = c.at(1, 1, 1);
             run = c.at(3, 1, 1);
             PipeCases.lay(c, run, 0, 0, 8, 8, 16, 8, 8);
-            err = PipeSensorItem.place(c.level(), a.below(), net.minecraft.core.Direction.UP, new Vec3(a.getX() + 0.5, a.getY(), a.getZ() + 0.5),
+            err = PipeSensorItem.placeDeviceForTests(c.level(), a.below(), net.minecraft.core.Direction.UP, new Vec3(a.getX() + 0.5, a.getY(), a.getZ() + 0.5),
                 PipeSensorPart.PRESSURE, c.player());
             if (err != null) return;
             var t = device(c, a);
@@ -325,14 +325,14 @@ public final class PipeTransmitterCases {
             a = c.at(1, 1, 2);
             r = c.at(3, 1, 2);
             PipeCases.lay(c, under, 0, 0, 4, 8, 16, 4, 8);
-            errUnder = PipeSensorItem.place(c.level(), under.below(), net.minecraft.core.Direction.UP, new Vec3(under.getX() + 0.5, under.getY(), under.getZ() + 0.5),
+            errUnder = PipeSensorItem.placeDeviceForTests(c.level(), under.below(), net.minecraft.core.Direction.UP, new Vec3(under.getX() + 0.5, under.getY(), under.getZ() + 0.5),
                 PipeSensorPart.PRESSURE, c.player());
             for (int z = 4; z <= 12; z += 4) PipeCases.lay(c, crowded, 0, 0, 4, z, 16, 4, z);
-            errCrowded = PipeSensorItem.place(c.level(), crowded.below(), net.minecraft.core.Direction.UP, new Vec3(crowded.getX() + 0.5, crowded.getY(), crowded.getZ() + 0.5),
+            errCrowded = PipeSensorItem.placeDeviceForTests(c.level(), crowded.below(), net.minecraft.core.Direction.UP, new Vec3(crowded.getX() + 0.5, crowded.getY(), crowded.getZ() + 0.5),
                 PipeSensorPart.PRESSURE, c.player());
             // a pipe kit, as a player: from the run's open end to the device, twice
             PipeCases.lay(c, r, 0, 0, 4, 8, 16, 4, 8);
-            errRoute = PipeSensorItem.place(c.level(), a.below(), net.minecraft.core.Direction.UP, new Vec3(a.getX() + 0.5, a.getY(), a.getZ() + 0.5),
+            errRoute = PipeSensorItem.placeDeviceForTests(c.level(), a.below(), net.minecraft.core.Direction.UP, new Vec3(a.getX() + 0.5, a.getY(), a.getZ() + 0.5),
                 PipeSensorPart.PRESSURE, c.player());
             if (errRoute != null) return;
             var fp = c.player();

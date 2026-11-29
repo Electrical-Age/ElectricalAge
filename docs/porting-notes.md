@@ -508,8 +508,14 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   like the safety valve, one per block; the run's absolute pressure or temperature as 0-5 V on every signal cable in the
   block (since 2026-11-28 the nearest one; since the fitting pins, its pin's: below) (full scale stepped by an empty-hand right-click: 2-100 bar, 100-500 C); the dial goes green to red.
   `pipe_pressure_and_temperature_sensors`.
-- Pipe sensors as devices (Baughn 2026-11-02: fitted on a pipe the sensor ended up in mid-air, where signal cables
-  can't go): the three pipe sensor items now place a small device (`sixnode/pipetransmitter`, hidden six-node ids
+- Pipe sensors back on the pipe (plan #653 step 2; Baughn 2026-11-28/29): with real pins (a cable reaches a pin in
+  mid-air, up to 2.5 blocks from a floor or wall), the reason for the devices below is gone. The three pipe sensor items
+  fit a sensor on a pipe again, where the line of sight meets it, its pin turned toward a surface a cable can come
+  from; several to a block (Q6). The block-face devices are retired, option b: no longer placed, those placed keep
+  working, and a broken one drops the item, which now fits on a pipe. `pipe_sensor_fits_on_pipe_*`,
+  `pipe_sensors_several_in_one_block`, `pipe_sensor_reads_as_the_device_*`.
+- Pipe sensors as devices (Baughn 2026-11-02, retired 2026-11-30 above: fitted on a pipe the sensor ended up in mid-air,
+  where signal cables can't go): the three pipe sensor items placed a small device (`sixnode/pipetransmitter`, hidden six-node ids
   `6402`-`6404` beside the probes) anywhere on a floor, wall or ceiling of a voxel block, its centre on the pipe
   routers' 4-voxel lattice. It has a pale signal pin on its front and a pipe port 4 voxels over its centre; a pipe kit
   route starts or ends at the port when the device is clicked (`PipePlacer.devicePort`), and the pipe ends capped

@@ -552,7 +552,7 @@ public final class PipeCases {
         }
 
         static mods.eln.node.voxel.PipeSensorPart sensor(TestContext ctx, BlockPos p, int sensing) {
-            for (VoxelPart q : ctx.voxelByEntity(p).parts) if (q instanceof mods.eln.node.voxel.PipeSensorPart s && s.sensing == sensing) return s;
+            for (VoxelPart q : ctx.voxelByEntity(p).parts) if (q instanceof mods.eln.node.voxel.PipeSensorPart s && s.sensing == sensing) return s;   // (the first of its kind)
             return null;
         }
 
@@ -563,7 +563,9 @@ public final class PipeCases {
             for (BlockPos p : new BlockPos[]{a, b, c}) lay(ctx, p, 0, 0, 8, 8, 16, 8, 8);
             errP = ctx.voxelByEntity(a).addSensorNearForTests(0.5, 0.5, 0.5, mods.eln.node.voxel.PipeSensorPart.PRESSURE);
             errT = ctx.voxelByEntity(c).addSensorNearForTests(0.5, 0.5, 0.5, mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
-            second = ctx.voxelByEntity(a).addSensorNearForTests(0.25, 0.5, 0.5, mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
+            // (a second sensor in the block, as the item fits one now: with its pin, off the old floor cable)
+            second = ctx.voxelByEntity(a).addSensorAimed(null, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.25, 0.5, 0.5),
+                mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
             // a signal cable along the floor of each block: the sensor's output joins it
             for (BlockPos p : new BlockPos[]{a, c}) {
                 String ce = PipeKitItem.place(ctx.level(), p, new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 3, 16, 0, 3}), null);
@@ -575,7 +577,7 @@ public final class PipeCases {
         public void measure(TestContext ctx) {
             ctx.check("pipe sensors fit on a straight pipe", errP == null && errT == null, errP + " / " + errT);
             if (errP != null || errT != null) return;
-            ctx.check("a second sensor in a block is refused", second != null, "" + second);
+            ctx.check("a second sensor in a block fits (several to a block since plan #653 step 2)", second == null, "" + second);
             var ps = sensor(ctx, a, mods.eln.node.voxel.PipeSensorPart.PRESSURE);
             var ts = sensor(ctx, c, mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
             var n = mods.eln.fluid.FluidWorld.nodeFor(((PipePart) ctx.voxelByEntity(b).parts.get(0)).fluid);
@@ -1934,7 +1936,7 @@ public final class PipeCases {
             sensorAt = ctx.at(4, 1, 4);
             sensorRun = ctx.at(5, 1, 4);
             ctx.floor(sensorAt.north());
-            sensorErr = mods.eln.node.voxel.PipeSensorItem.place(ctx.level(), sensorAt.north(), net.minecraft.core.Direction.SOUTH,
+            sensorErr = mods.eln.node.voxel.PipeSensorItem.placeDeviceForTests(ctx.level(), sensorAt.north(), net.minecraft.core.Direction.SOUTH,
                 new net.minecraft.world.phys.Vec3(sensorAt.getX() + 0.5, sensorAt.getY() + 0.5, sensorAt.getZ()), mods.eln.node.voxel.PipeSensorPart.TEMPERATURE, ctx.player());
             if (sensorErr != null) return;
             int[] port = PipeTransmitterCases.device(ctx, sensorAt).port();

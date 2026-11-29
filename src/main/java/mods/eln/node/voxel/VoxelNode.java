@@ -1195,15 +1195,29 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /**
-     * Fit a pipe sensor (Baughn 2026-10-27) on the pipe under the click, as a safety valve: at the lattice point nearest
-     * the click on a straight stretch, its dial out of the pipe's most open side (up first). One per block. As fitted
-     * before 2026-11-02 (the items place a device since): pinless, its output on the signal cable nearest it in the block
-     * (fittingCable) until it gets its pin (givePin; SignalFitting).
+     * A pipe sensor as fitted before 2026-11-02 (GameTests of old sensors): pinless, its output on the signal cable
+     * nearest it in the block (fittingCable) until it gets its pin (givePin; SignalFitting). As addSensor.
      */
     public String addSensorNearForTests(double hx, double hy, double hz, int sensing) {
-        for (VoxelPart q : parts)
-            if (q instanceof PipeSensorPart) return mods.eln.i18n.I18N.tr("block already has a sensor");
-        int idx = partAt(hx, hy, hz);
+        return addSensor(partAt(hx, hy, hz), hx, hy, hz, sensing, false);
+    }
+
+    /** A pipe sensor fitted by a click (PipeSensorItem): on the pipe the line of sight from eye through hit (in the world)
+     *  is on, at the lattice point nearest where it met the pipe (VoxelPick.Met; eye null: by the point hit). */
+    public String addSensorAimed(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit, int sensing) {
+        VoxelPick.Met m = met(eye, hit);
+        return addSensor(m.what().part(), m.x(), m.y(), m.z(), sensing, true);
+    }
+
+    /**
+     * Fit a pipe sensor (Baughn 2026-10-27) on the pipe part idx, as a safety valve: at the free lattice point nearest
+     * (hx, hy, hz) on a straight stretch. pinned (fitted since plan #653 step 2): with its pin, its head turned as a new
+     * valve's (headFor: down first, toward a surface a cable can come from); else as before 2026-11-02, its dial out of
+     * the pipe's most open side (up first), pinless. Several to a block (Baughn 2026-11-29, Q6: one to a block was only
+     * because the output joined the block's cable), each at its own point; fits and fittingThere keep them apart. Null
+     * if fitted, else why not.
+     */
+    private String addSensor(int idx, double hx, double hy, double hz, int sensing, boolean pinned) {
         if (idx >= 0 && fittingThere(parts.get(idx)) != null) return fittingThere(parts.get(idx));
         if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
         int[] best = null;
@@ -1223,7 +1237,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                         best = new int[]{x, y, z};
                     }
                 }
-        if (best == null) return "the pipe has no room for it here";
+        if (best == null) return mods.eln.i18n.I18N.tr("the pipe has no room for it here");
         int axis = -1;
         for (int a = 0; a < 3; a++) {
             int[] lo = best.clone(), hi = best.clone();
@@ -1231,8 +1245,21 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             hi[a] += 2;
             if (pipe.passes(lo[0], lo[1], lo[2]) && pipe.passes(hi[0], hi[1], hi[2])) axis = a;
         }
-        if (axis < 0) return "the pipe turns there";
+        if (axis < 0) return mods.eln.i18n.I18N.tr("the pipe turns there");
         double scale = PipeSensorPart.defaultScale(sensing);
+        if (pinned) {
+            var s = new PipeSensorPart(best[0], best[1], best[2], axis == 1 ? 5 : 1, pipe.bore(), sensing, scale);
+            s.pin = true;
+            java.util.Set<VoxelPart> skip = new java.util.HashSet<>();
+            for (VoxelPart q : parts) if (q instanceof PipePart pp && pp.passes(best[0], best[1], best[2])) skip.add(q);
+            int way = headFor(s, axis, usedExcept(skip));
+            if (way < 0) return mods.eln.i18n.I18N.tr("no room for its pin");
+            s.outlet = way;
+            parts.add(s);
+            markUsed();
+            changed();
+            return null;
+        }
         for (int d : axis == 1 ? new int[]{2, 3, 4, 5} : new int[]{1, 2, 3, 4, 5, 0}) {
             var s = new PipeSensorPart(best[0], best[1], best[2], d, pipe.bore(), sensing, scale);
             int[] b = s.boxes().get(0);
@@ -1244,7 +1271,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 return null;
             }
         }
-        return "no room around the pipe there";
+        return mods.eln.i18n.I18N.tr("no room around the pipe there");
     }
 
     /**
@@ -3406,6 +3433,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
             return out;
         }
+        // (a pipe sensor aimed at: its own reading first, its entry's headline)
+        if (aimed instanceof PipeSensorPart own) {
+            int k = 0;
+            for (VoxelPart p : parts)
+                if (p instanceof PipeSensorPart s && s.sensing == own.sensing) {
+                    k++;
+                    if (s == own) break;
+                }
+            out.headline(k <= 1 ? own.name() : own.name() + " " + k, sensorLine(own));
+        }
         var n = mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid);
         double workPa = pipe.workingPa(n.T()), burstPa = pipe.burstPa(n.T());
         String pWarn = pipe.burst ? ", " + mods.eln.i18n.I18N.tr("BURST")
@@ -3437,9 +3474,17 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     v.pmode == ValvePart.RELIEF ? mods.eln.i18n.I18N.tr("Relief") : mods.eln.i18n.I18N.tr("Reducing"),
                     v.setPoint() / 1e5, v.signalled() ? " (" + mods.eln.i18n.I18N.tr("signal") + ")" : "", v.opening() * 100)
                 : String.format("%.0f%% open", v.opening() * 100));
+        // (pipe sensors: several to a block, plan #653; same-kind ones numbered by their place in the block, so each keeps
+        // its key whichever is aimed at)
+        java.util.Map<VoxelPart, String> sensorKeys = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Integer> seen = new java.util.HashMap<>();
         for (VoxelPart p : parts)
-            if (p instanceof PipeSensorPart s) out.headline(s.name(), String.format(s.sensing == PipeSensorPart.PRESSURE ? "%.2f %s of %.0f: %.1f V" : "%.0f %s of %.0f: %.1f V",
-                s.reading, s.unit(), s.scale, s.share() * mods.eln.Eln.SVU));
+            if (p instanceof PipeSensorPart s) {
+                int k = seen.merge(s.name(), 1, Integer::sum);
+                sensorKeys.put(s, k == 1 ? s.name() : s.name() + " " + k);
+            }
+        for (VoxelPart p : parts)
+            if (p instanceof PipeSensorPart s) out.headline(sensorKeys.get(s), sensorLine(s));
         // a fitting from before the pins, still on the nearest cable (plan #653: until wrenched or wired)
         for (VoxelPart p : parts)
             if (p instanceof SignalFitting f && f.hasSignal() && !f.pinned())
@@ -3456,6 +3501,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         out.detail(mods.eln.i18n.I18N.tr("Rating"), String.format("%.0f bar working, %.0f bar burst", workPa / 1e5, burstPa / 1e5));
         for (VoxelPart p : parts) if (p instanceof AdapterPart a) out.detail(mods.eln.i18n.I18N.tr("Adapter"), net.minecraft.core.Direction.from3DDataValue(a.face).getName());
         return out;
+    }
+
+    /** A pipe sensor's Jade line: its reading of full scale, its output volts, and its pin: wired or not (an old one's
+     *  wiring has a line of its own). */
+    String sensorLine(PipeSensorPart s) {
+        String line = String.format(s.sensing == PipeSensorPart.PRESSURE ? "%.2f %s of %.0f: %.1f V" : "%.0f %s of %.0f: %.1f V",
+            s.reading, s.unit(), s.scale, s.share() * mods.eln.Eln.SVU);
+        if (s.pin) line += ", " + (pinWired(s) ? mods.eln.i18n.I18N.tr("on its pin") : mods.eln.i18n.I18N.tr("pin not wired"));
+        return line;
     }
 
     /** The multimeter on a part: its cable's voltage and current, or its pipe run's pressure and contents (the run's

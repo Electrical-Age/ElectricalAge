@@ -17,10 +17,12 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * A pipe sensor: places the pipe sensor device of its kind (PipeTransmitterDescriptor) on the floor, wall or ceiling
- * clicked (Baughn 2026-11-02: fitted on a pipe it ended up in mid-air, where signal cables can't go). The player then
- * lays pipe from its port to the pipe to measure. It no longer fits a sensor on a pipe; those already fitted
- * (PipeSensorPart) keep working.
+ * A pipe sensor item (pressure, temperature, steam quality): right-click a straight stretch of pipe to fit a sensor
+ * (PipeSensorPart) on it, at the lattice point where the line of sight meets the pipe, its pin on its dial turned as a
+ * new valve's (plan #653, step 2; Baughn 2026-11-28: sensors back on the pipe, with real pins). Several may go in one
+ * block. From 2026-11-02 until then it placed a pipe sensor device on a face (PipeTransmitterDescriptor, Baughn: fitted
+ * on a pipe the sensor ended up in mid-air, where a cable couldn't reach it); those already placed keep working, and drop
+ * this item when broken (Baughn 2026-11-29: option b, retired, not converted).
  */
 public class PipeSensorItem extends Item implements PipeTool {
     public final int sensing;
@@ -35,13 +37,28 @@ public class PipeSensorItem extends Item implements PipeTool {
         var level = ctx.getLevel();
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         Player player = ctx.getPlayer();
-        String err = place(level, ctx.getClickedPos(), ctx.getClickedFace(), ctx.getClickLocation(), sensing, player);
+        var pos = ctx.getClickedPos();
+        var hit = ctx.getClickLocation();
+        // (thin pipes are easy to miss: if the click went past, the pipe the player looks at)
+        var look = ValveItem.lookedAt(level, pos, player);
+        if (look != null) {
+            pos = look.getBlockPos();
+            hit = look.getLocation();
+        }
+        String err = fit(level, pos, hit, VoxelNode.eyeOf(player), sensing);
         if (err != null) {
-            if (player != null) player.sendOverlayMessage(Component.literal(err));
+            if (player != null) player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", err)));
             return InteractionResult.FAIL;
         }
         if (player == null || !player.isCreative()) ctx.getItemInHand().shrink(1);
         return InteractionResult.SUCCESS;
+    }
+
+    /** Fit a sensor of a kind on the pipe in the voxel block at pos that the line of sight from eye through hit (world
+     *  coordinates; eye null: the point hit) meets (VoxelNode.addSensorAimed). Null if fitted, else why not. */
+    public static String fit(Level level, BlockPos pos, Vec3 hit, Vec3 eye, int sensing) {
+        if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) return n.addSensorAimed(eye, hit, sensing);
+        return mods.eln.i18n.I18N.tr("must fit on a pipe");
     }
 
     /** The device descriptor of a kind of sensor. */
@@ -50,12 +67,13 @@ public class PipeSensorItem extends Item implements PipeTool {
     }
 
     /**
-     * Place the device of a kind for a click on face `clicked` of the block at `at` (hit in world coordinates): on the
+     * GameTests only (the devices are retired: Baughn 2026-11-29, option b; the item fits a sensor on a pipe now): place
+     * the device of a kind for a click on face `clicked` of the block at `at` (hit in world coordinates): on the
      * face behind the click in the block in front of it, or in the voxel block clicked. Its centre goes on the pipe
      * routers' lattice (4, 8 or 12 voxels across the face), nearest the click where it fits, so a pipe kit can end at
      * its port; its signal pin faces the player if it fits that way. Null if placed, else why not.
      */
-    public static String place(Level level, BlockPos at, net.minecraft.core.Direction clicked, Vec3 hit, int sensing, Player player) {
+    public static String placeDeviceForTests(Level level, BlockPos at, net.minecraft.core.Direction clicked, Vec3 hit, int sensing, Player player) {
         mods.eln.node.six.SixNodeDescriptor d = device(sensing);
         if (d == null) return mods.eln.i18n.I18N.tr("Can't place that");
         BlockPos pos = at.relative(clicked);
@@ -140,7 +158,8 @@ public class PipeSensorItem extends Item implements PipeTool {
         var list = new java.util.ArrayList<String>();
         list.add(mods.eln.i18n.I18N.tr(sensing == PipeSensorPart.PRESSURE ? "Reads pipe pressure (0–5 V signal)."
             : sensing == PipeSensorPart.TEMPERATURE ? "Reads pipe temperature (0–5 V signal)." : "Reads steam quality (0–5 V signal)."));
-        mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Right-click with empty hand to cycle full scale."));
+        mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Fits on a straight pipe; lay a signal cable to the pin on its dial."),
+            mods.eln.i18n.I18N.tr("Right-click with empty hand to cycle full scale."));
         return list;
     }
 }

@@ -236,7 +236,7 @@ public final class JeiPages {
     }
 
     /**
-     * Kept out of JEI's list: the pipe sensor devices' own items (the pipe sensor items place them, so each name shows
+     * Kept out of JEI's list: the retired pipe sensor devices' own items (a broken one drops the pipe sensor item, so each name shows
      * once); the fuses for the other tiers (one Lead Fuse is rated in its holder, Baughn 2026-11-06); and items nothing makes or uses: Ferrite Ingot (no
      * recipe in 1.12 either), cinnabar ore, its dust and mercury (cinnabar doesn't generate, as in 1.12), and the old six-node
      * power cables (kits lay cable).

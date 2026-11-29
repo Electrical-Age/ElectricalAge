@@ -11,7 +11,7 @@ unless a path says otherwise. Fluid physics and the MNA itself: see simulation.m
 | `VoxelNode` | server | `extends SixNode implements FluidDevice`; uuid `"v"` (registered in `Eln.java` via `NodeManager.registerUuid`). Holds `parts`, a `used` voxel BitSet, `legacy` (six-node NBT for revert), `host` (imitated BlockState), `carved` |
 | `VoxelPart` | both | Base of the parts; `read`/`deserialize` dispatch on `kind` |
 | `CablePart` (`"cable"`) | both | Polyline on one face (`face` 0..5, 3D value) or a knuckle (`face == -1`, a point on an edge); `TIERS[]` maps tiers to the six-node cable descriptors by name (Signal, LV, MV, HV, VHV, Copper Thermal, Field Bus, then 1 kV at index 7, appended: tiers are stored by index in kits, windings and packets; compare power tiers by `CableSpec.rank`, voltage order `CableSpec.POWER_TIERS`) |
-| `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output on a pin, as a control valve's input (see Fitting pins); no longer made since 2026-11-02, loaded and working where fitted); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
+| `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output on a pin, as a control valve's input (see Fitting pins); fitted by the pipe sensor items again since plan #653 step 2, several to a block: Pipe sensors on pipes); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
 | `SignalFitting` | both (pure) | A fitting with a signal (control and pressure valves, pipe sensors; `ValvePart` and `PipeSensorPart` implement it): its head's way, its pin's geometry (`pinAt`: tip, box, contact), the wrench's order round the pipe (`round`) and the placing order (`preference`). See Fitting pins |
 | `CableNet` | server | Groups a node's cable pieces into `Conductor`s and builds their loads |
 | `CableRouter`, `PipeRouter` | server | A* routers, pure Java (world behind a `Space` interface) |
@@ -178,10 +178,31 @@ the rules above; the joints are kept alongside:
   that device's face (`placeFace`).
 - `CableConverter.revert` refuses a block holding such devices.
 
-## Pipe sensor devices
+## Pipe sensors on pipes
+
+Plan #653, step 2 (Baughn 2026-11-28: sensors back on the pipe; 2026-11-29: several to a block, Q6). The three pipe
+sensor items (`eln:pipe_{pressure,temperature,quality}_sensor`, ids and recipes unchanged) fit a `PipeSensorPart` on a
+straight stretch of pipe (`PipeSensorItem.fit`, `VoxelNode.addSensorAimed`): at the free lattice point nearest where the
+line of sight meets the pipe (VoxelPick.Met; a click past a thin pipe takes the pipe looked at, `ValveItem.lookedAt`),
+with its pin, its head turned as a new valve's (Fitting pins: down first, toward a surface a cable can come from).
+Refused in the "Can't fit sensor: …" frame: off a pipe ("must fit on a pipe"), on a fitting ("a valve is already
+there", …), where the pipe turns, or with no room for its pin. Several go in one block, each at its own lattice point
+(fits and the shared-point check keep them apart; valves stay one to a block). Jade: each sensor's line (reading of full
+scale, output volts, its pin wired or not), same-kind sensors numbered by their place in the block ("Pressure sensor",
+"Pressure sensor 2"), the one aimed at first. An empty-hand click steps its full scale as before. A sensor reads what
+the retired device reads at the same run (`PipeSensorPart.reading`, shared). Tests: `PipeSensorFitCases`
+(`pipe_sensor_fits_on_pipe_<kind>`, `pipe_sensors_several_in_one_block`, `pipe_sensor_reads_as_the_device_<kind>`),
+`fitting_pin_kit_*_new_sensor_*`.
+
+## Pipe sensor devices (retired)
+
+Retired by plan #653 step 2 (Baughn 2026-11-29, option b): the pipe sensor items no longer place them; those placed keep
+working and saving exactly as before, and drop the pipe sensor item when broken, which fits on a pipe now. Their
+descriptors (six-node ids 6402-6404) stay registered. `PipeSensorItem.placeDeviceForTests` places one for the GameTests
+(`PipeTransmitterCases`). As they were:
 
 - `sixnode/pipetransmitter/PipeTransmitter{Descriptor,Element,Render}` (Baughn 2026-11-02): placed by the pipe sensor
-  items (`PipeSensorItem.place`) on any face, always off centre (`VoxelNode.placeOffCentre`, a slot past the faces even
+  items on any face, always off centre (`VoxelNode.placeOffCentre`, a slot past the faces even
   at the face's centre) with its centre on the pipe routers' lattice (4, 8 or 12 across the face), the lattice point
   nearest the click where it fits, its front from the player's (as the Voltage Probe's) then turned clockwise. Refused
   in mid-air, on a pipe or fitting, and where its body or the column up past its port would come within a voxel of a

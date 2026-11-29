@@ -259,7 +259,7 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
   game's recipes: the machine lists, resin, annealing and wire-drawing pages, information pages (ores, tar sand, oil
   and its cuts, the blown fuse, the data logger print, creative-only items; text `jei.eln.info.*`) and the items kept
   out of the list (dead ends: ferrite ingot, the cinnabar chain, the old six-node power cables;
-  other-tier fuses; pipe sensor devices). JEI lists what the creative tabs list, so the fuel buckets are in the tab (`ElnRegistry.TAB_EXTRAS`).
+  other-tier fuses; the retired pipe sensor devices). JEI lists what the creative tabs list, so the fuel buckets are in the tab (`ElnRegistry.TAB_EXTRAS`).
   `gametest/cases/JeiAuditCases` (`jei_every_item_reachable`) grows the obtainable set from vanilla over all of it
   and names any listed item left out. A new item needs a recipe, a page, or a place in `hidden()`.
 

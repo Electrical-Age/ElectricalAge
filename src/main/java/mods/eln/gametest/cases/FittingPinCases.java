@@ -38,7 +38,7 @@ public final class FittingPinCases {
     public static void addTo(List<TestCase> cases) {
         for (String kind : new String[]{"control", "pressure", "sensor"}) cases.add(new Links(kind));
         for (int tier : new int[]{0, 2})
-            for (String kind : new String[]{"control", "pressure", "sensor"})
+            for (String kind : new String[]{"control", "pressure", "sensor", "new_sensor"})
                 for (int up = 0; up <= 1; up++) cases.add(new KitToPin(tier, kind, up));
         cases.add(new OutOfReach());
         for (String row : new String[]{"pillar_west", "open", "pillars_both_sides", "wall_west", "far_from_pillar", "low_pillars", "low_pillars_far"})
@@ -66,6 +66,7 @@ public final class FittingPinCases {
             case "control" -> n.addValve(8, 8, 8, ValvePart.CONTROL);
             case "pressure" -> n.addValve(8, 8, 8, ValvePart.PRESSURE);
             case "handwheel" -> n.addValve(8, 8, 8, ValvePart.ON_OFF);
+            case "new_sensor" -> n.addSensorAimed(null, Vec3.atLowerCornerOf(p).add(0.5, 0.5, 0.5), PipeSensorPart.PRESSURE);   // (as the item fits one, step 2)
             default -> n.addSensorNearForTests(0.5, 0.5, 0.5, PipeSensorPart.PRESSURE);
         };
         if (err != null) throw new IllegalStateException(kind + " at " + p.toShortString() + ": " + err);
