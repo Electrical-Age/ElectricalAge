@@ -40,6 +40,7 @@ public final class FittingPinCases {
         for (int tier : new int[]{0, 2})
             for (String kind : new String[]{"control", "sensor"})
                 for (int up = 0; up <= 1; up++) cases.add(new KitToPin(tier, kind, up));
+        cases.add(new OutOfReach());
         for (String how : new String[]{"kept", "wrenched", "wired"}) cases.add(new OldValve(how));
         for (String row : new String[]{"control", "blocked", "wired", "handwheel", "old_sensor"}) cases.add(new WrenchTurn(row));
     }
@@ -294,6 +295,63 @@ public final class FittingPinCases {
             if (cable == null) return;
             if (f instanceof ValvePart) c.check(id() + ": it reads that cable", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
             else c.check(id() + ": it drives that cable", fu > 0.05 && Math.abs(cu - fu) < 0.02, String.format("%.2f / %.2f V", fu, cu));
+        }
+    }
+
+    /**
+     * A control valve on a pipe three blocks over the floor-level block, far from the test box's walls and ceiling: its
+     * pin's tip is 50 voxels over the floor, past twice the air limit, with nothing nearer on its line whichever way it
+     * points, so a route from the floor can't reach it, and the preview says so with the way out (the wrench points the
+     * pin elsewhere).
+     */
+    static final class OutOfReach extends Scene {
+        String preview;
+        int head;
+
+        public String id() {
+            return "fitting_pin_kit_out_of_reach";
+        }
+
+        /** (Tall and wide: the test box's walls and ceiling are solid, and must be out of the pin's reach too.) */
+        public int width() {
+            return 11;
+        }
+
+        public int height() {
+            return 12;
+        }
+
+        public int depth() {
+            return 9;
+        }
+
+        public int floorDepth() {
+            return 9;
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(5, 4, 4), start = c.at(3, 0, 4);
+            SignalFitting f = fit(c, p, 0, "control", false);
+            head = f.head();
+            var player = c.player();
+            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
+            var upFace = net.minecraft.core.Direction.UP;
+            try {
+                c.kitClick(player, supply, start, upFace, Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5), false);
+                double[] h = headMiddle(f);
+                Vec3 hit = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
+                preview = mods.eln.node.voxel.KitPreview.previewForTests(player, supply, p, upFace, hit);
+            } finally {
+                mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.line(id() + ": head " + head + ", preview \"" + preview + "\"");
+            c.check(id() + ": the preview says it can't reach, and that the wrench turns the pin", preview != null && preview.startsWith("Can't reach")
+                && preview.endsWith(mods.eln.i18n.I18N.tr("wrench turns its pin")), preview);
         }
     }
 

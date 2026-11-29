@@ -185,8 +185,14 @@ public final class CablePlacer {
             r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs);
             if (crosses(r, sj, ej, ti)) return new RoutePlacer.Routed<>("it crosses the cable it joins", 0, null);
         }
+        // (to a fitting's pin in mid-air, which a cable reaches only along its line: the wrench points it elsewhere)
+        if (r.error() != null && !r.sentence() && end.attach() < 0 && end.dir() >= 0)
+            return new RoutePlacer.Routed<>(r.error() + "; " + PIN_HINT, 0, null);
         return r;
     }
+
+    /** A failed route to a fitting's pin: how to point the pin elsewhere (plan #653). */
+    static final String PIN_HINT = mods.eln.i18n.I18N.tr("wrench turns its pin");
 
     /** Does a route found come back onto or across the old cable at either join away from its cut (JoinRun.crosses)? */
     private static boolean crosses(RoutePlacer.Routed<List<CableRouter.Step>> r, JoinRun sj, JoinRun ej, CablePart.Tier t) {
