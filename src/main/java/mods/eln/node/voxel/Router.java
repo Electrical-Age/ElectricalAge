@@ -60,28 +60,68 @@ public final class Router {
         Map<K, Long> best = new HashMap<>();
         best.put(k0, 0L);
         open.add(new Open<>(k0, 0, h.h(k0)));
+        int[] pushes = {0};
         Push<K> push = (k, nk, g) -> {
             if (g >= best.getOrDefault(nk, Long.MAX_VALUE)) return false;
             best.put(nk, g);
             from.put(nk, k);
             open.add(new Open<>(nk, g, g + h.h(nk)));
+            pushes[0]++;
             return true;
         };
-        int expansions = 0;
+        Trace trace = TRACE.get();   // (once per search: off, it costs a null test per search)
+        boolean nodes = trace != null && trace.nodes();
+        int expansions = 0, stale = 0;
+        K found = null;
+        boolean gaveUp = false;
         try {
         while (!open.isEmpty()) {
-            if (++expansions > maxExpansions || System.nanoTime() > deadline) throw new PipeRouter.GaveUp();
+            if (++expansions > maxExpansions || System.nanoTime() > deadline) {
+                gaveUp = true;
+                throw new PipeRouter.GaveUp();
+            }
             Open<K> o = open.poll();
             K k = o.k;
-            if (o.g > best.getOrDefault(k, Long.MAX_VALUE)) continue;
-            if (goal.at(k)) return k;
+            if (o.g > best.getOrDefault(k, Long.MAX_VALUE)) {
+                stale++;
+                continue;
+            }
+            if (nodes) trace.node(k, o.g, o.f);
+            if (goal.at(k)) return found = k;
             expander.expand(k, o.g, push);
         }
         return null;
         } finally {
             LAST_EXPANSIONS.set(expansions);
+            if (trace != null) trace.searched(expansions, stale, pushes[0], found != null, gaveUp);
         }
     }
+
+    /**
+     * A measuring hook for the route lab (RouteLab: traces and benchmarks on dumped worlds), set per thread in TRACE; none
+     * outside it. Told of each pass of a surface route, each search's totals, and with nodes() every node expanded.
+     */
+    interface Trace {
+        /** Report every node expanded (node()); else only the totals. */
+        default boolean nodes() {
+            return false;
+        }
+
+        /** A surface route's pass begins: air false for the supports-only pass, true for the pass with the air allowance. */
+        default void pass(boolean air) {
+        }
+
+        /** Node k expanded at cost g, with f = g + its heuristic. */
+        default void node(Object k, long g, long f) {
+        }
+
+        /** A search (one leg of a pass) ended: nodes popped (the last may be the give-up), stale pops skipped, states pushed. */
+        default void searched(int expansions, int stale, int pushes, boolean found, boolean gaveUp) {
+        }
+    }
+
+    /** This thread's Trace (RouteLab), or none. */
+    static final ThreadLocal<Trace> TRACE = new ThreadLocal<>();
 
     /** The expansions of this thread's last search (tests and benchmarks). */
     static final ThreadLocal<Integer> LAST_EXPANSIONS = ThreadLocal.withInitial(() -> 0);
@@ -121,8 +161,14 @@ public final class Router {
         }
         boolean midAir = inAir(space, kind, end, false) || waypoints.isEmpty() && inAir(space, kind, start, true);
         LAST_SUPPORT_PASS.set(!midAir);
-        if (midAir) return surfaceUntil(space, kind, start, waypoints, end, deadline);
+        if (midAir) {
+            if (TRACE.get() != null) TRACE.get().pass(true);
+            return surfaceUntil(space, kind, start, waypoints, end, deadline);
+        }
+        Trace trace = TRACE.get();
+        if (trace != null) trace.pass(false);
         CableRouter.Result onSupport = surfaceUntil(space, kind.withAir(RouteKind.NO_AIR), start, waypoints, end, deadline);
+        if (trace != null) trace.pass(true);
         CableRouter.Result withAir = surfaceUntil(space, kind, start, waypoints, end, deadline);
         if (withAir.error == null || onSupport.error != null) return withAir;
         return onSupport;
@@ -225,7 +271,7 @@ public final class Router {
 
     /** A surface search state: the point, the face it lies against, the last move (-1 just after a corner), and the
      *  voxels since the last support (0 on a support; only kinds with an air allowance leave it). */
-    private record SKey(long x, long y, long z, int attach, int dir, int air) {
+    record SKey(long x, long y, long z, int attach, int dir, int air) {
     }
 
     /** One leg from a to b; air[0] is the air run at a on entry and at b on return. */
