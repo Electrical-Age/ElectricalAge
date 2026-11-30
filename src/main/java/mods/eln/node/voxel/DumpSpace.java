@@ -75,15 +75,28 @@ public final class DumpSpace implements CableRouter.Space {
         return new long[]{ox, oy, oz, ox + nx, oy + ny, oz + nz};
     }
 
+    private final java.util.Map<Long, Boolean> blockBlocked = new java.util.HashMap<>();
+
     @Override
     public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (x1 - x0 == 16 && y1 - y0 == 16 && z1 - z0 == 16 && Math.floorMod(x0, 16) == 0 && Math.floorMod(y0, 16) == 0 && Math.floorMod(z0, 16) == 0) {
+            long k = net.minecraft.core.BlockPos.asLong((int) (x0 >> 4), (int) (y0 >> 4), (int) (z0 >> 4));
+            Boolean b = blockBlocked.get(k);
+            if (b == null) blockBlocked.put(k, b = blockedBox(x0, y0, z0, x1, y1, z1));
+            return b;
+        }
+        return blockedBox(x0, y0, z0, x1, y1, z1);
+    }
+
+    private boolean blockedBox(long x0, long y0, long z0, long x1, long y1, long z1) {
         calls++;
         int[] c = clip(x0, y0, z0, x1, y1, z1);
         if (c == null) return false;
+        // (bit by bit: nextSetBit scans on past the box, far in open air)
         for (int x = c[0]; x < c[3]; x++)
             for (int y = c[1]; y < c[4]; y++) {
-                int base = index(x, y, 0), i = blocked.nextSetBit(base + c[2]);
-                if (i >= 0 && i < base + c[5]) return true;
+                int base = index(x, y, 0);
+                for (int i = base + c[2]; i < base + c[5]; i++) if (blocked.get(i)) return true;
             }
         return false;
     }
@@ -111,15 +124,29 @@ public final class DumpSpace implements CableRouter.Space {
         return false;
     }
 
+    /** Whole-block solid and blocked answers, kept (the router's block-level heuristic asks every block of a box; the
+     *  game's Space answers a full block at once, this one voxel row by voxel row). */
+    private final java.util.Map<Long, Boolean> blockSolid = new java.util.HashMap<>();
+
     @Override
     public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (x1 - x0 == 16 && y1 - y0 == 16 && z1 - z0 == 16 && Math.floorMod(x0, 16) == 0 && Math.floorMod(y0, 16) == 0 && Math.floorMod(z0, 16) == 0) {
+            long k = net.minecraft.core.BlockPos.asLong((int) (x0 >> 4), (int) (y0 >> 4), (int) (z0 >> 4));
+            Boolean b = blockSolid.get(k);
+            if (b == null) blockSolid.put(k, b = solidBox(x0, y0, z0, x1, y1, z1));
+            return b;
+        }
+        return solidBox(x0, y0, z0, x1, y1, z1);
+    }
+
+    private boolean solidBox(long x0, long y0, long z0, long x1, long y1, long z1) {
         calls++;
         int[] c = clip(x0, y0, z0, x1, y1, z1);
         if (c == null || c[6] != 0) return false;
         for (int x = c[0]; x < c[3]; x++)
             for (int y = c[1]; y < c[4]; y++) {
                 int base = index(x, y, 0);
-                if (solid.nextClearBit(base + c[2]) < base + c[5]) return false;
+                for (int i = base + c[2]; i < base + c[5]; i++) if (!solid.get(i)) return false;
             }
         return true;
     }
