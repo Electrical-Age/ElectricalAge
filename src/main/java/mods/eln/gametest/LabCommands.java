@@ -127,6 +127,25 @@ public final class LabCommands {
                         c.getSource().sendSuccess(() -> Component.literal(res), false);
                         return 1;
                     }))))
+                // (the route lab: the router's view of a box written for experiments off the server, and routes timed live)
+                .then(Commands.literal("voxeldump").then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.argument("to", BlockPosArgument.blockPos())
+                    .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                        String res;
+                        try {
+                            res = VoxelDump.dump(c.getSource().getLevel(), BlockPosArgument.getBlockPos(c, "from"), BlockPosArgument.getBlockPos(c, "to"),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name"));
+                        } catch (java.io.IOException | RuntimeException ex) {
+                            res = "dump failed: " + ex;
+                        }
+                        String out = res;
+                        c.getSource().sendSuccess(() -> Component.literal(out), false);
+                        return 1;
+                    })))))
+                .then(Commands.literal("routebench").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    String res = mods.eln.node.voxel.RouteBench.start(c.getSource().getLevel(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name"));
+                    c.getSource().sendSuccess(() -> Component.literal(res), false);
+                    return 1;
+                })))
                 .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos())
                     .executes(c -> remove(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos")))))
                 .then(Commands.literal("reconnect").then(Commands.argument("pos", BlockPosArgument.blockPos())
