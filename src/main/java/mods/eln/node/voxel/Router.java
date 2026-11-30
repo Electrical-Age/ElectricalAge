@@ -177,7 +177,7 @@ public final class Router {
         }
         lo[a] = r % 2 == 1 ? p[a] : p[a] - 1;
         hi[a] = lo[a] + 1;
-        if (space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) || (long) steps * lattice > 2L * kind.airLimit()) return false;
+        if (space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) || (long) steps * lattice > kind.airLimit()) return false;
         if (steps > 0) return true;
         // (at the tip itself: only if the line's first step is what's in the way)
         for (int f = 0; f < 6; f++)

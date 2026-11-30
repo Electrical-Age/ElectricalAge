@@ -484,11 +484,10 @@ public final class CablePlacer {
         if (way < 0) return f.pinned() ? null : new CableRouter.End(pos.getX() * 16L + f.x(), pos.getY() * 16L, pos.getZ() * 16L + f.z(), 0, -1);
         if (!signal) return null;
         int[] tip = f.pinToward(way)[0];
-        // (leaving it, the cable lies against a face across the pin; arriving, it may come in any way: Router.surfaceLeg)
-        int attach = CableRouter.axis(way) == 1 ? 2 : 0;
+        // (no face either way: the route may lie on any face there; an end has no direction, Baughn 2026-11-30)
         // (an old fitting: which one and its way go with the end, for the lay to give it its pin)
         CableRouter.Fit fit = f.pinned() ? null : new CableRouter.Fit(pos.asLong(), ((VoxelPart) f).id, way);
-        return new CableRouter.End(pos.getX() * 16L + tip[0], pos.getY() * 16L + tip[1], pos.getZ() * 16L + tip[2], start ? attach : -1,
+        return new CableRouter.End(pos.getX() * 16L + tip[0], pos.getY() * 16L + tip[1], pos.getZ() * 16L + tip[2], -1,
             start ? way : CableRouter.reverse(way), true, fit);
     }
 

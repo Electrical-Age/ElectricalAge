@@ -29,7 +29,7 @@ public final class CableAirCases {
         for (boolean device : new boolean[]{false, true}) cases.add(new QuietAfterLayCase(device));
         cases.add(new ToPinOnPillarCase());
         cases.add(new ReachToPinCase());
-        for (int g = 1; g <= 2; g++) cases.add(new BridgeToPinCase(g));
+        for (int g = 1; g <= 3; g++) cases.add(new BridgeToPinCase(g));
     }
 
     static VoxelNode voxel(TestContext c, BlockPos p) {
@@ -374,13 +374,14 @@ public final class CableAirCases {
         }
     }
     /**
-     * How far a cable reaches a pin in mid-air (plan #653; Baughn 2026-11-29, Q3 (c): a pin counts as a support for the
-     * air limit). Routes are swept over the pin's distance from its support, 2 voxels at a time: from the floor straight
-     * up to a pin pointing down (the floor end beside the pin's column, and right under it), from that pin down to the
-     * floor, and sideways from a wall to a pin pointing at it and back. Each reaches twice the air limit (40 voxels; 20
-     * before, the limit measured from the floor or wall alone). Then routes from the floor to where a control valve's pin
-     * is, head down, on an iron pipe in the block above the floor-level block (18 voxels up) and in the one above that
-     * (34) are laid; how their air spans hang (CableHang: from the floor up into the pin) is logged.
+     * How far a cable reaches a pin in mid-air (plan #653; since 2026-11-30 a pin is an ordinary end, the air limit 2
+     * blocks for every stretch: Baughn; before, a pin counted as a support and doubled a 20-voxel limit). Routes are swept
+     * over the pin's distance from its support, 2 voxels at a time: from the floor straight up to a pin pointing down (the
+     * floor end beside the pin's column, and right under it), from that pin down to the floor, and sideways from a wall
+     * to a pin pointing at it and back. The vertical ones reach the air limit (32 voxels) exactly; the sideways ones at
+     * least that (the floor below lets a route come round). Then a route from the floor to where a control valve's pin
+     * is, head down, on an iron pipe in the block above the floor-level block (18 voxels up) is laid, and one to the
+     * block above that (34, past the limit) is not; how the air spans hang (CableHang) is logged.
      */
     static final class ReachToPinCase implements TestCase {
         static final int SIGNAL = CablePart.tierOf("Signal Cable");
@@ -475,19 +476,22 @@ public final class CableAirCases {
             for (var e : reach.entrySet()) c.line("reach to a pin: " + e.getKey() + ": " + e.getValue() + " voxels");
             c.line("reach to a pin: first refusals: " + why);
             for (String l : laid) c.line("reach to a pin: laid to a valve's pin " + l);
-            // (Q3 (c): no point of the stretch further than the air limit from the floor, wall or pin: twice the limit)
-            int twice = 2 * mods.eln.node.voxel.RouteKind.cable("cable", 2, 1).airLimit();
-            for (var e : reach.entrySet()) c.check("reach to a pin: " + e.getKey() + " reaches " + twice + " voxels", e.getValue() == twice, e.getValue() + " voxels");
-            for (String l : laid) c.check("reach to a pin: a route to a pin " + l.substring(0, l.indexOf(':')) + " lays", l.contains(": laid;"), l);
+            int limit = mods.eln.node.voxel.RouteKind.cable("cable", 2, 1).airLimit();
+            for (var e : reach.entrySet()) {
+                boolean vertical = !e.getKey().contains("sideways");
+                c.check("reach to a pin: " + e.getKey() + " reaches " + (vertical ? "" : "at least ") + limit + " voxels",
+                    vertical ? e.getValue() == limit : e.getValue() >= limit, e.getValue() + " voxels");
+            }
+            c.check("reach to a pin: a route to a pin 18 voxels up lays", laid.get(0).contains(": laid;"), laid.get(0));
+            c.check("reach to a pin: a route to a pin 34 voxels up (past the limit) doesn't", !laid.get(1).contains(": laid;"), laid.get(1));
         }
     }
 
     /**
-     * The doubled allowance is only for an air stretch that touches a pin in mid-air (Q3 (c)), never floor to floor: a
-     * strip of stone in mid-air (nothing under it) with a gap in it. Three routes: from the near part's top to an
-     * off-centre device's pin 2 voxels onto the far part (the stretch lands before it); from a pin at the near part's
-     * edge pointing out over the gap to the far part's top; and that the other way round (the pin stands on the strip:
-     * no doubling either way). Over a one-block gap (16 voxels) all three route; over a two-block gap (32) none does.
+     * A pin doubles no allowance (since 2026-11-30, Baughn: 2 blocks for every air stretch): a strip of stone in mid-air
+     * (nothing under it) with a gap in it. Three routes: from the near part's top to an off-centre device's pin 2 voxels
+     * onto the far part; from a pin at the near part's edge pointing out over the gap to the far part's top; and that the
+     * other way round. Over a one-block and a two-block gap (16, 32 voxels) all three route; over three (48) none does.
      */
     static final class BridgeToPinCase implements TestCase {
         final int gap;
@@ -537,8 +541,8 @@ public final class CableAirCases {
         public void measure(TestContext c) {
             String[] what = {"to a pin past the gap", "from a pin at the edge", "to a pin at the edge"};
             for (int k = 0; k < 3; k++)
-                if (gap == 1) c.check(id() + ": over a one-block gap, " + what[k] + ", it routes", err[k] == null, String.valueOf(err[k]));
-                else c.check(id() + ": over a two-block gap, " + what[k] + ", it doesn't", err[k] != null, String.valueOf(err[k]));
+                if (gap <= 2) c.check(id() + ": over a " + gap + "-block gap, " + what[k] + ", it routes", err[k] == null, String.valueOf(err[k]));
+                else c.check(id() + ": over a three-block gap, " + what[k] + ", it doesn't", err[k] != null, String.valueOf(err[k]));
         }
     }
 }

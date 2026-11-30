@@ -10,7 +10,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * The cable router on 3000 seeded random little worlds (CableRoutePropertyTest's), every cable tier, as a kit routes
- * (its air allowance included): ends at off-centre lattice points, now and then a device end left and reached along a
+ * (its air allowance included): ends at off-centre lattice points, now and then a device end (since 2026-11-30 left and
+ * reached any way; before, along its direction) at a
  * horizontal direction, and up to two waypoints. Every route starts at its start, ends at its end, passes each waypoint,
  * and is whole and out of the way (CableRoutePropertyTest.assertWhole). With no time budget, so a deadline never
  * decides. Enough of the cases must find a route, round outer and inner corners, through waypoints and arriving along
@@ -33,7 +34,7 @@ public class CableRouteSeededTest {
     @Test
     void cableRoutesReachTheirEndsAndAreWhole() {
         Random r = new Random(20261111);
-        int found = 0, outer = 0, inner = 0, withWaypoints = 0, arrive = 0;
+        int found = 0, outer = 0, inner = 0, withWaypoints = 0, arrive = 0, side = 0;
         for (int c = 0; c < CASES; c++) {
             int[][][] w = CableRoutePropertyTest.world(r.nextLong());
             int tier = r.nextInt(CablePart.TIERS.length);
@@ -66,13 +67,16 @@ public class CableRouteSeededTest {
             found++;
             if (!wps.isEmpty()) withWaypoints++;
             if (dirB >= 0) arrive++;
+            // (a device end has no direction since 2026-11-30: reached from the side its pieces are whole too)
+            if (dirB >= 0 && st.size() >= 2 && CableRouter.dirOf(st.get(st.size() - 2), st.get(st.size() - 1)) != dirB) side++;
             for (int i = 1; i < st.size(); i++) {
                 if (st.get(i).outer()) outer++;
                 else if (st.get(i).attach() != st.get(i - 1).attach()) inner++;
             }
         }
-        String cov = "found " + found + ", outer corners " + outer + ", inner corners " + inner + ", with waypoints " + withWaypoints + ", arriving " + arrive;
+        String cov = "found " + found + ", outer corners " + outer + ", inner corners " + inner + ", with waypoints " + withWaypoints + ", arriving " + arrive
+            + " (" + side + " not along its direction)";
         System.out.println("cable routes: " + cov);
-        assertTrue(found > CASES / 4 && outer > 50 && inner > 50 && withWaypoints > 100 && arrive > 50, cov);
+        assertTrue(found > CASES / 4 && outer > 50 && inner > 50 && withWaypoints > 100 && arrive > 50 && side > 10, cov);
     }
 }

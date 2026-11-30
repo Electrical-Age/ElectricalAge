@@ -42,7 +42,7 @@ public class SurfaceRouterLabTest {
     static CableRouter.End flip(CableRouter.End e, boolean asStart) {
         int dir = e.dir() < 0 ? -1 : CableRouter.reverse(e.dir());
         int attach = e.attach();
-        if (e.pin() && dir >= 0) attach = asStart ? (CableRouter.axis(dir) == 1 ? 2 : 0) : -1;
+        if (e.pin()) attach = -1;   // (a pin has no face, as a start or an end: CablePlacer.fittingEnd)
         return new CableRouter.End(e.x(), e.y(), e.z(), attach, dir, e.pin());
     }
 
