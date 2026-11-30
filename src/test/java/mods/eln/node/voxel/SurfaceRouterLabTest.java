@@ -206,6 +206,14 @@ public class SurfaceRouterLabTest {
         return new Res(r.error, r.error == null ? SurfaceRouter.LAST_COST.get() : -1, Router.LAST_EXPANSIONS.get(), ms, r.error == null ? r.length() : 0, r.steps);
     }
 
+    /** The router as a click calls it (Router.surface: with the supports-only fallback). */
+    static Res click(Case c, RouteKind kind, long budget) {
+        long t0 = System.nanoTime();
+        CableRouter.Result r = CableRouter.route(c.space, kind, c.a, c.wps, c.b, budget);
+        double ms = (System.nanoTime() - t0) / 1e6;
+        return new Res(r.error, r.error == null ? SurfaceRouter.LAST_COST.get() : -1, Router.LAST_EXPANSIONS.get(), ms, r.error == null ? r.length() : 0, r.steps);
+    }
+
     static Res timed(java.util.function.Supplier<Res> f, int reps) {
         List<Res> l = new ArrayList<>();
         for (int i = 0; i < reps; i++) l.add(f.get());
@@ -353,19 +361,19 @@ public class SurfaceRouterLabTest {
         }
         try (Writer w = Files.newBufferedWriter(out.resolve("router2-gates.csv"))) {
             w.write("id,group,old_err,old_cost,old_exp,old_ms,new_err,new_cost,new_exp,new_ms,old_len,new_len,"
-                + "o1500_ms,o1500_exp,o1500_err,n1500_ms,n1500_exp,n1500_err,o200_ms,o200_err,n200_ms,n200_err,o_calls_per_exp,n_calls_per_exp\n");
+                + "o1500_ms,o1500_exp,o1500_err,n1500_ms,n1500_exp,n1500_err,o200_ms,o200_err,n200_ms,n200_err,o_calls_per_exp,n_calls_per_exp,c200_ms,c200_err\n");
             for (Case c : CASES) {
                 Res ou = old(c, lv, 600_000, true), nu = neu(c, lv, 600_000);
                 int reps = c.group.endsWith("pair") || c.group.equals("synthetic") ? 3 : 1;
                 Res o15 = timed(() -> old(c, lv, 1500, false), reps), n15 = timed(() -> neu(c, lv, 1500), reps);
-                Res o2 = timed(() -> old(c, lv, 200, false), reps), n2 = timed(() -> neu(c, lv, 200), reps);
+                Res o2 = timed(() -> old(c, lv, 200, false), reps), n2 = timed(() -> neu(c, lv, 200), reps), c2 = timed(() -> click(c, lv, 200), reps);
                 RouteLab.Counted oc = new RouteLab.Counted(c.space, false), nc = new RouteLab.Counted(c.space, false);
                 Res oCount = old(new Case(c.id, c.group, oc, c.a, c.wps, c.b), lv, 1500, false);
                 SurfaceRouter.route(nc, lv, c.a, c.wps, c.b, 1500, null, null);
                 long nExp = Router.LAST_EXPANSIONS.get();
-                w.write(String.format(Locale.ROOT, "%s,%s,%s,%d,%d,%.1f,%s,%d,%d,%.1f,%d,%d,%.2f,%d,%s,%.2f,%d,%s,%.2f,%s,%.2f,%s,%.1f,%.1f%n", c.id, c.group,
+                w.write(String.format(Locale.ROOT, "%s,%s,%s,%d,%d,%.1f,%s,%d,%d,%.1f,%d,%d,%.2f,%d,%s,%.2f,%d,%s,%.2f,%s,%.2f,%s,%.1f,%.1f,%.2f,%s%n", c.id, c.group,
                     e(ou.error), ou.cost, ou.exp, ou.ms, e(nu.error), nu.cost, nu.exp, nu.ms, ou.len, nu.len, o15.ms, o15.exp, e(o15.error), n15.ms, n15.exp,
-                    e(n15.error), o2.ms, e(o2.error), n2.ms, e(n2.error), (double) oc.calls / Math.max(1, oCount.exp), (double) nc.calls / Math.max(1, nExp)));
+                    e(n15.error), o2.ms, e(o2.error), n2.ms, e(n2.error), (double) oc.calls / Math.max(1, oCount.exp), (double) nc.calls / Math.max(1, nExp), c2.ms, e(c2.error)));
                 w.flush();
             }
         }
