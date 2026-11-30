@@ -163,6 +163,40 @@ public class RouteLabTest {
         System.out.println(sum);
     }
 
+    /**
+     * What the air pass buys: each pair routed on supports only and with the air allowance, both with 10 s (out/air-gain.csv:
+     * lengths, bends, the route cost as the router counts it is not exposed, so length and step count stand in).
+     */
+    @Test
+    void airGain() throws IOException {
+        try (Writer w = Files.newBufferedWriter(out.resolve("air-gain.csv"))) {
+            w.write("room,id,blocks,sup_ms,sup_len,sup_steps,sup_error,air_ms,air_len,air_steps,air_error\n");
+            for (Room r : ROOMS.values())
+                for (RouteLab.Pair p : pairs(r)) {
+                    long t0 = System.nanoTime();
+                    CableRouter.Result a = CableRouter.route(r.space, RouteLab.LV.withAir(RouteKind.NO_AIR), p.a(), List.of(), p.b(), 10_000);
+                    long t1 = System.nanoTime();
+                    CableRouter.Result b = CableRouter.route(r.space, RouteLab.LV, p.a(), List.of(), p.b(), 10_000);
+                    long t2 = System.nanoTime();
+                    w.write(String.format(Locale.ROOT, "%s,%s,%.2f,%.1f,%d,%d,%s,%.1f,%d,%d,%s%n", r.name, p.id(), p.blocks(), (t1 - t0) / 1e6,
+                        a.steps == null ? -1 : a.length(), a.steps == null ? -1 : a.steps.size(), a.error == null ? "" : "\"" + a.error + "\"",
+                        (t2 - t1) / 1e6, b.steps == null ? -1 : b.length(), b.steps == null ? -1 : b.steps.size(), b.error == null ? "" : "\"" + b.error + "\""));
+                }
+        }
+    }
+
+    /** A JFR recording of every pair at the preview budget (out/bench.jfr; `jfr view hot-methods out/bench.jfr`). */
+    @Test
+    void profile() throws Exception {
+        for (Room r : ROOMS.values()) for (RouteLab.Pair p : pairs(r)) RouteLab.run(r.space, p, 1500, false);   // (warm-up)
+        try (jdk.jfr.Recording rec = new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"))) {
+            rec.start();
+            for (Room r : ROOMS.values()) for (RouteLab.Pair p : pairs(r)) RouteLab.run(r.space, p, 1500, false);
+            rec.stop();
+            rec.dump(out.resolve("bench.jfr"));
+        }
+    }
+
     private static Path writeTemp(String pairLine) throws IOException {
         Path t = Files.createTempFile("pair", ".csv");
         Files.writeString(t, pairLine + "\n");
