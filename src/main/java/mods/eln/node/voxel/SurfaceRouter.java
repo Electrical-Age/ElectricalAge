@@ -492,6 +492,8 @@ final class SurfaceRouter {
         Object[] trail = new Object[1 << 10];
         int nodes, pushes;
         final Long2IntOpenHashMap index = new Long2IntOpenHashMap(1 << 10);
+        /** The least cost each air state (point, face, direction, air) was walked on from. */
+        final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap airBest = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap(1 << 10);
         long[] heapP = new long[1 << 10];
         int[] heapN = new int[1 << 10];
         int heapSize;
@@ -626,6 +628,7 @@ final class SurfaceRouter {
             if (tail != null && (tail.length - 1) * lattice > kind.airLimit()) return null;
             for (int i = 0; i < 3; i++) if (Math.floorMod(s[i], lattice) != 0 || Math.floorMod(t[i], lattice) != 0) return null;
             index.defaultReturnValue(-1);
+            airBest.defaultReturnValue(Long.MAX_VALUE);
             boolean nodesTrace = trace != null && trace.nodes();
             int n0 = node(pack(s[0], s[1], s[2], attach0, lastDir));
             g[0] = 0;
@@ -698,6 +701,13 @@ final class SurfaceRouter {
                 return;
             }
             if (goal(q[0], q[1], q[2], attach, dir, out, prev)) push(q, attach, dir, gg, from, trailSteps, out, prev, nAir);
+            // (an air state reached before as cheaply, from this state or another, has been walked on from already: what
+            // follows it depends on it alone. Without this, zigzags between walls through corners walked an exponential
+            // number of paths)
+            long ak = pack(q[0], q[1], q[2], attach, dir) << 6 | nAir / lattice;
+            long seen = airBest.get(ak);
+            if (seen <= gg) return;
+            airBest.put(ak, gg);
             trailSteps.add(new CableRouter.Step(q[0], q[1], q[2], attach, out));
             moves(q, attach, dir, nAir, false, gg, from, trailSteps);
             trailSteps.remove(trailSteps.size() - 1);
