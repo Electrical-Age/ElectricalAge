@@ -191,4 +191,80 @@ public final class RouteBench {
         CablePlacer.endAt(level, pos, net.minecraft.core.Direction.from3DDataValue(e.attach() ^ 1), hit, eye, false, new long[1][], 1);
         return (System.nanoTime() - t0) / 1e6;
     }
+
+    /**
+     * `/elnlab placebench NAME`: placements as the preview sees them, on the running world. For each of
+     * eln-dumps/NAME.placements.csv's lines (a start, then aims), each aim gets a fresh snapshot round the start and
+     * the aim (KitPreview's box) on the server thread, then is routed off it three ways: by the router before
+     * (LegacySurfaceRouter), by the router asking the snapshot, and by the router through one RouteCache for the whole
+     * placement (observing each snapshot, as KitPreview's worker does). Each at 1500 and 200 ms; two rounds, the first
+     * warms the JIT. NAME.placebench.csv: per aim and way, time, expansions, Space queries, error.
+     */
+    public static String startPlacements(ServerLevel level, String name) {
+        if (!name.matches("[A-Za-z0-9_-]+")) return "bad name";
+        if (running) return "a bench is running";
+        Path dir = level.getServer().getWorldPath(LevelResource.ROOT).resolve("eln-dumps");
+        List<List<CableRouter.End>> places = new java.util.ArrayList<>();
+        try {
+            for (String line : Files.readAllLines(dir.resolve(name + ".placements.csv"))) {
+                if (line.isBlank() || line.startsWith("#")) continue;
+                String[] f = line.split(",");
+                List<CableRouter.End> l = new java.util.ArrayList<>();
+                for (int i = 1; i + 4 < f.length; i += 5)
+                    l.add(new CableRouter.End(Long.parseLong(f[i]), Long.parseLong(f[i + 1]), Long.parseLong(f[i + 2]), Integer.parseInt(f[i + 3]), Integer.parseInt(f[i + 4])));
+                places.add(l);
+            }
+        } catch (Exception e) {
+            return "no placements: " + e;
+        }
+        running = true;
+        MinecraftServer server = level.getServer();
+        RouteKind kind = RouteKind.cable("cable", 2, 1);
+        Thread t = new Thread(() -> {
+            try (Writer w = Files.newBufferedWriter(dir.resolve(name + ".placebench.csv"))) {
+                w.write("rep,place,aim,budget,mode,snap_ms,ms,exp,space_calls,err\n");
+                for (int rep = 0; rep < 2; rep++)
+                    for (int pi = 0; pi < places.size(); pi++) {
+                        List<CableRouter.End> pl = places.get(pi);
+                        CableRouter.End a = pl.get(0);
+                        for (long budget : new long[]{KitPreview.PREVIEW_BUDGET_MS, PipeRouter.TIME_BUDGET_MS}) {
+                            RouteCache cache = new RouteCache();
+                            for (int ai = 1; ai < pl.size(); ai++) {
+                                CableRouter.End b = pl.get(ai);
+                                long[] sn = new long[1];
+                                RouteView snap = server.submit(() -> {
+                                    long t0 = System.nanoTime();
+                                    int[] bx = box(List.of(a, b));
+                                    RouteView v = RouteView.snapshot(level, bx[0], bx[1], bx[2], bx[3], bx[4], bx[5]);
+                                    sn[0] = System.nanoTime() - t0;
+                                    return v;
+                                }).join();
+                                for (String mode : new String[]{"before", "router", "placement_cache"}) {
+                                    RouteLab.Counted cs = new RouteLab.Counted(CablePlacer.space(snap), false);
+                                    long t0 = System.nanoTime();
+                                    CableRouter.Result r;
+                                    if (mode.equals("before")) r = LegacySurfaceRouter.route(cs, kind, a, List.of(), b, budget);
+                                    else if (mode.equals("router")) r = SurfaceRouter.route(cs, kind, a, List.of(), b, budget, null, null);
+                                    else {
+                                        cache.observe(snap);
+                                        r = SurfaceRouter.route(cs, kind, a, List.of(), b, budget, cache, null);
+                                    }
+                                    double ms = (System.nanoTime() - t0) / 1e6;
+                                    w.write(String.format(Locale.ROOT, "%d,%d,%d,%d,%s,%.3f,%.3f,%d,%d,%s%n", rep, pi, ai, budget, mode, sn[0] / 1e6, ms, Router.LAST_EXPANSIONS.get(),
+                                        cs.calls, r.error == null ? "" : "\"" + r.error + "\""));
+                                }
+                            }
+                        }
+                        w.flush();
+                    }
+            } catch (Exception e) {
+                mods.eln.misc.Utils.println("placebench " + name + " failed: " + e);
+            } finally {
+                running = false;
+            }
+        }, "eln-placebench");
+        t.setDaemon(true);
+        t.start();
+        return "placebench " + name + ": " + places.size() + " placements started";
+    }
 }

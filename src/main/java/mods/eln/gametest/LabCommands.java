@@ -159,6 +159,11 @@ public final class LabCommands {
                         c.getSource().sendSuccess(() -> Component.literal(res), false);
                         return 1;
                     }))))
+                .then(Commands.literal("placebench").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    String res = mods.eln.node.voxel.RouteBench.startPlacements(c.getSource().getLevel(), com.mojang.brigadier.arguments.StringArgumentType.getString(c, "name"));
+                    c.getSource().sendSuccess(() -> Component.literal(res), false);
+                    return 1;
+                })))
                 .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos())
                     .executes(c -> remove(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos")))))
                 .then(Commands.literal("reconnect").then(Commands.argument("pos", BlockPosArgument.blockPos())
