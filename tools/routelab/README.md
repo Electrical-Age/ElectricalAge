@@ -49,11 +49,17 @@ optionally a `traces.csv` (`room,` then a pair line as below). Output goes to `R
   nodes popped including stale ones; `space_calls`/`space_ms` from a separate run through a counting Space).
 - `air-gain.csv`: each pair routed on supports only and with the air allowance, 10 s each (length, steps, error).
 - `bench.jfr`: a JFR recording of the benchmark at 1500 ms (`jfr view hot-methods bench.jfr`).
+- `NAME.chains.csv`, `preview-offline.csv`, `preview-offline-summary.txt`: the routes a kit preview asks for (each pair with
+  0, 2 and 5 waypoints, device ends, a pin over the floor) and the worker's share of each on the dump (route, outline boxes).
+- `sweeps.csv`: camera turns replayed through a worker run as KitPreview's (one thread, newest aim wins, a running route
+  not stopped): how long after the last aim its outline came, and how stale the outline was during the turn.
 - `trace-ID.nodes.csv`: `pass,search,order,x,y,z,attach,dir,air,g,h,f` for every node expanded, a `# search` line after
   each search with its totals; `trace-ID.route.csv`: the route's steps.
 
 `/elnlab routebench NAME` routes `<world>/eln-dumps/NAME.pairs.csv` in the running world (live level at 200 ms on the
 server thread, as a click; a preview snapshot at 1500 and 200 ms off it) into `NAME.bench-live.csv`.
+`/elnlab previewbench NAME` times KitPreview's stages for `NAME.chains.csv` (the aim's end, the snapshot, the route, the
+outline boxes) into `NAME.preview-live.csv`, and snapshots by size into `NAME.snapshot-size.csv`.
 
 ## Python
 
