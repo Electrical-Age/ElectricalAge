@@ -27,6 +27,18 @@ public final class CableRouter {
      *  cable on (full blocks, and the shapes of imitated decorative blocks: a stair's step). */
     public interface Space extends PipeRouter.Space {
         boolean solid(long x0, long y0, long z0, long x1, long y1, long z1);
+
+        /** In the way and not a voxel block's part: a block, a machine, a decorative shape. An air run keeps its clearance
+         *  from these and from wires, not from pipes and other parts (Baughn 2026-11-30, D3). Default: blocked. */
+        default boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return blocked(x0, y0, z0, x1, y1, z1);
+        }
+
+        /** Voxels a cable touching them would be wired to (VoxelNode.wireBoxes: cables, device and fitting pin contacts;
+         *  until joints alone decide links, #409). Default: blocked. */
+        default boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return blocked(x0, y0, z0, x1, y1, z1);
+        }
     }
 
     /** A routing end: a point on a face plane, the face its cable lies against (3D value), and, for a device or cable

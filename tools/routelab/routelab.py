@@ -31,6 +31,9 @@ class Dump:
         self.dims_blocks = tuple(h["dims_blocks"])
         self.solid = self._bits(h["files"]["solid"])
         self.blocked = self._bits(h["files"]["blocked"])
+        # (version 2 dumps: hard and wire voxels; else as blocked)
+        self.hard = self._bits(h["files"]["hard"]) if "hard" in h["files"] else self.blocked
+        self.wires = self._bits(h["files"]["wires"]) if "wires" in h["files"] else self.blocked
 
     def _bits(self, name):
         n = int(np.prod(self.dims))

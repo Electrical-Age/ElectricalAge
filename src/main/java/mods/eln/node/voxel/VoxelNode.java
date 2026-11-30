@@ -235,6 +235,25 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Is any voxel of the box (local voxels, [x0, x1) etc.) used? */
     /** A copy of the used voxels (for a route snapshot, RouteView). */
+    /**
+     * The voxels (block-local boxes; a pin's contact may lie one voxel past the block) a cable touching would be wired
+     * to by today's contact rules: every cable piece (connectTouching across faces), every pin's contact of a device in a
+     * slot (connectPins) and every fitting's (connectFittings). The router keeps an air run's clearance from these
+     * (Router.surfaceStepBlocked; until joints alone decide links, #409).
+     */
+    List<int[]> wireBoxes() {
+        List<int[]> out = new ArrayList<>();
+        for (VoxelPart p : parts) {
+            if (p instanceof CablePart c) out.addAll(c.boxes());
+            if (p instanceof SignalFitting f) {
+                int[][] pin = f.pin();
+                if (pin != null) out.add(pin[2]);
+            }
+        }
+        for (int i = 0; i < SLOTS; i++) if (sideElementList[i] != null) for (Pin pin : pins(sideElementList[i])) out.add(pin.contact());
+        return out;
+    }
+
     public BitSet usedCopy() {
         return (BitSet) used.clone();   // (routes keep a voxel of air from it themselves: CableRouter.CLEARANCE)
     }

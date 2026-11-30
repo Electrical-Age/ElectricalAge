@@ -22,6 +22,8 @@ public final class DumpSpace implements CableRouter.Space {
     public final long ox, oy, oz;
     public final int nx, ny, nz;
     private final BitSet solid, blocked;
+    /** Hard and wire voxels (CableRouter.Space.hard, wires), or null in a dump from before them (then: blocked). */
+    private BitSet hard, wires;
     /** Queries answered, and those whose box reached outside the dump. */
     public long calls, outside;
 
@@ -36,6 +38,13 @@ public final class DumpSpace implements CableRouter.Space {
         this.blocked = blocked;
     }
 
+    /** Give it hard and wire voxels (a version 2 dump's), same indexing. */
+    public DumpSpace withHardWires(BitSet hard, BitSet wires) {
+        this.hard = hard;
+        this.wires = wires;
+        return this;
+    }
+
     /** The bit index of a voxel (dump-relative): x major, then y, then z (numpy shape (nx, ny, nz), C order). */
     public int index(int x, int y, int z) {
         return (x * ny + y) * nz + z;
@@ -48,8 +57,11 @@ public final class DumpSpace implements CableRouter.Space {
         var d = h.getAsJsonArray("dims_voxels");
         var files = h.getAsJsonObject("files");
         Path dir = header.getParent();
-        return new DumpSpace(o.get(0).getAsLong(), o.get(1).getAsLong(), o.get(2).getAsLong(), d.get(0).getAsInt(), d.get(1).getAsInt(),
+        DumpSpace ds = new DumpSpace(o.get(0).getAsLong(), o.get(1).getAsLong(), o.get(2).getAsLong(), d.get(0).getAsInt(), d.get(1).getAsInt(),
             d.get(2).getAsInt(), bits(dir.resolve(files.get("solid").getAsString())), bits(dir.resolve(files.get("blocked").getAsString())));
+        if (files.has("hard")) ds.hard = bits(dir.resolve(files.get("hard").getAsString()));
+        if (files.has("wires")) ds.wires = bits(dir.resolve(files.get("wires").getAsString()));
+        return ds;
     }
 
     private static BitSet bits(Path p) throws IOException {
@@ -72,6 +84,29 @@ public final class DumpSpace implements CableRouter.Space {
             for (int y = c[1]; y < c[4]; y++) {
                 int base = index(x, y, 0), i = blocked.nextSetBit(base + c[2]);
                 if (i >= 0 && i < base + c[5]) return true;
+            }
+        return false;
+    }
+
+    @Override
+    public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+        return hard == null ? blocked(x0, y0, z0, x1, y1, z1) : any(hard, x0, y0, z0, x1, y1, z1);
+    }
+
+    @Override
+    public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+        return wires == null ? blocked(x0, y0, z0, x1, y1, z1) : any(wires, x0, y0, z0, x1, y1, z1);
+    }
+
+    private boolean any(BitSet bits, long x0, long y0, long z0, long x1, long y1, long z1) {
+        calls++;
+        int[] c = clip(x0, y0, z0, x1, y1, z1);
+        if (c == null) return false;
+        // (bit by bit: these maps are sparse, and nextSetBit would scan on far past the box)
+        for (int x = c[0]; x < c[3]; x++)
+            for (int y = c[1]; y < c[4]; y++) {
+                int base = index(x, y, 0);
+                for (int i = base + c[2]; i < base + c[5]; i++) if (bits.get(i)) return true;
             }
         return false;
     }

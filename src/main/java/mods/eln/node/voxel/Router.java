@@ -280,8 +280,12 @@ public final class Router {
         return land <= 2L * kind.airLimit() ? land : -1;
     }
 
-    /** The cable's cross-section swept from p one step along d (world voxels), with its clearance (on the support side
-     *  too for a step in the air). */
+    /**
+     * The cable's cross-section swept from p one step along d (world voxels), with its clearance (on the support side
+     * too for a step in the air). In the air the clearance is kept only from hard things and wires: the cable's own
+     * voxels must be free, and it may pass beside or over pipes and other parts (one part per voxel; Baughn 2026-11-30,
+     * D3), but not touch a cable or a pin's contact, which would wire it.
+     */
     static boolean surfaceStepBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d, boolean inAir) {
         int lattice = kind.lattice(), width = kind.width(), height = kind.height(), clearance = kind.clearance();
         long[] q = {p[0] + CableRouter.DV[d][0] * lattice, p[1] + CableRouter.DV[d][1] * lattice, p[2] + CableRouter.DV[d][2] * lattice};
@@ -299,7 +303,20 @@ public final class Router {
             lo[n] = p[n] - height - clearance;
             hi[n] = p[n] + under;
         }
-        return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        if (!inAir) return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        if (space.hard(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) || space.wires(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return true;
+        // (the cable's own voxels)
+        long[] ol = lo.clone(), oh = hi.clone();
+        ol[w] = p[w] - width / 2;
+        oh[w] = p[w] + (width - width / 2);
+        if (attach % 2 == 0) {
+            ol[n] = p[n];
+            oh[n] = p[n] + height;
+        } else {
+            ol[n] = p[n] - height;
+            oh[n] = p[n];
+        }
+        return space.blocked(ol[0], ol[1], ol[2], oh[0], oh[1], oh[2]);
     }
 
     /** Is what's under a step from p along d solid (one voxel deep on attach's side, the cable's width)? */

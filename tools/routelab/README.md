@@ -13,6 +13,8 @@ under `<world>/eln-dumps/`:
 | `NAME.json` | header: origin and size, encoding, block palette, source world, commit (`BuildInfo.COMMIT`), game time, check results, query timings |
 | `NAME.solid.bin.gz` | one bit per voxel: `CablePlacer.space(view).solid` of that voxel (a cable may lie against it) |
 | `NAME.blocked.bin.gz` | one bit per voxel: `.blocked` of that voxel (in a route's way) |
+| `NAME.hard.bin.gz` | (version 2) one bit per voxel: `.hard` (in the way and no voxel block's part: what an air run keeps its clearance from) |
+| `NAME.wires.bin.gz` | (version 2) one bit per voxel: `.wires` (a cable touching it would be wired: cables, pin contacts) |
 | `NAME.blocks.bin.gz` | uint16 little-endian palette index per block |
 | `NAME.checks.csv` | 4000 random boxes and the server's answers (snapshot `solid`, `blocked`; live level `live_solid`, `live_blocked`) |
 

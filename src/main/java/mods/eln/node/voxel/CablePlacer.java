@@ -106,6 +106,16 @@ public final class CablePlacer {
             public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return CablePlacer.solid(view, x0, y0, z0, x1, y1, z1);
             }
+
+            @Override
+            public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return RouteView.hard(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return RouteView.wires(view, x0, y0, z0, x1, y1, z1);
+            }
         };
     }
 

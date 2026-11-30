@@ -57,7 +57,7 @@ public final class VoxelDump {
         CableRouter.Space snap = CablePlacer.space(view), live = CablePlacer.space(level);
         int nx = nbx * 16, ny = nby * 16, nz = nbz * 16;
         long ox = bx0 * 16L, oy = by0 * 16L, oz = bz0 * 16L;
-        BitSet solid = new BitSet(nx * ny * nz), blocked = new BitSet(nx * ny * nz);
+        BitSet solid = new BitSet(nx * ny * nz), blocked = new BitSet(nx * ny * nz), hard = new BitSet(nx * ny * nz), wires = new BitSet(nx * ny * nz);
         Map<String, Integer> palette = new LinkedHashMap<>();
         short[] blocks = new short[nbx * nby * nbz];
         List<int[]> odd = new ArrayList<>();   // (blocks neither wholly free nor wholly solid and blocked: where checks look)
@@ -78,9 +78,17 @@ public final class VoxelDump {
                         && s.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, p)) {
                         setBlock(solid, i, j, k, ny, nz);
                         setBlock(blocked, i, j, k, ny, nz);
+                        setBlock(hard, i, j, k, ny, nz);
+                        // (wires: a pin's contact may stick into a full block's voxels from a neighbour; looked at per voxel)
+                        if (snap.wires(vx, vy, vz, vx + 16, vy + 16, vz + 16))
+                            for (int x = 0; x < 16; x++)
+                                for (int y = 0; y < 16; y++)
+                                    for (int z = 0; z < 16; z++)
+                                        if (snap.wires(vx + x, vy + y, vz + z, vx + x + 1, vy + y + 1, vz + z + 1))
+                                            wires.set(((i * 16 + x) * ny + j * 16 + y) * nz + k * 16 + z);
                         continue;
                     }
-                    if (!anyBlocked && s.isAir()) continue;   // (air: neither, every voxel)
+                    if (!anyBlocked && s.isAir() && !snap.wires(vx, vy, vz, vx + 16, vy + 16, vz + 16)) continue;   // (air: nothing, every voxel)
                     odd.add(new int[]{i, j, k});
                     for (int x = 0; x < 16; x++)
                         for (int y = 0; y < 16; y++)
@@ -89,11 +97,13 @@ public final class VoxelDump {
                                 int idx = ((i * 16 + x) * ny + j * 16 + y) * nz + k * 16 + z;
                                 if (allSolid || snap.solid(wx, wy, wz, wx + 1, wy + 1, wz + 1)) solid.set(idx);
                                 if (anyBlocked && snap.blocked(wx, wy, wz, wx + 1, wy + 1, wz + 1)) blocked.set(idx);
+                                if (anyBlocked && snap.hard(wx, wy, wz, wx + 1, wy + 1, wz + 1)) hard.set(idx);
+                                if (snap.wires(wx, wy, wz, wx + 1, wy + 1, wz + 1)) wires.set(idx);
                                 perVoxel++;
                             }
                 }
         long tBits = System.nanoTime();
-        DumpSpace dump = new DumpSpace(ox, oy, oz, nx, ny, nz, solid, blocked);
+        DumpSpace dump = new DumpSpace(ox, oy, oz, nx, ny, nz, solid, blocked).withHardWires(hard, wires);
 
         // checks: random boxes, half round the odd blocks, answered by the bits, the snapshot and the live level
         Random rnd = new Random(name.hashCode());
@@ -122,7 +132,9 @@ public final class VoxelDump {
                 boolean ds = dump.solid(q[0], q[1], q[2], q[3], q[4], q[5]), db = dump.blocked(q[0], q[1], q[2], q[3], q[4], q[5]);
                 boolean ss = snap.solid(q[0], q[1], q[2], q[3], q[4], q[5]), sb = snap.blocked(q[0], q[1], q[2], q[3], q[4], q[5]);
                 boolean ls = live.solid(q[0], q[1], q[2], q[3], q[4], q[5]), lb = live.blocked(q[0], q[1], q[2], q[3], q[4], q[5]);
-                if (ds != ss || db != sb) {
+                boolean dh = dump.hard(q[0], q[1], q[2], q[3], q[4], q[5]), sh = snap.hard(q[0], q[1], q[2], q[3], q[4], q[5]);
+                boolean dw = dump.wires(q[0], q[1], q[2], q[3], q[4], q[5]), sw = snap.wires(q[0], q[1], q[2], q[3], q[4], q[5]);
+                if (ds != ss || db != sb || dh != sh || dw != sw) {
                     mDumpSnap++;
                     if (examples.size() < 10) examples.add("dump/snap " + java.util.Arrays.toString(q) + " " + ds + db + " vs " + ss + sb);
                 }
@@ -148,6 +160,12 @@ public final class VoxelDump {
         try (OutputStream o = new GZIPOutputStream(Files.newOutputStream(dir.resolve(name + ".blocked.bin.gz")))) {
             o.write(packed(blocked, nx * ny * nz));
         }
+        try (OutputStream o = new GZIPOutputStream(Files.newOutputStream(dir.resolve(name + ".hard.bin.gz")))) {
+            o.write(packed(hard, nx * ny * nz));
+        }
+        try (OutputStream o = new GZIPOutputStream(Files.newOutputStream(dir.resolve(name + ".wires.bin.gz")))) {
+            o.write(packed(wires, nx * ny * nz));
+        }
         try (OutputStream o = new GZIPOutputStream(Files.newOutputStream(dir.resolve(name + ".blocks.bin.gz")))) {
             byte[] raw = new byte[blocks.length * 2];
             for (int i = 0; i < blocks.length; i++) {
@@ -158,7 +176,7 @@ public final class VoxelDump {
         }
         JsonObject h = new JsonObject();
         h.addProperty("format", "eln-voxeldump");
-        h.addProperty("version", 1);
+        h.addProperty("version", 2);   // (2: hard and wires bitmaps)
         h.addProperty("name", name);
         h.addProperty("world", level.getServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().toString());
         h.addProperty("dimension", String.valueOf(level.dimension()));
@@ -173,12 +191,15 @@ public final class VoxelDump {
             + "(nx, ny, nz), C order); byte i>>3, bit i&7 counted from the least significant (numpy unpackbits bitorder='little'); "
             + "gzip. blocks: uint16 little-endian palette index per block, (bx*nby + by)*nbz + bz; gzip");
         h.addProperty("semantics", "solid: CablePlacer.space(snapshot).solid of that one voxel (a cable may lie on it); blocked: .blocked of it "
-            + "(in a route's way). Space.solid(box) = every voxel solid; Space.blocked(box) = any voxel blocked. Outside the dump the "
+            + "(in a route's way); hard: .hard (in the way, no voxel block's part); wires: .wires (a cable touching it would be wired). "
+            + "Space.solid(box) = every voxel solid; blocked, hard, wires(box) = any voxel. Outside the dump the "
             + "lab answers air with no support (DumpSpace).");
         JsonObject files = new JsonObject();
         files.addProperty("solid", name + ".solid.bin.gz");
         files.addProperty("blocked", name + ".blocked.bin.gz");
         files.addProperty("blocks", name + ".blocks.bin.gz");
+        files.addProperty("hard", name + ".hard.bin.gz");
+        files.addProperty("wires", name + ".wires.bin.gz");
         files.addProperty("checks", name + ".checks.csv");
         h.add("files", files);
         JsonArray pal = new JsonArray();
