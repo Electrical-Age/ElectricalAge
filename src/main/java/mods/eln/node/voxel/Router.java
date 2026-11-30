@@ -274,6 +274,9 @@ public final class Router {
     record SKey(long x, long y, long z, int attach, int dir, int air) {
     }
 
+    /** A surface leg's expansion limit: CableRouter.MAX_EXPANSIONS; the route lab raises it for uncapped baselines. */
+    static int surfaceLimit = CableRouter.MAX_EXPANSIONS;
+
     /** One leg from a to b; air[0] is the air run at a on entry and at b on return. */
     static List<CableRouter.Step> surfaceLeg(CableRouter.Space space, RouteKind kind, CableRouter.End a, int attach0, int lastDir,
                                              int[] air, CableRouter.End b, int arriveDir, long deadline) {
@@ -389,7 +392,7 @@ public final class Router {
                     SKey nk = new SKey(p[0], p[1], p[2], CableRouter.reverse(e), -1, k.air());
                     if (push.push(k, nk, g0 + kind.bend())) outer.put(nk, true);
                 }
-            }, from, CableRouter.MAX_EXPANSIONS, deadline);
+            }, from, surfaceLimit, deadline);
         if (goal == null) return null;
         air[0] = goal.air();
         List<CableRouter.Step> path = new ArrayList<>();

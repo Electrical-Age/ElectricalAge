@@ -180,6 +180,8 @@ test {
     useJUnitPlatform()
     // Utils.rand returns the midpoint (the 1.12 sim tests were written against that)
     systemProperty 'eln.deterministic', 'true'
+    // the route lab's uncapped baselines (RouteLabTest, Router2Test): -PtestHeap=8g
+    if (project.hasProperty('testHeap')) maxHeapSize = project.property('testHeap')
     // jqwik keeps failing seeds (replayed first on the next run) under build/, not in the tests' working directory
     systemProperty 'jqwik.database', file('build/jqwik-database').absolutePath
     if (project.hasProperty('fluidCases')) systemProperty 'fluid.cases', project.property('fluidCases')
