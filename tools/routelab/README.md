@@ -61,6 +61,15 @@ server thread, as a click; a preview snapshot at 1500 and 200 ms off it) into `N
 `/elnlab previewbench NAME` times KitPreview's stages for `NAME.chains.csv` (the aim's end, the snapshot, the route, the
 outline boxes) into `NAME.preview-live.csv`, and snapshots by size into `NAME.snapshot-size.csv`.
 
+## Router2 (router study step 5)
+
+`Router2` (test sources) is a prototype of the surface router with air runs as edges, a primitive core and one pass;
+`Router2Test` compares it with the router uncapped (`Router.surfaceLimit` raised) on the benchmark pairs, device and
+pin chains, named traces and synthetic air-only scenes (needs `-PtestHeap=8g` or so): `router2-gates.csv` (costs,
+reachability, timings at 200 and 1500 ms, Space queries per expansion), `router2-reverse.csv` (each case both ways round),
+`router2-flat.csv` and `router2-flat-routes.csv` (a flat air price of +1 per lattice step against today's).
+`render_routes.py DUMP.json router2-flat-routes.csv OUT [ID ...]` draws routes as PNGs (top and side views).
+
 ## Python
 
     nix-shell -p 'python3.withPackages(p: [p.numpy])'

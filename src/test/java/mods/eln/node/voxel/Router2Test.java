@@ -31,13 +31,19 @@ public class Router2Test {
         Case reversed() {
             List<CableRouter.End> w = new ArrayList<>(wps);
             java.util.Collections.reverse(w);
-            return new Case(id + "~rev", group, space, flip(b), w, flip(a));
+            return new Case(id + "~rev", group, space, flip(b, true), w, flip(a, false));
         }
     }
 
-    /** An end used the other way round: a direction to leave along becomes one to arrive along, reversed. */
-    static CableRouter.End flip(CableRouter.End e) {
-        return new CableRouter.End(e.x(), e.y(), e.z(), e.attach(), e.dir() < 0 ? -1 : CableRouter.reverse(e.dir()), e.pin());
+    /**
+     * An end used the other way round: a direction to leave along becomes one to arrive along, reversed. A pin's end has
+     * no face (attach -1) and its start a face whose plane holds its line, as CablePlacer.fittingEnd makes them.
+     */
+    static CableRouter.End flip(CableRouter.End e, boolean asStart) {
+        int dir = e.dir() < 0 ? -1 : CableRouter.reverse(e.dir());
+        int attach = e.attach();
+        if (e.pin() && dir >= 0) attach = asStart ? (CableRouter.axis(dir) == 1 ? 2 : 0) : -1;
+        return new CableRouter.End(e.x(), e.y(), e.z(), attach, dir, e.pin());
     }
 
     @BeforeAll
@@ -268,6 +274,33 @@ public class Router2Test {
                 w.flush();
             }
         }
+    }
+
+    /** The routes of the cases whose cost differs by direction (out/router2-asym.txt): both ways, step by step. */
+    @Test
+    void asymmetry() throws IOException {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        Set<String> ids = Set.of("workshop-27/pin", "turbine-5/pin", "turbine-19/device", "turbine-12/device");
+        StringBuilder sb = new StringBuilder();
+        for (Case c : CASES) {
+            if (!ids.contains(c.id)) continue;
+            for (Case k : List.of(c, c.reversed())) {
+                Res r = neu(k, RouteLab.LV, 600_000);
+                sb.append(k.id).append(": cost ").append(r.cost).append(", a ").append(k.a).append(", b ").append(k.b).append('\n');
+                CableRouter.Step prev = null;
+                for (CableRouter.Step st : r.steps) {
+                    String sup = "";
+                    if (prev != null) {
+                        int d = CableRouter.dirOf(prev, st);
+                        if (d >= 0) sup = Router.surfaceSupported(k.space, RouteLab.LV, new long[]{prev.x(), prev.y(), prev.z()}, st.attach(), d) ? " supported" : " AIR(first step)";
+                    }
+                    sb.append("   ").append(st.x() - k.a.x()).append(',').append(st.y() - k.a.y()).append(',').append(st.z() - k.a.z()).append(" attach ").append(st.attach())
+                        .append(st.outer() ? " outer" : "").append(sup).append('\n');
+                    prev = st;
+                }
+            }
+        }
+        Files.writeString(out.resolve("router2-asym.txt"), sb.toString());
     }
 
     /** The flat air price (+1 per lattice step, up to the same limit). */
