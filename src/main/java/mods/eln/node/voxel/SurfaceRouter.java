@@ -168,6 +168,9 @@ final class SurfaceRouter {
     /** Expansions each end's search may take before the other end's is tried (the constrained end). */
     static final int FLOOD = 4000;
 
+    /** Use the blocks' distance in the heuristic (Leg.coarse; a lab switch, to measure it). */
+    static boolean COARSE = true;
+
     /** Leg.search's answer when it stopped at its cap with states left. */
     private static final List<CableRouter.Step> CAPPED = List.of();
 
@@ -607,6 +610,11 @@ final class SurfaceRouter {
         long h(long x, long y, long z, int dir) {
             long dx = t[0] - x, dy = t[1] - y, dz = t[2] - z;
             long man = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+            if (coarse != null) {
+                int d = coarse(x, y, z);
+                if (d == Integer.MAX_VALUE) return UNREACHABLE;
+                man = Math.max(man, 16L * (d - 3));
+            }
             int k = (dx != 0 ? 1 : 0) + (dy != 0 ? 1 : 0) + (dz != 0 ? 1 : 0);
             int bends = 0;
             if (k > 0) {
@@ -618,6 +626,104 @@ final class SurfaceRouter {
                 }
             }
             return man * UNIT + (long) kind.bend() * UNIT * bends;
+        }
+
+        /** h's answer for a state from which the end can't be reached (its blocks cut off from the end's). */
+        static final long UNREACHABLE = Long.MAX_VALUE / 4;
+
+        /**
+         * The blocks' distance from the end's (block steps, 6 neighbours, through blocks not wholly solid or in the way: a
+         * cable's points lie in or on such blocks), in the leg's box and a block round it; MAX_VALUE if cut off. A route from a point
+         * whose least distance (over the blocks it touches) is d crosses at least d block boundaries, each axis's at
+         * least 16 voxels apart, so it is at least 16 (d - 3) voxels long: the heuristic's other lower bound on length,
+         * beside Manhattan's (it sees walls).
+         */
+        int[] coarse;
+        int cx0, cy0, cz0, cnx, cny, cnz;
+
+        void buildCoarse() {
+            cx0 = (int) Math.floorDiv(lo[0], 16) - 1;
+            cy0 = (int) Math.floorDiv(lo[1], 16) - 1;
+            cz0 = (int) Math.floorDiv(lo[2], 16) - 1;
+            cnx = (int) Math.floorDiv(hi[0], 16) + 2 - cx0;
+            cny = (int) Math.floorDiv(hi[1], 16) + 2 - cy0;
+            cnz = (int) Math.floorDiv(hi[2], 16) + 2 - cz0;
+            int n = cnx * cny * cnz;
+            int[] d = new int[n];
+            Arrays.fill(d, Integer.MAX_VALUE);
+            boolean[] open = new boolean[n], known = new boolean[n];
+            int[] queue = new int[n];
+            int head = 0, tail = 0;
+            for (int[] c : touching(t[0], t[1], t[2])) {
+                int i = cidx(c[0], c[1], c[2]);
+                if (i < 0 || d[i] == 0 || !open(i, c, open, known)) continue;
+                d[i] = 0;
+                queue[tail++] = i;
+            }
+            while (head < tail) {
+                int i = queue[head++];
+                int x = i / (cny * cnz), y = (i / cnz) % cny, z = i % cnz;
+                for (int[] v : CableRouter.DV) {
+                    int nx = x + v[0], ny2 = y + v[1], nz2 = z + v[2];
+                    if (nx < 0 || ny2 < 0 || nz2 < 0 || nx >= cnx || ny2 >= cny || nz2 >= cnz) continue;
+                    int j = (nx * cny + ny2) * cnz + nz2;
+                    if (d[j] != Integer.MAX_VALUE || !open(j, new int[]{nx + cx0, ny2 + cy0, nz2 + cz0}, open, known)) continue;
+                    d[j] = d[i] + 1;
+                    queue[tail++] = j;
+                }
+            }
+            coarse = d;
+        }
+
+        private boolean open(int i, int[] c, boolean[] open, boolean[] known) {
+            if (!known[i]) {
+                known[i] = true;
+                long x = c[0] * 16L, y = c[1] * 16L, z = c[2] * 16L;
+                // (shut: every voxel solid, or every voxel in the way, a machine's block: no cable point lies inside it)
+                boolean shut = space.solid(x, y, z, x + 16, y + 16, z + 16);
+                if (!shut && space.blocked(x, y, z, x + 16, y + 16, z + 16)) {
+                    shut = true;
+                    for (int i0 = 0; i0 < 16 && shut; i0 += 4)
+                        for (int j0 = 0; j0 < 16 && shut; j0 += 4)
+                            for (int k0 = 0; k0 < 16 && shut; k0 += 4)
+                                if (!space.blocked(x + i0, y + j0, z + k0, x + i0 + 4, y + j0 + 4, z + k0 + 4)) shut = false;
+                }
+                open[i] = !shut;
+            }
+            return open[i];
+        }
+
+        private int cidx(int bx, int by, int bz) {
+            int x = bx - cx0, y = by - cy0, z = bz - cz0;
+            if (x < 0 || y < 0 || z < 0 || x >= cnx || y >= cny || z >= cnz) return -1;
+            return (x * cny + y) * cnz + z;
+        }
+
+        /** The blocks a point lies in or on (two along each axis it lies on a block boundary of). */
+        private static List<int[]> touching(long x, long y, long z) {
+            List<int[]> out = new ArrayList<>();
+            long[] p = {x, y, z};
+            int[][] opts = new int[3][];
+            for (int a = 0; a < 3; a++) {
+                int b = (int) Math.floorDiv(p[a], 16);
+                opts[a] = Math.floorMod(p[a], 16) == 0 ? new int[]{b - 1, b} : new int[]{b};
+            }
+            for (int i : opts[0]) for (int j : opts[1]) for (int k : opts[2]) out.add(new int[]{i, j, k});
+            return out;
+        }
+
+        /** The least coarse distance over the blocks a point touches. */
+        int coarse(long x, long y, long z) {
+            int bx = (int) Math.floorDiv(x, 16), by = (int) Math.floorDiv(y, 16), bz = (int) Math.floorDiv(z, 16);
+            boolean ex = Math.floorMod(x, 16) == 0, ey = Math.floorMod(y, 16) == 0, ez = Math.floorMod(z, 16) == 0;
+            int best = Integer.MAX_VALUE;
+            for (int i = ex ? -1 : 0; i <= 0; i++)
+                for (int j = ey ? -1 : 0; j <= 0; j++)
+                    for (int k = ez ? -1 : 0; k <= 0; k++) {
+                        int c = cidx(bx + i, by + j, bz + k);
+                        if (c >= 0) best = Math.min(best, coarse[c]);
+                    }
+            return best;
         }
 
         int node(long k) {
@@ -678,6 +784,8 @@ final class SurfaceRouter {
 
         /** Offer a state reached at cost gg from node `from` through the air states trailSteps (may be empty). */
         void push(long[] q, int attach, int dir, long gg, int from, List<CableRouter.Step> trailSteps, boolean out, int prevAtt, int nAir) {
+            long hq = h(q[0], q[1], q[2], dir);
+            if (hq >= UNREACHABLE) return;   // (cut off from the end)
             long k = pack(q[0], q[1], q[2], attach, dir);
             int n = index.get(k);
             if (n >= 0 && gg >= g[n]) return;
@@ -689,7 +797,7 @@ final class SurfaceRouter {
             prevAttach[n] = prevAtt;
             trail[n] = trailSteps.isEmpty() ? null : new ArrayList<>(trailSteps);
             pushes++;
-            heapPush(gg + h(q[0], q[1], q[2], dir), gg, n);
+            heapPush(gg + hq, gg, n);
         }
 
         /** The leg's states start to end, or null if there is none; air[0] in: ignored (air0), out: the air at the end. */
@@ -700,6 +808,7 @@ final class SurfaceRouter {
             boolean nodesTrace = trace != null && trace.nodes();
             if (!started) {
                 started = true;
+                if (COARSE) buildCoarse();
                 index.defaultReturnValue(-1);
                 airBest.defaultReturnValue(Long.MAX_VALUE);
                 // (a start with no face, a pin in mid-air: on each face there)

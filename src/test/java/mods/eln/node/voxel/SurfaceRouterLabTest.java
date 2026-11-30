@@ -309,7 +309,12 @@ public class SurfaceRouterLabTest {
     @Test
     void profile() throws Exception {
         Assumptions.assumeTrue(!CASES.isEmpty());
-        List<Case> some = CASES.subList(0, 12);
+        List<Case> some = new ArrayList<>(CASES.subList(0, 12));
+        String ids = System.getenv("ROUTELAB_SLOW");
+        if (ids != null) {
+            some.clear();
+            for (String id : ids.split(",")) for (Case c : CASES) if (c.id.equals(id)) some.add(c);
+        }
         for (Case c : some) neu(c, RouteLab.LV, 1500);
         try (jdk.jfr.Recording rec = new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"))) {
             rec.start();
@@ -370,6 +375,74 @@ public class SurfaceRouterLabTest {
                     if (r.steps != null) for (CableRouter.Step s : r.steps) st.append(s.x()).append(' ').append(s.y()).append(' ').append(s.z()).append(' ').append(s.attach()).append(';');
                     w.write(String.format(Locale.ROOT, "%s,%s,%s,%d,%d,%.2f,%.2f,%s,%s%n", k.id, k.group, e(r.error), r.cost, r.len, r.ms, cl.ms, e(cl.error), st));
                 }
+        }
+    }
+
+    /**
+     * The slowest cases (ROUTELAB_SLOW: ids, comma-separated), one search, every expanded node: out/slow/ID.nodes.csv
+     * (order, x, y, z, attach, dir, air, g, h) and ID.route.csv.
+     */
+    @Test
+    void slowTraces() throws IOException {
+        String ids = System.getenv("ROUTELAB_SLOW");
+        Assumptions.assumeTrue(ids != null && !CASES.isEmpty());
+        Path dir = out.resolve("slow");
+        Files.createDirectories(dir);
+        for (String id : ids.split(","))
+            for (Case c : CASES) {
+                if (!c.id.equals(id)) continue;
+                String f = id.replace('/', '_');
+                try (Writer w = Files.newBufferedWriter(dir.resolve(f + ".nodes.csv"))) {
+                    w.write("order,x,y,z,attach,dir,air,g,h\n");
+                    long[] n = {0};
+                    Router.TRACE.set(new Router.Trace() {
+                        @Override
+                        public boolean nodes() {
+                            return true;
+                        }
+
+                        @Override
+                        public void node(Object k, long g, long fv) {
+                            Router.SKey s = (Router.SKey) k;
+                            try {
+                                w.write(n[0]++ + "," + s.x() + "," + s.y() + "," + s.z() + "," + s.attach() + "," + s.dir() + "," + s.air() + "," + g + "," + (fv - g) + "\n");
+                            } catch (IOException e) {
+                                throw new java.io.UncheckedIOException(e);
+                            }
+                        }
+                    });
+                    CableRouter.Result r;
+                    try {
+                        r = SurfaceRouter.route(c.space, RouteLab.LV, c.a, c.wps, c.b, 30_000, null, null);
+                    } finally {
+                        Router.TRACE.remove();
+                    }
+                    try (Writer rw = Files.newBufferedWriter(dir.resolve(f + ".route.csv"))) {
+                        rw.write("# " + (r.error == null ? "cost " + SurfaceRouter.LAST_COST.get() : r.error) + ", expansions " + Router.LAST_EXPANSIONS.get() + "\n");
+                        rw.write("x,y,z,attach,outer\n");
+                        if (r.steps != null) for (CableRouter.Step s : r.steps) rw.write(s.x() + "," + s.y() + "," + s.z() + "," + s.attach() + "," + (s.outer() ? 1 : 0) + "\n");
+                    }
+                }
+            }
+    }
+
+    /** The slowest cases (ROUTELAB_SLOW) timed: one search, uncapped (30 s), median of 3; out/slow-LABEL.csv. */
+    @Test
+    void slowBench() throws IOException {
+        String ids = System.getenv("ROUTELAB_SLOW");
+        Assumptions.assumeTrue(ids != null && !CASES.isEmpty());
+        String label = System.getenv().getOrDefault("ROUTELAB_LABEL", "now");
+        String sw = System.getenv().getOrDefault("ROUTELAB_SWITCHES", "");
+        SurfaceRouter.COARSE = !sw.contains("nocoarse");
+        List<Case> some = new ArrayList<>();
+        for (String id : ids.split(",")) for (Case c : CASES) if (c.id.equals(id)) some.add(sw.contains("reverse") ? c.reversed() : c);
+        for (Case c : some) neu(c, RouteLab.LV, 30_000);   // (warm-up)
+        try (Writer w = Files.newBufferedWriter(out.resolve("slow-" + label + ".csv"))) {
+            w.write("id,ms,exp,cost,err\n");
+            for (Case c : some) {
+                Res r = timed(() -> neu(c, RouteLab.LV, 30_000, sw.contains("memo") ? new RouteCache() : null), 3);
+                w.write(String.format(Locale.ROOT, "%s,%.1f,%d,%d,%s%n", c.id, r.ms, r.exp, r.cost, e(r.error)));
+            }
         }
     }
 
