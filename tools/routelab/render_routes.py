@@ -19,17 +19,20 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import routelab  # noqa: E402
 
-COLOURS = {"today": "#d62728", "flat": "#1f77b4"}
+COLOURS = {"today": "#d62728", "flat": "#1f77b4", "before": "#d62728", "after": "#1f77b4"}
 
 
 def main():
     dump, routes_csv, out = sys.argv[1:4]
     want = set(sys.argv[4:])
+    room = os.path.basename(dump).split(".")[0]
     d = routelab.load(dump)
     routes = defaultdict(lambda: defaultdict(list))
     with open(routes_csv) as f:
         for r in csv.DictReader(f):
             if want and r["id"] not in want:
+                continue
+            if room and r.get("room", room) != room:
                 continue
             routes[r["id"]][r["which"]].append((int(r["x"]), int(r["y"]), int(r["z"])))
     os.makedirs(out, exist_ok=True)
@@ -66,9 +69,10 @@ def main():
         ax[1].set_ylabel("y (voxels)")
         ax[0].legend(loc="upper right")
         fig.tight_layout()
-        fig.savefig(os.path.join(out, f"{rid}.png"), dpi=90)
+        name = rid.replace("/", "_").replace("~", "_")
+        fig.savefig(os.path.join(out, f"{name}.png"), dpi=90)
         plt.close(fig)
-        print("wrote", os.path.join(out, f"{rid}.png"))
+        print("wrote", os.path.join(out, f"{name}.png"))
 
 
 if __name__ == "__main__":

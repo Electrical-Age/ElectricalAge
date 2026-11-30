@@ -45,16 +45,22 @@ public record RouteKind(String id, Placement placement, int width, int height, i
     }
 
     /**
-     * A cable's air allowance (Baughn 2026-11-11, D5): up to 0.6 block off any support at a medium cost, up to 1.2 blocks
-     * at a high one, never further (10 and 20 voxels on the 2-voxel lattice; +4 and +16 per step against a base step of
-     * 2, so a short hop costs ~3x floor routing and a long one ~9x, and floors, walls and ceilings win where they reach).
+     * A cable's air allowance: up to 20 voxels off any support (1.25 blocks), each air voxel costing cableAirCost times a
+     * supported one (Baughn 2026-11-30: 1.4, a config option, judged on results; it replaced the +4/+16 tiers of
+     * 2026-11-11). The tier's cost is the surcharge per lattice step in SurfaceRouter's units (SurfaceRouter.UNIT per
+     * voxel), read when the kind is made: once per route.
      */
-    static final int[][] CABLE_AIR = {{10, 4}, {20, 16}};
+    static int[][] cableAir() {
+        return new int[][]{{20, (int) Math.round(CableRouter.LATTICE * SurfaceRouter.UNIT * (cableAirCost - 1))}};
+    }
+
+    /** An air voxel's cost over a supported one's (config cables.cableAirCost; ElnConfig.refresh). */
+    public static volatile double cableAirCost = 1.4;
 
     /** A cable of this cross-section, with today's cable routing constants and the cable air allowance. */
     public static RouteKind cable(String id, int width, int height) {
         return new RouteKind(id, Placement.SURFACE, width, height, CableRouter.LATTICE, CableRouter.BEND, CableRouter.BLOCK_ENTERED,
-            CableRouter.CLEARANCE, CableRouter.MARGIN, 0, 0, CABLE_AIR);
+            CableRouter.CLEARANCE, CableRouter.MARGIN, 0, 0, cableAir());
     }
 
     /** A cable tier with a spec (null: the preset), as the kit lays it. */

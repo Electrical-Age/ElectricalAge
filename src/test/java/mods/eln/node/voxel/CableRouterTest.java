@@ -72,11 +72,24 @@ public class CableRouterTest {
 
     @Test
     void goesRoundAHoleInTheFloor() {
+        // (three blocks: past the air limit, so round it)
         var solid = floor(0, 9, 0, 2);
-        solid.remove(List.of(4L, -1L, 1L));
+        for (long x = 3; x <= 5; x++) solid.remove(List.of(x, -1L, 1L));
         var r = CableRouter.route(world(solid), 2, 1, onFloor(1, 1), List.of(), onFloor(7, 1));
         check(solid, r);
         assertTrue(r.length() > 96, "detour " + r.length());
+    }
+
+    @Test
+    void bridgesAOneBlockHoleRatherThanGoingRound() {
+        // (air at 1.4x a supported voxel, Baughn 2026-11-30: a 1-block hole costs 6.4 voxels more straight across, a
+        // detour round it at least 32 and two bends)
+        var solid = floor(0, 9, 0, 2);
+        solid.remove(List.of(4L, -1L, 1L));
+        var r = CableRouter.route(world(solid), 2, 1, onFloor(1, 1), List.of(), onFloor(7, 1));
+        assertNull(r.error);
+        assertEquals(96, r.length(), "straight across");
+        assertTrue(CableAirTest.longestAir(world(solid), RouteKind.cable("cable", 2, 1), r.steps) > 0, "over the hole");
     }
 
     @Test

@@ -350,6 +350,29 @@ public class SurfaceRouterLabTest {
         }
     }
 
+    /**
+     * The rule-change snapshot (router study D1-D4): every case both ways round, routed as the preview does (one search,
+     * 1500 ms) and as a click (200 ms, with its fallback); out/rules-LABEL.csv (LABEL: ROUTELAB_LABEL) with each route's
+     * steps, for tools/routelab/compare_rules.py.
+     */
+    @Test
+    void rules() throws IOException {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        String label = System.getenv().getOrDefault("ROUTELAB_LABEL", "now");
+        for (Case c : CASES) neu(c, RouteLab.LV, 300);   // (warm-up)
+        try (Writer w = Files.newBufferedWriter(out.resolve("rules-" + label + ".csv"))) {
+            w.write("id,group,err,cost,len,ms1500,click200_ms,click200_err,steps\n");
+            for (Case c : CASES)
+                for (Case k : List.of(c, c.reversed())) {
+                    Res r = timed(() -> neu(k, RouteLab.LV, 1500), 3);
+                    Res cl = click(k, RouteLab.LV, 200);
+                    StringBuilder st = new StringBuilder();
+                    if (r.steps != null) for (CableRouter.Step s : r.steps) st.append(s.x()).append(' ').append(s.y()).append(' ').append(s.z()).append(' ').append(s.attach()).append(';');
+                    w.write(String.format(Locale.ROOT, "%s,%s,%s,%d,%d,%.2f,%.2f,%s,%s%n", k.id, k.group, e(r.error), r.cost, r.len, r.ms, cl.ms, e(cl.error), st));
+                }
+        }
+    }
+
     /** Gates 1-3: the uncapped old router's cost against Router2's on every case, and both timed at 200 and 1500 ms. */
     @Test
     void gates() throws IOException {

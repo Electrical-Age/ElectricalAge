@@ -33,6 +33,10 @@ final class SurfaceRouter {
     /** Expansions a leg may take (as many as the router before it took in its two passes). */
     static final int MAX_EXPANSIONS = 2 * CableRouter.MAX_EXPANSIONS;
 
+    /** Cost units per voxel on a support: a step costs lattice x UNIT, a bend bend x UNIT, a block entered blockEntered x
+     *  UNIT; air surcharges are in these units (RouteKind.cableAir: 1.4x a supported voxel is +8 a 2-voxel step). */
+    static final int UNIT = 10;
+
     /** Moves (legal()'s move argument). */
     static final int STEP = 0, INNER = 1, LIFT = 2, OUTER = 3;
 
@@ -153,7 +157,7 @@ final class SurfaceRouter {
         return new CableRouter.Result(CableRouter.simplify(out), null);
     }
 
-    /** The cost (Router's units) of this thread's last route found, summed over its legs (lab and tests). */
+    /** The cost (UNITs) of this thread's last route found, summed over its legs (lab and tests). */
     static final ThreadLocal<Long> LAST_COST = ThreadLocal.withInitial(() -> 0L);
 
     private static List<CableRouter.End> stops(CableRouter.End start, List<CableRouter.End> waypoints, CableRouter.End end) {
@@ -414,7 +418,7 @@ final class SurfaceRouter {
         /**
          * The one transition rule: may the state (p, attach, dir, air; k0: the leg's first state) make this move (STEP
          * along d, INNER corner up a wall toward d, LIFT off toward d, OUTER corner round the support's edge toward d)?
-         * Its cost (Router's units: lattice per step, the air surcharge, a bend, a block entered), the state reached in
+         * Its cost (UNIT per voxel stepped, the air surcharge, bends and blocks entered in UNITs), the state reached in
          * rq/rAttach/rDir/rAir/rOuter/rPrev; or -1 - the index of why not (WHY).
          */
         long legal(long[] p, int attach, int dir, int air, boolean k0, int move, int d) {
@@ -446,8 +450,8 @@ final class SurfaceRouter {
                 rAir = nAir;
                 rOuter = false;
                 rPrev = attach;
-                return lattice + airCost + (dir >= 0 && dir != d ? kind.bend() : 0)
-                    + (cp[0] != cq[0] || cp[1] != cq[1] || cp[2] != cq[2] ? kind.blockEntered() : 0);
+                return (long) lattice * UNIT + airCost + (dir >= 0 && dir != d ? kind.bend() * UNIT : 0)
+                    + (cp[0] != cq[0] || cp[1] != cq[1] || cp[2] != cq[2] ? kind.blockEntered() * UNIT : 0);
             }
             // corners: not two at one point (a run of no length; two inner corners turned a cable through a diagonal edge)
             if (dir < 0 && !k0) return -9;
@@ -462,7 +466,7 @@ final class SurfaceRouter {
                 if (!wall) return -10;
                 rAttach = d;
                 rAir = air;
-                return kind.bend();
+                return (long) kind.bend() * UNIT;
             }
             if (wall) return -11;
             if (move == LIFT) {
@@ -470,7 +474,7 @@ final class SurfaceRouter {
                 if (!(kind.airLimit() > 0 && air == 0 && (d == dir || underPin && k0 && dir < 0))) return -12;
                 rAttach = d;
                 rAir = 0;
-                return kind.bend();
+                return (long) kind.bend() * UNIT;
             }
             // outer corner: round the support's edge onto its face toward d
             if (w.beyond(p, attach, d)) return -13;
@@ -479,7 +483,7 @@ final class SurfaceRouter {
             rAttach = CableRouter.reverse(d);
             rAir = air;
             rOuter = true;
-            return kind.bend();
+            return (long) kind.bend() * UNIT;
         }
 
         /** Is this state the leg's end? At t, on its face, arriving along arriveDir, or round an outer corner at t from
@@ -549,7 +553,7 @@ final class SurfaceRouter {
                 }
             }
             long ap = tail == null ? 0 : Router.approachLeft(tail, new long[]{x, y, z}, t, arriveDir, lattice);
-            return man + ap + (long) kind.bend() * bends;
+            return man * UNIT + ap + (long) kind.bend() * UNIT * bends;
         }
 
         int node(long k) {

@@ -67,7 +67,7 @@ public class SurfaceReplayTest {
         assertTrue(rp.ok(), rp.toString());
         // (64 voxels; no block-entered charge: CableRouter.cell puts a point on a block boundary in the block the step
         // goes toward, so a straight run's steps never change block by that count)
-        assertEquals(64, rp.cost(), "64 voxels");
+        assertEquals(64 * SurfaceRouter.UNIT, rp.cost(), "64 voxels");
     }
 
     @Test

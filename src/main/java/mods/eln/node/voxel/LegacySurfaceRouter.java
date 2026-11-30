@@ -15,9 +15,13 @@ final class LegacySurfaceRouter {
     private LegacySurfaceRouter() {
     }
 
-    /** A route along faces from start through the waypoints to end: supports only first, then with the air. */
+    /** Its air tiers (+4 per lattice step up to 10 voxels, +16 up to 20, in its own units: 2 a step). */
+    static final int[][] AIR = {{10, 4}, {20, 16}};
+
+    /** A route along faces from start through the waypoints to end: supports only first, then with the air (its tiers). */
     static CableRouter.Result route(CableRouter.Space space, RouteKind kind, CableRouter.End start, List<CableRouter.End> waypoints,
                                       CableRouter.End end, long budgetMs) {
+        if (kind.airLimit() > 0) kind = kind.withAir(AIR);
         long deadline = System.nanoTime() + budgetMs * 1_000_000;
         if (kind.airLimit() == 0) return surfaceUntil(space, kind, start, waypoints, end, deadline);
         // with an air allowance: first on supports only (as before air runs: fast), then with the air in what time is left.
