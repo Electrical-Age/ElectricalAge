@@ -479,34 +479,28 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   along `dir`, or round an outer corner at the pin from the face whose support lies toward `dir` (Baughn 2026-11-18,
   #514: a pin at the edge of a block on a pillar took routes from it, down the pillar's side, but none to it).
   `CableAirCases.ToPinOnPillarCase`.
-- Air runs (Baughn 2026-11-11, D5): a SURFACE kind's `airTiers` let it leave its support: cables `RouteKind.CABLE_AIR`,
-  up to 10 voxels off any support at +4 per step and up to 20 at +16, never further (the same for every tier, Baughn
-  2026-11-12). The state gains `air` (voxels since the last support, carried across waypoint legs). An air stretch is
-  one straight line: off an edge, or lifted off a face (a turn as if a wall stood straight ahead, only from a support),
-  to where it lands (a supported step, or an inner corner onto a wall). No bends in the air: they made the search ~10x
-  dearer. A state reached as cheaply with no more air behind it prunes this one. An air piece is an ordinary flat
-  piece whose plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes
-  on its face (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
-- A pin counts as a support (Baughn 2026-11-29, plan #653 Q3 (c)): an air stretch that touches a pin in mid-air, one
-  straight stretch from a floor or wall to the pin or from the pin to where it lands, may be twice the limit (40
-  voxels), no point more than 20 from the floor, wall or pin (`Router.toPin`). Never floor to floor: a stretch that
-  lands before the pin, or a pin standing on a support (nothing to double), gets the plain limit, the same either way
-  round (the stretch before an end pin and after a start pin are found by one test, `approachCost`, `landing`). Pins
-  are the ends marked `CableRouter.End.pin`: a fitting's pin and an off-centre device's pin; a device's or machine's
-  face connector is no pin and gets no doubling. A step up to the limit costs what it did; past it, it is priced by
-  its distance to the pin (or landing), and such states (on the pin's line only) skip the per-air pruning. An end in
-  mid-air gets the least cost of its compulsory last stretch in the heuristic (`approachCost`: a floor two blocks under
-  a pin gave up on the budget without it), and one with nothing in reach on its line is refused at once. For such an end
-  (or a start pin in mid-air) the supports-only search that runs first for other routes is skipped: it can't reach it,
-  and among many surfaces it took the whole time budget (a pressure valve's pin beside a pillar said "too far or
-  tangled"; `RouterPinTest`). A pin whose line meets a part before anything a cable could come from (an old floor
-  cable right under it, as in a lab world) is refused at once, "something blocks the line to the pin", not searched to
-  the expansion limit; a route started on such a cable right under the pin may lift off there straight up the line
-  (`underPin`), so a route from that cable to the pin, or from the pin onto it, lays. A pin that already has a cable:
-  a click on its fitting ends at that cable's far end when nothing continues it there (a stub left on the pin when the
-  block the rest lay in went: setblock, an explosion, a break), the new cable continuing it; else "Its pin already has
-  a cable". A route given the tip itself while a cable is on it is refused at once (the same blocked line). A failed leg
-  to or from a pin in mid-air says its reach, "max gap 2.5 blocks".
+- Air runs: a SURFACE kind's `airTiers` let it leave its support: cables up to 32 voxels (2 blocks) from the last
+  support, every stretch alike (a pin doubles nothing), each air voxel costing `cableAirCost` (config, default 1.4)
+  times a supported one (Baughn 2026-11-30; before, 10 voxels at +4 a step and 20 at +16, 40 to a pin). Costs are in
+  `SurfaceRouter.UNIT` (10) per voxel. An air stretch is one straight line: off an edge, or lifted off a face (a turn
+  as if a wall stood straight ahead, only from a support; at a leg's start toward any side), to where it lands (a
+  supported step, or an inner corner onto a wall). No bends in the air. In the air a step's own voxels must be free and
+  its clearance free only of hard things (blocks, machines, decorative shapes: `CableRouter.Space.hard`) and wires
+  (`Space.wires`, `VoxelNode.wireBoxes`: cable pieces and device and fitting pin contacts, which today's contact rules
+  would wire a touching cable to); it may pass beside and over pipes and other parts (one part per voxel; D3). Near a
+  route's ends wires don't count (`World.END_NEAR`: what it connects to). An air piece is an ordinary flat piece whose
+  plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes on its face
+  (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
+- Ends have no direction (Baughn 2026-11-30, "these are voxels; why do they have orientation?"): an end is a point on a
+  face (a pin's on any face), reached and left any way the geometry allows, so a route and its reverse cost the same
+  (`SurfaceRouterLabTest`: 6 of the 202 lab cases still differ, where an air stretch ends turning onto a wall in mid-air,
+  which no move mirrors). A pin keeps its line: today's link rule wires a cable to a pin only if it covers the voxel
+  past the tip (`VoxelNode.cableTaking`), so until joints alone decide links (#409) a pin is left and reached along it,
+  and one whose line meets a part first is refused at once ("something blocks the line to the pin"). A fitting's head
+  turns toward a support it can be reached from within 2 blocks (`VoxelNode.headFor`).
+- Constrained end: each leg's search runs 4000 expansions (`SurfaceRouter.FLOOD`), then a search from the far end does
+  as many; one that runs out of states proves there is no route, said at once (a dead end: 1.5 s -> 11 ms in the lab).
+  The far end's route isn't taken reversed (a reversed outer corner isn't always legal); the search from the start goes on.
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a
   drop past an air block onto a floor is one span) and searches, for each, where it leaves the surface before (peeling

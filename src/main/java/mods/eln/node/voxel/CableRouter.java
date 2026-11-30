@@ -55,6 +55,11 @@ public final class CableRouter {
         public End(long x, long y, long z, int attach, int dir, boolean pin) {
             this(x, y, z, attach, dir, pin, null);
         }
+
+        /** This end on another face. */
+        public End withAttach(int a) {
+            return new End(x, y, z, a, dir, pin, fit);
+        }
     }
 
     /** An old pinless fitting a route end was aimed at: its block (BlockPos.asLong), its part id, and the way its head

@@ -127,10 +127,22 @@ final class SurfaceRouter {
                 int attach = out.isEmpty() ? a.attach() : out.get(out.size() - 1).attach();
                 Leg l = new Leg(w, a, attach, lastDir, air[0], b, leg == 0, leg + 2 == stops.size());
                 List<CableRouter.Step> p;
+                Leg back = null;
                 try {
-                    p = l.search(air, deadline, cancel, trace);
+                    // the constrained end first: a little of the search from each end. One that runs out of states has
+                    // proved there is no route (a dead end, a sealed pocket, an island out of reach): said at once instead
+                    // of after the whole search box. The far end's search only proves that; its route isn't taken
+                    // reversed (a reversed route's outer corners aren't always legal, nor its knuckles in the same
+                    // blocks), so the search from the start goes on
+                    p = l.search(air, deadline, cancel, trace, FLOOD);
+                    if (p == CAPPED) {
+                        back = new Leg(w, flip(b), b.attach(), -1, 0, flip(a).withAttach(attach), true, true);
+                        if (back.search(new int[1], deadline, cancel, null, FLOOD) == null) p = null;
+                    }
+                    if (p == CAPPED) p = l.search(air, deadline, cancel, trace, 0);
+                    if (p != null) w.cost += l.cost;
                 } finally {
-                    expansions += l.expansions;
+                    expansions += l.expansions + (back == null ? 0 : back.expansions);
                 }
                 if (p == null) {
                     // (with an air allowance, say how far it reaches: AdventurAgent read "no way" at a 3-block gap as a fault.
@@ -151,6 +163,17 @@ final class SurfaceRouter {
             LAST_COST.set(w.cost);
         }
         return new CableRouter.Result(CableRouter.simplify(out), null);
+    }
+
+    /** Expansions each end's search may take before the other end's is tried (the constrained end). */
+    static final int FLOOD = 4000;
+
+    /** Leg.search's answer when it stopped at its cap with states left. */
+    private static final List<CableRouter.Step> CAPPED = List.of();
+
+    /** An end used the other way round: a direction to leave along becomes one to arrive along. */
+    static CableRouter.End flip(CableRouter.End e) {
+        return new CableRouter.End(e.x(), e.y(), e.z(), e.attach(), e.dir() < 0 ? -1 : CableRouter.reverse(e.dir()), e.pin(), e.fit());
     }
 
     /** The cost (UNITs) of this thread's last route found, summed over its legs (lab and tests). */
@@ -670,25 +693,34 @@ final class SurfaceRouter {
         }
 
         /** The leg's states start to end, or null if there is none; air[0] in: ignored (air0), out: the air at the end. */
-        List<CableRouter.Step> search(int[] airOut, long deadline, BooleanSupplier cancel, Router.Trace trace) {
+        /** ... cap: stop after this many more expansions with states left, answering CAPPED; called again, it goes on
+         *  (0: no cap). */
+        List<CableRouter.Step> search(int[] airOut, long deadline, BooleanSupplier cancel, Router.Trace trace, int cap) {
             for (int i = 0; i < 3; i++) if (Math.floorMod(s[i], lattice) != 0 || Math.floorMod(t[i], lattice) != 0) return null;
-            index.defaultReturnValue(-1);
-            airBest.defaultReturnValue(Long.MAX_VALUE);
             boolean nodesTrace = trace != null && trace.nodes();
-            // (a start with no face, a pin in mid-air: on each face there)
-            for (int f = attach0 >= 0 ? attach0 : 0; f <= (attach0 >= 0 ? attach0 : 5); f++) {
-                int n0 = node(pack(s[0], s[1], s[2], f, lastDir));
-                g[n0] = 0;
-                parent[n0] = -1;
-                air[n0] = air0;
-                prevAttach[n0] = -2;
-                heapPush(h(s[0], s[1], s[2], lastDir), 0, n0);
+            if (!started) {
+                started = true;
+                index.defaultReturnValue(-1);
+                airBest.defaultReturnValue(Long.MAX_VALUE);
+                // (a start with no face, a pin in mid-air: on each face there)
+                for (int f = attach0 >= 0 ? attach0 : 0; f <= (attach0 >= 0 ? attach0 : 5); f++) {
+                    int n0 = node(pack(s[0], s[1], s[2], f, lastDir));
+                    g[n0] = 0;
+                    parent[n0] = -1;
+                    air[n0] = air0;
+                    prevAttach[n0] = -2;
+                    heapPush(h(s[0], s[1], s[2], lastDir), 0, n0);
+                }
+                seeds = nodes;
             }
-            seeds = nodes;
-            int stale = 0;
-            boolean found = false, gaveUp = false;
+            int until = cap > 0 ? expansions + cap : Integer.MAX_VALUE;
+            boolean found = false, gaveUp = false, paused = false;
             try {
                 while (heapSize > 0) {
+                    if (expansions >= until) {
+                        paused = true;
+                        return CAPPED;
+                    }
                     if (++expansions > MAX_EXPANSIONS || System.nanoTime() > deadline
                         || (expansions & 255) == 0 && cancel != null && cancel.getAsBoolean()) {
                         gaveUp = true;
@@ -707,7 +739,7 @@ final class SurfaceRouter {
                     if (nodesTrace) trace.node(new Router.SKey(x, y, z, att, dir, air[u]), g[u], g[u] + h(x, y, z, dir));
                     if (goal(x, y, z, att, dir, outer[u], prevAttach[u])) {
                         found = true;
-                        w.cost += g[u];
+                        cost = g[u];
                         airOut[0] = air[u];
                         return path(u);
                     }
@@ -715,9 +747,14 @@ final class SurfaceRouter {
                 }
                 return null;
             } finally {
-                if (trace != null) trace.searched(expansions, stale, pushes, found, gaveUp);
+                if (trace != null && !paused) trace.searched(expansions, stale, pushes, found, gaveUp);
             }
         }
+
+        private boolean started;
+        /** The cost of the path found. */
+        long cost;
+        private int stale;
 
         /** The moves of state (p, attach, dir, air) by legal(), at cost g0 from node `from` through the air states in
          *  trailSteps: air 0 results are pushed, air states walked on at once (next). */
