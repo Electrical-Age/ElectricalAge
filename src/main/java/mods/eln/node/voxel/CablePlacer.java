@@ -222,7 +222,7 @@ public final class CablePlacer {
         if (startJoin != null) joins.add(startJoin);
         if (endJoin != null) joins.add(endJoin);
         CableRouter.Result r = cache == null ? CableRouter.route(s, t.width(), t.height(), start, wps, end, budgetMs)
-            : SurfaceRouter.route(s, space(view), joins, RouteKind.cable("cable", t.width(), t.height()), start, wps, end, budgetMs, cache, null);
+            : SurfaceRouter.route(s, space(view), joins, RouteKind.cable("cable", t.width(), t.height()), start, wps, end, budgetMs, cache, null, false);
         if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
         List<CableRouter.Step> steps = r.steps;
         if (sj != null && steps != null) steps = sj.trimStepsHead(steps);

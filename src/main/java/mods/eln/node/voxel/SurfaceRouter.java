@@ -64,15 +64,20 @@ final class SurfaceRouter {
      */
     static CableRouter.Result route(CableRouter.Space space, RouteKind kind, CableRouter.End start, List<CableRouter.End> waypoints, CableRouter.End end,
                                     long budgetMs, RouteCache cache, BooleanSupplier cancel) {
-        return route(space, space, null, kind, start, waypoints, end, budgetMs, cache, cancel);
+        return route(space, space, null, kind, start, waypoints, end, budgetMs, cache, cancel, false);
     }
 
     /**
      * ... base: the world without the route's joins (what a placement's cache holds), space: with them (asked within
-     * NEAR voxels of the join points, near).
+     * NEAR voxels of the join points, near). fallback: first a search on supports only (no air), kept if the search
+     * with the air runs out of time or expansions, as the router before did; without it a route the one search can't
+     * finish in the budget fails. Clicks route with it (a click has 200 ms on the server thread: in the workshop dump
+     * the one search alone failed 208 of 360 clicks the router before laid); the preview, with 1500 ms and the
+     * placement's cache, without.
      */
     static CableRouter.Result route(CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteKind kind, CableRouter.End start,
-                                    List<CableRouter.End> waypoints, CableRouter.End end, long budgetMs, RouteCache cache, BooleanSupplier cancel) {
+                                    List<CableRouter.End> waypoints, CableRouter.End end, long budgetMs, RouteCache cache, BooleanSupplier cancel,
+                                    boolean fallback) {
         long deadline = System.nanoTime() + budgetMs * 1_000_000;
         Router.Trace trace = Router.TRACE.get();
         // (a pin whose line meets a part before anything a cable could come from: no route can reach it; say so at once
@@ -82,7 +87,28 @@ final class SurfaceRouter {
             Router.LAST_EXPANSIONS.set(0);   // (no search)
             return new CableRouter.Result(null, Router.PIN_BLOCKED);
         }
+        // (an end, or a start, in mid-air on a pin's line: no route on supports alone reaches it, and that search would
+        // take the time the other needs)
+        if (fallback && kind.airLimit() > 0 && !Router.inAir(space, kind, end, false) && !(waypoints.isEmpty() && Router.inAir(space, kind, start, true))) {
+            if (trace != null) trace.pass(false);
+            CableRouter.Result onSupport = until(space, base, near, kind.withAir(RouteKind.NO_AIR), start, waypoints, end, deadline, cache, cancel, trace);
+            int exp = Router.LAST_EXPANSIONS.get();
+            long cost = LAST_COST.get();
+            if (trace != null) trace.pass(true);
+            CableRouter.Result withAir = until(space, base, near, kind, start, waypoints, end, deadline, cache, cancel, trace);
+            Router.LAST_EXPANSIONS.set(Router.LAST_EXPANSIONS.get() + exp);
+            if (withAir.error == null || onSupport.error != null) return withAir;
+            LAST_COST.set(cost);
+            return onSupport;
+        }
         if (trace != null) trace.pass(true);
+        return until(space, base, near, kind, start, waypoints, end, deadline, cache, cancel, trace);
+    }
+
+    /** One search over all legs, until deadline (nanoTime). */
+    private static CableRouter.Result until(CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteKind kind, CableRouter.End start,
+                                            List<CableRouter.End> waypoints, CableRouter.End end, long deadline, RouteCache cache, BooleanSupplier cancel,
+                                            Router.Trace trace) {
         World w = new World(space, base, near, kind, cache, new long[]{start.x(), start.y(), start.z()});
         List<CableRouter.End> stops = stops(start, waypoints, end);
         List<CableRouter.Step> out = new ArrayList<>();

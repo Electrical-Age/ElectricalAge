@@ -142,10 +142,11 @@ public final class Router {
 
     // --- SURFACE kinds (cables): directions are net.minecraft.core.Direction 3D values ---
 
-    /** A route along faces from start through the waypoints to end (SurfaceRouter: one search, air runs as edges). */
+    /** A route along faces from start through the waypoints to end (SurfaceRouter, with the supports-only fallback a
+     *  click needs). */
     static CableRouter.Result surface(CableRouter.Space space, RouteKind kind, CableRouter.End start, List<CableRouter.End> waypoints,
                                       CableRouter.End end, long budgetMs) {
-        return SurfaceRouter.route(space, kind, start, waypoints, end, budgetMs, null, null);
+        return SurfaceRouter.route(space, space, null, kind, start, waypoints, end, budgetMs, null, null, true);
     }
 
     /** Why a route to or from a pin can't be: something (a part, no block) is in the way on its line. */
