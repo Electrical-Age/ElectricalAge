@@ -79,6 +79,46 @@ public interface RouteView {
         };
     }
 
+    /** The placement's world cache the router may use with this view (RouteCache), or none. */
+    default RouteCache cache() {
+        return null;
+    }
+
+    /** The view, with a placement's world cache for the router (KitPreview). */
+    static RouteView cached(RouteView v, RouteCache cache) {
+        return new RouteView() {
+            @Override
+            public boolean loaded(BlockPos p) {
+                return v.loaded(p);
+            }
+
+            @Override
+            public BlockState state(BlockPos p) {
+                return v.state(p);
+            }
+
+            @Override
+            public Voxels voxels(BlockPos p) {
+                return v.voxels(p);
+            }
+
+            @Override
+            public BlockGetter shapes() {
+                return v.shapes();
+            }
+
+            @Override
+            public List<VoxelPart> parts(BlockPos p) {
+                return v.parts(p);
+            }
+
+            @Override
+            public RouteCache cache() {
+                return cache;
+            }
+        };
+    }
+
     boolean loaded(BlockPos p);
 
     BlockState state(BlockPos p);
@@ -213,39 +253,97 @@ public interface RouteView {
                     }
                 }
             }
-        return new RouteView() {
-            int index(BlockPos p) {
-                int x = p.getX() - x0, y = p.getY() - y0, z = p.getZ() - z0;
-                if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return -1;
-                return (x * ny + y) * nz + z;
-            }
+        return new Snapshot(x0, y0, z0, nx, ny, nz, states, voxels, parts);
+    }
 
-            @Override
-            public boolean loaded(BlockPos p) {
-                int i = index(p);
-                return i >= 0 && states[i] != null;
-            }
+    /** A copy of a box of blocks (snapshot()); immutable, read from any thread. */
+    final class Snapshot implements RouteView {
+        final int x0, y0, z0, nx, ny, nz;
+        private final BlockState[] states;
+        private final Map<Long, Voxels> voxels;
+        private final Map<Long, List<VoxelPart>> parts;
 
-            @Override
-            public BlockState state(BlockPos p) {
-                int i = index(p);
-                return i < 0 || states[i] == null ? Blocks.BEDROCK.defaultBlockState() : states[i];
-            }
+        Snapshot(int x0, int y0, int z0, int nx, int ny, int nz, BlockState[] states, Map<Long, Voxels> voxels, Map<Long, List<VoxelPart>> parts) {
+            this.x0 = x0;
+            this.y0 = y0;
+            this.z0 = z0;
+            this.nx = nx;
+            this.ny = ny;
+            this.nz = nz;
+            this.states = states;
+            this.voxels = voxels;
+            this.parts = parts;
+        }
 
-            @Override
-            public Voxels voxels(BlockPos p) {
-                return voxels.get(p.asLong());
-            }
+        int index(BlockPos p) {
+            int x = p.getX() - x0, y = p.getY() - y0, z = p.getZ() - z0;
+            if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return -1;
+            return (x * ny + y) * nz + z;
+        }
 
-            @Override
-            public BlockGetter shapes() {
-                return EmptyBlockGetter.INSTANCE;
-            }
+        @Override
+        public boolean loaded(BlockPos p) {
+            int i = index(p);
+            return i >= 0 && states[i] != null;
+        }
 
-            @Override
-            public List<VoxelPart> parts(BlockPos p) {
-                return parts.getOrDefault(p.asLong(), List.of());
+        @Override
+        public BlockState state(BlockPos p) {
+            int i = index(p);
+            return i < 0 || states[i] == null ? Blocks.BEDROCK.defaultBlockState() : states[i];
+        }
+
+        @Override
+        public Voxels voxels(BlockPos p) {
+            return voxels.get(p.asLong());
+        }
+
+        @Override
+        public BlockGetter shapes() {
+            return EmptyBlockGetter.INSTANCE;
+        }
+
+        @Override
+        public List<VoxelPart> parts(BlockPos p) {
+            return parts.getOrDefault(p.asLong(), List.of());
+        }
+
+        /**
+         * The blocks (BlockPos.asLong) in both snapshots' boxes whose state, loaded or not, or voxel block data (used
+         * voxels, part and host boxes) differ: what RouteCache forgets near.
+         */
+        static it.unimi.dsi.fastutil.longs.LongSet changed(Snapshot a, Snapshot b) {
+            it.unimi.dsi.fastutil.longs.LongSet out = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+            int ax1 = a.x0 + a.nx, ay1 = a.y0 + a.ny, az1 = a.z0 + a.nz, bx1 = b.x0 + b.nx, by1 = b.y0 + b.ny, bz1 = b.z0 + b.nz;
+            for (int x = Math.max(a.x0, b.x0); x < Math.min(ax1, bx1); x++)
+                for (int y = Math.max(a.y0, b.y0); y < Math.min(ay1, by1); y++)
+                    for (int z = Math.max(a.z0, b.z0); z < Math.min(az1, bz1); z++) {
+                        BlockState sa = a.states[((x - a.x0) * a.ny + (y - a.y0)) * a.nz + (z - a.z0)];
+                        BlockState sb = b.states[((x - b.x0) * b.ny + (y - b.y0)) * b.nz + (z - b.z0)];
+                        if (sa != sb) out.add(BlockPos.asLong(x, y, z));
+                    }
+            // voxel blocks: either side's
+            java.util.Set<Long> keys = new java.util.HashSet<>(a.voxels.keySet());
+            keys.addAll(b.voxels.keySet());
+            for (long k : keys) {
+                int x = BlockPos.getX(k), y = BlockPos.getY(k), z = BlockPos.getZ(k);
+                if (x < Math.max(a.x0, b.x0) || x >= Math.min(ax1, bx1) || y < Math.max(a.y0, b.y0) || y >= Math.min(ay1, by1)
+                    || z < Math.max(a.z0, b.z0) || z >= Math.min(az1, bz1)) continue;
+                if (!sameVoxels(a.voxels.get(k), b.voxels.get(k))) out.add(k);
             }
-        };
+            return out;
+        }
+
+        private static boolean sameVoxels(Voxels p, Voxels q) {
+            if (p == q) return true;
+            if (p == null || q == null) return false;
+            return java.util.Objects.equals(p.used(), q.used()) && sameBoxes(p.partBoxes(), q.partBoxes()) && sameBoxes(p.hostBoxes(), q.hostBoxes());
+        }
+
+        private static boolean sameBoxes(List<int[]> p, List<int[]> q) {
+            if (p.size() != q.size()) return false;
+            for (int i = 0; i < p.size(); i++) if (!java.util.Arrays.equals(p.get(i), q.get(i))) return false;
+            return true;
+        }
     }
 }

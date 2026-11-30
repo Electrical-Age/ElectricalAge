@@ -14,7 +14,7 @@ unless a path says otherwise. Fluid physics and the MNA itself: see simulation.m
 | `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output on a pin, as a control valve's input (see Fitting pins); fitted by the pipe sensor items again since plan #653 step 2, several to a block: Pipe sensors on pipes); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
 | `SignalFitting` | both (pure) | A fitting with a signal (control and pressure valves, pipe sensors; `ValvePart` and `PipeSensorPart` implement it): its head's way, its pin's geometry (`pinAt`: tip, box, contact), the wrench's order round the pipe (`round`) and the placing order (`preference`). See Fitting pins |
 | `CableNet` | server | Groups a node's cable pieces into `Conductor`s and builds their loads |
-| `CableRouter`, `PipeRouter` | server | A* routers, pure Java (world behind a `Space` interface) |
+| `CableRouter`, `PipeRouter` | server | A* routers, pure Java (world behind a `Space` interface); cables search with `SurfaceRouter` |
 | `RoutePlacer`, `CablePlacer`, `PipePlacer`, `KitPreview` | server | Kit UX, one flow for both kinds: `RoutePlacer` holds the route (start, waypoints, finish, undo, lapse); `CablePlacer.ROUTE` and `PipePlacer.ROUTE` are the kinds' specs (where a click ends, routing, laying, the preview's answer); `KitPreview` one preview through the spec, outlines sent as `Eln.packetKitPreview`; a failed click's reason (no route, can't reach a waypoint, can't lay) as `Eln.packetRouteNote`, drawn by client `RouteNoteHud` above the action bar for 3 s, since the preview's length line takes the action bar at once (Baughn 2026-11-18, #521) |
 | `KitItem`, `KitRecipes`, `CableKitItem`, `PipeKitItem`, `CableKitRecipes`, `PipeKitRecipes` | both | Kits: length in custom data "kitLen" (1024 voxels max). One shared fill/unroll code for both kinds (`KitRecipes`): coils or plates into a kit, a lone kit back to one block of coil or plates, kits merge up to a full kit with the rest left in the grid. A craft takes one unit a slot. Kits of a kind merge wherever they meet (`KitItem.pour`: `tick` in a player's inventory, the Toolbag's slots, `KitMoveMixin` on shift-click, `onClose` in containers, `onPickup`, kit clicked on kit) |
 | `Mimic`, `ChiselItem`, `ChiselBrush` | server (`ChiselBrush`: both, pure) | Imitate passive decorative blocks (stairs, slabs, fences, walls, panes, bars, carpets); carve plain blocks (see Chisel) |
@@ -456,9 +456,25 @@ are the kinds' entry points (same signatures) and output stages (`pieces`, `perB
 `PipeRoutePropertyTest` check every route they return (from start to end through its waypoints, whole, clear of solid
 voxels). The frozen copies of the routers before the merge, and the test comparing against them, were
 retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baughn).
-- SURFACE kinds (cables): lattice 2 voxels, states (point, attach face, last dir), moves along a face / inner corner /
-  outer corner (knuckle); `BEND` 4, `BLOCK_ENTERED` 1, `MAX_EXPANSIONS` 400000, budget `PipeRouter.TIME_BUDGET_MS`
-  (200 ms).
+- SURFACE kinds (cables): `SurfaceRouter` (router study, 2026-11-30, Baughn 1576958980779937895; `Router.surface`
+  calls it). Lattice 2 voxels, states (point, attach face, last dir), moves along a face / inner corner / lift-off /
+  outer corner (knuckle); `BEND` 4, `BLOCK_ENTERED` 1, up to 800000 expansions a leg (`SurfaceRouter.MAX_EXPANSIONS`),
+  budget `PipeRouter.TIME_BUDGET_MS` (200 ms) for a click, `KitPreview.PREVIEW_BUDGET_MS` (1500) for the preview.
+  - One search: an air stretch is walked whole as edges from the state it leaves (to where it lands, or the leg's end
+    in mid-air), so the state carries no air counter and there is no supports-only pass first. Core: states packed in
+    a long, a primitive map and node arrays, a heap on (f, larger g), heuristic Manhattan + the compulsory air before
+    a mid-air end + bend x the least number of bends (admissibility argued in `Leg.h`), a cancel check.
+  - One transition rule, `SurfaceRouter.Leg.legal` (a move from a state: its cost and the state reached, or why not,
+    `WHY`): the search asks it for every move, and `SurfaceRouter.replay` checks a given route with it in linear time
+    (the first violation, or the route's cost; for the server's check of a route it didn't search). `SurfaceReplayTest`.
+  - World answers: the space directly, or for the preview one `RouteCache` per placement (`KitPreview.cacheFor`, from
+    the first click until laid or cancelled, Baughn): the predicates memoised per lattice point and face, carried
+    across preview jobs; each job's snapshot is diffed with the last (`RouteView.Snapshot.changed`) and the answers
+    within a block of a changed block are forgotten. Near a route's joins the route's own space is asked
+    (`World.NEAR`).
+  - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
+    `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
+    202 cases).
 - A device end (`End.dir` >= 0) is left straight out, or round an outer corner at the pin; it is reached arriving
   along `dir`, or round an outer corner at the pin from the face whose support lies toward `dir` (Baughn 2026-11-18,
   #514: a pin at the edge of a block on a pillar took routes from it, down the pillar's side, but none to it).

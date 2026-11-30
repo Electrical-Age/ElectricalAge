@@ -33,9 +33,6 @@ public class RouterPinTest {
         var r = CableRouter.route(space, RouteKind.cable(0, null), start, List.of(), pin, PipeRouter.TIME_BUDGET_MS);
         System.out.println("pin among pillars: " + (r.error == null ? r.length() + " voxels" : r.error) + " in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
         assertNull(r.error);
-        assertFalse(Router.LAST_SUPPORT_PASS.get(), "no supports-only search first for an end in mid-air");
-        // (an end on the floor still gets it: it is the fast one there)
-        CableRouter.route(space, RouteKind.cable(0, null), start, List.of(), CableRouterTest.onFloor(0, 0), PipeRouter.TIME_BUDGET_MS);
-        assertTrue(Router.LAST_SUPPORT_PASS.get(), "the supports-only search first for an end on the floor");
+        // (one search since SurfaceRouter: no supports-only pass first, for this end or any)
     }
 }

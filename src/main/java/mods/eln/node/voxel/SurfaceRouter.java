@@ -1,0 +1,700 @@
+package mods.eln.node.voxel;
+
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+/**
+ * The cable (SURFACE kind) router (router study step 5, 2026-11-30; Baughn 1576958980779937895): an A* over states
+ * (lattice point, face it lies against, last move) on Router's moves and costs, in one pass.
+ * <ul>
+ * <li>Every transition is one rule, {@link Leg#legal}: a step along the face, an inner corner up a wall, a lift-off, an
+ * outer corner round the support's edge. The search asks it for each move it tries; {@link #replay} asks it for each
+ * move of a given route (the server's check of a route it didn't search itself).</li>
+ * <li>Air runs are edges: the state has no air counter. A move that leaves support starts an air stretch, which is
+ * walked at once, depth first, through the moves legal() allows an air state (straight on along its direction; an inner
+ * corner onto a wall met at any point, which keeps the air; an outer corner, which keeps it too; after either a step in
+ * any direction of the new face). Every way out becomes an edge: a supported step (it lands: a state), or the leg's
+ * end reached in mid-air (pushed with its air, which carries into the next leg). Nothing else leaves an air state: a
+ * lift-off needs air 0. The routes and costs are those of the router before it (two passes with an air counter,
+ * LegacySurfaceRouter): equal on the route lab's 202 cases.</li>
+ * <li>The core: a state packed in a long (lattice offsets in the leg's box, face, direction), one primitive map from
+ * key to node, node arrays, a binary heap on (f, larger g first), a cancel check beside the deadline.</li>
+ * <li>World answers come from the space, or through the placement's RouteCache (KitPreview) across preview jobs.</li>
+ * </ul>
+ */
+final class SurfaceRouter {
+    private SurfaceRouter() {
+    }
+
+    /** Expansions a leg may take (as many as the router before it took in its two passes). */
+    static final int MAX_EXPANSIONS = 2 * CableRouter.MAX_EXPANSIONS;
+
+    /** Moves (legal()'s move argument). */
+    static final int STEP = 0, INNER = 1, LIFT = 2, OUTER = 3;
+
+    /** Why a move is refused (legal() returns -1 - the index). Text for replay's report and the validator. */
+    static final String[] WHY = {
+        "not along the face it lies on",                  // 0
+        "doesn't leave the device straight out",          // 1
+        "doubles back",                                   // 2
+        "bends in the air",                               // 3
+        "leaves the search box",                          // 4
+        "runs along a block edge",                        // 5
+        "too long in the air",                            // 6
+        "something is in the way",                        // 7
+        "two corners at one point",                       // 8
+        "no wall there to turn up",                       // 9
+        "a wall there (an inner corner, not this)",       // 10
+        "can't lift off here",                            // 11
+        "the support goes on there",                      // 12
+        "no support to turn round",                       // 13
+        "the corner is in the way",                       // 14
+    };
+
+    // --- routing ---
+
+    /**
+     * A route along faces from start through the waypoints to end: Router.surface's contract (messages, pin rules,
+     * the air carried through mid-air waypoints). cache: the placement's world cache, or null (the space is asked);
+     * cancel: checked every 256 expansions (null: never).
+     */
+    static CableRouter.Result route(CableRouter.Space space, RouteKind kind, CableRouter.End start, List<CableRouter.End> waypoints, CableRouter.End end,
+                                    long budgetMs, RouteCache cache, BooleanSupplier cancel) {
+        return route(space, space, null, kind, start, waypoints, end, budgetMs, cache, cancel);
+    }
+
+    /**
+     * ... base: the world without the route's joins (what a placement's cache holds), space: with them (asked within
+     * NEAR voxels of the join points, near).
+     */
+    static CableRouter.Result route(CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteKind kind, CableRouter.End start,
+                                    List<CableRouter.End> waypoints, CableRouter.End end, long budgetMs, RouteCache cache, BooleanSupplier cancel) {
+        long deadline = System.nanoTime() + budgetMs * 1_000_000;
+        Router.Trace trace = Router.TRACE.get();
+        // (a pin whose line meets a part before anything a cable could come from: no route can reach it; say so at once
+        // rather than search everything: a client test's valve had an old floor cable right under its pin)
+        if (kind.airLimit() > 0 && (end.pin() && Router.lineBlocked(space, kind, end, false)
+            || waypoints.isEmpty() && start.pin() && Router.lineBlocked(space, kind, start, true))) {
+            Router.LAST_EXPANSIONS.set(0);   // (no search)
+            return new CableRouter.Result(null, Router.PIN_BLOCKED);
+        }
+        if (trace != null) trace.pass(true);
+        World w = new World(space, base, near, kind, cache, new long[]{start.x(), start.y(), start.z()});
+        List<CableRouter.End> stops = stops(start, waypoints, end);
+        List<CableRouter.Step> out = new ArrayList<>();
+        int lastDir = start.dir();
+        int[] air = {0};   // (voxels off a support at the end of the last leg: a waypoint in mid-air doesn't reset it)
+        int expansions = 0;
+        try {
+            for (int leg = 0; leg + 1 < stops.size(); leg++) {
+                CableRouter.End a = stops.get(leg), b = stops.get(leg + 1);
+                int attach = out.isEmpty() ? a.attach() : out.get(out.size() - 1).attach();
+                int arrive = leg + 2 == stops.size() ? b.dir() : -1;
+                Leg l = new Leg(w, a, attach, lastDir, air[0], b, arrive);
+                List<CableRouter.Step> p;
+                try {
+                    p = l.search(air, deadline, cancel, trace);
+                } finally {
+                    expansions += l.expansions;
+                }
+                if (p == null) {
+                    // (with an air allowance, say how far it reaches: AdventurAgent read "no way" at a 3-block gap as a fault.
+                    // Short: the kit's note line is cut at the screen's edges past about 60 characters; wording Neon's)
+                    // (a leg to or from a pin in mid-air reaches twice as far through the air: say that reach)
+                    boolean one = stops.size() == 2;
+                    boolean pin = leg + 2 == stops.size() && b.pin() && b.dir() >= 0 && Router.approachCost(space, kind, new long[]{b.x(), b.y(), b.z()}, b.dir()) != null
+                        || leg == 0 && a.pin() && a.dir() >= 0 && Router.approachCost(space, kind, new long[]{a.x(), a.y(), a.z()}, CableRouter.reverse(a.dir())) != null;
+                    String why = (one ? "no path" : "no path on leg " + (leg + 1))
+                        + (kind.airLimit() > 0 ? "; max gap " + Router.blocks((pin ? 2 : 1) * kind.airLimit()) + (one ? " blocks" : "") : "");
+                    return new CableRouter.Result(null, why);
+                }
+                if (!out.isEmpty()) p.remove(0);
+                out.addAll(p);
+                if (out.size() >= 2) lastDir = CableRouter.dirOf(out.get(out.size() - 2), out.get(out.size() - 1));
+            }
+        } catch (PipeRouter.GaveUp e) {
+            // (to or from a pin in mid-air: its reach)
+            boolean pin = end.pin() && Router.inAir(space, kind, end, false) || start.pin() && Router.inAir(space, kind, start, true);
+            return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; max gap " + Router.blocks((pin ? 2 : 1) * kind.airLimit()) : Router.GAVE_UP);
+        } finally {
+            Router.LAST_EXPANSIONS.set(expansions);
+            LAST_COST.set(w.cost);
+        }
+        return new CableRouter.Result(CableRouter.simplify(out), null);
+    }
+
+    /** The cost (Router's units) of this thread's last route found, summed over its legs (lab and tests). */
+    static final ThreadLocal<Long> LAST_COST = ThreadLocal.withInitial(() -> 0L);
+
+    private static List<CableRouter.End> stops(CableRouter.End start, List<CableRouter.End> waypoints, CableRouter.End end) {
+        List<CableRouter.End> stops = new ArrayList<>();
+        stops.add(start);
+        stops.addAll(waypoints);
+        stops.add(end);
+        return stops;
+    }
+
+    // --- replay: a route checked move by move ---
+
+    /** A replayed route: the first refused move (step index into the steps, why), or none, and the route's cost. */
+    record Replay(String violation, int at, long cost) {
+        boolean ok() {
+            return violation == null;
+        }
+    }
+
+    /**
+     * Check a route (steps as the router returns them: corners, face changes and ends; any lattice points between on a
+     * straight run may be there or not) against the rule the search uses, in time linear in its length: it must start at
+     * start on its face, reach each waypoint and then end as the search's goal is reached (the first state that
+     * satisfies it), every move between legal(). Returns the first violation, or the route's cost.
+     */
+    static Replay replay(CableRouter.Space space, RouteKind kind, CableRouter.End start, List<CableRouter.End> waypoints, CableRouter.End end,
+                         List<CableRouter.Step> steps) {
+        if (steps == null || steps.isEmpty()) return new Replay("no steps", 0, 0);
+        World w = new World(space, space, null, kind, null, new long[]{start.x(), start.y(), start.z()});
+        List<CableRouter.End> stops = stops(start, waypoints, end);
+        int lattice = kind.lattice();
+        CableRouter.Step s0 = steps.get(0);
+        if (s0.x() != start.x() || s0.y() != start.y() || s0.z() != start.z()) return new Replay("doesn't begin at the start", 0, 0);
+        if (s0.attach() != start.attach()) return new Replay("doesn't begin on the start's face", 0, 0);
+        for (CableRouter.Step st : steps)
+            if (Math.floorMod(st.x(), lattice) != 0 || Math.floorMod(st.y(), lattice) != 0 || Math.floorMod(st.z(), lattice) != 0)
+                return new Replay("off the lattice", steps.indexOf(st), 0);
+        long[] p = {s0.x(), s0.y(), s0.z()};
+        int attach = s0.attach(), dir = start.dir(), air = 0, leg = 0;
+        long cost = 0;
+        Leg l = new Leg(w, stops.get(0), attach, dir, 0, stops.get(1), stops.size() == 2 ? end.dir() : -1);
+        boolean k0 = true, done = false;
+        for (int i = 1; i < steps.size(); i++) {
+            CableRouter.Step n = steps.get(i);
+            if (done) return new Replay("runs on past the end", i, cost);
+            long[] q = {n.x(), n.y(), n.z()};
+            int moves;   // (lattice steps to n, or 0 for a corner)
+            int d = -1;
+            if (Arrays.equals(p, q)) {
+                if (n.attach() == attach) continue;   // (a repeated point)
+                moves = 0;
+            } else {
+                int axes = 0;
+                for (int k = 0; k < 3; k++) if (p[k] != q[k]) axes++;
+                if (axes != 1 || n.attach() != attach) return new Replay("a gap between steps", i, cost);
+                d = CableRouter.dirOf(new CableRouter.Step(p[0], p[1], p[2], attach, false), n);
+                moves = (int) (Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2])) / lattice;
+            }
+            int left = moves == 0 ? 1 : moves;
+            while (left-- > 0) {
+                long c;
+                if (moves == 0) {
+                    if (n.outer()) c = l.legal(p, attach, dir, air, k0, OUTER, CableRouter.reverse(n.attach()));
+                    else {
+                        c = l.legal(p, attach, dir, air, k0, INNER, n.attach());
+                        if (c < 0) {
+                            long lift = l.legal(p, attach, dir, air, k0, LIFT, n.attach());
+                            if (lift >= 0) c = lift;
+                        }
+                    }
+                } else c = l.legal(p, attach, dir, air, k0, STEP, d);
+                if (c < 0) return new Replay(WHY[(int) (-1 - c)], i, cost);
+                cost += c;
+                p = l.rq.clone();
+                attach = l.rAttach;
+                dir = l.rDir;
+                air = l.rAir;
+                k0 = false;
+                if (l.goal(p[0], p[1], p[2], attach, dir, l.rOuter, l.rPrev)) {
+                    if (++leg + 1 == stops.size()) {
+                        done = true;
+                        if (left > 0) return new Replay("runs on past the end", i, cost);
+                    } else {
+                        CableRouter.End a = stops.get(leg), b = stops.get(leg + 1);
+                        l = new Leg(w, a, attach, dir, air, b, leg + 2 == stops.size() ? end.dir() : -1);
+                        k0 = true;
+                    }
+                }
+            }
+        }
+        if (!done) return new Replay(leg + 1 == stops.size() - 1 ? "doesn't reach the end" : "misses waypoint " + (leg + 1), steps.size() - 1, cost);
+        return new Replay(null, -1, cost);
+    }
+
+    // --- the world, through a cache ---
+
+    /** Router's predicates for one kind, answered through a RouteCache (the route's own space near its joins). */
+    static final class World {
+        final CableRouter.Space space, base;
+        final List<long[]> near;
+        final RouteKind kind;
+        final RouteCache cache;
+        final RouteCache.Memo memo;
+        long cost;
+        private long lastKey = -1;
+        private int lastSlot;
+        private long lx = Long.MIN_VALUE, ly, lz, lKnown, lValue;
+        private int la;
+
+        /** Within this many voxels (each axis) of a join point the route's own space is asked, uncached: the joins free
+         *  the old run within JoinRun.REACH and a cube round the point (CablePlacer.around), and a query reaches a few
+         *  voxels from its point. */
+        static final int NEAR = 32;
+
+        World(CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteKind kind, RouteCache cache, long[] origin) {
+            this.space = space;
+            this.base = base;
+            this.near = near == null || near.isEmpty() ? null : near;
+            this.kind = kind;
+            this.cache = cache;
+            memo = cache == null ? null : cache.memo(kind, origin);
+        }
+
+        boolean sup(long[] p, int attach, int d) {
+            return ask(0, p, attach, d);
+        }
+
+        boolean blocked(long[] p, int attach, int d, boolean inAir) {
+            return ask(inAir ? 2 : 1, p, attach, d);
+        }
+
+        boolean wall(long[] p, int attach, int e) {
+            return ask(3, p, attach, e);
+        }
+
+        boolean beyond(long[] p, int attach, int e) {
+            return ask(4, p, attach, e);
+        }
+
+        boolean knuckle(long[] p, int attach, int e) {
+            return ask(5, p, attach, e);
+        }
+
+        private boolean ask(int pred, long[] p, int attach, int d) {
+            if (memo == null) {
+                // (no placement cache: the space is asked, once per state's point and face for each answer)
+                if (p[0] != lx || p[1] != ly || p[2] != lz || attach != la) {
+                    lx = p[0];
+                    ly = p[1];
+                    lz = p[2];
+                    la = attach;
+                    lKnown = 0;
+                    lValue = 0;
+                }
+                long bit = 1L << 6 * pred + d;
+                if ((lKnown & bit) != 0) return (lValue & bit) != 0;
+                boolean r = compute(space, pred, p, attach, d);
+                lKnown |= bit;
+                if (r) lValue |= bit;
+                return r;
+            }
+            if (near != null)
+                for (long[] j : near)
+                    if (Math.abs(p[0] - j[0]) <= NEAR && Math.abs(p[1] - j[1]) <= NEAR && Math.abs(p[2] - j[2]) <= NEAR) {
+                        cache.misses++;
+                        return compute(space, pred, p, attach, d);
+                    }
+            long k = memo.key(p, attach);
+            if (k < 0) {
+                cache.misses++;
+                return compute(space, pred, p, attach, d);
+            }
+            // (the moves of one state all ask about its point and face: its slot is kept at hand)
+            int slot = k == lastKey ? lastSlot : memo.slot(k);
+            lastKey = k;
+            lastSlot = slot;
+            long bit = 1L << 6 * pred + d;
+            long[] b = memo.bits;
+            if ((b[2 * slot] & bit) != 0) {
+                cache.hits++;
+                return (b[2 * slot + 1] & bit) != 0;
+            }
+            cache.misses++;
+            boolean r = compute(base, pred, p, attach, d);
+            b = memo.bits;
+            b[2 * slot] |= bit;
+            if (r) b[2 * slot + 1] |= bit;
+            return r;
+        }
+
+        private boolean compute(CableRouter.Space s, int pred, long[] p, int attach, int d) {
+            return switch (pred) {
+                case 0 -> Router.surfaceSupported(s, kind, p, attach, d);
+                case 1 -> Router.surfaceStepBlocked(s, kind, p, attach, d, false);
+                case 2 -> Router.surfaceStepBlocked(s, kind, p, attach, d, true);
+                case 3 -> Router.solidBeyond(s, kind, p, attach, d, false);
+                case 4 -> Router.solidBeyond(s, kind, p, attach, d, true);
+                default -> Router.knuckleBlocked(s, kind, p, attach, d);
+            };
+        }
+    }
+
+    // --- one leg ---
+
+    /** One leg from a to b: its box, its end rules, the move rule, and the search. */
+    static final class Leg {
+        final World w;
+        final CableRouter.Space space;
+        final RouteKind kind;
+        final CableRouter.End a, b;
+        final int lattice, arriveDir, attach0, lastDir, air0;
+        final long[] s, t, lo, hi;
+        final int ny, nz;
+        final boolean leavePort, underPin;
+        final long land, approach;
+        final long[] tail;
+        int expansions;
+
+        Leg(World w, CableRouter.End a, int attach0, int lastDir, int air0, CableRouter.End b, int arriveDir) {
+            this.w = w;
+            space = w.space;
+            kind = w.kind;
+            this.a = a;
+            this.b = b;
+            this.attach0 = attach0;
+            this.lastDir = lastDir;
+            this.air0 = air0;
+            this.arriveDir = arriveDir;
+            lattice = kind.lattice();
+            s = new long[]{a.x(), a.y(), a.z()};
+            t = new long[]{b.x(), b.y(), b.z()};
+            lo = new long[3];
+            hi = new long[3];
+            for (int i = 0; i < 3; i++) {
+                lo[i] = Math.min(s[i], t[i]) - kind.margin();
+                hi[i] = Math.max(s[i], t[i]) + kind.margin();
+            }
+            ny = (int) ((hi[1] - lo[1]) / lattice + 1);
+            nz = (int) ((hi[2] - lo[2]) / lattice + 1);
+            // a device end (dir >= 0) is left straight out (Baughn 2026-11-18, #514)
+            leavePort = a.dir() >= 0 && lastDir == a.dir();
+            // (a pin counts as a support for the air limit, Baughn 2026-11-29: a stretch leaving a pin in mid-air may run to
+            // twice the limit, to where it lands)
+            land = leavePort && a.pin() ? Router.landing(space, kind, s, a.dir()) : -1;
+            // (an end in mid-air reached along arriveDir: the air stretch to it is compulsory, and the heuristic knows its
+            // least cost: a floor 2 blocks under a pin gave up on the budget without it)
+            tail = arriveDir >= 0 ? Router.approachCost(space, kind, t, arriveDir) : null;
+            approach = tail == null || !b.pin() ? -1 : (long) (tail.length - 1) * lattice;
+            // (a start on the pin's line, under it: it may lift off straight there, toward the pin)
+            underPin = approach > 0 && Router.along(s, t, arriveDir) >= 0 && Router.along(s, t, arriveDir) <= approach;
+        }
+
+        // legal()'s result: the state reached
+        final long[] rq = new long[3];
+        int rAttach, rDir, rAir, rPrev;
+        boolean rOuter;
+
+        /**
+         * The one transition rule: may the state (p, attach, dir, air; k0: the leg's first state) make this move (STEP
+         * along d, INNER corner up a wall toward d, LIFT off toward d, OUTER corner round the support's edge toward d)?
+         * Its cost (Router's units: lattice per step, the air surcharge, a bend, a block entered), the state reached in
+         * rq/rAttach/rDir/rAir/rOuter/rPrev; or -1 - the index of why not (WHY).
+         */
+        long legal(long[] p, int attach, int dir, int air, boolean k0, int move, int d) {
+            int n = CableRouter.axis(attach);
+            if (CableRouter.axis(d) == n) return -1;
+            if (move == STEP) {
+                if (k0 && leavePort && d != a.dir()) return -2;
+                if (dir >= 0 && d == CableRouter.reverse(dir)) return -3;
+                // in the air a run goes straight on: one straight line from where it leaves a support to where it lands
+                if (air > 0 && dir >= 0 && d != dir) return -4;
+                long qx = p[0] + CableRouter.DV[d][0] * lattice, qy = p[1] + CableRouter.DV[d][1] * lattice, qz = p[2] + CableRouter.DV[d][2] * lattice;
+                if (qx < lo[0] || qy < lo[1] || qz < lo[2] || qx > hi[0] || qy > hi[1] || qz > hi[2]) return -5;
+                // a cable stays inside its block: it crosses a block's edge, never runs along one
+                if (Math.floorMod(p[3 - n - CableRouter.axis(d)], 16) == 0) return -6;
+                int nAir = 0, airCost = 0;
+                rq[0] = qx;
+                rq[1] = qy;
+                rq[2] = qz;
+                if (!w.sup(p, attach, d)) {
+                    // off a support: within the air allowance, at its tier's cost, with clearance on the support side too
+                    nAir = air + lattice;
+                    airCost = kind.airCost(nAir <= kind.airLimit() ? nAir : Router.toPin(rq, d, nAir, s, a.dir(), land, t, arriveDir, approach, kind.airLimit()));
+                    if (airCost < 0) return -7;
+                    if (w.blocked(p, attach, d, true)) return -8;
+                } else if (w.blocked(p, attach, d, false)) return -8;
+                long[] cp = CableRouter.cell(p, attach, d), cq = CableRouter.cell(rq, attach, CableRouter.reverse(d));
+                rAttach = attach;
+                rDir = d;
+                rAir = nAir;
+                rOuter = false;
+                rPrev = attach;
+                return lattice + airCost + (dir >= 0 && dir != d ? kind.bend() : 0)
+                    + (cp[0] != cq[0] || cp[1] != cq[1] || cp[2] != cq[2] ? kind.blockEntered() : 0);
+            }
+            // corners: not two at one point (a run of no length; two inner corners turned a cable through a diagonal edge)
+            if (dir < 0 && !k0) return -9;
+            rq[0] = p[0];
+            rq[1] = p[1];
+            rq[2] = p[2];
+            rDir = -1;
+            rPrev = attach;
+            rOuter = false;
+            boolean wall = w.wall(p, attach, d);
+            if (move == INNER) {
+                if (!wall) return -10;
+                rAttach = d;
+                rAir = air;
+                return kind.bend();
+            }
+            if (wall) return -11;
+            if (move == LIFT) {
+                // lifting off: up off the face, as if a wall stood straight ahead; only from a support, and only ahead
+                if (!(kind.airLimit() > 0 && air == 0 && (d == dir || underPin && k0 && dir < 0))) return -12;
+                rAttach = d;
+                rAir = 0;
+                return kind.bend();
+            }
+            // outer corner: round the support's edge onto its face toward d
+            if (w.beyond(p, attach, d)) return -13;
+            if (!w.beyond(p, attach, CableRouter.reverse(d))) return -14;
+            if (w.knuckle(p, attach, d)) return -15;
+            rAttach = CableRouter.reverse(d);
+            rAir = air;
+            rOuter = true;
+            return kind.bend();
+        }
+
+        /** Is this state the leg's end? At t, on its face, arriving along arriveDir, or round an outer corner at t from
+         *  the face whose support lies toward arriveDir (Baughn 2026-11-18, #514). */
+        boolean goal(long x, long y, long z, int attach, int dir, boolean out, int prevAtt) {
+            return x == t[0] && y == t[1] && z == t[2] && (b.attach() < 0 || attach == b.attach())
+                && (arriveDir < 0 || dir == arriveDir || dir < 0 && out && prevAtt == arriveDir);
+        }
+
+        // --- the search's nodes ---
+        long[] key = new long[1 << 10], g = new long[1 << 10];
+        int[] parent = new int[1 << 10], air = new int[1 << 10], prevAttach = new int[1 << 10];
+        boolean[] outer = new boolean[1 << 10];
+        Object[] trail = new Object[1 << 10];
+        int nodes, pushes;
+        final Long2IntOpenHashMap index = new Long2IntOpenHashMap(1 << 10);
+        long[] heapP = new long[1 << 10];
+        int[] heapN = new int[1 << 10];
+        int heapSize;
+
+        long pack(long x, long y, long z, int attach, int dir) {
+            long ix = (x - lo[0]) / lattice, iy = (y - lo[1]) / lattice, iz = (z - lo[2]) / lattice;
+            return (((ix * ny + iy) * nz + iz) << 6) | ((long) (attach + 1) << 3) | (dir + 1);
+        }
+
+        long px(long k) {
+            return lo[0] + ((k >>> 6) / ((long) ny * nz)) * lattice;
+        }
+
+        long py(long k) {
+            return lo[1] + (((k >>> 6) / nz) % ny) * lattice;
+        }
+
+        long pz(long k) {
+            return lo[2] + ((k >>> 6) % nz) * lattice;
+        }
+
+        static int attachOf(long k) {
+            return (int) ((k >>> 3) & 7) - 1;
+        }
+
+        static int dirOf(long k) {
+            return (int) (k & 7) - 1;
+        }
+
+        /**
+         * The heuristic: Manhattan distance (every step costs at least its length) + the compulsory air before an end in
+         * mid-air (Router.approachCost: air surcharges only) + bend x the least number of bend charges. Admissible: the
+         * three parts bound disjoint parts of the cost (base step length, air surcharges, bend surcharges). For the
+         * bends: a route that must still move along k axes makes at least k - 1 changes of moving axis, and k when its
+         * last move's axis isn't one of them or points away from t (it can't reverse in place). Each change of axis is
+         * paid for: a step in a direction other than the state's dir costs a bend, and a step with no dir before it
+         * (dir -1) only follows a corner or lift-off, each of which cost a bend, or is the leg's first move (dir -1
+         * there: the k - 1 case). Corners and the arrival rule only add bends.
+         */
+        long h(long x, long y, long z, int dir) {
+            long dx = t[0] - x, dy = t[1] - y, dz = t[2] - z;
+            long man = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
+            int k = (dx != 0 ? 1 : 0) + (dy != 0 ? 1 : 0) + (dz != 0 ? 1 : 0);
+            int bends = 0;
+            if (k > 0) {
+                bends = k - 1;
+                if (dir >= 0) {
+                    int ax = CableRouter.axis(dir);
+                    long along = ax == 0 ? dx : ax == 1 ? dy : dz;
+                    if (!(along != 0 && (dir % 2 == 1) == (along > 0))) bends = k;
+                }
+            }
+            long ap = tail == null ? 0 : Router.approachLeft(tail, new long[]{x, y, z}, t, arriveDir, lattice);
+            return man + ap + (long) kind.bend() * bends;
+        }
+
+        int node(long k) {
+            if (nodes == key.length) {
+                int n = nodes * 2;
+                key = Arrays.copyOf(key, n);
+                g = Arrays.copyOf(g, n);
+                parent = Arrays.copyOf(parent, n);
+                air = Arrays.copyOf(air, n);
+                prevAttach = Arrays.copyOf(prevAttach, n);
+                outer = Arrays.copyOf(outer, n);
+                trail = Arrays.copyOf(trail, n);
+            }
+            key[nodes] = k;
+            index.put(k, nodes);
+            return nodes++;
+        }
+
+        /** Heap entries: f in the high bits, then 2^24 - 1 - g (ties go to the larger g), with the node apart. */
+        void heapPush(long f, long gg, int n) {
+            if (heapSize == heapP.length) {
+                heapP = Arrays.copyOf(heapP, heapSize * 2);
+                heapN = Arrays.copyOf(heapN, heapSize * 2);
+            }
+            long p = (f << 24) | ((1L << 24) - 1 - gg);
+            int i = heapSize++;
+            while (i > 0) {
+                int up = (i - 1) >>> 1;
+                if (heapP[up] <= p) break;
+                heapP[i] = heapP[up];
+                heapN[i] = heapN[up];
+                i = up;
+            }
+            heapP[i] = p;
+            heapN[i] = n;
+        }
+
+        /** The top entry as g << 32 | node. */
+        long heapPop() {
+            long p0 = heapP[0];
+            int n0 = heapN[0];
+            long p = heapP[--heapSize];
+            int nn = heapN[heapSize];
+            int i = 0;
+            while (true) {
+                int c = 2 * i + 1;
+                if (c >= heapSize) break;
+                if (c + 1 < heapSize && heapP[c + 1] < heapP[c]) c++;
+                if (heapP[c] >= p) break;
+                heapP[i] = heapP[c];
+                heapN[i] = heapN[c];
+                i = c;
+            }
+            heapP[i] = p;
+            heapN[i] = nn;
+            return (((1L << 24) - 1 - (p0 & ((1L << 24) - 1))) << 32) | n0;
+        }
+
+        /** Offer a state reached at cost gg from node `from` through the air states trailSteps (may be empty). */
+        void push(long[] q, int attach, int dir, long gg, int from, List<CableRouter.Step> trailSteps, boolean out, int prevAtt, int nAir) {
+            long k = pack(q[0], q[1], q[2], attach, dir);
+            int n = index.get(k);
+            if (n >= 0 && gg >= g[n]) return;
+            if (n < 0) n = node(k);
+            g[n] = gg;
+            parent[n] = from;
+            air[n] = nAir;
+            outer[n] = out;
+            prevAttach[n] = prevAtt;
+            trail[n] = trailSteps.isEmpty() ? null : new ArrayList<>(trailSteps);
+            pushes++;
+            heapPush(gg + h(q[0], q[1], q[2], dir), gg, n);
+        }
+
+        /** The leg's states start to end, or null if there is none; air[0] in: ignored (air0), out: the air at the end. */
+        List<CableRouter.Step> search(int[] airOut, long deadline, BooleanSupplier cancel, Router.Trace trace) {
+            // (nothing within reach of a mid-air end: no route can end there; a pin is reached from twice as far)
+            if (tail != null && (tail.length - 1) * lattice > (b.pin() ? 2 : 1) * kind.airLimit()) return null;
+            for (int i = 0; i < 3; i++) if (Math.floorMod(s[i], lattice) != 0 || Math.floorMod(t[i], lattice) != 0) return null;
+            index.defaultReturnValue(-1);
+            boolean nodesTrace = trace != null && trace.nodes();
+            int n0 = node(pack(s[0], s[1], s[2], attach0, lastDir));
+            g[0] = 0;
+            parent[0] = -1;
+            air[0] = air0;
+            prevAttach[0] = -2;
+            heapPush(h(s[0], s[1], s[2], lastDir), 0, n0);
+            int stale = 0;
+            boolean found = false, gaveUp = false;
+            try {
+                while (heapSize > 0) {
+                    if (++expansions > MAX_EXPANSIONS || System.nanoTime() > deadline
+                        || (expansions & 255) == 0 && cancel != null && cancel.getAsBoolean()) {
+                        gaveUp = true;
+                        throw new PipeRouter.GaveUp();
+                    }
+                    long e = heapPop();
+                    int u = (int) e;
+                    long gu = e >>> 32;
+                    if (gu > g[u]) {
+                        stale++;
+                        continue;
+                    }
+                    long k = key[u];
+                    long x = px(k), y = py(k), z = pz(k);
+                    int att = attachOf(k), dir = dirOf(k);
+                    if (nodesTrace) trace.node(new Router.SKey(x, y, z, att, dir, air[u]), g[u], g[u] + h(x, y, z, dir));
+                    if (goal(x, y, z, att, dir, outer[u], prevAttach[u])) {
+                        found = true;
+                        w.cost += g[u];
+                        airOut[0] = air[u];
+                        return path(u);
+                    }
+                    moves(new long[]{x, y, z}, att, dir, air[u], u == 0, g[u], u, new ArrayList<>());
+                }
+                return null;
+            } finally {
+                if (trace != null) trace.searched(expansions, stale, pushes, found, gaveUp);
+            }
+        }
+
+        /** The moves of state (p, attach, dir, air) by legal(), at cost g0 from node `from` through the air states in
+         *  trailSteps: air 0 results are pushed, air states walked on at once (next). */
+        void moves(long[] p, int attach, int dir, int air, boolean k0, long g0, int from, List<CableRouter.Step> trailSteps) {
+            int n = CableRouter.axis(attach);
+            for (int d = 0; d < 6; d++) {
+                if (CableRouter.axis(d) == n) continue;
+                long c = legal(p, attach, dir, air, k0, STEP, d);
+                if (c >= 0) next(g0 + c, from, trailSteps);
+            }
+            if (dir < 0 && !k0) return;
+            for (int e = 0; e < 6; e++) {
+                if (CableRouter.axis(e) == n) continue;
+                for (int m = INNER; m <= OUTER; m++) {
+                    long c = legal(p, attach, dir, air, k0, m, e);
+                    if (c >= 0) next(g0 + c, from, trailSteps);
+                    if (m == INNER && c >= 0) break;   // (a wall there: only the inner corner)
+                }
+            }
+        }
+
+        /** legal()'s result reached at cost gg: a state if on a support (air 0), else an air state walked on (and the
+         *  end, if it is the end). */
+        void next(long gg, int from, List<CableRouter.Step> trailSteps) {
+            long[] q = rq.clone();
+            int attach = rAttach, dir = rDir, nAir = rAir, prev = rPrev;
+            boolean out = rOuter;
+            if (nAir == 0) {
+                push(q, attach, dir, gg, from, trailSteps, out, prev, 0);
+                return;
+            }
+            if (goal(q[0], q[1], q[2], attach, dir, out, prev)) push(q, attach, dir, gg, from, trailSteps, out, prev, nAir);
+            trailSteps.add(new CableRouter.Step(q[0], q[1], q[2], attach, out));
+            moves(q, attach, dir, nAir, false, gg, from, trailSteps);
+            trailSteps.remove(trailSteps.size() - 1);
+        }
+
+        @SuppressWarnings("unchecked")
+        List<CableRouter.Step> path(int u) {
+            List<CableRouter.Step> rev = new ArrayList<>();
+            for (int v = u; v >= 0; v = parent[v]) {
+                long k = key[v];
+                rev.add(new CableRouter.Step(px(k), py(k), pz(k), attachOf(k), outer[v]));
+                if (trail[v] != null) {
+                    List<CableRouter.Step> tr = (List<CableRouter.Step>) trail[v];
+                    for (int i = tr.size() - 1; i >= 0; i--) rev.add(tr.get(i));
+                }
+            }
+            List<CableRouter.Step> out = new ArrayList<>(rev.size());
+            for (int i = rev.size() - 1; i >= 0; i--) out.add(rev.get(i));
+            return out;
+        }
+    }
+}

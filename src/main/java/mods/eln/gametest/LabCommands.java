@@ -151,6 +151,14 @@ public final class LabCommands {
                     c.getSource().sendSuccess(() -> Component.literal(res), false);
                     return 1;
                 })))
+                // (for removal with LegacySurfaceRouter: the router against the one before it)
+                .then(Commands.literal("routecompare").then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.argument("to", BlockPosArgument.blockPos())
+                    .executes(c -> {
+                        String res = mods.eln.node.voxel.CablePlacer.routeCompareForTests(c.getSource().getLevel(), BlockPosArgument.getLoadedBlockPos(c, "from"),
+                            BlockPosArgument.getLoadedBlockPos(c, "to"));
+                        c.getSource().sendSuccess(() -> Component.literal(res), false);
+                        return 1;
+                    }))))
                 .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos())
                     .executes(c -> remove(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos")))))
                 .then(Commands.literal("reconnect").then(Commands.argument("pos", BlockPosArgument.blockPos())

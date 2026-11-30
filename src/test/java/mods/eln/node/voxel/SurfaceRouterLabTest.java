@@ -17,12 +17,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Router study step 5: the prototype Router2 against the router (uncapped, as ground truth), on the dumped rooms'
+ * Router study step 5: the router (SurfaceRouter) against the one before it (LegacySurfaceRouter, uncapped, as ground truth), on the dumped rooms'
  * benchmark pairs, device and pin chains, the named island and dead-end traces, and synthetic air-only scenes. Runs
- * with ROUTELAB_DIR (RouteLabTest) and a big heap: `build.sh <wt> :test --tests '*Router2Test*' -PtestHeap=8g`.
+ * with ROUTELAB_DIR (RouteLabTest) and a big heap: `build.sh <wt> :test --tests '*SurfaceRouterLabTest*' -PtestHeap=8g`.
  * Writes out/router2-*.csv.
  */
-public class Router2Test {
+public class SurfaceRouterLabTest {
     static Path out;
     static final List<Case> CASES = new ArrayList<>();
 
@@ -178,28 +178,32 @@ public class Router2Test {
     }
 
     static Res old(Case c, RouteKind kind, long budget, boolean uncapped) {
-        int limit = Router.surfaceLimit;
-        if (uncapped) Router.surfaceLimit = 60_000_000;
+        int limit = LegacySurfaceRouter.surfaceLimit;
+        if (uncapped) LegacySurfaceRouter.surfaceLimit = 60_000_000;
         OldCost t = new OldCost();
         Router.TRACE.set(t);
         long t0 = System.nanoTime();
         CableRouter.Result r;
         try {
-            r = CableRouter.route(c.space, kind, c.a, c.wps, c.b, budget);
+            r = LegacySurfaceRouter.route(c.space, kind, c.a, c.wps, c.b, budget);
         } finally {
             Router.TRACE.remove();
-            Router.surfaceLimit = limit;
+            LegacySurfaceRouter.surfaceLimit = limit;
         }
         double ms = (System.nanoTime() - t0) / 1e6;
         return new Res(r.error, r.error == null ? t.cost : -1, t.exp, ms, r.error == null ? r.length() : 0, r.steps);
     }
 
+    /** The router (SurfaceRouter, through CableRouter.route), with a placement cache or one of its own (null). */
     static Res neu(Case c, RouteKind kind, long budget) {
-        Router2.Stats st = new Router2.Stats();
+        return neu(c, kind, budget, null);
+    }
+
+    static Res neu(Case c, RouteKind kind, long budget, RouteCache cache) {
         long t0 = System.nanoTime();
-        CableRouter.Result r = Router2.route(c.space, kind, c.a, c.wps, c.b, budget, null, st);
+        CableRouter.Result r = SurfaceRouter.route(c.space, kind, c.a, c.wps, c.b, budget, cache, null);
         double ms = (System.nanoTime() - t0) / 1e6;
-        return new Res(r.error, r.error == null ? st.cost : -1, st.expansions, ms, r.error == null ? r.length() : 0, r.steps);
+        return new Res(r.error, r.error == null ? SurfaceRouter.LAST_COST.get() : -1, Router.LAST_EXPANSIONS.get(), ms, r.error == null ? r.length() : 0, r.steps);
     }
 
     static Res timed(java.util.function.Supplier<Res> f, int reps) {
@@ -218,15 +222,123 @@ public class Router2Test {
     void smoke() throws IOException {
         Assumptions.assumeTrue(!CASES.isEmpty());
         try (Writer w = Files.newBufferedWriter(out.resolve("router2-smoke.csv"))) {
-            w.write("id,old_err,old_cost,old_exp,old_ms,new_err,new_cost,new_exp,new_ms,old_len,new_len\n");
+            w.write("id,old_err,old_cost,old_exp,old_ms,new_err,new_cost,new_exp,new_ms,old_len,new_len,new_calls_per_exp\n");
             int n = 0;
             for (Case c : CASES) {
                 if (!c.group.equals("synthetic") && !c.group.endsWith("named") && n++ >= 12) continue;
                 Res ou = old(c, RouteLab.LV, 600_000, true), nu = neu(c, RouteLab.LV, 600_000);
-                w.write(String.format(Locale.ROOT, "%s,%s,%d,%d,%.1f,%s,%d,%d,%.1f,%d,%d%n", c.id, e(ou.error), ou.cost, ou.exp, ou.ms, e(nu.error), nu.cost, nu.exp, nu.ms,
-                    ou.len, nu.len));
+                RouteLab.Counted cs = new RouteLab.Counted(c.space, false);
+                neu(new Case(c.id, c.group, cs, c.a, c.wps, c.b), RouteLab.LV, 600_000);
+                w.write(String.format(Locale.ROOT, "%s,%s,%d,%d,%.1f,%s,%d,%d,%.1f,%d,%d,%.1f%n", c.id, e(ou.error), ou.cost, ou.exp, ou.ms, e(nu.error), nu.cost, nu.exp, nu.ms,
+                    ou.len, nu.len, (double) cs.calls / Math.max(1, nu.exp)));
                 w.flush();
             }
+        }
+    }
+
+    /** Every route the router finds on the cases replays clean (SurfaceRouter.replay) at the cost the search paid. */
+    @Test
+    void foundRoutesReplayClean() throws IOException {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        int found = 0;
+        List<String> bad = new ArrayList<>();
+        for (Case c : CASES)
+            for (Case k : List.of(c, c.reversed())) {
+                Res r = neu(k, RouteLab.LV, 600_000);
+                if (r.error != null) continue;
+                found++;
+                SurfaceRouter.Replay rp = SurfaceRouter.replay(k.space, RouteLab.LV, k.a, k.wps, k.b, r.steps);
+                if (!rp.ok() || rp.cost() != r.cost) bad.add(k.id + ": " + rp + " (search cost " + r.cost + ")");
+            }
+        Files.writeString(out.resolve("surface-replay.txt"), found + " routes replayed, " + bad.size() + " refused or at another cost\n" + String.join("\n", bad) + "\n");
+        org.junit.jupiter.api.Assertions.assertTrue(bad.isEmpty(), bad.toString());
+    }
+
+    /**
+     * The placement cache (A3): per pair, a placement's previews as the aim moves round its end (the end and up to 9
+     * free ends within 3 blocks of it), each routed by the router before (as shipped, capped), by the router with a
+     * cache of its own per route, and with one cache for the whole placement. out/surface-cache.csv: per preview its
+     * time, expansions and Space queries.
+     */
+    @Test
+    void placementCache() throws IOException {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        try (Writer w = Files.newBufferedWriter(out.resolve("surface-cache.csv"))) {
+            w.write("room,pair,aim,budget,mode,ms,exp,space_calls,err\n");
+            for (RouteLabTest.Room room : RouteLabTest.ROOMS.values()) {
+                List<CableRouter.End> pool = RouteLabTest.pool(room);
+                List<RouteLab.Pair> pairs = RouteLabTest.pairs(room);
+                for (RouteLab.Pair p : pairs) {   // (warm-up)
+                    Case c = new Case(p.id(), "", room.space(), p.a(), List.of(), p.b());
+                    old(c, RouteLab.LV, 300, false);
+                    neu(c, RouteLab.LV, 300);
+                }
+                for (RouteLab.Pair p : pairs) {
+                    List<CableRouter.End> aims = aims(pool, p);
+                    for (long budget : new long[]{1500, 200}) {
+                        RouteCache placement = new RouteCache();
+                        for (int i = 0; i < aims.size(); i++) {
+                            CableRouter.End b = aims.get(i);
+                            for (String mode : new String[]{"before", "route_cache", "placement_cache"}) {
+                                RouteLab.Counted cs = new RouteLab.Counted(room.space(), false);
+                                Case c = new Case(p.id(), "", cs, p.a(), List.of(), b);
+                                Res r = switch (mode) {
+                                    case "before" -> old(c, RouteLab.LV, budget, false);
+                                    case "route_cache" -> neu(c, RouteLab.LV, budget, null);
+                                    default -> neu(c, RouteLab.LV, budget, placement);
+                                };
+                                w.write(String.format(Locale.ROOT, "%s,%s,%d,%d,%s,%.3f,%d,%d,%s%n", room.name(), p.id(), i, budget, mode, r.ms, r.exp, cs.calls, e(r.error)));
+                            }
+                        }
+                    }
+                    w.flush();
+                }
+            }
+        }
+    }
+
+    /** A JFR recording of the router on the first pairs (out/surface.jfr; `jfr view hot-methods out/surface.jfr`). */
+    @Test
+    void profile() throws Exception {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        List<Case> some = CASES.subList(0, 12);
+        for (Case c : some) neu(c, RouteLab.LV, 1500);
+        try (jdk.jfr.Recording rec = new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"))) {
+            rec.start();
+            for (int i = 0; i < 3; i++) for (Case c : some) neu(c, RouteLab.LV, 1500);
+            rec.stop();
+            rec.dump(out.resolve("surface.jfr"));
+        }
+    }
+
+    /** A placement's aims for a pair: its end and up to 9 free ends within 3 blocks of it. */
+    static List<CableRouter.End> aims(List<CableRouter.End> pool, RouteLab.Pair p) {
+        List<CableRouter.End> aims = new ArrayList<>();
+        aims.add(p.b());
+        for (CableRouter.End e : pool) {
+            if (aims.size() >= 10) break;
+            if (Math.abs(e.x() - p.b().x()) <= 48 && Math.abs(e.y() - p.b().y()) <= 48 && Math.abs(e.z() - p.b().z()) <= 48
+                && !Router.sameSpot(e.x(), e.y(), e.z(), p.a().x(), p.a().y(), p.a().z())) aims.add(e);
+        }
+        return aims;
+    }
+
+    /** out/NAME.placements.csv for `/elnlab placebench`: per pair its start, then its aims (x,y,z,attach,dir each). */
+    @Test
+    void writePlacements() throws IOException {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        for (RouteLabTest.Room room : RouteLabTest.ROOMS.values()) {
+            List<CableRouter.End> pool = RouteLabTest.pool(room);
+            StringBuilder sb = new StringBuilder("# pair, then start and aims: x,y,z,attach,dir each\n");
+            for (RouteLab.Pair p : RouteLabTest.pairs(room)) {
+                sb.append(p.id());
+                List<CableRouter.End> l = new ArrayList<>();
+                l.add(p.a());
+                l.addAll(aims(pool, p));
+                for (CableRouter.End e : l) sb.append(',').append(e.x()).append(',').append(e.y()).append(',').append(e.z()).append(',').append(e.attach()).append(',').append(e.dir());
+                sb.append('\n');
+            }
+            Files.writeString(out.resolve(room.name() + ".placements.csv"), sb.toString());
         }
     }
 
@@ -249,11 +361,11 @@ public class Router2Test {
                 Res o2 = timed(() -> old(c, lv, 200, false), reps), n2 = timed(() -> neu(c, lv, 200), reps);
                 RouteLab.Counted oc = new RouteLab.Counted(c.space, false), nc = new RouteLab.Counted(c.space, false);
                 Res oCount = old(new Case(c.id, c.group, oc, c.a, c.wps, c.b), lv, 1500, false);
-                Router2.Stats st = new Router2.Stats();
-                Router2.route(nc, lv, c.a, c.wps, c.b, 1500, null, st);
+                SurfaceRouter.route(nc, lv, c.a, c.wps, c.b, 1500, null, null);
+                long nExp = Router.LAST_EXPANSIONS.get();
                 w.write(String.format(Locale.ROOT, "%s,%s,%s,%d,%d,%.1f,%s,%d,%d,%.1f,%d,%d,%.2f,%d,%s,%.2f,%d,%s,%.2f,%s,%.2f,%s,%.1f,%.1f%n", c.id, c.group,
                     e(ou.error), ou.cost, ou.exp, ou.ms, e(nu.error), nu.cost, nu.exp, nu.ms, ou.len, nu.len, o15.ms, o15.exp, e(o15.error), n15.ms, n15.exp,
-                    e(n15.error), o2.ms, e(o2.error), n2.ms, e(n2.error), (double) oc.calls / Math.max(1, oCount.exp), (double) nc.calls / Math.max(1, st.expansions)));
+                    e(n15.error), o2.ms, e(o2.error), n2.ms, e(n2.error), (double) oc.calls / Math.max(1, oCount.exp), (double) nc.calls / Math.max(1, nExp)));
                 w.flush();
             }
         }
