@@ -197,6 +197,161 @@ public class RouteLabTest {
         }
     }
 
+    // --- the preview path (step 4) ---
+
+    /** The free ends route ends are drawn from, per room (the same draw as the pairs' generator, its own seed). */
+    static List<CableRouter.End> pool(Room r) {
+        return RouteLab.ends(r.space, RouteLab.LV, RouteLab.room(r.space, r.box, r.seed), new java.util.Random(7L + r.name.hashCode()), 6000);
+    }
+
+    /** The preview chains (out/NAME.chains.csv, kept once written): each pair with 0, 2 and 5 waypoints, device ends, a pin. */
+    static List<RouteLab.Chain> chains(Room r) throws IOException {
+        Path p = out.resolve(r.name + ".chains.csv");
+        if (Files.exists(p)) return RouteLab.readChains(p);
+        List<RouteLab.Chain> c = RouteLab.chains(r.space, RouteLab.LV, pairs(r), pool(r), 99L + r.name.hashCode());
+        RouteLab.writeChains(p, c);
+        return c;
+    }
+
+    /**
+     * What the preview's worker does for each chain on the dump (CableRouter.route at 1500 ms as CablePlacer.route calls
+     * it with no joins, then the spec's outline boxes): median of three after a warm-up; out/preview-offline.csv and a
+     * summary per variant.
+     */
+    @Test
+    void previewStages() throws IOException {
+        StringBuilder sum = new StringBuilder();
+        try (Writer w = Files.newBufferedWriter(out.resolve("preview-offline.csv"))) {
+            w.write("room,id,variant,n_wps,route_ms,boxes_ms,boxes,sup_ran,sup_exp,air_exp,sup_ms,air_ms,length_vox,error\n");
+            for (Room r : ROOMS.values()) {
+                List<RouteLab.Chain> chains = chains(r);
+                for (RouteLab.Chain c : chains) CableRouter.route(r.space, RouteLab.LV, c.start(), c.wps(), c.end(), 1500);   // (warm-up)
+                Map<String, List<double[]>> byVariant = new TreeMap<>();
+                for (RouteLab.Chain c : chains) {
+                    List<Object[]> reps = new ArrayList<>();
+                    for (int i = 0; i < 3; i++) {
+                        RouteLab.Run run = new RouteLab.Run();
+                        RouteLab.Totals t = new RouteLab.Totals(run);
+                        Router.TRACE.set(t);
+                        long t0 = System.nanoTime();
+                        CableRouter.Result res;
+                        try {
+                            res = CableRouter.route(r.space, RouteLab.LV, c.start(), c.wps(), c.end(), 1500);
+                        } finally {
+                            Router.TRACE.remove();
+                        }
+                        double ms = (System.nanoTime() - t0) / 1e6;
+                        t.end();
+                        long t1 = System.nanoTime();
+                        int nb = res.error == null ? CablePlacer.ROUTE.boxes(new RoutePlacer.Routed<>(null, res.length(), res.steps), 1, null).size() : 0;
+                        double bms = (System.nanoTime() - t1) / 1e6;
+                        reps.add(new Object[]{ms, bms, nb, run, res});
+                    }
+                    reps.sort(Comparator.comparingDouble(o -> (double) o[0]));
+                    Object[] m = reps.get(1);
+                    RouteLab.Run run = (RouteLab.Run) m[3];
+                    CableRouter.Result res = (CableRouter.Result) m[4];
+                    w.write(String.format(Locale.ROOT, "%s,%s,%s,%d,%.3f,%.3f,%d,%d,%d,%d,%.3f,%.3f,%d,%s%n", r.name, c.id(), c.variant(), c.wps().size(), (double) m[0],
+                        (double) m[1], (int) m[2], run.supRan ? 1 : 0, run.exp[0], run.exp[1], run.supMs, run.airMs, res.error == null ? res.length() : 0,
+                        res.error == null ? "" : "\"" + res.error + "\""));
+                    byVariant.computeIfAbsent(c.variant(), v -> new ArrayList<>()).add(new double[]{(double) m[0], (double) m[1], res.error == null ? 0 : 1});
+                }
+                for (var e : byVariant.entrySet()) {
+                    double[] ms = e.getValue().stream().mapToDouble(x -> x[0]).sorted().toArray();
+                    double bmax = e.getValue().stream().mapToDouble(x -> x[1]).max().orElse(0);
+                    long fail = e.getValue().stream().filter(x -> x[2] > 0).count();
+                    sum.append(String.format(Locale.ROOT, "%s %s: %d chains; route median %.1f, p90 %.1f, max %.1f ms; %d fail; boxes max %.2f ms%n", r.name, e.getKey(),
+                        ms.length, ms[ms.length / 2], ms[(int) Math.min(ms.length - 1, Math.ceil(ms.length * 0.9) - 1)], ms[ms.length - 1], fail, bmax));
+                }
+            }
+        }
+        Files.writeString(out.resolve("preview-offline-summary.txt"), sum.toString());
+    }
+
+    /**
+     * A camera turn as the preview sees it: a new aim each server tick (50 ms) along a sweep of floor ends round a start,
+     * then the aim held. The jobs go to one worker as KitPreview's do (newest generation wins; a job is skipped only if a
+     * newer one was asked for before it started; a running route isn't stopped). Per sweep: how long after the last aim
+     * its outline came, how stale the outline was during the turn, jobs routed and skipped. out/sweeps.csv.
+     */
+    @Test
+    void sweeps() throws Exception {
+        java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (Writer w = Files.newBufferedWriter(out.resolve("sweeps.csv"))) {
+            w.write("room,sweep,aims,aim_step_blocks,last_aim_to_outline_ms,mean_outline_age_ms,max_outline_age_ms,routed,skipped,mean_route_ms,max_route_ms\n");
+            for (Room r : ROOMS.values()) {
+                List<CableRouter.End> pool = pool(r);
+                List<RouteLab.Pair> pairs = pairs(r);
+                for (RouteLab.Pair p : pairs) RouteLab.run(r.space, p, 1500, false);   // (warm-up)
+                java.util.Random rnd = new java.util.Random(5L + r.name.hashCode());
+                for (int sw = 0; sw < 12; sw++) {
+                    CableRouter.End a = pairs.get(rnd.nextInt(pairs.size())).a();
+                    // floor ends 2 to 12 blocks off, at the start's height or within a block of it, ordered round the start
+                    List<CableRouter.End> ring = new ArrayList<>();
+                    for (CableRouter.End e : pool) {
+                        double d = Math.hypot(e.x() - a.x(), e.z() - a.z()) / 16;
+                        if (e.attach() == 0 && d >= 2 && d <= 12 && Math.abs(e.y() - a.y()) <= 16) ring.add(e);
+                    }
+                    if (ring.size() < 20) continue;
+                    ring.sort(Comparator.comparingDouble(e -> Math.atan2(e.z() - a.z(), e.x() - a.x())));
+                    int from = rnd.nextInt(ring.size() - 20);
+                    List<CableRouter.End> aims = ring.subList(from, from + 20);
+                    double step = 0;
+                    for (int i = 1; i < aims.size(); i++) step += Math.sqrt(sq(aims.get(i).x() - aims.get(i - 1).x()) + sq(aims.get(i).z() - aims.get(i - 1).z())) / 16;
+                    java.util.concurrent.atomic.AtomicLong gen = new java.util.concurrent.atomic.AtomicLong();
+                    long[] posted = new long[aims.size()], done = new long[aims.size()];
+                    double[] routeMs = new double[aims.size()];
+                    java.util.concurrent.atomic.AtomicInteger routed = new java.util.concurrent.atomic.AtomicInteger(), skipped = new java.util.concurrent.atomic.AtomicInteger();
+                    long t0 = System.nanoTime();
+                    for (int i = 0; i < aims.size(); i++) {
+                        long due = t0 + i * 50_000_000L;
+                        while (System.nanoTime() < due) Thread.sleep(1);
+                        int idx = i;
+                        long g = gen.incrementAndGet();
+                        posted[i] = System.nanoTime();
+                        CableRouter.End b = aims.get(i);
+                        worker.execute(() -> {
+                            if (gen.get() != g) {
+                                skipped.incrementAndGet();
+                                return;
+                            }
+                            long s0 = System.nanoTime();
+                            CableRouter.route(r.space, RouteLab.LV, a, List.of(), b, 1500);
+                            routeMs[idx] = (System.nanoTime() - s0) / 1e6;
+                            routed.incrementAndGet();
+                            if (gen.get() == g) done[idx] = System.nanoTime();
+                        });
+                    }
+                    worker.submit(() -> { }).get();   // (the last aim held: wait for its answer)
+                    int last = aims.size() - 1;
+                    // the outline shown at each tick of the turn: the newest aim answered by then; its age = now - that aim's post
+                    double ageSum = 0, ageMax = 0;
+                    int ticks = 0;
+                    for (long tick = posted[0] + 50_000_000L; tick <= done[last]; tick += 50_000_000L) {
+                        long shownPost = -1;
+                        for (int i = 0; i <= last; i++) if (done[i] != 0 && done[i] <= tick) shownPost = Math.max(shownPost, posted[i]);
+                        double age = shownPost < 0 ? (tick - posted[0]) / 1e6 : (tick - shownPost) / 1e6;
+                        ageSum += age;
+                        ageMax = Math.max(ageMax, age);
+                        ticks++;
+                    }
+                    double rmean = 0, rmax = 0;
+                    int n = 0;
+                    for (double x : routeMs) if (x > 0) { rmean += x; rmax = Math.max(rmax, x); n++; }
+                    w.write(String.format(Locale.ROOT, "%s,%d,%d,%.2f,%.1f,%.1f,%.1f,%d,%d,%.1f,%.1f%n", r.name, sw, aims.size(), step / (aims.size() - 1),
+                        (done[last] - posted[last]) / 1e6, ticks == 0 ? 0 : ageSum / ticks, ageMax, routed.get(), skipped.get(), n == 0 ? 0 : rmean / n, rmax));
+                    w.flush();
+                }
+            }
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
+    private static double sq(double v) {
+        return v * v;
+    }
+
     private static Path writeTemp(String pairLine) throws IOException {
         Path t = Files.createTempFile("pair", ".csv");
         Files.writeString(t, pairLine + "\n");

@@ -86,7 +86,7 @@ public final class RouteLab {
     }
 
     /** Totals of a route's passes (Router.Trace; nothing per node). */
-    private static final class Totals implements Router.Trace {
+    static final class Totals implements Router.Trace {
         final Run run;
         int pass = 1;
         long t0 = System.nanoTime(), tPass = t0;
@@ -357,5 +357,114 @@ public final class RouteLab {
             out.add(new Pair(prefix + out.size(), a, near.get(rnd.nextInt(near.size()))));
         }
         return out;
+    }
+
+    // --- preview chains: the routes a kit preview asks for ---
+
+    /**
+     * A preview's route as the kit asks for it: a start, waypoints and the aim. variant: "wp0", "wp2", "wp5" (waypoints near
+     * the line between the pair's ends), "device" (both ends a machine's face connector: left and reached straight
+     * along a direction) or "pin" (the aim a pin a block over the floor, reached going up through the air).
+     */
+    public record Chain(String id, String variant, CableRouter.End start, List<CableRouter.End> wps, CableRouter.End end) {
+        public List<CableRouter.End> all() {
+            List<CableRouter.End> l = new ArrayList<>();
+            l.add(start);
+            l.addAll(wps);
+            l.add(end);
+            return l;
+        }
+
+        String csv() {
+            StringBuilder sb = new StringBuilder(id + "," + variant + "," + wps.size());
+            for (CableRouter.End e : all())
+                sb.append(',').append(e.x()).append(',').append(e.y()).append(',').append(e.z()).append(',').append(e.attach()).append(',').append(e.dir())
+                    .append(',').append(e.pin() ? 1 : 0);
+            return sb.toString();
+        }
+    }
+
+    public static void writeChains(Path p, List<Chain> chains) throws IOException {
+        try (Writer w = Files.newBufferedWriter(p)) {
+            w.write("id,variant,n_wps,then per end (start, waypoints, end): x,y,z,attach,dir,pin\n");
+            for (Chain c : chains) w.write(c.csv() + "\n");
+        }
+    }
+
+    public static List<Chain> readChains(Path p) throws IOException {
+        List<Chain> out = new ArrayList<>();
+        for (String line : Files.readAllLines(p)) {
+            if (line.isBlank() || line.startsWith("id,")) continue;
+            String[] f = line.split(",");
+            int n = Integer.parseInt(f[2]);
+            List<CableRouter.End> ends = new ArrayList<>();
+            for (int i = 0; i < n + 2; i++) {
+                int o = 3 + 6 * i;
+                ends.add(new CableRouter.End(Long.parseLong(f[o]), Long.parseLong(f[o + 1]), Long.parseLong(f[o + 2]), Integer.parseInt(f[o + 3]),
+                    Integer.parseInt(f[o + 4]), f[o + 5].equals("1")));
+            }
+            out.add(new Chain(f[0], f[1], ends.get(0), List.copyOf(ends.subList(1, n + 1)), ends.get(n + 1)));
+        }
+        return out;
+    }
+
+    /** The preview chains for these pairs: each pair with 0, 2 and 5 waypoints, with device ends, and to a pin. */
+    public static List<Chain> chains(CableRouter.Space s, RouteKind kind, List<Pair> pairs, List<CableRouter.End> pool, long seed) {
+        Random rnd = new Random(seed);
+        List<Chain> out = new ArrayList<>();
+        for (Pair p : pairs) {
+            out.add(new Chain(p.id(), "wp0", p.a(), List.of(), p.b()));
+            for (int k : new int[]{2, 5}) {
+                List<CableRouter.End> wps = new ArrayList<>();
+                CableRouter.End prev = p.a();
+                for (int i = 1; i <= k; i++) {
+                    double f = i / (k + 1.0);
+                    double[] at = {p.a().x() + f * (p.b().x() - p.a().x()), p.a().y() + f * (p.b().y() - p.a().y()), p.a().z() + f * (p.b().z() - p.a().z())};
+                    CableRouter.End best = null;
+                    double bd = 48 * 48;   // (within 3 blocks of its place on the line)
+                    for (int t = 0; t < 400; t++) {
+                        CableRouter.End e = pool.get(rnd.nextInt(pool.size()));
+                        double d = sq(e.x() - at[0]) + sq(e.y() - at[1]) + sq(e.z() - at[2]);
+                        if (d < bd && !Router.sameSpot(e.x(), e.y(), e.z(), prev.x(), prev.y(), prev.z())) {
+                            bd = d;
+                            best = e;
+                        }
+                    }
+                    if (best == null) break;
+                    wps.add(best);
+                    prev = best;
+                }
+                if (wps.size() == k) out.add(new Chain(p.id(), "wp" + k, p.a(), List.copyOf(wps), p.b()));
+            }
+            CableRouter.End da = device(s, kind, p.a(), true), db = device(s, kind, p.b(), false);
+            if (da != null && db != null) out.add(new Chain(p.id(), "device", da, List.of(), db));
+            CableRouter.End pin = pin(s, kind, p.b());
+            if (pin != null) out.add(new Chain(p.id(), "pin", p.a(), List.of(), pin));
+        }
+        return out;
+    }
+
+    private static double sq(double v) {
+        return v * v;
+    }
+
+    /** A free end made a machine's face connector: a direction in its plane it can be left along (start) or reached along. */
+    static CableRouter.End device(CableRouter.Space s, RouteKind kind, CableRouter.End e, boolean start) {
+        long[] p = {e.x(), e.y(), e.z()};
+        for (int d = 0; d < 6; d++) {
+            if (CableRouter.axis(d) == CableRouter.axis(e.attach())) continue;
+            int step = start ? d : CableRouter.reverse(d);   // (an end is reached along d: the step back from it is the other way)
+            if (Router.surfaceSupported(s, kind, p, e.attach(), step) && !Router.surfaceStepBlocked(s, kind, p, e.attach(), step, false))
+                return new CableRouter.End(e.x(), e.y(), e.z(), e.attach(), d);
+        }
+        return null;
+    }
+
+    /** A pin one block over a floor end, reached going up from the floor (as RouterPinTest's), or null if the air there isn't free. */
+    static CableRouter.End pin(CableRouter.Space s, RouteKind kind, CableRouter.End e) {
+        if (e.attach() != 0) return null;
+        int h = kind.width() / 2 + kind.clearance();
+        if (s.blocked(e.x() - h, e.y(), e.z() - h, e.x() + h, e.y() + 16 + kind.height() + kind.clearance(), e.z() + h)) return null;
+        return new CableRouter.End(e.x(), e.y() + 16, e.z(), -1, 1, true);
     }
 }
