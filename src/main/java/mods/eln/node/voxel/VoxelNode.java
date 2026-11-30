@@ -1032,7 +1032,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (!headFits(f, d, true, others)) continue;
             if (first < 0) first = d;
             int ahead = solidAhead(f.pinToward(d)[0], d);
-            if (ahead >= CableRouter.LATTICE && ahead <= 2 * RouteKind.cable("cable", 2, 1).airLimit()) return d;
+            if (ahead >= CableRouter.LATTICE && ahead <= RouteKind.cable("cable", 2, 1).airLimit()) return d;
             if (open < 0 && ahead != 0 && ahead != 1) open = d;   // (not straight into a block: a cable can come in somehow)
         }
         return open >= 0 ? open : first;
@@ -1040,14 +1040,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /**
      * How far the line on from a pin's tip (block voxels) along dir runs through air before it meets a solid block (the
-     * cable's cross-section, 2 voxels, along it, in the world), up to twice the air limit (a pin counts as a support,
-     * Baughn 2026-11-29 Q3); -1 if it meets none that near.
+     * cable's cross-section, 2 voxels, along it, in the world), up to the air limit (2 blocks, a pin an ordinary end:
+     * Baughn 2026-11-30); -1 if it meets none that near.
      */
     int solidAhead(int[] tip, int dir) {
         var level = coordonate.world();
         if (level == null) return -1;
         CableRouter.Space space = CablePlacer.space(level);
-        int reach = 2 * RouteKind.cable("cable", 2, 1).airLimit(), a = CableRouter.axis(dir), sg = dir % 2 == 1 ? 1 : -1;
+        int reach = RouteKind.cable("cable", 2, 1).airLimit(), a = CableRouter.axis(dir), sg = dir % 2 == 1 ? 1 : -1;
         long[] base = {coordonate.x * 16L + tip[0], coordonate.y * 16L + tip[1], coordonate.z * 16L + tip[2]};
         for (int m = 1; m <= reach + 1; m++) {
             long[] lo = new long[3], hi = new long[3];

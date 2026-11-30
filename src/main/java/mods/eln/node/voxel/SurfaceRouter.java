@@ -134,12 +134,9 @@ final class SurfaceRouter {
                 if (p == null) {
                     // (with an air allowance, say how far it reaches: AdventurAgent read "no way" at a 3-block gap as a fault.
                     // Short: the kit's note line is cut at the screen's edges past about 60 characters; wording Neon's)
-                    // (a leg to or from a pin in mid-air reaches twice as far through the air: say that reach)
                     boolean one = stops.size() == 2;
-                    boolean pin = leg + 2 == stops.size() && b.pin() && b.dir() >= 0 && Router.approachCost(space, kind, new long[]{b.x(), b.y(), b.z()}, b.dir()) != null
-                        || leg == 0 && a.pin() && a.dir() >= 0 && Router.approachCost(space, kind, new long[]{a.x(), a.y(), a.z()}, CableRouter.reverse(a.dir())) != null;
                     String why = (one ? "no path" : "no path on leg " + (leg + 1))
-                        + (kind.airLimit() > 0 ? "; max gap " + Router.blocks((pin ? 2 : 1) * kind.airLimit()) + (one ? " blocks" : "") : "");
+                        + (kind.airLimit() > 0 ? "; max gap " + Router.blocks(kind.airLimit()) + (one ? " blocks" : "") : "");
                     return new CableRouter.Result(null, why);
                 }
                 if (!out.isEmpty()) p.remove(0);
@@ -147,9 +144,7 @@ final class SurfaceRouter {
                 if (out.size() >= 2) lastDir = CableRouter.dirOf(out.get(out.size() - 2), out.get(out.size() - 1));
             }
         } catch (PipeRouter.GaveUp e) {
-            // (to or from a pin in mid-air: its reach)
-            boolean pin = end.pin() && Router.inAir(space, kind, end, false) || start.pin() && Router.inAir(space, kind, start, true);
-            return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; max gap " + Router.blocks((pin ? 2 : 1) * kind.airLimit()) : Router.GAVE_UP);
+            return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; max gap " + Router.blocks(kind.airLimit()) : Router.GAVE_UP);
         } finally {
             Router.LAST_EXPANSIONS.set(expansions);
             LAST_COST.set(w.cost);
@@ -372,7 +367,7 @@ final class SurfaceRouter {
         final long[] s, t, lo, hi;
         final int ny, nz;
         final boolean leavePort, underPin;
-        final long land, approach;
+        final long approach;
         final long[] tail;
         int expansions;
 
@@ -399,9 +394,6 @@ final class SurfaceRouter {
             nz = (int) ((hi[2] - lo[2]) / lattice + 1);
             // a device end (dir >= 0) is left straight out (Baughn 2026-11-18, #514)
             leavePort = a.dir() >= 0 && lastDir == a.dir();
-            // (a pin counts as a support for the air limit, Baughn 2026-11-29: a stretch leaving a pin in mid-air may run to
-            // twice the limit, to where it lands)
-            land = leavePort && a.pin() ? Router.landing(space, kind, s, a.dir()) : -1;
             // (an end in mid-air reached along arriveDir: the air stretch to it is compulsory, and the heuristic knows its
             // least cost: a floor 2 blocks under a pin gave up on the budget without it)
             tail = arriveDir >= 0 ? Router.approachCost(space, kind, t, arriveDir) : null;
@@ -438,9 +430,9 @@ final class SurfaceRouter {
                 rq[1] = qy;
                 rq[2] = qz;
                 if (!w.sup(p, attach, d)) {
-                    // off a support: within the air allowance, at its tier's cost, with clearance on the support side too
+                    // off a support: within the air allowance (from the last support, a pin's too), at its cost, with clearance on the support side too
                     nAir = air + lattice;
-                    airCost = kind.airCost(nAir <= kind.airLimit() ? nAir : Router.toPin(rq, d, nAir, s, a.dir(), land, t, arriveDir, approach, kind.airLimit()));
+                    airCost = kind.airCost(nAir);
                     if (airCost < 0) return -7;
                     if (w.blocked(p, attach, d, true)) return -8;
                 } else if (w.blocked(p, attach, d, false)) return -8;
@@ -630,8 +622,8 @@ final class SurfaceRouter {
 
         /** The leg's states start to end, or null if there is none; air[0] in: ignored (air0), out: the air at the end. */
         List<CableRouter.Step> search(int[] airOut, long deadline, BooleanSupplier cancel, Router.Trace trace) {
-            // (nothing within reach of a mid-air end: no route can end there; a pin is reached from twice as far)
-            if (tail != null && (tail.length - 1) * lattice > (b.pin() ? 2 : 1) * kind.airLimit()) return null;
+            // (nothing within reach of a mid-air end: no route can end there)
+            if (tail != null && (tail.length - 1) * lattice > kind.airLimit()) return null;
             for (int i = 0; i < 3; i++) if (Math.floorMod(s[i], lattice) != 0 || Math.floorMod(t[i], lattice) != 0) return null;
             index.defaultReturnValue(-1);
             boolean nodesTrace = trace != null && trace.nodes();

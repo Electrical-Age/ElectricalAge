@@ -9,8 +9,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Cable air runs (Baughn 2026-11-11, D5): a cable may leave its support for up to 0.6 block at a medium cost and up to 1.2
- * blocks at a high one, never further. The scenes are islands over nothing, so no detour along faces exists and a route
+ * Cable air runs: a cable may leave its support for up to 2 blocks at 1.4x the cost of a supported voxel (Baughn
+ * 2026-11-30; before, 0.6 block at a medium cost and 1.2 at a high one), never further. The scenes are islands over nothing, so no detour along faces exists and a route
  * that is found must have crossed the air.
  */
 public class CableAirTest {
@@ -60,8 +60,10 @@ public class CableAirTest {
     }
 
     @Test
-    void refusesATwoBlockGap() {
-        assertNotNull(route(strip(0, 1, 2, 5, 6, 7), LV, 1, 6).error, "2 blocks is past 1.2");
+    void bridgesTwoBlocksRefusesThree() {
+        // (the air limit is 2 blocks from the last support, Baughn 2026-11-30)
+        assertNull(route(strip(0, 1, 2, 5, 6, 7), LV, 1, 6).error, "2 blocks is within 2");
+        assertNotNull(route(strip(0, 1, 2, 6, 7, 8), LV, 1, 7).error, "3 blocks is past 2");
     }
 
     @Test

@@ -45,13 +45,14 @@ public record RouteKind(String id, Placement placement, int width, int height, i
     }
 
     /**
-     * A cable's air allowance: up to 20 voxels off any support (1.25 blocks), each air voxel costing cableAirCost times a
+     * A cable's air allowance: up to 32 voxels off the last support (2 blocks, the same everywhere: a pin is an ordinary
+     * end; Baughn 2026-11-30), each air voxel costing cableAirCost times a
      * supported one (Baughn 2026-11-30: 1.4, a config option, judged on results; it replaced the +4/+16 tiers of
      * 2026-11-11). The tier's cost is the surcharge per lattice step in SurfaceRouter's units (SurfaceRouter.UNIT per
      * voxel), read when the kind is made: once per route.
      */
     static int[][] cableAir() {
-        return new int[][]{{20, (int) Math.round(CableRouter.LATTICE * SurfaceRouter.UNIT * (cableAirCost - 1))}};
+        return new int[][]{{32, (int) Math.round(CableRouter.LATTICE * SurfaceRouter.UNIT * (cableAirCost - 1))}};
     }
 
     /** An air voxel's cost over a supported one's (config cables.cableAirCost; ElnConfig.refresh). */
