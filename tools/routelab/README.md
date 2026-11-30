@@ -47,6 +47,8 @@ optionally a `traces.csv` (`room,` then a pair line as below). Output goes to `R
 - `bench.csv`, `bench-summary.txt`: per pair and budget (1500 ms preview, 200 ms click) the median of three runs; columns
   in `RouteLab.Run.HEADER` (`sup_*`: the supports-only pass, `air_*`: the pass with the air allowance; `exp` counts
   nodes popped including stale ones; `space_calls`/`space_ms` from a separate run through a counting Space).
+- `air-gain.csv`: each pair routed on supports only and with the air allowance, 10 s each (length, steps, error).
+- `bench.jfr`: a JFR recording of the benchmark at 1500 ms (`jfr view hot-methods bench.jfr`).
 - `trace-ID.nodes.csv`: `pass,search,order,x,y,z,attach,dir,air,g,h,f` for every node expanded, a `# search` line after
   each search with its totals; `trace-ID.route.csv`: the route's steps.
 
