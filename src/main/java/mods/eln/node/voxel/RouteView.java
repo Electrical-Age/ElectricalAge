@@ -389,12 +389,26 @@ public interface RouteView {
          * placement's world cache (RouteCache.cov) and its search's box stay.
          */
         public RouteView take(Level level, List<long[]> ends, boolean fresh, int pad) {
+            return take(level, ends, fresh, pad, null, 0);
+        }
+
+        /** ... and a new box takes widePad round the point wide (the open leg's start, for the client's warm-up), not
+         *  round every end (waypoints far apart would make it huge). */
+        public RouteView take(Level level, List<long[]> ends, boolean fresh, int pad, long[] wide, int widePad) {
             int[] b = box(ends, pad);
+            if (wide != null) {
+                int[] w = box(List.of(wide), widePad);
+                for (int i = 0; i < 3; i++) {
+                    b[i] = Math.min(b[i], w[i]);
+                    b[i + 3] = Math.max(b[i + 3], w[i + 3]);
+                }
+            }
             long now = level.getGameTime();
             int m = MARGIN_BLOCKS, up = MARGIN_BLOCKS + RouteCache.REACH / 16;
             Snap old = last;
-            boolean covers = old != null && old.x0 <= b[0] + pad - m && old.y0 <= b[1] + up - m && old.z0 <= b[2] + pad - m && old.x1 >= b[3] - pad + m
-                && old.y1 >= b[4] - up + m && old.z1 >= b[5] - pad + m;
+            int[] e = box(ends, pad);   // (the ends' own box: does the last one still cover them?)
+            boolean covers = old != null && old.x0 <= e[0] + pad - m && old.y0 <= e[1] + up - m && old.z0 <= e[2] + pad - m && old.x1 >= e[3] - pad + m
+                && old.y1 >= e[4] - up + m && old.z1 >= e[5] - pad + m;
             if (covers && !fresh && !stale && now - old.taken >= 0 && now - old.taken < reuseTicks) return old.view;
             if (covers) b = new int[]{old.x0, old.y0, old.z0, old.x1, old.y1, old.z1};
             RouteView v = snapshot(level, b[0], b[1], b[2], b[3], b[4], b[5]);
@@ -404,6 +418,14 @@ public interface RouteView {
         }
 
         private boolean stale;
+
+        /** These blocks changed (BlockPos.asLong): the last snapshot is patched with them, read again, rather than the
+         *  whole box read again (a block flipping next to a route, a piston clock, comes often). */
+        public void patch(Level level, it.unimi.dsi.fastutil.longs.LongSet blocks) {
+            Snap old = last;
+            if (old == null || !(old.view instanceof Snapshot s)) return;
+            last = new Snap(s.patched(level, blocks), old.x0, old.y0, old.z0, old.x1, old.y1, old.z1, old.taken);
+        }
 
         /** The world may have changed: the next take is a new snapshot (of the same box while it covers the ends). */
         public void stale() {
@@ -426,13 +448,18 @@ public interface RouteView {
         }
 
         static int[] box(List<long[]> ends, int pad) {
+            return blockBox(ends, pad, MARGIN_BLOCKS + RouteCache.REACH / 16);
+        }
+
+        /** The blocks round these points (world voxels): their blocks' box with pad across and up more vertically
+         *  (block coordinates, inclusive). */
+        static int[] blockBox(List<long[]> points, int pad, int up) {
             long[] lo = {Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE}, hi = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
-            for (long[] v : ends)
+            for (long[] v : points)
                 for (int k = 0; k < 3; k++) {
                     lo[k] = Math.min(lo[k], Math.floorDiv(v[k], 16));
                     hi[k] = Math.max(hi[k], Math.floorDiv(v[k], 16));
                 }
-            int up = MARGIN_BLOCKS + RouteCache.REACH / 16;
             return new int[]{(int) lo[0] - pad, (int) lo[1] - up, (int) lo[2] - pad, (int) hi[0] + pad, (int) hi[1] + up, (int) hi[2] + pad};
         }
     }
@@ -459,6 +486,30 @@ public interface RouteView {
         /** The box it covers, world voxels {x0, y0, z0, x1, y1, z1} ([x0, x1) etc.). */
         long[] voxelBox() {
             return new long[]{x0 * 16L, y0 * 16L, z0 * 16L, (x0 + nx) * 16L, (y0 + ny) * 16L, (z0 + nz) * 16L};
+        }
+
+        /** This snapshot's number (taken, or patched, later: higher); the client's preview names its answers by it. */
+        final long seq = SEQ.incrementAndGet();
+        private static final java.util.concurrent.atomic.AtomicLong SEQ = new java.util.concurrent.atomic.AtomicLong();
+
+        /** A copy with these blocks (BlockPos.asLong) read again from level: their states and voxel data. */
+        Snapshot patched(Level level, it.unimi.dsi.fastutil.longs.LongSet blocks) {
+            BlockState[] st = states.clone();
+            Map<Long, Voxels> vx = new HashMap<>(voxels);
+            Map<Long, List<VoxelPart>> ps = new HashMap<>(parts);
+            for (long k : blocks) {
+                BlockPos p = BlockPos.of(k);
+                int i = index(p);
+                if (i < 0 || !level.isLoaded(p)) continue;
+                st[i] = level.getBlockState(p);
+                vx.remove(k);
+                ps.remove(k);
+                if (level.getBlockEntity(p) instanceof VoxelNodeEntity e) {
+                    vx.put(k, voxelsOf(e));
+                    ps.put(k, List.copyOf(e.parts()));
+                }
+            }
+            return new Snapshot(x0, y0, z0, nx, ny, nz, st, vx, ps);
         }
 
         int index(BlockPos p) {

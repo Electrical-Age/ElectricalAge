@@ -29,7 +29,7 @@ public final class ClientRoutePreview {
      *  the route as searched (null: none to send); when the aim came and how long its snapshot and route took; the
      *  snapshot it was worked out over (null: none). */
     public record Shown(boolean ok, List<int[]> boxes, boolean port, String message, int plan, int revision, CableRouter.End aim,
-                        List<CableRouter.Step> raw, long aimedNanos, long snapMs, long routeMs, RouteView snap) {}
+                        List<CableRouter.Step> raw, long aimedNanos, long snapMs, long routeMs, RouteView snap, String memoKey) {}
 
     private static volatile Shown latest;
     private static volatile boolean fresh;   // (latest not yet picked up)
@@ -42,12 +42,13 @@ public final class ClientRoutePreview {
         fresh = false;
         Shown s = latest;
         drawn = s;
-        if (s != null && s.aim() != null) MEMO.put(s.plan() + "|" + s.revision() + "|" + s.aim() + "|" + s.snap(), s);
+        if (s != null && s.memoKey() != null) MEMO.put(s.memoKey(), s);
         return s;
     }
 
-    /** Answers by end, plan, revision and the snapshot they were worked out over: aimed there again over the same
-     *  snapshot, the answer is shown again without a job (the aim back and forth; the tp, then the aim, in a test). */
+    /** Answers by end, plan, revision, the snapshot they were worked out over (its number) and the kit (length, tier,
+     *  creative): aimed there again so, the answer is shown again without a job (the aim back and forth; the tp, then the
+     *  aim, in a test). Cleared with the plan. */
     private static final java.util.Map<String, Shown> MEMO = new java.util.LinkedHashMap<>(32, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(java.util.Map.Entry<String, Shown> e) {
@@ -79,6 +80,9 @@ public final class ClientRoutePreview {
     private static RouteCache cache;
     private static String lastKey;
     private static boolean active;
+    /** The server's revision of the plan's waypoints (the one the client keys its search on: the client's Plan counts
+     *  its own changes, which differ). */
+    private static volatile int serverRev;
 
     /** The client's copy of the plan now (null: none). */
     static RoutePlacer.Plan current() {
@@ -92,7 +96,10 @@ public final class ClientRoutePreview {
             cache = new RouteCache();
             PlacementPreview.forget(KEY);
             AROUND.clear();
+            MEMO.clear();
+            drawn = null;
         }
+        serverRev = ps.revision();
         if (!plan.waypoints.equals(ps.waypoints())) {
             plan.waypoints.clear();
             plan.waypoints.addAll(ps.waypoints());
@@ -130,10 +137,15 @@ public final class ClientRoutePreview {
                 lastKey = null;
                 GEN.incrementAndGet();
             }
-            if (!ps.active() && plan != null) {   // (the placement is over: its search and cache go)
+            if (!ps.active() && plan != null) {   // (the placement is over: its search, cache, snapshots and answers go)
                 plan = null;
                 cache = null;
                 PlacementPreview.forget(KEY);
+                AROUND.clear();
+                MEMO.clear();
+                drawn = null;
+                WARM.incrementAndGet();
+                warmedPlan = -1;
             }
             return;
         }
@@ -143,17 +155,21 @@ public final class ClientRoutePreview {
         // (the search grows from the start before the first aim, and from the last waypoint before the next)
         if (warmedPlan != ps.id() || warmedRev != ps.revision()) warm(level, kit, player.isCreative(), ps);
         // (the route drawn: the world changed on or near it, a block put there, a part published: work it out again)
-        if (nowTick % 2 == 0 && changedUnder(level, ps)) {
-            drawn = null;
-            lastKey = null;
-            AROUND.stale();
+        if (nowTick % 2 == 0 && nowTick - lastWatchFire >= WATCH_GAP) {
+            it.unimi.dsi.fastutil.longs.LongSet changed = changedUnder(level, ps);
+            if (changed != null && !changed.isEmpty()) {
+                drawn = null;
+                lastKey = null;
+                lastWatchFire = nowTick;
+                AROUND.patch(level, changed);   // (just those blocks read again)
+            }
         }
         long aimed = System.nanoTime();
         if (hit == null || player.isSecondaryUseActive()) {
             if (!"none".equals(lastKey)) {
                 lastKey = "none";
                 GEN.incrementAndGet();
-                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, aimed, 0, 0, null));
+                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null));
             }
             return;
         }
@@ -163,26 +179,24 @@ public final class ClientRoutePreview {
         lastKey = key;
         long gen = GEN.incrementAndGet();
         if (at == null) {   // (no end here: why, if the server said; else wait for its answer)
-            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.revision(), null, null, aimed, 0, 0, null));
+            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null));
             return;
         }
         RoutePlacer.Plan p = planFor(ps, level);
         long t0 = System.nanoTime();
-        List<long[]> ends = new java.util.ArrayList<>();
-        for (CableRouter.End w : p.waypoints) ends.add(new long[]{w.x(), w.y(), w.z()});
-        ends.add(new long[]{p.start.x(), p.start.y(), p.start.z()});
-        ends.add(new long[]{at.x(), at.y(), at.z()});
-        RouteView view = AROUND.take(level, ends, false);
+        RouteView view = AROUND.take(level, KitPreview.endsOf(p, at), false);
         long snapMs = (System.nanoTime() - t0) / 1_000_000;
-        // (this end, plan and revision answered over this very snapshot already: shown again, no job)
-        Shown known = MEMO.get(ps.id() + "|" + ps.revision() + "|" + at + "|" + view);
-        if (known != null && known.port() == (port && known.ok())) {
+        // (this end, plan and revision answered over this very snapshot with this kit already: shown again, no job)
+        String memoKey = ps.id() + "|" + ps.revision() + "|" + at + "|" + java.util.Arrays.toString(join) + finish + port + "|"
+            + (view instanceof RouteView.Snapshot sn ? sn.seq : -1) + "|" + kit.length() + "|" + kit.tier() + "|" + player.isCreative();
+        Shown known = MEMO.get(memoKey);
+        if (known != null) {
             show(new Shown(known.ok(), known.boxes(), known.port(), known.message(), known.plan(), known.revision(), known.aim(), known.raw(), aimed, snapMs, 0,
-                known.snap()));
+                known.snap(), memoKey));
             return;
         }
         RoutePlacer.Click c = new RoutePlacer.Click(at, join, finish, port, null);
-        KitPreview.Job job = KitPreview.build(p, c, kit, player.isCreative(), e -> view, cache, KEY, () -> GEN.get() != gen);
+        KitPreview.Job job = KitPreview.build(p, ps.revision(), c, kit, player.isCreative(), e -> view, cache, KEY, () -> GEN.get() != gen);
         int id = ps.id(), rev = ps.revision();
         WORKER.execute(() -> {
             if (GEN.get() != gen) return;
@@ -196,7 +210,8 @@ public final class ClientRoutePreview {
             }
             if (GEN.get() != gen) return;
             @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.ok() && a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
-            show(new Shown(a.ok(), a.boxes(), port && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap()));
+            show(new Shown(a.ok(), a.boxes(), port && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap(),
+                memoKey));
             growLater(gen);
         });
     }
@@ -223,22 +238,22 @@ public final class ClientRoutePreview {
 
     /** Has the world changed on or near the route drawn since the snapshot it was worked out over (a block of its
      *  box, two blocks round its steps, by what the router reads: RouteView.Snapshot.changed)? */
-    private static boolean changedUnder(Level level, RouteSync.PlanState ps) {
+    private static it.unimi.dsi.fastutil.longs.LongSet changedUnder(Level level, RouteSync.PlanState ps) {
         Shown s = drawn;
         if (s == null || s.raw() == null || s.raw().isEmpty() || !(s.snap() instanceof RouteView.Snapshot was) || s.plan() != ps.id() || s.revision() != ps.revision())
-            return false;
-        long[] lo = {Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE}, hi = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
-        for (CableRouter.Step st : s.raw()) {
-            long[] v = {st.x(), st.y(), st.z()};
-            for (int k = 0; k < 3; k++) {
-                lo[k] = Math.min(lo[k], Math.floorDiv(v[k], 16));
-                hi[k] = Math.max(hi[k], Math.floorDiv(v[k], 16));
-            }
-        }
-        if ((hi[0] - lo[0] + 5) * (hi[1] - lo[1] + 5) * (hi[2] - lo[2] + 5) > WATCH_MAX) return false;
-        RouteView now = RouteView.snapshot(level, (int) lo[0] - 2, (int) lo[1] - 2, (int) lo[2] - 2, (int) hi[0] + 2, (int) hi[1] + 2, (int) hi[2] + 2);
-        return !RouteView.Snapshot.changed(was, (RouteView.Snapshot) now).isEmpty();
+            return null;
+        List<long[]> pts = new java.util.ArrayList<>();
+        for (CableRouter.Step st : s.raw()) pts.add(new long[]{st.x(), st.y(), st.z()});
+        int[] b = RouteView.Around.blockBox(pts, 2, 2);
+        if ((long) (b[3] - b[0] + 1) * (b[4] - b[1] + 1) * (b[5] - b[2] + 1) > WATCH_MAX) return null;
+        RouteView now = RouteView.snapshot(level, b[0], b[1], b[2], b[3], b[4], b[5]);
+        return RouteView.Snapshot.changed(was, (RouteView.Snapshot) now);
     }
+
+    /** A change seen under the route works the preview out again at most this often (ticks): a block flipping there
+     *  (a piston clock) doesn't keep the worker busy. */
+    static final int WATCH_GAP = 10;
+    private static long lastWatchFire = Long.MIN_VALUE / 2;
 
     /** The most blocks the route's box may hold to be watched (a snapshot of it every other tick). */
     static final long WATCH_MAX = 40_000;
@@ -258,25 +273,42 @@ public final class ClientRoutePreview {
         RoutePlacer.Plan p = planFor(ps, level);
         RouteCache c = cache;
         int rev = ps.revision();
-        List<long[]> ends = new java.util.ArrayList<>();
-        for (CableRouter.End w : p.waypoints) ends.add(new long[]{w.x(), w.y(), w.z()});
-        ends.add(new long[]{p.start.x(), p.start.y(), p.start.z()});
-        RouteView view = AROUND.take(level, ends, false, WARM_PAD);
+        // (wide round the open leg's start only: the last waypoint, or the start)
+        CableRouter.End open = p.waypoints.isEmpty() ? p.start : p.waypoints.get(p.waypoints.size() - 1);
+        RouteView view = AROUND.take(level, KitPreview.endsOf(p, null), false, RouteView.Around.PAD, new long[]{open.x(), open.y(), open.z()}, WARM_PAD);
         List<CableRouter.End> wps = List.copyOf(p.waypoints);
-        long gen = GEN.get();
+        // (its own cancel: only a change of the plan or its waypoints stops it, not the aims that follow)
+        long token = WARM.incrementAndGet();
+        java.util.function.BooleanSupplier off = () -> WARM.get() != token;
         WORKER.execute(() -> {
-            if (GEN.get() != gen) return;
+            if (off.getAsBoolean()) return;
             try {
-                SurfaceRouter.within(KitPreview.PREVIEW_BUDGET_MS, () -> GEN.get() != gen, () -> {
+                SurfaceRouter.within(KitPreview.PREVIEW_BUDGET_MS, off, () -> {
                     c.observe(view);
-                    PlacementPreview.warm(KEY, p, rev, RouteView.cached(view, c), p.tier, p.spec, p.start, wps, KitPreview.PREVIEW_BUDGET_MS, () -> GEN.get() != gen);
+                    PlacementPreview.warm(KEY, p, rev, RouteView.cached(view, c), p.tier, p.spec, p.start, wps, KitPreview.PREVIEW_BUDGET_MS, off);
                     return null;
                 });
             } catch (RuntimeException ex) {
                 Eln.LOG.warn("cable placement search warm-up (client) failed", ex);
                 return;
             }
-            growLater(gen);
+            growWarm(token, rev);
+        });
+    }
+
+    /** The warm-up's own token (warm): a new plan or revision makes it stale. */
+    private static final java.util.concurrent.atomic.AtomicLong WARM = new java.util.concurrent.atomic.AtomicLong();
+
+    /** Grow the warmed search while the worker is idle, until the plan or its waypoints change. */
+    private static void growWarm(long token, int rev) {
+        if (!WORKER.getQueue().isEmpty()) return;
+        WORKER.execute(() -> {
+            if (!WORKER.getQueue().isEmpty() || WARM.get() != token) return;
+            try {
+                if (PlacementPreview.grow(KEY, plan, rev)) growWarm(token, rev);
+            } catch (RuntimeException ex) {
+                Eln.LOG.warn("cable placement search growth (client) failed", ex);
+            }
         });
     }
 
@@ -297,7 +329,7 @@ public final class ClientRoutePreview {
         WORKER.execute(() -> {
             if (!WORKER.getQueue().isEmpty() || GEN.get() != gen) return;
             try {
-                if (PlacementPreview.grow(KEY, plan)) growLater(gen);
+                if (PlacementPreview.grow(KEY, plan, serverRev)) growLater(gen);
             } catch (RuntimeException ex) {
                 Eln.LOG.warn("cable placement search growth (client) failed", ex);
             }
@@ -312,6 +344,7 @@ public final class ClientRoutePreview {
     /** Logged out: nothing of the placement is kept. */
     public static void reset() {
         GEN.incrementAndGet();
+        WARM.incrementAndGet();
         drawn = null;
         MEMO.clear();
         warmedPlan = -1;
@@ -339,13 +372,14 @@ public final class ClientRoutePreview {
         CableRouter.End at = CablePlacer.localEnd(level, pos, face, hit, null, false, join, kit.tier());
         if (at == null) return false;
         RoutePlacer.Plan p = planFor(ps, level);
-        KitPreview.Job job = KitPreview.build(p, new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null), kit, player.isCreative(),
+        KitPreview.Job job = KitPreview.build(p, ps.revision(), new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null), kit, player.isCreative(),
             ends -> AROUND.take(level, ends, true), cache, KEY, null);
         KitPreview.Answer a = job.answer();
         @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
-        drawn = new Shown(a.ok(), a.boxes(), false, a.message(), ps.id(), ps.revision(), at, raw, 0, 0, 0, job.snap());
+        drawn = new Shown(a.ok(), a.boxes(), false, a.message(), ps.id(), ps.revision(), at, raw, 0, 0, 0, job.snap(), null);
         change.run();
-        boolean seen = changedUnder(level, ps);
+        var ch = changedUnder(level, ps);
+        boolean seen = ch != null && !ch.isEmpty();
         drawn = null;
         return seen;
     }
@@ -364,7 +398,7 @@ public final class ClientRoutePreview {
         CableRouter.End at = CablePlacer.localEnd(level, pos, face, hit, null, false, join, kit.tier());
         if (at == null) return null;
         RoutePlacer.Plan p = planFor(ps, level);
-        return KitPreview.build(p, new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null), kit, player.isCreative(), ends -> AROUND.take(level, ends, true), cache, KEY,
+        return KitPreview.build(p, ps.revision(), new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null), kit, player.isCreative(), ends -> AROUND.take(level, ends, true), cache, KEY,
             null).answer();
     }
 }

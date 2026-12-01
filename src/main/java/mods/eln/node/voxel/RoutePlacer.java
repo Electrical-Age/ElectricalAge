@@ -185,6 +185,9 @@ public final class RoutePlacer {
         final Waypoints waypoints = new Waypoints();
         final net.minecraft.resources.ResourceKey<Level> dim;
         long touched;
+        /** The cell the start was clicked in ({block (BlockPos.asLong), face, hit's cells x, y, z}: RouteSync.cell), or
+         *  null: aimed there again, the client's end is the start itself (it says "That's the start"). */
+        long[] startCell;
 
         Plan(Spec<?> kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, net.minecraft.resources.ResourceKey<Level> dim) {
             this.kind = kind;
@@ -403,6 +406,7 @@ public final class RoutePlacer {
         if (plan == null) {
             Plan p = new Plan(k, tier, spec, at, c.join(), level.dimension());
             p.touched = now;
+            p.startCell = new long[]{pos.asLong(), face.get3DDataValue(), RouteSync.cell(hit.x), RouteSync.cell(hit.y), RouteSync.cell(hit.z)};
             PLANS.put(id, p);
             player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route started", k.title())));
             return true;

@@ -35,7 +35,12 @@ public final class RoutePreviewClient {
         if (s.message() != null) mc.player.sendOverlayMessage(Component.literal(s.message()));
         if (debug && s.aim() != null)
             mc.player.sendSystemMessage(Component.literal("[route debug] client preview " + (System.nanoTime() - s.aimedNanos()) / 1_000_000 + " ms after the aim (snapshot "
-                + s.snapMs() + " ms, route " + s.routeMs() + " ms" + (s.raw() == null ? "" : ", " + s.raw().size() + " steps") + ")"));
+                + s.snapMs() + " ms, route " + s.routeMs() + " ms" + (s.raw() == null ? "" : ", " + s.raw().size() + " steps") + "); end " + at(s.aim()) + " ("
+                + (end != null && end.server() ? "the server's" : "the client's") + "), start " + (ps.active() ? at(ps.start()) : "-")));
+    }
+
+    private static String at(mods.eln.node.voxel.CableRouter.End e) {
+        return e == null ? "-" : e.x() + "," + e.y() + "," + e.z() + "/" + e.attach();
     }
 
     /** A right-click about to go: the route previewed for the end clicked goes first, if there is one. */

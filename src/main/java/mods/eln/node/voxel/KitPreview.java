@@ -72,6 +72,7 @@ public final class KitPreview {
     static void placementOver(UUID player) {
         CACHES.remove(player);
         PlacementPreview.forget(player);
+        SNAPS.remove(player);
     }
 
     /** The preview starts afresh for the player (the next tick works it out again, nothing said kept): the shears'
@@ -191,7 +192,8 @@ public final class KitPreview {
         WORKER.execute(() -> {
             if (!WORKER.getQueue().isEmpty()) return;
             try {
-                if (PlacementPreview.grow(id, RoutePlacer.plan(id))) growLater(id);
+                RoutePlacer.Plan live = RoutePlacer.plan(id);
+                if (live != null && PlacementPreview.grow(id, live, live.revision())) growLater(id);
             } catch (RuntimeException ex) {
                 Eln.LOG.warn("cable placement search growth failed", ex);
             }
@@ -242,13 +244,13 @@ public final class KitPreview {
     /** ... for the preview's worker: with the placement's search, stopped when the player aims elsewhere (gen). */
     static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c, long gen) {
         UUID id = p.getUUID();
-        return build(plan, c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), plan.kind == CablePlacer.ROUTE ? cacheFor(id, plan) : null, id,
+        return build(plan, plan.revision(), c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), plan.kind == CablePlacer.ROUTE ? cacheFor(id, plan) : null, id,
             () -> GEN.getOrDefault(id, 0L) != gen);
     }
 
     /** ... cached: with the placement's world cache (the preview's worker only: the cache is not thread-safe). */
     static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c, boolean cached) {
-        return build(plan, c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), cached && plan.kind == CablePlacer.ROUTE ? cacheFor(p.getUUID(), plan) : null,
+        return build(plan, plan.revision(), c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), cached && plan.kind == CablePlacer.ROUTE ? cacheFor(p.getUUID(), plan) : null,
             null, null);
     }
 
@@ -258,8 +260,8 @@ public final class KitPreview {
      * (only if not refused), with the placement's world cache (null: none); key: whose placement search (null: none);
      * the plan's revision now, for it.
      */
-    static Job build(RoutePlacer.Plan plan, RoutePlacer.Click c, KitSupply kit, boolean creative, java.util.function.Function<List<long[]>, RouteView> snapper,
-                     RouteCache cache, UUID key, java.util.function.BooleanSupplier cancel) {
+    static Job build(RoutePlacer.Plan plan, int revision, RoutePlacer.Click c, KitSupply kit, boolean creative,
+                     java.util.function.Function<List<long[]>, RouteView> snapper, RouteCache cache, UUID key, java.util.function.BooleanSupplier cancel) {
         List<CableRouter.End> wps = new ArrayList<>(plan.waypoints);
         CableRouter.End to = c.at();
         // (aimed at the last waypoint: the route ends there, as the click would)
@@ -268,17 +270,22 @@ public final class KitPreview {
         String refused = RoutePlacer.startRefusal(plan, c, again, kit);
         RouteView view = null, snap = null;
         if (refused == null) {
-            List<long[]> ends = new ArrayList<>();
-            for (CableRouter.End w : plan.waypoints) ends.add(new long[]{w.x(), w.y(), w.z()});
-            ends.add(new long[]{plan.start.x(), plan.start.y(), plan.start.z()});
-            ends.add(new long[]{to.x(), to.y(), to.z()});
-            view = snap = snapper.apply(ends);
+            view = snap = snapper.apply(endsOf(plan, to));
             // (cables: one world cache for the whole placement, until it is laid or cancelled; Baughn 2026-11-30)
             if (cache != null) view = RouteView.cached(snap, cache);
         }
         int have = creative ? Integer.MAX_VALUE : kit.length();
         return new Job(plan.kind, view, snap, plan.tier, plan.spec, plan.start, plan.startJoin, List.copyOf(wps), to, c.join(), have, c, again, refused,
-            cache == null ? null : key, plan, plan.revision(), cancel);
+            cache == null ? null : key, plan, revision, cancel);
+    }
+
+    /** A route's ends for its snapshot (world voxels): the plan's waypoints, its start, and to (null: none yet). */
+    static List<long[]> endsOf(RoutePlacer.Plan plan, CableRouter.End to) {
+        List<long[]> ends = new ArrayList<>();
+        for (CableRouter.End w : plan.waypoints) ends.add(new long[]{w.x(), w.y(), w.z()});
+        ends.add(new long[]{plan.start.x(), plan.start.y(), plan.start.z()});
+        if (to != null) ends.add(new long[]{to.x(), to.y(), to.z()});
+        return ends;
     }
 
     /** What the click would do, after the preview's length: " \u2014 open end", " \u2014 joins", " \u2014 connects" or " \u2014 waypoint". */

@@ -51,6 +51,10 @@ public final class RouteClient {
     public static End endFor(BlockHitResult hit, int tier) {
         RouteSync.Aim a = aim;
         RouteSync.PlanState p = plan;
+        // (aimed where the start was clicked: the start itself, so the preview says "That's the start" whatever the
+        // aim's own end resolves to there now: the server's eye at the click, a pick by the eye, a snap)
+        if (p.active() && p.atStart(hit.getBlockPos(), hit.getDirection().get3DDataValue(), hit.getLocation()))
+            return new End(p.start(), p.startJoin(), false, false, null, true);
         if (a != null && a.plan() == p.id() && a.of(hit.getBlockPos(), hit.getDirection().get3DDataValue(), hit.getLocation()))
             return new End(a.at(), a.join(), a.finish(), a.port(), a.refusal(), true);
         var mc = Minecraft.getInstance();
