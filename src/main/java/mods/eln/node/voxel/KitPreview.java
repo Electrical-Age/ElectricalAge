@@ -74,14 +74,21 @@ public final class KitPreview {
         PlacementPreview.forget(player);
     }
 
+    /** The preview starts afresh for the player (the next tick works it out again, nothing said kept): the shears'
+     *  outline gave way, a GameTest's player is reused. The placement's cache and search stay (they go with its plan:
+     *  placementOver), and what the client was sent (RouteSync). */
     public static void forget(UUID player) {
-        CACHES.remove(player);
-        PlacementPreview.forget(player);
         JUST_LAID.remove(player);
         LAST.remove(player);
         GEN.remove(player);
-        SNAPS.remove(player);
         LAST_NOTE.remove(player);
+    }
+
+    /** The player logged out: everything of its previews goes, the placement's and what its client was sent too. */
+    public static void loggedOut(UUID player) {
+        forget(player);
+        placementOver(player);
+        SNAPS.remove(player);
         RouteSync.forget(player);
     }
 
@@ -127,8 +134,11 @@ public final class KitPreview {
             return;
         }
         RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), plan == null, false);
-        RouteSync.sendAim(p, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), plan, c);   // (the client's end for this aim: G3)
-        if (clientDraws) return;
+        // (the client's end for this aim, when it previews the route itself: G3, G4)
+        if (clientDraws) {
+            RouteSync.sendAim(p, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), plan, c);
+            return;
+        }
         if (c.at() == null) {
             send(p, false, boxes);
             if (c.refusal() != null && !quiet) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(c.refusal()));

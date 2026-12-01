@@ -318,7 +318,7 @@ public class Eln {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.handbook.Handbook::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
             e -> {
-                mods.eln.node.voxel.KitPreview.forget(e.getEntity().getUUID());
+                mods.eln.node.voxel.KitPreview.loggedOut(e.getEntity().getUUID());
                 mods.eln.node.voxel.DevicePreview.forget(e.getEntity().getUUID());
                 mods.eln.node.voxel.ToolbagItem.forget(e.getEntity().getUUID());
                 mods.eln.node.voxel.ToolbagShears.forget(e.getEntity().getUUID());
