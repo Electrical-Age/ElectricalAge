@@ -44,15 +44,26 @@ final class RouteCache {
         if (view == seen) return;
         if (seen instanceof RouteView.Snapshot a && view instanceof RouteView.Snapshot b) {
             LongSet dirty = RouteView.Snapshot.changed(a, b);
-            if (!dirty.isEmpty()) forget(dirty);
+            if (!dirty.isEmpty()) {
+                forget(dirty);
+                lastDirty = dirty;
+                epoch++;
+            }
         } else if (seen != null) {
             for (Memo m : memos.values()) {
                 m.slots.clear();
                 m.used = 0;
             }
+            lastDirty = null;
+            epoch++;
         }
         seen = view;
     }
+
+    /** Counts the world's changes seen (observe), with the last change's blocks (null: everything): a placement's search
+     *  starts again when a change it missed or one inside its box comes (SurfaceRouter.Placement). */
+    long epoch;
+    LongSet lastDirty;
 
     /** Forget the answers at points within a block of these blocks (BlockPos.asLong). */
     void forget(LongSet blocks) {

@@ -460,6 +460,158 @@ public class SurfaceRouterLabTest {
         }
     }
 
+    /** A placement search's answer to aim (or, where it can't answer, the route as before), timed and replayed. */
+    record Aim(double ms, boolean instant, boolean fallback, String err, long cost, boolean replayOk, int exp, String why) {
+    }
+
+    static Aim placementAnswer(SurfaceRouter.Placement pl, CableRouter.Space space, RouteCache cache, CableRouter.End a, CableRouter.End aim, long budget) {
+        int inst = pl.instant;
+        long t0 = System.nanoTime();
+        CableRouter.Result r = pl.answer(aim, System.nanoTime() + budget * 1_000_000, null);
+        boolean fb = r == null;
+        if (fb) r = SurfaceRouter.route(space, RouteLab.LV, a, List.of(), aim, budget, cache, null);
+        double ms = (System.nanoTime() - t0) / 1e6;
+        long cost = r.error == null ? SurfaceRouter.LAST_COST.get() : -1;
+        int exp = Router.LAST_EXPANSIONS.get();
+        boolean ok = true;
+        if (r.error == null) {
+            SurfaceRouter.Replay rp = SurfaceRouter.replay(space, RouteLab.LV, a, List.of(), aim, r.steps);
+            ok = rp.ok() && rp.cost() == cost;
+        }
+        return new Aim(ms, pl.instant > inst, fb, r.error, cost, ok, exp, fb ? pl.why : "");
+    }
+
+    /**
+     * The placement search (option A) on the benchmark pairs, as a preview meets it: per pair a placement of 10 aims
+     * (its end and free ends within 3 blocks), PLACEMENT_IDLE ms of growth between aims; and camera sweeps of 20 aims at
+     * 50 ms with growth in what each tick leaves. Every route returned is replayed. out/placement-sim.csv; the first aims
+     * against the leg's own search (cost, reach) in out/placement-gate.csv.
+     */
+    @Test
+    void placementSim() throws IOException {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        long idle = Long.parseLong(System.getenv().getOrDefault("PLACEMENT_IDLE", "250"));
+        String sws = System.getenv().getOrDefault("ROUTELAB_SWITCHES", "");
+        SurfaceRouter.Placement.TREE_MIN = sws.contains("legastar") ? Integer.MAX_VALUE : sws.contains("tree") ? 0 : sws.contains("min10k") ? 10_000 : 50_000;
+        try (Writer w = Files.newBufferedWriter(out.resolve("placement-sim.csv"));
+             Writer gw = Files.newBufferedWriter(out.resolve("placement-gate.csv"))) {
+            w.write("room,mode,place,aim,ms,instant,fallback,err,cost,replay_ok,exp,why\n");
+            gw.write("id,leg_cost,leg_err,placement_cost,placement_err,fallback\n");
+            for (RouteLabTest.Room room : RouteLabTest.ROOMS.values()) {
+                List<CableRouter.End> pool = RouteLabTest.pool(room);
+                List<RouteLab.Pair> pairs = RouteLabTest.pairs(room);
+                for (RouteLab.Pair p : pairs) neu(new Case(p.id(), "", room.space(), p.a(), List.of(), p.b()), RouteLab.LV, 300);   // (warm-up)
+                for (RouteLab.Pair p : pairs) {
+                    RouteCache cache = new RouteCache();
+                    SurfaceRouter.Placement pl = new SurfaceRouter.Placement(room.space(), RouteLab.LV, cache, p.a(), p.a().attach(), -1, 0, true);
+                    List<CableRouter.End> aims = aims(pool, p);
+                    for (int i = 0; i < aims.size(); i++) {
+                        Aim x = placementAnswer(pl, room.space(), cache, p.a(), aims.get(i), 1500);
+                        w.write(String.format(Locale.ROOT, "%s,place,%s,%d,%.3f,%d,%d,%s,%d,%d,%d,%s%n", room.name(), p.id(), i, x.ms, x.instant ? 1 : 0, x.fallback ? 1 : 0,
+                            e(x.err), x.cost, x.replayOk ? 1 : 0, x.exp, x.why));
+                        if (i == 0) {
+                            Res leg = neu(new Case(p.id(), "", room.space(), p.a(), List.of(), p.b()), RouteLab.LV, 1500);
+                            gw.write(String.format(Locale.ROOT, "%s,%d,%s,%d,%s,%d%n", p.id(), leg.cost, e(leg.error), x.cost, e(x.err), x.fallback ? 1 : 0));
+                        }
+                        long until = System.nanoTime() + idle * 1_000_000;
+                        while (System.nanoTime() < until && pl.grow(SurfaceRouter.Placement.GROW_SLICE, until)) {
+                        }
+                    }
+                    w.flush();
+                }
+                // sweeps: 20 floor ends round a start, one each 50 ms
+                java.util.Random rnd = new java.util.Random(5L + room.name().hashCode());
+                for (int sw = 0; sw < 12; sw++) {
+                    CableRouter.End a = pairs.get(rnd.nextInt(pairs.size())).a();
+                    List<CableRouter.End> ring = new ArrayList<>();
+                    for (CableRouter.End e : pool) {
+                        double d = Math.hypot(e.x() - a.x(), e.z() - a.z()) / 16;
+                        if (e.attach() == 0 && d >= 2 && d <= 12 && Math.abs(e.y() - a.y()) <= 16) ring.add(e);
+                    }
+                    if (ring.size() < 20) continue;
+                    ring.sort(java.util.Comparator.comparingDouble(e -> Math.atan2(e.z() - a.z(), e.x() - a.x())));
+                    int from = rnd.nextInt(ring.size() - 20);
+                    RouteCache cache = new RouteCache();
+                    SurfaceRouter.Placement pl = new SurfaceRouter.Placement(room.space(), RouteLab.LV, cache, a, a.attach(), -1, 0, true);
+                    for (int i = 0; i < 20; i++) {
+                        long tick = System.nanoTime() + 50_000_000L;
+                        Aim x = placementAnswer(pl, room.space(), cache, a, ring.get(from + i), 1500);
+                        w.write(String.format(Locale.ROOT, "%s,sweep,%d,%d,%.3f,%d,%d,%s,%d,%d,%d,%s%n", room.name(), sw, i, x.ms, x.instant ? 1 : 0, x.fallback ? 1 : 0,
+                            e(x.err), x.cost, x.replayOk ? 1 : 0, x.exp, x.why));
+                        while (System.nanoTime() < tick && pl.grow(SurfaceRouter.Placement.GROW_SLICE / 4, tick)) {
+                        }
+                    }
+                    w.flush();
+                }
+            }
+        }
+    }
+
+    /** Bytes per state of a placement search grown to its cap (heap used, after GC, before and after), on a workshop pair. */
+    @Test
+    void placementMemory() throws IOException {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        StringBuilder sb = new StringBuilder();
+        for (RouteLabTest.Room room : RouteLabTest.ROOMS.values()) {
+            RouteLab.Pair p = RouteLabTest.pairs(room).get(5);
+            RouteCache cache = new RouteCache();
+            SurfaceRouter.Placement pl = new SurfaceRouter.Placement(room.space(), RouteLab.LV, cache, p.a(), p.a().attach(), -1, 0, true);
+            SurfaceRouter.Placement.FIRST_BY_LEG = 0;
+            pl.answer(p.b(), System.nanoTime() + 30_000_000_000L, null);
+            SurfaceRouter.Placement.FIRST_BY_LEG = 1;
+            for (int i = 0; i < 3; i++) System.gc();
+            Runtime rt = Runtime.getRuntime();
+            long before = rt.totalMemory() - rt.freeMemory();
+            long t0 = System.nanoTime();
+            while (pl.grow(SurfaceRouter.Placement.GROW_SLICE, System.nanoTime() + 60_000_000_000L)) {
+            }
+            double ms = (System.nanoTime() - t0) / 1e6;
+            for (int i = 0; i < 3; i++) System.gc();
+            long after = rt.totalMemory() - rt.freeMemory();
+            int states = pl.leg.nodes, exp = pl.leg.expansions;
+            sb.append(String.format(Locale.ROOT, "%s: grown to %d expansions (%d states) in %.0f ms; heap +%.1f MB, %.0f bytes a state, %.0f an expansion; points %d%n",
+                room.name(), exp, states, ms, (after - before) / 1e6, (double) (after - before) / states, (double) (after - before) / exp, pl.leg.points()));
+            if (pl.leg == null) sb.append("");
+        }
+        Files.writeString(out.resolve("placement-memory.txt"), sb.toString());
+    }
+
+    /** Debug: one placement's sequence (ROUTELAB_PAIR), every bad replay printed. */
+    @Test
+    void placementDebug() throws IOException {
+        String id = System.getenv("ROUTELAB_PAIR");
+        Assumptions.assumeTrue(id != null && !CASES.isEmpty());
+        StringBuilder sb = new StringBuilder();
+        for (RouteLabTest.Room room : RouteLabTest.ROOMS.values()) {
+            List<CableRouter.End> pool = RouteLabTest.pool(room);
+            for (RouteLab.Pair p : RouteLabTest.pairs(room)) {
+                if (!p.id().equals(id)) continue;
+                RouteCache cache = new RouteCache();
+                SurfaceRouter.Placement pl = new SurfaceRouter.Placement(room.space(), RouteLab.LV, cache, p.a(), p.a().attach(), -1, 0, true);
+                List<CableRouter.End> aims = aims(pool, p);
+                for (int i = 0; i < aims.size(); i++) {
+                    CableRouter.End aim = aims.get(i);
+                    CableRouter.Result r = pl.answer(aim, System.nanoTime() + 1_500_000_000L, null);
+                    boolean fb = r == null;
+                    if (fb) r = SurfaceRouter.route(room.space(), RouteLab.LV, p.a(), List.of(), aim, 1500, cache, null);
+                    long cost = SurfaceRouter.LAST_COST.get();
+                    CableRouter.Result clean = SurfaceRouter.route(room.space(), RouteLab.LV, p.a(), List.of(), aim, 30_000, null, null);
+                    long cleanCost = SurfaceRouter.LAST_COST.get();
+                    if (r.error == null) {
+                        SurfaceRouter.Replay rp = SurfaceRouter.replay(room.space(), RouteLab.LV, p.a(), List.of(), aim, r.steps);
+                        sb.append(i).append(fb ? " fallback" : " tree").append(" cost ").append(cost).append(" replay ").append(rp).append(" uncached ").append(cleanCost)
+                            .append(clean.error == null ? "" : clean.error).append('\n');
+                        if (!rp.ok()) sb.append("   steps ").append(r.steps).append("\n   clean ").append(clean.steps).append('\n');
+                    } else sb.append(i).append(" ").append(r.error).append('\n');
+                    long until = System.nanoTime() + 250_000_000L;
+                    while (System.nanoTime() < until && pl.grow(SurfaceRouter.Placement.GROW_SLICE, until)) {
+                    }
+                }
+            }
+        }
+        Files.writeString(out.resolve("placement-debug.txt"), sb.toString());
+    }
+
     /** Gates 1-3: the uncapped old router's cost against Router2's on every case, and both timed at 200 and 1500 ms. */
     @Test
     void gates() throws IOException {

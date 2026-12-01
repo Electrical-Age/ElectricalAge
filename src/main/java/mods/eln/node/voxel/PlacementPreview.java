@@ -1,0 +1,85 @@
+package mods.eln.node.voxel;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+
+/**
+ * The cable preview's search per placement (Baughn 2026-12-01, option A: "there'll be time to run the search while the
+ * player is changing their aim"): for the plan's open leg one SurfaceRouter.Placement, from the start or the last
+ * waypoint (the legs before it routed once, when the waypoint count changes), kept across preview jobs and grown by the
+ * preview's worker while it is idle. Aims it can't answer (a pin, an end near wires, joins, the aim at the last waypoint)
+ * are routed as before. The preview's worker thread only; the click still routes on its own (CablePlacer.route).
+ */
+final class PlacementPreview {
+    private PlacementPreview() {
+    }
+
+    /** A player's placement search: for which plan, how many waypoints, the legs before the open one. */
+    private record Entry(RoutePlacer.Plan plan, int wps, int width, int height, SurfaceRouter.Placement search, List<CableRouter.Step> fixed) {
+    }
+
+    private static final Map<UUID, Entry> ENTRIES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void forget(UUID player) {
+        ENTRIES.remove(player);
+    }
+
+    /**
+     * The route of a preview job by the player's placement search, or null to route it as before. view: the job's
+     * snapshot with the placement's world cache.
+     */
+    static RoutePlacer.Routed<List<CableRouter.Step>> route(UUID player, RoutePlacer.Plan plan, RouteView view, int tier, CableSpec spec,
+                                                           CableRouter.End start, List<CableRouter.End> wps, CableRouter.End to, long budgetMs,
+                                                           BooleanSupplier cancel) {
+        RouteCache cache = view.cache();
+        if (cache == null) return null;
+        CablePart.Tier t = CablePlacer.tierOf(tier, spec);
+        CableRouter.Space space = CablePlacer.space(view);
+        Entry e = ENTRIES.get(player);
+        if (e == null || e.plan != plan || e.wps != wps.size() || e.width != t.width() || e.height != t.height()) {
+            e = entry(plan, space, cache, RouteKind.cable("cable", t.width(), t.height()), start, wps, budgetMs, cancel);
+            if (e == null) return null;
+            ENTRIES.put(player, e);
+        }
+        e.search.setSpace(space);
+        CableRouter.Result r = e.search.answer(to, System.nanoTime() + budgetMs * 1_000_000, cancel);
+        if (r == null) return null;
+        if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
+        List<CableRouter.Step> steps = r.steps;
+        if (e.fixed != null) {
+            steps = new ArrayList<>(e.fixed);
+            steps.addAll(r.steps.subList(1, r.steps.size()));
+            steps = CableRouter.simplify(steps);
+        }
+        return new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps);
+    }
+
+    /** The placement search for the plan's open leg, the legs before it routed now; null if they don't route. */
+    private static Entry entry(RoutePlacer.Plan plan, CableRouter.Space space, RouteCache cache, RouteKind kind, CableRouter.End start,
+                               List<CableRouter.End> wps, long budgetMs, BooleanSupplier cancel) {
+        CablePart.Tier t = CablePlacer.tierOf(plan.tier, plan.spec);
+        if (wps.isEmpty())
+            return new Entry(plan, 0, t.width(), t.height(), new SurfaceRouter.Placement(space, kind, cache, start, start.attach(), -1, 0, true), null);
+        CableRouter.End last = wps.get(wps.size() - 1);
+        CableRouter.Result fixed = SurfaceRouter.route(space, space, null, kind, start, wps.subList(0, wps.size() - 1), last, budgetMs, cache, cancel, false);
+        if (fixed.error != null) return null;
+        List<CableRouter.Step> st = fixed.steps;
+        CableRouter.Step end = st.get(st.size() - 1);
+        int lastDir = st.size() >= 2 ? CableRouter.dirOf(st.get(st.size() - 2), end) : -1;
+        SurfaceRouter.Placement search = new SurfaceRouter.Placement(space, kind, cache, new CableRouter.End(end.x(), end.y(), end.z(), end.attach(), -1),
+            end.attach(), lastDir, SurfaceRouter.LAST_AIR.get(), false);
+        return new Entry(plan, wps.size(), t.width(), t.height(), search, st);
+    }
+
+    /** Grow the player's placement search by a slice (the worker being idle); false if there is none or it can't grow. */
+    static boolean grow(UUID player) {
+        Entry e = ENTRIES.get(player);
+        return e != null && e.search.grow(SurfaceRouter.Placement.GROW_SLICE, System.nanoTime() + GROW_MS * 1_000_000);
+    }
+
+    /** At most this long per growth slice, so a new aim waits little behind it. */
+    static final long GROW_MS = 50;
+}

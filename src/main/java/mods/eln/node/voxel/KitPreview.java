@@ -68,6 +68,7 @@ public final class KitPreview {
 
     public static void forget(UUID player) {
         CACHES.remove(player);
+        PlacementPreview.forget(player);
         JUST_LAID.remove(player);
         LAST.remove(player);
         GEN.remove(player);
@@ -126,7 +127,7 @@ public final class KitPreview {
         // the route: on the preview thread, over a snapshot of the blocks round its ends (Baughn: the router on the server
         // thread made the preview slow); the latest aim wins
         long tSnap = System.nanoTime();
-        Job job = job(p, level, kit, plan, c);
+        Job job = job(p, level, kit, plan, c, gen);
         long snapMs = (System.nanoTime() - tSnap) / 1_000_000;
         String from = plan.startJoin != null ? "from a " + k.noun : "";
         slow("preview snapshot (server thread)", tSnap, from);
@@ -155,12 +156,27 @@ public final class KitPreview {
                     RouteDebug.token(k, job.tier(), job.start(), job.startJoin(), job.wps(), job.to(), job.endJoin()));
             // (always a line: a "can't reach" left over from a moment ago read as if the route drawn now were wrong)
             p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(a.message));
+            growLater(id);
+        });
+    }
+
+    /** While the worker has nothing else to do, grow the player's placement search a slice at a time. */
+    private static void growLater(UUID id) {
+        if (!WORKER.getQueue().isEmpty()) return;
+        WORKER.execute(() -> {
+            if (!WORKER.getQueue().isEmpty()) return;
+            try {
+                if (PlacementPreview.grow(id)) growLater(id);
+            } catch (RuntimeException ex) {
+                Eln.LOG.warn("cable placement search growth failed", ex);
+            }
         });
     }
 
     /** A route preview to work out on the preview thread: the plan's route to the aim (to), over a snapshot round it. */
     record Job(RoutePlacer.Spec<?> k, RouteView view, RouteView snap, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
-               CableRouter.End to, long[] endJoin, int have, RoutePlacer.Click c, boolean again, String refused) {
+               CableRouter.End to, long[] endJoin, int have, RoutePlacer.Click c, boolean again, String refused, UUID player, RoutePlacer.Plan plan,
+               java.util.function.BooleanSupplier cancel) {
         /**
          * The answer: the click's refusal if it would be refused (RoutePlacer.startRefusal), else the route; one that
          * works says what the click would do there: connect to a machine, join the cable or pipe aimed at, end at the
@@ -171,7 +187,14 @@ public final class KitPreview {
             if (refused != null) return new Answer(false, new ArrayList<>(List.of(marker(to))), refused);
             // (the placement's world cache catches up with this job's snapshot: what changed since the last is forgotten)
             if (view.cache() != null) view.cache().observe(snap);
-            Answer a = KitPreview.answer(k, view, tier, spec, start, startJoin, wps, to, endJoin, have);
+            Answer a = null;
+            // (a cable route with no joins, not ending at the last waypoint: the placement's search answers, kept from aim
+            // to aim and grown while the worker is idle; Baughn 2026-12-01)
+            if (k == CablePlacer.ROUTE && player != null && view.cache() != null && startJoin == null && endJoin == null && !again) {
+                RoutePlacer.Routed<List<CableRouter.Step>> r = PlacementPreview.route(player, plan, view, tier, spec, start, wps, to, PREVIEW_BUDGET_MS, cancel);
+                if (r != null) a = answerOf(CablePlacer.ROUTE, r, tier, spec, to, have);
+            }
+            if (a == null) a = KitPreview.answer(k, view, tier, spec, start, startJoin, wps, to, endJoin, have);
             // (a waypoint still on the old run the route starts on: nothing laid yet, but the click takes it)
             if (!a.ok && RoutePlacer.INSIDE.equals(a.message) && !c.finish() && c.join() == null && !again)
                 return new Answer(true, new ArrayList<>(List.of(marker(to))), mods.eln.i18n.I18N.tr("%1$: 0.0 blocks", k.title()) + suffix(false, false, false));
@@ -188,6 +211,14 @@ public final class KitPreview {
     /** The preview's route for the player's plan to the aim c (its snapshot taken now, on the server thread). */
     static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c) {
         return job(p, level, kit, plan, c, true);
+    }
+
+    /** ... for the preview's worker: with the placement's search, stopped when the player aims elsewhere (gen). */
+    static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c, long gen) {
+        Job j = job(p, level, kit, plan, c, true);
+        UUID id = p.getUUID();
+        return new Job(j.k(), j.view(), j.snap(), j.tier(), j.spec(), j.start(), j.startJoin(), j.wps(), j.to(), j.endJoin(), j.have(), j.c(), j.again(),
+            j.refused(), id, plan, () -> GEN.getOrDefault(id, 0L) != gen);
     }
 
     /** ... cached: with the placement's world cache (the preview's worker only: the cache is not thread-safe). */
@@ -209,7 +240,8 @@ public final class KitPreview {
             if (cached && plan.kind == CablePlacer.ROUTE) view = RouteView.cached(snap, cacheFor(p.getUUID(), plan));
         }
         int have = p.isCreative() ? Integer.MAX_VALUE : kit.length();
-        return new Job(plan.kind, view, snap, plan.tier, plan.spec, plan.start, plan.startJoin, List.copyOf(wps), to, c.join(), have, c, again, refused);
+        return new Job(plan.kind, view, snap, plan.tier, plan.spec, plan.start, plan.startJoin, List.copyOf(wps), to, c.join(), have, c, again, refused,
+            null, plan, null);
     }
 
     /** What the click would do, after the preview's length: " \u2014 open end", " \u2014 joins", " \u2014 connects" or " \u2014 waypoint". */
@@ -280,7 +312,11 @@ public final class KitPreview {
     /** The kind's route to end over a view of the world (the preview thread): its outline and length, or why not. */
     static <P> Answer answer(RoutePlacer.Spec<P> k, RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
                              List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, int have) {
-        RoutePlacer.Routed<P> r = k.route(view, tier, spec, start, startJoin, wps, end, endJoin, PREVIEW_BUDGET_MS);
+        return answerOf(k, k.route(view, tier, spec, start, startJoin, wps, end, endJoin, PREVIEW_BUDGET_MS), tier, spec, end, have);
+    }
+
+    /** A routed preview's outline and line: why not, or the length (and whether the kit has it). */
+    static <P> Answer answerOf(RoutePlacer.Spec<P> k, RoutePlacer.Routed<P> r, int tier, CableSpec spec, CableRouter.End end, int have) {
         if (r.error() != null) return new Answer(false, new ArrayList<>(List.of(marker(end))), RoutePlacer.unrouted(r));
         List<int[]> boxes = k.boxes(r, tier, spec);
         int len = r.length();
@@ -297,7 +333,8 @@ public final class KitPreview {
     private static final Map<UUID, Long> GEN = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** One thread: previews queue behind each other, and stale ones are skipped. */
-    private static final java.util.concurrent.ExecutorService WORKER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+    private static final java.util.concurrent.ThreadPoolExecutor WORKER = new java.util.concurrent.ThreadPoolExecutor(1, 1, 0, java.util.concurrent.TimeUnit.MILLISECONDS,
+        new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
         Thread t = new Thread(r, "Electrical Age route preview");
         t.setDaemon(true);
         return t;

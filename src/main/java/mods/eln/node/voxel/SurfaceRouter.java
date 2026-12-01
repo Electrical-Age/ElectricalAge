@@ -161,9 +161,16 @@ final class SurfaceRouter {
         } finally {
             Router.LAST_EXPANSIONS.set(expansions);
             LAST_COST.set(w.cost);
+            LAST_AIR.set(air[0]);
         }
         return new CableRouter.Result(CableRouter.simplify(out), null);
     }
+
+    /** The air walk's memory (air states walked from, per leg) is forgotten past this many entries (~32 bytes each). */
+    static final int AIR_MEMO_MAX = 1 << 18;
+
+    /** A placement search's cap on expansions (memory: about 110 bytes a state, so ~44 MB at the cap; see Placement). */
+    static final int PLACEMENT_CAP = 200_000;
 
     /** Expansions each end's search may take before the other end's is tried (the constrained end). */
     static final int FLOOD = 4000;
@@ -177,6 +184,194 @@ final class SurfaceRouter {
     /** An end used the other way round: a direction to leave along becomes one to arrive along. */
     static CableRouter.End flip(CableRouter.End e) {
         return new CableRouter.End(e.x(), e.y(), e.z(), e.attach(), e.dir() < 0 ? -1 : CableRouter.reverse(e.dir()), e.pin(), e.fit());
+    }
+
+    /** The air (voxels off a support) at the end of this thread's last route found: a placement search from its end
+     *  carries it (Placement). */
+    static final ThreadLocal<Integer> LAST_AIR = ThreadLocal.withInitial(() -> 0);
+
+    // --- a placement's search (Baughn 2026-12-01, option A) ---
+
+    /**
+     * One search for a placement's open leg, from its fixed start (the start, or the last waypoint with the state the
+     * fixed legs end in), kept and resumed as the player aims: Dijkstra order, so every settled state's route is optimal
+     * and any aim already settled is answered at once; else the search goes on until the aim is settled. Between aims it
+     * may grow (grow) up to PLACEMENT_CAP states. Its box: the first aim's leg box with SLACK round it, rebuilt larger
+     * (the search started again) when an aim's leg box leaves it; a leg's own box always lies inside, so a route is never
+     * dearer than a leg's own search finds and reaches at least as much. Not used for (null from answer): an end with no
+     * face (a pin), an end near wires (the route's exemption at its end differs per aim), joins (the caller's).
+     * About 110 bytes a state (node arrays ~37, heap ~12-24, point records ~368 / ~6.5 states, air walk map); the
+     * placement cache answers the world. Not thread-safe: the preview's worker.
+     */
+    static final class Placement {
+        /** Voxels round the first aim's leg box (and a grown one's) the box takes: room for the aim to move. */
+        static final int SLACK = 16 * 8;
+        /** Expansions a background growth step takes. */
+        static final int GROW_SLICE = 20_000;
+        /** An aim not settled yet: on toward it over the tree (Manhattan's heuristic, which the tree needs), but for the
+         *  first FIRST_BY_LEG aims while the tree has fewer than TREE_MIN expansions the caller's own search (its full
+         *  heuristic: a first aim's p50/p90 in the workshop 257/769 ms against 398/1274 over a fresh tree; later aims
+         *  over the tree 15/185 against 117/428 by their own searches). */
+        static int TREE_MIN = 50_000, FIRST_BY_LEG = 1;
+
+        CableRouter.Space space;
+        final RouteKind kind;
+        final RouteCache cache;
+        final CableRouter.End start;
+        final int attach0, lastDir, air0;
+        final boolean first;
+        Leg leg;
+        World w;
+        long[] lo, hi;
+        /** Why the last answer was null (lab). */
+        String why;
+        /** Searches started (1 + rebuilds for a bigger box or a changed world), aims answered from settled states. */
+        int searches, instant, answered;
+        long epoch;
+
+        Placement(CableRouter.Space space, RouteKind kind, RouteCache cache, CableRouter.End start, int attach0, int lastDir, int air0, boolean first) {
+            this.space = space;
+            this.kind = kind;
+            this.cache = cache;
+            this.start = start;
+            this.attach0 = attach0;
+            this.lastDir = lastDir;
+            this.air0 = air0;
+            this.first = first;
+            epoch = cache == null ? 0 : cache.epoch;
+        }
+
+        /** The route from the start to aim (simplified steps), its cost in LAST_COST; null if this search can't answer
+         *  it (the caller routes it as before). */
+        CableRouter.Result answer(CableRouter.End aim, long deadline, BooleanSupplier cancel) {
+            why = "pin";
+            if (aim.attach() < 0 || aim.pin()) return null;
+            int r = World.END_NEAR;
+            why = "wires";
+            if (space.wires(aim.x() - r, aim.y() - r, aim.z() - r, aim.x() + r, aim.y() + r, aim.z() + r)) return null;
+            long[] t = {aim.x(), aim.y(), aim.z()}, s = {start.x(), start.y(), start.z()};
+            why = "lattice";
+            for (int i = 0; i < 3; i++) if (Math.floorMod(t[i], kind.lattice()) != 0) return null;
+            stale();
+            boolean inside = leg != null;
+            for (int i = 0; i < 3 && inside; i++)
+                inside = Math.min(s[i], t[i]) - kind.margin() >= lo[i] && Math.max(s[i], t[i]) + kind.margin() <= hi[i];
+            if (!inside) rebuild(t);
+            answered++;
+            Router.LAST_EXPANSIONS.set(0);
+            leg.retarget(aim);
+            leg.bestAirG = Long.MAX_VALUE;
+            leg.recordAir = true;
+            try {
+                int before = leg.expansions;
+                // the cheapest settled state at the aim, and the cheapest arrival through the air from a settled state
+                // near it (no state is kept for those: re-walked here)
+                int n = leg.settledGoal();
+                leg.scanAir();
+                if (n < 0 && leg.bestAirG == Long.MAX_VALUE) {
+                    // (the constrained end: a far end out of reach is refused at once, not after the whole box)
+                    Leg back = new Leg(w, flip(aim), aim.attach(), -1, 0, flip(start).withAttach(attach0), true, true);
+                    if (back.search(new int[1], deadline, cancel, null, FLOOD) == null) {
+                        Router.LAST_EXPANSIONS.set(back.expansions);
+                        return new CableRouter.Result(null, "no path; max gap " + Router.blocks(kind.airLimit()) + " blocks");
+                    }
+                    // (not settled, the placement's first aim, the tree still empty: the caller's own search, with its full
+                    // heuristic, is quicker; the tree grows on behind. Later aims go on over the tree, which also grows it)
+                    why = "first";
+                    if (answered <= FIRST_BY_LEG && leg.expansions < TREE_MIN) return null;
+                }
+                // on toward the aim until nothing open could end cheaper (Manhattan's heuristic is consistent: an open
+                // state's f bounds every route through it)
+                n = leg.finish(n, deadline, cancel);
+                Router.LAST_EXPANSIONS.set(leg.expansions - before);
+                if (leg.expansions == before) instant++;
+                List<CableRouter.Step> p;
+                if (leg.bestAirG < (n < 0 ? Long.MAX_VALUE : leg.g[n])) {
+                    p = leg.path(leg.bestAirFrom);
+                    p.addAll(leg.bestAirTrail);
+                    leg.cost = leg.bestAirG;
+                } else if (n >= 0) {
+                    p = leg.path(n);
+                    leg.cost = leg.g[n];
+                } else {
+                    why = "exhausted";
+                    return null;   // (the box searched out without reaching it: the caller's search)
+                }
+                LAST_COST.set(leg.cost);
+                return new CableRouter.Result(CableRouter.simplify(p), null);
+            } catch (PipeRouter.GaveUp e) {
+                // (out of states at the cap: the caller's own search; out of time or cancelled: as a search says)
+                why = "cap";
+                if (leg.expansions >= PLACEMENT_CAP) return null;
+                return new CableRouter.Result(null, Router.GAVE_UP + "; max gap " + Router.blocks(kind.airLimit()));
+            } finally {
+                leg.recordAir = false;
+                leg.bestAirTrail = null;
+                leg.retarget(null);
+            }
+        }
+
+        /** The world as it is read now (a preview job's snapshot): the search's answers stay, being the placement
+         *  cache's, which follows the snapshots (stale() starts again when something changed inside the box). */
+        void setSpace(CableRouter.Space s) {
+            space = s;
+            if (w != null) {
+                w.space = s;
+                w.base = s;
+                w.ends(List.of(start));
+            }
+        }
+
+        /** Grow the search between aims (Dijkstra order round the start) by up to n expansions, until deadline; false once
+         *  it can't grow (capped, or the box is all searched). */
+        boolean grow(int n, long deadline) {
+            if (leg == null) return false;
+            stale();
+            if (leg.expansions >= PLACEMENT_CAP) return false;
+            try {
+                return leg.search(new int[1], deadline, null, null, Math.min(n, PLACEMENT_CAP - leg.expansions)) == CAPPED;
+            } catch (PipeRouter.GaveUp e) {
+                return false;
+            }
+        }
+
+        /** A changed world (the placement cache's dirty blocks since this search began) inside the box: start again. */
+        private void stale() {
+            if (cache == null || leg == null || cache.epoch == epoch) return;
+            boolean restart = cache.epoch != epoch + 1 || cache.lastDirty == null;
+            if (!restart)
+                for (long b : cache.lastDirty) {
+                    long x = net.minecraft.core.BlockPos.getX(b) * 16L, y = net.minecraft.core.BlockPos.getY(b) * 16L, z = net.minecraft.core.BlockPos.getZ(b) * 16L;
+                    if (x + 32 > lo[0] && x - 16 < hi[0] && y + 32 > lo[1] && y - 16 < hi[1] && z + 32 > lo[2] && z - 16 < hi[2]) {
+                        restart = true;
+                        break;
+                    }
+                }
+            epoch = cache.epoch;
+            if (restart) rebuild(null);
+        }
+
+        /** A new search, its box covering the old one and aim t's leg box, with SLACK round it. */
+        private void rebuild(long[] t) {
+            long[] s = {start.x(), start.y(), start.z()};
+            long[] nlo = new long[3], nhi = new long[3];
+            int l = kind.lattice();
+            for (int i = 0; i < 3; i++) {
+                long a = t == null ? s[i] : Math.min(s[i], t[i]), b = t == null ? s[i] : Math.max(s[i], t[i]);
+                nlo[i] = Math.floorDiv(a - kind.margin() - SLACK, l) * l;
+                nhi[i] = Math.floorDiv(b + kind.margin() + SLACK + l - 1, l) * l;
+                if (lo != null) {
+                    nlo[i] = Math.min(nlo[i], lo[i]);
+                    nhi[i] = Math.max(nhi[i], hi[i]);
+                }
+            }
+            lo = nlo;
+            hi = nhi;
+            w = new World(space, space, null, kind, cache, s);
+            w.ends(List.of(start));
+            leg = new Leg(w, start, attach0, lastDir, air0, null, first, true, lo, hi);
+            searches++;
+        }
     }
 
     /** The cost (UNITs) of this thread's last route found, summed over its legs (lab and tests). */
@@ -221,7 +416,7 @@ final class SurfaceRouter {
         long[] p = {s0.x(), s0.y(), s0.z()};
         int attach = s0.attach(), dir = -1, air = 0, leg = 0;
         long cost = 0;
-        Leg l = new Leg(w, stops.get(0), attach, dir, 0, stops.get(1), true, stops.size() == 2);
+        Leg l = replayLeg(w, stops.get(0), attach, dir, 0, stops.get(1), true, stops.size() == 2);
         boolean k0 = true, done = false;
         for (int i = 1; i < steps.size(); i++) {
             CableRouter.Step n = steps.get(i);
@@ -265,7 +460,7 @@ final class SurfaceRouter {
                         if (left > 0) return new Replay("runs on past the end", i, cost);
                     } else {
                         CableRouter.End a = stops.get(leg), b = stops.get(leg + 1);
-                        l = new Leg(w, a, attach, dir, air, b, false, leg + 2 == stops.size());
+                        l = replayLeg(w, a, attach, dir, air, b, false, leg + 2 == stops.size());
                         k0 = true;
                     }
                 }
@@ -275,11 +470,26 @@ final class SurfaceRouter {
         return new Replay(null, -1, cost);
     }
 
+    /** A leg for replay: its box REPLAY_REACH voxels round its ends, wider than any search's (a box limits a search;
+     *  it is no rule a route breaks: a placement search's box is wider than a leg's own). */
+    private static Leg replayLeg(World w, CableRouter.End a, int attach, int dir, int air, CableRouter.End b, boolean first, boolean last) {
+        long[] lo = new long[3], hi = new long[3], s = {a.x(), a.y(), a.z()}, t = {b.x(), b.y(), b.z()};
+        int l = w.kind.lattice();
+        for (int i = 0; i < 3; i++) {
+            lo[i] = Math.floorDiv(Math.min(s[i], t[i]) - REPLAY_REACH, l) * l;
+            hi[i] = Math.floorDiv(Math.max(s[i], t[i]) + REPLAY_REACH, l) * l;
+        }
+        Leg leg = new Leg(w, a, attach, dir, air, b, first, last, lo, hi);
+        return leg;
+    }
+
+    static final int REPLAY_REACH = 16 * 32;
+
     // --- the world, through a cache ---
 
     /** Router's predicates for one kind, answered through a RouteCache (the route's own space near its joins). */
     static final class World {
-        final CableRouter.Space space, base;
+        CableRouter.Space space, base;
         final List<long[]> near;
         final RouteKind kind;
         final RouteCache cache;
@@ -353,7 +563,7 @@ final class SurfaceRouter {
             };
         }
 
-        private boolean nearEnd(long[] p) {
+        boolean nearEnd(long[] p) {
             for (long[] q : ends)
                 if (Math.abs(p[0] - q[0]) <= END_NEAR + 4 && Math.abs(p[1] - q[1]) <= END_NEAR + 4 && Math.abs(p[2] - q[2]) <= END_NEAR + 4) return true;
             return false;
@@ -440,17 +650,21 @@ final class SurfaceRouter {
             return r;
         }
 
-        /** What the placement cache knows of point p: the start of its 14 longs in memo.bits (RouteCache.Memo.slot), or
-         *  -1 (none: no cache, near a join, far from its origin, not asked yet). */
-        int known(long[] p) {
+        /** Point p's slot in the placement cache (RouteCache.Memo.slot, made if new), or -1: no cache, near a join, far
+         *  from its origin. */
+        int memoSlot(long[] p) {
             if (memo == null) return -1;
             if (near != null)
                 for (long[] j : near)
                     if (Math.abs(p[0] - j[0]) <= NEAR && Math.abs(p[1] - j[1]) <= NEAR && Math.abs(p[2] - j[2]) <= NEAR) return -1;
             long k = memo.key(p);
-            if (k < 0) return -1;
-            int slot = memo.slots.get(k);
-            return slot < 0 ? -1 : 14 * slot;
+            return k < 0 ? -1 : memo.slot(k);
+        }
+
+        /** A predicate asked of the world without the joins (what the placement cache holds), not kept. */
+        boolean fresh(int pred, long[] p, int attach, int d) {
+            cache.misses++;
+            return compute(base, pred, p, attach, d);
         }
 
         private boolean compute(CableRouter.Space s, int pred, long[] p, int attach, int d) {
@@ -472,8 +686,14 @@ final class SurfaceRouter {
         final World w;
         final CableRouter.Space space;
         final RouteKind kind;
-        final CableRouter.End a, b;
-        final int lattice, attach0, lastDir, air0, pinLeave, pinArrive;
+        final CableRouter.End a;
+        /** The end (a placement search's current aim; null between aims). */
+        CableRouter.End b;
+        final int lattice, attach0, lastDir, air0, pinLeave;
+        int pinArrive;
+        /** A placement search (Placement): Dijkstra order (no heuristic, no block distances), a box of its own, the end
+         *  changing as the player aims, the tree kept. */
+        final boolean placement;
         final long[] s, t, lo, hi;
         final int ny, nz;
         /** log2 of the lattice, or -1 if it isn't a power of two (pack divides then). */
@@ -483,6 +703,12 @@ final class SurfaceRouter {
         /** attach0: the face at a, or -1 for none (a pin in mid-air: the leg starts on every face there). */
         /** first, last: the route's first and last leg (where its start and end pins are). */
         Leg(World w, CableRouter.End a, int attach0, int lastDir, int air0, CableRouter.End b, boolean first, boolean last) {
+            this(w, a, attach0, lastDir, air0, b, first, last, null, null);
+        }
+
+        /** ... boxLo, boxHi: a placement search's box (world voxels, lattice-aligned), or null for the leg's own. */
+        Leg(World w, CableRouter.End a, int attach0, int lastDir, int air0, CableRouter.End b, boolean first, boolean last, long[] boxLo, long[] boxHi) {
+            placement = boxLo != null;
             this.w = w;
             space = w.space;
             kind = w.kind;
@@ -493,20 +719,21 @@ final class SurfaceRouter {
             this.air0 = air0;
             lattice = kind.lattice();
             s = new long[]{a.x(), a.y(), a.z()};
-            t = new long[]{b.x(), b.y(), b.z()};
+            t = b == null ? s.clone() : new long[]{b.x(), b.y(), b.z()};
             lo = new long[3];
             hi = new long[3];
             for (int i = 0; i < 3; i++) {
-                lo[i] = Math.min(s[i], t[i]) - kind.margin();
-                hi[i] = Math.max(s[i], t[i]) + kind.margin();
+                lo[i] = placement ? boxLo[i] : Math.min(s[i], t[i]) - kind.margin();
+                hi[i] = placement ? boxHi[i] : Math.max(s[i], t[i]) + kind.margin();
             }
             ny = (int) ((hi[1] - lo[1]) / lattice + 1);
             nz = (int) ((hi[2] - lo[2]) / lattice + 1);
             lsh = Integer.bitCount(lattice) == 1 ? Integer.numberOfTrailingZeros(lattice) : -1;
+            if (w.memo == null) recMemo = new long[12 << 10];
             // (a pin is the one end with a direction: today's link rule wires a cable to it only if it covers the voxel past
             // its tip, which a cable does arriving along its line; until joints alone decide links, #409)
             pinLeave = first && a.pin() ? a.dir() : -1;
-            pinArrive = last && b.pin() ? b.dir() : -1;
+            pinArrive = last && b != null && b.pin() ? b.dir() : -1;
         }
 
         // legal()'s result: the state reached
@@ -604,22 +831,36 @@ final class SurfaceRouter {
                 lastZ = p[2];
                 lastRec = rec;
             }
-            int at = rec * 14 + (attach + 1) * 2;
+            if (attach < 0) return worldAsk(pred, p, attach, d);   // (no state lies on no face: not kept)
             long bit = 1L << 6 * pred + d;
-            if ((recMemo[at] & bit) != 0) return (recMemo[at + 1] & bit) != 0;
-            // (first time at this point: take all the placement cache knows of it, every face, at once; bit 63 marks it)
-            if (recMemo[at] >= 0) {
-                int from = w.known(p), base = rec * 14;
-                for (int i = 0; i < 14; i += 2) {
-                    if (from >= 0) {
-                        recMemo[base + i] |= w.memo.bits[from + i];
-                        recMemo[base + i + 1] |= w.memo.bits[from + i + 1];
-                    }
-                    recMemo[base + i] |= Long.MIN_VALUE;
+            if (w.memo != null) {
+                // with a placement cache: its own answers, the point's slot there kept in the record (one lookup a point;
+                // near a join, or for an air step near an end, which differ by route, the world is asked as before)
+                int slot = recSlot[rec];
+                if (slot == -2) slot = recSlot[rec] = w.memoSlot(p);
+                if (slot < 0 || pred == 2 && w.nearEnd(p)) return worldAsk(pred, p, attach, d);
+                int at = 14 * slot + (attach + 1) * 2;
+                long[] b = w.memo.bits;
+                if ((b[at] & bit) != 0) {
+                    w.cache.hits++;
+                    return (b[at + 1] & bit) != 0;
                 }
-                if ((recMemo[at] & bit) != 0) return (recMemo[at + 1] & bit) != 0;
+                boolean r = w.fresh(pred, p, attach, d);
+                b = w.memo.bits;
+                b[at] |= bit;
+                if (r) b[at + 1] |= bit;
+                return r;
             }
-            boolean r = switch (pred) {
+            int at = rec * 12 + attach * 2;
+            if ((recMemo[at] & bit) != 0) return (recMemo[at + 1] & bit) != 0;
+            boolean r = worldAsk(pred, p, attach, d);
+            recMemo[at] |= bit;
+            if (r) recMemo[at + 1] |= bit;
+            return r;
+        }
+
+        private boolean worldAsk(int pred, long[] p, int attach, int d) {
+            return switch (pred) {
                 case 0 -> w.sup(p, attach, d);
                 case 1 -> w.blocked(p, attach, d, false);
                 case 2 -> w.blocked(p, attach, d, true);
@@ -627,13 +868,145 @@ final class SurfaceRouter {
                 case 4 -> w.beyond(p, attach, d);
                 default -> w.knuckle(p, attach, d);
             };
-            recMemo[at] |= bit;
-            if (r) recMemo[at + 1] |= bit;
-            return r;
         }
 
         private long lastX = Long.MIN_VALUE, lastY, lastZ;
         private int lastRec;
+
+        /** A placement search's new end (null: none, growing only), its open states ordered for it again. */
+        void retarget(CableRouter.End nb) {
+            b = nb;
+            if (nb != null) {
+                t[0] = nb.x();
+                t[1] = nb.y();
+                t[2] = nb.z();
+            }
+            pinArrive = nb != null && nb.pin() ? nb.dir() : -1;
+            if (!started) return;
+            // re-key the heap (dropping stale entries) and heapify
+            int m = 0;
+            for (int i = 0; i < heapSize; i++) {
+                int n = heapN[i];
+                long gg = (1L << 24) - 1 - (heapP[i] & ((1L << 24) - 1));
+                if (gg > g[n] || closed[n]) continue;
+                long k = key[n];
+                heapP[m] = (gg + h(px(k), py(k), pz(k), dirOf(k))) << 24 | (heapP[i] & ((1L << 24) - 1));
+                heapN[m] = n;
+                m++;
+            }
+            heapSize = m;
+            for (int i = m / 2 - 1; i >= 0; i--) siftDown(i);
+        }
+
+        private void siftDown(int i) {
+            long p = heapP[i];
+            int nn = heapN[i];
+            while (true) {
+                int c = 2 * i + 1;
+                if (c >= heapSize) break;
+                if (c + 1 < heapSize && heapP[c + 1] < heapP[c]) c++;
+                if (heapP[c] >= p) break;
+                heapP[i] = heapP[c];
+                heapN[i] = heapN[c];
+                i = c;
+            }
+            heapP[i] = p;
+            heapN[i] = nn;
+        }
+
+        /** A placement search answering an aim: arrivals at it through the air recorded (next), the cheapest kept. */
+        boolean recordAir;
+        long bestAirG = Long.MAX_VALUE;
+        int bestAirFrom;
+        List<CableRouter.Step> bestAirTrail;
+
+        /** Re-walk the moves of the settled states near the end (within an air stretch's reach), recording arrivals at it
+         *  through the air (states in the air being kept by no one). */
+        void scanAir() {
+            int r = (kind.airLimit() + 2 * lattice) / lattice;
+            airExact.clear();   // (else the walks from before would be cut short where they were walked)
+            for (int dx = -r; dx <= r; dx++)
+                for (int dy = -r + Math.abs(dx); dy <= r - Math.abs(dx); dy++)
+                    for (int dz = -r + Math.abs(dx) + Math.abs(dy); dz <= r - Math.abs(dx) - Math.abs(dy); dz++) {
+                        long x = t[0] + (long) dx * lattice, y = t[1] + (long) dy * lattice, z = t[2] + (long) dz * lattice;
+                        if (x < lo[0] || y < lo[1] || z < lo[2] || x > hi[0] || y > hi[1] || z > hi[2]) continue;
+                        int rec = findRec((int) (pack(x, y, z, 0, 0) >>> 6));
+                        if (rec < 0 || recNode[rec] < 0) continue;
+                        for (int sub = 0; sub < SLOTS_PER_POINT; sub++) {
+                            int n = nodeSlots[recNode[rec] + sub];
+                            if (n < 0 || !closed[n]) continue;
+                            long[] pu = at(0);
+                            pu[0] = x;
+                            pu[1] = y;
+                            pu[2] = z;
+                            tLen = 0;
+                            moves(pu, attachOf(key[n]), dirOf(key[n]), air[n], n < seeds, g[n], n);
+                        }
+                    }
+        }
+
+        /** The record of the point with lattice index li, or -1 (none made). */
+        int findRec(int li) {
+            int mask = ptKeys.length - 1;
+            int i = (li * 0x9E3779B1) >>> 7 & mask;
+            while (ptKeys[i] != li) {
+                if (ptKeys[i] == -1) return -1;
+                i = i + 1 & mask;
+            }
+            return ptRec[i];
+        }
+
+        /** Expand toward the end (open states by g + Manhattan's distance) while an open state could end cheaper than the
+         *  best found, settled at the end (node n, -1 none) or arriving through the air (bestAirG); the best node then. */
+        int finish(int n, long deadline, BooleanSupplier cancel) {
+            while (heapSize > 0) {
+                int u = heapN[0];
+                long gu = (1L << 24) - 1 - (heapP[0] & ((1L << 24) - 1));
+                if (gu > g[u] || closed[u]) {
+                    heapPop();
+                    continue;
+                }
+                long bound = Math.min(n < 0 ? Long.MAX_VALUE : g[n], bestAirG);
+                if ((heapP[0] >>> 24) >= bound) break;
+                if (++expansions > PLACEMENT_CAP || System.nanoTime() > deadline || (expansions & 255) == 0 && cancel != null && cancel.getAsBoolean())
+                    throw new PipeRouter.GaveUp();
+                heapPop();
+                long k = key[u];
+                long x = px(k), y = py(k), z = pz(k);
+                int att = attachOf(k), dir = dirOf(k);
+                closed[u] = true;
+                if (airExact.size() > AIR_MEMO_MAX) airExact.clear();
+                long[] pu = at(0);
+                pu[0] = x;
+                pu[1] = y;
+                pu[2] = z;
+                tLen = 0;
+                moves(pu, att, dir, air[u], u < seeds, g[u], u);
+                if (goal(x, y, z, att, dir, outer[u], prevAttach[u]) && (n < 0 || g[u] < g[n])) n = u;
+            }
+            return n;
+        }
+
+        /** The settled state at the end that ends the route most cheaply (the first settled: Dijkstra order), or -1. */
+        int settledGoal() {
+            long k = pack(t[0], t[1], t[2], 0, 0);
+            int li = (int) (k >>> 6), mask = ptKeys.length - 1;
+            int i = (li * 0x9E3779B1) >>> 7 & mask;
+            while (ptKeys[i] != li) {
+                if (ptKeys[i] == -1) return -1;
+                i = i + 1 & mask;
+            }
+            int rec = ptRec[i], best = -1, base = recNode[rec];
+            if (base < 0) return -1;
+            for (int sub = 0; sub < SLOTS_PER_POINT; sub++) {
+                int n = nodeSlots[base + sub];
+                if (n < 0 || !closed[n]) continue;
+                long kk = key[n];
+                if (!goal(t[0], t[1], t[2], attachOf(kk), dirOf(kk), outer[n], prevAttach[n])) continue;
+                if (best < 0 || g[n] < g[best]) best = n;
+            }
+            return best;
+        }
 
         /** CableRouter.cell's coordinate along a step's own axis, toward (a direction on that axis). */
         static long cellAlong(long v, int toward) {
@@ -644,20 +1017,27 @@ final class SurfaceRouter {
          *  is reached any way the geometry allows (Baughn 2026-11-30: "these are voxels; why do they have
          *  orientation?"), so a route and its reverse cost the same; but a pin, reached along its line (pinArrive). */
         boolean goal(long x, long y, long z, int attach, int dir, boolean out, int prevAtt) {
-            return x == t[0] && y == t[1] && z == t[2] && (b.attach() < 0 || attach == b.attach()) && (pinArrive < 0 || dir == pinArrive);
+            return b != null && x == t[0] && y == t[1] && z == t[2] && (b.attach() < 0 || attach == b.attach()) && (pinArrive < 0 || dir == pinArrive);
         }
 
         // --- the search's nodes ---
         long[] key = new long[1 << 10], g = new long[1 << 10];
         int[] parent = new int[1 << 10], air = new int[1 << 10], prevAttach = new int[1 << 10];
         boolean[] outer = new boolean[1 << 10];
+        /** Popped with its g final (a placement search, Dijkstra order: every such state's route is optimal). */
+        boolean[] closed = new boolean[1 << 10];
         Object[] trail = new Object[1 << 10];
         int nodes, pushes, seeds;
-        // (the states' nodes by point: an open-addressing table from a point's lattice index to a record of 64 node slots,
-        // one per face and direction, so a point's states sit together and one probe finds them)
+        // (points by lattice index: an open-addressing table to a record per point: its world answers and, once it has a
+        // state, its node slots (face and direction), so a point's states sit together and one probe finds them)
         private int[] ptKeys = filled(1 << 12), ptRec = new int[1 << 12];
         private int ptCount;
-        int[] recNodes = filled(64 << 10);
+        /** Per record: where its node slots start in nodeSlots, or -1. */
+        int[] recNode = filled(1 << 10);
+        /** Node slots a point's states take: face (attach + 1, 0..6) x direction (dir + 1, 0..6). */
+        static final int SLOTS_PER_POINT = 49;
+        int[] nodeSlots = filled(SLOTS_PER_POINT << 8);
+        private int slotsUsed;
 
         private static int[] filled(int n) {
             int[] a = new int[n];
@@ -665,12 +1045,37 @@ final class SurfaceRouter {
             return a;
         }
 
-        /** Per point record: its world answers (7 faces x known, value). */
-        long[] recMemo = new long[14 << 10];
+        /** Per point record: its world answers (6 faces x known, value), with no placement cache; with one, its slot there
+         *  (-2 not looked up yet). */
+        long[] recMemo;
+        int[] recSlot = filledN(1 << 10, -2);
 
-        /** The slot in recNodes of state key k (its point's record made if new). */
+        private static int[] filledN(int n, int v) {
+            int[] a = new int[n];
+            Arrays.fill(a, v);
+            return a;
+        }
+
+        /** The slot in nodeSlots of state key k (its point's record and slots made if new). */
         int slotOf(long k) {
-            return recOf((int) (k >>> 6)) << 6 | (int) (k & 63);
+            int rec = recOf((int) (k >>> 6));
+            int base = recNode[rec];
+            if (base < 0) {
+                if (slotsUsed + SLOTS_PER_POINT > nodeSlots.length) {
+                    int old = nodeSlots.length;
+                    nodeSlots = Arrays.copyOf(nodeSlots, old * 2);
+                    Arrays.fill(nodeSlots, old, old * 2, -1);
+                }
+                base = recNode[rec] = slotsUsed;
+                slotsUsed += SLOTS_PER_POINT;
+            }
+            int sub = (int) (k & 63);
+            return base + ((sub >> 3) * 7 + (sub & 7));
+        }
+
+        /** Points with a record (lab). */
+        int points() {
+            return ptCount;
         }
 
         /** The record of the point with lattice index li, made if new. */
@@ -684,11 +1089,13 @@ final class SurfaceRouter {
                 i = i + 1 & mask;
             }
             int rec = ptCount++;
-            if ((rec + 1) << 6 > recNodes.length) {
-                int old = recNodes.length;
-                recNodes = Arrays.copyOf(recNodes, old * 2);
-                Arrays.fill(recNodes, old, old * 2, -1);
-                recMemo = Arrays.copyOf(recMemo, old / 64 * 14 * 2);
+            if (rec >= recNode.length) {
+                int old = recNode.length;
+                recNode = Arrays.copyOf(recNode, old * 2);
+                Arrays.fill(recNode, old, old * 2, -1);
+                if (recMemo != null) recMemo = Arrays.copyOf(recMemo, old * 2 * 12);
+                recSlot = Arrays.copyOf(recSlot, old * 2);
+                Arrays.fill(recSlot, old, old * 2, -2);
             }
             ptKeys[i] = li;
             ptRec[i] = rec;
@@ -760,6 +1167,9 @@ final class SurfaceRouter {
          * there: the k - 1 case). Corners and the arrival rule only add bends.
          */
         long h(long x, long y, long z, int dir) {
+            // (a placement search: none while growing, Dijkstra order; toward an aim Manhattan's distance alone, which is
+            // consistent: a state popped has its least cost whatever the aim, so the tree stays good for the next)
+            if (placement) return b == null ? 0 : (Math.abs(t[0] - x) + Math.abs(t[1] - y) + Math.abs(t[2] - z)) * UNIT;
             long dx = t[0] - x, dy = t[1] - y, dz = t[2] - z;
             long man = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
             if (coarse != null) {
@@ -887,6 +1297,7 @@ final class SurfaceRouter {
                 air = Arrays.copyOf(air, n);
                 prevAttach = Arrays.copyOf(prevAttach, n);
                 outer = Arrays.copyOf(outer, n);
+                closed = Arrays.copyOf(closed, n);
                 trail = Arrays.copyOf(trail, n);
             }
             key[nodes] = k;
@@ -937,13 +1348,13 @@ final class SurfaceRouter {
         void push(long[] q, int attach, int dir, long gg, int from, boolean out, int prevAtt, int nAir) {
             long k = pack(q[0], q[1], q[2], attach, dir);
             int at = slotOf(k);
-            int n = recNodes[at];
+            int n = nodeSlots[at];
             if (n >= 0 && gg >= g[n]) return;
             long hq = h(q[0], q[1], q[2], dir);
             if (hq >= UNREACHABLE) return;   // (cut off from the end)
             if (n < 0) {
                 n = node(k);
-                recNodes[at] = n;
+                nodeSlots[at] = n;
             }
             g[n] = gg;
             parent[n] = from;
@@ -968,12 +1379,12 @@ final class SurfaceRouter {
             boolean nodesTrace = trace != null && trace.nodes();
             if (!started) {
                 started = true;
-                if (COARSE) buildCoarse();
+                if (COARSE && !placement) buildCoarse();
                 // (a start with no face, a pin in mid-air: on each face there)
                 for (int f = attach0 >= 0 ? attach0 : 0; f <= (attach0 >= 0 ? attach0 : 5); f++) {
                     long k0 = pack(s[0], s[1], s[2], f, lastDir);
                     int n0 = node(k0);
-                    recNodes[slotOf(k0)] = n0;
+                    nodeSlots[slotOf(k0)] = n0;
                     g[n0] = 0;
                     parent[n0] = -1;
                     air[n0] = air0;
@@ -990,7 +1401,7 @@ final class SurfaceRouter {
                         paused = true;
                         return CAPPED;
                     }
-                    if (++expansions > MAX_EXPANSIONS || System.nanoTime() > deadline
+                    if (++expansions > (placement ? PLACEMENT_CAP : MAX_EXPANSIONS) || System.nanoTime() > deadline
                         || (expansions & 255) == 0 && cancel != null && cancel.getAsBoolean()) {
                         gaveUp = true;
                         throw new PipeRouter.GaveUp();
@@ -1006,18 +1417,30 @@ final class SurfaceRouter {
                     long x = px(k), y = py(k), z = pz(k);
                     int att = attachOf(k), dir = dirOf(k);
                     if (nodesTrace) trace.node(new Router.SKey(x, y, z, att, dir, air[u]), g[u], g[u] + h(x, y, z, dir));
-                    if (goal(x, y, z, att, dir, outer[u], prevAttach[u])) {
+                    boolean isGoal = goal(x, y, z, att, dir, outer[u], prevAttach[u]);
+                    if (isGoal && !placement) {
                         found = true;
                         cost = g[u];
                         airOut[0] = air[u];
                         return path(u);
                     }
+                    closed[u] = true;
+                    // (the air walk's memory kept bounded: it only saves walks again, between one expansion's walk and the
+                    // next; within a walk it stays whole)
+                    if (airExact.size() > AIR_MEMO_MAX) airExact.clear();
                     long[] pu = at(0);
                     pu[0] = x;
                     pu[1] = y;
                     pu[2] = z;
                     tLen = 0;
                     moves(pu, att, dir, air[u], u < seeds, g[u], u);
+                    // (a placement search goes on from its goal too: the tree serves the next aim)
+                    if (isGoal) {
+                        found = true;
+                        cost = g[u];
+                        airOut[0] = air[u];
+                        return path(u);
+                    }
                 }
                 return null;
             } finally {
@@ -1074,7 +1497,17 @@ final class SurfaceRouter {
                 push(q, attach, dir, gg, from, out, prev, 0);
                 return;
             }
-            if (goal(q[0], q[1], q[2], attach, dir, out, prev)) push(q, attach, dir, gg, from, out, prev, nAir);
+            // (an end reached in mid-air; not in a placement search, whose tree outlives the aim: a state kept there with air
+            // behind it would serve later aims as if it had to have it)
+            if (!placement && goal(q[0], q[1], q[2], attach, dir, out, prev)) push(q, attach, dir, gg, from, out, prev, nAir);
+            if (recordAir && gg < bestAirG && goal(q[0], q[1], q[2], attach, dir, out, prev)) {
+                bestAirG = gg;
+                bestAirFrom = from;
+                List<CableRouter.Step> tr = new ArrayList<>(tLen + 1);
+                for (int i = 0; i < tLen; i++) tr.add(new CableRouter.Step(tX[i], tY[i], tZ[i], tA[i], tO[i]));
+                tr.add(new CableRouter.Step(q[0], q[1], q[2], attach, out));
+                bestAirTrail = tr;
+            }
             // (an air state reached before as cheaply, from this state or another, has been walked on from already: what
             // follows it depends on it alone. Without this, zigzags between walls through corners walked an exponential
             // number of paths)
