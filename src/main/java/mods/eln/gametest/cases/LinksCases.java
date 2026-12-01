@@ -199,7 +199,7 @@ public final class LinksCases {
      * again, the cable keeps its joint meanwhile and links again (nothing placed); broken, the joint goes.
      */
     static final class ApiMachine implements TestCase {
-        static final String[] ROWS = {"placed_beside", "chunk_reload", "broken"};
+        static final String[] ROWS = {"placed_beside", "chunk_reload", "broken", "turned_toward"};
         final String row;
         String err = "", jointsPlaced = "", jointsBetween = "", jointsAfter = "";
         boolean linkedPlaced, linkedAfter;
@@ -238,7 +238,7 @@ public final class LinksCases {
             VoxelNode.linksFrozen = true;
             try {
                 CableCases.voxel(c, cable, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
-                pos = HostedMachineCases.machine(c, 3, net.minecraft.core.Direction.EAST);
+                pos = HostedMachineCases.machine(c, 3, row.equals("turned_toward") ? net.minecraft.core.Direction.NORTH : net.minecraft.core.Direction.EAST);
             } catch (RuntimeException e) {
                 err = String.valueOf(e);
                 VoxelNode.linksFrozen = was;
@@ -252,6 +252,11 @@ public final class LinksCases {
                 var e = HostedMachineCases.entity(c, pos);
                 if (e != null) saved = e.saveWithFullMetadata(c.level().registryAccess());
                 if (row.equals("placed_beside")) return;
+                if (row.equals("turned_toward")) {   // (its back, the power face, turned to the cable: a turn is an edit)
+                    c.level().setBlock(pos, c.level().getBlockState(pos).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING,
+                        net.minecraft.core.Direction.EAST), 3);
+                    return;
+                }
                 mods.eln.api.impl.HostFaces.testUnloading = row.equals("chunk_reload");
                 try {
                     c.level().removeBlockEntity(pos);
@@ -277,6 +282,11 @@ public final class LinksCases {
 
         public void measure(TestContext c) {
             c.check(id() + ": built", err.isEmpty(), err);
+            if (row.equals("turned_toward")) {
+                c.check(id() + ": placed facing away, not linked", !linkedPlaced, jointsPlaced);
+                c.check(id() + ": turned with its power face to the cable, linked through a joint the turn wrote", linkedAfter && !jointsAfter.isEmpty(), jointsAfter);
+                return;
+            }
             c.check(id() + ": placed beside the cable's end, it is linked through a joint the placing wrote", linkedPlaced && !jointsPlaced.isEmpty(), jointsPlaced);
             switch (row) {
                 case "chunk_reload" -> {

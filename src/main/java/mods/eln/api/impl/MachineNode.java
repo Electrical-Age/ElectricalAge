@@ -115,6 +115,7 @@ public final class MachineNode extends GhostNode implements BusPeer, mods.eln.no
         if (f == front) return;
         front = f;
         reconnect();
+        mods.eln.node.voxel.VoxelNode.neighbourPlaced(this);   // (turned: the voxel cables at its faces record what they meet now)
     }
 
     public Direction front() {

@@ -111,8 +111,9 @@ from the joints (below); the rules above only record them:
   link only where a TERM_PIN joint names them (`connectPeerPins`). The machine's kind there still decides the link. No
   joint is recorded outside an edit's record pass (`recordNeighbour`). A Machine API machine hosted for the first time
   counts as placed (no saved `eln:machine` state); a low-level circuit says so itself (`HostedNode.placed()`, docs/api.md);
-  a six-node block a revert puts back is placed too (`CableConverter.revert`). GameTests `links_api_machine_*`,
-  `links_api_circuit_*`.
+  a six-node block a revert puts back is placed too (`CableConverter.revert`). A machine turned (the wrench on a
+  `TransparentNode`, a hosted machine's or circuit's block turned: `followFacing`) is an edit too: the cables at its
+  faces record what they meet now. GameTests `links_api_machine_*` (`turned_toward` too), `links_api_circuit_*`.
 - **What goes forgets its joints:** joints name a device by its slot, a fitting by its point and a machine by its face,
   so whatever takes the place of one that went would inherit its links. A device leaving its slot (`SixNode.deleteSlot`,
   however: a player, dropped unsupported) forgets the joints toward that slot here and in the face neighbours
@@ -121,7 +122,9 @@ from the joints (below); the rules above only record them:
   goes for good (`NodeBase.onBreakBlock`: broken, replaced by `/setblock` or `/fill`, blown up, broken by another mod;
   `physicalSelfDestruction`: burnt out) the TERM_NEIGHBOUR joints of the voxel blocks beside it (`neighbourGone`), but not
   a Machine API machine or circuit leaving with its chunk (`NodeBase.unloadingOnly`, `HostFaces.unloading`: they come
-  back to the same place). A block out of the simulation (Stasis) forgets the same way. `LinksCases`:
+  back to the same place). A node removed as an orphan (`NodeOrphans.remove`: its block went another way) or never
+  placed (`removeUnplaced`) forgets the same way, a voxel block its neighbours' joints into it. A block out of the
+  simulation (Stasis) forgets the same way. `LinksCases`:
   `links_removal_forgets_<machine|device>_<path>`.
 - **Check:** `CableVerify` compares the joints' groups with the live conductors, and their links (electrical, thermal,
   bus; conductor to anything) with the blocks' own link lists; it also counts blocks out of the simulation, blocks never

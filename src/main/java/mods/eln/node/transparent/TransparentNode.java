@@ -199,7 +199,10 @@ public class TransparentNode extends Node implements mods.eln.bus.BusPeer, mods.
     public boolean onBlockActivated(Player entityPlayer, Direction side, float vx, float vy, float vz) {
         // Burnt: a meter reads it, anything else repairs it or says what it needs; no GUI, no use (Baughn).
         if (element.isBurnt()) return meterUse(entityPlayer, side) || Repair.onActivated(element, entityPlayer) || true;
-        if (mods.eln.misc.Utils.isPlayerUsingWrench(entityPlayer) && element.wrenchTurn(entityPlayer)) return true;
+        if (mods.eln.misc.Utils.isPlayerUsingWrench(entityPlayer) && element.wrenchTurn(entityPlayer)) {
+            mods.eln.node.voxel.VoxelNode.neighbourPlaced(this);   // (turned: the voxel cables at its faces record what they meet now)
+            return true;
+        }
         if (element.onBlockActivated(entityPlayer, side, vx, vy, vz)) return true;
         if (mods.eln.fluid.FluidBuckets.use(entityPlayer, element.getFluidHandler())) return true;   // 26.x: buckets in and out
         return super.onBlockActivated(entityPlayer, side, vx, vy, vz);

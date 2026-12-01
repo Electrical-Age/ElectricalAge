@@ -223,6 +223,7 @@ public abstract class NodeBase {
     public void removeUnplaced() {
         destructed = true;
         disconnect();
+        mods.eln.node.voxel.VoxelNode.neighbourGone(this);   // (joints its brief connect left beside it)
         NodeManager.instance.removeNode(this);
     }
 

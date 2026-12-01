@@ -695,6 +695,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     public static void neighbourGone(mods.eln.node.NodeBase n) {
         if (n.coordonate == null || mods.eln.node.NodeManager.instance == null) return;
+        if (n instanceof VoxelNode v) {   // (a voxel block: its neighbours' joints into it, whatever the kind)
+            CableLinks.forget(v);
+            return;
+        }
         for (Direction d : Direction.values())
             if (n.getNeighbor(d) instanceof VoxelNode v) {
                 int back = d.getInverse().getInt();
@@ -2434,7 +2438,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Pins whose kinds changed since the last connect (a Hub's with its slots, a Temperature Probe's back pin): the
      *  player changed them, so what they touch now is recorded. */
     private void scopePins() {
-        for (int i = 6; i < SLOTS; i++) {
+        for (int i = 0; i < SLOTS; i++) {   // (face slots too: an old face-slot Hub's edges change with its slots)
             var e = sideElementList[i];
             int sig = 0;
             if (e != null) for (LRDU l : LRDU.values()) sig = sig * 31 + e.getConnectionMask(l);

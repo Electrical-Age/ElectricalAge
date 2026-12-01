@@ -51,6 +51,7 @@ public final class NodeOrphans {
         } catch (RuntimeException e) {
             Utils.println("orphan disconnect failed: " + e);
         }
+        mods.eln.node.voxel.VoxelNode.neighbourGone(n);   // (its block went: the voxel cables beside it forget their joints to it)
         NodeManager.instance.removeNode(n);
     }
 }

@@ -92,6 +92,7 @@ final class CircuitNode extends GhostNode implements HostedNode {
         if (f == front) return;
         front = f;
         reconnect();
+        mods.eln.node.voxel.VoxelNode.neighbourPlaced(this);   // (turned: the voxel cables at its faces record what they meet now)
     }
 
     /** HostedNode.placed came (before the node joined the world, or after). */
