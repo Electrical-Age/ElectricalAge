@@ -40,6 +40,8 @@ public final class ClientPacketHandler {
                     case Eln.packetValveScreen -> mods.eln.client.ThrottleValveScreen.open(stream, level);
                     case Eln.packetRouteNote -> RouteNoteHud.read(stream);
                     case Eln.packetToolbagRadial -> ToolbagRadial.open(stream);
+                    case Eln.packetRoutePlan -> RouteClient.readPlan(stream);
+                    case Eln.packetRouteAim -> RouteClient.readAim(stream);
                     default -> {
                     }
                 }

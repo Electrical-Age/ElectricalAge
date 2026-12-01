@@ -258,6 +258,13 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
         return s;
     }
 
+    /** Is there a device in the slot (server: the node's; client: as last published)? */
+    public boolean hasElementAt(int slot) {
+        if (level != null && !level.isClientSide()) return getNode() instanceof VoxelNode v && v.sideElementList[slot] != null;
+        for (int[] s : clientSlots) if (s[0] == slot) return true;
+        return false;
+    }
+
     /** The boxes of the device in a slot (none if empty). */
     public List<int[]> slotBoxes(int f) {
         boolean server = level != null && !level.isClientSide();

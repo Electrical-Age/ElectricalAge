@@ -89,6 +89,23 @@ public final class CablePlacer {
         }
 
         @Override
+        void writePath(List<CableRouter.Step> path, java.io.DataOutputStream out) throws java.io.IOException {
+            RouteSync.writeSteps(path, out);
+        }
+
+        @Override
+        List<CableRouter.Step> readPath(java.io.DataInputStream in) throws java.io.IOException {
+            return RouteSync.readSteps(in);
+        }
+
+        @Override
+        boolean endsAt(List<CableRouter.Step> path, CableRouter.End a, CableRouter.End b) {
+            if (path.isEmpty()) return false;
+            CableRouter.Step f = path.get(0), l = path.get(path.size() - 1);
+            return f.x() == a.x() && f.y() == a.y() && f.z() == a.z() && l.x() == b.x() && l.y() == b.y() && l.z() == b.z();
+        }
+
+        @Override
         boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye, KitSupply kit) {
             return CablePlacer.repair(player, level, pos, hit, eye, kit, kit.tier(), kit.spec());
         }
@@ -453,43 +470,7 @@ public final class CablePlacer {
             // a fitting with a signal (a control or pressure valve, a pipe sensor; AdventurAgent: clicking its actuator or
             // dial was "not a place for a cable"): its pin (plan #653)
             if (idx >= 0 && v.parts.get(idx) instanceof SignalFitting f && f.hasSignal()) return fittingEnd(v, pos, idx, start, tier, join);
-            if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) {
-                // a branch of a cable of the kit's own tier: the clicked one, or the nearest such in the block
-                // (AdventurAgent: a bus kit started on a signal cable crossing the cell began a separate bus, "Laid")
-                List<CablePart> cands = new ArrayList<>();
-                // (power cables of any voltage join each other: players know what they mean, Baughn 2026-11-12: a 230 V
-                // kit couldn't branch off a 48 V cable; signal, bus and thermal stay apart)
-                if (tier < 0 || joins(clicked.tier, tier)) cands.add(clicked);
-                else for (VoxelPart vp : v.parts) if (vp instanceof CablePart o && !o.isKnuckle() && joins(o.tier, tier)) cands.add(o);
-                // not a cable crossing the air: a branch from it would start its own air allowance afresh and could chain
-                // past the 1.2-block limit (Baughn 2026-11-11)
-                cands.removeIf(c -> !supported(level, pos, c));
-                long[] best = null;
-                int bestFace = -1;
-                double bd = Double.MAX_VALUE;
-                // (inside the block, never on its faces: a branch from a point on a face looked, from either block, like
-                // a plain corner, and got no sleeve; AdventurAgent)
-                for (CablePart c : cands)
-                for (int a = 2; a <= 14; a += 2)
-                    for (int b = 2; b <= 14; b += 2) {
-                        int[] q = new int[3];
-                        int nx = CablePart.normalAxis(c.face);
-                        int[] o = VoxelGeometry.others(nx);
-                        q[nx] = c.points[nx];
-                        q[o[0]] = a;
-                        q[o[1]] = b;
-                        if (!c.passes(q[0], q[1], q[2])) continue;
-                        double d = sq(q[0] - met.x() * 16) + sq(q[1] - met.y() * 16) + sq(q[2] - met.z() * 16);
-                        if (d < bd) {
-                            bd = d;
-                            best = new long[]{pos.getX() * 16L + q[0], pos.getY() * 16L + q[1], pos.getZ() * 16L + q[2]};
-                            bestFace = c.face;
-                        }
-                    }
-                if (best == null) return null;
-                join[0] = best;
-                return new CableRouter.End(best[0], best[1], best[2], bestFace, -1);
-            }
+            if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) return branchEnd(level, pos, v.parts, clicked, met, tier, join);
             if (v.host != null) return surface(pos, face, hx, hy, hz);   // (the imitated stair's surface)
             return null;
         }
@@ -544,6 +525,80 @@ public final class CablePlacer {
         }
         CableRouter.End snapped = snapToPort(level, pos, face, hx, hy, hz, start, join, tier);
         if (snapped != null) return snapped;
+        return surface(pos, face, hx, hy, hz);
+    }
+
+    /** A branch from a cable in the block at pos (parts: the block's), clicked (met) on clicked: the point nearest the
+     *  click on a cable of the kit's tier there (join: out), or null. Server (endAt) and client (localEnd) alike. */
+    static CableRouter.End branchEnd(Level level, BlockPos pos, List<VoxelPart> parts, CablePart clicked, VoxelPick.Met met, int tier, long[][] join) {
+        // a branch of a cable of the kit's own tier: the clicked one, or the nearest such in the block
+        // (AdventurAgent: a bus kit started on a signal cable crossing the cell began a separate bus, "Laid")
+        List<CablePart> cands = new ArrayList<>();
+        // (power cables of any voltage join each other: players know what they mean, Baughn 2026-11-12: a 230 V
+        // kit couldn't branch off a 48 V cable; signal, bus and thermal stay apart)
+        if (tier < 0 || joins(clicked.tier, tier)) cands.add(clicked);
+        else for (VoxelPart vp : parts) if (vp instanceof CablePart o && !o.isKnuckle() && joins(o.tier, tier)) cands.add(o);
+        // not a cable crossing the air: a branch from it would start its own air allowance afresh and could chain
+        // past the 1.2-block limit (Baughn 2026-11-11)
+        cands.removeIf(c -> !supported(level, pos, c));
+        long[] best = null;
+        int bestFace = -1;
+        double bd = Double.MAX_VALUE;
+        // (inside the block, never on its faces: a branch from a point on a face looked, from either block, like
+        // a plain corner, and got no sleeve; AdventurAgent)
+        for (CablePart c : cands)
+        for (int a = 2; a <= 14; a += 2)
+            for (int b = 2; b <= 14; b += 2) {
+                int[] q = new int[3];
+                int nx = CablePart.normalAxis(c.face);
+                int[] o = VoxelGeometry.others(nx);
+                q[nx] = c.points[nx];
+                q[o[0]] = a;
+                q[o[1]] = b;
+                if (!c.passes(q[0], q[1], q[2])) continue;
+                double d = sq(q[0] - met.x() * 16) + sq(q[1] - met.y() * 16) + sq(q[2] - met.z() * 16);
+                if (d < bd) {
+                    bd = d;
+                    best = new long[]{pos.getX() * 16L + q[0], pos.getY() * 16L + q[1], pos.getZ() * 16L + q[2]};
+                    bestFace = c.face;
+                }
+            }
+        if (best == null) return null;
+        join[0] = best;
+        return new CableRouter.End(best[0], best[1], best[2], bestFace, -1);
+    }
+
+    /**
+     * Client (router study G3): the end at a plain surface or a branch from the client's world alone, as endAt has it
+     * there; null where the server's answer is needed (a device, a machine, a fitting, a surface near a machine whose
+     * port it may snap to, nothing to end at). The server's answer replaces it when it comes (RouteSync.Aim).
+     */
+    public static CableRouter.End localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, boolean start, long[][] join, int tier) {
+        double hx = hit.x - pos.getX(), hy = hit.y - pos.getY(), hz = hit.z - pos.getZ();
+        if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e) {
+            VoxelPick.Met met = VoxelPick.meet(e.scene(), pos, eye, hit);
+            int el = met.what().element(), idx = met.what().part();
+            List<VoxelPart> parts = e.parts();
+            if (el >= 0 || idx >= parts.size()) return null;
+            if (idx >= 0 && parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) return branchEnd(level, pos, parts, clicked, met, tier, join);
+            if (idx >= 0) return null;
+            return e.host() != null ? surface(pos, face, hx, hy, hz) : null;
+        }
+        if (level.getBlockState(pos).getBlock() instanceof mods.eln.node.NodeBlock) return null;
+        // (a machine or device beside the cable's block, near the click: the server may snap the end to its port, snapToPort)
+        BlockPos cb = pos.relative(face);
+        double[] h = {hx, hy, hz};
+        for (Direction d : Direction.values()) {
+            if (d.getAxis() == face.getAxis()) continue;
+            int ax = d.getAxis().ordinal();
+            double dist = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 - h[ax] : h[ax];
+            if (dist > 0.75) continue;
+            BlockPos nb = cb.relative(d);
+            if (!(level.getBlockState(nb).getBlock() instanceof mods.eln.node.NodeBlock)) continue;
+            // (a voxel block: only a device on the same surface has a port there, as snapToPort reads it)
+            if (level.getBlockEntity(nb) instanceof VoxelNodeEntity ve && !ve.hasElementAt(mods.eln.misc.Direction.fromEnumFacing(face.getOpposite()).getInt())) continue;
+            return null;
+        }
         return surface(pos, face, hx, hy, hz);
     }
 
@@ -766,6 +821,12 @@ public final class CablePlacer {
         for (int a = 0; a < 3; a++)
             p[a] = a == fa ? base[a] + Math.round(h[a] * 16 / CableRouter.LATTICE) * CableRouter.LATTICE : base[a] + snap(h[a] * 16);
         return new CableRouter.End(p[0], p[1], p[2], CableRouter.reverse(f), -1);
+    }
+
+    /** The router's route (as searched, before any cut) from a to b on the live world, or null (GameTests). */
+    public static List<CableRouter.Step> rawRouteForTests(Level level, int tier, CableRouter.End a, CableRouter.End b) {
+        RoutePlacer.Routed<List<CableRouter.Step>> r = route(RouteView.live(level), tier, null, a, null, List.of(), b, null, PipeRouter.TIME_BUDGET_MS);
+        return r.error() != null ? null : r.raw();
     }
 
     public static CableRouter.End endAtForTests(Level level, BlockPos pos, Direction face, Vec3 hit, boolean start, long[][] join) {

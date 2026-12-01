@@ -133,6 +133,8 @@ public final class ElnClient {
                 RenderBenchClient.start();
                 return 1;
             })));
+        // (router study G3: the route plan and aim of a server left behind are not kept)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut.class, e -> RouteClient.reset());
         // (router study G2: the client's route view round the player against the server's, `/elnc spacecheck [r]`)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent.class, e -> e.getDispatcher().register(
             net.minecraft.commands.Commands.literal("elnc").then(net.minecraft.commands.Commands.literal("spacecheck")

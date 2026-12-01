@@ -138,6 +138,12 @@ public class Eln {
     public static final byte packetToolbagRadial = 28;
     /** 26.x, client -> server: the Toolbag radial's choice (action, kind: ToolbagItem.choice). */
     public static final byte packetToolbagChoice = 29;
+    /** 26.x, server -> client: the player's route plan after each change (node.voxel.RouteSync.readPlan). */
+    public static final byte packetRoutePlan = 30;
+    /** 26.x, server -> client: the end the player's aim resolves to (node.voxel.RouteSync.readAim). */
+    public static final byte packetRouteAim = 31;
+    /** 26.x, client -> server: the route the client found for its next click (node.voxel.RouteSync.receiveClick). */
+    public static final byte packetRouteClick = 32;
 
     // Voltage / power levels: real-world values (Baughn 2026-11-06: 48 V, 230 V, 400 V and 11 kV replace 1.12's 50, 200,
     // 800 and 3200 V; signals are 0-5 V instead of 0-50 V). Cable resistances follow from U and P, so power limits stay.

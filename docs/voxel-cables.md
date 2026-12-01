@@ -484,6 +484,17 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     them (`fillUsed`, `wireBoxes`); never the node. `RouteClientViewCases` reads each node's publish as a client does and
     compares the router's Space over the area voxel by voxel (`SpaceCheck`); on a live server `/elnc spacecheck [r]`
     hashes the client's view round the player and has `/elnlab spacecheck` compare the server's.
+  - Ends and clicks between client and server (`RouteSync`): the server sends the player's plan after every change
+    (`packetRoutePlan`: id, kind, tier, spec, start, waypoints; the first state always, none included) and, for every
+    new aim, the end it resolves there (`packetRouteAim`: the aimed cell, the end, its join, finish, port, or why
+    none). Until that answer comes the client resolves plain surfaces and branches itself (`CablePlacer.localEnd`, null
+    where only the server knows: devices, machines, fittings, a surface near a port it may snap to); the server's
+    answer replaces it (`client.RouteClient`). A click may bring the route the client found (`packetRouteClick`: plan
+    id, waypoint count, the kind's path: cable steps as zigzag-varint moves, at most a full kit's), sent just before the
+    click (both are handled on the server thread in arrival order). `RoutePlacer.use` takes it for that click only: for
+    another plan or waypoint count, unreadable, or found for other ends than the server resolves, the server routes as
+    before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
+    "Can't lay: ..."). Pipes and tracks send no path (`Spec.readPath` null): the server routes them. `RouteClientClickCases`.
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
     `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
     202 cases).

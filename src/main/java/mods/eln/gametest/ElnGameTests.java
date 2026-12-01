@@ -99,6 +99,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.CableAirCases.addTo(l);
         mods.eln.gametest.cases.RouteGateCases.addTo(l);
         mods.eln.gametest.cases.RouteClientViewCases.addTo(l);
+        mods.eln.gametest.cases.RouteClientClickCases.addTo(l);
         mods.eln.gametest.cases.FittingPinCases.addTo(l);
         mods.eln.gametest.cases.PipeSensorFitCases.addTo(l);
         mods.eln.gametest.cases.ToolbagCases.addTo(l);

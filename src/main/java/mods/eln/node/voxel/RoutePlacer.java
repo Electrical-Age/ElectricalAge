@@ -144,6 +144,23 @@ public final class RoutePlacer {
             return false;
         }
 
+        /** A route's path on the wire (a client's route for a click, RouteSync): by default the kind has none (pipes,
+         *  tracks: the server routes them). */
+        void writePath(P path, java.io.DataOutputStream out) throws java.io.IOException {
+            throw new UnsupportedOperationException(noun + " routes are found by the server");
+        }
+
+        /** ... read back (bounded: a client's bytes); null: the kind takes no client routes. */
+        P readPath(java.io.DataInputStream in) throws java.io.IOException {
+            return null;
+        }
+
+        /** Does a client's path run from a to b (its first and last points theirs)? Else it was found for other ends
+         *  than the server resolves (the client's guess, or its aim a moment before): the server routes instead. */
+        boolean endsAt(P path, CableRouter.End a, CableRouter.End b) {
+            return false;
+        }
+
         /** A click with no route yet that this kind handles itself (cables: mending a burnt run); true if handled. */
         boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye, KitSupply kit) {
             return false;
@@ -157,6 +174,8 @@ public final class RoutePlacer {
 
     /** A route being laid by a player. */
     static class Plan {
+        /** This plan among all (RouteSync: a client's route names the plan it was found for). */
+        final int id = NEXT_PLAN.incrementAndGet();
         final Spec<?> kind;
         final int tier;
         /** The kit's spec (power cables): a route is laid of one cable. Null for pipes. */
@@ -186,6 +205,8 @@ public final class RoutePlacer {
             return s != null && of(s) == kind && s.tier() == tier && java.util.Objects.equals(s.spec(), spec);
         }
     }
+
+    private static final java.util.concurrent.atomic.AtomicInteger NEXT_PLAN = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Per player: the route being laid (one, of either kind). */
     static final Map<UUID, Plan> PLANS = new HashMap<>();
@@ -297,7 +318,9 @@ public final class RoutePlacer {
     /** ... with the eye the click was traced from (the Toolbag replays a kept click later, when the player has moved:
      *  with the eye of now it started from another part of the block). */
     public static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, Vec3 eye, boolean sneak) {
-        return use(of(kit), player, level, pos, face, kit, hit, eye, sneak);
+        boolean r = use(of(kit), player, level, pos, face, kit, hit, eye, sneak);
+        RouteSync.syncPlan(player);   // (the client's plan follows each click at once)
+        return r;
     }
 
     private static <P> boolean use(Spec<P> k, ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit,
@@ -321,6 +344,10 @@ public final class RoutePlacer {
             plan = null;
         }
         if (plan != null) plan.touched = now;
+        // (the route the client found for this click, if it sent one: replayed and laid as it is, G3)
+        P mine = RouteSync.take(k, player, plan, now);
+        if (plan != null && mine == null && k == CablePlacer.ROUTE && !sneak && RouteDebug.on(player))
+            player.sendSystemMessage(Component.literal("[route debug] no client route came with this click: the server routes it"));
         if (sneak && k.sneakMarksStops() && plan != null) {   // (the Track Kit: a stop there, unless it is the last point)
             Click c = k.endAt(level, pos, face, hit, eye, tier, false, true);
             if (c.at() != null && !sameSpot(plan.last(), c.at())) {
@@ -369,6 +396,18 @@ public final class RoutePlacer {
             return true;
         }
         if (!c.finish() && c.join() == null && !again) {
+            if (mine != null && !k.endsAt(mine, plan.start, at)) mine = null;   // (found for another end: routed here)
+            if (mine != null) {   // (the client's route to the new waypoint: replayed, not searched)
+                Routed<P> r = k.validate(level, player, plan, at, null, new Routed<>(null, 0, mine));
+                if (r.error() != null && !INSIDE.equals(r.error())) {
+                    KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't add the waypoint: %1$", r.error()) + hint);
+                    return true;
+                }
+                plan.waypoints.add(at);
+                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$ blocks)", plan.waypoints.size(), String.format("%.1f", r.length() / 16.0))));
+                show(player, level, k, r);
+                return true;
+            }
             plan.waypoints.add(at);
             long tRoute = System.nanoTime();
             Routed<P> r = route(k, level, plan, null, null);
@@ -384,13 +423,18 @@ public final class RoutePlacer {
         }
         // finish: at a machine, a cable or pipe, or the last waypoint
         CableRouter.End end = again ? plan.waypoints.remove(plan.waypoints.size() - 1) : at;
-        long tRoute = System.nanoTime();
-        Routed<P> r = route(k, level, plan, end, c.join());
-        KitPreview.slow("click route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
-        if (r.error() != null) {
-            if (again) plan.waypoints.add(end);
-            KitPreview.note(player, unrouted(r) + hint);
-            return true;
+        Routed<P> r;
+        if (mine != null && !k.endsAt(mine, plan.start, end)) mine = null;   // (found for another end: routed here)
+        if (mine != null) r = new Routed<>(null, 0, mine);   // (the client's route: the gate below replays it)
+        else {
+            long tRoute = System.nanoTime();
+            r = route(k, level, plan, end, c.join());
+            KitPreview.slow("click route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
+            if (r.error() != null) {
+                if (again) plan.waypoints.add(end);
+                KitPreview.note(player, unrouted(r) + hint);
+                return true;
+            }
         }
         // (the gate: the route replayed by the router's own rule in the live world, its ends the plan's, loaded, not
         // too long, the player allowed there; G1)
@@ -433,6 +477,7 @@ public final class RoutePlacer {
             KitPreview.note(player, mods.eln.i18n.I18N.tr("Waypoint undone (%1$ left)", plan.waypoints.size()));
             redraw(plan.kind, player, level, plan);
         }
+        RouteSync.syncPlan(player);
         return true;
     }
 

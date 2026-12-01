@@ -74,11 +74,13 @@ public final class KitPreview {
         GEN.remove(player);
         SNAPS.remove(player);
         LAST_NOTE.remove(player);
+        RouteSync.forget(player);
     }
 
     public static void tick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel level)) return;
         RoutePlacer.checkLapse(p, level.getGameTime());   // (every tick: Baughn found the outline slow at 4 ticks)
+        RouteSync.syncPlan(p);   // (the client's copy of the plan: started, waypoints, laid, lapsed, the Toolbag's changes)
         if (ToolbagShears.tick(p, level)) return;   // (the Toolbag's shears outline the run to cut instead)
         Last last = LAST.get(p.getUUID());
         KitSupply kit = KitSupply.held(p);
@@ -114,6 +116,7 @@ public final class KitPreview {
             return;
         }
         RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), plan == null, false);
+        RouteSync.sendAim(p, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), plan, c);   // (the client's end for this aim: G3)
         if (c.at() == null) {
             send(p, false, boxes);
             if (c.refusal() != null && !quiet) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(c.refusal()));
