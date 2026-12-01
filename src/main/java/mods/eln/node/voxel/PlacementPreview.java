@@ -78,6 +78,7 @@ final class PlacementPreview {
         int lastDir = st.size() >= 2 ? CableRouter.dirOf(st.get(st.size() - 2), end) : -1;
         SurfaceRouter.Placement search = new SurfaceRouter.Placement(space, kind, cache, new CableRouter.End(end.x(), end.y(), end.z(), end.attach(), -1),
             end.attach(), lastDir, SurfaceRouter.LAST_AIR.get(), false);
+        search.legNo = wps.size() + 1;
         return new Entry(plan, plan.revision(), t.width(), t.height(), search, st, cache.epoch);
     }
 

@@ -142,10 +142,7 @@ final class SurfaceRouter {
                 if (p == null) {
                     // (with an air allowance, say how far it reaches: AdventurAgent read "no way" at a 3-block gap as a fault.
                     // Short: the kit's note line is cut at the screen's edges past about 60 characters; wording Neon's)
-                    boolean one = stops.size() == 2;
-                    String why = (one ? "no path" : "no path on leg " + (leg + 1))
-                        + (kind.airLimit() > 0 ? "; max gap " + Router.blocks(kind.airLimit()) + (one ? " blocks" : "") : "");
-                    return new CableRouter.Result(null, why);
+                    return new CableRouter.Result(null, noPath(kind, stops.size() == 2 ? 1 : leg + 1));
                 }
                 if (!out.isEmpty()) p.remove(0);
                 out.addAll(p);
@@ -159,6 +156,12 @@ final class SurfaceRouter {
             LAST_AIR.set(air[0]);
         }
         return new CableRouter.Result(CableRouter.simplify(out), null);
+    }
+
+    /** Why a route can't be: no path (on leg n of several; 1: the only one), and how far the air reaches. */
+    static String noPath(RouteKind kind, int leg) {
+        boolean one = leg <= 1;
+        return (one ? "no path" : "no path on leg " + leg) + (kind.airLimit() > 0 ? "; max gap " + Router.blocks(kind.airLimit()) + (one ? " blocks" : "") : "");
     }
 
     /** The air walk's memory (air states walked from, per leg) is forgotten past this many entries (~32 bytes each). */
@@ -449,6 +452,8 @@ final class SurfaceRouter {
         long[] covPart;
         /** Why the last answer was null (lab). */
         String why;
+        /** Which leg of the route this search is (1: the only one), for its messages as the full search words them. */
+        int legNo = 1;
         /** Searches started (1 + rebuilds for a bigger box or a changed world), aims answered from settled states. */
         int searches, instant, answered;
         long epoch;
@@ -470,6 +475,9 @@ final class SurfaceRouter {
         CableRouter.Result answer(CableRouter.End aim, long deadline, BooleanSupplier cancel) {
             why = "pin";
             if (aim.attach() < 0 || aim.pin()) return null;
+            // (a start pin whose line meets a part: as the full search says it, route)
+            if (first && start.pin() && kind.airLimit() > 0 && Router.lineBlocked(World.wiresFreeNear(space, List.of(start)), kind, start, true))
+                return new CableRouter.Result(null, Router.PIN_BLOCKED);
             int r = World.END_NEAR;
             why = "wires";
             if (space.wires(aim.x() - r, aim.y() - r, aim.z() - r, aim.x() + r, aim.y() + r, aim.z() + r)) return null;
@@ -503,7 +511,7 @@ final class SurfaceRouter {
                     // (the constrained end: a far end out of reach is refused at once, not after the whole box)
                     if (deadEnd(w, aim, start, attach0, lo, hi, deadline, cancel)) {
                         Router.LAST_EXPANSIONS.set(lastFlood);
-                        return new CableRouter.Result(null, "no path; max gap " + Router.blocks(kind.airLimit()) + " blocks");
+                        return new CableRouter.Result(null, noPath(kind, legNo));
                     }
                     // (not settled, the placement's first aim, the tree still empty: the caller's own search, with its full
                     // heuristic, is quicker; the tree grows on behind. Later aims go on over the tree, which also grows it)
