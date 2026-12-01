@@ -198,9 +198,12 @@ public final class ClientRoutePreview {
         RoutePlacer.Click c = new RoutePlacer.Click(at, join, finish, port, null);
         KitPreview.Job job = KitPreview.build(p, ps.revision(), c, kit, player.isCreative(), e -> view, cache, KEY, () -> GEN.get() != gen);
         int id = ps.id(), rev = ps.revision();
-        String treeAtAim = PlacementPreview.stats(KEY);   // (the route debug kit: how far the warm-up grew before this aim)
+        String treeAtAim = PlacementPreview.stats(KEY) + ", " + growthRates();   // (the route debug kit: how far the warm-up grew before this aim)
         WORKER.execute(() -> {
-            if (GEN.get() != gen) return;
+            if (GEN.get() != gen) {   // (stale: growth goes on)
+                kickGrowth();
+                return;
+            }
             long tr = System.nanoTime();
             KitPreview.Answer a;
             try {
@@ -209,11 +212,14 @@ public final class ClientRoutePreview {
                 Eln.LOG.warn("cable route preview (client) failed", ex);
                 return;
             }
-            if (GEN.get() != gen) return;
+            if (GEN.get() != gen) {   // (stale: growth goes on)
+                kickGrowth();
+                return;
+            }
             @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.ok() && a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
             show(new Shown(a.ok(), a.boxes(), port && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap(),
                 memoKey, "search at the aim: " + treeAtAim + "; after: " + PlacementPreview.stats(KEY)));
-            growLater(gen);
+            kickGrowth();
         });
     }
 
@@ -282,6 +288,9 @@ public final class ClientRoutePreview {
         List<CableRouter.End> wps = List.copyOf(p.waypoints);
         // (its own cancel: only a change of the plan or its waypoints stops it, not the aims that follow)
         long token = WARM.incrementAndGet();
+        grownStates = 0;
+        grownCpuNanos = 0;
+        grownSince = System.nanoTime();
         java.util.function.BooleanSupplier off = () -> WARM.get() != token;
         WORKER.execute(() -> {
             if (off.getAsBoolean()) return;
@@ -295,7 +304,7 @@ public final class ClientRoutePreview {
                 Eln.LOG.warn("cable placement search warm-up (client) failed", ex);
                 return;
             }
-            growWarm(token, rev);
+            kickGrowth();
         });
     }
 
@@ -321,18 +330,6 @@ public final class ClientRoutePreview {
     /** The warm-up's own token (warm): a new plan or revision makes it stale. */
     private static final java.util.concurrent.atomic.AtomicLong WARM = new java.util.concurrent.atomic.AtomicLong();
 
-    /** Grow the warmed search while the worker is idle, until the plan or its waypoints change. */
-    private static void growWarm(long token, int rev) {
-        if (!WORKER.getQueue().isEmpty()) return;
-        WORKER.execute(() -> {
-            if (!WORKER.getQueue().isEmpty() || WARM.get() != token) return;
-            try {
-                if (PlacementPreview.grow(KEY, plan, rev, lean)) growWarm(token, rev);
-            } catch (RuntimeException ex) {
-                Eln.LOG.warn("cable placement search growth (client) failed", ex);
-            }
-        });
-    }
 
     // ---- the worker ----
 
@@ -345,17 +342,46 @@ public final class ClientRoutePreview {
         return t;
     });
 
-    /** While the worker is idle and the aim unchanged, grow the placement's search a slice at a time. */
-    private static void growLater(long gen) {
-        if (!WORKER.getQueue().isEmpty()) return;
+    /** Growth scheduled (one slice queued at a time). */
+    private static final java.util.concurrent.atomic.AtomicBoolean GROWING = new java.util.concurrent.atomic.AtomicBoolean();
+    /** States grown, wall and worker CPU time spent growing, for the placement now (the route debug kit's rates). */
+    private static volatile long grownStates, grownCpuNanos, grownSince;
+    private static final java.lang.management.ThreadMXBean CPU = java.lang.management.ManagementFactory.getThreadMXBean();
+
+    /**
+     * Grow the placement's search a slice at a time on the worker while it has nothing else to do, for the plan and
+     * revision now (the warm-up's token), whatever the aim does: a job queued takes its turn first, and growth goes on
+     * after it (every job kicks it). Before, growth was tied to the last aim's job: an aim at nothing (a miss, looking
+     * along the line to the next point) ended it until the next job, so a second's look grew ~10000 states.
+     */
+    private static void kickGrowth() {
+        if (!GROWING.compareAndSet(false, true)) return;
+        long token = WARM.get();
+        int rev = serverRev;
         WORKER.execute(() -> {
-            if (!WORKER.getQueue().isEmpty() || GEN.get() != gen) return;
+            GROWING.set(false);
+            if (!WORKER.getQueue().isEmpty() || WARM.get() != token) return;   // (the job queued kicks it again when done)
+            boolean more;
             try {
-                if (PlacementPreview.grow(KEY, plan, serverRev, lean)) growLater(gen);
+                int before = PlacementPreview.states(KEY);
+                long c0 = CPU.getCurrentThreadCpuTime();
+                more = PlacementPreview.grow(KEY, plan, rev, lean);
+                grownCpuNanos += CPU.getCurrentThreadCpuTime() - c0;
+                grownStates += Math.max(0, PlacementPreview.states(KEY) - before);
             } catch (RuntimeException ex) {
                 Eln.LOG.warn("cable placement search growth (client) failed", ex);
+                return;
             }
+            if (more) kickGrowth();
         });
+    }
+
+    /** The growth figures for the route debug kit: states grown per second of wall time (since the warm-up) and per
+     *  second of the worker's CPU spent growing. */
+    static String growthRates() {
+        long wall = (System.nanoTime() - grownSince) / 1_000_000, cpu = grownCpuNanos / 1_000_000, n = grownStates;
+        return "grown " + n + " states in " + wall + " ms (" + (wall > 0 ? n * 1000 / wall : 0) + "/s of wall time, " + (cpu > 0 ? n * 1000 / cpu : 0)
+            + "/s of worker CPU)";
     }
 
     // ---- the snapshot ----

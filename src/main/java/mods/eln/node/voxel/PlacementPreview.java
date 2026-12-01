@@ -122,6 +122,12 @@ final class PlacementPreview {
     /** How near (voxels) a changed block may change a fixed leg's moves: a block's answers, and a query's reach. */
     private static final int NEAR = 32;
 
+    /** The states the player's placement search has taken (0: none). */
+    static int states(UUID player) {
+        Entry e = ENTRIES.get(player);
+        return e == null ? 0 : e.search.states();
+    }
+
     /** The player's placement search's stats (Placement.stats), for the route debug kit; "none" if it has none. */
     static String stats(UUID player) {
         Entry e = ENTRIES.get(player);
