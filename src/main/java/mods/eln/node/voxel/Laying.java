@@ -97,6 +97,12 @@ final class Laying {
         }
         String err = check(level, at, parts, cableJoins);
         if (err != null) return err;
+        // (each block the lay makes or changes, as it was: offered to claims and protections as a placement, below)
+        java.util.LinkedHashMap<BlockPos, net.neoforged.neoforge.common.util.BlockSnapshot> before = new java.util.LinkedHashMap<>();
+        if (player != null && level instanceof net.minecraft.server.level.ServerLevel) {
+            for (BlockPos p : at) before.computeIfAbsent(p.immutable(), q -> net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, q));
+            for (Join j : joins) before.computeIfAbsent(j.pos().immutable(), q -> net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, q));
+        }
         List<Integer> placed = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) {
             err = PipeKitItem.place(level, at.get(i), parts.get(i), player);
@@ -106,6 +112,13 @@ final class Laying {
             }
             placed.add(i);
         }
+        // (a block placed by the player for each, as a block placed by hand is: a claim or protection that cancels one
+        // refuses the whole lay)
+        for (var b : before.values())
+            if (net.neoforged.neoforge.event.EventHooks.onBlockPlace(player, b, net.minecraft.core.Direction.UP)) {
+                takeBack(level, at, parts, placed);
+                return mods.eln.i18n.I18N.tr("you may not build at %1$", b.getPos().toShortString());
+            }
         for (Join j : joins) {
             err = level.getBlockEntity(j.pos()) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n
                 ? n.addJoined(j.part(), j.x(), j.y(), j.z()) : "the pipe is gone";

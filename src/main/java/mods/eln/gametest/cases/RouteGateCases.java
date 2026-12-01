@@ -29,6 +29,68 @@ public final class RouteGateCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new GateCase());
+        cases.add(new ClaimCase());
+    }
+
+    /** The block a test's claim refuses placements in (null: none). */
+    static volatile BlockPos refuseAt;
+    private static boolean listening;
+
+    /**
+     * A claim (a listener cancelling the placement event in one block, as claim and protection mods do) over a block a
+     * route lays into: the lay is refused, saying where, and nothing is left laid; without the claim it lays.
+     */
+    static final class ClaimCase implements TestCase {
+        String refused = "", laid = "";
+        boolean nothingLeft;
+
+        public String id() {
+            return "route_gate_claims";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            if (!listening) {
+                listening = true;
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent.class, e -> {
+                    if (e.getPos().equals(refuseAt)) e.setCanceled(true);
+                });
+            }
+            var p = c.player();
+            var up = net.minecraft.core.Direction.UP;
+            p.setGameMode(GameType.CREATIVE);
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            mods.eln.node.voxel.KitPreview.forget(p.getUUID());
+            var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
+            BlockPos a = c.at(1, 0, 1), b = c.at(6, 0, 1);
+            net.minecraft.world.phys.Vec3 ha = net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), hb = net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5);
+            try {
+                refuseAt = c.at(3, 1, 1);
+                mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
+                c.kitClick(p, kit, a, up, ha, false);
+                c.kitClick(p, kit, b, up, hb, false);
+                c.kitClick(p, kit, b, up, hb, false);
+                refused = String.valueOf(mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID()));
+                nothingLeft = !(c.level().getBlockEntity(c.at(2, 1, 1)) instanceof mods.eln.node.voxel.VoxelNodeEntity);
+                refuseAt = null;
+                c.kitClick(p, kit, b, up, hb, false);
+                laid = "active " + mods.eln.node.voxel.RoutePlacer.active(p.getUUID()) + ", "
+                    + (c.level().getBlockEntity(c.at(3, 1, 1)) instanceof mods.eln.node.voxel.VoxelNodeEntity ? "laid" : "nothing laid");
+            } finally {
+                refuseAt = null;
+                mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+                mods.eln.node.voxel.KitPreview.forget(p.getUUID());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": a claim over a block of the route refuses the lay, saying where", refused.startsWith("Can't lay: you may not build at"), refused);
+            c.check(id() + ": nothing of the refused route is left", nothingLeft, "");
+            c.check(id() + ": without the claim the route lays", laid.equals("active false, laid"), laid);
+        }
     }
 
     static final class GateCase implements TestCase {
