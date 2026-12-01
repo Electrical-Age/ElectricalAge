@@ -675,6 +675,27 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         pending.slots.add(slot);
     }
 
+    @Override
+    protected void elementRemoved(int slot) {
+        CableLinks.forgetSlot(this, slot);   // (a device put there later records its own)
+    }
+
+    /**
+     * A non-voxel node went for good (broken, replaced, blown up, burnt out; not its chunk unloading, nor a Machine API
+     * machine's block entity unloading): the voxel blocks beside it forget their cables' joints to its faces (a machine
+     * placed there later records its own).
+     */
+    public static void neighbourGone(mods.eln.node.NodeBase n) {
+        if (n.coordonate == null || mods.eln.node.NodeManager.instance == null) return;
+        for (Direction d : Direction.values())
+            if (n.getNeighbor(d) instanceof VoxelNode v) {
+                int back = d.getInverse().getInt();
+                for (VoxelPart p : v.parts)
+                    if (p instanceof CablePart c)
+                        c.joints.removeIf(j -> CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR && j[2] == back && (c.ruleOnly.remove(j) || true));
+            }
+    }
+
     /**
      * A non-voxel node was just placed (by a player, a command or a mod placing it; not a chunk loading): each voxel
      * block beside it records the links its cables make to it, and reconnects.

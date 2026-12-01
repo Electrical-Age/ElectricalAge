@@ -95,6 +95,16 @@ the rules above; the joints are kept alongside:
   toward a machine's edge that is a voxel block now always go (`pruneUnconfirmed`). After the connect the implied joints
   its rules no longer give go (`pruneUnconfirmed`, as `clearImplied` did before it, so a joint given again keeps its
   identity).
+- **What goes forgets its joints:** joints name a device by its slot, a fitting by its point and a machine by its face,
+  so whatever takes the place of one that went would inherit its links. A device leaving its slot (`SixNode.deleteSlot`,
+  however: a player, dropped unsupported) forgets the joints toward that slot here and in the face neighbours
+  (`elementRemoved`, `CableLinks.forgetSlot`); a fitting removed, turned or given its pin those at its point
+  (`removePart`, `refit`, `CableLinks.forgetPoint`); a whole voxel block those into it (`forget`); a non-voxel node that
+  goes for good (`NodeBase.onBreakBlock`: broken, replaced by `/setblock` or `/fill`, blown up, broken by another mod;
+  `physicalSelfDestruction`: burnt out) the TERM_NEIGHBOUR joints of the voxel blocks beside it (`neighbourGone`), but not
+  a Machine API machine or circuit leaving with its chunk (`NodeBase.unloadingOnly`, `HostFaces.unloading`: they come
+  back to the same place). A block out of the simulation (Stasis) forgets the same way. `LinksCases`:
+  `links_removal_forgets_<machine|device>_<path>`.
 - **Check:** `CableVerify` compares the joints' groups with the live conductors, and their links (electrical, thermal,
   bus; conductor to anything) with the blocks' own link lists; it also counts blocks out of the simulation, blocks never
   connected under stored links (`VoxelNode.linksRecorded`, NBT `lk`) and ends meeting a block out of the simulation with

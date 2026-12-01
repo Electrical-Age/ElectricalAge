@@ -31,4 +31,13 @@ public final class HostFaces {
     public static Direction front(BlockState state) {
         return front(facing(state));
     }
+
+    /**
+     * Is a hosting block entity gone because its chunk unloaded (or its level went), rather than broken or replaced? Its
+     * chunk isn't loaded any more by the tick that retires it. (Links freeze: the cables beside a machine keep their
+     * joints to it while it is away, and forget them when it is broken.)
+     */
+    public static boolean unloading(net.minecraft.world.level.block.entity.BlockEntity be, net.minecraft.world.level.Level level) {
+        return be.getLevel() != level || !level.isLoaded(be.getBlockPos());
+    }
 }

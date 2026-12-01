@@ -27,6 +27,108 @@ public final class LinksCases {
         cases.add(new TrimBurnRepair());
         cases.add(new FrozenBoundary());
         for (String row : EditWrites.ROWS) cases.add(new EditWrites(row));
+        for (String what : new String[]{"machine", "device"})
+            for (String how : RemovalForgets.PATHS) if (!(what.equals("device") && how.equals("burnout"))) cases.add(new RemovalForgets(what, how));
+    }
+
+    /**
+     * Links freeze (todo #681): joints name a device by its slot and a machine by its face, so whatever takes the place
+     * of one that went would inherit its links unless they go with it. A floor cable (x 1) ends at a machine (x 2: a 48V
+     * Electric Heater) or at a device hosted in the next voxel block (x 2: a Signal Trimmer on its floor); the machine or
+     * device goes, each row a way: a player breaking it, /setblock, an explosion, a block breaker (destroyBlock, no
+     * player), a burn-out (the machine's self-destruction), and broken while the cable's block is frozen out of the
+     * simulation (Stasis). The cable's joint to it goes every time. (A six-node device burnt stays in place, its links
+     * with it.)
+     */
+    static final class RemovalForgets implements TestCase {
+        static final String[] PATHS = {"player", "setblock", "explosion", "breaker", "burnout", "stasis"};
+        final String what, how;
+        String err = "", before = "", after = "";
+        boolean cableKept, gone;
+
+        RemovalForgets(String what, String how) {
+            this.what = what;
+            this.how = how;
+        }
+
+        public String id() {
+            return "links_removal_forgets_" + what + "_" + how;
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        /** The cable's joints toward x 2 of the kind the row checks. */
+        String toward(VoxelNode v) {
+            StringBuilder b = new StringBuilder();
+            if (v == null) return "";
+            for (var p : v.parts)
+                if (p instanceof CablePart c)
+                    for (int[] j : c.joints) {
+                        boolean hit = what.equals("machine") ? CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR
+                            : CableLinks.kind(j) == CableLinks.TERM_ELEMENT && j[2] == 1 && j[3] == 0 && j[4] == 0;
+                        if (hit) b.append(CableLinks.describe(j)).append("; ");
+                    }
+            return b.toString();
+        }
+
+        public void build(TestContext c) {
+            BlockPos cable = c.at(1, 1, 1), at = c.at(2, 1, 1);
+            var level = c.level();
+            try {
+                CableCases.voxel(c, cable, CablePart.arms(what.equals("machine") ? CableCases.LV : CablePart.tierOf("Signal Cable"),
+                    CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                mods.eln.node.transparent.TransparentNodeElement machine = null;
+                VoxelNode dev = null;
+                if (what.equals("machine")) machine = Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), at, Direction.XN);
+                else {
+                    CableCases.host(c, Wp9cCases.SIGNAL_TRIMMER, at, Direction.YN);
+                    dev = c.voxelByEntity(at);
+                }
+                VoxelNode v = c.voxelByEntity(cable);
+                before = toward(v);
+                var player = c.player();
+                var was = mods.eln.node.NodeBase.simulationVeto;
+                try {
+                    switch (how) {
+                        case "player" -> {
+                            if (dev != null) dev.playerAskToBreakSlot(player, Direction.YN.getInt());
+                            else player.gameMode.destroyBlock(at);
+                        }
+                        case "setblock" -> level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                        case "explosion" -> level.explode(null, at.getX() + 1.5, at.getY() + 0.5, at.getZ() + 0.5, 1.2f,
+                            net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
+                        case "breaker" -> level.destroyBlock(at, true);
+                        case "burnout" -> machine.node.physicalSelfDestruction(0f);
+                        default -> {   // (stasis: the cable's block out of the simulation while the other goes)
+                            mods.eln.node.NodeBase.simulationVeto = n -> n == v;
+                            v.reconnect();
+                            if (dev != null) dev.playerAskToBreakSlot(player, Direction.YN.getInt());
+                            else level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                        }
+                    }
+                } finally {
+                    mods.eln.node.NodeBase.simulationVeto = was;
+                }
+                if (how.equals("stasis")) v.connect();
+                VoxelNode after0 = c.voxelByEntity(cable);
+                cableKept = after0 != null;
+                after = toward(after0);
+                gone = dev != null && !how.equals("player") && !how.equals("stasis")
+                    ? c.voxelByEntity(at) == null || c.voxelByEntity(at).getElement(Direction.YN.getInt()) == null
+                    : what.equals("device") ? dev.getElement(Direction.YN.getInt()) == null : c.nodeAt(at) == null;
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": the cable had its joint to it", !before.isEmpty(), before);
+            c.check(id() + ": it went, the cable's block stayed", gone && cableKept, gone + " " + cableKept);
+            c.check(id() + ": the cable's joint to it went with it", after.isEmpty(), after);
+        }
     }
 
     /** The joints of kind (CableLinks) in block v that are the editor's (not implied), as text; and how many are implied. */

@@ -174,11 +174,16 @@ public abstract class NodeBase {
         return destructed;
     }
 
+    /** Set before onBreakBlock when the node only leaves with its block entity's chunk (a Machine API machine or circuit
+     *  unloading): the voxel cables beside it keep their joints to it, for when it comes back. */
+    protected boolean unloadingOnly;
+
     public void physicalSelfDestruction(float explosionStrength) {
         if (destructed == true) return;
         destructed = true;
         if (!Eln.explosionEnable) explosionStrength = 0;
         disconnect();
+        if (!(this instanceof mods.eln.node.voxel.VoxelNode)) mods.eln.node.voxel.VoxelNode.neighbourGone(this);
         coordonate.world().removeBlock(coordonate.pos(), false);
         NodeManager.instance.removeNode(this);
         if (explosionStrength != 0) {
@@ -225,6 +230,7 @@ public abstract class NodeBase {
     public void onBreakBlock() {
         destructed = true;
         disconnect();
+        if (!(this instanceof mods.eln.node.voxel.VoxelNode) && !unloadingOnly) mods.eln.node.voxel.VoxelNode.neighbourGone(this);
         NodeManager.instance.removeNode(this);
         Utils.println("Node::onBreakBlock()");
     }

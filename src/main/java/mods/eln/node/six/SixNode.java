@@ -270,6 +270,10 @@ public class SixNode extends Node {
         }
     }
 
+    /** The device in slot went (broken, dropped unsupported; not the whole block): a voxel block forgets its joints. */
+    protected void elementRemoved(int slot) {
+    }
+
     /** A device was just put in slot (before the block connects): a voxel block records what its edges or pins touch. */
     protected void elementPlaced(int slot) {
     }
@@ -285,6 +289,7 @@ public class SixNode extends Node {
         sideElementList[slot] = null;
         sideElementIdList[slot] = 0;
         e.destroy(entityPlayer);
+        elementRemoved(slot);
 
         connect();
 
