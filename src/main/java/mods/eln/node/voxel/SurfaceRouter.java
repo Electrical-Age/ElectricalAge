@@ -559,13 +559,28 @@ final class SurfaceRouter {
         /** The world as it is read now (a preview job's snapshot): the search's answers stay, being the placement
          *  cache's, which follows the snapshots (stale() starts again when something changed inside the box). */
         void setSpace(CableRouter.Space s) {
+            setSpace(s, s, null);
+        }
+
+        /** The world without the route's joins (base: what the cache holds; null: s) and with them (s: freed round them,
+         *  near: the join points, asked uncached within World.NEAR); a route from a cable starts on its join. */
+        void setSpace(CableRouter.Space s, CableRouter.Space b, List<long[]> near) {
             space = s;
+            base = b == null ? s : b;
+            if (!java.util.Objects.equals(this.near == null ? null : this.near.stream().map(Arrays::toString).toList(),
+                near == null ? null : near.stream().map(Arrays::toString).toList())) {
+                this.near = near;
+                if (leg != null) rebuild(null);   // (World's near list is its own: a new search)
+            }
             if (w != null) {
                 w.space = s;
-                w.base = s;
+                w.base = base;
                 w.ends(List.of(start));
             }
         }
+
+        CableRouter.Space base;
+        List<long[]> near;
 
         int states() {
             return leg == null ? 0 : leg.expansions;
@@ -691,7 +706,7 @@ final class SurfaceRouter {
                 covEpoch = cache.covEpoch;
                 covPart = part(lo, hi, cache.cov);
             }
-            w = new World(space, space, null, kind, cache, s);
+            w = new World(space, base == null ? space : base, near, kind, cache, s);
             w.ends(List.of(start));
             leg = new Leg(w, start, attach0, lastDir, air0, null, first, true, lo, hi);
             began = System.nanoTime();

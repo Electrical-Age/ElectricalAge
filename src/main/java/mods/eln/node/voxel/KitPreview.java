@@ -222,9 +222,14 @@ public final class KitPreview {
             Answer a = null;
             // (a cable route with no joins, not ending at the last waypoint: the placement's search answers, kept from aim
             // to aim and grown while the worker is idle; Baughn 2026-12-01)
-            if (k == CablePlacer.ROUTE && player != null && view.cache() != null && startJoin == null && endJoin == null && !again) {
-                RoutePlacer.Routed<List<CableRouter.Step>> r = PlacementPreview.route(player, plan, revision, view, tier, spec, start, wps, to, PREVIEW_BUDGET_MS, cancel);
-                if (r != null) a = answerOf(CablePlacer.ROUTE, r, tier, spec, to, have);
+            // (a start on a cable too: the route frees and cuts round its join as ever, CablePlacer.route, the placement's
+            // search over the freed world in the router's place)
+            if (k == CablePlacer.ROUTE && player != null && view.cache() != null && endJoin == null && !again) {
+                RouteCache cache = view.cache();
+                RoutePlacer.Routed<List<CableRouter.Step>> r = CablePlacer.route(view, tier, spec, start, startJoin, wps, to, null, PREVIEW_BUDGET_MS,
+                    (s, base, joins) -> PlacementPreview.search(player, plan, revision, s, base, joins.isEmpty() ? null : joins, cache, tier, spec, start, wps, to,
+                        PREVIEW_BUDGET_MS, cancel));
+                a = answerOf(CablePlacer.ROUTE, r, tier, spec, to, have);
             }
             if (a == null) a = KitPreview.answer(k, view, tier, spec, start, startJoin, wps, to, endJoin, have);
             // (a waypoint still on the old run the route starts on: nothing laid yet, but the click takes it)

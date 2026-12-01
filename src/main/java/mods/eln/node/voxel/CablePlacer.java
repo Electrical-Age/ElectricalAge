@@ -224,15 +224,27 @@ public final class CablePlacer {
      */
     static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
                                                              List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, long budgetMs) {
+        return route(view, tier, spec, start, startJoin, wps, end, endJoin, budgetMs, null);
+    }
+
+    /** A search a caller puts in the place of the router's (a placement's: PlacementPreview.search): the whole route over
+     *  s (with the joins), base (without) and the join points; null: the router's own. */
+    interface Searcher {
+        CableRouter.Result search(CableRouter.Space s, CableRouter.Space base, List<long[]> joins);
+    }
+
+    /** ... with searcher (null: none) for the route freed round its joins, the one the preview shows. */
+    static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
+                                                             List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, long budgetMs, Searcher searcher) {
         JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);
         JoinRun ej = endJoin == null ? null : JoinRun.cable(view, endJoin, end.attach(), tier, spec);
-        RoutePlacer.Routed<List<CableRouter.Step>> r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, true, budgetMs);
+        RoutePlacer.Routed<List<CableRouter.Step>> r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, true, budgetMs, searcher);
         // (a route that came back onto or across the old cable away from its cut, as after a waypoint: the freed voxels
         // let it. Routed again without them, as before JoinRun, it goes round; through the free cube round the join
         // point it still can, and is refused rather than laid over the old cable or refused only by the click)
         CablePart.Tier ti = tierOf(tier, spec);
         if (crosses(r, sj, ej, ti)) {
-            r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs);
+            r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs, null);
             if (crosses(r, sj, ej, ti)) return new RoutePlacer.Routed<>("it crosses the cable it joins", 0, null);
         }
         // (to a fitting's pin in mid-air, which a cable reaches only along its line, within the air allowance like any
@@ -352,7 +364,7 @@ public final class CablePlacer {
     /** One routing: free through the old cable near the joins (free) or not, cut where it leaves them. */
     private static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
                                                                      JoinRun sj, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin,
-                                                                     JoinRun ej, boolean free, long budgetMs) {
+                                                                     JoinRun ej, boolean free, long budgetMs, Searcher searcher) {
         RouteView v = view;
         if (free && sj != null) v = sj.freeing(v);
         if (free && ej != null) v = ej.freeing(v);
@@ -366,7 +378,8 @@ public final class CablePlacer {
         List<long[]> joins = new ArrayList<>();
         if (startJoin != null) joins.add(startJoin);
         if (endJoin != null) joins.add(endJoin);
-        CableRouter.Result r = cache == null ? CableRouter.route(s, t.width(), t.height(), start, wps, end, budgetMs)
+        CableRouter.Result r = searcher == null ? null : searcher.search(s, space(view), joins);
+        if (r == null) r = cache == null ? CableRouter.route(s, t.width(), t.height(), start, wps, end, budgetMs)
             : SurfaceRouter.route(s, space(view), joins, RouteKind.cable("cable", t.width(), t.height()), start, wps, end, budgetMs, cache, null, false);
         if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
         List<CableRouter.Step> steps = r.steps;
@@ -377,6 +390,15 @@ public final class CablePlacer {
         CableRouter.Step last = steps.get(steps.size() - 1);
         long[] to = endJoin == null ? null : new long[]{last.x(), last.y(), last.z()};
         return new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to).withRaw(r.steps);
+    }
+
+    /** The spaces a placement's search reads for a route from start (on a cable at startJoin, or null): {with the join
+     *  (freed through the old cable near it and round the point, as route frees them), without it}. */
+    static CableRouter.Space[] placementSpaces(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin) {
+        CableRouter.Space base = space(view);
+        if (startJoin == null) return new CableRouter.Space[]{base, base};
+        JoinRun sj = JoinRun.cable(view, startJoin, start.attach(), tier, spec);
+        return new CableRouter.Space[]{around(space(sj == null ? view : sj.freeing(view)), startJoin), base};
     }
 
     /** Free round a junction point (the new cable meets the old one there): of what's in the way there, only the old
@@ -409,6 +431,25 @@ public final class CablePlacer {
             @Override
             public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return s.solid(x0, y0, z0, x1, y1, z1);
+            }
+
+            // (hard things and wires as the space has them, but the old cable's wires in the cube round the junction:
+            // the defaults took everything in the way for both, so a route from a cable kept an air run's clearance
+            // from every pipe and part, and a placement's search took the floor at its aim for wires)
+            @Override
+            public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return s.hard(x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+                if (x0 >= p[0] - h && x1 <= p[0] + h && y0 >= p[1] - h && y1 <= p[1] + h && z0 >= p[2] - h && z1 <= p[2] + h) return false;
+                return s.wires(x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return s.filled(x0, y0, z0, x1, y1, z1);
             }
         };
     }

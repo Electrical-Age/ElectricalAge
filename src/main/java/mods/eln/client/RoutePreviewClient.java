@@ -34,7 +34,7 @@ public final class RoutePreviewClient {
         }
         ClientRoutePreview.tick(mc.level, mc.player, bh, ps, end == null ? null : end.at(), end == null ? null : end.join(), end != null && end.finish(),
             end != null && end.port(), end == null ? null : end.refusal());
-        ClientRoutePreview.Shown s = ClientRoutePreview.latest();
+        mods.eln.node.voxel.RoutePreviewDriver.Shown s = ClientRoutePreview.latest();
         if (s == null) return;
         mods.eln.client.render.KitOutline.show(!s.ok() ? 0 : s.port() ? 2 : 1, s.boxes());
         if (s.message() != null) mc.player.sendOverlayMessage(Component.literal(s.message()));

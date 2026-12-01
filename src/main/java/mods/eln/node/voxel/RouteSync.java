@@ -468,6 +468,11 @@ public final class RouteSync {
         receiveClick(p, new DataInputStream(new java.io.ByteArrayInputStream(b, 1, b.length - 1)));
     }
 
+    /** The plan state the server would send p now (GameTests: a client's view of it). */
+    public static PlanState stateForTests(java.util.UUID player) {
+        return stateOf(RoutePlacer.plan(player));
+    }
+
     /** Drop p's pending route (GameTests). */
     public static void dropForTests(ServerPlayer p) {
         PENDING.remove(p.getUUID());
