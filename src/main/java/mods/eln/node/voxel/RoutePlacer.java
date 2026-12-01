@@ -377,7 +377,8 @@ public final class RoutePlacer {
         RouteSync.Pending sent = RouteSync.takePending(player, plan, now);
         P mine = RouteSync.read(k, sent);
         if (plan != null && mine == null && k == CablePlacer.ROUTE && !sneak && RouteDebug.on(player))
-            player.sendSystemMessage(Component.literal("[route debug] no client route came with this click: the server routes it"));
+            player.sendSystemMessage(Component.literal(sent != null && sent.refusal() != null ? "[route debug] the client's preview refused this click: \"" + sent.refusal() + "\""
+                : "[route debug] no client route came with this click: the server routes it"));
         if (sneak && k.sneakMarksStops() && plan != null) {   // (the Track Kit: a stop there, unless it is the last point)
             Click c = k.endAt(level, pos, face, hit, eye, tier, false, true);
             if (c.at() != null && !sameSpot(plan.last(), c.at())) {
