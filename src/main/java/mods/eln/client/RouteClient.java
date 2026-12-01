@@ -22,7 +22,11 @@ public final class RouteClient {
     private static volatile RouteSync.Aim aim;
 
     static void readPlan(DataInputStream in) throws IOException {
+        RouteSync.PlanState was = plan;
         plan = RouteSync.readPlan(in);
+        // (the route laid, cancelled or lapsed: the client's last outline goes now; the server's next one follows this)
+        if (was.active() && !plan.active() && mods.eln.node.voxel.ClientRoutePreview.active())
+            mods.eln.client.render.KitOutline.show(1, java.util.List.of());
     }
 
     static void readAim(DataInputStream in) throws IOException {

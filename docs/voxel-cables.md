@@ -491,7 +491,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     where only the server knows: devices, machines, fittings, a surface near a port it may snap to); the server's
     answer replaces it (`client.RouteClient`). A click may bring the route the client found (`packetRouteClick`: plan
     id, waypoint count, the kind's path: cable steps as zigzag-varint moves, at most a full kit's), sent just before the
-    click (both are handled on the server thread in arrival order). `RoutePlacer.use` takes it for that click only: for
+    click (both come through the server's one packet queue in order, and EA's payload handler runs at once on the server
+    thread: `ServerPacketHandler`). An aim's cell is an eighth of a block rounded as a surface end's lattice point is
+    (`RouteSync.cell`), so every hit in a cell resolves to the same surface end. `RoutePlacer.use` takes it for that click only: for
     another plan or waypoint count, unreadable, or found for other ends than the server resolves, the server routes as
     before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
     "Can't lay: ..."). Pipes and tracks send no path (`Spec.readPath` null): the server routes them. `RouteClientClickCases`.

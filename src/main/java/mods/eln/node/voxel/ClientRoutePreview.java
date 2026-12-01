@@ -74,7 +74,12 @@ public final class ClientRoutePreview {
             && ps.tier() == kit.tier() && java.util.Objects.equals(ps.spec(), kit.spec());
     }
 
-    /** Is the preview the client's now (client.RoutePreviewClient: the server's outline packets don't replace it)? */
+    /** Is the preview the player's own client's for this plan and the kit in hand now (KitOutline drops the server's)? */
+    public static boolean owns(Player player, RouteSync.PlanState ps) {
+        return ours(KitSupply.held(player), ps);
+    }
+
+    /** Is the preview the client's now (as of the last tick)? */
     public static boolean active() {
         return active;
     }

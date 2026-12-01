@@ -25,8 +25,10 @@ public final class KitOutline {
         int n = in.readShort();
         List<int[]> l = new ArrayList<>(n);
         for (int i = 0; i < n; i++) l.add(new int[]{in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt()});
-        // (a cable route being laid is previewed by the client itself, G4: a server outline still on its way is old)
-        if (mods.eln.node.voxel.ClientRoutePreview.active()) return;
+        // (a cable route being laid is previewed by the client itself, G4: a server outline still on its way is old;
+        // decided by the plan and kit now, not the preview's last tick: after a lay the server's outline is current)
+        var p = Minecraft.getInstance().player;
+        if (p != null && mods.eln.node.voxel.ClientRoutePreview.owns(p, mods.eln.client.RouteClient.plan())) return;
         state = k;
         boxes = l;
         // (the route debug kit: say when this outline is first drawn; RouteDebug)

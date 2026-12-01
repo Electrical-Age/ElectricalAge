@@ -25,7 +25,8 @@ public final class RoutePreviewClient {
         if (mc.player == null || mc.level == null) return;
         RouteSync.PlanState ps = RouteClient.plan();
         BlockHitResult bh = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
-        RouteClient.End end = bh == null ? null : RouteClient.endFor(bh, ps.tier());
+        // (the end only while a route of the kit in hand is being laid: not every tick for any aim)
+        RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.endFor(bh, ps.tier());
         ClientRoutePreview.tick(mc.level, mc.player, bh, ps, end == null ? null : end.at(), end == null ? null : end.join(), end != null && end.finish(),
             end != null && end.port(), end == null ? null : end.refusal());
         ClientRoutePreview.Shown s = ClientRoutePreview.latest();

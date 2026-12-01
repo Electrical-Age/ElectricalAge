@@ -99,8 +99,8 @@ public final class KitPreview {
         // (a cable route being laid: the client previews it itself, G4; the server still resolves each aim's end for it)
         boolean clientDraws = CLIENT_PREVIEW && plan != null && k == CablePlacer.ROUTE;
         String key = h instanceof BlockHitResult bh && h.getType() == HitResult.Type.BLOCK
-            ? bh.getBlockPos().toShortString() + bh.getDirection() + (int) Math.floor(bh.getLocation().x * 8) + "," + (int) Math.floor(bh.getLocation().y * 8)
-            + "," + (int) Math.floor(bh.getLocation().z * 8)
+            ? bh.getBlockPos().toShortString() + bh.getDirection() + RouteSync.cell(bh.getLocation().x) + "," + RouteSync.cell(bh.getLocation().y)
+            + "," + RouteSync.cell(bh.getLocation().z)
             // (and what the line of sight is on there: it changes with the eye while the crosshair stays in one cell)
             + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(VoxelNode.eyeOf(p), bh.getLocation()).toString() : "") : "none";
         key = k.noun + "|" + key + "|" + kit.tier() + "|" + kit.spec() + "|" + kit.length() + "|"

@@ -396,7 +396,7 @@ public final class RoutePlacer {
             return true;
         }
         if (!c.finish() && c.join() == null && !again) {
-            if (mine != null && !k.endsAt(mine, plan.start, at)) mine = null;   // (found for another end: routed here)
+            if (mine != null && !k.endsAt(mine, plan.start, at)) mine = otherEnd(player);   // (found for another end: routed here)
             if (mine != null) {   // (the client's route to the new waypoint: replayed, not searched)
                 Routed<P> r = k.validate(level, player, plan, at, null, new Routed<>(null, 0, mine));
                 if (r.error() != null && !INSIDE.equals(r.error())) {
@@ -424,7 +424,7 @@ public final class RoutePlacer {
         // finish: at a machine, a cable or pipe, or the last waypoint
         CableRouter.End end = again ? plan.waypoints.remove(plan.waypoints.size() - 1) : at;
         Routed<P> r;
-        if (mine != null && !k.endsAt(mine, plan.start, end)) mine = null;   // (found for another end: routed here)
+        if (mine != null && !k.endsAt(mine, plan.start, end)) mine = otherEnd(player);   // (found for another end: routed here)
         if (mine != null) r = new Routed<>(null, 0, mine);   // (the client's route: the gate below replays it)
         else {
             long tRoute = System.nanoTime();
@@ -463,6 +463,13 @@ public final class RoutePlacer {
         if (!creative) kit.take(len);
         player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ blocks of %2$", String.format("%.1f", len / 16.0), k.noun)));
         return true;
+    }
+
+    /** A client's route found for other ends than the click resolves to: not taken (null; the route debug kit says so). */
+    private static <P> P otherEnd(ServerPlayer player) {
+        if (RouteDebug.on(player))
+            player.sendSystemMessage(Component.literal("[route debug] the client's route was for another end: the server routes this click"));
+        return null;
     }
 
     /** Take back the route's last waypoint, or cancel it if it has none; false if there is no route. */

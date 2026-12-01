@@ -153,8 +153,10 @@ public final class RouteSync {
         }
     }
 
+    /** The cell of a hit coordinate (blocks): eighths of a block, rounded as a surface end's lattice point is
+     *  (CablePlacer.snap: 2 voxels), so every hit in one cell resolves to the same surface end. */
     static int cell(double v) {
-        return (int) Math.floor(v * 8);
+        return (int) Math.round(v * 8);
     }
 
     static byte[] aimBytes(Aim a) {
