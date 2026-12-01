@@ -222,7 +222,15 @@ public final class RoutePlacer {
     }
 
     /** Per player: the route being laid (one, of either kind). */
-    static final Map<UUID, Plan> PLANS = new HashMap<>();
+    static final Map<UUID, Plan> PLANS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The player's plan ends (laid, cancelled, lapsed, replaced, logout): it goes, and its placement's preview state
+     *  (world cache, search) with it. The plan that ended, or null. */
+    private static Plan end(UUID player) {
+        Plan p = PLANS.remove(player);
+        if (p != null) KitPreview.placementOver(player);
+        return p;
+    }
 
     /** A route left alone this long lapses (Baughn: waypoints must time out; a later cable started from an old attempt). */
     public static final long IDLE_TICKS = 20 * 60;
@@ -239,18 +247,18 @@ public final class RoutePlacer {
 
     /** Forget a player's route (logout, death). */
     public static void forget(UUID player) {
-        PLANS.remove(player);
+        end(player);
     }
 
     /** Forget the player's route if it is of this kind. */
     static void forget(UUID player, Spec<?> kind) {
         Plan p = PLANS.get(player);
-        if (p != null && p.kind == kind) PLANS.remove(player);
+        if (p != null && p.kind == kind) end(player);
     }
 
     /** Forget every route (server stop). */
     public static void forgetAll() {
-        PLANS.clear();
+        for (UUID id : List.copyOf(PLANS.keySet())) end(id);
     }
 
     /** Is a route being laid by this player? */
@@ -278,7 +286,7 @@ public final class RoutePlacer {
 
     /** Drop the player's route; the plan dropped, or null. */
     static Plan drop(UUID player) {
-        return PLANS.remove(player);
+        return end(player);
     }
 
     /** Add waypoints to the player's route (a Toolbag's new kind keeps them). */
@@ -307,7 +315,7 @@ public final class RoutePlacer {
         if (plan == null) return;
         String why = lapse(plan, now, plan.laidBy(KitSupply.held(p)), plan.dim == p.level().dimension(), p.position());
         if (why == null) return;
-        PLANS.remove(p.getUUID());
+        end(p.getUUID());
         p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route cancelled (%2$)", plan.kind.title(), why)));
     }
 
@@ -346,13 +354,13 @@ public final class RoutePlacer {
         // (the other kind's route: the next tick's lapse check would drop it for another item in hand; this click starts
         // afresh)
         if (plan != null && plan.kind != k) {
-            PLANS.remove(id);
+            end(id);
             plan = null;
         }
         boolean other = plan != null && (plan.tier != tier || !java.util.Objects.equals(plan.spec, spec));
         boolean lapsed = plan != null && lapse(plan, now, true, plan.dim == level.dimension(), player.position()) != null;
         if (plan != null && (other || lapsed)) {
-            PLANS.remove(id);
+            end(id);
             if (other) player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route cancelled", k.title())));
             plan = null;
         }
@@ -471,7 +479,7 @@ public final class RoutePlacer {
             KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't lay: %1$", err));
             return true;
         }
-        PLANS.remove(id);
+        end(id);
         KitPreview.laidAt(player, pos);   // (the preview aimed there next says no "Not a place" over the line below)
         if (!creative) kit.take(len);
         player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ blocks of %2$", String.format("%.1f", len / 16.0), k.noun)));
@@ -490,7 +498,7 @@ public final class RoutePlacer {
         Plan plan = PLANS.get(player.getUUID());
         if (plan == null) return false;
         if (plan.waypoints.isEmpty()) {
-            PLANS.remove(player.getUUID());
+            end(player.getUUID());
             KitPreview.note(player, mods.eln.i18n.I18N.tr("%1$ route cancelled", plan.kind.title()));
         } else {
             plan.waypoints.remove(plan.waypoints.size() - 1);

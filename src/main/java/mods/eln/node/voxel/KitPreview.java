@@ -66,6 +66,12 @@ public final class KitPreview {
         return pl.cache;
     }
 
+    /** A placement is over (its plan ended: RoutePlacer.end): its world cache and search go. */
+    static void placementOver(UUID player) {
+        CACHES.remove(player);
+        PlacementPreview.forget(player);
+    }
+
     public static void forget(UUID player) {
         CACHES.remove(player);
         PlacementPreview.forget(player);
@@ -80,6 +86,7 @@ public final class KitPreview {
     public static void tick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel level)) return;
         RoutePlacer.checkLapse(p, level.getGameTime());   // (every tick: Baughn found the outline slow at 4 ticks)
+        if (RoutePlacer.plan(p.getUUID()) == null && CACHES.containsKey(p.getUUID())) placementOver(p.getUUID());   // (however it ended)
         RouteSync.syncPlan(p);   // (the client's copy of the plan: started, waypoints, laid, lapsed, the Toolbag's changes)
         if (ToolbagShears.tick(p, level)) return;   // (the Toolbag's shears outline the run to cut instead)
         Last last = LAST.get(p.getUUID());
@@ -172,7 +179,7 @@ public final class KitPreview {
         WORKER.execute(() -> {
             if (!WORKER.getQueue().isEmpty()) return;
             try {
-                if (PlacementPreview.grow(id)) growLater(id);
+                if (PlacementPreview.grow(id, RoutePlacer.plan(id))) growLater(id);
             } catch (RuntimeException ex) {
                 Eln.LOG.warn("cable placement search growth failed", ex);
             }

@@ -43,6 +43,8 @@ final class PlacementPreview {
             e = entry(plan, space, cache, RouteKind.cable("cable", t.width(), t.height()), start, wps, budgetMs, cancel);
             if (e == null) return null;
             ENTRIES.put(player, e);
+            // (the placement ended meanwhile, its entry forgotten on another thread: not brought back)
+            if (!live(player, plan)) ENTRIES.remove(player, e);
         }
         e.search.setSpace(space);
         CableRouter.Result r = e.search.answer(to, System.nanoTime() + budgetMs * 1_000_000, cancel);
@@ -74,10 +76,17 @@ final class PlacementPreview {
         return new Entry(plan, plan.revision(), t.width(), t.height(), search, st);
     }
 
-    /** Grow the player's placement search by a slice (the worker being idle); false if there is none or it can't grow. */
-    static boolean grow(UUID player) {
+    /** Grow the player's placement search by a slice (the worker being idle), if it is of the plan live now; false if
+     *  there is none or it can't grow. */
+    static boolean grow(UUID player, RoutePlacer.Plan live) {
         Entry e = ENTRIES.get(player);
-        return e != null && e.search.grow(SurfaceRouter.Placement.GROW_SLICE, System.nanoTime() + GROW_MS * 1_000_000);
+        if (e == null || live == null || e.plan != live || e.revision != live.revision()) return false;
+        return e.search.grow(SurfaceRouter.Placement.GROW_SLICE, System.nanoTime() + GROW_MS * 1_000_000);
+    }
+
+    /** Is plan the live plan of this key (a player's on the server, the client's own: ClientRoutePreview.KEY)? */
+    private static boolean live(UUID key, RoutePlacer.Plan plan) {
+        return key.equals(ClientRoutePreview.KEY) ? ClientRoutePreview.current() == plan : RoutePlacer.plan(key) == plan;
     }
 
     /** At most this long per growth slice, so a new aim waits little behind it. */

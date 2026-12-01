@@ -48,10 +48,15 @@ public final class ClientRoutePreview {
     // the client's copy of the server's plan: one Plan object per server plan (its waypoints kept up to date), so the
     // placement's search and world cache last the placement
     private static int planId;
-    private static RoutePlacer.Plan plan;
+    private static volatile RoutePlacer.Plan plan;
     private static RouteCache cache;
     private static String lastKey;
     private static boolean active;
+
+    /** The client's copy of the plan now (null: none). */
+    static RoutePlacer.Plan current() {
+        return plan;
+    }
 
     private static RoutePlacer.Plan planFor(RouteSync.PlanState ps, Level level) {
         if (plan == null || planId != ps.id() || plan.tier != ps.tier() || !java.util.Objects.equals(plan.spec, ps.spec())) {
@@ -182,7 +187,7 @@ public final class ClientRoutePreview {
         WORKER.execute(() -> {
             if (!WORKER.getQueue().isEmpty() || GEN.get() != gen) return;
             try {
-                if (PlacementPreview.grow(KEY)) growLater(gen);
+                if (PlacementPreview.grow(KEY, plan)) growLater(gen);
             } catch (RuntimeException ex) {
                 Eln.LOG.warn("cable placement search growth (client) failed", ex);
             }
