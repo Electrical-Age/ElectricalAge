@@ -30,6 +30,9 @@ public final class LinksCases {
         cases.add(new FrozenBlockSaves());
         cases.add(new FrozenContact());
         cases.add(new FrozenMigrates());
+        for (String row : ApiMachine.ROWS) cases.add(new ApiMachine(row));
+        cases.add(new ApiCircuit(true));
+        cases.add(new ApiCircuit(false));
         for (String what : new String[]{"machine", "device"})
             for (String how : RemovalForgets.PATHS) if (!(what.equals("device") && how.equals("burnout"))) cases.add(new RemovalForgets(what, how));
     }
@@ -187,6 +190,156 @@ public final class LinksCases {
             c.check(id() + ": loaded without joints, it recorded them (the machine's edge, the device's)", joints >= 2, joints + " joints");
             c.check(id() + ": its links are the rules'", same, diff);
             c.check(id() + ": it is marked as connected under stored links and frozen", lf, "");
+        }
+    }
+
+    /**
+     * Links freeze, frozen: a Machine API machine (the test fixture, its back a power face) placed beside a voxel floor
+     * cable's end is linked to it (hosted for the first time: placed); its block entity unloaded with its chunk and loaded
+     * again, the cable keeps its joint meanwhile and links again (nothing placed); broken, the joint goes.
+     */
+    static final class ApiMachine implements TestCase {
+        static final String[] ROWS = {"placed_beside", "chunk_reload", "broken"};
+        final String row;
+        String err = "", jointsPlaced = "", jointsBetween = "", jointsAfter = "";
+        boolean linkedPlaced, linkedAfter;
+        BlockPos pos;
+        net.minecraft.nbt.CompoundTag saved;
+        net.minecraft.world.level.block.entity.BlockEntity fresh;
+
+        ApiMachine(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_api_machine_" + row;
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 20;
+        }
+
+        static String neighbourJoints(VoxelNode v) {
+            StringBuilder b = new StringBuilder();
+            if (v == null) return "";
+            for (var p : v.parts)
+                if (p instanceof CablePart c)
+                    for (int[] j : c.joints) if (CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR) b.append(CableLinks.describe(j)).append("; ");
+            return b.toString();
+        }
+
+        public void build(TestContext c) {
+            BlockPos cable = c.at(2, 1, 1);
+            boolean was = VoxelNode.linksFrozen;
+            VoxelNode.linksFrozen = true;
+            try {
+                CableCases.voxel(c, cable, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                pos = HostedMachineCases.machine(c, 3, net.minecraft.core.Direction.EAST);
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+                VoxelNode.linksFrozen = was;
+                return;
+            }
+            c.after(3, () -> {
+                VoxelNode.linksFrozen = true;
+                VoxelNode v = c.voxelByEntity(cable);
+                jointsPlaced = neighbourJoints(v);
+                linkedPlaced = HostedMachineCases.linked(v, c.nodeAt(pos));
+                var e = HostedMachineCases.entity(c, pos);
+                if (e != null) saved = e.saveWithFullMetadata(c.level().registryAccess());
+                if (row.equals("placed_beside")) return;
+                mods.eln.api.impl.HostFaces.testUnloading = row.equals("chunk_reload");
+                try {
+                    c.level().removeBlockEntity(pos);
+                    mods.eln.api.impl.HostedMachines.INSTANCE.retireGone();
+                } finally {
+                    mods.eln.api.impl.HostFaces.testUnloading = false;
+                }
+                jointsBetween = neighbourJoints(c.voxelByEntity(cable));
+            });
+            c.after(5, () -> {
+                if (!row.equals("chunk_reload") || saved == null) return;
+                fresh = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, c.level().getBlockState(pos), saved, c.level().registryAccess());
+                c.level().setBlockEntity(fresh);
+                mods.eln.api.ElnApi.machines().of(fresh);
+            });
+            c.after(8, () -> {
+                VoxelNode v = c.voxelByEntity(cable);
+                jointsAfter = neighbourJoints(v);
+                linkedAfter = HostedMachineCases.linked(v, c.nodeAt(pos));
+                VoxelNode.linksFrozen = was;
+            });
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": placed beside the cable's end, it is linked through a joint the placing wrote", linkedPlaced && !jointsPlaced.isEmpty(), jointsPlaced);
+            switch (row) {
+                case "chunk_reload" -> {
+                    c.check(id() + ": unloaded, the cable keeps its joint", jointsBetween.equals(jointsPlaced), jointsBetween);
+                    c.check(id() + ": loaded again, linked again by the kept joint", linkedAfter && jointsAfter.equals(jointsPlaced), jointsAfter);
+                }
+                case "broken" -> c.check(id() + ": broken, the cable's joint to it goes", jointsBetween.isEmpty() && jointsAfter.isEmpty(), jointsBetween + " | " + jointsAfter);
+                default -> {
+                }
+            }
+        }
+    }
+
+    /**
+     * Links freeze, frozen: a low-level circuit hosted at a barrel beside a voxel floor cable's end (its back face) links
+     * to it when its owner says the block was placed (HostedNode.placed), and not otherwise (hostAt alone can't tell a
+     * placement from a chunk load).
+     */
+    static final class ApiCircuit implements TestCase {
+        final boolean placed;
+        String err = "";
+        boolean linked;
+
+        ApiCircuit(boolean placed) {
+            this.placed = placed;
+        }
+
+        public String id() {
+            return "links_api_circuit_" + (placed ? "placed" : "hosted_only");
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            BlockPos cable = c.at(2, 1, 1);
+            boolean was = VoxelNode.linksFrozen;
+            VoxelNode.linksFrozen = true;
+            try {
+                CableCases.voxel(c, cable, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                var be = LowLevelCases.barrel(c, 3, net.minecraft.core.Direction.EAST);
+                var circuit = mods.eln.api.lowlevel.Circuit.create("links test");
+                var line = circuit.load("line");
+                circuit.resistorToGround("heater", line, 10);
+                var node = circuit.hostAt(be, new mods.eln.api.lowlevel.FaceConnection(mods.eln.api.RelativeFace.BACK, line));
+                if (placed) node.placed();
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            }
+            c.after(5, () -> {
+                linked = HostedMachineCases.linked(c.voxelByEntity(cable), c.nodeAt(c.at(3, 1, 1)));
+                VoxelNode.linksFrozen = was;
+            });
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + (placed ? ": said placed, it is linked to the cable" : ": hosted only, no link to the cable"), linked == placed, String.valueOf(linked));
         }
     }
 

@@ -182,7 +182,10 @@ An ask above `ratedJoulesPerTick()` is capped to it and logged once.
 
 EA handles the block's lifecycle. When the block entity joins the level (placed or loaded), EA puts an unsaved node of
 its own at the block and connects it to the cables beside it. When the block entity goes, the node goes too, and the
-`Machine` handle reads `DETACHED`.
+`Machine` handle reads `DETACHED`. EA wires a cable to what it touches only when something is laid or placed: a block
+entity hosted for the first time (no `eln:machine` data saved with it yet) counts as placed, so the cables already ending
+at its faces are wired to it, and one coming back with its chunk keeps the links it had. Breaking the block undoes them;
+unloading it doesn't.
 
 Faces are relative to the block's `facing` (or `horizontal_facing`) property, and turning the block reconnects them.
 Every face is a leaf: power never passes through your block from one face to another. The machine's state (buffer,
@@ -592,6 +595,10 @@ Hosting works like this:
   takes signal cables; any other load takes power cables.
 - A block entity hosts one circuit, and a machine's block entity can't host one.
 - When the block entity goes, the circuit leaves the simulation for good, and the new block entity builds a new one.
+- EA wires a cable to what it touches only when something is laid or placed, and keeps those links while chunks come
+  and go. `hostAt` can't tell a placement from a chunk load, so call `placed()` on the `HostedNode` it returns from your
+  block's `setPlacedBy` (server side, after `hostAt`): the cables already ending at its faces are wired to it. Without
+  it, they link once a cable is laid to the block. Breaking the block undoes the links; unloading it doesn't.
 
 **Ports.** `circuit.connect(load, port)` links a load to an existing EA port as a cable would. A `PortRef` names the
 port by:

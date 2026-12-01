@@ -3306,6 +3306,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Record a TERM_NEIGHBOUR joint on the cable end taking EA's (side, edge) connection (legacy), if any. */
     private void recordNeighbour(Direction side, LRDU lrdu, int sub) {
+        if (linksFrozen && !recordOnly) return;   // (frozen: only an edit's record pass writes joints)
         CablePart[] c = new CablePart[1];
         CablePart.Port p = legacyPort(side, lrdu, c);
         if (p != null) CableLinks.add(c[0], CableLinks.implied(CableLinks.TERM_NEIGHBOUR, CableLinks.endOf(c[0], p), side.getInt(), lrdu.toInt(), sub));
@@ -3340,6 +3341,26 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         FluidWorld.remove(this);
     }
 
+    /**
+     * Links freeze: the cable end that a stored joint puts on EA's (side, edge) connection (TERM_NEIGHBOUR, edge rule or a
+     * bus peer's port), its piece in piece[0]; null if none. The machine's kind there decides the link, as always.
+     */
+    private CablePart.Port jointPort(Direction side, LRDU lrdu, CablePart[] piece) {
+        int f = side.toEnumFacing().get3DDataValue();
+        for (CableNet.Conductor k : cables.live())
+            for (CablePart c : k.parts)
+                for (int[] j : c.joints) {
+                    if (CableLinks.kind(j) != CableLinks.TERM_NEIGHBOUR || j.length < 5 || c.ruleOnly.contains(j)) continue;
+                    if (j[2] != side.getInt() || j[3] != lrdu.toInt() || j[4] != CableLinks.TERM_EDGE && j[4] != CableLinks.TERM_BUS) continue;
+                    for (CablePart.Port p : c.cablePorts())
+                        if (p.face() == f && CableLinks.endOf(c, p) == j[1]) {
+                            piece[0] = c;
+                            return p;
+                        }
+                }
+        return null;
+    }
+
     /** The cable conductor taking EA's (side, edge) connection, or null: see connectJob. Not for voxel neighbours
      *  (exact points) nor through air (no outer-corner wraps). */
     private CableNet.Conductor legacy(Direction side, LRDU lrdu) {
@@ -3351,6 +3372,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     private CablePart.Port legacyPort(Direction side, LRDU lrdu, CablePart[] piece) {
         mods.eln.node.NodeBase other = getNeighbor(side);
         if (other == null || other instanceof VoxelNode) return null;
+        if (linksFrozen && !recordOnly) return jointPort(side, lrdu, piece);
         int f = side.toEnumFacing().get3DDataValue(), a = side.applyLRDU(lrdu).toEnumFacing().get3DDataValue();
         if (other instanceof mods.eln.node.FacePins fp)   // an edge with several pins: only by pin (connectPeerPins)
             for (var pin : fp.facePins(side.getInverse()))
@@ -3385,37 +3407,49 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (var pin : fp.facePins(dir.getInverse())) {
             int a = dir.getInverse().applyLRDU(pin.lrdu()).toEnumFacing().get3DDataValue();
             int along = 8 + pin.leftward() * (lx != 0 ? lx : lz);
+            boolean byJoint = linksFrozen && !recordOnly;   // (frozen: the pins its stored joints name)
             for (CableNet.Conductor k : cables.live()) {
-                if (k.face != a) continue;
+                if (!byJoint && k.face != a) continue;
                 CablePart at = null;
                 CablePart.Port atPort = null;
                 for (CablePart c : k.parts)
-                    for (CablePart.Port p : c.cablePorts())
-                        if (at == null && !c.isKnuckle() && p.face() == f && (lx != 0 ? p.x() : p.z()) == along) {
-                            at = c;
-                            atPort = p;
-                        }
+                    if (byJoint) {
+                        for (int[] j : c.joints)
+                            if (at == null && CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR && j.length >= 6 && j[4] == CableLinks.TERM_PIN && !c.ruleOnly.contains(j)
+                                && j[2] == dir.getInt() && j[3] == pin.lrdu().toInt() && j[5] == pin.leftward()) at = c;
+                    } else
+                        for (CablePart.Port p : c.cablePorts())
+                            if (at == null && !c.isKnuckle() && p.face() == f && (lx != 0 ? p.x() : p.z()) == along) {
+                                at = c;
+                                atPort = p;
+                            }
                 if (at == null) continue;
+                if (byJoint) {
+                    linkPeerPin(dir, other, pin, k);
+                    continue;
+                }
                 if (pin.bus() != null ? k.port != null : k.load != null && pin.load() != null && compareConnectionMask(pin.mask(), k.mask()))
                     CableLinks.add(at, CableLinks.implied(CableLinks.TERM_NEIGHBOUR, CableLinks.endOf(at, atPort), dir.getInt(), pin.lrdu().toInt(),
                         CableLinks.TERM_PIN, pin.leftward()));
-                if (recordOnly) continue;
-                if (pin.bus() != null) {
-                    if (k.port != null) mods.eln.bus.BusNet.link(pin.bus(), k.port);
-                    continue;
-                }
-                if (k.load == null || pin.load() == null || !compareConnectionMask(pin.mask(), k.mask())) continue;
-                boolean already = false;
-                for (var c : nodeConnectionList) already |= c.electrical() != null && c.electrical().joins(k.load, pin.load());
-                if (already) continue;
-                var e = new mods.eln.sim.ElectricalConnection(k.load, pin.load());
-                Eln.simulator.addElectricalComponent(e);
-                var c = new mods.eln.node.NodeConnection(this, dir, LRDU.Up, other, dir.getInverse(), pin.lrdu(), e, null);
-                nodeConnectionList.add(c);
-                other.nodeConnectionList.add(c);
-                other.setNeedPublish(true);
+                if (!recordOnly) linkPeerPin(dir, other, pin, k);
             }
         }
+    }
+
+    /** A machine's face pin (toward dir) to conductor k: a bus link, or an electrical one if the kinds match (never twice). */
+    private void linkPeerPin(Direction dir, mods.eln.node.NodeBase other, mods.eln.node.FacePins.FacePin pin, CableNet.Conductor k) {
+        if (pin.bus() != null) {
+            if (k.port != null) mods.eln.bus.BusNet.link(pin.bus(), k.port);
+            return;
+        }
+        if (k.load == null || pin.load() == null || !compareConnectionMask(pin.mask(), k.mask())) return;
+        for (var c : nodeConnectionList) if (c.electrical() != null && c.electrical().joins(k.load, pin.load())) return;
+        var e = new mods.eln.sim.ElectricalConnection(k.load, pin.load());
+        Eln.simulator.addElectricalComponent(e);
+        var c = new mods.eln.node.NodeConnection(this, dir, LRDU.Up, other, dir.getInverse(), pin.lrdu(), e, null);
+        nodeConnectionList.add(c);
+        other.nodeConnectionList.add(c);
+        other.setNeedPublish(true);
     }
 
     /** Every live link this block made or holds (CableVerify): {layer 'E', 'T' or 'B', one end, the other}. */

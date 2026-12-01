@@ -38,6 +38,9 @@ public final class HostFaces {
      * joints to it while it is away, and forget them when it is broken.)
      */
     public static boolean unloading(net.minecraft.world.level.block.entity.BlockEntity be, net.minecraft.world.level.Level level) {
-        return be.getLevel() != level || !level.isLoaded(be.getBlockPos());
+        return testUnloading || be.getLevel() != level || !level.isLoaded(be.getBlockPos());
     }
+
+    /** Test hook: block entities removed now count as unloaded with their chunk (a GameTest can't unload one). */
+    public static volatile boolean testUnloading;
 }

@@ -216,6 +216,7 @@ public final class CableConverter {
         s.initializeFromNBT();
         s.globalBoot();
         s.setNeedPublish(true);
+        VoxelNode.neighbourPlaced(s);   // (an edit: the voxel cables ending at it record their links to its edges)
         return null;
     }
 

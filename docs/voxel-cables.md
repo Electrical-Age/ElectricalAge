@@ -104,6 +104,15 @@ from the joints (below); the rules above only record them:
   reconnects every test's voxel blocks under the rules and frozen and compares their links, conductors and connection
   flags (`LinksDiff`; tests in `LINKS_BY_CONTACT` must differ); `/elnlab links diff frozen [r]` does the same on a world
   (`eln-links-diff-frozen.txt`). GameTests `links_frozen_contact_no_link`, `links_frozen_migrates_unrecorded_block`.
+- **Machines (legacy terminals) from joints:** frozen, a cable takes EA's (side, edge) connection to a non-voxel
+  neighbour only where a TERM_NEIGHBOUR joint (edge rule or bus port) puts one of its ends (`VoxelNode.jointPort`): so
+  `getSideConnectionMask`, its loads and `busPortAt` answer from the joints, whichever side connects
+  (`tryConnectTwoNode` from the voxel block, `TransparentNode` and `MachineNode` from theirs), and a machine's face pins
+  link only where a TERM_PIN joint names them (`connectPeerPins`). The machine's kind there still decides the link. No
+  joint is recorded outside an edit's record pass (`recordNeighbour`). A Machine API machine hosted for the first time
+  counts as placed (no saved `eln:machine` state); a low-level circuit says so itself (`HostedNode.placed()`, docs/api.md);
+  a six-node block a revert puts back is placed too (`CableConverter.revert`). GameTests `links_api_machine_*`,
+  `links_api_circuit_*`.
 - **What goes forgets its joints:** joints name a device by its slot, a fitting by its point and a machine by its face,
   so whatever takes the place of one that went would inherit its links. A device leaving its slot (`SixNode.deleteSlot`,
   however: a player, dropped unsupported) forgets the joints toward that slot here and in the face neighbours
