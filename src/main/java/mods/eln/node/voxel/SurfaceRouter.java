@@ -127,7 +127,7 @@ final class SurfaceRouter {
                 int attach = out.isEmpty() ? a.attach() : out.get(out.size() - 1).attach();
                 Leg l = new Leg(w, a, attach, lastDir, air[0], b, leg == 0, leg + 2 == stops.size());
                 List<CableRouter.Step> p;
-                lastFlood = 0;
+                FLOOD_COUNT.get()[0] = 0;
                 try {
                     // the constrained end first: a little of the search from the start, then from the far end (deadEnd).
                     // A dead end, a sealed pocket, an island out of reach is said at once instead of after the whole box
@@ -136,7 +136,7 @@ final class SurfaceRouter {
                     if (p == CAPPED) p = l.search(air, deadline, cancel, trace, 0);
                     if (p != null) w.cost += l.cost;
                 } finally {
-                    expansions += l.expansions + lastFlood;
+                    expansions += l.expansions + FLOOD_COUNT.get()[0];
                 }
                 if (p == null) {
                     // (with an air allowance, say how far it reaches: AdventurAgent read "no way" at a 3-block gap as a fault.
@@ -186,17 +186,17 @@ final class SurfaceRouter {
      */
     static boolean deadEnd(World w, CableRouter.End end, CableRouter.End start, int startAttach, long[] lo, long[] hi, long deadline, BooleanSupplier cancel) {
         Budget bu = BUDGET.get();
-        String key = end.x() + "," + end.y() + "," + end.z() + ">" + start.x() + "," + start.y() + "," + start.z();
-        if (bu != null && bu.notDead.contains(key)) {   // (this job tried it already: a placement's search, then the leg's)
-            lastFlood = 0;
+        String key = end.x() + "," + end.y() + "," + end.z() + ">" + start.x() + "," + start.y() + "," + start.z() + " in " + Arrays.toString(lo) + Arrays.toString(hi);
+        if (bu != null && bu.notDead.contains(key)) {   // (this job's flood found it no dead end in this box already)
+            FLOOD_COUNT.get()[0] = 0;
             return false;
         }
         Leg back = new Leg(w, flip(end), end.attach(), -1, 0, flip(start).withAttach(startAttach), true, true);
         boolean out = back.search(new int[1], deadline, cancel, null, FLOOD) == null;
         int exp = back.expansions;
         boolean dead = out && refuted(w, end, start, lo, hi, FLOOD_STATES);
-        lastFlood = exp + (out ? lastFlood : 0);
-        if (!dead && bu != null) bu.notDead.add(key);
+        FLOOD_COUNT.get()[0] = exp + (out ? FLOOD_COUNT.get()[0] : 0);
+        if (out && !dead && bu != null) bu.notDead.add(key);   // (only what the flood itself found)
         return dead;
     }
 
@@ -206,8 +206,8 @@ final class SurfaceRouter {
     /** The flood's cap on all its states, the air's too. */
     static final int FLOOD_ALL = 64 * FLOOD;
 
-    /** States the last flood took (this thread's: lab counts). */
-    private static int lastFlood;
+    /** States this thread's last flood (or dead-end check) took: on a support, all (lab counts, LAST_EXPANSIONS). */
+    private static final ThreadLocal<int[]> FLOOD_COUNT = ThreadLocal.withInitial(() -> new int[2]);
 
     /**
      * Has the flood from end proved that no route from start reaches it in the box [lo, hi]? It runs out of states within
@@ -224,33 +224,35 @@ final class SurfaceRouter {
         int l = kind.lattice();
         for (long v : new long[]{end.x(), end.y(), end.z(), start.x(), start.y(), start.z()}) if (Math.floorMod(v, l) != 0) return false;
         long nx = (hi[0] - lo[0]) / l + 1, ny = (hi[1] - lo[1]) / l + 1, nz = (hi[2] - lo[2]) / l + 1;
-        if (nx * ny * nz * 6 * CODES > Integer.MAX_VALUE) return false;
+        if (nx * ny * nz > (1L << 40)) return false;   // (state numbers in a long, shifted 8 for the air in the queue)
         long[] e = {end.x(), end.y(), end.z()};
         if (e[0] < lo[0] || e[1] < lo[1] || e[2] < lo[2] || e[0] > hi[0] || e[1] > hi[1] || e[2] > hi[2]) return false;
-        it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap best = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();   // state -> least air
+        it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap best = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();   // state -> least air
         best.defaultReturnValue(Integer.MAX_VALUE);
         it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue open = new it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue();
-        int ei = (int) (((e[0] - lo[0]) / l * ny + (e[1] - lo[1]) / l) * nz + (e[2] - lo[2]) / l);
+        long ei = ((e[0] - lo[0]) / l * ny + (e[1] - lo[1]) / l) * nz + (e[2] - lo[2]) / l;
         for (int f = end.attach() >= 0 ? end.attach() : 0; f <= (end.attach() >= 0 ? end.attach() : 5); f++) offer(best, open, (ei * 6 + f) * CODES, 0, l);
         int taken = 0, all = 0;
-        it.unimi.dsi.fastutil.ints.IntOpenHashSet onSupport = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet onSupport = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         Asks asks = new Asks(w, lo, ny, nz, l);
         long[] p = new long[3], q = new long[3];
         try {
             while (!open.isEmpty()) {
                 long sk = open.dequeueLong();
-                int k = (int) (sk >>> 8), air = (int) (sk & 0xFF) * l;
+                long k = sk >>> 8;
+                int air = (int) (sk & 0xFF) * l;
                 if (best.get(k) < air) continue;
                 // (counted by point and face on a support, as the search's states; in the air they are its walks' steps)
                 if (air == 0 && onSupport.add(k / CODES) && ++taken > cap || ++all > FLOOD_ALL) return false;
                 // (what follows: code 0 a corner or the end; 1..6 a step along code - 1; 7..12 a lift-off toward code - 7,
                 // which only a state on a support arriving along that way may make)
-                int code = k % CODES, a = k / CODES % 6, qi = k / (6 * CODES);
+                int code = (int) (k % CODES), a = (int) (k / CODES % 6);
+                long qi = k / (6 * CODES);
                 boolean lifts = code > 6;
                 int next = lifts ? code - 7 : code - 1;
-                q[2] = lo[2] + (long) (qi % nz) * l;
-                q[1] = lo[1] + (long) (qi / nz % ny) * l;
-                q[0] = lo[0] + (long) (qi / nz / ny) * l;
+                q[2] = lo[2] + qi % nz * l;
+                q[1] = lo[1] + qi / nz % ny * l;
+                q[0] = lo[0] + qi / nz / ny * l;
                 if (q[0] == start.x() && q[1] == start.y() && q[2] == start.z()) return false;
                 // a step p -> q along d on face a, checked as the forward rule checks it at p
                 int n = CableRouter.axis(a);
@@ -264,7 +266,7 @@ final class SurfaceRouter {
                     int nAir = sup ? 0 : air + l;
                     if (nAir > 0 && kind.airCost(nAir) < 0) continue;
                     if (asks.ask(sup ? 1 : 2, p, a, d)) continue;
-                    int pi = (int) (((p[0] - lo[0]) / l * ny + (p[1] - lo[1]) / l) * nz + (p[2] - lo[2]) / l);
+                    long pi = ((p[0] - lo[0]) / l * ny + (p[1] - lo[1]) / l) * nz + (p[2] - lo[2]) / l;
                     offer(best, open, (pi * 6 + a) * CODES + d + 1, nAir, l);
                 }
                 // a corner at q from face c onto face a, checked as the forward rule checks it
@@ -280,8 +282,8 @@ final class SurfaceRouter {
             }
             return true;
         } finally {
-            lastFlood = taken;
-            lastFloodAll = all;
+            FLOOD_COUNT.get()[0] = taken;
+            FLOOD_COUNT.get()[1] = all;
         }
     }
 
@@ -303,8 +305,8 @@ final class SurfaceRouter {
         final long[] lo;
         final long ny, nz;
         final int l;
-        final it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap known = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap(), value =
-            new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
+        final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap known = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap(), value =
+            new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
 
         Asks(World w, long[] lo, long ny, long nz, int l) {
             this.w = w;
@@ -315,7 +317,7 @@ final class SurfaceRouter {
         }
 
         boolean ask(int pred, long[] p, int a, int d) {
-            int k = (int) (((p[0] - lo[0]) / l * ny + (p[1] - lo[1]) / l) * nz + (p[2] - lo[2]) / l) * 6 + a;
+            long k = (((p[0] - lo[0]) / l * ny + (p[1] - lo[1]) / l) * nz + (p[2] - lo[2]) / l) * 6 + a;
             long bit = 1L << 6 * pred + d, kn = known.get(k);
             if ((kn & bit) != 0) return (value.get(k) & bit) != 0;
             boolean r = switch (pred) {
@@ -332,20 +334,18 @@ final class SurfaceRouter {
         }
     }
 
-    private static void offer(it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap best, it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue open, int k, int air, int l) {
+    private static void offer(it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap best, it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue open, long k, int air, int l) {
         if (best.get(k) <= air) return;
         best.put(k, air);
         open.enqueue((long) k << 8 | air / l);
     }
 
     static int lastFloodForTests() {
-        return lastFlood;
+        return FLOOD_COUNT.get()[0];
     }
 
-    private static int lastFloodAll;
-
     static int lastFloodAllForTests() {
-        return lastFloodAll;
+        return FLOOD_COUNT.get()[1];
     }
 
     /** Lab and tests: refuted over the leg box of a to b (its own search's: margin round them). */
@@ -510,7 +510,7 @@ final class SurfaceRouter {
                 if (n < 0 && leg.bestAirG == Long.MAX_VALUE) {
                     // (the constrained end: a far end out of reach is refused at once, not after the whole box)
                     if (deadEnd(w, aim, start, attach0, lo, hi, deadline, cancel)) {
-                        Router.LAST_EXPANSIONS.set(lastFlood);
+                        Router.LAST_EXPANSIONS.set(FLOOD_COUNT.get()[0]);
                         return new CableRouter.Result(null, noPath(kind, legNo));
                     }
                     // (not settled, the placement's first aim, the tree still empty: the caller's own search, with its full
@@ -741,9 +741,9 @@ final class SurfaceRouter {
                 if (axes != 1 || n.attach() != attach) return new Replay("a gap between steps", i, cost);
                 if (n.outer()) return new Replay("an outer corner on a run", i, cost);
                 d = CableRouter.dirOf(new CableRouter.Step(p[0], p[1], p[2], attach, false), n);
-                long run = (Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2])) / lattice;
-                if (run > REPLAY_REACH) return new Replay("a run too long", i, cost);
-                moves = (int) run;
+                long run = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2]);   // (voxels)
+                if (run > KitItem.MAX) return new Replay("a run too long", i, cost);
+                moves = (int) (run / lattice);
             }
             int left = moves == 0 ? 1 : moves;
             while (left-- > 0) {
@@ -796,7 +796,7 @@ final class SurfaceRouter {
         return leg;
     }
 
-    static final int REPLAY_REACH = 16 * 32;
+    static final int REPLAY_REACH = 16 * 32;   // (voxels)
 
     /** The most lattice points a leg's box may hold (its point index is an int, and 1 << 6 x it still a long). */
     static final long MAX_POINTS = 1L << 30;
