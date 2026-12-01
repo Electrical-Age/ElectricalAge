@@ -80,8 +80,11 @@ public final class RouteSync {
     // ---- the plan (S -> C) ----
 
     /** The plan as the client holds it (id 0: none). */
-    public record PlanState(int id, int revision, int kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> waypoints) {
-        public static final PlanState NONE = new PlanState(0, 0, 0, 0, null, null, null, List.of());
+    /** clientPreview: the server leaves cable routes' preview to the client (KitPreview.CLIENT_PREVIEW, the server's
+     *  setting: one side decides). */
+    public record PlanState(int id, int revision, int kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> waypoints,
+                            boolean clientPreview) {
+        public static final PlanState NONE = new PlanState(0, 0, 0, 0, null, null, null, List.of(), false);
 
         public boolean active() {
             return id != 0;
@@ -89,7 +92,8 @@ public final class RouteSync {
     }
 
     static PlanState stateOf(RoutePlacer.Plan p) {
-        return p == null ? PlanState.NONE : new PlanState(p.id, p.revision(), kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints));
+        return p == null ? PlanState.NONE : new PlanState(p.id, p.revision(), kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints),
+            KitPreview.CLIENT_PREVIEW);
     }
 
     static byte[] planBytes(PlanState s) {
@@ -110,6 +114,7 @@ public final class RouteSync {
                 writePoint(out, s.startJoin());
                 out.writeShort(s.waypoints().size());
                 for (CableRouter.End w : s.waypoints()) writeEnd(out, w);
+                out.writeBoolean(s.clientPreview());
             }
         } catch (IOException ignored) {
         }
@@ -127,7 +132,7 @@ public final class RouteSync {
         int n = in.readShort();
         List<CableRouter.End> wps = new ArrayList<>(n);
         for (int i = 0; i < n; i++) wps.add(readEnd(in));
-        return new PlanState(id, revision, kind, tier, spec, start, sj, List.copyOf(wps));
+        return new PlanState(id, revision, kind, tier, spec, start, sj, List.copyOf(wps), in.readBoolean());
     }
 
     /** Per player: the plan last sent (its id and waypoints). */
@@ -139,7 +144,7 @@ public final class RouteSync {
         PlanState was = SENT.get(p.getUUID());
         // (the first state goes whatever it is, none included: a client that reconnected mid-route drops its old plan)
         if (was != null && was.id() == now.id() && was.revision() == now.revision() && was.tier() == now.tier()
-            && java.util.Objects.equals(was.spec(), now.spec())) return;
+            && java.util.Objects.equals(was.spec(), now.spec()) && was.clientPreview() == now.clientPreview()) return;
         SENT.put(p.getUUID(), now);
         send(p, planBytes(now));
     }
@@ -361,10 +366,10 @@ public final class RouteSync {
         writeSteps(steps, new DataOutputStream(bos));
         List<CableRouter.Step> back = readSteps(new DataInputStream(new java.io.ByteArrayInputStream(bos.toByteArray())));
         if (!back.equals(steps)) return "steps " + steps + " came back " + back;
-        PlanState s = new PlanState(7, 5, 0, 3, new CableSpec(4, 2), end, join, List.of(end, end));
+        PlanState s = new PlanState(7, 5, 0, 3, new CableSpec(4, 2), end, join, List.of(end, end), true);
         byte[] pb = planBytes(s);
         PlanState sb = readPlan(new DataInputStream(new java.io.ByteArrayInputStream(pb, 1, pb.length - 1)));
-        if (sb.id() != 7 || sb.revision() != 5 || sb.tier() != 3 || !s.spec().equals(sb.spec()) || !end.equals(sb.start()) || !java.util.Arrays.equals(join, sb.startJoin())
+        if (sb.id() != 7 || sb.revision() != 5 || !sb.clientPreview() || sb.tier() != 3 || !s.spec().equals(sb.spec()) || !end.equals(sb.start()) || !java.util.Arrays.equals(join, sb.startJoin())
             || !sb.waypoints().equals(s.waypoints())) return "plan " + s + " came back " + sb;
         Aim a = new Aim(new BlockPos(1, -2, 3), 4, 9, -17, 30, 7, end, join, true, false, "why");
         byte[] ab = aimBytes(a);

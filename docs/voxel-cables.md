@@ -517,7 +517,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     client (server outlines still on their way are dropped); a right-click sends the route of the answer for the end
     clicked (its route as searched, `Answer.raw`) just before the click, else nothing (the server routes it). The server
     still resolves every aim's end and draws the start marker, and previews pipes and tracks on its worker as before
-    (`-Deln.serverCablePreview=true` on both sides: the server previews cables too, as before G4). `/elnc routedebug`
+    (`-Deln.serverCablePreview=true` on the server: it previews cables too, as before G4, and tells the client so in the plan packet). `/elnc routedebug`
     says how long each answer took from the aim. `RouteClientClickCases.PreviewCase` runs the client's job over the test
     world and clicks with its route.
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for

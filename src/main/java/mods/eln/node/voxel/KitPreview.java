@@ -359,7 +359,9 @@ public final class KitPreview {
         return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$ blocks", k.title(), String.format("%.1f", len / 16.0)), r.raw());
     }
 
-    /** Cable routes being laid are previewed by the client (G4: ClientRoutePreview), not here; off: as before. */
+    /** Cable routes being laid are previewed by the client (G4: ClientRoutePreview), not here; off: as before. The
+     *  server's setting (-Deln.serverCablePreview=true on the server turns it off); the client follows what the plan
+     *  packet says (RouteSync.PlanState.clientPreview). */
     public static volatile boolean CLIENT_PREVIEW = !Boolean.getBoolean("eln.serverCablePreview");
 
     /** The preview thread's time for one route (more than the click's: it doesn't hold up the server). */

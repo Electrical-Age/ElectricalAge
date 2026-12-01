@@ -75,7 +75,7 @@ public final class ClientRoutePreview {
 
     /** The preview is the client's now: a cable kit in hand, its plan active, of that kit. */
     static boolean ours(KitSupply kit, RouteSync.PlanState ps) {
-        return KitPreview.CLIENT_PREVIEW && kit != null && ps.active() && RoutePlacer.of(kit) == CablePlacer.ROUTE && ps.kind() == RouteSync.kindId(CablePlacer.ROUTE)
+        return ps.clientPreview() && kit != null && ps.active() && RoutePlacer.of(kit) == CablePlacer.ROUTE && ps.kind() == RouteSync.kindId(CablePlacer.ROUTE)
             && ps.tier() == kit.tier() && java.util.Objects.equals(ps.spec(), kit.spec());
     }
 

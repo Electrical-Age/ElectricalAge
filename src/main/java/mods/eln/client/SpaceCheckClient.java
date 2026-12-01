@@ -30,7 +30,13 @@ final class SpaceCheckClient {
             msg = "spacecheck failed: " + e;
         }
         mc.player.sendSystemMessage(Component.literal(msg));
-        if (hash != null) mc.player.connection.sendCommand("elnlab spacecheck " + at.getX() + " " + at.getY() + " " + at.getZ() + " " + r + " " + hash);
+        if (hash == null) return 1;
+        // (the server's side is a lab command: op only)
+        if (!mc.player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) {
+            mc.player.sendSystemMessage(Component.literal("the server's side (/elnlab spacecheck) needs op here: not compared"));
+            return 1;
+        }
+        mc.player.connection.sendCommand("elnlab spacecheck " + at.getX() + " " + at.getY() + " " + at.getZ() + " " + r + " " + hash);
         return 1;
     }
 }
