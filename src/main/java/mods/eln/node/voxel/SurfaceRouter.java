@@ -127,22 +127,16 @@ final class SurfaceRouter {
                 int attach = out.isEmpty() ? a.attach() : out.get(out.size() - 1).attach();
                 Leg l = new Leg(w, a, attach, lastDir, air[0], b, leg == 0, leg + 2 == stops.size());
                 List<CableRouter.Step> p;
-                Leg back = null;
+                lastFlood = 0;
                 try {
-                    // the constrained end first: a little of the search from each end. One that runs out of states has
-                    // proved there is no route (a dead end, a sealed pocket, an island out of reach): said at once instead
-                    // of after the whole search box. The far end's search only proves that; its route isn't taken
-                    // reversed (a reversed route's outer corners aren't always legal, nor its knuckles in the same
-                    // blocks), so the search from the start goes on
+                    // the constrained end first: a little of the search from the start, then from the far end (deadEnd).
+                    // A dead end, a sealed pocket, an island out of reach is said at once instead of after the whole box
                     p = l.search(air, deadline, cancel, trace, FLOOD);
-                    if (p == CAPPED) {
-                        back = new Leg(w, flip(b), b.attach(), -1, 0, flip(a).withAttach(attach), true, true);
-                        if (back.search(new int[1], deadline, cancel, null, FLOOD) == null) p = null;
-                    }
+                    if (p == CAPPED && deadEnd(w, b, a, attach, l.lo, l.hi, deadline, cancel)) p = null;
                     if (p == CAPPED) p = l.search(air, deadline, cancel, trace, 0);
                     if (p != null) w.cost += l.cost;
                 } finally {
-                    expansions += l.expansions + (back == null ? 0 : back.expansions);
+                    expansions += l.expansions + lastFlood;
                 }
                 if (p == null) {
                     // (with an air allowance, say how far it reaches: AdventurAgent read "no way" at a 3-block gap as a fault.
@@ -180,6 +174,200 @@ final class SurfaceRouter {
 
     /** Leg.search's answer when it stopped at its cap with states left. */
     private static final List<CableRouter.Step> CAPPED = List.of();
+
+    /**
+     * Is end a dead end from start in the box (no route can reach it)? The forward search from end (FLOOD expansions,
+     * quick) runs out of states only round a dead end, but proves nothing (a route reversed may break the rule); then
+     * the flood (refuted), which does, decides. States both took in lastFlood.
+     */
+    static boolean deadEnd(World w, CableRouter.End end, CableRouter.End start, int startAttach, long[] lo, long[] hi, long deadline, BooleanSupplier cancel) {
+        Leg back = new Leg(w, flip(end), end.attach(), -1, 0, flip(start).withAttach(startAttach), true, true);
+        boolean out = back.search(new int[1], deadline, cancel, null, FLOOD) == null;
+        int exp = back.expansions;
+        boolean dead = out && refuted(w, end, start, lo, hi, FLOOD_STATES);
+        lastFlood = exp + (out ? lastFlood : 0);
+        return dead;
+    }
+
+    /** The flood's cap on states on a support (as the search's expansions count). */
+    static final int FLOOD_STATES = 4 * FLOOD;
+
+    /** The flood's cap on all its states, the air's too. */
+    static final int FLOOD_ALL = 64 * FLOOD;
+
+    /** States the last flood took (this thread's: lab counts). */
+    private static int lastFlood;
+
+    /**
+     * Has the flood from end proved that no route from start reaches it in the box [lo, hi]? It runs out of states within
+     * cap, never at start's point. It walks Leg.legal's moves backwards, each checked by the forward rule at the state it
+     * comes from (exact: the same predicates at the same point), keeping what the forward rule needs of what follows: the
+     * next move's direction (no U-turn; off a support, straight on) and the unsupported run's length (the air allowance,
+     * which counts the same either way). It keeps less than the rule (no pin rules, two corners may meet at a point), so its moves are a superset of every legal route reversed and running out is a proof. (The
+     * forward search from the far end, used before, proved nothing: a route reversed may break the rule, as a mid-air
+     * inner corner reversed is no lift-off, nor an outer corner always one.) A state: point, face and the next move's
+     * direction, with the least air it was reached with.
+     */
+    static boolean refuted(World w, CableRouter.End end, CableRouter.End start, long[] lo, long[] hi, int cap) {
+        RouteKind kind = w.kind;
+        int l = kind.lattice();
+        for (long v : new long[]{end.x(), end.y(), end.z(), start.x(), start.y(), start.z()}) if (Math.floorMod(v, l) != 0) return false;
+        long nx = (hi[0] - lo[0]) / l + 1, ny = (hi[1] - lo[1]) / l + 1, nz = (hi[2] - lo[2]) / l + 1;
+        if (nx * ny * nz * 6 * CODES > Integer.MAX_VALUE) return false;
+        long[] e = {end.x(), end.y(), end.z()};
+        if (e[0] < lo[0] || e[1] < lo[1] || e[2] < lo[2] || e[0] > hi[0] || e[1] > hi[1] || e[2] > hi[2]) return false;
+        it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap best = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();   // state -> least air
+        best.defaultReturnValue(Integer.MAX_VALUE);
+        it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue open = new it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue();
+        int ei = (int) (((e[0] - lo[0]) / l * ny + (e[1] - lo[1]) / l) * nz + (e[2] - lo[2]) / l);
+        for (int f = end.attach() >= 0 ? end.attach() : 0; f <= (end.attach() >= 0 ? end.attach() : 5); f++) offer(best, open, (ei * 6 + f) * CODES, 0, l);
+        int taken = 0, all = 0;
+        it.unimi.dsi.fastutil.ints.IntOpenHashSet onSupport = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+        Asks asks = new Asks(w, lo, ny, nz, l);
+        long[] p = new long[3], q = new long[3];
+        try {
+            while (!open.isEmpty()) {
+                long sk = open.dequeueLong();
+                int k = (int) (sk >>> 8), air = (int) (sk & 0xFF) * l;
+                if (best.get(k) < air) continue;
+                // (counted by point and face on a support, as the search's states; in the air they are its walks' steps)
+                if (air == 0 && onSupport.add(k / CODES) && ++taken > cap || ++all > FLOOD_ALL) return false;
+                // (what follows: code 0 a corner or the end; 1..6 a step along code - 1; 7..12 a lift-off toward code - 7,
+                // which only a state on a support arriving along that way may make)
+                int code = k % CODES, a = k / CODES % 6, qi = k / (6 * CODES);
+                boolean lifts = code > 6;
+                int next = lifts ? code - 7 : code - 1;
+                q[2] = lo[2] + (long) (qi % nz) * l;
+                q[1] = lo[1] + (long) (qi / nz % ny) * l;
+                q[0] = lo[0] + (long) (qi / nz / ny) * l;
+                if (q[0] == start.x() && q[1] == start.y() && q[2] == start.z()) return false;
+                // a step p -> q along d on face a, checked as the forward rule checks it at p
+                int n = CableRouter.axis(a);
+                for (int d = 0; d < 6; d++) {
+                    if (CableRouter.axis(d) == n || next == CableRouter.reverse(d) || lifts && d != next) continue;
+                    if ((q[3 - n - CableRouter.axis(d)] & 15) == 0) continue;   // (along a block's edge)
+                    for (int i = 0; i < 3; i++) p[i] = q[i] - (long) CableRouter.DV[d][i] * l;
+                    if (p[0] < lo[0] || p[1] < lo[1] || p[2] < lo[2] || p[0] > hi[0] || p[1] > hi[1] || p[2] > hi[2]) continue;
+                    boolean sup = asks.ask(0, p, a, d);
+                    if (!sup && (lifts || next >= 0 && next != d)) continue;   // (off a support, the next step goes straight on)
+                    int nAir = sup ? 0 : air + l;
+                    if (nAir > 0 && kind.airCost(nAir) < 0) continue;
+                    if (asks.ask(sup ? 1 : 2, p, a, d)) continue;
+                    int pi = (int) (((p[0] - lo[0]) / l * ny + (p[1] - lo[1]) / l) * nz + (p[2] - lo[2]) / l);
+                    offer(best, open, (pi * 6 + a) * CODES + d + 1, nAir, l);
+                }
+                // a corner at q from face c onto face a, checked as the forward rule checks it
+                for (int c = 0; c < 6; c++) {
+                    if (CableRouter.axis(c) == n) continue;
+                    boolean wall = asks.ask(3, q, c, a);
+                    int dOut = CableRouter.reverse(a);
+                    boolean outer = !asks.ask(3, q, c, dOut) && !asks.ask(4, q, c, dOut) && asks.ask(4, q, c, a) && !asks.ask(5, q, c, dOut);
+                    if (wall || outer) offer(best, open, (qi * 6 + c) * CODES, air, l);
+                    // (a lift-off toward a: from a support, arriving along a; the step before must be on a support)
+                    if (!wall && kind.airLimit() > 0 && supportedInto(asks, q, c, a, p, lo, hi, l)) offer(best, open, (qi * 6 + c) * CODES + 7 + a, 0, l);
+                }
+            }
+            return true;
+        } finally {
+            lastFlood = taken;
+            lastFloodAll = all;
+        }
+    }
+
+    /** Does the step on face c arriving at q along d stand on a support (a lift-off at q toward d needs one: no air
+     *  before it, arriving along d)? p: scratch. */
+    private static boolean supportedInto(Asks asks, long[] q, int c, int d, long[] p, long[] lo, long[] hi, int l) {
+        if (CableRouter.axis(d) == CableRouter.axis(c)) return false;
+        for (int i = 0; i < 3; i++) p[i] = q[i] - (long) CableRouter.DV[d][i] * l;
+        if (p[0] < lo[0] || p[1] < lo[1] || p[2] < lo[2] || p[0] > hi[0] || p[1] > hi[1] || p[2] > hi[2]) return false;
+        return asks.ask(0, p, c, d);
+    }
+
+    /** The flood's codes for what follows a state (refuted). */
+    private static final int CODES = 13;
+
+    /** The flood's world answers, each asked once per point, face and direction (as a leg's point records keep them). */
+    private static final class Asks {
+        final World w;
+        final long[] lo;
+        final long ny, nz;
+        final int l;
+        final it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap known = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap(), value =
+            new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
+
+        Asks(World w, long[] lo, long ny, long nz, int l) {
+            this.w = w;
+            this.lo = lo;
+            this.ny = ny;
+            this.nz = nz;
+            this.l = l;
+        }
+
+        boolean ask(int pred, long[] p, int a, int d) {
+            int k = (int) (((p[0] - lo[0]) / l * ny + (p[1] - lo[1]) / l) * nz + (p[2] - lo[2]) / l) * 6 + a;
+            long bit = 1L << 6 * pred + d, kn = known.get(k);
+            if ((kn & bit) != 0) return (value.get(k) & bit) != 0;
+            boolean r = switch (pred) {
+                case 0 -> w.sup(p, a, d);
+                case 1 -> w.blocked(p, a, d, false);
+                case 2 -> w.blocked(p, a, d, true);
+                case 3 -> w.wall(p, a, d);
+                case 4 -> w.beyond(p, a, d);
+                default -> w.knuckle(p, a, d);
+            };
+            known.put(k, kn | bit);
+            if (r) value.put(k, value.get(k) | bit);
+            return r;
+        }
+    }
+
+    private static void offer(it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap best, it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue open, int k, int air, int l) {
+        if (best.get(k) <= air) return;
+        best.put(k, air);
+        open.enqueue((long) k << 8 | air / l);
+    }
+
+    static int lastFloodForTests() {
+        return lastFlood;
+    }
+
+    private static int lastFloodAll;
+
+    static int lastFloodAllForTests() {
+        return lastFloodAll;
+    }
+
+    /** Lab and tests: refuted over the leg box of a to b (its own search's: margin round them). */
+    static boolean refutedForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
+        World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
+        w.ends(List.of(a, b));
+        Leg l = new Leg(w, a, a.attach(), -1, 0, b, true, true);
+        return refuted(w, b, a, l.lo, l.hi, FLOOD_STATES);
+    }
+
+    /** Lab: the flood before (the forward search from the far end, FLOOD expansions): did it run out of states? */
+    static boolean oldFloodForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
+        World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
+        w.ends(List.of(a, b));
+        Leg back = new Leg(w, flip(b), b.attach(), -1, 0, flip(a), true, true);
+        try {
+            return back.search(new int[1], Long.MAX_VALUE, null, null, FLOOD) == null;
+        } catch (PipeRouter.GaveUp g) {
+            return false;
+        }
+    }
+
+    /** Lab and tests: the leg a to b searched to the end, no flood (null: no route; "gave up": capped). */
+    static String uncappedForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
+        World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
+        w.ends(List.of(a, b));
+        Leg l = new Leg(w, a, a.attach(), -1, 0, b, true, true);
+        try {
+            return l.search(new int[1], Long.MAX_VALUE, null, null, 0) == null ? null : "route";
+        } catch (PipeRouter.GaveUp g) {
+            return "gave up";
+        }
+    }
 
     /** An end used the other way round: a direction to leave along becomes one to arrive along. */
     static CableRouter.End flip(CableRouter.End e) {
@@ -274,9 +462,8 @@ final class SurfaceRouter {
                 leg.scanAir();
                 if (n < 0 && leg.bestAirG == Long.MAX_VALUE) {
                     // (the constrained end: a far end out of reach is refused at once, not after the whole box)
-                    Leg back = new Leg(w, flip(aim), aim.attach(), -1, 0, flip(start).withAttach(attach0), true, true);
-                    if (back.search(new int[1], deadline, cancel, null, FLOOD) == null) {
-                        Router.LAST_EXPANSIONS.set(back.expansions);
+                    if (deadEnd(w, aim, start, attach0, lo, hi, deadline, cancel)) {
+                        Router.LAST_EXPANSIONS.set(lastFlood);
                         return new CableRouter.Result(null, "no path; max gap " + Router.blocks(kind.airLimit()) + " blocks");
                     }
                     // (not settled, the placement's first aim, the tree still empty: the caller's own search, with its full

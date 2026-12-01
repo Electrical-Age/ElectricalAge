@@ -641,6 +641,55 @@ public class SurfaceRouterLabTest {
         }
     }
 
+    /** The constrained end's flood is a proof (SurfaceRouter.refuted): every leg it refutes, either way round, the search
+     *  run to its end (uncapped) finds no route for. out/flood-proof.txt. */
+    @Test
+    void floodProof() throws IOException {
+        Assumptions.assumeTrue(!CASES.isEmpty());
+        int legs = 0, refuted = 0, open = 0;
+        long maxNs = 0, maxRefutedNs = 0, oldMaxNs = 0;
+        int oldRefuted = 0, oldWrong = 0, oldOnly = 0;
+        List<String> oldOnlyIds = new ArrayList<>();
+        List<String> bad = new ArrayList<>();
+        for (Case c : CASES)
+            for (Case k : List.of(c, c.reversed())) {
+                List<CableRouter.End> stops = new ArrayList<>();
+                stops.add(k.a);
+                stops.addAll(k.wps);
+                stops.add(k.b);
+                for (int i = 0; i + 1 < stops.size(); i++) {
+                    legs++;
+                    CableRouter.End a = stops.get(i), b = stops.get(i + 1);
+                    long t0 = System.nanoTime();
+                    boolean r = SurfaceRouter.refutedForTests(k.space, RouteLab.LV, a, b);
+                    long ns = System.nanoTime() - t0;
+                    String counts = SurfaceRouter.lastFloodForTests() + "/" + SurfaceRouter.lastFloodAllForTests();
+                    maxNs = Math.max(maxNs, ns);
+                    long t1 = System.nanoTime();
+                    boolean old = SurfaceRouter.oldFloodForTests(k.space, RouteLab.LV, a, b);
+                    oldMaxNs = Math.max(oldMaxNs, System.nanoTime() - t1);
+                    if (old) {
+                        oldRefuted++;
+                        if (!r) {
+                            oldOnly++;
+                            oldOnlyIds.add(k.id + " leg " + (i + 1) + " (" + counts + ")");
+                        }
+                        if (!r && "route".equals(SurfaceRouter.uncappedForTests(k.space, RouteLab.LV, a, b))) oldWrong++;
+                    }
+                    if (!r) continue;
+                    maxRefutedNs = Math.max(maxRefutedNs, ns);
+                    refuted++;
+                    String s = SurfaceRouter.uncappedForTests(k.space, RouteLab.LV, a, b);
+                    if ("route".equals(s)) bad.add(k.id + " leg " + (i + 1));
+                    else if (s != null) open++;
+                }
+            }
+        Files.writeString(out.resolve("flood-proof.txt"), legs + " legs, " + refuted + " refuted, " + open + " of them the search couldn't finish, " + bad.size()
+            + " with a route: " + bad + String.format(Locale.ROOT, "; the flood took at most %.1f ms (%.1f ms refuting); the flood before refuted %d (%d not refuted now, %d of them wrongly: a route), at most %.1f ms%n",
+            maxNs / 1e6, maxRefutedNs / 1e6, oldRefuted, oldOnly, oldWrong, oldMaxNs / 1e6) + "not refuted now (states on a support / all): " + oldOnlyIds + "\n");
+        org.junit.jupiter.api.Assertions.assertTrue(bad.isEmpty(), bad.toString());
+    }
+
     /** Gate 4: each case both ways round, uncapped, old and new: reachability and cost. */
     @Test
     void reversibility() throws IOException {
