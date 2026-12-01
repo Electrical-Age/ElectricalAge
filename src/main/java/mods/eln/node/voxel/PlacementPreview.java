@@ -11,7 +11,8 @@ import java.util.function.BooleanSupplier;
  * player is changing their aim"): for the plan's open leg one SurfaceRouter.Placement, from the start or the last
  * waypoint (the legs before it routed once, when the waypoint count changes), kept across preview jobs and grown by the
  * preview's worker while it is idle. Aims it can't answer (a pin, an end near wires, joins, the aim at the last waypoint)
- * are routed as before. The preview's worker thread only; the click still routes on its own (CablePlacer.route).
+ * are routed as before. One preview worker per key uses it: the client's (ClientRoutePreview.KEY), or the server's for
+ * a player (cable routes previewed by the server: KitPreview.CLIENT_PREVIEW off).
  */
 final class PlacementPreview {
     private PlacementPreview() {

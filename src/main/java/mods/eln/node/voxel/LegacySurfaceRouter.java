@@ -36,7 +36,7 @@ final class LegacySurfaceRouter {
             Router.LAST_EXPANSIONS.set(0);   // (no search)
             return new CableRouter.Result(null, Router.PIN_BLOCKED);
         }
-        boolean midAir = Router.inAir(space, kind, end, false) || waypoints.isEmpty() && Router.inAir(space, kind, start, true);
+        boolean midAir = inAir(space, kind, end, false) || waypoints.isEmpty() && inAir(space, kind, start, true);
         if (midAir) {
             if (Router.TRACE.get() != null) Router.TRACE.get().pass(true);
             return surfaceUntil(space, kind, start, waypoints, end, deadline);
@@ -86,7 +86,7 @@ final class LegacySurfaceRouter {
             }
         } catch (PipeRouter.GaveUp e) {
             // (to or from a pin in mid-air: its reach)
-            boolean pin = end.pin() && Router.inAir(space, kind, end, false) || start.pin() && Router.inAir(space, kind, start, true);
+            boolean pin = end.pin() && inAir(space, kind, end, false) || start.pin() && inAir(space, kind, start, true);
             return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; max gap " + Router.blocks((pin ? 2 : 1) * kind.airLimit()) : Router.GAVE_UP);
         }
         return new CableRouter.Result(CableRouter.simplify(out), null);
@@ -117,7 +117,7 @@ final class LegacySurfaceRouter {
         Map<Router.SKey, long[]> byAir = new HashMap<>();
         // (a pin counts as a support for the air limit, Baughn 2026-11-29: a stretch leaving a pin in mid-air may run to
         // twice the limit, to where it lands)
-        long land = leavePort && a.pin() ? Router.landing(space, kind, s, a.dir()) : -1;
+        long land = leavePort && a.pin() ? landing(space, kind, s, a.dir()) : -1;
         // the end: at t, on its face, arriving along arriveDir; or round an outer corner at t from the face whose support
         // lies toward arriveDir, the way a route that starts at a device may leave it (a pin at the edge of a block on a
         // pillar: up the pillar's side and over its edge onto the pin. Baughn 2026-11-18, #514: routes started at the
@@ -130,8 +130,8 @@ final class LegacySurfaceRouter {
         long approach = tail == null || !b.pin() ? -1 : (long) (tail.length - 1) * lattice;   // (the air that must lie straight before a pin)
         // (a start on the pin's line, under it: it may lift off straight there, toward the pin, as if a step had brought it
         // there; a route started on a cable right under a pin rises from it)
-        boolean underPin = approach > 0 && Router.along(s, t, arriveDir) >= 0 && Router.along(s, t, arriveDir) <= approach;
-        Router.SKey goal = Router.search(k0, k -> Router.h(new long[]{k.x(), k.y(), k.z()}, t) + (tail == null ? 0 : Router.approachLeft(tail, new long[]{k.x(), k.y(), k.z()}, t, arriveDir, lattice)),
+        boolean underPin = approach > 0 && along(s, t, arriveDir) >= 0 && along(s, t, arriveDir) <= approach;
+        Router.SKey goal = Router.search(k0, k -> Router.h(new long[]{k.x(), k.y(), k.z()}, t) + (tail == null ? 0 : approachLeft(tail, new long[]{k.x(), k.y(), k.z()}, t, arriveDir, lattice)),
             k -> k.x() == t[0] && k.y() == t[1] && k.z() == t[2] && (b.attach() < 0 || k.attach() == b.attach())
                 && (arriveDir < 0 || k.dir() == arriveDir
                     || k.dir() < 0 && outer.getOrDefault(k, false) && from.get(k) != null && from.get(k).attach() == arriveDir),
@@ -172,7 +172,7 @@ final class LegacySurfaceRouter {
                     if (!Router.surfaceSupported(space, kind, p, k.attach(), d)) {
                         nAir = k.air() + lattice;
                         // past the limit only on a straight stretch to or from a pin, priced by the distance to that end
-                        airCost = kind.airCost(nAir <= kind.airLimit() ? nAir : Router.toPin(q, d, nAir, s, a.dir(), land, t, arriveDir, approach, kind.airLimit()));
+                        airCost = kind.airCost(nAir <= kind.airLimit() ? nAir : toPin(q, d, nAir, s, a.dir(), land, t, arriveDir, approach, kind.airLimit()));
                         if (airCost < 0 || Router.surfaceStepBlocked(space, kind, p, k.attach(), d, true)) continue;
                     } else if (Router.surfaceStepBlocked(space, kind, p, k.attach(), d, false)) continue;
                     long[] cp = CableRouter.cell(p, k.attach(), d), cq = CableRouter.cell(q, k.attach(), CableRouter.reverse(d));
@@ -216,5 +216,60 @@ final class LegacySurfaceRouter {
         List<CableRouter.Step> path = new ArrayList<>();
         for (Router.SKey c = goal; c != null; c = from.get(c)) path.add(0, new CableRouter.Step(c.x(), c.y(), c.z(), c.attach(), outer.getOrDefault(c, false)));
         return path;
+    }
+
+    // (the pin helpers only the router before used: moved from Router)
+
+    /** Is a route end in mid-air on its line (nothing in reach where the cable must arrive, or leave from a start)? */
+    static boolean inAir(CableRouter.Space space, RouteKind kind, CableRouter.End e, boolean start) {
+        if (e.dir() < 0) return false;
+        return Router.approachCost(space, kind, new long[]{e.x(), e.y(), e.z()}, start ? CableRouter.reverse(e.dir()) : e.dir()) != null;
+    }
+
+    /**
+     * A pin counts as a support for the air limit (Baughn 2026-11-29, plan #653 Q3 (c)): the air allowance is measured
+     * from the nearest support at either end of an air stretch, so a straight stretch from a floor or wall to a pin, or
+     * from a pin to where it lands, may be twice the allowance. For a step to q along d with nAir voxels of air behind
+     * it: its distance from the end ahead when that end is the leg's pin (t, arrived at along arriveDir) reached through
+     * the air (within approach voxels of it, the air before it: approachCost; -1 for an end on a support, which a
+     * stretch lands before reaching) or, on the stretch leaving the start's pin (s, along startDir), the landing found
+     * before the search (land voxels from s); else nAir (no pin ahead).
+     */
+    static int toPin(long[] q, int d, int nAir, long[] s, int startDir, long land, long[] t, int arriveDir, long approach, int limit) {
+        if (arriveDir >= 0 && d == arriveDir) {
+            long ahead = along(q, t, d);
+            // (the whole stretch at most twice the limit: its middle no further than the limit from either end)
+            if (ahead >= 0 && ahead <= approach && nAir + ahead <= 2L * limit) return (int) ahead;
+        }
+        if (startDir >= 0 && d == startDir && land > 0 && along(s, q, d) == nAir) return (int) Math.max(0, land - nAir);
+        return nAir;
+    }
+
+    /** The heuristic's share of approachCost for a state at p: the steps left on t's line, or the whole stretch off it. */
+    static long approachLeft(long[] tail, long[] p, long[] t, int d, int lattice) {
+        long j = along(p, t, d);
+        int whole = tail.length - 1;
+        return j >= 0 && j / lattice < whole ? tail[(int) (j / lattice)] : tail[whole];
+    }
+
+    /** How far b lies ahead of a along d (voxels), or -1 if b is not on that line ahead of a. */
+    static long along(long[] a, long[] b, int d) {
+        int ax = CableRouter.axis(d);
+        for (int i = 0; i < 3; i++) if (i != ax && a[i] != b[i]) return -1;
+        long m = (b[ax] - a[ax]) * (d % 2 == 1 ? 1 : -1);
+        return m >= 0 ? m : -1;
+    }
+
+    /**
+     * How far a stretch leaving the pin at s along d runs through the air before anything is in reach (a support, an
+     * obstacle: where it lands), in voxels from s, by the same test as the air before a pin ahead (approachCost, so a
+     * route gets the same reach either way round); -1 if the pin has something in reach (it stands on a support: no
+     * doubling), or nothing is within twice the air limit.
+     */
+    static long landing(CableRouter.Space space, RouteKind kind, long[] s, int d) {
+        long[] tail = Router.approachCost(space, kind, s, CableRouter.reverse(d));
+        if (tail == null) return -1;
+        long land = (long) (tail.length - 1) * kind.lattice();
+        return land <= 2L * kind.airLimit() ? land : -1;
     }
 }

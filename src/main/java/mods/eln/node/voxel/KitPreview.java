@@ -20,8 +20,10 @@ import java.util.UUID;
 /**
  * What the next click with a cable or pipe kit would do (RoutePlacer, through the kit's spec), shown as outlines (Baughn 2026-10-18: no preview of where it goes;
  * like the chisel's): before a route starts, the end it would start at; during one, the whole route to where the
- * player aims (the router runs on the server, so a few times a second, and only when the aim or the plan changes).
- * Sent as an EA packet (Eln.packetKitPreview): ok, then boxes in world voxels; drawn by client.render.KitOutline.
+ * player aims, worked out when the aim or the plan changes. Pipes and tracks: on the server's preview worker, sent as
+ * an EA packet (Eln.packetKitPreview: ok, then boxes in world voxels) and drawn by client.render.KitOutline. A cable
+ * route being laid: the server resolves each aim's end for the client (RouteSync) and the client previews it itself
+ * with the same job (clientJob, ClientRoutePreview).
  */
 public final class KitPreview {
     private KitPreview() {
@@ -227,10 +229,6 @@ public final class KitPreview {
     }
 
     /** The preview's route for the player's plan to the aim c (its snapshot taken now, on the server thread). */
-    static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c) {
-        return job(p, level, kit, plan, c, true);
-    }
-
     /** ... for the preview's worker: with the placement's search, stopped when the player aims elsewhere (gen). */
     static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c, long gen) {
         Job j = job(p, level, kit, plan, c, true);
@@ -307,7 +305,6 @@ public final class KitPreview {
 
     static final long SLOW_MS = 30;
 
-    /** What the preview shows for a route: ok or not, its boxes (or a marker at the end), and the action-bar line. */
     /** The last note sent to each player (GameTests read what a click said). */
     private static final Map<UUID, String> LAST_NOTE = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -319,8 +316,9 @@ public final class KitPreview {
         LAST_NOTE.remove(player);
     }
 
-    /** raw: the route as searched (the kind's path, before any cut at its joins), what a client sends with its click
-     *  (RouteSync); null if none. */
+    /** What the preview shows for a route: ok or not, its boxes (or a marker at the end), the action-bar line, and the
+     *  route as searched (raw: the kind's path, before any cut at its joins; what a client sends with its click,
+     *  RouteSync; null if none). */
     public record Answer(boolean ok, List<int[]> boxes, String message, Object raw) {
         public Answer(boolean ok, List<int[]> boxes, String message) {
             this(ok, boxes, message, null);

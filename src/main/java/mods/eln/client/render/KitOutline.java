@@ -2,7 +2,6 @@ package mods.eln.client.render;
 
 import mods.eln.node.voxel.KitItem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;

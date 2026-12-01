@@ -462,8 +462,19 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   budget `PipeRouter.TIME_BUDGET_MS` (200 ms) for a click, `KitPreview.PREVIEW_BUDGET_MS` (1500) for the preview.
   - One search: an air stretch is walked whole as edges from the state it leaves (to where it lands, or the leg's end
     in mid-air), so the state carries no air counter and there is no supports-only pass first. Core: states packed in
-    a long, a primitive map and node arrays, a heap on (f, larger g), heuristic Manhattan + the compulsory air before
-    a mid-air end + bend x the least number of bends (admissibility argued in `Leg.h`), a cancel check.
+    a long, a primitive map and node arrays, a heap on (f, larger g), a cancel check. Heuristic (admissibility argued
+    in `Leg.h`): the larger of Manhattan's distance and the block-distance bound, plus bend x the least number of bends.
+    The block-distance bound (`Leg.coarse`): the end's block's distance, in block steps through blocks that aren't shut,
+    from the blocks a point touches; a route from there crosses at least d block boundaries, so it is at least 16 (d - 3)
+    voxels long (it sees walls). A block is shut only where that is sure (solid, or in the way in every voxel:
+    `CableRouter.Space.filled`); one wrongly open only loosens the bound.
+  - The constrained end: each leg's search takes `SurfaceRouter.FLOOD` (4000) expansions, then the far end is tried
+    (`deadEnd`): a quick search from it, and where that runs out of states the flood (`refuted`), which walks the move
+    rule backwards (a superset of every legal route reversed) and so proves there is no route; only then is the leg
+    refused at once. `FloodProofTest`, `SurfaceRouterLabTest.floodProof`.
+  - The placement cache keeps no answer whose queries reach past its snapshot (`RouteCache.cov`: the box shrunk by 3
+    blocks); a snapshot of another box forgets what lies outside it, and a placement's search whose box it covers
+    differently starts again (`RouteCacheCoverTest`). Changed blocks are compared by what the router reads of a state.
   - One transition rule, `SurfaceRouter.Leg.legal` (a move from a state: its cost and the state reached, or why not,
     `WHY`): the search asks it for every move, and `SurfaceRouter.replay` checks a given route with it in linear time
     (the first violation, or the route's cost; for the server's check of a route it didn't search). `SurfaceReplayTest`.
@@ -535,9 +546,6 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   past the tip (`VoxelNode.cableTaking`), so until joints alone decide links (#409) a pin is left and reached along it,
   and one whose line meets a part first is refused at once ("something blocks the line to the pin"). A fitting's head
   turns toward a support it can be reached from within 2 blocks (`VoxelNode.headFor`).
-- Constrained end: each leg's search runs 4000 expansions (`SurfaceRouter.FLOOD`), then a search from the far end does
-  as many; one that runs out of states proves there is no route, said at once (a dead end: 1.5 s -> 11 ms in the lab).
-  The far end's route isn't taken reversed (a reversed outer corner isn't always legal); the search from the start goes on.
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a
   drop past an air block onto a floor is one span) and searches, for each, where it leaves the surface before (peeling

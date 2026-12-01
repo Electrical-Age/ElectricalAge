@@ -222,8 +222,8 @@ public final class CablePlacer {
             r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs);
             if (crosses(r, sj, ej, ti)) return new RoutePlacer.Routed<>("it crosses the cable it joins", 0, null);
         }
-        // (to a fitting's pin in mid-air, which a cable reaches only along its line, up to twice the air limit: the
-        // wrench points it elsewhere)
+        // (to a fitting's pin in mid-air, which a cable reaches only along its line, within the air allowance like any
+        // stretch: the wrench points it elsewhere)
         if (r.error() != null && !r.sentence() && end.attach() < 0 && end.dir() >= 0 && end.pin() && r.error().startsWith("no path;"))
             return new RoutePlacer.Routed<>(PIN_HINT, 0, null);
         return r;
@@ -1015,23 +1015,35 @@ public final class CablePlacer {
      * `/elnlab routecompare`: an LV route between two blocks' tops (as routetime) by the router and by the router before
      * it (LegacySurfaceRouter, for removal), on the live world: their lengths, costs where known, times and expansions.
      */
-    public static String routeCompareForTests(Level level, BlockPos a0, BlockPos b0) {
+    /**
+     * `/elnlab routecompare` (lab only, op; the router before is for removal): the route between two columns' tops by the
+     * router and the router before, over a snapshot taken now on the server thread and routed on a lab thread of its
+     * own (both may take their whole budgets); done gets the line, on that thread.
+     */
+    public static void routeCompareForTests(Level level, BlockPos a0, BlockPos b0, java.util.function.Consumer<String> done) {
         var hm = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES;
         BlockPos a = new BlockPos(a0.getX(), level.getHeight(hm, a0.getX(), a0.getZ()) - 1, a0.getZ());
         BlockPos b = new BlockPos(b0.getX(), level.getHeight(hm, b0.getX(), b0.getZ()) - 1, b0.getZ());
         CableRouter.End ea = new CableRouter.End(a.getX() * 16L + 8, (a.getY() + 1) * 16L, a.getZ() * 16L + 8, 0, -1);
         CableRouter.End eb = new CableRouter.End(b.getX() * 16L + 8, (b.getY() + 1) * 16L, b.getZ() * 16L + 8, 0, -1);
         RouteKind k = RouteKind.cable("cable", 2, 1);
-        long t0 = System.nanoTime();
-        var n = CableRouter.route(space(level), k, ea, List.of(), eb, KitPreview.PREVIEW_BUDGET_MS);
-        long nMs = (System.nanoTime() - t0) / 1_000_000;
-        int nExp = Router.LAST_EXPANSIONS.get();
-        long cost = SurfaceRouter.LAST_COST.get();
-        t0 = System.nanoTime();
-        var o = LegacySurfaceRouter.route(space(level), k, ea, List.of(), eb, KitPreview.PREVIEW_BUDGET_MS);
-        long oMs = (System.nanoTime() - t0) / 1_000_000;
-        return a.toShortString() + " -> " + b.toShortString() + ": router " + (n.error != null ? n.error : String.format("%.1f blocks, cost %d", n.length() / 16.0, cost))
-            + ", " + nMs + " ms, " + nExp + " expansions | before " + (o.error != null ? o.error : String.format("%.1f blocks", o.length() / 16.0)) + ", " + oMs + " ms";
+        int m = CableRouter.MARGIN / 16 + 2;
+        CableRouter.Space snap = space(RouteView.snapshot(level, Math.min(a.getX(), b.getX()) - m, Math.min(a.getY(), b.getY()) - m, Math.min(a.getZ(), b.getZ()) - m,
+            Math.max(a.getX(), b.getX()) + m, Math.max(a.getY(), b.getY()) + m, Math.max(a.getZ(), b.getZ()) + m));
+        Thread t = new Thread(() -> {
+            long t0 = System.nanoTime();
+            var n = CableRouter.route(snap, k, ea, List.of(), eb, KitPreview.PREVIEW_BUDGET_MS);
+            long nMs = (System.nanoTime() - t0) / 1_000_000;
+            int nExp = Router.LAST_EXPANSIONS.get();
+            long cost = SurfaceRouter.LAST_COST.get();
+            t0 = System.nanoTime();
+            var o = LegacySurfaceRouter.route(snap, k, ea, List.of(), eb, KitPreview.PREVIEW_BUDGET_MS);
+            long oMs = (System.nanoTime() - t0) / 1_000_000;
+            done.accept(a.toShortString() + " -> " + b.toShortString() + ": router " + (n.error != null ? n.error : String.format("%.1f blocks, cost %d", n.length() / 16.0, cost))
+                + ", " + nMs + " ms, " + nExp + " expansions | before " + (o.error != null ? o.error : String.format("%.1f blocks", o.length() / 16.0)) + ", " + oMs + " ms");
+        }, "Electrical Age route compare (lab)");
+        t.setDaemon(true);
+        t.start();
     }
 
     public static String routeAndLayForTests(Level level, int tier, CableRouter.End start, CableRouter.End end) {

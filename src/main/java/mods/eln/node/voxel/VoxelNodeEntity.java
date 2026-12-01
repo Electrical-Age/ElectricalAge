@@ -1,7 +1,6 @@
 package mods.eln.node.voxel;
 
 import mods.eln.misc.Direction;
-import mods.eln.node.NodeBlockEntity;
 import mods.eln.registry.ElnRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;

@@ -1,6 +1,5 @@
 package mods.eln.node.voxel;
 
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -173,8 +172,9 @@ final class SurfaceRouter {
     /** Expansions each end's search may take before the other end's is tried (the constrained end). */
     static final int FLOOD = 4000;
 
-    /** Use the blocks' distance in the heuristic (Leg.coarse; a lab switch, to measure it). */
-    static boolean COARSE = true;
+    /** Use the blocks' distance in the heuristic (Leg.coarse). Lab only: SurfaceRouterLabTest turns it off to measure it;
+     *  always on in play. */
+    static volatile boolean COARSE = true;
 
     /** Leg.search's answer when it stopped at its cap with states left. */
     private static final List<CableRouter.Step> CAPPED = List.of();
@@ -434,8 +434,8 @@ final class SurfaceRouter {
         /** An aim not settled yet: on toward it over the tree (Manhattan's heuristic, which the tree needs), but for the
          *  first FIRST_BY_LEG aims while the tree has fewer than TREE_MIN expansions the caller's own search (its full
          *  heuristic: a first aim's p50/p90 in the workshop 257/769 ms against 398/1274 over a fresh tree; later aims
-         *  over the tree 15/185 against 117/428 by their own searches). */
-        static int TREE_MIN = 50_000, FIRST_BY_LEG = 1;
+         *  over the tree 15/185 against 117/428 by their own searches). Lab only to change (SurfaceRouterLabTest). */
+        static volatile int TREE_MIN = 50_000, FIRST_BY_LEG = 1;
 
         CableRouter.Space space;
         final RouteKind kind;
@@ -990,8 +990,8 @@ final class SurfaceRouter {
         final int lsh;
         int expansions;
 
-        /** attach0: the face at a, or -1 for none (a pin in mid-air: the leg starts on every face there). */
-        /** first, last: the route's first and last leg (where its start and end pins are). */
+        /** attach0: the face at a, or -1 for none (a pin in mid-air: the leg starts on every face there); first, last: the
+         *  route's first and last leg (where its start and end pins are). */
         Leg(World w, CableRouter.End a, int attach0, int lastDir, int air0, CableRouter.End b, boolean first, boolean last) {
             this(w, a, attach0, lastDir, air0, b, first, last, null, null);
         }

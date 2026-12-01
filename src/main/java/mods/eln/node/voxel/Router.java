@@ -185,12 +185,6 @@ public final class Router {
         return false;
     }
 
-    /** Is a route end in mid-air on its line (nothing in reach where the cable must arrive, or leave from a start)? */
-    static boolean inAir(CableRouter.Space space, RouteKind kind, CableRouter.End e, boolean start) {
-        if (e.dir() < 0) return false;
-        return approachCost(space, kind, new long[]{e.x(), e.y(), e.z()}, start ? CableRouter.reverse(e.dir()) : e.dir()) != null;
-    }
-
     /** Why a search ran out of its budget (expansions or time), for the kit's note line (wording Neon's). */
     static final String GAVE_UP = "too far or tangled";
 
@@ -202,25 +196,6 @@ public final class Router {
     /** A surface search state: the point, the face it lies against, the last move (-1 just after a corner), and the
      *  voxels since the last support (0 on a support; only kinds with an air allowance leave it). */
     record SKey(long x, long y, long z, int attach, int dir, int air) {
-    }
-
-    /**
-     * A pin counts as a support for the air limit (Baughn 2026-11-29, plan #653 Q3 (c)): the air allowance is measured
-     * from the nearest support at either end of an air stretch, so a straight stretch from a floor or wall to a pin, or
-     * from a pin to where it lands, may be twice the allowance. For a step to q along d with nAir voxels of air behind
-     * it: its distance from the end ahead when that end is the leg's pin (t, arrived at along arriveDir) reached through
-     * the air (within approach voxels of it, the air before it: approachCost; -1 for an end on a support, which a
-     * stretch lands before reaching) or, on the stretch leaving the start's pin (s, along startDir), the landing found
-     * before the search (land voxels from s); else nAir (no pin ahead).
-     */
-    static int toPin(long[] q, int d, int nAir, long[] s, int startDir, long land, long[] t, int arriveDir, long approach, int limit) {
-        if (arriveDir >= 0 && d == arriveDir) {
-            long ahead = along(q, t, d);
-            // (the whole stretch at most twice the limit: its middle no further than the limit from either end)
-            if (ahead >= 0 && ahead <= approach && nAir + ahead <= 2L * limit) return (int) ahead;
-        }
-        if (startDir >= 0 && d == startDir && land > 0 && along(s, q, d) == nAir) return (int) Math.max(0, land - nAir);
-        return nAir;
     }
 
     /**
@@ -250,34 +225,6 @@ public final class Router {
             tail[i] = tail[i - 1] + (c < 0 ? top : c);
         }
         return tail;
-    }
-
-    /** The heuristic's share of approachCost for a state at p: the steps left on t's line, or the whole stretch off it. */
-    static long approachLeft(long[] tail, long[] p, long[] t, int d, int lattice) {
-        long j = along(p, t, d);
-        int whole = tail.length - 1;
-        return j >= 0 && j / lattice < whole ? tail[(int) (j / lattice)] : tail[whole];
-    }
-
-    /** How far b lies ahead of a along d (voxels), or -1 if b is not on that line ahead of a. */
-    static long along(long[] a, long[] b, int d) {
-        int ax = CableRouter.axis(d);
-        for (int i = 0; i < 3; i++) if (i != ax && a[i] != b[i]) return -1;
-        long m = (b[ax] - a[ax]) * (d % 2 == 1 ? 1 : -1);
-        return m >= 0 ? m : -1;
-    }
-
-    /**
-     * How far a stretch leaving the pin at s along d runs through the air before anything is in reach (a support, an
-     * obstacle: where it lands), in voxels from s, by the same test as the air before a pin ahead (approachCost, so a
-     * route gets the same reach either way round); -1 if the pin has something in reach (it stands on a support: no
-     * doubling), or nothing is within twice the air limit.
-     */
-    static long landing(CableRouter.Space space, RouteKind kind, long[] s, int d) {
-        long[] tail = approachCost(space, kind, s, CableRouter.reverse(d));
-        if (tail == null) return -1;
-        long land = (long) (tail.length - 1) * kind.lattice();
-        return land <= 2L * kind.airLimit() ? land : -1;
     }
 
     /**

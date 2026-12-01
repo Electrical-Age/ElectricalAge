@@ -160,9 +160,9 @@ public final class LabCommands {
                 // (for removal with LegacySurfaceRouter: the router against the one before it)
                 .then(Commands.literal("routecompare").then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.argument("to", BlockPosArgument.blockPos())
                     .executes(c -> {
-                        String res = mods.eln.node.voxel.CablePlacer.routeCompareForTests(c.getSource().getLevel(), BlockPosArgument.getLoadedBlockPos(c, "from"),
-                            BlockPosArgument.getLoadedBlockPos(c, "to"));
-                        c.getSource().sendSuccess(() -> Component.literal(res), false);
+                        var src = c.getSource();
+                        mods.eln.node.voxel.CablePlacer.routeCompareForTests(src.getLevel(), BlockPosArgument.getLoadedBlockPos(c, "from"),
+                            BlockPosArgument.getLoadedBlockPos(c, "to"), res -> src.getServer().execute(() -> src.sendSuccess(() -> Component.literal(res), false)));
                         return 1;
                     }))))
                 .then(Commands.literal("placebench").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
