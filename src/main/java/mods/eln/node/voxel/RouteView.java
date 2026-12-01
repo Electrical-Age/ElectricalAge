@@ -345,18 +345,37 @@ public interface RouteView {
 
         /** The snapshot for these ends (world voxels) now; fresh: a new one whatever. */
         public RouteView take(Level level, List<long[]> ends, boolean fresh) {
-            int[] b = box(ends);
+            return take(level, ends, fresh, PAD);
+        }
+
+        /**
+         * ... pad: room across (blocks) a new box takes round them (the client's warm-up takes a wide one). While the last
+         * box still covers the ends it is kept: a snapshot past its time (or fresh) is taken again of the same box, so the
+         * placement's world cache (RouteCache.cov) and its search's box stay.
+         */
+        public RouteView take(Level level, List<long[]> ends, boolean fresh, int pad) {
+            int[] b = box(ends, pad);
             long now = level.getGameTime();
-            int m = MARGIN_BLOCKS;
+            int m = MARGIN_BLOCKS, up = MARGIN_BLOCKS + RouteCache.REACH / 16;
             Snap old = last;
-            if (!fresh && old != null && now - old.taken >= 0 && now - old.taken < reuseTicks && old.x0 <= b[0] + PAD - m && old.y0 <= b[1] && old.z0 <= b[2] + PAD - m
-                && old.x1 >= b[3] - PAD + m && old.y1 >= b[4] && old.z1 >= b[5] - PAD + m) return old.view;
+            boolean covers = old != null && old.x0 <= b[0] + pad - m && old.y0 <= b[1] + up - m && old.z0 <= b[2] + pad - m && old.x1 >= b[3] - pad + m
+                && old.y1 >= b[4] - up + m && old.z1 >= b[5] - pad + m;
+            if (covers && !fresh && !stale && now - old.taken >= 0 && now - old.taken < reuseTicks) return old.view;
+            if (covers) b = new int[]{old.x0, old.y0, old.z0, old.x1, old.y1, old.z1};
             RouteView v = snapshot(level, b[0], b[1], b[2], b[3], b[4], b[5]);
             last = new Snap(v, b[0], b[1], b[2], b[3], b[4], b[5], now);
+            stale = false;
             return v;
         }
 
-        /** Forget the last snapshot (the next take is fresh). */
+        private boolean stale;
+
+        /** The world may have changed: the next take is a new snapshot (of the same box while it covers the ends). */
+        public void stale() {
+            stale = true;
+        }
+
+        /** Forget the last snapshot and its box. */
         public void clear() {
             last = null;
         }
@@ -368,6 +387,10 @@ public interface RouteView {
 
         /** The snapshot's box round these ends (block coordinates, inclusive). */
         public static int[] box(List<long[]> ends) {
+            return box(ends, PAD);
+        }
+
+        static int[] box(List<long[]> ends, int pad) {
             long[] lo = {Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE}, hi = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
             for (long[] v : ends)
                 for (int k = 0; k < 3; k++) {
@@ -375,7 +398,7 @@ public interface RouteView {
                     hi[k] = Math.max(hi[k], Math.floorDiv(v[k], 16));
                 }
             int up = MARGIN_BLOCKS + RouteCache.REACH / 16;
-            return new int[]{(int) lo[0] - PAD, (int) lo[1] - up, (int) lo[2] - PAD, (int) hi[0] + PAD, (int) hi[1] + up, (int) hi[2] + PAD};
+            return new int[]{(int) lo[0] - pad, (int) lo[1] - up, (int) lo[2] - pad, (int) hi[0] + pad, (int) hi[1] + up, (int) hi[2] + pad};
         }
     }
 

@@ -41,10 +41,10 @@ public final class RoutePreviewClient {
     /** A right-click about to go: the route previewed for the end clicked goes first, if there is one. */
     static void beforeUse() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !ClientRoutePreview.active()) return;
+        if (mc.player == null || mc.level == null || !ClientRoutePreview.active()) return;
         if (!(mc.hitResult instanceof BlockHitResult bh) || bh.getType() != HitResult.Type.BLOCK || mc.player.isSecondaryUseActive()) return;
         RouteSync.PlanState ps = RouteClient.plan();
-        byte[] b = ClientRoutePreview.clickBytes(ps, RouteClient.endFor(bh, ps.tier()).at());
+        byte[] b = ClientRoutePreview.clickBytes(ps, RouteClient.endFor(bh, ps.tier()).at(), mc.level.getGameTime());
         if (b != null) ElnNet.sendToServer(b);
         else if (debug) mc.player.sendSystemMessage(Component.literal("[route debug] no previewed route for this click: the server routes it"));
     }

@@ -560,6 +560,18 @@ final class SurfaceRouter {
             }
         }
 
+        /** Begin the search round the start before any aim, its box as wide as the snapshot answers for (RouteCache.cov),
+         *  up to WARM_REACH round the start: aims there are answered over its tree. For grow. */
+        void begin() {
+            if (leg != null) return;
+            try {
+                rebuild(null, WARM_REACH);
+            } catch (PipeRouter.GaveUp e) {
+                leg = null;
+                lo = hi = null;
+            }
+        }
+
         /** Grow the search between aims (Dijkstra order round the start) by up to n expansions, until deadline; false once
          *  it can't grow (capped, or the box is all searched). */
         boolean grow(int n, long deadline) {
@@ -618,15 +630,22 @@ final class SurfaceRouter {
             return r;
         }
 
+        /** Room round the start a search begun before any aim takes (begin; voxels). */
+        static final int WARM_REACH = 16 * 40;
+
         /** A new search, its box covering the old one and aim t's leg box, with SLACK round it. */
         private void rebuild(long[] t) {
+            rebuild(t, SLACK);
+        }
+
+        private void rebuild(long[] t, int slack) {
             long[] s = {start.x(), start.y(), start.z()};
             long[] nlo = new long[3], nhi = new long[3];
             int l = kind.lattice();
             for (int i = 0; i < 3; i++) {
                 long a = t == null ? s[i] : Math.min(s[i], t[i]), b = t == null ? s[i] : Math.max(s[i], t[i]);
-                nlo[i] = Math.floorDiv(a - kind.margin() - SLACK, l) * l;
-                nhi[i] = Math.floorDiv(b + kind.margin() + SLACK + l - 1, l) * l;
+                nlo[i] = Math.floorDiv(a - kind.margin() - slack, l) * l;
+                nhi[i] = Math.floorDiv(b + kind.margin() + slack + l - 1, l) * l;
                 if (lo != null) {
                     nlo[i] = Math.min(nlo[i], lo[i]);
                     nhi[i] = Math.max(nhi[i], hi[i]);

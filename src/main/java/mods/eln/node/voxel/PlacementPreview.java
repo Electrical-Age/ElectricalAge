@@ -36,6 +36,35 @@ final class PlacementPreview {
     static RoutePlacer.Routed<List<CableRouter.Step>> route(UUID player, RoutePlacer.Plan plan, int revision, RouteView view, int tier, CableSpec spec,
                                                            CableRouter.End start, List<CableRouter.End> wps, CableRouter.End to, long budgetMs,
                                                            BooleanSupplier cancel) {
+        Entry e = entryFor(player, plan, revision, view, tier, spec, start, wps, budgetMs, cancel);
+        if (e == null) return null;
+        CableRouter.Result r = e.search.answer(to, SurfaceRouter.deadline(budgetMs), cancel);
+        if (r == null) return null;
+        if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
+        List<CableRouter.Step> steps = r.steps;
+        if (e.fixed != null) {
+            steps = new ArrayList<>(e.fixed);
+            steps.addAll(r.steps.subList(1, r.steps.size()));
+            steps = CableRouter.simplify(steps);
+        }
+        return new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps);
+    }
+
+    /**
+     * Begin the player's placement search before any aim (the client's preview, as soon as a route starts or gets a
+     * waypoint): its tree grows from the start while the player turns to aim, so a first aim near enough is answered
+     * from it (and over it rather than by its own search, past Placement.TREE_MIN).
+     */
+    static void warm(UUID player, RoutePlacer.Plan plan, int revision, RouteView view, int tier, CableSpec spec, CableRouter.End start, List<CableRouter.End> wps,
+                     long budgetMs, BooleanSupplier cancel) {
+        Entry e = entryFor(player, plan, revision, view, tier, spec, start, wps, budgetMs, cancel);
+        if (e != null) e.search.begin();
+    }
+
+    /** The player's entry for this plan and revision, over view (made, or made again if the world changed near its fixed
+     *  legs), its search reading view; null if none can be (no cache, the fixed legs don't route). */
+    private static Entry entryFor(UUID player, RoutePlacer.Plan plan, int revision, RouteView view, int tier, CableSpec spec, CableRouter.End start,
+                                  List<CableRouter.End> wps, long budgetMs, BooleanSupplier cancel) {
         RouteCache cache = view.cache();
         if (cache == null) return null;
         CablePart.Tier t = CablePlacer.tierOf(tier, spec);
@@ -52,16 +81,7 @@ final class PlacementPreview {
             if (!live(player, plan)) ENTRIES.remove(player, e);
         }
         e.search.setSpace(space);
-        CableRouter.Result r = e.search.answer(to, SurfaceRouter.deadline(budgetMs), cancel);
-        if (r == null) return null;
-        if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
-        List<CableRouter.Step> steps = r.steps;
-        if (e.fixed != null) {
-            steps = new ArrayList<>(e.fixed);
-            steps.addAll(r.steps.subList(1, r.steps.size()));
-            steps = CableRouter.simplify(steps);
-        }
-        return new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps);
+        return e;
     }
 
     /** The placement search for the plan's open leg, the legs before it routed now; null if they don't route. */

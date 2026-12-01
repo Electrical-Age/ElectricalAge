@@ -23,6 +23,7 @@ public final class RouteNoteHud {
     public static void read(DataInputStream stream) throws IOException {
         text = stream.readUTF();
         until = System.currentTimeMillis() + SHOW_MS;
+        mods.eln.node.voxel.ClientRoutePreview.release();   // (a refused click: the preview goes on at once)
     }
 
     static void render(GuiGraphicsExtractor g, DeltaTracker dt) {

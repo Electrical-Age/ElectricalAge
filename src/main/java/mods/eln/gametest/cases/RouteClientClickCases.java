@@ -144,6 +144,17 @@ public final class RouteClientClickCases {
                 rows.add(new String[]{"laid, charged what the preview said", "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()),
                     "active false, charged 80"});
 
+                // the client's watch on the route drawn (lane 8, nothing laid there): a block far off it changes nothing
+                // seen, a block put on it is seen (the preview is worked out again then)
+                BlockPos wa = c.at(1, 0, 8), wb = c.at(6, 0, 8);
+                c.kitClick(p, kit, wa, up, ClickCase.hitTop(wa), false);
+                boolean far = mods.eln.node.voxel.ClientRoutePreview.seesChangeForTests(level, p, wb, up, ClickCase.hitTop(wb),
+                    () -> level.setBlockAndUpdate(c.at(9, 1, 3), Blocks.STONE.defaultBlockState()));
+                boolean on = mods.eln.node.voxel.ClientRoutePreview.seesChangeForTests(level, p, wb, up, ClickCase.hitTop(wb),
+                    () -> level.setBlockAndUpdate(c.at(3, 1, 8), Blocks.STONE.defaultBlockState()));
+                rows.add(new String[]{"the client's watch: a block far off the route drawn unseen, one on it seen", far + " " + on, "false true"});
+                RoutePlacer.forget(p.getUUID());
+
                 // lane 5: previewed, then a block put into the path before the click
                 BlockPos ga = c.at(1, 0, 5), gb = c.at(6, 0, 5);
                 c.kitClick(p, kit, ga, up, ClickCase.hitTop(ga), false);
