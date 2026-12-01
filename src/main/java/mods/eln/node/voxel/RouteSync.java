@@ -280,6 +280,7 @@ public final class RouteSync {
         if (kind == -1) {   // (the preview's refusal)
             CableRouter.End at = readEnd(in);
             String why = in.readUTF();
+            if (why.length() > 300) why = why.substring(0, 300);   // (a client's words: as long as a note may be)
             if (mine == null || mine.id != plan || why.isEmpty()) PENDING.remove(p.getUUID());
             else PENDING.put(p.getUUID(), new Pending(plan, rev, null, p.level().getGameTime(), at, why));
             return;

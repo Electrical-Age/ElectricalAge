@@ -98,6 +98,7 @@ public final class RouteClientGrowthCases {
             var kit = KitSupply.of(p.getMainHandItem());
             Queue q = new Queue();
             RoutePreviewDriver d = RoutePreviewDriver.forTests(UUID.randomUUID(), q);
+            d.debug = true;   // (the answers carry the search's figures)
             try {
                 // a wall across the floor with a gap at its far end, so the far aim isn't straight on
                 for (int z = 0; z < 20; z++) for (int y = 1; y <= 2; y++) level.setBlockAndUpdate(c.at(10, y, z), Blocks.STONE.defaultBlockState());
@@ -140,7 +141,7 @@ public final class RouteClientGrowthCases {
                 rows.add(new String[]{"... answered from the tree (not by its own search)", String.valueOf(shown != null && shown.note() != null
                     && shown.note().contains("after:") && !shown.note().substring(shown.note().indexOf("after:")).contains("last not answered")) + " " + note, "true"});
             } finally {
-                d.reset();
+                d.close();
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.forget(p.getUUID());
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);

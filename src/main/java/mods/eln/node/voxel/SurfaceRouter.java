@@ -583,13 +583,15 @@ final class SurfaceRouter {
         List<long[]> near;
 
         int states() {
-            return leg == null ? 0 : leg.expansions;
+            Leg l = leg;
+            return l == null ? 0 : l.expansions;
         }
 
         /** Its size and history for the route debug kit: states taken, searches begun, why the last aim wasn't answered. */
         String stats() {
             long ms = (System.nanoTime() - began) / 1_000_000;
-            return (leg == null ? 0 : leg.expansions) + " states (" + ms + " ms since it began), " + searches + " search" + (searches == 1 ? "" : "es") + ", " + answered + " aims"
+            Leg l = leg;   // (once: the worker may drop it)
+            return (l == null ? 0 : l.expansions) + " states (" + ms + " ms since it began), " + searches + " search" + (searches == 1 ? "" : "es") + ", " + answered + " aims"
                 + (why == null ? "" : ", last not answered: " + why);
         }
 

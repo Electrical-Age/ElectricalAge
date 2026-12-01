@@ -44,6 +44,12 @@ public final class RoutePreviewDriver {
         return new RoutePreviewDriver(key, worker);
     }
 
+    /** A test's driver is done: its key goes (and its placement's state). */
+    public void close() {
+        reset();
+        BY_KEY.remove(key, this);
+    }
+
     /** The states its placement search has taken (tests). */
     public int treeStates() {
         return PlacementPreview.states(key);
@@ -63,7 +69,8 @@ public final class RoutePreviewDriver {
      *  the route as searched (null: none to send); when the aim came and how long its snapshot and route took; the
      *  snapshot it was worked out over (null: none). */
     public record Shown(boolean ok, List<int[]> boxes, boolean port, String message, int plan, int revision, CableRouter.End aim,
-                        List<CableRouter.Step> raw, long aimedNanos, long snapMs, long routeMs, RouteView snap, String memoKey, String note) {}
+                        List<CableRouter.Step> raw, long aimedNanos, long snapMs, long routeMs, RouteView snap, String memoKey, String note, int why,
+                        boolean finishing) {}
 
     private volatile Shown latest;
     private volatile boolean fresh;   // (latest not yet picked up)
@@ -95,6 +102,10 @@ public final class RoutePreviewDriver {
     private int holdPlan = -1, holdRev;
     private long holdUntil;
     static final int HOLD_TICKS = 20;
+    /** How young a refusal must be to go with a click (nanoseconds). */
+    static final long REFUSAL_FRESH_NS = 2_000_000_000L;
+    /** The route debug kit is on (RoutePreviewClient): the answers carry the search's figures. */
+    public volatile boolean debug;
 
     /** The server's note on a refused click came (RouteNoteHud): the preview goes on at once. */
     public void release() {
@@ -113,7 +124,7 @@ public final class RoutePreviewDriver {
     private volatile RoutePlacer.Plan plan;
     private RouteCache cache;
     private String lastKey;
-    private boolean active;
+    private volatile boolean active;
     /** The server's revision of the plan's waypoints (the one the client keys its search on: the client's Plan counts
      *  its own changes, which differ). */
     private volatile int serverRev;
@@ -189,7 +200,10 @@ public final class RoutePreviewDriver {
             }
             return;
         }
-        active = true;
+        if (!active) {
+            active = true;
+            kickGrowth();   // (back in hand: the search grows on)
+        }
         if (ps.id() == holdPlan && ps.revision() == holdRev && nowTick < holdUntil && nowTick >= holdUntil - HOLD_TICKS) return;
         // (the search grows from the start before the first aim, and from the last waypoint before the next)
         if (warmedPlan != ps.id() || warmedRev != ps.revision()) warm(level, kit, player.isCreative(), ps);
@@ -208,7 +222,7 @@ public final class RoutePreviewDriver {
             if (!"none".equals(lastKey)) {
                 lastKey = "none";
                 GEN.incrementAndGet();
-                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null));
+                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null, KitPreview.FINE, false));
             }
             return;
         }
@@ -218,7 +232,7 @@ public final class RoutePreviewDriver {
         lastKey = aimKey;
         long gen = GEN.incrementAndGet();
         if (at == null) {   // (no end here: why, if the server said; else wait for its answer)
-            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null));
+            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null, KitPreview.ROUTE, false));
             return;
         }
         RoutePlacer.Plan p = planFor(ps, level);
@@ -231,13 +245,15 @@ public final class RoutePreviewDriver {
         Shown known = MEMO.get(memoKey);
         if (known != null) {
             show(new Shown(known.ok(), known.boxes(), known.port(), known.message(), known.plan(), known.revision(), known.aim(), known.raw(), aimed, snapMs, 0,
-                known.snap(), memoKey, "as before"));
+                known.snap(), memoKey, "as before", known.why(), known.finishing()));
             return;
         }
         RoutePlacer.Click c = new RoutePlacer.Click(at, join, finish, port, null);
         KitPreview.Job job = KitPreview.build(p, ps.revision(), c, kit, player.isCreative(), e -> view, cache, key, () -> GEN.get() != gen);
         int id = ps.id(), rev = ps.revision();
-        String treeAtAim = PlacementPreview.stats(key) + ", " + growthRates();   // (the route debug kit: how far the warm-up grew before this aim)
+        // (the route debug kit: how far the warm-up grew before this aim; only then: it reads the worker's search)
+        String treeAtAim = debug ? PlacementPreview.stats(key) + ", " + growthRates() : null;
+        boolean finishing = finish || join != null || job.again();
         worker.execute(() -> {
             if (GEN.get() != gen) {   // (stale: growth goes on)
                 kickGrowth();
@@ -257,7 +273,7 @@ public final class RoutePreviewDriver {
             }
             @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.ok() && a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
             show(new Shown(a.ok(), a.boxes(), port && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap(),
-                memoKey, "search at the aim: " + treeAtAim + "; after: " + PlacementPreview.stats(key)));
+                memoKey, treeAtAim == null ? null : "search at the aim: " + treeAtAim + "; after: " + PlacementPreview.stats(key), a.why(), finishing));
             kickGrowth();
         });
     }
@@ -276,8 +292,13 @@ public final class RoutePreviewDriver {
             holdUntil = gameTime + HOLD_TICKS;
         }
         if (!active || s == null || at == null || s.plan() != ps.id() || s.revision() != ps.revision() || !at.equals(s.aim())) return null;
-        // (the preview refused this end: the click goes as that refusal, the server says it and routes nothing)
-        if (!s.ok() && s.message() != null) return RouteSync.refusalBytes(ps.id(), ps.revision(), at, s.message());
+        // (the preview refused this end: the click goes as that refusal, the server says it and routes nothing; only a
+        // refusal the server would make too (the start, a route the lay refuses, a kit short for a finishing click) and
+        // only a fresh one: a route not found within the client's budget or snapshot the server routes itself, and an
+        // old refusal (the world may have changed) is not sent)
+        if (!s.ok() && s.message() != null && System.nanoTime() - s.aimedNanos() < REFUSAL_FRESH_NS
+            && (s.why() == KitPreview.START || s.why() == KitPreview.LAY || s.why() == KitPreview.KIT && s.finishing()))
+            return RouteSync.refusalBytes(ps.id(), ps.revision(), at, s.message());
         if (!s.ok() || s.raw() == null) return null;
         return RouteSync.cableClickBytes(ps.id(), ps.revision(), s.raw());
     }
@@ -393,7 +414,8 @@ public final class RoutePreviewDriver {
         int rev = serverRev;
         worker.execute(() -> {
             GROWING.set(false);
-            if (!worker.idle() || WARM.get() != token) return;   // (the job queued kicks it again when done)
+            // (the job queued kicks it again when done; the kit put away: on again when back in hand, tick)
+            if (!worker.idle() || WARM.get() != token || !active) return;
             boolean more;
             try {
                 int before = PlacementPreview.states(key);
@@ -457,7 +479,7 @@ public final class RoutePreviewDriver {
             ends -> AROUND.take(level, ends, true), cache, key, null);
         KitPreview.Answer a = job.answer();
         @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
-        drawn = new Shown(a.ok(), a.boxes(), false, a.message(), ps.id(), ps.revision(), at, raw, 0, 0, 0, job.snap(), null, null);
+        drawn = new Shown(a.ok(), a.boxes(), false, a.message(), ps.id(), ps.revision(), at, raw, 0, 0, 0, job.snap(), null, null, a.why(), false);
         change.run();
         var ch = changedUnder(level, ps);
         boolean seen = ch != null && !ch.isEmpty();

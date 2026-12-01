@@ -144,6 +144,7 @@ public final class ElnClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent.class, e -> e.getDispatcher().register(
             net.minecraft.commands.Commands.literal("elnc").then(net.minecraft.commands.Commands.literal("routedebug").executes(c -> {
                 RoutePreviewClient.debug = !RoutePreviewClient.debug;
+                mods.eln.node.voxel.ClientRoutePreview.debug(RoutePreviewClient.debug);
                 var p = net.minecraft.client.Minecraft.getInstance().player;
                 if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("client route preview timing " + (RoutePreviewClient.debug ? "on" : "off")));
                 return 1;

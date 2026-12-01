@@ -211,7 +211,7 @@ public final class KitPreview {
          * "Cable: 7.5 blocks \u2014 joins").
          */
         Answer answer() {
-            if (refused != null) return new Answer(false, new ArrayList<>(List.of(marker(to))), refused);
+            if (refused != null) return new Answer(false, new ArrayList<>(List.of(marker(to))), refused, null, START);
             // (one budget and one cancel for the whole job, however many searches it takes: SurfaceRouter.within)
             return SurfaceRouter.within(PREVIEW_BUDGET_MS, cancel, this::answerWithin);
         }
@@ -352,11 +352,20 @@ public final class KitPreview {
     /** What the preview shows for a route: ok or not, its boxes (or a marker at the end), the action-bar line, and the
      *  route as searched (raw: the kind's path, before any cut at its joins; what a client sends with its click,
      *  RouteSync; null if none). */
-    public record Answer(boolean ok, List<int[]> boxes, String message, Object raw) {
+    public record Answer(boolean ok, List<int[]> boxes, String message, Object raw, int why) {
         public Answer(boolean ok, List<int[]> boxes, String message) {
-            this(ok, boxes, message, null);
+            this(ok, boxes, message, null, ok ? FINE : ROUTE);
+        }
+
+        public Answer(boolean ok, List<int[]> boxes, String message, Object raw) {
+            this(ok, boxes, message, raw, ok ? FINE : ROUTE);
         }
     }
+
+    /** Why an answer refuses (Answer.why): FINE it doesn't; START the click is at the start; LAY the lay would refuse
+     *  the route by itself; KIT the kit is short; ROUTE no route found (within the budget, over the snapshot: the server
+     *  may find one, so a client doesn't refuse a click for it). */
+    public static final int FINE = 0, START = 1, LAY = 2, KIT = 3, ROUTE = 4;
 
     /** A cable route to {@code at}, over a view of the world (GameTests: the snapshot gives the live route). */
     public static Answer answer(RouteView view, int tier, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End at,
@@ -376,11 +385,11 @@ public final class KitPreview {
         List<int[]> boxes = k.boxes(r, tier, spec);
         // (what the lay would refuse of the route by itself: shown as the click would say it, never as a route to take)
         String alone = k.layCheck(r, tier, spec);
-        if (alone != null) return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Can't lay: %1$", alone));
+        if (alone != null) return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Can't lay: %1$", alone), null, LAY);
         int len = r.length();
         if (have < len)
             return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ blocks of %2$ (kit has %3$)",
-                String.format("%.1f", len / 16.0), k.noun, String.format("%.1f", have / 16.0)), r.raw());
+                String.format("%.1f", len / 16.0), k.noun, String.format("%.1f", have / 16.0)), r.raw(), KIT);
         return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$ blocks", k.title(), String.format("%.1f", len / 16.0)), r.raw());
     }
 

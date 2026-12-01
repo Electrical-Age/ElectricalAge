@@ -70,6 +70,11 @@ public final class ClientRoutePreview {
         CLIENT.lean(at);
     }
 
+    /** The route debug kit on or off (the answers carry the search's figures). */
+    public static void debug(boolean on) {
+        CLIENT.debug = on;
+    }
+
     public static void reset() {
         CLIENT.reset();
     }
