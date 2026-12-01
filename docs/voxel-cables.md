@@ -93,7 +93,7 @@ from the joints (below); the rules above only record them:
   kinds, and the kinds decide the link (`terminalMatches`: a device turned, a Hub's slots, a machine's faces). Joints
   toward a machine's edge that is a voxel block now always go (`pruneUnconfirmed`). After the connect the implied joints
   its rules no longer give go (`pruneUnconfirmed`, after the connect, so a joint given again keeps its identity).
-- **Frozen links (`[cables] linksFrozen`):** stored joints alone are the links. A frozen connect drops the rules' own
+- **Frozen links (`[cables] linksFrozen`, default on):** stored joints alone are the links. A frozen connect drops the rules' own
   joints (ruleOnly, here and in the voxel neighbours) and this block's joints to what is surely gone (`purgeUntrusted`:
   a piece, device or fitting missing from a block that is there; a machine's edge that is a voxel block now; joints
   toward a block not loaded yet stay), runs the rules only if an edit made something (`pending`), keeps what they find

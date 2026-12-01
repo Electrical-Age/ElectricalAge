@@ -2280,7 +2280,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     public boolean connectedSession;
 
     /** Links freeze (config [cables] linksFrozen): stored joints are the links; the rules run only for what an edit made. */
-    public static volatile boolean linksFrozen = false;
+    public static volatile boolean linksFrozen = true;
 
     /** Test hook: forget every joint of this block's cable pieces (as a save without joints had none). */
     public void clearJointsForTests() {

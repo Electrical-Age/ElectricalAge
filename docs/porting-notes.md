@@ -802,6 +802,16 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   them visible; it's an improvement even without the details"). Client config `rendering.staticPartsInChunks` turns
   it off (docs/rendering.md).
 
+### Links freeze (2026-12-01, todo #681)
+
+Baughn: stored joints are authoritative for every link of a voxel cable; contact rules make links only when a player
+lays or places something, and write what they find as joints (before cables may rest on cables and pipes, where contact
+would wire things by accident). Legacy terminals (machines beside cable ends) are in the same batch, with the Machine
+API telling a placement from a chunk load (a circuit's `HostedNode.placed()`). Contact no edit wrote is no link; it is
+to be shown as unjoined (a rendering issue, its own todo). A single-step switch, `[cables] linksFrozen` (on), the rules'
+mode kept for one release as the in-jar rollback; a world rollback is a snapshot. Details: voxel-cables.md, Stored
+links; persistence.md (`lf`).
+
 ## Behaviour changes vs 1.12
 
 - Rheostats (the six-node Rheostat and the Large Rheostat) are at full resistance with nothing connected to their

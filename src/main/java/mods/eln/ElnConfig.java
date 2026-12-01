@@ -58,7 +58,7 @@ public final class ElnConfig {
             .define("convertOnLoad", false);
         LINKS_FROZEN = b.comment("Links freeze: voxel cables connect only as their stored joints say; the contact rules run only for what is laid or",
                 "placed, and write what they find as joints. Off: the rules find the links at every reconnect, as before.")
-            .define("linksFrozen", false);
+            .define("linksFrozen", true);
         CABLE_AIR_COST = b.comment("Cost of a cable voxel routed through the air, as a multiple of one lying on a support.",
                 "Higher keeps routes on floors and walls longer; 1 makes the air as cheap as a support.")
             .defineInRange("cableAirCost", 1.4, 1.0, 10.0);
