@@ -64,7 +64,7 @@ public final class ClientRoutePreview {
             planId = ps.id();
             cache = new RouteCache();
             PlacementPreview.forget(KEY);
-            snap = null;
+            AROUND.clear();
         }
         if (!plan.waypoints.equals(ps.waypoints())) {
             plan.waypoints.clear();
@@ -131,14 +131,9 @@ public final class ClientRoutePreview {
         }
         RoutePlacer.Plan p = planFor(ps, level);
         long t0 = System.nanoTime();
-        List<long[]> ends = new java.util.ArrayList<>();
-        for (CableRouter.End w : p.waypoints) ends.add(new long[]{w.x(), w.y(), w.z()});
-        ends.add(new long[]{p.start.x(), p.start.y(), p.start.z()});
-        ends.add(new long[]{at.x(), at.y(), at.z()});
-        RouteView view = snapshotAround(level, ends);
-        long snapMs = (System.nanoTime() - t0) / 1_000_000;
         RoutePlacer.Click c = new RoutePlacer.Click(at, join, finish, port, null);
-        KitPreview.Job job = KitPreview.clientJob(KEY, view, cache, kit, player.isCreative(), p, c, () -> GEN.get() != gen);
+        KitPreview.Job job = KitPreview.build(p, c, kit, player.isCreative(), ends -> AROUND.take(level, ends, false), cache, KEY, () -> GEN.get() != gen);
+        long snapMs = (System.nanoTime() - t0) / 1_000_000;
         int id = ps.id(), rev = ps.revision();
         WORKER.execute(() -> {
             if (GEN.get() != gen) return;
@@ -164,7 +159,7 @@ public final class ClientRoutePreview {
     public static byte[] clickBytes(RouteSync.PlanState ps, CableRouter.End at) {
         Shown s = latest;
         lastKey = null;   // (the next tick previews again, over a new snapshot: the click may change the world or be refused)
-        snap = null;
+        AROUND.clear();
         if (!active || s == null || !s.ok() || s.raw() == null || at == null || s.plan() != ps.id() || s.revision() != ps.revision()
             || !at.equals(s.aim())) return null;
         return RouteSync.cableClickBytes(ps.id(), ps.revision(), s.raw());
@@ -196,36 +191,15 @@ public final class ClientRoutePreview {
 
     // ---- the snapshot ----
 
-    private record Snap(RouteView view, int x0, int y0, int z0, int x1, int y1, int z1, long taken) {}
-
-    private static Snap snap;
-
-    /** A snapshot round these ends (world voxels), reused for half a second while it covers them (KitPreview's box). */
-    static RouteView snapshotAround(Level level, List<long[]> ends) {
-        long[] lo = {Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE}, hi = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
-        for (long[] v : ends)
-            for (int k = 0; k < 3; k++) {
-                lo[k] = Math.min(lo[k], Math.floorDiv(v[k], 16));
-                hi[k] = Math.max(hi[k], Math.floorDiv(v[k], 16));
-            }
-        int m = CableRouter.MARGIN / 16 + 2;
-        long now = level.getGameTime();
-        Snap old = snap;
-        if (old != null && now - old.taken >= 0 && now - old.taken < 10 && old.x0 <= lo[0] - m && old.y0 <= lo[1] - m && old.z0 <= lo[2] - m
-            && old.x1 >= hi[0] + m && old.y1 >= hi[1] + m && old.z1 >= hi[2] + m) return old.view;
-        int pad = m + 8;
-        int x0 = (int) lo[0] - pad, y0 = (int) lo[1] - m, z0 = (int) lo[2] - pad, x1 = (int) hi[0] + pad, y1 = (int) hi[1] + m, z1 = (int) hi[2] + pad;
-        RouteView v = RouteView.snapshot(level, x0, y0, z0, x1, y1, z1);
-        snap = new Snap(v, x0, y0, z0, x1, y1, z1, now);
-        return v;
-    }
+    /** The client's snapshots round its route's ends (half a second each). */
+    private static final RouteView.Around AROUND = new RouteView.Around(10);
 
     /** Logged out: nothing of the placement is kept. */
     public static void reset() {
         GEN.incrementAndGet();
         plan = null;
         cache = null;
-        snap = null;
+        AROUND.clear();
         lastKey = null;
         active = false;
         latest = null;
@@ -247,12 +221,7 @@ public final class ClientRoutePreview {
         CableRouter.End at = CablePlacer.localEnd(level, pos, face, hit, null, false, join, kit.tier());
         if (at == null) return null;
         RoutePlacer.Plan p = planFor(ps, level);
-        snap = null;
-        List<long[]> ends = new java.util.ArrayList<>();
-        for (CableRouter.End w : p.waypoints) ends.add(new long[]{w.x(), w.y(), w.z()});
-        ends.add(new long[]{p.start.x(), p.start.y(), p.start.z()});
-        ends.add(new long[]{at.x(), at.y(), at.z()});
-        RouteView view = snapshotAround(level, ends);
-        return KitPreview.clientJob(KEY, view, cache, kit, player.isCreative(), p, new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null), null).answer();
+        return KitPreview.build(p, new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null), kit, player.isCreative(), ends -> AROUND.take(level, ends, true), cache, KEY,
+            null).answer();
     }
 }

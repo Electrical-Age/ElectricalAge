@@ -33,7 +33,7 @@ final class PlacementPreview {
      * The route of a preview job by the player's placement search, or null to route it as before. view: the job's
      * snapshot with the placement's world cache.
      */
-    static RoutePlacer.Routed<List<CableRouter.Step>> route(UUID player, RoutePlacer.Plan plan, RouteView view, int tier, CableSpec spec,
+    static RoutePlacer.Routed<List<CableRouter.Step>> route(UUID player, RoutePlacer.Plan plan, int revision, RouteView view, int tier, CableSpec spec,
                                                            CableRouter.End start, List<CableRouter.End> wps, CableRouter.End to, long budgetMs,
                                                            BooleanSupplier cancel) {
         RouteCache cache = view.cache();
@@ -44,8 +44,8 @@ final class PlacementPreview {
         // (the legs before the open one were routed over the world as it was: again if it changed near them)
         boolean refix = e != null && e.fixed != null && e.epoch != cache.epoch && changedNear(cache, e);
         if (e != null && !refix && e.epoch != cache.epoch) ENTRIES.replace(player, e, e = new Entry(e.plan, e.revision, e.width, e.height, e.search, e.fixed, cache.epoch));
-        if (refix || e == null || e.plan != plan || e.revision != plan.revision() || e.width != t.width() || e.height != t.height()) {
-            e = entry(plan, space, cache, RouteKind.cable("cable", t.width(), t.height()), start, wps, budgetMs, cancel);
+        if (refix || e == null || e.plan != plan || e.revision != revision || e.width != t.width() || e.height != t.height()) {
+            e = entry(plan, revision, space, cache, RouteKind.cable("cable", t.width(), t.height()), start, wps, budgetMs, cancel);
             if (e == null) return null;
             ENTRIES.put(player, e);
             // (the placement ended meanwhile, its entry forgotten on another thread: not brought back)
@@ -65,11 +65,11 @@ final class PlacementPreview {
     }
 
     /** The placement search for the plan's open leg, the legs before it routed now; null if they don't route. */
-    private static Entry entry(RoutePlacer.Plan plan, CableRouter.Space space, RouteCache cache, RouteKind kind, CableRouter.End start,
+    private static Entry entry(RoutePlacer.Plan plan, int revision, CableRouter.Space space, RouteCache cache, RouteKind kind, CableRouter.End start,
                                List<CableRouter.End> wps, long budgetMs, BooleanSupplier cancel) {
         CablePart.Tier t = CablePlacer.tierOf(plan.tier, plan.spec);
         if (wps.isEmpty())
-            return new Entry(plan, plan.revision(), t.width(), t.height(), new SurfaceRouter.Placement(space, kind, cache, start, start.attach(), -1, 0, true), null,
+            return new Entry(plan, revision, t.width(), t.height(), new SurfaceRouter.Placement(space, kind, cache, start, start.attach(), -1, 0, true), null,
                 cache.epoch);
         CableRouter.End last = wps.get(wps.size() - 1);
         CableRouter.Result fixed = SurfaceRouter.route(space, space, null, kind, start, wps.subList(0, wps.size() - 1), last, budgetMs, cache, cancel, false);
@@ -80,7 +80,7 @@ final class PlacementPreview {
         SurfaceRouter.Placement search = new SurfaceRouter.Placement(space, kind, cache, new CableRouter.End(end.x(), end.y(), end.z(), end.attach(), -1),
             end.attach(), lastDir, SurfaceRouter.LAST_AIR.get(), false);
         search.legNo = wps.size() + 1;
-        return new Entry(plan, plan.revision(), t.width(), t.height(), search, st, cache.epoch);
+        return new Entry(plan, revision, t.width(), t.height(), search, st, cache.epoch);
     }
 
     /** Did the world change near the entry's fixed legs since they were routed (a dirty block within two blocks of a run

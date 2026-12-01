@@ -325,6 +325,60 @@ public interface RouteView {
         return new Snapshot(x0, y0, z0, nx, ny, nz, states, voxels, parts);
     }
 
+    /**
+     * Snapshots round a route's ends for its preview (a player's on the server, the client's own), the last one reused
+     * while it still covers the ends with room round them and is young enough (blocks rarely change mid-aim). The box:
+     * the ends' blocks with the routers' margin and 2 blocks round them (and 8 more across for the aim to wander), and
+     * vertically RouteCache.REACH more, so the placement's world cache (which keeps answers a REACH inside it) covers a
+     * leg's box. Not thread-safe: one owner's thread (the server's, the client's).
+     */
+    final class Around {
+        private record Snap(RouteView view, int x0, int y0, int z0, int x1, int y1, int z1, long taken) {}
+
+        private Snap last;
+        private final int reuseTicks;
+
+        /** reuseTicks: how long a snapshot may serve (game ticks). */
+        public Around(int reuseTicks) {
+            this.reuseTicks = reuseTicks;
+        }
+
+        /** The snapshot for these ends (world voxels) now; fresh: a new one whatever. */
+        public RouteView take(Level level, List<long[]> ends, boolean fresh) {
+            int[] b = box(ends);
+            long now = level.getGameTime();
+            int m = MARGIN_BLOCKS;
+            Snap old = last;
+            if (!fresh && old != null && now - old.taken >= 0 && now - old.taken < reuseTicks && old.x0 <= b[0] + PAD - m && old.y0 <= b[1] && old.z0 <= b[2] + PAD - m
+                && old.x1 >= b[3] - PAD + m && old.y1 >= b[4] && old.z1 >= b[5] - PAD + m) return old.view;
+            RouteView v = snapshot(level, b[0], b[1], b[2], b[3], b[4], b[5]);
+            last = new Snap(v, b[0], b[1], b[2], b[3], b[4], b[5], now);
+            return v;
+        }
+
+        /** Forget the last snapshot (the next take is fresh). */
+        public void clear() {
+            last = null;
+        }
+
+        /** The routers' margin round a leg (blocks), with 2 to spare: pipes search further than cables. */
+        static final int MARGIN_BLOCKS = Math.max(CableRouter.MARGIN, PipeRouter.MARGIN) / 16 + 2;
+        /** Room across for the aim to wander without a new snapshot (blocks). */
+        static final int PAD = MARGIN_BLOCKS + 8;
+
+        /** The snapshot's box round these ends (block coordinates, inclusive). */
+        public static int[] box(List<long[]> ends) {
+            long[] lo = {Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE}, hi = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
+            for (long[] v : ends)
+                for (int k = 0; k < 3; k++) {
+                    lo[k] = Math.min(lo[k], Math.floorDiv(v[k], 16));
+                    hi[k] = Math.max(hi[k], Math.floorDiv(v[k], 16));
+                }
+            int up = MARGIN_BLOCKS + RouteCache.REACH / 16;
+            return new int[]{(int) lo[0] - PAD, (int) lo[1] - up, (int) lo[2] - PAD, (int) hi[0] + PAD, (int) hi[1] + up, (int) hi[2] + PAD};
+        }
+    }
+
     /** A copy of a box of blocks (snapshot()); immutable, read from any thread. */
     final class Snapshot implements RouteView {
         final int x0, y0, z0, nx, ny, nz;

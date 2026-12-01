@@ -591,14 +591,8 @@ public final class CablePlacer {
         }
         if (level.getBlockState(pos).getBlock() instanceof mods.eln.node.NodeBlock) return null;
         // (a machine or device beside the cable's block, near the click: the server may snap the end to its port, snapToPort)
-        BlockPos cb = pos.relative(face);
-        double[] h = {hx, hy, hz};
-        for (Direction d : Direction.values()) {
-            if (d.getAxis() == face.getAxis()) continue;
-            int ax = d.getAxis().ordinal();
-            double dist = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 - h[ax] : h[ax];
-            if (dist > 0.75) continue;
-            BlockPos nb = cb.relative(d);
+        for (Near near : nearPorts(pos, face, hx, hy, hz)) {
+            BlockPos nb = near.at();
             if (!(level.getBlockState(nb).getBlock() instanceof mods.eln.node.NodeBlock)) continue;
             // (a voxel block: only a device on the same surface has a port there, as snapToPort reads it)
             if (level.getBlockEntity(nb) instanceof VoxelNodeEntity ve && !ve.hasElementAt(mods.eln.misc.Direction.fromEnumFacing(face.getOpposite()).getInt())) continue;
@@ -780,16 +774,13 @@ public final class CablePlacer {
      * node, or a six-node device on the same surface (hosted in a VoxelNode). Null if there's no such machine.
      */
     static CableRouter.End snapToPort(Level level, BlockPos pos, Direction face, double hx, double hy, double hz, boolean start, long[][] join, int tier) {
-        BlockPos cb = pos.relative(face);
-        double[] h = {hx, hy, hz};
         CableRouter.End best = null;
-        double bd = 0.75;
-        for (Direction d : Direction.values()) {
-            if (d.getAxis() == face.getAxis()) continue;
-            int ax = d.getAxis().ordinal();
-            double dist = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 - h[ax] : h[ax];
+        double bd = PORT_REACH;
+        for (Near near : nearPorts(pos, face, hx, hy, hz)) {
+            Direction d = near.d();
+            double dist = near.dist();
             if (dist > bd) continue;
-            BlockPos nb = cb.relative(d);
+            BlockPos nb = near.at();
             var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(nb, level));
             if (n == null) continue;
             CableRouter.End e;
@@ -814,6 +805,27 @@ public final class CablePlacer {
             bd = dist;
         }
         return best;
+    }
+
+    /** How near (blocks) a click must be to a neighbour's edge for a port there to take the end (snapToPort). */
+    static final double PORT_REACH = 0.75;
+
+    /** A block beside the cable's block, toward d, the click dist (blocks) from that edge. */
+    record Near(Direction d, BlockPos at, double dist) {}
+
+    /** The blocks beside the cable's block (in front of face of pos) whose edge the click (hx, hy, hz in the block) is
+     *  within PORT_REACH of: where snapToPort (the server: their nodes) and localEnd (the client: their states) look. */
+    static List<Near> nearPorts(BlockPos pos, Direction face, double hx, double hy, double hz) {
+        BlockPos cb = pos.relative(face);
+        double[] h = {hx, hy, hz};
+        List<Near> out = new ArrayList<>(4);
+        for (Direction d : Direction.values()) {
+            if (d.getAxis() == face.getAxis()) continue;
+            int ax = d.getAxis().ordinal();
+            double dist = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 - h[ax] : h[ax];
+            if (dist <= PORT_REACH) out.add(new Near(d, cb.relative(d), dist));
+        }
+        return out;
     }
 
     /** A point on the surface clicked (a block's face, or a stair's step inside its block), the cable lying on it. */

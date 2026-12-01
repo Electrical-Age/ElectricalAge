@@ -191,7 +191,7 @@ public final class KitPreview {
     /** A route preview to work out on the preview thread: the plan's route to the aim (to), over a snapshot round it. */
     record Job(RoutePlacer.Spec<?> k, RouteView view, RouteView snap, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                CableRouter.End to, long[] endJoin, int have, RoutePlacer.Click c, boolean again, String refused, UUID player, RoutePlacer.Plan plan,
-               java.util.function.BooleanSupplier cancel) {
+               int revision, java.util.function.BooleanSupplier cancel) {
         /**
          * The answer: the click's refusal if it would be refused (RoutePlacer.startRefusal), else the route; one that
          * works says what the click would do there: connect to a machine, join the cable or pipe aimed at, end at the
@@ -211,7 +211,7 @@ public final class KitPreview {
             // (a cable route with no joins, not ending at the last waypoint: the placement's search answers, kept from aim
             // to aim and grown while the worker is idle; Baughn 2026-12-01)
             if (k == CablePlacer.ROUTE && player != null && view.cache() != null && startJoin == null && endJoin == null && !again) {
-                RoutePlacer.Routed<List<CableRouter.Step>> r = PlacementPreview.route(player, plan, view, tier, spec, start, wps, to, PREVIEW_BUDGET_MS, cancel);
+                RoutePlacer.Routed<List<CableRouter.Step>> r = PlacementPreview.route(player, plan, revision, view, tier, spec, start, wps, to, PREVIEW_BUDGET_MS, cancel);
                 if (r != null) a = answerOf(CablePlacer.ROUTE, r, tier, spec, to, have);
             }
             if (a == null) a = KitPreview.answer(k, view, tier, spec, start, startJoin, wps, to, endJoin, have);
@@ -231,14 +231,25 @@ public final class KitPreview {
     /** The preview's route for the player's plan to the aim c (its snapshot taken now, on the server thread). */
     /** ... for the preview's worker: with the placement's search, stopped when the player aims elsewhere (gen). */
     static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c, long gen) {
-        Job j = job(p, level, kit, plan, c, true);
         UUID id = p.getUUID();
-        return new Job(j.k(), j.view(), j.snap(), j.tier(), j.spec(), j.start(), j.startJoin(), j.wps(), j.to(), j.endJoin(), j.have(), j.c(), j.again(),
-            j.refused(), id, plan, () -> GEN.getOrDefault(id, 0L) != gen);
+        return build(plan, c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), plan.kind == CablePlacer.ROUTE ? cacheFor(id, plan) : null, id,
+            () -> GEN.getOrDefault(id, 0L) != gen);
     }
 
     /** ... cached: with the placement's world cache (the preview's worker only: the cache is not thread-safe). */
     static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c, boolean cached) {
+        return build(plan, c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), cached && plan.kind == CablePlacer.ROUTE ? cacheFor(p.getUUID(), plan) : null,
+            null, null);
+    }
+
+    /**
+     * The one job builder (the server's and the client's preview, GameTests): the plan's route to the aim c, ended at
+     * the last waypoint if aimed there again, or the click's refusal; over the snapshot snapper takes round the ends
+     * (only if not refused), with the placement's world cache (null: none); key: whose placement search (null: none);
+     * the plan's revision now, for it.
+     */
+    static Job build(RoutePlacer.Plan plan, RoutePlacer.Click c, KitSupply kit, boolean creative, java.util.function.Function<List<long[]>, RouteView> snapper,
+                     RouteCache cache, UUID key, java.util.function.BooleanSupplier cancel) {
         List<CableRouter.End> wps = new ArrayList<>(plan.waypoints);
         CableRouter.End to = c.at();
         // (aimed at the last waypoint: the route ends there, as the click would)
@@ -251,13 +262,13 @@ public final class KitPreview {
             for (CableRouter.End w : plan.waypoints) ends.add(new long[]{w.x(), w.y(), w.z()});
             ends.add(new long[]{plan.start.x(), plan.start.y(), plan.start.z()});
             ends.add(new long[]{to.x(), to.y(), to.z()});
-            view = snap = snapshotAround(p, level, ends);
+            view = snap = snapper.apply(ends);
             // (cables: one world cache for the whole placement, until it is laid or cancelled; Baughn 2026-11-30)
-            if (cached && plan.kind == CablePlacer.ROUTE) view = RouteView.cached(snap, cacheFor(p.getUUID(), plan));
+            if (cache != null) view = RouteView.cached(snap, cache);
         }
-        int have = p.isCreative() ? Integer.MAX_VALUE : kit.length();
+        int have = creative ? Integer.MAX_VALUE : kit.length();
         return new Job(plan.kind, view, snap, plan.tier, plan.spec, plan.start, plan.startJoin, List.copyOf(wps), to, c.join(), have, c, again, refused,
-            null, plan, null);
+            cache == null ? null : key, plan, plan.revision(), cancel);
     }
 
     /** What the click would do, after the preview's length: " \u2014 open end", " \u2014 joins", " \u2014 connects" or " \u2014 waypoint". */
@@ -351,24 +362,6 @@ public final class KitPreview {
     /** Cable routes being laid are previewed by the client (G4: ClientRoutePreview), not here; off: as before. */
     public static volatile boolean CLIENT_PREVIEW = !Boolean.getBoolean("eln.serverCablePreview");
 
-    /**
-     * The client's preview job (G4, ClientRoutePreview) for its copy of the plan aimed at c: the same as the server's
-     * (job), over a snapshot the client took of its own world, with the placement's world cache and search kept under
-     * the client's key.
-     */
-    static Job clientJob(UUID key, RouteView snap, RouteCache cache, KitSupply kit, boolean creative, RoutePlacer.Plan plan, RoutePlacer.Click c,
-                         java.util.function.BooleanSupplier cancel) {
-        List<CableRouter.End> wps = new ArrayList<>(plan.waypoints);
-        CableRouter.End to = c.at();
-        boolean again = RoutePlacer.again(plan, c);
-        if (again) to = wps.remove(wps.size() - 1);
-        String refused = RoutePlacer.startRefusal(plan, c, again, kit);
-        RouteView view = refused == null ? RouteView.cached(snap, cache) : null;
-        int have = creative ? Integer.MAX_VALUE : kit.length();
-        return new Job(plan.kind, view, refused == null ? snap : null, plan.tier, plan.spec, plan.start, plan.startJoin, List.copyOf(wps), to, c.join(), have, c,
-            again, refused, key, plan, cancel);
-    }
-
     /** The preview thread's time for one route (more than the click's: it doesn't hold up the server). */
     static final long PREVIEW_BUDGET_MS = 1500;
 
@@ -383,10 +376,8 @@ public final class KitPreview {
         return t;
     });
 
-    /** A snapshot round the route's ends, reused for a second while it covers them (blocks rarely change mid-aim). */
-    private record Snap(RouteView view, int x0, int y0, int z0, int x1, int y1, int z1, long taken) {}
-
-    private static final Map<UUID, Snap> SNAPS = new HashMap<>();
+    /** Per player: its snapshots round its route's ends (RouteView.Around), each reused for a second. */
+    private static final Map<UUID, RouteView.Around> SNAPS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A snapshot of the blocks round these route ends (world voxels), reused while the aim stays inside it. */
     static RouteView snapshotAround(ServerPlayer p, ServerLevel level, List<long[]> ends) {
@@ -395,23 +386,7 @@ public final class KitPreview {
 
     /** ... fresh: always a new snapshot (RouteDebug's replay times one). */
     static RouteView snapshotAround(ServerPlayer p, ServerLevel level, List<long[]> ends, boolean fresh) {
-        long[] lo = {Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE}, hi = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
-        for (long[] v : ends) {
-            for (int k = 0; k < 3; k++) {
-                lo[k] = Math.min(lo[k], Math.floorDiv(v[k], 16));
-                hi[k] = Math.max(hi[k], Math.floorDiv(v[k], 16));
-            }
-        }
-        int m = Math.max(CableRouter.MARGIN, PipeRouter.MARGIN) / 16 + 2;   // (pipes search further round their legs)
-        long now = level.getGameTime();
-        Snap old = SNAPS.get(p.getUUID());
-        if (!fresh && old != null && now - old.taken < 20 && old.x0 <= lo[0] - m && old.y0 <= lo[1] - m && old.z0 <= lo[2] - m
-            && old.x1 >= hi[0] + m && old.y1 >= hi[1] + m && old.z1 >= hi[2] + m) return old.view;
-        int pad = m + 8;   // (room for the aim to wander without a new snapshot)
-        int x0 = (int) lo[0] - pad, y0 = (int) lo[1] - m, z0 = (int) lo[2] - pad, x1 = (int) hi[0] + pad, y1 = (int) hi[1] + m, z1 = (int) hi[2] + pad;
-        RouteView v = RouteView.snapshot(level, x0, y0, z0, x1, y1, z1);
-        SNAPS.put(p.getUUID(), new Snap(v, x0, y0, z0, x1, y1, z1, now));
-        return v;
+        return SNAPS.computeIfAbsent(p.getUUID(), k -> new RouteView.Around(20)).take(level, ends, fresh);
     }
 
     /** A small cube round an end point (world voxels). */

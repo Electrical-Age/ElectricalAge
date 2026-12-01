@@ -166,16 +166,9 @@ public final class RouteBench {
 
     /** KitPreview.snapshotAround's box round these ends (block coordinates, inclusive). */
     static int[] box(List<CableRouter.End> ends) {
-        long[] lo = {Long.MAX_VALUE, Long.MAX_VALUE, Long.MAX_VALUE}, hi = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
-        for (CableRouter.End e : ends) {
-            long[] v = {e.x(), e.y(), e.z()};
-            for (int k = 0; k < 3; k++) {
-                lo[k] = Math.min(lo[k], Math.floorDiv(v[k], 16));
-                hi[k] = Math.max(hi[k], Math.floorDiv(v[k], 16));
-            }
-        }
-        int m = Math.max(CableRouter.MARGIN, PipeRouter.MARGIN) / 16 + 2, pad = m + 8;
-        return new int[]{(int) lo[0] - pad, (int) lo[1] - m, (int) lo[2] - pad, (int) hi[0] + pad, (int) hi[1] + m, (int) hi[2] + pad};
+        List<long[]> v = new java.util.ArrayList<>();
+        for (CableRouter.End e : ends) v.add(new long[]{e.x(), e.y(), e.z()});
+        return RouteView.Around.box(v);
     }
 
     /** The time CablePlacer.endAt takes for a click on the face a free end lies against (its support's face), the eye 1.6
