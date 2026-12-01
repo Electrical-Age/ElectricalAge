@@ -29,7 +29,8 @@ public final class RoutePreviewClient {
         RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.endFor(bh, ps.tier());
         if (end != null || ClientRoutePreview.active()) {   // (where the player looks, far: the search grows that way between aims)
             var far = mc.player.pick(ClientRoutePreview.LEAN_REACH, 1f, false);
-            ClientRoutePreview.lean(far instanceof BlockHitResult fb && fb.getType() == HitResult.Type.BLOCK ? fb.getLocation() : null);
+            // (nothing within reach: the point at reach along the look; the search's box bounds where it goes anyway)
+            ClientRoutePreview.lean(far == null ? null : far.getLocation());
         }
         ClientRoutePreview.tick(mc.level, mc.player, bh, ps, end == null ? null : end.at(), end == null ? null : end.join(), end != null && end.finish(),
             end != null && end.port(), end == null ? null : end.refusal());
