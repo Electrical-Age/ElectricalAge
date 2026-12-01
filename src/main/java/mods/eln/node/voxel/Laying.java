@@ -68,7 +68,8 @@ final class Laying {
             // (pieces of the route meeting at their ends, as it turns, enters a block or rounds a corner with a knuckle,
             // overlap at their meeting; any other overlap, a run over another or one ending on another's middle, is the
             // route over itself)
-            if (part instanceof CablePart a && other instanceof CablePart b && meetAtEnds(a, b)) continue;
+            // (as the voxel block takes them, an end of one on the other: VoxelNode.canAdd; and there near an end of it)
+            if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a)) && meetAtEnds(a, b)) continue;
             for (int[] x : part.boxes())
                 for (int[] y : other.boxes())
                     if (overlap(x, y)) return "the route crosses itself at " + bp.toShortString();
