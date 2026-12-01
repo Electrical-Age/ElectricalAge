@@ -59,6 +59,9 @@ public final class LabCommands {
                     .executes(c -> links(c.getSource(), 0))
                     .then(Commands.argument("r", IntegerArgumentType.integer(0, 100000)).executes(c -> links(c.getSource(), IntegerArgumentType.getInteger(c, "r")))))
                     .then(Commands.literal("diff")
+                        .then(Commands.literal("frozen")
+                            .executes(c -> linksDiffFrozen(c.getSource(), 0))
+                            .then(Commands.argument("r", IntegerArgumentType.integer(0, 100000)).executes(c -> linksDiffFrozen(c.getSource(), IntegerArgumentType.getInteger(c, "r")))))
                         .executes(c -> linksDiff(c.getSource(), 0))
                         .then(Commands.argument("r", IntegerArgumentType.integer(0, 100000)).executes(c -> linksDiff(c.getSource(), IntegerArgumentType.getInteger(c, "r"))))))
                 .then(Commands.literal("linksaudit")
@@ -341,6 +344,40 @@ public final class LabCommands {
             + off.size() + " vs " + on.size() + " lines, " + ms + " ms"), true);
         try (Writer w = new FileWriter("eln-links-diff.txt")) {
             w.write((same ? "same" : "different") + ", " + scope.size() + " blocks\n" + diff.replace("; ", "\n") + "\n");
+        } catch (IOException e) {
+            src.sendFailure(Component.literal("report not written: " + e));
+        }
+        return same ? 0 : 1;
+    }
+
+    /**
+     * /elnlab links diff frozen [r]: reconnect the voxel blocks within r (0: all loaded) under the rules ([cables]
+     * linksFrozen off) and then frozen (stored joints alone), and compare their links and connection flags (LinksDiff).
+     * Leaves them connected with the configured setting. Report: eln-links-diff-frozen.txt.
+     */
+    static int linksDiffFrozen(CommandSourceStack src, int r) {
+        BlockPos at = BlockPos.containing(src.getPosition());
+        var level = src.getLevel();
+        List<mods.eln.node.NodeBase> in = new ArrayList<>();
+        for (mods.eln.node.NodeBase n : new ArrayList<>(mods.eln.node.NodeManager.instance.getNodes())) {
+            if (n.coordonate.world() != level) continue;
+            if (r > 0 && (Math.abs(n.coordonate.x - at.getX()) > r || Math.abs(n.coordonate.z - at.getZ()) > r)) continue;
+            in.add(n);
+        }
+        var scope = LinksDiff.added(in);
+        boolean configured = mods.eln.node.voxel.VoxelNode.linksFrozen;
+        long t0 = System.nanoTime();
+        var rules = LinksDiff.connectedFrozen(scope, false);
+        var frozen = LinksDiff.connectedFrozen(scope, true);
+        if (!configured) LinksDiff.connectedFrozen(scope, false);
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        boolean same = rules.equals(frozen);
+        String diff = LinksDiff.difference(rules, frozen, 200);
+        src.sendSuccess(() -> Component.literal((same ? "links diff frozen: SAME" : "links diff frozen: DIFFERENT") + " over " + scope.size()
+            + " voxel blocks, " + rules.size() + " vs " + frozen.size() + " lines, " + ms + " ms"), true);
+        try (Writer w = new FileWriter("eln-links-diff-frozen.txt")) {
+            w.write((same ? "same" : "different") + ", " + scope.size() + " blocks (off only: the rules alone; on only: the joints alone)\n"
+                + diff.replace("; ", "\n") + "\n");
         } catch (IOException e) {
             src.sendFailure(Component.literal("report not written: " + e));
         }

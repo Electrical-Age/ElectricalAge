@@ -97,8 +97,9 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
   3a. `links`: the voxel blocks' stored cable joints match their live network (`CableVerify`; docs/voxel-cables.md,
       Stored links); `linksExplicit`: every joint a rule found in the test's blocks was written by the edit that made
       what it touches, and no stored joint was dropped by the rules (`Unwritten`; cases that join by contact on purpose
-      are listed in `ElnGameTests.LINKS_BY_CONTACT`); `linksNeutral`: those blocks reconnected with `[cables] linksBuild`
-      off and on have the same links and connection flags (`LinksDiff`). Cases: `LinksCases` (laid run, device cut,
+      are listed in `ElnGameTests.LINKS_BY_CONTACT`); `linksNeutral`: those blocks reconnected under the rules and frozen
+      (`[cables] linksFrozen` off and on) have the same links, conductors and connection flags (`LinksDiff`; the
+      `LINKS_BY_CONTACT` cases must differ), and keep them reconnected one at a time. Cases: `LinksCases` (laid run, device cut,
       break, trim, burn/repair, a frozen block, an edit's joints: `links_edit_writes_*`), and the lay/break/relay test
       verifies after every round;
   3b. `fluidTopology`: the fluid world's pure plan (`FluidWorld.plan`, canonical `Plan.dump`) around the test is the

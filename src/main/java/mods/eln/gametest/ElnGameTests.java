@@ -215,7 +215,7 @@ public final class ElnGameTests {
             if (c.checkLimitCycles()) limitCycles(helper, ctx);   // (before the round trip: reloaded nodes start a fresh record)
             links(helper, ctx);
             linksExplicit(helper, ctx, c.id(), started);
-            linksNeutral(helper, ctx);
+            linksNeutral(helper, ctx, c.id());
             fluidTopology(helper, ctx);
             persistence(helper, ctx);
             cleanUp(helper, ctx);
@@ -314,10 +314,12 @@ public final class ElnGameTests {
     }
 
     /**
-     * Routing phase 3b: the voxel blocks in the test's bounds, reconnected with `[cables] linksBuild` off (the rules make
-     * the links) and then on (the joints do), have the same links and connection flags (LinksDiff).
+     * Links freeze: the voxel blocks in the test's bounds, reconnected under the rules (`[cables] linksFrozen` off) and
+     * then frozen (stored joints alone), have the same links and connection flags (LinksDiff), unless the test joins by
+     * contact on purpose (LINKS_BY_CONTACT: there they must differ); and each block reconnected alone keeps the frozen
+     * network. They are left connected as configured.
      */
-    static void linksNeutral(GameTestHelper helper, GameTestContext ctx) {
+    static void linksNeutral(GameTestHelper helper, GameTestContext ctx, String id) {
         net.minecraft.world.phys.AABB bounds = helper.getBounds();
         java.util.List<mods.eln.node.NodeBase> in = new java.util.ArrayList<>();
         for (mods.eln.node.NodeBase n : new java.util.ArrayList<>(mods.eln.node.NodeManager.instance.getNodes())) {
@@ -326,20 +328,24 @@ public final class ElnGameTests {
         }
         var scope = LinksDiff.added(in);
         if (scope.isEmpty()) return;
-        var off = LinksDiff.connectedWith(scope, false);
-        var on = LinksDiff.connectedWith(scope, true);
-        ctx.check("links: the joints build the same network as the rules", off.equals(on),
+        boolean configured = mods.eln.node.voxel.VoxelNode.linksFrozen;
+        var off = LinksDiff.connectedFrozen(scope, false);
+        var on = LinksDiff.connectedFrozen(scope, true);
+        if (LINKS_BY_CONTACT.contains(id))
+            ctx.check("links: the joints build another network than the rules (contact on purpose)", !off.equals(on), off.size() + " lines");
+        else ctx.check("links: the joints build the same network as the rules", off.equals(on),
             off.size() + " vs " + on.size() + " lines; " + LinksDiff.difference(off, on, 6));
         // one block at a time (second opinion, 11-13: a block reconnecting alone builds its links against neighbours
-        // whose joints were confirmed in their own passes): after each single reconnect, still the rules' network
+        // whose joints were confirmed in their own passes): after each single reconnect, still the frozen network
         String single = "";
         for (var v : scope) {
-            var now = LinksDiff.connectedWith(java.util.List.of(v), true);
+            LinksDiff.connectedFrozen(java.util.List.of(v), true);
             var all = LinksDiff.canonical(scope);
-            if (!all.equals(off) && single.isEmpty())
-                single = v.coordonate + ": " + LinksDiff.difference(off, all, 6);
+            if (!all.equals(on) && single.isEmpty())
+                single = v.coordonate + ": " + LinksDiff.difference(on, all, 6);
         }
-        ctx.check("links: each block reconnected alone keeps the rules' network", single.isEmpty(), single);
+        ctx.check("links: each block reconnected alone keeps the joints' network", single.isEmpty(), single);
+        if (!configured) LinksDiff.connectedFrozen(scope, false);
     }
 
     /**
@@ -401,7 +407,8 @@ public final class ElnGameTests {
      * Tests whose scenes join cables by contact that no edit wrote, on purpose (the links freeze's intended differences:
      * under the rules they link, frozen they don't).
      */
-    static final java.util.Set<String> LINKS_BY_CONTACT = java.util.Set.of("links_frozen_block_saves_no_rule_joints");
+    static final java.util.Set<String> LINKS_BY_CONTACT = java.util.Set.of("links_frozen_block_saves_no_rule_joints",
+        "links_frozen_contact_no_link");
 
     /**
      * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it

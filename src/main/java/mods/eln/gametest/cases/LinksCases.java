@@ -28,6 +28,8 @@ public final class LinksCases {
         cases.add(new FrozenBoundary());
         for (String row : EditWrites.ROWS) cases.add(new EditWrites(row));
         cases.add(new FrozenBlockSaves());
+        cases.add(new FrozenContact());
+        cases.add(new FrozenMigrates());
         for (String what : new String[]{"machine", "device"})
             for (String how : RemovalForgets.PATHS) if (!(what.equals("device") && how.equals("burnout"))) cases.add(new RemovalForgets(what, how));
     }
@@ -49,7 +51,8 @@ public final class LinksCases {
         public void build(TestContext c) {
             BlockPos p = c.at(1, 1, 1);
             try {
-                CableCases.voxel(c, p, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                CableCases.voxel(c, p, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, 0, 8, 8, 0, 8}),
+                    new CablePart(CableCases.LV, CableCases.DOWN, new int[]{8, 0, 8, 16, 0, 8})));
                 VoxelNode v = c.voxelByEntity(p);
                 boolean was = VoxelNode.linksFrozen;
                 try {
@@ -59,7 +62,12 @@ public final class LinksCases {
                     VoxelNode.linksFrozen = was;
                 }
                 v.clearJointsForTests();
-                v.reconnect();   // (the rules: the two pieces touch, so they join; but no edit wrote that)
+                try {
+                    VoxelNode.linksFrozen = false;
+                    v.reconnect();   // (the rules: the two pieces touch, so they join; but no edit wrote that)
+                } finally {
+                    VoxelNode.linksFrozen = was;
+                }
                 var a = v.cableAt(2, 0, 8);
                 var b = v.cableAt(14, 0, 8);
                 oneConductor = a != null && b != null && a[0] == b[0];
@@ -78,6 +86,107 @@ public final class LinksCases {
             c.check(id() + ": the block is marked frozen (lf)", lf, "");
             c.check(id() + ": under the rules its two pieces are one conductor", oneConductor, "");
             c.check(id() + ": its save holds no joint the rules found by themselves", saved.isEmpty(), saved);
+        }
+    }
+
+    /**
+     * Links freeze: contact no edit wrote links nothing when frozen. A floor cable in two pieces whose joints are lost
+     * (contact nobody laid): frozen, two conductors, and the contact is reported; under the rules, one.
+     */
+    static final class FrozenContact implements TestCase {
+        String err = "";
+        boolean frozenTwo, rulesOne;
+
+        public String id() {
+            return "links_frozen_contact_no_link";
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(1, 1, 1);
+            boolean was = VoxelNode.linksFrozen;
+            try {
+                CableCases.voxel(c, p, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, 0, 8, 8, 0, 8}),
+                    new CablePart(CableCases.LV, CableCases.DOWN, new int[]{8, 0, 8, 16, 0, 8})));
+                VoxelNode v = c.voxelByEntity(p);
+                v.clearJointsForTests();
+                VoxelNode.linksFrozen = true;
+                v.reconnect();
+                frozenTwo = v.cableAt(2, 0, 8)[0] != v.cableAt(14, 0, 8)[0];
+                VoxelNode.linksFrozen = false;
+                v.reconnect();
+                rulesOne = v.cableAt(2, 0, 8)[0] == v.cableAt(14, 0, 8)[0];
+                VoxelNode.linksFrozen = true;
+                v.reconnect();
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            } finally {
+                VoxelNode.linksFrozen = was;
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": frozen, the pieces with no joint are two conductors", frozenTwo, "");
+            c.check(id() + ": under the rules, one", rulesOne, "");
+        }
+    }
+
+    /**
+     * Links freeze: a block saved before stored links (no "lk", no joints), loaded frozen, connects once under the rules
+     * and keeps what they find: a floor cable ending at a machine (x 2) and at a device hosted in the next block (x 0).
+     * Its links are then what the rules give, and it is marked frozen.
+     */
+    static final class FrozenMigrates implements TestCase {
+        String err = "", diff = "";
+        boolean same, lf;
+        int joints;
+
+        public String id() {
+            return "links_frozen_migrates_unrecorded_block";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public void build(TestContext c) {
+            BlockPos cable = c.at(1, 1, 1);
+            boolean was = VoxelNode.linksFrozen;
+            try {
+                VoxelNode.linksFrozen = true;
+                CableCases.voxel(c, cable, CablePart.arms(CablePart.tierOf("Signal Cable"), CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), c.at(2, 1, 1), Direction.XN);
+                CableCases.host(c, Wp9cCases.SIGNAL_TRIMMER, c.at(0, 1, 1), Direction.YN);
+                mods.eln.gametest.Reload.node(c.level(), cable, t -> {
+                    t.remove("lk");
+                    t.remove("lf");
+                    for (String k : t.keySet()) if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part) part.remove("j");
+                    return t;
+                });
+                VoxelNode v = c.voxelByEntity(cable);
+                for (var part : v.parts) if (part instanceof CablePart cp) joints += cp.joints.size();
+                List<VoxelNode> scope = new ArrayList<>();
+                for (int x = 0; x < 2; x++) scope.add(c.voxelByEntity(c.at(x, 1, 1)));
+                var frozen = mods.eln.gametest.LinksDiff.canonical(scope);
+                var rules = mods.eln.gametest.LinksDiff.connectedFrozen(scope, false);
+                mods.eln.gametest.LinksDiff.connectedFrozen(scope, true);
+                same = frozen.equals(rules);
+                diff = mods.eln.gametest.LinksDiff.difference(rules, frozen, 6);
+                net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+                v.writeToNBT(t);
+                lf = t.getIntOr("lf", 0) == 1 && t.getBooleanOr("lk", false);
+            } catch (RuntimeException | ReflectiveOperationException e) {
+                err = String.valueOf(e);
+            } finally {
+                VoxelNode.linksFrozen = was;
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": loaded without joints, it recorded them (the machine's edge, the device's)", joints >= 2, joints + " joints");
+            c.check(id() + ": its links are the rules'", same, diff);
+            c.check(id() + ": it is marked as connected under stored links and frozen", lf, "");
         }
     }
 

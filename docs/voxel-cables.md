@@ -95,6 +95,17 @@ the rules above; the joints are kept alongside:
   toward a machine's edge that is a voxel block now always go (`pruneUnconfirmed`). After the connect the implied joints
   its rules no longer give go (`pruneUnconfirmed`, as `clearImplied` did before it, so a joint given again keeps its
   identity).
+- **Frozen links (`[cables] linksFrozen`):** stored joints alone are the links. A frozen connect drops the rules' own
+  joints (ruleOnly, here and in the voxel neighbours) and this block's joints to what is surely gone (`purgeUntrusted`:
+  a piece, device or fitting missing from a block that is there; a machine's edge that is a voxel block now; joints
+  toward a block not loaded yet stay), runs the rules only if an edit made something (`pending`), keeps what they find
+  that touches it as the editor's and drops the rest (contact no edit wrote: no joint, no link, reported), then builds
+  every link from the stored joints (`CableLinks.trustAll`), the kinds checked as always. A pair of conductors joined end
+  to end across a face takes no touch link besides (as `connectTouching`). The block is marked `lf` (persistence.md).
+  Off: the rules record at every connect (routing phase 3b, with the editors' joints above). `ElnGameTests.linksNeutral`
+  reconnects every test's voxel blocks under the rules and frozen and compares their links, conductors and connection
+  flags (`LinksDiff`; tests in `LINKS_BY_CONTACT` must differ); `/elnlab links diff frozen [r]` does the same on a world
+  (`eln-links-diff-frozen.txt`). GameTests `links_frozen_contact_no_link`, `links_frozen_migrates_unrecorded_block`.
 - **What goes forgets its joints:** joints name a device by its slot, a fitting by its point and a machine by its face,
   so whatever takes the place of one that went would inherit its links. A device leaving its slot (`SixNode.deleteSlot`,
   however: a player, dropped unsupported) forgets the joints toward that slot here and in the face neighbours

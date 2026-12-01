@@ -2330,28 +2330,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * rule, bus peers, face pins: machines not yet voxel parts) are made by the rules as before.
      */
     private void connectFromJoints() {
+        boolean frozen = linksFrozen;
         if (!linksRecorded) pending.all = true;   // (never connected under stored links: all it touches is recorded, once)
         scopePins();
-        recordOnly = true;
-        try {
-            cables.build();
-            connectElementsToCables();
-            connectPins();
-            connectFittings();
-            for (Direction dir : Direction.values()) {
-                mods.eln.node.NodeBase other = getNeighbor(dir);
-                if (other == null || !other.isAdded()) continue;
-                if (other instanceof VoxelNode v) {
-                    connectVoxel(dir, v);
-                    connectPinsAcross(dir, v);
-                    connectFittingsAcross(dir, v);
-                } else recordLegacy(dir, other);
-            }
-        } finally {
-            recordOnly = false;
-        }
-        settle();
-        reportUnconfirmed();
+        if (frozen) purgeUntrusted();
+        // (frozen: the rules run only for what an edit made; their other finds are dropped, not linked)
+        if (!frozen || pending.any()) recordRules(frozen);
+        else if (CableLinks.fresh != null) CableLinks.fresh.clear();
+        if (!frozen) reportUnconfirmed();
+        CableLinks.trustAll = frozen;   // (frozen: every stored joint is a link)
         cables.buildFromJoints(CableLinks::confirmed);
         cables.addToSimulation();
         elementsFromJoints();
@@ -2379,9 +2366,75 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 }
             } else connectLegacy(dir, other);
         }
-        settle();   // (what the links to machines recorded)
-        pruneUnconfirmed();
+        settle(false);   // (what the links to machines recorded)
+        if (!frozen) pruneUnconfirmed();
         pending.clear();
+    }
+
+    /** The rules in record-only mode: every joint they give is confirmed for this connect; the new ones settled. */
+    private void recordRules(boolean frozen) {
+        recordOnly = true;
+        try {
+            cables.build();
+            connectElementsToCables();
+            connectPins();
+            connectFittings();
+            for (Direction dir : Direction.values()) {
+                mods.eln.node.NodeBase other = getNeighbor(dir);
+                if (other == null || !other.isAdded()) continue;
+                if (other instanceof VoxelNode v) {
+                    connectVoxel(dir, v);
+                    connectPinsAcross(dir, v);
+                    connectFittingsAcross(dir, v);
+                } else recordLegacy(dir, other);
+            }
+        } finally {
+            recordOnly = false;
+        }
+        settle(frozen);
+    }
+
+    /**
+     * Links freeze, before a frozen connect: the rules' own joints (found under the rules, never written by an edit) go,
+     * here and in the voxel neighbours, and so do this block's joints to what is surely gone (a piece, a device, a
+     * fitting no longer in a block that is there; a machine's edge that is a voxel block now). Joints toward a block
+     * not loaded yet stay (blocks load one by one).
+     */
+    private void purgeUntrusted() {
+        List<VoxelNode> near = new ArrayList<>(List.of(this));
+        for (Direction d : Direction.values()) if (getNeighbor(d) instanceof VoxelNode v) near.add(v);
+        for (VoxelNode v : near)
+            for (VoxelPart p : v.parts)
+                if (p instanceof CablePart c && !c.ruleOnly.isEmpty()) {
+                    c.joints.removeIf(c.ruleOnly::contains);
+                    c.ruleOnly.clear();
+                }
+        for (VoxelPart p : parts)
+            if (p instanceof CablePart c) c.joints.removeIf(this::surelyGone);
+        // (the neighbours' joints to a machine's edge where this voxel block is now)
+        for (Direction d : Direction.values())
+            if (getNeighbor(d) instanceof VoxelNode v) {
+                int back = d.getInverse().getInt();
+                for (VoxelPart p : v.parts)
+                    if (p instanceof CablePart c) c.joints.removeIf(j -> CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR && j[2] == back);
+            }
+    }
+
+    /** Does joint j point at something that is surely not there (purgeUntrusted)? */
+    private boolean surelyGone(int[] j) {
+        int kind = CableLinks.kind(j);
+        if (kind == CableLinks.TERM_NEIGHBOUR) return getNeighbor(Direction.fromInt(j[2])) instanceof VoxelNode;
+        VoxelNode t = kind == CableLinks.TERM_FITTING ? (j.length >= 8 ? at(j[5], j[6], j[7]) : this) : at(j[2], j[3], j[4]);
+        if (t == null) return false;
+        return switch (kind) {
+            case CableLinks.CONT, CableLinks.SPLICE, CableLinks.TOUCH -> !(t.partById(j[5]) instanceof CablePart);
+            case CableLinks.TERM_ELEMENT -> j[5] < 0 || j[5] >= SLOTS || t.sideElementList[j[5]] == null && !t.isSideKept(j[5]);
+            case CableLinks.TERM_FITTING -> {
+                for (VoxelPart q : t.parts) if (q instanceof SignalFitting f && f.x() == j[2] && f.y() == j[3] && f.z() == j[4]) yield false;
+                yield true;
+            }
+            default -> false;
+        };
     }
 
     /**
@@ -2428,7 +2481,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * neighbour the joint points at) are the editor's from now on; the rest a rule found by itself, contact no edit
      * asked for: kept for the rules' links but marked theirs (CablePart.ruleOnly), and reported.
      */
-    private void settle() {
+    private void settle(boolean frozen) {
         if (CableLinks.fresh == null || CableLinks.fresh.isEmpty()) return;
         for (var e : new ArrayList<>(CableLinks.fresh.entrySet())) {
             int[] j = e.getKey();
@@ -2441,8 +2494,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 c.ruleOnly.remove(j);
                 continue;
             }
+            if (frozen) {   // (contact no edit wrote: no joint, no link)
+                c.joints.remove(j);
+                CableLinks.pass.remove(j);
+                Unwritten.add(h, c, j, false);
+                continue;
+            }
             c.ruleOnly.add(j);
-            Unwritten.add(h, c, j);
+            Unwritten.add(h, c, j, true);
         }
     }
 
@@ -2586,6 +2645,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         var st = dir.toEnumFacing();
         int dx = st.getStepX(), dy = st.getStepY(), dz = st.getStepZ();
         java.util.Set<List<Object>> touchDone = new java.util.HashSet<>(), pinDone = new java.util.HashSet<>();
+        // (pairs joined end to end: a touch between them adds nothing, as connectTouching skips them)
+        forConfirmed((k, j) -> {
+            if (CableLinks.kind(j) != CableLinks.CONT || j[2] != dx || j[3] != dy || j[4] != dz) return;
+            if (v.partById(j[5]) instanceof CablePart tc && v.conductorOf(tc) != null) touchDone.add(List.of(k, v.conductorOf(tc)));
+        });
         // my pieces' joints toward v
         forConfirmed((k, j) -> {
             int kind = CableLinks.kind(j);

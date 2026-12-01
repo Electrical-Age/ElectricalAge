@@ -161,6 +161,7 @@ public final class CableConverter {
         }
         s.disconnect();
         s.unload();   // (wireless channels, lamp supplies: the hosted copies register again in globalBoot)
+        VoxelNode.neighbourGone(s);   // (the voxel blocks beside it: their joints to its edges go; the voxel block records its own)
         NodeManager.instance.removeNode(s);
         level.setBlock(pos, ElnRegistry.VOXEL_NODE_BLOCK.get().defaultBlockState().setValue(VoxelNodeBlock.WATERLOGGED, wet), 3);
         VoxelNode v = new VoxelNode();

@@ -27,6 +27,8 @@ public final class LinksDiff {
         Map<Object, String> names = new IdentityHashMap<>();
         for (VoxelNode n : nodes) names.putAll(n.conductorNames());
         List<String> out = new ArrayList<>();
+        // (the conductors themselves: pieces joined into one conductor are no link, but a split is a difference)
+        for (String n : new java.util.TreeSet<>(names.values())) out.add("conductor " + n);
         for (VoxelNode n : nodes) {
             String at = n.coordonate.x + "," + n.coordonate.y + "," + n.coordonate.z;
             n.liveLinksForDiff(l -> {
@@ -79,6 +81,19 @@ public final class LinksDiff {
             for (VoxelNode n : nodes) if (n.isAdded()) n.reconnect();
         } finally {
             VoxelNode.linksBuild = was;
+        }
+        return canonical(nodes);
+    }
+
+    /** Reconnect every one of these blocks (in order) with `[cables] linksFrozen` set to `frozen` (the links freeze:
+     *  joints alone, or the rules as well), and return the canonical lines. */
+    public static List<String> connectedFrozen(Collection<VoxelNode> nodes, boolean frozen) {
+        boolean was = VoxelNode.linksFrozen;
+        try {
+            VoxelNode.linksFrozen = frozen;
+            for (VoxelNode n : nodes) if (n.isAdded()) n.reconnect();
+        } finally {
+            VoxelNode.linksFrozen = was;
         }
         return canonical(nodes);
     }
