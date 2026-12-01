@@ -122,12 +122,23 @@ final class PlacementPreview {
     /** How near (voxels) a changed block may change a fixed leg's moves: a block's answers, and a query's reach. */
     private static final int NEAR = 32;
 
+    /** The player's placement search's stats (Placement.stats), for the route debug kit; "none" if it has none. */
+    static String stats(UUID player) {
+        Entry e = ENTRIES.get(player);
+        return e == null ? "none" : e.search.stats();
+    }
+
     /** Grow the player's placement search by a slice (the worker being idle), if it is of the plan live now; false if
      *  there is none or it can't grow. */
     static boolean grow(UUID player, RoutePlacer.Plan live, int revision) {
+        return grow(player, live, revision, null);
+    }
+
+    /** ... leaning toward a point (the way the player looks: the client's; null: none). */
+    static boolean grow(UUID player, RoutePlacer.Plan live, int revision, long[] toward) {
         Entry e = ENTRIES.get(player);
         if (e == null || live == null || e.plan != live || e.revision != revision) return false;
-        return e.search.grow(SurfaceRouter.Placement.GROW_SLICE, System.nanoTime() + GROW_MS * 1_000_000);
+        return e.search.grow(SurfaceRouter.Placement.GROW_SLICE, System.nanoTime() + GROW_MS * 1_000_000, toward);
     }
 
     /** Is plan the live plan of this key (a player's on the server, the client's own: ClientRoutePreview.KEY)? */

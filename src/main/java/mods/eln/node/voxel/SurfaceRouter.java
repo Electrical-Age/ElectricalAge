@@ -511,6 +511,7 @@ final class SurfaceRouter {
                     // (the constrained end: a far end out of reach is refused at once, not after the whole box)
                     if (deadEnd(w, aim, start, attach0, lo, hi, deadline, cancel)) {
                         Router.LAST_EXPANSIONS.set(FLOOD_COUNT.get()[0]);
+                        why = null;
                         return new CableRouter.Result(null, noPath(kind, legNo));
                     }
                     // (not settled, the placement's first aim, the tree still empty: the caller's own search, with its full
@@ -536,6 +537,7 @@ final class SurfaceRouter {
                     return null;   // (the box searched out without reaching it: the caller's search)
                 }
                 LAST_COST.set(leg.cost);
+                why = null;
                 return new CableRouter.Result(CableRouter.simplify(p), null);
             } catch (PipeRouter.GaveUp e) {
                 // (out of states at the cap: the caller's own search; out of time or cancelled: as a search says)
@@ -560,6 +562,12 @@ final class SurfaceRouter {
             }
         }
 
+        /** Its size and history for the route debug kit: states taken, searches begun, why the last aim wasn't answered. */
+        String stats() {
+            return (leg == null ? 0 : leg.expansions) + " states, " + searches + " search" + (searches == 1 ? "" : "es") + ", " + answered + " aims"
+                + (why == null ? "" : ", last not answered: " + why);
+        }
+
         /** Begin the search round the start before any aim, its box as wide as the snapshot answers for (RouteCache.cov),
          *  up to WARM_REACH round the start: aims there are answered over its tree. For grow. */
         void begin() {
@@ -575,6 +583,11 @@ final class SurfaceRouter {
         /** Grow the search between aims (Dijkstra order round the start) by up to n expansions, until deadline; false once
          *  it can't grow (capped, or the box is all searched). */
         boolean grow(int n, long deadline) {
+            return grow(n, deadline, null);
+        }
+
+        /** ... leaning toward the point toward (world voxels; null: no lean), the likely next aim (Leg.lean). */
+        boolean grow(int n, long deadline, long[] toward) {
             if (leg == null) return false;
             try {
                 stale();
@@ -585,6 +598,7 @@ final class SurfaceRouter {
             }
             if (leg == null) return false;
             if (leg.expansions >= PLACEMENT_CAP) return false;
+            if (!Arrays.equals(toward, leg.lean)) leg.lean(toward);
             try {
                 return leg.search(new int[1], deadline, null, null, Math.min(n, PLACEMENT_CAP - leg.expansions)) == CAPPED;
             } catch (PipeRouter.GaveUp e) {
@@ -608,9 +622,12 @@ final class SurfaceRouter {
             boolean restart = cache.epoch != epoch + 1 || cache.lastDirty == null;
             if (!restart)
                 for (long b : cache.lastDirty) {
-                    // (answers within a block of a changed block are forgotten: points in [x - 16, x + 32) per axis)
+                    // (answers within a block of a changed block are forgotten: points in [x - 16, x + 32) per axis; only
+                    // a change where the search has been matters: a wide box sees changes far from what it explored,
+                    // a lamp blinking at its far side, and started again for each)
                     long x = net.minecraft.core.BlockPos.getX(b) * 16L, y = net.minecraft.core.BlockPos.getY(b) * 16L, z = net.minecraft.core.BlockPos.getZ(b) * 16L;
-                    if (x + 32 > lo[0] && x - 16 <= hi[0] && y + 32 > lo[1] && y - 16 <= hi[1] && z + 32 > lo[2] && z - 16 <= hi[2]) {
+                    if (x + 32 > lo[0] && x - 16 <= hi[0] && y + 32 > lo[1] && y - 16 <= hi[1] && z + 32 > lo[2] && z - 16 <= hi[2]
+                        && (cache.lastDirty.size() > 64 || leg.visitedNear(x - 16, y - 16, z - 16, x + 32, y + 32, z + 32))) {
                         restart = true;
                         break;
                     }
@@ -1193,6 +1210,16 @@ final class SurfaceRouter {
         private long lastX = Long.MIN_VALUE, lastY, lastZ;
         private int lastRec;
 
+        /** A placement search growing between aims leans toward this point (null: none, Dijkstra order): A* order with
+         *  Manhattan's heuristic, which is consistent, so every state popped still has its least cost and the tree stays
+         *  good for any aim; it only reaches the likely aim (the way the player looks) sooner. Not a goal. */
+        long[] lean;
+
+        void lean(long[] p) {
+            lean = p;
+            if (b == null) retarget(null);   // (the open states ordered for it again)
+        }
+
         /** A placement search's new end (null: none, growing only), its open states ordered for it again. */
         void retarget(CableRouter.End nb) {
             b = nb;
@@ -1263,6 +1290,16 @@ final class SurfaceRouter {
                             moves(pu, attachOf(key[n]), dirOf(key[n]), air[n], n < seeds, g[n], n);
                         }
                     }
+        }
+
+        /** Has the search a point record (it asked the world or kept a state there) in [x0, x1) etc.? */
+        boolean visitedNear(long x0, long y0, long z0, long x1, long y1, long z1) {
+            long ax = Math.max(lo[0], x0 + Math.floorMod(lo[0] - x0, lattice)), ay = Math.max(lo[1], y0 + Math.floorMod(lo[1] - y0, lattice)),
+                az = Math.max(lo[2], z0 + Math.floorMod(lo[2] - z0, lattice));
+            for (long x = ax; x < x1 && x <= hi[0]; x += lattice)
+                for (long y = ay; y < y1 && y <= hi[1]; y += lattice)
+                    for (long z = az; z < z1 && z <= hi[2]; z += lattice) if (findRec((int) (pack(x, y, z, 0, 0) >>> 6)) >= 0) return true;
+            return false;
         }
 
         /** The record of the point with lattice index li, or -1 (none made). */
@@ -1490,7 +1527,10 @@ final class SurfaceRouter {
         long h(long x, long y, long z, int dir) {
             // (a placement search: none while growing, Dijkstra order; toward an aim Manhattan's distance alone, which is
             // consistent: a state popped has its least cost whatever the aim, so the tree stays good for the next)
-            if (placement) return b == null ? 0 : (Math.abs(t[0] - x) + Math.abs(t[1] - y) + Math.abs(t[2] - z)) * UNIT;
+            if (placement) {
+                long[] to = b != null ? t : lean;
+                return to == null ? 0 : (Math.abs(to[0] - x) + Math.abs(to[1] - y) + Math.abs(to[2] - z)) * UNIT;
+            }
             long dx = t[0] - x, dy = t[1] - y, dz = t[2] - z;
             long man = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
             if (coarse != null) {

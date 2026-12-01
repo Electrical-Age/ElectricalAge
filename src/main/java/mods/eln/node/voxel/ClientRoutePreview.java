@@ -29,7 +29,7 @@ public final class ClientRoutePreview {
      *  the route as searched (null: none to send); when the aim came and how long its snapshot and route took; the
      *  snapshot it was worked out over (null: none). */
     public record Shown(boolean ok, List<int[]> boxes, boolean port, String message, int plan, int revision, CableRouter.End aim,
-                        List<CableRouter.Step> raw, long aimedNanos, long snapMs, long routeMs, RouteView snap, String memoKey) {}
+                        List<CableRouter.Step> raw, long aimedNanos, long snapMs, long routeMs, RouteView snap, String memoKey, String note) {}
 
     private static volatile Shown latest;
     private static volatile boolean fresh;   // (latest not yet picked up)
@@ -169,7 +169,7 @@ public final class ClientRoutePreview {
             if (!"none".equals(lastKey)) {
                 lastKey = "none";
                 GEN.incrementAndGet();
-                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null));
+                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null));
             }
             return;
         }
@@ -179,7 +179,7 @@ public final class ClientRoutePreview {
         lastKey = key;
         long gen = GEN.incrementAndGet();
         if (at == null) {   // (no end here: why, if the server said; else wait for its answer)
-            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null));
+            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null));
             return;
         }
         RoutePlacer.Plan p = planFor(ps, level);
@@ -192,12 +192,13 @@ public final class ClientRoutePreview {
         Shown known = MEMO.get(memoKey);
         if (known != null) {
             show(new Shown(known.ok(), known.boxes(), known.port(), known.message(), known.plan(), known.revision(), known.aim(), known.raw(), aimed, snapMs, 0,
-                known.snap(), memoKey));
+                known.snap(), memoKey, "as before"));
             return;
         }
         RoutePlacer.Click c = new RoutePlacer.Click(at, join, finish, port, null);
         KitPreview.Job job = KitPreview.build(p, ps.revision(), c, kit, player.isCreative(), e -> view, cache, KEY, () -> GEN.get() != gen);
         int id = ps.id(), rev = ps.revision();
+        String treeAtAim = PlacementPreview.stats(KEY);   // (the route debug kit: how far the warm-up grew before this aim)
         WORKER.execute(() -> {
             if (GEN.get() != gen) return;
             long tr = System.nanoTime();
@@ -211,7 +212,7 @@ public final class ClientRoutePreview {
             if (GEN.get() != gen) return;
             @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.ok() && a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
             show(new Shown(a.ok(), a.boxes(), port && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap(),
-                memoKey));
+                memoKey, "search at the aim: " + treeAtAim + "; after: " + PlacementPreview.stats(KEY)));
             growLater(gen);
         });
     }
@@ -296,6 +297,25 @@ public final class ClientRoutePreview {
         });
     }
 
+    /** Where the player looks, far (world voxels, on the lattice; null: at nothing): the search grows toward it
+     *  between aims (Placement.grow's lean). Set each tick (lean). */
+    private static volatile long[] lean;
+
+    /** The point the player looks at, up to LEAN_REACH away (RoutePreviewClient's long pick), or null. */
+    public static void lean(net.minecraft.world.phys.Vec3 at) {
+        if (at == null) {
+            lean = null;
+            return;
+        }
+        long x = Math.floorDiv((long) Math.floor(at.x * 16), 2) * 2, y = Math.floorDiv((long) Math.floor(at.y * 16), 2) * 2, z = Math.floorDiv((long) Math.floor(at.z * 16), 2) * 2;
+        long[] old = lean;
+        // (a new lean re-orders the search's open states: only when it moved a block or more)
+        if (old == null || Math.abs(old[0] - x) + Math.abs(old[1] - y) + Math.abs(old[2] - z) >= 16) lean = new long[]{x, y, z};
+    }
+
+    /** How far the long pick for the lean reaches (blocks). */
+    public static final double LEAN_REACH = 48;
+
     /** The warm-up's own token (warm): a new plan or revision makes it stale. */
     private static final java.util.concurrent.atomic.AtomicLong WARM = new java.util.concurrent.atomic.AtomicLong();
 
@@ -305,7 +325,7 @@ public final class ClientRoutePreview {
         WORKER.execute(() -> {
             if (!WORKER.getQueue().isEmpty() || WARM.get() != token) return;
             try {
-                if (PlacementPreview.grow(KEY, plan, rev)) growWarm(token, rev);
+                if (PlacementPreview.grow(KEY, plan, rev, lean)) growWarm(token, rev);
             } catch (RuntimeException ex) {
                 Eln.LOG.warn("cable placement search growth (client) failed", ex);
             }
@@ -329,7 +349,7 @@ public final class ClientRoutePreview {
         WORKER.execute(() -> {
             if (!WORKER.getQueue().isEmpty() || GEN.get() != gen) return;
             try {
-                if (PlacementPreview.grow(KEY, plan, serverRev)) growLater(gen);
+                if (PlacementPreview.grow(KEY, plan, serverRev, lean)) growLater(gen);
             } catch (RuntimeException ex) {
                 Eln.LOG.warn("cable placement search growth (client) failed", ex);
             }
@@ -376,7 +396,7 @@ public final class ClientRoutePreview {
             ends -> AROUND.take(level, ends, true), cache, KEY, null);
         KitPreview.Answer a = job.answer();
         @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
-        drawn = new Shown(a.ok(), a.boxes(), false, a.message(), ps.id(), ps.revision(), at, raw, 0, 0, 0, job.snap(), null);
+        drawn = new Shown(a.ok(), a.boxes(), false, a.message(), ps.id(), ps.revision(), at, raw, 0, 0, 0, job.snap(), null, null);
         change.run();
         var ch = changedUnder(level, ps);
         boolean seen = ch != null && !ch.isEmpty();

@@ -27,6 +27,10 @@ public final class RoutePreviewClient {
         BlockHitResult bh = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
         // (the end only while a route of the kit in hand is being laid: not every tick for any aim)
         RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.endFor(bh, ps.tier());
+        if (end != null || ClientRoutePreview.active()) {   // (where the player looks, far: the search grows that way between aims)
+            var far = mc.player.pick(ClientRoutePreview.LEAN_REACH, 1f, false);
+            ClientRoutePreview.lean(far instanceof BlockHitResult fb && fb.getType() == HitResult.Type.BLOCK ? fb.getLocation() : null);
+        }
         ClientRoutePreview.tick(mc.level, mc.player, bh, ps, end == null ? null : end.at(), end == null ? null : end.join(), end != null && end.finish(),
             end != null && end.port(), end == null ? null : end.refusal());
         ClientRoutePreview.Shown s = ClientRoutePreview.latest();
@@ -36,7 +40,8 @@ public final class RoutePreviewClient {
         if (debug && s.aim() != null)
             mc.player.sendSystemMessage(Component.literal("[route debug] client preview " + (System.nanoTime() - s.aimedNanos()) / 1_000_000 + " ms after the aim (snapshot "
                 + s.snapMs() + " ms, route " + s.routeMs() + " ms" + (s.raw() == null ? "" : ", " + s.raw().size() + " steps") + "); end " + at(s.aim()) + " ("
-                + (end != null && end.server() ? "the server's" : "the client's") + "), start " + (ps.active() ? at(ps.start()) : "-")));
+                + (end != null && end.server() ? "the server's" : "the client's") + "), start " + (ps.active() ? at(ps.start()) : "-")
+                + (s.note() == null ? "" : "; " + s.note())));
     }
 
     private static String at(mods.eln.node.voxel.CableRouter.End e) {
