@@ -18,7 +18,8 @@ final class PlacementPreview {
     }
 
     /** A player's placement search: for which plan and revision of its waypoints, the legs before the open one. */
-    private record Entry(RoutePlacer.Plan plan, int revision, int width, int height, SurfaceRouter.Placement search, List<CableRouter.Step> fixed) {
+    private record Entry(RoutePlacer.Plan plan, int revision, int width, int height, SurfaceRouter.Placement search, List<CableRouter.Step> fixed,
+                         long epoch) {
     }
 
     private static final Map<UUID, Entry> ENTRIES = new java.util.concurrent.ConcurrentHashMap<>();
@@ -39,7 +40,10 @@ final class PlacementPreview {
         CablePart.Tier t = CablePlacer.tierOf(tier, spec);
         CableRouter.Space space = CablePlacer.space(view);
         Entry e = ENTRIES.get(player);
-        if (e == null || e.plan != plan || e.revision != plan.revision() || e.width != t.width() || e.height != t.height()) {
+        // (the legs before the open one were routed over the world as it was: again if it changed near them)
+        boolean refix = e != null && e.fixed != null && e.epoch != cache.epoch && changedNear(cache, e);
+        if (e != null && !refix && e.epoch != cache.epoch) ENTRIES.replace(player, e, e = new Entry(e.plan, e.revision, e.width, e.height, e.search, e.fixed, cache.epoch));
+        if (refix || e == null || e.plan != plan || e.revision != plan.revision() || e.width != t.width() || e.height != t.height()) {
             e = entry(plan, space, cache, RouteKind.cable("cable", t.width(), t.height()), start, wps, budgetMs, cancel);
             if (e == null) return null;
             ENTRIES.put(player, e);
@@ -64,7 +68,8 @@ final class PlacementPreview {
                                List<CableRouter.End> wps, long budgetMs, BooleanSupplier cancel) {
         CablePart.Tier t = CablePlacer.tierOf(plan.tier, plan.spec);
         if (wps.isEmpty())
-            return new Entry(plan, plan.revision(), t.width(), t.height(), new SurfaceRouter.Placement(space, kind, cache, start, start.attach(), -1, 0, true), null);
+            return new Entry(plan, plan.revision(), t.width(), t.height(), new SurfaceRouter.Placement(space, kind, cache, start, start.attach(), -1, 0, true), null,
+                cache.epoch);
         CableRouter.End last = wps.get(wps.size() - 1);
         CableRouter.Result fixed = SurfaceRouter.route(space, space, null, kind, start, wps.subList(0, wps.size() - 1), last, budgetMs, cache, cancel, false);
         if (fixed.error != null) return null;
@@ -73,8 +78,27 @@ final class PlacementPreview {
         int lastDir = st.size() >= 2 ? CableRouter.dirOf(st.get(st.size() - 2), end) : -1;
         SurfaceRouter.Placement search = new SurfaceRouter.Placement(space, kind, cache, new CableRouter.End(end.x(), end.y(), end.z(), end.attach(), -1),
             end.attach(), lastDir, SurfaceRouter.LAST_AIR.get(), false);
-        return new Entry(plan, plan.revision(), t.width(), t.height(), search, st);
+        return new Entry(plan, plan.revision(), t.width(), t.height(), search, st, cache.epoch);
     }
+
+    /** Did the world change near the entry's fixed legs since they were routed (a dirty block within two blocks of a run
+     *  of them; anything, if changes were missed)? */
+    private static boolean changedNear(RouteCache cache, Entry e) {
+        if (cache.epoch != e.epoch + 1 || cache.lastDirty == null) return true;
+        List<CableRouter.Step> f = e.fixed;
+        for (long b : cache.lastDirty) {
+            long x = net.minecraft.core.BlockPos.getX(b) * 16L, y = net.minecraft.core.BlockPos.getY(b) * 16L, z = net.minecraft.core.BlockPos.getZ(b) * 16L;
+            for (int i = 0; i < f.size(); i++) {
+                CableRouter.Step p = f.get(i), q = f.get(Math.max(0, i - 1));
+                if (x + 16 > Math.min(p.x(), q.x()) - NEAR && x < Math.max(p.x(), q.x()) + NEAR && y + 16 > Math.min(p.y(), q.y()) - NEAR
+                    && y < Math.max(p.y(), q.y()) + NEAR && z + 16 > Math.min(p.z(), q.z()) - NEAR && z < Math.max(p.z(), q.z()) + NEAR) return true;
+            }
+        }
+        return false;
+    }
+
+    /** How near (voxels) a changed block may change a fixed leg's moves: a block's answers, and a query's reach. */
+    private static final int NEAR = 32;
 
     /** Grow the player's placement search by a slice (the worker being idle), if it is of the plan live now; false if
      *  there is none or it can't grow. */
