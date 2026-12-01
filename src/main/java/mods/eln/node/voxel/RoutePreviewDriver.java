@@ -9,10 +9,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The cable route preview's scheduling, apart from the client (ClientRoutePreview runs one on the client's worker
- * thread; a test runs one on a queue it drains by hand, with its own clock). The cable route preview on the client (router study G4): the server's preview job (KitPreview.Job: the placement's
- * search, RouteCache, the router), run on the client's own worker over a snapshot of the client's world (RouteView
- * over what blocks publish, G2), for the client's copy of the plan and the end its aim resolves to (RouteSync, G3).
+ * The cable route preview's scheduling (router study G4), apart from the client: ClientRoutePreview runs one on the
+ * client's worker thread; a test runs one on a queue it drains by hand, with its own tick count. The server's preview
+ * job (KitPreview.Job: the placement's search, RouteCache, the router), run on the worker over a snapshot of the
+ * client's world (RouteView over what blocks publish, G2), for the client's copy of the plan and the end its aim
+ * resolves to (RouteSync, G3).
  * The answer (outline, line, the route as searched) is picked up on the client thread (latest) and drawn there; a click
  * sends the route of the answer for the aim clicked (clickBytes), which the server replays and lays (G1). Pipes and
  * tracks stay with the server's preview. Client thread, but for the worker; no client classes (client.RoutePreviewClient

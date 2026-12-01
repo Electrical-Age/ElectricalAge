@@ -68,25 +68,20 @@ public final class CablePlacer {
 
         @Override
         String layCheck(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
-            CablePart.Tier t = tierOf(tier, spec);
-            List<BlockPos> at = new ArrayList<>();
-            List<VoxelPart> parts = new ArrayList<>();
-            for (CableRouter.Piece pc : CableRouter.pieces(r.path(), t.width(), t.height())) {
-                parts.add(pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points()));
-                at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
-            }
-            return Laying.checkAlone(at, parts);
+            return Laying.checkAlone(tier, spec, r.path());
         }
 
         @Override
         List<int[]> boxes(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
-            CablePart.Tier t = tierOf(tier, spec);
+            List<BlockPos> at = new ArrayList<>();
+            List<CablePart> parts = new ArrayList<>();
+            parts(tier, spec, r.path(), at, parts);
             List<int[]> boxes = new ArrayList<>();
-            for (CableRouter.Piece pc : CableRouter.pieces(r.path(), t.width(), t.height())) {
-                CablePart part = pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points());
-                for (int[] b : part.boxes())
-                    boxes.add(new int[]{(int) pc.bx() * 16 + b[0], (int) pc.by() * 16 + b[1], (int) pc.bz() * 16 + b[2],
-                        (int) pc.bx() * 16 + b[3], (int) pc.by() * 16 + b[4], (int) pc.bz() * 16 + b[5]});
+            for (int i = 0; i < parts.size(); i++) {
+                BlockPos bp = at.get(i);
+                for (int[] b : parts.get(i).boxes())
+                    boxes.add(new int[]{bp.getX() * 16 + b[0], bp.getY() * 16 + b[1], bp.getZ() * 16 + b[2], bp.getX() * 16 + b[3], bp.getY() * 16 + b[4],
+                        bp.getZ() * 16 + b[5]});
             }
             return boxes;
         }
@@ -291,12 +286,7 @@ public final class CablePlacer {
         RoutePlacer.Routed<List<CableRouter.Step>> ok = null;
         String why = null;
         for (boolean free : new boolean[]{true, false}) {
-            RouteView v = view;
-            if (free && sj != null) v = sj.freeing(v);
-            if (free && ej != null) v = ej.freeing(v);
-            CableRouter.Space s = space(v);
-            if (startJoin != null) s = around(s, startJoin);
-            if (endJoin != null) s = around(s, endJoin);
+            CableRouter.Space s = joinSpace(view, sj, ej, startJoin, endJoin, free);
             SurfaceRouter.Replay rp = SurfaceRouter.replay(s, kind, start, wps, end, raw);
             if (!rp.ok()) {
                 if (why == null) why = rp.violation();
@@ -365,12 +355,7 @@ public final class CablePlacer {
     private static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
                                                                      JoinRun sj, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin,
                                                                      JoinRun ej, boolean free, long budgetMs, Searcher searcher) {
-        RouteView v = view;
-        if (free && sj != null) v = sj.freeing(v);
-        if (free && ej != null) v = ej.freeing(v);
-        CableRouter.Space s = space(v);
-        if (startJoin != null) s = around(s, startJoin);
-        if (endJoin != null) s = around(s, endJoin);
+        CableRouter.Space s = joinSpace(view, sj, ej, startJoin, endJoin, free);
         CablePart.Tier t = tierOf(tier, spec);
         // (the placement's world cache, if the preview gave one: it holds the world without the joins, so the route's own
         // space is asked near them)
@@ -397,12 +382,36 @@ public final class CablePlacer {
     static CableRouter.Space[] placementSpaces(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin) {
         CableRouter.Space base = space(view);
         if (startJoin == null) return new CableRouter.Space[]{base, base};
-        JoinRun sj = JoinRun.cable(view, startJoin, start.attach(), tier, spec);
-        return new CableRouter.Space[]{around(space(sj == null ? view : sj.freeing(view)), startJoin), base};
+        return new CableRouter.Space[]{joinSpace(view, JoinRun.cable(view, startJoin, start.attach(), tier, spec), null, startJoin, null, true), base};
     }
 
-    /** Free round a junction point (the new cable meets the old one there): of what's in the way there, only the old
-     *  cable; solid blocks stay solid (they were free too, and a route could pass through a floor beside a junction). */
+    /** The world a route with joins reads (the one helper: route, validated, a placement's search): free through the old
+     *  cables near the joins (free; sj, ej: their runs, or null) and round the join points. */
+    static CableRouter.Space joinSpace(RouteView view, JoinRun sj, JoinRun ej, long[] startJoin, long[] endJoin, boolean free) {
+        RouteView v = view;
+        if (free && sj != null) v = sj.freeing(v);
+        if (free && ej != null) v = ej.freeing(v);
+        CableRouter.Space s = space(v);
+        if (startJoin != null) s = around(s, startJoin);
+        if (endJoin != null) s = around(s, endJoin);
+        return s;
+    }
+
+    /** The cable parts a route's steps make, as the lay cuts them (pieces per block, knuckles at outer corners): parts and
+     *  their blocks filled in route order; the pieces returned. */
+    static List<CableRouter.Piece> parts(int tier, CableSpec spec, List<CableRouter.Step> steps, List<BlockPos> at, List<CablePart> parts) {
+        CablePart.Tier t = tierOf(tier, spec);
+        List<CableRouter.Piece> pieces = CableRouter.pieces(steps, t.width(), t.height());
+        for (CableRouter.Piece pc : pieces) {
+            parts.add(pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points()));
+            at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
+        }
+        return pieces;
+    }
+
+    /** Free round a junction point (the new cable meets the old one there), a cube of 8 voxels: of what's in the way
+     *  there, only what isn't solid (the old cable, parts); solid blocks stay in the way (a route could pass through a
+     *  floor beside a junction). Hard things and wires are the space's (no wires in the cube); filled never in it. */
     static CableRouter.Space around(CableRouter.Space s, long[] p) {
         final int h = 4;
         PipeRouter.Space free = RouteView.freeAround(s, p, h);
@@ -449,6 +458,8 @@ public final class CablePlacer {
 
             @Override
             public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+                // (a box reaching into the cube may hold room the cube freed: as blocked has it, not filled)
+                if (x0 < p[0] + h && x1 > p[0] - h && y0 < p[1] + h && y1 > p[1] - h && z0 < p[2] + h && z1 > p[2] - h) return false;
                 return s.filled(x0, y0, z0, x1, y1, z1);
             }
         };
@@ -1144,18 +1155,13 @@ public final class CablePlacer {
      *  checked strictly: Laying.check); null for the old check. */
     static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player,
                       List<CableRouter.End> ends, List<long[]> joins) {
-        CablePart.Tier ti = tierOf(tier, spec);
-        List<CableRouter.Piece> pieces = CableRouter.pieces(steps, ti.width(), ti.height());
         List<BlockPos> at = new ArrayList<>();
-        List<VoxelPart> parts = new ArrayList<>();
+        List<CablePart> cps = new ArrayList<>();
+        List<CableRouter.Piece> pieces = parts(tier, spec, steps, at, cps);
         // (how its spans across the air hang: worked out once, now, and stored on the pieces; CableHang)
         CableHang.Laid hung = CableHang.laid(space(level), RouteKind.cable(tier, spec), steps);
-        for (CableRouter.Piece p : pieces) {
-            CablePart part = p.face() < 0 ? CablePart.knuckle(tier, spec, p.points()[0], p.points()[1], p.points()[2]) : new CablePart(tier, spec, p.face(), p.points());
-            if (!part.isKnuckle()) part.hang2 = CableHang.encode(p, hung.route(), hung.hangs());
-            parts.add(part);
-            at.add(new BlockPos((int) p.bx(), (int) p.by(), (int) p.bz()));
-        }
+        for (int i = 0; i < cps.size(); i++) if (!cps.get(i).isKnuckle()) cps.get(i).hang2 = CableHang.encode(pieces.get(i), hung.route(), hung.hangs());
+        List<VoxelPart> parts = new ArrayList<>(cps);
         List<VoxelNode.PinChange> old = new ArrayList<>();
         for (CableRouter.End e : ends) {
             if (e == null || !e.pin() || e.fit() == null || !DevicePlacer.fits(VoxelNode.maskElectricalGate, tier)) continue;

@@ -10,9 +10,10 @@ import java.util.List;
 
 /**
  * Laying a routed run, all or nothing, for cables and pipes alike (Baughn 2026-11-11: no free cable or pipe on a refused
- * route). Every new part is checked against the world and against the route's other new parts in its block (pieces of
- * one cable may overlap where they touch; nothing else may) before anything is placed; then all are placed, and if one
- * still fails, those already placed are taken back.
+ * route). Every new part is checked against the world and against the route's other new parts in its block (two pieces
+ * of the route may overlap only where an end of one lies on the other near one of its ends: as it turns, enters a block
+ * or rounds a corner with a knuckle; checkAlone, which the preview asks too) before anything is placed; then all are
+ * placed, and if one still fails, those already placed are taken back.
  */
 final class Laying {
     private Laying() {
@@ -92,14 +93,10 @@ final class Laying {
     /** checkAlone for a cable route's steps as the lay cuts them into pieces (tests and lab: every route the router
      *  finds must pass). */
     static String checkAlone(int tier, CableSpec spec, List<CableRouter.Step> steps) {
-        CablePart.Tier t = CablePlacer.tierOf(tier, spec);
         List<BlockPos> at = new ArrayList<>();
-        List<VoxelPart> parts = new ArrayList<>();
-        for (CableRouter.Piece pc : CableRouter.pieces(steps, t.width(), t.height())) {
-            parts.add(pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points()));
-            at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
-        }
-        return checkAlone(at, parts);
+        List<CablePart> parts = new ArrayList<>();
+        CablePlacer.parts(tier, spec, steps, at, parts);
+        return checkAlone(at, new ArrayList<>(parts));
     }
 
     /** What check refuses of the route's parts by themselves, whatever the world: a bad piece, the route crossing
