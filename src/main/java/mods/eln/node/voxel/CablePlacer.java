@@ -67,6 +67,18 @@ public final class CablePlacer {
         }
 
         @Override
+        String layCheck(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
+            CablePart.Tier t = tierOf(tier, spec);
+            List<BlockPos> at = new ArrayList<>();
+            List<VoxelPart> parts = new ArrayList<>();
+            for (CableRouter.Piece pc : CableRouter.pieces(r.path(), t.width(), t.height())) {
+                parts.add(pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points()));
+                at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
+            }
+            return Laying.checkAlone(at, parts);
+        }
+
+        @Override
         List<int[]> boxes(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
             CablePart.Tier t = tierOf(tier, spec);
             List<int[]> boxes = new ArrayList<>();

@@ -37,6 +37,72 @@ public final class RouteClientClickCases {
         cases.add(new ClickCase());
         cases.add(new PreviewCase());
         cases.add(new StaleCase());
+        cases.add(new LayableCase());
+    }
+
+    /**
+     * A route the preview shows is one the click lays (AdventurAgent pass 3: "8.1 blocks \u2014 connects", then "Can't
+     * lay: the route crosses itself"): start, a waypoint past the furnace's side, then aimed at the furnace's port on
+     * the side the first leg passes (the last leg coming back over it). Whatever the preview says, a preview of a
+     * route (connects) must lay; one that can't says so.
+     */
+    static final class LayableCase implements TestCase {
+        String preview = "", after = "";
+
+        public String id() {
+            return "route_preview_layable";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            var p = c.player();
+            var up = net.minecraft.core.Direction.UP;
+            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            RoutePlacer.forget(p.getUUID());
+            KitPreview.forget(p.getUUID());
+            var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
+            try {
+                BlockPos furnace = c.at(4, 1, 2);
+                c.placeTransparent(Ids.transparent("Electrical Furnace"), furnace);
+                // (stone south-west of the start: the first leg goes east, then turns south down the furnace's column, which
+                // the last leg comes back up: it runs over the first leg's corner)
+                for (int x = 1; x <= 3; x++) for (int z = 5; z <= 7; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                BlockPos s = c.at(2, 0, 4), w = c.at(4, 0, 7);
+                c.kitClick(p, kit, s, up, ClickCase.hitTop(s), false);
+                c.kitClick(p, kit, w, up, ClickCase.hitTop(w), false);
+                var south = net.minecraft.core.Direction.SOUTH;
+                Vec3 hit = Vec3.atLowerCornerOf(furnace).add(0.5, 0.1, 1);
+                preview = String.valueOf(KitPreview.previewForTests(p, kit, furnace, south, hit));
+                KitPreview.clearNoteForTests(p.getUUID());
+                c.kitClick(p, kit, furnace, south, hit, false);
+                after = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
+            } finally {
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.forget(p.getUUID());
+            }
+        }
+
+        public void measure(TestContext c) {
+            boolean shown = preview.startsWith("Cable:") && !preview.startsWith("Can't");
+            c.check(id() + ": a route the preview shows lays", !shown || after.startsWith("active false"), preview + " | " + after);
+            c.check(id() + ": the preview gave a line", !preview.equals("null"), preview);
+            c.check(id() + ": a route the click refuses is not shown as one", !after.contains("crosses itself") || !shown, preview + " | " + after);
+        }
     }
 
     /**

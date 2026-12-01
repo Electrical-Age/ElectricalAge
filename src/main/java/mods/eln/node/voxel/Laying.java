@@ -52,15 +52,35 @@ final class Laying {
                 } else why = existing.canAdd(part);
                 if (why != null) return why + " at " + bp.toShortString();
             }
-            // the route's own other parts in this block
-            for (int j = 0; j < i; j++) {
-                if (!at.get(j).equals(bp)) continue;
-                VoxelPart other = parts.get(j);
-                if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a))) continue;
-                for (int[] x : part.boxes())
-                    for (int[] y : other.boxes())
-                        if (overlap(x, y)) return "the route crosses itself at " + bp.toShortString();
-            }
+            String self = crossing(at, parts, i);
+            if (self != null) return self;
+        }
+        return null;
+    }
+
+    /** Does the route's part i overlap one of its own earlier parts in its block (not just touch it end to end)? */
+    private static String crossing(List<BlockPos> at, List<VoxelPart> parts, int i) {
+        VoxelPart part = parts.get(i);
+        BlockPos bp = at.get(i);
+        for (int j = 0; j < i; j++) {
+            if (!at.get(j).equals(bp)) continue;
+            VoxelPart other = parts.get(j);
+            if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a))) continue;
+            for (int[] x : part.boxes())
+                for (int[] y : other.boxes())
+                    if (overlap(x, y)) return "the route crosses itself at " + bp.toShortString();
+        }
+        return null;
+    }
+
+    /** What check refuses of the route's parts by themselves, whatever the world: a bad piece, the route crossing
+     *  itself (the preview asks it, so a route it shows is one a lay takes: KitPreview.answerOf). */
+    static String checkAlone(List<BlockPos> at, List<VoxelPart> parts) {
+        for (int i = 0; i < parts.size(); i++) {
+            VoxelPart part = parts.get(i);
+            if (part instanceof PipePart pp && !pp.valid() || part instanceof CablePart cp && !cp.valid()) return "bad piece at " + at.get(i).toShortString();
+            String self = crossing(at, parts, i);
+            if (self != null) return self;
         }
         return null;
     }

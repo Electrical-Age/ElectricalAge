@@ -369,6 +369,9 @@ public final class KitPreview {
     static <P> Answer answerOf(RoutePlacer.Spec<P> k, RoutePlacer.Routed<P> r, int tier, CableSpec spec, CableRouter.End end, int have) {
         if (r.error() != null) return new Answer(false, new ArrayList<>(List.of(marker(end))), RoutePlacer.unrouted(r));
         List<int[]> boxes = k.boxes(r, tier, spec);
+        // (what the lay would refuse of the route by itself: shown as the click would say it, never as a route to take)
+        String alone = k.layCheck(r, tier, spec);
+        if (alone != null) return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Can't lay: %1$", alone));
         int len = r.length();
         if (have < len)
             return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ blocks of %2$ (kit has %3$)",

@@ -122,6 +122,12 @@ public final class RoutePlacer {
             return lay(level, tier, spec, r, startJoin, endJoin, player);
         }
 
+        /** What a lay would refuse of the route by itself, whatever the world (Laying.checkAlone: it crosses itself, a bad
+         *  piece), or null: the preview asks, so a route it shows is one the click lays. By default nothing. */
+        String layCheck(Routed<P> r, int tier, CableSpec spec) {
+            return null;
+        }
+
         /** The parts a route found by route would lay, as boxes in world voxels (the preview's outline). */
         abstract List<int[]> boxes(Routed<P> r, int tier, CableSpec spec);
 
@@ -548,9 +554,28 @@ public final class RoutePlacer {
      * the preview both ask.
      */
     static String startRefusal(Plan plan, Click c, boolean again, KitSupply kit) {
-        if (again || !plan.waypoints.isEmpty() || !sameSpot(plan.start, c.at())) return null;
+        if (again || !plan.waypoints.isEmpty() || !atStart(plan, c)) return null;
         return c.finish() || c.join() != null ? "That's the start. Finish elsewhere, or " + kit.cancelClause() + "."
             : "That's the start. Click elsewhere, or " + kit.cancelClause() + ".";
+    }
+
+    /**
+     * Is the click c at the plan's start? The same spot (within a voxel), or, for a start and an end both on a plain
+     * surface, the same face of the same block: a surface end is snapped from where the face was hit, so an aim a little
+     * off the start's (the crosshair a few voxels away, the click's hit and the aim's not quite one) gives another
+     * point on it; a route from a block's face to its own face is no route (the client and the server alike: the
+     * preview says "That's the start").
+     */
+    static boolean atStart(Plan plan, Click c) {
+        CableRouter.End a = plan.start, b = c.at();
+        if (sameSpot(a, b)) return true;
+        if (a == null || b == null || plan.startJoin != null || c.join() != null || c.finish() || a.pin() || b.pin() || a.dir() >= 0 || b.dir() >= 0
+            || a.attach() < 0 || a.attach() != b.attach()) return false;
+        int n = CableRouter.axis(a.attach());
+        long[] p = {a.x(), a.y(), a.z()}, q = {b.x(), b.y(), b.z()};
+        for (int i = 0; i < 3; i++)
+            if (i == n ? p[i] != q[i] : Math.floorDiv(p[i], 16) != Math.floorDiv(q[i], 16)) return false;
+        return true;
     }
 
     /** Why a route lays nothing because it runs only inside the old cable or pipe it joins (wording: Neon, 2026-11-22). */
