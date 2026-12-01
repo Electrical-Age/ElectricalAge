@@ -318,6 +318,11 @@ public interface RouteView {
             this.parts = parts;
         }
 
+        /** The box it covers, world voxels {x0, y0, z0, x1, y1, z1} ([x0, x1) etc.). */
+        long[] voxelBox() {
+            return new long[]{x0 * 16L, y0 * 16L, z0 * 16L, (x0 + nx) * 16L, (y0 + ny) * 16L, (z0 + nz) * 16L};
+        }
+
         int index(BlockPos p) {
             int x = p.getX() - x0, y = p.getY() - y0, z = p.getZ() - z0;
             if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return -1;
@@ -363,7 +368,7 @@ public interface RouteView {
                     for (int z = Math.max(a.z0, b.z0); z < Math.min(az1, bz1); z++) {
                         BlockState sa = a.states[((x - a.x0) * a.ny + (y - a.y0)) * a.nz + (z - a.z0)];
                         BlockState sb = b.states[((x - b.x0) * b.ny + (y - b.y0)) * b.nz + (z - b.z0)];
-                        if (sa != sb) out.add(BlockPos.asLong(x, y, z));
+                        if (sa != sb && (sa == null || sb == null || routerKey(sa) != routerKey(sb))) out.add(BlockPos.asLong(x, y, z));
                     }
             // voxel blocks: either side's
             java.util.Set<Long> keys = new java.util.HashSet<>(a.voxels.keySet());
@@ -375,6 +380,30 @@ public interface RouteView {
                 if (!sameVoxels(a.voxels.get(k), b.voxels.get(k))) out.add(k);
             }
             return out;
+        }
+
+        /**
+         * What the router reads of a state (RouteView.obstacles, hard, CablePlacer.solid; a snapshot's shapes are
+         * EmptyBlockGetter's): free, its Mimic boxes, a voxel block (its data compared apart), or in the way, whole or
+         * not, a node or not. Two states of one key route alike: a furnace lit, a wire powered, a crop grown change
+         * nothing (they set off a placement's search again for nothing).
+         */
+        static Object routerKey(BlockState s) {
+            return ROUTER_KEYS.computeIfAbsent(s, Snapshot::computeKey);
+        }
+
+        private static final Map<BlockState, Object> ROUTER_KEYS = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+
+        private static Object computeKey(BlockState s) {
+            if (s.isAir() || s.canBeReplaced() || s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return "free";
+            if (s.getBlock() instanceof VoxelNodeBlock) return "voxel";
+            boolean node = s.getBlock() instanceof mods.eln.node.NodeBlock;
+            if (Mimic.allowed(s)) {
+                StringBuilder k = new StringBuilder("mimic");
+                for (int[] b : Mimic.boxes(s, EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) k.append(java.util.Arrays.toString(b));
+                return k.toString().intern();
+            }
+            return node ? "node" : s.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? "full" : "partial";
         }
 
         private static boolean sameVoxels(Voxels p, Voxels q) {

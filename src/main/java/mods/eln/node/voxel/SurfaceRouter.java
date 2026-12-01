@@ -223,6 +223,10 @@ final class SurfaceRouter {
         Leg leg;
         World w;
         long[] lo, hi;
+        /** The cache's cov when the search began (its covEpoch, and the box's part inside cov): a snapshot of another box
+         *  that covers another part of the box starts it again (what lay outside read as in the way). */
+        long covEpoch;
+        long[] covPart;
         /** Why the last answer was null (lab). */
         String why;
         /** Searches started (1 + rebuilds for a bigger box or a changed world), aims answered from settled states. */
@@ -335,20 +339,42 @@ final class SurfaceRouter {
             }
         }
 
-        /** A changed world (the placement cache's dirty blocks since this search began) inside the box: start again. */
+        /** A changed world (the placement cache's dirty blocks since this search began) inside the box, or a snapshot
+         *  covering another part of it: start again. */
         private void stale() {
-            if (cache == null || leg == null || cache.epoch == epoch) return;
+            if (cache == null || leg == null) return;
+            if (cache.covEpoch != covEpoch) {
+                covEpoch = cache.covEpoch;
+                if (!Arrays.equals(covPart, part(lo, hi, cache.cov))) {
+                    epoch = cache.epoch;
+                    rebuild(null);
+                    return;
+                }
+            }
+            if (cache.epoch == epoch) return;
             boolean restart = cache.epoch != epoch + 1 || cache.lastDirty == null;
             if (!restart)
                 for (long b : cache.lastDirty) {
+                    // (answers within a block of a changed block are forgotten: points in [x - 16, x + 32) per axis)
                     long x = net.minecraft.core.BlockPos.getX(b) * 16L, y = net.minecraft.core.BlockPos.getY(b) * 16L, z = net.minecraft.core.BlockPos.getZ(b) * 16L;
-                    if (x + 32 > lo[0] && x - 16 < hi[0] && y + 32 > lo[1] && y - 16 < hi[1] && z + 32 > lo[2] && z - 16 < hi[2]) {
+                    if (x + 32 > lo[0] && x - 16 <= hi[0] && y + 32 > lo[1] && y - 16 <= hi[1] && z + 32 > lo[2] && z - 16 <= hi[2]) {
                         restart = true;
                         break;
                     }
                 }
             epoch = cache.epoch;
             if (restart) rebuild(null);
+        }
+
+        /** The part of box [lo, hi] inside cov (null cov: all of it). */
+        private static long[] part(long[] lo, long[] hi, long[] cov) {
+            if (cov == null) return new long[]{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]};
+            long[] r = new long[6];
+            for (int i = 0; i < 3; i++) {
+                r[i] = Math.max(lo[i], cov[i]);
+                r[i + 3] = Math.min(hi[i], cov[i + 3]);
+            }
+            return r;
         }
 
         /** A new search, its box covering the old one and aim t's leg box, with SLACK round it. */
@@ -364,9 +390,18 @@ final class SurfaceRouter {
                     nlo[i] = Math.min(nlo[i], lo[i]);
                     nhi[i] = Math.max(nhi[i], hi[i]);
                 }
+                // (no further than the snapshot answers for, RouteCache.cov; but always the leg's own box)
+                if (cache != null && cache.cov != null) {
+                    nlo[i] = Math.max(nlo[i], Math.min(Math.floorDiv(a - kind.margin(), l) * l, Math.floorDiv(cache.cov[i] + l - 1, l) * l));
+                    nhi[i] = Math.min(nhi[i], Math.max(Math.floorDiv(b + kind.margin() + l - 1, l) * l, Math.floorDiv(cache.cov[i + 3] - 1, l) * l));
+                }
             }
             lo = nlo;
             hi = nhi;
+            if (cache != null) {
+                covEpoch = cache.covEpoch;
+                covPart = part(lo, hi, cache.cov);
+            }
             w = new World(space, space, null, kind, cache, s);
             w.ends(List.of(start));
             leg = new Leg(w, start, attach0, lastDir, air0, null, first, true, lo, hi);
@@ -616,9 +651,10 @@ final class SurfaceRouter {
                         return compute(space, pred, p, attach, d);
                     }
             long k = memo.key(p);
-            if (k < 0) {
+            // (off the memo's range, or too near the snapshot's edge for an answer to be kept: RouteCache.cov)
+            if (k < 0 || !cache.covers(p)) {
                 cache.misses++;
-                return compute(space, pred, p, attach, d);
+                return compute(k < 0 ? space : base, pred, p, attach, d);
             }
             // (the moves of one state all ask about its point and face: its slot is kept at hand; and recent slots in a
             // small direct-mapped table, before the memo's hash)
@@ -838,7 +874,7 @@ final class SurfaceRouter {
                 // near a join, or for an air step near an end, which differ by route, the world is asked as before)
                 int slot = recSlot[rec];
                 if (slot == -2) slot = recSlot[rec] = w.memoSlot(p);
-                if (slot < 0 || pred == 2 && w.nearEnd(p)) return worldAsk(pred, p, attach, d);
+                if (slot < 0 || pred == 2 && w.nearEnd(p) || !w.cache.covers(p)) return worldAsk(pred, p, attach, d);
                 int at = 14 * slot + (attach + 1) * 2;
                 long[] b = w.memo.bits;
                 if ((b[at] & bit) != 0) {

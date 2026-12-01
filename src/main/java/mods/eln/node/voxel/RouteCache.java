@@ -25,7 +25,22 @@ final class RouteCache {
 
     private final Map<Shape, Memo> memos = new HashMap<>();
     /** The snapshot the answers are of (null: none observed yet, or a cache for one route). */
-    private RouteView seen;
+    private Object seen;
+    /**
+     * Where answers may be kept (world voxels, [x0, x1) etc.): the seen snapshot's box shrunk by REACH, so no query kept
+     * reaches past it (a block outside a snapshot reads as not loaded: in the way, not solid, which the world may not
+     * be); null: anywhere (a view of the whole world). Changed with each snapshot of another box (covEpoch).
+     */
+    long[] cov;
+    long covEpoch;
+    /** How far (voxels) a predicate's queries reach from their point: a cable's box and clearance, the face beyond, the
+     *  air allowance ahead (Router: solidBeyond, headFor), with room to spare. */
+    static final int REACH = 16 * 3;
+
+    /** May an answer at point p be kept (inside cov)? */
+    boolean covers(long[] p) {
+        return cov == null || p[0] >= cov[0] && p[0] < cov[3] && p[1] >= cov[1] && p[1] < cov[4] && p[2] >= cov[2] && p[2] < cov[5];
+    }
     /** Space queries made to fill it, and answers found (lab counters). */
     long misses, hits;
 
@@ -42,20 +57,40 @@ final class RouteCache {
      */
     void observe(RouteView view) {
         if (view == seen) return;
-        if (seen instanceof RouteView.Snapshot a && view instanceof RouteView.Snapshot b) {
-            LongSet dirty = RouteView.Snapshot.changed(a, b);
-            if (!dirty.isEmpty()) {
-                forget(dirty);
-                lastDirty = dirty;
-                epoch++;
+        long[] box = null;
+        if (view instanceof RouteView.Snapshot b) {
+            box = b.voxelBox();
+            for (int i = 0; i < 3; i++) {
+                box[i] += REACH;
+                box[i + 3] -= REACH;
             }
-        } else if (seen != null) {
-            for (Memo m : memos.values()) {
-                m.slots.clear();
-                m.used = 0;
-            }
+        }
+        LongSet dirty = seen == null ? new LongOpenHashSet() : seen instanceof RouteView.Snapshot a && view instanceof RouteView.Snapshot b
+            ? RouteView.Snapshot.changed(a, b) : null;
+        observe(view, box, dirty);
+    }
+
+    /**
+     * ... the world is now read through view (a token: what was seen last), answers may be kept inside box (null:
+     * anywhere), and these blocks changed since the last (null: anything may have): forget the answers within a block
+     * of a changed block, and those outside the new box (no change there would be seen). Answers inside the new box but
+     * outside the old one were never kept.
+     */
+    void observe(Object view, long[] box, LongSet dirty) {
+        if (view == seen) return;
+        if (dirty == null) {
+            for (Memo m : memos.values()) m.clear();
             lastDirty = null;
             epoch++;
+        } else if (!dirty.isEmpty()) {
+            forget(dirty);
+            lastDirty = dirty;
+            epoch++;
+        }
+        if (!java.util.Arrays.equals(box, cov)) {
+            if (box != null) for (Memo m : memos.values()) m.forgetOutside(box);
+            cov = box;
+            covEpoch++;
         }
         seen = view;
     }
@@ -127,13 +162,38 @@ final class RouteCache {
             return used++;
         }
 
+        // (a forgotten slot's answers are cleared, not just its key: a live search keeps slots it found at hand, World's
+        // and Leg's tables, and must find them unknown; slots are never handed out again)
+
         void forget(LongSet near) {
             for (ObjectIterator<Long2IntOpenHashMap.Entry> it = slots.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
-                long v = it.next().getLongKey();
+                Long2IntOpenHashMap.Entry e = it.next();
+                long v = e.getLongKey();
                 long x = ox + ((v >>> 32 & 0xFFFF) - 32768) * lattice, y = oy + ((v >>> 16 & 0xFFFF) - 32768) * lattice, z = oz + ((v & 0xFFFF) - 32768) * lattice;
-                if (near.contains(net.minecraft.core.BlockPos.asLong((int) Math.floorDiv(x, 16), (int) Math.floorDiv(y, 16), (int) Math.floorDiv(z, 16))))
+                if (near.contains(net.minecraft.core.BlockPos.asLong((int) Math.floorDiv(x, 16), (int) Math.floorDiv(y, 16), (int) Math.floorDiv(z, 16)))) {
+                    java.util.Arrays.fill(bits, 14 * e.getIntValue(), 14 * e.getIntValue() + 14, 0);
                     it.remove();
+                }
             }
+        }
+
+        /** Forget the answers at points outside box (world voxels, [x0, x1) etc.). */
+        void forgetOutside(long[] box) {
+            for (ObjectIterator<Long2IntOpenHashMap.Entry> it = slots.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
+                Long2IntOpenHashMap.Entry e = it.next();
+                long v = e.getLongKey();
+                long x = ox + ((v >>> 32 & 0xFFFF) - 32768) * lattice, y = oy + ((v >>> 16 & 0xFFFF) - 32768) * lattice, z = oz + ((v & 0xFFFF) - 32768) * lattice;
+                if (x < box[0] || x >= box[3] || y < box[1] || y >= box[4] || z < box[2] || z >= box[5]) {
+                    java.util.Arrays.fill(bits, 14 * e.getIntValue(), 14 * e.getIntValue() + 14, 0);
+                    it.remove();
+                }
+            }
+        }
+
+        /** Forget every answer. */
+        void clear() {
+            slots.clear();
+            java.util.Arrays.fill(bits, 0, 14 * used, 0);
         }
     }
 }
