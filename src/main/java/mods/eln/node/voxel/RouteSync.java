@@ -227,7 +227,24 @@ public final class RouteSync {
     // ---- the click (C -> S) ----
 
     /** A route a client found for its plan's next click: the plan's id and revision then, the path's bytes. */
-    record Pending(int plan, int revision, byte[] path, long tick) {}
+    /** ... or (path null) the refusal the client's preview showed for the end at: the click is refused so, not routed by
+     *  the server into something the player never saw. */
+    record Pending(int plan, int revision, byte[] path, long tick, CableRouter.End at, String refusal) {}
+
+    /** The packetRouteClick bytes for a click the client's preview refused at the end at, saying why. */
+    public static byte[] refusalBytes(int plan, int revision, CableRouter.End at, String why) {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bos)) {
+            out.writeByte(Eln.packetRouteClick);
+            out.writeInt(plan);
+            out.writeInt(revision);
+            out.writeByte(-1);
+            writeEnd(out, at);
+            out.writeUTF(why.length() > 300 ? why.substring(0, 300) : why);
+        } catch (IOException ignored) {
+        }
+        return bos.toByteArray();
+    }
 
     private static final Map<UUID, Pending> PENDING = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -258,15 +275,23 @@ public final class RouteSync {
 
     /** packetRouteClick from p's client (its body after the type byte): kept for p's next click. */
     public static void receiveClick(ServerPlayer p, DataInputStream in) throws IOException {
-        int plan = in.readInt(), rev = in.readInt(), kind = in.readByte(), n = in.readInt();
+        int plan = in.readInt(), rev = in.readInt(), kind = in.readByte();
         RoutePlacer.Plan mine = RoutePlacer.plan(p.getUUID());
+        if (kind == -1) {   // (the preview's refusal)
+            CableRouter.End at = readEnd(in);
+            String why = in.readUTF();
+            if (mine == null || mine.id != plan || why.isEmpty()) PENDING.remove(p.getUUID());
+            else PENDING.put(p.getUUID(), new Pending(plan, rev, null, p.level().getGameTime(), at, why));
+            return;
+        }
+        int n = in.readInt();
         if (n < 0 || n > 16 * MAX_STEPS + 64 || mine == null || mine.id != plan || kindId(mine.kind) != kind) {
             PENDING.remove(p.getUUID());
             return;
         }
         byte[] b = new byte[n];
         in.readFully(b);
-        PENDING.put(p.getUUID(), new Pending(plan, rev, b, p.level().getGameTime()));
+        PENDING.put(p.getUUID(), new Pending(plan, rev, b, p.level().getGameTime(), null, null));
     }
 
     /**
@@ -274,8 +299,19 @@ public final class RouteSync {
      * another plan or another revision of its waypoints than now (the client's plan was stale: an undo, a waypoint), too old, unreadable.
      */
     static <P> P take(RoutePlacer.Spec<P> k, ServerPlayer p, RoutePlacer.Plan plan, long now) {
+        return read(k, takePending(p, plan, now));
+    }
+
+    /** What p's client sent for this click of plan (taken), or null: none, stale, too old. */
+    static Pending takePending(ServerPlayer p, RoutePlacer.Plan plan, long now) {
         Pending pd = PENDING.remove(p.getUUID());
         if (pd == null || plan == null || pd.plan() != plan.id || pd.revision() != plan.revision() || now - pd.tick() > PENDING_TICKS) return null;
+        return pd;
+    }
+
+    /** A pending route's path, read by the kind; null: none (a refusal), unreadable. */
+    static <P> P read(RoutePlacer.Spec<P> k, Pending pd) {
+        if (pd == null || pd.path() == null) return null;
         try {
             return k.readPath(new DataInputStream(new java.io.ByteArrayInputStream(pd.path())));
         } catch (IOException | RuntimeException e) {
@@ -423,6 +459,13 @@ public final class RouteSync {
         out.writeInt(path.length);
         out.write(path);
         receiveClick(p, new DataInputStream(new java.io.ByteArrayInputStream(bos.toByteArray())));
+    }
+
+    /** As if p's client sent its preview's refusal of the end at for its next click (GameTests). */
+    public static void sendRefusalForTests(ServerPlayer p, CableRouter.End at, String why) throws IOException {
+        RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
+        byte[] b = refusalBytes(plan == null ? 0 : plan.id, plan == null ? 0 : plan.revision(), at, why);
+        receiveClick(p, new DataInputStream(new java.io.ByteArrayInputStream(b, 1, b.length - 1)));
     }
 
     /** Drop p's pending route (GameTests). */

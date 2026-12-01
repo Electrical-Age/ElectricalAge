@@ -374,7 +374,8 @@ public final class RoutePlacer {
         }
         if (plan != null) plan.touched = now;
         // (the route the client found for this click, if it sent one: replayed and laid as it is, G3)
-        P mine = RouteSync.take(k, player, plan, now);
+        RouteSync.Pending sent = RouteSync.takePending(player, plan, now);
+        P mine = RouteSync.read(k, sent);
         if (plan != null && mine == null && k == CablePlacer.ROUTE && !sneak && RouteDebug.on(player))
             player.sendSystemMessage(Component.literal("[route debug] no client route came with this click: the server routes it"));
         if (sneak && k.sneakMarksStops() && plan != null) {   // (the Track Kit: a stop there, unless it is the last point)
@@ -424,6 +425,12 @@ public final class RoutePlacer {
         String refused = startRefusal(plan, c, again, kit);
         if (refused != null) {
             KitPreview.note(player, refused);
+            return true;
+        }
+        // (the client's preview showed this end refused: the click is refused so, as the player read it, not routed here
+        // into something never shown)
+        if (sent != null && sent.refusal() != null && same(sent.at(), at)) {
+            KitPreview.note(player, sent.refusal() + (sent.refusal().endsWith(".") ? " " : ". ") + hint.substring(2));
             return true;
         }
         if (!c.finish() && c.join() == null && !again) {

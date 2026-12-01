@@ -230,8 +230,10 @@ public final class ClientRoutePreview {
             holdRev = ps.revision();
             holdUntil = gameTime + HOLD_TICKS;
         }
-        if (!active || s == null || !s.ok() || s.raw() == null || at == null || s.plan() != ps.id() || s.revision() != ps.revision()
-            || !at.equals(s.aim())) return null;
+        if (!active || s == null || at == null || s.plan() != ps.id() || s.revision() != ps.revision() || !at.equals(s.aim())) return null;
+        // (the preview refused this end: the click goes as that refusal, the server says it and routes nothing)
+        if (!s.ok() && s.message() != null) return RouteSync.refusalBytes(ps.id(), ps.revision(), at, s.message());
+        if (!s.ok() || s.raw() == null) return null;
         return RouteSync.cableClickBytes(ps.id(), ps.revision(), s.raw());
     }
 

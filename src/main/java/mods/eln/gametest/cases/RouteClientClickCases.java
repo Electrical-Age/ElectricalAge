@@ -47,7 +47,9 @@ public final class RouteClientClickCases {
      * route (connects) must lay; one that can't says so.
      */
     static final class LayableCase implements TestCase {
-        String preview = "", after = "";
+        String preview = "", after = "", withRefusal = "";
+        /** The refusal the client's preview sent (its own words, to tell it from the server's). */
+        static final String SHOWN = "Can't reach: as the preview showed";
 
         public String id() {
             return "route_preview_layable";
@@ -88,9 +90,19 @@ public final class RouteClientClickCases {
                 var south = net.minecraft.core.Direction.SOUTH;
                 Vec3 hit = Vec3.atLowerCornerOf(furnace).add(0.5, 0.1, 1);
                 preview = String.valueOf(KitPreview.previewForTests(p, kit, furnace, south, hit));
+                // the click with the client's preview refused: refused so, nothing routed or laid
+                long[][] j = new long[1][];
+                CableRouter.End at = CablePlacer.endAtForTests(c.level(), furnace, south, hit, false, j, LV);
+                KitPreview.clearNoteForTests(p.getUUID());
+                RouteSync.sendRefusalForTests(p, at, SHOWN);
+                c.kitClick(p, kit, furnace, south, hit, false);
+                withRefusal = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
+                // the click with nothing from the client: the server routes it; whatever it lays passed the lay's checks
                 KitPreview.clearNoteForTests(p.getUUID());
                 c.kitClick(p, kit, furnace, south, hit, false);
                 after = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
+            } catch (java.io.IOException e) {
+                after = e.toString();
             } finally {
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.forget(p.getUUID());
@@ -102,6 +114,8 @@ public final class RouteClientClickCases {
             c.check(id() + ": a route the preview shows lays", !shown || after.startsWith("active false"), preview + " | " + after);
             c.check(id() + ": the preview gave a line", !preview.equals("null"), preview);
             c.check(id() + ": a route the click refuses is not shown as one", !after.contains("crosses itself") || !shown, preview + " | " + after);
+            c.check(id() + ": a click on an end the preview refused is refused with the preview's words", shown
+                || withRefusal.startsWith("active true, " + SHOWN), preview + " | " + withRefusal);
         }
     }
 

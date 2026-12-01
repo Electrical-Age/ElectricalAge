@@ -65,12 +65,21 @@ final class Laying {
         for (int j = 0; j < i; j++) {
             if (!at.get(j).equals(bp)) continue;
             VoxelPart other = parts.get(j);
-            if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a))) continue;
+            // (pieces of the route meeting end to end, as it turns or enters a block, overlap at their meeting; any other
+            // overlap, a run doubled over another or one ending on another's middle, is the route over itself)
+            if (part instanceof CablePart a && other instanceof CablePart b && sharesEnd(a, b)) continue;
             for (int[] x : part.boxes())
                 for (int[] y : other.boxes())
                     if (overlap(x, y)) return "the route crosses itself at " + bp.toShortString();
         }
         return null;
+    }
+
+    /** Do the two pieces meet end to end (an end of one is an end of the other)? */
+    private static boolean sharesEnd(CablePart a, CablePart b) {
+        for (int[] e : a.ends())
+            for (int[] f : b.ends()) if (java.util.Arrays.equals(e, f)) return true;
+        return false;
     }
 
     /** What check refuses of the route's parts by themselves, whatever the world: a bad piece, the route crossing
