@@ -193,6 +193,11 @@ public class ToolbagItem extends Item implements PipeTool {
                 return "sneak-click for Undo";
             }
 
+            @Override
+            public String cancelSentence() {   // (the radial's Cancel)
+                return "Sneak-click for Cancel.";
+            }
+
         };
     }
 

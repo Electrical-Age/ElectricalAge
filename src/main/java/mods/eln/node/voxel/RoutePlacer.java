@@ -407,7 +407,8 @@ public final class RoutePlacer {
             player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route started", k.title())));
             return true;
         }
-        String hint = ". " + kit.undoSentence();
+        // (what a sneak-click would take back: the last waypoint, or with none the route itself)
+        String hint = ". " + (plan.waypoints.isEmpty() ? kit.cancelSentence() : kit.undoSentence());
         String from = plan.startJoin != null ? "from a " + k.noun + ", " : "";
         boolean again = again(plan, c);
         String refused = startRefusal(plan, c, again, kit);

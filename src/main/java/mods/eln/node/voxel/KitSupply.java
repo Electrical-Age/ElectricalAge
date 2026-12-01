@@ -33,6 +33,12 @@ public interface KitSupply {
         return "Sneak-click to undo.";
     }
 
+    /** What to do after a refusal with no waypoint to take back: give up the route ("Sneak-click to cancel."). */
+    default String cancelSentence() {
+        String c = cancelClause();
+        return Character.toUpperCase(c.charAt(0)) + c.substring(1) + ".";
+    }
+
     /** How to give up instead: "sneak-click to cancel" (the Toolbag: "sneak-click for Undo"). */
     default String cancelClause() {
         return "sneak-click to cancel";
