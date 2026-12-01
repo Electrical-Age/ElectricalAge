@@ -194,6 +194,8 @@ public abstract class NodeBase {
         NodeManager.instance.addNode(this);
 
         initializeFromThat(front, entityLiving, itemStack);
+        // (voxel cables already ending at its faces record their links to it: links come from stored joints)
+        if (!(this instanceof mods.eln.node.voxel.VoxelNode)) mods.eln.node.voxel.VoxelNode.neighbourPlaced(this);
 
         if (!Utils.isEmpty(itemStack))
             Utils.println("Node::constructor( " + itemStack + ")");

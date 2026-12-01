@@ -146,6 +146,7 @@ public final class CableVerify {
                             if (mine) problems.add(where + ": its device is gone");
                             continue;
                         }
+                        if (!n.terminalMatches(k, j)) continue;   // (kinds that don't match: no link, as the build)
                         jkey = ref(n, c, j[1]) + ">" + java.util.Arrays.toString(j);
                     }
                     Object[] own = {k.load, k.thermal, k.port};

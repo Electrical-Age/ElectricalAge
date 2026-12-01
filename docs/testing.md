@@ -95,9 +95,12 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
   2. lays the stone floor (`width x floorDepth`);
   3. `build` -> wait `ticks()` -> `measure` (exceptions become failed checks);
   3a. `links`: the voxel blocks' stored cable joints match their live network (`CableVerify`; docs/voxel-cables.md,
-      Stored links); `linksNeutral`: those blocks reconnected with `[cables] linksBuild` off and on have the same links
-      and connection flags (`LinksDiff`). Cases: `LinksCases` (laid run, device cut, break, trim, burn/repair, a frozen
-      block), and the lay/break/relay test verifies after every round;
+      Stored links); `linksExplicit`: every joint a rule found in the test's blocks was written by the edit that made
+      what it touches, and no stored joint was dropped by the rules (`Unwritten`; cases that join by contact on purpose
+      are listed in `ElnGameTests.LINKS_BY_CONTACT`); `linksNeutral`: those blocks reconnected with `[cables] linksBuild`
+      off and on have the same links and connection flags (`LinksDiff`). Cases: `LinksCases` (laid run, device cut,
+      break, trim, burn/repair, a frozen block, an edit's joints: `links_edit_writes_*`), and the lay/break/relay test
+      verifies after every round;
   3b. `fluidTopology`: the fluid world's pure plan (`FluidWorld.plan`, canonical `Plan.dump`) around the test is the
       same with the devices in their order, reversed and shuffled; unless a rebuild is pending, the networks as built
       (`FluidWorld.liveTopology`) have the plan's runs and networks; the built networks' hash is logged, to compare two

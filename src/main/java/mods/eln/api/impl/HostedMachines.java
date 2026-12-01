@@ -164,12 +164,13 @@ public final class HostedMachines implements MachineRegistry {
             LOG.warn("Electrical Age: a stale {} node at {} gives way to the machine of {}", old.getClass().getSimpleName(), c, name(be.getType()));
             mods.eln.node.NodeOrphans.remove(old);
         }
+        boolean placed = d.saved == null;   // (no saved state: never hosted, so just placed; else back with its chunk)
         MachineNode n = new MachineNode(level, be, d.handle.spec(), d);
         d.node = n;
         hosted.put(be, n);
         ((HostedMachine) d.handle).attach(n.host);
         if (ApiTrace.enabled()) ApiTrace.log("host machine %s at %s (%s)", d.handle.spec(), be.getBlockPos().toShortString(), name(be.getType()));
-        n.place();
+        n.place(placed);
     }
 
     private static void retire(MachineNode n) {

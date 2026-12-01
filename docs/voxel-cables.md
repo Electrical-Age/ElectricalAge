@@ -74,10 +74,27 @@ the rules above; the joints are kept alongside:
   `connectPins`, fittings (`connectFittings`, `connectFittingsAcross`), `connectVoxel`, `connectTouching`, `pinToCables`, `newConnectionAt`, bus peers,
   `connectPeerPins`). `CableLinks.clearImplied` drops them at each `connectJob` (and the neighbours' into the block),
   so they say what the network had; joints toward a block out of the simulation and burnt pieces' are kept.
-- **Editors' joints:** `Laying.lay` writes CONT/SPLICE between consecutive pieces of a route (`CableLinks.laid`; the
-  route's free ends stay implied); `removePart` drops joints pointing at the piece (`forgetPiece`), a block broken or
-  reverted drops all joints into it (`forget`); a device put on a cable hands the old piece's joints to the cut's pieces
-  (`CableLinks.cut`); a recolour keeps id and joints (`copyStateFrom`).
+- **Editors' joints:** `Laying.lay` writes CONT/SPLICE between consecutive pieces of a route (`CableLinks.laid`);
+  `removePart` drops joints pointing at the piece (`forgetPiece`), a block broken or reverted drops all joints into it
+  (`forget`); a device put on a cable hands the old piece's joints to the cut's pieces (`CableLinks.cut`); a recolour
+  keeps id and joints (`copyStateFrom`).
+- **What an edit makes, recorded (links freeze, todo #681):** every connect runs the rules in record-only mode, and
+  the joints they add that touch what an edit just made become the editor's (`VoxelNode.pending`, `settle`): a part
+  given its id (laid, cut, converted, fitted), a device placed in a slot or turned by the wrench (`elementPlaced`,
+  `scopeSlot`: its old joints go first), a fitting fitted, turned or given its pin (`refit`, `applyPins`: the joints at
+  its point go first), a pin whose kind changed (a Hub's slots: `scopePins`), a machine placed beside (EA's
+  `NodeBase.onBlockPlacedBy` and a six-node element in a plain block: `neighbourPlaced`; a Machine API machine hosted
+  for the first time, no saved `eln:machine` state yet: `MachineNode.place`), any conductor holding a new piece, or the
+  whole block if it never connected under stored links (`lk` absent). A joint a rule adds that touches none of these is
+  contact no edit asked for: still linked under the rules, but marked (`CablePart.ruleOnly`) and reported (`Unwritten`:
+  the log at most once a minute, the GameTest harness's `linksExplicit`), as is a stored joint the rules stop giving.
+  The rules' joints are geometry, not order: a pin or fitting records a joint on every piece taking its contact, touching
+  conductors on every touching pair, an old fitting on the piece already holding its joint (else its noted one, handed
+  on with the note); where a cable meets a device's edge or pin, or ends at a machine's edge, is recorded whatever the
+  kinds, and the kinds decide the link (`terminalMatches`: a device turned, a Hub's slots, a machine's faces). Joints
+  toward a machine's edge that is a voxel block now always go (`pruneUnconfirmed`). After the connect the implied joints
+  its rules no longer give go (`pruneUnconfirmed`, as `clearImplied` did before it, so a joint given again keeps its
+  identity).
 - **Check:** `CableVerify` compares the joints' groups with the live conductors, and their links (electrical, thermal,
   bus; conductor to anything) with the blocks' own link lists; it also counts blocks out of the simulation, blocks never
   connected under stored links (`VoxelNode.linksRecorded`, NBT `lk`) and ends meeting a block out of the simulation with

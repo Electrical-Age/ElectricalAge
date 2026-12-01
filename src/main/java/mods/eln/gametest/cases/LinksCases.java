@@ -26,6 +26,78 @@ public final class LinksCases {
         cases.add(new LaidCutBroken());
         cases.add(new TrimBurnRepair());
         cases.add(new FrozenBoundary());
+        for (String row : EditWrites.ROWS) cases.add(new EditWrites(row));
+    }
+
+    /** The joints of kind (CableLinks) in block v that are the editor's (not implied), as text; and how many are implied. */
+    static String editorJoints(VoxelNode v, int kind, int[] implied) {
+        StringBuilder b = new StringBuilder();
+        if (v == null) return "no block";
+        for (var p : v.parts)
+            if (p instanceof CablePart c)
+                for (int[] j : c.joints) {
+                    if (CableLinks.kind(j) != kind) continue;
+                    if (CableLinks.implied(j)) implied[0]++;
+                    else b.append(CableLinks.describe(j)).append("; ");
+                }
+        return b.toString();
+    }
+
+    /**
+     * Links freeze (todo #681): an edit writes the joints of what it makes, so the frozen links have them. Rows: a machine
+     * placed beside a floor cable's end (the cable's block records the machine's edge: TERM_NEIGHBOUR, the editor's), and
+     * a device put on a laid run's free end (its pin on the trimmed piece: TERM_ELEMENT, the editor's). The harness's
+     * linksExplicit checks every case's blocks the same way.
+     */
+    static final class EditWrites implements TestCase {
+        static final String[] ROWS = {"machine_placed_beside", "device_on_run_end"};
+        final String row;
+        String err = "", joints = "";
+        final int[] implied = {0};
+
+        EditWrites(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_edit_writes_" + row;
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public void build(TestContext c) {
+            try {
+                switch (row) {
+                    case "machine_placed_beside" -> {
+                        CableCases.voxel(c, c.at(1, 1, 1), CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                        Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), c.at(2, 1, 1), Direction.XN);
+                        joints = editorJoints(c.voxelByEntity(c.at(1, 1, 1)), CableLinks.TERM_NEIGHBOUR, implied);
+                    }
+                    default -> {
+                        BlockPos o = c.at(0, 0, 0);
+                        int tier = CablePart.tierOf("Low Voltage Cable");
+                        var a = new CableRouter.End(o.getX() * 16L + 4, (o.getY() + 1) * 16L, (o.getZ() + 1) * 16L + 8, 0, -1);
+                        var b = new CableRouter.End((o.getX() + 3) * 16L + 8, (o.getY() + 1) * 16L, (o.getZ() + 1) * 16L + 8, 0, -1);
+                        String e = CablePlacer.routeAndLayForTests(c.level(), tier, a, b);
+                        if (e != null) throw new IllegalStateException("lay: " + e);
+                        VoxelNode end = c.voxelByEntity(c.at(3, 1, 1));
+                        e = end.placeAnywhere(VoxelDeviceCases.desc("Voltage Probe").newItemStack(), Direction.YN, 9.5 / 16, 0.5 / 16, 8.0 / 16, c.player());
+                        if (e != null) throw new IllegalStateException("probe: " + e);
+                        joints = editorJoints(end, CableLinks.TERM_ELEMENT, implied);
+                    }
+                }
+            } catch (RuntimeException e) {
+                err = String.valueOf(e.getMessage());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": the edit wrote the joint (the editor's, none implied)", !joints.isEmpty() && implied[0] == 0,
+                joints + " (" + implied[0] + " implied)");
+        }
     }
 
     /** The joints of every cable piece in the block, as text, the implied ones marked. */

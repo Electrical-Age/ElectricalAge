@@ -181,6 +181,7 @@ public final class ElnGameTests {
         // where their results land in the tick they're measured; PlumbingCases and HpPlantCases put one in the background)
         mods.eln.sim.fluid.CoreStep.heavyNanos = 0;
         GameTestContext ctx = new GameTestContext(helper, c.id());
+        long started = helper.getLevel().getGameTime();
         // tests share one level: a node left by an earlier test here would join this test's circuits
         net.minecraft.world.phys.AABB bounds = helper.getBounds();
         for (mods.eln.node.NodeBase n : new java.util.ArrayList<>(mods.eln.node.NodeManager.instance.getNodes())) {
@@ -213,6 +214,7 @@ public final class ElnGameTests {
             if (c.checkStalls()) stalls(helper, ctx);
             if (c.checkLimitCycles()) limitCycles(helper, ctx);   // (before the round trip: reloaded nodes start a fresh record)
             links(helper, ctx);
+            linksExplicit(helper, ctx, c.id(), started);
             linksNeutral(helper, ctx);
             fluidTopology(helper, ctx);
             persistence(helper, ctx);
@@ -393,6 +395,32 @@ public final class ElnGameTests {
         }
         java.util.Collections.sort(out);
         return out;
+    }
+
+    /**
+     * Tests whose scenes join cables by contact that no edit wrote, on purpose (the links freeze's intended differences:
+     * under the rules they link, frozen they don't).
+     */
+    static final java.util.Set<String> LINKS_BY_CONTACT = java.util.Set.of();
+
+    /**
+     * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it
+     * touches (laying, placing, fitting, turning; Unwritten), and the rules dropped no stored joint. A finding names an
+     * edit path that records no joints, so the frozen links would miss what the rules join.
+     */
+    static void linksExplicit(GameTestHelper helper, GameTestContext ctx, String id, long started) {
+        net.minecraft.world.phys.AABB bounds = helper.getBounds();
+        int dim = mods.eln.misc.Dimensions.id(helper.getLevel());
+        java.util.List<String> found = new java.util.ArrayList<>();
+        for (var e : mods.eln.node.voxel.Unwritten.events())
+            if (e.dim() == dim && e.time() >= started && bounds.contains(e.x() + .5, e.y() + .5, e.z() + .5))
+                found.add((e.found() ? "found " : "dropped ") + e.x() + "," + e.y() + "," + e.z() + " " + e.what());
+        if (LINKS_BY_CONTACT.contains(id)) {
+            ctx.check("links: contact the edits didn't write (intended here)", true, found.size() + " finding(s)");
+            return;
+        }
+        ctx.check("links: every joint the rules give was written by an edit", found.isEmpty(),
+            found.size() + " finding(s)" + (found.isEmpty() ? "" : ": " + String.join("; ", found.subList(0, Math.min(6, found.size())))));
     }
 
     /** The cable pieces' stored joints say what the live network has (CableVerify), over the voxel blocks in the test's bounds. */

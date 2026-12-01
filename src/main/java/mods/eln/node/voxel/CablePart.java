@@ -200,6 +200,13 @@ public final class CablePart extends VoxelPart {
      * NBT "j": a list of int arrays.
      */
     public List<int[]> joints = new ArrayList<>();
+    /**
+     * Joints a rule recorded at a connect that no edit asked for (links freeze, rules mode: `[cables] linksFrozen`
+     * false): linked in that mode, never trusted by the frozen one, and not saved in a block whose joints are frozen
+     * (VoxelNode "lf"), so switching to the rules and back doesn't turn a mere contact into a link. Not saved; by
+     * identity.
+     */
+    final java.util.Set<int[]> ruleOnly = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /** Everything but its geometry and spec from c (a recoloured piece is the same piece: its id and links stay). */
     public void copyStateFrom(CablePart c) {
@@ -497,16 +504,22 @@ public final class CablePart extends VoxelPart {
         if (paid >= 0) tag.putInt("paid", paid);
         if (hang != null) tag.putIntArray("hang", hang);
         if (hang2 != null) tag.putIntArray("hang2", hang2);
-        if (!joints.isEmpty()) {
-            net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
-            // (in a fixed order: implied joints are recorded afresh at each connect, in whatever order the rules run)
-            List<int[]> sorted = new ArrayList<>(joints);
-            sorted.sort(java.util.Arrays::compare);
-            for (int[] j : sorted) l.add(new net.minecraft.nbt.IntArrayTag(j));
-            tag.put("j", l);
-        }
+        writeJoints(tag, true);
         tag.putDouble("u", u);
         tag.putDouble("t", t);
+    }
+
+    /** Its joints as "j" (none: no key), sorted; without the rules' own (ruleOnly) unless withRuleOnly. */
+    void writeJoints(CompoundTag tag, boolean withRuleOnly) {
+        tag.remove("j");
+        List<int[]> sorted = new ArrayList<>();
+        for (int[] j : joints) if (withRuleOnly || !ruleOnly.contains(j)) sorted.add(j);
+        if (sorted.isEmpty()) return;
+        net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
+        // (in a fixed order: implied joints are recorded afresh at each connect, in whatever order the rules run)
+        sorted.sort(java.util.Arrays::compare);
+        for (int[] j : sorted) l.add(new net.minecraft.nbt.IntArrayTag(j));
+        tag.put("j", l);
     }
 
     static CablePart read(CompoundTag tag) {

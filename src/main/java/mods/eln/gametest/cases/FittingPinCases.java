@@ -84,10 +84,15 @@ public final class FittingPinCases {
     static VoxelNode oldSave(TestContext c, BlockPos p) {
         try {
             Reload.node(c.level(), p, t -> {
+                // (saved before the pins, so before stored links too: no joints, no "lk")
+                t.remove("lk");
                 for (String k : t.keySet())
-                    if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part && ValvePart.KIND.equals(part.getStringOr("kind", ""))) {
-                        part.remove("pin");
-                        part.remove("head");
+                    if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part) {
+                        part.remove("j");
+                        if (ValvePart.KIND.equals(part.getStringOr("kind", ""))) {
+                            part.remove("pin");
+                            part.remove("head");
+                        }
                     }
                 return t;
             });

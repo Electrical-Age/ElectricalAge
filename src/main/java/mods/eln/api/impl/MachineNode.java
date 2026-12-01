@@ -87,10 +87,12 @@ public final class MachineNode extends GhostNode implements BusPeer, mods.eln.no
     }
 
     /** Joins the world: into NodeManager, connected, and its EA neighbours reconnected (they stay loaded while it isn't). */
-    void place() {
+    void place(boolean placed) {
         neighborBlockRead();
         NodeManager.instance.addNode(this);
         connect();
+        // placed (not back with its chunk): the voxel cables ending at its faces record their links to it
+        if (placed) VoxelNode.scopeNeighbours(this);
         for (Direction d : Direction.values()) {
             NodeBase n = getNeighbor(d);
             if (n != null && n.isAdded() && !(n instanceof MachineNode)) n.reconnect();

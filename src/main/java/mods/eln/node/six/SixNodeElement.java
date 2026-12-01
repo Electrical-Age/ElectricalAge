@@ -102,6 +102,7 @@ public abstract class SixNodeElement implements GhostObserver, IPlayer, INodeEle
                 }
             }
             front = next;
+            if (sixNode instanceof mods.eln.node.voxel.VoxelNode v) v.scopeSlot(slot);   // (its pins may touch other cables now)
             sixNode.reconnect();
             sixNode.setNeedPublish(true);
             return true;

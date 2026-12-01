@@ -78,13 +78,19 @@ public final class CableLinks {
     static void add(CablePart c, int[] j) {
         for (int[] o : c.joints)
             if (same(o, j)) {
-                if (!implied(j)) o[0] &= ~IMPLIED;   // (an editor's joint over one the rules recorded: it is meant now)
+                if (!implied(j)) {   // (an editor's joint over one the rules recorded: it is meant now)
+                    o[0] &= ~IMPLIED;
+                    c.ruleOnly.remove(o);
+                }
                 if (pass != null) pass.add(o);
                 if (pass != null || implied(j)) GIVEN.add(o);
                 return;
             }
         c.joints.add(j);
-        if (pass != null) pass.add(j);
+        if (pass != null) {
+            pass.add(j);
+            fresh.put(j, c);
+        }
         if (pass != null || implied(j)) GIVEN.add(j);
     }
 
@@ -93,23 +99,36 @@ public final class CableLinks {
     public static final Set<int[]> GIVEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     /**
-     * The joints the rules gave in the connect under way (VoxelNode.connectJob, routing phase 3b): links are built only
-     * from these, so a joint no rule gives now (an editor's mistake) never becomes a link. Null outside a connect.
+     * The joints the rules gave in the connect under way (VoxelNode.connectJob): links are built only from these, so a
+     * joint no rule gives now (an editor's mistake) never becomes a link. Null outside a connect.
      */
     static Set<int[]> pass;
+    /** The joints the connect under way added that weren't there before, with their pieces (VoxelNode.settle decides
+     *  which an edit wrote and which a rule found by itself). */
+    static java.util.Map<int[], CablePart> fresh;
+    /** Every stored joint counts as confirmed (links freeze: the joints decide, no rule confirms them). */
+    static boolean trustAll;
 
-    static Set<int[]> beginPass() {
-        Set<int[]> was = pass;
+    /** The pass state a connect saves and puts back (connects nest: a reconnect may reconnect a neighbour). */
+    record PassState(Set<int[]> pass, java.util.Map<int[], CablePart> fresh, boolean trustAll) {
+    }
+
+    static PassState beginPass() {
+        PassState was = new PassState(pass, fresh, trustAll);
         pass = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        fresh = new java.util.IdentityHashMap<>();
+        trustAll = false;
         return was;
     }
 
-    static void endPass(Set<int[]> was) {
-        pass = was;
+    static void endPass(PassState was) {
+        pass = was.pass();
+        fresh = was.fresh();
+        trustAll = was.trustAll();
     }
 
     static boolean confirmed(int[] j) {
-        return pass != null && pass.contains(j);
+        return trustAll || pass != null && pass.contains(j);
     }
 
     static boolean same(int[] a, int[] b) {
@@ -279,6 +298,30 @@ public final class CableLinks {
         }
     }
 
+    /** The device in slot of node goes or is turned (its pins move): joints toward it, here and in the face neighbours,
+     *  go (whatever comes there records its own: a device placed or turned is an edit). */
+    static void forgetSlot(VoxelNode node, int slot) {
+        forgetToward(node, (j, o) -> kind(j) == TERM_ELEMENT && j[5] == slot && j[2] == o[0] && j[3] == o[1] && j[4] == o[2]);
+    }
+
+    /** The fitting at (x, y, z) of node goes, turns or gets its pin: joints toward it, here and across its faces, go. */
+    static void forgetPoint(VoxelNode node, int x, int y, int z) {
+        forgetToward(node, (j, o) -> kind(j) == TERM_FITTING && j[2] == x && j[3] == y && j[4] == z
+            && (j.length >= 8 ? j[5] == o[0] && j[6] == o[1] && j[7] == o[2] : o[0] == 0 && o[1] == 0 && o[2] == 0));
+    }
+
+    /** Every joint of node's pieces and its voxel neighbours' that match, given its holder's offset to node. */
+    private static void forgetToward(VoxelNode node, java.util.function.BiPredicate<int[], int[]> match) {
+        for (int f = 0; f <= 6; f++) {
+            int[] d = f < 6 ? CableRouter.DV[f] : new int[3];
+            VoxelNode v = node.at(d[0], d[1], d[2]);
+            if (v == null) continue;
+            int[] o = {-d[0], -d[1], -d[2]};
+            for (VoxelPart p : v.parts)
+                if (p instanceof CablePart c) c.joints.removeIf(j -> match.test(j, o) && (c.ruleOnly.remove(j) || true));
+        }
+    }
+
     /** Record bodies touching across a face (TOUCH), b in the block (dx, dy, dz) from a's. */
     static void recordTouch(CablePart a, CablePart b, int dx, int dy, int dz) {
         add(a, implied(TOUCH, -1, dx, dy, dz, b.id));
@@ -315,7 +358,7 @@ public final class CableLinks {
 
     /** Is the joint's target piece burnt? (Burnt pieces are out of the network until repaired in place, so their joints
      *  aren't re-recorded meanwhile: they are kept, on both sides.) */
-    private static boolean toBurnt(VoxelNode node, int[] j) {
+    static boolean toBurnt(VoxelNode node, int[] j) {
         int id = target(j);
         if (id < 0) return false;
         int[] o = offset(j);
@@ -343,7 +386,7 @@ public final class CableLinks {
         }
     }
 
-    private static boolean towardAbsent(VoxelNode node, int[] j) {
+    static boolean towardAbsent(VoxelNode node, int[] j) {
         mods.eln.node.NodeBase other;
         if (kind(j) == TERM_NEIGHBOUR) other = node.getNeighbor(mods.eln.misc.Direction.fromInt(j[2]));
         else {

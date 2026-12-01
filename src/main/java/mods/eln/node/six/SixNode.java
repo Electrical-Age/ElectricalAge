@@ -145,8 +145,10 @@ public class SixNode extends Node {
             e.front = frontFor(descriptor, direction, player);
             e.initialize();
             sideElementIdList[slot] = descriptor.parentItemDamage;
+            elementPlaced(slot);
 
             connect();
+            if (!(this instanceof mods.eln.node.voxel.VoxelNode)) mods.eln.node.voxel.VoxelNode.neighbourPlaced(this);
 
             Utils.println("createSubBlock " + sideElementIdList[slot] + " " + direction + " slot " + slot);
 
@@ -266,6 +268,10 @@ public class SixNode extends Node {
         } finally {
             afterSubBlockDeleted();
         }
+    }
+
+    /** A device was just put in slot (before the block connects): a voxel block records what its edges or pins touch. */
+    protected void elementPlaced(int slot) {
     }
 
     /** After an element went (a voxel node removes its block once nothing at all is left). */
