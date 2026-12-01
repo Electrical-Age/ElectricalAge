@@ -79,7 +79,9 @@ final class RouteCache {
     void observe(Object view, long[] box, LongSet dirty) {
         if (view == seen) return;
         if (dirty == null) {
+            // (a fresh memo per shape: live searches keep the old one, its answers cleared; it goes when they do)
             for (Memo m : memos.values()) m.clear();
+            memos.clear();
             lastDirty = null;
             epoch++;
         } else if (!dirty.isEmpty()) {
@@ -92,6 +94,7 @@ final class RouteCache {
             cov = box;
             covEpoch++;
         }
+        compact();
         seen = view;
     }
 
@@ -99,6 +102,16 @@ final class RouteCache {
      *  starts again when a change it missed or one inside its box comes (SurfaceRouter.Placement). */
     long epoch;
     LongSet lastDirty;
+
+    /** A memo mostly of forgotten slots (they are never handed out again) is dropped for a fresh one, its answers
+     *  cleared for the searches still holding it: a placement's cache stays bounded however much it forgets. */
+    private void compact() {
+        memos.values().removeIf(m -> {
+            if (m.used < 1 << 16 || m.slots.size() * 4 >= m.used) return false;
+            m.clear();
+            return true;
+        });
+    }
 
     /** Forget the answers at points within a block of these blocks (BlockPos.asLong). */
     void forget(LongSet blocks) {
