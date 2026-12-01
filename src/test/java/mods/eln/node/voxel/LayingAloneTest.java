@@ -33,4 +33,26 @@ public class LayingAloneTest {
         assertNotNull(why);
         assertTrue(why.startsWith("the route crosses itself"), why);
     }
+
+    /** Thick cables up a step and over its edge (an inner corner, then an outer corner with its knuckle): HV 4 x 2, a
+     *  16 mm² power cable, the thermal cable 4 x 4 are laid as routed. */
+    @Test
+    void thickCablesOverCornersPass() {
+        java.util.Set<List<Long>> s = new java.util.HashSet<>(CableRouterTest.floor(-4, 8, -4, 4));
+        s.add(List.of(3L, 0L, 0L));   // (a step: up its side, over its top edge, along its top)
+        CableRouter.Space space = RouteCacheCoverTest.below(CableRouterTest.world(s), 12);
+        CableRouter.End a = CableRouterTest.onFloor(0, 0), b = new CableRouter.End(3 * 16 + 8, 16, 8, 0, -1);
+        int found = 0;
+        for (Object[] c : new Object[][]{{CablePart.tierOf("High Voltage Cable"), null}, {CablePart.tierOf("Low Voltage Cable"), new CableSpec(8, 0)},
+            {CablePart.tierOf("Copper Thermal Cable"), null}}) {
+            int tier = (Integer) c[0];
+            CableSpec spec = (CableSpec) c[1];
+            CablePart.Tier t = CablePlacer.tierOf(tier, spec);
+            CableRouter.Result r = SurfaceRouter.route(space, RouteKind.cable("cable", t.width(), t.height()), a, List.of(), b, 5000, null, null);
+            if (r.error != null) continue;
+            found++;
+            assertNull(Laying.checkAlone(tier, spec, r.steps), t + ": " + r.steps);
+        }
+        assertTrue(found > 0, "some thick cable routes up the step");
+    }
 }

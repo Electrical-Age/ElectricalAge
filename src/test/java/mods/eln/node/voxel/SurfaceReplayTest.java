@@ -123,4 +123,23 @@ public class SurfaceReplayTest {
         assertEquals("a step on no face", why(List.of(st(8, 0, 8, 0), st(8, 0, 72, -1))));
         assertEquals("an outer corner on a run", why(List.of(st(8, 0, 8, 0), new CableRouter.Step(8, 0, 72, 0, true))));
     }
+
+    /** Thick cables (HV 4 x 2, a 16 mm² power cable, the thermal cable 4 x 4) over the random little worlds' corners: the
+     *  lay takes every route found as it is (its knuckles overlap the runs they join only near their ends), unless its
+     *  runs truly cross. */
+    @Property(tries = 150)
+    void thickCablesRoutesAreLaid(@ForAll long seed, @ForAll @IntRange(min = 0, max = 6) int ax, @ForAll @IntRange(min = 0, max = 6) int az,
+                                  @ForAll @IntRange(min = 0, max = 6) int bx, @ForAll @IntRange(min = 0, max = 6) int bz, @ForAll @IntRange(min = 0, max = 2) int which) {
+        int[][][] w = CableRoutePropertyTest.world(seed);
+        CableRouter.Space space = CableRoutePropertyTest.space(w);
+        CableRouter.End a = CableRoutePropertyTest.top(w, ax, az), b = CableRoutePropertyTest.top(w, bx, bz);
+        if (a == null || b == null || Router.sameSpot(a.x(), a.y(), a.z(), b.x(), b.y(), b.z())) return;
+        int tier = which == 0 ? CablePart.tierOf("High Voltage Cable") : which == 1 ? CablePart.tierOf("Low Voltage Cable") : CablePart.tierOf("Copper Thermal Cable");
+        CableSpec spec = which == 1 ? new CableSpec(8, 0) : null;   // (16 mm²)
+        CablePart.Tier t = CablePlacer.tierOf(tier, spec);
+        RouteKind kind = RouteKind.cable("cable", t.width(), t.height());
+        CableRouter.Result r = SurfaceRouter.route(space, kind, a, List.of(), b, 5000, null, null);
+        if (r.error != null || RouteGeometry.selfIntersects(r.steps)) return;
+        assertNull(Laying.checkAlone(tier, spec, r.steps), "the lay takes a found " + t + " route as it is: " + r.steps);
+    }
 }
