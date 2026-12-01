@@ -144,6 +144,11 @@ public final class CablePlacer {
             public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return RouteView.wires(view, x0, y0, z0, x1, y1, z1);
             }
+
+            @Override
+            public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return RouteView.filled(view, x0, y0, z0, x1, y1, z1);
+            }
         };
     }
 

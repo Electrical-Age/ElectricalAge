@@ -1497,15 +1497,11 @@ final class SurfaceRouter {
             if (!known[i]) {
                 known[i] = true;
                 long x = c[0] * 16L, y = c[1] * 16L, z = c[2] * 16L;
-                // (shut: every voxel solid, or every voxel in the way, a machine's block: no cable point lies inside it)
-                boolean shut = space.solid(x, y, z, x + 16, y + 16, z + 16);
-                if (!shut && space.blocked(x, y, z, x + 16, y + 16, z + 16)) {
-                    shut = true;
-                    for (int i0 = 0; i0 < 16 && shut; i0 += 4)
-                        for (int j0 = 0; j0 < 16 && shut; j0 += 4)
-                            for (int k0 = 0; k0 < 16 && shut; k0 += 4)
-                                if (!space.blocked(x + i0, y + j0, z + k0, x + i0 + 4, y + j0 + 4, z + k0 + 4)) shut = false;
-                }
+                // (shut: every voxel solid, or every voxel in the way, a machine's block: no cable point lies inside it.
+                // Only where that is sure: a block with any room, a voxel block's or a shape's, is open; shut wrongly, a
+                // route through it would be lost, open wrongly only loosens the bound)
+                boolean shut = space.solid(x, y, z, x + 16, y + 16, z + 16)
+                    || space.blocked(x, y, z, x + 16, y + 16, z + 16) && space.filled(x, y, z, x + 16, y + 16, z + 16);
                 open[i] = !shut;
             }
             return open[i];

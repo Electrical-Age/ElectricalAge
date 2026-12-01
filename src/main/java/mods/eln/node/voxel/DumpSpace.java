@@ -102,6 +102,18 @@ public final class DumpSpace implements CableRouter.Space {
     }
 
     @Override
+    public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+        int[] c = clip(x0, y0, z0, x1, y1, z1);
+        if (c == null || c[6] == 1) return false;   // (outside the dump: free)
+        for (int x = c[0]; x < c[3]; x++)
+            for (int y = c[1]; y < c[4]; y++) {
+                int base = index(x, y, 0);
+                if (blocked.nextClearBit(base + c[2]) < base + c[5]) return false;
+            }
+        return true;
+    }
+
+    @Override
     public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
         return hard == null ? blocked(x0, y0, z0, x1, y1, z1) : any(hard, x0, y0, z0, x1, y1, z1);
     }

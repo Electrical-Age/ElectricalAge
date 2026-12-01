@@ -39,6 +39,15 @@ public final class CableRouter {
         default boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
             return blocked(x0, y0, z0, x1, y1, z1);
         }
+
+        /** Is every voxel of the box in the way (no cable lies anywhere in it: SurfaceRouter's block distances)? Default:
+         *  asked voxel by voxel. */
+        default boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+            for (long x = x0; x < x1; x++)
+                for (long y = y0; y < y1; y++)
+                    for (long z = z0; z < z1; z++) if (!blocked(x, y, z, x + 1, y + 1, z + 1)) return false;
+            return true;
+        }
     }
 
     /** A routing end: a point on a face plane, the face its cable lies against (3D value), and, for a device or cable

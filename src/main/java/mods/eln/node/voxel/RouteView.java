@@ -80,6 +80,24 @@ public interface RouteView {
         return false;
     }
 
+    /**
+     * Is every voxel of the box in the way (CableRouter.Space.filled)? Per block it touches: not loaded, or a block in
+     * the way whole (a machine, a full block; not a voxel block, a Mimic shape or anything free, which may leave room).
+     * May say no where a closer look would say yes (it only loosens SurfaceRouter's block distances).
+     */
+    static boolean filled(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
+        for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
+            for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
+                for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++) {
+                    BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
+                    if (!view.loaded(p)) continue;
+                    BlockState s = view.state(p);
+                    if (s.isAir() || s.canBeReplaced() || s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock || Mimic.allowed(s)
+                        || s.getBlock() instanceof VoxelNodeBlock) return false;
+                }
+        return true;
+    }
+
     /** Does the box meet a voxel block's wire boxes (CableRouter.Space.wires)? Blocks one voxel round the box are looked
      *  at too: a pin's contact may lie one voxel past its block. */
     static boolean wires(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
