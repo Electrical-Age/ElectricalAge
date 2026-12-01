@@ -80,11 +80,17 @@ public final class CableLinks {
             if (same(o, j)) {
                 if (!implied(j)) o[0] &= ~IMPLIED;   // (an editor's joint over one the rules recorded: it is meant now)
                 if (pass != null) pass.add(o);
+                if (pass != null || implied(j)) GIVEN.add(o);
                 return;
             }
         c.joints.add(j);
         if (pass != null) pass.add(j);
+        if (pass != null || implied(j)) GIVEN.add(j);
     }
+
+    /** Lab (links audit): every joint a rule gave in a connect since the server started (by identity: arrays don't
+     *  override equals; weak, so joints dropped since go). */
+    public static final Set<int[]> GIVEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     /**
      * The joints the rules gave in the connect under way (VoxelNode.connectJob, routing phase 3b): links are built only

@@ -602,6 +602,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Has this block connected under stored links (its implied joints recorded at least once)? Saved ("lk"): a block
      *  that never has (frozen since before, or never loaded) has no joints from the rules yet. */
     boolean linksRecorded;
+    /** Lab (links audit): each cable piece's joints as read from the save, by piece id; null for a block made since. */
+    public java.util.Map<Integer, List<int[]>> savedJoints;
+    /** Lab (links audit): linksRecorded as read from the save. */
+    public boolean savedLinksRecorded;
 
     /**
      * Give every part without an id (or with one another part already has) a new one. Called on load and whenever the
@@ -2158,7 +2162,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (hasFluid()) FluidWorld.add(this);
         else FluidWorld.remove(this);
         linksRecorded = true;
+        connectedSession = true;
     }
+
+    /** Lab (links audit): has this block connected since the server started? */
+    public boolean connectedSession;
 
     /** Build voxel cables' connections from their joints (routing phase 3b; config [cables] linksBuild). */
     public static volatile boolean linksBuild = true;
@@ -3411,6 +3419,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             parts.add(p);
         }
         ensureIds();   // (parts saved before ids get theirs now, in list order, once)
+        savedJoints = new java.util.HashMap<>();
+        for (VoxelPart p : parts)
+            if (p instanceof CablePart c) {
+                List<int[]> js = new ArrayList<>();
+                for (int[] j : c.joints) js.add(j.clone());
+                savedJoints.put(c.id, js);
+            }
+        savedLinksRecorded = linksRecorded;
         if (six) super.readFromNBT(nbt);
         else {
             CompoundTag wrap = new CompoundTag();
