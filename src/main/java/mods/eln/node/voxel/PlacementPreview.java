@@ -148,9 +148,14 @@ final class PlacementPreview {
 
     /** ... leaning toward a point (the way the player looks: the client's; null: none). */
     static boolean grow(UUID player, RoutePlacer.Plan live, int revision, long[] toward) {
+        return grow(player, live, revision, toward, GROW_MS);
+    }
+
+    /** ... a slice taking at most sliceMs. */
+    static boolean grow(UUID player, RoutePlacer.Plan live, int revision, long[] toward, long sliceMs) {
         Entry e = ENTRIES.get(player);
         if (e == null || live == null || e.plan != live || e.revision != revision) return false;
-        return e.search.grow(SurfaceRouter.Placement.GROW_SLICE, System.nanoTime() + GROW_MS * 1_000_000, toward);
+        return e.search.grow(SurfaceRouter.Placement.GROW_SLICE, System.nanoTime() + sliceMs * 1_000_000, toward);
     }
 
     /** Is plan the live plan of this key (a player's on the server, the client's own: ClientRoutePreview.KEY)? */

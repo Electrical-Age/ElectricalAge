@@ -37,7 +37,8 @@ public final class RouteClientClickCases {
         cases.add(new ClickCase());
         cases.add(new PreviewCase());
         cases.add(new StaleCase());
-        cases.add(new LayableCase());
+        cases.add(new LayableCase(true));
+        cases.add(new LayableCase(false));
     }
 
     /**
@@ -47,12 +48,19 @@ public final class RouteClientClickCases {
      * route (connects) must lay; one that can't says so.
      */
     static final class LayableCase implements TestCase {
+        /** The first leg made to turn down the furnace's column (stone beside it), which the last comes back up: the
+         *  route crosses itself; else the plain route, which lays. */
+        final boolean crossing;
         String preview = "", after = "", withRefusal = "";
+
+        LayableCase(boolean crossing) {
+            this.crossing = crossing;
+        }
         /** The refusal the client's preview sent (its own words, to tell it from the server's). */
         static final String SHOWN = "Can't reach: as the preview showed";
 
         public String id() {
-            return "route_preview_layable";
+            return crossing ? "route_preview_layable" : "route_preview_lays";
         }
 
         public int width() {
@@ -83,7 +91,8 @@ public final class RouteClientClickCases {
                 c.placeTransparent(Ids.transparent("Electrical Furnace"), furnace);
                 // (stone south-west of the start: the first leg goes east, then turns south down the furnace's column, which
                 // the last leg comes back up: it runs over the first leg's corner)
-                for (int x = 1; x <= 3; x++) for (int z = 5; z <= 7; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                if (crossing)
+                    for (int x = 1; x <= 3; x++) for (int z = 5; z <= 7; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                 BlockPos s = c.at(2, 0, 4), w = c.at(4, 0, 7);
                 c.kitClick(p, kit, s, up, ClickCase.hitTop(s), false);
                 c.kitClick(p, kit, w, up, ClickCase.hitTop(w), false);
@@ -91,12 +100,14 @@ public final class RouteClientClickCases {
                 Vec3 hit = Vec3.atLowerCornerOf(furnace).add(0.5, 0.1, 1);
                 preview = String.valueOf(KitPreview.previewForTests(p, kit, furnace, south, hit));
                 // the click with the client's preview refused: refused so, nothing routed or laid
-                long[][] j = new long[1][];
-                CableRouter.End at = CablePlacer.endAtForTests(c.level(), furnace, south, hit, false, j, LV);
-                KitPreview.clearNoteForTests(p.getUUID());
-                RouteSync.sendRefusalForTests(p, at, SHOWN);
-                c.kitClick(p, kit, furnace, south, hit, false);
-                withRefusal = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
+                if (crossing) {
+                    long[][] j = new long[1][];
+                    CableRouter.End at = CablePlacer.endAtForTests(c.level(), furnace, south, hit, false, j, LV);
+                    KitPreview.clearNoteForTests(p.getUUID());
+                    RouteSync.sendRefusalForTests(p, at, SHOWN);
+                    c.kitClick(p, kit, furnace, south, hit, false);
+                    withRefusal = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
+                }
                 // the click with nothing from the client: the server routes it; whatever it lays passed the lay's checks
                 KitPreview.clearNoteForTests(p.getUUID());
                 c.kitClick(p, kit, furnace, south, hit, false);
@@ -110,12 +121,14 @@ public final class RouteClientClickCases {
         }
 
         public void measure(TestContext c) {
-            boolean shown = preview.startsWith("Cable:") && !preview.startsWith("Can't");
-            c.check(id() + ": a route the preview shows lays", !shown || after.startsWith("active false"), preview + " | " + after);
-            c.check(id() + ": the preview gave a line", !preview.equals("null"), preview);
-            c.check(id() + ": a route the click refuses is not shown as one", !after.contains("crosses itself") || !shown, preview + " | " + after);
-            c.check(id() + ": a click on an end the preview refused is refused with the preview's words", shown
-                || withRefusal.startsWith("active true, " + SHOWN), preview + " | " + withRefusal);
+            if (crossing) {
+                c.check(id() + ": the preview says the route crosses itself", preview.startsWith("Can't lay: the route crosses itself"), preview);
+                c.check(id() + ": a click with the preview's refusal is refused in its words, nothing laid", withRefusal.startsWith("active true, " + SHOWN), withRefusal);
+                c.check(id() + ": a click the server routes is refused the same way", after.startsWith("active true, Can't lay: the route crosses itself"), after);
+            } else {
+                c.check(id() + ": the preview shows a route to the port", preview.startsWith("Cable:") && preview.contains("connects"), preview);
+                c.check(id() + ": the click lays it", after.startsWith("active false"), after);
+            }
         }
     }
 

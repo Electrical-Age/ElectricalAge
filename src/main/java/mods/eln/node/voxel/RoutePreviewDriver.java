@@ -107,6 +107,8 @@ public final class RoutePreviewDriver {
     static final long REFUSAL_FRESH_NS = 2_000_000_000L;
     /** The route debug kit is on (RoutePreviewClient): the answers carry the search's figures. */
     public volatile boolean debug;
+    /** How long a growth slice may take (ms; a test sets it long, so a slice is its states, whatever the machine). */
+    public volatile long sliceMs = PlacementPreview.GROW_MS;
 
     /** The server's note on a refused click came (RouteNoteHud): the preview goes on at once. */
     public void release() {
@@ -421,7 +423,7 @@ public final class RoutePreviewDriver {
             try {
                 int before = PlacementPreview.states(key);
                 long c0 = CPU.getCurrentThreadCpuTime();
-                more = PlacementPreview.grow(key, plan, rev, lean);
+                more = PlacementPreview.grow(key, plan, rev, lean, sliceMs);
                 grownCpuNanos += CPU.getCurrentThreadCpuTime() - c0;
                 grownStates += Math.max(0, PlacementPreview.states(key) - before);
             } catch (RuntimeException ex) {

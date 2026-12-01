@@ -624,16 +624,20 @@ final class SurfaceRouter {
                 return false;
             }
             if (leg == null) return false;
-            if (leg.expansions >= PLACEMENT_CAP) return false;
+            if (leg.expansions >= GROW_CAP) return false;
             if (!Arrays.equals(toward, leg.lean)) leg.lean(toward);
             try {
-                return leg.search(new int[1], deadline, null, null, Math.min(n, PLACEMENT_CAP - leg.expansions)) == CAPPED;
+                return leg.search(new int[1], deadline, null, null, Math.min(n, GROW_CAP - leg.expansions)) == CAPPED;
             } catch (PipeRouter.GaveUp e) {
                 // (a slice's time up, not the search's end: it goes on with the next slice; a slice that didn't fit its
                 // time ended the growth for good before, so a client tree grew one slice, ~10000 states, and stopped)
-                return leg.expansions < PLACEMENT_CAP;
+                return leg.expansions < GROW_CAP;
             }
         }
+
+        /** Growth stops this far short of the cap: an aim the tree hasn't reached goes on over it with room left (a tree
+         *  grown to the cap could answer only aims it had settled; the rest went to their own searches). */
+        static final int GROW_CAP = PLACEMENT_CAP - 50_000;
 
         /** A changed world (the placement cache's dirty blocks since this search began) inside the box, or a snapshot
          *  covering another part of it: start again. */

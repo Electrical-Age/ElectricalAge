@@ -99,6 +99,7 @@ public final class RouteClientGrowthCases {
             Queue q = new Queue();
             RoutePreviewDriver d = RoutePreviewDriver.forTests(UUID.randomUUID(), q);
             d.debug = true;   // (the answers carry the search's figures)
+            d.sliceMs = 60_000;   // (a slice is its 20000 states, however slow the machine)
             try {
                 // a wall across the floor with a gap at its far end, so the far aim isn't straight on
                 for (int z = 0; z < 20; z++) for (int y = 1; y <= 2; y++) level.setBlockAndUpdate(c.at(10, y, z), Blocks.STONE.defaultBlockState());
@@ -121,9 +122,12 @@ public final class RouteClientGrowthCases {
                     if (!q.runOne()) break;
                     seen.add(d.treeStates());
                 }
-                int grew = 0;
-                for (int i = 1; i < seen.size(); i++) if (seen.get(i) > seen.get(i - 1)) grew++;
-                rows.add(new String[]{"the tree grows every idle slice between aims", (seen.size() >= 8 && grew >= seen.size() - 3) + " " + seen, "true"});
+                // (each slice after the first jobs adds its 20000 states, to the cap: the count, not the time)
+                int full = 0;
+                for (int i = 1; i < seen.size(); i++)
+                    if (seen.get(i) - seen.get(i - 1) == 20_000) full++;
+                rows.add(new String[]{"the tree grows a full slice every idle slice between aims, to its growth cap", (full >= 7 && seen.contains(150_000)) + " " + seen,
+                    "true"});
                 // a far aim, past the wall
                 BlockPos far = c.at(16, 0, 6);
                 Vec3 hf = Vec3.atLowerCornerOf(far).add(0.5, 1, 0.5);
