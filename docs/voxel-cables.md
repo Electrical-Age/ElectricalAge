@@ -495,6 +495,18 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     another plan or waypoint count, unreadable, or found for other ends than the server resolves, the server routes as
     before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
     "Can't lay: ..."). Pipes and tracks send no path (`Spec.readPath` null): the server routes them. `RouteClientClickCases`.
+  - The cable preview runs on the client while a cable route is being laid (`ClientRoutePreview`, drawn by
+    `client.RoutePreviewClient`): each tick the aim's end (above) and the client's copy of the plan go to the server's
+    own preview job (`KitPreview.clientJob`: the placement's search, its `RouteCache`, the router) on the client's worker,
+    over a snapshot the client takes of its own world (reused for half a second while it covers the ends; each job's
+    snapshot diffed with the last, as on the server). The search and cache are kept under the client's own key (in a
+    single-player game the integrated server shares those maps). The outline and the action-bar line are drawn by the
+    client (server outlines still on their way are dropped); a right-click sends the route of the answer for the end
+    clicked (its route as searched, `Answer.raw`) just before the click, else nothing (the server routes it). The server
+    still resolves every aim's end and draws the start marker, and previews pipes and tracks on its worker as before
+    (`-Deln.serverCablePreview=true` on both sides: the server previews cables too, as before G4). `/elnc routedebug`
+    says how long each answer took from the aim. `RouteClientClickCases.PreviewCase` runs the client's job over the test
+    world and clicks with its route.
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
     `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
     202 cases).

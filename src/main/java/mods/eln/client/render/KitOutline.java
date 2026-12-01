@@ -25,6 +25,8 @@ public final class KitOutline {
         int n = in.readShort();
         List<int[]> l = new ArrayList<>(n);
         for (int i = 0; i < n; i++) l.add(new int[]{in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt()});
+        // (a cable route being laid is previewed by the client itself, G4: a server outline still on its way is old)
+        if (mods.eln.node.voxel.ClientRoutePreview.active()) return;
         state = k;
         boxes = l;
         // (the route debug kit: say when this outline is first drawn; RouteDebug)
@@ -32,6 +34,12 @@ public final class KitOutline {
     }
 
     private static volatile long debugArrived;
+
+    /** The client's own preview (RoutePreviewClient): state as read(), boxes in world voxels. */
+    public static void show(int k, List<int[]> bs) {
+        state = k;
+        boxes = List.copyOf(bs);
+    }
 
     public static void onExtract(ExtractBlockOutlineRenderStateEvent e) {
         var player = Minecraft.getInstance().player;

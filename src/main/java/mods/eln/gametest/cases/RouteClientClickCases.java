@@ -35,6 +35,96 @@ public final class RouteClientClickCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new ClickCase());
+        cases.add(new PreviewCase());
+    }
+
+    /**
+     * The client's preview to the click (G4, ClientRoutePreview: the preview job the client runs, here over a snapshot of
+     * the test's world): its route sent with the click is taken for a waypoint and laid at the open end, charged the
+     * length the preview said; a block put into its path after the preview (another player's) gets the click refused,
+     * and the preview worked out again goes round it and is taken.
+     */
+    static final class PreviewCase implements TestCase {
+        final List<String[]> rows = new ArrayList<>();
+
+        public String id() {
+            return "route_client_preview";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            var level = c.level();
+            var p = c.player();
+            var up = net.minecraft.core.Direction.UP;
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            RoutePlacer.forget(p.getUUID());
+            KitPreview.forget(p.getUUID());
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
+            var kit = KitSupply.of(p.getMainHandItem());
+            try {
+                BlockPos fa = c.at(1, 0, 1), fb = c.at(6, 0, 1);
+                c.kitClick(p, kit, fa, up, ClickCase.hitTop(fa), false);
+                KitPreview.Answer a = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, ClickCase.hitTop(fb));
+                rows.add(new String[]{"the client's preview to a waypoint", a == null ? "none" : a.ok() + " " + a.message() + " " + (a.raw() != null), "true Cable: 5.0 blocks"});
+                if (a != null && a.raw() != null) send(p, a);
+                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
+                rows.add(new String[]{"its route taken with the click: a waypoint", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
+                int before = kit.length();
+                KitPreview.Answer b = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, ClickCase.hitTop(fb));
+                rows.add(new String[]{"the preview there again: the open end", b == null ? "none" : b.ok() + " " + b.message(), "true Cable: 5.0 blocks \u2014 open end"});
+                if (b != null && b.raw() != null) send(p, b);
+                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
+                rows.add(new String[]{"laid, charged what the preview said", "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()),
+                    "active false, charged 80"});
+
+                // lane 5: previewed, then a block put into the path before the click
+                BlockPos ga = c.at(1, 0, 5), gb = c.at(6, 0, 5);
+                c.kitClick(p, kit, ga, up, ClickCase.hitTop(ga), false);
+                KitPreview.Answer d = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, gb, up, ClickCase.hitTop(gb));
+                level.setBlockAndUpdate(c.at(3, 1, 5), Blocks.STONE.defaultBlockState());
+                KitPreview.clearNoteForTests(p.getUUID());
+                if (d != null && d.raw() != null) send(p, d);
+                c.kitClick(p, kit, gb, up, ClickCase.hitTop(gb), false);
+                rows.add(new String[]{"a block put into the previewed path: the click refused", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
+                    "0 Can't add the waypoint: the route doesn't fit there now"});
+                KitPreview.Answer e = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, gb, up, ClickCase.hitTop(gb));
+                if (e != null && e.raw() != null) send(p, e);
+                c.kitClick(p, kit, gb, up, ClickCase.hitTop(gb), false);
+                rows.add(new String[]{"the preview again goes round it: taken", (e != null && e.ok()) + " " + (e == null ? "" : e.message()) + ", " + RoutePlacer.waypoints(p.getUUID()) + " waypoint(s)",
+                    "true Cable: "});
+                rows.add(new String[]{"(... and the click added the waypoint)", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
+            } catch (java.io.IOException ex) {
+                rows.add(new String[]{"sending the route", ex.toString(), "no exception"});
+            } finally {
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.forget(p.getUUID());
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        static void send(net.minecraft.server.level.ServerPlayer p, KitPreview.Answer a) throws java.io.IOException {
+            RouteSync.sendClickForTests(p, (List<CableRouter.Step>) a.raw(), 0);
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].startsWith(r[2]), r[1]);
+        }
     }
 
     static final class ClickCase implements TestCase {

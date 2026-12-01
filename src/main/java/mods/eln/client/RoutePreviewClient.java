@@ -1,0 +1,50 @@
+package mods.eln.client;
+
+import mods.eln.network.ElnNet;
+import mods.eln.node.voxel.ClientRoutePreview;
+import mods.eln.node.voxel.RouteSync;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+
+/**
+ * The cable route preview drawn by the client (router study G4, node.voxel.ClientRoutePreview): each tick the aim and
+ * its end (RouteClient) go to the preview; its answers are drawn here (KitOutline, the action bar); a right-click sends
+ * the route previewed for the end clicked, just before the click itself (RouteSync). `/elnc routedebug` says, per
+ * answer, how long it took from the aim.
+ */
+public final class RoutePreviewClient {
+    private RoutePreviewClient() {
+    }
+
+    static boolean debug;
+
+    static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        RouteSync.PlanState ps = RouteClient.plan();
+        BlockHitResult bh = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
+        RouteClient.End end = bh == null ? null : RouteClient.endFor(bh, ps.tier());
+        ClientRoutePreview.tick(mc.level, mc.player, bh, ps, end == null ? null : end.at(), end == null ? null : end.join(), end != null && end.finish(),
+            end != null && end.port(), end == null ? null : end.refusal());
+        ClientRoutePreview.Shown s = ClientRoutePreview.latest();
+        if (s == null) return;
+        mods.eln.client.render.KitOutline.show(!s.ok() ? 0 : s.port() ? 2 : 1, s.boxes());
+        if (s.message() != null) mc.player.sendOverlayMessage(Component.literal(s.message()));
+        if (debug && s.aim() != null)
+            mc.player.sendSystemMessage(Component.literal("[route debug] client preview " + (System.nanoTime() - s.aimedNanos()) / 1_000_000 + " ms after the aim (snapshot "
+                + s.snapMs() + " ms, route " + s.routeMs() + " ms" + (s.raw() == null ? "" : ", " + s.raw().size() + " steps") + ")"));
+    }
+
+    /** A right-click about to go: the route previewed for the end clicked goes first, if there is one. */
+    static void beforeUse() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !ClientRoutePreview.active()) return;
+        if (!(mc.hitResult instanceof BlockHitResult bh) || bh.getType() != HitResult.Type.BLOCK || mc.player.isSecondaryUseActive()) return;
+        RouteSync.PlanState ps = RouteClient.plan();
+        byte[] b = ClientRoutePreview.clickBytes(ps, RouteClient.endFor(bh, ps.tier()).at());
+        if (b != null) ElnNet.sendToServer(b);
+        else if (debug) mc.player.sendSystemMessage(Component.literal("[route debug] no previewed route for this click: the server routes it"));
+    }
+}

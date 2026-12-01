@@ -88,6 +88,7 @@ public final class ClientKeys {
      */
     static void beforeClick(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
         var mc = Minecraft.getInstance();
+        if (e.isUseItem()) RoutePreviewClient.beforeUse();   // (the previewed cable route goes before the click: G4)
         if (mc.getConnection() != null && mc.player != null && mc.player.getMainHandItem().getItem() instanceof mods.eln.node.voxel.ToolbagItem) {
             // (the Toolbag's sneak-click opens its radial: shift pressed in the same tick as the click would reach the
             // server after it, as the wrench key did, and the click lay instead; AdventurAgent on a pipe route)

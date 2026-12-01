@@ -96,6 +96,8 @@ public final class KitPreview {
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         // (a route of another kit is no route here; the lapse check above has dropped it already)
         if (plan != null && (plan.kind != k || plan.tier != kit.tier() || plan.dim != level.dimension())) plan = null;
+        // (a cable route being laid: the client previews it itself, G4; the server still resolves each aim's end for it)
+        boolean clientDraws = CLIENT_PREVIEW && plan != null && k == CablePlacer.ROUTE;
         String key = h instanceof BlockHitResult bh && h.getType() == HitResult.Type.BLOCK
             ? bh.getBlockPos().toShortString() + bh.getDirection() + (int) Math.floor(bh.getLocation().x * 8) + "," + (int) Math.floor(bh.getLocation().y * 8)
             + "," + (int) Math.floor(bh.getLocation().z * 8)
@@ -112,11 +114,12 @@ public final class KitPreview {
         boolean onBlock = h instanceof BlockHitResult && h.getType() == HitResult.Type.BLOCK;
         boolean quiet = quiet(p.getUUID(), onBlock ? ((BlockHitResult) h).getBlockPos() : null, plan != null);
         if (!(h instanceof BlockHitResult bh) || !onBlock || p.isSecondaryUseActive()) {
-            send(p, true, boxes);
+            if (!clientDraws) send(p, true, boxes);
             return;
         }
         RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), plan == null, false);
         RouteSync.sendAim(p, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), plan, c);   // (the client's end for this aim: G3)
+        if (clientDraws) return;
         if (c.at() == null) {
             send(p, false, boxes);
             if (c.refusal() != null && !quiet) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(c.refusal()));
@@ -207,7 +210,7 @@ public final class KitPreview {
                 bs = new ArrayList<>(bs);
                 bs.add(port(to));
             }
-            return new Answer(true, bs, a.message + k.suffix(again, c.join() != null, c.finish()));
+            return new Answer(true, bs, a.message + k.suffix(again, c.join() != null, c.finish()), a.raw);
         }
     }
 
@@ -304,7 +307,13 @@ public final class KitPreview {
         LAST_NOTE.remove(player);
     }
 
-    public record Answer(boolean ok, List<int[]> boxes, String message) {}
+    /** raw: the route as searched (the kind's path, before any cut at its joins), what a client sends with its click
+     *  (RouteSync); null if none. */
+    public record Answer(boolean ok, List<int[]> boxes, String message, Object raw) {
+        public Answer(boolean ok, List<int[]> boxes, String message) {
+            this(ok, boxes, message, null);
+        }
+    }
 
     /** A cable route to {@code at}, over a view of the world (GameTests: the snapshot gives the live route). */
     public static Answer answer(RouteView view, int tier, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End at,
@@ -325,8 +334,29 @@ public final class KitPreview {
         int len = r.length();
         if (have < len)
             return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ blocks of %2$ (kit has %3$)",
-                String.format("%.1f", len / 16.0), k.noun, String.format("%.1f", have / 16.0)));
-        return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$ blocks", k.title(), String.format("%.1f", len / 16.0)));
+                String.format("%.1f", len / 16.0), k.noun, String.format("%.1f", have / 16.0)), r.raw());
+        return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$ blocks", k.title(), String.format("%.1f", len / 16.0)), r.raw());
+    }
+
+    /** Cable routes being laid are previewed by the client (G4: ClientRoutePreview), not here; off: as before. */
+    public static volatile boolean CLIENT_PREVIEW = !Boolean.getBoolean("eln.serverCablePreview");
+
+    /**
+     * The client's preview job (G4, ClientRoutePreview) for its copy of the plan aimed at c: the same as the server's
+     * (job), over a snapshot the client took of its own world, with the placement's world cache and search kept under
+     * the client's key.
+     */
+    static Job clientJob(UUID key, RouteView snap, RouteCache cache, KitSupply kit, boolean creative, RoutePlacer.Plan plan, RoutePlacer.Click c,
+                         java.util.function.BooleanSupplier cancel) {
+        List<CableRouter.End> wps = new ArrayList<>(plan.waypoints);
+        CableRouter.End to = c.at();
+        boolean again = RoutePlacer.again(plan, c);
+        if (again) to = wps.remove(wps.size() - 1);
+        String refused = RoutePlacer.startRefusal(plan, c, again, kit);
+        RouteView view = refused == null ? RouteView.cached(snap, cache) : null;
+        int have = creative ? Integer.MAX_VALUE : kit.length();
+        return new Job(plan.kind, view, refused == null ? snap : null, plan.tier, plan.spec, plan.start, plan.startJoin, List.copyOf(wps), to, c.join(), have, c,
+            again, refused, key, plan, cancel);
     }
 
     /** The preview thread's time for one route (more than the click's: it doesn't hold up the server). */
