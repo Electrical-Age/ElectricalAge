@@ -231,12 +231,8 @@ public interface RouteView {
 
     static Voxels voxelsOf(VoxelNodeEntity e) {
         if (e.getNode() instanceof VoxelNode n) return new Voxels(n.usedCopy(), List.of(), List.copyOf(e.hostBoxes()), n.wireBoxes());
-        List<int[]> boxes = new java.util.ArrayList<>(), wires = new java.util.ArrayList<>();
-        for (VoxelPart part : e.parts()) {
-            boxes.addAll(part.boxes());
-            if (part instanceof CablePart) wires.addAll(part.boxes());
-        }
-        return new Voxels(null, boxes, List.copyOf(e.hostBoxes()), wires);
+        // (the client: from what the block publishes, as the server's node has it; router study G2)
+        return e.clientVoxels();
     }
 
     static RouteView live(Level level) {
@@ -263,7 +259,7 @@ public interface RouteView {
 
             @Override
             public List<VoxelPart> parts(BlockPos p) {
-                return level.getBlockEntity(p) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? List.copyOf(n.parts) : List.of();
+                return level.getBlockEntity(p) instanceof VoxelNodeEntity e ? List.copyOf(e.parts()) : List.of();
             }
         };
     }
@@ -296,7 +292,7 @@ public interface RouteView {
                         // (the part objects themselves, shared with the live node: what the preview thread reads of them, a
                         // cable's or pipe's tier, spec, face and points and a fitting's or junction's point, is final, and
                         // an edit replaces a part rather than changing those; joints, which change, aren't read)
-                        if (e.getNode() instanceof VoxelNode n) parts.put(p.asLong(), List.copyOf(n.parts));
+                        parts.put(p.asLong(), List.copyOf(e.parts()));
                     }
                 }
             }

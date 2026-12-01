@@ -127,6 +127,12 @@ public final class LabCommands {
                         c.getSource().sendSuccess(() -> Component.literal(res), false);
                         return 1;
                     }))))
+                // (router study G2: the router's view round a block as the server has it, against the client's `/elnc spacecheck`)
+                .then(Commands.literal("spacecheck").then(Commands.argument("at", BlockPosArgument.blockPos())
+                    .then(Commands.argument("r", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 8))
+                        .executes(c -> spaceCheck(c, ""))
+                        .then(Commands.argument("client", com.mojang.brigadier.arguments.StringArgumentType.word())
+                            .executes(c -> spaceCheck(c, com.mojang.brigadier.arguments.StringArgumentType.getString(c, "client")))))))
                 // (the route lab: the router's view of a box written for experiments off the server, and routes timed live)
                 .then(Commands.literal("voxeldump").then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.argument("to", BlockPosArgument.blockPos())
                     .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
@@ -1740,5 +1746,25 @@ public final class LabCommands {
         for (String l : b.toString().split("\n")) src.sendSuccess(() -> Component.literal(l), false);
         src.sendSuccess(() -> Component.literal("voxelgallery: " + r.legend().size() + " blocks, " + r.errors().size() + " failed; legend in eln-voxelgallery.txt"), true);
         return r.legend().size() - r.errors().size();
+    }
+
+    /** `/elnlab spacecheck X Y Z R [CLIENT_HASH]`: SpaceCheck.fingerprintAround on the server, compared with the client's. */
+    static int spaceCheck(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c, String client) {
+        var level = c.getSource().getLevel();
+        BlockPos at = BlockPosArgument.getBlockPos(c, "at");
+        int r = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "r");
+        String res;
+        try {
+            long t0 = System.nanoTime();
+            String h = mods.eln.node.voxel.SpaceCheck.fingerprintAround(level, at.getX(), at.getY(), at.getZ(), r,
+                level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("eln-dumps"), "spacecheck-server");
+            res = "server space " + h + " (" + (System.nanoTime() - t0) / 1_000_000 + " ms)"
+                + (client.isEmpty() ? "" : client.equals(h) ? ": SAME as the client's" : ": DIFFERS from the client's " + client);
+        } catch (java.io.IOException | RuntimeException ex) {
+            res = "spacecheck failed: " + ex;
+        }
+        String out = res;
+        c.getSource().sendSuccess(() -> Component.literal(out), false);
+        return 1;
     }
 }

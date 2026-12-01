@@ -227,7 +227,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         setNeedPublish(true);
     }
 
-    private static void fill(BitSet s, int[] b) {
+    static void fill(BitSet s, int[] b) {
         for (int x = b[0]; x < b[3]; x++)
             for (int y = b[1]; y < b[4]; y++)
                 for (int z = b[2]; z < b[5]; z++) s.set(voxel(x, y, z));
@@ -3420,8 +3420,38 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         markUsed();
     }
 
+    /**
+     * What the client's route view needs of the slots (router study G2; VoxelNodeEntity.clientVoxels), apart from the
+     * devices' renders: the kept face slots (bit f; a kept slot's plate is used), then per device its slot, descriptor
+     * id, face, front, offset and pins (a bit per edge it connects on): its boxes and pin contacts as fillUsed and
+     * wireBoxes have them.
+     */
+    void writeRouteSlots(DataOutputStream stream) throws IOException {
+        int kept = 0;
+        for (int f = 0; f < 6; f++) if (isSideKept(f)) kept |= 1 << f;
+        stream.writeByte(kept);
+        int n = 0;
+        for (int i = 0; i < SLOTS; i++) if (sideElementList[i] != null) n++;
+        stream.writeByte(n);
+        for (int i = 0; i < SLOTS; i++) {
+            var e = sideElementList[i];
+            if (e == null) continue;
+            int pins = 0;
+            for (LRDU l : LRDU.values()) if (e.getConnectionMask(l) != 0) pins |= 1 << l.toInt();
+            stream.writeByte(i);
+            stream.writeShort(sideElementIdList[i]);
+            stream.writeByte(e.side.getInt());
+            stream.writeByte(e.front.toInt());
+            stream.writeByte(e.ox);
+            stream.writeByte(e.oy);
+            stream.writeByte(e.oz);
+            stream.writeByte(pins);
+        }
+    }
+
     /** Client data: the part count, then each part's kind and length-prefixed bytes (an unknown kind is skipped), then a
-     *  glow step byte per part (Incandescence); then SixNode's elements. */
+     *  glow step byte per part (Incandescence), then the slots for the route view (writeRouteSlots); then SixNode's
+     *  elements. */
     @Override
     protected void publishBeforeElements(DataOutputStream stream) throws IOException {
         {
@@ -3439,6 +3469,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
             // the thermal cables' glow, one step byte per part (Incandescence; not in the parts' bytes: no re-mesh)
             stream.write(cables.glowSteps(parts));
+            writeRouteSlots(stream);
         }
     }
 

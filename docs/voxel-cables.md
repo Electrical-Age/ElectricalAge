@@ -472,6 +472,18 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     across preview jobs; each job's snapshot is diffed with the last (`RouteView.Snapshot.changed`) and the answers
     within a block of a changed block are forgotten. Near a route's joins the route's own space is asked
     (`World.NEAR`).
+  - The server's gate for a route it didn't search (`CablePlacer.validated`, `RoutePlacer.Spec.validate`): the route
+    is replayed from the plan's resolved ends (its joins freed as for a search), capped at a full kit's length (creative
+    too), every block it touches loaded (no chunk is loaded for it) and buildable by the player (`mayInteract`); its
+    length is recomputed for the kit charge. Laying it checks each piece against every used voxel of the block
+    (`VoxelNode.canAddRouted`: device bodies, plates, kept slots, what is left of an imitated block, other cables)
+    except cables it joins at a route join. `RouteGateCases`.
+  - The client's route view (for routing on the client): `RouteView.live`/`snapshot` over a client level read each voxel
+    block from what it publishes (`VoxelNodeEntity.clientVoxels`: its parts, the slots' devices with their place, front
+    and pins and the kept face slots, `VoxelNode.writeRouteSlots`, and the imitated block), as the server's node fills
+    them (`fillUsed`, `wireBoxes`); never the node. `RouteClientViewCases` reads each node's publish as a client does and
+    compares the router's Space over the area voxel by voxel (`SpaceCheck`); on a live server `/elnc spacecheck [r]`
+    hashes the client's view round the player and has `/elnlab spacecheck` compare the server's.
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
     `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
     202 cases).

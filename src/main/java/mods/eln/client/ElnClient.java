@@ -133,6 +133,12 @@ public final class ElnClient {
                 RenderBenchClient.start();
                 return 1;
             })));
+        // (router study G2: the client's route view round the player against the server's, `/elnc spacecheck [r]`)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent.class, e -> e.getDispatcher().register(
+            net.minecraft.commands.Commands.literal("elnc").then(net.minecraft.commands.Commands.literal("spacecheck")
+                .executes(c -> SpaceCheckClient.run(3))
+                .then(net.minecraft.commands.Commands.argument("r", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 8))
+                    .executes(c -> SpaceCheckClient.run(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "r")))))));
         mods.eln.gl.Bake.host = mods.eln.client.render.bake.ChunkBake.INSTANCE;
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterSpriteSourcesEvent.class,
             e -> e.register(mods.eln.client.render.bake.ModelSprites.ID, mods.eln.client.render.bake.ModelSprites.CODEC));
