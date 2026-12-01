@@ -82,7 +82,8 @@ final class SurfaceRouter {
     static CableRouter.Result route(CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteKind kind, CableRouter.End start,
                                     List<CableRouter.End> waypoints, CableRouter.End end, long budgetMs, RouteCache cache, BooleanSupplier cancel,
                                     boolean fallback) {
-        long deadline = System.nanoTime() + budgetMs * 1_000_000;
+        long deadline = deadline(budgetMs);
+        if (cancel == null && BUDGET.get() != null) cancel = BUDGET.get().cancel;
         Router.Trace trace = Router.TRACE.get();
         // (a pin whose line meets a part before anything a cable could come from: no route can reach it; say so at once
         // rather than search everything: a client test's valve had an old floor cable right under its pin)
@@ -181,11 +182,18 @@ final class SurfaceRouter {
      * the flood (refuted), which does, decides. States both took in lastFlood.
      */
     static boolean deadEnd(World w, CableRouter.End end, CableRouter.End start, int startAttach, long[] lo, long[] hi, long deadline, BooleanSupplier cancel) {
+        Budget bu = BUDGET.get();
+        String key = end.x() + "," + end.y() + "," + end.z() + ">" + start.x() + "," + start.y() + "," + start.z();
+        if (bu != null && bu.notDead.contains(key)) {   // (this job tried it already: a placement's search, then the leg's)
+            lastFlood = 0;
+            return false;
+        }
         Leg back = new Leg(w, flip(end), end.attach(), -1, 0, flip(start).withAttach(startAttach), true, true);
         boolean out = back.search(new int[1], deadline, cancel, null, FLOOD) == null;
         int exp = back.expansions;
         boolean dead = out && refuted(w, end, start, lo, hi, FLOOD_STATES);
         lastFlood = exp + (out ? lastFlood : 0);
+        if (!dead && bu != null) bu.notDead.add(key);
         return dead;
     }
 
@@ -367,6 +375,30 @@ final class SurfaceRouter {
         } catch (PipeRouter.GaveUp g) {
             return "gave up";
         }
+    }
+
+    /** A preview job's one budget (KitPreview.Job): every search it runs ends by its deadline and stops on its cancel;
+     *  the legs found no dead end are not tried again (deadEnd). */
+    private record Budget(long deadline, BooleanSupplier cancel, java.util.Set<String> notDead) {}
+
+    private static final ThreadLocal<Budget> BUDGET = new ThreadLocal<>();
+
+    /** Run job within budgetMs and cancel: its searches share them (the thread's). */
+    static <T> T within(long budgetMs, BooleanSupplier cancel, java.util.function.Supplier<T> job) {
+        Budget old = BUDGET.get();
+        BUDGET.set(new Budget(System.nanoTime() + budgetMs * 1_000_000, cancel, new java.util.HashSet<>()));
+        try {
+            return job.get();
+        } finally {
+            BUDGET.set(old);
+        }
+    }
+
+    /** A search's deadline for budgetMs from now, no later than its job's (within). */
+    static long deadline(long budgetMs) {
+        long d = System.nanoTime() + budgetMs * 1_000_000;
+        Budget b = BUDGET.get();
+        return b == null ? d : Math.min(d, b.deadline);
     }
 
     /** An end used the other way round: a direction to leave along becomes one to arrive along. */

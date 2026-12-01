@@ -198,6 +198,11 @@ public final class KitPreview {
          */
         Answer answer() {
             if (refused != null) return new Answer(false, new ArrayList<>(List.of(marker(to))), refused);
+            // (one budget and one cancel for the whole job, however many searches it takes: SurfaceRouter.within)
+            return SurfaceRouter.within(PREVIEW_BUDGET_MS, cancel, this::answerWithin);
+        }
+
+        private Answer answerWithin() {
             // (the placement's world cache catches up with this job's snapshot: what changed since the last is forgotten)
             if (view.cache() != null) view.cache().observe(snap);
             Answer a = null;

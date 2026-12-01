@@ -51,7 +51,7 @@ final class PlacementPreview {
             if (!live(player, plan)) ENTRIES.remove(player, e);
         }
         e.search.setSpace(space);
-        CableRouter.Result r = e.search.answer(to, System.nanoTime() + budgetMs * 1_000_000, cancel);
+        CableRouter.Result r = e.search.answer(to, SurfaceRouter.deadline(budgetMs), cancel);
         if (r == null) return null;
         if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
         List<CableRouter.Step> steps = r.steps;
