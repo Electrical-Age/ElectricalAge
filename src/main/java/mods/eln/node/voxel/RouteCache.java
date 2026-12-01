@@ -67,15 +67,15 @@ final class RouteCache {
     }
 
     /**
-     * One shape's answers: a slot per (lattice point, face) found through its key (lattice offsets from the origin, 16
-     * bits each, and attach + 1); per slot two longs, bit 6p + d known and its answer, for predicate p toward d.
+     * One shape's answers: a slot per lattice point found through its key (lattice offsets from the origin, 16 bits
+     * each); per slot and face two longs, bit 6p + d known and its answer, for predicate p toward d.
      */
     static final class Memo {
         final RouteCache owner;
         final long ox, oy, oz;
         final int lattice;
         final Long2IntOpenHashMap slots = new Long2IntOpenHashMap(1 << 12);
-        long[] bits = new long[1 << 13];
+        long[] bits = new long[14 << 10];
         int used;
 
         Memo(RouteCache owner, long[] origin, int lattice) {
@@ -87,8 +87,8 @@ final class RouteCache {
             slots.defaultReturnValue(-1);
         }
 
-        /** The key of (p, attach), or -1 if p lies off the lattice or too far from the origin. */
-        long key(long[] p, int attach) {
+        /** The key of point p, or -1 if p lies off the lattice or too far from the origin. */
+        long key(long[] p) {
             long dx = p[0] - ox, dy = p[1] - oy, dz = p[2] - oz;
             if (lattice == 2) {
                 if (((dx | dy | dz) & 1) != 0) return -1;
@@ -102,24 +102,23 @@ final class RouteCache {
                 dz = dz / lattice + 32768;
             }
             if ((dx | dy | dz) < 0 || dx > 65535 || dy > 65535 || dz > 65535) return -1;
-            return (((dx << 16 | dy) << 16 | dz) << 3) | (attach + 1);
+            return (dx << 16 | dy) << 16 | dz;
         }
 
-        /** The slot of a key (2 longs at 2 x slot in bits), made if new. */
+        /** The slot of a point's key (its answers: 14 longs from 14 x slot in bits, known and answers for each face,
+         *  attach + 1), made if new. */
         int slot(long key) {
             int s = slots.get(key);
             if (s >= 0) return s;
-            if (2 * used + 2 > bits.length) bits = java.util.Arrays.copyOf(bits, bits.length * 2);
-            bits[2 * used] = 0;
-            bits[2 * used + 1] = 0;
+            if (14 * used + 14 > bits.length) bits = java.util.Arrays.copyOf(bits, bits.length * 2);
+            java.util.Arrays.fill(bits, 14 * used, 14 * used + 14, 0);
             slots.put(key, used);
             return used++;
         }
 
         void forget(LongSet near) {
             for (ObjectIterator<Long2IntOpenHashMap.Entry> it = slots.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
-                long k = it.next().getLongKey();
-                long v = k >>> 3;
+                long v = it.next().getLongKey();
                 long x = ox + ((v >>> 32 & 0xFFFF) - 32768) * lattice, y = oy + ((v >>> 16 & 0xFFFF) - 32768) * lattice, z = oz + ((v & 0xFFFF) - 32768) * lattice;
                 if (near.contains(net.minecraft.core.BlockPos.asLong((int) Math.floorDiv(x, 16), (int) Math.floorDiv(y, 16), (int) Math.floorDiv(z, 16))))
                     it.remove();

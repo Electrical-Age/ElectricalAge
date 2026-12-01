@@ -315,10 +315,15 @@ public class SurfaceRouterLabTest {
             some.clear();
             for (String id : ids.split(",")) for (Case c : CASES) if (c.id.equals(id)) some.add(c);
         }
-        for (Case c : some) neu(c, RouteLab.LV, 1500);
+        boolean warm = System.getenv().getOrDefault("ROUTELAB_SWITCHES", "").contains("warm");
+        java.util.Map<Case, RouteCache> caches = new java.util.HashMap<>();
+        for (Case c : some) {
+            caches.put(c, warm ? new RouteCache() : null);
+            neu(c, RouteLab.LV, 30_000, caches.get(c));
+        }
         try (jdk.jfr.Recording rec = new jdk.jfr.Recording(jdk.jfr.Configuration.getConfiguration("profile"))) {
             rec.start();
-            for (int i = 0; i < 3; i++) for (Case c : some) neu(c, RouteLab.LV, 1500);
+            for (int i = 0; i < 3; i++) for (Case c : some) neu(c, RouteLab.LV, 30_000, caches.get(c));
             rec.stop();
             rec.dump(out.resolve("surface.jfr"));
         }
@@ -440,8 +445,17 @@ public class SurfaceRouterLabTest {
         try (Writer w = Files.newBufferedWriter(out.resolve("slow-" + label + ".csv"))) {
             w.write("id,ms,exp,cost,err\n");
             for (Case c : some) {
-                Res r = timed(() -> neu(c, RouteLab.LV, 30_000, sw.contains("memo") ? new RouteCache() : null), 3);
-                w.write(String.format(Locale.ROOT, "%s,%.1f,%d,%d,%s%n", c.id, r.ms, r.exp, r.cost, e(r.error)));
+                RouteCache warm = sw.contains("warm") ? new RouteCache() : null;
+                if (warm != null) neu(c, RouteLab.LV, 30_000, warm);   // (the placement's cache warmed by the same route)
+                long h0 = warm == null ? 0 : warm.hits, m0 = warm == null ? 0 : warm.misses;
+                // (the fastest of 5: the least disturbed by the machine's other load)
+                Res r = null;
+                for (int i = 0; i < 5; i++) {
+                    Res x = neu(c, RouteLab.LV, 30_000, warm != null ? warm : sw.contains("memo") ? new RouteCache() : null);
+                    if (r == null || x.ms < r.ms) r = x;
+                }
+                String hm = warm == null ? "" : " hits " + (warm.hits - h0) / 5 + " misses " + (warm.misses - m0) / 5;
+                w.write(String.format(Locale.ROOT, "%s,%.1f,%d,%d,%s%s%n", c.id, r.ms, r.exp, r.cost, e(r.error), hm));
             }
         }
     }

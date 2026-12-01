@@ -287,6 +287,12 @@ final class SurfaceRouter {
         long cost;
         private long lastKey = -1;
         private int lastSlot;
+        private static final int SLOTS = 1 << 14;
+        private final long[] slotKeys = new long[SLOTS];
+        private final int[] slotVals = new int[SLOTS];
+        {
+            Arrays.fill(slotKeys, -1);
+        }
         private long lx = Long.MIN_VALUE, ly, lz, lKnown, lValue;
         private int la;
 
@@ -399,27 +405,52 @@ final class SurfaceRouter {
                         cache.misses++;
                         return compute(space, pred, p, attach, d);
                     }
-            long k = memo.key(p, attach);
+            long k = memo.key(p);
             if (k < 0) {
                 cache.misses++;
                 return compute(space, pred, p, attach, d);
             }
-            // (the moves of one state all ask about its point and face: its slot is kept at hand)
-            int slot = k == lastKey ? lastSlot : memo.slot(k);
+            // (the moves of one state all ask about its point and face: its slot is kept at hand; and recent slots in a
+            // small direct-mapped table, before the memo's hash)
+            int slot;
+            if (k == lastKey) slot = lastSlot;
+            else {
+                int i = (int) (k ^ k >>> 21 ^ k >>> 42) & (SLOTS - 1);
+                if (slotKeys[i] == k) slot = slotVals[i];
+                else {
+                    slot = memo.slot(k);
+                    slotKeys[i] = k;
+                    slotVals[i] = slot;
+                }
+            }
             lastKey = k;
             lastSlot = slot;
             long bit = 1L << 6 * pred + d;
+            int at = 14 * slot + 2 * (attach + 1);
             long[] b = memo.bits;
-            if ((b[2 * slot] & bit) != 0) {
+            if ((b[at] & bit) != 0) {
                 cache.hits++;
-                return (b[2 * slot + 1] & bit) != 0;
+                return (b[at + 1] & bit) != 0;
             }
             cache.misses++;
             boolean r = compute(base, pred, p, attach, d);
             b = memo.bits;
-            b[2 * slot] |= bit;
-            if (r) b[2 * slot + 1] |= bit;
+            b[at] |= bit;
+            if (r) b[at + 1] |= bit;
             return r;
+        }
+
+        /** What the placement cache knows of point p: the start of its 14 longs in memo.bits (RouteCache.Memo.slot), or
+         *  -1 (none: no cache, near a join, far from its origin, not asked yet). */
+        int known(long[] p) {
+            if (memo == null) return -1;
+            if (near != null)
+                for (long[] j : near)
+                    if (Math.abs(p[0] - j[0]) <= NEAR && Math.abs(p[1] - j[1]) <= NEAR && Math.abs(p[2] - j[2]) <= NEAR) return -1;
+            long k = memo.key(p);
+            if (k < 0) return -1;
+            int slot = memo.slots.get(k);
+            return slot < 0 ? -1 : 14 * slot;
         }
 
         private boolean compute(CableRouter.Space s, int pred, long[] p, int attach, int d) {
@@ -445,6 +476,8 @@ final class SurfaceRouter {
         final int lattice, attach0, lastDir, air0, pinLeave, pinArrive;
         final long[] s, t, lo, hi;
         final int ny, nz;
+        /** log2 of the lattice, or -1 if it isn't a power of two (pack divides then). */
+        final int lsh;
         int expansions;
 
         /** attach0: the face at a, or -1 for none (a pin in mid-air: the leg starts on every face there). */
@@ -469,6 +502,7 @@ final class SurfaceRouter {
             }
             ny = (int) ((hi[1] - lo[1]) / lattice + 1);
             nz = (int) ((hi[2] - lo[2]) / lattice + 1);
+            lsh = Integer.bitCount(lattice) == 1 ? Integer.numberOfTrailingZeros(lattice) : -1;
             // (a pin is the one end with a direction: today's link rule wires a cable to it only if it covers the voxel past
             // its tip, which a cable does arriving along its line; until joints alone decide links, #409)
             pinLeave = first && a.pin() ? a.dir() : -1;
@@ -497,26 +531,28 @@ final class SurfaceRouter {
                 long qx = p[0] + CableRouter.DV[d][0] * lattice, qy = p[1] + CableRouter.DV[d][1] * lattice, qz = p[2] + CableRouter.DV[d][2] * lattice;
                 if (qx < lo[0] || qy < lo[1] || qz < lo[2] || qx > hi[0] || qy > hi[1] || qz > hi[2]) return -5;
                 // a cable stays inside its block: it crosses a block's edge, never runs along one
-                if (Math.floorMod(p[3 - n - CableRouter.axis(d)], 16) == 0) return -6;
+                if ((p[3 - n - CableRouter.axis(d)] & 15) == 0) return -6;
                 int nAir = 0, airCost = 0;
                 rq[0] = qx;
                 rq[1] = qy;
                 rq[2] = qz;
-                if (!w.sup(p, attach, d)) {
+                if (!ask(0, p, attach, d)) {
                     // off a support: within the air allowance (from the last support, a pin's too), at its cost, with clearance on the support side too
                     nAir = air + lattice;
                     airCost = kind.airCost(nAir);
                     if (airCost < 0) return -7;
-                    if (w.blocked(p, attach, d, true)) return -8;
-                } else if (w.blocked(p, attach, d, false)) return -8;
-                long[] cp = CableRouter.cell(p, attach, d), cq = CableRouter.cell(rq, attach, CableRouter.reverse(d));
+                    if (ask(2, p, attach, d)) return -8;
+                } else if (ask(1, p, attach, d)) return -8;
+                // (a block entered: CableRouter.cell of p toward d and of q back toward p differ; only along d can they)
+                int ax = CableRouter.axis(d);
+                boolean entered = cellAlong(p[ax], d) != cellAlong(rq[ax], CableRouter.reverse(d));
                 rAttach = attach;
                 rDir = d;
                 rAir = nAir;
                 rOuter = false;
                 rPrev = attach;
                 return (long) lattice * UNIT + airCost + (dir >= 0 && dir != d ? kind.bend() * UNIT : 0)
-                    + (cp[0] != cq[0] || cp[1] != cq[1] || cp[2] != cq[2] ? kind.blockEntered() * UNIT : 0);
+                    + (entered ? kind.blockEntered() * UNIT : 0);
             }
             // corners: not two at one point (a run of no length; two inner corners turned a cable through a diagonal edge)
             if (dir < 0 && !k0 || k0 && pinLeave >= 0) return -9;
@@ -526,7 +562,7 @@ final class SurfaceRouter {
             rDir = -1;
             rPrev = attach;
             rOuter = false;
-            boolean wall = w.wall(p, attach, d);
+            boolean wall = ask(3, p, attach, d);
             if (move == INNER) {
                 if (!wall) return -10;
                 rAttach = d;
@@ -543,13 +579,65 @@ final class SurfaceRouter {
                 return (long) kind.bend() * UNIT;
             }
             // outer corner: round the support's edge onto its face toward d
-            if (w.beyond(p, attach, d)) return -13;
-            if (!w.beyond(p, attach, CableRouter.reverse(d))) return -14;
-            if (w.knuckle(p, attach, d)) return -15;
+            if (ask(4, p, attach, d)) return -13;
+            if (!ask(4, p, attach, CableRouter.reverse(d))) return -14;
+            if (ask(5, p, attach, d)) return -15;
             rAttach = CableRouter.reverse(d);
             rAir = air;
             rOuter = true;
             return (long) kind.bend() * UNIT;
+        }
+
+        /**
+         * A world answer (World's predicates by number) for state point p on face attach toward d, kept in p's record for
+         * the leg (one record per point: one probe for all its faces and directions; the placement's cache, or the space,
+         * asked once per point, face and answer).
+         */
+        boolean ask(int pred, long[] p, int attach, int d) {
+            // (the moves of one state all ask about its point: its record kept at hand, no index arithmetic)
+            int rec;
+            if (p[0] == lastX && p[1] == lastY && p[2] == lastZ) rec = lastRec;
+            else {
+                rec = recOf((int) (pack(p[0], p[1], p[2], 0, 0) >>> 6));
+                lastX = p[0];
+                lastY = p[1];
+                lastZ = p[2];
+                lastRec = rec;
+            }
+            int at = rec * 14 + (attach + 1) * 2;
+            long bit = 1L << 6 * pred + d;
+            if ((recMemo[at] & bit) != 0) return (recMemo[at + 1] & bit) != 0;
+            // (first time at this point: take all the placement cache knows of it, every face, at once; bit 63 marks it)
+            if (recMemo[at] >= 0) {
+                int from = w.known(p), base = rec * 14;
+                for (int i = 0; i < 14; i += 2) {
+                    if (from >= 0) {
+                        recMemo[base + i] |= w.memo.bits[from + i];
+                        recMemo[base + i + 1] |= w.memo.bits[from + i + 1];
+                    }
+                    recMemo[base + i] |= Long.MIN_VALUE;
+                }
+                if ((recMemo[at] & bit) != 0) return (recMemo[at + 1] & bit) != 0;
+            }
+            boolean r = switch (pred) {
+                case 0 -> w.sup(p, attach, d);
+                case 1 -> w.blocked(p, attach, d, false);
+                case 2 -> w.blocked(p, attach, d, true);
+                case 3 -> w.wall(p, attach, d);
+                case 4 -> w.beyond(p, attach, d);
+                default -> w.knuckle(p, attach, d);
+            };
+            recMemo[at] |= bit;
+            if (r) recMemo[at + 1] |= bit;
+            return r;
+        }
+
+        private long lastX = Long.MIN_VALUE, lastY, lastZ;
+        private int lastRec;
+
+        /** CableRouter.cell's coordinate along a step's own axis, toward (a direction on that axis). */
+        static long cellAlong(long v, int toward) {
+            return (v >> 4) - ((toward & 1) == 0 && (v & 15) == 0 ? 1 : 0);
         }
 
         /** Is this state the leg's end? At t, on its face (any face for an end with none). An end has no direction: it
@@ -565,15 +653,79 @@ final class SurfaceRouter {
         boolean[] outer = new boolean[1 << 10];
         Object[] trail = new Object[1 << 10];
         int nodes, pushes, seeds;
-        final Long2IntOpenHashMap index = new Long2IntOpenHashMap(1 << 10);
+        // (the states' nodes by point: an open-addressing table from a point's lattice index to a record of 64 node slots,
+        // one per face and direction, so a point's states sit together and one probe finds them)
+        private int[] ptKeys = filled(1 << 12), ptRec = new int[1 << 12];
+        private int ptCount;
+        int[] recNodes = filled(64 << 10);
+
+        private static int[] filled(int n) {
+            int[] a = new int[n];
+            Arrays.fill(a, -1);
+            return a;
+        }
+
+        /** Per point record: its world answers (7 faces x known, value). */
+        long[] recMemo = new long[14 << 10];
+
+        /** The slot in recNodes of state key k (its point's record made if new). */
+        int slotOf(long k) {
+            return recOf((int) (k >>> 6)) << 6 | (int) (k & 63);
+        }
+
+        /** The record of the point with lattice index li, made if new. */
+        int recOf(int li) {
+            int mask = ptKeys.length - 1;
+            int i = (li * 0x9E3779B1) >>> 7 & mask;
+            while (true) {
+                int key = ptKeys[i];
+                if (key == li) return ptRec[i];
+                if (key == -1) break;
+                i = i + 1 & mask;
+            }
+            int rec = ptCount++;
+            if ((rec + 1) << 6 > recNodes.length) {
+                int old = recNodes.length;
+                recNodes = Arrays.copyOf(recNodes, old * 2);
+                Arrays.fill(recNodes, old, old * 2, -1);
+                recMemo = Arrays.copyOf(recMemo, old / 64 * 14 * 2);
+            }
+            ptKeys[i] = li;
+            ptRec[i] = rec;
+            if (ptCount * 2 > ptKeys.length) growPoints();
+            return rec;
+        }
+
+        private void growPoints() {
+            int[] ok = ptKeys, orr = ptRec;
+            ptKeys = filled(ok.length * 2);
+            ptRec = new int[ok.length * 2];
+            int mask = ptKeys.length - 1;
+            for (int j = 0; j < ok.length; j++) {
+                if (ok[j] == -1) continue;
+                int i = (ok[j] * 0x9E3779B1) >>> 7 & mask;
+                while (ptKeys[i] != -1) i = i + 1 & mask;
+                ptKeys[i] = ok[j];
+                ptRec[i] = orr[j];
+            }
+        }
         /** The least cost each air state (point, face, direction, air) was walked on from. */
-        final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap airBest = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap(1 << 10);
+
         long[] heapP = new long[1 << 10];
         int[] heapN = new int[1 << 10];
         int heapSize;
 
         long pack(long x, long y, long z, int attach, int dir) {
-            long ix = (x - lo[0]) / lattice, iy = (y - lo[1]) / lattice, iz = (z - lo[2]) / lattice;
+            long ix, iy, iz;
+            if (lsh >= 0) {
+                ix = (x - lo[0]) >> lsh;
+                iy = (y - lo[1]) >> lsh;
+                iz = (z - lo[2]) >> lsh;
+            } else {
+                ix = (x - lo[0]) / lattice;
+                iy = (y - lo[1]) / lattice;
+                iz = (z - lo[2]) / lattice;
+            }
             return (((ix * ny + iy) * nz + iz) << 6) | ((long) (attach + 1) << 3) | (dir + 1);
         }
 
@@ -714,8 +866,8 @@ final class SurfaceRouter {
 
         /** The least coarse distance over the blocks a point touches. */
         int coarse(long x, long y, long z) {
-            int bx = (int) Math.floorDiv(x, 16), by = (int) Math.floorDiv(y, 16), bz = (int) Math.floorDiv(z, 16);
-            boolean ex = Math.floorMod(x, 16) == 0, ey = Math.floorMod(y, 16) == 0, ez = Math.floorMod(z, 16) == 0;
+            int bx = (int) (x >> 4), by = (int) (y >> 4), bz = (int) (z >> 4);
+            boolean ex = (x & 15) == 0, ey = (y & 15) == 0, ez = (z & 15) == 0;
             int best = Integer.MAX_VALUE;
             for (int i = ex ? -1 : 0; i <= 0; i++)
                 for (int j = ey ? -1 : 0; j <= 0; j++)
@@ -738,7 +890,6 @@ final class SurfaceRouter {
                 trail = Arrays.copyOf(trail, n);
             }
             key[nodes] = k;
-            index.put(k, nodes);
             return nodes++;
         }
 
@@ -782,20 +933,29 @@ final class SurfaceRouter {
             return (((1L << 24) - 1 - (p0 & ((1L << 24) - 1))) << 32) | n0;
         }
 
-        /** Offer a state reached at cost gg from node `from` through the air states trailSteps (may be empty). */
-        void push(long[] q, int attach, int dir, long gg, int from, List<CableRouter.Step> trailSteps, boolean out, int prevAtt, int nAir) {
+        /** Offer a state reached at cost gg from node `from` through the air states on the trail (tLen of them). */
+        void push(long[] q, int attach, int dir, long gg, int from, boolean out, int prevAtt, int nAir) {
+            long k = pack(q[0], q[1], q[2], attach, dir);
+            int at = slotOf(k);
+            int n = recNodes[at];
+            if (n >= 0 && gg >= g[n]) return;
             long hq = h(q[0], q[1], q[2], dir);
             if (hq >= UNREACHABLE) return;   // (cut off from the end)
-            long k = pack(q[0], q[1], q[2], attach, dir);
-            int n = index.get(k);
-            if (n >= 0 && gg >= g[n]) return;
-            if (n < 0) n = node(k);
+            if (n < 0) {
+                n = node(k);
+                recNodes[at] = n;
+            }
             g[n] = gg;
             parent[n] = from;
             air[n] = nAir;
             outer[n] = out;
             prevAttach[n] = prevAtt;
-            trail[n] = trailSteps.isEmpty() ? null : new ArrayList<>(trailSteps);
+            if (tLen == 0) trail[n] = null;
+            else {
+                List<CableRouter.Step> tr = new ArrayList<>(tLen);
+                for (int i = 0; i < tLen; i++) tr.add(new CableRouter.Step(tX[i], tY[i], tZ[i], tA[i], tO[i]));
+                trail[n] = tr;
+            }
             pushes++;
             heapPush(gg + hq, gg, n);
         }
@@ -809,11 +969,11 @@ final class SurfaceRouter {
             if (!started) {
                 started = true;
                 if (COARSE) buildCoarse();
-                index.defaultReturnValue(-1);
-                airBest.defaultReturnValue(Long.MAX_VALUE);
                 // (a start with no face, a pin in mid-air: on each face there)
                 for (int f = attach0 >= 0 ? attach0 : 0; f <= (attach0 >= 0 ? attach0 : 5); f++) {
-                    int n0 = node(pack(s[0], s[1], s[2], f, lastDir));
+                    long k0 = pack(s[0], s[1], s[2], f, lastDir);
+                    int n0 = node(k0);
+                    recNodes[slotOf(k0)] = n0;
                     g[n0] = 0;
                     parent[n0] = -1;
                     air[n0] = air0;
@@ -852,7 +1012,12 @@ final class SurfaceRouter {
                         airOut[0] = air[u];
                         return path(u);
                     }
-                    moves(new long[]{x, y, z}, att, dir, air[u], u < seeds, g[u], u, new ArrayList<>());
+                    long[] pu = at(0);
+                    pu[0] = x;
+                    pu[1] = y;
+                    pu[2] = z;
+                    tLen = 0;
+                    moves(pu, att, dir, air[u], u < seeds, g[u], u);
                 }
                 return null;
             } finally {
@@ -866,46 +1031,95 @@ final class SurfaceRouter {
         private int stale;
 
         /** The moves of state (p, attach, dir, air) by legal(), at cost g0 from node `from` through the air states in
-         *  trailSteps: air 0 results are pushed, air states walked on at once (next). */
-        void moves(long[] p, int attach, int dir, int air, boolean k0, long g0, int from, List<CableRouter.Step> trailSteps) {
+         *  the trail: air 0 results are pushed, air states walked on at once (next). */
+        void moves(long[] p, int attach, int dir, int air, boolean k0, long g0, int from) {
             int n = CableRouter.axis(attach);
             for (int d = 0; d < 6; d++) {
                 if (CableRouter.axis(d) == n) continue;
                 long c = legal(p, attach, dir, air, k0, STEP, d);
-                if (c >= 0) next(g0 + c, from, trailSteps);
+                if (c >= 0) next(g0 + c, from);
             }
             if (dir < 0 && !k0) return;
+            // (legal() decides; the corners it would refuse anyway, most of them, are passed over by the answers it reads
+            // first: a wall there means an inner corner and nothing else, a lift-off needs no air and the way ahead, an
+            // outer corner needs the support to end there and go on behind)
             for (int e = 0; e < 6; e++) {
                 if (CableRouter.axis(e) == n) continue;
-                for (int m = INNER; m <= OUTER; m++) {
-                    long c = legal(p, attach, dir, air, k0, m, e);
-                    if (c >= 0) next(g0 + c, from, trailSteps);
-                    if (m == INNER && c >= 0) break;   // (a wall there: only the inner corner)
+                if (ask(3, p, attach, e)) {
+                    long c = legal(p, attach, dir, air, k0, INNER, e);
+                    if (c >= 0) next(g0 + c, from);
+                    continue;
+                }
+                if (air == 0 && kind.airLimit() > 0 && (e == dir || k0 && dir < 0)) {
+                    long c = legal(p, attach, dir, air, k0, LIFT, e);
+                    if (c >= 0) next(g0 + c, from);
+                }
+                if (!ask(4, p, attach, e) && ask(4, p, attach, CableRouter.reverse(e))) {
+                    long c = legal(p, attach, dir, air, k0, OUTER, e);
+                    if (c >= 0) next(g0 + c, from);
                 }
             }
         }
 
         /** legal()'s result reached at cost gg: a state if on a support (air 0), else an air state walked on (and the
          *  end, if it is the end). */
-        void next(long gg, int from, List<CableRouter.Step> trailSteps) {
-            long[] q = rq.clone();
+        void next(long gg, int from) {
+            long[] q = at(tLen + 1);
+            q[0] = rq[0];
+            q[1] = rq[1];
+            q[2] = rq[2];
             int attach = rAttach, dir = rDir, nAir = rAir, prev = rPrev;
             boolean out = rOuter;
             if (nAir == 0) {
-                push(q, attach, dir, gg, from, trailSteps, out, prev, 0);
+                push(q, attach, dir, gg, from, out, prev, 0);
                 return;
             }
-            if (goal(q[0], q[1], q[2], attach, dir, out, prev)) push(q, attach, dir, gg, from, trailSteps, out, prev, nAir);
+            if (goal(q[0], q[1], q[2], attach, dir, out, prev)) push(q, attach, dir, gg, from, out, prev, nAir);
             // (an air state reached before as cheaply, from this state or another, has been walked on from already: what
             // follows it depends on it alone. Without this, zigzags between walls through corners walked an exponential
             // number of paths)
             long ak = pack(q[0], q[1], q[2], attach, dir) << 6 | nAir / lattice;
-            long seen = airBest.get(ak);
+            long seen = airExact.get(ak);
             if (seen <= gg) return;
-            airBest.put(ak, gg);
-            trailSteps.add(new CableRouter.Step(q[0], q[1], q[2], attach, out));
-            moves(q, attach, dir, nAir, false, gg, from, trailSteps);
-            trailSteps.remove(trailSteps.size() - 1);
+            airExact.put(ak, gg);
+            if (tLen == tX.length) {
+                int m = tLen * 2;
+                tX = Arrays.copyOf(tX, m);
+                tY = Arrays.copyOf(tY, m);
+                tZ = Arrays.copyOf(tZ, m);
+                tA = Arrays.copyOf(tA, m);
+                tO = Arrays.copyOf(tO, m);
+            }
+            tX[tLen] = q[0];
+            tY[tLen] = q[1];
+            tZ[tLen] = q[2];
+            tA[tLen] = attach;
+            tO[tLen] = out;
+            tLen++;
+            moves(q, attach, dir, nAir, false, gg, from);
+            tLen--;
+        }
+
+        // the air states walked to reach the state being offered (a stack, its depth tLen), and a point array per depth
+        private long[] tX = new long[64], tY = new long[64], tZ = new long[64];
+        private int[] tA = new int[64];
+        private boolean[] tO = new boolean[64];
+        private int tLen;
+        /** The least cost each air state (point, face, direction, air) was walked on from. */
+        private final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap airExact = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+        {
+            airExact.defaultReturnValue(Long.MAX_VALUE);
+        }
+        private long[][] points = new long[64][3];
+
+        /** The point array for walk depth i (reused: a state's point is read before anything deeper is walked). */
+        private long[] at(int i) {
+            if (i >= points.length) {
+                long[][] n = Arrays.copyOf(points, points.length * 2);
+                for (int j = points.length; j < n.length; j++) n[j] = new long[3];
+                points = n;
+            }
+            return points[i];
         }
 
         @SuppressWarnings("unchecked")
