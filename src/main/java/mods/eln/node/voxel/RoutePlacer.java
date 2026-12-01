@@ -45,18 +45,23 @@ public final class RoutePlacer {
      * points); where it joins old runs at its start and end (world voxels, or null): the join clicked, or where the route
      * leaves the old run it ran inside near it (JoinRun).
      */
-    record Routed<P>(String error, int length, P path, long[] startJoin, long[] endJoin, boolean sentence) {
+    record Routed<P>(String error, int length, P path, long[] startJoin, long[] endJoin, boolean sentence, P raw) {
         Routed(String error, int length, P path) {
-            this(error, length, path, null, null, false);
+            this(error, length, path, null, null, false, path);
         }
 
         Routed(String error, int length, P path, long[] startJoin, long[] endJoin) {
-            this(error, length, path, startJoin, endJoin, false);
+            this(error, length, path, startJoin, endJoin, false, path);
         }
 
         /** No route, for a reason the player reads as it is (sentence), not after "Can't reach:". */
         static <P> Routed<P> said(String sentence) {
-            return new Routed<>(sentence, 0, null, null, null, true);
+            return new Routed<>(sentence, 0, null, null, null, true, null);
+        }
+
+        /** This route, its path as searched before any cut at its joins (raw: the server's gate replays it, Spec.validate). */
+        Routed<P> withRaw(P r) {
+            return new Routed<>(error, length, path, startJoin, endJoin, sentence, r);
         }
     }
 
@@ -98,6 +103,15 @@ public final class RoutePlacer {
         /** The route from start over the waypoints to end, free round the joins (or null), over view, within budgetMs. */
         abstract Routed<P> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                                  CableRouter.End end, long[] endJoin, long budgetMs);
+
+        /**
+         * The server's gate in front of lay (G1): may this route be laid as it is, in the live world, by this player? The
+         * route to lay (its length recomputed for the kit's charge), or why not (error). The kind's own checks; by
+         * default none (pipes, tracks: routed by the server).
+         */
+        Routed<P> validate(ServerLevel level, Player player, Plan plan, CableRouter.End end, long[] endJoin, Routed<P> r) {
+            return r;
+        }
 
         /** Lay a route found by route (all or nothing, joins included); null if laid, else why not. */
         abstract String lay(Level level, int tier, CableSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player);
@@ -376,6 +390,14 @@ public final class RoutePlacer {
         if (r.error() != null) {
             if (again) plan.waypoints.add(end);
             KitPreview.note(player, unrouted(r) + hint);
+            return true;
+        }
+        // (the gate: the route replayed by the router's own rule in the live world, its ends the plan's, loaded, not
+        // too long, the player allowed there; G1)
+        r = k.validate(level, player, plan, end, c.join(), r);
+        if (r.error() != null) {
+            if (again) plan.waypoints.add(end);
+            KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't lay: %1$", r.error()));
             return true;
         }
         int len = r.length();

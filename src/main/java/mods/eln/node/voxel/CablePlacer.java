@@ -52,7 +52,18 @@ public final class CablePlacer {
         @Override
         String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player, CableRouter.End start, CableRouter.End end) {
-            return CablePlacer.lay(level, tier, spec, r.path(), player, List.of(start, end));
+            List<long[]> joins = new ArrayList<>();
+            if (r.startJoin() != null) joins.add(r.startJoin());
+            if (r.endJoin() != null) joins.add(r.endJoin());
+            if (startJoin != null) joins.add(startJoin);
+            if (endJoin != null) joins.add(endJoin);
+            return CablePlacer.lay(level, tier, spec, r.path(), player, List.of(start, end), joins);
+        }
+
+        @Override
+        RoutePlacer.Routed<List<CableRouter.Step>> validate(ServerLevel level, net.minecraft.world.entity.player.Player player, RoutePlacer.Plan plan,
+                                                           CableRouter.End end, long[] endJoin, RoutePlacer.Routed<List<CableRouter.Step>> r) {
+            return validated(level, player, plan.tier, plan.spec, plan.start, plan.startJoin, plan.waypoints, end, endJoin, r.raw());
         }
 
         @Override
@@ -196,6 +207,95 @@ public final class CablePlacer {
         return r;
     }
 
+    /** The most steps a route may have (a full kit at one lattice step each: no route the router finds comes near it). */
+    static final int MAX_ROUTE_STEPS = KitItem.MAX / CableRouter.LATTICE + 64;
+
+    /**
+     * The server's gate for a cable route (G1): the raw route (start to end through the waypoints, as searched, before
+     * the cut at its joins) may be laid as it is, by this player, in the live world, now? Checked: its size (a full kit,
+     * in creative too), every block it reaches loaded (none is loaded to check), the route replayed by the router's own
+     * move rule (SurfaceRouter.replay: from the plan's start, through its waypoints, ending as the plan's end; with the
+     * old run near a join freed as the router frees it, or not, as CablePlacer.route tries both), the cut at its joins
+     * and the crossing check, the player allowed to build in each block it lays in. The route to lay, its length
+     * recomputed from it (the kit's charge), or why not. The clicked route from the client (G4) and the server's own both
+     * pass here; laying then checks each piece against what the blocks use (Laying.check, VoxelNode.canAddRouted).
+     */
+    static RoutePlacer.Routed<List<CableRouter.Step>> validated(ServerLevel level, net.minecraft.world.entity.player.Player player, int tier, CableSpec spec,
+                                                                CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End end,
+                                                                long[] endJoin, List<CableRouter.Step> raw) {
+        if (raw == null || raw.isEmpty()) return new RoutePlacer.Routed<>(TR_NO_ROUTE, 0, null);
+        if (raw.size() > MAX_ROUTE_STEPS || new CableRouter.Result(raw, null).length() > KitItem.MAX) return new RoutePlacer.Routed<>(TR_TOO_LONG, 0, null);
+        // (every block within a block of a step, along each run: what the replay's queries reach)
+        for (int i = 0; i < raw.size(); i++) {
+            CableRouter.Step a = raw.get(i), b = raw.get(i == 0 ? 0 : i - 1);
+            long x0 = Math.floorDiv(Math.min(a.x(), b.x()), 16) - 1, x1 = Math.floorDiv(Math.max(a.x(), b.x()), 16) + 1;
+            long y0 = Math.floorDiv(Math.min(a.y(), b.y()), 16) - 1, y1 = Math.floorDiv(Math.max(a.y(), b.y()), 16) + 1;
+            long z0 = Math.floorDiv(Math.min(a.z(), b.z()), 16) - 1, z1 = Math.floorDiv(Math.max(a.z(), b.z()), 16) + 1;
+            for (long x = x0; x <= x1; x++)
+                for (long y = y0; y <= y1; y++)
+                    for (long z = z0; z <= z1; z++)
+                        if (!level.isLoaded(new BlockPos((int) x, (int) y, (int) z))) return new RoutePlacer.Routed<>(TR_NOT_LOADED, 0, null);
+        }
+        RouteView view = RouteView.live(level);
+        JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);
+        JoinRun ej = endJoin == null ? null : JoinRun.cable(view, endJoin, end.attach(), tier, spec);
+        CablePart.Tier t = tierOf(tier, spec);
+        RouteKind kind = RouteKind.cable("cable", t.width(), t.height());
+        RoutePlacer.Routed<List<CableRouter.Step>> ok = null;
+        String why = null;
+        for (boolean free : new boolean[]{true, false}) {
+            RouteView v = view;
+            if (free && sj != null) v = sj.freeing(v);
+            if (free && ej != null) v = ej.freeing(v);
+            CableRouter.Space s = space(v);
+            if (startJoin != null) s = around(s, startJoin);
+            if (endJoin != null) s = around(s, endJoin);
+            SurfaceRouter.Replay rp = SurfaceRouter.replay(s, kind, start, wps, end, raw);
+            if (!rp.ok()) {
+                if (why == null) why = rp.violation();
+                continue;
+            }
+            List<CableRouter.Step> steps = raw;
+            if (sj != null) steps = sj.trimStepsHead(steps);
+            if (ej != null && steps != null) steps = ej.trimStepsTail(steps);
+            if (steps == null) return RoutePlacer.Routed.said(RoutePlacer.INSIDE);
+            long[] from = startJoin == null ? null : new long[]{steps.get(0).x(), steps.get(0).y(), steps.get(0).z()};
+            CableRouter.Step last = steps.get(steps.size() - 1);
+            long[] to = endJoin == null ? null : new long[]{last.x(), last.y(), last.z()};
+            RoutePlacer.Routed<List<CableRouter.Step>> r = new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to).withRaw(raw);
+            if (crosses(r, sj, ej, t)) {
+                if (why == null) why = "it crosses the cable it joins";
+                continue;
+            }
+            ok = r;
+            break;
+        }
+        if (ok == null) return new RoutePlacer.Routed<>(mods.eln.i18n.I18N.tr("the route doesn't fit there now (%1$)", why), 0, null);
+        // (the player may build in every block it lays in: spawn protection, claims, adventure mode)
+        for (CableRouter.Piece pc : CableRouter.pieces(ok.path(), t.width(), t.height())) {
+            BlockPos bp = new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz());
+            if (player != null && (!player.mayBuild() || !level.mayInteract(player, bp)))
+                return new RoutePlacer.Routed<>(mods.eln.i18n.I18N.tr("you may not build at %1$", bp.toShortString()), 0, null);
+        }
+        return ok;
+    }
+
+    /** validated for GameTests: why the raw route may not be laid, or "ok <length>". */
+    public static String validatedForTests(ServerLevel level, net.minecraft.world.entity.player.Player player, int tier, CableRouter.End start,
+                                           List<CableRouter.End> wps, CableRouter.End end, List<CableRouter.Step> raw) {
+        var r = validated(level, player, tier, null, start, null, wps, end, null, raw);
+        return r.error() != null ? r.error() : "ok " + r.length();
+    }
+
+    /** Laying.check of one cable piece at pos for GameTests: joins null for the old check, else the strict one. */
+    public static String layCheckForTests(Level level, BlockPos pos, CablePart part, List<long[]> joins) {
+        return Laying.check(level, List.of(pos), List.of(part), joins);
+    }
+
+    static final String TR_NO_ROUTE = mods.eln.i18n.I18N.tr("no route");
+    static final String TR_TOO_LONG = mods.eln.i18n.I18N.tr("the route is longer than a full kit");
+    static final String TR_NOT_LOADED = mods.eln.i18n.I18N.tr("part of the route isn't loaded");
+
     /** A route to a fitting's pin that found no path, in place of the router's reason: and how to point the pin elsewhere
      *  (plan #653). Short: the kit's note is cut past about 60 characters. */
     static final String PIN_HINT = mods.eln.i18n.I18N.tr("pin out of reach; the wrench turns it");
@@ -241,7 +341,7 @@ public final class CablePlacer {
         long[] from = startJoin == null ? null : new long[]{steps.get(0).x(), steps.get(0).y(), steps.get(0).z()};
         CableRouter.Step last = steps.get(steps.size() - 1);
         long[] to = endJoin == null ? null : new long[]{last.x(), last.y(), last.z()};
-        return new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to);
+        return new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to).withRaw(r.steps);
     }
 
     /** Free round a junction point (the new cable meets the old one there): of what's in the way there, only the old
@@ -893,6 +993,13 @@ public final class CablePlacer {
      */
     public static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player,
                              List<CableRouter.End> ends) {
+        return lay(level, tier, spec, steps, player, ends, null);
+    }
+
+    /** ... joins: the route's join points (world voxels), the only places its pieces may meet old cables (a routed lay,
+     *  checked strictly: Laying.check); null for the old check. */
+    static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player,
+                      List<CableRouter.End> ends, List<long[]> joins) {
         CablePart.Tier ti = tierOf(tier, spec);
         List<CableRouter.Piece> pieces = CableRouter.pieces(steps, ti.width(), ti.height());
         List<BlockPos> at = new ArrayList<>();
@@ -918,7 +1025,7 @@ public final class CablePlacer {
             old.add(new VoxelNode.PinChange(v, f, e.fit().way()));
         }
         if (!old.isEmpty() && VoxelNode.pinsFit(old, at, parts) != null) return mods.eln.i18n.I18N.tr("its pin has no room there now");
-        String err = Laying.lay(level, at, parts, player);   // (all or nothing)
+        String err = Laying.lay(level, at, parts, List.of(), player, joins);   // (all or nothing)
         if (err != null) return err;
         if (old.isEmpty()) return null;
         boolean given = VoxelNode.pinsFit(old, List.of(), List.of()) == null;   // (again: what was laid is in the blocks now)

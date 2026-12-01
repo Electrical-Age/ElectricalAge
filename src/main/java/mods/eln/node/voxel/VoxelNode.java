@@ -290,6 +290,26 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return null;
     }
 
+    /**
+     * May a routed cable piece go in (G1, the server's gate for a route it may not have searched itself)? It must be
+     * clear of everything the block uses: parts, device plates and bodies, kept sides, what is left of its imitated
+     * block (VoxelNode.fillUsed); only an old cable it joins may meet it: one it touches with a join point of the route
+     * (block-local voxels) on or beside it. canAdd let any touching cable of any tier overlap anywhere.
+     */
+    public String canAddRouted(CablePart c, List<int[]> joins) {
+        if (!c.valid()) return "not a cable lying on a face of the block";
+        java.util.Set<VoxelPart> skip = new java.util.HashSet<>();
+        for (VoxelPart q : parts)
+            if (q instanceof CablePart o && (o.touches(c) || c.touches(o)))
+                for (int[] j : joins)
+                    for (int[] b : o.boxes())
+                        if (j[0] >= b[0] - 1 && j[0] <= b[3] + 1 && j[1] >= b[1] - 1 && j[1] <= b[4] + 1 && j[2] >= b[2] - 1 && j[2] <= b[5] + 1) skip.add(q);
+        BitSet used = new BitSet(4096), want = new BitSet(4096);
+        fillUsed(used, skip);
+        for (int[] b : c.boxes()) fill(want, b);
+        return want.intersects(used) ? "something is in the way" : null;
+    }
+
     /** Add a part (a pipe laid here): null if done, else why not. */
     public String addPart(VoxelPart p) {
         String why = canAdd(p);

@@ -20,9 +20,19 @@ final class Laying {
 
     /** Why the parts (one per position, same order) can't all be laid, or null. */
     static String check(Level level, List<BlockPos> at, List<VoxelPart> parts) {
+        return check(level, at, parts, null);
+    }
+
+    /**
+     * ... cableJoins: for a routed cable (G1), its join points (world voxels): its pieces must then be clear of all a voxel
+     * block uses (VoxelNode.canAddRouted: device plates and bodies, kept sides, what is left of its imitated block), old
+     * cables included except where it joins them; null for the old check (any touching cable may overlap).
+     */
+    static String check(Level level, List<BlockPos> at, List<VoxelPart> parts, List<long[]> cableJoins) {
         for (int i = 0; i < parts.size(); i++) {
             VoxelPart part = parts.get(i);
             BlockPos bp = at.get(i);
+            if (!level.isLoaded(bp)) return "not loaded at " + bp.toShortString();   // (never a chunk loaded to check)
             if (part instanceof PipePart pp && !pp.valid()) return "bad piece at " + bp.toShortString();
             if (part instanceof CablePart cp && !cp.valid()) return "bad piece at " + bp.toShortString();
             BlockState s = level.getBlockState(bp);
@@ -34,7 +44,12 @@ final class Laying {
                         if (overlap(hb, pb)) return "the " + s.getBlock().getName().getString() + " is in the way at " + bp.toShortString();
             } else if (existing == null && !(s.isAir() || s.canBeReplaced())) return "a block is in the way at " + bp.toShortString();
             if (existing != null) {
-                String why = existing.canAdd(part);
+                String why;
+                if (cableJoins != null && part instanceof CablePart cp) {
+                    List<int[]> local = new ArrayList<>();
+                    for (long[] j : cableJoins) local.add(new int[]{(int) (j[0] - bp.getX() * 16L), (int) (j[1] - bp.getY() * 16L), (int) (j[2] - bp.getZ() * 16L)});
+                    why = existing.canAddRouted(cp, local);
+                } else why = existing.canAdd(part);
                 if (why != null) return why + " at " + bp.toShortString();
             }
             // the route's own other parts in this block
@@ -70,12 +85,17 @@ final class Laying {
      * changes those blocks.
      */
     static String lay(Level level, List<BlockPos> at, List<VoxelPart> parts, List<Join> joins, Player player) {
+        return lay(level, at, parts, joins, player, null);
+    }
+
+    /** ... cableJoins: a routed cable's join points (strict check), or null. */
+    static String lay(Level level, List<BlockPos> at, List<VoxelPart> parts, List<Join> joins, Player player, List<long[]> cableJoins) {
         for (Join j : joins) {
             if (!(level.getBlockEntity(j.pos()) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode n)) return "the pipe is gone";
             String err = n.joinError(j.part(), j.x(), j.y(), j.z());
             if (err != null) return err;
         }
-        String err = check(level, at, parts);
+        String err = check(level, at, parts, cableJoins);
         if (err != null) return err;
         List<Integer> placed = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) {
