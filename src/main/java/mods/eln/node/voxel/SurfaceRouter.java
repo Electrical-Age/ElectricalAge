@@ -450,6 +450,8 @@ final class SurfaceRouter {
          *  that covers another part of the box starts it again (what lay outside read as in the way). */
         long covEpoch;
         long[] covPart;
+        /** When this search began (nanoTime; the route debug kit's growth rate). */
+        long began;
         /** Why the last answer was null (lab). */
         String why;
         /** Which leg of the route this search is (1: the only one), for its messages as the full search words them. */
@@ -517,7 +519,10 @@ final class SurfaceRouter {
                     // (not settled, the placement's first aim, the tree still empty: the caller's own search, with its full
                     // heuristic, is quicker; the tree grows on behind. Later aims go on over the tree, which also grows it)
                     why = "first";
-                    if (answered <= FIRST_BY_LEG && leg.expansions < TREE_MIN) return null;
+                    // (a tree that has been where the aim is answers it whatever its size)
+                    if (answered <= FIRST_BY_LEG && leg.expansions < TREE_MIN
+                        && !leg.visitedNear(t[0] - kind.lattice(), t[1] - kind.lattice(), t[2] - kind.lattice(), t[0] + kind.lattice() + 1, t[1] + kind.lattice() + 1,
+                        t[2] + kind.lattice() + 1)) return null;
                 }
                 // on toward the aim until nothing open could end cheaper (Manhattan's heuristic is consistent: an open
                 // state's f bounds every route through it)
@@ -564,7 +569,8 @@ final class SurfaceRouter {
 
         /** Its size and history for the route debug kit: states taken, searches begun, why the last aim wasn't answered. */
         String stats() {
-            return (leg == null ? 0 : leg.expansions) + " states, " + searches + " search" + (searches == 1 ? "" : "es") + ", " + answered + " aims"
+            long ms = (System.nanoTime() - began) / 1_000_000;
+            return (leg == null ? 0 : leg.expansions) + " states (" + ms + " ms since it began), " + searches + " search" + (searches == 1 ? "" : "es") + ", " + answered + " aims"
                 + (why == null ? "" : ", last not answered: " + why);
         }
 
@@ -602,7 +608,9 @@ final class SurfaceRouter {
             try {
                 return leg.search(new int[1], deadline, null, null, Math.min(n, PLACEMENT_CAP - leg.expansions)) == CAPPED;
             } catch (PipeRouter.GaveUp e) {
-                return false;
+                // (a slice's time up, not the search's end: it goes on with the next slice; a slice that didn't fit its
+                // time ended the growth for good before, so a client tree grew one slice, ~10000 states, and stopped)
+                return leg.expansions < PLACEMENT_CAP;
             }
         }
 
@@ -682,6 +690,7 @@ final class SurfaceRouter {
             w = new World(space, space, null, kind, cache, s);
             w.ends(List.of(start));
             leg = new Leg(w, start, attach0, lastDir, air0, null, first, true, lo, hi);
+            began = System.nanoTime();
             searches++;
         }
     }

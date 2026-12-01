@@ -35,4 +35,22 @@ public class PlacementLeanTest {
             assertEquals(want, SurfaceRouter.LAST_COST.get(), "the least cost to " + b);
         }
     }
+
+    /** A growth slice whose time runs out doesn't end the growth: the next slice goes on (a client's tree grew one
+     *  slice and stopped). */
+    @Test
+    void growthGoesOnPastASliceOutOfTime() {
+        Set<List<Long>> s = new HashSet<>(CableRouterTest.floor(-8, 8, -8, 8));
+        CableRouter.Space space = RouteCacheCoverTest.below(CableRouterTest.world(s), 12);
+        SurfaceRouter.Placement p = new SurfaceRouter.Placement(space, LV, null, CableRouterTest.onFloor(0, 0), 0, -1, 0, true);
+        p.begin();
+        boolean more = true;
+        int calls = 0;
+        while (more && calls < 200) {
+            more = p.grow(1_000_000, System.nanoTime() + 200_000L);   // (0.2 ms a slice: out of time at once)
+            calls++;
+        }
+        assertTrue(calls > 3, "it went on past the first slice out of time (" + calls + " slices)");
+        assertTrue(p.stats().startsWith("") && !p.stats().startsWith("0 "), p.stats());
+    }
 }
