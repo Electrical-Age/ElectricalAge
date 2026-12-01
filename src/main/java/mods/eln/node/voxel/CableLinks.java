@@ -328,34 +328,6 @@ public final class CableLinks {
         add(b, implied(TOUCH, -1, -dx, -dy, -dz, a.id));
     }
 
-    /**
-     * Drop the implied joints of pieces that the reconnect of `node` re-records: on its own pieces, all but those toward
-     * a neighbour that isn't in the simulation (a frozen or unloaded block keeps its joints); on the pieces of its voxel
-     * neighbours that are, those pointing into its block.
-     */
-    static void clearImplied(VoxelNode node) {
-        for (VoxelPart p : node.parts) {
-            if (!(p instanceof CablePart c) || c.burnt != null) continue;
-            c.joints.removeIf(j -> implied(j) && !towardAbsent(node, j) && !toBurnt(node, j));
-        }
-        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
-            var other = node.getNeighbor(mods.eln.misc.Direction.fromEnumFacing(d));
-            if (!(other instanceof VoxelNode v) || !other.isAdded()) continue;
-            int dx = -d.getStepX(), dy = -d.getStepY(), dz = -d.getStepZ();
-            int back = mods.eln.misc.Direction.fromEnumFacing(d.getOpposite()).getInt();
-            for (VoxelPart p : v.parts) {
-                if (!(p instanceof CablePart c) || c.burnt != null) continue;
-                c.joints.removeIf(j -> {
-                    if (!implied(j)) return false;
-                    if (kind(j) == TERM_NEIGHBOUR) return j[2] == back;   // (toward a block that was a legacy one: now voxel)
-                    if (toBurnt(v, j)) return false;
-                    int[] o = offset(j);
-                    return o != null && o[0] == dx && o[1] == dy && o[2] == dz;
-                });
-            }
-        }
-    }
-
     /** Is the joint's target piece burnt? (Burnt pieces are out of the network until repaired in place, so their joints
      *  aren't re-recorded meanwhile: they are kept, on both sides.) */
     static boolean toBurnt(VoxelNode node, int[] j) {

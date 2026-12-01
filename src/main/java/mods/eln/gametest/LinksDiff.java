@@ -12,9 +12,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Routing phase 3b's neutrality check: the voxel blocks' links (electrical, thermal, bus) and connection flags (what
- * clients draw: lrduCubeMask, lrduElementMask, off-centre devices' slotMask) as a sorted list of lines, so the same
- * blocks connected with `[cables] linksBuild` off (the rules make the links) and on (the joints do) can be compared.
+ * The links freeze's neutrality check: the voxel blocks' conductors, links (electrical, thermal, bus) and connection
+ * flags (what clients draw: lrduCubeMask, lrduElementMask, off-centre devices' slotMask) as a sorted list of lines, so
+ * the same blocks connected with `[cables] linksFrozen` off (the rules find the joints) and on (stored joints alone) can
+ * be compared.
  * Conductors are named by their block and piece ids (their load objects are new at every connect); anything else by
  * identity (devices keep their loads across a reconnect).
  */
@@ -71,18 +72,6 @@ public final class LinksDiff {
             only.append(e.getValue() > 0 ? "off only x" + e.getValue() + ": " : "on only x" + (-e.getValue()) + ": ").append(e.getKey()).append("; ");
         }
         return only.toString();
-    }
-
-    /** Reconnect every one of these blocks (in order) with linksBuild set to `on`, and return the canonical lines. */
-    public static List<String> connectedWith(Collection<VoxelNode> nodes, boolean on) {
-        boolean was = VoxelNode.linksBuild;
-        try {
-            VoxelNode.linksBuild = on;
-            for (VoxelNode n : nodes) if (n.isAdded()) n.reconnect();
-        } finally {
-            VoxelNode.linksBuild = was;
-        }
-        return canonical(nodes);
     }
 
     /** Reconnect every one of these blocks (in order) with `[cables] linksFrozen` set to `frozen` (the links freeze:

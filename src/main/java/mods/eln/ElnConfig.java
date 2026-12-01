@@ -12,7 +12,6 @@ public final class ElnConfig {
     static final ModConfigSpec.IntValue AUTOMINER_RANGE;
     static final ModConfigSpec.BooleanValue PROBE_DETAILS;
     static final ModConfigSpec.BooleanValue CONVERT_CABLES;
-    static final ModConfigSpec.BooleanValue LINKS_BUILD;
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
@@ -57,8 +56,6 @@ public final class ElnConfig {
         b.push("cables");
         CONVERT_CABLES = b.comment("Convert legacy cable blocks to voxel cables as chunks load.")
             .define("convertOnLoad", false);
-        LINKS_BUILD = b.comment("Build voxel cable electrical connections from stored joints instead of recomputing adjacency rules.")
-            .define("linksBuild", true);
         LINKS_FROZEN = b.comment("Links freeze: voxel cables connect only as their stored joints say; the contact rules run only for what is laid or",
                 "placed, and write what they find as joints. Off: the rules find the links at every reconnect, as before.")
             .define("linksFrozen", false);
@@ -156,7 +153,6 @@ public final class ElnConfig {
         probeDetails = PROBE_DETAILS.get();
         mods.eln.introspect.Introspect.remote = INTROSPECT_REMOTE.get();
         mods.eln.node.voxel.CableConverter.convertOnLoad = CONVERT_CABLES.get();
-        mods.eln.node.voxel.VoxelNode.linksBuild = LINKS_BUILD.get();
         mods.eln.node.voxel.VoxelNode.linksFrozen = LINKS_FROZEN.get();
         mods.eln.node.voxel.RouteKind.cableAirCost = CABLE_AIR_COST.get();
         mods.eln.sim.Fire.COAL.lag = COAL_LAG.get();

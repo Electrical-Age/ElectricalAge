@@ -419,7 +419,7 @@ public final class FittingPinCases {
      * A control valve saved before the pins (its tag without "pin" and "head", loaded as a world load does: Reload),
      * with a signal cable on the floor under it at 5 V. Rows: kept (it loads pinless, its head up as before, and the floor
      * cable drives it, the old rule; Jade says it is on old wiring; a signal kit's preview and a sneak-click change
-     * nothing); kept_rules (the same with the links made by the rules, [cables] linksBuild off); start_cancelled (a kit
+     * nothing); kept_rules (the same with the links found by the rules, [cables] linksFrozen off); start_cancelled (a kit
      * route started at it, then cancelled, and another started and let lapse: still on the floor cable); wrenched (the
      * wrench turns it and gives it its pin, and says so; the floor cable drives it no more); in_place (the other three
      * ways blocked: the wrench gives it its pin where it is); wired (a kit route from it to the floor cable, laid: its pin
@@ -473,11 +473,12 @@ public final class FittingPinCases {
                         c.kitClick(player, supply, p, upFace, head, true);
                     }
                     case "kept_rules" -> {
-                        VoxelNode.linksBuild = false;
+                        boolean was = VoxelNode.linksFrozen;
+                        VoxelNode.linksFrozen = false;
                         try {
                             n.reconnect();
                         } finally {
-                            VoxelNode.linksBuild = true;
+                            VoxelNode.linksFrozen = was;
                         }
                     }
                     case "start_cancelled" -> {

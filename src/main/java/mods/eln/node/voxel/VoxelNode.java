@@ -2262,11 +2262,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         markUsed();   // (an off-centre device's pins follow its front, which a wrench turns)
         connectElements();   // (six-node elements hosted here: their loads and links inside the block)
         ensureIds();
-        if (!linksBuild) CableLinks.clearImplied(this);   // (the connections below record them afresh)
         var outer = CableLinks.beginPass();
         try {
-            if (linksBuild) connectFromJoints();
-            else connectByRules();
+            connectFromJoints();
         } finally {
             CableLinks.endPass(outer);
         }
@@ -2293,41 +2291,19 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
     }
 
-    /** Build voxel cables' connections from their joints (routing phase 3b; config [cables] linksBuild). */
-    public static volatile boolean linksBuild = true;
     /** The connection rules only record joints (no simulator objects, no flags; an old fitting's noted cable,
      *  oldRuleCable, is noted alike in both passes): the first half of connectFromJoints. */
     private boolean recordOnly;
     /** The connection rules make only what isn't a cable's (pin to pin, element to element): connectFromJoints' rest. */
     private boolean nonCableOnly;
 
-    /** As before routing phase 3b: the rules make the links (and record the joints). */
-    private void connectByRules() {
-        cables.build();
-        cables.addToSimulation();
-        connectElementsToCables();
-        connectPins();
-        pinsChanged();
-        connectFittings();
-        cablesBuilt = !cables.conductors.isEmpty();
-        fittingsBuilt = parts.stream().anyMatch(q -> fittingLoad(q) != null);
-        for (Direction dir : Direction.values()) {
-            mods.eln.node.NodeBase other = getNeighbor(dir);
-            if (other == null || !other.isAdded()) continue;
-            if (other instanceof VoxelNode v) {
-                connectVoxel(dir, v);
-                connectPinsAcross(dir, v);
-                connectFittingsAcross(dir, v);
-            } else connectLegacy(dir, other);
-        }
-    }
-
     /**
-     * Routing phase 3b: the rules record what they would join (each joint they give is confirmed in this pass), then
-     * every cable link is made from the confirmed joints: conductors and their pairings (CableNet.buildFromJoints),
-     * devices, pins, fittings, and links across faces. A joint no rule gives now is left unlinked and reported. Links
-     * that aren't a cable's (pin to pin, element to element across a face) and links to non-voxel neighbours (EA's edge
-     * rule, bus peers, face pins: machines not yet voxel parts) are made by the rules as before.
+     * The links from the joints. Under the rules ([cables] linksFrozen off) the rules first record what they would join
+     * (each joint they give is confirmed in this pass; a joint no rule gives now is left unlinked and reported); frozen,
+     * they run only for what an edit made (pending) and every stored joint is a link. Then every cable link is made from
+     * the joints: conductors and their pairings (CableNet.buildFromJoints), devices, pins, fittings, links across faces,
+     * and links to non-voxel neighbours. Links that aren't a cable's (pin to pin, element to element across a face) are
+     * made by the rules.
      */
     private void connectFromJoints() {
         boolean frozen = linksFrozen;
@@ -2540,8 +2516,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /**
-     * After a connect under the rules: the implied joints its rules didn't give any more go (as clearImplied did before
-     * the connect; kept: toward a block out of the simulation, on or toward a burnt piece), on its pieces and on its voxel
+     * After a connect under the rules: the implied joints its rules didn't give any more go (as the old clear before
+     * the connect did; kept: toward a block out of the simulation, on or toward a burnt piece), on its pieces and on its voxel
      * neighbours' pointing into it. Done after, so a joint the rules give again keeps its identity (and its mark).
      */
     private void pruneUnconfirmed() {
@@ -2908,13 +2884,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         List<Pin> all = new ArrayList<>();
         for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) all.addAll(pins(sideElementList[i]));
         for (Pin p : all) {
-            for (Taking t : nonCableOnly ? List.<Taking>of() : cableTaking(this, p.contact, 0)) {
+            for (Taking t : nonCableOnly ? List.<Taking>of() : cableTaking(this, p.contact, 0))
                 for (CablePart at : t.all()) CableLinks.add(at, CableLinks.implied(CableLinks.TERM_ELEMENT, -1, 0, 0, 0, p.slot, p.lrdu.toInt(), 0));
-                if (recordOnly || !compareConnectionMask(p.mask, t.k().mask())) continue;
-                sideElementList[p.slot].slotMask.set(p.lrdu, true);
-                link(p.load, t.k().load, p.thermal, t.k().thermal);
-                mods.eln.bus.BusNet.link(p.bus, t.k().port);
-            }
             for (Pin q : recordOnly ? List.<Pin>of() : all) {
                 if (q.slot <= p.slot || !meet(p, q) || !compareConnectionMask(p.mask, q.mask)) continue;
                 sideElementList[p.slot].slotMask.set(p.lrdu, true);
@@ -3078,10 +3049,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (VoxelPart p : parts) {
             ElectricalLoad load = fittingLoad(p);
             if (load == null) continue;
-            if (!recordOnly) {
-                Eln.simulator.addElectricalLoad(load);
-                if (p instanceof PipeSensorPart sp) Eln.simulator.addElectricalComponent(sp.outProcess);
-            }
             SignalFitting f = (SignalFitting) p;
             int[][] pin = f.pin();
             List<Taking> to = new ArrayList<>();
@@ -3100,10 +3067,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     to.add(new Taking(t.k(), at));
                 }
             }
-            for (Taking t : to) {
+            for (Taking t : to)
                 for (CablePart at : t.all()) CableLinks.add(at, CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z()));
-                if (!recordOnly) link(load, t.k().load, null, null);
-            }
         }
     }
 
@@ -3136,39 +3101,20 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (!fittingCable(t.k())) continue;
                 for (CablePart at : t.all())
                     CableLinks.add(at, CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z(), back.getStepX(), back.getStepY(), back.getStepZ()));
-                if (recordOnly) continue;
-                if (a == this) across(dir, b, load, t.k().load, null, null);
-                else across(dir.getInverse(), a, t.k().load, load, null, null);
             }
         }
     }
 
     /** Hosted elements and cable ends meeting at a point in this block (on the element's face, or an inner corner). */
     private void connectElementsToCables() {
-        if (!recordOnly) {
-            elementLinksE.clear();
-            elementLinksT.clear();
-        }
         List<End> all = ends();
         for (End a : all) {
             if (a.elSide < 0) continue;
             for (End b : all) {
                 if (b.elSide >= 0 || !a.at(new int[]{b.x, b.y, b.z})) continue;
                 // (where a cable ends at a device's edge is geometry; the kinds decide the link, as a device's turn or a
-                // Hub's slots change them)
+                // Hub's slots change them: elementsFromJoints)
                 CableLinks.add(b.part, CableLinks.implied(CableLinks.TERM_ELEMENT, b.pend, 0, 0, 0, a.elSide, a.lrdu.toInt(), a.pin));
-                if (recordOnly || !compareConnectionMask(a.mask, b.mask)) continue;
-                lrduElementMask.set(Direction.fromInt(a.elSide), a.lrdu, true);
-                mods.eln.bus.BusNet.link(a.bus, b.bus);
-                if (a.load == null || b.load == null) continue;
-                var e = new mods.eln.sim.ElectricalConnection(a.load, b.load);
-                Eln.simulator.addElectricalComponent(e);
-                elementLinksE.add(e);
-                if (a.thermal != null && b.thermal != null) {
-                    var t = new mods.eln.sim.ThermalConnection(a.thermal, b.thermal);
-                    Eln.simulator.addThermalConnection(t);
-                    elementLinksT.add(t);
-                }
             }
         }
     }
@@ -3212,18 +3158,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     private void pinToCables(Direction dir, VoxelNode a, Pin p, VoxelNode b, int[] contact) {
-        for (Taking t : cableTaking(b, contact, 0)) {
-            CableNet.Conductor k = t.k();
-            var step = dir.getInverse().toEnumFacing();   // (from b's block to a's)
+        var step = dir.getInverse().toEnumFacing();   // (from b's block to a's)
+        for (Taking t : cableTaking(b, contact, 0))
             for (CablePart at : t.all())
                 CableLinks.add(at, CableLinks.implied(CableLinks.TERM_ELEMENT, -1, step.getStepX(), step.getStepY(), step.getStepZ(), p.slot, p.lrdu.toInt(), 0));
-            if (recordOnly || !compareConnectionMask(p.mask, k.mask())) continue;
-            a.sideElementList[p.slot].slotMask.set(p.lrdu, true);
-            // a bus pin on a bus cable: a bus link, not a NodeConnection (that would merge fault networks)
-            if (p.bus != null && k.port != null) mods.eln.bus.BusNet.link(p.bus, k.port);
-            else if (a == this) across(dir, b, p.load, k.load, p.thermal, k.thermal);
-            else across(dir.getInverse(), a, k.load, p.load, k.thermal, p.thermal);
-        }
     }
 
     /** A link to the neighbour v toward dir, kept by both nodes (dropped when either disconnects). */
@@ -3317,27 +3255,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 List<CablePart[]> pqs = touchingPairs(ka, kb, axis, plane);
                 if (pqs.isEmpty()) continue;
                 for (CablePart[] pq : pqs) CableLinks.recordTouch(pq[0], pq[1], d[0], d[1], d[2]);   // (every pair: geometry)
-                if (recordOnly) continue;
-                if (ka.port != null && kb.port != null) {
-                    mods.eln.bus.BusNet.link(ka.port, kb.port);
-                    v.setNeedPublish(true);
-                    continue;
-                }
-                mods.eln.sim.ElectricalConnection e = null;
-                mods.eln.sim.ThermalConnection t = null;
-                if (ka.load != null && kb.load != null) {
-                    e = new mods.eln.sim.ElectricalConnection(ka.load, kb.load);
-                    Eln.simulator.addElectricalComponent(e);
-                }
-                if (ka.thermal != null && kb.thermal != null) {
-                    t = new mods.eln.sim.ThermalConnection(ka.thermal, kb.thermal);
-                    Eln.simulator.addThermalConnection(t);
-                }
-                if (e == null && t == null) continue;
-                var c = new mods.eln.node.NodeConnection(this, dir, LRDU.Up, v, dir.getInverse(), LRDU.Up, e, t);
-                nodeConnectionList.add(c);
-                v.nodeConnectionList.add(c);
-                v.setNeedPublish(true);
             }
     }
 
