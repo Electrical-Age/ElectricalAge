@@ -182,10 +182,11 @@ public final class CablePlacer {
                     BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
                     if (!view.loaded(p)) return false;
                     BlockState s = view.state(p);
-                    if (!(s.getBlock() instanceof mods.eln.node.NodeBlock) && s.isCollisionShapeFullBlock(view.shapes(), p)) continue;
+                    RouteView.Kind kind = RouteView.kind(s);   // (the one classifier: RouteView.kind)
+                    if (kind == RouteView.Kind.FULL) continue;
                     List<int[]> boxes = null;
-                    if (Mimic.allowed(s)) boxes = Mimic.boxes(s, view.shapes(), p);
-                    else if (s.getBlock() instanceof VoxelNodeBlock) {
+                    if (kind == RouteView.Kind.MIMIC) boxes = Mimic.boxes(s, view.shapes(), p);
+                    else if (kind == RouteView.Kind.VOXEL) {
                         RouteView.Voxels v = view.voxels(p);
                         if (v != null) boxes = v.hostBoxes();
                     }

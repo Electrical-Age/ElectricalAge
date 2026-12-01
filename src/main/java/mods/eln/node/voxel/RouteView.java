@@ -26,6 +26,40 @@ public interface RouteView {
         return obstacles(RouteView.live(level));
     }
 
+    /** What the router makes of a block state: the one place every reading of the world (obstacles, hard, filled,
+     *  CablePlacer.solid, a snapshot's change test) takes it from. */
+    enum Kind {
+        /** Air, replaceable, a liquid: nothing in the way. */
+        FREE,
+        /** A stair, slab, fence (Mimic.allowed): its own voxels in the way, solid there. */
+        MIMIC,
+        /** A voxel block: its used voxels in the way (its parts not hard), what is left of the block it imitates solid. */
+        VOXEL,
+        /** Another node (a machine, a six-node device): in the way whole, not solid. */
+        NODE,
+        /** A full block: in the way whole, solid. */
+        FULL,
+        /** Any other block: in the way whole, not solid. */
+        PARTIAL;
+
+        private static final Map<BlockState, Kind> KINDS = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+    }
+
+    /** The router's kind of a state (its full-block test as a snapshot reads it: EmptyBlockGetter). */
+    static Kind kind(BlockState s) {
+        Kind k = Kind.KINDS.get(s);
+        if (k == null) Kind.KINDS.put(s, k = computeKind(s));
+        return k;
+    }
+
+    private static Kind computeKind(BlockState s) {
+        if (s.isAir() || s.canBeReplaced() || s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return Kind.FREE;
+        if (Mimic.allowed(s)) return Kind.MIMIC;
+        if (s.getBlock() instanceof VoxelNodeBlock) return Kind.VOXEL;
+        if (s.getBlock() instanceof mods.eln.node.NodeBlock) return Kind.NODE;
+        return s.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? Kind.FULL : Kind.PARTIAL;
+    }
+
     /** What's in the way, read through a view of the world (live, or a snapshot for the preview thread). */
     static PipeRouter.Space obstacles(RouteView view) {
         return (x0, y0, z0, x1, y1, z1) -> {
@@ -35,15 +69,16 @@ public interface RouteView {
                         BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
                         if (!view.loaded(p)) return true;
                         BlockState s = view.state(p);
-                        if (s.isAir() || s.canBeReplaced() || s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) continue;
-                        if (Mimic.allowed(s)) {   // (a stair, fence, slab: only its own voxels are in the way)
+                        Kind kind = kind(s);
+                        if (kind == Kind.FREE) continue;
+                        if (kind == Kind.MIMIC) {   // (a stair, fence, slab: only its own voxels are in the way)
                             int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
                             int lx1 = (int) (x1 - bx * 16), ly1 = (int) (y1 - by * 16), lz1 = (int) (z1 - bz * 16);
                             for (int[] b : Mimic.boxes(s, view.shapes(), p))
                                 if (b[0] < lx1 && lx0 < b[3] && b[1] < ly1 && ly0 < b[4] && b[2] < lz1 && lz0 < b[5]) return true;
                             continue;
                         }
-                        if (s.getBlock() instanceof VoxelNodeBlock) {
+                        if (kind == Kind.VOXEL) {
                             RouteView.Voxels v = view.voxels(p);
                             if (v != null) {
                                 int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
@@ -67,15 +102,16 @@ public interface RouteView {
                     BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
                     if (!view.loaded(p)) return true;
                     BlockState s = view.state(p);
-                    if (s.isAir() || s.canBeReplaced() || s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) continue;
-                    if (Mimic.allowed(s)) {
+                    Kind kind = kind(s);
+                    if (kind == Kind.FREE) continue;
+                    if (kind == Kind.MIMIC) {
                         int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
                         int lx1 = (int) (x1 - bx * 16), ly1 = (int) (y1 - by * 16), lz1 = (int) (z1 - bz * 16);
                         for (int[] b : Mimic.boxes(s, view.shapes(), p))
                             if (b[0] < lx1 && lx0 < b[3] && b[1] < ly1 && ly0 < b[4] && b[2] < lz1 && lz0 < b[5]) return true;
                         continue;
                     }
-                    if (s.getBlock() instanceof VoxelNodeBlock && view.voxels(p) != null) {
+                    if (kind == Kind.VOXEL && view.voxels(p) != null) {
                         // (its parts: not hard; what is left of the block it imitates is, as the block was)
                         int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
                         int lx1 = (int) (x1 - bx * 16), ly1 = (int) (y1 - by * 16), lz1 = (int) (z1 - bz * 16);
@@ -99,9 +135,8 @@ public interface RouteView {
                 for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++) {
                     BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
                     if (!view.loaded(p)) continue;
-                    BlockState s = view.state(p);
-                    if (s.isAir() || s.canBeReplaced() || s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock || Mimic.allowed(s)
-                        || s.getBlock() instanceof VoxelNodeBlock) return false;
+                    Kind kind = kind(view.state(p));
+                    if (kind == Kind.FREE || kind == Kind.MIMIC || kind == Kind.VOXEL) return false;
                 }
         return true;
     }
@@ -486,9 +521,8 @@ public interface RouteView {
         }
 
         /**
-         * What the router reads of a state (RouteView.obstacles, hard, CablePlacer.solid; a snapshot's shapes are
-         * EmptyBlockGetter's): free, its Mimic boxes, a voxel block (its data compared apart), or in the way, whole or
-         * not, a node or not. Two states of one key route alike: a furnace lit, a wire powered, a crop grown change
+         * What the router reads of a state: its kind (RouteView.kind), and a shape's boxes (a voxel block's data is
+         * compared apart). Two states of one key route alike: a furnace lit, a wire powered, a crop grown change
          * nothing (they set off a placement's search again for nothing).
          */
         static Object routerKey(BlockState s) {
@@ -498,15 +532,11 @@ public interface RouteView {
         private static final Map<BlockState, Object> ROUTER_KEYS = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
 
         private static Object computeKey(BlockState s) {
-            if (s.isAir() || s.canBeReplaced() || s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return "free";
-            if (s.getBlock() instanceof VoxelNodeBlock) return "voxel";
-            boolean node = s.getBlock() instanceof mods.eln.node.NodeBlock;
-            if (Mimic.allowed(s)) {
-                StringBuilder k = new StringBuilder("mimic");
-                for (int[] b : Mimic.boxes(s, EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) k.append(java.util.Arrays.toString(b));
-                return k.toString().intern();
-            }
-            return node ? "node" : s.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? "full" : "partial";
+            Kind kind = kind(s);
+            if (kind != Kind.MIMIC) return kind;
+            StringBuilder k = new StringBuilder("mimic");   // (a shape: its boxes too)
+            for (int[] b : Mimic.boxes(s, EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) k.append(java.util.Arrays.toString(b));
+            return k.toString().intern();
         }
 
         private static boolean sameVoxels(Voxels p, Voxels q) {
