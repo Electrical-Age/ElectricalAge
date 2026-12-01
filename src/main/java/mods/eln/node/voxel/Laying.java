@@ -65,9 +65,10 @@ final class Laying {
         for (int j = 0; j < i; j++) {
             if (!at.get(j).equals(bp)) continue;
             VoxelPart other = parts.get(j);
-            // (pieces of the route meeting end to end, as it turns or enters a block, overlap at their meeting; any other
-            // overlap, a run doubled over another or one ending on another's middle, is the route over itself)
-            if (part instanceof CablePart a && other instanceof CablePart b && sharesEnd(a, b)) continue;
+            // (pieces of the route meeting at their ends, as it turns, enters a block or rounds a corner with a knuckle,
+            // overlap at their meeting; any other overlap, a run over another or one ending on another's middle, is the
+            // route over itself)
+            if (part instanceof CablePart a && other instanceof CablePart b && meetAtEnds(a, b)) continue;
             for (int[] x : part.boxes())
                 for (int[] y : other.boxes())
                     if (overlap(x, y)) return "the route crosses itself at " + bp.toShortString();
@@ -75,11 +76,29 @@ final class Laying {
         return null;
     }
 
-    /** Do the two pieces meet end to end (an end of one is an end of the other)? */
-    private static boolean sharesEnd(CablePart a, CablePart b) {
+    /** Do the two pieces meet at their ends: an end of one within MEET voxels (each axis) of an end of the other (a
+     *  knuckle's ends lie a cable's thickness off the runs it joins)? */
+    private static boolean meetAtEnds(CablePart a, CablePart b) {
         for (int[] e : a.ends())
-            for (int[] f : b.ends()) if (java.util.Arrays.equals(e, f)) return true;
+            for (int[] f : b.ends())
+                if (Math.abs(e[0] - f[0]) <= MEET && Math.abs(e[1] - f[1]) <= MEET && Math.abs(e[2] - f[2]) <= MEET) return true;
         return false;
+    }
+
+    /** How near two pieces' ends must be to count as meeting (voxels): a cable's thickness and its clearance. */
+    static final int MEET = 3;
+
+    /** checkAlone for a cable route's steps as the lay cuts them into pieces (tests and lab: every route the router
+     *  finds must pass). */
+    static String checkAlone(int tier, CableSpec spec, List<CableRouter.Step> steps) {
+        CablePart.Tier t = CablePlacer.tierOf(tier, spec);
+        List<BlockPos> at = new ArrayList<>();
+        List<VoxelPart> parts = new ArrayList<>();
+        for (CableRouter.Piece pc : CableRouter.pieces(steps, t.width(), t.height())) {
+            parts.add(pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points()));
+            at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
+        }
+        return checkAlone(at, parts);
     }
 
     /** What check refuses of the route's parts by themselves, whatever the world: a bad piece, the route crossing

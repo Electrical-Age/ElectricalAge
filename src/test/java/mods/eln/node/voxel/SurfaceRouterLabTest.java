@@ -257,6 +257,9 @@ public class SurfaceRouterLabTest {
                 found++;
                 SurfaceRouter.Replay rp = SurfaceRouter.replay(k.space, RouteLab.LV, k.a, k.wps, k.b, r.steps);
                 if (!rp.ok() || rp.cost() != r.cost) bad.add(k.id + ": " + rp + " (search cost " + r.cost + ")");
+                // (and the lay takes it as it is: the route by itself, Laying.checkAlone)
+                String alone = Laying.checkAlone(CablePart.tierOf("Low Voltage Cable"), null, r.steps);
+                if (alone != null && !RouteGeometry.selfIntersects(r.steps)) bad.add(k.id + ": the lay refuses it: " + alone + " " + r.steps);
             }
         Files.writeString(out.resolve("surface-replay.txt"), found + " routes replayed, " + bad.size() + " refused or at another cost\n" + String.join("\n", bad) + "\n");
         org.junit.jupiter.api.Assertions.assertTrue(bad.isEmpty(), bad.toString());

@@ -38,6 +38,10 @@ public class SurfaceReplayTest {
         SurfaceRouter.Replay rp = SurfaceRouter.replay(space, LV, a, wps, b, r.steps);
         assertTrue(rp.ok(), "replay refused a found route: " + rp + " " + r.steps);
         assertEquals(cost, rp.cost(), "replay's cost");
+        // (the lay takes a found route as it is, unless its runs truly cross: the router's legs and search keep no memory
+        // of where the route has been, so now and then one crosses an earlier run of itself, which the lay refuses)
+        if (!RouteGeometry.selfIntersects(r.steps))
+            assertNull(Laying.checkAlone(CableRouterTest.LV, null, r.steps), "the lay takes a found route as it is: " + r.steps);
     }
 
     /** A floor at y -1 over x, z in [-6, 6], and a wall of two blocks at x 2, z -1..1. */
