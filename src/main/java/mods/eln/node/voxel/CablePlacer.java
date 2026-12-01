@@ -900,9 +900,17 @@ public final class CablePlacer {
         double[] h = {hx, hy, hz};
         long[] base = {pos.getX() * 16L, pos.getY() * 16L, pos.getZ() * 16L};
         long[] p = new long[3];
-        for (int a = 0; a < 3; a++)
-            p[a] = a == fa ? base[a] + Math.round(h[a] * 16 / CableRouter.LATTICE) * CableRouter.LATTICE : base[a] + snap(h[a] * 16);
+        for (int a = 0; a < 3; a++) {
+            long v = snapHit(base[a] / 16.0 + h[a]);
+            p[a] = a == fa ? v : Math.max(base[a] + CableRouter.LATTICE, Math.min(base[a] + 16 - CableRouter.LATTICE, v));
+        }
         return new CableRouter.End(p[0], p[1], p[2], CableRouter.reverse(f), -1);
+    }
+
+    /** The one snapping of a hit coordinate (blocks) to the lattice (world voxels): the click's hit and the aim's alike
+     *  (surface; RouteSync.cell is its cell), so one crosshair spot is one end on both sides. */
+    static long snapHit(double v) {
+        return Math.round(v * 16 / CableRouter.LATTICE) * CableRouter.LATTICE;
     }
 
     /** The router's route (as searched, before any cut) from a to b on the live world, or null (GameTests). */

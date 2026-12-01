@@ -37,8 +37,59 @@ public final class RouteClientClickCases {
         cases.add(new ClickCase());
         cases.add(new PreviewCase());
         cases.add(new StaleCase());
+        cases.add(new StubCase());
         cases.add(new LayableCase(true));
         cases.add(new LayableCase(false));
+    }
+
+    /**
+     * Stubs on one block's face (Baughn 2026-12-01: any valid cable, a stub to a probe too): from the middle of a floor
+     * block's top to a point 2 and 6 voxels off on the same face, previewed and laid; the start's own spot says "That's
+     * the start".
+     */
+    static final class StubCase implements TestCase {
+        final List<String[]> rows = new ArrayList<>();
+
+        public String id() {
+            return "route_stub_on_one_face";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            var p = c.player();
+            var up = net.minecraft.core.Direction.UP;
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            try {
+                int i = 0;
+                for (int off : new int[]{2, 6}) {
+                    RoutePlacer.forget(p.getUUID());
+                    KitPreview.forget(p.getUUID());
+                    var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 4));
+                    BlockPos b = c.at(2 + 4 * i++, 0, 1);
+                    Vec3 mid = ClickCase.hitTop(b), off2 = Vec3.atLowerCornerOf(b).add(0.5 + off / 16.0, 1, 0.5);
+                    c.kitClick(p, kit, b, up, mid, false);
+                    String atStart = String.valueOf(KitPreview.previewForTests(p, kit, b, up, mid));
+                    String stub = String.valueOf(KitPreview.previewForTests(p, kit, b, up, off2));
+                    int before = kit.length();
+                    c.kitClick(p, kit, b, up, off2, false);   // (a waypoint, then again there: the stub ends)
+                    c.kitClick(p, kit, b, up, off2, false);
+                    String laid = "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length());
+                    rows.add(new String[]{"the start's spot says so (" + off + ")", atStart, "That's the start"});
+                    rows.add(new String[]{"a " + off + "-voxel stub previews", stub, "Cable: "});
+                    rows.add(new String[]{"... and lays, charged " + off, laid, "active false, charged " + off});
+                }
+            } finally {
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.forget(p.getUUID());
+            }
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].startsWith(r[2]), r[1]);
+        }
     }
 
     /**

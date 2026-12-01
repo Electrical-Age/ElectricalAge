@@ -83,14 +83,8 @@ public final class RouteSync {
     /** clientPreview: the server leaves cable routes' preview to the client (KitPreview.CLIENT_PREVIEW, the server's
      *  setting: one side decides). */
     public record PlanState(int id, int revision, int kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> waypoints,
-                            boolean clientPreview, long[] startCell) {
-        public static final PlanState NONE = new PlanState(0, 0, 0, 0, null, null, null, List.of(), false, null);
-
-        /** Is the aim (block, face, hit) in the cell the start was clicked in? */
-        public boolean atStart(BlockPos p, int f, net.minecraft.world.phys.Vec3 hit) {
-            return startCell != null && startCell[0] == p.asLong() && startCell[1] == f && startCell[2] == cell(hit.x) && startCell[3] == cell(hit.y)
-                && startCell[4] == cell(hit.z);
-        }
+                            boolean clientPreview) {
+        public static final PlanState NONE = new PlanState(0, 0, 0, 0, null, null, null, List.of(), false);
 
         public boolean active() {
             return id != 0;
@@ -99,7 +93,7 @@ public final class RouteSync {
 
     static PlanState stateOf(RoutePlacer.Plan p) {
         return p == null ? PlanState.NONE : new PlanState(p.id, p.revision(), kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints),
-            KitPreview.CLIENT_PREVIEW, p.startCell);
+            KitPreview.CLIENT_PREVIEW);
     }
 
     static byte[] planBytes(PlanState s) {
@@ -121,8 +115,6 @@ public final class RouteSync {
                 out.writeShort(s.waypoints().size());
                 for (CableRouter.End w : s.waypoints()) writeEnd(out, w);
                 out.writeBoolean(s.clientPreview());
-                out.writeBoolean(s.startCell() != null);
-                if (s.startCell() != null) for (long v : s.startCell()) out.writeLong(v);
             }
         } catch (IOException ignored) {
         }
@@ -140,13 +132,7 @@ public final class RouteSync {
         int n = in.readShort();
         List<CableRouter.End> wps = new ArrayList<>(n);
         for (int i = 0; i < n; i++) wps.add(readEnd(in));
-        boolean cp = in.readBoolean();
-        long[] sc = null;
-        if (in.readBoolean()) {
-            sc = new long[5];
-            for (int i = 0; i < 5; i++) sc[i] = in.readLong();
-        }
-        return new PlanState(id, revision, kind, tier, spec, start, sj, List.copyOf(wps), cp, sc);
+        return new PlanState(id, revision, kind, tier, spec, start, sj, List.copyOf(wps), in.readBoolean());
     }
 
     /** Per player: the plan last sent (its id and waypoints). */
@@ -177,9 +163,10 @@ public final class RouteSync {
     }
 
     /** The cell of a hit coordinate (blocks): eighths of a block, rounded as a surface end's lattice point is
-     *  (CablePlacer.snap: 2 voxels), so every hit in one cell resolves to the same surface end. */
+     *  (CablePlacer.surface, snap: 2 voxels; one snapping for the click's hit and the aim's), so every hit in one cell
+     *  resolves to the same surface end. */
     static int cell(double v) {
-        return (int) Math.round(v * 8);
+        return (int) (CablePlacer.snapHit(v) / CableRouter.LATTICE);
     }
 
     static byte[] aimBytes(Aim a) {
@@ -417,10 +404,10 @@ public final class RouteSync {
         writeSteps(steps, new DataOutputStream(bos));
         List<CableRouter.Step> back = readSteps(new DataInputStream(new java.io.ByteArrayInputStream(bos.toByteArray())));
         if (!back.equals(steps)) return "steps " + steps + " came back " + back;
-        PlanState s = new PlanState(7, 5, 0, 3, new CableSpec(4, 2), end, join, List.of(end, end), true, new long[]{1, 2, 3, 4, 5});
+        PlanState s = new PlanState(7, 5, 0, 3, new CableSpec(4, 2), end, join, List.of(end, end), true);
         byte[] pb = planBytes(s);
         PlanState sb = readPlan(new DataInputStream(new java.io.ByteArrayInputStream(pb, 1, pb.length - 1)));
-        if (sb.id() != 7 || sb.revision() != 5 || !sb.clientPreview() || !java.util.Arrays.equals(sb.startCell(), s.startCell()) || sb.tier() != 3 || !s.spec().equals(sb.spec()) || !end.equals(sb.start()) || !java.util.Arrays.equals(join, sb.startJoin())
+        if (sb.id() != 7 || sb.revision() != 5 || !sb.clientPreview() || sb.tier() != 3 || !s.spec().equals(sb.spec()) || !end.equals(sb.start()) || !java.util.Arrays.equals(join, sb.startJoin())
             || !sb.waypoints().equals(s.waypoints())) return "plan " + s + " came back " + sb;
         Aim a = new Aim(new BlockPos(1, -2, 3), 4, 9, -17, 30, 7, end, join, true, false, "why");
         byte[] ab = aimBytes(a);

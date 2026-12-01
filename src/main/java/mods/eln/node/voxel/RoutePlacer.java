@@ -191,10 +191,6 @@ public final class RoutePlacer {
         final Waypoints waypoints = new Waypoints();
         final net.minecraft.resources.ResourceKey<Level> dim;
         long touched;
-        /** The cell the start was clicked in ({block (BlockPos.asLong), face, hit's cells x, y, z}: RouteSync.cell), or
-         *  null: aimed there again, the client's end is the start itself (it says "That's the start"). */
-        long[] startCell;
-
         Plan(Spec<?> kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, net.minecraft.resources.ResourceKey<Level> dim) {
             this.kind = kind;
             this.tier = tier;
@@ -414,7 +410,6 @@ public final class RoutePlacer {
         if (plan == null) {
             Plan p = new Plan(k, tier, spec, at, c.join(), level.dimension());
             p.touched = now;
-            p.startCell = new long[]{pos.asLong(), face.get3DDataValue(), RouteSync.cell(hit.x), RouteSync.cell(hit.y), RouteSync.cell(hit.z)};
             PLANS.put(id, p);
             player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route started", k.title())));
             return true;
@@ -568,22 +563,13 @@ public final class RoutePlacer {
     }
 
     /**
-     * Is the click c at the plan's start? The same spot (within a voxel), or, for a start and an end both on a plain
-     * surface, the same face of the same block: a surface end is snapped from where the face was hit, so an aim a little
-     * off the start's (the crosshair a few voxels away, the click's hit and the aim's not quite one) gives another
-     * point on it; a route from a block's face to its own face is no route (the client and the server alike: the
-     * preview says "That's the start").
+     * Is the click c at the plan's start: the same spot (within a voxel)? Any other point is an end, a stub of a voxel or
+     * two included (Baughn 2026-12-01: players must be able to place any valid cable, a stub to a probe too). A click
+     * and an aim at one spot resolve to one point (a surface end snapped from the hit as the aim's cell is:
+     * CablePlacer.surface, RouteSync.cell), so the start's spot says "That's the start" without more.
      */
     static boolean atStart(Plan plan, Click c) {
-        CableRouter.End a = plan.start, b = c.at();
-        if (sameSpot(a, b)) return true;
-        if (a == null || b == null || plan.startJoin != null || c.join() != null || c.finish() || a.pin() || b.pin() || a.dir() >= 0 || b.dir() >= 0
-            || a.attach() < 0 || a.attach() != b.attach()) return false;
-        int n = CableRouter.axis(a.attach());
-        long[] p = {a.x(), a.y(), a.z()}, q = {b.x(), b.y(), b.z()};
-        for (int i = 0; i < 3; i++)
-            if (i == n ? p[i] != q[i] : Math.floorDiv(p[i], 16) != Math.floorDiv(q[i], 16)) return false;
-        return true;
+        return sameSpot(plan.start, c.at());
     }
 
     /** Why a route lays nothing because it runs only inside the old cable or pipe it joins (wording: Neon, 2026-11-22). */
