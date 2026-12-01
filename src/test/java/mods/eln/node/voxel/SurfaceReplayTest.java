@@ -112,4 +112,11 @@ public class SurfaceReplayTest {
         assertFalse(rp.ok(), rp.toString());
         assertNotNull(SurfaceRouter.route(scene(), LV, a, List.of(), b, 1000, null, null).error);
     }
+
+    /** A step on no face, an outer corner flag on a run: refused. */
+    @Test
+    void malformedStepsAreRefused() {
+        assertEquals("a step on no face", why(List.of(st(8, 0, 8, 0), st(8, 0, 72, -1))));
+        assertEquals("an outer corner on a run", why(List.of(st(8, 0, 8, 0), new CableRouter.Step(8, 0, 72, 0, true))));
+    }
 }

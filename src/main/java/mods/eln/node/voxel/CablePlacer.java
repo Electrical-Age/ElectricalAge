@@ -246,7 +246,7 @@ public final class CablePlacer {
                                                                 CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End end,
                                                                 long[] endJoin, List<CableRouter.Step> raw) {
         if (raw == null || raw.isEmpty()) return new RoutePlacer.Routed<>(TR_NO_ROUTE, 0, null);
-        if (raw.size() > MAX_ROUTE_STEPS || new CableRouter.Result(raw, null).length() > KitItem.MAX) return new RoutePlacer.Routed<>(TR_TOO_LONG, 0, null);
+        if (raw.size() > MAX_ROUTE_STEPS || new CableRouter.Result(raw, null).lengthLong() > KitItem.MAX) return new RoutePlacer.Routed<>(TR_TOO_LONG, 0, null);
         // (every block within a block of a step, along each run: what the replay's queries reach)
         for (int i = 0; i < raw.size(); i++) {
             CableRouter.Step a = raw.get(i), b = raw.get(i == 0 ? 0 : i - 1);

@@ -418,15 +418,17 @@ public final class RoutePlacer {
         if (!c.finish() && c.join() == null && !again) {
             if (mine != null && !k.endsAt(mine, plan.start, at)) mine = otherEnd(player);   // (found for another end: routed here)
             if (mine != null) {   // (the client's route to the new waypoint: replayed, not searched)
-                Routed<P> r = k.validate(level, player, plan, at, null, new Routed<>(null, 0, mine));
-                if (r.error() != null && !INSIDE.equals(r.error())) {
-                    KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't add the waypoint: %1$", r.error()) + hint);
+                Routed<P> r = validateClient(k, level, player, plan, at, null, mine);
+                if (r != null) {
+                    if (r.error() != null && !INSIDE.equals(r.error())) {
+                        KitPreview.note(player, (r.sentence() ? r.error() : mods.eln.i18n.I18N.tr("Can't add the waypoint: %1$", r.error())) + hint);
+                        return true;
+                    }
+                    plan.waypoints.add(at);
+                    player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$ blocks)", plan.waypoints.size(), String.format("%.1f", r.length() / 16.0))));
+                    show(player, level, k, r);
                     return true;
                 }
-                plan.waypoints.add(at);
-                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$ blocks)", plan.waypoints.size(), String.format("%.1f", r.length() / 16.0))));
-                show(player, level, k, r);
-                return true;
             }
             plan.waypoints.add(at);
             long tRoute = System.nanoTime();
@@ -441,48 +443,64 @@ public final class RoutePlacer {
             }
             return true;
         }
-        // finish: at a machine, a cable or pipe, or the last waypoint
+        // finish: at a machine, a cable or pipe, or the last waypoint (taken off for the route, and put back unless the
+        // route is laid, however the click ends)
         CableRouter.End end = again ? plan.waypoints.remove(plan.waypoints.size() - 1) : at;
-        Routed<P> r;
-        if (mine != null && !k.endsAt(mine, plan.start, end)) mine = otherEnd(player);   // (found for another end: routed here)
-        if (mine != null) r = new Routed<>(null, 0, mine);   // (the client's route: the gate below replays it)
-        else {
-            long tRoute = System.nanoTime();
-            r = route(k, level, plan, end, c.join());
-            KitPreview.slow("click route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
+        boolean putBack = again;
+        try {
+            Routed<P> r = null;
+            if (mine != null && !k.endsAt(mine, plan.start, end)) mine = otherEnd(player);   // (found for another end: routed here)
+            // (the client's route: the gate replays it, by the router's own rule in the live world, its ends the plan's,
+            // loaded, not too long, the player allowed there; G1)
+            if (mine != null) r = validateClient(k, level, player, plan, end, c.join(), mine);
+            if (r == null) {
+                long tRoute = System.nanoTime();
+                r = route(k, level, plan, end, c.join());
+                KitPreview.slow("click route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
+                if (r.error() != null) {
+                    KitPreview.note(player, unrouted(r) + hint);
+                    return true;
+                }
+                r = k.validate(level, player, plan, end, c.join(), r);   // (the server's own route through the same gate)
+            }
             if (r.error() != null) {
-                if (again) plan.waypoints.add(end);
-                KitPreview.note(player, unrouted(r) + hint);
+                KitPreview.note(player, (r.sentence() ? r.error() : mods.eln.i18n.I18N.tr("Can't lay: %1$", r.error())) + hint);
                 return true;
             }
-        }
-        // (the gate: the route replayed by the router's own rule in the live world, its ends the plan's, loaded, not
-        // too long, the player allowed there; G1)
-        r = k.validate(level, player, plan, end, c.join(), r);
-        if (r.error() != null) {
-            if (again) plan.waypoints.add(end);
-            KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't lay: %1$", r.error()));
+            int len = r.length();
+            boolean creative = player.isCreative();
+            if (!creative && kit.length() < len) {
+                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ blocks (kit has %2$)", String.format("%.1f", len / 16.0), String.format("%.1f", kit.length() / 16.0))));
+                show(player, level, k, r);
+                return true;
+            }
+            String err = k.lay(level, plan.tier, plan.spec, r, plan.startJoin, c.join(), player, plan.start, end);
+            if (err != null) {
+                KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't lay: %1$", err) + hint);
+                return true;
+            }
+            putBack = false;
+            end(id);
+            KitPreview.laidAt(player, pos);   // (the preview aimed there next says no "Not a place" over the line below)
+            if (!creative) kit.take(len);
+            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ blocks of %2$", String.format("%.1f", len / 16.0), k.noun)));
             return true;
+        } finally {
+            if (putBack) plan.waypoints.add(end);
         }
-        int len = r.length();
-        boolean creative = player.isCreative();
-        if (!creative && kit.length() < len) {
-            if (again) plan.waypoints.add(end);
-            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ blocks (kit has %2$)", String.format("%.1f", len / 16.0), String.format("%.1f", kit.length() / 16.0))));
-            show(player, level, k, r);
-            return true;
+    }
+
+    /**
+     * The gate for a route the client sent (Spec.validate): the route to lay or why not; null if checking it failed
+     * (an exception: logged, and the server routes the click itself).
+     */
+    private static <P> Routed<P> validateClient(Spec<P> k, ServerLevel level, ServerPlayer player, Plan plan, CableRouter.End end, long[] endJoin, P mine) {
+        try {
+            return k.validate(level, player, plan, end, endJoin, new Routed<>(null, 0, mine));
+        } catch (RuntimeException ex) {
+            mods.eln.Eln.LOG.warn("Electrical Age: checking {}'s route failed; routing the click on the server", player.getName().getString(), ex);
+            return null;
         }
-        String err = k.lay(level, plan.tier, plan.spec, r, plan.startJoin, c.join(), player, plan.start, end);
-        if (err != null) {
-            if (again) plan.waypoints.add(end);
-            KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't lay: %1$", err));
-            return true;
-        }
-        end(id);
-        KitPreview.laidAt(player, pos);   // (the preview aimed there next says no "Not a place" over the line below)
-        if (!creative) kit.take(len);
-        player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ blocks of %2$", String.format("%.1f", len / 16.0), k.noun)));
-        return true;
     }
 
     /** A client's route found for other ends than the click resolves to: not taken (null; the route debug kit says so). */

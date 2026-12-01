@@ -89,6 +89,16 @@ public final class CableRouter {
         }
 
         /** Length in voxels (corners add nothing). */
+        /** Its length in voxels, summed as a long (a route from a client may be anything: CablePlacer.validated). */
+        public long lengthLong() {
+            long n = 0;
+            for (int i = 1; i < steps.size(); i++) {
+                Step a = steps.get(i - 1), b = steps.get(i);
+                n += Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z);
+            }
+            return n;
+        }
+
         public int length() {
             int n = 0;
             for (int i = 1; i < steps.size(); i++) {

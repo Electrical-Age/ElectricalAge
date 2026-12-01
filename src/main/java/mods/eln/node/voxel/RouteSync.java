@@ -28,6 +28,9 @@ public final class RouteSync {
     private RouteSync() {
     }
 
+    /** The furthest a route's first point may be from the origin, world voxels (well past the world's border). */
+    static final long MAX_COORD = 1L << 40;
+
     /** The most route steps a click may carry (CablePlacer.MAX_ROUTE_STEPS; more is refused unread). */
     static final int MAX_STEPS = CablePlacer.MAX_ROUTE_STEPS;
 
@@ -296,19 +299,33 @@ public final class RouteSync {
         if (n > MAX_STEPS) throw new IOException("route too long: " + n + " steps");
         List<CableRouter.Step> out = new ArrayList<>(n);
         long px = 0, py = 0, pz = 0;
+        int lastAttach = -1;
         for (int i = 0; i < n; i++) {
+            long dx = 0, dy = 0, dz = 0;
             if (i == 0) {
                 px = in.readLong();
                 py = in.readLong();
                 pz = in.readLong();
+                if (Math.abs(px) > MAX_COORD || Math.abs(py) > MAX_COORD || Math.abs(pz) > MAX_COORD) throw new IOException("a step out of the world");
             } else {
-                px += unvarint(in);
-                py += unvarint(in);
-                pz += unvarint(in);
+                dx = unvarint(in);
+                dy = unvarint(in);
+                dz = unvarint(in);
+                // (a move along one axis at a time, no longer than a full kit: no sum can overflow)
+                if (Math.abs(dx) > KitItem.MAX || Math.abs(dy) > KitItem.MAX || Math.abs(dz) > KitItem.MAX) throw new IOException("a step too long");
+                if ((dx != 0 ? 1 : 0) + (dy != 0 ? 1 : 0) + (dz != 0 ? 1 : 0) > 1) throw new IOException("a step along two axes");
+                px += dx;
+                py += dy;
+                pz += dz;
             }
             int b = in.readUnsignedByte();
-            if ((b & 7) > 6 || b > 15) throw new IOException("bad step byte " + b);
-            out.add(new CableRouter.Step(px, py, pz, (b & 7) - 1, (b & 8) != 0));
+            int attach = (b & 7) - 1;
+            boolean outer = (b & 8) != 0, moved = dx != 0 || dy != 0 || dz != 0;
+            if (b > 15 || attach < 0 || attach > 5) throw new IOException("bad step byte " + b);
+            if (outer && moved) throw new IOException("an outer corner on a run");
+            if (i > 0 && !moved && attach == lastAttach) throw new IOException("a repeated step");
+            lastAttach = attach;
+            out.add(new CableRouter.Step(px, py, pz, attach, outer));
         }
         return out;
     }

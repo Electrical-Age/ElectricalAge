@@ -686,9 +686,12 @@ final class SurfaceRouter {
         CableRouter.Step s0 = steps.get(0);
         if (s0.x() != start.x() || s0.y() != start.y() || s0.z() != start.z()) return new Replay("doesn't begin at the start", 0, 0);
         if (start.attach() >= 0 && s0.attach() != start.attach()) return new Replay("doesn't begin on the start's face", 0, 0);
-        for (CableRouter.Step st : steps)
+        for (int i = 0; i < steps.size(); i++) {
+            CableRouter.Step st = steps.get(i);
             if (Math.floorMod(st.x(), lattice) != 0 || Math.floorMod(st.y(), lattice) != 0 || Math.floorMod(st.z(), lattice) != 0)
-                return new Replay("off the lattice", steps.indexOf(st), 0);
+                return new Replay("off the lattice", i, 0);
+            if (st.attach() < 0 || st.attach() > 5) return new Replay("a step on no face", i, 0);
+        }
         try {
             return replaySteps(w, kind, stops, steps);
         } catch (PipeRouter.GaveUp e) {
@@ -717,8 +720,11 @@ final class SurfaceRouter {
                 int axes = 0;
                 for (int k = 0; k < 3; k++) if (p[k] != q[k]) axes++;
                 if (axes != 1 || n.attach() != attach) return new Replay("a gap between steps", i, cost);
+                if (n.outer()) return new Replay("an outer corner on a run", i, cost);
                 d = CableRouter.dirOf(new CableRouter.Step(p[0], p[1], p[2], attach, false), n);
-                moves = (int) (Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2])) / lattice;
+                long run = (Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2])) / lattice;
+                if (run > REPLAY_REACH) return new Replay("a run too long", i, cost);
+                moves = (int) run;
             }
             int left = moves == 0 ? 1 : moves;
             while (left-- > 0) {
@@ -751,6 +757,8 @@ final class SurfaceRouter {
                     }
                 }
             }
+            // (each run ends at its step's point, on its face)
+            if (!Arrays.equals(p, q) || attach != n.attach()) return new Replay("a step off its point", i, cost);
         }
         if (!done) return new Replay(leg + 1 == stops.size() - 1 ? "doesn't reach the end" : "misses waypoint " + (leg + 1), steps.size() - 1, cost);
         return new Replay(null, -1, cost);
