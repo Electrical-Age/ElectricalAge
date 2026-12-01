@@ -995,6 +995,7 @@ final class SurfaceRouter {
         /** Expand toward the end (open states by g + Manhattan's distance) while an open state could end cheaper than the
          *  best found, settled at the end (node n, -1 none) or arriving through the air (bestAirG); the best node then. */
         int finish(int n, long deadline, BooleanSupplier cancel) {
+            seed();   // (a search begun again, its tree empty until grown: from its start)
             while (heapSize > 0) {
                 int u = heapN[0];
                 long gu = (1L << 24) - 1 - (heapP[0] & ((1L << 24) - 1));
@@ -1413,22 +1414,7 @@ final class SurfaceRouter {
         List<CableRouter.Step> search(int[] airOut, long deadline, BooleanSupplier cancel, Router.Trace trace, int cap) {
             for (int i = 0; i < 3; i++) if (Math.floorMod(s[i], lattice) != 0 || Math.floorMod(t[i], lattice) != 0) return null;
             boolean nodesTrace = trace != null && trace.nodes();
-            if (!started) {
-                started = true;
-                if (COARSE && !placement) buildCoarse();
-                // (a start with no face, a pin in mid-air: on each face there)
-                for (int f = attach0 >= 0 ? attach0 : 0; f <= (attach0 >= 0 ? attach0 : 5); f++) {
-                    long k0 = pack(s[0], s[1], s[2], f, lastDir);
-                    int n0 = node(k0);
-                    nodeSlots[slotOf(k0)] = n0;
-                    g[n0] = 0;
-                    parent[n0] = -1;
-                    air[n0] = air0;
-                    prevAttach[n0] = -2;
-                    heapPush(h(s[0], s[1], s[2], lastDir), 0, n0);
-                }
-                seeds = nodes;
-            }
+            seed();
             int until = cap > 0 ? expansions + cap : Integer.MAX_VALUE;
             boolean found = false, gaveUp = false, paused = false;
             try {
@@ -1482,6 +1468,25 @@ final class SurfaceRouter {
             } finally {
                 if (trace != null && !paused) trace.searched(expansions, stale, pushes, found, gaveUp);
             }
+        }
+
+        /** The start's states pushed, once (search, and a placement's finish after it began again). */
+        void seed() {
+            if (started) return;
+            started = true;
+            if (COARSE && !placement) buildCoarse();
+            // (a start with no face, a pin in mid-air: on each face there)
+            for (int f = attach0 >= 0 ? attach0 : 0; f <= (attach0 >= 0 ? attach0 : 5); f++) {
+                long k0 = pack(s[0], s[1], s[2], f, lastDir);
+                int n0 = node(k0);
+                nodeSlots[slotOf(k0)] = n0;
+                g[n0] = 0;
+                parent[n0] = -1;
+                air[n0] = air0;
+                prevAttach[n0] = -2;
+                heapPush(h(s[0], s[1], s[2], lastDir), 0, n0);
+            }
+            seeds = nodes;
         }
 
         private boolean started;

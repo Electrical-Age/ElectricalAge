@@ -75,6 +75,38 @@ public class RouteCacheCoverTest {
         assertEquals(fresh.steps, r2.steps, "the route a cache-less search finds");
     }
 
+    @Test
+    void aPlacementSearchStartsAgainWhenTheSnapshotCoversMore() {
+        CableRouter.Space world = CableRouterTest.world(scene());
+        RouteCache cache = new RouteCache();
+        cache.observe("low", cov(2), new LongOpenHashSet());
+        CableRouter.Space low = below(world, 2);
+        SurfaceRouter.Placement p = new SurfaceRouter.Placement(low, LV, cache, A, A.attach(), -1, 0, true);
+        p.grow(100_000, System.nanoTime() + 5_000_000_000L);
+        CableRouter.Result r1 = p.answer(B, System.nanoTime() + 5_000_000_000L, null);
+        assertTrue(r1 == null || r1.error != null, "no way over the wall under the low snapshot");
+        cache.observe("high", cov(12), new LongOpenHashSet());
+        p.setSpace(below(world, 12));
+        CableRouter.Result r2 = p.answer(B, System.nanoTime() + 5_000_000_000L, null);
+        assertNotNull(r2, "the placement search answers (" + p.why + ", searches " + p.searches + ")");
+        assertNull(r2.error, "over the wall once a snapshot covers above it: " + r2.error);
+    }
+
+    /** A placement search's first aim refused by the far end's flood (its tree still empty), then an aim it can reach:
+     *  the tree starts from its start then (finish seeds it). */
+    @Test
+    void aPlacementSearchAnswersAfterItsFirstAimWasRefused() {
+        CableRouter.Space world = below(CableRouterTest.world(scene()), 12);
+        SurfaceRouter.Placement q = new SurfaceRouter.Placement(world, LV, null, A, A.attach(), -1, 0, true);
+        CableRouter.End nowhere = new CableRouter.End(9 * 16 + 8, 64, 8, 0, -1);   // (on nothing, in mid-air)
+        CableRouter.Result r0 = q.answer(nowhere, System.nanoTime() + 5_000_000_000L, null);
+        assertTrue(r0 == null || r0.error != null, "nowhere");
+        q.answer(B, System.nanoTime() + 5_000_000_000L, null);
+        CableRouter.Result r = q.answer(B, System.nanoTime() + 5_000_000_000L, null);
+        assertNotNull(r, "answered (" + q.why + ")");
+        assertNull(r.error, r.error);
+    }
+
     /** An answer whose query reaches past the snapshot (a step on a pillar's top, the snapshot's ceiling there) is not
      *  kept: asked again through a snapshot covering above, it is the world's. */
     @Test
