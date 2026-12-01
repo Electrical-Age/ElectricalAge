@@ -108,6 +108,12 @@ public final class RouteClientViewCases {
                 }
                 c.check(id() + ": client voxels equal the server's at " + p.subtract(c.at(0, 0, 0)).toShortString(), r == null, String.valueOf(r));
             }
+            // what is left of the imitated stair is hard (an air run keeps its clearance from it, as from the stair)
+            BlockPos st = c.at(7, 1, 1);
+            var hb = c.level().getBlockEntity(st) instanceof VoxelNodeEntity ve ? ve.hostBoxes() : java.util.List.<int[]>of();
+            boolean hard = !hb.isEmpty() && mods.eln.node.voxel.CablePlacer.space(c.level()).hard(st.getX() * 16L + hb.get(0)[0], st.getY() * 16L + hb.get(0)[1],
+                st.getZ() * 16L + hb.get(0)[2], st.getX() * 16L + hb.get(0)[0] + 1, st.getY() * 16L + hb.get(0)[1] + 1, st.getZ() * 16L + hb.get(0)[2] + 1);
+            c.check(id() + ": the imitated stair's remains are hard", hard, hb.size() + " host boxes");
             BlockPos lo = c.at(0, 0, 0), hi = c.at(9, 2, 9);
             String r;
             try {

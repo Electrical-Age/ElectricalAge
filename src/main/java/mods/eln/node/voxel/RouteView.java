@@ -58,7 +58,8 @@ public interface RouteView {
         };
     }
 
-    /** In the way and no voxel block's part (CableRouter.Space.hard): RouteView.obstacles without the voxel blocks' parts. */
+    /** In the way and no voxel block's part (CableRouter.Space.hard): RouteView.obstacles without the voxel blocks' parts
+     *  (but with what is left of the blocks they imitate). */
     static boolean hard(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
         for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
             for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
@@ -74,7 +75,14 @@ public interface RouteView {
                             if (b[0] < lx1 && lx0 < b[3] && b[1] < ly1 && ly0 < b[4] && b[2] < lz1 && lz0 < b[5]) return true;
                         continue;
                     }
-                    if (s.getBlock() instanceof VoxelNodeBlock && view.voxels(p) != null) continue;   // (its parts: not hard)
+                    if (s.getBlock() instanceof VoxelNodeBlock && view.voxels(p) != null) {
+                        // (its parts: not hard; what is left of the block it imitates is, as the block was)
+                        int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
+                        int lx1 = (int) (x1 - bx * 16), ly1 = (int) (y1 - by * 16), lz1 = (int) (z1 - bz * 16);
+                        for (int[] b : view.voxels(p).hostBoxes())
+                            if (b[0] < lx1 && lx0 < b[3] && b[1] < ly1 && ly0 < b[4] && b[2] < lz1 && lz0 < b[5]) return true;
+                        continue;
+                    }
                     return true;
                 }
         return false;
