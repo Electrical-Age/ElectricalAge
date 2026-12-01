@@ -102,4 +102,14 @@ public class SurfaceReplayTest {
         // not starting at the start
         assertEquals("doesn't begin at the start", why(List.of(st(10, 0, 8, 0), st(10, 0, 72, 0))));
     }
+
+    /** Ends too far apart for a leg's box (its point index is an int): refused, not wrapped round. */
+    @Test
+    void endsTooFarApartAreRefused() {
+        long far = 1L << 20;
+        CableRouter.End a = new CableRouter.End(8, 0, 8, 0, -1), b = new CableRouter.End(far + 8, far, far + 8, 0, -1);
+        var rp = SurfaceRouter.replay(scene(), LV, a, List.of(), b, List.of(st(8, 0, 8, 0), st(far + 8, 0, 8, 0), st(far + 8, 0, far + 8, 0)));
+        assertFalse(rp.ok(), rp.toString());
+        assertNotNull(SurfaceRouter.route(scene(), LV, a, List.of(), b, 1000, null, null).error);
+    }
 }

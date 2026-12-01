@@ -476,11 +476,18 @@ final class SurfaceRouter {
             long[] t = {aim.x(), aim.y(), aim.z()}, s = {start.x(), start.y(), start.z()};
             why = "lattice";
             for (int i = 0; i < 3; i++) if (Math.floorMod(t[i], kind.lattice()) != 0) return null;
-            stale();
-            boolean inside = leg != null;
-            for (int i = 0; i < 3 && inside; i++)
-                inside = Math.min(s[i], t[i]) - kind.margin() >= lo[i] && Math.max(s[i], t[i]) + kind.margin() <= hi[i];
-            if (!inside) rebuild(t);
+            try {
+                stale();
+                boolean inside = leg != null;
+                for (int i = 0; i < 3 && inside; i++)
+                    inside = Math.min(s[i], t[i]) - kind.margin() >= lo[i] && Math.max(s[i], t[i]) + kind.margin() <= hi[i];
+                if (!inside) rebuild(t);
+            } catch (PipeRouter.GaveUp e) {   // (a box too big: Leg.MAX_POINTS)
+                why = "box";
+                leg = null;
+                lo = hi = null;
+                return null;
+            }
             answered++;
             Router.LAST_EXPANSIONS.set(0);
             leg.retarget(aim);
@@ -549,7 +556,14 @@ final class SurfaceRouter {
          *  it can't grow (capped, or the box is all searched). */
         boolean grow(int n, long deadline) {
             if (leg == null) return false;
-            stale();
+            try {
+                stale();
+            } catch (PipeRouter.GaveUp e) {
+                leg = null;
+                lo = hi = null;
+                return false;
+            }
+            if (leg == null) return false;
             if (leg.expansions >= PLACEMENT_CAP) return false;
             try {
                 return leg.search(new int[1], deadline, null, null, Math.min(n, PLACEMENT_CAP - leg.expansions)) == CAPPED;
@@ -667,6 +681,16 @@ final class SurfaceRouter {
         for (CableRouter.Step st : steps)
             if (Math.floorMod(st.x(), lattice) != 0 || Math.floorMod(st.y(), lattice) != 0 || Math.floorMod(st.z(), lattice) != 0)
                 return new Replay("off the lattice", steps.indexOf(st), 0);
+        try {
+            return replaySteps(w, kind, stops, steps);
+        } catch (PipeRouter.GaveUp e) {
+            return new Replay("its ends are too far apart", 0, 0);
+        }
+    }
+
+    private static Replay replaySteps(World w, RouteKind kind, List<CableRouter.End> stops, List<CableRouter.Step> steps) {
+        int lattice = kind.lattice();
+        CableRouter.Step s0 = steps.get(0);
         long[] p = {s0.x(), s0.y(), s0.z()};
         int attach = s0.attach(), dir = -1, air = 0, leg = 0;
         long cost = 0;
@@ -738,6 +762,9 @@ final class SurfaceRouter {
     }
 
     static final int REPLAY_REACH = 16 * 32;
+
+    /** The most lattice points a leg's box may hold (its point index is an int, and 1 << 6 x it still a long). */
+    static final long MAX_POINTS = 1L << 30;
 
     // --- the world, through a cache ---
 
@@ -981,8 +1008,11 @@ final class SurfaceRouter {
                 lo[i] = placement ? boxLo[i] : Math.min(s[i], t[i]) - kind.margin();
                 hi[i] = placement ? boxHi[i] : Math.max(s[i], t[i]) + kind.margin();
             }
-            ny = (int) ((hi[1] - lo[1]) / lattice + 1);
-            nz = (int) ((hi[2] - lo[2]) / lattice + 1);
+            // (points are indexed in an int, (x * ny + y) * nz + z: a box too big for that is refused, as a search out of room)
+            long lx = (hi[0] - lo[0]) / lattice + 1, ly = (hi[1] - lo[1]) / lattice + 1, lz = (hi[2] - lo[2]) / lattice + 1;
+            if (lx <= 0 || ly <= 0 || lz <= 0 || lx * ly * lz > MAX_POINTS) throw new PipeRouter.GaveUp();
+            ny = (int) ly;
+            nz = (int) lz;
             lsh = Integer.bitCount(lattice) == 1 ? Integer.numberOfTrailingZeros(lattice) : -1;
             if (w.memo == null) recMemo = new long[12 << 10];
             // (a pin is the one end with a direction: today's link rule wires a cable to it only if it covers the voxel past
