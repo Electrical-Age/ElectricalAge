@@ -77,8 +77,8 @@ public final class RouteSync {
     // ---- the plan (S -> C) ----
 
     /** The plan as the client holds it (id 0: none). */
-    public record PlanState(int id, int kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> waypoints) {
-        public static final PlanState NONE = new PlanState(0, 0, 0, null, null, null, List.of());
+    public record PlanState(int id, int revision, int kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> waypoints) {
+        public static final PlanState NONE = new PlanState(0, 0, 0, 0, null, null, null, List.of());
 
         public boolean active() {
             return id != 0;
@@ -86,7 +86,7 @@ public final class RouteSync {
     }
 
     static PlanState stateOf(RoutePlacer.Plan p) {
-        return p == null ? PlanState.NONE : new PlanState(p.id, kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints));
+        return p == null ? PlanState.NONE : new PlanState(p.id, p.revision(), kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints));
     }
 
     static byte[] planBytes(PlanState s) {
@@ -95,6 +95,7 @@ public final class RouteSync {
             out.writeByte(Eln.packetRoutePlan);
             out.writeInt(s.id());
             if (s.active()) {
+                out.writeInt(s.revision());
                 out.writeByte(s.kind());
                 out.writeInt(s.tier());
                 out.writeBoolean(s.spec() != null);
@@ -116,14 +117,14 @@ public final class RouteSync {
     public static PlanState readPlan(DataInputStream in) throws IOException {
         int id = in.readInt();
         if (id == 0) return PlanState.NONE;
-        int kind = in.readByte(), tier = in.readInt();
+        int revision = in.readInt(), kind = in.readByte(), tier = in.readInt();
         CableSpec spec = in.readBoolean() ? new CableSpec(in.readInt(), in.readInt()) : null;
         CableRouter.End start = readEnd(in);
         long[] sj = readPoint(in);
         int n = in.readShort();
         List<CableRouter.End> wps = new ArrayList<>(n);
         for (int i = 0; i < n; i++) wps.add(readEnd(in));
-        return new PlanState(id, kind, tier, spec, start, sj, List.copyOf(wps));
+        return new PlanState(id, revision, kind, tier, spec, start, sj, List.copyOf(wps));
     }
 
     /** Per player: the plan last sent (its id and waypoints). */
@@ -134,8 +135,8 @@ public final class RouteSync {
         PlanState now = stateOf(RoutePlacer.plan(p.getUUID()));
         PlanState was = SENT.get(p.getUUID());
         // (the first state goes whatever it is, none included: a client that reconnected mid-route drops its old plan)
-        if (was != null && was.id() == now.id() && was.tier() == now.tier() && java.util.Objects.equals(was.spec(), now.spec())
-            && was.waypoints().equals(now.waypoints())) return;
+        if (was != null && was.id() == now.id() && was.revision() == now.revision() && was.tier() == now.tier()
+            && java.util.Objects.equals(was.spec(), now.spec())) return;
         SENT.put(p.getUUID(), now);
         send(p, planBytes(now));
     }
@@ -203,8 +204,8 @@ public final class RouteSync {
 
     // ---- the click (C -> S) ----
 
-    /** A route a client found for its plan's next click: the plan's id, its waypoint count then, the path's bytes. */
-    record Pending(int plan, int waypoints, byte[] path, long tick) {}
+    /** A route a client found for its plan's next click: the plan's id and revision then, the path's bytes. */
+    record Pending(int plan, int revision, byte[] path, long tick) {}
 
     private static final Map<UUID, Pending> PENDING = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -212,12 +213,12 @@ public final class RouteSync {
     static final long PENDING_TICKS = 10;
 
     /** The packetRouteClick bytes for a route the client found (its path written by the kind: Spec.writePath). */
-    public static <P> byte[] clickBytes(RoutePlacer.Spec<P> k, int plan, int waypoints, P path) {
+    public static <P> byte[] clickBytes(RoutePlacer.Spec<P> k, int plan, int revision, P path) {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bos)) {
             out.writeByte(Eln.packetRouteClick);
             out.writeInt(plan);
-            out.writeShort(waypoints);
+            out.writeInt(revision);
             out.writeByte(kindId(k));
             ByteArrayOutputStream pb = new ByteArrayOutputStream();
             k.writePath(path, new DataOutputStream(pb));
@@ -229,13 +230,13 @@ public final class RouteSync {
     }
 
     /** The cable kind's packetRouteClick bytes (the client's preview). */
-    public static byte[] cableClickBytes(int plan, int waypoints, List<CableRouter.Step> path) {
-        return clickBytes(CablePlacer.ROUTE, plan, waypoints, path);
+    public static byte[] cableClickBytes(int plan, int revision, List<CableRouter.Step> path) {
+        return clickBytes(CablePlacer.ROUTE, plan, revision, path);
     }
 
     /** packetRouteClick from p's client (its body after the type byte): kept for p's next click. */
     public static void receiveClick(ServerPlayer p, DataInputStream in) throws IOException {
-        int plan = in.readInt(), wps = in.readShort(), kind = in.readByte(), n = in.readInt();
+        int plan = in.readInt(), rev = in.readInt(), kind = in.readByte(), n = in.readInt();
         RoutePlacer.Plan mine = RoutePlacer.plan(p.getUUID());
         if (n < 0 || n > 16 * MAX_STEPS + 64 || mine == null || mine.id != plan || kindId(mine.kind) != kind) {
             PENDING.remove(p.getUUID());
@@ -243,16 +244,16 @@ public final class RouteSync {
         }
         byte[] b = new byte[n];
         in.readFully(b);
-        PENDING.put(p.getUUID(), new Pending(plan, wps, b, p.level().getGameTime()));
+        PENDING.put(p.getUUID(), new Pending(plan, rev, b, p.level().getGameTime()));
     }
 
     /**
      * The route p's client sent for this click of plan, read by the kind (taken: it serves one click), or null: none,
-     * another plan or another waypoint count than the plan's now (the client's plan was stale), too old, unreadable.
+     * another plan or another revision of its waypoints than now (the client's plan was stale: an undo, a waypoint), too old, unreadable.
      */
     static <P> P take(RoutePlacer.Spec<P> k, ServerPlayer p, RoutePlacer.Plan plan, long now) {
         Pending pd = PENDING.remove(p.getUUID());
-        if (pd == null || plan == null || pd.plan() != plan.id || pd.waypoints() != plan.waypoints.size() || now - pd.tick() > PENDING_TICKS) return null;
+        if (pd == null || plan == null || pd.plan() != plan.id || pd.revision() != plan.revision() || now - pd.tick() > PENDING_TICKS) return null;
         try {
             return k.readPath(new DataInputStream(new java.io.ByteArrayInputStream(pd.path())));
         } catch (IOException | RuntimeException e) {
@@ -343,10 +344,10 @@ public final class RouteSync {
         writeSteps(steps, new DataOutputStream(bos));
         List<CableRouter.Step> back = readSteps(new DataInputStream(new java.io.ByteArrayInputStream(bos.toByteArray())));
         if (!back.equals(steps)) return "steps " + steps + " came back " + back;
-        PlanState s = new PlanState(7, 0, 3, new CableSpec(4, 2), end, join, List.of(end, end));
+        PlanState s = new PlanState(7, 5, 0, 3, new CableSpec(4, 2), end, join, List.of(end, end));
         byte[] pb = planBytes(s);
         PlanState sb = readPlan(new DataInputStream(new java.io.ByteArrayInputStream(pb, 1, pb.length - 1)));
-        if (sb.id() != 7 || sb.tier() != 3 || !s.spec().equals(sb.spec()) || !end.equals(sb.start()) || !java.util.Arrays.equals(join, sb.startJoin())
+        if (sb.id() != 7 || sb.revision() != 5 || sb.tier() != 3 || !s.spec().equals(sb.spec()) || !end.equals(sb.start()) || !java.util.Arrays.equals(join, sb.startJoin())
             || !sb.waypoints().equals(s.waypoints())) return "plan " + s + " came back " + sb;
         Aim a = new Aim(new BlockPos(1, -2, 3), 4, 9, -17, 30, 7, end, join, true, false, "why");
         byte[] ab = aimBytes(a);
@@ -359,8 +360,20 @@ public final class RouteSync {
     /** As if p's client sent this route for its next click: for its plan now (planDelta 0), or another (GameTests). */
     public static void sendClickForTests(ServerPlayer p, List<CableRouter.Step> path, int planDelta) throws IOException {
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
-        byte[] b = cableClickBytes(plan == null ? 0 : plan.id + planDelta, plan == null ? 0 : plan.waypoints.size(), path);
+        byte[] b = cableClickBytes(plan == null ? 0 : plan.id + planDelta, plan == null ? 0 : plan.revision(), path);
         receiveClick(p, new DataInputStream(new java.io.ByteArrayInputStream(b, 1, b.length - 1)));
+    }
+
+    /** The packetRouteClick bytes (without the type byte) a client would send now for this route (GameTests: sent later,
+     *  receiveForTests, as a stale client's). */
+    public static byte[] clickBytesForTests(ServerPlayer p, List<CableRouter.Step> path) {
+        RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
+        byte[] b = cableClickBytes(plan == null ? 0 : plan.id, plan == null ? 0 : plan.revision(), path);
+        return java.util.Arrays.copyOfRange(b, 1, b.length);
+    }
+
+    public static void receiveForTests(ServerPlayer p, byte[] body) throws IOException {
+        receiveClick(p, new DataInputStream(new java.io.ByteArrayInputStream(body)));
     }
 
     /** ... a route of these bytes (unreadable ones: GameTests). */
@@ -369,7 +382,7 @@ public final class RouteSync {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(bos);
         out.writeInt(plan == null ? 0 : plan.id);
-        out.writeShort(plan == null ? 0 : plan.waypoints.size());
+        out.writeInt(plan == null ? 0 : plan.revision());
         out.writeByte(0);
         out.writeInt(path.length);
         out.write(path);

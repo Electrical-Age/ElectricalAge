@@ -17,8 +17,8 @@ final class PlacementPreview {
     private PlacementPreview() {
     }
 
-    /** A player's placement search: for which plan, how many waypoints, the legs before the open one. */
-    private record Entry(RoutePlacer.Plan plan, int wps, int width, int height, SurfaceRouter.Placement search, List<CableRouter.Step> fixed) {
+    /** A player's placement search: for which plan and revision of its waypoints, the legs before the open one. */
+    private record Entry(RoutePlacer.Plan plan, int revision, int width, int height, SurfaceRouter.Placement search, List<CableRouter.Step> fixed) {
     }
 
     private static final Map<UUID, Entry> ENTRIES = new java.util.concurrent.ConcurrentHashMap<>();
@@ -39,7 +39,7 @@ final class PlacementPreview {
         CablePart.Tier t = CablePlacer.tierOf(tier, spec);
         CableRouter.Space space = CablePlacer.space(view);
         Entry e = ENTRIES.get(player);
-        if (e == null || e.plan != plan || e.wps != wps.size() || e.width != t.width() || e.height != t.height()) {
+        if (e == null || e.plan != plan || e.revision != plan.revision() || e.width != t.width() || e.height != t.height()) {
             e = entry(plan, space, cache, RouteKind.cable("cable", t.width(), t.height()), start, wps, budgetMs, cancel);
             if (e == null) return null;
             ENTRIES.put(player, e);
@@ -62,7 +62,7 @@ final class PlacementPreview {
                                List<CableRouter.End> wps, long budgetMs, BooleanSupplier cancel) {
         CablePart.Tier t = CablePlacer.tierOf(plan.tier, plan.spec);
         if (wps.isEmpty())
-            return new Entry(plan, 0, t.width(), t.height(), new SurfaceRouter.Placement(space, kind, cache, start, start.attach(), -1, 0, true), null);
+            return new Entry(plan, plan.revision(), t.width(), t.height(), new SurfaceRouter.Placement(space, kind, cache, start, start.attach(), -1, 0, true), null);
         CableRouter.End last = wps.get(wps.size() - 1);
         CableRouter.Result fixed = SurfaceRouter.route(space, space, null, kind, start, wps.subList(0, wps.size() - 1), last, budgetMs, cache, cancel, false);
         if (fixed.error != null) return null;
@@ -71,7 +71,7 @@ final class PlacementPreview {
         int lastDir = st.size() >= 2 ? CableRouter.dirOf(st.get(st.size() - 2), end) : -1;
         SurfaceRouter.Placement search = new SurfaceRouter.Placement(space, kind, cache, new CableRouter.End(end.x(), end.y(), end.z(), end.attach(), -1),
             end.attach(), lastDir, SurfaceRouter.LAST_AIR.get(), false);
-        return new Entry(plan, wps.size(), t.width(), t.height(), search, st);
+        return new Entry(plan, plan.revision(), t.width(), t.height(), search, st);
     }
 
     /** Grow the player's placement search by a slice (the worker being idle); false if there is none or it can't grow. */

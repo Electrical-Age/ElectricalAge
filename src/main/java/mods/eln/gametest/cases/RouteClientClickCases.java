@@ -36,6 +36,58 @@ public final class RouteClientClickCases {
     public static void addTo(List<TestCase> cases) {
         cases.add(new ClickCase());
         cases.add(new PreviewCase());
+        cases.add(new StaleCase());
+    }
+
+    /**
+     * A client route for the plan before an undo and a new waypoint at the same place (the waypoint count the same, the
+     * plan's revision not): not taken, the server routes the click (charged its own straight route, not the detour).
+     */
+    static final class StaleCase implements TestCase {
+        String got = "";
+
+        public String id() {
+            return "route_client_stale";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int depth() {
+            return 3;
+        }
+
+        public void build(TestContext c) {
+            var p = c.player();
+            var up = net.minecraft.core.Direction.UP;
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            RoutePlacer.forget(p.getUUID());
+            KitPreview.forget(p.getUUID());
+            var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
+            BlockPos fa = c.at(1, 0, 0), fb = c.at(6, 0, 0);
+            long[] a = ClickCase.top(fa), b = ClickCase.top(fb);
+            try {
+                c.kitClick(p, kit, fa, up, ClickCase.hitTop(fa), false);
+                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
+                byte[] stale = RouteSync.clickBytesForTests(p, ClickCase.path(a, new long[]{a[0], a[1], a[2] + 32}, new long[]{b[0], b[1], b[2] + 32}, b));
+                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), true);   // (undo)
+                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);   // (the waypoint again: one waypoint, a new revision)
+                int before = kit.length();
+                RouteSync.receiveForTests(p, stale);
+                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
+                got = "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length());
+            } catch (java.io.IOException e) {
+                got = e.toString();
+            } finally {
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.forget(p.getUUID());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": the stale client route is not taken: laid by the server's route (80, not the detour's 144)", got.equals("active false, charged 80"), got);
+        }
     }
 
     /**

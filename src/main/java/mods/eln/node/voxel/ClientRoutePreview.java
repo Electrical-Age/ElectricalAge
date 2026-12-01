@@ -25,9 +25,9 @@ public final class ClientRoutePreview {
      *  the integrated server's players share those maps). */
     static final UUID KEY = new UUID(0x456c6563L, 0x436c69656e74L);
 
-    /** What the preview shows: ok, its boxes, a machine's port, the line; for which plan, waypoint count and aimed end;
+    /** What the preview shows: ok, its boxes, a machine's port, the line; for which plan, revision and aimed end;
      *  the route as searched (null: none to send); when the aim came and how long its snapshot and route took. */
-    public record Shown(boolean ok, List<int[]> boxes, boolean port, String message, int plan, int waypoints, CableRouter.End aim,
+    public record Shown(boolean ok, List<int[]> boxes, boolean port, String message, int plan, int revision, CableRouter.End aim,
                         List<CableRouter.Step> raw, long aimedNanos, long snapMs, long routeMs) {}
 
     private static volatile Shown latest;
@@ -111,17 +111,17 @@ public final class ClientRoutePreview {
             if (!"none".equals(lastKey)) {
                 lastKey = "none";
                 GEN.incrementAndGet();
-                show(new Shown(true, List.of(), false, null, ps.id(), ps.waypoints().size(), null, null, aimed, 0, 0));
+                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, aimed, 0, 0));
             }
             return;
         }
-        String key = ps.id() + "|" + ps.waypoints().size() + "|" + (at == null ? "-" + refusal : at + java.util.Arrays.toString(join) + finish + port) + "|"
+        String key = ps.id() + "|" + ps.revision() + "|" + (at == null ? "-" + refusal : at + java.util.Arrays.toString(join) + finish + port) + "|"
             + kit.length() + "|" + player.isCreative();
         if (key.equals(lastKey)) return;
         lastKey = key;
         long gen = GEN.incrementAndGet();
         if (at == null) {   // (no end here: why, if the server said; else wait for its answer)
-            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.waypoints().size(), null, null, aimed, 0, 0));
+            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.revision(), null, null, aimed, 0, 0));
             return;
         }
         RoutePlacer.Plan p = planFor(ps, level);
@@ -134,7 +134,7 @@ public final class ClientRoutePreview {
         long snapMs = (System.nanoTime() - t0) / 1_000_000;
         RoutePlacer.Click c = new RoutePlacer.Click(at, join, finish, port, null);
         KitPreview.Job job = KitPreview.clientJob(KEY, view, cache, kit, player.isCreative(), p, c, () -> GEN.get() != gen);
-        int id = ps.id(), wps = ps.waypoints().size();
+        int id = ps.id(), rev = ps.revision();
         WORKER.execute(() -> {
             if (GEN.get() != gen) return;
             long tr = System.nanoTime();
@@ -147,22 +147,22 @@ public final class ClientRoutePreview {
             }
             if (GEN.get() != gen) return;
             @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.ok() && a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
-            show(new Shown(a.ok(), a.boxes(), port && a.ok(), a.message(), id, wps, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000));
+            show(new Shown(a.ok(), a.boxes(), port && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000));
             growLater(gen);
         });
     }
 
     /**
      * The packetRouteClick bytes for a click now, aimed at the end at: the route of the last answer if it is for this
-     * plan, waypoint count and end and works; else null (the server routes the click). The preview starts afresh after.
+     * plan, revision and end and works; else null (the server routes the click). The preview starts afresh after.
      */
     public static byte[] clickBytes(RouteSync.PlanState ps, CableRouter.End at) {
         Shown s = latest;
         lastKey = null;   // (the next tick previews again, over a new snapshot: the click may change the world or be refused)
         snap = null;
-        if (!active || s == null || !s.ok() || s.raw() == null || at == null || s.plan() != ps.id() || s.waypoints() != ps.waypoints().size()
+        if (!active || s == null || !s.ok() || s.raw() == null || at == null || s.plan() != ps.id() || s.revision() != ps.revision()
             || !at.equals(s.aim())) return null;
-        return RouteSync.cableClickBytes(ps.id(), ps.waypoints().size(), s.raw());
+        return RouteSync.cableClickBytes(ps.id(), ps.revision(), s.raw());
     }
 
     // ---- the worker ----

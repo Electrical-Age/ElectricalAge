@@ -183,7 +183,7 @@ public final class RoutePlacer {
         final CableRouter.End start;
         /** Where it starts on an old cable or pipe (a branch: world voxels), or null. */
         final long[] startJoin;
-        final List<CableRouter.End> waypoints = new ArrayList<>();
+        final Waypoints waypoints = new Waypoints();
         final net.minecraft.resources.ResourceKey<Level> dim;
         long touched;
 
@@ -194,6 +194,12 @@ public final class RoutePlacer {
             this.start = start;
             this.startJoin = startJoin;
             this.dim = dim;
+        }
+
+        /** Bumped by every change to the waypoints (an undo and a new waypoint too): a placement's search, a client's
+         *  route and its copy of the plan name the waypoints they are of by it. */
+        int revision() {
+            return waypoints.revision();
         }
 
         CableRouter.End last() {
@@ -207,6 +213,13 @@ public final class RoutePlacer {
     }
 
     private static final java.util.concurrent.atomic.AtomicInteger NEXT_PLAN = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** A plan's waypoints, counting their changes (ArrayList's modCount: every add and remove). */
+    static final class Waypoints extends ArrayList<CableRouter.End> {
+        int revision() {
+            return modCount;
+        }
+    }
 
     /** Per player: the route being laid (one, of either kind). */
     static final Map<UUID, Plan> PLANS = new HashMap<>();
