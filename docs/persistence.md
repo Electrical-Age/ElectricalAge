@@ -96,7 +96,7 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 | Node | + `lastLight` | `node/Node` |
 | TransparentNode | `node` {NodeBase}, `eid` (short, 1.12 device id), `element` {element} | `node/transparent/TransparentNode` |
 | SixNode | `node` {NodeBase}, `cacheBlockId` (always 0), `cacheBlockMeta`, `EID0..5` (short, 0 = empty face), `ED0..5` {element}; slots past the faces (voxel blocks: devices off centre, `SixNode.SLOTS`): `EID<s>`, `ED<s>`, `EP<s>` = int[]{face, ox, oy, oz} (world voxels off the face's centre), only for taken slots. An older version ignores them (those devices are lost on a rollback). | `node/six/SixNode` |
-| VoxelNode | SixNode keys + NodeBase keys copied to the root (older versions read them there), `legacy` {six-node tag}, `host` {block state}, `carved` (long[]), `parts`, `nextPartId`, `p0..` {`kind`, `id` + part data; a cable's joints `j`; a valve's `head` and `pin`, a pipe sensor's `pin`: see below} | `node/voxel/VoxelNode`, `VoxelPart.read` |
+| VoxelNode | SixNode keys + NodeBase keys copied to the root (older versions read them there), `legacy` {six-node tag}, `host` {block state}, `carved` (long[]), `parts`, `nextPartId`, `lk` (connected under stored links), `lf` (its joints are the links: links freeze, below), `p0..` {`kind`, `id` + part data; a cable's joints `j`; a valve's `head` and `pin`, a pipe sensor's `pin`: see below} | `node/voxel/VoxelNode`, `VoxelPart.read` |
 | Transparent element | `others` (front + 8 if grounded), `burnt`, `burntKind`, `inv`, sim parts | `node/transparent/TransparentNodeElement` |
 | Six element | `sixFront`, `burnt`, `burntKind`, `inv`, sim parts | `node/six/SixNodeElement` |
 | GhostElement | flat `elemCoordx/y/z/d`, `obserCoordx/y/z/d`, `UUID` | `ghost/GhostElement` |
@@ -203,6 +203,15 @@ ids that old worlds depend on. All of it is server side; clients get state only 
   ignores both keys (the valve's head drawn up again, the fitting on the nearest-cable rule). Cable joints may hold a
   TERM_FITTING with the fitting's block offset appended (`{kind, -1, x, y, z, dx, dy, dz}`, a pin whose tip is on the
   block's face); implied, so recorded afresh at every connect.
+- Links freeze (todo #681; docs/voxel-cables.md, Stored links): a voxel block's `lf` (int 1) says its cables' joints
+  `j` are its links: written once it has connected with `[cables] linksFrozen` on, and kept. Loading needs no upgrade: a
+  block saved with `lk` (since routing phase 3a) is adopted as saved, implied joints included (what the rules had at its
+  last connect); a block without `lk` (saved before 3a, or frozen by Stasis since) connects once under the rules and
+  keeps what they find as its joints. In a block with `lf`, a joint a rule finds by itself under the rules (the switch
+  off, or an older version) is linked but not saved, so switching back and forth never turns a contact into a link. An
+  older version ignores `lf` and rebuilds the links by its rules (its implied joints recorded again); the next frozen
+  load adopts them. Once cables may rest on cables, that rollback would wire resting cables by contact: the freeze is the
+  rollback floor for supports.
 - Signal processor: no new keys for the bus; its channels are in `expression`, claimed again on load. A
   `bus.<dye name> = ...` line's stateful functions are saved under `equation.bus.<dye name>.`, as other components'.
 - Data logger: per channel n `busc<n>`, a byte, the bus channel 0-15 it records (absent, or any other value: its

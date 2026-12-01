@@ -27,8 +27,58 @@ public final class LinksCases {
         cases.add(new TrimBurnRepair());
         cases.add(new FrozenBoundary());
         for (String row : EditWrites.ROWS) cases.add(new EditWrites(row));
+        cases.add(new FrozenBlockSaves());
         for (String what : new String[]{"machine", "device"})
             for (String how : RemovalForgets.PATHS) if (!(what.equals("device") && how.equals("burnout"))) cases.add(new RemovalForgets(what, how));
+    }
+
+    /**
+     * Links freeze (todo #681): a block whose joints have been authoritative ("lf") saves none of the joints a rule finds
+     * by itself under the rules (the switch off, or an older version): a floor cable in two pieces whose joints are lost
+     * (as a contact no edit wrote), reconnected under the rules, is one conductor again, but its save holds no joint
+     * between them, so switching back to frozen joints doesn't keep a link nobody laid.
+     */
+    static final class FrozenBlockSaves implements TestCase {
+        String err = "", saved = "";
+        boolean lf, oneConductor;
+
+        public String id() {
+            return "links_frozen_block_saves_no_rule_joints";
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(1, 1, 1);
+            try {
+                CableCases.voxel(c, p, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                VoxelNode v = c.voxelByEntity(p);
+                boolean was = VoxelNode.linksFrozen;
+                try {
+                    VoxelNode.linksFrozen = true;
+                    v.reconnect();
+                } finally {
+                    VoxelNode.linksFrozen = was;
+                }
+                v.clearJointsForTests();
+                v.reconnect();   // (the rules: the two pieces touch, so they join; but no edit wrote that)
+                var a = v.cableAt(2, 0, 8);
+                var b = v.cableAt(14, 0, 8);
+                oneConductor = a != null && b != null && a[0] == b[0];
+                net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+                v.writeToNBT(t);
+                lf = t.getIntOr("lf", 0) == 1;
+                for (String k : t.keySet())
+                    if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part && part.contains("j")) saved += k + " " + part.get("j") + "; ";
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": the block is marked frozen (lf)", lf, "");
+            c.check(id() + ": under the rules its two pieces are one conductor", oneConductor, "");
+            c.check(id() + ": its save holds no joint the rules found by themselves", saved.isEmpty(), saved);
+        }
     }
 
     /**

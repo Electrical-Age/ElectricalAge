@@ -401,7 +401,7 @@ public final class ElnGameTests {
      * Tests whose scenes join cables by contact that no edit wrote, on purpose (the links freeze's intended differences:
      * under the rules they link, frozen they don't).
      */
-    static final java.util.Set<String> LINKS_BY_CONTACT = java.util.Set.of();
+    static final java.util.Set<String> LINKS_BY_CONTACT = java.util.Set.of("links_frozen_block_saves_no_rule_joints");
 
     /**
      * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it

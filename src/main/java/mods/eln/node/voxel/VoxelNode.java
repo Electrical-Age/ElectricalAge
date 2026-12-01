@@ -603,6 +603,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Has this block connected under stored links (its implied joints recorded at least once)? Saved ("lk"): a block
      *  that never has (frozen since before, or never loaded) has no joints from the rules yet. */
     boolean linksRecorded;
+    /**
+     * Have this block's joints been authoritative (links freeze: connected with `[cables] linksFrozen` on)? Saved ("lf",
+     * 1). Its joints are then the links: under the rules (the switch off, or an older version) a joint a rule finds that no
+     * edit wrote is linked but not saved (CablePart.ruleOnly), so going back and forth never turns a contact into a link.
+     * A block saved with stored links (`lk`) is adopted as it is; one without connects once under the rules (pending.all).
+     */
+    boolean linksFrozenBlock;
+
     /** Lab (links audit): each cable piece's joints as read from the save, by piece id; null for a block made since. */
     public java.util.Map<Integer, List<int[]>> savedJoints;
     /** Lab (links audit): linksRecorded as read from the save. */
@@ -2266,11 +2274,24 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (hasFluid()) FluidWorld.add(this);
         else FluidWorld.remove(this);
         linksRecorded = true;
+        if (linksFrozen) linksFrozenBlock = true;
         connectedSession = true;
     }
 
     /** Lab (links audit): has this block connected since the server started? */
     public boolean connectedSession;
+
+    /** Links freeze (config [cables] linksFrozen): stored joints are the links; the rules run only for what an edit made. */
+    public static volatile boolean linksFrozen = false;
+
+    /** Test hook: forget every joint of this block's cable pieces (as a save without joints had none). */
+    public void clearJointsForTests() {
+        for (VoxelPart p : parts)
+            if (p instanceof CablePart c) {
+                c.joints.clear();
+                c.ruleOnly.clear();
+            }
+    }
 
     /** Build voxel cables' connections from their joints (routing phase 3b; config [cables] linksBuild). */
     public static volatile boolean linksBuild = true;
@@ -3700,10 +3721,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         nbt.putInt("parts", parts.size());
         nbt.putInt("nextPartId", nextPartId);
         if (linksRecorded) nbt.putBoolean("lk", true);
+        if (linksFrozenBlock) nbt.putInt("lf", 1);
         for (int i = 0; i < parts.size(); i++) {
             CompoundTag t = new CompoundTag();
             t.putString("kind", parts.get(i).kind());
             parts.get(i).write(t);
+            if (linksFrozenBlock && parts.get(i) instanceof CablePart c) c.writeJoints(t, false);   // (the rules' own joints: not saved)
             if (parts.get(i).id >= 0) t.putInt("id", parts.get(i).id);
             nbt.put("p" + i, t);
         }
@@ -3721,6 +3744,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int n = nbt.getIntOr("parts", 0);
         nextPartId = nbt.getIntOr("nextPartId", 1);
         linksRecorded = nbt.getBooleanOr("lk", false);
+        linksFrozenBlock = nbt.getIntOr("lf", 0) >= 1;
         for (int i = 0; i < n; i++) {
             CompoundTag pt = nbt.getCompoundOrEmpty("p" + i);
             VoxelPart p = VoxelPart.read(pt, coordonate.y);
