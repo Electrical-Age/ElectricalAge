@@ -816,10 +816,11 @@ public final class LinksCases {
     /**
      * EA's edge rule toward a machine takes only a cable lying on the block's face: a machine placed beside a floor
      * cable's end links it (TERM_NEIGHBOUR), but beside an air run's end, 4 voxels up on the same face's side, it
-     * doesn't: the rule checks no height, and a raised cable that only points at the machine's face was wired to it.
+     * doesn't: the rule checks no height, and a raised cable that only points at the machine's face was wired to it. The
+     * same for a machine's face pins (the Linear Servo Drive's flanks: TERM_PIN).
      */
     static final class EdgeHeight implements TestCase {
-        static final String[] ROWS = {"floor_links", "air_no_link"};
+        static final String[] ROWS = {"floor_links", "air_no_link", "face_pin_floor_links", "face_pin_air_no_link"};
         final String row;
         String err = "", joints = "";
         final int[] implied = {0};
@@ -839,6 +840,10 @@ public final class LinksCases {
 
         public void build(TestContext c) {
             try {
+                if (row.startsWith("face_pin")) {
+                    facePins(c);
+                    return;
+                }
                 int y = row.startsWith("floor") ? 0 : 4;
                 CableCases.voxel(c, c.at(1, 1, 1), List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, y, 8, 16, y, 8})));
                 Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), c.at(2, 1, 1), Direction.XN);
@@ -850,9 +855,32 @@ public final class LinksCases {
             }
         }
 
+        /** A Linear Servo Drive placed between two voxel blocks whose signal cables end at its flanks, a quarter block
+         *  either side of the middle (its face pins' places), on the floor or 4 voxels up. */
+        void facePins(TestContext c) {
+            int y = row.contains("floor") ? 0 : 4;
+            BlockPos at = c.at(3, 1, 1);
+            int sig = CablePart.tierOf("Signal Cable");
+            CableCases.voxel(c, at.west(), List.of(new CablePart(sig, CableCases.DOWN, new int[]{8, y, 4, 16, y, 4}),
+                new CablePart(sig, CableCases.DOWN, new int[]{8, y, 12, 16, y, 12})));
+            CableCases.voxel(c, at.east(), List.of(new CablePart(sig, CableCases.DOWN, new int[]{0, y, 4, 8, y, 4}),
+                new CablePart(sig, CableCases.DOWN, new int[]{0, y, 12, 8, y, 12})));
+            if (ShaftArtCases.placeLooking(c, mods.eln.robotics.Robotics.DRIVE_ID, at, ShaftArtCases.SOUTH) == null) throw new IllegalStateException("no drive");
+            for (BlockPos b : new BlockPos[]{at.west(), at.east()}) {
+                VoxelNode v = c.voxelByEntity(b);
+                for (var part : v.parts)
+                    if (part instanceof CablePart cp)
+                        for (int[] j : cp.joints)
+                            if (CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR && j.length >= 6 && j[4] == CableLinks.TERM_PIN) {
+                                joints += CableLinks.describe(j) + "; ";
+                                mask = 1;
+                            }
+            }
+        }
+
         public void measure(TestContext c) {
             c.check(id() + ": built", err.isEmpty(), err);
-            boolean want = row.startsWith("floor");
+            boolean want = row.contains("floor");
             c.check(id() + (want ? ": the placing wrote the machine's edge joint" : ": no edge joint for the raised cable"),
                 want == (!joints.isEmpty() || implied[0] > 0), joints + " (" + implied[0] + " implied)");
             c.check(id() + (want ? ": linked toward the machine" : ": not linked toward the machine"), want == (mask != 0), "mask " + mask);

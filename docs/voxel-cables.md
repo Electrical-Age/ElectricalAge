@@ -111,7 +111,7 @@ from the joints (below); the rules above only record them:
   link only where a TERM_PIN joint names them (`connectPeerPins`). The machine's kind there still decides the link. No
   joint is recorded outside an edit's record pass (`recordNeighbour`), and only for a cable lying on the block's face of
   that edge (`CablePart.onBlockFace`): the edge rule checks no height, so a raised cable (an air run, a cable on a
-  stair's step) ending at the machine's face was wired to it when laid (`LinksCases`: `links_edge_floor_links`,
+  stair's step) ending at the machine's face was wired to it when laid (`LinksCases`: `links_edge_floor_links`, `links_edge_face_pin_floor_links`, `links_edge_face_pin_air_no_link`,
   `links_edge_air_no_link`). A Machine API machine or low-level circuit hosted
   at a position for the first time counts as placed (new, moved, or saved before: `eln:machine`'s `hostedAt`, the
   `eln:hosted` attachment; `HostFaces.placed`); one back with its chunk, or swapped in place with its data, is not, and
