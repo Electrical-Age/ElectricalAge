@@ -382,8 +382,7 @@ public final class LabCommands {
                 for (var q : v.parts)
                     if (q instanceof mods.eln.node.voxel.CablePart cp)
                         for (int[] j : cp.joints)
-                            wired |= mods.eln.node.voxel.CableLinks.kind(j) == mods.eln.node.voxel.CableLinks.TERM_FITTING && j.length < 8
-                                && j[2] == f.x() && j[3] == f.y() && j[4] == f.z();
+                            wired |= mods.eln.node.voxel.CableLinks.fittingAt(j, f);
                 var w = n.coordonate.world();
                 boolean loaded = w != null && w.isLoaded(n.coordonate.pos());
                 lines.add("dim " + n.coordonate.dimention + " " + n.coordonate.x + " " + n.coordonate.y + " " + n.coordonate.z + ": " + p.kind()

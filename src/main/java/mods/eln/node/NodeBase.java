@@ -556,8 +556,8 @@ public abstract class NodeBase {
         }
 
         isAdded = true;
-        // (voxel cables beside it waiting to record an edit that touched it while it was out of the simulation)
-        if (!(this instanceof mods.eln.node.voxel.VoxelNode)) mods.eln.node.voxel.VoxelNode.neighbourConnected(this);
+        // (voxel blocks beside it waiting to record an edit that touched it while it was out of the simulation)
+        mods.eln.node.voxel.VoxelNode.neighbourConnected(this);
 
         setNeedPublish(true);
 

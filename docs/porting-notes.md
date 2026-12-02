@@ -812,7 +812,7 @@ to be shown as unjoined (a rendering issue, its own todo). A single-step switch,
 mode kept for one release as the in-jar rollback; a world rollback is a snapshot. An older jar loading a save this one
 wrote keeps the editors' (non-implied) joints this jar wrote beyond what its rules give, and logs them once each
 connect ("no rule gives now, not linked": first 20 a session); they link nothing there. Details: voxel-cables.md,
-Stored links; persistence.md (`lf`, `lp`).
+Stored links; persistence.md (`lf`, `ld`).
 
 ## Behaviour changes vs 1.12
 

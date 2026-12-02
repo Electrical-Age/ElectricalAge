@@ -105,6 +105,7 @@ public final class MachineNode extends GhostNode implements BusPeer, mods.eln.no
         data.node = null;
         // (its chunk unloading, not the block broken: the cables beside it keep their joints to it, for its return)
         unloadingOnly = HostFaces.unloading(be, level);
+        if (!unloadingOnly) HostFaces.forgotten(be, level);
         if (NodeManager.instance.getNodeFromCoordonate(coordonate) == this) onBreakBlock();
         else disconnect();   // (already out of the node list: its dimension unloaded)
     }

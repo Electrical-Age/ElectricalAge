@@ -52,6 +52,11 @@ public final class CableLinks {
         };
     }
 
+    /** Is j a TERM_FITTING joint to fitting f in the same block (the old rule's, or a pin's whose tip is inside)? */
+    public static boolean fittingAt(int[] j, SignalFitting f) {
+        return kind(j) == TERM_FITTING && j.length < 8 && j[2] == f.x() && j[3] == f.y() && j[4] == f.z();
+    }
+
     /** The joint's target piece id (CONT, SPLICE, TOUCH), or -1. */
     static int target(int[] j) {
         return switch (kind(j)) {

@@ -21,6 +21,10 @@ public class SixNodeElementInventory extends ElementInventory {
     public void markDirty() {
         if (sixNodeElement != null && !sixNodeElement.sixNode.isDestructing()) {
             sixNodeElement.inventoryChanged();
+            // (a player changed what it holds, perhaps what its edges offer, a Hub's cables: in a plain six-node block,
+            // the voxel cables ending at its edges record their links to it, an edit; in a voxel block its pins do so)
+            if (!(sixNodeElement.sixNode instanceof mods.eln.node.voxel.VoxelNode))
+                mods.eln.node.voxel.VoxelNode.neighbourPlaced(sixNodeElement.sixNode);
         }
     }
 

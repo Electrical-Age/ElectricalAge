@@ -253,7 +253,11 @@ public final class LinksCases {
                 linkedPlaced = HostedMachineCases.linked(v, c.nodeAt(pos));
                 var e = HostedMachineCases.entity(c, pos);
                 if (e != null) saved = e.saveWithFullMetadata(c.level().registryAccess());
-                if (row.equals("placed_beside")) return;
+                if (row.equals("placed_beside")) {   // (then replaced by a chest, another block entity, not a machine: the joints go)
+                    c.level().setBlock(pos, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+                    mods.eln.api.impl.HostedMachines.INSTANCE.retireGone();
+                    return;
+                }
                 if (row.equals("turned_toward")) {   // (its back, the power face, turned to the cable: a turn is an edit)
                     c.level().setBlock(pos, c.level().getBlockState(pos).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING,
                         net.minecraft.core.Direction.EAST), 3);
@@ -267,9 +271,10 @@ public final class LinksCases {
                     jointsBetween = neighbourJoints(c.voxelByEntity(cable));
                     return;
                 }
-                mods.eln.api.impl.HostFaces.testUnloading = !row.equals("broken");
+                boolean broken = row.equals("broken");
+                mods.eln.api.impl.HostFaces.testUnloading = !broken;
                 try {
-                    if (row.equals("broken")) c.level().setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                    if (broken) c.level().setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
                     else c.level().removeBlockEntity(pos);
                     mods.eln.api.impl.HostedMachines.INSTANCE.retireGone();
                 } finally {
@@ -283,7 +288,10 @@ public final class LinksCases {
                 }
             });
             c.after(5, () -> {
-                if (!(row.equals("chunk_reload") || row.equals("unmarked_reload")) || saved == null) return;
+                if (row.equals("broken") && saved != null)   // (then put back where it was, with its data: a contraption, Carry On)
+                    c.level().setBlock(pos, mods.eln.apitest.ApiTestMachines.BLOCK.get().defaultBlockState().setValue(
+                        net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, net.minecraft.core.Direction.EAST), 3);
+                if (!(row.equals("chunk_reload") || row.equals("unmarked_reload") || row.equals("broken")) || saved == null) return;
                 fresh = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, c.level().getBlockState(pos), saved, c.level().registryAccess());
                 c.level().setBlockEntity(fresh);
                 mods.eln.api.ElnApi.machines().of(fresh);
@@ -309,8 +317,12 @@ public final class LinksCases {
                     c.check(id() + ": unloaded, the cable keeps its joint", jointsBetween.equals(jointsPlaced), jointsBetween);
                     c.check(id() + ": loaded again, linked again by the kept joint", linkedAfter && jointsAfter.equals(jointsPlaced), jointsAfter);
                 }
-                case "broken" -> c.check(id() + ": broken, the cable's joint to it goes", jointsBetween.isEmpty() && jointsAfter.isEmpty(), jointsBetween + " | " + jointsAfter);
+                case "broken" -> {
+                    c.check(id() + ": broken, the cable's joint to it goes", jointsBetween.isEmpty(), jointsBetween);
+                    c.check(id() + ": put back with its data, it counts as placed and links again", linkedAfter && !jointsAfter.isEmpty(), jointsAfter);
+                }
                 case "swapped" -> c.check(id() + ": swapped in place with its data, the joint stays and it is linked", jointsBetween.equals(jointsPlaced) && linkedAfter, jointsBetween + " | " + jointsAfter);
+                case "placed_beside" -> c.check(id() + ": replaced by a chest, the cable's joint to it goes", jointsAfter.isEmpty(), jointsAfter);
                 case "unmarked_reload" -> c.check(id() + ": loaded without a hosted mark (saved before the freeze), it counts as placed and links", linkedAfter && !jointsAfter.isEmpty(), jointsAfter);
                 default -> {
                 }
@@ -398,13 +410,15 @@ public final class LinksCases {
     }
 
     /**
-     * Links freeze, frozen: an edit beside a block out of the simulation (Stasis) is recorded when that block joins. Rows:
-     * a floor cable laid ending against one in a frozen block (x 2), then thawed: linked; a machine (x 2) placed while
-     * it is frozen, then thawed: linked to the cable ending at it; a new block (no lk, x 1) and an old one (lk, x 2), both
-     * frozen, thawed new first or old first: linked either way.
+     * Links freeze, frozen: an edit beside a block out of the simulation (Stasis) is recorded when that block joins, and
+     * only what the edit made. Every row saves and loads the edited block while the other is out. Rows: a floor cable
+     * laid ending against one in a frozen block (x 2), then thawed: linked; a machine (x 2) placed while it is frozen,
+     * then thawed: linked to the cable ending at it; a new block (no lk, x 1) and an old one (lk, x 2), both frozen,
+     * thawed new first or old first: linked either way; two cables meeting across the face with no joint (contact no
+     * edit made), an unrelated cable laid elsewhere in x 1 while x 2 is frozen, thawed: still no link.
      */
     static final class DeferredScope implements TestCase {
-        static final String[] ROWS = {"lay_beside_frozen", "machine_placed_frozen", "thaw_new_first", "thaw_old_first"};
+        static final String[] ROWS = {"lay_beside_frozen", "machine_placed_frozen", "thaw_new_first", "thaw_old_first", "unrelated_edit_no_link"};
         final String row;
         String err = "";
         boolean linkedFrozen = true, linked;
@@ -421,6 +435,14 @@ public final class LinksCases {
             return 6;
         }
 
+        static void reload(TestContext c, BlockPos p) {
+            try {
+                mods.eln.gametest.Reload.node(c.level(), p);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("reload: " + e);
+            }
+        }
+
         public void build(TestContext c) {
             BlockPos a = c.at(1, 1, 1), b = c.at(2, 1, 1);
             boolean was = VoxelNode.linksFrozen;
@@ -435,16 +457,26 @@ public final class LinksCases {
                         mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(b);
                         HostedMachineCases.machine(c, 2, net.minecraft.core.Direction.EAST);
                         mods.eln.api.ElnApi.machines().of(HostedMachineCases.entity(c, b));   // (hosted at once)
+                        reload(c, a);
                         linkedFrozen = HostedMachineCases.linked(c.voxelByEntity(a), c.nodeAt(b));
                         mods.eln.node.NodeBase.simulationVeto = veto;
                         c.nodeAt(b).connect();   // (the thaw)
                     }
-                    case "lay_beside_frozen" -> {
+                    case "lay_beside_frozen", "unrelated_edit_no_link" -> {
                         CableCases.voxel(c, b, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                        if (row.equals("unrelated_edit_no_link")) {   // (the two cables meet, but no edit joined them)
+                            CableCases.voxel(c, a, run);
+                            c.voxelByEntity(a).clearJointsForTests();
+                            c.voxelByEntity(b).clearJointsForTests();
+                            c.voxelByEntity(a).reconnect();
+                            c.voxelByEntity(b).reconnect();
+                        }
                         VoxelNode vb = c.voxelByEntity(b);
                         mods.eln.node.NodeBase.simulationVeto = n -> n == vb;
                         vb.reconnect();
-                        CableCases.voxel(c, a, run);
+                        if (row.equals("lay_beside_frozen")) CableCases.voxel(c, a, run);
+                        else CableCases.voxel(c, a, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, 0, 2, 6, 0, 2})));
+                        reload(c, a);
                         linkedFrozen = HostedMachineCases.linked(c.voxelByEntity(a), vb);
                         mods.eln.node.NodeBase.simulationVeto = veto;
                         vb.connect();
@@ -454,6 +486,7 @@ public final class LinksCases {
                         mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(a) || n.coordonate.pos().equals(b);
                         c.voxelByEntity(b).reconnect();
                         CableCases.voxel(c, a, run);
+                        reload(c, a);
                         VoxelNode va = c.voxelByEntity(a), vb = c.voxelByEntity(b);
                         linkedFrozen = va.isAdded() || vb.isAdded();
                         mods.eln.node.NodeBase.simulationVeto = veto;
@@ -482,7 +515,8 @@ public final class LinksCases {
         public void measure(TestContext c) {
             c.check(id() + ": built", err.isEmpty(), err);
             c.check(id() + ": while out of the simulation, no link", !linkedFrozen, "");
-            c.check(id() + ": thawed, linked by the recorded edit", linked, "");
+            if (row.equals("unrelated_edit_no_link")) c.check(id() + ": thawed, still no link: the edit didn't touch that contact", !linked, "");
+            else c.check(id() + ": thawed, linked by the recorded edit", linked, "");
         }
     }
 

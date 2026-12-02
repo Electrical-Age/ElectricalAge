@@ -195,6 +195,8 @@ its own at the block and connects it to the cables beside it. When the block ent
 entity hosted at a position for the first time (new, moved there, or saved before API 1.3) counts as placed, so the
 cables already ending at its faces are wired to it; one coming back with its chunk, or swapped in place with its data,
 keeps the links it had (`eln:machine` saves where it was hosted). Breaking the block undoes them; unloading it doesn't.
+Put back where it was with its data after it was broken (a contraption, Carry On), it counts as placed again, as long
+as the server hasn't restarted in between (EA remembers that position in memory only).
 
 Faces are relative to the block's `facing` (or `horizontal_facing`) property, and turning the block reconnects them.
 Every face is a leaf: power never passes through your block from one face to another. The machine's state (buffer,

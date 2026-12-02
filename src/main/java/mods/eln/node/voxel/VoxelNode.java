@@ -664,6 +664,36 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         static long point(int x, int y, int z) {
             return (long) (x + 64) << 16 | (long) (y + 64) << 8 | (z + 64);
         }
+
+        /** Take o's items; of its machine faces only face (-1: all of them). */
+        void add(Pending o, int face) {
+            pieces.addAll(o.pieces);
+            slots.addAll(o.slots);
+            points.addAll(o.points);
+            dirs |= face < 0 ? o.dirs : o.dirs & 1 << face;
+            all |= o.all;
+        }
+
+        net.minecraft.nbt.CompoundTag write(int face) {
+            net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+            t.putInt("f", face);
+            t.putIntArray("p", pieces.stream().mapToInt(Integer::intValue).sorted().toArray());
+            t.putIntArray("s", slots.stream().mapToInt(Integer::intValue).sorted().toArray());
+            t.putLongArray("q", points.stream().mapToLong(Long::longValue).sorted().toArray());
+            if (dirs != 0) t.putInt("d", dirs);
+            if (all) t.putBoolean("a", true);
+            return t;
+        }
+
+        static Pending read(net.minecraft.nbt.CompoundTag t) {
+            Pending p = new Pending();
+            for (int i : t.getIntArray("p").orElse(new int[0])) p.pieces.add(i);
+            for (int i : t.getIntArray("s").orElse(new int[0])) p.slots.add(i);
+            for (long l : t.getLongArray("q").orElse(new long[0])) p.points.add(l);
+            p.dirs = t.getIntOr("d", 0) & 0x3f;
+            p.all = t.getBooleanOr("a", false);
+            return p;
+        }
     }
 
     final Pending pending = new Pending();
@@ -676,14 +706,32 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Loaded without stored links: recorded again once the whole world is loaded (globalBoot), its neighbours there. */
     private boolean migrateAtBoot;
+    /** An edit saved while this block was out of the simulation (an edit in a frozen block): replayed at globalBoot. */
+    private Pending pendingAtBoot;
 
     @Override
     public void globalBoot() {
         super.globalBoot();
-        if (!migrateAtBoot) return;
+        dropAbsentDeferred();
+        if (!migrateAtBoot && pendingAtBoot == null) return;
+        if (migrateAtBoot) pending.all = true;
+        if (pendingAtBoot != null) pending.add(pendingAtBoot, -1);
         migrateAtBoot = false;
-        pending.all = true;
-        if (isAdded()) reconnect();
+        pendingAtBoot = null;
+        if (isAdded()) reconnect();   // (out of the simulation still: pending waits, and is saved again)
+    }
+
+    /** Edits waiting for a neighbour that is surely not coming: no node there, its chunk loaded, and no block entity
+     *  (a Machine API machine or circuit is hosted from its block entity later) nor EA block. */
+    private void dropAbsentDeferred() {
+        var w = coordonate.world();
+        if (w == null) return;
+        deferred.keySet().removeIf(f -> {
+            Direction d = Direction.fromInt(f);
+            if (getNeighbor(d) != null) return false;
+            var pos = coordonate.pos().relative(d.toEnumFacing());
+            return w.isLoaded(pos) && w.getBlockEntity(pos) == null && !(w.getBlockState(pos).getBlock() instanceof mods.eln.node.NodeBlock);
+        });
     }
 
     @Override
@@ -703,6 +751,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     public static void neighbourGone(mods.eln.node.NodeBase n) {
         if (n.coordonate == null || mods.eln.node.NodeManager.instance == null) return;
+        for (Direction d : Direction.values())   // (and the edits waiting for it to join: it won't)
+            if (n.getNeighbor(d) instanceof VoxelNode v) v.deferred.remove(d.getInverse().getInt());
         if (n instanceof VoxelNode v) {   // (a voxel block: its neighbours' joints into it, whatever the kind)
             CableLinks.forget(v);
             return;
@@ -2319,6 +2369,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     private void connectFromJoints() {
         boolean frozen = linksFrozen;
         if (!linksRecorded) pending.all = true;   // (never connected under stored links: all it touches is recorded, once)
+        for (var it = deferred.entrySet().iterator(); it.hasNext(); ) {   // (an edit's record waiting for a neighbour now in)
+            var e = it.next();
+            mods.eln.node.NodeBase other = getNeighbor(Direction.fromInt(e.getKey()));
+            if (other == null || !other.isAdded()) continue;
+            pending.add(e.getValue(), -1);
+            it.remove();
+        }
         scopePins();
         if (frozen) purgeUntrusted();
         // (frozen: the rules run only for what an edit made; their other finds are dropped, not linked. A block adopted
@@ -2358,8 +2415,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         settle(false);   // (what the links to machines recorded)
         if (!frozen) pruneUnconfirmed();
         pending.clear();
-        pending.dirs = keepDirs;
-        keepDirs = 0;
     }
 
     /** The rules in record-only mode: every joint they give is confirmed for this connect; the new ones settled. */
@@ -2374,8 +2429,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 mods.eln.node.NodeBase other = getNeighbor(dir);
                 if (other == null) continue;
                 if (!other.isAdded()) {   // (out of the simulation: what this edit touches there is recorded when it joins)
-                    if (other instanceof VoxelNode v) v.pending.dirs |= 1 << dir.getInverse().getInt();
-                    else keepDirs |= 1 << dir.getInt();
+                    if (frozen && pending.any()) deferred.computeIfAbsent(dir.getInt(), f -> new Pending()).add(pending, dir.getInt());
                     continue;
                 }
                 if (other instanceof VoxelNode v) {
@@ -2390,18 +2444,22 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         settle(frozen);
     }
 
-    /** Faces toward a machine out of the simulation during an edit's record pass: kept in pending.dirs (and saved, "lp")
-     *  until it joins (neighbourConnected) and this block records again. */
-    private int keepDirs;
+    /**
+     * Per face (EA Direction int): what an edit made here that touches that face's neighbour, which wasn't in the
+     * simulation when the edit was recorded (Stasis, or not loaded yet): its pieces, slots, fitting points, a machine's
+     * face, or everything (a block never recorded). When the neighbour joins, this block records those again
+     * (neighbourConnected, connectFromJoints); nothing else across that face. Saved ("ld").
+     */
+    final java.util.Map<Integer, Pending> deferred = new java.util.TreeMap<>();
 
     /**
-     * A non-voxel node joined the simulation (a thaw): a voxel block beside it that has an edit's record waiting for it
-     * (pending.dirs toward it, a machine placed or a cable laid while it was out) reconnects and records it.
+     * Node n joined the simulation (a thaw, a chunk loaded, a voxel block connected): a voxel block beside it with an
+     * edit's record waiting for it (deferred toward it) reconnects and records it.
      */
     public static void neighbourConnected(mods.eln.node.NodeBase n) {
         if (n.coordonate == null || mods.eln.node.NodeManager.instance == null) return;
         for (Direction d : Direction.values())
-            if (n.getNeighbor(d) instanceof VoxelNode v && v.isAdded() && (v.pending.dirs & 1 << d.getInverse().getInt()) != 0) v.reconnect();
+            if (n.getNeighbor(d) instanceof VoxelNode v && v.isAdded() && v.deferred.containsKey(d.getInverse().getInt())) v.reconnect();
     }
 
     /**
@@ -2500,10 +2558,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 continue;
             }
             if (adoption != null && adoption.keeps(h, c, j)) continue;   // (completes an adopted save's joints, no new link)
-            if (frozen) {   // (contact no edit wrote: no joint, no link)
+            if (frozen) {   // (contact no edit wrote: no joint, no link; reported, but not the adoption's leftovers)
                 c.joints.remove(j);
                 CableLinks.pass.remove(j);
-                Unwritten.add(h, c, j, false);
+                if (adoption == null) Unwritten.add(h, c, j, false);
                 continue;
             }
             c.ruleOnly.add(j);
@@ -2516,10 +2574,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /**
      * Links freeze, adopting a save written by the rules: its joints are what the old rules recorded, one touching pair per
-     * conductor pair and terminals only where the kinds matched, so trimming the piece that held a pair, or a machine's
-     * kind changing, would lose a link the rules would keep. The first frozen connect keeps the rules' further joints
-     * that change no link: between pieces already joined (the same conductor, or conductors an existing joint pairs) and
-     * terminals whose kinds don't match now (no link until they do, as the rules).
+     * conductor pair, so trimming the piece that held a pair would lose a link the rules would keep. The first frozen
+     * connect keeps the rules' further joints that change no link: in the block or touching across a face between
+     * pieces already joined (the same conductor, or conductors an existing joint pairs), and terminals already joined to
+     * the same conductor through another piece. Not a CONT across a face (each is a link of its own) nor a terminal whose
+     * kinds don't match now (it would link later without an edit; a kind changed by a player is an edit).
      */
     private final class Adoption {
         final java.util.Set<int[]> fresh = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -2529,35 +2588,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             this.fresh.addAll(fresh);
         }
 
-        /** n's pieces grouped as the stored joints make conductors (same cable and face, same-block CONT/SPLICE). */
+        /** n's pieces grouped as the stored joints make conductors (CableNet.groups, without the fresh joints). */
         java.util.Map<CablePart, Integer> group(VoxelNode n) {
             return groups.computeIfAbsent(n, x -> {
                 List<CablePart> cs = new ArrayList<>();
                 for (VoxelPart p : x.parts) if (p instanceof CablePart c) cs.add(c);
-                int[] root = new int[cs.size()];
-                for (int i = 0; i < root.length; i++) root[i] = i;
-                for (int i = 0; i < cs.size(); i++)
-                    for (int[] j : cs.get(i).joints) {
-                        int kind = CableLinks.kind(j);
-                        if (fresh.contains(j) || (kind != CableLinks.CONT && kind != CableLinks.SPLICE) || j[2] != 0 || j[3] != 0 || j[4] != 0) continue;
-                        int k = cs.indexOf(x.partById(j[5]));
-                        if (k < 0 || !union(cs.get(i), cs.get(k))) continue;
-                        int a = find(root, i), b = find(root, k);
-                        if (a != b) root[a] = b;
-                    }
+                int[] root = CableNet.groups(x, cs, j -> !fresh.contains(j), null);
                 java.util.Map<CablePart, Integer> m = new java.util.IdentityHashMap<>();
-                for (int i = 0; i < cs.size(); i++) m.put(cs.get(i), find(root, i));
+                for (int i = 0; i < cs.size(); i++) m.put(cs.get(i), root[i]);
                 return m;
             });
-        }
-
-        boolean union(CablePart a, CablePart b) {
-            return !a.isKnuckle() && !b.isKnuckle() && a.sameCable(b) && a.face == b.face;
-        }
-
-        int find(int[] root, int i) {
-            while (root[i] != i) i = root[i] = root[root[i]];
-            return i;
         }
 
         /** Does fresh joint j of piece c (block h) change no link? */
@@ -2571,12 +2611,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 Integer gq = group(t).get(q);
                 if (gq == null) return false;
                 if (t == h && gq.equals(gc)) return true;
-                if (t == h && union(c, q)) return false;   // (it would merge two conductors)
+                if (t == h && CableNet.joinsInto(c, q)) return false;   // (it would merge two conductors)
+                if (t != h && kind == CableLinks.CONT) return false;   // (each CONT across a face is a link of its own: a parallel one)
                 return joined(h, gc, t, gq);
             }
             CableNet.Conductor k = h.cables.of.get(c);
-            if (k != null && !h.terminalMatches(k, j)) return true;   // (no link now; it links when the kinds match, as the rules)
-            // (the same terminal already joined to this conductor through another piece)
+            // (a terminal whose kinds don't match now would link later without an edit: not kept. One that matches, only
+            // as a second piece of a conductor already joined to that same terminal)
+            if (k == null || !h.terminalMatches(k, j)) return false;
             for (var e : group(h).entrySet())
                 if (e.getValue().equals(gc))
                     for (int[] o : e.getKey().joints)
@@ -2628,11 +2670,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         VoxelNode t = targetBlock(j);
         if (t == null) return false;
         if (t.pending.all) return true;
-        int[] o = CableLinks.offset(j);
-        if (o[0] != 0 || o[1] != 0 || o[2] != 0) {   // (across a face whose record was waiting, from either side)
-            Direction face = Direction.fromEnumFacing(net.minecraft.core.Direction.getNearest(o[0], o[1], o[2], null));
-            if ((pending.dirs & 1 << face.getInt()) != 0 || (t.pending.dirs & 1 << face.getInverse().getInt()) != 0) return true;
-        }
         return switch (kind) {
             case CableLinks.CONT, CableLinks.SPLICE, CableLinks.TOUCH -> t.partById(j[5]) instanceof CablePart tc && t.touchedConductor(tc);
             case CableLinks.TERM_ELEMENT -> t.pending.slots.contains(j[5]);
@@ -3100,7 +3137,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (!(p instanceof SignalFitting f) || f.pinned() || gone.id < 0) continue;
             boolean held = false;   // (gone holds its stored link: it moves to the nearest piece of the cable left)
             for (int[] j : gone.joints)
-                held |= CableLinks.kind(j) == CableLinks.TERM_FITTING && j.length < 8 && j[2] == f.x() && j[3] == f.y() && j[4] == f.z();
+                held |= CableLinks.fittingAt(j, f);
             if (!held && f.wire() != gone.id) continue;
             CablePart best = null;
             double bd = Double.MAX_VALUE;
@@ -3116,7 +3153,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             // (and its joint goes with the note: the old rule's link is the editor's now, kept on the piece it moved to)
             if (best != null)
                 for (int[] j : gone.joints)
-                    if (CableLinks.kind(j) == CableLinks.TERM_FITTING && j.length < 8 && j[2] == f.x() && j[3] == f.y() && j[4] == f.z()) {
+                    if (CableLinks.fittingAt(j, f)) {
                         int[] m = j.clone();
                         m[0] &= ~CableLinks.IMPLIED;
                         CableLinks.carry(gone, j, best, m);   // (a rule's own joint stays one)
@@ -3169,7 +3206,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     if (fittingCable(k))
                         for (CablePart q : k.parts)
                             for (int[] j : q.joints)
-                                if (CableLinks.kind(j) == CableLinks.TERM_FITTING && j.length < 8 && j[2] == f.x() && j[3] == f.y() && j[4] == f.z())
+                                if (CableLinks.fittingAt(j, f))
                                     to.add(new Taking(k, q));
             }
             for (Taking t : to)
@@ -3765,7 +3802,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     @Override
     public void onBreakBlock() {
-        CableLinks.forget(this);
+        neighbourGone(this);   // (its neighbours' joints into it, and their edits waiting for it)
         for (VoxelPart p : parts) if (!partItem(p).isEmpty()) dropItem(partItem(p));
         // (the fittings' signal loads and sensors' output processes: disconnectJob takes only the parts still here, so
         // they are taken once the disconnect has let go of their links)
@@ -3831,7 +3868,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         nbt.putInt("nextPartId", nextPartId);
         if (linksRecorded) nbt.putBoolean("lk", true);
         if (linksFrozenBlock) nbt.putInt("lf", 1);
-        if (pending.dirs != 0) nbt.putByte("lp", (byte) pending.dirs);
+        // (edits waiting: per face for a neighbour out of the simulation; -1, this block's own while it is out)
+        net.minecraft.nbt.ListTag ld = new net.minecraft.nbt.ListTag();
+        for (var e : deferred.entrySet()) ld.add(e.getValue().write(e.getKey()));
+        if (!isAdded() && pending.any()) ld.add(pending.write(-1));
+        if (pendingAtBoot != null) ld.add(pendingAtBoot.write(-1));
+        if (!ld.isEmpty()) nbt.put("ld", ld);
         for (int i = 0; i < parts.size(); i++) {
             CompoundTag t = new CompoundTag();
             t.putString("kind", parts.get(i).kind());
@@ -3855,7 +3897,17 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         nextPartId = nbt.getIntOr("nextPartId", 1);
         linksRecorded = nbt.getBooleanOr("lk", false);
         linksFrozenBlock = nbt.getIntOr("lf", 0) >= 1;
-        pending.dirs = nbt.getByteOr("lp", (byte) 0) & 0x3f;
+        deferred.clear();
+        var ld = nbt.getListOrEmpty("ld");
+        for (int i = 0; i < ld.size(); i++) {
+            Pending p = Pending.read(ld.getCompoundOrEmpty(i));
+            int face = ld.getCompoundOrEmpty(i).getIntOr("f", -1);
+            if (face >= 0 && face < 6) deferred.put(face, p);
+            else {
+                if (pendingAtBoot == null) pendingAtBoot = new Pending();
+                pendingAtBoot.add(p, -1);
+            }
+        }
         migrateAtBoot = !linksRecorded;
         for (int i = 0; i < n; i++) {
             CompoundTag pt = nbt.getCompoundOrEmpty("p" + i);

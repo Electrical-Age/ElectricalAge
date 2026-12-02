@@ -44,9 +44,22 @@ public final class HostFaces {
         if (!level.isLoaded(pos)) return true;
         java.util.Set<Long> gone = UNLOADED.get(level);
         if (gone != null && gone.contains(net.minecraft.world.level.ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4))) return true;
+        // (swapped in place: a block entity of the same type there now, its data copied: Carry On, a contraption)
         var now = level.getChunkAt(pos).getBlockEntity(pos, net.minecraft.world.level.chunk.LevelChunk.EntityCreationType.CHECK);
-        return now != null && now != be && !now.isRemoved();
+        return now != null && now != be && !now.isRemoved() && now.getType() == be.getType();
     }
+
+    /**
+     * A hosting block entity left for good (broken, or taken away by a contraption with its data): its position is
+     * noted, so if a block entity comes back there with that data (hostedAt the same) it still counts as placed and
+     * the cables at its faces record their links again. Not saved: after a restart such a return links nothing until
+     * a cable is laid to it (or the block is placed anew).
+     */
+    public static void forgotten(net.minecraft.world.level.block.entity.BlockEntity be, net.minecraft.world.level.Level level) {
+        FORGOTTEN.computeIfAbsent(level, l -> new java.util.HashSet<>()).add(be.getBlockPos().asLong());
+    }
+
+    private static final java.util.Map<net.minecraft.world.level.Level, java.util.Set<Long>> FORGOTTEN = new java.util.WeakHashMap<>();
 
     /** Test hook: block entities removed now count as unloaded with their chunk (a GameTest can't unload one). */
     public static volatile boolean testUnloading;
@@ -70,7 +83,8 @@ public final class HostFaces {
      */
     public static boolean placed(HostedAt mark, net.minecraft.world.level.block.entity.BlockEntity be) {
         long here = be.getBlockPos().asLong();
-        boolean placed = mark.at != here;
+        java.util.Set<Long> forgotten = be.getLevel() == null ? null : FORGOTTEN.get(be.getLevel());
+        boolean placed = mark.at != here | (forgotten != null && forgotten.remove(here));
         if (placed) {
             mark.at = here;
             be.setChanged();

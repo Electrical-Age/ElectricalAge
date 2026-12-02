@@ -173,8 +173,7 @@ public final class HostedMachines implements MachineRegistry {
         }
         // (placed: never hosted here, i.e. new, moved, or saved before the links freeze; else back with its chunk, or swapped
         // in place with its data: it keeps its links)
-        boolean placed = d.hostedAt != be.getBlockPos().asLong();
-        d.hostedAt = be.getBlockPos().asLong();
+        boolean placed = HostFaces.placed(d.hostedAt, be);
         MachineNode n = new MachineNode(level, be, d.handle.spec(), d);
         d.node = n;
         hosted.put(be, n);

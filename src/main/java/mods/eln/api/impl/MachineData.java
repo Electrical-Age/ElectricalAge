@@ -27,7 +27,7 @@ public final class MachineData {
     CompoundTag saved;
     /** Where it was last hosted (BlockPos.asLong; saved, "hostedAt"; MIN_VALUE: never, or saved before the links
      *  freeze): a hosting anywhere else counts as a placement (HostedMachines.host). */
-    long hostedAt = Long.MIN_VALUE;
+    final HostFaces.HostedAt hostedAt = new HostFaces.HostedAt();
     /** Server: the node hosting the machine now, or null. */
     MachineNode node;
     /** The owner's handle (server: a HostedMachine; client: a ClientMachine), made at the first of(). */
@@ -51,7 +51,7 @@ public final class MachineData {
         public MachineData read(IAttachmentHolder holder, ValueInput input) {
             MachineData d = new MachineData();
             d.saved = input.read(STATE, CompoundTag.CODEC).orElse(null);
-            d.hostedAt = input.read(HOSTED_AT, com.mojang.serialization.Codec.LONG).orElse(Long.MIN_VALUE);
+            d.hostedAt.at = input.read(HOSTED_AT, com.mojang.serialization.Codec.LONG).orElse(Long.MIN_VALUE);
             return d;
         }
 
@@ -60,7 +60,7 @@ public final class MachineData {
             CompoundTag t = d.stateTag();
             if (t == null) return false;
             output.store(STATE, CompoundTag.CODEC, t);
-            if (d.hostedAt != Long.MIN_VALUE) output.store(HOSTED_AT, com.mojang.serialization.Codec.LONG, d.hostedAt);
+            if (d.hostedAt.at != Long.MIN_VALUE) output.store(HOSTED_AT, com.mojang.serialization.Codec.LONG, d.hostedAt.at);
             return true;
         }
     };

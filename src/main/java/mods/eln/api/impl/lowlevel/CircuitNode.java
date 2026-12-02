@@ -75,6 +75,7 @@ final class CircuitNode extends GhostNode implements HostedNode {
         retired = true;
         if (placed) {
             unloadingOnly = mods.eln.api.impl.HostFaces.unloading(be, level);   // (its chunk unloading: the cables keep their joints)
+            if (!unloadingOnly) mods.eln.api.impl.HostFaces.forgotten(be, level);
             if (NodeManager.instance != null && NodeManager.instance.getNodeFromCoordonate(coordonate) == this) onBreakBlock();
             else disconnect();
         }

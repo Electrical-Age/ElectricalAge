@@ -302,21 +302,8 @@ final class CableNet {
         List<CablePart> cables = new ArrayList<>();
         for (VoxelPart p : node.parts) if (p instanceof CablePart c) cables.add(c);
         int n = cables.size();
-        Map<CablePart, Integer> idx = new java.util.IdentityHashMap<>();
-        for (int i = 0; i < n; i++) idx.put(cables.get(i), i);
-        int[] root = new int[n];
-        for (int i = 0; i < n; i++) root[i] = i;
         List<CablePart[]> pairs = new ArrayList<>();
-        for (CablePart a : cables)
-            for (int[] j : a.joints) {
-                int kind = CableLinks.kind(j);
-                if ((kind != CableLinks.CONT && kind != CableLinks.SPLICE) || j[2] != 0 || j[3] != 0 || j[4] != 0 || !ok.test(j)) continue;
-                if (!(node.partById(j[5]) instanceof CablePart b) || !idx.containsKey(b) || b == a) continue;
-                if (!a.isKnuckle() && !b.isKnuckle() && a.sameCable(b) && a.face == b.face) {
-                    int ra = find(root, idx.get(a)), rb = find(root, idx.get(b));
-                    if (ra != rb) root[ra] = rb;
-                } else pairs.add(new CablePart[]{a, b});
-            }
+        int[] root = groups(node, cables, ok, pairs);
         Map<Integer, Conductor> byRoot = new java.util.LinkedHashMap<>();
         for (int i = 0; i < n; i++) {
             CablePart c = cables.get(i);
@@ -338,6 +325,37 @@ final class CableNet {
             if (a.thermal != null && b.thermal != null) internalT.add(new ThermalConnection(a.thermal, b.thermal));
             if (a.port != null && b.port != null) internalB.add(new mods.eln.bus.BusPort[]{a.port, b.port});
         }
+    }
+
+    /**
+     * cables (pieces of node) grouped as stored joints make conductors: pieces of one cable on one face joined by a
+     * same-block CONT or SPLICE that ok accepts (knuckles alone). Returns each piece's group (a root index, find
+     * applied); joints between pieces that don't group (other cable or face, a knuckle) go to pairs if it isn't null.
+     * The one grouping for building the network and for adopting a save (VoxelNode.Adoption).
+     */
+    static int[] groups(VoxelNode node, List<CablePart> cables, java.util.function.Predicate<int[]> ok, List<CablePart[]> pairs) {
+        int n = cables.size();
+        Map<CablePart, Integer> idx = new java.util.IdentityHashMap<>();
+        for (int i = 0; i < n; i++) idx.put(cables.get(i), i);
+        int[] root = new int[n];
+        for (int i = 0; i < n; i++) root[i] = i;
+        for (CablePart a : cables)
+            for (int[] j : a.joints) {
+                int kind = CableLinks.kind(j);
+                if ((kind != CableLinks.CONT && kind != CableLinks.SPLICE) || j[2] != 0 || j[3] != 0 || j[4] != 0 || !ok.test(j)) continue;
+                if (!(node.partById(j[5]) instanceof CablePart b) || !idx.containsKey(b) || b == a) continue;
+                if (joinsInto(a, b)) {
+                    int ra = find(root, idx.get(a)), rb = find(root, idx.get(b));
+                    if (ra != rb) root[ra] = rb;
+                } else if (pairs != null) pairs.add(new CablePart[]{a, b});
+            }
+        for (int i = 0; i < n; i++) root[i] = find(root, i);
+        return root;
+    }
+
+    /** Do a joint's two pieces make one conductor (one cable, one face, no knuckle), rather than a pair of them? */
+    static boolean joinsInto(CablePart a, CablePart b) {
+        return !a.isKnuckle() && !b.isKnuckle() && a.sameCable(b) && a.face == b.face;
     }
 
     private static int find(int[] root, int i) {
