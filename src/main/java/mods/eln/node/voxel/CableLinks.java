@@ -248,13 +248,14 @@ public final class CableLinks {
     }
 
     private static void dropTargeting(VoxelNode v, int dx, int dy, int dz, int id) {
+        boolean any = false;
         for (VoxelPart p : v.parts)
             if (p instanceof CablePart c)
-                c.joints.removeIf(j -> {
+                any |= c.joints.removeIf(j -> {
                     int[] o = offset(j);
                     return target(j) == id && o != null && o[0] == dx && o[1] == dy && o[2] == dz;
                 });
-        changed(v);
+        if (any) changed(v);
     }
 
     /** v's joints may have changed: what it draws of them (CableMarks) is published again if it differs. */
@@ -292,10 +293,11 @@ public final class CableLinks {
             VoxelNode v = node.at(d[0], d[1], d[2]);
             if (v == null) continue;
             int dx = -d[0], dy = -d[1], dz = -d[2];
+            boolean edited = false;
             for (VoxelPart p : v.parts) {
                 if (!(p instanceof CablePart c) || c == a || c == b) continue;
                 List<int[][]> moved = new java.util.ArrayList<>();
-                c.joints.removeIf(j -> {
+                edited |= c.joints.removeIf(j -> {
                     int[] o = offset(j);
                     if (target(j) != old.id || o == null || o[0] != dx || o[1] != dy || o[2] != dz) return false;
                     if (implied(j)) return true;
@@ -320,7 +322,7 @@ public final class CableLinks {
                     if (rule && implied(held)) c.ruleOnly.add(held);
                 }
             }
-            changed(v);
+            if (edited) changed(v);
         }
     }
 
@@ -339,9 +341,10 @@ public final class CableLinks {
     /** v's joints toward a machine's edge on the face toward dir (EA Direction int) go: the machine went, or a voxel block
      *  is there now. */
     static void forgetNeighbourTerms(VoxelNode v, int dir) {
+        boolean any = false;
         for (VoxelPart p : v.parts)
-            if (p instanceof CablePart c) c.joints.removeIf(j -> kind(j) == TERM_NEIGHBOUR && j[2] == dir && (c.ruleOnly.remove(j) || true));
-        changed(v);
+            if (p instanceof CablePart c) any |= c.joints.removeIf(j -> kind(j) == TERM_NEIGHBOUR && j[2] == dir && (c.ruleOnly.remove(j) || true));
+        if (any) changed(v);
     }
 
     /** Every joint of node's pieces and its voxel neighbours' that match, given its holder's offset to node. */
@@ -351,9 +354,10 @@ public final class CableLinks {
             VoxelNode v = node.at(d[0], d[1], d[2]);
             if (v == null) continue;
             int[] o = {-d[0], -d[1], -d[2]};
+            boolean any = false;
             for (VoxelPart p : v.parts)
-                if (p instanceof CablePart c) c.joints.removeIf(j -> match.test(j, o) && (c.ruleOnly.remove(j) || true));
-            changed(v);
+                if (p instanceof CablePart c) any |= c.joints.removeIf(j -> match.test(j, o) && (c.ruleOnly.remove(j) || true));
+            if (any) changed(v);
         }
     }
 
@@ -384,13 +388,14 @@ public final class CableLinks {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             if (!(node.getNeighbor(mods.eln.misc.Direction.fromEnumFacing(d)) instanceof VoxelNode v)) continue;
             int dx = -d.getStepX(), dy = -d.getStepY(), dz = -d.getStepZ();
+            boolean any = false;
             for (VoxelPart p : v.parts)
                 if (p instanceof CablePart c)
-                    c.joints.removeIf(j -> {
+                    any |= c.joints.removeIf(j -> {
                         int[] o = offset(j);
                         return o != null && o[0] == dx && o[1] == dy && o[2] == dz;
                     });
-            changed(v);
+            if (any) changed(v);
         }
     }
 

@@ -2399,8 +2399,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         connectElements();   // (six-node elements hosted here: their loads and links inside the block)
         ensureIds();
         var outer = CableLinks.beginPass();
+        rulesRecorded = false;
         try {
             connectFromJoints();
+            CableMarks.noteLinked(this);   // (under the rules: what linked, while the pass knows)
         } finally {
             CableLinks.endPass(outer);
         }
@@ -2409,8 +2411,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         else FluidWorld.remove(this);
         linksRecorded = true;
         if (linksFrozen) linksFrozenBlock = true;
-        CableLinks.changed(this);   // (what its joints draw: CableMarks)
+        // what its joints draw (CableMarks); the rules' record may have edited the voxel neighbours' joints too
+        CableLinks.changed(this);
+        if (rulesRecorded)
+            for (Direction d : Direction.values()) if (getNeighbor(d) instanceof VoxelNode v && v.isAdded()) CableLinks.changed(v);
     }
+
+    /** The connect under way ran the rules' record (which may edit the voxel neighbours' joints). */
+    private boolean rulesRecorded;
 
 
     /** Links freeze (config [cables] linksFrozen): stored joints are the links; the rules run only for what an edit made. */
@@ -2461,7 +2469,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // (frozen: the rules run only for what an edit made; their other finds are dropped, not linked. A block adopted
         // now, saved by the rules (lk, no lf), also keeps what completes its joints without changing a link: adopting)
         adopting = frozen && linksRecorded && !linksFrozenBlock;
-        if (!frozen || pending.any() || adopting) recordRules(frozen);
+        if (!frozen || pending.any() || adopting) {
+            recordRules(frozen);
+            rulesRecorded = true;
+        }
         else if (CableLinks.fresh != null) CableLinks.fresh.clear();
         if (!frozen) reportUnconfirmed();
         CableLinks.trustAll = frozen;   // (frozen: every stored joint is a link)
@@ -3510,6 +3521,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** (Element stubs are set by the connections themselves; a neighbour dropping its links reconnects at once.) */
     @Override
     public void externalDisconnect(Direction side, LRDU lrdu) {
+        CableLinks.changed(this);   // (a machine beside reconnecting: what its side takes may have changed, CableMarks)
     }
 
     /** A legacy neighbour linked to (side, edge): an element's stub, if it's an element's. */
@@ -3517,6 +3529,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     public void newConnectionAt(Direction side, LRDU lrdu) {
         if (sideElementList[side.applyLRDU(lrdu).getInt()] != null) super.newConnectionAt(side, lrdu);
         else recordNeighbour(side, lrdu, CableLinks.TERM_EDGE);
+        CableLinks.changed(this);   // (its kind there may match now: CableMarks)
     }
 
     /** Record a TERM_NEIGHBOUR joint on the cable end taking EA's (side, edge) connection (legacy), if any. */
@@ -3649,6 +3662,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (!recordOnly) linkPeerPin(dir, other, pin, k);
             }
         }
+        CableLinks.changed(this);   // (what its face pins take: CableMarks)
     }
 
     /** A machine's face pin (toward dir) to conductor k: a bus link, or an electrical one if the kinds match (never twice). */
@@ -3741,6 +3755,29 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     boolean terminalMatches(CableNet.Conductor k, int[] j) {
         int m = terminalMask(j);
         return m == -1 || compareConnectionMask(k.mask(), m);
+    }
+
+    /**
+     * Does terminal joint j of piece c link now (CableMarks draws only what does): the kinds checked as the links check
+     * them, a machine's face pin and bus port and a fitting's signal included. False for a piece out of the simulation.
+     */
+    boolean terminalJoins(CablePart c, int[] j) {
+        CableNet.Conductor k = cables.of.get(c);
+        if (k == null) return false;
+        int kind = CableLinks.kind(j);
+        if (kind == CableLinks.TERM_FITTING) return fittingCable(k) && terminal(j) != null;
+        if (kind == CableLinks.TERM_NEIGHBOUR && j.length > 4 && j[4] != CableLinks.TERM_EDGE) {
+            Direction d = Direction.fromInt(j[2]);
+            mods.eln.node.NodeBase other = getNeighbor(d);
+            if (j[4] == CableLinks.TERM_BUS) return k.port != null && other instanceof mods.eln.bus.BusPeer peer && peer.busPortOn(d.getInverse()) != null;
+            if (!(other instanceof mods.eln.node.FacePins fp) || j.length < 6) return false;
+            for (var pin : fp.facePins(d.getInverse()))
+                if (pin.lrdu().toInt() == j[3] && pin.leftward() == j[5])
+                    return pin.bus() != null ? k.port != null : k.load != null && pin.load() != null && compareConnectionMask(pin.mask(), k.mask());
+            return false;
+        }
+        int m = terminalMask(j);
+        return m != 0 && terminalMatches(k, j);
     }
 
     /** The kind (connection mask) of what terminal joint j names, 0 if nothing there, -1 if no kind is checked. */
@@ -4050,7 +4087,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             byte[] cv = carved == null ? new byte[0] : carved.toByteArray();
             stream.writeShort(cv.length);
             stream.write(cv);
-            CableMarks.derive(this);
             stream.writeShort(parts.size());
             for (VoxelPart p : parts) {
                 ByteArrayOutputStream b = new ByteArrayOutputStream();

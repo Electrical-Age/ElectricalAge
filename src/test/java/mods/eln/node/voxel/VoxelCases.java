@@ -216,8 +216,16 @@ final class VoxelCases {
                 CablePart probe = new CablePart(tier, face, new int[]{8, face == 0 ? 0 : 16, 0, 8, face == 0 ? 0 : 16, 16});
                 int hi = probe.tierInfo().width() - probe.tierInfo().width() / 2, x = 16 - hi, y = face == 0 ? 0 : 16;
                 CablePart side = new CablePart(tier, face, new int[]{x, y, 0, x, y, 16});
-                side.marks = CableMarks.of(new int[]{CableMarks.BRIDGE, 5, 16, y, 8});
+                side.marks = CableMarks.of(new int[]{CableMarks.BRIDGE, 5, x, y, 8});
                 out.add(new Case(t + " bridge on " + face, List.of(side)));
+                // (a bent piece: the touching stretch is its second segment)
+                CablePart bent = new CablePart(tier, face, new int[]{0, y, 4, x, y, 4, x, y, 16});
+                bent.marks = CableMarks.of(new int[]{CableMarks.BRIDGE, 5, x, y, 10});
+                out.add(new Case(t + " bridge on a bent piece on " + face, List.of(bent)));
+                // (a pin where two pieces of a run meet: one sleeve at their shared end)
+                CablePart r0 = new CablePart(tier, face, new int[]{0, y, 8, 8, y, 8}), r1 = new CablePart(tier, face, new int[]{8, y, 8, 16, y, 8});
+                r0.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, 8, y, 8});
+                out.add(new Case(t + " tap at a shared end on " + face, List.of(r0, r1)));
             }
         }
         return out;

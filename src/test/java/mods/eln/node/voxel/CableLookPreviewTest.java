@@ -51,8 +51,8 @@ public class CableLookPreviewTest {
         CablePart b0 = cable(tier, spec, xb, 0, 0, xb, 0, 16), b1 = cable(tier, spec, xb, 0, 0, xb, 0, 16);
         for (CablePart c : List.of(a0, a1, b0, b1)) c.endsJoined = 3;   // (their runs go on: shown as they are)
         if (joined) {
-            a0.marks = CableMarks.of(mark(CableMarks.BRIDGE, 5, 16, 0, 8));
-            b0.marks = CableMarks.of(mark(CableMarks.BRIDGE, 4, 0, 0, 8));
+            a0.marks = CableMarks.of(mark(CableMarks.BRIDGE, 5, xa, 0, 8));
+            b0.marks = CableMarks.of(mark(CableMarks.BRIDGE, 4, xb, 0, 8));
         }
         s.blocks.add(new Blk(0, 0, 0, List.of(a0)));
         s.blocks.add(new Blk(0, 0, 1, List.of(a1)));

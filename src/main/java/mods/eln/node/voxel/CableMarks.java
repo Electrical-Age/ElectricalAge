@@ -49,12 +49,18 @@ public final class CableMarks {
         return out;
     }
 
+    /** How many times marks were derived (cost: tests and the bench report it). */
+    public static final java.util.concurrent.atomic.AtomicLong DERIVES = new java.util.concurrent.atomic.AtomicLong();
+
     /**
      * Sets every cable piece's marks and joined ends in node from its joints, as the client is to draw them; true if
-     * any changed. Joints a rule recorded by itself (CablePart.ruleOnly) count only when they are links (links not
-     * frozen).
+     * any changed. Only joints that link count: frozen, every stored joint but a rule's own (CablePart.ruleOnly); under
+     * the rules, those the last connect confirmed (CablePart.unlinked holds the rest, noteLinked). A terminal's joint
+     * counts only where the kinds match now (VoxelNode.terminalJoins: a signal cable over a power pin, an LV cable at a
+     * machine's side that takes nothing, link nothing and show nothing).
      */
     public static boolean derive(VoxelNode node) {
+        DERIVES.incrementAndGet();
         java.util.Map<CablePart, Builder> by = new java.util.IdentityHashMap<>();
         List<CablePart> pieces = new ArrayList<>();
         for (VoxelPart p : node.parts) if (p instanceof CablePart c) pieces.add(c);
@@ -62,40 +68,38 @@ public final class CableMarks {
         Set<String> sleeved = new HashSet<>();
         for (CablePart c : pieces) {
             Builder b = by.get(c);
-            if (c.isKnuckle()) {
-                b.ends = 3;
-                continue;
-            }
+            if (c.isKnuckle()) b.ends = 3;
+            // first what joins its ends to more cable (a terminal at an end that the run continues past is a tap)
             int[] contsAt = new int[2];
             for (int[] j : c.joints) {
                 if (!counts(c, j)) continue;
+                int kind = CableLinks.kind(j), end = j[1];
+                if (kind == CableLinks.SPLICE && j[2] == 0 && j[3] == 0 && j[4] == 0 && j.length >= 9)
+                    for (CablePart t : pieces)
+                        if (t.id == j[5] && !t.isKnuckle() && sleeved.add(t.face + ":" + j[6] + "," + j[7] + "," + j[8]))
+                            by.get(t).add(SLEEVE, 0, j[6], j[7], j[8]);
+                if (c.isKnuckle()) continue;
+                if ((kind == CableLinks.CONT || kind == CableLinks.SPLICE) && (end == 0 || end == 1)) {
+                    b.ends |= 1 << end;
+                    if (kind == CableLinks.CONT) contsAt[end]++;
+                }
+            }
+            if (c.isKnuckle()) continue;
+            for (int[] j : c.joints) {
+                if (!counts(c, j)) continue;
                 int end = j[1];
-                if (end == 0 || end == 1) b.ends |= 1 << end;
                 switch (CableLinks.kind(j)) {
-                    case CableLinks.CONT -> {
-                        if ((end == 0 || end == 1) && j[2] == 0 && j[3] == 0 && j[4] == 0) contsAt[end]++;
-                    }
-                    case CableLinks.SPLICE -> {
-                        if (j[2] != 0 || j[3] != 0 || j[4] != 0 || j.length < 9) continue;   // (a splice across a face: none drawn)
-                        for (CablePart t : pieces)
-                            if (t.id == j[5] && !t.isKnuckle() && sleeved.add(t.face + ":" + j[6] + "," + j[7] + "," + j[8]))
-                                by.get(t).add(SLEEVE, 0, j[6], j[7], j[8]);
-                    }
                     case CableLinks.TOUCH -> bridge(node, c, j, b);
                     case CableLinks.TERM_ELEMENT, CableLinks.TERM_FITTING -> {
-                        if (end == 0 || end == 1) {
-                            int[] e = c.ends()[end];
-                            b.add(FERRULE, end, e[0], e[1], e[2]);
-                        } else {
+                        if (!node.terminalJoins(c, j)) continue;
+                        if (end == 0 || end == 1) atEnd(c, end, contsAt, sleeved, b, FERRULE);
+                        else {
                             double[] at = CableLinks.kind(j) == CableLinks.TERM_ELEMENT ? pinPoint(node, j) : fittingPoint(node, j);
-                            if (at != null) atPoint(c, at, b);
+                            if (at != null) atPoint(c, at, contsAt, sleeved, b);
                         }
                     }
                     case CableLinks.TERM_NEIGHBOUR -> {
-                        if (end == 0 || end == 1) {
-                            int[] e = c.ends()[end];
-                            b.add(LUG, end, e[0], e[1], e[2]);
-                        }
+                        if ((end == 0 || end == 1) && node.terminalJoins(c, j)) atEnd(c, end, contsAt, sleeved, b, LUG);
                     }
                     default -> {
                     }
@@ -119,20 +123,40 @@ public final class CableMarks {
         return changed;
     }
 
-    /** Is joint j of c a link (a rule's own joint only while the rules decide links)? */
+    /** Under the rules, the joints of node's pieces the connect under way did not confirm (no link made of them):
+     *  called inside the connect's pass. Frozen, none. */
+    static void noteLinked(VoxelNode node) {
+        for (VoxelPart p : node.parts)
+            if (p instanceof CablePart c) {
+                c.unlinked.clear();
+                if (!VoxelNode.linksFrozen) for (int[] j : c.joints) if (!CableLinks.confirmed(j)) c.unlinked.add(j);
+            }
+    }
+
+    /** Is joint j of c a link: frozen, any but a rule's own; under the rules, one the last connect confirmed. */
     static boolean counts(CablePart c, int[] j) {
-        return !c.ruleOnly.contains(j) || !VoxelNode.linksFrozen;
+        return VoxelNode.linksFrozen ? !c.ruleOnly.contains(j) : !c.unlinked.contains(j);
+    }
+
+    /** A terminal joined at end e of c: its ferrule (or lug), joined; but where the run goes on past that end (a
+     *  continuation there) the terminal taps it: one sleeve at the point, whichever piece's joint comes first. */
+    static void atEnd(CablePart c, int e, int[] contsAt, Set<String> sleeved, Builder b, int kind) {
+        int[] p = c.ends()[e];
+        b.ends |= 1 << e;
+        if (contsAt[e] > 0) {
+            if (sleeved.add(c.face + ":" + p[0] + "," + p[1] + "," + p[2])) b.add(SLEEVE, 0, p[0], p[1], p[2]);
+        } else b.add(kind, e, p[0], p[1], p[2]);
     }
 
     /** A terminal at point p (block voxels) on c: a ferrule at the end it is at, or a clamp round c there (a tap). */
-    static void atPoint(CablePart c, double[] p, Builder b) {
+    static void atPoint(CablePart c, double[] p, int[] contsAt, Set<String> sleeved, Builder b) {
         int n = CablePart.normalAxis(c.face);
         int[][] ends = c.ends();
         for (int e = 0; e < 2; e++) {
             double d = 0;
             for (int a = 0; a < 3; a++) if (a != n) d += Math.abs(ends[e][a] - p[a]);
             if (d <= AT_END) {
-                b.add(FERRULE, e, ends[e][0], ends[e][1], ends[e][2]);
+                atEnd(c, e, contsAt, sleeved, b, FERRULE);
                 return;
             }
         }
@@ -220,13 +244,15 @@ public final class CableMarks {
                     p[a] = (lo + hi) / 2;
                 }
                 if (!overlap) continue;
-                // (along the piece: the middle of the shared stretch; across it, on its centre line)
+                // (on c's centre line, by the middle of the shared stretch: the client finds its segment there; the face
+                // it reaches toward is the arg)
+                p[fa] = pos ? 16 : 0;
                 double[] q = nearestOnLine(c, p);
-                int n = CablePart.normalAxis(c.face);
-                for (int a = 0; a < 3; a++) if (a != fa && a != n) q[a] = p[a];
-                q[fa] = pos ? 16 : 0;
                 int dir = fa == 1 ? (pos ? 1 : 0) : fa == 2 ? (pos ? 3 : 2) : (pos ? 5 : 4);
                 b.add(BRIDGE, dir, q[0], q[1], q[2]);
+                // (an end of c on that face is joined by the touch: not drawn short)
+                int[][] ends = c.ends();
+                for (int e = 0; e < 2; e++) if (ends[e][fa] == (pos ? 16 : 0)) b.ends |= 1 << e;
                 return;
             }
     }

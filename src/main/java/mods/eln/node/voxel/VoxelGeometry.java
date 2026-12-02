@@ -117,9 +117,11 @@ public final class VoxelGeometry {
     /** How far a joint's sleeve stands proud of its cable (voxels): half of the 0.45 it was (Baughn 2026-12-02: the
      *  joins looked unreasonably bulky). */
     static final double SLEEVE_PROUD = 0.225;
-    /** Half a sleeve's length along its cable (voxels; off the voxel grid by a quarter, so its ends never lie in a
-     *  branch's sides). */
-    static final double SLEEVE_HALF = 1.25;
+    /** Half a sleeve's length along a cable `width` voxels wide: half the width and 0.75 (a branch's width and a voxel
+     *  and a half in all; off the voxel grid by a quarter, so its ends never lie in a branch's sides). */
+    static double sleeveHalf(int width) {
+        return width / 2.0 + 0.75;
+    }
     /** A ferrule's length from the end it caps (voxels). */
     static final double FERRULE_LENGTH = 1.5;
     /** The tinned ring round a joint's middle: half its length, how far it stands out of the sleeve. */
@@ -135,11 +137,15 @@ public final class VoxelGeometry {
      */
     static void marks(Model m, CablePart c, float[] lugs) {
         if (c.isKnuckle()) return;
+        List<CablePart.Drawn> hung = c.drawn();
+        double half = sleeveHalf(c.tierInfo().width());
         for (CableMarks.Mark k : CableMarks.read(c.marks)) {
             double[] p = k.point();
+            // (not on a hung span: it is drawn along the sag there, not where the marks' boxes would go)
+            if (onHung(c, hung, p, k.kind() == CableMarks.FERRULE || k.kind() == CableMarks.LUG ? 0 : half)) continue;
             switch (k.kind()) {
-                case CableMarks.SLEEVE -> band(m, c, p, p[alongAt(c, p)] - SLEEVE_HALF, p[alongAt(c, p)] + SLEEVE_HALF, -1);
-                case CableMarks.BRIDGE -> band(m, c, p, p[alongAt(c, p)] - SLEEVE_HALF, p[alongAt(c, p)] + SLEEVE_HALF, k.arg());
+                case CableMarks.SLEEVE -> band(m, c, p, p[alongAt(c, p)] - half, p[alongAt(c, p)] + half, -1);
+                case CableMarks.BRIDGE -> band(m, c, p, p[alongAt(c, p)] - half, p[alongAt(c, p)] + half, k.arg());
                 case CableMarks.FERRULE, CableMarks.LUG -> {
                     int end = k.arg() & 1;
                     CablePart.Port port = portAt(c, end);
@@ -151,6 +157,18 @@ public final class VoxelGeometry {
                 }
             }
         }
+    }
+
+    /** Does a mark at point p of c, reaching `reach` voxels along it either way, overlap one of its hung spans? */
+    static boolean onHung(CablePart c, List<CablePart.Drawn> hung, double[] p, double reach) {
+        if (hung.isEmpty()) return false;
+        int[] q = c.points;
+        int seg = segAt(c, p);
+        double s = 0;
+        for (int i = 0; i < seg; i++) s += Math.abs(q[3 * i + 3] - q[3 * i]) + Math.abs(q[3 * i + 4] - q[3 * i + 1]) + Math.abs(q[3 * i + 5] - q[3 * i + 2]);
+        for (int a = 0; a < 3; a++) s += Math.abs(Math.max(Math.min(p[a], Math.max(q[3 * seg + a], q[3 * seg + 3 + a])), Math.min(q[3 * seg + a], q[3 * seg + 3 + a])) - q[3 * seg + a]);
+        for (CablePart.Drawn d : hung) if (s + reach > d.s0() && s - reach < d.s1()) return true;
+        return false;
     }
 
     /** The port at end e of c (an end on the block's boundary), or null. */
@@ -189,11 +207,13 @@ public final class VoxelGeometry {
         hi[along] = a1;
         lo[w] = bx[w] - g;
         hi[w] = bx[w + 3] + g;
+        int open = -1;   // (a bridge's half: the axis of the block face it meets its other half on, left there exactly)
         if (bridgeFace >= 0) {
             int fa = CablePart.normalAxis(bridgeFace);
             if (fa == w) {
                 if (bridgeFace % 2 == 1) hi[w] = 16;
                 else lo[w] = 0;
+                open = w;
             }
         }
         if (c.face % 2 == 0) {
@@ -204,50 +224,74 @@ public final class VoxelGeometry {
             hi[n] = bx[n + 3] - h;
         }
         for (int a = 0; a < 3; a++) {
+            if (a == open) continue;
             lo[a] = Math.max(h, lo[a]);
             hi[a] = Math.min(16 - h, hi[a]);
         }
         if (hi[along] - lo[along] < 0.2) return;
+        // (a bridge's face on the block face is left out: the other half's lies back to back with it, and it lay in the
+        // cable's own side there)
+        int skip = open < 0 ? 0 : 1 << FACE_BIT[bridgeFace];
         int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
         Identifier sprite = c.burnt != null ? BURNT : cableSprite(c.tier);
         if (c.burnt == null && CableSpec.twisted(c.tier)) {
             sprite = cableSprite(1);
             argb = rgb(0.86f, 0.66f, 0.26f);   // (brass)
         }
-        boxD(m, lo, hi, sprite).named("cable joint").argb(argb);
+        Box band = new Box(lo, hi);
+        band.skip = skip;
+        m.add(band).material(sprite).uv(BOX_UV).named("cable joint").argb(argb);
         // the ring: proud of the band all round but on the support, and where the band meets a block face (inside it there)
         double mid = (lo[along] + hi[along]) / 2;
         double[] rlo = lo.clone(), rhi = hi.clone();
         rlo[along] = mid - RING_HALF;
         rhi[along] = mid + RING_HALF;
         for (int a : new int[]{w, n}) {
+            if (a == open) {   // (to the block face, as the band)
+                rlo[a] = lo[a] <= 0 ? 0 : lo[a] - RING_PROUD;
+                rhi[a] = hi[a] >= 16 ? 16 : hi[a] + RING_PROUD;
+                continue;
+            }
             rlo[a] = lo[a] <= h + 1e-9 ? lo[a] + h : (a == n && c.face % 2 == 0) ? lo[a] + h : lo[a] - RING_PROUD;
             rhi[a] = hi[a] >= 16 - h - 1e-9 ? hi[a] - h : (a == n && c.face % 2 == 1) ? hi[a] - h : hi[a] + RING_PROUD;
         }
-        boxD(m, rlo, rhi, PLAIN).named("cable joint ring").argb(c.burnt != null ? rgb(0.25f, 0.22f, 0.2f) : TIN);
+        Box ring = new Box(rlo, rhi);
+        ring.skip = skip;
+        m.add(ring).material(PLAIN).uv(BOX_UV).named("cable joint ring").argb(c.burnt != null ? rgb(0.25f, 0.22f, 0.2f) : TIN);
     }
 
-    /** The axis c runs along at point p (its segment through p; the first, if p is on none). */
+    /** Box face bits (Box.skip: -x +x -y +y -z +z) by 3D direction value. */
+    static final int[] FACE_BIT = {2, 3, 4, 5, 0, 1};
+
+    /** The segment of c nearest point p (the first of equals: at a bend, the one before it). */
+    static int segAt(CablePart c, double[] p) {
+        int[] q = c.points;
+        int best = 0;
+        double bd = Double.MAX_VALUE;
+        for (int i = 3; i < q.length; i += 3) {
+            double d = 0;
+            for (int a = 0; a < 3; a++) {
+                double v = Math.max(Math.min(q[i - 3 + a], q[i + a]), Math.min(Math.max(q[i - 3 + a], q[i + a]), p[a]));
+                d += (v - p[a]) * (v - p[a]);
+            }
+            if (d < bd - 1e-9) {
+                bd = d;
+                best = i / 3 - 1;
+            }
+        }
+        return best;
+    }
+
+    /** The axis c runs along at point p (its segment nearest p). */
     static int alongAt(CablePart c, double[] p) {
         int[] q = c.points;
-        for (int i = 3; i < q.length; i += 3) {
-            boolean in = true;
-            for (int a = 0; a < 3; a++) if (p[a] < Math.min(q[i - 3 + a], q[i + a]) - 1e-6 || p[a] > Math.max(q[i - 3 + a], q[i + a]) + 1e-6) in = false;
-            if (in) for (int a = 0; a < 3; a++) if (q[i - 3 + a] != q[i + a]) return a;
-        }
-        return q[0] != q[3] ? 0 : q[1] != q[4] ? 1 : 2;
+        int i = 3 * segAt(c, p);
+        return q[i] != q[i + 3] ? 0 : q[i + 1] != q[i + 4] ? 1 : 2;
     }
 
-    /** The box of c's segment through p (the first, if p is on none). */
+    /** The box of c's segment nearest p. */
     static int[] boxAt(CablePart c, double[] p) {
-        int[] q = c.points;
-        List<int[]> boxes = c.boxes();
-        for (int i = 3; i < q.length; i += 3) {
-            boolean in = true;
-            for (int a = 0; a < 3; a++) if (p[a] < Math.min(q[i - 3 + a], q[i + a]) - 1e-6 || p[a] > Math.max(q[i - 3 + a], q[i + a]) + 1e-6) in = false;
-            if (in) return boxes.get(i / 3 - 1);
-        }
-        return boxes.get(0);
+        return c.boxes().get(segAt(c, p));
     }
 
     static void draw(Model m, VoxelPart part, List<VoxelPart> parts, float[] lugs, boolean[] adapters, List<int[]> cableBoxes) {

@@ -893,14 +893,22 @@ never from where pieces touch (the old geometric sleeve went). Added material me
 spliced (SPLICE, or three ends of a run meeting by CONT), a bridge band across a TOUCH (each block draws its half, up to
 the face), a ferrule where a cable ends on a terminal (TERM_ELEMENT, TERM_FITTING), a clamp where it taps one in passing
 (a pin's or fitting's joint on the body: the server resolves its contact), a lug or else a ferrule at TERM_NEIGHBOUR.
-Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud (half the old sleeve's, Baughn: too bulky), with a tinned
-ring round its middle (brass sleeve on the 1 kV twist). A continuation (CONT) draws nothing. An end without a joint is
+Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud (half the old sleeve's, Baughn: too bulky) and the
+cable's width and 1.5 voxels long (`sleeveHalf`), with a tinned ring round its middle (brass sleeve on the 1 kV twist).
+A terminal where the run goes on past the end it is at draws one sleeve there, not a ferrule on each piece. A bridge's
+half leaves out its face on the block face (back to back with the other half's). A continuation (CONT) draws nothing. An end without a joint is
 drawn short (`VoxelGeometry.shortEnds`): 0.5 voxel from a block face it butts, 1 voxel from another cable's body it lies
 on; boxes, routes and links are as laid. Every jacket's sprite has a dark rim along its edges for its width
 (`textures/block/cable/rim/<base>_<width>.png`, written by `tools/cable_rim_sprites.py`, checked by
-`CableRimSpriteTest`), so bodies side by side read as two. The server derives the marks before each publish and after
-every connect, and the joint forgets in `CableLinks` publish again when they change (`CableLinks.changed`). Rule-only
-joints count only while the rules decide links. Not drawn: a splice across a block face. Tests: `FittingsTest`,
+`CableRimSpriteTest`), so bodies side by side read as two. Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
+confirmed (`CablePart.unlinked`, `CableMarks.noteLinked`); a terminal's only where the kinds match now
+(`VoxelNode.terminalJoins`: a signal cable on a power pin, an LV cable at a machine's side that takes nothing show
+nothing, and that end is drawn short). The server derives the marks after every connect (and its voxel neighbours'
+when the rules' record ran), when a machine beside connects or drops its links (`newConnectionAt`,
+`externalDisconnect`, `connectPeerPins`), and when a joint forget in `CableLinks` removed something
+(`CableLinks.changed`); a change asks for a publish. Not on a publish itself (the thermal glow publishes often). Not
+drawn: a splice across a block face; marks over a hung span, and the short ends of a hung piece (the sag is drawn
+along a curve the boxes don't follow). Tests: `FittingsTest`,
 `VoxelCases.joints` (checker), `CableMarkCases` (GameTests: joined tee, touch, pin publish their marks; unjoined none),
 previews `CableLookPreviewTest`.
 

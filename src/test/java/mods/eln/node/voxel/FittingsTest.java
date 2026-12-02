@@ -34,7 +34,7 @@ public class FittingsTest {
         double[] sleeve = VoxelGeometry.model(List.of(trunk), null).bounds(s -> s.name.equals("cable joint"));
         assertEquals(0.225, sleeve[4] - cable[4], 1e-9, "on top");
         assertEquals(0.225, cable[0] - sleeve[0], 1e-9, "across");
-        assertEquals(2.5, sleeve[5] - sleeve[2], 1e-9, "along");
+        assertEquals(3.5, sleeve[5] - sleeve[2], 1e-9, "along: the width and a voxel and a half");
     }
 
     @Test
@@ -45,12 +45,19 @@ public class FittingsTest {
         double[] f = VoxelGeometry.model(List.of(c), null).bounds(s -> s.name.equals("cable joint"));
         assertEquals(10.5, f[0], 1e-9);
         assertEquals(12.05, f[3], 1e-9);
-        // a bridge's half reaches the block face toward +x (a hair short of it)
+        // a bridge's half reaches the block face toward +x exactly, its face there left out (the other half's is back to back)
         var b = new CablePart(1, 0, new int[]{15, 0, 0, 15, 0, 16});
-        b.marks = CableMarks.of(new int[]{CableMarks.BRIDGE, 5, 16, 0, 8});
+        b.marks = CableMarks.of(new int[]{CableMarks.BRIDGE, 5, 15, 0, 8});
         double[] br = VoxelGeometry.model(List.of(b), null).bounds(s -> s.name.equals("cable joint"));
-        assertEquals(15.95, br[3], 1e-9);
+        assertEquals(16, br[3], 1e-9);
         assertEquals(14 - 0.225, br[0], 1e-9);
+        assertEquals(5, VoxelGeometry.model(List.of(b), null).faces().stream().filter(fc -> "cable joint".equals(fc.solid.name)).count());
+        // on a bent piece, round the segment the mark is on (the one along the face), not the first
+        var bent = new CablePart(1, 0, new int[]{0, 0, 4, 15, 0, 4, 15, 0, 16});
+        bent.marks = CableMarks.of(new int[]{CableMarks.BRIDGE, 5, 15, 0, 10});
+        double[] bb = VoxelGeometry.model(List.of(bent), null).bounds(s -> s.name.equals("cable joint"));
+        assertEquals(10 - 1.75, bb[2], 1e-9, "along z, round its middle");
+        assertEquals(16, bb[3], 1e-9);
         // a lug where a plate is beside the end; a ferrule where none is
         var l = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
         l.marks = CableMarks.of(new int[]{CableMarks.LUG, 1, 16, 0, 8});

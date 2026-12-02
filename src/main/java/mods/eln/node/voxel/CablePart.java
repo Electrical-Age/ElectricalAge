@@ -207,6 +207,9 @@ public final class CablePart extends VoxelPart {
      * identity.
      */
     final java.util.Set<int[]> ruleOnly = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    /** Under the rules ([cables] linksFrozen off): its joints the last connect did not confirm, so made no link
+     *  (CableMarks draws only links). Not saved; by identity. */
+    final java.util.Set<int[]> unlinked = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /** Everything but its geometry and spec from c (a recoloured piece is the same piece: its id and links stay). */
     public void copyStateFrom(CablePart c) {
@@ -584,8 +587,9 @@ public final class CablePart extends VoxelPart {
         if (hang2 != null) for (int v : hang2) out.writeShort(v);
         // its joints as drawn (CableMarks), a slot of its own after hang2
         out.writeByte(endsJoined);
-        out.writeByte(marks.length / CableMarks.SIZE);
-        out.write(marks);
+        int nm = Math.min(255, marks.length / CableMarks.SIZE);   // (a byte's worth; more never happens in a block)
+        out.writeByte(nm);
+        out.write(marks, 0, nm * CableMarks.SIZE);
     }
 
     static CablePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
