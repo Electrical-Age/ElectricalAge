@@ -62,57 +62,18 @@ public interface RouteView {
 
     /** What's in the way, read through a view of the world (live, or a snapshot for the preview thread). */
     static PipeRouter.Space obstacles(RouteView view) {
-        return (x0, y0, z0, x1, y1, z1) -> {
-            for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
-                for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
-                    for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++) {
-                        BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
-                        if (!view.loaded(p)) return true;
-                        BlockState s = view.state(p);
-                        Kind kind = kind(s);
-                        if (kind == Kind.FREE) continue;
-                        if (kind == Kind.MIMIC) {   // (a stair, fence, slab: only its own voxels are in the way)
-                            int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
-                            int lx1 = (int) (x1 - bx * 16), ly1 = (int) (y1 - by * 16), lz1 = (int) (z1 - bz * 16);
-                            for (int[] b : Mimic.boxes(s, view.shapes(), p))
-                                if (b[0] < lx1 && lx0 < b[3] && b[1] < ly1 && ly0 < b[4] && b[2] < lz1 && lz0 < b[5]) return true;
-                            continue;
-                        }
-                        if (kind == Kind.VOXEL) {
-                            RouteView.Voxels v = view.voxels(p);
-                            if (v != null) {
-                                int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
-                                int lx1 = (int) (x1 - bx * 16), ly1 = (int) (y1 - by * 16), lz1 = (int) (z1 - bz * 16);
-                                if (v.usedIn(lx0, ly0, lz0, lx1, ly1, lz1)) return true;
-                                continue;
-                            }
-                        }
-                        return true;
-                    }
-            return false;
-        };
-    }
-
-    /** Every voxel of the box solid (CablePlacer.solid) or a voxel block's ground (CableRouter.Space.ground, Rests). */
-    static boolean ground(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
-        if (CablePlacer.solid(view, x0, y0, z0, x1, y1, z1)) return true;
-        for (long x = x0; x < x1; x++)
-            for (long y = y0; y < y1; y++)
-                for (long z = z0; z < z1; z++) {
-                    BlockPos p = new BlockPos((int) Math.floorDiv(x, 16), (int) Math.floorDiv(y, 16), (int) Math.floorDiv(z, 16));
-                    if (view.loaded(p) && kind(view.state(p)) == Kind.VOXEL) {
-                        Voxels v = view.voxels(p);
-                        if (v != null && v.ground() != null
-                            && v.ground().get(VoxelNode.voxel((int) Math.floorMod(x, 16), (int) Math.floorMod(y, 16), (int) Math.floorMod(z, 16)))) continue;
-                    }
-                    if (!CablePlacer.solid(view, x, y, z, x + 1, y + 1, z + 1)) return false;
-                }
-        return true;
+        return (x0, y0, z0, x1, y1, z1) -> inWay(view, false, x0, y0, z0, x1, y1, z1);
     }
 
     /** In the way and not a cable piece (CableRouter.Space.bare): RouteView.obstacles with the voxel blocks' cable pieces
      *  left out. */
     static boolean bare(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
+        return inWay(view, true, x0, y0, z0, x1, y1, z1);
+    }
+
+    /** Is anything in the way in the box: blocks, other nodes, decorative shapes' own voxels, a voxel block's used voxels
+     *  (bare: but its cable pieces')? */
+    private static boolean inWay(RouteView view, boolean bare, long x0, long y0, long z0, long x1, long y1, long z1) {
         for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
             for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
                 for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++) {
@@ -123,19 +84,59 @@ public interface RouteView {
                     if (kind == Kind.FREE) continue;
                     int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
                     int lx1 = (int) (x1 - bx * 16), ly1 = (int) (y1 - by * 16), lz1 = (int) (z1 - bz * 16);
-                    if (kind == Kind.MIMIC) {
+                    if (kind == Kind.MIMIC) {   // (a stair, fence, slab: only its own voxels are in the way)
                         for (int[] b : Mimic.boxes(s, view.shapes(), p))
                             if (b[0] < lx1 && lx0 < b[3] && b[1] < ly1 && ly0 < b[4] && b[2] < lz1 && lz0 < b[5]) return true;
                         continue;
                     }
                     if (kind == Kind.VOXEL) {
-                        Voxels v = view.voxels(p);
+                        RouteView.Voxels v = view.voxels(p);
                         if (v != null) {
-                            if (v.bareIn(lx0, ly0, lz0, lx1, ly1, lz1)) return true;
+                            if (bare ? v.bareIn(lx0, ly0, lz0, lx1, ly1, lz1) : v.usedIn(lx0, ly0, lz0, lx1, ly1, lz1)) return true;
                             continue;
                         }
                     }
                     return true;
+                }
+        return false;
+    }
+
+    /** Every voxel of the box solid (CablePlacer.solid) or a voxel block's ground (CableRouter.Space.ground, Rests): per
+     *  block, its voxel data read once. */
+    static boolean ground(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (CablePlacer.solid(view, x0, y0, z0, x1, y1, z1)) return true;
+        for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
+            for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
+                for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++) {
+                    BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
+                    long cx0 = Math.max(x0, bx * 16), cy0 = Math.max(y0, by * 16), cz0 = Math.max(z0, bz * 16);
+                    long cx1 = Math.min(x1, bx * 16 + 16), cy1 = Math.min(y1, by * 16 + 16), cz1 = Math.min(z1, bz * 16 + 16);
+                    if (CablePlacer.solid(view, cx0, cy0, cz0, cx1, cy1, cz1)) continue;
+                    Voxels v = view.loaded(p) && kind(view.state(p)) == Kind.VOXEL ? view.voxels(p) : null;
+                    BitSet g = v == null ? null : v.ground();
+                    if (g == null) return false;
+                    for (long x = cx0; x < cx1; x++)
+                        for (long y = cy0; y < cy1; y++)
+                            for (long z = cz0; z < cz1; z++)
+                                if (!g.get(VoxelNode.voxel((int) (x - bx * 16), (int) (y - by * 16), (int) (z - bz * 16)))
+                                    && !CablePlacer.solid(view, x, y, z, x + 1, y + 1, z + 1)) return false;
+                }
+        return true;
+    }
+
+    /** Is a voxel of the box a support's own (CableRouter.Space.support, Rests.supportVoxels)? */
+    static boolean support(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
+        for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
+            for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
+                for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++) {
+                    BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
+                    Voxels v = view.loaded(p) && kind(view.state(p)) == Kind.VOXEL ? view.voxels(p) : null;
+                    BitSet g = v == null ? null : v.support();
+                    if (g == null || g.isEmpty()) continue;
+                    for (long x = Math.max(x0, bx * 16); x < Math.min(x1, bx * 16 + 16); x++)
+                        for (long y = Math.max(y0, by * 16); y < Math.min(y1, by * 16 + 16); y++)
+                            for (long z = Math.max(z0, bz * 16); z < Math.min(z1, bz * 16 + 16); z++)
+                                if (g.get(VoxelNode.voxel((int) (x - bx * 16), (int) (y - by * 16), (int) (z - bz * 16)))) return true;
                 }
         return false;
     }
@@ -303,9 +304,7 @@ public interface RouteView {
                 if (x == null || x.used() == null || f == null) return x;
                 BitSet used = (BitSet) x.used().clone();
                 used.andNot(f);
-                BitSet bare = x.bare() == null ? null : (BitSet) x.bare().clone();
-                if (bare != null) bare.andNot(f);
-                return new Voxels(used, x.partBoxes(), x.hostBoxes(), x.wireBoxes(), bare, x.ground());
+                return new Voxels(used, x.partBoxes(), x.hostBoxes(), x.wireBoxes(), x.parts());
             }
 
             @Override
@@ -322,20 +321,82 @@ public interface RouteView {
 
     /**
      * A voxel node block: used voxels if it has a node (else null), its parts' boxes if not, the host block's boxes, the
-     * wire boxes (cables, pin contacts), the used voxels that aren't a cable piece's (bare; null: as used), and the ground
-     * of its supports a cable may rest on (Rests.ground; null: none).
+     * wire boxes (cables, pin contacts), and its parts (null: none known). From those, worked out when first asked and
+     * kept: the used voxels that aren't a cable piece's or its pads (bare: what a cable keeps its clearance from), the
+     * ground of its supports a cable may rest on (Rests.ground) and the supports' own voxels.
      */
-    record Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes, List<int[]> wireBoxes, BitSet bare, BitSet ground) {
+    static final class Voxels {
+        private final BitSet used;
+        private final List<int[]> partBoxes, hostBoxes, wireBoxes;
+        private final List<VoxelPart> parts;
+        private volatile BitSet bare, ground, support;
+
         Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes) {
-            this(used, partBoxes, hostBoxes, List.of(), null, null);
+            this(used, partBoxes, hostBoxes, List.of(), null);
+        }
+
+        Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes, List<int[]> wireBoxes, List<VoxelPart> parts) {
+            this.used = used;
+            this.partBoxes = partBoxes;
+            this.hostBoxes = hostBoxes;
+            this.wireBoxes = wireBoxes;
+            this.parts = parts;
+        }
+
+        BitSet used() {
+            return used;
+        }
+
+        List<int[]> partBoxes() {
+            return partBoxes;
+        }
+
+        List<int[]> hostBoxes() {
+            return hostBoxes;
+        }
+
+        List<int[]> wireBoxes() {
+            return wireBoxes;
+        }
+
+        List<VoxelPart> parts() {
+            return parts;
+        }
+
+        /** The used voxels that aren't a cable piece's (nor its pads); null without used voxels or parts. */
+        BitSet bare() {
+            BitSet b = bare;
+            if (b == null && used != null && parts != null) {
+                b = (BitSet) used.clone();
+                BitSet cable = new BitSet(4096);
+                for (VoxelPart p : parts) if (p instanceof CablePart) for (int[] x : p.taken()) VoxelNode.fill(cable, x);
+                b.andNot(cable);
+                bare = b;
+            }
+            return b;
+        }
+
+        /** Its supports' ground (Rests.ground); null without parts. */
+        BitSet ground() {
+            BitSet g = ground;
+            if (g == null && parts != null) ground = g = Rests.ground(parts, used, hostBoxes);
+            return g;
+        }
+
+        /** Its supports' own voxels (Rests.supportVoxels); null without parts. */
+        BitSet support() {
+            BitSet g = support;
+            if (g == null && parts != null) support = g = Rests.supportVoxels(parts, hostBoxes);
+            return g;
         }
 
         /** Is a voxel of the box used by something that isn't a cable piece (CableRouter.Space.bare)? */
         boolean bareIn(int x0, int y0, int z0, int x1, int y1, int z1) {
-            if (bare == null) return usedIn(x0, y0, z0, x1, y1, z1);
+            BitSet b = bare();
+            if (b == null) return usedIn(x0, y0, z0, x1, y1, z1);
             for (int x = Math.max(0, x0); x < Math.min(16, x1); x++)
                 for (int y = Math.max(0, y0); y < Math.min(16, y1); y++)
-                    for (int z = Math.max(0, z0); z < Math.min(16, z1); z++) if (bare.get(VoxelNode.voxel(x, y, z))) return true;
+                    for (int z = Math.max(0, z0); z < Math.min(16, z1); z++) if (b.get(VoxelNode.voxel(x, y, z))) return true;
             return false;
         }
 
@@ -353,7 +414,7 @@ public interface RouteView {
     }
 
     static Voxels voxelsOf(VoxelNodeEntity e) {
-        if (e.getNode() instanceof VoxelNode n) return new Voxels(n.usedCopy(), List.of(), List.copyOf(e.hostBoxes()), n.wireBoxes(), n.bareCopy(), n.groundCopy());
+        if (e.getNode() instanceof VoxelNode n) return n.routeVoxels(e.hostBoxes());
         // (the client: from what the block publishes, as the server's node has it; router study G2)
         return e.clientVoxels();
     }
@@ -655,11 +716,12 @@ public interface RouteView {
         private static boolean sameVoxels(Voxels p, Voxels q) {
             if (p == q) return true;
             if (p == null || q == null) return false;
-            return java.util.Objects.equals(p.used(), q.used()) && java.util.Objects.equals(p.bare(), q.bare()) && java.util.Objects.equals(p.ground(), q.ground()) && sameBoxes(p.partBoxes(), q.partBoxes()) && sameBoxes(p.hostBoxes(), q.hostBoxes())
+            // (the parts by identity: an edit replaces a part, and bare, ground and supports follow from them and used)
+            return java.util.Objects.equals(p.used(), q.used()) && java.util.Objects.equals(p.parts(), q.parts()) && sameBoxes(p.partBoxes(), q.partBoxes()) && sameBoxes(p.hostBoxes(), q.hostBoxes())
                 && sameBoxes(p.wireBoxes(), q.wireBoxes());
         }
 
-        private static boolean sameBoxes(List<int[]> p, List<int[]> q) {
+        static boolean sameBoxes(List<int[]> p, List<int[]> q) {
             if (p.size() != q.size()) return false;
             for (int i = 0; i < p.size(); i++) if (!java.util.Arrays.equals(p.get(i), q.get(i))) return false;
             return true;

@@ -152,11 +152,10 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
 
     /** clientVoxels from the published data (a GameTest reads a node's publish into these: VoxelNode.writeRouteSlots). */
     static RouteView.Voxels clientVoxels(List<VoxelPart> parts, int kept, int[][] slots, List<int[]> hostBoxes) {
-        java.util.BitSet used = new java.util.BitSet(4096), bare = new java.util.BitSet(4096);
+        java.util.BitSet used = new java.util.BitSet(4096);
         List<int[]> wires = new ArrayList<>();
         for (VoxelPart p : parts) {
             for (int[] b : p.taken()) VoxelNode.fill(used, b);
-            if (!(p instanceof CablePart)) for (int[] b : p.boxes()) VoxelNode.fill(bare, b);
             if (p instanceof CablePart) wires.addAll(p.boxes());
             if (p instanceof SignalFitting f) {
                 int[][] pin = f.pin();
@@ -168,7 +167,6 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
         for (int f = 0; f < 6; f++)
             if (faceHeld[f] || (kept & 1 << f) != 0) {
                 VoxelNode.fill(used, VoxelNode.plate(f));
-                VoxelNode.fill(bare, VoxelNode.plate(f));
             }
         for (int[] s : slots) {
             var d = mods.eln.Eln.sixNodeItem.getDescriptor(s[1]);
@@ -178,16 +176,12 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
             if (s[0] >= 6)
                 for (int[] b : VoxelNode.deviceBoxes(d, side, front, s[4], s[5], s[6], s[7])) {
                     VoxelNode.fill(used, b);
-                    VoxelNode.fill(bare, b);
                 }
             for (mods.eln.misc.LRDU l : mods.eln.misc.LRDU.values())
                 if ((s[7] & 1 << l.toInt()) != 0) wires.add(VoxelNode.pinGeometry(d, side, front, s[4], s[5], s[6], l)[2]);
         }
-        for (int[] b : hostBoxes) {
-            VoxelNode.fill(used, b);
-            VoxelNode.fill(bare, b);
-        }
-        return new RouteView.Voxels(used, List.of(), List.copyOf(hostBoxes), wires, bare, Rests.ground(parts, used, hostBoxes));
+        for (int[] b : hostBoxes) VoxelNode.fill(used, b);
+        return new RouteView.Voxels(used, List.of(), List.copyOf(hostBoxes), wires, List.copyOf(parts));
     }
 
     /**

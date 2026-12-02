@@ -82,6 +82,13 @@ public final class Rests {
         return out;
     }
 
+    /** The block's supports' own voxels (VoxelNode.voxel indices). */
+    static BitSet supportVoxels(List<VoxelPart> parts, List<int[]> hostBoxes) {
+        BitSet out = new BitSet(4096);
+        for (VoxelPart p : parts) if (support(p, hostBoxes)) for (int[] b : p.boxes()) VoxelNode.fill(out, b);
+        return out;
+    }
+
     /** The voxel layer just beyond a box on a cable's face's side (under a cable's box; beyond a pad, its support's). */
     static int[] layer(int[] b, int face) {
         int n = CablePart.normalAxis(face);
@@ -151,7 +158,7 @@ public final class Rests {
                 } else {
                     int len = e - k + 1;   // (in 2-voxel steps)
                     List<Integer> at = new ArrayList<>();
-                    if (len <= 4) at.add(k + (len - 1) / 2);
+                    if (len <= 4) at.add(k + len / 2);   // (the middle; of two, the far one: the near one meets a climb's pad)
                     else {
                         for (int q = k; q < e; q += 4) at.add(q);
                         at.add(e);

@@ -14,7 +14,7 @@ public class RestRouteTest {
         BitSet used = new BitSet(4096), bare = new BitSet(4096);
         for (VoxelPart p : parts) for (int[] b : p.taken()) VoxelNode.fill(used, b);
         for (VoxelPart p : parts) if (!(p instanceof CablePart)) for (int[] b : p.taken()) VoxelNode.fill(bare, b);
-        BitSet ground = Rests.ground(parts, used, List.of());
+        BitSet ground = Rests.ground(parts, used, List.of()), support = Rests.supportVoxels(parts, List.of());
         return new CableRouter.Space() {
             boolean any(BitSet s, long x0, long y0, long z0, long x1, long y1, long z1) {
                 for (long x = x0; x < x1; x++)
@@ -45,6 +45,11 @@ public class RestRouteTest {
             }
 
             @Override
+            public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return any(support, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
             public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
                 if (solid(x0, y0, z0, x1, y1, z1)) return true;
                 for (long x = x0; x < x1; x++)
@@ -59,6 +64,20 @@ public class RestRouteTest {
     }
 
     static final RouteKind LV = RouteKind.cable("cable/lv", 2, 1);
+
+    /** A signal cable crosses a signal cable: over it on pads (1-wide, 1-high: odd on both counts). */
+    @Test
+    void signalOverSignal() {
+        int sig = CablePart.tierOf("Signal Cable");
+        RestPreviewTest.World w = new RestPreviewTest.World();
+        RestPreviewTest.floor(w, -2, 2, -2, 2);
+        for (int x = -2; x <= 2; x++) w.at(x, 0, 0).add(new CablePart(sig, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+        Object[] laid = RestPreviewTest.laid(w, sig, new long[]{8, 0, 2}, new long[]{8, 0, 14}, true);
+        assertFalse(((String) laid[1]).startsWith("no route"), (String) laid[1]);
+        int pads = 0;
+        for (VoxelPart p : ((RestPreviewTest.World) laid[0]).at(0, 0, 0)) if (p instanceof CablePart c && c.points[2] != 8) pads += c.pads().size();
+        assertTrue(pads > 0, "pads: " + laid[1]);
+    }
 
     @Test
     void overAFloorCableByHand() {

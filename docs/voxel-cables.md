@@ -132,6 +132,14 @@ from the joints (below); the rules above only record them:
   placed (`removeUnplaced`) forgets the same way, a voxel block its neighbours' joints into it. Removals forget whether
   or not the blocks are in the simulation: a device broken beside a block Stasis froze still takes its joints there.
   `LinksCases`: `links_removal_forgets_<machine|device>_<path>`.
+- **A laid route records only its own joints:** while `CablePlacer.lay` lays a route its pieces carry the lay
+  (`CablePart.lay`) and which of their ends are the route's start or finish (`layEnds`: within 4 voxels of them, a
+  knuckle's every port). Their record pass keeps a joint only between pieces of the lay, at a route end (the join, a
+  device, a pin, a fitting, a machine there), or touching something within `VoxelNode.ROUTE_END_REACH` (6) voxels of
+  one (`midRouteOk`: a touch, a pin's or a fitting's contact); what the body merely touches on the way (a wide cable
+  across a face, a pin's or fitting's contact passed over) is dropped. Placing a device or fitting, a cut, a block
+  recorded whole record as before. An edit deferred for a neighbour out of the simulation loses the lay (it is not
+  saved) and records all it touches when the neighbour joins. GameTests `links_lay_*`.
 - **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
   that isn't in the simulation (Stasis), or isn't there yet but may come without being placed (no node, and its chunk
   unloaded or a block entity there: a Machine API machine or circuit hosted a tick later; `mayHostLater`). It keeps, per face, what the edit made (`deferred`: its pieces,
@@ -632,7 +640,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   the way but no cable (`Space.bare`: `VoxelNode.bareCopy`, the client's from its publish). Cables keep no clearance
   from cables or pins' contacts, in the air or on a support (Baughn 2026-12-02: with links explicit and joints drawn,
   the no-adjacent rule goes): they lie directly beside and on each other. `Space.wires` is read only by the space
-  checks and dumps now. An air piece is an ordinary flat piece whose
+  checks and dumps now. What a route's body touches on the way is not joined: its record pass writes joints only
+  between its own pieces and at or near its ends (Stored links). Under the rules (`linksFrozen` off, or an older jar)
+  such contact links, so rolling back joins cables laid side by side, over pins or over fittings' contacts. An air piece is an ordinary flat piece whose
   plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes on its face
   (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
 - Ends have no direction (Baughn 2026-11-30, "these are voxels; why do they have orientation?"): an end is a point on a
@@ -678,16 +688,21 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   Not fittings, adapters, devices or machines.
 - **Ground:** each support's boxes grown to the even voxels round them (the cable lattice), in its block; their voxels
   that are the support's own, free, or a pad (`Rests.ground`; the server's `VoxelNode.groundCopy`, the client's from the
-  publish, `RouteView.Voxels.ground`). `CableRouter.Space.ground(box)`: every voxel solid or ground (default: solid; on
-  only while `cableRests`). The router's support tests (`Router.surfaceSupported`, `solidBeyond`, through `Router.held`)
-  take ground, except on a plane that is a block face, whose layer below is the next block's: there only solid. So a
+  publish, `RouteView.Voxels.ground`, worked out when first asked and kept with the block's route data:
+  `VoxelNode.routeVoxels` by its `stamp`). `CableRouter.Space.ground(box)`: every voxel solid or ground (default: solid;
+  on only while `cableRests`); `Space.support(box)`: a support's own voxel in it. A step is held (`Router.held`, from
+  `surfaceSupported`) by solid, or by ground with a support's voxel in its layer (flush) or the layer beyond (a pad's), as
+  `Rests.of` records a rest: a grown box's corner alone holds no step, but a corner's one-voxel probe (`solidBeyond`)
+  takes it, so a cable turns round a support's grown edge. On a plane that is a block face, whose layer below is the next
+  block's, only solid holds. So a
   cable lies along a support's top, side or underside, climbs onto it by an inner corner and leaves by an outer corner as
   over a slab, may cross a floor cable (it couldn't before: an air stretch may not bend), and an air stretch is measured
   from a rest. On an even-sided support (a 2- or 4-high cable) it lies flush; on an odd one (pipes, 1-high cables) the
   next lattice plane is a voxel off and a pad fills the layer (Baughn: no forced stand-off, "pads are fine").
 - **Rests:** `Laying.restsFor` gives each piece laid into a voxel block its rests (`Rests.of`: per stretch on ground
   that isn't solid, flush: one record; a voxel off: pads 2 voxels long, one in the middle of a short stretch, at both ends
-  and every 8 voxels on a long one; a pad another piece of the same lay already wants is left out). `CablePart.rests`
+  and every 8 voxels on a long one; where another piece of the same lay already has a pad's voxel, the half of it
+  clear of that, else none). `CablePart.rests`
   (NBT `"rest"`, published after the marks); `CablePart.taken()` (its boxes and pads) is what it occupies (used voxels,
   canAdd, the pick, the shape), `boxes()` stays the conductor (links, marks, meters). A cut or trim keeps the rests under
   each piece (`restsUnder`); a recolour keeps them.
@@ -701,6 +716,13 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   an air stretch there stays as it is.
 - **Drawn:** `VoxelGeometry.pads`: cream boxes a quarter voxel in from the cable's sides, down to a pipe's drawn surface.
   `CableHang` counts rests as supports and never peels a hung span back off one (`Route.rest`).
+- Turning `cableRests` off keeps what is laid: existing rests, their pads drawn and taking their voxels, and the break
+  when a support goes. Only new routes stop resting.
+- A creative player taking a support away breaks what rests on it with no kits, as the support itself drops none.
+- A click with a cable kit on a support (a pipe; a cable it doesn't branch from) starts, waypoints or finishes on it:
+  `CablePlacer.restEnd`, on the grown face facing the click.
+- A pipe joining a pipe a cable rests on may overlap, round the join point, only the pipe it joins and the junction there,
+  not the resting cable or its pads; a new junction's body must be clear too (`VoxelNode.joinError`).
 - No device goes on a resting cable (`VoxelNode.placeFace` reads `CablePlacer.supported`, solid only); a branch may start
   on one (`branchEnd`).
 - Tests: `RestsTest`, `RestRouteTest` (the climb over a floor cable by replay and by search), GameTests `RestCases`

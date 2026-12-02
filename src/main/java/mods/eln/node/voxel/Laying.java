@@ -218,16 +218,44 @@ final class Laying {
                 for (int k = 0; k + CablePart.REST <= r.length; k += CablePart.REST) {
                     int[] box = java.util.Arrays.copyOfRange(r, k, k + 6);
                     if (r[k + 6] != 0) {
+                        box = padFree(box, c, t);
+                        if (box == null) continue;
                         java.util.BitSet want = new java.util.BitSet(4096);
                         VoxelNode.fill(want, box);
-                        if (want.intersects(t)) continue;
                         t.or(want);
+                        for (int v = 0; v < 6; v++) r[k + v] = box[v];
                     }
                     for (int v = 0; v < CablePart.REST; v++) keep.add(r[k + v]);
                 }
                 c.rests = keep.stream().mapToInt(Integer::intValue).toArray();
             }
         }
+    }
+
+    /** The pad, or its half along the cable that is clear of taken (a corner voxel another piece's pad holds), or null. */
+    private static int[] padFree(int[] pad, CablePart c, java.util.BitSet taken) {
+        java.util.BitSet want = new java.util.BitSet(4096);
+        VoxelNode.fill(want, pad);
+        if (!want.intersects(taken)) return pad;
+        int n = CablePart.normalAxis(c.face), along = -1;
+        for (int[] b : c.boxes()) {   // (the axis its box runs along over the pad)
+            boolean over = true;
+            for (int a = 0; a < 3 && over; a++) if (a != n) over = b[a] <= pad[a] && pad[a + 3] <= b[a + 3];
+            if (!over) continue;
+            int best = -1;
+            for (int a = 0; a < 3; a++) if (a != n && (best < 0 || b[a + 3] - b[a] > b[best + 3] - b[best])) best = a;
+            along = best;
+        }
+        if (along < 0 || pad[along + 3] - pad[along] < 2) return null;
+        for (int half = 0; half < 2; half++) {
+            int[] h = pad.clone();
+            if (half == 0) h[along + 3] = h[along] + 1;
+            else h[along] = h[along + 3] - 1;
+            java.util.BitSet w = new java.util.BitSet(4096);
+            VoxelNode.fill(w, h);
+            if (!w.intersects(taken)) return h;
+        }
+        return null;
     }
 
     /** Take back the parts placed so far (indices into at and parts), last first. */

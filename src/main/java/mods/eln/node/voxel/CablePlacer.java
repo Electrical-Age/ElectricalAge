@@ -158,6 +158,11 @@ public final class CablePlacer {
             }
 
             @Override
+            public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return Rests.enabled && RouteView.support(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
             public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return RouteView.wires(view, x0, y0, z0, x1, y1, z1);
             }
@@ -469,6 +474,11 @@ public final class CablePlacer {
                 return s.ground(x0, y0, z0, x1, y1, z1);
             }
 
+            @Override
+            public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return s.support(x0, y0, z0, x1, y1, z1);
+            }
+
             // (hard things and wires as the space has them, but the old cable's wires in the cube round the junction:
             // the defaults took everything in the way for both, so a route from a cable kept an air run's clearance
             // from every pipe and part, and a placement's search took the floor at its aim for wires)
@@ -567,7 +577,15 @@ public final class CablePlacer {
             // a fitting with a signal (a control or pressure valve, a pipe sensor; AdventurAgent: clicking its actuator or
             // dial was "not a place for a cable"): its pin (plan #653)
             if (idx >= 0 && v.parts.get(idx) instanceof SignalFitting f && f.hasSignal()) return fittingEnd(v, pos, idx, start, tier, join);
-            if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) return branchEnd(level, pos, v.parts, clicked, met, tier, join);
+            if (idx >= 0 && v.parts.get(idx) instanceof CablePart clicked && !clicked.isKnuckle()) {
+                CableRouter.End b = branchEnd(level, pos, v.parts, clicked, met, tier, join);
+                if (b != null || !Rests.enabled) return b;
+            }
+            // a support a cable may rest on (a pipe; a cable it doesn't branch from): its grown face nearest the click
+            if (idx >= 0 && Rests.enabled && Rests.support(v.parts.get(idx), v.hostBoxes())) {
+                CableRouter.End r = restEnd(pos, v.parts.get(idx), new double[]{hx * 16, hy * 16, hz * 16}, face.get3DDataValue());
+                if (r != null) return r;
+            }
             if (v.host != null) return surface(pos, face, hx, hy, hz);   // (the imitated stair's surface)
             return null;
         }
@@ -960,6 +978,52 @@ public final class CablePlacer {
         return endAt(level, pos, face, hit, eye, start, join, tier);
     }
 
+    /**
+     * A route end resting on a support part, clicked at met (block voxels) on the clicked face (3D value): on the face of
+     * its grown box (Rests.grown) facing that way, else the one nearest the click, not one on the block's face (a rest there is held by nothing: Router.held), at the lattice point
+     * nearest it, the cable lying against the support. Null if none.
+     */
+    static CableRouter.End restEnd(BlockPos pos, VoxelPart part, double[] met, int clicked) {
+        int[] best = null;
+        double bd = Double.MAX_VALUE;
+        for (int[] b : part.boxes()) {
+            double d = 0;
+            for (int a = 0; a < 3; a++) d += sq(Math.max(0, Math.max(b[a] - met[a], met[a] - b[a + 3])));
+            if (d < bd) {
+                bd = d;
+                best = b;
+            }
+        }
+        if (best == null) return null;
+        int[] g = Rests.grown(best);
+        // (the face facing the way the click came from, the clicked face's; else the nearest the click)
+        int face = -1;
+        double fd = Double.MAX_VALUE;
+        for (int f = 0; f < 6; f++) {
+            int a = CableRouter.axis(f);
+            int plane = f % 2 == 0 ? g[a] : g[a + 3];
+            if (plane == 0 || plane == 16) continue;
+            double d = f == clicked ? -1 : Math.abs(met[a] - plane);
+            if (d < fd) {
+                fd = d;
+                face = f;
+            }
+        }
+        if (face < 0) return null;
+        int n = CableRouter.axis(face);
+        long[] p = new long[3];
+        long[] base = {pos.getX() * 16L, pos.getY() * 16L, pos.getZ() * 16L};
+        for (int a = 0; a < 3; a++) {
+            if (a == n) p[a] = base[a] + (face % 2 == 0 ? g[a] : g[a + 3]);
+            else {   // (the lattice point nearest the click on the face; the box's middle if it is narrower than a step)
+                int lo = g[a] + Math.floorMod(-g[a], 2), hi = g[a + 3] - Math.floorMod(g[a + 3], 2);
+                int v = (int) Math.round(met[a] / 2) * 2;
+                p[a] = base[a] + (lo > hi ? (g[a] + g[a + 3]) / 2 / 2 * 2 : Math.max(lo, Math.min(hi, v)));
+            }
+        }
+        return new CableRouter.End(p[0], p[1], p[2], face ^ 1, -1);
+    }
+
     /** A lattice coordinate inside the block (not on its edge). */
     static int snap(double v) {
         int s = (int) Math.round(v / CableRouter.LATTICE) * CableRouter.LATTICE;
@@ -1198,6 +1262,33 @@ public final class CablePlacer {
         CableHang.Laid hung = CableHang.laid(space(level), RouteKind.cable(tier, spec), steps);
         for (int i = 0; i < cps.size(); i++) if (!cps.get(i).isKnuckle()) cps.get(i).hang2 = CableHang.encode(pieces.get(i), hung.route(), hung.hangs());
         List<VoxelPart> parts = new ArrayList<>(cps);
+        // (the lay these pieces are, and the route's own ends: what its record pass may join; VoxelNode.midRouteOk)
+        Object lay = new Object();
+        long[] s0 = {steps.get(0).x(), steps.get(0).y(), steps.get(0).z()};
+        long[] s1 = {steps.get(steps.size() - 1).x(), steps.get(steps.size() - 1).y(), steps.get(steps.size() - 1).z()};
+        for (int i = 0; i < cps.size(); i++) {
+            CablePart c = cps.get(i);
+            c.lay = lay;
+            c.layEnds = 0;
+            BlockPos b = at.get(i);
+            int[][] e = c.isKnuckle() ? new int[][]{c.points, c.points} : c.ends();   // (a knuckle: its point, all its ports)
+            for (int k = 0; k < 2; k++) {
+                long x = b.getX() * 16L + e[k][0], y = b.getY() * 16L + e[k][1], z = b.getZ() * 16L + e[k][2];
+                // (within a cable's thickness of the route's start or finish: a knuckle at a pin, a piece cut at a face)
+                if (Math.max(Math.abs(x - s0[0]), Math.max(Math.abs(y - s0[1]), Math.abs(z - s0[2]))) <= 4
+                    || Math.max(Math.abs(x - s1[0]), Math.max(Math.abs(y - s1[1]), Math.abs(z - s1[2]))) <= 4) c.layEnds |= c.isKnuckle() ? 0xff : 1 << k;
+            }
+        }
+        try {
+            return layPieces(level, tier, at, parts, ends, joins, player);
+        } finally {
+            for (CablePart c : cps) c.lay = null;
+        }
+    }
+
+    /** The rest of lay: an old fitting's pin given, the pieces laid. */
+    private static String layPieces(Level level, int tier, List<BlockPos> at, List<VoxelPart> parts, List<CableRouter.End> ends, List<long[]> joins,
+                                    net.minecraft.world.entity.player.Player player) {
         List<VoxelNode.PinChange> old = new ArrayList<>();
         for (CableRouter.End e : ends) {
             if (e == null || !e.pin() || e.fit() == null || !DevicePlacer.fits(VoxelNode.maskElectricalGate, tier)) continue;

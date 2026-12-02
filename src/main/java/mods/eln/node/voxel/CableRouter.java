@@ -44,6 +44,11 @@ public final class CableRouter {
             return solid(x0, y0, z0, x1, y1, z1);
         }
 
+        /** Is a voxel of the box a support's own (Rests.support: a pipe's, a junction's, a held cable's)? Default: none. */
+        default boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return false;
+        }
+
         /** Voxels a cable touching them would be wired to (VoxelNode.wireBoxes: cables, device and fitting pin contacts;
          *  until joints alone decide links, #409). Default: blocked. */
         default boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {

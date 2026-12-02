@@ -44,7 +44,7 @@ public class RestPreviewTest {
             return cache.computeIfAbsent(k, q -> {
                 List<VoxelPart> ps = blocks.get(q);
                 BitSet u = used(ps, false);
-                return new BitSet[]{u, used(ps, true), Rests.ground(ps, u, List.of())};
+                return new BitSet[]{u, used(ps, true), Rests.ground(ps, u, List.of()), Rests.supportVoxels(ps, List.of())};
             });
         }
 
@@ -69,6 +69,19 @@ public class RestPreviewTest {
         @Override
         public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
             return any(1, x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+            if (!Rests.enabled) return false;
+            for (long x = x0; x < x1; x++)
+                for (long y = y0; y < y1; y++)
+                    for (long z = z0; z < z1; z++) {
+                        List<Long> k = key(Math.floorDiv(x, 16), Math.floorDiv(y, 16), Math.floorDiv(z, 16));
+                        if (blocks.containsKey(k) && maps(k)[3].get(VoxelNode.voxel((int) Math.floorMod(x, 16), (int) Math.floorMod(y, 16), (int) Math.floorMod(z, 16))))
+                            return true;
+                    }
+            return false;
         }
 
         @Override
@@ -201,9 +214,34 @@ public class RestPreviewTest {
         add(rows, pics, notes, "VHV across a VHV cable (flush)", d, VHV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8},
             new double[]{8, 0, -12, 40, 6, 28}, 35, 35);
 
+        // (the VHV crossing alone, close, from two sides: Baughn spotted garbled stripes there)
+        World dd = (World) laid(d, VHV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true)[0];
+        CableLookPreviewTest.sheet(Path.of(dir, "rest-vhv-crossing.png"), "VHV crossing, close", new String[]{"from the south-west", "from the north-east"},
+            List.of("VHV over VHV"), List.of(List.of(CableLookPreviewTest.pic(scene(dd, new double[]{20, 0, 2, 36, 6, 14}), 35, 30, 600),
+                CableLookPreviewTest.pic(scene(dd, new double[]{20, 0, 2, 36, 6, 14}), 215, 30, 600))));
         CableLookPreviewTest.sheet(Path.of(dir, "rest-before-after.png"), "Cables resting on cables and pipes: before | after ([cables] cableRests)",
             new String[]{"before (rests off)", "after (rests on)", "after, close"}, rows, pics);
         java.nio.file.Files.writeString(Path.of(dir, "rest-before-after.txt"), notes.toString());
+    }
+
+    /** The CAD checker over every block of each after-scene (pads, flush crossings, climbs). */
+    @Test
+    void scenesPassTheChecker() {
+        List<String> bad = new ArrayList<>();
+        World d = new World();
+        floor(d, -1, 3, -1, 2);
+        for (int x = -1; x <= 3; x++) d.at(x, 0, 0).add(new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+        World a = new World();
+        floor(a, -1, 3, -1, 2);
+        for (int x = -1; x <= 3; x++) a.at(x, 0, 0).add(new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+        Object[][] laid = {laid(d, VHV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true),
+            laid(a, LV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true)};
+        for (Object[] l : laid)
+            for (var e : ((World) l[0]).blocks.entrySet()) {
+                for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(e.getValue(), null)))
+                    bad.add(e.getKey() + ": " + is);
+            }
+        org.junit.jupiter.api.Assertions.assertTrue(bad.isEmpty(), bad.size() + " issues:\n" + String.join("\n", bad.subList(0, Math.min(20, bad.size()))));
     }
 
     static void add(List<String> rows, List<List<org.erisia.cad.preview.Raster>> pics, StringBuilder notes, String name, World w, int tier, long[] a, long[] b,

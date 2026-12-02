@@ -28,6 +28,7 @@ public final class LinksCases {
         cases.add(new FrozenBoundary());
         for (String row : EditWrites.ROWS) cases.add(new EditWrites(row));
         for (String row : EdgeHeight.ROWS) cases.add(new EdgeHeight(row));
+        for (String row : LayScope.ROWS) cases.add(new LayScope(row));
         cases.add(new FrozenBlockSaves());
         cases.add(new FrozenContact());
         cases.add(new FrozenMigrates());
@@ -884,6 +885,134 @@ public final class LinksCases {
             c.check(id() + (want ? ": the placing wrote the machine's edge joint" : ": no edge joint for the raised cable"),
                 want == (!joints.isEmpty() || implied[0] > 0), joints + " (" + implied[0] + " implied)");
             c.check(id() + (want ? ": linked toward the machine" : ": not linked toward the machine"), want == (mask != 0), "mask " + mask);
+        }
+    }
+
+    /**
+     * A laid route records joints only between its own pieces and at its ends, not for what its body touches on the way
+     * (Baughn 2026-12-02: with no clearance, routes lie beside and over cables, pins and fittings): an air run over a
+     * control valve's signal contact, a VHV run beside a wide cable across a block face, an LV run across a device pin's
+     * contact. None links, none is drawn as a joint.
+     */
+    static final class LayScope implements TestCase {
+        static final String[] ROWS = {"air_over_fitting_pin_no_link", "wide_parallel_across_face_no_link", "across_device_pin_no_link"};
+        final String row;
+        String err = "", joints = "", marks = "", note = "";
+        boolean covered;
+
+        LayScope(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_lay_" + row;
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int height() {
+            return 7;
+        }
+
+        public int depth() {
+            return 7;
+        }
+
+        public int floorDepth() {
+            return 7;
+        }
+
+        public void build(TestContext c) {
+            try {
+                BlockPos p = c.at(2, 1, 2);
+                List<CableRouter.Step> steps = new ArrayList<>();
+                int tier;
+                List<BlockPos> look = new ArrayList<>();
+                switch (row) {
+                    case "air_over_fitting_pin_no_link" -> {
+                        // a control valve on a pipe along x; a signal cable laid straight along x through its pin's contact voxel
+                        var f = FittingPinCases.fit(c, p, 0, "control", true);
+                        int[] k = f.pin()[2];
+                        note = "contact " + java.util.Arrays.toString(k);
+                        tier = FittingPinCases.SIGNAL;
+                        long y = p.getY() * 16L + k[1], z = p.getZ() * 16L + k[2];
+                        steps.add(new CableRouter.Step(p.getX() * 16L - 16, y, z, 0, false));
+                        steps.add(new CableRouter.Step(p.getX() * 16L + 32, y, z, 0, false));
+                        look.add(p);
+                        covered = true;
+                    }
+                    case "wide_parallel_across_face_no_link" -> {
+                        // a VHV cable on the floor of the block east, along z against the face; a VHV run laid along z beside it
+                        tier = CablePart.tierOf("Very High Voltage Cable");
+                        BlockPos e = p.east();
+                        CableCases.voxel(c, e, List.of(new CablePart(tier, CableCases.DOWN, new int[]{2, 0, 6, 2, 0, 10})));
+                        long x = p.getX() * 16L + 14, y = p.getY() * 16L;
+                        steps.add(new CableRouter.Step(x, y, p.getZ() * 16L - 16, 0, false));
+                        steps.add(new CableRouter.Step(x, y, p.getZ() * 16L + 32, 0, false));
+                        look.add(p);
+                        look.add(e);
+                        covered = true;
+                    }
+                    default -> {
+                        // a Voltage Probe off centre on the floor; an LV run laid across its pin's contact
+                        VoxelNode v = c.voxelByEntity(p);
+                        if (v == null) {
+                            CableCases.voxel(c, p, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, 0, 2, 4, 0, 2})));
+                            v = c.voxelByEntity(p);
+                        }
+                        String e = v.placeAnywhere(VoxelDeviceCases.desc("Voltage Probe").newItemStack(), Direction.YN, 8.5 / 16, 0.5 / 16, 8.5 / 16, c.player());
+                        if (e != null) throw new IllegalStateException("probe: " + e);
+                        int[] k = v.pinContactsForTests().get(0);
+                        note = "contact " + java.util.Arrays.toString(k);
+                        tier = CableCases.LV;
+                        // (along the axis the contact is thinner on, through its middle: across the pin's line)
+                        boolean alongX = k[3] - k[0] <= k[5] - k[2];
+                        long y = p.getY() * 16L;
+                        if (alongX) {
+                            long z = p.getZ() * 16L + ((k[2] + k[5]) / 2) / 2 * 2;
+                            steps.add(new CableRouter.Step(p.getX() * 16L - 16, y, z, 0, false));
+                            steps.add(new CableRouter.Step(p.getX() * 16L + 32, y, z, 0, false));
+                        } else {
+                            long x = p.getX() * 16L + ((k[0] + k[3]) / 2) / 2 * 2;
+                            steps.add(new CableRouter.Step(x, y, p.getZ() * 16L - 16, 0, false));
+                            steps.add(new CableRouter.Step(x, y, p.getZ() * 16L + 32, 0, false));
+                        }
+                        look.add(p);
+                    }
+                }
+                String e = CablePlacer.lay(c.level(), tier, steps, null);
+                if (e != null) throw new IllegalStateException("lay: " + e + " (" + note + ")");
+                VoxelNode v = c.voxelByEntity(p);
+                if (row.startsWith("across_device")) {
+                    int[] k = v.pinContactsForTests().get(0);
+                    covered = false;
+                    for (var q : v.parts)
+                        if (q instanceof CablePart cp && cp.tier == tier && cp.points.length > 0 && cp.points[1] == 0 && cp.points[2] != 2)
+                            for (int[] b : cp.boxes()) covered |= b[0] < k[3] && k[0] < b[3] && b[1] < k[4] && k[1] < b[4] && b[2] < k[5] && k[2] < b[5];
+                }
+                for (BlockPos q : look) {
+                    VoxelNode n = c.voxelByEntity(q);
+                    for (var part : n.parts)
+                        if (part instanceof CablePart cp) {
+                            for (int[] j : cp.joints) {
+                                int kind = CableLinks.kind(j);
+                                if (kind == CableLinks.TERM_FITTING || kind == CableLinks.TERM_ELEMENT || kind == CableLinks.TOUCH) joints += CableLinks.describe(j) + "; ";
+                            }
+                            if (cp.marks.length > 0) marks += java.util.Arrays.toString(cp.marks) + "; ";
+                        }
+                }
+            } catch (RuntimeException e) {
+                err = String.valueOf(e.getMessage());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": the run passes over the contact", covered, note);
+            c.check(id() + ": no joint toward what its body touches", joints.isEmpty(), joints);
+            c.check(id() + ": nothing drawn as a joint there", marks.isEmpty(), marks);
         }
     }
 

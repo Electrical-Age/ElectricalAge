@@ -5,7 +5,7 @@ import java.util.BitSet;
 /**
  * The cable router's view of a box of blocks voxel by voxel, to compare two views of it (router study G2): the client's
  * route view, built from what voxel blocks publish, against the server's snapshot. Per voxel the answers the router
- * asks (CableRouter.Space solid, blocked, hard, wires, bare, ground), each over the unit voxel box; a block answered whole where the
+ * asks (CableRouter.Space solid, blocked, hard, wires, bare, ground, support), each over the unit voxel box; a block answered whole where the
  * whole-block answer settles it (nothing blocked, no wires, all solid), as VoxelDump does.
  */
 public final class SpaceCheck {
@@ -13,9 +13,9 @@ public final class SpaceCheck {
     }
 
     /** Answers per voxel (block()). */
-    static final int Q = 6;
+    static final int Q = 7;
 
-    /** The answers for block (bx, by, bz): bit Q * voxel + q (q: 0 solid, 1 blocked, 2 hard, 3 wires, 4 bare, 5 ground). */
+    /** The answers for block (bx, by, bz): bit Q * voxel + q (q: 0 solid, 1 blocked, 2 hard, 3 wires, 4 bare, 5 ground, 6 support). */
     public static BitSet block(CableRouter.Space s, int bx, int by, int bz) {
         BitSet out = new BitSet(Q * 4096);
         long vx = bx * 16L, vy = by * 16L, vz = bz * 16L;
@@ -34,6 +34,7 @@ public final class SpaceCheck {
                     if (anyWires && s.wires(wx, wy, wz, wx + 1, wy + 1, wz + 1)) out.set(i + 3);
                     if (anyBlocked && s.bare(wx, wy, wz, wx + 1, wy + 1, wz + 1)) out.set(i + 4);
                     if (allSolid || s.ground(wx, wy, wz, wx + 1, wy + 1, wz + 1)) out.set(i + 5);
+                    if (anyBlocked && s.support(wx, wy, wz, wx + 1, wy + 1, wz + 1)) out.set(i + 6);
                 }
         return out;
     }
@@ -69,7 +70,7 @@ public final class SpaceCheck {
     public static String compare(CableRouter.Space a, CableRouter.Space b, int x0, int y0, int z0, int x1, int y1, int z1) {
         StringBuilder out = new StringBuilder();
         int blocks = 0, voxels = 0;
-        String[] q = {"solid", "blocked", "hard", "wires", "bare", "ground"};
+        String[] q = {"solid", "blocked", "hard", "wires", "bare", "ground", "support"};
         for (int x = x0; x <= x1; x++)
             for (int y = y0; y <= y1; y++)
                 for (int z = z0; z <= z1; z++) {

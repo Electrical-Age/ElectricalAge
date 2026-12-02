@@ -232,7 +232,9 @@ public final class Router {
      * too for a step in the air). Its own voxels must be free. On a support the clearance is kept from what is in the
      * way but no cable (Space.bare); in the air only from hard things, so it may pass beside or over pipes and other
      * parts (one part per voxel; Baughn 2026-11-30, D3). Cables lie directly beside and on each other, and over pins'
-     * contacts: links are only what is laid or placed, and drawn (Baughn 2026-12-02: the no-adjacent rule goes).
+     * contacts (Baughn 2026-12-02: the no-adjacent rule goes): frozen links come only from joints, and a laid route
+     * records them only between its pieces and at its ends (VoxelNode.midRouteOk). Under the rules (linksFrozen off)
+     * such contact links.
      */
     static boolean surfaceStepBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d, boolean inAir) {
         int lattice = kind.lattice(), width = kind.width(), height = kind.height(), clearance = kind.clearance();
@@ -271,26 +273,33 @@ public final class Router {
      * Space.ground), but only solid on a block's face, where the layer is the next block's and a rest, its pad and its
      * support must be in one block (Rests).
      */
-    static boolean held(CableRouter.Space space, long plane, long x0, long y0, long z0, long x1, long y1, long z1) {
-        return Math.floorMod(plane, 16) == 0 ? space.solid(x0, y0, z0, x1, y1, z1) : space.ground(x0, y0, z0, x1, y1, z1);
+    static boolean held(CableRouter.Space space, long plane, int axis, int away, long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (Math.floorMod(plane, 16) == 0 || space.solid(x0, y0, z0, x1, y1, z1)) return space.solid(x0, y0, z0, x1, y1, z1);
+        if (!space.ground(x0, y0, z0, x1, y1, z1)) return false;
+        // (on a support: one of its voxels in the layer (flush) or in the layer beyond it, away from the cable (a pad's): as
+        // Rests.of records a rest, so no step is held by a grown box's corner alone)
+        if (space.support(x0, y0, z0, x1, y1, z1)) return true;
+        long[] lo = {x0, y0, z0}, hi = {x1, y1, z1};
+        lo[axis] += away;
+        hi[axis] += away;
+        return space.support(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
     /** Is what's under a step from p along d held (one voxel deep on attach's side, the cable's width: held)? */
     static boolean surfaceSupported(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
-        int width = kind.width(), lattice = kind.lattice();
-        int n = CableRouter.axis(attach), along = CableRouter.axis(d), w = 3 - n - along;
-        long[] lo = new long[3], hi = new long[3];
-        lo[along] = Math.min(p[along], p[along] + CableRouter.DV[d][along] * lattice);
-        hi[along] = Math.max(p[along], p[along] + CableRouter.DV[d][along] * lattice);
-        lo[w] = p[w] - width / 2;
-        hi[w] = p[w] + (width - width / 2);
-        lo[n] = attach % 2 == 0 ? p[n] - 1 : p[n];
-        hi[n] = lo[n] + 1;
-        return held(space, p[n], lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        long[] b = under(kind, p, attach, d);
+        int n = CableRouter.axis(attach);
+        return held(space, p[n], n, attach % 2 == 0 ? -1 : 1, b[0], b[1], b[2], b[3], b[4], b[5]);
     }
 
-    /** surfaceSupported by what is solid alone (not a support part's ground: CableHang keeps rests from peeling). */
+    /** surfaceSupported by what is solid alone, not a support part's ground (CableHang keeps rests from peeling). */
     static boolean surfaceOnSolid(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
+        long[] b = under(kind, p, attach, d);
+        return space.solid(b[0], b[1], b[2], b[3], b[4], b[5]);
+    }
+
+    /** The voxel layer under a step from p along d, the cable's width across: {x0, y0, z0, x1, y1, z1}. */
+    static long[] under(RouteKind kind, long[] p, int attach, int d) {
         int width = kind.width(), lattice = kind.lattice();
         int n = CableRouter.axis(attach), along = CableRouter.axis(d), w = 3 - n - along;
         long[] lo = new long[3], hi = new long[3];
@@ -300,7 +309,7 @@ public final class Router {
         hi[w] = p[w] + (width - width / 2);
         lo[n] = attach % 2 == 0 ? p[n] - 1 : p[n];
         hi[n] = lo[n] + 1;
-        return space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        return new long[]{lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]};
     }
 
     /** One voxel beyond p along e, the cable's width across: on the cable's side (a wall there?) or the support's side
@@ -324,7 +333,10 @@ public final class Router {
             hi[n] = p[n];
         }
         // (the support's side: a cable on the plane p[n]; the cable's side: a wall it may turn up onto, on the plane p[ea])
-        return held(space, supportSide ? p[n] : p[ea], lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        // (a corner's probe of one voxel: a grown box's corner counts, so a cable turns round a support's grown edge; the
+        // steps either side are held only beside the support itself: surfaceSupported)
+        long plane = supportSide ? p[n] : p[ea];
+        return Math.floorMod(plane, 16) == 0 ? space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) : space.ground(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
     /** The knuckle round an outer corner at p (a box at the edge, in the block round the corner): free, and its clearance

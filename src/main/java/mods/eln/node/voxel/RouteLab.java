@@ -183,6 +183,12 @@ public final class RouteLab {
             calls++;
             return s.ground(x0, y0, z0, x1, y1, z1);
         }
+
+        @Override
+        public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+            calls++;
+            return s.support(x0, y0, z0, x1, y1, z1);
+        }
     }
 
     /** Route a pair as the kit does (CableRouter.route, LV) under budgetMs: timed, then again with the Space counted if count. */

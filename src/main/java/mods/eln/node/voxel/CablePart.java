@@ -253,8 +253,12 @@ public final class CablePart extends VoxelPart {
             for (int[] b : piece.boxes()) {
                 boolean over = true;
                 for (int a = 0; a < 3 && over; a++) if (a != n) over = rests[i + a] < b[a + 3] && b[a] < rests[i + a + 3];
-                if (over) {
-                    for (int k = 0; k < REST; k++) keep.add(rests[i + k]);
+                if (over) {   // (cut to what lies under the piece: a pad never overhangs a trimmed end)
+                    for (int k = 0; k < REST; k++) {
+                        int v = rests[i + k];
+                        if (k < 6 && k % 3 != n) v = k < 3 ? Math.max(v, b[k]) : Math.min(v, b[k]);
+                        keep.add(v);
+                    }
                     break;
                 }
             }
@@ -290,6 +294,15 @@ public final class CablePart extends VoxelPart {
     /** Which of its ends (bit 0, bit 1) have a joint (CableMarks): an end without one is drawn short. All, unless
      *  published otherwise. */
     public int endsJoined = 3;
+
+    /**
+     * While a route is being laid (CablePlacer.lay): the lay it belongs to (by identity), and which of its ends (bits 0,
+     * 1) are the route's own ends, its start or finish. Its record pass then writes joints only toward pieces of the same
+     * lay and at or near those ends, not for what its body merely touches on the way (VoxelNode.midRouteOk). Not saved;
+     * cleared when the lay is done.
+     */
+    Object lay;
+    int layEnds;
 
     /** Its ends (bits 0, 1) that are a laid route's own ends (CableLinks.laid): a continuation recorded there later
      *  joins two runs laid apart (CableLinks.JOIN). Best effort: not saved, so a block reloaded between the lay and the

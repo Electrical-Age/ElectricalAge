@@ -415,7 +415,9 @@ public final class ElnGameTests {
      */
     static final java.util.Set<String> LINKS_BY_CONTACT = java.util.Set.of("links_frozen_block_saves_no_rule_joints",
         "links_frozen_contact_no_link", "links_deferred_scope_unrelated_edit_no_link",
-        "cable_marks_tee", "cable_marks_touch", "cable_marks_pin");
+        "cable_marks_tee", "cable_marks_touch", "cable_marks_pin",
+        // (a laid route's body touching a fitting's pin, a wide cable across a face, a device pin: only its ends record)
+        "links_lay_air_over_fitting_pin_no_link", "links_lay_wide_parallel_across_face_no_link", "links_lay_across_device_pin_no_link");
 
     /**
      * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it

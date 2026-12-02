@@ -30,28 +30,98 @@ public final class RestCases {
     private RestCases() {
     }
 
-    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "off_no_rest", "break_player_pipe", "break_nobody_pipe",
-        "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad"};
+    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
+        "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest"};
 
     public static void addTo(List<TestCase> cases) {
         for (String row : ROWS) cases.add(new Rest(row));
+        cases.add(new Timing());
     }
 
-    static final int LV = CablePart.tierOf("Low Voltage Cable"), VHV = CablePart.tierOf("Very High Voltage Cable");
+    /**
+     * The live router's cost on a room of pipes and floor cables (CablePlacer.space over the level, as a click's
+     * replay and a lay read it), rests off and on: logged, not checked (a measure for the route lab's notes).
+     */
+    static final class Timing implements TestCase {
+        String report = "";
 
-    /** Route and lay a cable from a to b (block-local voxels of the block at p, on face 0: lying on -y) with rests on. */
-    static String lay(TestContext c, BlockPos p, int tier, int[] a, int[] b, boolean rests) {
-        boolean was = Rests.enabled;
-        Rests.enabled = rests;
-        try {
-            return CablePlacer.routeAndLayForTests(c.level(), tier, end(p, a), end(p, b));
-        } finally {
-            Rests.enabled = was;
+        public String id() {
+            return "rest_route_timing";
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int height() {
+            return 7;
+        }
+
+        public int depth() {
+            return 7;
+        }
+
+        public int floorDepth() {
+            return 7;
+        }
+
+        public void build(TestContext c) {
+            for (int x = 1; x <= 7; x++) {
+                place(c, c.at(x, 1, 2), new PipePart(x % 3, new int[]{0, 4 + 4 * (x % 3 == 2 ? 0 : 1), 8, 16, 4 + 4 * (x % 3 == 2 ? 0 : 1), 8}));
+                place(c, c.at(x, 1, 4), new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+            }
+            for (int z = 1; z <= 5; z++) if (z != 2 && z != 4) place(c, c.at(4, 1, z), new CablePart(VHV, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
+            BlockPos a = c.at(1, 1, 1), b = c.at(7, 1, 5);
+            var ea = new CableRouter.End(a.getX() * 16L + 4, a.getY() * 16L, a.getZ() * 16L + 4, 0, -1);
+            var eb = new CableRouter.End(b.getX() * 16L + 12, b.getY() * 16L, b.getZ() * 16L + 12, 0, -1);
+            boolean was = Rests.enabled;
+            try {
+                for (boolean on : new boolean[]{false, true}) {
+                    Rests.enabled = on;
+                    var space = CablePlacer.space(c.level());
+                    CableRouter.route(space, 2, 1, ea, List.of(), eb, 2000);   // (warm-up)
+                    long t0 = System.nanoTime();
+                    String err = null;
+                    int reps = 10;
+                    for (int i = 0; i < reps; i++) err = CableRouter.route(space, 2, 1, ea, List.of(), eb, 2000).error;
+                    report += String.format(java.util.Locale.ROOT, "rests %s: %.1f ms a route (%s); ", on ? "on" : "off", (System.nanoTime() - t0) / 1e6 / reps,
+                        err == null ? "found" : err);
+                }
+            } finally {
+                Rests.enabled = was;
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": live route cost " + report, true, report);
         }
     }
 
-    static CableRouter.End end(BlockPos p, int[] v) {
-        return new CableRouter.End(p.getX() * 16L + v[0], p.getY() * 16L + v[1], p.getZ() * 16L + v[2], 0, -1);
+    static final int LV = CablePart.tierOf("Low Voltage Cable"), VHV = CablePart.tierOf("Very High Voltage Cable"), SIG = CablePart.tierOf("Signal Cable");
+
+    /**
+     * Lay a cable of tier as a player does, with its kit (TestContext.kitClick: start at a, a waypoint at b, b again to
+     * finish), with cables resting on supports on or off. a, b: block-local voxels of the block at p; a point on a
+     * support (above the floor) is clicked on that block, one on the floor (y 0) on the block below. Null if laid.
+     */
+    static String lay(TestContext c, BlockPos p, int tier, int[] a, int[] b, boolean rests) {
+        boolean was = Rests.enabled;
+        Rests.enabled = rests;
+        var player = c.player();
+        var kit = mods.eln.node.voxel.KitSupply.of(CableKitItem.kit(tier, 1024));
+        try {
+            for (int[] at : new int[][]{a, b, b}) {
+                // (voxels from the block at p, past it too; a point on the floor is clicked on the block under it)
+                BlockPos in = p.offset(Math.floorDiv(at[0], 16), 0, Math.floorDiv(at[2], 16));
+                BlockPos on = at[1] == 0 ? in.below() : in;
+                var hit = net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(at[0] / 16.0, at[1] / 16.0, at[2] / 16.0);
+                if (!c.kitClick(player, kit, on, net.minecraft.core.Direction.UP, hit, false)) return "the click at " + java.util.Arrays.toString(at) + " did nothing";
+            }
+            return mods.eln.node.voxel.RoutePlacer.active(player.getUUID()) ? "the route is still open" : null;
+        } finally {
+            CablePlacer.forget(player.getUUID());
+            Rests.enabled = was;
+        }
     }
 
     static void place(TestContext c, BlockPos p, VoxelPart part) {
@@ -69,15 +139,13 @@ public final class RestCases {
         return out;
     }
 
-    /** The cable kits lying in the structure, and their voxels. */
+    /** The cable kits lying round the scene (TestContext.drops, taken away), and their voxels. */
     static int[] kits(TestContext c) {
-        BlockPos o = c.at(0, 0, 0);
-        AABB box = new AABB(o.getX() - 2, o.getY() - 2, o.getZ() - 2, o.getX() + 12, o.getY() + 8, o.getZ() + 8);
         int n = 0, voxels = 0;
-        for (ItemEntity e : c.level().getEntitiesOfClass(ItemEntity.class, box))
-            if (e.getItem().getItem() instanceof CableKitItem) {
+        for (var s : c.drops(c.at(2, 1, 1), 6))
+            if (s.getItem() instanceof CableKitItem) {
                 n++;
-                voxels += KitItem.lengthForTests(e.getItem());
+                voxels += KitItem.lengthForTests(s);
             }
         return new int[]{n, voxels};
     }
@@ -107,7 +175,7 @@ public final class RestCases {
             try {
                 BlockPos p = c.at(2, 1, 1), q = c.at(3, 1, 1), r = c.at(1, 1, 1);
                 switch (row) {
-                    case "lay_pipe", "break_player_pipe", "break_nobody_pipe", "break_whole_block", "keep_other_part", "refuse_into_pad", "break_chain", "off_no_rest" -> {
+                    case "lay_pipe", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe", "break_whole_block", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "break_chain", "off_no_rest" -> {
                         // an iron pipe along x through the middle of the block, an LV cable laid along its top
                         place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
                         String e = lay(c, p, LV, new int[]{2, 10, 8}, new int[]{14, 10, 8}, !row.equals("off_no_rest"));
@@ -137,25 +205,40 @@ public final class RestCases {
                                 int[] k = kits(c);
                                 check(k[1] == length, "it dropped as kits of its length: " + k[0] + " kits, " + k[1] + " of " + length + " voxels");
                             }
+                            case "break_creative_pipe" -> {
+                                // a creative player mines the pipe: it drops nothing, nor does what rested on it
+                                int i = -1;
+                                for (int k = 0; k < v.parts.size(); k++) if (v.parts.get(k) instanceof PipePart) i = k;
+                                var pl = c.player();
+                                var mode = pl.gameMode.getGameModeForPlayer();
+                                pl.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                                try {
+                                    v.playerAskToBreakPart(pl, i);
+                                } finally {
+                                    pl.setGameMode(mode);
+                                }
+                                check(pieces(c, LV, p).isEmpty(), "the resting cable broke when the pipe went");
+                                int[] k = kits(c);
+                                check(k[0] == 0, "no kits in creative: " + k[0]);
+                            }
                             case "break_whole_block" -> {
                                 c.level().destroyBlock(p, false);
                                 int[] k = kits(c);
                                 check(k[1] == length, "the block's resting cable dropped as kits: " + k[1] + " of " + length);
                             }
                             case "break_chain" -> {
-                                // a second LV cable along the first (its top at 11: on pads at 12)
-                                String e2 = lay(c, p, LV, new int[]{4, 12, 8}, new int[]{12, 12, 8}, true);
+                                // a signal cable along the LV (its top at 11: on pads at 12)
+                                String e2 = lay(c, p, SIG, new int[]{4, 12, 8}, new int[]{12, 12, 8}, true);
                                 if (e2 != null) throw new IllegalStateException("second lay: " + e2);
-                                List<CablePart> top = new ArrayList<>(pieces(c, LV, p));
-                                top.removeAll(laid);
+                                List<CablePart> top = new ArrayList<>(pieces(c, SIG, p));
                                 check(!top.isEmpty() && top.stream().allMatch(CablePart::resting), "the second rests on the first");
                                 int i = -1;
                                 for (int k = 0; k < v.parts.size(); k++) if (v.parts.get(k) instanceof PipePart) i = k;
                                 boolean empty = v.removePart(i, false);
                                 if (empty) v.removeEmptyBlock();
-                                check(pieces(c, LV, p).isEmpty(), "both fell with the pipe");
-                                int total = length + top.stream().mapToInt(CablePart::length).sum();
-                                check(kits(c)[1] == total, "as kits of both lengths: " + kits(c)[1] + " of " + total);
+                                check(pieces(c, LV, p).isEmpty() && pieces(c, SIG, p).isEmpty(), "both fell with the pipe");
+                                int total = length + top.stream().mapToInt(CablePart::length).sum(), got = kits(c)[1];
+                                check(got == total, "as kits of both lengths: " + got + " of " + total);
                             }
                             case "keep_other_part" -> {
                                 // a cable on the floor of the same block taken away: nothing rests on it
@@ -170,6 +253,14 @@ public final class RestCases {
                                 int[] pad = laid.get(0).pads().get(0);
                                 CablePart into = new CablePart(LV, null, 2, new int[]{pad[0], pad[1], 0, pad[0], pad[1], 16});
                                 check(v.canAdd(into) != null, "nothing goes into a pad");
+                            }
+                            case "refuse_tee_through_rest" -> {
+                                // a pipe joined into the pipe up through the cable resting on it: refused; down into the free
+                                // space under it: allowed (its join cube no longer frees the resting cable)
+                                String up = v.joinError(new PipePart(0, new int[]{12, 8, 8, 12, 16, 8}), 12, 8, 8);
+                                String down = v.joinError(new PipePart(0, new int[]{8, 8, 8, 8, 0, 8}), 8, 8, 8);
+                                check(up != null, "a tee up through the resting cable is refused");
+                                check(down == null, "a tee down into free space is not: " + down);
                             }
                             default -> {
                             }
@@ -203,28 +294,32 @@ public final class RestCases {
                         }
                     }
                     case "break_air_neighbour" -> {
-                        // a cable along the pipe's top, on into the next block through the air to a free end there
+                        // two pipes a block apart; a cable along the first's top, across the air, onto the second's
+                        BlockPos far = q.east();
                         place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
-                        String e = lay(c, p, LV, new int[]{6, 10, 8}, new int[]{16 + 12, 10, 8}, true);
+                        place(c, far, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
+                        String e = lay(c, p, LV, new int[]{6, 10, 8}, new int[]{32 + 10, 10, 8}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
-                        check(!pieces(c, LV, p).isEmpty() && pieces(c, LV, p).stream().allMatch(CablePart::resting), "resting on the pipe");
-                        check(!pieces(c, LV, q).isEmpty() && pieces(c, LV, q).stream().noneMatch(CablePart::resting), "in the air beyond");
+                        check(pieces(c, LV, p).stream().anyMatch(CablePart::resting), "resting on the first pipe");
+                        check(!pieces(c, LV, q).isEmpty() && pieces(c, LV, q).stream().noneMatch(CablePart::resting), "in the air between");
                         int length = pieces(c, LV, p, q).stream().mapToInt(CablePart::length).sum();
                         VoxelNode v = c.voxelByEntity(p);
                         int i = -1;
                         for (int k = 0; k < v.parts.size(); k++) if (v.parts.get(k) instanceof PipePart) i = k;
                         if (v.removePart(i, false)) v.removeEmptyBlock();
-                        check(pieces(c, LV, p, q).isEmpty(), "the air stretch that leaned on the rest fell with it");
-                        check(kits(c)[1] == length, "as kits of the whole length: " + kits(c)[1] + " of " + length);
+                        check(pieces(c, LV, p, q).isEmpty() && !pieces(c, LV, far).isEmpty(), "the air stretch that leaned on the rest fell with it; on the second pipe it stays");
+                        int got = kits(c)[1];
+                        check(got == length, "as kits of the whole length: " + got + " of " + length);
                     }
                     case "lay_flush" -> {
-                        // a VHV cable (2 high) on the floor, another along its top: flush, no pad
-                        place(c, p, new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
-                        String e = lay(c, p, VHV, new int[]{2, 2, 8}, new int[]{14, 2, 8}, true);
+                        // a VHV cable (2 high) on the floor through three blocks, another laid across it: flush on it, no pad
+                        for (BlockPos b : new BlockPos[]{r, p, q}) place(c, b, new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                        String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 14}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                         List<CablePart> laid = new ArrayList<>(pieces(c, VHV, p));
                         laid.removeIf(CablePart::onBlockFace);
-                        check(!laid.isEmpty() && laid.stream().allMatch(x -> x.resting() && x.pads().isEmpty()), "flush: resting, no pad");
+                        check(laid.stream().anyMatch(x -> x.resting() && x.pads().isEmpty() && x.face == CableCases.DOWN), "flush on top: resting, no pad: "
+                            + laid.stream().map(x -> x.face + java.util.Arrays.toString(x.rests)).toList());
                     }
                     default -> throw new IllegalStateException("no row " + row);
                 }

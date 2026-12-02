@@ -407,15 +407,11 @@ public final class VoxelGeometry {
             for (VoxelPart q : parts)
                 if (q instanceof PipePart pipe)
                     for (int[] b : pipe.boxes())
-                        if (overlaps(b, beyond)) deeper = Math.max(deeper, (pipe.bore() - PipePart.DRAWN[pipe.tier]) / 2);
+                        if (VoxelNode.overlaps(b, beyond)) deeper = Math.max(deeper, (pipe.bore() - PipePart.DRAWN[pipe.tier]) / 2);
             // (0.02 off the cable's underside: back to back with it, the two faces would fight)
             if (up) { lo[n] -= deeper; hi[n] -= 0.02; } else { hi[n] += deeper; lo[n] += 0.02; }
             boxD(m, lo, hi, PLAIN).named("rest pad").argb(PAD);
         }
-    }
-
-    static boolean overlaps(int[] a, int[] b) {
-        return a[0] < b[3] && b[0] < a[3] && a[1] < b[4] && b[1] < a[4] && a[2] < b[5] && b[2] < a[5];
     }
 
     // --- the parts ---
@@ -858,6 +854,11 @@ public final class VoxelGeometry {
             boolean knuckle = c.isKnuckle();
             double top = c.isKnuckle() || CablePart.plane(c.face) == 0 ? bx[n + 3] : bx[n];
             final int alongF = along;
+            // a riser no longer than the cable is thick (a climb over a support, a step up a stair): its sides take the
+            // stripes of the runs either side, along its normal, not up it (Baughn: garbled stripes on a VHV crossing)
+            int segLenUv = knuckle ? 0 : Math.abs(p[3 * (i + 1)] - p[3 * i]) + Math.abs(p[3 * (i + 1) + 1] - p[3 * i + 1]) + Math.abs(p[3 * (i + 1) + 2] - p[3 * i + 2]);
+            boolean riser = !knuckle && boxes.size() == 1 && segLenUv <= Math.max(c.tierInfo().height(), 2) * 2 && along != n;
+            final double riserTop = bx[along + 3];
             UvMap uv = f -> {
                 // (the face's axis from its normal: a sagging cable's faces are a mesh's, a little tilted)
                 int fa = Math.abs(f.nx) >= Math.abs(f.ny) && Math.abs(f.nx) >= Math.abs(f.nz) ? 0 : Math.abs(f.ny) >= Math.abs(f.nz) ? 1 : 2;
@@ -867,7 +868,10 @@ public final class VoxelGeometry {
                     double u, vv = v[along] / 16;
                     double depth = Math.abs(top - v[n]);
                     if (knuckle) u = 0.25 + (v[w] - cw) / 32;   // (a knuckle: just the strip)
-                    else if (fa == w) u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + depth / 16);
+                    else if (fa == w && riser) {
+                        u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + Math.abs(riserTop - v[along]) / 16);
+                        vv = v[n] / 16;
+                    } else if (fa == w) u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + depth / 16);
                     else u = 0.25 + (v[w] - cw) / 32;
                     if (fa == along && !knuckle) vv = 0.5 - depth / 16;
                     out[2 * j] = (float) clamp01(u);

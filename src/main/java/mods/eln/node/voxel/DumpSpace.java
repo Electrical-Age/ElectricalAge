@@ -146,6 +146,21 @@ public final class DumpSpace implements CableRouter.Space {
         return true;
     }
 
+    /** A support's own voxel in the box: a version 3 dump's ground that is in the way (a support's voxels; pads, its other
+     *  in-the-way ground, never lie in a dump taken with rests off), while Rests.enabled. */
+    @Override
+    public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (ground == null || !Rests.enabled) return false;
+        int[] c = clip(x0, y0, z0, x1, y1, z1);
+        if (c == null) return false;
+        for (int x = c[0]; x < c[3]; x++)
+            for (int y = c[1]; y < c[4]; y++) {
+                int base = index(x, y, 0);
+                for (int i = base + c[2]; i < base + c[5]; i++) if (ground.get(i) && blocked.get(i)) return true;
+            }
+        return false;
+    }
+
     /** Blocked by something that isn't a cable piece: a version 3 dump's own bitmap; before it, blocked voxels that
      *  aren't wires (wires: cables and pin contacts, which are rarely in the way of anything else). */
     @Override

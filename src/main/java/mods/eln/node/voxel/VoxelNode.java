@@ -259,13 +259,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return Rests.ground(parts, used, hostBoxes());
     }
 
-    /** The used voxels that aren't a cable piece's: what a cable keeps its clearance from (CableRouter.Space.bare). */
-    public BitSet bareCopy() {
-        BitSet s = new BitSet(4096);
-        java.util.Set<VoxelPart> cables = new java.util.HashSet<>();
-        for (VoxelPart p : parts) if (p instanceof CablePart) cables.add(p);
-        fillUsed(s, cables);
-        return s;
+    /** The router's data of this block (RouteView.voxelsOf), kept while nothing changes (stamp): its ground and
+     *  supports are worked out once, not per query of the live view. */
+    private RouteView.Voxels routeVoxels;
+    private int routeStamp;
+
+    RouteView.Voxels routeVoxels(List<int[]> hostBoxes) {
+        RouteView.Voxels v = routeVoxels;
+        if (v == null || routeStamp != stamp || !RouteView.Snapshot.sameBoxes(v.hostBoxes(), hostBoxes)) {
+            routeVoxels = v = new RouteView.Voxels(usedCopy(), List.of(), List.copyOf(hostBoxes), wireBoxes(), List.copyOf(parts));
+            routeStamp = stamp;
+        }
+        return v;
     }
 
     public BitSet usedCopy() {
@@ -879,6 +884,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** The pieces here, and the air stretches leaning on them (here and beside), removed and dropped as kits. */
     private void breakAway(java.util.Set<CablePart> start) {
+        boolean noDrops = creativeRemoval;
         java.util.Map<VoxelNode, java.util.LinkedHashSet<CablePart>> drop = new java.util.LinkedHashMap<>();
         java.util.ArrayDeque<Object[]> todo = new java.util.ArrayDeque<>();
         for (CablePart c : start) {
@@ -899,7 +905,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
         }
         // (this block's emptying is left to whoever took the support away: removePart answers whether it is empty)
-        for (var e : drop.entrySet()) e.getKey().dropPieces(e.getValue(), e.getKey() != this);
+        for (var e : drop.entrySet()) e.getKey().dropPieces(e.getValue(), e.getKey() != this, noDrops);
     }
 
     /** Does piece q here lean on what it is joined to: in the air (not held where it lies), not a knuckle, and with no
@@ -949,7 +955,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Remove these pieces and drop their kits here, poured together (KitItem.pour); the block goes if left empty and
      *  emptyGoes. */
-    private void dropPieces(java.util.Set<CablePart> gone, boolean emptyGoes) {
+    private void dropPieces(java.util.Set<CablePart> gone, boolean emptyGoes, boolean noDrops) {
         List<ItemStack> kits = new ArrayList<>();
         boolean was = settling;
         settling = true;   // (its own removals settle once, after)
@@ -966,8 +972,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         } finally {
             settling = was;
         }
-        for (ItemStack k : kits) if (!k.isEmpty()) dropItem(k);
-        if (!was) settleRests();
+        if (!noDrops) for (ItemStack k : kits) if (!k.isEmpty()) dropItem(k);
+        boolean c0 = creativeRemoval;
+        creativeRemoval = noDrops;   // (a chain falling here drops as the first did)
+        try {
+            if (!was) settleRests();
+        } finally {
+            creativeRemoval = c0;
+        }
         if (emptyGoes && isEmptyNode()) removeEmptyBlock();
     }
 
@@ -2313,13 +2325,25 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (p instanceof PipePart pipe && endsAt(pipe, x, y, z)) arms++;
         }
         if (junction && arms >= 4) return "a cross takes no more pipes";
+        // (in the cube round the point the new pipe may overlap the pipe it joins and the junction there, nothing else: not
+        // a cable resting on the pipe, nor its pads; a new junction's own body must be clear too)
         int h = PipePart.JOIN_CLEAR;
+        if (used == null) return null;
+        BitSet cube = new BitSet(4096), joined = new BitSet(4096);
+        fill(cube, new int[]{Math.max(0, x - h), Math.max(0, y - h), Math.max(0, z - h), Math.min(16, x + h), Math.min(16, y + h), Math.min(16, z + h)});
+        for (VoxelPart p : parts)
+            if (p instanceof PipePart pp && pp.passes(x, y, z) || p instanceof JunctionPart j && j.x == x && j.y == y && j.z == z)
+                for (int[] b : p.boxes()) fill(joined, b);
+        joined.and(cube);
+        BitSet others = (BitSet) used.clone();
+        others.andNot(joined);
         BitSet want = new BitSet(4096);
         for (int[] b : part.boxes()) fill(want, b);
-        BitSet around = new BitSet(4096);
-        fill(around, new int[]{Math.max(0, x - h), Math.max(0, y - h), Math.max(0, z - h), Math.min(16, x + h), Math.min(16, y + h), Math.min(16, z + h)});
-        want.andNot(around);
-        if (used != null && want.intersects(used)) return "something is in the way";
+        if (!junction) for (int[] b : new JunctionPart(x, y, z, part.tier).boxes()) fill(want, b);
+        BitSet wantNear = (BitSet) want.clone();
+        wantNear.and(cube);
+        want.andNot(cube);
+        if (want.intersects(used) || wantNear.intersects(others)) return "something is in the way";
         return null;
     }
 
@@ -2899,7 +2923,104 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Does joint j of piece c (in this block) touch what an edit just made: c, or what j points at? */
     boolean inScope(CablePart c, int[] j) {
-        if (pending.all || touchedConductor(c)) return true;
+        if (pending.all) return true;
+        return scopedByEdit(c, j) && midRouteOk(c, j);
+    }
+
+    /** Within this many voxels (each axis) of a laid route's own end, what it touches is recorded (its join, its
+     *  terminal: the route's End there; as the router's join reach, JoinRun.REACH). */
+    static final int ROUTE_END_REACH = 6;
+
+    /**
+     * May a laid route's record pass write joint j (piece c's): between pieces of the lay, at one of the route's own ends
+     * (its start or finish: a join, a device, a pin, a fitting, a machine), or touching something within
+     * ROUTE_END_REACH of one; not what its body merely touches on the way (Baughn 2026-12-02: with no clearance a route
+     * lies beside and over cables, pins and fittings, and that must not link them). Joints of pieces no lay is laying
+     * (devices, fittings placed; a cut) are as the rules give them.
+     */
+    private boolean midRouteOk(CablePart c, int[] j) {
+        int kind = CableLinks.kind(j);
+        VoxelNode t = kind == CableLinks.CONT || kind == CableLinks.SPLICE || kind == CableLinks.TOUCH ? targetBlock(j) : null;
+        CablePart tc = t != null && t.partById(j[5]) instanceof CablePart x ? x : null;
+        boolean cr = c.lay != null, tr = tc != null && tc.lay != null;
+        if (!cr && !tr) return true;
+        if (cr && tr && c.lay == tc.lay) return true;
+        if (cr && j[1] >= 0 && j[1] < 8 && (c.layEnds >> j[1] & 1) != 0) return true;
+        if (tr && kind == CableLinks.CONT && j.length >= 7 && j[6] >= 0 && j[6] < 2 && (tc.layEnds >> j[6] & 1) != 0) return true;
+        double[] at = contactPoint(c, j, t, tc);
+        if (at == null) return false;
+        if (cr && nearLayEnd(c, at, 0, 0, 0)) return true;
+        int[] o = CableLinks.offset(j);
+        return tr && o != null && nearLayEnd(tc, at, o[0], o[1], o[2]);
+    }
+
+    /** Is the point (this block's voxels) within ROUTE_END_REACH of one of piece c's route ends, c in the block at offset? */
+    private static boolean nearLayEnd(CablePart c, double[] at, int dx, int dy, int dz) {
+        int[][] e = c.isKnuckle() ? new int[0][] : c.ends();
+        for (int k = 0; k < e.length; k++) {
+            if ((c.layEnds >> k & 1) == 0) continue;
+            if (Math.abs(e[k][0] + 16 * dx - at[0]) <= ROUTE_END_REACH && Math.abs(e[k][1] + 16 * dy - at[1]) <= ROUTE_END_REACH
+                && Math.abs(e[k][2] + 16 * dz - at[2]) <= ROUTE_END_REACH) return true;
+        }
+        return false;
+    }
+
+    /** Where joint j of piece c makes its contact, in this block's voxels (t, tc: its target block and piece for a cable
+     *  joint), or null if unknown. */
+    private double[] contactPoint(CablePart c, int[] j, VoxelNode t, CablePart tc) {
+        int kind = CableLinks.kind(j);
+        if ((kind == CableLinks.CONT || kind == CableLinks.SPLICE) && j[1] >= 0 && j[1] < 2 && !c.isKnuckle()) {
+            int[] e = c.ends()[j[1]];
+            return new double[]{e[0], e[1], e[2]};
+        }
+        if (kind == CableLinks.TOUCH && tc != null) {
+            int[] o = CableLinks.offset(j);
+            for (int[] a : c.boxes())
+                for (int[] b : tc.boxes()) {
+                    int[] bb = {b[0] + 16 * o[0], b[1] + 16 * o[1], b[2] + 16 * o[2], b[3] + 16 * o[0], b[4] + 16 * o[1], b[5] + 16 * o[2]};
+                    double[] mid = new double[3];
+                    boolean meet = true;
+                    for (int k = 0; k < 3 && meet; k++) {
+                        int lo = Math.max(a[k], bb[k]), hi = Math.min(a[k + 3], bb[k + 3]);
+                        meet = lo <= hi;
+                        mid[k] = (lo + hi) / 2.0;
+                    }
+                    if (meet) return mid;
+                }
+            return null;
+        }
+        if (kind == CableLinks.TERM_FITTING) {   // (its pin's contact, where a cable takes it; else its point)
+            int[] o = j.length >= 8 ? new int[]{j[5], j[6], j[7]} : new int[3];
+            VoxelNode n = at(o[0], o[1], o[2]);
+            if (n != null)
+                for (VoxelPart p : n.parts)
+                    if (p instanceof SignalFitting f && f.x() == j[2] && f.y() == j[3] && f.z() == j[4] && f.pin() != null) {
+                        int[] k = f.pin()[2];
+                        return new double[]{(k[0] + k[3]) / 2.0 + 16 * o[0], (k[1] + k[4]) / 2.0 + 16 * o[1], (k[2] + k[5]) / 2.0 + 16 * o[2]};
+                    }
+            return new double[]{j[2] + 16 * o[0], j[3] + 16 * o[1], j[4] + 16 * o[2]};
+        }
+        if (kind == CableLinks.TERM_ELEMENT && j.length >= 7) {
+            VoxelNode n = at(j[2], j[3], j[4]);
+            if (n == null || j[5] < 0 || j[5] >= SLOTS || n.sideElementList[j[5]] == null) return null;
+            if (j[5] >= 6) {
+                for (Pin p : pins(n.sideElementList[j[5]]))
+                    if (p.lrdu().toInt() == j[6])
+                        return new double[]{(p.contact()[0] + p.contact()[3]) / 2.0 + 16 * j[2], (p.contact()[1] + p.contact()[4]) / 2.0 + 16 * j[3],
+                            (p.contact()[2] + p.contact()[5]) / 2.0 + 16 * j[4]};
+                return null;
+            }
+            for (End e : n.ends())
+                if (e.elSide() == j[5] && e.lrdu() != null && e.lrdu().toInt() == j[6] && (j.length < 8 || e.pin() == j[7]))
+                    return new double[]{e.x() + 16 * j[2], e.y() + 16 * j[3], e.z() + 16 * j[4]};
+            return null;
+        }
+        return null;
+    }
+
+    /** Is joint j of piece c about what an edit made (the rules' scope: pending)? */
+    private boolean scopedByEdit(CablePart c, int[] j) {
+        if (touchedConductor(c)) return true;
         int kind = CableLinks.kind(j);
         if (kind == CableLinks.TERM_NEIGHBOUR) return (pending.dirs & 1 << j[2]) != 0;
         VoxelNode t = targetBlock(j);
@@ -3249,6 +3370,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             out.add(new Pin(e.slot, l, g[0], g[1], g[2], dv, mask, burnt ? null : e.getElectricalLoad(l), burnt ? null : e.getThermalLoad(l),
                 e.busPort(l)));
         }
+        return out;
+    }
+
+    /** Test hook: every pin contact of the devices off centre here ({x0, y0, z0, x1, y1, z1}). */
+    public List<int[]> pinContactsForTests() {
+        List<int[]> out = new ArrayList<>();
+        for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) for (Pin p : pins(sideElementList[i])) out.add(p.contact().clone());
         return out;
     }
 
@@ -4464,6 +4592,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     public boolean playerAskToBreakPart(Player player, int index) {
-        return removePart(index, player == null || !player.isCreative());
+        boolean was = creativeRemoval;
+        creativeRemoval = player != null && player.isCreative();
+        try {
+            return removePart(index, player == null || !player.isCreative());
+        } finally {
+            creativeRemoval = was;
+        }
     }
+
+    /** A creative player is taking a part out: what rests on it breaks, but drops nothing, as the part itself doesn't. */
+    private boolean creativeRemoval;
 }
