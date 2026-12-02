@@ -82,6 +82,10 @@ public final class GlFrame {
     public int ghost;
     /** The ash overlay's vertex colour: white, so ASH's own colour and alpha show. */
     static final float ASH_COLOR = Float.intBitsToFloat(0xFFFFFFFF);
+    /** A quad cut out of its texture is darkened through it in this (ARGB: char, 65 % over the device). */
+    static final float CHAR_COLOR = Float.intBitsToFloat(0xA6302A24);
+    /** While emitting such quads (emit). */
+    private boolean sootCut;
 
     public List<Extra> extras() {
         return extras;
@@ -531,7 +535,7 @@ public final class GlFrame {
 
     /** The batch for the current state (cached while the state doesn't change). */
     private Batch batch() {
-        Identifier t = soot ? ASH : texture2d ? texture : null;
+        Identifier t = soot ? (sootCut ? texture : ASH) : texture2d ? texture : null;
         Blend bl = soot ? Blend.ASH : ghost != 0 ? Blend.ALPHA : blend ? blendMode : Blend.NONE;
         boolean bright = fullBright && !soot;   // (ash lit as the world: over an LED it doesn't glow at night)
         Key k = lastKey;
@@ -751,12 +755,36 @@ public final class GlFrame {
 
     /** Transform quads (list or primitive space) by the current matrix into the current state's batch. */
     private void emit(float[] q, int floats, boolean colored) {
-        // no ash on blended parts (halos, light volumes, glass): the ash covers whole quads, and over a part shaped by its
-        // texture's alpha it drew a film where nothing is (a burnt lamp socket's light box, AdventurAgent 2026-12-02)
+        // no ash on blended parts (halos, light volumes, glass): the ash covers whole quads, where nothing may be
         if (soot && blend) return;
         if (ghost != 0 && blend && blendMode == Blend.ADDITIVE) return;   // (no glow on a preview)
+        if (soot && texture2d && texture != null) {
+            // quads cut out of their texture are darkened through it instead (AshMask), runs of either kind at a time
+            int start = 0;
+            boolean run = false;
+            for (int i = 0; i + 4 * STRIDE <= floats; i += 4 * STRIDE) {
+                boolean c = AshMask.cut(texture, q, i, STRIDE);
+                if (i == 0) run = c;
+                else if (c != run) {
+                    sootCut = run;
+                    emit(q, start, i, colored);
+                    start = i;
+                    run = c;
+                }
+            }
+            sootCut = run;
+            emit(q, start, floats, colored);
+            sootCut = false;
+            return;
+        }
+        emit(q, 0, floats, colored);
+    }
+
+    /** emit's quads from float from to float to. */
+    private void emit(float[] q, int from, int to, boolean colored) {
+        if (to <= from) return;
         Batch out = batch();
-        out.ensure(floats);
+        out.ensure(to - from);
         float[] d = out.data;
         int o = out.floats;
         Matrix4f m = stack[depth];
@@ -776,7 +804,7 @@ public final class GlFrame {
         }
         float n00 = normalMatrix.m00, n01 = normalMatrix.m01, n02 = normalMatrix.m02, n10 = normalMatrix.m10,
             n11 = normalMatrix.m11, n12 = normalMatrix.m12, n20 = normalMatrix.m20, n21 = normalMatrix.m21, n22 = normalMatrix.m22;
-        float col = soot ? ASH_COLOR : Float.intBitsToFloat(argb(r, g, b, a));
+        float col = soot ? (sootCut ? CHAR_COLOR : ASH_COLOR) : Float.intBitsToFloat(argb(r, g, b, a));
         if (soot) colored = false;
         if (ghost != 0) {
             col = Float.intBitsToFloat(argb(r * ((ghost >> 16) & 255) / 255f, g * ((ghost >> 8) & 255) / 255f, b * (ghost & 255) / 255f,
@@ -786,7 +814,7 @@ public final class GlFrame {
         // (soot: pulled toward the camera, the origin of these coordinates, along each vertex's own line of sight, so it
         // lands on the same pixels just in front of the draw it covers: Baughn 2026-12-02, it z-fought with the device)
         float pull = soot ? SOOT_PULL : 1f;
-        for (int i = 0; i < floats; i += STRIDE) {
+        for (int i = from; i < to; i += STRIDE) {
             float x = q[i], y = q[i + 1], z = q[i + 2];
             d[o] = (m00 * x + m10 * y + m20 * z + m30) * pull;
             d[o + 1] = (m01 * x + m11 * y + m21 * z + m31) * pull;
