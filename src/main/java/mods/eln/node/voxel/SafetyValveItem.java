@@ -7,7 +7,8 @@ import net.minecraft.world.item.context.UseOnContext;
 
 /**
  * A safety valve, purge valve or breather (SafetyValvePart's modes): right-click a straight stretch of pipe; its outlet
- * points out of the pipe's most open side (up if it can). Or the upper end of a pipe that ends inside its block: it
+ * points toward the player if it has room there, else across, away last (VoxelNode.addSafetyValveAimed, Facing); the
+ * wrench turns it. Or the upper end of a pipe that ends inside its block: it
  * stands on the end. Or a tank's top: on a stub over its top port (onTank).
  */
 public class SafetyValveItem extends Item implements PipeTool {

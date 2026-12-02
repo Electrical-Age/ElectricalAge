@@ -33,7 +33,9 @@ public final class SafetyValvePart extends VoxelPart {
     public static final int SAFETY = 0, PURGE = 1, BREATHER = 2;
     /** Wide open, it passes this (m^3): about an iron pipe's bore. */
     static final double VENT_K = 2e-11;
-    public final int x, y, z, outlet, bore;
+    public final int x, y, z, bore;
+    /** The way its outlet points (a voxel direction); the wrench turns it about the pipe (VoxelNode.wrenchTurn). */
+    public int outlet;
     public double setPa;
     public final int mode;
     /** A purge valve (gas only, never liquid); a breather. */

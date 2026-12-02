@@ -257,7 +257,7 @@ Plan #653, step 2 (Baughn 2026-11-28: sensors back on the pipe; 2026-11-29: seve
 sensor items (`eln:pipe_{pressure,temperature,quality}_sensor`, ids and recipes unchanged) fit a `PipeSensorPart` on a
 straight stretch of pipe (`PipeSensorItem.fit`, `VoxelNode.addSensorAimed`): at the free lattice point nearest where the
 line of sight meets the pipe (VoxelPick.Met; a click past a thin pipe takes the pipe looked at, `ValveItem.lookedAt`),
-with its pin, its head turned as a new valve's (Fitting pins: down first, toward a surface a cable can come from).
+with its pin, its head turned as a new valve's (Fitting pins: toward the player, then a surface a cable can come from).
 Refused in the "Can't fit sensor: …" frame: off a pipe ("must fit on a pipe"), on a fitting ("a valve is already
 there", …), where the pipe turns, or with no room for its pin. Several go in one block, each at its own lattice point
 (fits and the shared-point check keep them apart; valves stay one to a block). Jade: each sensor's line (reading of full
@@ -316,8 +316,10 @@ descriptors (six-node ids 6402-6404) stay registered. `PipeSensorItem.placeDevic
 One part, `SafetyValvePart` (modes SAFETY, PURGE, BREATHER), one item class, `SafetyValveItem`; one to a block.
 
 - On a pipe's side (`VoxelNode.addSafetyValveNear`/`Aimed`): at the lattice point nearest where the line of sight met
-  the pipe, on a straight stretch (the pipe 2 voxels either way), its outlet out of the most open side, up first; on
-  an upright pipe a side only. A top outlet draws at the top of the run, a side outlet half way up
+  the pipe, on a straight stretch (the pipe 2 voxels either way), its outlet the first way with room (the body not cut
+  by the block's edge, `outletRoom`) in the player's order (`Facing`, below; Baughn 2026-12-02); with no player up,
+  the sides, down. On an upright pipe a side only. The wrench turns it about the pipe as it does other fittings
+  (`VoxelNode.wrenchTurn(SafetyValvePart)`; one on a pipe's end has no other way). A top outlet draws at the top of the run, a side outlet half way up
   (`SafetyValvePart.draw`), where liquid shuts a purge valve or breather.
 - On a pipe's end (`VoxelNode.addSafetyValveOnEnd`; Baughn 2026-11-28): when that nearest lattice point is the pipe's
   own end inside the block, the end points up (its last piece comes up from below) and nothing is on it (no junction,
@@ -394,7 +396,15 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   it, or give it a pin with the wrench". `/elnlab oldfittings [r]` lists them, every voxel block or within r blocks,
   with coordinates, wired or not, chunk loaded or not (eln-oldfittings.txt). The `wire` note is kept for older
   versions. Fittings fitted since are pin-only.
-- **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
+- **Facing the player** (Baughn 2026-12-02: "pointing at the player if possible, otherwise normal to the player,
+  pointing away as a last resort"): every fitting clicked onto a pipe (safety, purge and breather valves, valves,
+  pipe sensors) takes its way by `Facing`: the ways ranked by the cosine to the line from the fitting's point to the
+  player's eye, toward first, away last (`Facing.byPlayer`; `Facing.tier`: toward within 60 degrees, away likewise,
+  else across). A handwheel valve takes the first way with room for its head (else `ValvePart.defaultHead`); a
+  safety valve as above; a valve or sensor with a pin as below. No player (GameTests, a fake player, an old fitting
+  rewired): the old orders.
+- **Where the head points** (Q2): by the player first (`Facing.tier`), then, among ways that stand alike to the
+  player, by the cable. With no player, when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
   down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and
   pin fit inside the block clear of everything but the fitting's own pipe (`headFits`), and the line on from the
   tip meets a solid block past a lattice step of air within a cable's reach of a pin (40 voxels, `solidAhead`); else
@@ -406,7 +416,8 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   hand's use, as `TransparentNode`'s wrench): the head turns a quarter turn about the pipe (`SignalFitting.round`)
   to the next way where it and its pin fit, skipping the rest; an old fitting whose own way is the only one with room
   gets its pin there, unturned; refused while a signal cable is joined at its pin, in the devices' words ("Can't turn
-  without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9). A pipe tool in hand (a valve, a
+  without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9), and safety, purge and breather
+  valves on a pipe's side (2026-12-02; GameTest `fitting_facing_wrench_safety`). A pipe tool in hand (a valve, a
   kit) is used by the item, not here.
 - A block with a fitting with a signal (or one at its last connect: `fittingsBuilt`) reconnects on every change, cables
   or not, so a pin on the face is joined or let go of when its fitting comes, turns or goes; a removed fitting's load
@@ -617,7 +628,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   which no move mirrors). A pin keeps its line: today's link rule wires a cable to a pin only if it covers the voxel
   past the tip (`VoxelNode.cableTaking`), so until joints alone decide links (#409) a pin is left and reached along it,
   and one whose line meets a part first is refused at once ("something blocks the line to the pin"). A fitting's head
-  turns toward a support it can be reached from within 2 blocks (`VoxelNode.headFor`).
+  turns toward the player, then a support it can be reached from within 2 blocks (`VoxelNode.headFor`).
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a
   drop past an air block onto a floor is one span) and searches, for each, where it leaves the surface before (peeling
