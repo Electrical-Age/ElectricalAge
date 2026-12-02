@@ -19,10 +19,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Burst vessels torn open (Tear): the generated models' shells (a tank's "shell", the others' "main") torn with a few
  * seeds, the rest of the model drawn whole, from four sides and above. -PcadPreviews=DIR writes DIR/tear-NAME.png. Also
- * checks, with or without pictures, that a tear removes some of the shell and keeps most of it.
+ * checks, with or without pictures, every variant of each: the cut stays in its budget, every corner is finite, the
+ * same seed tears alike, and the tear removes some of the shell (outside area) and keeps most of it.
  */
 public class TearPreviewTest {
-    static final String[][] MODELS = {{"tankiron", "shell"}, {"boiler", "main"}, {"stillpot", "main"}, {"steamturbine50v", "main"}, {"shaftsteamhp", "main"}, {"largeboiler", "main"}};
+    static final String[][] MODELS = {{"tankiron", "shell"}, {"boiler", "main"}, {"stillpot", "main"}, {"steamturbine50v", "main"}, {"shaftsteamhp", "main"}, {"largeboiler", "main"},
+        {"steamturbine200v", "main"}, {"shaftsteamlp", "main"}, {"tankalloy", "shell"}};
 
     @Test
     void tears() throws Exception {
@@ -53,12 +55,25 @@ public class TearPreviewTest {
                 } else rest.add(f);
             }
             List<Raster> pics = new ArrayList<>();
-            for (long seed : new long[]{1, 77, 4242}) {
+            double whole = 0;
+            for (float[] t : shell) whole += area(t[0], t[1], t[2], t[5], t[6], t[7], t[10], t[11], t[12]);
+            for (int v = 0; v < Tear.VARIANTS; v++) {
+                long seed = 0x7EA2L * (v + 1);
                 float[] q = Tear.build(shell, seed);
                 int quads = q.length / (GlFrame.STRIDE * 4);
-                System.out.println("tear " + m[0] + " seed " + seed + ": " + shell.size() + " triangles -> " + quads + " quads");
-                assertTrue(quads > shell.size(), m[0] + ": the torn shell is cut finer than the whole one (" + quads + " vs " + shell.size() + ")");
-                if (dir == null) continue;
+                assertTrue(quads <= 2 * (shell.size() + Tear.BUDGET), m[0] + " variant " + v + ": " + quads + " quads, over the budget");
+                for (int i = 0; i < q.length; i += GlFrame.STRIDE)
+                    for (int a = 0; a < 3; a++) assertTrue(Float.isFinite(q[i + a]), m[0] + " variant " + v + ": a corner is not finite");
+                assertTrue(java.util.Arrays.equals(q, Tear.build(shell, seed)), m[0] + " variant " + v + ": the same seed tore differently");
+                // (outside faces: the first of each emitted pair, outside then inside)
+                double kept = 0;
+                for (int i = 0; i + 8 * GlFrame.STRIDE <= q.length; i += 8 * GlFrame.STRIDE)
+                    kept += area(q[i], q[i + 1], q[i + 2], q[i + GlFrame.STRIDE], q[i + GlFrame.STRIDE + 1], q[i + GlFrame.STRIDE + 2],
+                        q[i + 2 * GlFrame.STRIDE], q[i + 2 * GlFrame.STRIDE + 1], q[i + 2 * GlFrame.STRIDE + 2]);
+                double share = kept / whole;
+                System.out.println("tear " + m[0] + " variant " + v + ": " + shell.size() + " triangles -> " + quads + " quads, " + Math.round(share * 100) + " % of the shell kept");
+                assertTrue(share > 0.4 && share < 0.995, m[0] + " variant " + v + ": " + share + " of the shell kept");
+                if (dir == null || v >= 3) continue;
                 List<Face> drawn = new ArrayList<>(rest);
                 Map<Face, Float> shade = new IdentityHashMap<>();
                 for (int i = 0; i + 4 * GlFrame.STRIDE <= q.length; i += 4 * GlFrame.STRIDE) {
@@ -91,10 +106,10 @@ public class TearPreviewTest {
                     fit[k] = c - h;
                     fit[k + 3] = c + h;
                 }
-                Raster.Sampler s = (f, u, v) -> {
+                Raster.Sampler s = (f, u, tv) -> {
                     int c = 0xFFB0B0B0;
                     if (tex != null && f.uv != null) {
-                        int x = Math.max(0, Math.min(size[0] - 1, (int) Math.floor(u * size[0]))), y = Math.max(0, Math.min(size[1] - 1, (int) Math.floor((1 - v) * size[1])));
+                        int x = Math.max(0, Math.min(size[0] - 1, (int) Math.floor(u * size[0]))), y = Math.max(0, Math.min(size[1] - 1, (int) Math.floor((1 - tv) * size[1])));
                         c = tex[y * size[0] + x];
                     }
                     Float g = shade.get(f);
@@ -110,5 +125,11 @@ public class TearPreviewTest {
             }
             if (dir != null) Raster.writeRow(Path.of(dir, "tear-" + m[0] + ".png"), pics);
         }
+    }
+
+    static double area(double ax, double ay, double az, double bx, double by, double bz, double cx, double cy, double cz) {
+        double ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+        double x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+        return 0.5 * Math.sqrt(x * x + y * y + z * z);
     }
 }

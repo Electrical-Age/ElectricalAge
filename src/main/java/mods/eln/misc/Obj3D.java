@@ -120,6 +120,11 @@ public class Obj3D {
         }
 
         public void drawNoBind() {
+            GL11.glCallList(list());
+        }
+
+        /** Its display list, compiled on first use. */
+        int list() {
             if (!listReady) {
                 listReady = true;
                 glList = GL11.glGenLists(1);
@@ -128,8 +133,7 @@ public class Obj3D {
                 drawVertex();
                 GL11.glEndList();
             }
-
-            GL11.glCallList(glList);
+            return glList;
         }
     }
 
@@ -286,17 +290,7 @@ public class Obj3D {
         /** The display lists that draw it (one per face group), compiled now if they weren't (gl/Tear finds them by id). */
         public int[] listIds() {
             int[] out = new int[faceGroup.size()];
-            for (int i = 0; i < out.length; i++) {
-                FaceGroup fg = faceGroup.get(i);
-                if (!fg.listReady) {
-                    fg.listReady = true;
-                    fg.glList = GL11.glGenLists(1);
-                    GL11.glNewList(fg.glList, GL11.GL_COMPILE);
-                    fg.drawVertex();
-                    GL11.glEndList();
-                }
-                out[i] = fg.glList;
-            }
+            for (int i = 0; i < out.length; i++) out[i] = faceGroup.get(i).list();
             return out;
         }
 

@@ -370,8 +370,9 @@ public final class GlFrame {
         if (wreck != 0 && listDepth == 0) {
             var shell = tearing.get(list);
             if (shell != null) {   // (a burst vessel's shell: torn open in place, Tear; scorched already, so no ash over it)
-                if (!soot) {
-                    float[] q = Tear.mesh(list, wreck, trianglesOf(shell));
+                // (drawn whole for its first list; its other face groups' lists are in it)
+                if (!soot && list == tearFirst) {
+                    float[] q = Tear.mesh(shell, wreck, trianglesOf(shell));
                     emit(q, q.length, true);
                 }
             } else wreckPart(list, ops);
@@ -447,7 +448,7 @@ public final class GlFrame {
         return c;
     }
 
-    private static long mix(long z) {
+    static long mix(long z) {
         z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
         z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
         return z ^ (z >>> 31);
@@ -462,9 +463,14 @@ public final class GlFrame {
     /** While a wreck: the display lists of this part (a burst vessel's shell) are drawn torn open (Tear); null: none. */
     public void tear(mods.eln.misc.Obj3D.Obj3DPart shell) {
         tearing.clear();
+        tearFirst = 0;
         if (shell == null) return;
-        for (int id : shell.listIds()) tearing.put(id, shell);
+        int[] ids = shell.listIds();
+        for (int id : ids) tearing.put(id, shell);
+        if (ids.length > 0) tearFirst = ids[0];
     }
+
+    private int tearFirst;
 
     private final Map<Integer, mods.eln.misc.Obj3D.Obj3DPart> tearing = new HashMap<>();
     private static final Map<mods.eln.misc.Obj3D.Obj3DPart, List<float[]>> TRIANGLES = new java.util.IdentityHashMap<>();
@@ -547,7 +553,7 @@ public final class GlFrame {
     }
 
     // ---- attributes
-    private static int argb(float r, float g, float b, float a) {
+    static int argb(float r, float g, float b, float a) {
         return (clamp(a) << 24) | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
     }
 

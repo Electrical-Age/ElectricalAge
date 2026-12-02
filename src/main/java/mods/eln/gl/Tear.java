@@ -25,28 +25,32 @@ final class Tear {
     private Tear() {
     }
 
-    /** Built meshes by (list, seed); a few hundred kB at most. */
-    private static final Map<Long, float[]> CACHE = new LinkedHashMap<>(16, 0.75f, true) {
+    /** Tears per shell model: a wreck takes one by its seed, so a row of wrecks shares a few meshes (built 5-16 ms
+     *  each, up to a few MB for the Large Boiler's): memory and build work stay bounded however many are in view. */
+    static final int VARIANTS = 8;
+    private record Key(Object shell, int variant) {
+    }
+
+    /** Built meshes by (shell part, variant); every vessel model's variants fit. */
+    private static final Map<Key, float[]> CACHE = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Long, float[]> e) {
-            return size() > 64;
+        protected boolean removeEldestEntry(Map.Entry<Key, float[]> e) {
+            return size() > 12 * VARIANTS;
         }
     };
 
-    /** The torn mesh (GlFrame quads: x y z u v colour nx ny nz, 4 corners each, coloured) for triangles tris of one shell. */
-    static synchronized float[] mesh(int list, long seed, List<float[]> tris) {
-        long key = seed * 31 + list;
-        float[] m = CACHE.get(key);
-        if (m == null) {
-            m = build(tris, seed);
-            CACHE.put(key, m);
-        }
-        return m;
+    /** The torn mesh (GlFrame quads: x y z u v colour nx ny nz, 4 corners each, coloured) for shell's triangles tris, by
+     *  the wreck's seed. */
+    static synchronized float[] mesh(Object shell, long seed, List<float[]> tris) {
+        int variant = (int) Long.remainderUnsigned(GlFrame.mix(seed), VARIANTS);
+        return CACHE.computeIfAbsent(new Key(shell, variant), k -> build(tris, 0x7EA2L * (variant + 1)));
     }
 
     // ---- the build
 
     private static final int STRIDE = GlFrame.STRIDE;
+    /** A petal rolls at most this far (rad): a turn and a quarter. */
+    static final double MAX_ROLL = 2.5 * Math.PI;
     /** Triangles near the burst at most after cutting (each drawn twice, outside and in; the rest once, as they were). */
     static final int BUDGET = 1500;
 
@@ -85,14 +89,12 @@ final class Tear {
         Shape s = new Shape(rnd, hit, n, size);
         // cut finer near the burst: cells of 8 % of its size, coarser if that would pass the budget (a 1/40 cell made a
         // quarter of a million quads: 1-3 fps with a few wrecks in view, AdventurAgent 2026-12-02)
-        double cell = 0.08 * size, near = s.reach * 1.05;
+        double cell = 0.08 * size;
         List<float[]> fine = new ArrayList<>();
-        for (int tries = 0; tries < 5; tries++, cell *= 1.3) {
+        for (int tries = 0; tries < 8; tries++, cell *= 1.3) {
             fine.clear();
-            for (float[] t : tris) subdivide(t, s, cell, near, fine, 0);
-            int nearCount = 0;
-            for (float[] t : fine) if (s.near(t)) nearCount++;
-            if (nearCount <= BUDGET) break;
+            for (float[] t : tris) subdivide(t, s, cell, fine, 0);
+            if (fine.size() - tris.size() <= BUDGET) break;
         }
         // emit
         List<float[]> out = new ArrayList<>();
@@ -102,24 +104,24 @@ final class Tear {
         return q;
     }
 
-    /** Split t into 4 until its longest edge is under cell, where it comes within near of the burst. */
-    static void subdivide(float[] t, Shape s, double cell, double near, List<float[]> out, int depth) {
-        double dmin = Double.MAX_VALUE, edge = 0;
+    /** Split t into 4 until its longest edge is under cell, where it reaches the torn region (Shape.reaches: the same
+     *  bounds as Shape.near, so what is cut is what the budget counts). */
+    static void subdivide(float[] t, Shape s, double cell, List<float[]> out, int depth) {
+        double edge = 0;
         for (int c = 0; c < 3; c++) {
-            dmin = Math.min(dmin, s.dist(t[c * 5], t[c * 5 + 1], t[c * 5 + 2]));
             int d = (c + 1) % 3;
             edge = Math.max(edge, Math.sqrt(sq(t[c * 5] - t[d * 5]) + sq(t[c * 5 + 1] - t[d * 5 + 1]) + sq(t[c * 5 + 2] - t[d * 5 + 2])));
         }
-        if (depth >= 5 || edge < cell || dmin - edge > near) {
+        if (depth >= 5 || edge < cell || !s.reaches(t, edge)) {
             out.add(t);
             return;
         }
         float[] a = mid(t, 0, 1), b = mid(t, 1, 2), c = mid(t, 2, 0);
         float[] p0 = corner(t, 0), p1 = corner(t, 1), p2 = corner(t, 2);
-        subdivide(tri(p0, a, c), s, cell, near, out, depth + 1);
-        subdivide(tri(a, p1, b), s, cell, near, out, depth + 1);
-        subdivide(tri(c, b, p2), s, cell, near, out, depth + 1);
-        subdivide(tri(a, b, c), s, cell, near, out, depth + 1);
+        subdivide(tri(p0, a, c), s, cell, out, depth + 1);
+        subdivide(tri(a, p1, b), s, cell, out, depth + 1);
+        subdivide(tri(c, b, p2), s, cell, out, depth + 1);
+        subdivide(tri(a, b, c), s, cell, out, depth + 1);
     }
 
     /** The tear's layout round the burst point: hole, tears and petals. */
@@ -168,10 +170,18 @@ final class Tear {
             reach = maxLen;
         }
 
-        /** Is triangle t's centre near the burst, on its side of the vessel (torn, curled, drawn inside too)? */
-        boolean near(float[] t) {
-            double[] pc = polar((t[0] + t[5] + t[10]) / 3, (t[1] + t[6] + t[11]) / 3, (t[2] + t[7] + t[12]) / 3);
+        /** Is a point near the burst, on its side of the vessel (torn and curled)? Polar pc. */
+        boolean near(double[] pc) {
             return pc[0] < reach * 1.2 && pc[2] > -0.45 * size;
+        }
+
+        /** May triangle t, of longest edge edge, hold points near the burst (any corner within an edge of it)? */
+        boolean reaches(float[] t, double edge) {
+            for (int c = 0; c < 3; c++) {
+                double[] pc = polar(t[c * 5], t[c * 5 + 1], t[c * 5 + 2]);
+                if (pc[0] - edge < reach * 1.2 && pc[2] + edge > -0.45 * size) return true;
+            }
+            return false;
         }
 
         double dist(double x, double y, double z) {
@@ -206,8 +216,8 @@ final class Tear {
             return d;
         }
 
-        /** Which petal angle a at distance d is in (between tear i and i+1), and how far (length) it is from the nearer tear. */
-        double[] petal(double a, double d) {
+        /** Which petal angle a at distance d is in: i, between tear i and i + 1 (the nearest tear below it). */
+        int petal(double a, double d) {
             int best = 0;
             double bestGap = Double.MAX_VALUE;
             for (int i = 0; i < k; i++) {
@@ -217,10 +227,7 @@ final class Tear {
                     best = i;
                 }
             }
-            int next = (best + 1) % k;
-            double toNext = ad(a, tearAt(next, d));
-            if (toNext < 0) toNext += 2 * Math.PI;
-            return new double[]{best, Math.min(bestGap, toNext) * d, bestGap * d, toNext * d};
+            return best;
         }
 
         /** Is the material at polar (d, a) torn away: in the hole or a tear's open gap. */
@@ -266,16 +273,19 @@ final class Tear {
             if (t <= 0) return new double[]{x, y, z, 0, 0, 0, 1};
             // (rolled as a scroll: the radius shrinks as it turns, so a long petal coils up instead of reaching out as a
             // straight arm past half a turn, AdventurAgent 2026-12-02)
-            double R0 = pCurl[i], phi = 0, along2 = hinge, up2 = up, step = Math.min(R0 * 0.2, t / 8 + 1e-9);
-            for (double done = 0; done < t; done += step) {
-                double ds = Math.min(step, t - done), R = R0 / (1 + 0.35 * phi);
+            // (at most a turn and a quarter, the radius down to a third: tighter coils were finer than the mesh, review)
+            double R0 = pCurl[i], phi = 0, along2 = hinge, up2 = up, done = 0;
+            while (done < t) {
+                double R = R0 / (1 + 0.35 * Math.min(phi, MAX_ROLL));
+                double ds = Math.min(Math.min(0.2 * R, t - done), phi < MAX_ROLL ? 0.2 * R : t - done);
                 along2 -= ds * Math.cos(phi);
                 up2 += ds * Math.sin(phi);
-                phi += ds / R;
+                if (phi < MAX_ROLL) phi = Math.min(MAX_ROLL, phi + ds / R);
+                done += ds;
             }
             // twist: about the petal's middle line, growing toward the free edge
             double tw = pTwist[i] * (t / hinge);
-            double across2 = across * Math.cos(tw) - (up2 - up) * 0.0;
+            double across2 = across * Math.cos(tw);
             double up3 = up2 + across * Math.sin(tw);
             double nx = p[0] + m[0] * along2 + c[0] * across2 + n[0] * up3;
             double ny = p[1] + m[1] * along2 + c[1] * across2 + n[1] * up3;
@@ -317,9 +327,9 @@ final class Tear {
             double cx = (t[0] + t[5] + t[10]) / 3, cy = (t[1] + t[6] + t[11]) / 3, cz = (t[2] + t[7] + t[12]) / 3;
             double[] pc = polar(cx, cy, cz);
             // (near the burst, on its side of the vessel: a point of the far wall projects near it too)
-            boolean near = pc[0] < reach * 1.2 && pc[2] > -0.45 * size;
+            boolean near = near(pc);
             if (near && gone(pc[0], pc[1])) return;
-            int petal = near ? (int) petal(pc[1], pc[0])[0] : 0;
+            int petal = near ? petal(pc[1], pc[0]) : 0;
             double[][] pos = new double[3][];
             float[] col = new float[3];
             for (int cIdx = 0; cIdx < 3; cIdx++) {
@@ -341,8 +351,8 @@ final class Tear {
             out.add(vert(pos[1], t, 1, col[1], 1, nrm));
             out.add(vert(pos[2], t, 2, col[2], 1, nrm));
             out.add(vert(pos[2], t, 2, col[2], 1, nrm));
-            if (!near) return;   // (the inside shows only through the hole and on the petals)
-            // inside: reversed, dark soot
+            // inside: reversed, dark soot (everywhere: through the hole a single-skin vessel's far wall is seen from
+            // inside, and its outside faces are culled there)
             double[] inv = {-nrm[0], -nrm[1], -nrm[2]};
             out.add(vert(pos[0], t, 0, col[0], 0.16f, inv));
             out.add(vert(pos[2], t, 2, col[2], 0.16f, inv));
@@ -353,13 +363,9 @@ final class Tear {
 
     static float[] vert(double[] p, float[] t, int c, float scorch, float shade, double[] n) {
         float g = scorch * shade;
-        int argb = 0xFF000000 | (clamp(g * 1.0f) << 16) | (clamp(g * 0.96f) << 8) | clamp(g * 0.92f);
+        int argb = GlFrame.argb(g, g * 0.96f, g * 0.92f, 1);
         return new float[]{(float) p[0], (float) p[1], (float) p[2], t[c * 5 + 3], t[c * 5 + 4], Float.intBitsToFloat(argb),
             (float) n[0], (float) n[1], (float) n[2]};
-    }
-
-    static int clamp(float v) {
-        return Math.max(0, Math.min(255, (int) (v * 255 + 0.5f)));
     }
 
     // ---- small vector helpers
@@ -427,7 +433,7 @@ final class Tear {
         return o;
     }
 
-    /** A small seeded generator (splitmix64), so a wreck tears the same way every time. */
+    /** A small seeded generator (GlFrame.mix over a counter), so a variant tears the same way every time. */
     static final class Rand {
         long s;
 
@@ -436,11 +442,7 @@ final class Tear {
         }
 
         double next() {
-            long z = (s += 0x9E3779B97F4A7C15L);
-            z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
-            z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
-            z ^= z >>> 31;
-            return (z >>> 11) * 0x1.0p-53;
+            return (GlFrame.mix(s += 0x9E3779B97F4A7C15L) >>> 11) * 0x1.0p-53;
         }
     }
 }
