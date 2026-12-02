@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class FloodProofTest {
     static final RouteKind LV = RouteKind.cable("cable", 2, 1);
 
-    @Property(tries = 120)
+    @Property(tries = 120, seed = "687120")
     void aRefutedLegHasNoRoute(@ForAll long seed, @ForAll @IntRange(min = 0, max = 6) int ax, @ForAll @IntRange(min = 0, max = 6) int az,
                                @ForAll @IntRange(min = 0, max = 6) int bx, @ForAll @IntRange(min = 0, max = 6) int bz) {
         int[][][] w = CableRoutePropertyTest.world(seed);

@@ -81,14 +81,22 @@ final class Laying {
     /** Do the two pieces meet at their ends: an end of one within MEET voxels (each axis) of an end of the other (a
      *  knuckle's ends lie a cable's thickness off the runs it joins)? */
     private static boolean meetAtEnds(CablePart a, CablePart b) {
+        int m = meet(a, b);
         for (int[] e : a.ends())
             for (int[] f : b.ends())
-                if (Math.abs(e[0] - f[0]) <= MEET && Math.abs(e[1] - f[1]) <= MEET && Math.abs(e[2] - f[2]) <= MEET) return true;
+                if (Math.abs(e[0] - f[0]) <= m && Math.abs(e[1] - f[1]) <= m && Math.abs(e[2] - f[2]) <= m) return true;
         return false;
     }
 
     /** How near two pieces' ends must be to count as meeting (voxels): a cable's thickness and its clearance. */
     static final int MEET = 3;
+
+    /** How near two pieces' ends must be for these two: MEET, or the cable's thickness and a voxel if more (a knuckle of
+     *  a thick cable, the thermal's 4 x 4, lies its thickness off the runs it joins). */
+    static int meet(CablePart a, CablePart b) {
+        int t = Math.max(Math.max(a.tierInfo().width(), a.tierInfo().height()), Math.max(b.tierInfo().width(), b.tierInfo().height()));
+        return Math.max(MEET, t + 1);
+    }
 
     /** checkAlone for a cable route's steps as the lay cuts them into pieces (tests and lab: every route the router
      *  finds must pass). */

@@ -55,4 +55,44 @@ public class LayingAloneTest {
         }
         assertTrue(found > 0, "some thick cable routes up the step");
     }
+
+    /** The thermal cable (4 x 4) round two outer corners a block apart, as the router found it on a random world (the
+     *  flaky seed of thickCablesRoutesAreLaid): its knuckles' ends lie a cable's thickness off the runs they join, past
+     *  3 voxels; the lay takes it. */
+    @Test
+    void aThickCableRoundTwoCloseCornersPasses() {
+        List<CableRouter.Step> r = List.of(new CableRouter.Step(8, 32, 88, 0, false), new CableRouter.Step(8, 32, 96, 0, false),
+            new CableRouter.Step(8, 32, 96, 3, false), new CableRouter.Step(8, 44, 96, 3, false), new CableRouter.Step(80, 44, 96, 3, false),
+            new CableRouter.Step(80, 44, 96, 4, true), new CableRouter.Step(80, 44, 104, 4, false), new CableRouter.Step(80, 56, 104, 4, false),
+            new CableRouter.Step(80, 56, 104, 0, true), new CableRouter.Step(96, 56, 104, 0, false), new CableRouter.Step(96, 56, 104, 5, true),
+            new CableRouter.Step(96, 64, 104, 5, false), new CableRouter.Step(96, 64, 104, 0, true), new CableRouter.Step(104, 64, 104, 0, false));
+        assertFalse(RouteGeometry.selfIntersects(r));
+        assertNull(Laying.checkAlone(CablePart.tierOf("Copper Thermal Cable"), null, r));
+    }
+
+    static CableRouter.Step s(long x, long y, long z, int a, boolean outer) {
+        return new CableRouter.Step(x, y, z, a, outer);
+    }
+
+    /** A 16 mm² cable (3 x 2) with a 2-voxel jog before it turns up a wall: its cable overlaps only at the bend's joints;
+     *  laid (found on a random world). */
+    @Test
+    void aTightBendOfAWideCablePasses() {
+        List<CableRouter.Step> r = List.of(s(8, 16, 8, 0, false), s(18, 16, 8, 0, false), s(18, 16, 40, 0, false), s(16, 16, 40, 0, false),
+            s(16, 16, 40, 4, false), s(16, 24, 40, 4, false), s(16, 24, 40, 0, true), s(8, 24, 40, 0, false));
+        assertNull(Laying.checkAlone(CablePart.tierOf("Low Voltage Cable"), new CableSpec(8, 0), r));
+    }
+
+    /** The thermal cable (4 wide) down a wall, out 2 voxels and jogging 2 back under itself: its cable runs over itself;
+     *  refused (found on a random world: the documented exception, #687). */
+    @Test
+    void aThickCableJoggingUnderItselfIsRefused() {
+        List<CableRouter.Step> r = List.of(s(24, 64, 104, 0, false), s(16, 64, 104, 0, false), s(16, 64, 104, 5, true), s(16, 48, 104, 5, false),
+            s(16, 48, 104, 0, false), s(10, 48, 104, 0, false), s(10, 48, 80, 0, false), s(10, 48, 80, 3, true), s(10, 32, 80, 3, false),
+            s(10, 32, 80, 0, true), s(10, 32, 82, 0, false), s(8, 32, 82, 0, false), s(8, 32, 24, 0, false));
+        assertTrue(RouteGeometry.sweptOverlaps(r, 4, 4));
+        String why = Laying.checkAlone(CablePart.tierOf("Copper Thermal Cable"), null, r);
+        assertNotNull(why);
+        assertTrue(why.startsWith("the route crosses itself"), why);
+    }
 }

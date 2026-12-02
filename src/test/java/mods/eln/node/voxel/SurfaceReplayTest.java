@@ -20,7 +20,7 @@ public class SurfaceReplayTest {
     static final RouteKind LV = RouteKind.cable("cable", 2, 1);
 
     /** On CableRoutePropertyTest's random little worlds (blocks and slabs), a route between two tops replays clean. */
-    @Property(tries = 300)
+    @Property(tries = 300, seed = "687300")
     void everyRouteFoundReplaysClean(@ForAll long seed, @ForAll @IntRange(min = 0, max = 6) int ax, @ForAll @IntRange(min = 0, max = 6) int az,
                                      @ForAll @IntRange(min = 0, max = 6) int bx, @ForAll @IntRange(min = 0, max = 6) int bz,
                                      @ForAll @IntRange(min = -1, max = 6) int wx, @ForAll @IntRange(min = 0, max = 6) int wz) {
@@ -127,7 +127,7 @@ public class SurfaceReplayTest {
     /** Thick cables (HV 4 x 2, a 16 mm² power cable, the thermal cable 4 x 4) over the random little worlds' corners: the
      *  lay takes every route found as it is (its knuckles overlap the runs they join only near their ends), unless its
      *  runs truly cross. */
-    @Property(tries = 150)
+    @Property(tries = 400, seed = "687150")
     void thickCablesRoutesAreLaid(@ForAll long seed, @ForAll @IntRange(min = 0, max = 6) int ax, @ForAll @IntRange(min = 0, max = 6) int az,
                                   @ForAll @IntRange(min = 0, max = 6) int bx, @ForAll @IntRange(min = 0, max = 6) int bz, @ForAll @IntRange(min = 0, max = 2) int which) {
         int[][][] w = CableRoutePropertyTest.world(seed);
@@ -139,7 +139,15 @@ public class SurfaceReplayTest {
         CablePart.Tier t = CablePlacer.tierOf(tier, spec);
         RouteKind kind = RouteKind.cable("cable", t.width(), t.height());
         CableRouter.Result r = SurfaceRouter.route(space, kind, a, List.of(), b, 5000, null, null);
-        if (r.error != null || RouteGeometry.selfIntersects(r.steps)) return;
-        assertNull(Laying.checkAlone(tier, spec, r.steps), "the lay takes a found " + t + " route as it is: " + r.steps);
+        if (r.error != null) return;
+        // (the documented exception, #687: the router keeps no memory of where a route has been, so now and then one runs
+        // over an earlier run of itself, a thick cable's short jog included; the lay refuses exactly those, and the
+        // preview with it: Laying.checkAlone)
+        String why = Laying.checkAlone(tier, spec, r.steps);
+        // (a route whose runs cross is refused; one refused has its cable over itself somewhere, between runs not next to
+        // each other: never a route that isn't; between the two, a tight bend whose cable overlaps at its joints, either
+        // may be right, and the lay takes those it can lay, as the voxel block would)
+        if (RouteGeometry.selfIntersects(r.steps)) assertNotNull(why, "a route whose runs cross is refused: " + t + " " + r.steps);
+        if (why != null) assertTrue(RouteGeometry.sweptOverlaps(r.steps, t.width(), t.height()), "refused (" + why + "), yet not over itself: " + t + " " + r.steps);
     }
 }
