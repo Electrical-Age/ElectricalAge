@@ -33,7 +33,7 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
     /** Its shell, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
     @Override
     public Obj3D.Obj3DPart wreckShell() {
-        return obj == null ? null : obj.getPart("main");
+        return obj == null ? null : obj.getPart("shell") != null ? obj.getPart("shell") : obj.getPart("main");
     }
 
     public SteamGeneratorDescriptor(String name, double nominalU, double nominalP, ElectricalCableDescriptor cable, String model) {
@@ -76,6 +76,8 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
         if (obj != null) {
             var p = obj.getPart("main");
             if (p != null) p.draw();
+            var sh = obj.getPart("shell");   // (the casing: torn in a wreck)
+            if (sh != null) sh.draw();
             var v = obj.getPart(condenser ? "exhaust" : "vent");
             if (v != null) v.draw();
             var r = obj.getPart("rotor");

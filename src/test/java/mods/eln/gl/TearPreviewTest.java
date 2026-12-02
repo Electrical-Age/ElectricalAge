@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * same seed tears alike, and the tear takes some triangles away and keeps most of the shell's area.
  */
 public class TearPreviewTest {
-    static final String[][] MODELS = {{"tankiron", "shell"}, {"boiler", "shell"}, {"stillpot", "shell"}, {"steamturbine50v", "main"}, {"shaftsteamhp", "main"}, {"largeboiler", "shell"},
-        {"steamturbine200v", "main"}, {"shaftsteamlp", "main"}, {"tankalloy", "shell"}};
+    static final String[][] MODELS = {{"tankiron", "shell"}, {"boiler", "shell"}, {"stillpot", "shell"}, {"steamturbine50v", "shell"}, {"shaftsteamhp", "shell"}, {"largeboiler", "shell"},
+        {"steamturbine200v", "shell"}, {"shaftsteamlp", "shell"}, {"tankalloy", "shell"}};
 
     @Test
     void tears() throws Exception {

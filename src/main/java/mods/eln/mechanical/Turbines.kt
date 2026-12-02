@@ -24,11 +24,11 @@ import java.io.DataOutputStream
 class SteamTurbineDescriptor(baseName: String, obj: Obj3D, val spec: SteamTurbineSpec) :
     SimpleShaftDescriptor(baseName, ShaftSteamTurbineElement::class, null) {
     override val obj = obj
-    override val static = arrayOf(obj.getPart("main"))
+    override val static = listOfNotNull(obj.getPart("main"), obj.getPart("shell")).toTypedArray()
     override val rotating = arrayOf(obj.getPart("rotor"))
 
     /** Its casing, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
-    override fun wreckShell(): mods.eln.misc.Obj3D.Obj3DPart? = obj.getPart("main")
+    override fun wreckShell(): mods.eln.misc.Obj3D.Obj3DPart? = obj.getPart("shell") ?: obj.getPart("main")
 
     fun spec() = spec
 

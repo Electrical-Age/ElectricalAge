@@ -105,10 +105,13 @@ public final class SteamTurbine {
             double a = Math.PI / 2 * k + Math.PI / 4;
             rotor.add(prism('x', cy + 1.45 * Math.cos(a), CZ + 1.45 * Math.sin(a), 0.3, cx - 0.55, cx + 0.55, "brass", 6));
         }
-        // --- turbine: scroll casing, end covers, pedestal
-        m.add(volute('x', cy, CZ, t.r0, t.r1, tx0, tx1, "castiron", 20, START));
-        m.add(prism('x', cy, CZ, t.r0 - 1.25, tx0 - 0.5, tx0, "castiron", 10, t.r0 - 0.5, true, false, Double.NaN));
-        m.add(prism('x', cy, CZ, t.r0 - 0.25, tx1, tx1 + 0.75, "castiron", 10, t.r0 - 1.25, false, true, Double.NaN));
+        // --- turbine: scroll casing, end covers (part "shell": torn open when it bursts, TransparentNodeDescriptor.wreckShell;
+        // one body with main for the checker), pedestal
+        List<Mesh> shell = new ArrayList<>();
+        shell.add(volute('x', cy, CZ, t.r0, t.r1, tx0, tx1, "castiron", 20, START));
+        shell.add(prism('x', cy, CZ, t.r0 - 1.25, tx0 - 0.5, tx0, "castiron", 10, t.r0 - 0.5, true, false, Double.NaN));
+        shell.add(prism('x', cy, CZ, t.r0 - 0.25, tx1, tx1 + 0.75, "castiron", 10, t.r0 - 1.25, false, true, Double.NaN));
+        for (Mesh x : shell) x.body("main");
         m.add(prism('x', cy, CZ, 1.1, tx1 + 0.75, 15.0, "darksteel", 8));                          // rear bearing
         double bottom = cy - scrollR(t, Math.PI) + 0.5;
         m.add(box(tx0 + 0.5, 1.25, 5.75, tx1 - 0.5, bottom, 10.25, "darksteel"));                  // pedestal
@@ -183,6 +186,7 @@ public final class SteamTurbine {
 
         NodeModel n = new NodeModel("steamturbine" + t.name, t.paint);
         n.part("main", m);
+        n.part("shell", shell);
         n.part("rotor", rotor);
         n.part("vent", vent);
         n.part("exhaust", ex);

@@ -124,16 +124,18 @@ final class Tear {
      * coordinates; a texture seam is a border it doesn't cross.
      */
     static final class Bisect {
+        /** Corner positions; triangles index them, and carry their own texture coordinates per corner (a texture
+         *  seam left the mesh open: a split on one side only made a crack, the inner skin's black showing, AdventurAgent). */
         final List<float[]> v = new ArrayList<>();
         final List<int[]> t = new ArrayList<>();
+        final List<float[]> uv = new ArrayList<>();   // (per triangle: u0 v0 u1 v1 u2 v2)
         final Map<Long, int[]> edgeTris = new java.util.HashMap<>();   // (edge -> its up to 2 triangles; -1 none)
         final Map<String, Integer> ids = new java.util.HashMap<>();
 
-        int vertex(float[] p) {
-            String k = Float.floatToIntBits(p[0]) + "," + Float.floatToIntBits(p[1]) + "," + Float.floatToIntBits(p[2]) + ","
-                + Float.floatToIntBits(p[3]) + "," + Float.floatToIntBits(p[4]);
-            return ids.computeIfAbsent(k, x -> {
-                v.add(p);
+        int vertex(float x, float y, float z) {
+            String k = Float.floatToIntBits(x) + "," + Float.floatToIntBits(y) + "," + Float.floatToIntBits(z);
+            return ids.computeIfAbsent(k, q -> {
+                v.add(new float[]{x, y, z});
                 return v.size() - 1;
             });
         }
@@ -170,20 +172,31 @@ final class Tear {
 
         float[] tri(int ti) {
             int[] tr = t.get(ti);
+            float[] w = uv.get(ti);
             float[] o = new float[15];
-            for (int c = 0; c < 3; c++) System.arraycopy(v.get(tr[c]), 0, o, c * 5, 5);
+            for (int c = 0; c < 3; c++) {
+                System.arraycopy(v.get(tr[c]), 0, o, c * 5, 3);
+                o[c * 5 + 3] = w[c * 2];
+                o[c * 5 + 4] = w[c * 2 + 1];
+            }
             return o;
         }
 
-        /** Replace triangle ti (whose edge a-b is split at m) by its two halves; return the new one's index. */
+        /** Replace triangle ti (whose edge a-b is split at m) by its two halves, each with its own texture coordinates
+         *  (the mid-point's from this triangle's own); return the new one's index. */
         int halve(int ti, int a, int b, int m) {
             int[] tr = t.get(ti);
+            float[] w = uv.get(ti);
             unlink(ti);
             int i = 0;
             while (!(tr[i] == a && tr[(i + 1) % 3] == b || tr[i] == b && tr[(i + 1) % 3] == a)) i++;
-            int p = tr[i], q = tr[(i + 1) % 3], r = tr[(i + 2) % 3];
+            int j = (i + 1) % 3, k = (i + 2) % 3;
+            int p = tr[i], q = tr[j], r = tr[k];
+            float mu = (w[i * 2] + w[j * 2]) / 2, mv = (w[i * 2 + 1] + w[j * 2 + 1]) / 2;
             t.set(ti, new int[]{p, m, r});
+            uv.set(ti, new float[]{w[i * 2], w[i * 2 + 1], mu, mv, w[k * 2], w[k * 2 + 1]});
             t.add(new int[]{m, q, r});
+            uv.add(new float[]{mu, mv, w[j * 2], w[j * 2 + 1], w[k * 2], w[k * 2 + 1]});
             link(ti);
             link(t.size() - 1);
             return t.size() - 1;
@@ -192,9 +205,10 @@ final class Tear {
         static void refine(List<float[]> tris, Shape s, double cell, int max, List<float[]> out) {
             Bisect b = new Bisect();
             for (float[] tr : tris) {
-                int i0 = b.vertex(corner(tr, 0)), i1 = b.vertex(corner(tr, 1)), i2 = b.vertex(corner(tr, 2));
+                int i0 = b.vertex(tr[0], tr[1], tr[2]), i1 = b.vertex(tr[5], tr[6], tr[7]), i2 = b.vertex(tr[10], tr[11], tr[12]);
                 if (i0 == i1 || i1 == i2 || i0 == i2) continue;
                 b.t.add(new int[]{i0, i1, i2});
+                b.uv.add(new float[]{tr[3], tr[4], tr[8], tr[9], tr[13], tr[14]});
                 b.link(b.t.size() - 1);
             }
             java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
@@ -216,9 +230,7 @@ final class Tear {
                 int[] pair = b.edgeTris.get(ek(a, c));
                 int other = pair == null ? -1 : pair[0] == ti ? pair[1] : pair[0];
                 float[] pa = b.v.get(a), pc = b.v.get(c);
-                float[] mid = new float[5];
-                for (int k = 0; k < 5; k++) mid[k] = (pa[k] + pc[k]) / 2;
-                int m = b.vertex(mid);
+                int m = b.vertex((pa[0] + pc[0]) / 2, (pa[1] + pc[1]) / 2, (pa[2] + pc[2]) / 2);
                 int n1 = b.halve(ti, a, c, m);
                 queue.add(ti);
                 queue.add(n1);
@@ -317,7 +329,7 @@ final class Tear {
 
         /** Tear i's angle at distance d from the point (its line wanders). */
         double tearAt(int i, double d) {
-            return tAng[i] + tWander[i] * Math.sin(d / size * 9 + tPhase[i]) + 0.5 * tWander[i] * Math.sin(d / size * 23 + 2 * tPhase[i]);
+            return tAng[i] + tWander[i] * Math.sin(d / size * 9 + tPhase[i]) + 0.35 * tWander[i] * Math.sin(d / size * 15 + 2 * tPhase[i]);
         }
 
         /** Polar coordinates of x round the point in its tangent plane: {d, angle, height off the plane}. */
