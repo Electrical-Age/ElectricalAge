@@ -28,6 +28,7 @@ public final class CableAirCases {
         cases.add(new AfterLayingCase());
         for (boolean device : new boolean[]{false, true}) cases.add(new QuietAfterLayCase(device));
         cases.add(new ToPinOnPillarCase());
+        for (String row : BackEdgeCase.ROWS) cases.add(new BackEdgeCase(row));
         cases.add(new ReachToPinCase());
         for (int g = 1; g <= 3; g++) cases.add(new BridgeToPinCase(g));
     }
@@ -373,6 +374,130 @@ public final class CableAirCases {
             c.check("pin on a pillar: a route to the edge of a device centred on its face lays", centred == null, String.valueOf(centred));
         }
     }
+    /**
+     * A device on top of a block, its input edge at the back (toward the block behind it): a route from a source on the
+     * floor up the back face of the block under it, over the top edge (a knuckle in the block behind the device) to that
+     * edge (Baughn 2026-12-03, Discord: connecting to displays up the back of a block stopped working). The device in a
+     * six-node block of its own (six) or hosted in a voxel block (voxel). The route lays, the device's input sees the
+     * source, and the joint toward it is written.
+     */
+    static final class BackEdgeCase implements TestCase {
+        static final String[] ROWS = {"six", "voxel", "six_logger", "voxel_logger", "six_from", "voxel_from", "voxel_over_top", "machine"};
+        static final int SIGNAL = CablePart.tierOf("Signal Cable");
+        static final double U = 0.5 * mods.eln.Eln.SVU;
+        final String row;
+        String err = "", joints = "", gate, machineEnd = "";
+        boolean machineLinked;
+        mods.eln.node.six.SixNodeElement meter;
+
+        BackEdgeCase(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "cable_up_the_back_to_a_device_" + row;
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int height() {
+            return 7;
+        }
+
+        public int depth() {
+            return 7;
+        }
+
+        public int floorDepth() {
+            return 7;
+        }
+
+        public void build(TestContext c) {
+            try {
+                boolean over = row.endsWith("over_top");
+                BlockPos sp = over ? c.at(7, 1, 3) : c.at(0, 1, 3), under = c.at(4, 1, 3), dp = c.at(4, 2, 3);
+                c.floor(under);
+                if (over) {   // (the device's input toward a wall north of it: reached over the top, along its block's floor)
+                    c.floor(c.at(4, 1, 2));
+                    c.floor(c.at(4, 2, 2));
+                }
+                boolean six = row.startsWith("six"), logger = row.endsWith("logger") || row.endsWith("over_top"), from = row.endsWith("from");
+                var src = six ? c.placeSix(Wp9aCases.SIGNAL_SOURCE, sp) : CableCases.host(c, Wp9aCases.SIGNAL_SOURCE, sp, Direction.YN);
+                Wp9aCases.orient(src, l -> l, over ? Direction.XN : Direction.XP);
+                c.setVolts((mods.eln.sixnode.electricalsource.ElectricalSourceElement) src, U);
+                // (an LED vuMeter, its input its front edge; an Industrial Data Logger, its input at its back, the screen's other
+                // side: toward the block behind it, west)
+                int id = Ids.six(logger ? "Industrial Data Logger" : "LED vuMeter");
+                if (row.equals("machine")) {   // (a 48 V heater on the block: an LV cable to its back, EA's edge rule)
+                    // (turned until its connector faces west, where the cable comes up)
+                    for (Direction f : new Direction[]{Direction.XP, Direction.XN, Direction.ZP, Direction.ZN}) {
+                        c.level().removeBlock(dp, false);
+                        Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), dp, f);
+                        if (mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), dp, net.minecraft.core.Direction.WEST,
+                            net.minecraft.world.phys.Vec3.atLowerCornerOf(dp).add(0, 0.05, 0.5), false, new long[1][], CableCases.LV) != null) break;
+                    }
+                    var a = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), sp, net.minecraft.core.Direction.EAST,
+                        net.minecraft.world.phys.Vec3.atLowerCornerOf(sp).add(1, 0.05, 0.5), true, new long[1][], CableCases.LV);
+                    var b = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), dp, net.minecraft.core.Direction.WEST,
+                        net.minecraft.world.phys.Vec3.atLowerCornerOf(dp).add(0, 0.05, 0.5), false, new long[1][], CableCases.LV);
+                    machineEnd = String.valueOf(b);
+                    if (b == null) throw new IllegalStateException("no end at the heater's back");
+                    var floorEnd = new mods.eln.node.voxel.CableRouter.End(sp.getX() * 16L + 24, sp.getY() * 16L, sp.getZ() * 16L + 8, 0, -1);   // (the floor east of the source)
+                    String e = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), CableCases.LV, floorEnd, b);
+                    if (e != null) throw new IllegalStateException("lay: " + e + " -> " + b);
+                    VoxelNode q = c.voxelByEntity(c.at(3, 2, 3));
+                    if (q != null)
+                        for (var part : q.parts)
+                            if (part instanceof CablePart cp) {
+                                joints += cp.joints.stream().map(mods.eln.node.voxel.CableLinks::describe).toList() + "; ";
+                                for (int[] j : cp.joints) machineLinked |= mods.eln.node.voxel.CableLinks.kind(j) == mods.eln.node.voxel.CableLinks.TERM_NEIGHBOUR;
+                            }
+                    gate = "ok";
+                    return;
+                }
+                meter = six ? c.placeSix(id, dp) : CableCases.host(c, id, dp, Direction.YN);
+                Wp9aCases.orient(meter, logger || over ? mods.eln.misc.LRDU::inverse : l -> l, over ? Direction.ZN : Direction.XN);
+                var a0 = six ? mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), sp, net.minecraft.core.Direction.EAST,
+                    net.minecraft.world.phys.Vec3.atLowerCornerOf(sp).add(1, 0.05, 0.5), !from, new long[1][], SIGNAL)
+                    : mods.eln.node.voxel.CablePlacer.deviceEnd(voxel(c, sp), sp, Direction.YN.getInt(), new double[]{over ? 0.02 : 0.98, 0.02, 0.5}, !from, SIGNAL);
+                var b0 = six ? mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), dp, net.minecraft.core.Direction.WEST,
+                    net.minecraft.world.phys.Vec3.atLowerCornerOf(dp).add(0, 0.05, 0.5), from, new long[1][], SIGNAL)
+                    : mods.eln.node.voxel.CablePlacer.deviceEnd(voxel(c, dp), dp, Direction.YN.getInt(), over ? new double[]{0.5, 0.02, 0.02} : new double[]{0.02, 0.02, 0.5}, from, SIGNAL);
+                if (a0 == null || b0 == null) throw new IllegalStateException("no end: source " + a0 + ", meter " + b0);
+                var a = from ? b0 : a0;   // (from: from the device down to the source)
+                var b = from ? a0 : b0;
+                // (as the server's gate takes a route the client found: replayed by the move rule from the ends)
+                var raw = mods.eln.node.voxel.CablePlacer.rawRouteForTests(c.level(), SIGNAL, a, b);
+                gate = raw == null ? "no route" : mods.eln.node.voxel.CablePlacer.validatedForTests(c.level(), c.player(), SIGNAL, a, List.of(), b, raw);
+                String e = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), SIGNAL, a, b);
+                if (e != null) throw new IllegalStateException("lay: " + e + " (" + a + " -> " + b + ")");
+                for (BlockPos q : new BlockPos[]{c.at(3, 2, 3), c.at(3, 1, 3), dp, c.at(5, 2, 3), c.at(5, 1, 3)}) {
+                    VoxelNode v = c.voxelByEntity(q);
+                    if (v == null) continue;
+                    for (var part : v.parts)
+                        if (part instanceof CablePart cp)
+                            joints += q.toShortString() + (cp.isKnuckle() ? " knuckle " : " piece ") + java.util.Arrays.toString(cp.points) + " "
+                                + cp.joints.stream().map(mods.eln.node.voxel.CableLinks::describe).toList() + "; ";
+                }
+            } catch (RuntimeException e) {
+                err = String.valueOf(e.getMessage());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": laid", err.isEmpty(), err);
+            c.check(id() + ": the server's gate takes the route as the client would send it", gate != null && gate.startsWith("ok"), String.valueOf(gate));
+            if (row.equals("machine")) {
+                c.check(id() + ": the cable takes the machine's edge (TERM_NEIGHBOUR)", machineLinked, machineEnd + " " + joints);
+                return;
+            }
+            double u = meter == null ? Double.NaN : Wp9aCases.load(meter, row.endsWith("over_top") ? Direction.ZN : Direction.XN).getU();
+            c.check(id() + ": the device's input sees the source", Math.abs(u - U) < 0.05 * U, String.format("%.3f V, wanted %.3f V; %s", u, U, joints));
+        }
+    }
+
     /**
      * How far a cable reaches a pin in mid-air (plan #653; since 2026-11-30 a pin is an ordinary end, the air limit 2
      * blocks for every stretch: Baughn; before, a pin counted as a support and doubled a 20-voxel limit). Routes are swept
