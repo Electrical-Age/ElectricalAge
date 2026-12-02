@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Burst vessels torn open (Tear): the generated models' shells (a tank's "shell", the others' "main") torn with a few
  * seeds, the rest of the model drawn whole, from four sides and above. -PcadPreviews=DIR writes DIR/tear-NAME.png. Also
  * checks, with or without pictures, every variant of each: the cut stays in its budget, every corner is finite, the
- * same seed tears alike, and the tear removes some of the shell (outside area) and keeps most of it.
+ * same seed tears alike, and the tear takes some triangles away and keeps most of the shell's area.
  */
 public class TearPreviewTest {
     static final String[][] MODELS = {{"tankiron", "shell"}, {"boiler", "main"}, {"stillpot", "main"}, {"steamturbine50v", "main"}, {"shaftsteamhp", "main"}, {"largeboiler", "main"},
@@ -61,18 +61,22 @@ public class TearPreviewTest {
                 long seed = 0x7EA2L * (v + 1);
                 float[] q = Tear.build(shell, seed);
                 int quads = q.length / (GlFrame.STRIDE * 4);
-                assertTrue(quads <= 2 * (shell.size() + Tear.BUDGET), m[0] + " variant " + v + ": " + quads + " quads, over the budget");
+                assertTrue(quads <= 2 * shell.size() + 5 * Tear.BUDGET,   // (outside and inside each, and rims along torn edges)
+                     m[0] + " variant " + v + ": " + quads + " quads, over the budget");
                 for (int i = 0; i < q.length; i += GlFrame.STRIDE)
                     for (int a = 0; a < 3; a++) assertTrue(Float.isFinite(q[i + a]), m[0] + " variant " + v + ": a corner is not finite");
                 assertTrue(java.util.Arrays.equals(q, Tear.build(shell, seed)), m[0] + " variant " + v + ": the same seed tore differently");
-                // (outside faces: the first of each emitted pair, outside then inside)
+                // (outside faces: the mesh's first lastOutside quads)
                 double kept = 0;
-                for (int i = 0; i + 8 * GlFrame.STRIDE <= q.length; i += 8 * GlFrame.STRIDE)
+                int outsideFloats = Tear.lastOutside * 4 * GlFrame.STRIDE;
+                for (int i = 0; i + 4 * GlFrame.STRIDE <= outsideFloats; i += 4 * GlFrame.STRIDE)
                     kept += area(q[i], q[i + 1], q[i + 2], q[i + GlFrame.STRIDE], q[i + GlFrame.STRIDE + 1], q[i + GlFrame.STRIDE + 2],
                         q[i + 2 * GlFrame.STRIDE], q[i + 2 * GlFrame.STRIDE + 1], q[i + 2 * GlFrame.STRIDE + 2]);
                 double share = kept / whole;
                 System.out.println("tear " + m[0] + " variant " + v + ": " + shell.size() + " triangles -> " + quads + " quads, " + Math.round(share * 100) + " % of the shell kept");
-                assertTrue(share > 0.4 && share < 0.995, m[0] + " variant " + v + ": " + share + " of the shell kept");
+                // (a petal's curl stretches it a little: the area can come out over the whole's)
+                assertTrue(share > 0.4 && share < 1.1 && Tear.lastGone > 0, m[0] + " variant " + v + ": " + share + " of the shell kept, "
+                    + Tear.lastGone + " triangles torn away");
                 if (dir == null || v >= 3) continue;
                 List<Face> drawn = new ArrayList<>(rest);
                 Map<Face, Float> shade = new IdentityHashMap<>();

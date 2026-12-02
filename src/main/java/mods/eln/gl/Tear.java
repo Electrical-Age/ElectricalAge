@@ -49,10 +49,14 @@ final class Tear {
     // ---- the build
 
     private static final int STRIDE = GlFrame.STRIDE;
-    /** A petal rolls at most this far (rad): a turn and a quarter. */
-    static final double MAX_ROLL = 2.5 * Math.PI;
+    /** A petal rolls at most this far (rad), 150 degrees: past that it rolled into itself or back into the shell (Baughn). */
+    static final double MAX_ROLL = 0.85 * Math.PI;
     /** Triangles near the burst at most after cutting (each drawn twice, outside and in; the rest once, as they were). */
     static final int BUDGET = 1500;
+    /** The outside faces at the head of the last mesh built (TearPreviewTest). */
+    static int lastOutside;
+    /** The triangles torn away from the last mesh built (TearPreviewTest). */
+    static int lastGone;
 
     static float[] build(List<float[]> tris, long seed) {
         if (tris.isEmpty()) return new float[0];
@@ -72,10 +76,17 @@ final class Tear {
         double ang = rnd.next() * 2 * Math.PI, el = (rnd.next() - 0.4) * 0.7;
         double[] dir = norm(new double[]{Math.cos(ang) * Math.cos(el), Math.sin(el), Math.sin(ang) * Math.cos(el)});
         double[] hit = null, n = null;
-        double best = Double.MAX_VALUE;
+        // (the outermost wall within a quarter of the nearest hit: a double-walled shell, the tank's, tore its hidden
+        // inner wall; a frame or pipe further out stays out of it)
+        double nearest = Double.MAX_VALUE;
         for (float[] t : tris) {
             double[] h = ray(ctr, dir, t);
-            if (h != null && h[0] < best) {
+            if (h != null) nearest = Math.min(nearest, h[0]);
+        }
+        double best = -1;
+        for (float[] t : tris) {
+            double[] h = ray(ctr, dir, t);
+            if (h != null && h[0] <= nearest * 1.25 && h[0] > best) {
                 best = h[0];
                 hit = new double[]{ctr[0] + dir[0] * h[0], ctr[1] + dir[1] * h[0], ctr[2] + dir[2] * h[0]};
                 n = normal(t);
@@ -89,45 +100,153 @@ final class Tear {
         Shape s = new Shape(rnd, hit, n, size);
         // cut finer near the burst: cells of 8 % of its size, coarser if that would pass the budget (a 1/40 cell made a
         // quarter of a million quads: 1-3 fps with a few wrecks in view, AdventurAgent 2026-12-02)
-        double cell = 0.08 * size;
+        double cell = 0.12 * size;
         List<float[]> fine = new ArrayList<>();
         for (int tries = 0; tries < 8; tries++, cell *= 1.3) {
             fine.clear();
-            for (float[] t : tris) subdivide(t, s, cell, fine, 0);
+            Bisect.refine(tris, s, cell, BUDGET + tris.size(), fine);
             if (fine.size() - tris.size() <= BUDGET) break;
         }
         // emit
         List<float[]> out = new ArrayList<>();
-        for (float[] t : fine) s.emit(t, out);
+        s.emitAll(fine, out);
+        lastOutside = s.outside;
+        lastGone = fine.size() - s.outside;
         float[] q = new float[out.size() * STRIDE];
         for (int i = 0; i < out.size(); i++) System.arraycopy(out.get(i), 0, q, i * STRIDE, STRIDE);
         return q;
     }
 
-    /** Split t into 4 until its longest edge is under cell, where it reaches the torn region (Shape.reaches: the same
-     *  bounds as Shape.near, so what is cut is what the budget counts). */
-    static void subdivide(float[] t, Shape s, double cell, List<float[]> out, int depth) {
-        double edge = 0;
-        for (int c = 0; c < 3; c++) {
-            int d = (c + 1) % 3;
-            edge = Math.max(edge, Math.sqrt(sq(t[c * 5] - t[d * 5]) + sq(t[c * 5 + 1] - t[d * 5 + 1]) + sq(t[c * 5 + 2] - t[d * 5 + 2])));
+    /**
+     * The shell cut finer near the burst by bisecting longest edges, the triangle across each split edge split with it,
+     * so the mesh stays closed and its triangles keep their shape (cutting each in four kept the CAD shells' tall thin
+     * facets as slivers: petals frayed into combs, Baughn 2026-12-02). Corners are shared by position and texture
+     * coordinates; a texture seam is a border it doesn't cross.
+     */
+    static final class Bisect {
+        final List<float[]> v = new ArrayList<>();
+        final List<int[]> t = new ArrayList<>();
+        final Map<Long, int[]> edgeTris = new java.util.HashMap<>();   // (edge -> its up to 2 triangles; -1 none)
+        final Map<String, Integer> ids = new java.util.HashMap<>();
+
+        int vertex(float[] p) {
+            String k = Float.floatToIntBits(p[0]) + "," + Float.floatToIntBits(p[1]) + "," + Float.floatToIntBits(p[2]) + ","
+                + Float.floatToIntBits(p[3]) + "," + Float.floatToIntBits(p[4]);
+            return ids.computeIfAbsent(k, x -> {
+                v.add(p);
+                return v.size() - 1;
+            });
         }
-        if (depth >= 5 || edge < cell || !s.reaches(t, edge)) {
-            out.add(t);
-            return;
+
+        static long ek(int a, int b) {
+            return a < b ? ((long) a << 32) | b : ((long) b << 32) | a;
         }
-        float[] a = mid(t, 0, 1), b = mid(t, 1, 2), c = mid(t, 2, 0);
-        float[] p0 = corner(t, 0), p1 = corner(t, 1), p2 = corner(t, 2);
-        subdivide(tri(p0, a, c), s, cell, out, depth + 1);
-        subdivide(tri(a, p1, b), s, cell, out, depth + 1);
-        subdivide(tri(c, b, p2), s, cell, out, depth + 1);
-        subdivide(tri(a, b, c), s, cell, out, depth + 1);
+
+        void link(int ti) {
+            int[] tr = t.get(ti);
+            for (int e = 0; e < 3; e++) {
+                int[] pair = edgeTris.computeIfAbsent(ek(tr[e], tr[(e + 1) % 3]), x -> new int[]{-1, -1});
+                if (pair[0] < 0) pair[0] = ti;
+                else if (pair[1] < 0) pair[1] = ti;
+            }
+        }
+
+        void unlink(int ti) {
+            int[] tr = t.get(ti);
+            for (int e = 0; e < 3; e++) {
+                int[] pair = edgeTris.get(ek(tr[e], tr[(e + 1) % 3]));
+                if (pair == null) continue;
+                if (pair[0] == ti) {
+                    pair[0] = pair[1];
+                    pair[1] = -1;
+                } else if (pair[1] == ti) pair[1] = -1;
+            }
+        }
+
+        double len(int a, int b) {
+            float[] p = v.get(a), q = v.get(b);
+            return Math.sqrt(sq(p[0] - q[0]) + sq(p[1] - q[1]) + sq(p[2] - q[2]));
+        }
+
+        float[] tri(int ti) {
+            int[] tr = t.get(ti);
+            float[] o = new float[15];
+            for (int c = 0; c < 3; c++) System.arraycopy(v.get(tr[c]), 0, o, c * 5, 5);
+            return o;
+        }
+
+        /** Replace triangle ti (whose edge a-b is split at m) by its two halves; return the new one's index. */
+        int halve(int ti, int a, int b, int m) {
+            int[] tr = t.get(ti);
+            unlink(ti);
+            int i = 0;
+            while (!(tr[i] == a && tr[(i + 1) % 3] == b || tr[i] == b && tr[(i + 1) % 3] == a)) i++;
+            int p = tr[i], q = tr[(i + 1) % 3], r = tr[(i + 2) % 3];
+            t.set(ti, new int[]{p, m, r});
+            t.add(new int[]{m, q, r});
+            link(ti);
+            link(t.size() - 1);
+            return t.size() - 1;
+        }
+
+        static void refine(List<float[]> tris, Shape s, double cell, int max, List<float[]> out) {
+            Bisect b = new Bisect();
+            for (float[] tr : tris) {
+                int i0 = b.vertex(corner(tr, 0)), i1 = b.vertex(corner(tr, 1)), i2 = b.vertex(corner(tr, 2));
+                if (i0 == i1 || i1 == i2 || i0 == i2) continue;
+                b.t.add(new int[]{i0, i1, i2});
+                b.link(b.t.size() - 1);
+            }
+            java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+            for (int i = 0; i < b.t.size(); i++) queue.add(i);
+            while (!queue.isEmpty() && b.t.size() < max) {
+                int ti = queue.poll();
+                int[] tr = b.t.get(ti);
+                int e = 0;
+                double longest = -1;
+                for (int k = 0; k < 3; k++) {
+                    double l = b.len(tr[k], tr[(k + 1) % 3]);
+                    if (l > longest) {
+                        longest = l;
+                        e = k;
+                    }
+                }
+                if (!b.needs(s, b.tri(ti), longest, cell)) continue;
+                int a = tr[e], c = tr[(e + 1) % 3];
+                int[] pair = b.edgeTris.get(ek(a, c));
+                int other = pair == null ? -1 : pair[0] == ti ? pair[1] : pair[0];
+                float[] pa = b.v.get(a), pc = b.v.get(c);
+                float[] mid = new float[5];
+                for (int k = 0; k < 5; k++) mid[k] = (pa[k] + pc[k]) / 2;
+                int m = b.vertex(mid);
+                int n1 = b.halve(ti, a, c, m);
+                queue.add(ti);
+                queue.add(n1);
+                if (other >= 0) {
+                    int n2 = b.halve(other, a, c, m);
+                    queue.add(other);
+                    queue.add(n2);
+                }
+            }
+            for (int i = 0; i < b.t.size(); i++) out.add(b.tri(i));
+        }
+
+        /** Should a triangle of longest edge edge be split: within reach of the torn region, and coarser than the cell
+         *  (a third of it along a torn edge)? */
+        boolean needs(Shape s, float[] tr, double edge, double cell) {
+            if (edge < cell / 3 || !s.reaches(tr, edge)) return false;
+            if (edge >= cell) return true;
+            double[] pc = s.polar((tr[0] + tr[5] + tr[10]) / 3, (tr[1] + tr[6] + tr[11]) / 3, (tr[2] + tr[7] + tr[12]) / 3);
+            return Math.abs(s.edgeDist(pc[0], pc[1])) < edge;
+        }
     }
 
     /** The tear's layout round the burst point: hole, tears and petals. */
     static final class Shape {
         final double[] p, n, u0, v0;
         final double size, hole, reach;
+        /** The wall's thickness (model units): 2.5 % of its size, 0.02 to 0.05 block. */
+        final double thick;
         final int k;
         /** Per tear: its angle, length, opening at the hole, wander phase and amount. */
         final double[] tAng, tLen, tOpen, tPhase, tWander;
@@ -168,6 +287,7 @@ final class Tear {
                 hPhase[i] = r.next() * 2 * Math.PI;
             }
             reach = maxLen;
+            thick = Math.max(0.02, Math.min(0.05, 0.025 * size));
         }
 
         /** Is a point near the burst, on its side of the vessel (torn and curled)? Polar pc. */
@@ -322,42 +442,123 @@ final class Tear {
             return v;
         }
 
-        /** Emit triangle t (torn: dropped, moved, scorched) as two degenerate quads, outside and inside. */
-        void emit(float[] t, List<float[]> out) {
+        /** A kept triangle: its corners moved, their scorch, its source (texture coordinates), near the burst or not. */
+        record Kept(float[] t, double[][] pos, float[] col, boolean near, long[] ids) {
+        }
+
+        /**
+         * Emit the torn shell with a thickness (Baughn 2026-12-02: with none it looked like a glitch): every kept
+         * triangle outside as moved; inside as well, set in by the wall's thickness along the surface's normal at each
+         * corner (averaged over the corners' triangles, so the inner skin is closed); and along every torn edge (an edge
+         * near the burst that no other kept triangle shares: the shell's own open edges far off get none) a rim strip from the outer edge to the inner,
+         * dark scorched metal, both sides.
+         */
+        void emitAll(List<float[]> tris, List<float[]> sink) {
+            List<float[]> out = sink;
+            List<Kept> kept = new ArrayList<>();
+            Map<Long, double[]> vn = new java.util.HashMap<>();
+            for (float[] t : tris) {
+                Kept k = keep(t);
+                if (k == null) continue;
+                double[] n = cross(sub(k.pos[1], k.pos[0]), sub(k.pos[2], k.pos[0]));   // (area-weighted)
+                if (Double.isNaN(n[0]) || dot(n, n) == 0) continue;
+                kept.add(k);
+                for (long id : k.ids) {
+                    double[] a = vn.computeIfAbsent(id, x -> new double[3]);
+                    a[0] += n[0];
+                    a[1] += n[1];
+                    a[2] += n[2];
+                }
+            }
+            Map<Long, Integer> edges = new java.util.HashMap<>();
+            for (Kept k : kept)
+                for (int e = 0; e < 3; e++) edges.merge(edgeKey(k.ids[e], k.ids[(e + 1) % 3]), 1, Integer::sum);
+            double th = thick;
+            // (outside faces first, then the rest: TearPreviewTest measures what of the shell is kept from them)
+            List<float[]> rest = new ArrayList<>();
+            for (Kept k : kept) {
+                double[] nrm = norm(cross(sub(k.pos[1], k.pos[0]), sub(k.pos[2], k.pos[0])));
+                out.add(vert(k.pos[0], k.t, 0, k.col[0], 1, nrm));
+                out.add(vert(k.pos[1], k.t, 1, k.col[1], 1, nrm));
+                out.add(vert(k.pos[2], k.t, 2, k.col[2], 1, nrm));
+                out.add(vert(k.pos[2], k.t, 2, k.col[2], 1, nrm));
+            }
+            outside = kept.size();
+            List<float[]> all = out;
+            out = rest;
+            for (Kept k : kept) {
+                double[] nrm = norm(cross(sub(k.pos[1], k.pos[0]), sub(k.pos[2], k.pos[0])));
+                double[][] in = new double[3][];
+                for (int c = 0; c < 3; c++) {
+                    double[] n = norm(vn.get(k.ids[c]));
+                    if (Double.isNaN(n[0])) n = nrm;
+                    in[c] = new double[]{k.pos[c][0] - n[0] * th, k.pos[c][1] - n[1] * th, k.pos[c][2] - n[2] * th};
+                }
+                double[] inv = {-nrm[0], -nrm[1], -nrm[2]};
+                out.add(vert(in[0], k.t, 0, k.col[0], 0.16f, inv));
+                out.add(vert(in[2], k.t, 2, k.col[2], 0.16f, inv));
+                out.add(vert(in[1], k.t, 1, k.col[1], 0.16f, inv));
+                out.add(vert(in[1], k.t, 1, k.col[1], 0.16f, inv));
+                if (!k.near) continue;
+                for (int e = 0; e < 3; e++) {
+                    int f = (e + 1) % 3;
+                    if (edges.get(edgeKey(k.ids[e], k.ids[f])) != 1) continue;
+                    double[] rn = norm(cross(sub(k.pos[f], k.pos[e]), nrm));
+                    if (Double.isNaN(rn[0])) continue;
+                    double[] rni = {-rn[0], -rn[1], -rn[2]};
+                    // (one face each way: the rim is seen from outside the tear and from inside the vessel)
+                    out.add(vert(k.pos[e], k.t, e, 0.5f, 0.45f, rn));
+                    out.add(vert(in[e], k.t, e, 0.5f, 0.45f, rn));
+                    out.add(vert(in[f], k.t, f, 0.5f, 0.45f, rn));
+                    out.add(vert(k.pos[f], k.t, f, 0.5f, 0.45f, rn));
+                    out.add(vert(k.pos[f], k.t, f, 0.5f, 0.45f, rni));
+                    out.add(vert(in[f], k.t, f, 0.5f, 0.45f, rni));
+                    out.add(vert(in[e], k.t, e, 0.5f, 0.45f, rni));
+                    out.add(vert(k.pos[e], k.t, e, 0.5f, 0.45f, rni));
+                }
+            }
+            all.addAll(rest);
+        }
+
+        /** How many outside faces the last emitAll wrote first (tests). */
+        int outside;
+
+        /** An edge's key from its two corners' ids, either way round. */
+        static long edgeKey(long a, long b) {
+            return a < b ? a * 0x9E3779B97F4A7C15L + b : b * 0x9E3779B97F4A7C15L + a;
+        }
+
+        /** A corner's id from its source position (shared corners of the cut mesh are bit-equal: mid-points). */
+        static long vid(float x, float y, float z) {
+            return ((long) Float.floatToIntBits(x) * 31 + Float.floatToIntBits(y)) * 31 + Float.floatToIntBits(z);
+        }
+
+        /** Triangle t torn: null if torn away, else its corners moved and scorched. */
+        Kept keep(float[] t) {
             double cx = (t[0] + t[5] + t[10]) / 3, cy = (t[1] + t[6] + t[11]) / 3, cz = (t[2] + t[7] + t[12]) / 3;
             double[] pc = polar(cx, cy, cz);
             // (near the burst, on its side of the vessel: a point of the far wall projects near it too)
             boolean near = near(pc);
-            if (near && gone(pc[0], pc[1])) return;
+            if (near && gone(pc[0], pc[1])) return null;
             int petal = near ? petal(pc[1], pc[0]) : 0;
             double[][] pos = new double[3][];
             float[] col = new float[3];
-            for (int cIdx = 0; cIdx < 3; cIdx++) {
-                double x = t[cIdx * 5], y = t[cIdx * 5 + 1], z = t[cIdx * 5 + 2];
+            long[] ids = new long[3];
+            for (int c = 0; c < 3; c++) {
+                double x = t[c * 5], y = t[c * 5 + 1], z = t[c * 5 + 2];
+                ids[c] = vid(t[c * 5], t[c * 5 + 1], t[c * 5 + 2]);
                 if (near) {
                     double[] pv = polar(x, y, z);
                     // (moved with the petal of the triangle's centre: one triangle, one petal)
-                    pos[cIdx] = move(x, y, z, petal);
+                    pos[c] = move(x, y, z, petal);
                     double e = edgeDist(pv[0], pv[1]);
-                    col[cIdx] = (float) (soot(x, y, z) * Math.max(0.35, Math.min(1, 0.35 + e / (0.05 * size))));
+                    col[c] = (float) (soot(x, y, z) * Math.max(0.35, Math.min(1, 0.35 + e / (0.05 * size))));
                 } else {
-                    pos[cIdx] = new double[]{x, y, z};
-                    col[cIdx] = (float) soot(x, y, z);
+                    pos[c] = new double[]{x, y, z};
+                    col[c] = (float) soot(x, y, z);
                 }
             }
-            double[] nrm = norm(cross(sub(pos[1], pos[0]), sub(pos[2], pos[0])));
-            if (Double.isNaN(nrm[0])) return;
-            out.add(vert(pos[0], t, 0, col[0], 1, nrm));
-            out.add(vert(pos[1], t, 1, col[1], 1, nrm));
-            out.add(vert(pos[2], t, 2, col[2], 1, nrm));
-            out.add(vert(pos[2], t, 2, col[2], 1, nrm));
-            // inside: reversed, dark soot (everywhere: through the hole a single-skin vessel's far wall is seen from
-            // inside, and its outside faces are culled there)
-            double[] inv = {-nrm[0], -nrm[1], -nrm[2]};
-            out.add(vert(pos[0], t, 0, col[0], 0.16f, inv));
-            out.add(vert(pos[2], t, 2, col[2], 0.16f, inv));
-            out.add(vert(pos[1], t, 1, col[1], 0.16f, inv));
-            out.add(vert(pos[1], t, 1, col[1], 0.16f, inv));
+            return new Kept(t, pos, col, near, ids);
         }
     }
 
@@ -416,20 +617,6 @@ final class Tear {
     static float[] corner(float[] t, int c) {
         float[] o = new float[5];
         System.arraycopy(t, c * 5, o, 0, 5);
-        return o;
-    }
-
-    static float[] mid(float[] t, int a, int b) {
-        float[] o = new float[5];
-        for (int i = 0; i < 5; i++) o[i] = (t[a * 5 + i] + t[b * 5 + i]) / 2;
-        return o;
-    }
-
-    static float[] tri(float[] a, float[] b, float[] c) {
-        float[] o = new float[15];
-        System.arraycopy(a, 0, o, 0, 5);
-        System.arraycopy(b, 0, o, 5, 5);
-        System.arraycopy(c, 0, o, 10, 5);
         return o;
     }
 
