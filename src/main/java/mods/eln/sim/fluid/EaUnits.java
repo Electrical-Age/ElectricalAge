@@ -64,6 +64,11 @@ public final class EaUnits {
         return pressureOf(n.P(), contents(n));
     }
 
+    /** A pressure (Pa) in whole bar: "30 bar" (a wreck's burst, Wreck). */
+    public static String bar(double pa) {
+        return mods.eln.i18n.I18N.tr("%1$ bar", String.format("%.0f", pa / 1e5));
+    }
+
     /**
      * A vessel's or pipe's pressure rating (Pa), the value only: "20 bar, bursts at 50 bar". A pipe's Jade puts it under
      * the key "Rated"; tooltips say ratedLine.

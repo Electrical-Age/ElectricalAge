@@ -1110,9 +1110,11 @@ public final class StillPotCases {
 
         public void measure(TestContext ctx) {
             int left = 0;
-            for (BlockPos q : cells) if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(q, ctx.level())) != null) left++;
+            for (BlockPos q : cells) if (ctx.nodeAt(q) != null) left++;
             ctx.check("still pot burst: a wreck stands in all eight cells, burnt and wrecked", left == 8 && !pot.node.isDestructing() && pot.isWrecked()
                 && pot.getBurnt() == mods.eln.sim.process.destruct.FailureCause.OVERPRESSURE, left + " left, wrecked " + pot.isWrecked());
+            ctx.check("still pot burst: its vessel let out to about 1 atm (TransparentNodeElement.onWrecked)",
+                Math.abs(pot.vessel.P() - mods.eln.sim.fluid.Water.P_ATM) < 0.1e5, String.format("%.2f bar", pot.vessel.P() / 1e5));
         }
     }
 

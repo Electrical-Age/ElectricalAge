@@ -129,9 +129,9 @@ public final class WreckCases {
                 ctx.rightClick(lp, at, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atCenterOf(at));
                 repairedThen = !tank.isBurnt();
                 handAfter = lp.getMainHandItem().getCount();
-                lp.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             } finally {
                 Wreck.repairable = false;
+                ctx.listener().setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             }
         }
 

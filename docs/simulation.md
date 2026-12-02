@@ -134,7 +134,7 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   (Baughn): one failure per network per tick, so a short burns the weakest cable, not the whole run.
 - `Failure.outcome(kind, cause, ...)`: burn in place (`IBurnable`, repair via `Repair`) or pop/arc flash/explode. A
   transparent-node machine that explodes stays as a wreck (`Wreck`, Baughn 2026-12-02): the blast spares its block, its
-  ghosts and what they stand on; it is burnt and wrecked, its fluid let out (`TransparentNodeElement.onWrecked`), drawn
+  ghosts and what they stand on; it is burnt and wrecked, its own fluid nodes let out (`TransparentNodeElement.onWrecked`; lumped pipe stubs stay the run's), drawn
   blown apart (`GlFrame.wreck`), gives nuggets when broken, and is rebuilt only with `failure.wrecksRepairable`.
 - Element NBT: `burnt` (cause ordinal + 1), `burntKind`; a transparent element's `wrecked`, `burntValue`.
 - Burnt (`IBurnable.isBurnt`; Baughn: a damaged machine should tick, but should stop doing useful things): the node

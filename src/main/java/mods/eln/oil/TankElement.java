@@ -240,7 +240,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     @Override
     protected void onWrecked() {
         leaveGroup();
-        if (own != null) own.fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.fluid.Water.T_AMBIENT);
+        if (own != null) own.fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
         vessel = own;
     }
 

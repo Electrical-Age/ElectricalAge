@@ -72,8 +72,8 @@ public final class Wreck {
     static String valueText(FailureCause cause, double v) {
         if (Double.isNaN(v)) return "";
         return switch (cause) {
-            case OVERPRESSURE -> v > 2e4 ? mods.eln.i18n.I18N.tr("%1$ bar", String.format("%.0f", v / 1e5)) : "";
-            case OVERVOLTAGE, REVERSE_VOLTAGE -> mods.eln.misc.Utils.plotVolt("", Math.abs(v)).trim();
+            case OVERPRESSURE -> v > 2e4 ? mods.eln.sim.fluid.EaUnits.bar(v) : "";
+            case OVERVOLTAGE, REVERSE_VOLTAGE -> mods.eln.api.Meters.volts(Math.abs(v));
             default -> "";
         };
     }

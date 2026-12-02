@@ -169,6 +169,7 @@ public final class FluidViewCases {
             if (flood != null) FluidWorld.remove(flood);
             ctx.check(kind + ": placed", e != null, "" + err);
             if (e == null) return;
+            ctx.check(kind + ": the flood didn't burst it (the view is of a working device)", !e.isBurnt(), "" + e.getBurnt());
             Object h = e.getFluidHandler();
             boolean ok = h == null || h instanceof NodeFluidView || INT_TANK_DEVICES.contains(kind);
             ctx.check(kind + ": its fluid capability is a view of its node (NodeFluidView), none, or a listed int-tank store", ok,
