@@ -246,7 +246,7 @@ public final class CableLinks {
                 if (first == null) first = c;
                 last = c;
             }
-        for (CablePart c : first == null ? List.<CablePart>of() : List.of(first, last))
+        for (CablePart c : first == null ? List.<CablePart>of() : first == last ? List.of(first) : List.of(first, last))
             for (int e = 0; e < 2; e++) {
                 boolean held = false;
                 for (int[] j : c.joints) held |= j[1] == e;
@@ -257,7 +257,8 @@ public final class CableLinks {
     /** Joint j of piece c (a fresh continuation an edit's record pass wrote) joins c, or the piece it names (other),
      *  at a route's own end: flagged JOIN. */
     static void flagJoin(CablePart c, int[] j, CablePart other) {
-        if (kind(j) != CONT || j.length < 7) return;
+        // (not with a knuckle: it draws no marks, so the run's piece would show half a sleeve open onto nothing)
+        if (kind(j) != CONT || j.length < 7 || c.isKnuckle() || other != null && other.isKnuckle()) return;
         boolean mine = j[1] >= 0 && j[1] < 2 && (c.joinEnds >> j[1] & 1) != 0;
         boolean theirs = other != null && j[6] >= 0 && j[6] < 2 && (other.joinEnds >> j[6] & 1) != 0;
         if (mine || theirs) j[0] |= JOIN;
@@ -440,7 +441,7 @@ public final class CableLinks {
     /** A joint as text for reports: its kind, end and fields. */
     public static String describe(int[] j) {
         int k = kind(j);
-        return (implied(j) ? "implied " : "") + (k < NAMES.length ? NAMES[k] : "kind" + k) + " end " + j[1] + " "
+        return (implied(j) ? "implied " : "") + ((j[0] & JOIN) != 0 ? "join " : "") + (k < NAMES.length ? NAMES[k] : "kind" + k) + " end " + j[1] + " "
             + Arrays.toString(Arrays.copyOfRange(j, 2, j.length));
     }
 

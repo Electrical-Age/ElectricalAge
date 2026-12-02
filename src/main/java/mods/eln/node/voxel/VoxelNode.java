@@ -2606,7 +2606,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (p != null)
                 CableLinks.add(c[0], CableLinks.implied(CableLinks.TERM_NEIGHBOUR, CableLinks.endOf(c[0], p), dir.getInt(), lrdu.toInt(), CableLinks.TERM_EDGE));
         }
-        if (other instanceof mods.eln.bus.BusPeer peer && peer.busPortOn(dir.getInverse()) != null)
+        if (peerPort(other, dir) != null)
             for (LRDU lrdu : LRDU.values()) if (busPortAt(dir, lrdu) != null) recordNeighbour(dir, lrdu, CableLinks.TERM_BUS);
         connectPeerPins(dir, other);   // (records only)
     }
@@ -3013,7 +3013,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // (legacy() gives no cable on an edge with several pins: connectPeerPins links those)
         for (LRDU lrdu : LRDU.values()) tryConnectTwoNode(this, dir, lrdu, other, dir.getInverse(), lrdu.inverseIfLR());
         // a bus port on the face toward a bus cable here (a machine at another mod's block): a bus link
-        if (other instanceof mods.eln.bus.BusPeer peer && peer.busPortOn(dir.getInverse()) instanceof mods.eln.bus.BusPort bp)
+        if (peerPort(other, dir) instanceof mods.eln.bus.BusPort bp)
             for (LRDU lrdu : LRDU.values()) {
                 mods.eln.bus.BusPort mine = busPortAt(dir, lrdu);
                 mods.eln.bus.BusNet.link(bp, mine);
@@ -3523,7 +3523,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** (Element stubs are set by the connections themselves; a neighbour dropping its links reconnects at once.) */
     @Override
     public void externalDisconnect(Direction side, LRDU lrdu) {
-        CableLinks.changed(this);   // (a machine beside reconnecting: what its side takes may have changed, CableMarks)
+        if (isAdded()) CableLinks.changed(this);   // (a machine beside reconnecting: what its side takes may have changed, CableMarks)
     }
 
     /** A legacy neighbour linked to (side, edge): an element's stub, if it's an element's. */
@@ -3531,7 +3531,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     public void newConnectionAt(Direction side, LRDU lrdu) {
         if (sideElementList[side.applyLRDU(lrdu).getInt()] != null) super.newConnectionAt(side, lrdu);
         else recordNeighbour(side, lrdu, CableLinks.TERM_EDGE);
-        CableLinks.changed(this);   // (its kind there may match now: CableMarks)
+        if (isAdded()) CableLinks.changed(this);   // (its kind there may match now: CableMarks)
     }
 
     /** Record a TERM_NEIGHBOUR joint on the cable end taking EA's (side, edge) connection (legacy), if any. */
@@ -3658,22 +3658,22 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     linkPeerPin(dir, other, pin, k);
                     continue;
                 }
-                if (pin.bus() != null ? k.port != null : k.load != null && pin.load() != null && compareConnectionMask(pin.mask(), k.mask()))
+                if (pinTakes(pin, k))
                     CableLinks.add(at, CableLinks.implied(CableLinks.TERM_NEIGHBOUR, CableLinks.endOf(at, atPort), dir.getInt(), pin.lrdu().toInt(),
                         CableLinks.TERM_PIN, pin.leftward()));
                 if (!recordOnly) linkPeerPin(dir, other, pin, k);
             }
         }
-        CableLinks.changed(this);   // (what its face pins take: CableMarks)
+        if (CableLinks.pass == null) CableLinks.changed(this);   // (what its face pins take: CableMarks; in a connect, at its end)
     }
 
     /** A machine's face pin (toward dir) to conductor k: a bus link, or an electrical one if the kinds match (never twice). */
     private void linkPeerPin(Direction dir, mods.eln.node.NodeBase other, mods.eln.node.FacePins.FacePin pin, CableNet.Conductor k) {
+        if (!pinTakes(pin, k)) return;
         if (pin.bus() != null) {
-            if (k.port != null) mods.eln.bus.BusNet.link(pin.bus(), k.port);
+            mods.eln.bus.BusNet.link(pin.bus(), k.port);
             return;
         }
-        if (k.load == null || pin.load() == null || !compareConnectionMask(pin.mask(), k.mask())) return;
         for (var c : nodeConnectionList) if (c.electrical() != null && c.electrical().joins(k.load, pin.load())) return;
         var e = new mods.eln.sim.ElectricalConnection(k.load, pin.load());
         Eln.simulator.addElectricalComponent(e);
@@ -3759,9 +3759,21 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return m == -1 || compareConnectionMask(k.mask(), m);
     }
 
+    /** Does a machine's face pin take conductor k: a bus pin a bus cable, else an electrical pin a cable of its kind
+     *  (connectPeerPins, linkPeerPin, terminalJoins). */
+    static boolean pinTakes(mods.eln.node.FacePins.FacePin pin, CableNet.Conductor k) {
+        return pin.bus() != null ? k.port != null : k.load != null && pin.load() != null && compareConnectionMask(pin.mask(), k.mask());
+    }
+
+    /** The bus port a BusPeer neighbour (toward dir from here) offers on its face toward this block, or null. */
+    static mods.eln.bus.BusPort peerPort(mods.eln.node.NodeBase other, Direction dir) {
+        return other instanceof mods.eln.bus.BusPeer peer ? peer.busPortOn(dir.getInverse()) : null;
+    }
+
     /**
      * Does terminal joint j of piece c link now (CableMarks draws only what does): the kinds checked as the links check
-     * them, a machine's face pin and bus port and a fitting's signal included. False for a piece out of the simulation.
+     * them, a machine's face pin and bus port and a fitting's signal included, and something there to link to (a burnt
+     * device or machine offers no load). False for a piece out of the simulation.
      */
     boolean terminalJoins(CablePart c, int[] j) {
         CableNet.Conductor k = cables.of.get(c);
@@ -3771,15 +3783,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (kind == CableLinks.TERM_NEIGHBOUR && j.length > 4 && j[4] != CableLinks.TERM_EDGE) {
             Direction d = Direction.fromInt(j[2]);
             mods.eln.node.NodeBase other = getNeighbor(d);
-            if (j[4] == CableLinks.TERM_BUS) return k.port != null && other instanceof mods.eln.bus.BusPeer peer && peer.busPortOn(d.getInverse()) != null;
+            if (j[4] == CableLinks.TERM_BUS) return k.port != null && peerPort(other, d) != null;
             if (!(other instanceof mods.eln.node.FacePins fp) || j.length < 6) return false;
-            for (var pin : fp.facePins(d.getInverse()))
-                if (pin.lrdu().toInt() == j[3] && pin.leftward() == j[5])
-                    return pin.bus() != null ? k.port != null : k.load != null && pin.load() != null && compareConnectionMask(pin.mask(), k.mask());
+            for (var pin : fp.facePins(d.getInverse())) if (pin.lrdu().toInt() == j[3] && pin.leftward() == j[5]) return pinTakes(pin, k);
             return false;
         }
         int m = terminalMask(j);
-        return m != 0 && terminalMatches(k, j);
+        if (m == 0 || !terminalMatches(k, j)) return false;
+        Object[] t = terminal(j);   // (what the link would join: none of it, as on a burnt device, links nothing)
+        return t != null && (t[0] != null && k.load != null || t[1] != null && k.thermal != null || t[2] != null && k.port != null);
     }
 
     /** The kind (connection mask) of what terminal joint j names, 0 if nothing there, -1 if no kind is checked. */
@@ -3828,7 +3840,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                         return new Object[]{other.getElectricalLoad(d.getInverse(), l.inverseIfLR()), other.getThermalLoad(d.getInverse(), l.inverseIfLR()), null};
                     }
                     case CableLinks.TERM_BUS -> {
-                        return other instanceof mods.eln.bus.BusPeer peer ? new Object[]{null, null, peer.busPortOn(d.getInverse())} : null;
+                        return other instanceof mods.eln.bus.BusPeer ? new Object[]{null, null, peerPort(other, d)} : null;
                     }
                     default -> {
                         if (!(other instanceof mods.eln.node.FacePins fp) || j.length < 6) return null;

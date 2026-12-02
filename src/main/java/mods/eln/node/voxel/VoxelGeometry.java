@@ -136,7 +136,7 @@ public final class VoxelGeometry {
      * twist, brass, as its own pattern hides a sleeve of its jacket.
      */
     static void marks(Model m, CablePart c, float[] lugs, List<VoxelPart> parts) {
-        if (c.isKnuckle()) return;
+        if (c.isKnuckle() || c.marks.length == 0) return;
         List<CablePart.Drawn> hung = c.drawn();
         for (CableMarks.Mark k : CableMarks.read(c.marks)) {
             double[] p = k.point();
@@ -152,7 +152,7 @@ public final class VoxelGeometry {
             // (not on a hung span: it is drawn along the sag there, not where the marks' boxes would go)
             if (onHung(c, hung, p, k.kind() == CableMarks.FERRULE || k.kind() == CableMarks.LUG ? 0 : half)) continue;
             switch (k.kind()) {
-                case CableMarks.SLEEVE -> band(m, c, p, a0, a1, -1, cover[1]);
+                case CableMarks.SLEEVE -> band(m, c, p, a0, a1, (k.arg() & CableMarks.BUTT_HALF) != 0 ? BUTT : -1, cover[1]);
                 case CableMarks.BRIDGE -> band(m, c, p, a0, a1, k.arg(), cover[1]);
                 case CableMarks.FERRULE, CableMarks.LUG -> {
                     int end = k.arg() & 1;
@@ -223,12 +223,14 @@ public final class VoxelGeometry {
 
     /** band's bridgeFace for a ferrule: no half (on the block face it stops a hair short, ring in its middle). */
     static final int CAP = -2;
+    /** band's bridgeFace for a butt sleeve's half (CableMarks.BUTT_HALF): open on the block face its point is on. */
+    static final int BUTT = -3;
 
     /**
      * A band round c at point p, from a0 to a1 along it: the jacket grown by `proud` across and on top, its face on the
-     * support a hair off it; with a tinned ring round its middle. bridgeFace (3D value; -1 none, CAP a ferrule): a
-     * bridge's half, from c's far side up to that block face (the other block draws the rest). A sleeve at a point on the
-     * block face along c is a butt sleeve's half, likewise. Other coordinates on the block's faces are pulled in a hair,
+     * support a hair off it; with a tinned ring round its middle. bridgeFace (3D value; -1 none, CAP a ferrule, BUTT a
+     * butt sleeve's half): a bridge's half, from c's far side up to that block face (the other block draws the rest); a
+     * butt sleeve's half reaches the block face its point is on along c, likewise. Other coordinates on the block's faces are pulled in a hair,
      * where the cable's own end lies.
      */
     static void band(Model m, CablePart c, double[] p, double a0, double a1, int bridgeFace) {
@@ -258,7 +260,7 @@ public final class VoxelGeometry {
                 open = w;
                 openFace = bridgeFace;
             }
-        } else if (bridgeFace != CAP && (p[along] == 0 || p[along] == 16)) {
+        } else if (bridgeFace == BUTT && (p[along] == 0 || p[along] == 16)) {
             open = along;
             openFace = along == 1 ? (p[along] == 16 ? 1 : 0) : along == 2 ? (p[along] == 16 ? 3 : 2) : (p[along] == 16 ? 5 : 4);
         }

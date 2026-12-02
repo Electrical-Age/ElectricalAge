@@ -28,20 +28,28 @@ public final class CableMarkCases {
         for (String row : ROWS) cases.add(new Row(row));
         for (String row : WrongKind.ROWS) cases.add(new WrongKind(row));
         cases.add(new Publishes());
-        cases.add(new RunsLaidApart());
+        cases.add(new RunsLaidApart(false));
+        cases.add(new RunsLaidApart(true));
     }
 
     /**
      * Two runs laid apart and joined end to end show their joint (a butt sleeve), the pieces of one lay none (AdventurAgent
      * 2026-12-02 on route1129: a route started on a run's open end drew nothing): a run laid over three blocks, then a
      * second started on its open end and laid on in line. The continuation where they meet is written JOIN
-     * (CableLinks.laid, VoxelNode.settle); the first run's own continuations across the block faces are not.
+     * (CableLinks.laid, VoxelNode.settle); the first run's own continuations across the block faces are not. atFace: the
+     * first run ends on a block face, so the join is a continuation across it: JOIN on both sides, a butt sleeve's half
+     * in each block.
      */
     static final class RunsLaidApart implements TestCase {
+        final boolean atFace;
         String err = "", marks = "", joins = "";
 
+        RunsLaidApart(boolean atFace) {
+            this.atFace = atFace;
+        }
+
         public String id() {
-            return "cable_marks_runs_laid_apart";
+            return "cable_marks_runs_laid_apart" + (atFace ? "_at_a_face" : "");
         }
 
         public int width() {
@@ -53,13 +61,16 @@ public final class CableMarkCases {
             try {
                 BlockPos a = c.at(1, 1, 2), mid = c.at(3, 1, 2), far = c.at(6, 1, 2);
                 var start = new mods.eln.node.voxel.CableRouter.End(a.getX() * 16L + 8, a.getY() * 16L, a.getZ() * 16L + 8, 0, -1);
-                var end = new mods.eln.node.voxel.CableRouter.End(mid.getX() * 16L + 8, mid.getY() * 16L, mid.getZ() * 16L + 8, 0, -1);
+                var end = new mods.eln.node.voxel.CableRouter.End(mid.getX() * 16L + (atFace ? 0 : 8), mid.getY() * 16L, mid.getZ() * 16L + 8, 0, -1);
                 String e1 = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(level, CableCases.LV, start, end);
                 if (e1 != null) throw new IllegalStateException("first run: " + e1);
                 // the second starts on the first's open end (a click on its top there), and goes on in line
-                var hit = net.minecraft.world.phys.Vec3.atLowerCornerOf(mid).add(0.5 + 0.02, 1.0 / 16 + 0.001, 0.5);
+                // (a click never starts on a block face, CablePlacer.branchEnd; at a face the start is given as the first run's
+                // end, joined there, as the plan would carry it)
                 long[][] j = new long[1][];
-                var s2 = mods.eln.node.voxel.CablePlacer.endAtForTests(level, mid, net.minecraft.core.Direction.UP, hit, true, j);
+                var s2 = atFace ? end : mods.eln.node.voxel.CablePlacer.endAtForTests(level, mid, net.minecraft.core.Direction.UP,
+                    net.minecraft.world.phys.Vec3.atLowerCornerOf(mid).add(0.5 + 0.02, 1.0 / 16 + 0.001, 0.5), true, j);
+                if (atFace) j[0] = new long[]{end.x(), end.y(), end.z()};
                 if (s2 == null) throw new IllegalStateException("no start on the first run's end");
                 var e2 = new mods.eln.node.voxel.CableRouter.End(far.getX() * 16L + 8, far.getY() * 16L, far.getZ() * 16L + 8, 0, -1);
                 String r2 = mods.eln.node.voxel.CablePlacer.routeAndLayJoinedForTests(level, CableCases.LV, s2, j[0], e2, null);
@@ -80,9 +91,12 @@ public final class CableMarkCases {
 
         public void measure(TestContext c) {
             c.check(id() + ": built", err.isEmpty(), err);
-            c.check(id() + ": where the runs meet, their continuation is written as a join (" + joins + ")", !joins.isEmpty(), joins);
-            c.check(id() + ": one sleeve, where they meet in the middle block, and none along either run (" + marks + ")",
-                marks.equals("x3: sleeve@8.0,0.0,8.0; "), marks);
+            String wantJoins = atFace ? "x2 join continue end 1 [1, 0, 0, 1, 0]; x3 join continue end 0 [-1, 0, 0, 2, 1]; " : null;
+            if (atFace) c.check(id() + ": the continuation across the face is a join on both sides, and nothing else is (" + joins + ")",
+                joins.startsWith("x2 join continue") && joins.contains("x3 join continue") && joins.split(";").length == 3, joins + " (want like " + wantJoins + ")");
+            else c.check(id() + ": where the runs meet, their continuation is written as a join (" + joins + ")", !joins.isEmpty(), joins);
+            String want = atFace ? "x2: sleeve/half@16.0,0.0,8.0; x3: sleeve/half@0.0,0.0,8.0; " : "x3: sleeve@8.0,0.0,8.0; ";
+            c.check(id() + ": a sleeve where they meet (" + want + "), none along either run", marks.equals(want), marks);
         }
     }
 
@@ -91,7 +105,9 @@ public final class CableMarkCases {
         for (VoxelPart part : CableMarks.published(v))
             if (part instanceof CablePart cp)
                 for (CableMarks.Mark m : CableMarks.read(cp.marks))
-                    sb.append(new String[]{"sleeve", "bridge", "ferrule", "lug"}[m.kind()]).append('@').append(m.x()).append(',').append(m.y()).append(',').append(m.z()).append(' ');
+                    sb.append(new String[]{"sleeve", "bridge", "ferrule", "lug"}[m.kind()])
+                        .append(m.kind() == CableMarks.SLEEVE && (m.arg() & CableMarks.BUTT_HALF) != 0 ? "/half" : "")
+                        .append('@').append(m.x()).append(',').append(m.y()).append(',').append(m.z()).append(' ');
         return sb.toString().trim();
     }
 

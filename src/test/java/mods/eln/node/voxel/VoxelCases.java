@@ -209,7 +209,7 @@ final class VoxelCases {
                 tap.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, q[0], q[1], q[2]});
                 out.add(new Case(t + " tapped on " + face, List.of(tap)));
                 CablePart half = new CablePart(tier, face, cat(mid, edge0));
-                half.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, edge0[0], edge0[1], edge0[2]});
+                half.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, CableMarks.BUTT_HALF, edge0[0], edge0[1], edge0[2]});
                 out.add(new Case(t + " butt sleeve half on " + face, List.of(half)));
                 CablePart butt = new CablePart(tier, face, trunk.points);
                 butt.endsJoined = 0;

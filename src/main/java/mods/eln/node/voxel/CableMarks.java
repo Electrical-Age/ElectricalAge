@@ -32,6 +32,9 @@ public final class CableMarks {
      *  a ferrule at end arg (a terminal); a lug at end arg (a machine beside: a lug if it has a terminal plate there,
      *  else a ferrule). */
     public static final int SLEEVE = 0, BRIDGE = 1, FERRULE = 2, LUG = 3;
+    /** A SLEEVE's arg: this block's half of a butt sleeve across the block face its point is on (a JOIN continuation
+     *  across a face); the client leaves that face open, back to back with the other half. */
+    public static final int BUTT_HALF = 1;
     /** How near an end (voxels along the face) a terminal's point makes it the end's ferrule rather than a tap's clamp. */
     static final int AT_END = 2;
 
@@ -85,7 +88,8 @@ public final class CableMarks {
                     // two runs laid apart, joined end to end: a butt sleeve at the point (each block its half across a face)
                     if (kind == CableLinks.CONT && (j[0] & CableLinks.JOIN) != 0) {
                         int[] pt = c.ends()[end];
-                        if (sleeved.add(c.face + ":" + pt[0] + "," + pt[1] + "," + pt[2])) b.add(SLEEVE, 0, pt[0], pt[1], pt[2]);
+                        boolean across = j[2] != 0 || j[3] != 0 || j[4] != 0;
+                        if (sleeved.add(c.face + ":" + pt[0] + "," + pt[1] + "," + pt[2])) b.add(SLEEVE, across ? BUTT_HALF : 0, pt[0], pt[1], pt[2]);
                     }
                 }
             }
@@ -129,7 +133,9 @@ public final class CableMarks {
     }
 
     /** Under the rules, the joints of node's pieces the connect under way did not confirm (no link made of them):
-     *  called inside the connect's pass. Frozen, none. */
+     *  called inside the connect's pass. Frozen, none. A neighbour re-derived after this connect keeps what its own
+     *  last connect noted: joints this pass added to it aren't in its set, so they count (they were recorded, hence
+     *  confirmed, here), and those it pruned are gone. */
     static void noteLinked(VoxelNode node) {
         for (VoxelPart p : node.parts)
             if (p instanceof CablePart c) {
