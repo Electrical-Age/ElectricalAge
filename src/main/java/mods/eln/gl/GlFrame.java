@@ -68,6 +68,9 @@ public final class GlFrame {
 
     /** Burnt overlay (1.12 BurntRender): everything drawn while set is multiplied into the frame in a soot colour. */
     public boolean soot;
+    /** The soot overlay's vertices are scaled by this about the camera: 1 mm nearer per metre away, enough to win the
+     *  depth test against the same geometry drawn under it, too little to see. */
+    static final float SOOT_PULL = 0.999f;
     /** Placement preview: everything drawn while set (0 = off) is see-through in this ARGB (alpha and tint). */
     public int ghost;
     static final float SOOT = Float.intBitsToFloat(0xFF4D4238); // 0.30, 0.26, 0.22
@@ -772,11 +775,14 @@ public final class GlFrame {
                 ((ghost >>> 24) & 255) / 255f));
             colored = false;
         }
+        // (soot: pulled toward the camera, the origin of these coordinates, along each vertex's own line of sight, so it
+        // lands on the same pixels just in front of the draw it darkens: Baughn 2026-12-02, it z-fought with the device)
+        float pull = soot ? SOOT_PULL : 1f;
         for (int i = 0; i < floats; i += STRIDE) {
             float x = q[i], y = q[i + 1], z = q[i + 2];
-            d[o] = m00 * x + m10 * y + m20 * z + m30;
-            d[o + 1] = m01 * x + m11 * y + m21 * z + m31;
-            d[o + 2] = m02 * x + m12 * y + m22 * z + m32;
+            d[o] = (m00 * x + m10 * y + m20 * z + m30) * pull;
+            d[o + 1] = (m01 * x + m11 * y + m21 * z + m31) * pull;
+            d[o + 2] = (m02 * x + m12 * y + m22 * z + m32) * pull;
             d[o + 3] = q[i + 3];
             d[o + 4] = q[i + 4];
             d[o + 5] = colored ? q[i + 5] : col;
