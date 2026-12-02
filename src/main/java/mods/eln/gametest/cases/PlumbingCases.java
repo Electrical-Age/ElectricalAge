@@ -1025,13 +1025,19 @@ public final class PlumbingCases {
                     var stub = pipe(n).fluid;
                     fill(stub, 0.999 * stub.volume * Water.RHO_L, Water.P_ATM, 293.15);
                     water0 = t.vessel.mLiquid();
+                    var sv = valve(n);
                     int[] tick = {0};
                     Eln.simulator.addSlowProcess(watch = dt -> {
                         tick[0]++;
                         if (tick[0] < 40) shutSeen |= "Shut by liquid".equals(n.getWaila(false).get("Breather valve"));
                         // (drawn down: half its water gone, as a pump on its drain would leave it, the gas over it thin)
-                        if (tick[0] == 40) fill(t.vessel, 0.5 * t.vessel.volume * Water.RHO_L, 0.9e5, 293.15);
-                        if (tick[0] > 40) for (var v : n.fluidVents()) if (v.inward && v.edge != null) airIn += v.edge.fAir * dt;
+                        // (the air in as the valve books it in its afterFluidStep, not from the vent's edge here: a rebuild
+                        // between the step and this process, which a test beside this one can cause every tick, makes
+                        // new edges with no flow on them yet)
+                        if (tick[0] == 40) {
+                            fill(t.vessel, 0.5 * t.vessel.volume * Water.RHO_L, 0.9e5, 293.15);
+                            airIn = -sv.airInKg;
+                        }
                     });
                 }
             }
@@ -1073,6 +1079,7 @@ public final class PlumbingCases {
             }
             if (row == Row.REOPENS && n != null) {
                 Object shown = n.getWaila(false).get("Breather valve");
+                if (valve(n) != null) airIn += valve(n).airInKg;
                 ctx.check(name + "water standing in the stub shut it", shutSeen, "seen shut: " + shutSeen);
                 ctx.check(name + "the tank drawn down, the stub drains, the breather opens and lets air in (the tenth its gas was short of, over 0.03 g) up to the air's pressure (within 1 kPa)",
                     !"Shut by liquid".equals(shown) && airIn > 3e-5 && t.vessel.P() > Water.P_ATM - 1000,
