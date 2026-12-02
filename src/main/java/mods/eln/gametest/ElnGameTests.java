@@ -116,6 +116,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.BurnChainCases.addTo(l);
         mods.eln.gametest.cases.BurntCases.addTo(l);
         mods.eln.gametest.cases.WreckCases.addTo(l);
+        mods.eln.gametest.cases.DrillCases.addTo(l);
         mods.eln.gametest.cases.TooltipCases.addTo(l);
         mods.eln.gametest.cases.TurretCases.addTo(l);
         mods.eln.gametest.cases.DimensionCases.addTo(l);

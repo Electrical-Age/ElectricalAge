@@ -590,6 +590,9 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   out of the code on 2026-11-23, Baughn: none were left on the server), the Modbus TCP server.
 - New in 26.x: oil (lakes, tar sand, pumps, heaters, boiler, column, flare stack), pipes and the fluid core, steam
   turbines, voxel cables (see voxel-cables.md), cable kits, chisel, item capabilities on machines (`ItemCapabilityCases`).
+- The Portable Electrical Mining Drill's 3x3 mode digs the 3 x 3 square one block deep across the face dug from, as
+  other mods' mining hammers (Lashtear 2026-12-02, Baughn's OK): 1.12 dug a world-aligned 3 x 2 x 3 box (two layers
+  when digging down). The face is the last one clicked on that block (`DrillFaces`), else the look axis (`DrillCases`).
 - Exploding machines (pressure vessels, big batteries, capacitor banks, overspeed) leave a wreck instead of vanishing
   (Baughn 2026-12-02; `Wreck`, `WreckCases`): 1.12's explosion removed the block and dropped nothing. The blast is as
   before; the wreck says what destroyed it on a right-click and gives iron/copper nuggets when broken; config

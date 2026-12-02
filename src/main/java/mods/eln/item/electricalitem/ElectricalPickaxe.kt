@@ -73,20 +73,27 @@ class ElectricalPickaxe(name: String, strengthOn: Float, strengthOff: Float,
         }
     }
 
+    /**
+     * 3x3 mode (Lashtear 2026-12-02: as other mods' mining hammers): the 3 x 3 square one block deep about the block dug,
+     * across the face it was dug from, so a tunnel goes 3 wide and 3 tall a block at a time, and a shaft 3 x 3 a block
+     * down (or up) at a time. It was a world-aligned 3 x 2 x 3 box: two layers deep when digging down. The face is the one
+     * last clicked on that block (DrillFaces), else the axis the player looks along most.
+     */
     override fun onBlockDestroyed(stack: ItemStack, w: Level, block: Block, x: Int, y: Int, z: Int, entity: LivingEntity): Boolean {
         val ok = super.onBlockDestroyed(stack, w, block, x, y, z, entity)
         if (entity !is Player) return ok
         if (!ok) return ok
         if (!getConservative(stack)) {
+            val axis = DrillFaces.axis(entity, net.minecraft.core.BlockPos(x, y, z))
             for (a in (-1..1)) {
-                for (b in (-1..0)) {
-                    for (c in (-1..1)) {
-                        if (a == 0 && b == 0 && c == 0) continue
-                        val i = x+a
-                        val j = y+b
-                        val k = z+c
-                        removeBlockWithDrops(entity, this, stack, w, i, j, k)
+                for (b in (-1..1)) {
+                    if (a == 0 && b == 0) continue
+                    val (i, j, k) = when (axis) {
+                        net.minecraft.core.Direction.Axis.X -> Triple(x, y + a, z + b)
+                        net.minecraft.core.Direction.Axis.Y -> Triple(x + a, y, z + b)
+                        else -> Triple(x + a, y + b, z)
                     }
+                    removeBlockWithDrops(entity, this, stack, w, i, j, k)
                 }
             }
         }
