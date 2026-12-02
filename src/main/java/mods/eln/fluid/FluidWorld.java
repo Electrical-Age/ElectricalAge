@@ -462,7 +462,15 @@ public final class FluidWorld implements IProcess {
         writeBack(false);
         handedBack.clear();
         burstThisStep.clear();
-        for (FluidDevice d : stepping) if (devices.contains(d)) d.afterFluidStep(time);
+        // (the devices read this step's edges: a rebuild one of them asks for (a steam turbine's carry-over looks its edges
+        // up, which rebuilt a network a test beside it had marked dirty) would hand the rest new edges with no flow yet, and
+        // a breather booked no air; it waits for the next tick, as during the step)
+        inStep = true;
+        try {
+            for (FluidDevice d : stepping) if (devices.contains(d)) d.afterFluidStep(time);
+        } finally {
+            inStep = false;
+        }
     }
 
     /** Keep a rolling record of every node's step-to-step flips (the GameTest harness's limit-cycle check). */
@@ -669,7 +677,8 @@ public final class FluidWorld implements IProcess {
     }
 
     /**
-     * The networks are stepping (begin to finish): a rebuild asked for now waits for the next tick. Lookups made then
+     * The networks are stepping (begin to finish), or the devices read the step (afterFluidStep): a rebuild asked for now
+     * waits for the next tick. Lookups made then
      * (nodeFor, whereIs, the heavy-network marks) rebuilt the networks inside the loop over them (Incognito crashed on
      * a ConcurrentModificationException 2026-11-28: a steam generator re-aimed its nozzle at a new condenser in its
      * beforeFluidStep, beside a heavy plant).
