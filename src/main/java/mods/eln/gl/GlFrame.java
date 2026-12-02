@@ -66,14 +66,22 @@ public final class GlFrame {
 
     private final ArrayList<Extra> extras = new ArrayList<>();
 
-    /** Burnt overlay (1.12 BurntRender): everything drawn while set is multiplied into the frame in a soot colour. */
+    /**
+     * Burnt overlay (1.12 BurntRender): everything drawn while set is drawn again over the device in ASH, alpha-blended:
+     * translucent char with grey ash flecks, the device showing through. It was multiplied in a soot colour, with the
+     * device's own texture a second time, which left a burnt device nearly black (Baughn 2026-12-02: make them
+     * recognisable).
+     */
     public boolean soot;
+    /** The ash overlay's texture (tools/textures/ash_texture.py), mapped by the device's own texture coordinates. */
+    static final Identifier ASH = Identifier.fromNamespaceAndPath("eln", "textures/misc/ash.png");
     /** The soot overlay's vertices are scaled by this about the camera: 0.1 mm nearer per metre away, a margin over the
      *  same geometry drawn under it, small enough that layers behind the visible face stay behind it. */
     static final float SOOT_PULL = 0.9999f;
     /** Placement preview: everything drawn while set (0 = off) is see-through in this ARGB (alpha and tint). */
     public int ghost;
-    static final float SOOT = Float.intBitsToFloat(0xFF4D4238); // 0.30, 0.26, 0.22
+    /** The ash overlay's vertex colour: white, so ASH's own colour and alpha show. */
+    static final float SOOT = Float.intBitsToFloat(0xFFFFFFFF);
 
     public List<Extra> extras() {
         return extras;
@@ -524,8 +532,8 @@ public final class GlFrame {
 
     /** The batch for the current state (cached while the state doesn't change). */
     private Batch batch() {
-        Identifier t = texture2d ? texture : null;
-        Blend bl = soot ? Blend.MULTIPLY : ghost != 0 ? Blend.ALPHA : blend ? blendMode : Blend.NONE;
+        Identifier t = soot ? ASH : texture2d ? texture : null;
+        Blend bl = soot ? Blend.ALPHA : ghost != 0 ? Blend.ALPHA : blend ? blendMode : Blend.NONE;
         Key k = lastKey;
         if (k == null || k.texture != t || k.blend != bl || k.cull != cull || k.fullBright != fullBright || k.lit != lighting) {
             k = new Key(t, bl, cull, fullBright, lighting);
