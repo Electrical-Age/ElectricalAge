@@ -19,7 +19,7 @@ public class StillPotDescriptor extends TransparentNodeDescriptor implements Sig
     /** Its shell, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
     @Override
     public Obj3D.Obj3DPart wreckShell() {
-        return obj == null ? null : obj.getPart("main");
+        return obj == null ? null : obj.getPart("shell") != null ? obj.getPart("shell") : obj.getPart("main");
     }
 
     public StillPotDescriptor(String name, String model) {
@@ -33,8 +33,11 @@ public class StillPotDescriptor extends TransparentNodeDescriptor implements Sig
 
     @Override
     public void draw() {
-        var main = obj == null ? null : obj.getPart("main");
-        if (main != null) main.draw();
+        if (obj == null) return;
+        for (String part : new String[]{"main", "shell"}) {   // (the kettle's body is a part of its own: torn in a wreck)
+            var p = obj.getPart(part);
+            if (p != null) p.draw();
+        }
     }
 
     /** The liquid in its sight glass, to the pot's real level (Lashtear 2026-11-28; Baughn: do it properly). */

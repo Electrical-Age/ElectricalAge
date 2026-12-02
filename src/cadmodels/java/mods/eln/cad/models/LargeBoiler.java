@@ -136,11 +136,6 @@ public final class LargeBoiler {
                 for (double s : new double[]{-1, 1})
                     m.add(box(x + s * 1.6 - (s < 0 ? 0.3 : 0), DECK + 0.5, z - 0.25, x + s * 1.6 + (s > 0 ? 0.3 : 0), DECK + 2.6, z + 0.25, "darksteel"));
         }
-        // the drum, its dished heads, a seam band at each head's joint and two between
-        m.add(prism('x', CY, CZ, R, X0, X1, "rivet", N, false, false));
-        m.add(prism('x', CY, CZ, R - HEAD, X0 - HEAD, X0, "rivet", N, R, true, false, Double.NaN));
-        m.add(prism('x', CY, CZ, R, X1, X1 + HEAD, "rivet", N, R - HEAD, false, true, Double.NaN));
-        for (double x : new double[]{X0, 12.0, 19.6, X1 - 0.4}) m.add(prism('x', CY, CZ, R + 0.15, x, x + 0.4, "darksteel", N, false, false));
         // the heat plates on the skid's back and flanks, each with a heat-tinted shoe on its top, and from the shoe a heat
         // pipe: on the flanks up beside the cradle's end and in to the drum's lower flank, at the back up and in to the
         // back head; a darksteel flange where each meets the drum
@@ -245,9 +240,22 @@ public final class LargeBoiler {
             prism('x', y, z, 0.25, x - 0.2, x - 0.1, "darksteel", 6, true, false));
     }
 
+    /** The drum, its dished heads and seam bands: a part of their own, torn open when it bursts (TransparentNodeDescriptor.wreckShell). */
+    static List<Mesh> shell() {
+        List<Mesh> m = new ArrayList<>();
+        // the drum, its dished heads, a seam band at each head's joint and two between
+        m.add(prism('x', CY, CZ, R, X0, X1, "rivet", N, false, false));
+        m.add(prism('x', CY, CZ, R - HEAD, X0 - HEAD, X0, "rivet", N, R, true, false, Double.NaN));
+        m.add(prism('x', CY, CZ, R, X1, X1 + HEAD, "rivet", N, R - HEAD, false, true, Double.NaN));
+        for (double x : new double[]{X0, 12.0, 19.6, X1 - 0.4}) m.add(prism('x', CY, CZ, R + 0.15, x, x + 0.4, "darksteel", N, false, false));
+        for (Mesh x : m) x.body("main");   // (one body with main for the checker: what hangs on the vessel stays in main)
+        return m;
+    }
+
     public static List<NodeModel> models() {
         NodeModel n = new NodeModel("largeboiler", OilKit.PAINT_BOILER);
         n.part("main", main());
+        n.part("shell", shell());
         n.part("level", level());
         n.part("needle", needle());
         n.origin("level", GAUGE[0], GAUGE[1], GAUGE[2]).origin("needle", DIAL[0], DIAL[1], DIAL[2]);

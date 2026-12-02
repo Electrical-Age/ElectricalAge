@@ -88,10 +88,6 @@ public final class StillPot {
         m.add(box(0.6, DECK - 0.8, 0.6, 31.4, DECK, 31.4, "darksteel", "nsewud"));
         // the kettle: a darksteel foot ring, the copper body, riveted seam bands, the dome and its crown
         m.add(prism('y', CX, CZ, R + 0.4, DECK, DECK + 1.7, "darksteel", N));
-        m.add(prism('y', CX, CZ, R, DECK, SEAM, "copper", N, false, false));
-        for (double y : new double[]{DECK + 5.0, DECK + 10.5, SEAM - 0.4}) m.add(prism('y', CX, CZ, R + 0.15, y, y + 0.4, "darksteel", N, false, false));
-        m.add(prism('y', CX, CZ, R, SEAM, TOP, "copper", N, R_TOP, false, false, Double.NaN));
-        m.add(prism('y', CX, CZ, R_TOP, TOP, TOP + 0.6, "copper", N, R_TOP - 1.0, false, true, Double.NaN));
         // the heat plates on the skid's back and flanks, each with a hot copper shoe in to the kettle's foot
         // its one heat plate (Baughn 2026-11-24: one is enough), on the back of the lower right block, its shoe in to the
         // kettle's foot
@@ -154,9 +150,21 @@ public final class StillPot {
         return List.of(prism('y', glassX(), GLASS_Z, 0.5, GLASS_Y0, GLASS_Y1, "gaugeliquid", 8, false, true));
     }
 
+    /** The kettle's copper body, seam bands and dome: a part of their own, torn open when it bursts (TransparentNodeDescriptor.wreckShell). */
+    static List<Mesh> shell() {
+        List<Mesh> m = new ArrayList<>();
+        m.add(prism('y', CX, CZ, R, DECK, SEAM, "copper", N, false, false));
+        for (double y : new double[]{DECK + 5.0, DECK + 10.5, SEAM - 0.4}) m.add(prism('y', CX, CZ, R + 0.15, y, y + 0.4, "darksteel", N, false, false));
+        m.add(prism('y', CX, CZ, R, SEAM, TOP, "copper", N, R_TOP, false, false, Double.NaN));
+        m.add(prism('y', CX, CZ, R_TOP, TOP, TOP + 0.6, "copper", N, R_TOP - 1.0, false, true, Double.NaN));
+        for (Mesh x : m) x.body("main");   // (one body with main for the checker: what hangs on the vessel stays in main)
+        return m;
+    }
+
     public static List<NodeModel> models() {
         NodeModel n = new NodeModel("stillpot", OilKit.PAINT_BOILER);
         n.part("main", main());
+        n.part("shell", shell());
         n.part("level", level());
         n.origin("level", glassX(), GLASS_Y0, GLASS_Z);
         n.txt.addAll(List.of("o level", "f height " + Catalog.fmt((GLASS_Y1 - GLASS_Y0) / 16)));

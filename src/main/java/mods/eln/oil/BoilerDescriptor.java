@@ -23,7 +23,7 @@ public class BoilerDescriptor extends TransparentNodeDescriptor {
     /** Its shell, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
     @Override
     public Obj3D.Obj3DPart wreckShell() {
-        return obj == null ? null : obj.getPart("main");
+        return obj == null ? null : obj.getPart("shell") != null ? obj.getPart("shell") : obj.getPart("main");
     }
     /**
      * What sets a boiler's size (the Boiler's values; large() gives the Large Boiler's): the vessel (m3) and its rated
@@ -111,7 +111,7 @@ public class BoilerDescriptor extends TransparentNodeDescriptor {
     /** The boiler, its gauge glass's water column at fill (0..1), its dial at celsius. */
     void draw(float fill, float celsius) {
         if (obj == null) return;
-        for (String part : new String[]{"main", "body", "furnace"}) {
+        for (String part : new String[]{"main", "shell", "body", "furnace"}) {
             var p = obj.getPart(part);
             if (p != null) p.draw();
         }

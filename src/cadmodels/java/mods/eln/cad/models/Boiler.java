@@ -47,11 +47,6 @@ public final class Boiler {
             m.add(box(x, 3.6, 4.5, x + 1.5, 5.4, 11.5, "paint", "nsewu"));
             m.add(box(x - 0.25, 3.6, 4.25, x + 1.75, 4.1, 11.75, "paint", "nsewu"));
         }
-        // drum shell, dished heads, seam bands
-        m.add(prism('x', CY, CZ, R, DX[0], DX[1], "rivet", 16, false, false));
-        m.add(prism('x', CY, CZ, R - 1.5, DX[0] - 1.0, DX[0], "rivet", 16, R, true, false, Double.NaN));
-        m.add(prism('x', CY, CZ, R, DX[1], DX[1] + 1.0, "rivet", 16, R - 1.5, false, true, Double.NaN));
-        for (double x : new double[]{5.6, 10.0}) m.add(prism('x', CY, CZ, R + 0.15, x, x + 0.4, "darksteel", 16, false, false));
         double hx = DX[0] - 1.0;
         // manhole on the back head
         m.add(prism('x', CY - 0.5, CZ, 1.6, DX[1] + 1.0, DX[1] + 1.4, "darksteel", 8));
@@ -114,9 +109,22 @@ public final class Boiler {
             prism('x', y, z, 0.15, x - 0.2, x - 0.1, "darksteel", 6, true, false));
     }
 
+    /** The drum's shell, dished heads and seam bands: a part of their own, torn open when it bursts (TransparentNodeDescriptor.wreckShell). */
+    static List<Mesh> shell() {
+        List<Mesh> m = new ArrayList<>();
+        // drum shell, dished heads, seam bands
+        m.add(prism('x', CY, CZ, R, DX[0], DX[1], "rivet", 16, false, false));
+        m.add(prism('x', CY, CZ, R - 1.5, DX[0] - 1.0, DX[0], "rivet", 16, R, true, false, Double.NaN));
+        m.add(prism('x', CY, CZ, R, DX[1], DX[1] + 1.0, "rivet", 16, R - 1.5, false, true, Double.NaN));
+        for (double x : new double[]{5.6, 10.0}) m.add(prism('x', CY, CZ, R + 0.15, x, x + 0.4, "darksteel", 16, false, false));
+        for (Mesh x : m) x.body("main");   // (one body with main for the checker: what hangs on the vessel stays in main)
+        return m;
+    }
+
     public static List<NodeModel> models() {
         NodeModel n = new NodeModel("boiler", OilKit.PAINT_BOILER);
         n.part("main", main());
+        n.part("shell", shell());
         n.part("level", level());
         n.part("needle", needle());
         n.origin("level", GAUGE[0], GAUGE[1], GAUGE[2]).origin("needle", DIAL[0], DIAL[1], DIAL[2]);
