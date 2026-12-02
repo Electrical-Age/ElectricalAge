@@ -32,6 +32,12 @@ public final class CableRouter {
             return blocked(x0, y0, z0, x1, y1, z1);
         }
 
+        /** In the way, and not a cable piece: what a cable keeps its clearance from on a support (Router.surfaceStepBlocked;
+         *  cables lie directly beside each other, Baughn 2026-12-02). Default: blocked. */
+        default boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return blocked(x0, y0, z0, x1, y1, z1);
+        }
+
         /** Voxels a cable touching them would be wired to (VoxelNode.wireBoxes: cables, device and fitting pin contacts;
          *  until joints alone decide links, #409). Default: blocked. */
         default boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {

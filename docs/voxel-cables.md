@@ -626,10 +626,12 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   `SurfaceRouter.UNIT` (10) per voxel. An air stretch is one straight line: off an edge, or lifted off a face (a turn
   as if a wall stood straight ahead, only from a support; at a leg's start toward any side), to where it lands (a
   supported step, or an inner corner onto a wall). No bends in the air. In the air a step's own voxels must be free and
-  its clearance free only of hard things (blocks, machines, decorative shapes: `CableRouter.Space.hard`) and wires
-  (`Space.wires`, `VoxelNode.wireBoxes`: cable pieces and device and fitting pin contacts, which today's contact rules
-  would wire a touching cable to); it may pass beside and over pipes and other parts (one part per voxel; D3). Near a
-  route's ends wires don't count (`World.END_NEAR`: what it connects to). An air piece is an ordinary flat piece whose
+  its clearance free only of hard things (blocks, machines, decorative shapes: `CableRouter.Space.hard`); it may pass
+  beside and over pipes and other parts (one part per voxel; D3). On a support the clearance is kept from what is in
+  the way but no cable (`Space.bare`: `VoxelNode.bareCopy`, the client's from its publish). Cables keep no clearance
+  from cables or pins' contacts, in the air or on a support (Baughn 2026-12-02: with links explicit and joints drawn,
+  the no-adjacent rule goes): they lie directly beside and on each other. `Space.wires` is read only by the space
+  checks and dumps now. An air piece is an ordinary flat piece whose
   plane is off any surface; whether it is supported is read live (`CablePlacer.supported`): no device goes on its face
   (`VoxelNode.placeFace`) and no branch starts on it (`endAt`), so air allowances can't chain.
 - Ends have no direction (Baughn 2026-11-30, "these are voxels; why do they have orientation?"): an end is a point on a

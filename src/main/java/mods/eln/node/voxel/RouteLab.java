@@ -153,6 +153,30 @@ public final class RouteLab {
             ns += System.nanoTime() - t;
             return r;
         }
+
+        // (the other predicates as the space has them, counted)
+        @Override
+        public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+            calls++;
+            return s.hard(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+            calls++;
+            return s.bare(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+            calls++;
+            return s.wires(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.filled(x0, y0, z0, x1, y1, z1);
+        }
     }
 
     /** Route a pair as the kit does (CableRouter.route, LV) under budgetMs: timed, then again with the Space counted if count. */

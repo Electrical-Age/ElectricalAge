@@ -24,6 +24,8 @@ public final class DumpSpace implements CableRouter.Space {
     private final BitSet solid, blocked;
     /** Hard and wire voxels (CableRouter.Space.hard, wires), or null in a dump from before them (then: blocked). */
     private BitSet hard, wires;
+    /** Blocked voxels that aren't a cable piece's (CableRouter.Space.bare; a version 3 dump's), or null. */
+    private BitSet bare;
     /** Queries answered, and those whose box reached outside the dump. */
     public long calls, outside;
 
@@ -61,6 +63,7 @@ public final class DumpSpace implements CableRouter.Space {
             d.get(2).getAsInt(), bits(dir.resolve(files.get("solid").getAsString())), bits(dir.resolve(files.get("blocked").getAsString())));
         if (files.has("hard")) ds.hard = bits(dir.resolve(files.get("hard").getAsString()));
         if (files.has("wires")) ds.wires = bits(dir.resolve(files.get("wires").getAsString()));
+        if (files.has("bare")) ds.bare = bits(dir.resolve(files.get("bare").getAsString()));
         return ds;
     }
 
@@ -116,6 +119,23 @@ public final class DumpSpace implements CableRouter.Space {
     @Override
     public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
         return hard == null ? blocked(x0, y0, z0, x1, y1, z1) : any(hard, x0, y0, z0, x1, y1, z1);
+    }
+
+    /** Blocked by something that isn't a cable piece: a version 3 dump's own bitmap; before it, blocked voxels that
+     *  aren't wires (wires: cables and pin contacts, which are rarely in the way of anything else). */
+    @Override
+    public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (bare != null) return any(bare, x0, y0, z0, x1, y1, z1);
+        if (wires == null) return blocked(x0, y0, z0, x1, y1, z1);
+        calls++;
+        int[] c = clip(x0, y0, z0, x1, y1, z1);
+        if (c == null) return false;
+        for (int x = c[0]; x < c[3]; x++)
+            for (int y = c[1]; y < c[4]; y++) {
+                int base = index(x, y, 0);
+                for (int i = base + c[2]; i < base + c[5]; i++) if (blocked.get(i) && !wires.get(i)) return true;
+            }
+        return false;
     }
 
     @Override

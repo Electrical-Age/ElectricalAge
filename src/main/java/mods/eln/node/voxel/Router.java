@@ -229,9 +229,10 @@ public final class Router {
 
     /**
      * The cable's cross-section swept from p one step along d (world voxels), with its clearance (on the support side
-     * too for a step in the air). In the air the clearance is kept only from hard things and wires: the cable's own
-     * voxels must be free, and it may pass beside or over pipes and other parts (one part per voxel; Baughn 2026-11-30,
-     * D3), but not touch a cable or a pin's contact, which would wire it.
+     * too for a step in the air). Its own voxels must be free. On a support the clearance is kept from what is in the
+     * way but no cable (Space.bare); in the air only from hard things, so it may pass beside or over pipes and other
+     * parts (one part per voxel; Baughn 2026-11-30, D3). Cables lie directly beside and on each other, and over pins'
+     * contacts: links are only what is laid or placed, and drawn (Baughn 2026-12-02: the no-adjacent rule goes).
      */
     static boolean surfaceStepBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d, boolean inAir) {
         int lattice = kind.lattice(), width = kind.width(), height = kind.height(), clearance = kind.clearance();
@@ -250,8 +251,7 @@ public final class Router {
             lo[n] = p[n] - height - clearance;
             hi[n] = p[n] + under;
         }
-        if (!inAir) return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
-        if (space.hard(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) || space.wires(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return true;
+        if (inAir ? space.hard(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) : space.bare(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return true;
         // (the cable's own voxels)
         long[] ol = lo.clone(), oh = hi.clone();
         ol[w] = p[w] - width / 2;
@@ -303,9 +303,14 @@ public final class Router {
         return space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
-    /** The knuckle round an outer corner at p (a box at the edge, in the block round the corner) with clearance. */
+    /** The knuckle round an outer corner at p (a box at the edge, in the block round the corner): free, and its clearance
+     *  free of what is in the way but no cable (Space.bare, as a step on a support). */
     static boolean knuckleBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int e) {
-        int width = kind.width(), height = kind.height(), clearance = kind.clearance();
+        return knuckleBox(space, kind, p, attach, e, kind.clearance(), true) || knuckleBox(space, kind, p, attach, e, 0, false);
+    }
+
+    private static boolean knuckleBox(CableRouter.Space space, RouteKind kind, long[] p, int attach, int e, int clearance, boolean bare) {
+        int width = kind.width(), height = kind.height();
         int n = CableRouter.axis(attach), ea = CableRouter.axis(e), w = 3 - n - ea;
         long[] lo = new long[3], hi = new long[3];
         lo[w] = p[w] - width / 2 - clearance;
@@ -314,7 +319,7 @@ public final class Router {
         else { lo[n] = p[n] - height - clearance; hi[n] = p[n]; }
         if (e % 2 == 1) { lo[ea] = p[ea]; hi[ea] = p[ea] + height + clearance; }
         else { lo[ea] = p[ea] - height - clearance; hi[ea] = p[ea]; }
-        return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        return bare ? space.bare(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) : space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
     // --- FREE kinds (pipes): directions 0..5 = -x +x -y +y -z +z (PipeRouter.D) ---

@@ -93,6 +93,36 @@ public interface RouteView {
         };
     }
 
+    /** In the way and not a cable piece (CableRouter.Space.bare): RouteView.obstacles with the voxel blocks' cable pieces
+     *  left out. */
+    static boolean bare(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
+        for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
+            for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
+                for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++) {
+                    BlockPos p = new BlockPos((int) bx, (int) by, (int) bz);
+                    if (!view.loaded(p)) return true;
+                    BlockState s = view.state(p);
+                    Kind kind = kind(s);
+                    if (kind == Kind.FREE) continue;
+                    int lx0 = (int) (x0 - bx * 16), ly0 = (int) (y0 - by * 16), lz0 = (int) (z0 - bz * 16);
+                    int lx1 = (int) (x1 - bx * 16), ly1 = (int) (y1 - by * 16), lz1 = (int) (z1 - bz * 16);
+                    if (kind == Kind.MIMIC) {
+                        for (int[] b : Mimic.boxes(s, view.shapes(), p))
+                            if (b[0] < lx1 && lx0 < b[3] && b[1] < ly1 && ly0 < b[4] && b[2] < lz1 && lz0 < b[5]) return true;
+                        continue;
+                    }
+                    if (kind == Kind.VOXEL) {
+                        Voxels v = view.voxels(p);
+                        if (v != null) {
+                            if (v.bareIn(lx0, ly0, lz0, lx1, ly1, lz1)) return true;
+                            continue;
+                        }
+                    }
+                    return true;
+                }
+        return false;
+    }
+
     /** In the way and no voxel block's part (CableRouter.Space.hard): RouteView.obstacles without the voxel blocks' parts
      *  (but with what is left of the blocks they imitate). */
     static boolean hard(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
@@ -256,7 +286,9 @@ public interface RouteView {
                 if (x == null || x.used() == null || f == null) return x;
                 BitSet used = (BitSet) x.used().clone();
                 used.andNot(f);
-                return new Voxels(used, x.partBoxes(), x.hostBoxes(), x.wireBoxes());
+                BitSet bare = x.bare() == null ? null : (BitSet) x.bare().clone();
+                if (bare != null) bare.andNot(f);
+                return new Voxels(used, x.partBoxes(), x.hostBoxes(), x.wireBoxes(), bare);
             }
 
             @Override
@@ -271,10 +303,22 @@ public interface RouteView {
         };
     }
 
-    /** A voxel node block: used voxels if it has a node (else null), its parts' boxes if not, the host block's boxes. */
-    record Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes, List<int[]> wireBoxes) {
+    /**
+     * A voxel node block: used voxels if it has a node (else null), its parts' boxes if not, the host block's boxes, the
+     * wire boxes (cables, pin contacts), and the used voxels that aren't a cable piece's (bare; null: as used).
+     */
+    record Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes, List<int[]> wireBoxes, BitSet bare) {
         Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes) {
-            this(used, partBoxes, hostBoxes, List.of());
+            this(used, partBoxes, hostBoxes, List.of(), null);
+        }
+
+        /** Is a voxel of the box used by something that isn't a cable piece (CableRouter.Space.bare)? */
+        boolean bareIn(int x0, int y0, int z0, int x1, int y1, int z1) {
+            if (bare == null) return usedIn(x0, y0, z0, x1, y1, z1);
+            for (int x = Math.max(0, x0); x < Math.min(16, x1); x++)
+                for (int y = Math.max(0, y0); y < Math.min(16, y1); y++)
+                    for (int z = Math.max(0, z0); z < Math.min(16, z1); z++) if (bare.get(VoxelNode.voxel(x, y, z))) return true;
+            return false;
         }
 
         boolean usedIn(int x0, int y0, int z0, int x1, int y1, int z1) {
@@ -291,7 +335,7 @@ public interface RouteView {
     }
 
     static Voxels voxelsOf(VoxelNodeEntity e) {
-        if (e.getNode() instanceof VoxelNode n) return new Voxels(n.usedCopy(), List.of(), List.copyOf(e.hostBoxes()), n.wireBoxes());
+        if (e.getNode() instanceof VoxelNode n) return new Voxels(n.usedCopy(), List.of(), List.copyOf(e.hostBoxes()), n.wireBoxes(), n.bareCopy());
         // (the client: from what the block publishes, as the server's node has it; router study G2)
         return e.clientVoxels();
     }
@@ -593,7 +637,7 @@ public interface RouteView {
         private static boolean sameVoxels(Voxels p, Voxels q) {
             if (p == q) return true;
             if (p == null || q == null) return false;
-            return java.util.Objects.equals(p.used(), q.used()) && sameBoxes(p.partBoxes(), q.partBoxes()) && sameBoxes(p.hostBoxes(), q.hostBoxes())
+            return java.util.Objects.equals(p.used(), q.used()) && java.util.Objects.equals(p.bare(), q.bare()) && sameBoxes(p.partBoxes(), q.partBoxes()) && sameBoxes(p.hostBoxes(), q.hostBoxes())
                 && sameBoxes(p.wireBoxes(), q.wireBoxes());
         }
 

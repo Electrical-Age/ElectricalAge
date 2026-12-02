@@ -89,8 +89,8 @@ final class SurfaceRouter {
         // (a pin whose line meets a part before anything a cable could come from: no route can reach it; say so at once
         // rather than search everything: a client test's valve had an old floor cable right under its pin)
         // (the pin's own contact is no wire in the way of a cable to it)
-        if (kind.airLimit() > 0 && (end.pin() && Router.lineBlocked(World.wiresFreeNear(space, List.of(end)), kind, end, false)
-            || waypoints.isEmpty() && start.pin() && Router.lineBlocked(World.wiresFreeNear(space, List.of(start)), kind, start, true))) {
+        if (kind.airLimit() > 0 && (end.pin() && Router.lineBlocked(space, kind, end, false)
+            || waypoints.isEmpty() && start.pin() && Router.lineBlocked(space, kind, start, true))) {
             Router.LAST_EXPANSIONS.set(0);   // (no search)
             return new CableRouter.Result(null, Router.PIN_BLOCKED);
         }
@@ -118,7 +118,6 @@ final class SurfaceRouter {
                                             Router.Trace trace) {
         World w = new World(space, base, near, kind, cache, new long[]{start.x(), start.y(), start.z()});
         List<CableRouter.End> stops = stops(start, waypoints, end);
-        w.ends(stops);
         List<CableRouter.Step> out = new ArrayList<>();
         int lastDir = -1;   // (an end has no direction, Baughn 2026-11-30: a device's port is left any way the geometry allows)
         int[] air = {0};   // (voxels off a support at the end of the last leg: a waypoint in mid-air doesn't reset it)
@@ -353,7 +352,6 @@ final class SurfaceRouter {
     /** Lab and tests: refuted over the leg box of a to b (its own search's: margin round them). */
     static boolean refutedForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
         World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
-        w.ends(List.of(a, b));
         Leg l = new Leg(w, a, a.attach(), -1, 0, b, true, true);
         return refuted(w, b, a, l.lo, l.hi, FLOOD_STATES);
     }
@@ -361,7 +359,6 @@ final class SurfaceRouter {
     /** Lab: the flood before (the forward search from the far end, FLOOD expansions): did it run out of states? */
     static boolean oldFloodForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
         World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
-        w.ends(List.of(a, b));
         Leg back = new Leg(w, flip(b), b.attach(), -1, 0, flip(a), true, true);
         try {
             return back.search(new int[1], Long.MAX_VALUE, null, null, FLOOD) == null;
@@ -373,7 +370,6 @@ final class SurfaceRouter {
     /** Lab and tests: the leg a to b searched to the end, no flood (null: no route; "gave up": capped). */
     static String uncappedForTests(CableRouter.Space space, RouteKind kind, CableRouter.End a, CableRouter.End b) {
         World w = new World(space, space, null, kind, null, new long[]{a.x(), a.y(), a.z()});
-        w.ends(List.of(a, b));
         Leg l = new Leg(w, a, a.attach(), -1, 0, b, true, true);
         try {
             return l.search(new int[1], Long.MAX_VALUE, null, null, 0) == null ? null : "route";
@@ -480,11 +476,8 @@ final class SurfaceRouter {
             why = "pin";
             if (aim.attach() < 0 || aim.pin()) return null;
             // (a start pin whose line meets a part: as the full search says it, route)
-            if (first && start.pin() && kind.airLimit() > 0 && Router.lineBlocked(World.wiresFreeNear(space, List.of(start)), kind, start, true))
+            if (first && start.pin() && kind.airLimit() > 0 && Router.lineBlocked(space, kind, start, true))
                 return new CableRouter.Result(null, Router.PIN_BLOCKED);
-            int r = World.END_NEAR;
-            why = "wires";
-            if (space.wires(aim.x() - r, aim.y() - r, aim.z() - r, aim.x() + r, aim.y() + r, aim.z() + r)) return null;
             long[] t = {aim.x(), aim.y(), aim.z()}, s = {start.x(), start.y(), start.z()};
             why = "lattice";
             for (int i = 0; i < 3; i++) if (Math.floorMod(t[i], kind.lattice()) != 0) return null;
@@ -577,7 +570,6 @@ final class SurfaceRouter {
             if (w != null) {
                 w.space = s;
                 w.base = base;
-                w.ends(List.of(start));
             }
         }
 
@@ -715,7 +707,6 @@ final class SurfaceRouter {
                 covPart = part(lo, hi, cache.cov);
             }
             w = new World(space, base == null ? space : base, near, kind, cache, s);
-            w.ends(List.of(start));
             leg = new Leg(w, start, attach0, lastDir, air0, null, first, true, lo, hi);
             began = System.nanoTime();
             searches++;
@@ -753,7 +744,6 @@ final class SurfaceRouter {
         if (steps == null || steps.isEmpty()) return new Replay("no steps", 0, 0);
         World w = new World(space, space, null, kind, null, new long[]{start.x(), start.y(), start.z()});
         List<CableRouter.End> stops = stops(start, waypoints, end);
-        w.ends(stops);
         int lattice = kind.lattice();
         CableRouter.Step s0 = steps.get(0);
         if (s0.x() != start.x() || s0.y() != start.y() || s0.z() != start.z()) return new Replay("doesn't begin at the start", 0, 0);
@@ -889,62 +879,11 @@ final class SurfaceRouter {
             memo = cache == null ? null : cache.memo(kind, origin);
         }
 
-        /** The route's ends: an air step near one may touch its wires (the pin or cable it connects to there). */
-        private long[][] ends = new long[0][];
-        private CableRouter.Space endsFree;
-
-        /** Within this many voxels (each axis) of an end, an air step's box may meet wires. */
-        static final int END_NEAR = 6;
-
-        void ends(List<CableRouter.End> stops) {
-            ends = new long[stops.size()][];
-            for (int i = 0; i < ends.length; i++) ends[i] = new long[]{stops.get(i).x(), stops.get(i).y(), stops.get(i).z()};
-            endsFree = wiresFreeNear(space, stops);
-        }
-
-        /** The space with no wires within END_NEAR voxels of these ends (what a cable connects to there). */
-        static CableRouter.Space wiresFreeNear(CableRouter.Space sp, List<CableRouter.End> stops) {
-            long[][] e = new long[stops.size()][];
-            for (int i = 0; i < e.length; i++) e[i] = new long[]{stops.get(i).x(), stops.get(i).y(), stops.get(i).z()};
-            return new CableRouter.Space() {
-                @Override
-                public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    return sp.blocked(x0, y0, z0, x1, y1, z1);
-                }
-
-                @Override
-                public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    return sp.solid(x0, y0, z0, x1, y1, z1);
-                }
-
-                @Override
-                public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    return sp.hard(x0, y0, z0, x1, y1, z1);
-                }
-
-                @Override
-                public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    for (long[] q : e)
-                        if (x0 < q[0] + END_NEAR && q[0] - END_NEAR < x1 && y0 < q[1] + END_NEAR && q[1] - END_NEAR < y1 && z0 < q[2] + END_NEAR && q[2] - END_NEAR < z1)
-                            return false;
-                    return sp.wires(x0, y0, z0, x1, y1, z1);
-                }
-            };
-        }
-
-        boolean nearEnd(long[] p) {
-            for (long[] q : ends)
-                if (Math.abs(p[0] - q[0]) <= END_NEAR + 4 && Math.abs(p[1] - q[1]) <= END_NEAR + 4 && Math.abs(p[2] - q[2]) <= END_NEAR + 4) return true;
-            return false;
-        }
-
         boolean sup(long[] p, int attach, int d) {
             return ask(0, p, attach, d);
         }
 
         boolean blocked(long[] p, int attach, int d, boolean inAir) {
-            // (in the air near an end: its own wires don't count, uncached since they differ by route)
-            if (inAir && endsFree != null && nearEnd(p)) return Router.surfaceStepBlocked(endsFree, kind, p, attach, d, true);
             return ask(inAir ? 2 : 1, p, attach, d);
         }
 
@@ -1230,10 +1169,10 @@ final class SurfaceRouter {
             long bit = 1L << 6 * pred + d;
             if (w.memo != null) {
                 // with a placement cache: its own answers, the point's slot there kept in the record (one lookup a point;
-                // near a join, or for an air step near an end, which differ by route, the world is asked as before)
+                // near a join, which differs by route, the world is asked as before)
                 int slot = recSlot[rec];
                 if (slot == -2) slot = recSlot[rec] = w.memoSlot(p);
-                if (slot < 0 || pred == 2 && w.nearEnd(p) || !w.cache.covers(p)) return worldAsk(pred, p, attach, d);
+                if (slot < 0 || !w.cache.covers(p)) return worldAsk(pred, p, attach, d);
                 int at = 14 * slot + (attach + 1) * 2;
                 long[] b = w.memo.bits;
                 if ((b[at] & bit) != 0) {

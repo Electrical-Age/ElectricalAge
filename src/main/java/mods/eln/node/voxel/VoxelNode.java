@@ -254,6 +254,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return out;
     }
 
+    /** The used voxels that aren't a cable piece's: what a cable keeps its clearance from (CableRouter.Space.bare). */
+    public BitSet bareCopy() {
+        BitSet s = new BitSet(4096);
+        java.util.Set<VoxelPart> cables = new java.util.HashSet<>();
+        for (VoxelPart p : parts) if (p instanceof CablePart) cables.add(p);
+        fillUsed(s, cables);
+        return s;
+    }
+
     public BitSet usedCopy() {
         return (BitSet) used.clone();   // (routes keep a voxel of air from it themselves: CableRouter.CLEARANCE)
     }

@@ -148,6 +148,11 @@ public final class CablePlacer {
             }
 
             @Override
+            public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return RouteView.bare(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
             public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return RouteView.wires(view, x0, y0, z0, x1, y1, z1);
             }
@@ -414,7 +419,7 @@ public final class CablePlacer {
      *  floor beside a junction). Hard things and wires are the space's (no wires in the cube); filled never in it. */
     static CableRouter.Space around(CableRouter.Space s, long[] p) {
         final int h = 4;
-        PipeRouter.Space free = RouteView.freeAround(s, p, h);
+        PipeRouter.Space free = RouteView.freeAround(s, p, h), freeBare = RouteView.freeAround(s::bare, p, h);
         // (the cube's solid voxels worked out once: asked per query, each voxel of a voxel block recomputed that block's
         // shapes, and a route from a cable spent 100 ms over 43 steps on the server thread: Baughn's slow start)
         boolean[] solidIn = new boolean[8 * h * h * h];
@@ -428,6 +433,18 @@ public final class CablePlacer {
             @Override
             public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
                 if (free.blocked(x0, y0, z0, x1, y1, z1)) return true;
+                long cx0 = Math.max(x0, p[0] - h), cx1 = Math.min(x1, p[0] + h), cy0 = Math.max(y0, p[1] - h), cy1 = Math.min(y1, p[1] + h),
+                    cz0 = Math.max(z0, p[2] - h), cz1 = Math.min(z1, p[2] + h);
+                for (long x = cx0; x < cx1; x++)
+                    for (long y = cy0; y < cy1; y++)
+                        for (long z = cz0; z < cz1; z++)
+                            if (solidIn[(int) (((x - p[0] + h) * 2 * h + (y - p[1] + h)) * 2 * h + (z - p[2] + h))]) return true;
+                return false;
+            }
+
+            @Override
+            public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+                if (freeBare.blocked(x0, y0, z0, x1, y1, z1)) return true;
                 long cx0 = Math.max(x0, p[0] - h), cx1 = Math.min(x1, p[0] + h), cy0 = Math.max(y0, p[1] - h), cy1 = Math.min(y1, p[1] + h),
                     cz0 = Math.max(z0, p[2] - h), cz1 = Math.min(z1, p[2] + h);
                 for (long x = cx0; x < cx1; x++)
