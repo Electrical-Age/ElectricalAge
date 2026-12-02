@@ -8,15 +8,20 @@ import mods.eln.sixnode.lampsocket.LampSocketElement;
 import mods.eln.sixnode.lampsupply.LampSupplyElement;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 
 import java.util.List;
 
 import static mods.eln.gametest.cases.Wp9aCases.orient;
 
 /**
- * A lamp socket removes monsters that appear near it only while it is lit (Baughn 2026-10-27: an unlit socket doing it
- * is a bug). A socket with a small 50 V bulb on a Lamp Supply channel, powered or not; a zombie appears 3 blocks away.
+ * A lamp socket refuses natural monster spawns near it only while it is lit (Baughn 2026-10-27: an unlit socket doing it
+ * is a bug); spawn eggs, spawners and endermen are let be (nero 2026-12-02: egg and soul-gem mobs vanished under lamps).
+ * A socket with a small 50 V bulb on a Lamp Supply channel, powered or not; spawn checks 3 and 11 blocks away.
  */
 public final class LampMonsterCases {
     private LampMonsterCases() {
@@ -70,21 +75,33 @@ public final class LampMonsterCases {
         public void measure(TestContext ctx) {
             Object process = TestContext.field(lamp, "lampProcess");
             int light = TestContext.<Integer>field(process, "light");
-            Monster zombie = EntityTypes.ZOMBIE.create(ctx.level(), EntitySpawnReason.NATURAL);
             var p = ctx.at(3, 1, 1);
-            zombie.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
-            ctx.level().addFreshEntity(zombie);
-            lamp.monsterPopFreeProcess.process(1.0);
-            String detail = "lamp light " + light + ", zombie removed " + zombie.isRemoved();
+            boolean natural = refused(ctx, EntityTypes.ZOMBIE, EntitySpawnReason.NATURAL, p);
+            boolean egg = refused(ctx, EntityTypes.ZOMBIE, EntitySpawnReason.SPAWN_ITEM_USE, p);
+            boolean spawner = refused(ctx, EntityTypes.ZOMBIE, EntitySpawnReason.SPAWNER, p);
+            boolean enderman = refused(ctx, EntityTypes.ENDERMAN, EntitySpawnReason.NATURAL, p);
+            boolean far = refused(ctx, EntityTypes.ZOMBIE, EntitySpawnReason.NATURAL, ctx.at(6, 1, 12));
+            String detail = "lamp light " + light + ", refused: natural " + natural + ", egg " + egg + ", spawner "
+                + spawner + ", enderman " + enderman + ", natural 11 blocks away " + far;
             ctx.line(detail);
             if (powered) {
                 ctx.check("the lamp is lit", light > 0, detail);
-                ctx.check("a lit lamp removes a zombie that appears 3 blocks away", zombie.isRemoved(), detail);
+                ctx.check("a lit lamp refuses a natural zombie spawn 3 blocks away", natural, detail);
+                ctx.check("a lit lamp lets a spawn egg, a spawner and an enderman be", !egg && !spawner && !enderman, detail);
+                ctx.check("a lit lamp leaves natural spawns out of range alone", !far, detail);
             } else {
                 ctx.check("the lamp is dark", light == 0, detail);
-                ctx.check("a dark lamp leaves the zombie alone", !zombie.isRemoved(), detail);
+                ctx.check("a dark lamp leaves natural spawns alone", !natural, detail);
             }
-            zombie.discard();
+        }
+
+        /** Posts the spawn position check a mob of {@code type} at {@code p} would get; is it refused? */
+        static boolean refused(TestContext ctx, EntityType<? extends Mob> type, EntitySpawnReason why, BlockPos p) {
+            Mob mob = type.create(ctx.level(), why);
+            mob.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+            var e = NeoForge.EVENT_BUS.post(new MobSpawnEvent.PositionCheck(mob, ctx.level(), why, null));
+            mob.discard();
+            return e.getResult() == MobSpawnEvent.PositionCheck.Result.FAIL;
         }
     }
 }

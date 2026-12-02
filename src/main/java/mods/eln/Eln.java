@@ -295,6 +295,7 @@ public class Eln {
             simulator.stop();
             mods.eln.fluid.FluidWorld.reset();
             mods.eln.node.voxel.RoutePlacer.forgetAll();
+            mods.eln.sim.MonsterPopFreeProcess.clear();
             for (ElnContent c : CONTENT) c.serverStopped();
             serverEventListener.clear();
             nodeManager.clear();
@@ -304,6 +305,9 @@ public class Eln {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.AddServerReloadListenersEvent.class, mods.eln.fluid.SpeciesLoader::onAddListeners);
         // 1.12 ran the simulator in ServerTickEvent phase START
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, e -> simulator.tick());
+        // lit lamps refuse natural monster spawns in range (they no longer delete new monsters)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.class,
+            mods.eln.sim.MonsterPopFreeProcess::onPositionCheck);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre.class, mods.eln.node.voxel.KitItem::onPickup);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.node.voxel.KitItem::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close.class, mods.eln.node.voxel.KitItem::onClose);
