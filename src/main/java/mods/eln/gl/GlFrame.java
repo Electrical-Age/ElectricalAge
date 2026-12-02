@@ -387,7 +387,7 @@ public final class GlFrame {
 
     /**
      * Draw a wreck's next part (Wreck; Baughn 2026-12-02, "L1": the device's own model blown apart, no new art): the
-     * display list, an OBJ part, pushed out from the model's origin along its own centre (0.04 to 0.2 block, a little
+     * display list, an OBJ part, pushed out from the model's origin along its own centre (0.04 to 0.2 block, never
      * down), tilted 8 to 25 degrees and crumpled about its centre; about one small part in six is gone. Seeded by the device and the
      * part (its list), so every frame and the ash pass draw it alike.
      */
@@ -404,7 +404,7 @@ public final class GlFrame {
         float dist = 0.04f + 0.16f * r1;
         if (dl > 0) {
             dx = dx / dl * dist;
-            dy = dy / dl * dist - 0.03f * r3;
+            dy = Math.max(0, dy / dl * dist);   // (never down: a base pushed into the floor smeared its ash over it)
             dz = dz / dl * dist;
         }
         // tilted 8 to 25 degrees, and crumpled: squashed by a sixteenth to a fifth in height, bulged a little across (a device that is
