@@ -489,7 +489,8 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
   or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).
   `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, `"pin"` (as a valve's), its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
 - Client publish: part count, then kind + length-prefixed bytes per part, then SixNode's elements
-  (`publishBeforeElements`).
+  (`publishBeforeElements`). A cable piece's bytes end with what its joints look like (`CableMarks`, derived just
+  before): a byte of joined ends, a mark count, 5 bytes a mark.
 
 ## CableConverter
 
@@ -882,8 +883,26 @@ parts re-meshes the section. Every sprite the geometry uses is resolved when the
 `PIPE`, `BURNT`, `PLAIN`, the cable tiers'); a new one goes there, its PNG under `textures/block/` (the block atlas
 takes that folder). Parts are tinted onto their sprite, so a colour that must read as itself (the gauge's white dial,
 needle, pins, reading bands) uses `PLAIN` (`block/fitting_plain`, near white), not the pipe's metal (about 45 % grey).
-Hosted elements are drawn by the six-node renderer. `cable/CableTerminals.java` (lugs at
-device terminal plates) applies to six-node floor cables only, not voxel cables.
+Hosted elements are drawn by the six-node renderer. A voxel floor cable draws `CableTerminals`' lug where a
+TERM_NEIGHBOUR joint puts its end at a machine's terminal plate (the plate's height still read client-side,
+`VoxelNodeEntity.lugHeights`).
+
+**Joints drawn (`CableMarks`; Baughn 2026-12-02, "BONDED": touching but unjoined must look unjoined).** Since the links
+freeze a cable may touch another, a pin or a device without a link, so what the mesh shows comes from the stored joints,
+never from where pieces touch (the old geometric sleeve went). Added material means joined: a sleeve where a branch is
+spliced (SPLICE, or three ends of a run meeting by CONT), a bridge band across a TOUCH (each block draws its half, up to
+the face), a ferrule where a cable ends on a terminal (TERM_ELEMENT, TERM_FITTING), a clamp where it taps one in passing
+(a pin's or fitting's joint on the body: the server resolves its contact), a lug or else a ferrule at TERM_NEIGHBOUR.
+Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud (half the old sleeve's, Baughn: too bulky), with a tinned
+ring round its middle (brass sleeve on the 1 kV twist). A continuation (CONT) draws nothing. An end without a joint is
+drawn short (`VoxelGeometry.shortEnds`): 0.5 voxel from a block face it butts, 1 voxel from another cable's body it lies
+on; boxes, routes and links are as laid. Every jacket's sprite has a dark rim along its edges for its width
+(`textures/block/cable/rim/<base>_<width>.png`, written by `tools/cable_rim_sprites.py`, checked by
+`CableRimSpriteTest`), so bodies side by side read as two. The server derives the marks before each publish and after
+every connect, and the joint forgets in `CableLinks` publish again when they change (`CableLinks.changed`). Rule-only
+joints count only while the rules decide links. Not drawn: a splice across a block face. Tests: `FittingsTest`,
+`VoxelCases.joints` (checker), `CableMarkCases` (GameTests: joined tee, touch, pin publish their marks; unjoined none),
+previews `CableLookPreviewTest`.
 
 ## Tests
 

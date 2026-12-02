@@ -90,36 +90,11 @@ public final class VoxelGeometry {
     }
 
     /**
-     * The fittings that show where runs are joined (Baughn: visible = connected): a sleeve where a cable's end meets
-     * another cable of its kind mid-way (a branch; CableNet joins them there), and a junction body where three or more
-     * pipe ends meet with no junction part (old saves' branches, joined until the converter turns them into junctions).
+     * A junction body where three or more pipe ends meet with no junction part (old saves' branches, joined until the
+     * converter turns them into junctions; Baughn: visible = connected). Cable joints are drawn from their joints
+     * (CableMarks), never from where pieces happen to touch.
      */
     static void fittings(Model m, List<VoxelPart> parts) {
-        java.util.Set<String> sleeved = new java.util.HashSet<>();
-        for (VoxelPart pa : parts) {
-            if (!(pa instanceof CablePart a) || a.isKnuckle()) continue;
-            for (VoxelPart pb : parts) {
-                if (pb == pa || !(pb instanceof CablePart b) || b.isKnuckle() || !CablePlacer.joins(a.tier, b.tier) || a.face != b.face) continue;
-                for (int[] e : a.ends()) {
-                    if (!b.passes(e[0], e[1], e[2])) continue;
-                    boolean bEnd = false;
-                    for (int[] f : b.ends()) bEnd |= f[0] == e[0] && f[1] == e[1] && f[2] == e[2];
-                    if (!bEnd && sleeved.add(b.face + ":" + e[0] + "," + e[1] + "," + e[2])) sleeve(m, b, e);
-                }
-            }
-        }
-        // three or more ends of one cable at a point (a branch at a corner of the run): a sleeve too
-        java.util.Map<String, List<CablePart>> cableEnds = new java.util.HashMap<>();
-        for (VoxelPart pa : parts)
-            if (pa instanceof CablePart a && !a.isKnuckle())
-                for (int[] e : a.ends()) cableEnds.computeIfAbsent(a.face + ":" + e[0] + "," + e[1] + "," + e[2], k -> new ArrayList<>()).add(a);
-        for (var en : cableEnds.entrySet()) {
-            List<CablePart> at = en.getValue();
-            if (at.size() < 3 || !at.stream().allMatch(x -> CablePlacer.joins(x.tier, at.get(0).tier))) continue;
-            String[] xyz = en.getKey().substring(en.getKey().indexOf(':') + 1).split(",");
-            int[] e = {Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2])};
-            if (sleeved.add(at.get(0).face + ":" + e[0] + "," + e[1] + "," + e[2])) sleeve(m, at.get(0), e);
-        }
         java.util.Map<Integer, Integer> ends = new java.util.HashMap<>();
         java.util.Map<Integer, Integer> tierAt = new java.util.HashMap<>();
         java.util.Set<Integer> junctions = new java.util.HashSet<>();
@@ -139,51 +114,140 @@ public final class VoxelGeometry {
         }
     }
 
+    /** How far a joint's sleeve stands proud of its cable (voxels): half of the 0.45 it was (Baughn 2026-12-02: the
+     *  joins looked unreasonably bulky). */
+    static final double SLEEVE_PROUD = 0.225;
+    /** Half a sleeve's length along its cable (voxels; off the voxel grid by a quarter, so its ends never lie in a
+     *  branch's sides). */
+    static final double SLEEVE_HALF = 1.25;
+    /** A ferrule's length from the end it caps (voxels). */
+    static final double FERRULE_LENGTH = 1.5;
+    /** The tinned ring round a joint's middle: half its length, how far it stands out of the sleeve. */
+    static final double RING_HALF = 0.4, RING_PROUD = 0.1;
+    /** Tinned copper: the ring round a joint. */
+    static final int TIN = rgb(0.62f, 0.62f, 0.59f);
+
     /**
-     * A splice round cable b at point e of its centre line: a slim band half a voxel proud of the cable, 3 voxels long,
-     * in the cable's own colour (Baughn 2026-11-12: the brass sleeves, a voxel over the cable and overlapping where
-     * branches met, looked ugly); on the 1 kV cable's twist, brass (its own pattern hid it). One per point.
+     * The marks of c's joints (CableMarks, from what the server published): a sleeve round it, its half of a bridge band
+     * across a face, a ferrule on an end, a lug at a machine's terminal plate (lugs: plate heights by horizontal face,
+     * or null). Each in the jacket's colour with a tinned ring round its middle (Baughn 2026-12-02, BONDED); on the 1 kV
+     * twist, brass, as its own pattern hides a sleeve of its jacket.
      */
-    static void sleeve(Model m, CablePart b, int[] e) {
-        int n = CablePart.normalAxis(b.face);
-        int along = -1, seg = -1;
-        int[] p = b.points;
-        for (int i = 3; i < p.length && along < 0; i += 3) {
-            boolean in = true;
-            for (int a = 0; a < 3; a++) if (e[a] < Math.min(p[i - 3 + a], p[i + a]) || e[a] > Math.max(p[i - 3 + a], p[i + a])) in = false;
-            if (in) for (int a = 0; a < 3; a++) if (p[i - 3 + a] != p[i + a]) {
-                along = a;
-                seg = i / 3 - 1;
+    static void marks(Model m, CablePart c, float[] lugs) {
+        if (c.isKnuckle()) return;
+        for (CableMarks.Mark k : CableMarks.read(c.marks)) {
+            double[] p = k.point();
+            switch (k.kind()) {
+                case CableMarks.SLEEVE -> band(m, c, p, p[alongAt(c, p)] - SLEEVE_HALF, p[alongAt(c, p)] + SLEEVE_HALF, -1);
+                case CableMarks.BRIDGE -> band(m, c, p, p[alongAt(c, p)] - SLEEVE_HALF, p[alongAt(c, p)] + SLEEVE_HALF, k.arg());
+                case CableMarks.FERRULE, CableMarks.LUG -> {
+                    int end = k.arg() & 1;
+                    CablePart.Port port = portAt(c, end);
+                    if (k.kind() == CableMarks.LUG && lugs != null && c.face == 0 && port != null && port.face() >= 2 && lugs[port.face() - 2] > 0)
+                        lug(m, c, port, lugs[port.face() - 2]);
+                    else ferrule(m, c, end);
+                }
+                default -> {
+                }
             }
         }
-        if (along < 0 || seg >= b.boxes().size()) return;
+    }
+
+    /** The port at end e of c (an end on the block's boundary), or null. */
+    static CablePart.Port portAt(CablePart c, int e) {
+        int[] pt = c.ends()[e];
+        for (CablePart.Port port : c.cablePorts()) if (port.x() == pt[0] && port.y() == pt[1] && port.z() == pt[2]) return port;
+        return null;
+    }
+
+    /** A ferrule capping end e of c: from just past the end (covering its face; on the block's face, just short of it)
+     *  back along the cable. */
+    static void ferrule(Model m, CablePart c, int e) {
+        int[] pt = c.ends()[e], q = c.points;
+        int k = e == 0 ? 3 : q.length - 6;   // (the end segment's other point)
+        double[] p = {pt[0], pt[1], pt[2]};
+        int along = alongAt(c, new double[]{(pt[0] + q[k]) / 2.0, (pt[1] + q[k + 1]) / 2.0, (pt[2] + q[k + 2]) / 2.0});
+        double dir = Math.signum(q[k + along] - pt[along]);   // (inward)
+        double a0 = pt[along] - dir * 0.05, a1 = pt[along] + dir * FERRULE_LENGTH;
+        band(m, c, p, Math.min(a0, a1), Math.max(a0, a1), -1);
+    }
+
+    /**
+     * A band round c at point p, from a0 to a1 along it: the jacket grown by SLEEVE_PROUD across and on top, its face on
+     * the support a hair off it; with a tinned ring round its middle. bridgeFace (3D value, or -1): a bridge's half, from
+     * c's far side up to that block face (the other block draws the rest). Coordinates on the block's faces are pulled in
+     * a hair, where the cable's own end lies.
+     */
+    static void band(Model m, CablePart c, double[] p, double a0, double a1, int bridgeFace) {
+        int n = CablePart.normalAxis(c.face);
+        int along = alongAt(c, p);
+        int[] bx = boxAt(c, p);
         int w = 3 - n - along;
-        // (the cable's own box there, grown by a little under half a voxel across and on top: no face of it lies in one
-        // of the cable's, whatever its width)
-        int[] bx = b.boxes().get(seg);
-        double g = 0.45;
+        double g = SLEEVE_PROUD, h = 0.05;
         double[] lo = new double[3], hi = new double[3];
-        lo[along] = Math.max(0, e[along] - 1.5);   // (half voxels: its ends never lie in a branch's sides)
-        hi[along] = Math.min(16, e[along] + 1.5);
-        lo[w] = Math.max(0, bx[w] - g);
-        hi[w] = Math.min(16, bx[w + 3] + g);
-        // (its face on the support a hair off the plane: it lay in the cable's own bottom face and z-fought with it)
-        if (b.face % 2 == 0) {
-            lo[n] = bx[n] + 0.05;
-            hi[n] = Math.min(16, bx[n + 3] + g);
+        lo[along] = a0;
+        hi[along] = a1;
+        lo[w] = bx[w] - g;
+        hi[w] = bx[w + 3] + g;
+        if (bridgeFace >= 0) {
+            int fa = CablePart.normalAxis(bridgeFace);
+            if (fa == w) {
+                if (bridgeFace % 2 == 1) hi[w] = 16;
+                else lo[w] = 0;
+            }
+        }
+        if (c.face % 2 == 0) {
+            lo[n] = bx[n] + h;
+            hi[n] = bx[n + 3] + g;
         } else {
-            lo[n] = Math.max(0, bx[n] - g);
-            hi[n] = bx[n + 3] - 0.05;
+            lo[n] = bx[n] - g;
+            hi[n] = bx[n + 3] - h;
         }
-        int argb = b.burnt != null ? 0xFFFFFFFF : b.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(b);
-        Identifier sprite = b.burnt != null ? BURNT : cableSprite(b.tier);
-        if (b.burnt == null && CableSpec.twisted(b.tier)) {
-            // on a twisted jacket a sleeve of its own pattern hardly shows: a brass band, so a joint is told from a cable
-            // merely lying past at a glance (Baughn: a test of the look for cables lying on each other)
+        for (int a = 0; a < 3; a++) {
+            lo[a] = Math.max(h, lo[a]);
+            hi[a] = Math.min(16 - h, hi[a]);
+        }
+        if (hi[along] - lo[along] < 0.2) return;
+        int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
+        Identifier sprite = c.burnt != null ? BURNT : cableSprite(c.tier);
+        if (c.burnt == null && CableSpec.twisted(c.tier)) {
             sprite = cableSprite(1);
-            argb = rgb(0.86f, 0.66f, 0.26f);
+            argb = rgb(0.86f, 0.66f, 0.26f);   // (brass)
         }
-        boxD(m, lo, hi, sprite).named("cable splice").argb(argb);
+        boxD(m, lo, hi, sprite).named("cable joint").argb(argb);
+        // the ring: proud of the band all round but on the support, and where the band meets a block face (inside it there)
+        double mid = (lo[along] + hi[along]) / 2;
+        double[] rlo = lo.clone(), rhi = hi.clone();
+        rlo[along] = mid - RING_HALF;
+        rhi[along] = mid + RING_HALF;
+        for (int a : new int[]{w, n}) {
+            rlo[a] = lo[a] <= h + 1e-9 ? lo[a] + h : (a == n && c.face % 2 == 0) ? lo[a] + h : lo[a] - RING_PROUD;
+            rhi[a] = hi[a] >= 16 - h - 1e-9 ? hi[a] - h : (a == n && c.face % 2 == 1) ? hi[a] - h : hi[a] + RING_PROUD;
+        }
+        boxD(m, rlo, rhi, PLAIN).named("cable joint ring").argb(c.burnt != null ? rgb(0.25f, 0.22f, 0.2f) : TIN);
+    }
+
+    /** The axis c runs along at point p (its segment through p; the first, if p is on none). */
+    static int alongAt(CablePart c, double[] p) {
+        int[] q = c.points;
+        for (int i = 3; i < q.length; i += 3) {
+            boolean in = true;
+            for (int a = 0; a < 3; a++) if (p[a] < Math.min(q[i - 3 + a], q[i + a]) - 1e-6 || p[a] > Math.max(q[i - 3 + a], q[i + a]) + 1e-6) in = false;
+            if (in) for (int a = 0; a < 3; a++) if (q[i - 3 + a] != q[i + a]) return a;
+        }
+        return q[0] != q[3] ? 0 : q[1] != q[4] ? 1 : 2;
+    }
+
+    /** The box of c's segment through p (the first, if p is on none). */
+    static int[] boxAt(CablePart c, double[] p) {
+        int[] q = c.points;
+        List<int[]> boxes = c.boxes();
+        for (int i = 3; i < q.length; i += 3) {
+            boolean in = true;
+            for (int a = 0; a < 3; a++) if (p[a] < Math.min(q[i - 3 + a], q[i + a]) - 1e-6 || p[a] > Math.max(q[i - 3 + a], q[i + a]) + 1e-6) in = false;
+            if (in) return boxes.get(i / 3 - 1);
+        }
+        return boxes.get(0);
     }
 
     static void draw(Model m, VoxelPart part, List<VoxelPart> parts, float[] lugs, boolean[] adapters, List<int[]> cableBoxes) {
@@ -204,10 +268,8 @@ public final class VoxelGeometry {
                 // (insulation: a power cable's spec colour (Baughn 2026-11-06), else black; burnt: the char sprite)
                 // (the field bus: violet, as real Profibus cable is)
                 int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
-                cable(m, c, argb, cableBoxes);
-                if (lugs != null && c.face == 0 && !c.isKnuckle())
-                    for (CablePart.Port port : c.cablePorts())
-                        if (port.face() >= 2 && lugs[port.face() - 2] > 0) lug(m, c, port, lugs[port.face() - 2]);
+                cable(m, c, argb, cableBoxes, parts);
+                marks(m, c, lugs);
             }
         }
     }
@@ -628,10 +690,11 @@ public final class VoxelGeometry {
      * A cable: its boxes, textured as six-node cables are (CableRender): the strip of the texture's left half centred
      * on u = 1/4, across the cable on top and running down its sides, v along it.
      */
-    static void cable(Model m, CablePart c, int argb, List<int[]> drawn) {
+    static void cable(Model m, CablePart c, int argb, List<int[]> drawn, List<VoxelPart> parts) {
         List<int[]> boxes = c.boxes();
         int[] p = c.points;
         List<CablePart.Drawn> hung = c.isKnuckle() ? List.of() : c.drawn();
+        double[][] shortTo = hung.isEmpty() ? shortEnds(c, parts) : new double[2][];
         double arc = 0;   // (the polyline's arc length at segment i's start: the hung spans are given in it)
         for (int i = 0; i < boxes.size(); i++) {
             int along, n;
@@ -668,9 +731,24 @@ public final class VoxelGeometry {
                 }
                 return out;
             };
-            Identifier sprite = c.burnt != null ? BURNT : cableSprite(c.tier);
+            Identifier sprite = jacket(c);
             int segLen = knuckle ? 0 : Math.abs(p[3 * (i + 1)] - p[3 * i]) + Math.abs(p[3 * (i + 1) + 1] - p[3 * i + 1]) + Math.abs(p[3 * (i + 1) + 2] - p[3 * i + 2]);
-            if (hung.isEmpty() || knuckle) box(m, bx, sprite).named("cable box " + i).argb(argb).uv(uv);
+            double[] cut = null;   // (an end with no joint, drawn short: shortEnds)
+            for (int e = 0; e < 2 && !knuckle; e++)
+                if (shortTo[e] != null && (int) shortTo[e][0] == (e == 0 ? 0 : boxes.size() - 1)) {
+                    if (cut == null) cut = new double[]{bx[along], bx[along + 3]};
+                    double to = shortTo[e][1];
+                    if (shortTo[e][2] > 0) cut[1] = Math.min(cut[1], to);
+                    else cut[0] = Math.max(cut[0], to);
+                }
+            if (cut != null && hung.isEmpty()) {
+                if (cut[1] - cut[0] > 1e-3) {
+                    double[] blo = {bx[0], bx[1], bx[2]}, bhi = {bx[3], bx[4], bx[5]};
+                    blo[along] = cut[0];
+                    bhi[along] = cut[1];
+                    m.add(new Box(blo, bhi)).material(sprite).uv(BOX_UV).culled().named("cable box " + i).argb(argb).uv(uv);
+                }
+            } else if (hung.isEmpty() || knuckle) box(m, bx, sprite).named("cable box " + i).argb(argb).uv(uv);
             else {
                 // the box where the cable lies as routed; over a hung span the sweep below draws it instead
                 double from = p[3 * i + along], dirSign = Math.signum(p[3 * (i + 1) + along] - from);
@@ -699,9 +777,59 @@ public final class VoxelGeometry {
             arc += segLen;
         }
         if (!hung.isEmpty()) {
-            Identifier sprite = c.burnt != null ? BURNT : cableSprite(c.tier);
+            Identifier sprite = jacket(c);
             for (CablePart.Drawn d : hung) sweep(m, d, c.tierInfo().width(), c.tierInfo().height(), sprite, argb);
         }
+    }
+
+    /** How far an end without a joint stops short of a block face it butts (voxels). */
+    static final double SHORT_AT_FACE = 0.5;
+    /** How far an end without a joint stops short of another cable's body it lies on (voxels). */
+    static final double SHORT_AT_BODY = 1;
+
+    /**
+     * Where c's ends that have no joint are drawn to (Baughn 2026-12-02: touching but unjoined must look unjoined): per
+     * end {segment index, the new end along its axis, outward sign}, or null where it is drawn as it lies. An end on the
+     * block's boundary stops SHORT_AT_FACE short of it, an end inside another cable's box here SHORT_AT_BODY short of
+     * that box (a branch merely touching a run). Only drawn: its boxes, routes and connections stay.
+     */
+    static double[][] shortEnds(CablePart c, List<VoxelPart> parts) {
+        double[][] out = new double[2][];
+        if (c.isKnuckle() || c.endsJoined == 3) return out;
+        int[] q = c.points;
+        for (int e = 0; e < 2; e++) {
+            if ((c.endsJoined >> e & 1) != 0) continue;
+            int i = e == 0 ? 0 : q.length - 3, j = e == 0 ? 3 : q.length - 6;
+            int along = q[i] != q[j] ? 0 : q[i + 1] != q[j + 1] ? 1 : 2;
+            double dir = Math.signum(q[i + along] - q[j + along]);   // (outward)
+            double end = q[i + along], to = Double.NaN;
+            if (end == 0 || end == 16) to = end - dir * SHORT_AT_FACE;
+            for (VoxelPart vp : parts) {
+                if (vp == c || !(vp instanceof CablePart o)) continue;
+                for (int[] ob : o.boxes()) {
+                    boolean in = true;
+                    for (int a = 0; a < 3; a++) if (q[i + a] < ob[a] || q[i + a] > ob[a + 3]) in = false;
+                    if (!in) continue;
+                    double t = (dir > 0 ? ob[along] : ob[along + 3]) - dir * SHORT_AT_BODY;
+                    to = Double.isNaN(to) ? t : dir > 0 ? Math.min(to, t) : Math.max(to, t);
+                }
+            }
+            if (!Double.isNaN(to)) out[e] = new double[]{e == 0 ? 0 : q.length / 3 - 2, to, dir};
+        }
+        return out;
+    }
+
+    /** The jacket sprite of c: its tier's, with a dark rim painted along the edges of a cable as wide as c (Baughn
+     *  2026-12-02: two bodies side by side read as two), or the char of a burnt one. */
+    static Identifier jacket(CablePart c) {
+        return c.burnt != null ? BURNT : jacketSprite(c.tier, c.tierInfo().width());
+    }
+
+    /** The rimmed sprite of tier at width (1..4 voxels; textures/block/cable/rim/, tools/cable_rim_sprites.py). */
+    public static Identifier jacketSprite(int tier, int width) {
+        String base = cableSprite(tier).getPath();
+        base = base.substring(base.lastIndexOf('/') + 1);
+        return Identifier.fromNamespaceAndPath("eln", "block/cable/rim/" + base + "_" + Math.max(1, Math.min(4, width)));
     }
 
     /** The intervals minus [a, b]. */

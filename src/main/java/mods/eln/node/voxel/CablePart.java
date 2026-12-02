@@ -227,6 +227,16 @@ public final class CablePart extends VoxelPart {
         }
     }
 
+    /**
+     * What the client draws of its joints (CableMarks; Baughn 2026-12-02: touching but unjoined must look unjoined):
+     * per mark 5 bytes {kind, arg, x, y, z in half voxels}, block-local; derived by the server from the joints just
+     * before a publish, read back by the client. Never saved.
+     */
+    public byte[] marks = CableMarks.NONE;
+    /** Which of its ends (bit 0, bit 1) have a joint (CableMarks): an end without one is drawn short. All, unless
+     *  published otherwise. */
+    public int endsJoined = 3;
+
     /** Laid by the converter (a knuckle round an outer corner): a revert takes it out. */
     public boolean byConverter;
     /** Saved state (server): voltage and temperature, restored into its conductor. */
@@ -572,6 +582,10 @@ public final class CablePart extends VoxelPart {
         // (a slot of its own after the old one: a client on the older jar reads the old slot and stops)
         out.writeShort(hang2 == null ? 0 : hang2.length);
         if (hang2 != null) for (int v : hang2) out.writeShort(v);
+        // its joints as drawn (CableMarks), a slot of its own after hang2
+        out.writeByte(endsJoined);
+        out.writeByte(marks.length / CableMarks.SIZE);
+        out.write(marks);
     }
 
     static CablePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
@@ -593,6 +607,14 @@ public final class CablePart extends VoxelPart {
         if (nh2 > 0 && in.available() >= 2 * nh2) {
             p.hang2 = new int[nh2];
             for (int i = 0; i < nh2; i++) p.hang2[i] = in.readShort();
+        }
+        if (in.available() >= 2) {
+            p.endsJoined = in.readUnsignedByte() & 3;
+            int nm = in.readUnsignedByte();
+            if (in.available() >= nm * CableMarks.SIZE) {
+                p.marks = new byte[nm * CableMarks.SIZE];
+                in.readFully(p.marks);
+            }
         }
         if ((b & 0x80) != 0) p.burnt = mods.eln.sim.process.destruct.FailureCause.OVERHEAT;
         return p;

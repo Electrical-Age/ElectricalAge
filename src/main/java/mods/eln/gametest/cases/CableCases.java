@@ -552,15 +552,17 @@ public final class CableCases {
                                 endAt = port.x() + "," + port.y() + "," + port.z();
                                 float[] lugs = new float[4];
                                 lugs[5 - 2] = mods.eln.cable.CableTerminals.CONDUCTOR_HEIGHT_PX;
-                                plain = mods.eln.node.voxel.VoxelGeometry.of(List.of(cp)).size();
-                                lugged = mods.eln.node.voxel.VoxelGeometry.of(List.of(cp), lugs).size();
+                                // (its end's joint to the device is drawn: a lug at the plate, else a ferrule; CableMarks)
+                                mods.eln.node.voxel.CableMarks.derive(v);
+                                plain = (int) mods.eln.node.voxel.VoxelGeometry.model(List.of(cp), null).solids.stream().filter(sd -> "cable joint".equals(sd.name)).count();
+                                lugged = (int) mods.eln.node.voxel.VoxelGeometry.model(List.of(cp), lugs).solids.stream().filter(sd -> sd.name.startsWith("lug ")).count();
                             }
         }
 
         public void measure(TestContext c) {
             c.check("device end: laid", err == null, String.valueOf(err));
             c.check("device end: the cable meets the device at the middle of the edge (16,0,8)", "16,0,8".equals(endAt), endAt);
-            c.check("device end: a lug at a terminal plate (3 more boxes)", lugged == plain + 18, plain + " -> " + lugged + " quads");
+            c.check("device end: a lug at a terminal plate (3 boxes), a ferrule without one", lugged == 3 && plain == 1, "ferrule " + plain + ", lug boxes " + lugged);
             c.check("device end: a turbine takes cables on its front, back and left (signal) only", endsOk, ends);
             c.check("device end: a click anywhere on a hosted trimmer ends at its front connector (16,8)", trimOk, trimEnds);
             c.check("device end: a floor click beside the device's port snaps to it", snapOk, snapInfo);
@@ -785,7 +787,8 @@ public final class CableCases {
             if (j2[0] != null) {
                 BlockPos jb = new BlockPos((int) Math.floorDiv(j2[0][0], 16), (int) Math.floorDiv(j2[0][1], 16), (int) Math.floorDiv(j2[0][2], 16));
                 if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(jb, level)) instanceof mods.eln.node.voxel.VoxelNode v) {
-                    sleeves = mods.eln.node.voxel.VoxelGeometry.model(v.parts, null).solids.stream().filter(sd -> "cable splice".equals(sd.name)).count();
+                    sleeves = mods.eln.node.voxel.VoxelGeometry.model(mods.eln.node.voxel.CableMarks.published(v), null).solids.stream()
+                        .filter(sd -> "cable joint".equals(sd.name)).count();
                     for (var part : v.parts) if (part instanceof CablePart cp) partsAt += java.util.Arrays.toString(cp.points) + " f" + cp.face + " ";
                 }
             }

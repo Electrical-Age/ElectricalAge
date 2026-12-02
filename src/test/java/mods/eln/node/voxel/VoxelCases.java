@@ -157,6 +157,69 @@ final class VoxelCases {
             }
             out.add(new Case(t + " knuckle", List.of(CablePart.knuckle(tier, 0, 0, 8))));
         }
+        out.addAll(joints());
+        return out;
+    }
+
+    /**
+     * Cables with their joints drawn (CableMarks; Baughn 2026-12-02): on every tier and face, a spliced tee (a sleeve on
+     * the run), a tee merely touching (the branch drawn short), three ends at a point (a sleeve), ferrules at an end
+     * inside the block and on its face, a tap's clamp, a butt drawn short; on the floor and ceiling, a bridge's half
+     * against the block face.
+     */
+    /** The end of an arm that is inside the block, and the one on its boundary. */
+    static int[] inner(CablePart arm) {
+        int[][] e = arm.ends();
+        return CablePart.boundaryAxes(e[0][0], e[0][1], e[0][2]) <= CablePart.boundaryAxes(e[1][0], e[1][1], e[1][2]) ? e[0] : e[1];
+    }
+
+    static int[] outer(CablePart arm) {
+        int[] in = inner(arm);
+        int[][] e = arm.ends();
+        return java.util.Arrays.equals(e[0], in) ? e[1] : e[0];
+    }
+
+    static List<Case> joints() {
+        List<Case> out = new ArrayList<>();
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++) {
+            String t = "cable " + CablePart.TIERS[tier].name();
+            for (int face = 0; face < 6; face++) {
+                int n = CablePart.normalAxis(face);
+                int[] dirs = n == 1 ? new int[]{2, 3, 4, 5} : n == 2 ? new int[]{0, 1, 4, 5} : new int[]{0, 1, 2, 3};
+                // (an arm: from the middle out to an edge)
+                int[] mid = inner(CablePart.arms(tier, face, dirs[0]).get(0)), edge0 = outer(CablePart.arms(tier, face, dirs[0]).get(0)),
+                    edge1 = outer(CablePart.arms(tier, face, dirs[1]).get(0));
+                CablePart trunk = new CablePart(tier, face, cat(edge0, edge1));
+                CablePart branch = CablePart.arms(tier, face, dirs[2]).get(0);
+                trunk.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, mid[0], mid[1], mid[2]});
+                out.add(new Case(t + " spliced tee on " + face, List.of(trunk, branch)));
+                CablePart trunk2 = new CablePart(tier, face, trunk.points), branch2 = CablePart.arms(tier, face, dirs[2]).get(0);
+                branch2.endsJoined = 2;
+                out.add(new Case(t + " touching tee on " + face, List.of(trunk2, branch2)));
+                List<CablePart> three = CablePart.arms(tier, face, dirs[0], dirs[1], dirs[2]);
+                three.get(0).marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, mid[0], mid[1], mid[2]});
+                out.add(new Case(t + " three ends spliced on " + face, new ArrayList<>(three)));
+                CablePart arm = new CablePart(tier, face, cat(mid, edge0));
+                arm.marks = CableMarks.of(new int[]{CableMarks.FERRULE, 0, mid[0], mid[1], mid[2]}, new int[]{CableMarks.FERRULE, 1, edge0[0], edge0[1], edge0[2]});
+                out.add(new Case(t + " ferrules on " + face, List.of(arm)));
+                CablePart tap = new CablePart(tier, face, trunk.points);
+                int[] q = trunk.ends()[0].clone();
+                int along = q[0] != mid[0] ? 0 : q[1] != mid[1] ? 1 : 2;
+                q[along] = (q[along] + mid[along]) / 2;
+                tap.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, q[0], q[1], q[2]});
+                out.add(new Case(t + " tapped on " + face, List.of(tap)));
+                CablePart butt = new CablePart(tier, face, trunk.points);
+                butt.endsJoined = 0;
+                out.add(new Case(t + " butted on " + face, List.of(butt)));
+            }
+            for (int face = 0; face < 2; face++) {
+                CablePart probe = new CablePart(tier, face, new int[]{8, face == 0 ? 0 : 16, 0, 8, face == 0 ? 0 : 16, 16});
+                int hi = probe.tierInfo().width() - probe.tierInfo().width() / 2, x = 16 - hi, y = face == 0 ? 0 : 16;
+                CablePart side = new CablePart(tier, face, new int[]{x, y, 0, x, y, 16});
+                side.marks = CableMarks.of(new int[]{CableMarks.BRIDGE, 5, 16, y, 8});
+                out.add(new Case(t + " bridge on " + face, List.of(side)));
+            }
+        }
         return out;
     }
 

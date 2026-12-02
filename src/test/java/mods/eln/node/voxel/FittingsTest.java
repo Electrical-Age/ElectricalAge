@@ -6,27 +6,88 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Fittings drawn where runs are joined (Baughn: visible = connected; routing phase 2). */
+/**
+ * What shows where runs are joined (Baughn: visible = connected). Cable joints are drawn from the marks the server
+ * derives from their joints (CableMarks), never from where pieces touch (Baughn 2026-12-02: touching but unjoined must
+ * look unjoined); pipes still show an old save's junction where three ends meet.
+ */
 public class FittingsTest {
     static long named(List<VoxelPart> parts, String name) {
         return VoxelGeometry.model(parts, null).solids.stream().filter(s -> name.equals(s.name)).count();
     }
 
     @Test
-    void aCableBranchGetsASleeve() {
+    void aSplicedBranchGetsASleeveAndATouchingOneNone() {
         var trunk = new CablePart(1, 0, new int[]{8, 0, 0, 8, 0, 16});
         var branch = new CablePart(1, 0, new int[]{8, 0, 8, 16, 0, 8});
-        assertEquals(1, named(List.of(trunk, branch), "cable splice"));
+        assertEquals(0, named(List.of(trunk, branch), "cable joint"), "an end merely on a line: no sleeve");
+        trunk.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, 8, 0, 8});
+        assertEquals(1, named(List.of(trunk, branch), "cable joint"));
+        assertEquals(1, named(List.of(trunk, branch), "cable joint ring"));
     }
 
     @Test
-    void aCornerOrAnotherKindGetsNone() {
-        var a = new CablePart(1, 0, new int[]{8, 0, 0, 8, 0, 8});
-        var b = new CablePart(1, 0, new int[]{8, 0, 8, 16, 0, 8});
-        assertEquals(0, named(List.of(a, b), "cable splice"), "two pieces of one route meeting at a corner");
-        var signal = new CablePart(0, 0, new int[]{8, 0, 8, 16, 0, 8});
+    void theSleeveIsHalfAsProudAsBefore() {
         var trunk = new CablePart(1, 0, new int[]{8, 0, 0, 8, 0, 16});
-        assertEquals(0, named(List.of(trunk, signal), "cable splice"), "a signal cable ending on a power cable isn't joined to it");
+        trunk.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, 8, 0, 8});
+        double[] cable = VoxelGeometry.model(List.of(trunk), null).bounds(s -> s.name.startsWith("cable box"));
+        double[] sleeve = VoxelGeometry.model(List.of(trunk), null).bounds(s -> s.name.equals("cable joint"));
+        assertEquals(0.225, sleeve[4] - cable[4], 1e-9, "on top");
+        assertEquals(0.225, cable[0] - sleeve[0], 1e-9, "across");
+        assertEquals(2.5, sleeve[5] - sleeve[2], 1e-9, "along");
+    }
+
+    @Test
+    void ferruleBridgeAndLugAtTheirPlaces() {
+        // a ferrule on end 1 (x 12, inside the block), from just past the end back 1.5 voxels
+        var c = new CablePart(1, 0, new int[]{0, 0, 8, 12, 0, 8});
+        c.marks = CableMarks.of(new int[]{CableMarks.FERRULE, 1, 12, 0, 8});
+        double[] f = VoxelGeometry.model(List.of(c), null).bounds(s -> s.name.equals("cable joint"));
+        assertEquals(10.5, f[0], 1e-9);
+        assertEquals(12.05, f[3], 1e-9);
+        // a bridge's half reaches the block face toward +x (a hair short of it)
+        var b = new CablePart(1, 0, new int[]{15, 0, 0, 15, 0, 16});
+        b.marks = CableMarks.of(new int[]{CableMarks.BRIDGE, 5, 16, 0, 8});
+        double[] br = VoxelGeometry.model(List.of(b), null).bounds(s -> s.name.equals("cable joint"));
+        assertEquals(15.95, br[3], 1e-9);
+        assertEquals(14 - 0.225, br[0], 1e-9);
+        // a lug where a plate is beside the end; a ferrule where none is
+        var l = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        l.marks = CableMarks.of(new int[]{CableMarks.LUG, 1, 16, 0, 8});
+        assertEquals(1, VoxelGeometry.model(List.of(l), new float[]{0, 0, 0, 3}).solids.stream().filter(s -> "lug barrel".equals(s.name)).count());
+        assertEquals(1, named(List.of(l), "cable joint"), "no plate: a ferrule");
+        l.marks = CableMarks.NONE;
+        assertEquals(0, VoxelGeometry.model(List.of(l), new float[]{0, 0, 0, 3}).solids.stream().filter(s -> "lug barrel".equals(s.name)).count(),
+            "no joint to the machine: no lug, whatever is beside");
+    }
+
+    @Test
+    void unjoinedEndsAreDrawnShort() {
+        // a butt on the block face: half a voxel short of it
+        var a = new CablePart(1, 0, new int[]{2, 0, 8, 16, 0, 8});
+        a.endsJoined = 1;
+        double[] box = VoxelGeometry.model(List.of(a), null).bounds(s -> s.name.startsWith("cable box"));
+        assertEquals(15.5, box[3], 1e-9);
+        assertEquals(2, box[0], 1e-9, "the end with a joint stays");
+        // a branch end on a run: a voxel short of the run's side
+        var trunk = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        var branch = new CablePart(1, 0, new int[]{8, 0, 8, 8, 0, 16});
+        branch.endsJoined = 2;
+        var m = VoxelGeometry.model(List.of(trunk, branch), null);
+        double[] bb = m.bounds(s -> s.name.startsWith("cable box") && s.body == branch);
+        assertEquals(10, bb[2], 1e-9);
+        assertEquals(16, bb[5], 1e-9);
+        branch.endsJoined = 3;
+        assertEquals(9, VoxelGeometry.model(List.of(trunk, branch), null).bounds(s -> s.name.startsWith("cable box") && s.body == branch)[2], 1e-9,
+            "joined: to the run's side, as before");
+    }
+
+    @Test
+    void jacketsHaveTheirWidthsRim() {
+        var lv = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        assertEquals("eln:block/cable/rim/cable_2", VoxelGeometry.jacket(lv).toString());
+        var thermal = new CablePart(5, 0, new int[]{0, 0, 8, 16, 0, 8});
+        assertEquals("eln:block/cable/rim/thermal_4", VoxelGeometry.jacket(thermal).toString());
     }
 
     @Test
@@ -39,33 +100,4 @@ public class FittingsTest {
         assertEquals(1, named(List.of(a, b, c, new JunctionPart(8, 8, 8, 0)), "pipe junction"));
         assertEquals(0, named(List.of(a, b), "pipe junction (old)"), "two ends: a straight run, no junction");
     }
-
-    @Test
-    void aRoutedBranchGetsASleeve() {
-        // as the kit lays them: a trunk along x on a floor, a branch routed from a point of it out to +z
-        var solid = CableRouterTest.floor(0, 5, 0, 3);
-        var sp = CableRouterTest.world(solid);
-        var t = CableRouter.route(sp, RouteKind.cable("cable", 2, 1), new CableRouter.End(2, 0, 6, 0, -1), List.of(), new CableRouter.End(60, 0, 6, 0, -1), 10_000);
-        assertNull(t.error);
-        var b = CableRouter.route(sp, RouteKind.cable("cable", 2, 1), new CableRouter.End(24, 0, 6, 0, -1), List.of(), new CableRouter.End(24, 0, 40, 0, -1), 10_000);
-        assertNull(b.error);
-        java.util.List<VoxelPart> inBlock = new java.util.ArrayList<>();
-        StringBuilder sb = new StringBuilder();
-        for (var r : List.of(t, b))
-            for (CableRouter.Piece p : CableRouter.pieces(r.steps, 2, 1))
-                if (p.bx() == 1 && p.by() == 0 && p.bz() == 0 && p.face() >= 0) {
-                    inBlock.add(new CablePart(1, p.face(), p.points()));
-                    sb.append(java.util.Arrays.toString(p.points())).append(' ');
-                }
-        assertEquals(1, named(inBlock, "cable splice"), "pieces in the block: " + sb);
-    }
-
-    @Test
-    void threeEndsAtAPointGetASleeve() {
-        var a = new CablePart(1, 0, new int[]{8, 0, 0, 8, 0, 8});
-        var b = new CablePart(1, 0, new int[]{8, 0, 8, 16, 0, 8});
-        var c = new CablePart(1, 0, new int[]{8, 0, 8, 8, 0, 16});
-        assertEquals(1, named(List.of(a, b, c), "cable splice"));
-    }
 }
-

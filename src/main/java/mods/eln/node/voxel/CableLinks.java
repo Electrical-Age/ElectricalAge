@@ -254,6 +254,12 @@ public final class CableLinks {
                     int[] o = offset(j);
                     return target(j) == id && o != null && o[0] == dx && o[1] == dy && o[2] == dz;
                 });
+        changed(v);
+    }
+
+    /** v's joints may have changed: what it draws of them (CableMarks) is published again if it differs. */
+    static void changed(VoxelNode v) {
+        if (CableMarks.derive(v)) v.setNeedPublish(true);
     }
 
     /**
@@ -314,6 +320,7 @@ public final class CableLinks {
                     if (rule && implied(held)) c.ruleOnly.add(held);
                 }
             }
+            changed(v);
         }
     }
 
@@ -334,6 +341,7 @@ public final class CableLinks {
     static void forgetNeighbourTerms(VoxelNode v, int dir) {
         for (VoxelPart p : v.parts)
             if (p instanceof CablePart c) c.joints.removeIf(j -> kind(j) == TERM_NEIGHBOUR && j[2] == dir && (c.ruleOnly.remove(j) || true));
+        changed(v);
     }
 
     /** Every joint of node's pieces and its voxel neighbours' that match, given its holder's offset to node. */
@@ -345,6 +353,7 @@ public final class CableLinks {
             int[] o = {-d[0], -d[1], -d[2]};
             for (VoxelPart p : v.parts)
                 if (p instanceof CablePart c) c.joints.removeIf(j -> match.test(j, o) && (c.ruleOnly.remove(j) || true));
+            changed(v);
         }
     }
 
@@ -381,6 +390,7 @@ public final class CableLinks {
                         int[] o = offset(j);
                         return o != null && o[0] == dx && o[1] == dy && o[2] == dz;
                     });
+            changed(v);
         }
     }
 

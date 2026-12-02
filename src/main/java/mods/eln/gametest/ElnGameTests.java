@@ -41,6 +41,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.Wp9aCases.addTo(l);
         mods.eln.gametest.cases.RouteLeakCases.addTo(l);
         mods.eln.gametest.cases.LinksCases.addTo(l);
+        mods.eln.gametest.cases.CableMarkCases.addTo(l);
         mods.eln.gametest.cases.Wp9bCases.addTo(l);
         mods.eln.gametest.cases.Wp9cCases.addTo(l);
         mods.eln.gametest.cases.LogicTruthCases.addTo(l);
@@ -409,7 +410,8 @@ public final class ElnGameTests {
      * under the rules they link, frozen they don't).
      */
     static final java.util.Set<String> LINKS_BY_CONTACT = java.util.Set.of("links_frozen_block_saves_no_rule_joints",
-        "links_frozen_contact_no_link", "links_deferred_scope_unrelated_edit_no_link");
+        "links_frozen_contact_no_link", "links_deferred_scope_unrelated_edit_no_link",
+        "cable_marks_tee", "cable_marks_touch", "cable_marks_pin");
 
     /**
      * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it

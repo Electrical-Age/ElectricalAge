@@ -21,7 +21,13 @@ public class VoxelGeometryCadTest {
         int n = 0;
         for (VoxelCases.Case c : VoxelCases.all()) {
             n++;
-            for (Checker.Issue is : Checker.check(VoxelGeometry.model(c.parts(), null))) bad.add(c.name() + ": " + is);
+            org.erisia.cad.Model model;
+            try {
+                model = VoxelGeometry.model(c.parts(), null);
+            } catch (RuntimeException e) {
+                throw new IllegalStateException(c.name() + ": " + c.parts().stream().map(q -> q instanceof CablePart cp ? java.util.Arrays.toString(cp.points) : q.kind()).toList(), e);
+            }
+            for (Checker.Issue is : Checker.check(model)) bad.add(c.name() + ": " + is);
         }
         // a floor cable ending in lugs at terminal plates
         for (Checker.Issue is : Checker.check(VoxelGeometry.model(List.of(new CablePart(0, 0, new int[]{0, 0, 8, 16, 0, 8})), new float[]{0, 0, 3, 3})))
@@ -37,6 +43,8 @@ public class VoxelGeometryCadTest {
             corner[i] = String.format("(%.4f %.4f %.4f|%.4f %.4f)", xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2], uv[2 * i], uv[2 * i + 1]).replace("-0.0000", "0.0000");
         int start = 0;
         for (int i = 1; i < 4; i++) if (corner[i].compareTo(corner[start]) < 0) start = i;
+        // (a jacket's rimmed sprite is its tier's sprite with the rim painted on: the same mapping; Baughn 2026-12-02)
+        sprite = sprite.replaceAll("block/cable/rim/(\\w+?)_[1-4]$", "block/cable/$1");
         StringBuilder b = new StringBuilder(sprite + " " + Integer.toHexString(argb) + " " + face);
         for (int i = 0; i < 4; i++) b.append(' ').append(corner[(start + i) % 4]);
         return b.toString();
@@ -59,7 +67,10 @@ public class VoxelGeometryCadTest {
             // the control valve's diaphragm actuator on a yoke (plan #653 step 3; sensors are exempt above)
             || c.parts().stream().anyMatch(p -> p instanceof ValvePart v && v.mode == ValvePart.CONTROL)
             // power cables draw their spec's cross-section and insulation colour (Baughn 2026-11-06, Wires stage 3)
-            || c.parts().stream().anyMatch(p -> p instanceof CablePart cp && cp.spec != null);
+            || c.parts().stream().anyMatch(p -> p instanceof CablePart cp && cp.spec != null)
+            // joints drawn from their marks, unjoined ends drawn short (Baughn 2026-12-02)
+            || c.parts().stream().anyMatch(p -> p instanceof CablePart cp && (cp.marks.length > 0 || cp.endsJoined != 3))
+            || c.name().contains(" tee on ") || c.name().contains("spliced");
     }
 
     @Test
@@ -77,6 +88,8 @@ public class VoxelGeometryCadTest {
         }
         // lugs too
         CablePart cable = new CablePart(0, 0, new int[]{0, 0, 8, 16, 0, 8});
+        // (drawn where its ends' joints are a machine's terminals: CableMarks)
+        cable.marks = CableMarks.of(new int[]{CableMarks.LUG, 0, 0, 0, 8}, new int[]{CableMarks.LUG, 1, 16, 0, 8});
         float[] lugs = {0, 0, 3, 3};
         List<String> was = new ArrayList<>(), now = new ArrayList<>();
         for (var q : LegacyVoxelGeometry.of(List.of(cable), lugs)) was.add(key(q.sprite().toString(), q.argb(), q.xyz(), q.uv(), q.face()));

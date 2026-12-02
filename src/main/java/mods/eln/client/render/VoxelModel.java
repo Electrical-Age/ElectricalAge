@@ -54,6 +54,8 @@ public final class VoxelModel implements DynamicBlockStateModel {
             for (int t = 0; t < mods.eln.node.voxel.CablePart.TIERS.length; t++) {
                 Identifier id = VoxelGeometry.cableSprite(t);
                 sprites.computeIfAbsent(id, k -> baker.materials().get(new Material(k), () -> "eln:voxel_node"));
+                for (int w = 1; w <= 4; w++)
+                    sprites.computeIfAbsent(VoxelGeometry.jacketSprite(t, w), k -> baker.materials().get(new Material(k), () -> "eln:voxel_node"));
             }
             return new VoxelModel(sprites, sprites.get(VoxelGeometry.PIPE[0]));
         }

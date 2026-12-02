@@ -2409,6 +2409,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         else FluidWorld.remove(this);
         linksRecorded = true;
         if (linksFrozen) linksFrozenBlock = true;
+        CableLinks.changed(this);   // (what its joints draw: CableMarks)
     }
 
 
@@ -4049,6 +4050,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             byte[] cv = carved == null ? new byte[0] : carved.toByteArray();
             stream.writeShort(cv.length);
             stream.write(cv);
+            CableMarks.derive(this);
             stream.writeShort(parts.size());
             for (VoxelPart p : parts) {
                 ByteArrayOutputStream b = new ByteArrayOutputStream();
