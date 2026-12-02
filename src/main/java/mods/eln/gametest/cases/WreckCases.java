@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * A machine that explodes stays as a wreck (Wreck; Baughn 2026-12-02): an Iron Tank burst at 30 bar with the energy of
- * a blast of strength 2. The blast still takes the dirt two blocks away, but the tank's block and the stone under it stay;
+ * a blast of strength 3. The blast still takes the dirt beside it, but the tank's block and the stone under it stay;
  * the tank is burnt and wrecked, keeps the cause and the pressure (saved), says so on a right-click, can't be repaired
  * unless the config allows a rebuild with another tank, and broken it drops iron nuggets, not a tank.
  */
@@ -47,10 +47,10 @@ public final class WreckCases {
 
         public void build(TestContext ctx) {
             at = ctx.at(4, 1, 3);
-            dirt = ctx.at(4, 1, 5);
+            dirt = ctx.at(4, 1, 4);   // (next to it: a blast's rays are random, two blocks off it sometimes stood)
             tank = (TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, at);
             ctx.level().setBlock(dirt, Blocks.DIRT.defaultBlockState(), 3);
-            new Failure(tank).pressureVessel(() -> 60e3).fail(FailureCause.OVERPRESSURE, 30e5);
+            new Failure(tank).pressureVessel(() -> 135e3).fail(FailureCause.OVERPRESSURE, 30e5);
         }
 
         public void measure(TestContext ctx) {
@@ -72,7 +72,7 @@ public final class WreckCases {
             ctx.line("wreck: stands " + stands + ", burnt " + tank.getBurnt() + ", wrecked " + tank.isWrecked() + ", says \"" + said + "\", tag " + tag.keySet()
                 + ", part off " + partOff + ", on " + partOn + ", dirt " + ctx.level().getBlockState(dirt));
             ctx.check("wreck: the tank's block stays, the tank burnt by the burst and wrecked", stands && tank.getBurnt() == FailureCause.OVERPRESSURE && tank.isWrecked(), "");
-            ctx.check("wreck: the blast still happened (the dirt two blocks away is gone)", ctx.level().getBlockState(dirt).isAir(), "" + ctx.level().getBlockState(dirt));
+            ctx.check("wreck: the blast still happened (the dirt beside it is gone)", ctx.level().getBlockState(dirt).isAir(), "" + ctx.level().getBlockState(dirt));
             ctx.check("wreck: what it stands on stays", !ctx.level().getBlockState(at.below()).isAir(), "" + ctx.level().getBlockState(at.below()));
             ctx.check("wreck: saved as a wreck with the pressure it burst at", tag.getBooleanOr("wrecked", false) && tag.getDoubleOr("burntValue", 0) == 30e5, "" + tag.keySet());
             ctx.check("wreck: a right-click says it burst at 30 bar and gives scrap", said.equals(mods.eln.i18n.I18N.tr("%1$ — break it for scrap",
