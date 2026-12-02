@@ -158,8 +158,9 @@ public final class FluidViewCases {
                 return;
             }
             if (e.getFluidHandler() instanceof NodeFluidView && e instanceof FluidDevice d) {
-                // (the fuel heat furnace isn't built for pressure: 8 bar bursts it, Baughn 2026-11-11)
-                flood = new Flooder(d, e.node.coordonate.y, kind.equals("FuelHeatFurnaceElement") ? 2.5e5 : 8e5);
+                // (the fuel heat furnace isn't built for pressure: 8 bar bursts it, Baughn 2026-11-11; nor the Still Pot,
+                // which bursts past 2 bar gauge: this test passed on the burst pot's node until a burst left a wreck)
+                flood = new Flooder(d, e.node.coordonate.y, kind.equals("FuelHeatFurnaceElement") || kind.equals("StillPotElement") ? 2.5e5 : 8e5);
                 FluidWorld.add(flood);
             }
         }
