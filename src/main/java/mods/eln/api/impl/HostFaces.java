@@ -84,6 +84,7 @@ public final class HostFaces {
     public static boolean placed(HostedAt mark, net.minecraft.world.level.block.entity.BlockEntity be) {
         long here = be.getBlockPos().asLong();
         java.util.Set<Long> forgotten = be.getLevel() == null ? null : FORGOTTEN.get(be.getLevel());
+        // (| on purpose: the forgotten position is taken out whatever mark.at says, so it counts once)
         boolean placed = mark.at != here | (forgotten != null && forgotten.remove(here));
         if (placed) {
             mark.at = here;

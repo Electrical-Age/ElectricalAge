@@ -721,17 +721,38 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (isAdded()) reconnect();   // (out of the simulation still: pending waits, and is saved again)
     }
 
-    /** Edits waiting for a neighbour that is surely not coming: no node there, its chunk loaded, and no block entity
-     *  (a Machine API machine or circuit is hosted from its block entity later) nor EA block. */
-    private void dropAbsentDeferred() {
-        var w = coordonate.world();
-        if (w == null) return;
-        deferred.keySet().removeIf(f -> {
-            Direction d = Direction.fromInt(f);
-            if (getNeighbor(d) != null) return false;
-            var pos = coordonate.pos().relative(d.toEnumFacing());
-            return w.isLoaded(pos) && w.getBlockEntity(pos) == null && !(w.getBlockState(pos).getBlock() instanceof mods.eln.node.NodeBlock);
+    /** p without the pieces and fitting points no longer in this block (to save: what went needs no record). */
+    private Pending livePart(Pending p) {
+        p.pieces.removeIf(id -> partById(id) == null);
+        p.points.removeIf(pt -> {
+            for (VoxelPart q : parts) if (q instanceof SignalFitting f && Pending.point(f.x(), f.y(), f.z()) == pt) return false;
+            return true;
         });
+        return p;
+    }
+
+    /** Edits waiting for a neighbour that is surely not coming (mayHostLater false). */
+    private void dropAbsentDeferred() {
+        deferred.keySet().removeIf(f -> getNeighbor(Direction.fromInt(f)) == null && !mayHostLater(Direction.fromInt(f)));
+    }
+
+    /**
+     * With no node toward d, may one come there without anything being placed: its chunk unloaded, or a block entity
+     * (a Machine API machine or circuit is hosted from its block entity, a tick later) or an EA block there?
+     */
+    private boolean mayHostLater(Direction d) {
+        var w = coordonate.world();
+        if (w == null) return true;
+        var pos = coordonate.pos().relative(d.toEnumFacing());
+        if (!w.isLoaded(pos)) return true;
+        return w.getChunkAt(pos).getBlockEntity(pos, net.minecraft.world.level.chunk.LevelChunk.EntityCreationType.CHECK) != null
+            || w.getBlockState(pos).getBlock() instanceof mods.eln.node.NodeBlock;
+    }
+
+    /** A device in slot changed what it holds (a Hub's cables): what its pins or edges touch is recorded at the next
+     *  connect (saved with the block if it is out of the simulation). */
+    public void scopeHeld(int slot) {
+        pending.slots.add(slot);
     }
 
     @Override
@@ -2427,7 +2448,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             connectFittings();
             for (Direction dir : Direction.values()) {
                 mods.eln.node.NodeBase other = getNeighbor(dir);
-                if (other == null) continue;
+                if (other == null) {   // (a Machine API machine or circuit not hosted yet: its chunk unloaded, or loaded and queued)
+                    if (frozen && pending.any() && mayHostLater(dir)) deferred.computeIfAbsent(dir.getInt(), f -> new Pending()).add(pending, dir.getInt());
+                    continue;
+                }
                 if (!other.isAdded()) {   // (out of the simulation: what this edit touches there is recorded when it joins)
                     if (frozen && pending.any()) deferred.computeIfAbsent(dir.getInt(), f -> new Pending()).add(pending, dir.getInt());
                     continue;
@@ -2562,6 +2586,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 c.joints.remove(j);
                 CableLinks.pass.remove(j);
                 if (adoption == null) Unwritten.add(h, c, j, false);
+                else Unwritten.adoptionLeftover(h, c, j);
                 continue;
             }
             c.ruleOnly.add(j);
@@ -3870,9 +3895,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (linksFrozenBlock) nbt.putInt("lf", 1);
         // (edits waiting: per face for a neighbour out of the simulation; -1, this block's own while it is out)
         net.minecraft.nbt.ListTag ld = new net.minecraft.nbt.ListTag();
-        for (var e : deferred.entrySet()) ld.add(e.getValue().write(e.getKey()));
-        if (!isAdded() && pending.any()) ld.add(pending.write(-1));
-        if (pendingAtBoot != null) ld.add(pendingAtBoot.write(-1));
+        for (var e : deferred.entrySet()) ld.add(livePart(e.getValue()).write(e.getKey()));
+        if (!isAdded() && pending.any()) ld.add(livePart(pending).write(-1));
+        if (pendingAtBoot != null) ld.add(livePart(pendingAtBoot).write(-1));
         if (!ld.isEmpty()) nbt.put("ld", ld);
         for (int i = 0; i < parts.size(); i++) {
             CompoundTag t = new CompoundTag();
@@ -3898,6 +3923,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         linksRecorded = nbt.getBooleanOr("lk", false);
         linksFrozenBlock = nbt.getIntOr("lf", 0) >= 1;
         deferred.clear();
+        pendingAtBoot = null;
         var ld = nbt.getListOrEmpty("ld");
         for (int i = 0; i < ld.size(); i++) {
             Pending p = Pending.read(ld.getCompoundOrEmpty(i));

@@ -108,6 +108,16 @@ public class SixNode extends Node {
         return value;
     }
 
+    /** sideMasks() at the last connect (MIN_VALUE: not connected yet): to see a player's change of what a face offers. */
+    public int sideMaskSig = Integer.MIN_VALUE;
+
+    /** Every face's connection masks (getSideConnectionMask, all edges) as one number. */
+    public int sideMasks() {
+        int m = 0;
+        for (Direction d : Direction.values()) for (LRDU l : LRDU.values()) m = m * 31 + getSideConnectionMask(d, l);
+        return m;
+    }
+
     public SixNode() {
         lrduElementMask.clear();
     }
@@ -537,6 +547,7 @@ public class SixNode extends Node {
     public void connectJob() {
         super.connectJob();
         connectElements();
+        sideMaskSig = sideMasks();
     }
 
     /** The elements' own connect jobs and their links inside the block (a voxel node hosting elements calls this). */

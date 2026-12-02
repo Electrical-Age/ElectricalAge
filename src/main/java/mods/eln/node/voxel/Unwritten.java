@@ -36,6 +36,16 @@ public final class Unwritten {
         return true;
     }
 
+    /** Adopting a save written by the rules, a contact its joints didn't hold and that would change a link: not linked.
+     *  Logged and counted apart (adoptionLeftovers), not a finding for the GameTest harness (old saves, not edits). */
+    static void adoptionLeftover(VoxelNode v, CablePart c, int[] j) {
+        adoptionLeftovers++;
+        log(v, "piece " + c.id + " " + CableLinks.describe(j), "adopting a save, a contact it didn't store, not linked");
+    }
+
+    /** Adoption leftovers since the server started (adoptionLeftover). */
+    public static int adoptionLeftovers;
+
     /** An editor's joint j of piece c (block v) that no rule gives now: not linked under the rules (an editor's mistake). */
     static void unconfirmed(VoxelNode v, CablePart c, int[] j) {
         note(v, c, j, false, "an editor's joint no rule gives now, not linked");
@@ -49,10 +59,15 @@ public final class Unwritten {
             EVENTS.addLast(new Event(at.dimention, at.x, at.y, at.z, time, what, found));
             while (EVENTS.size() > KEEP) EVENTS.removeFirst();
         }
+        log(v, what, why);
+    }
+
+    private static void log(VoxelNode v, String what, String why) {
         sinceLog++;
         long now = System.currentTimeMillis();
         if (now - lastLog >= 60_000) {
-            Eln.LOG.info("[eln links] {} at {}: {} ({} finding(s) since the last line)", why, at, what, sinceLog);
+            Eln.LOG.info("[eln links] {} at {}: {} ({} finding(s) since the last line; {} adoption leftover(s) so far)", why, v.coordonate, what,
+                sinceLog, adoptionLeftovers);
             lastLog = now;
             sinceLog = 0;
         }

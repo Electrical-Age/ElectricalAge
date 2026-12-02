@@ -204,7 +204,7 @@ public final class LinksCases {
         static final String[] ROWS = {"placed_beside", "chunk_reload", "broken", "turned_toward", "swapped", "unmarked_reload"};
         final String row;
         String err = "", jointsPlaced = "", jointsBetween = "", jointsAfter = "";
-        boolean linkedPlaced, linkedAfter;
+        boolean linkedPlaced, linkedAfter, linkedUnhosted;
         BlockPos pos;
         net.minecraft.nbt.CompoundTag saved;
         net.minecraft.world.level.block.entity.BlockEntity fresh;
@@ -241,6 +241,11 @@ public final class LinksCases {
             try {
                 CableCases.voxel(c, cable, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
                 pos = HostedMachineCases.machine(c, 3, row.equals("turned_toward") ? net.minecraft.core.Direction.NORTH : net.minecraft.core.Direction.EAST);
+                if (row.equals("chunk_reload")) {   // (and a second pair, z 2: the cable's west half only, not at the machine yet)
+                    CableCases.voxel(c, c.at(2, 1, 2), List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, 0, 8, 8, 0, 8})));
+                    c.level().setBlock(c.at(3, 1, 2), mods.eln.apitest.ApiTestMachines.BLOCK.get().defaultBlockState().setValue(
+                        net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, net.minecraft.core.Direction.EAST), 3);
+                }
             } catch (RuntimeException e) {
                 err = String.valueOf(e);
                 VoxelNode.linksFrozen = was;
@@ -271,6 +276,22 @@ public final class LinksCases {
                     jointsBetween = neighbourJoints(c.voxelByEntity(cable));
                     return;
                 }
+                if (row.equals("chunk_reload")) {   // (the second machine unloaded, back but not hosted yet, the cable laid on to it)
+                    BlockPos p2 = c.at(3, 1, 2);
+                    var e2 = HostedMachineCases.entity(c, p2);
+                    if (e2 != null) {
+                        var saved2 = e2.saveWithFullMetadata(c.level().registryAccess());
+                        mods.eln.api.impl.HostFaces.testUnloading = true;
+                        try {
+                            c.level().removeBlockEntity(p2);
+                            mods.eln.api.impl.HostedMachines.INSTANCE.retireGone();
+                        } finally {
+                            mods.eln.api.impl.HostFaces.testUnloading = false;
+                        }
+                        c.level().setBlockEntity(net.minecraft.world.level.block.entity.BlockEntity.loadStatic(p2, c.level().getBlockState(p2), saved2, c.level().registryAccess()));
+                        CableCases.voxel(c, c.at(2, 1, 2), List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{8, 0, 8, 16, 0, 8})));
+                    }
+                }
                 boolean broken = row.equals("broken");
                 mods.eln.api.impl.HostFaces.testUnloading = !broken;
                 try {
@@ -300,6 +321,7 @@ public final class LinksCases {
                 VoxelNode v = c.voxelByEntity(cable);
                 jointsAfter = neighbourJoints(v);
                 linkedAfter = HostedMachineCases.linked(v, c.nodeAt(pos));
+                if (row.equals("chunk_reload")) linkedUnhosted = HostedMachineCases.linked(c.voxelByEntity(c.at(2, 1, 2)), c.nodeAt(c.at(3, 1, 2)));
                 VoxelNode.linksFrozen = was;
             });
         }
@@ -316,6 +338,7 @@ public final class LinksCases {
                 case "chunk_reload" -> {
                     c.check(id() + ": unloaded, the cable keeps its joint", jointsBetween.equals(jointsPlaced), jointsBetween);
                     c.check(id() + ": loaded again, linked again by the kept joint", linkedAfter && jointsAfter.equals(jointsPlaced), jointsAfter);
+                    c.check(id() + ": a cable laid on to a machine not hosted yet links once it is hosted (the edit waited)", linkedUnhosted, "");
                 }
                 case "broken" -> {
                     c.check(id() + ": broken, the cable's joint to it goes", jointsBetween.isEmpty(), jointsBetween);

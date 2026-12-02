@@ -130,14 +130,16 @@ from the joints (below); the rules above only record them:
   or not the blocks are in the simulation: a device broken beside a block Stasis froze still takes its joints there.
   `LinksCases`: `links_removal_forgets_<machine|device>_<path>`.
 - **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
-  that isn't in the simulation (Stasis, not hosted yet). It keeps, per face, what the edit made (`deferred`: its pieces,
+  that isn't in the simulation (Stasis), or isn't there yet but may come without being placed (no node, and its chunk
+  unloaded or a block entity there: a Machine API machine or circuit hosted a tick later; `mayHostLater`). It keeps, per face, what the edit made (`deferred`: its pieces,
   slots, fitting points, a machine's face, or the whole block if it was never recorded), never a whole face, and never
   from the adoption pass or under the rules. When the neighbour joins (`neighbourConnected`, from `NodeBase.connect`),
   the block reconnects and records exactly those (`connectFromJoints` takes them back into `pending`). Kept while the
   neighbour isn't in the node manager yet (blocks load one by one; API machines are hosted later); dropped when it
-  goes for good (`neighbourGone`), or at `globalBoot` when nothing can come there (no node, chunk loaded, no block
-  entity, no EA block). An edit inside a block that is itself out of the simulation waits in its `pending` and is saved
-  too, replayed at `globalBoot`. Saved as `ld` (a list per face; face -1: the block's own). A block loaded without stored
+  goes for good (`neighbourGone`), or at `globalBoot` when nothing can come there (`mayHostLater` false). An edit
+  inside a block that is itself out of the simulation waits in its `pending` and is saved too, replayed at `globalBoot`
+  (and again when the machines are hosted: their joining replays what waits for them); a device's inventory change in
+  such a block (a Hub's cables) is such an edit (`scopeHeld`). Pieces and fittings gone since are left out of the save. Saved as `ld` (a list per face; face -1: the block's own). A block loaded without stored
   links records again at `globalBoot`, its neighbours there. A save/load in between keeps all of it.
   `links_deferred_scope_*`, `links_deferred_scope_unrelated_edit_no_link` (an edit elsewhere links no old contact).
 - **Adopting a save written by the rules (`lk`, no `lf`):** its joints are the old rules' (one touching pair per
@@ -145,8 +147,12 @@ from the joints (below); the rules above only record them:
   changes no link (`Adoption`): in the block or touching across a face between pieces already joined (one conductor,
   or conductors an existing joint pairs; not a CONT across a face, which is a link of its own), and terminals already
   joined to the same conductor through another piece. Not a terminal whose kinds don't match now: it would link later
-  without an edit. A player changing a plain six-node device's inventory (a Hub's cables) is an edit
-  (`SixNodeElementInventory`), so its new edges link. `links_adopted_*`.
+  without an edit. A player changing a plain six-node device's inventory (a Hub's cables) is an edit when what the block
+  offers at its faces changes (`SixNodeElementInventory`, `SixNode.sideMasks`), so its new edges link. One difference
+  stays: a block recorded by this version keeps joints to terminals whose kinds don't match yet (they link when the
+  kinds change, edit or not), while an adopted save has only those the old rules stored, so there a kind changed without
+  an edit links nothing. What the adoption leaves out is logged and counted apart (`Unwritten.adoptionLeftovers`).
+  `links_adopted_*`.
 - **Check:** `CableVerify` compares the joints' groups with the live conductors, and their links (electrical, thermal,
   bus; conductor to anything) with the blocks' own link lists; it also counts blocks out of the simulation, blocks never
   connected under stored links (`VoxelNode.linksRecorded`, NBT `lk`) and ends meeting a block out of the simulation with
