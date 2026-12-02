@@ -24,7 +24,7 @@ import java.util.Map;
  * <li>TODAY: VoxelGeometry as it is (its sleeves come from geometry, not joints);</li>
  * <li>MARKS: joint marks only, from the piece's joints (sleeve at a splice, a bridge band at a touch, a ferrule at a
  * terminal), in the jacket's own colour as today's sleeve;</li>
- * <li>BONDED: tinned-metal joint marks, a dark rim painted along every jacket's top edges, and an end with no joint drawn
+ * <li>BONDED: joint marks in the jacket's colour with a tinned ring round their middle, a dark rim painted along every jacket's top edges, and an end with no joint drawn
  * half a voxel short (a butt or an end on another cable then shows a gap);</li>
  * <li>STOOD: BONDED, plus a cable lying over another cable or a pipe stands a voxel off it on a pale insulator pad.</li>
  * </ul>
@@ -46,6 +46,9 @@ public class CableLookPreviewTest {
         final List<Blk> blocks = new ArrayList<>();
         final List<Over> overs = new ArrayList<>();
         final List<double[]> mock = new ArrayList<>();   // {x0 y0 z0 x1 y1 z1 rgb} world px
+        /** The pin's contact centre in block (0, 0, 0) (block voxels): what the server resolves a pin joint's slot and
+         *  edge to (VoxelNode.pinGeometry), as the joint itself carries no point. */
+        double[] pinContact;
         double[] fit;
     }
 
@@ -67,8 +70,9 @@ public class CableLookPreviewTest {
         return new int[]{CableLinks.TOUCH, -1, dx, dy, dz, id};
     }
 
-    static int[] term(int end) {
-        return new int[]{CableLinks.TERM_ELEMENT, end, 0, 0, 0, 6, 0, 0};
+    /** A pin's joint as connectPins records it: on the piece's body (end -1), naming the slot and edge, no point. */
+    static int[] pinJoint() {
+        return new int[]{CableLinks.TERM_ELEMENT, -1, 0, 0, 0, 6, 0, 0};
     }
 
     static CablePart cable(int tier, CableSpec spec, int id, int... pts) {
@@ -115,9 +119,31 @@ public class CableLookPreviewTest {
                         out.add(new Mark(Mark.BRIDGE, c, faceAxis, p));
                     }
                     case CableLinks.TERM_ELEMENT, CableLinks.TERM_FITTING, CableLinks.TERM_NEIGHBOUR -> {
-                        if (j[1] < 0) continue;
-                        int[] e = c.ends()[j[1]];
-                        out.add(new Mark(Mark.FERRULE, c, j[1], new double[]{e[0], e[1], e[2]}));
+                        if (j[1] >= 0) {
+                            int[] e = c.ends()[j[1]];
+                            out.add(new Mark(Mark.FERRULE, c, j[1], new double[]{e[0], e[1], e[2]}));
+                            continue;
+                        }
+                        // a body joint (a pin, a fitting): at its point (a fitting's is in the joint, a pin's the server
+                        // resolves); near an end a ferrule there, else a clamp round the cable at the point (a tap)
+                        double[] at = CableLinks.kind(j) == CableLinks.TERM_FITTING ? new double[]{j[2], j[3], j[4]} : s.pinContact;
+                        if (at == null) continue;
+                        int along = alongAt(c, at);
+                        int done = -1;
+                        for (int e = 0; e < 2; e++) {
+                            int[] pe = c.ends()[e];
+                            double d = 0;
+                            for (int a = 0; a < 3; a++) if (a != CablePart.normalAxis(c.face)) d += Math.abs(pe[a] - at[a]);
+                            if (d <= 2) done = e;
+                        }
+                        if (done >= 0) {
+                            int[] e = c.ends()[done];
+                            out.add(new Mark(Mark.FERRULE, c, done, new double[]{e[0], e[1], e[2]}));
+                        } else {
+                            double[] q = {c.points[0], c.points[1], c.points[2]};
+                            q[along] = at[along];
+                            out.add(new Mark(Mark.SLEEVE, c, -1, q));
+                        }
                     }
                     default -> {
                     }
@@ -277,7 +303,7 @@ public class CableLookPreviewTest {
                             for (int[] ob : o.boxes()) {
                                 boolean in = true;
                                 for (int a = 0; a < 3; a++) if (pt[a] < ob[a] || pt[a] > ob[a + 3]) in = false;
-                                if (in) pull = Math.max(pull, (dir > 0 ? pt[along] - ob[along] : ob[along + 3] - pt[along]) + 0.5);
+                                if (in) pull = Math.max(pull, (dir > 0 ? pt[along] - ob[along] : ob[along + 3] - pt[along]) + 1);
                             }
                     if (pull > 0) {
                         pulls.add(new double[]{along, pt[along], dir * pull});
@@ -293,7 +319,13 @@ public class CableLookPreviewTest {
                     if (pulled.get(i) != c) continue;
                     int a = (int) pulls.get(i)[0];
                     double at = pulls.get(i)[1], by = pulls.get(i)[2];
-                    for (int v = 0; v < f.n; v++) if (Math.abs(p[3 * v + a] - at) < 1e-6) p[3 * v + a] = at - by;
+                    // (clamped back to the new end: the drawn box may already stop short of the point, trimmed where
+                    // another cable box covers it)
+                    double end = at - by, dir = Math.signum(by);
+                    for (int v = 0; v < f.n; v++) {
+                        double x = p[3 * v + a];
+                        if (Math.abs(x - at) <= Math.abs(by) + 2 && (x - end) * dir > 1e-9) p[3 * v + a] = end;
+                    }
                 }
             for (int i = 0; i < p.length; i++) p[i] += i % 3 == 0 ? ox : i % 3 == 1 ? oy : oz;
             Object mat = f.solid.material.toString();
@@ -483,23 +515,27 @@ public class CableLookPreviewTest {
     }
 
     /** A device off centre with a pin toward +x (body and pin: mocks after VoxelNode.pinGeometry), and a cable. */
-    static Scene pin(boolean joined) {
+    static Scene pin(int mode) {
+        boolean joined = mode == 0;
         Scene s = new Scene();
         int grey = VoxelGeometry.rgb(0.42f, 0.46f, 0.52f), pinC = VoxelGeometry.rgb(0.30f, 0.30f, 0.32f);
         s.mock.add(new double[]{5, 0, 5, 11, 2.5, 11, grey});
         s.mock.add(new double[]{11, 0, 7, 12, 1, 9, pinC});
         if (joined) {
             CablePart c = cable(LV, null, 1, 12, 0, 8, 16, 0, 8), c1 = cable(LV, null, 2, 0, 0, 8, 12, 0, 8);
-            c.joints.add(term(0));
+            c.joints.add(pinJoint());
             c.joints.add(cont(1, 1, 0, 0, 2, 0));
             c1.joints.add(cont(0, -1, 0, 0, 1, 1));
             s.blocks.add(new Blk(0, 0, 0, List.of(c)));
             s.blocks.add(new Blk(1, 0, 0, List.of(c1)));
         } else {
-            // passing over the pin's contact voxel (x 12..13), no joint
-            s.blocks.add(new Blk(0, 0, 0, List.of(cable(LV, null, 1, 13, 0, 0, 13, 0, 16))));
+            // passing over the pin's contact voxel (x 12..13): tapped (the joint) or not
+            CablePart c = cable(LV, null, 1, 13, 0, 0, 13, 0, 16);
+            if (mode == 1) c.joints.add(pinJoint());
+            s.blocks.add(new Blk(0, 0, 0, List.of(c)));
             s.blocks.add(new Blk(1, 0, 0, List.of()));
         }
+        s.pinContact = new double[]{12.5, 0, 8};
         s.fit = new double[]{4, 0, 1, 22, 4, 15};
         return s;
     }
@@ -536,8 +572,7 @@ public class CableLookPreviewTest {
             new Pair("parallel", "Two LV cables side by side across a block face", j -> parallel(LV, null, j), 28, 42, new Look[]{Look.TODAY, Look.MARKS, Look.BONDED}),
             new Pair("butt", "Two LV runs end to end across a block face", CableLookPreviewTest::butt, 25, 40, new Look[]{Look.TODAY, Look.MARKS, Look.BONDED}),
             new Pair("tee", "A branch end on a run: spliced | touching", CableLookPreviewTest::tee, 30, 45, new Look[]{Look.TODAY, Look.MARKS, Look.BONDED}),
-            new Pair("tee-vs-crossing", "Spliced tee | a cable lying over (mock)", j -> j ? tee(true) : crossing(), 30, 30, new Look[]{Look.TODAY, Look.BONDED, Look.STOOD}),
-            new Pair("pin", "A cable at a device pin: ending on it | passing over its contact", CableLookPreviewTest::pin, -40, 40, new Look[]{Look.TODAY, Look.MARKS, Look.BONDED}));
+            new Pair("tee-vs-crossing", "Spliced tee | a cable lying over (mock)", j -> j ? tee(true) : crossing(), 30, 30, new Look[]{Look.TODAY, Look.BONDED, Look.STOOD}));
         for (Pair p : pairs) {
             List<List<Raster>> rows = new ArrayList<>();
             List<String> names = new ArrayList<>();
@@ -552,9 +587,29 @@ public class CableLookPreviewTest {
                 rows.add(List.of(pic(fj, sj.fit, p.yaw, p.pitch, 360), pic(fu, sj.fit, p.yaw, p.pitch, 360)));
                 names.add(look.name());
             }
-            String[] cols = p.name.equals("tee-vs-crossing") ? new String[]{"joined (splice)", "not joined (lying over)"}
-                : p.name.equals("pin") ? new String[]{"joined (ends on pin)", "not joined (passes over contact)"} : new String[]{"joined", "not joined"};
+            String[] cols = p.name.equals("tee-vs-crossing") ? new String[]{"joined (splice)", "not joined (lying over)"} : new String[]{"joined", "not joined"};
             sheet(Path.of(dir, "cable-look-" + p.name + ".png"), p.title, cols, names, rows);
+        }
+        // a device pin: a cable ending on it (joined), passing over its contact tapped (joined), and passing untapped
+        {
+            List<List<Raster>> rows = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            for (Look look : new Look[]{Look.TODAY, Look.MARKS, Look.BONDED}) {
+                List<Raster> row = new ArrayList<>();
+                StringBuilder q = new StringBuilder();
+                int fights = 0;
+                for (int mode = 0; mode < 3; mode++) {
+                    int[] c = new int[1];
+                    Scene sc = pin(mode);
+                    row.add(pic(sceneFaces(sc, look, c), sc.fit, -40, 40, 330));
+                    q.append('\t').append(c[0]);
+                    for (Blk b : sc.blocks) fights += org.erisia.cad.Checker.fights(blockFaces(sc, b, look, new int[1])).size();
+                }
+                counts.append("pin (ends | tap | passes)\t").append(look).append(q).append('\t').append(fights).append('\n');
+                rows.add(row);
+                names.add(look.name());
+            }
+            sheet(Path.of(dir, "cable-look-pin.png"), "A cable at a device pin (body and pin: mocks)", new String[]{"joined: ends on the pin", "joined: taps the contact", "not joined: passes over"}, names, rows);
         }
         // resting on a pipe: the look's cue only (cables never join pipes)
         {
