@@ -27,6 +27,7 @@ public final class LinksCases {
         cases.add(new TrimBurnRepair());
         cases.add(new FrozenBoundary());
         for (String row : EditWrites.ROWS) cases.add(new EditWrites(row));
+        for (String row : EdgeHeight.ROWS) cases.add(new EdgeHeight(row));
         cases.add(new FrozenBlockSaves());
         cases.add(new FrozenContact());
         cases.add(new FrozenMigrates());
@@ -809,6 +810,52 @@ public final class LinksCases {
             c.check(id() + ": built", err.isEmpty(), err);
             c.check(id() + ": the edit wrote the joint (the editor's, none implied)", !joints.isEmpty() && implied[0] == 0,
                 joints + " (" + implied[0] + " implied)");
+        }
+    }
+
+    /**
+     * EA's edge rule toward a machine takes only a cable lying on the block's face: a machine placed beside a floor
+     * cable's end links it (TERM_NEIGHBOUR), but beside an air run's end, 4 voxels up on the same face's side, it
+     * doesn't: the rule checks no height, and a raised cable that only points at the machine's face was wired to it.
+     */
+    static final class EdgeHeight implements TestCase {
+        static final String[] ROWS = {"floor_links", "air_no_link"};
+        final String row;
+        String err = "", joints = "";
+        final int[] implied = {0};
+        int mask;
+
+        EdgeHeight(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_edge_" + row;
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public void build(TestContext c) {
+            try {
+                int y = row.startsWith("floor") ? 0 : 4;
+                CableCases.voxel(c, c.at(1, 1, 1), List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, y, 8, 16, y, 8})));
+                Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), c.at(2, 1, 1), Direction.XN);
+                VoxelNode v = c.voxelByEntity(c.at(1, 1, 1));
+                joints = editorJoints(v, CableLinks.TERM_NEIGHBOUR, implied);
+                for (mods.eln.misc.LRDU l : mods.eln.misc.LRDU.values()) mask |= v.getSideConnectionMask(Direction.XP, l);
+            } catch (RuntimeException e) {
+                err = String.valueOf(e.getMessage());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            boolean want = row.startsWith("floor");
+            c.check(id() + (want ? ": the placing wrote the machine's edge joint" : ": no edge joint for the raised cable"),
+                want == (!joints.isEmpty() || implied[0] > 0), joints + " (" + implied[0] + " implied)");
+            c.check(id() + (want ? ": linked toward the machine" : ": not linked toward the machine"), want == (mask != 0), "mask " + mask);
         }
     }
 

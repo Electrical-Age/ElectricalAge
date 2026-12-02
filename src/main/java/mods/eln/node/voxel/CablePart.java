@@ -399,6 +399,13 @@ public final class CablePart extends VoxelPart {
         return n;
     }
 
+    /** Does it lie on its block's face (its plane is the face), not on a plane off it (an air run, a stair's step)? A
+     *  knuckle wraps an edge: no. */
+    public boolean onBlockFace() {
+        if (isKnuckle()) return false;
+        return points[normalAxis(face)] == (face % 2 == 0 ? 0 : 16);
+    }
+
     /** The boxes its cross-section sweeps, one per straight piece (or one for a knuckle). */
     @Override
     public List<int[]> boxes() {

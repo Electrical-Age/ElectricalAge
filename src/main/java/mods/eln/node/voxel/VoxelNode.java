@@ -3612,8 +3612,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 List<CablePart.Port> ps = c.cablePorts();
                 for (CablePart.Port p : ps) {
                     if (p.face() != f) continue;
-                    // a cable lying on a; a knuckle whose other side opens on a (the cable round the corner lies on it)
-                    if (c.isKnuckle() ? ps.stream().anyMatch(q -> q.face() == a) : k.face == a) {
+                    // a cable lying on a; a knuckle whose other side opens on a (the cable round the corner lies on it).
+                    // Lying on the block's face a itself, not on a plane off it (an air run, a stair's step): the edge
+                    // rule checks no height, so a raised cable ending at the machine's face, which only points at it,
+                    // was recorded and linked when laid
+                    if (c.isKnuckle() ? ps.stream().anyMatch(q -> q.face() == a) : k.face == a && c.onBlockFace()) {
                         piece[0] = c;
                         return p;
                     }
@@ -3649,7 +3652,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                                 && j[2] == dir.getInt() && j[3] == pin.lrdu().toInt() && j[5] == pin.leftward()) at = c;
                     } else
                         for (CablePart.Port p : c.cablePorts())
-                            if (at == null && !c.isKnuckle() && p.face() == f && (lx != 0 ? p.x() : p.z()) == along) {
+                            if (at == null && !c.isKnuckle() && c.onBlockFace() && p.face() == f && (lx != 0 ? p.x() : p.z()) == along) {
                                 at = c;
                                 atPort = p;
                             }
