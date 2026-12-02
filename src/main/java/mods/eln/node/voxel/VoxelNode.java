@@ -1376,10 +1376,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int at = -1;
         for (int k = 0; k < 4; k++) if (ring[k] == sv.outlet) at = k;
         if (at < 0) return none;   // (an outlet along its pipe: an old world's oddity, left as it is)
-        java.util.Set<VoxelPart> skip = new java.util.HashSet<>();
-        skip.add(sv);
-        for (VoxelPart p : parts) if (p instanceof PipePart pipe && pipe.passes(sv.x, sv.y, sv.z)) skip.add(p);
-        BitSet others = usedExcept(skip);
+        BitSet others = usedExcept(java.util.Set.of(sv));   // (as fitted: its body starts at its pipe's surface)
         for (int k = 1; k < 4; k++) {
             int d = ring[(at + k) % 4];
             if (!outletRoom(new SafetyValvePart(sv.x, sv.y, sv.z, d, sv.bore, sv.setPa, sv.mode), others)) continue;
@@ -1691,7 +1688,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (pi >= 0 && parts.get(pi) instanceof CablePart c && c.spec != null && recolour(player, pi, c)) return true;
         // the wrench on a fitting turns its head (as TransparentNode's wrench, before the empty hand's use; a pipe tool
         // in hand, a valve or kit, is used on the block by the item itself, not here)
-        if (pi >= 0 && (parts.get(pi) instanceof SignalFitting || parts.get(pi) instanceof SafetyValvePart sv && !sv.end)
+        if (pi >= 0 && (parts.get(pi) instanceof SignalFitting || parts.get(pi) instanceof SafetyValvePart)
             && mods.eln.misc.Utils.isPlayerUsingWrench(player)) {
             String say = wrenchTurn(pi);
             if (say != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(say));

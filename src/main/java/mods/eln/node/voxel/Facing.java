@@ -9,14 +9,11 @@ final class Facing {
     private Facing() {
     }
 
-    /** One voxel along each way. */
-    static final int[][] STEP = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
-
     /** How much way points at the player, -1..1: the cosine to toward (any length; zero length: 0). */
     static double toward(int way, double[] toward) {
         double len = Math.sqrt(toward[0] * toward[0] + toward[1] * toward[1] + toward[2] * toward[2]);
         if (len == 0) return 0;
-        int[] s = STEP[way];
+        int[] s = CableRouter.DV[way];
         return (s[0] * toward[0] + s[1] * toward[1] + s[2] * toward[2]) / len;
     }
 

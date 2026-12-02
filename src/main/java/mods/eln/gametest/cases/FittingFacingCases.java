@@ -17,7 +17,9 @@ import java.util.List;
  * A fitting clicked onto a pipe points toward the player if it has room there, else across, away last (Baughn
  * 2026-12-02; Facing), and the wrench turns a safety valve about its pipe as it does the other fittings. A copper pipe
  * along x through the block's middle; the fitting clicked at the middle from an eye three blocks north, south or above
- * (voxel ways 2, 3, 1). "blocked": a second pipe along x at z 4 fills the north side.
+ * (voxel ways 2, 3, 1). "blocked": a second pipe along x at z 4 fills the north side. The click is at the pipe's
+ * middle, inside it, so the pick goes by that point (VoxelPick drops an eye whose line doesn't reach it), not by the
+ * blocking pipe in front; only the way is under test.
  */
 public final class FittingFacingCases {
     private FittingFacingCases() {
@@ -89,7 +91,7 @@ public final class FittingFacingCases {
             VoxelNode n = c.voxelByEntity(p);
             Vec3 mid = Vec3.atLowerCornerOf(p).add(0.5, 0.5, 0.5);
             int w = way(eye);
-            Vec3 from = mid.add(w == 2 ? 0 : 0, w == 1 ? 3 : 0, w == 2 ? -3 : w == 3 ? 3 : 0);
+            Vec3 from = mid.add(0, w == 1 ? 3 : 0, w == 2 ? -3 : w == 3 ? 3 : 0);
             err = switch (kind) {
                 case "safety" -> n.addSafetyValveAimed(from, mid, SafetyValvePart.SAFETY);
                 case "breather" -> n.addSafetyValveAimed(from, mid, SafetyValvePart.BREATHER);
@@ -129,7 +131,7 @@ public final class FittingFacingCases {
             String e = n.addSafetyValveNear(0.5, 0.5, 0.5);
             if (e != null) err = e;
             before = pointing(n);
-            String r = click(c, p, Vec3.atLowerCornerOf(p).add(0.5, 0.5 + 5 / 16.0, 0.5));
+            String r = FittingPinCases.wrenchClick(c, p, Vec3.atLowerCornerOf(p).add(0.5, 0.5 + 5 / 16.0, 0.5));
             used = r.startsWith("true|");
             said1 = r.substring(r.indexOf('|') + 1);
             first = pointing(n);
@@ -149,22 +151,11 @@ public final class FittingFacingCases {
             if (back != 1) err += " not back up before the second turn: " + back;
         }
 
-        static String click(TestContext c, BlockPos p, Vec3 hit) {
-            var lp = c.listener();
-            mods.eln.server.PlayerKeys.set(lp, mods.eln.server.PlayerKeys.WRENCH, true);
-            try {
-                var r = c.rightClick(lp, p, net.minecraft.core.Direction.UP, hit);
-                return r.consumesAction() + "|" + lp.lastActionBar();
-            } finally {
-                mods.eln.server.PlayerKeys.set(lp, mods.eln.server.PlayerKeys.WRENCH, false);
-            }
-        }
-
         public void measure(TestContext c) {
             c.line(id() + ": outlet " + before + " -> " + first + " (" + said1 + "), with south blocked 1 -> " + second + " (" + said2 + ")");
             c.check(id() + ": built", err.isEmpty(), err);
             c.check(id() + ": fitted with no player, outlet up", before == 1, String.valueOf(before));
-            c.check(id() + ": the wrench click is used and turns it to south", used && first == 3, used + " " + first);
+            c.check(id() + ": the wrench click is used, turns it to south and says nothing", used && first == 3 && said1.isEmpty(), used + " " + first + " " + said1);
             c.check(id() + ": a blocked way is skipped (down)", second == 0, String.valueOf(second));
         }
     }

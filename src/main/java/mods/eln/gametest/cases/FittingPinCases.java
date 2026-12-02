@@ -165,11 +165,16 @@ public final class FittingPinCases {
     /** A right-click on a fitting's head holding the wrench key, empty-handed, as the server runs it (TestContext.rightClick:
      *  the block's use); what the action bar then says ("" for nothing), and whether the click was used, as "used|said". */
     static String wrenchClick(TestContext c, BlockPos p, SignalFitting f) {
-        var lp = c.listener();
         double[] h = headMiddle(f);
+        return wrenchClick(c, p, Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16));
+    }
+
+    /** ... at hit (world). */
+    static String wrenchClick(TestContext c, BlockPos p, Vec3 hit) {
+        var lp = c.listener();
         mods.eln.server.PlayerKeys.set(lp, mods.eln.server.PlayerKeys.WRENCH, true);
         try {
-            var r = c.rightClick(lp, p, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16));
+            var r = c.rightClick(lp, p, net.minecraft.core.Direction.UP, hit);
             return r.consumesAction() + "|" + lp.lastActionBar();
         } finally {
             mods.eln.server.PlayerKeys.set(lp, mods.eln.server.PlayerKeys.WRENCH, false);

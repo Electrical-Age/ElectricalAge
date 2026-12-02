@@ -167,7 +167,8 @@ public final class PipeSensorFitCases {
             c.line(id() + ": head " + head + ", tip " + java.util.Arrays.toString(tip) + ", stack 5 -> " + afterEye + " -> " + afterPoint + " -> " + afterCreative + " (creative), "
                 + count + " sensor(s); off a pipe \"" + offPipe + "\"; on a valve \"" + onValve + "\"; beside: " + beside + "; looked at: " + lookedAtSensors
                 + "; broken " + dropped + ", block broken whole " + droppedWhole + " for " + sensorsLeft);
-            c.check(id() + ": fitted through the click with an eye, its pin, the dial down toward the floor", pinned && head == 0 && tip[1] == 2 && afterEye == 4,
+            // (the eye is north of the pipe: the dial turns toward it, Facing; Baughn 2026-12-02)
+            c.check(id() + ": fitted through the click with an eye, its pin, the dial toward the player (north)", pinned && head == 2 && tip[2] == 2 && afterEye == 4,
                 head + " " + java.util.Arrays.toString(tip) + " " + afterEye);
             c.check(id() + ": the click with no eye fits a second, the stack one smaller", afterPoint == 3, "" + afterPoint);
             c.check(id() + ": in creative a third, the stack unchanged", count == 3 && afterCreative == 3, count + " " + afterCreative);
@@ -412,8 +413,9 @@ public final class PipeSensorFitCases {
         }
     }
     /**
-     * Where a fitted sensor's head points (as a new valve's: down first, toward a surface a cable can come from): on an
-     * iron and a large pipe, in the floor-level block and the block above, clicked on the pipe's side.
+     * Where a fitted sensor's head points when every way stands alike to the player (as a new valve's: then down first,
+     * toward a surface a cable can come from): on an iron and a large pipe, in the floor-level block and the block above,
+     * clicked from a player off the pipe's end (along its axis: all four ways across, Facing.tier).
      */
     static final class DefaultHead extends FittingPinCases.Scene {
         final int tier, up;
@@ -433,8 +435,8 @@ public final class PipeSensorFitCases {
             BlockPos a = c.at(3, 1 + up, 3);
             PipeCases.lay(c, a, tier, 0, 8, 8, 16, 8, 8);
             VoxelNode n = c.voxelByEntity(a);
-            // (clicked on the pipe's side, from the north, as a player beside it)
-            Vec3 mid = Vec3.atCenterOf(a), eye = mid.add(0.2, 0.1, -2.5);
+            // (clicked from the west, nearly along the pipe: no way is toward or away from the player)
+            Vec3 mid = Vec3.atCenterOf(a), eye = mid.add(-2.5, 0.1, 0.2);
             Vec3 h = hit(c, a, eye, mid);
             got = h == null ? "no hit" : String.valueOf(n.addSensorAimed(eye, h, PipeSensorPart.PRESSURE));
             if (!sensors(n).isEmpty()) head = sensors(n).get(0).outlet;
