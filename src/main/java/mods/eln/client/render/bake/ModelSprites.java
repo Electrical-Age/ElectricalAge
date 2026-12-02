@@ -55,6 +55,16 @@ public final class ModelSprites implements SpriteSource {
             y0 = 0;
             y1 = h.h;
         }
+        // (a texel in from each side of a span of 3 or more: a face's own island has a ragged edge on many models, the
+        // holes round it were caught and the whole model went to the plain tint; holes well inside still count)
+        if (x1 - x0 >= 3) {
+            x0++;
+            x1--;
+        }
+        if (y1 - y0 >= 3) {
+            y0++;
+            y1--;
+        }
         if (x1 <= x0 || y1 <= y0) return false;
         int W = h.w + 1;
         int[] s = h.sum;

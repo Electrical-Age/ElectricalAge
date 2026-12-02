@@ -381,7 +381,7 @@ public final class GlFrame {
     /**
      * Draw a wreck's next part (Wreck; Baughn 2026-12-02, "L1": the device's own model blown apart, no new art): the
      * display list, an OBJ part, pushed out from the model's origin along its own centre (0.04 to 0.2 block, a little
-     * down), tilted up to 25 degrees about its centre; about one small part in six is gone. Seeded by the device and the
+     * down), tilted 8 to 25 degrees and crumpled about its centre; about one small part in six is gone. Seeded by the device and the
      * part's place in the draw, so every frame and the ash pass draw it alike.
      */
     private void wreckPart(int list, List<Object> ops) {
@@ -400,10 +400,14 @@ public final class GlFrame {
             dy = dy / dl * dist - 0.03f * r3;
             dz = dz / dl * dist;
         }
-        float angle = (float) Math.toRadians((r3 - 0.5f) * 50);
+        // tilted 8 to 25 degrees, and crumpled: squashed by a sixteenth to a fifth in height, bulged a little across (a device that is
+        // one big part, a tank's shell, read as whole when it only moved: AdventurAgent 2026-12-02)
+        float angle = (float) Math.toRadians((r3 < 0.5f ? -1 : 1) * (8 + 34 * Math.abs(r3 - 0.5f)));
+        float squash = 1 - (0.06f + 0.14f * r2), bulge = 1 + 0.08f * r1;
         Matrix4f m = stack[depth];
         Matrix4f saved = new Matrix4f(m);
-        m.translate(c[0] + dx, c[1] + dy, c[2] + dz).rotate(angle, r1 - 0.5f, 1f, r2 - 0.5f).translate(-c[0], -c[1], -c[2]);
+        m.translate(c[0] + dx, c[1] + dy, c[2] + dz).rotate(angle, r1 - 0.5f, 0.3f, r2 - 0.5f).scale(bulge, squash, bulge)
+            .translate(-c[0], -c[1], -c[2]);
         listDepth++;
         try {
             replayOps(ops);
