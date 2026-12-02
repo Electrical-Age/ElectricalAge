@@ -447,7 +447,7 @@ public final class FluidWorld implements IProcess {
         wallTicks++;
         if (pooled) pooledTicks++;
         recent[(int) (wallTicks % recent.length)] = wall;
-        // (what each flow moved, onto its device's Flow at once: a trace below may rebuild the networks and their edges)
+        // (what each flow moved, onto its device's Flow at once)
         for (FluidDevice.Flow f : flows) {
             f.delivered = f.edge.flow;
             f.deliveredW = f.edge.fEnthalpy;
@@ -456,17 +456,18 @@ public final class FluidWorld implements IProcess {
                 System.arraycopy(f.edge.fSpecies, 0, f.deliveredSpecies, 0, f.edge.fSpecies.length);
             }
         }
-        if (traceSteps > 0 && traceNode != null) trace();
-        if (scanSteps > 0) scan();
-        if (watchAll) watch();
-        writeBack(false);
-        handedBack.clear();
-        burstThisStep.clear();
-        // (the devices read this step's edges: a rebuild one of them asks for (a steam turbine's carry-over looks its edges
-        // up, which rebuilt a network a test beside it had marked dirty) would hand the rest new edges with no flow yet, and
-        // a breather booked no air; it waits for the next tick, as during the step)
+        // (what reads this step's edges from here on, the traces and the devices' afterFluidStep, reads them: a rebuild one
+        // of them asks for (a steam turbine's carry-over looks its edges up, which rebuilt a network a test beside it had
+        // marked dirty) would hand the rest new edges with no flow yet, and a breather booked no air; it waits for the next
+        // tick, as during the step)
         inStep = true;
         try {
+            if (traceSteps > 0 && traceNode != null) trace();
+            if (scanSteps > 0) scan();
+            if (watchAll) watch();
+            writeBack(false);
+            handedBack.clear();
+            burstThisStep.clear();
             for (FluidDevice d : stepping) if (devices.contains(d)) d.afterFluidStep(time);
         } finally {
             inStep = false;

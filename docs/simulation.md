@@ -176,6 +176,9 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   background workers instead (its results a tick late). `/elnlab fluidstats` gives the server thread's wall time
   per tick (preparing, solving, applying), the networks' own time on whichever thread, and the background workers'.
   A device joining, leaving or changing marks the world dirty; the next step (or query) rebuilds it in two parts.
+  Queries made during the step and while the traces and the devices' `afterFluidStep` read it (`FluidWorld.inStep`)
+  wait: they see this step's networks and edges, and the rebuild comes at the next tick
+  (`fluid_rebuild_asked_after_the_step_waits`).
   `FluidWorld.plan(devices)` is pure topology from the devices' `fluidPorts/fluidJoins/fluidLinks/fluidVents/fluidFlows`:
   the couplings (`FluidWorld.couples`, the one coupling rule: a port on the block in front of the other's face,
   facing back, at the same spot `at`, on another node; placement asks it through `FluidPlacement.partners`), the pipe
