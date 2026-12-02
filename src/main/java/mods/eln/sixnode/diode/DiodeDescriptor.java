@@ -113,8 +113,14 @@ public class DiodeDescriptor extends SixNodeDescriptor {
         list.add(tr("Allows current in one direction only (anode → cathode)."));
     }
 
+    /**
+     * Its base's height scale: the model's base steps down to 1 px at its ends, the height of an LV or signal cable
+     * under it, and z-fought with the cable there (Baughn 2026-12-02); a hair taller (1 px -> 1.05 px) clears it.
+     */
+    static final float BASE_LIFT = 1.05f;
+
     void draw() {
-        if (base != null) base.draw();
+        drawBase(1f);
         if (diodeCables != null) diodeCables.draw();
         if (diodeCore != null) diodeCore.draw();
     }
@@ -137,9 +143,19 @@ public class DiodeDescriptor extends SixNodeDescriptor {
         return inlineBounds(2, new Obj3DPart[]{diodeCore}, base, diodeCore);
     }
 
+    /** Its base, a hair taller (BASE_LIFT), stretched to k along its leads. */
+    void drawBase(float k) {
+        if (base == null) return;
+        mods.eln.gl.GL11.glPushMatrix();
+        mods.eln.gl.GL11.glScalef(BASE_LIFT, 1f, k);
+        base.draw();
+        mods.eln.gl.GL11.glPopMatrix();
+    }
+
     /** Off centre: the core, its base and leads shortened to its pins. */
     void drawShort() {
-        drawStretched(2, SHORT_LEADS, base, diodeCables);
+        drawBase(SHORT_LEADS);
+        drawStretched(2, SHORT_LEADS, diodeCables);
         if (diodeCore != null) diodeCore.draw();
     }
 }
