@@ -369,9 +369,11 @@ public final class GlFrame {
         if (ops == null) return;
         if (wreck != 0 && listDepth == 0) {
             var shell = tearing.get(list);
-            if (shell != null) {   // (a burst vessel's shell: torn open in place, Tear)
-                float[] q = Tear.mesh(list, wreck, trianglesOf(shell));
-                emit(q, q.length, true);
+            if (shell != null) {   // (a burst vessel's shell: torn open in place, Tear; scorched already, so no ash over it)
+                if (!soot) {
+                    float[] q = Tear.mesh(list, wreck, trianglesOf(shell));
+                    emit(q, q.length, true);
+                }
             } else wreckPart(list, ops);
             return;
         }

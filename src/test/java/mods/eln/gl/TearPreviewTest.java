@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * checks, with or without pictures, that a tear removes some of the shell and keeps most of it.
  */
 public class TearPreviewTest {
-    static final String[][] MODELS = {{"tankiron", "shell"}, {"boiler", "main"}, {"stillpot", "main"}, {"steamturbine50v", "main"}, {"shaftsteamhp", "main"}};
+    static final String[][] MODELS = {{"tankiron", "shell"}, {"boiler", "main"}, {"stillpot", "main"}, {"steamturbine50v", "main"}, {"shaftsteamhp", "main"}, {"largeboiler", "main"}};
 
     @Test
     void tears() throws Exception {
@@ -56,6 +56,7 @@ public class TearPreviewTest {
             for (long seed : new long[]{1, 77, 4242}) {
                 float[] q = Tear.build(shell, seed);
                 int quads = q.length / (GlFrame.STRIDE * 4);
+                System.out.println("tear " + m[0] + " seed " + seed + ": " + shell.size() + " triangles -> " + quads + " quads");
                 assertTrue(quads > shell.size(), m[0] + ": the torn shell is cut finer than the whole one (" + quads + " vs " + shell.size() + ")");
                 if (dir == null) continue;
                 List<Face> drawn = new ArrayList<>(rest);

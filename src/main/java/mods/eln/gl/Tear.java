@@ -47,6 +47,8 @@ final class Tear {
     // ---- the build
 
     private static final int STRIDE = GlFrame.STRIDE;
+    /** Triangles near the burst at most after cutting (each drawn twice, outside and in; the rest once, as they were). */
+    static final int BUDGET = 1500;
 
     static float[] build(List<float[]> tris, long seed) {
         if (tris.isEmpty()) return new float[0];
@@ -81,10 +83,17 @@ final class Tear {
         }
         if (dot(n, dir) < 0) n = new double[]{-n[0], -n[1], -n[2]};
         Shape s = new Shape(rnd, hit, n, size);
-        // cut finer near the burst
-        double cell = 0.035 * size, near = s.reach * 1.15;
+        // cut finer near the burst: cells of 8 % of its size, coarser if that would pass the budget (a 1/40 cell made a
+        // quarter of a million quads: 1-3 fps with a few wrecks in view, AdventurAgent 2026-12-02)
+        double cell = 0.08 * size, near = s.reach * 1.05;
         List<float[]> fine = new ArrayList<>();
-        for (float[] t : tris) subdivide(t, s, cell, near, fine, 0);
+        for (int tries = 0; tries < 5; tries++, cell *= 1.3) {
+            fine.clear();
+            for (float[] t : tris) subdivide(t, s, cell, near, fine, 0);
+            int nearCount = 0;
+            for (float[] t : fine) if (s.near(t)) nearCount++;
+            if (nearCount <= BUDGET) break;
+        }
         // emit
         List<float[]> out = new ArrayList<>();
         for (float[] t : fine) s.emit(t, out);
@@ -101,7 +110,7 @@ final class Tear {
             int d = (c + 1) % 3;
             edge = Math.max(edge, Math.sqrt(sq(t[c * 5] - t[d * 5]) + sq(t[c * 5 + 1] - t[d * 5 + 1]) + sq(t[c * 5 + 2] - t[d * 5 + 2])));
         }
-        if (depth >= 7 || edge < cell || dmin - edge > near) {
+        if (depth >= 5 || edge < cell || dmin - edge > near) {
             out.add(t);
             return;
         }
@@ -157,6 +166,12 @@ final class Tear {
                 hPhase[i] = r.next() * 2 * Math.PI;
             }
             reach = maxLen;
+        }
+
+        /** Is triangle t's centre near the burst, on its side of the vessel (torn, curled, drawn inside too)? */
+        boolean near(float[] t) {
+            double[] pc = polar((t[0] + t[5] + t[10]) / 3, (t[1] + t[6] + t[11]) / 3, (t[2] + t[7] + t[12]) / 3);
+            return pc[0] < reach * 1.2 && pc[2] > -0.45 * size;
         }
 
         double dist(double x, double y, double z) {
@@ -249,12 +264,15 @@ final class Tear {
             double along = dx * m[0] + dy * m[1] + dz * m[2], across = dx * c[0] + dy * c[1] + dz * c[2], up = dx * n[0] + dy * n[1] + dz * n[2];
             double t = hinge - along;   // (inward from the hinge, along the petal)
             if (t <= 0) return new double[]{x, y, z, 0, 0, 0, 1};
-            double R = pCurl[i], phi = t / R;
-            phi = Math.min(phi, 2.6);   // (a petal rolls at most about 150 degrees back)
-            double arc = Math.min(t, 2.6 * R);
-            double extra = t - arc;   // (beyond the roll: straight on, along the rolled direction)
-            double along2 = hinge - R * Math.sin(phi) - extra * Math.cos(phi);
-            double up2 = up + R * (1 - Math.cos(phi)) + extra * Math.sin(phi);
+            // (rolled as a scroll: the radius shrinks as it turns, so a long petal coils up instead of reaching out as a
+            // straight arm past half a turn, AdventurAgent 2026-12-02)
+            double R0 = pCurl[i], phi = 0, along2 = hinge, up2 = up, step = Math.min(R0 * 0.2, t / 8 + 1e-9);
+            for (double done = 0; done < t; done += step) {
+                double ds = Math.min(step, t - done), R = R0 / (1 + 0.35 * phi);
+                along2 -= ds * Math.cos(phi);
+                up2 += ds * Math.sin(phi);
+                phi += ds / R;
+            }
             // twist: about the petal's middle line, growing toward the free edge
             double tw = pTwist[i] * (t / hinge);
             double across2 = across * Math.cos(tw) - (up2 - up) * 0.0;
@@ -264,6 +282,34 @@ final class Tear {
             double nz = p[2] + m[2] * along2 + c[2] * across2 + n[2] * up3;
             // the surface turned by phi about the across axis (outward: from n toward -m), for normals
             return new double[]{nx, ny, nz, phi, c[0], c[1], c[2]};
+        }
+
+        /**
+         * The shell's burnt mottling at a point (it gets no ash pass: GlFrame), 0.45 to 0.85: smooth value noise at a
+         * sixth of its size, darker toward the burst.
+         */
+        double soot(double x, double y, double z) {
+            double sc = size / 6;
+            double v = 0.6 * noise(x / sc, y / sc, z / sc) + 0.4 * noise(x / sc * 2.7 + 11, y / sc * 2.7, z / sc * 2.7);
+            double toward = Math.max(0, 1 - dist(x, y, z) / (reach * 1.5));
+            return 0.85 - 0.25 * v - 0.15 * toward;
+        }
+
+        static double noise(double x, double y, double z) {
+            int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y), z0 = (int) Math.floor(z);
+            double fx = x - x0, fy = y - y0, fz = z - z0;
+            fx = fx * fx * (3 - 2 * fx);
+            fy = fy * fy * (3 - 2 * fy);
+            fz = fz * fz * (3 - 2 * fz);
+            double v = 0;
+            for (int i = 0; i < 8; i++) {
+                int dx = i & 1, dy = (i >> 1) & 1, dz = (i >> 2) & 1;
+                double w = (dx == 1 ? fx : 1 - fx) * (dy == 1 ? fy : 1 - fy) * (dz == 1 ? fz : 1 - fz);
+                long h = (x0 + dx) * 73856093L ^ (y0 + dy) * 19349663L ^ (z0 + dz) * 83492791L;
+                h = (h ^ (h >>> 13)) * 0x5DEECE66DL;
+                v += w * ((h >>> 20) & 1023) / 1023.0;
+            }
+            return v;
         }
 
         /** Emit triangle t (torn: dropped, moved, scorched) as two degenerate quads, outside and inside. */
@@ -283,10 +329,10 @@ final class Tear {
                     // (moved with the petal of the triangle's centre: one triangle, one petal)
                     pos[cIdx] = move(x, y, z, petal);
                     double e = edgeDist(pv[0], pv[1]);
-                    col[cIdx] = (float) Math.max(0.35, Math.min(1, 0.35 + e / (0.05 * size)));
+                    col[cIdx] = (float) (soot(x, y, z) * Math.max(0.35, Math.min(1, 0.35 + e / (0.05 * size))));
                 } else {
                     pos[cIdx] = new double[]{x, y, z};
-                    col[cIdx] = 1;
+                    col[cIdx] = (float) soot(x, y, z);
                 }
             }
             double[] nrm = norm(cross(sub(pos[1], pos[0]), sub(pos[2], pos[0])));
@@ -295,6 +341,7 @@ final class Tear {
             out.add(vert(pos[1], t, 1, col[1], 1, nrm));
             out.add(vert(pos[2], t, 2, col[2], 1, nrm));
             out.add(vert(pos[2], t, 2, col[2], 1, nrm));
+            if (!near) return;   // (the inside shows only through the hole and on the petals)
             // inside: reversed, dark soot
             double[] inv = {-nrm[0], -nrm[1], -nrm[2]};
             out.add(vert(pos[0], t, 0, col[0], 0.16f, inv));
