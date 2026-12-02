@@ -1,0 +1,219 @@
+package mods.eln.node.voxel;
+
+import net.minecraft.core.BlockPos;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Pictures of resting cables for Baughn: small worlds (solid blocks, voxel blocks holding cables and pipes), a cable
+ * routed from one end to the other by the router with cables resting on supports off (before) and on (after), laid as
+ * the kit lays it (pieces, rests and pads, hung spans), drawn by VoxelGeometry. -PcadPreviews=DIR writes rest-*.png.
+ */
+public class RestPreviewTest {
+    /** A small world: solid blocks and voxel blocks' parts. */
+    static final class World implements CableRouter.Space {
+        final Set<List<Long>> solid = new HashSet<>();
+        final Map<List<Long>, List<VoxelPart>> blocks = new HashMap<>();
+
+        static List<Long> key(long bx, long by, long bz) {
+            return List.of(bx, by, bz);
+        }
+
+        List<VoxelPart> at(long bx, long by, long bz) {
+            return blocks.computeIfAbsent(key(bx, by, bz), k -> new ArrayList<>());
+        }
+
+        BitSet used(List<VoxelPart> ps, boolean bare) {
+            BitSet u = new BitSet(4096);
+            for (VoxelPart p : ps) if (!bare || !(p instanceof CablePart)) for (int[] b : p.taken()) VoxelNode.fill(u, b);
+            return u;
+        }
+
+        final Map<List<Long>, BitSet[]> cache = new HashMap<>();
+
+        BitSet[] maps(List<Long> k) {
+            return cache.computeIfAbsent(k, q -> {
+                List<VoxelPart> ps = blocks.get(q);
+                BitSet u = used(ps, false);
+                return new BitSet[]{u, used(ps, true), Rests.ground(ps, u, List.of())};
+            });
+        }
+
+        /** Per voxel: 0 used, 1 bare, 2 ground; solid blocks count as used and bare. */
+        boolean any(int m, long x0, long y0, long z0, long x1, long y1, long z1) {
+            for (long x = x0; x < x1; x++)
+                for (long y = y0; y < y1; y++)
+                    for (long z = z0; z < z1; z++) {
+                        List<Long> k = key(Math.floorDiv(x, 16), Math.floorDiv(y, 16), Math.floorDiv(z, 16));
+                        if (solid.contains(k)) return true;
+                        if (blocks.containsKey(k) && maps(k)[m].get(VoxelNode.voxel((int) Math.floorMod(x, 16), (int) Math.floorMod(y, 16), (int) Math.floorMod(z, 16))))
+                            return true;
+                    }
+            return false;
+        }
+
+        @Override
+        public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return any(0, x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return any(1, x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+            for (long x = Math.floorDiv(x0, 16); x <= Math.floorDiv(x1 - 1, 16); x++)
+                for (long y = Math.floorDiv(y0, 16); y <= Math.floorDiv(y1 - 1, 16); y++)
+                    for (long z = Math.floorDiv(z0, 16); z <= Math.floorDiv(z1 - 1, 16); z++) if (solid.contains(key(x, y, z))) return true;
+            return false;
+        }
+
+        @Override
+        public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
+            for (long x = Math.floorDiv(x0, 16); x <= Math.floorDiv(x1 - 1, 16); x++)
+                for (long y = Math.floorDiv(y0, 16); y <= Math.floorDiv(y1 - 1, 16); y++)
+                    for (long z = Math.floorDiv(z0, 16); z <= Math.floorDiv(z1 - 1, 16); z++) if (!solid.contains(key(x, y, z))) return false;
+            return true;
+        }
+
+        @Override
+        public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+            if (solid(x0, y0, z0, x1, y1, z1)) return true;
+            if (!Rests.enabled) return false;
+            for (long x = x0; x < x1; x++)
+                for (long y = y0; y < y1; y++)
+                    for (long z = z0; z < z1; z++) {
+                        List<Long> k = key(Math.floorDiv(x, 16), Math.floorDiv(y, 16), Math.floorDiv(z, 16));
+                        if (solid.contains(k)) continue;
+                        if (!blocks.containsKey(k) || !maps(k)[2].get(VoxelNode.voxel((int) Math.floorMod(x, 16), (int) Math.floorMod(y, 16), (int) Math.floorMod(z, 16))))
+                            return false;
+                    }
+            return true;
+        }
+
+        World copy() {
+            World w = new World();
+            w.solid.addAll(solid);
+            for (var e : blocks.entrySet()) w.blocks.put(e.getKey(), new ArrayList<>(e.getValue()));
+            return w;
+        }
+    }
+
+    /** Route tier from a to b (world voxels, lying on -y) in w with rests on or off; lay it into a copy of w: the copy,
+     *  and what happened. */
+    static Object[] laid(World w, int tier, long[] a, long[] b, boolean rests) {
+        boolean was = Rests.enabled;
+        Rests.enabled = rests;
+        try {
+            CablePart.Tier t = CablePlacer.tierOf(tier, null);
+            RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
+            CableRouter.Result r = SurfaceRouter.route(w, kind, new CableRouter.End(a[0], a[1], a[2], 0, -1), List.of(),
+                new CableRouter.End(b[0], b[1], b[2], 0, -1), 5000, null, null);
+            World out = w.copy();
+            if (r.error != null) return new Object[]{out, "no route: " + r.error};
+            List<BlockPos> at = new ArrayList<>();
+            List<CablePart> cps = new ArrayList<>();
+            List<CableRouter.Piece> pieces = CablePlacer.parts(tier, null, r.steps, at, cps);
+            CableHang.Laid hung = CableHang.laid(w, kind, r.steps);
+            for (int i = 0; i < cps.size(); i++) if (!cps.get(i).isKnuckle()) cps.get(i).hang2 = CableHang.encode(pieces.get(i), hung.route(), hung.hangs());
+            List<VoxelPart> parts = new ArrayList<>(cps);
+            Laying.restsFor(at, parts, p -> {
+                List<Long> k = World.key(p.getX(), p.getY(), p.getZ());
+                if (!w.blocks.containsKey(k)) return null;
+                return new Laying.Existing(w.maps(k)[2], w.blocks.get(k), List.of());
+            });
+            int pads = 0, len = 0;
+            for (int i = 0; i < cps.size(); i++) {
+                out.at(at.get(i).getX(), at.get(i).getY(), at.get(i).getZ()).add(cps.get(i));
+                pads += cps.get(i).pads().size();
+                len += cps.get(i).length();
+            }
+            return new Object[]{out, String.format("%.1f blocks, %d pads", len / 16.0, pads)};
+        } finally {
+            Rests.enabled = was;
+        }
+    }
+
+    static CableLookPreviewTest.Scene scene(World w, double[] fit) {
+        CableLookPreviewTest.Scene s = new CableLookPreviewTest.Scene();
+        for (var e : w.blocks.entrySet())
+            s.blocks.add(new CableLookPreviewTest.Blk(e.getKey().get(0).intValue(), e.getKey().get(1).intValue(), e.getKey().get(2).intValue(), e.getValue()));
+        // (solid blocks above the floor drawn as stone-grey boxes)
+        for (List<Long> k : w.solid)
+            if (k.get(1) >= 0) s.mock.add(new double[]{k.get(0) * 16, k.get(1) * 16, k.get(2) * 16, k.get(0) * 16 + 16, k.get(1) * 16 + 16, k.get(2) * 16 + 16,
+                VoxelGeometry.rgb(0.62f, 0.62f, 0.6f) & 0xFFFFFFFFL});
+        s.fit = fit;
+        return s;
+    }
+
+    static final int LV = CablePart.tierOf("Low Voltage Cable"), VHV = CablePart.tierOf("Very High Voltage Cable");
+
+    /** A floor at y -1 over blocks x0..x1, z0..z1. */
+    static void floor(World w, int x0, int x1, int z0, int z1) {
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) w.solid.add(World.key(x, -1, z));
+    }
+
+    @Test
+    void pictures() throws Exception {
+        String dir = System.getProperty("cad.previews");
+        Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
+        List<String> rows = new ArrayList<>();
+        List<List<org.erisia.cad.preview.Raster>> pics = new ArrayList<>();
+        StringBuilder notes = new StringBuilder();
+
+        // 1. across a floor cable that runs on through the room
+        World a = new World();
+        floor(a, -1, 3, -1, 2);
+        for (int x = -1; x <= 3; x++) a.at(x, 0, 0).add(new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+        add(rows, pics, notes, "LV across a floor LV cable", a, LV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8},
+            new double[]{8, 0, -12, 40, 6, 28}, 35, 35);
+
+        // 2. a gap of three blocks with an iron pipe across it: too far to jump, across on the pipe
+        // (ledges a block high either side; the pipe a block above them; the cable from over one ledge to over the other)
+        World b = new World();
+        for (int x : new int[]{-2, -1, 3, 4}) for (int z = -1; z <= 1; z++) b.solid.add(World.key(x, 0, z));
+        for (int x = -2; x <= 4; x++) b.at(x, 1, 0).add(new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
+        add(rows, pics, notes, "LV along a pipe across a 3-block gap", b, LV, new long[]{-2 * 16 + 4, 16 + 10, 8}, new long[]{4 * 16 + 12, 16 + 10, 8},
+            new double[]{-30, 0, -10, 78, 30, 26}, 30, 25);
+
+        // 3. over a large pipe lying low on the floor
+        World c = new World();
+        floor(c, -1, 4, -1, 1);
+        for (int x = -1; x <= 4; x++) c.at(x, 0, 0).add(new PipePart(2, new int[]{0, 4, 8, 16, 4, 8}));   // (low: no way under it)
+        add(rows, pics, notes, "LV over a large alloy pipe on the floor", c, LV, new long[]{1 * 16 + 8, 0, -16 + 4}, new long[]{1 * 16 + 8, 0, 16 + 12},
+            new double[]{8, 0, -14, 40, 14, 30}, 40, 35);
+
+        // 4. flush: VHV over VHV
+        World d = new World();
+        floor(d, -1, 3, -1, 2);
+        for (int x = -1; x <= 3; x++) d.at(x, 0, 0).add(new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+        add(rows, pics, notes, "VHV across a VHV cable (flush)", d, VHV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8},
+            new double[]{8, 0, -12, 40, 6, 28}, 35, 35);
+
+        CableLookPreviewTest.sheet(Path.of(dir, "rest-before-after.png"), "Cables resting on cables and pipes: before | after ([cables] cableRests)",
+            new String[]{"before (rests off)", "after (rests on)", "after, close"}, rows, pics);
+        java.nio.file.Files.writeString(Path.of(dir, "rest-before-after.txt"), notes.toString());
+    }
+
+    static void add(List<String> rows, List<List<org.erisia.cad.preview.Raster>> pics, StringBuilder notes, String name, World w, int tier, long[] a, long[] b,
+                    double[] fit, double yaw, double pitch) {
+        Object[] off = laid(w, tier, a, b, false), on = laid(w, tier, a, b, true);
+        rows.add(name);
+        double[] close = {(fit[0] + fit[3]) / 2 - (fit[3] - fit[0]) / 4, fit[1], (fit[2] + fit[5]) / 2 - (fit[5] - fit[2]) / 4,
+            (fit[0] + fit[3]) / 2 + (fit[3] - fit[0]) / 4, fit[4], (fit[2] + fit[5]) / 2 + (fit[5] - fit[2]) / 4};
+        pics.add(List.of(CableLookPreviewTest.pic(scene((World) off[0], fit), yaw, pitch, 360), CableLookPreviewTest.pic(scene((World) on[0], fit), yaw, pitch, 360),
+            CableLookPreviewTest.pic(scene((World) on[0], close), yaw + 10, pitch, 360)));
+        notes.append(name).append(": before ").append(off[1]).append("; after ").append(on[1]).append('\n');
+    }
+}

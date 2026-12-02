@@ -193,14 +193,26 @@ final class Laying {
      */
     static void restsFor(Level level, List<BlockPos> at, List<VoxelPart> parts) {
         if (!Rests.enabled) return;
+        restsFor(at, parts, p -> level.getBlockEntity(p) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n
+            ? new Existing(n.groundCopy(), n.parts, n.hostBoxes()) : null);
+    }
+
+    /** A voxel block a lay goes into, as it is: its ground (Rests.ground), parts and what is left of its imitated block. */
+    record Existing(java.util.BitSet ground, List<VoxelPart> parts, List<int[]> hostBoxes) {
+    }
+
+    /** restsFor over blocks as given (null: no voxel block there yet). */
+    static void restsFor(List<BlockPos> at, List<VoxelPart> parts, java.util.function.Function<BlockPos, Existing> blocks) {
         // (the route's own pieces and the pads given so far, per block: two pieces meeting at a corner over a support may
         // both want its corner voxel for a pad; the first keeps it, the later pad goes)
         java.util.Map<BlockPos, java.util.BitSet> taken = new java.util.HashMap<>();
         for (int i = 0; i < parts.size(); i++)
             for (int[] b : parts.get(i).boxes()) VoxelNode.fill(taken.computeIfAbsent(at.get(i), k -> new java.util.BitSet(4096)), b);
-        for (int i = 0; i < parts.size(); i++)
-            if (parts.get(i) instanceof CablePart c && level.getBlockEntity(at.get(i)) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
-                int[] r = Rests.of(c, n.groundCopy(), n.parts, n.hostBoxes());
+        for (int i = 0; i < parts.size(); i++) {
+            Existing n = parts.get(i) instanceof CablePart ? blocks.apply(at.get(i)) : null;
+            if (n != null) {
+                CablePart c = (CablePart) parts.get(i);
+                int[] r = Rests.of(c, n.ground(), n.parts(), n.hostBoxes());
                 java.util.BitSet t = taken.get(at.get(i));
                 List<Integer> keep = new ArrayList<>();
                 for (int k = 0; k + CablePart.REST <= r.length; k += CablePart.REST) {
@@ -215,6 +227,7 @@ final class Laying {
                 }
                 c.rests = keep.stream().mapToInt(Integer::intValue).toArray();
             }
+        }
     }
 
     /** Take back the parts placed so far (indices into at and parts), last first. */
