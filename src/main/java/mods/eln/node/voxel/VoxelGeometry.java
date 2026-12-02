@@ -135,17 +135,25 @@ public final class VoxelGeometry {
      * or null). Each in the jacket's colour with a tinned ring round its middle (Baughn 2026-12-02, BONDED); on the 1 kV
      * twist, brass, as its own pattern hides a sleeve of its jacket.
      */
-    static void marks(Model m, CablePart c, float[] lugs) {
+    static void marks(Model m, CablePart c, float[] lugs, List<VoxelPart> parts) {
         if (c.isKnuckle()) return;
         List<CablePart.Drawn> hung = c.drawn();
-        double half = sleeveHalf(c.tierInfo().width());
         for (CableMarks.Mark k : CableMarks.read(c.marks)) {
             double[] p = k.point();
+            // (long and tall enough for every cable meeting it there: past a branch's sides by 0.75 voxel, whatever its
+            // width (an odd width's box lies off its line by half a voxel), and over its top)
+            int[] cover = coverAt(c, p, parts);
+            int al = alongAt(c, p);
+            double half = sleeveHalf(c.tierInfo().width()), a0 = p[al] - half, a1 = p[al] + half;
+            for (int[] ob : branchBoxes(c, p, parts)) {
+                a0 = Math.min(a0, ob[al] - 0.75);
+                a1 = Math.max(a1, ob[al + 3] + 0.75);
+            }
             // (not on a hung span: it is drawn along the sag there, not where the marks' boxes would go)
             if (onHung(c, hung, p, k.kind() == CableMarks.FERRULE || k.kind() == CableMarks.LUG ? 0 : half)) continue;
             switch (k.kind()) {
-                case CableMarks.SLEEVE -> band(m, c, p, p[alongAt(c, p)] - half, p[alongAt(c, p)] + half, -1);
-                case CableMarks.BRIDGE -> band(m, c, p, p[alongAt(c, p)] - half, p[alongAt(c, p)] + half, k.arg());
+                case CableMarks.SLEEVE -> band(m, c, p, a0, a1, -1, cover[1]);
+                case CableMarks.BRIDGE -> band(m, c, p, a0, a1, k.arg(), cover[1]);
                 case CableMarks.FERRULE, CableMarks.LUG -> {
                     int end = k.arg() & 1;
                     CablePart.Port port = portAt(c, end);
@@ -157,6 +165,29 @@ public final class VoxelGeometry {
                 }
             }
         }
+    }
+
+    /** The boxes, at point p, of the other cables on c's face whose line passes p (a branch meeting a run there). */
+    static List<int[]> branchBoxes(CablePart c, double[] p, List<VoxelPart> parts) {
+        List<int[]> out = new ArrayList<>();
+        int x = (int) Math.round(p[0]), y = (int) Math.round(p[1]), z = (int) Math.round(p[2]);
+        if (parts == null || x != p[0] || y != p[1] || z != p[2]) return out;
+        for (VoxelPart vp : parts)
+            if (vp instanceof CablePart o && o != c && !o.isKnuckle() && o.face == c.face && o.passes(x, y, z)) out.add(boxAt(o, p));
+        return out;
+    }
+
+    /** The widest and thickest cable here with an end or its line at point p (c itself at least): {width, height}. */
+    static int[] coverAt(CablePart c, double[] p, List<VoxelPart> parts) {
+        int w = c.tierInfo().width(), h = c.tierInfo().height();
+        int x = (int) Math.round(p[0]), y = (int) Math.round(p[1]), z = (int) Math.round(p[2]);
+        if (parts != null && x == p[0] && y == p[1] && z == p[2])
+            for (VoxelPart vp : parts)
+                if (vp instanceof CablePart o && o != c && !o.isKnuckle() && o.face == c.face && o.passes(x, y, z)) {
+                    w = Math.max(w, o.tierInfo().width());
+                    h = Math.max(h, o.tierInfo().height());
+                }
+        return new int[]{w, h};
     }
 
     /** Does a mark at point p of c, reaching `reach` voxels along it either way, overlap one of its hung spans? */
@@ -187,51 +218,71 @@ public final class VoxelGeometry {
         int along = alongAt(c, new double[]{(pt[0] + q[k]) / 2.0, (pt[1] + q[k + 1]) / 2.0, (pt[2] + q[k + 2]) / 2.0});
         double dir = Math.signum(q[k + along] - pt[along]);   // (inward)
         double a0 = pt[along] - dir * 0.05, a1 = pt[along] + dir * FERRULE_LENGTH;
-        band(m, c, p, Math.min(a0, a1), Math.max(a0, a1), -1);
+        band(m, c, p, Math.min(a0, a1), Math.max(a0, a1), CAP);
     }
 
+    /** band's bridgeFace for a ferrule: no half (on the block face it stops a hair short, ring in its middle). */
+    static final int CAP = -2;
+
     /**
-     * A band round c at point p, from a0 to a1 along it: the jacket grown by SLEEVE_PROUD across and on top, its face on
-     * the support a hair off it; with a tinned ring round its middle. bridgeFace (3D value, or -1): a bridge's half, from
-     * c's far side up to that block face (the other block draws the rest). Coordinates on the block's faces are pulled in
-     * a hair, where the cable's own end lies.
+     * A band round c at point p, from a0 to a1 along it: the jacket grown by `proud` across and on top, its face on the
+     * support a hair off it; with a tinned ring round its middle. bridgeFace (3D value; -1 none, CAP a ferrule): a
+     * bridge's half, from c's far side up to that block face (the other block draws the rest). A sleeve at a point on the
+     * block face along c is a butt sleeve's half, likewise. Other coordinates on the block's faces are pulled in a hair,
+     * where the cable's own end lies.
      */
     static void band(Model m, CablePart c, double[] p, double a0, double a1, int bridgeFace) {
+        band(m, c, p, a0, a1, bridgeFace, c.tierInfo().height());
+    }
+
+    /** ... reaching over cable `height` voxels thick there (a thicker branch meeting it). */
+    static void band(Model m, CablePart c, double[] p, double a0, double a1, int bridgeFace, int height) {
         int n = CablePart.normalAxis(c.face);
         int along = alongAt(c, p);
         int[] bx = boxAt(c, p);
         int w = 3 - n - along;
-        double g = SLEEVE_PROUD, h = 0.05;
+        double g = proud(c.tierInfo().width(), Math.max(height, c.tierInfo().height())), h = 0.05;
         double[] lo = new double[3], hi = new double[3];
         lo[along] = a0;
         hi[along] = a1;
         lo[w] = bx[w] - g;
         hi[w] = bx[w + 3] + g;
-        int open = -1;   // (a bridge's half: the axis of the block face it meets its other half on, left there exactly)
+        // (the block face a half meets its other half on, left there exactly and open: a bridge's, across the cable; a
+        // butt sleeve's, along it, at a continuation across the face)
+        int open = -1, openFace = -1;
         if (bridgeFace >= 0) {
             int fa = CablePart.normalAxis(bridgeFace);
             if (fa == w) {
                 if (bridgeFace % 2 == 1) hi[w] = 16;
                 else lo[w] = 0;
                 open = w;
+                openFace = bridgeFace;
             }
+        } else if (bridgeFace != CAP && (p[along] == 0 || p[along] == 16)) {
+            open = along;
+            openFace = along == 1 ? (p[along] == 16 ? 1 : 0) : along == 2 ? (p[along] == 16 ? 3 : 2) : (p[along] == 16 ? 5 : 4);
         }
+        double top = Math.max(height, bx[n + 3] - bx[n]);
         if (c.face % 2 == 0) {
             lo[n] = bx[n] + h;
-            hi[n] = bx[n + 3] + g;
+            hi[n] = bx[n] + top + g;
         } else {
-            lo[n] = bx[n] - g;
+            lo[n] = bx[n + 3] - top - g;
             hi[n] = bx[n + 3] - h;
         }
         for (int a = 0; a < 3; a++) {
-            if (a == open) continue;
+            if (a == open) {
+                lo[a] = Math.max(0, lo[a]);
+                hi[a] = Math.min(16, hi[a]);
+                continue;
+            }
             lo[a] = Math.max(h, lo[a]);
             hi[a] = Math.min(16 - h, hi[a]);
         }
         if (hi[along] - lo[along] < 0.2) return;
-        // (a bridge's face on the block face is left out: the other half's lies back to back with it, and it lay in the
-        // cable's own side there)
-        int skip = open < 0 ? 0 : 1 << FACE_BIT[bridgeFace];
+        // (its face on the block face is left out: the other half's lies back to back with it, and it lay in the
+        // cable's own face there)
+        int skip = open < 0 ? 0 : 1 << FACE_BIT[openFace];
         int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
         Identifier sprite = c.burnt != null ? BURNT : cableSprite(c.tier);
         if (c.burnt == null && CableSpec.twisted(c.tier)) {
@@ -246,6 +297,10 @@ public final class VoxelGeometry {
         double[] rlo = lo.clone(), rhi = hi.clone();
         rlo[along] = mid - RING_HALF;
         rhi[along] = mid + RING_HALF;
+        if (open == along) {   // (a butt sleeve's half: its ring's half, at the face)
+            rlo[along] = p[along] == 16 ? 16 - RING_HALF : 0;
+            rhi[along] = p[along] == 16 ? 16 : RING_HALF;
+        }
         for (int a : new int[]{w, n}) {
             if (a == open) {   // (to the block face, as the band)
                 rlo[a] = lo[a] <= 0 ? 0 : lo[a] - RING_PROUD;
@@ -258,6 +313,13 @@ public final class VoxelGeometry {
         Box ring = new Box(rlo, rhi);
         ring.skip = skip;
         m.add(ring).material(PLAIN).uv(BOX_UV).named("cable joint ring").argb(c.burnt != null ? rgb(0.25f, 0.22f, 0.2f) : TIN);
+    }
+
+    /** How far a joint stands proud of a cable width x height voxels: SLEEVE_PROUD on the small ones, growing with the
+     *  thick (Baughn 2026-12-02: on the thick tiers the old joint didn't cover the run; AdventurAgent: on the thermal
+     *  and VHV cables it barely stood proud). */
+    static double proud(int width, int height) {
+        return SLEEVE_PROUD * Math.max(1, Math.max(width, height) / 2.0);
     }
 
     /** Box face bits (Box.skip: -x +x -y +y -z +z) by 3D direction value. */
@@ -313,7 +375,7 @@ public final class VoxelGeometry {
                 // (the field bus: violet, as real Profibus cable is)
                 int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
                 cable(m, c, argb, cableBoxes, parts);
-                marks(m, c, lugs);
+                marks(m, c, lugs, parts);
             }
         }
     }

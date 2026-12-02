@@ -82,6 +82,11 @@ public final class CableMarks {
                 if ((kind == CableLinks.CONT || kind == CableLinks.SPLICE) && (end == 0 || end == 1)) {
                     b.ends |= 1 << end;
                     if (kind == CableLinks.CONT) contsAt[end]++;
+                    // two runs laid apart, joined end to end: a butt sleeve at the point (each block its half across a face)
+                    if (kind == CableLinks.CONT && (j[0] & CableLinks.JOIN) != 0) {
+                        int[] pt = c.ends()[end];
+                        if (sleeved.add(c.face + ":" + pt[0] + "," + pt[1] + "," + pt[2])) b.add(SLEEVE, 0, pt[0], pt[1], pt[2]);
+                    }
                 }
             }
             if (c.isKnuckle()) continue;

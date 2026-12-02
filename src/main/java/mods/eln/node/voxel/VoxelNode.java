@@ -2649,6 +2649,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (h.inScope(c, j)) {
                 j[0] &= ~CableLinks.IMPLIED;
                 c.ruleOnly.remove(j);
+                VoxelNode t = CableLinks.kind(j) == CableLinks.CONT ? h.targetBlock(j) : null;
+                CableLinks.flagJoin(c, j, t != null && t.partById(j[5]) instanceof CablePart o ? o : null);   // (two runs laid apart)
                 continue;
             }
             if (adoption != null && adoption.keeps(h, c, j)) continue;   // (completes an adopted save's joints, no new link)

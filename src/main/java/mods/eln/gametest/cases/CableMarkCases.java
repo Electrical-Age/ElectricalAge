@@ -28,6 +28,62 @@ public final class CableMarkCases {
         for (String row : ROWS) cases.add(new Row(row));
         for (String row : WrongKind.ROWS) cases.add(new WrongKind(row));
         cases.add(new Publishes());
+        cases.add(new RunsLaidApart());
+    }
+
+    /**
+     * Two runs laid apart and joined end to end show their joint (a butt sleeve), the pieces of one lay none (AdventurAgent
+     * 2026-12-02 on route1129: a route started on a run's open end drew nothing): a run laid over three blocks, then a
+     * second started on its open end and laid on in line. The continuation where they meet is written JOIN
+     * (CableLinks.laid, VoxelNode.settle); the first run's own continuations across the block faces are not.
+     */
+    static final class RunsLaidApart implements TestCase {
+        String err = "", marks = "", joins = "";
+
+        public String id() {
+            return "cable_marks_runs_laid_apart";
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public void build(TestContext c) {
+            var level = c.level();
+            try {
+                BlockPos a = c.at(1, 1, 2), mid = c.at(3, 1, 2), far = c.at(6, 1, 2);
+                var start = new mods.eln.node.voxel.CableRouter.End(a.getX() * 16L + 8, a.getY() * 16L, a.getZ() * 16L + 8, 0, -1);
+                var end = new mods.eln.node.voxel.CableRouter.End(mid.getX() * 16L + 8, mid.getY() * 16L, mid.getZ() * 16L + 8, 0, -1);
+                String e1 = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(level, CableCases.LV, start, end);
+                if (e1 != null) throw new IllegalStateException("first run: " + e1);
+                // the second starts on the first's open end (a click on its top there), and goes on in line
+                var hit = net.minecraft.world.phys.Vec3.atLowerCornerOf(mid).add(0.5 + 0.02, 1.0 / 16 + 0.001, 0.5);
+                long[][] j = new long[1][];
+                var s2 = mods.eln.node.voxel.CablePlacer.endAtForTests(level, mid, net.minecraft.core.Direction.UP, hit, true, j);
+                if (s2 == null) throw new IllegalStateException("no start on the first run's end");
+                var e2 = new mods.eln.node.voxel.CableRouter.End(far.getX() * 16L + 8, far.getY() * 16L, far.getZ() * 16L + 8, 0, -1);
+                String r2 = mods.eln.node.voxel.CablePlacer.routeAndLayJoinedForTests(level, CableCases.LV, s2, j[0], e2, null);
+                if (r2 != null) throw new IllegalStateException("second run: " + r2);
+                for (int x = 1; x <= 6; x++) {
+                    var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(c.at(x, 1, 2), level));
+                    if (!(n instanceof VoxelNode v)) continue;
+                    String m = marksOf(v);
+                    if (!m.isEmpty()) marks += "x" + x + ": " + m + "; ";
+                    for (VoxelPart part : v.parts)
+                        if (part instanceof CablePart cp)
+                            for (int[] jt : cp.joints) if ((jt[0] & mods.eln.node.voxel.CableLinks.JOIN) != 0) joins += "x" + x + " " + mods.eln.node.voxel.CableLinks.describe(jt) + "; ";
+                }
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": where the runs meet, their continuation is written as a join (" + joins + ")", !joins.isEmpty(), joins);
+            c.check(id() + ": one sleeve, where they meet in the middle block, and none along either run (" + marks + ")",
+                marks.equals("x3: sleeve@8.0,0.0,8.0; "), marks);
+        }
     }
 
     static String marksOf(VoxelNode v) {

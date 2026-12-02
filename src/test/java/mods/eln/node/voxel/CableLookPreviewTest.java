@@ -184,6 +184,24 @@ public class CableLookPreviewTest {
 
     static final String[] PAIR = {"joined", "not joined"};
 
+    /** Every tier's tee, near (Baughn 2026-12-02: the joints must cover the whole joint on the thick tiers): spliced,
+     *  from either side of the branch, and merely touching; -PcadPreviews=DIR writes cable-look-tees.png. */
+    @Test
+    void everyTiersTee() throws Exception {
+        String dir = System.getProperty("cad.previews");
+        Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
+        List<List<Raster>> rows = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (int t = 0; t < CablePart.TIERS.length; t++) {
+            CableSpec spec = CableSpec.power(t) ? CableSpec.preset(t) : null;
+            Scene j = tee(t, spec, true), u = tee(t, spec, false);
+            for (Scene sc : List.of(j, u)) sc.fit = new double[]{2, 0, 4, 14, 4, 16};
+            rows.add(List.of(pic(j, 30, 40, 280), pic(j, 150, 40, 280), pic(u, 30, 40, 280)));
+            names.add(CablePart.TIERS[t].name().replace(" Cable", ""));
+        }
+        sheet(Path.of(dir, "cable-look-tees.png"), "Every tier's tee", new String[]{"spliced", "spliced, from the other side", "touching"}, names, rows);
+    }
+
     @Test
     void cableLook() throws Exception {
         String dir = System.getProperty("cad.previews");

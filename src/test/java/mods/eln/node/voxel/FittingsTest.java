@@ -38,6 +38,37 @@ public class FittingsTest {
     }
 
     @Test
+    void thickTiersJointsCoverTheBranchAndStandProud() {
+        // Baughn 2026-12-02: on the thick tiers the joint didn't cover the joint; every tier's spliced tee, both sides
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++) {
+            var trunk = new CablePart(tier, 0, new int[]{0, 0, 8, 16, 0, 8});
+            var branch = new CablePart(tier, 0, new int[]{8, 0, 8, 8, 0, 16});
+            trunk.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, 8, 0, 8});
+            var m = VoxelGeometry.model(List.of(trunk, branch), null);
+            double[] sl = m.bounds(s -> s.name.equals("cable joint")), br = branch.boxes().get(0).length == 6 ? toD(branch.boxes().get(0)) : null;
+            String t = CablePart.TIERS[tier].name();
+            assertTrue(sl[0] <= br[0] - 0.7 && sl[3] >= br[3] + 0.7, t + ": the sleeve reaches past the branch's sides along the run");
+            double proud = sl[4] - trunk.tierInfo().height();
+            assertTrue(proud >= 0.225 - 1e-9 && proud >= 0.1 * Math.max(trunk.tierInfo().width(), trunk.tierInfo().height()) - 1e-9, t + ": proud " + proud);
+        }
+    }
+
+    static double[] toD(int[] b) {
+        return new double[]{b[0], b[1], b[2], b[3], b[4], b[5]};
+    }
+
+    @Test
+    void aButtSleeveIsHalvedAtTheBlockFace() {
+        var c = new CablePart(1, 0, new int[]{2, 0, 8, 16, 0, 8});
+        c.marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, 16, 0, 8});
+        var m = VoxelGeometry.model(List.of(c), null);
+        double[] b = m.bounds(s -> s.name.equals("cable joint"));
+        assertEquals(16, b[3], 1e-9, "to the face exactly");
+        assertEquals(16 - 1.75, b[0], 1e-9);
+        assertEquals(5, m.faces().stream().filter(fc -> "cable joint".equals(fc.solid.name)).count(), "open on the face");
+    }
+
+    @Test
     void ferruleBridgeAndLugAtTheirPlaces() {
         // a ferrule on end 1 (x 12, inside the block), from just past the end back 1.5 voxels
         var c = new CablePart(1, 0, new int[]{0, 0, 8, 12, 0, 8});

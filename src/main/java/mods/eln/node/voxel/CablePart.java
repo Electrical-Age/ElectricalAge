@@ -240,6 +240,10 @@ public final class CablePart extends VoxelPart {
      *  published otherwise. */
     public int endsJoined = 3;
 
+    /** Its ends (bits 0, 1) that are a laid route's own ends (CableLinks.laid): a continuation recorded there later
+     *  joins two runs laid apart (CableLinks.JOIN). Not saved. */
+    int joinEnds;
+
     /** Laid by the converter (a knuckle round an outer corner): a revert takes it out. */
     public boolean byConverter;
     /** Saved state (server): voltage and temperature, restored into its conductor. */

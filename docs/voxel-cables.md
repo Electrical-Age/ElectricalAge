@@ -893,8 +893,15 @@ never from where pieces touch (the old geometric sleeve went). Added material me
 spliced (SPLICE, or three ends of a run meeting by CONT), a bridge band across a TOUCH (each block draws its half, up to
 the face), a ferrule where a cable ends on a terminal (TERM_ELEMENT, TERM_FITTING), a clamp where it taps one in passing
 (a pin's or fitting's joint on the body: the server resolves its contact), a lug or else a ferrule at TERM_NEIGHBOUR.
-Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud (half the old sleeve's, Baughn: too bulky) and the
-cable's width and 1.5 voxels long (`sleeveHalf`), with a tinned ring round its middle (brass sleeve on the 1 kV twist).
+Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud on the thin tiers (half the old sleeve's, Baughn: too
+bulky), more on the thick ones (`proud`: a quarter of the thickness; Baughn: on VHV, thermal, bus and 1 kV the joint
+didn't cover the joint), reaching 0.75 voxel past a branch's sides and over its top (`branchBoxes`, `coverAt`), with a
+tinned ring round its middle (brass sleeve on the 1 kV twist). Two runs laid apart and joined end to end get a butt
+sleeve (each block its half across a face): the continuation recorded at a laid route's own end is flagged
+`CableLinks.JOIN` (`CableLinks.laid` notes the route's ends, `VoxelNode.settle` flags what the connect then records
+there); consecutive pieces of one lay are not. Saved with the joint. Joints from before the flag, and those an adopted
+save's rules recorded, can't be told apart and show no butt sleeve (decided: no mark rather than a sleeve on every old
+run's block faces).
 A terminal where the run goes on past the end it is at draws one sleeve there, not a ferrule on each piece. A bridge's
 half leaves out its face on the block face (back to back with the other half's). A continuation (CONT) draws nothing. An end without a joint is
 drawn short (`VoxelGeometry.shortEnds`): 0.5 voxel from a block face it butts, 1 voxel from another cable's body it lies
