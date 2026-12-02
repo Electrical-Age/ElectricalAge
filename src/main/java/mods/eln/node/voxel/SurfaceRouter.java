@@ -56,6 +56,7 @@ final class SurfaceRouter {
         "the support goes on there",                      // 12
         "no support to turn round",                       // 13
         "the corner is in the way",                       // 14
+        "too thick to lie on that face there",            // 15
     };
 
     // --- routing ---
@@ -1107,6 +1108,20 @@ final class SurfaceRouter {
             pinArrive = last && b != null && b.pin() ? b.dir() : -1;
         }
 
+        /**
+         * Does a cable lying on face (attach) at p keep its cross-section inside one block (CablePart.valid: a piece is
+         * one block's)? Its height runs from the plane away from the face; a thick cable (the thermal's 4) on a plane a
+         * lattice step from a block's face would reach into the next block, which no piece can be.
+         */
+        boolean fits(long[] p, int face) {
+            int h = kind.height();
+            if (h <= lattice) return true;   // (planes on the lattice: a cable as high as a step always fits)
+            int n = CableRouter.axis(face);
+            int loc = (int) Math.floorMod(p[n], 16);
+            if (face % 2 == 0) return loc + h <= 16;
+            return (loc == 0 ? 16 : loc) - h >= 0;
+        }
+
         // legal()'s result: the state reached
         final long[] rq = new long[3];
         int rAttach, rDir, rAir, rPrev;
@@ -1122,6 +1137,7 @@ final class SurfaceRouter {
             int n = CableRouter.axis(attach);
             if (CableRouter.axis(d) == n) return -1;
             if (move == STEP) {
+                if (!fits(p, attach)) return -16;
                 if (k0 && pinLeave >= 0 && d != pinLeave) return -2;
                 if (dir >= 0 && d == CableRouter.reverse(dir)) return -3;
                 // in the air a run goes straight on: one straight line from where it leaves a support to where it lands
@@ -1163,6 +1179,7 @@ final class SurfaceRouter {
             boolean wall = ask(3, p, attach, d);
             if (move == INNER) {
                 if (!wall) return -10;
+                if (!fits(p, d)) return -16;
                 rAttach = d;
                 rAir = air;
                 return (long) kind.bend() * UNIT;
@@ -1172,6 +1189,7 @@ final class SurfaceRouter {
                 // lifting off: up off the face, as if a wall stood straight ahead; only from a support, and only ahead (or
                 // anywhere at a leg's start, which has no way ahead: as a route arriving down onto it turns in there)
                 if (!(kind.airLimit() > 0 && air == 0 && (d == dir || k0 && dir < 0))) return -12;
+                if (!fits(p, d)) return -16;
                 rAttach = d;
                 rAir = 0;
                 return (long) kind.bend() * UNIT;
@@ -1180,6 +1198,7 @@ final class SurfaceRouter {
             if (ask(4, p, attach, d)) return -13;
             if (!ask(4, p, attach, CableRouter.reverse(d))) return -14;
             if (ask(5, p, attach, d)) return -15;
+            if (!fits(p, CableRouter.reverse(d))) return -16;
             rAttach = CableRouter.reverse(d);
             rAir = air;
             rOuter = true;
