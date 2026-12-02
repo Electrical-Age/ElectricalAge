@@ -99,7 +99,7 @@ public class SixNodeRender<E extends SixNodeEntity> implements BlockEntityRender
                 render.draw();
                 GL11.glPopMatrix();
                 if (render.burnt) {
-                    // 1.12 BurntRender.overlay: the same draw again, multiplied in soot
+                    // 1.12 BurntRender.overlay: the same draw again, drawn again under ash (GlFrame.soot)
                     frame.soot = true;
                     UtilsClient.glDefaultColor();
                     GL11.glPushMatrix();

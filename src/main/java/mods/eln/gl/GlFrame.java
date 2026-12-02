@@ -32,7 +32,7 @@ public final class GlFrame {
     }
 
     /** LINES: a line batch (GL_LINES and strips); u holds the line width, the normal the line's direction. */
-    public enum Blend {NONE, ALPHA, ADDITIVE, MULTIPLY, LINES}
+    public enum Blend {NONE, ALPHA, ADDITIVE, ASH, LINES}
 
     /** Vertex layout in a batch: x y z u v argb(bits) nx ny nz. */
     public static final int STRIDE = 9;
@@ -81,7 +81,7 @@ public final class GlFrame {
     /** Placement preview: everything drawn while set (0 = off) is see-through in this ARGB (alpha and tint). */
     public int ghost;
     /** The ash overlay's vertex colour: white, so ASH's own colour and alpha show. */
-    static final float SOOT = Float.intBitsToFloat(0xFFFFFFFF);
+    static final float ASH_COLOR = Float.intBitsToFloat(0xFFFFFFFF);
 
     public List<Extra> extras() {
         return extras;
@@ -496,7 +496,6 @@ public final class GlFrame {
     void blendFunc(int src, int dst) {
         if (record(f -> f.blendFunc(src, dst))) return;
         if (dst == GL11.GL_ONE) blendMode = Blend.ADDITIVE;
-        else if (src == GL11.GL_DST_COLOR || dst == GL11.GL_SRC_COLOR) blendMode = Blend.MULTIPLY;
         else blendMode = Blend.ALPHA;
     }
 
@@ -533,10 +532,11 @@ public final class GlFrame {
     /** The batch for the current state (cached while the state doesn't change). */
     private Batch batch() {
         Identifier t = soot ? ASH : texture2d ? texture : null;
-        Blend bl = soot ? Blend.ALPHA : ghost != 0 ? Blend.ALPHA : blend ? blendMode : Blend.NONE;
+        Blend bl = soot ? Blend.ASH : ghost != 0 ? Blend.ALPHA : blend ? blendMode : Blend.NONE;
+        boolean bright = fullBright && !soot;   // (ash lit as the world: over an LED it doesn't glow at night)
         Key k = lastKey;
-        if (k == null || k.texture != t || k.blend != bl || k.cull != cull || k.fullBright != fullBright || k.lit != lighting) {
-            k = new Key(t, bl, cull, fullBright, lighting);
+        if (k == null || k.texture != t || k.blend != bl || k.cull != cull || k.fullBright != bright || k.lit != lighting) {
+            k = new Key(t, bl, cull, bright, lighting);
             Batch b = batches.get(k);
             if (b == null) {
                 b = acquire();
@@ -751,9 +751,9 @@ public final class GlFrame {
 
     /** Transform quads (list or primitive space) by the current matrix into the current state's batch. */
     private void emit(float[] q, int floats, boolean colored) {
-        // soot over glow (additive halos, faint alpha light planes) would darken empty space: 1.12's overlay kept their
-        // blending, where a soot colour adds next to nothing or is nearly transparent
-        if (soot && blend && (blendMode == Blend.ADDITIVE || a < 0.5f)) return;
+        // no ash on blended parts (halos, light volumes, glass): the ash covers whole quads, and over a part shaped by its
+        // texture's alpha it drew a film where nothing is (a burnt lamp socket's light box, AdventurAgent 2026-12-02)
+        if (soot && blend) return;
         if (ghost != 0 && blend && blendMode == Blend.ADDITIVE) return;   // (no glow on a preview)
         Batch out = batch();
         out.ensure(floats);
@@ -776,7 +776,7 @@ public final class GlFrame {
         }
         float n00 = normalMatrix.m00, n01 = normalMatrix.m01, n02 = normalMatrix.m02, n10 = normalMatrix.m10,
             n11 = normalMatrix.m11, n12 = normalMatrix.m12, n20 = normalMatrix.m20, n21 = normalMatrix.m21, n22 = normalMatrix.m22;
-        float col = soot ? SOOT : Float.intBitsToFloat(argb(r, g, b, a));
+        float col = soot ? ASH_COLOR : Float.intBitsToFloat(argb(r, g, b, a));
         if (soot) colored = false;
         if (ghost != 0) {
             col = Float.intBitsToFloat(argb(r * ((ghost >> 16) & 255) / 255f, g * ((ghost >> 8) & 255) / 255f, b * (ghost & 255) / 255f,
@@ -784,7 +784,7 @@ public final class GlFrame {
             colored = false;
         }
         // (soot: pulled toward the camera, the origin of these coordinates, along each vertex's own line of sight, so it
-        // lands on the same pixels just in front of the draw it darkens: Baughn 2026-12-02, it z-fought with the device)
+        // lands on the same pixels just in front of the draw it covers: Baughn 2026-12-02, it z-fought with the device)
         float pull = soot ? SOOT_PULL : 1f;
         for (int i = 0; i < floats; i += STRIDE) {
             float x = q[i], y = q[i + 1], z = q[i + 2];
