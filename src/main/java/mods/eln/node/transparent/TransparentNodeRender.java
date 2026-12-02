@@ -52,7 +52,12 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
         long probe = mods.eln.gl.RenderProbe.start();
         GlFrame frame = GlSubmit.openBlock(poseStack);
         // (a burnt device draws twice, the second time as a soot overlay that needs the first one's depth)
-        if (state.render.burnt) frame.noBake(mods.eln.gl.Bake.BURNT);
+        // (and its baked copy from before it burnt leaves the chunk: nothing else unsettles it, and the chunk kept drawing
+        // the unburnt device under the soot, which z-fought with it: Baughn 2026-12-02)
+        if (state.render.burnt) {
+            frame.noBake(mods.eln.gl.Bake.BURNT);
+            mods.eln.client.render.bake.ChunkBake.forget(state.entity);
+        }
         else mods.eln.client.render.bake.ChunkBake.attach(frame, state.entity, state.far);
         if (mods.eln.gl.BakeStats.ON && !state.far) mods.eln.gl.BakeStats.device(state.blockPos.asLong(), state.render.getClass().getSimpleName());
         try {

@@ -68,9 +68,9 @@ public final class GlFrame {
 
     /** Burnt overlay (1.12 BurntRender): everything drawn while set is multiplied into the frame in a soot colour. */
     public boolean soot;
-    /** The soot overlay's vertices are scaled by this about the camera: 1 mm nearer per metre away, enough to win the
-     *  depth test against the same geometry drawn under it, too little to see. */
-    static final float SOOT_PULL = 0.999f;
+    /** The soot overlay's vertices are scaled by this about the camera: 0.1 mm nearer per metre away, a margin over the
+     *  same geometry drawn under it, small enough that layers behind the visible face stay behind it. */
+    static final float SOOT_PULL = 0.9999f;
     /** Placement preview: everything drawn while set (0 = off) is see-through in this ARGB (alpha and tint). */
     public int ghost;
     static final float SOOT = Float.intBitsToFloat(0xFF4D4238); // 0.30, 0.26, 0.22
