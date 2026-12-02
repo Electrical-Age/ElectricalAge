@@ -219,7 +219,12 @@ public final class CablePart extends VoxelPart {
         u = c.u;
         t = c.t;
         joints = new ArrayList<>();
-        for (int[] j : c.joints) joints.add(j.clone());
+        ruleOnly.clear();
+        for (int[] j : c.joints) {
+            int[] copy = j.clone();
+            joints.add(copy);
+            if (c.ruleOnly.contains(j)) ruleOnly.add(copy);   // (a rule's own joint stays one: no laundering by a recolour)
+        }
     }
 
     /** Laid by the converter (a knuckle round an outer corner): a revert takes it out. */

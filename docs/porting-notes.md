@@ -807,10 +807,12 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 Baughn: stored joints are authoritative for every link of a voxel cable; contact rules make links only when a player
 lays or places something, and write what they find as joints (before cables may rest on cables and pipes, where contact
 would wire things by accident). Legacy terminals (machines beside cable ends) are in the same batch, with the Machine
-API telling a placement from a chunk load (a circuit's `HostedNode.placed()`). Contact no edit wrote is no link; it is
+API telling a placement from a chunk load by itself (where a block entity was hosted is saved: API 1.3.0). Contact no edit wrote is no link; it is
 to be shown as unjoined (a rendering issue, its own todo). A single-step switch, `[cables] linksFrozen` (on), the rules'
-mode kept for one release as the in-jar rollback; a world rollback is a snapshot. Details: voxel-cables.md, Stored
-links; persistence.md (`lf`).
+mode kept for one release as the in-jar rollback; a world rollback is a snapshot. An older jar loading a save this one
+wrote keeps the editors' (non-implied) joints this jar wrote beyond what its rules give, and logs them once each
+connect ("no rule gives now, not linked": first 20 a session); they link nothing there. Details: voxel-cables.md,
+Stored links; persistence.md (`lf`, `lp`).
 
 ## Behaviour changes vs 1.12
 

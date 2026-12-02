@@ -74,8 +74,8 @@ public final class CableLinks {
         return endAt(c, p.x(), p.y(), p.z());
     }
 
-    /** Add j to c's joints unless the same joint (implied or not) is there already. */
-    static void add(CablePart c, int[] j) {
+    /** Add j to c's joints unless the same joint (implied or not) is there already; the joint c holds now. */
+    static int[] add(CablePart c, int[] j) {
         for (int[] o : c.joints)
             if (same(o, j)) {
                 if (!implied(j)) {   // (an editor's joint over one the rules recorded: it is meant now)
@@ -83,20 +83,30 @@ public final class CableLinks {
                     c.ruleOnly.remove(o);
                 }
                 if (pass != null) pass.add(o);
-                if (pass != null || implied(j)) GIVEN.add(o);
-                return;
+                return o;
             }
         c.joints.add(j);
         if (pass != null) {
             pass.add(j);
             fresh.put(j, c);
         }
-        if (pass != null || implied(j)) GIVEN.add(j);
+        return j;
     }
 
-    /** Lab (links audit): every joint a rule gave in a connect since the server started (by identity: arrays don't
-     *  override equals; weak, so joints dropped since go). */
-    public static final Set<int[]> GIVEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /**
+     * Joint j of piece from, copied as copy onto piece to (a recolour, a cut, an old fitting's note handed on): a rule's
+     * own joint (ruleOnly) stays one, implied and marked, so moving it never makes it the editor's.
+     */
+    static void carry(CablePart from, int[] j, CablePart to, int[] copy) {
+        if (!from.ruleOnly.contains(j)) {
+            add(to, copy);
+            return;
+        }
+        copy[0] |= IMPLIED;
+        int[] held = add(to, copy);
+        if (implied(held)) to.ruleOnly.add(held);
+    }
+
 
     /**
      * The joints the rules gave in the connect under way (VoxelNode.connectJob): links are built only from these, so a
@@ -264,7 +274,7 @@ public final class CableLinks {
             if (implied(j) || j[1] < 0 || to[j[1]] == null) continue;
             int[] c = j.clone();
             c[1] = toEnd[j[1]];
-            add(to[j[1]], c);
+            carry(old, j, to[j[1]], c);
         }
         for (int f = 0; f <= 6; f++) {
             int[] d = f < 6 ? CableRouter.DV[f] : new int[3];
@@ -273,7 +283,7 @@ public final class CableLinks {
             int dx = -d[0], dy = -d[1], dz = -d[2];
             for (VoxelPart p : v.parts) {
                 if (!(p instanceof CablePart c) || c == a || c == b) continue;
-                List<int[]> moved = new java.util.ArrayList<>();
+                List<int[][]> moved = new java.util.ArrayList<>();
                 c.joints.removeIf(j -> {
                     int[] o = offset(j);
                     if (target(j) != old.id || o == null || o[0] != dx || o[1] != dy || o[2] != dz) return false;
@@ -282,18 +292,22 @@ public final class CableLinks {
                         int[] m = j.clone();
                         m[5] = to[j[6]].id;
                         m[6] = toEnd[j[6]];
-                        moved.add(m);
+                        moved.add(new int[][]{j, m});
                     } else if (kind(j) == SPLICE)
                         for (CablePart n : new CablePart[]{a, b})
                             if (n != null && n.passes(j[6], j[7], j[8])) {
                                 int[] m = j.clone();
                                 m[5] = n.id;
-                                moved.add(m);
+                                moved.add(new int[][]{j, m});
                                 break;
                             }
                     return true;
                 });
-                for (int[] m : moved) add(c, m);
+                for (int[][] m : moved) {
+                    boolean rule = c.ruleOnly.remove(m[0]);
+                    int[] held = add(c, m[1]);
+                    if (rule && implied(held)) c.ruleOnly.add(held);
+                }
             }
         }
     }
@@ -308,6 +322,13 @@ public final class CableLinks {
     static void forgetPoint(VoxelNode node, int x, int y, int z) {
         forgetToward(node, (j, o) -> kind(j) == TERM_FITTING && j[2] == x && j[3] == y && j[4] == z
             && (j.length >= 8 ? j[5] == o[0] && j[6] == o[1] && j[7] == o[2] : o[0] == 0 && o[1] == 0 && o[2] == 0));
+    }
+
+    /** v's joints toward a machine's edge on the face toward dir (EA Direction int) go: the machine went, or a voxel block
+     *  is there now. */
+    static void forgetNeighbourTerms(VoxelNode v, int dir) {
+        for (VoxelPart p : v.parts)
+            if (p instanceof CablePart c) c.joints.removeIf(j -> kind(j) == TERM_NEIGHBOUR && j[2] == dir && (c.ruleOnly.remove(j) || true));
     }
 
     /** Every joint of node's pieces and its voxel neighbours' that match, given its holder's offset to node. */

@@ -36,6 +36,11 @@ public final class Unwritten {
         return true;
     }
 
+    /** An editor's joint j of piece c (block v) that no rule gives now: not linked under the rules (an editor's mistake). */
+    static void unconfirmed(VoxelNode v, CablePart c, int[] j) {
+        note(v, c, j, false, "an editor's joint no rule gives now, not linked");
+    }
+
     private static void note(VoxelNode v, CablePart c, int[] j, boolean found, String why) {
         var at = v.coordonate;
         long time = at.world() != null ? at.world().getGameTime() : 0;

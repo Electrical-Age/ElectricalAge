@@ -183,7 +183,7 @@ public abstract class NodeBase {
         destructed = true;
         if (!Eln.explosionEnable) explosionStrength = 0;
         disconnect();
-        if (!(this instanceof mods.eln.node.voxel.VoxelNode)) mods.eln.node.voxel.VoxelNode.neighbourGone(this);
+        mods.eln.node.voxel.VoxelNode.neighbourGone(this);   // (a voxel block too: its block's setRemoved skips onBreakBlock now)
         coordonate.world().removeBlock(coordonate.pos(), false);
         NodeManager.instance.removeNode(this);
         if (explosionStrength != 0) {
@@ -556,6 +556,8 @@ public abstract class NodeBase {
         }
 
         isAdded = true;
+        // (voxel cables beside it waiting to record an edit that touched it while it was out of the simulation)
+        if (!(this instanceof mods.eln.node.voxel.VoxelNode)) mods.eln.node.voxel.VoxelNode.neighbourConnected(this);
 
         setNeedPublish(true);
 

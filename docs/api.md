@@ -63,6 +63,15 @@ What is in the jars:
 `API_VERSION` is a constant, so javac copies it into your classes, and you get the version you compiled against.
 `ElnApi.apiVersion()` gives the installed EA's version.
 
+Changes by version:
+
+- **1.3.0** (links freeze): EA's voxel cables link to what they touch only when something is laid or placed, and keep
+  those links as data. For a machine or circuit this means: hosted at a position for the first time, it is wired to the
+  cables already ending at its faces; loaded again, or swapped in place with its data, it keeps its links; broken, it
+  loses them. EA tells these apart itself (`eln:machine` and the new `eln:hosted` attachment record where it was
+  hosted); there is nothing to call. A block entity saved under 1.2 counts as placed once. Baughn: no outside users yet,
+  so this goes out as a minor version.
+
 ## Without Electrical Age
 
 If EA is a hard dependency (`type = "required"` in your `neoforge.mods.toml`), you have nothing to do. If EA is
@@ -183,9 +192,9 @@ An ask above `ratedJoulesPerTick()` is capped to it and logged once.
 EA handles the block's lifecycle. When the block entity joins the level (placed or loaded), EA puts an unsaved node of
 its own at the block and connects it to the cables beside it. When the block entity goes, the node goes too, and the
 `Machine` handle reads `DETACHED`. EA wires a cable to what it touches only when something is laid or placed: a block
-entity hosted for the first time (no `eln:machine` data saved with it yet) counts as placed, so the cables already ending
-at its faces are wired to it, and one coming back with its chunk keeps the links it had. Breaking the block undoes them;
-unloading it doesn't.
+entity hosted at a position for the first time (new, moved there, or saved before API 1.3) counts as placed, so the
+cables already ending at its faces are wired to it; one coming back with its chunk, or swapped in place with its data,
+keeps the links it had (`eln:machine` saves where it was hosted). Breaking the block undoes them; unloading it doesn't.
 
 Faces are relative to the block's `facing` (or `horizontal_facing`) property, and turning the block reconnects them.
 Every face is a leaf: power never passes through your block from one face to another. The machine's state (buffer,
@@ -596,9 +605,10 @@ Hosting works like this:
 - A block entity hosts one circuit, and a machine's block entity can't host one.
 - When the block entity goes, the circuit leaves the simulation for good, and the new block entity builds a new one.
 - EA wires a cable to what it touches only when something is laid or placed, and keeps those links while chunks come
-  and go. `hostAt` can't tell a placement from a chunk load, so call `placed()` on the `HostedNode` it returns from your
-  block's `setPlacedBy` (server side, after `hostAt`): the cables already ending at its faces are wired to it. Without
-  it, they link once a cable is laid to the block. Breaking the block undoes the links; unloading it doesn't.
+  and go. A block entity hosting a circuit there for the first time counts as placed: the cables already ending at its
+  faces are wired to it. EA marks where it hosted (the `eln:hosted` data attachment, saved with the block entity), so
+  one loaded again with its chunk, or swapped in place with its data, keeps the links it had, and one moved elsewhere
+  counts as placed there. Breaking the block undoes the links; unloading it doesn't. Nothing to call.
 
 **Ports.** `circuit.connect(load, port)` links a load to an existing EA port as a cable would. A `PortRef` names the
 port by:

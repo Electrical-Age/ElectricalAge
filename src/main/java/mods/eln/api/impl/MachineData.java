@@ -20,9 +20,14 @@ import net.neoforged.neoforge.attachment.IAttachmentSerializer;
 public final class MachineData {
     /** The key of the saved state inside the attachment. */
     static final String STATE = "state";
+    /** The key of where it was last hosted. */
+    static final String HOSTED_AT = "hostedAt";
 
     /** Server: the state loaded with the block entity until a node takes it; the state at retirement after. */
     CompoundTag saved;
+    /** Where it was last hosted (BlockPos.asLong; saved, "hostedAt"; MIN_VALUE: never, or saved before the links
+     *  freeze): a hosting anywhere else counts as a placement (HostedMachines.host). */
+    long hostedAt = Long.MIN_VALUE;
     /** Server: the node hosting the machine now, or null. */
     MachineNode node;
     /** The owner's handle (server: a HostedMachine; client: a ClientMachine), made at the first of(). */
@@ -46,6 +51,7 @@ public final class MachineData {
         public MachineData read(IAttachmentHolder holder, ValueInput input) {
             MachineData d = new MachineData();
             d.saved = input.read(STATE, CompoundTag.CODEC).orElse(null);
+            d.hostedAt = input.read(HOSTED_AT, com.mojang.serialization.Codec.LONG).orElse(Long.MIN_VALUE);
             return d;
         }
 
@@ -54,6 +60,7 @@ public final class MachineData {
             CompoundTag t = d.stateTag();
             if (t == null) return false;
             output.store(STATE, CompoundTag.CODEC, t);
+            if (d.hostedAt != Long.MIN_VALUE) output.store(HOSTED_AT, com.mojang.serialization.Codec.LONG, d.hostedAt);
             return true;
         }
     };

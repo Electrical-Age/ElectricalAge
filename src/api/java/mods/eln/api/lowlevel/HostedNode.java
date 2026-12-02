@@ -20,12 +20,4 @@ public interface HostedNode {
     /** Is a cable or EA device linked at face? */
     boolean connected(RelativeFace face);
 
-    /**
-     * Tells EA the block was just placed, not loaded with its chunk: the EA cables already ending at its faces are wired
-     * to it. EA wires a cable to what it touches only when something is laid or placed, and keeps those links while the
-     * chunk comes and goes; hostAt can't tell a placement from a chunk load, so call this from your block's setPlacedBy
-     * (on the server, after hostAt; before or after the node joins the world). Without it, a cable already at a face
-     * links once a cable is laid to it. Breaking the block undoes the links; unloading it doesn't.
-     */
-    void placed();
 }

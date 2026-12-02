@@ -20,9 +20,10 @@ import java.util.function.Function;
  * <li>When a registered block entity joins a server level (placed, or its chunk loaded), EA puts a node of its own at
  * its position (not saved: it lives as long as the block entity), connects it to EA cables and devices beside it and
  * reconnects them. of() does the same at once if it comes first. EA wires a cable to what it touches only when
- * something is laid or placed: a block entity hosted for the first time (no eln:machine data saved with it yet) counts as
- * placed, so the cables already ending at its faces are wired to it; one coming back with its chunk keeps the links it
- * had. Breaking the block undoes them; unloading it doesn't.</li>
+ * something is laid or placed: a block entity hosted at a position for the first time (new, moved, or saved before API
+ * 1.3) counts as placed, so the cables already ending at its faces are wired to it; one coming back with its chunk, or
+ * swapped in place with its data, keeps the links it had (eln:machine saves where it was hosted). Breaking the block
+ * undoes them; unloading it doesn't.</li>
  * <li>The node lasts as long as the block entity object: block state changes that keep it (a furnace's LIT) change
  * nothing, while turning the block (its facing) reconnects it to its new faces. When the block entity goes (broken,
  * replaced, its chunk unloaded), the node goes the next tick and the Machine it had reads DETACHED.</li>

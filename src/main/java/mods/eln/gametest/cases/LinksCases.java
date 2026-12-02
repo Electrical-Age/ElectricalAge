@@ -31,6 +31,8 @@ public final class LinksCases {
         cases.add(new FrozenContact());
         cases.add(new FrozenMigrates());
         for (String row : ApiMachine.ROWS) cases.add(new ApiMachine(row));
+        for (String row : DeferredScope.ROWS) cases.add(new DeferredScope(row));
+        for (String row : Adopted.ROWS) cases.add(new Adopted(row));
         cases.add(new ApiCircuit(true));
         cases.add(new ApiCircuit(false));
         for (String what : new String[]{"machine", "device"})
@@ -199,7 +201,7 @@ public final class LinksCases {
      * again, the cable keeps its joint meanwhile and links again (nothing placed); broken, the joint goes.
      */
     static final class ApiMachine implements TestCase {
-        static final String[] ROWS = {"placed_beside", "chunk_reload", "broken", "turned_toward"};
+        static final String[] ROWS = {"placed_beside", "chunk_reload", "broken", "turned_toward", "swapped", "unmarked_reload"};
         final String row;
         String err = "", jointsPlaced = "", jointsBetween = "", jointsAfter = "";
         boolean linkedPlaced, linkedAfter;
@@ -257,17 +259,31 @@ public final class LinksCases {
                         net.minecraft.core.Direction.EAST), 3);
                     return;
                 }
-                mods.eln.api.impl.HostFaces.testUnloading = row.equals("chunk_reload");
-                try {
+                if (row.equals("swapped")) {   // (its block entity swapped in place with its data, in a loaded chunk)
                     c.level().removeBlockEntity(pos);
+                    fresh = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, c.level().getBlockState(pos), saved, c.level().registryAccess());
+                    c.level().setBlockEntity(fresh);
+                    mods.eln.api.impl.HostedMachines.INSTANCE.retireGone();
+                    jointsBetween = neighbourJoints(c.voxelByEntity(cable));
+                    return;
+                }
+                mods.eln.api.impl.HostFaces.testUnloading = !row.equals("broken");
+                try {
+                    if (row.equals("broken")) c.level().setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                    else c.level().removeBlockEntity(pos);
                     mods.eln.api.impl.HostedMachines.INSTANCE.retireGone();
                 } finally {
                     mods.eln.api.impl.HostFaces.testUnloading = false;
                 }
                 jointsBetween = neighbourJoints(c.voxelByEntity(cable));
+                if (row.equals("unmarked_reload")) {   // (saved before the freeze: no hostedAt; the cable never recorded it)
+                    c.voxelByEntity(cable).clearJointsForTests();
+                    var att = saved.getCompoundOrEmpty("neoforge:attachments").getCompoundOrEmpty("eln:machine");
+                    att.remove("hostedAt");
+                }
             });
             c.after(5, () -> {
-                if (!row.equals("chunk_reload") || saved == null) return;
+                if (!(row.equals("chunk_reload") || row.equals("unmarked_reload")) || saved == null) return;
                 fresh = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, c.level().getBlockState(pos), saved, c.level().registryAccess());
                 c.level().setBlockEntity(fresh);
                 mods.eln.api.ElnApi.machines().of(fresh);
@@ -294,6 +310,8 @@ public final class LinksCases {
                     c.check(id() + ": loaded again, linked again by the kept joint", linkedAfter && jointsAfter.equals(jointsPlaced), jointsAfter);
                 }
                 case "broken" -> c.check(id() + ": broken, the cable's joint to it goes", jointsBetween.isEmpty() && jointsAfter.isEmpty(), jointsBetween + " | " + jointsAfter);
+                case "swapped" -> c.check(id() + ": swapped in place with its data, the joint stays and it is linked", jointsBetween.equals(jointsPlaced) && linkedAfter, jointsBetween + " | " + jointsAfter);
+                case "unmarked_reload" -> c.check(id() + ": loaded without a hosted mark (saved before the freeze), it counts as placed and links", linkedAfter && !jointsAfter.isEmpty(), jointsAfter);
                 default -> {
                 }
             }
@@ -302,20 +320,23 @@ public final class LinksCases {
 
     /**
      * Links freeze, frozen: a low-level circuit hosted at a barrel beside a voxel floor cable's end (its back face) links
-     * to it when its owner says the block was placed (HostedNode.placed), and not otherwise (hostAt alone can't tell a
-     * placement from a chunk load).
+     * to it, as the block is hosted there for the first time (placed; eln:hosted marks it). Rows: placed; rehosted (the
+     * barrel unloaded with its chunk and loaded again, its circuit hosted anew: back, not placed, linked by the kept joint).
      */
     static final class ApiCircuit implements TestCase {
-        final boolean placed;
-        String err = "";
-        boolean linked;
+        final boolean rehosted;
+        String err = "", jointsBetween = "";
+        boolean linked, linkedAgain;
+        BlockPos at;
+        net.minecraft.nbt.CompoundTag saved;
+        net.minecraft.world.level.block.entity.BlockEntity fresh;
 
-        ApiCircuit(boolean placed) {
-            this.placed = placed;
+        ApiCircuit(boolean rehosted) {
+            this.rehosted = rehosted;
         }
 
         public String id() {
-            return "links_api_circuit_" + (placed ? "placed" : "hosted_only");
+            return "links_api_circuit_" + (rehosted ? "rehosted" : "placed");
         }
 
         public int width() {
@@ -323,33 +344,243 @@ public final class LinksCases {
         }
 
         public int ticks() {
-            return 10;
+            return 14;
+        }
+
+        static mods.eln.api.lowlevel.HostedNode host(net.minecraft.world.level.block.entity.BlockEntity be) {
+            var circuit = mods.eln.api.lowlevel.Circuit.create("links test");
+            var line = circuit.load("line");
+            circuit.resistorToGround("heater", line, 10);
+            return circuit.hostAt(be, new mods.eln.api.lowlevel.FaceConnection(mods.eln.api.RelativeFace.BACK, line));
         }
 
         public void build(TestContext c) {
             BlockPos cable = c.at(2, 1, 1);
+            at = c.at(3, 1, 1);
             boolean was = VoxelNode.linksFrozen;
             VoxelNode.linksFrozen = true;
             try {
                 CableCases.voxel(c, cable, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
-                var be = LowLevelCases.barrel(c, 3, net.minecraft.core.Direction.EAST);
-                var circuit = mods.eln.api.lowlevel.Circuit.create("links test");
-                var line = circuit.load("line");
-                circuit.resistorToGround("heater", line, 10);
-                var node = circuit.hostAt(be, new mods.eln.api.lowlevel.FaceConnection(mods.eln.api.RelativeFace.BACK, line));
-                if (placed) node.placed();
+                host(LowLevelCases.barrel(c, 3, net.minecraft.core.Direction.EAST));
             } catch (RuntimeException e) {
                 err = String.valueOf(e);
             }
-            c.after(5, () -> {
-                linked = HostedMachineCases.linked(c.voxelByEntity(cable), c.nodeAt(c.at(3, 1, 1)));
+            c.after(4, () -> {
+                linked = HostedMachineCases.linked(c.voxelByEntity(cable), c.nodeAt(at));
+                if (!rehosted) return;
+                saved = c.level().getBlockEntity(at).saveWithFullMetadata(c.level().registryAccess());
+                mods.eln.api.impl.HostFaces.testUnloading = true;
+                try {
+                    c.level().removeBlockEntity(at);
+                    mods.eln.api.impl.lowlevel.CircuitHosts.INSTANCE.retireGone();
+                } finally {
+                    mods.eln.api.impl.HostFaces.testUnloading = false;
+                }
+                jointsBetween = ApiMachine.neighbourJoints(c.voxelByEntity(cable));
+                fresh = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(at, c.level().getBlockState(at), saved, c.level().registryAccess());
+                c.level().setBlockEntity(fresh);
+                host(fresh);
+            });
+            c.after(9, () -> {
+                linkedAgain = HostedMachineCases.linked(c.voxelByEntity(cable), c.nodeAt(at));
                 VoxelNode.linksFrozen = was;
             });
         }
 
         public void measure(TestContext c) {
             c.check(id() + ": built", err.isEmpty(), err);
-            c.check(id() + (placed ? ": said placed, it is linked to the cable" : ": hosted only, no link to the cable"), linked == placed, String.valueOf(linked));
+            c.check(id() + ": hosted for the first time beside the cable, it is linked", linked, "");
+            if (rehosted) {
+                c.check(id() + ": unloaded, the cable keeps its joint", !jointsBetween.isEmpty(), "");
+                c.check(id() + ": hosted again, linked again", linkedAgain, "");
+            }
+        }
+    }
+
+    /**
+     * Links freeze, frozen: an edit beside a block out of the simulation (Stasis) is recorded when that block joins. Rows:
+     * a floor cable laid ending against one in a frozen block (x 2), then thawed: linked; a machine (x 2) placed while
+     * it is frozen, then thawed: linked to the cable ending at it; a new block (no lk, x 1) and an old one (lk, x 2), both
+     * frozen, thawed new first or old first: linked either way.
+     */
+    static final class DeferredScope implements TestCase {
+        static final String[] ROWS = {"lay_beside_frozen", "machine_placed_frozen", "thaw_new_first", "thaw_old_first"};
+        final String row;
+        String err = "";
+        boolean linkedFrozen = true, linked;
+
+        DeferredScope(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_deferred_scope_" + row;
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public void build(TestContext c) {
+            BlockPos a = c.at(1, 1, 1), b = c.at(2, 1, 1);
+            boolean was = VoxelNode.linksFrozen;
+            var veto = mods.eln.node.NodeBase.simulationVeto;
+            VoxelNode.linksFrozen = true;
+            try {
+                List<CablePart> run = CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST);
+                switch (row) {
+                    case "machine_placed_frozen" -> {
+                        CableCases.voxel(c, a, run);
+                        // (a Machine API machine, its back a power face toward the cable, hosted while frozen)
+                        mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(b);
+                        HostedMachineCases.machine(c, 2, net.minecraft.core.Direction.EAST);
+                        mods.eln.api.ElnApi.machines().of(HostedMachineCases.entity(c, b));   // (hosted at once)
+                        linkedFrozen = HostedMachineCases.linked(c.voxelByEntity(a), c.nodeAt(b));
+                        mods.eln.node.NodeBase.simulationVeto = veto;
+                        c.nodeAt(b).connect();   // (the thaw)
+                    }
+                    case "lay_beside_frozen" -> {
+                        CableCases.voxel(c, b, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                        VoxelNode vb = c.voxelByEntity(b);
+                        mods.eln.node.NodeBase.simulationVeto = n -> n == vb;
+                        vb.reconnect();
+                        CableCases.voxel(c, a, run);
+                        linkedFrozen = HostedMachineCases.linked(c.voxelByEntity(a), vb);
+                        mods.eln.node.NodeBase.simulationVeto = veto;
+                        vb.connect();
+                    }
+                    default -> {   // (b old, with lk; a new, never connected: both frozen, then thawed in turn)
+                        CableCases.voxel(c, b, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                        mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(a) || n.coordonate.pos().equals(b);
+                        c.voxelByEntity(b).reconnect();
+                        CableCases.voxel(c, a, run);
+                        VoxelNode va = c.voxelByEntity(a), vb = c.voxelByEntity(b);
+                        linkedFrozen = va.isAdded() || vb.isAdded();
+                        mods.eln.node.NodeBase.simulationVeto = veto;
+                        if (row.equals("thaw_new_first")) {
+                            mods.eln.node.NodeBase.simulationVeto = n -> n == vb;
+                            va.connect();
+                            mods.eln.node.NodeBase.simulationVeto = veto;
+                            vb.connect();
+                        } else {
+                            mods.eln.node.NodeBase.simulationVeto = n -> n == va;
+                            vb.connect();
+                            mods.eln.node.NodeBase.simulationVeto = veto;
+                            va.connect();
+                        }
+                    }
+                }
+                linked = HostedMachineCases.linked(c.voxelByEntity(a), c.nodeAt(b));
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            } finally {
+                mods.eln.node.NodeBase.simulationVeto = veto;
+                VoxelNode.linksFrozen = was;
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": while out of the simulation, no link", !linkedFrozen, "");
+            c.check(id() + ": thawed, linked by the recorded edit", linked, "");
+        }
+    }
+
+    /**
+     * Links freeze, adopting a save written by the rules (lk, no lf): its joints are the old rules', and the first frozen
+     * connect completes them without changing a link. Rows: two floor cables in neighbouring blocks lying side by side
+     * across their face, one of them in two pieces, saved with the touch on one pair only (the old rules): adopted, the
+     * piece holding that pair removed, the other still linked; a Hub (a plain six-node block, x 2) whose slot toward the
+     * cable's end is empty, saved without a joint to it (the kinds didn't match): adopted, a cable put in the slot links.
+     */
+    static final class Adopted implements TestCase {
+        static final String[] ROWS = {"touch_piece_removed", "hub_slot_filled"};
+        final String row;
+        String err = "";
+        boolean linked;
+
+        Adopted(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_adopted_" + row;
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public void build(TestContext c) {
+            BlockPos a = c.at(1, 1, 1), b = c.at(2, 1, 1);
+            boolean was = VoxelNode.linksFrozen;
+            VoxelNode.linksFrozen = true;
+            try {
+                if (row.equals("touch_piece_removed")) {
+                    CableCases.voxel(c, a, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{15, 0, 2, 15, 0, 8}),
+                        new CablePart(CableCases.LV, CableCases.DOWN, new int[]{15, 0, 8, 15, 0, 14})));
+                    CableCases.voxel(c, b, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{1, 0, 2, 1, 0, 14})));
+                    VoxelNode va = c.voxelByEntity(a);
+                    int first = -1, second = -1;
+                    for (var p : va.parts)
+                        if (p instanceof CablePart cp) {
+                            if (cp.points[2] == 2) first = cp.id;
+                            else second = cp.id;
+                        }
+                    int keep = first, drop = second;
+                    // (as the old rules saved it: the touch on the first pair only, no lf)
+                    mods.eln.gametest.Reload.node(c.level(), a, t -> {
+                        t.remove("lf");
+                        for (String k : t.keySet())
+                            if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part && part.getIntOr("id", -1) == drop) part.remove("j");
+                        return t;
+                    });
+                    mods.eln.gametest.Reload.node(c.level(), b, t -> {
+                        t.remove("lf");
+                        for (String k : t.keySet())
+                            if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part && part.contains("j")) {
+                                var l = part.getListOrEmpty("j");
+                                var kept = new net.minecraft.nbt.ListTag();
+                                for (int i = 0; i < l.size(); i++) {
+                                    int[] j = l.getIntArray(i).orElse(new int[0]);
+                                    if (j.length > 5 && CableLinks.kind(j) == CableLinks.TOUCH && j[5] == drop) continue;
+                                    kept.add(new net.minecraft.nbt.IntArrayTag(j));
+                                }
+                                part.put("j", kept);
+                            }
+                        return t;
+                    });
+                    va = c.voxelByEntity(a);
+                    for (int i = 0; i < va.parts.size(); i++)
+                        if (va.parts.get(i).id == keep) {
+                            va.removePart(i, false);
+                            break;
+                        }
+                    linked = HostedMachineCases.linked(c.voxelByEntity(a), c.voxelByEntity(b));
+                } else {
+                    CableCases.voxel(c, a, CablePart.arms(CableCases.LV, CableCases.DOWN, CableCases.WEST, CableCases.EAST));
+                    var hub = (mods.eln.sixnode.hub.HubElement) c.placeSix(Wp9cCases.HUB, b);
+                    // (as the old rules saved it: no joint to the Hub's empty edge, no lf)
+                    mods.eln.gametest.Reload.node(c.level(), a, t -> {
+                        t.remove("lf");
+                        for (String k : t.keySet()) if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part) part.remove("j");
+                        return t;
+                    });
+                    var l = hub.side.getLRDUGoingTo(Direction.XN);
+                    hub.getInventory().setItem(l.toInt(), mods.eln.Eln.sixNodeItem.getDescriptor(Wp10aCases.LV_CABLE).newItemStack());
+                    hub.getInventory().setChanged();
+                    linked = HostedMachineCases.linked(c.voxelByEntity(a), c.nodeAt(b));
+                }
+            } catch (RuntimeException | ReflectiveOperationException e) {
+                err = String.valueOf(e);
+            } finally {
+                VoxelNode.linksFrozen = was;
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err);
+            c.check(id() + ": still linked as the rules would link it", linked, "");
         }
     }
 

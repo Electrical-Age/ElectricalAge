@@ -33,14 +33,69 @@ public final class HostFaces {
     }
 
     /**
-     * Is a hosting block entity gone because its chunk unloaded (or its level went), rather than broken or replaced? Its
-     * chunk isn't loaded any more by the tick that retires it. (Links freeze: the cables beside a machine keep their
-     * joints to it while it is away, and forget them when it is broken.)
+     * Should the voxel cables beside a hosting block entity that went keep their joints to it (links freeze)? Yes when
+     * its chunk unloaded (ChunkEvent.Unload this tick, or no longer loaded) or its level went, and when another block
+     * entity stands in its place (swapped with its data: Carry On, a contraption): it is back, or its successor is.
+     * No when it was broken or replaced by nothing hosted.
      */
     public static boolean unloading(net.minecraft.world.level.block.entity.BlockEntity be, net.minecraft.world.level.Level level) {
-        return testUnloading || be.getLevel() != level || !level.isLoaded(be.getBlockPos());
+        if (testUnloading || be.getLevel() != level) return true;
+        var pos = be.getBlockPos();
+        if (!level.isLoaded(pos)) return true;
+        java.util.Set<Long> gone = UNLOADED.get(level);
+        if (gone != null && gone.contains(net.minecraft.world.level.ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4))) return true;
+        var now = level.getChunkAt(pos).getBlockEntity(pos, net.minecraft.world.level.chunk.LevelChunk.EntityCreationType.CHECK);
+        return now != null && now != be && !now.isRemoved();
     }
 
     /** Test hook: block entities removed now count as unloaded with their chunk (a GameTest can't unload one). */
     public static volatile boolean testUnloading;
+
+    /** Chunks unloaded since the last retirement pass, per level. */
+    private static final java.util.Map<net.minecraft.world.level.Level, java.util.Set<Long>> UNLOADED = new java.util.WeakHashMap<>();
+
+    static void chunkUnloaded(net.minecraft.world.level.Level level, long chunk) {
+        UNLOADED.computeIfAbsent(level, l -> new java.util.HashSet<>()).add(chunk);
+    }
+
+    /** The retirement pass is done (HostedMachines.tick): the chunks it may have to know about are forgotten. */
+    static void retired() {
+        UNLOADED.clear();
+    }
+
+    /**
+     * Was a block entity hosted at its position before (a chunk load, a swap in place), or is this a placement (new,
+     * moved, or saved before the links freeze)? Marks it hosted here. The voxel cables at a placed one's faces record
+     * their links to it; one back keeps those it had.
+     */
+    public static boolean placed(HostedAt mark, net.minecraft.world.level.block.entity.BlockEntity be) {
+        long here = be.getBlockPos().asLong();
+        boolean placed = mark.at != here;
+        if (placed) {
+            mark.at = here;
+            be.setChanged();
+        }
+        return placed;
+    }
+
+    /** The eln:hosted attachment: where a low-level circuit's block entity was last hosted (saved, "at"). */
+    public static final class HostedAt {
+        long at = Long.MIN_VALUE;
+
+        static final net.neoforged.neoforge.attachment.IAttachmentSerializer<HostedAt> SERIALIZER = new net.neoforged.neoforge.attachment.IAttachmentSerializer<>() {
+            @Override
+            public HostedAt read(net.neoforged.neoforge.attachment.IAttachmentHolder holder, net.minecraft.world.level.storage.ValueInput input) {
+                HostedAt h = new HostedAt();
+                h.at = input.read("at", com.mojang.serialization.Codec.LONG).orElse(Long.MIN_VALUE);
+                return h;
+            }
+
+            @Override
+            public boolean write(HostedAt h, net.minecraft.world.level.storage.ValueOutput output) {
+                if (h.at == Long.MIN_VALUE) return false;
+                output.store("at", com.mojang.serialization.Codec.LONG, h.at);
+                return true;
+            }
+        };
+    }
 }

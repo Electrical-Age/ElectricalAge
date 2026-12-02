@@ -109,9 +109,11 @@ from the joints (below); the rules above only record them:
   `getSideConnectionMask`, its loads and `busPortAt` answer from the joints, whichever side connects
   (`tryConnectTwoNode` from the voxel block, `TransparentNode` and `MachineNode` from theirs), and a machine's face pins
   link only where a TERM_PIN joint names them (`connectPeerPins`). The machine's kind there still decides the link. No
-  joint is recorded outside an edit's record pass (`recordNeighbour`). A Machine API machine hosted for the first time
-  counts as placed (no saved `eln:machine` state); a low-level circuit says so itself (`HostedNode.placed()`, docs/api.md);
-  a six-node block a revert puts back is placed too (`CableConverter.revert`). A machine turned (the wrench on a
+  joint is recorded outside an edit's record pass (`recordNeighbour`). A Machine API machine or low-level circuit hosted
+  at a position for the first time counts as placed (new, moved, or saved before: `eln:machine`'s `hostedAt`, the
+  `eln:hosted` attachment; `HostFaces.placed`); one back with its chunk, or swapped in place with its data, is not, and
+  its retirement then keeps the joints (`HostFaces.unloading`: the chunk unloaded, `ChunkEvent.Unload` that tick, or
+  another block entity in its place). A six-node block a revert puts back is placed too (`CableConverter.revert`). A machine turned (the wrench on a
   `TransparentNode`, a hosted machine's or circuit's block turned: `followFacing`) is an edit too: the cables at its
   faces record what they meet now. GameTests `links_api_machine_*` (`turned_toward` too), `links_api_circuit_*`.
 - **What goes forgets its joints:** joints name a device by its slot, a fitting by its point and a machine by its face,
@@ -120,12 +122,23 @@ from the joints (below); the rules above only record them:
   (`elementRemoved`, `CableLinks.forgetSlot`); a fitting removed, turned or given its pin those at its point
   (`removePart`, `refit`, `CableLinks.forgetPoint`); a whole voxel block those into it (`forget`); a non-voxel node that
   goes for good (`NodeBase.onBreakBlock`: broken, replaced by `/setblock` or `/fill`, blown up, broken by another mod;
-  `physicalSelfDestruction`: burnt out) the TERM_NEIGHBOUR joints of the voxel blocks beside it (`neighbourGone`), but not
+  `physicalSelfDestruction`: burnt out, a voxel block's too) the TERM_NEIGHBOUR joints of the voxel blocks beside it
+  (`neighbourGone`), but not
   a Machine API machine or circuit leaving with its chunk (`NodeBase.unloadingOnly`, `HostFaces.unloading`: they come
   back to the same place). A node removed as an orphan (`NodeOrphans.remove`: its block went another way) or never
-  placed (`removeUnplaced`) forgets the same way, a voxel block its neighbours' joints into it. A block out of the
-  simulation (Stasis) forgets the same way. `LinksCases`:
-  `links_removal_forgets_<machine|device>_<path>`.
+  placed (`removeUnplaced`) forgets the same way, a voxel block its neighbours' joints into it. Removals forget whether
+  or not the blocks are in the simulation: a device broken beside a block Stasis froze still takes its joints there.
+  `LinksCases`: `links_removal_forgets_<machine|device>_<path>`.
+- **Edits beside a block out of the simulation:** an edit's record pass can't record contacts with a neighbour that
+  isn't in the simulation (Stasis). A voxel neighbour gets the face in its own `pending.dirs`, so its next connect
+  records across that face; a machine neighbour leaves the face in this block's (`keepDirs`), and the machine joining
+  reconnects it (`neighbourConnected`). `pending.dirs` is saved (`lp`). A block loaded without stored links records
+  again once the whole world is loaded (`globalBoot`), its neighbours there. `links_deferred_scope_*`.
+- **Adopting a save written by the rules (`lk`, no `lf`):** its joints are the old rules' (one touching pair per
+  conductor pair, terminals only where the kinds matched). Its first frozen connect runs the rules once and keeps what
+  changes no link (`Adoption`): joints between pieces already joined (one conductor, or conductors an existing joint
+  pairs) and terminal joints whose kinds don't match now. Trimming the piece that held the pair, or a Hub's slot
+  filled later, then links as the rules would. `links_adopted_*`.
 - **Check:** `CableVerify` compares the joints' groups with the live conductors, and their links (electrical, thermal,
   bus; conductor to anything) with the blocks' own link lists; it also counts blocks out of the simulation, blocks never
   connected under stored links (`VoxelNode.linksRecorded`, NBT `lk`) and ends meeting a block out of the simulation with
