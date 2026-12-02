@@ -249,6 +249,8 @@ public final class GlFrame {
 
     void reset(Matrix4f pose, Matrix3f normal) {
         depth = 0;
+        wreck = 0;
+        listDepth = 0;
         if (pose != null) stack[0].set(pose);
         else stack[0].identity();
         if (normal != null) baseNormal.set(normal);
@@ -331,7 +333,10 @@ public final class GlFrame {
     }
 
     static synchronized void deleteLists(int list, int range) {
-        for (int i = 0; i < range; i++) LISTS.remove(list + i);
+        for (int i = 0; i < range; i++) {
+            LISTS.remove(list + i);
+            CENTRES.remove(list + i);
+        }
     }
 
     void newList(int list, boolean execute) {
@@ -347,6 +352,7 @@ public final class GlFrame {
         if (rec == null) return;
         synchronized (GlFrame.class) {
             LISTS.put(recList, rec);
+            CENTRES.remove(recList);
         }
         rec = null;
         if (recExecute) callList(recList);
@@ -360,6 +366,94 @@ public final class GlFrame {
             ops = LISTS.get(list);
         }
         if (ops == null) return;
+        if (wreck != 0 && listDepth == 0) {
+            wreckPart(list, ops);
+            return;
+        }
+        listDepth++;
+        try {
+            replayOps(ops);
+        } finally {
+            listDepth--;
+        }
+    }
+
+    /**
+     * Draw a wreck's next part (Wreck; Baughn 2026-12-02, "L1": the device's own model blown apart, no new art): the
+     * display list, an OBJ part, pushed out from the model's origin along its own centre (0.04 to 0.2 block, a little
+     * down), tilted up to 25 degrees about its centre; about one small part in six is gone. Seeded by the device and the
+     * part's place in the draw, so every frame and the ash pass draw it alike.
+     */
+    private void wreckPart(int list, List<Object> ops) {
+        float[] c = centre(list, ops);
+        long h = mix(wreck * 0x9E3779B97F4A7C15L + (wreckPart++));
+        if (c[3] < 64 && (h & 0xFF) < 42) return;   // (a small part, lost)
+        float r1 = ((h >>> 8) & 0xFFFF) / 65535f, r2 = ((h >>> 24) & 0xFFFF) / 65535f, r3 = ((h >>> 40) & 0xFFFF) / 65535f;
+        float len = (float) Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+        float dx = len > 0.05f ? c[0] / len : r1 - 0.5f, dy = len > 0.05f ? c[1] / len : 0, dz = len > 0.05f ? c[2] / len : r2 - 0.5f;
+        dx += (r2 - 0.5f) * 0.6f;
+        dz += (r3 - 0.5f) * 0.6f;
+        float dl = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        float dist = 0.04f + 0.16f * r1;
+        if (dl > 0) {
+            dx = dx / dl * dist;
+            dy = dy / dl * dist - 0.03f * r3;
+            dz = dz / dl * dist;
+        }
+        float angle = (float) Math.toRadians((r3 - 0.5f) * 50);
+        Matrix4f m = stack[depth];
+        Matrix4f saved = new Matrix4f(m);
+        m.translate(c[0] + dx, c[1] + dy, c[2] + dz).rotate(angle, r1 - 0.5f, 1f, r2 - 0.5f).translate(-c[0], -c[1], -c[2]);
+        listDepth++;
+        try {
+            replayOps(ops);
+        } finally {
+            listDepth--;
+            m.set(saved);
+        }
+    }
+
+    /** The mean of a display list's vertices and their count {x, y, z, n} (list space), cached per list. */
+    private static float[] centre(int list, List<Object> ops) {
+        synchronized (GlFrame.class) {
+            float[] c = CENTRES.get(list);
+            if (c != null) return c;
+        }
+        double x = 0, y = 0, z = 0;
+        int n = 0;
+        for (Object op : ops)
+            if (op instanceof Prim p && !p.lines)
+                for (int i = 0; i < p.floats; i += STRIDE) {
+                    x += p.quads[i];
+                    y += p.quads[i + 1];
+                    z += p.quads[i + 2];
+                    n++;
+                }
+        float[] c = n == 0 ? new float[]{0, 0, 0, 0} : new float[]{(float) (x / n), (float) (y / n), (float) (z / n), n};
+        synchronized (GlFrame.class) {
+            CENTRES.put(list, c);
+        }
+        return c;
+    }
+
+    private static long mix(long z) {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    /** Draw as a wreck, seeded by seed (0: whole); the part count starts again (each pass of a draw). */
+    public void wreck(long seed) {
+        wreck = seed;
+        wreckPart = 0;
+    }
+
+    private long wreck;
+    private int wreckPart, listDepth;
+    private static final Map<Integer, float[]> CENTRES = new HashMap<>();
+
+    @SuppressWarnings("unchecked")
+    private void replayOps(List<Object> ops) {
         for (Object op : ops) {
             if (op instanceof Prim p) {
                 if (p.lines) {

@@ -73,6 +73,8 @@ public abstract class TransparentNodeElementRender {
 
     /** The element burnt out (see TransparentNodeElement.burn); TransparentNodeRender scorches it. */
     public boolean burnt;
+    /** ... and wrecked by its own explosion (Wreck): drawn blown apart (GlFrame.wreck). */
+    public boolean wrecked;
 
     public void networkUnserialize(DataInputStream stream) {
         try {
@@ -80,6 +82,7 @@ public abstract class TransparentNodeElementRender {
             front = Direction.fromInt(b & 0x7);
             grounded = (b & 8) != 0;
             burnt = (b & TransparentNodeElement.HEADER_BURNT) != 0;
+            wrecked = (b & TransparentNodeElement.HEADER_WRECKED) != 0;
         } catch (IOException e) {
 
             e.printStackTrace();

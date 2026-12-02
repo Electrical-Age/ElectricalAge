@@ -182,6 +182,12 @@ public final class CapacitorBankCases {
      * Past 1.3 x its rating, or past its warm limit, a bank explodes by the energy it held (Baughn 2026-10-28):
      * bankStrength 1 .. 3, sqrt(E / 40 kJ). One charged to 1.6 x its rating (800 V, 460 kJ: strength 3) goes in a few seconds.
      */
+    /** Is a wrecked device at at (it exploded, its block spared: Wreck)? */
+    static boolean wrecked(TestContext ctx, BlockPos at) {
+        return mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(at, ctx.level()))
+            instanceof mods.eln.node.transparent.TransparentNode t && t.element != null && t.element.isWrecked();
+    }
+
     static final class OverVoltage extends Room {
         BlockPos at;
 
@@ -207,7 +213,7 @@ public final class CapacitorBankCases {
             ctx.check("capacitor bank: explosion strength by stored energy (115 kJ 1.7, 300 kJ 2.7, at most a creeper's 3)",
                 Math.abs(s115 - 1.70) < 0.01 && Math.abs(s300 - 2.74) < 0.01 && mods.eln.sim.process.destruct.Failure.bankStrength(1e7) == 3f
                     && mods.eln.sim.process.destruct.Failure.bankStrength(0) == 1f, s115 + " " + s300);
-            ctx.check("capacitor bank: charged to 1.6 x its rating, it explodes", ctx.level().getBlockState(at).isAir(),
+            ctx.check("capacitor bank: charged to 1.6 x its rating, it explodes and stays as a wreck (Wreck)", wrecked(ctx, at),
                 "" + ctx.level().getBlockState(at));
         }
     }
@@ -249,7 +255,7 @@ public final class CapacitorBankCases {
             mods.eln.Eln.simulator.removeSlowProcess(toggle);
             ctx.line(String.format("capacitor bank hammered: hottest %.0f K over ambient", maxT));
             ctx.check("capacitor bank: hammered by a stiff line it overheats (past 75 K over ambient) and explodes",
-                ctx.level().getBlockState(at).isAir() && maxT >= CapacitorBankElement.WARM, String.format("max %.0f K, %s", maxT, ctx.level().getBlockState(at)));
+                wrecked(ctx, at) && maxT >= CapacitorBankElement.WARM, String.format("max %.0f K, %s", maxT, ctx.level().getBlockState(at)));
         }
     }
 

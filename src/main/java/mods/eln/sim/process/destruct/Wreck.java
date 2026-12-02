@@ -1,0 +1,126 @@
+package mods.eln.sim.process.destruct;
+
+import mods.eln.Eln;
+import mods.eln.misc.Coordonate;
+import mods.eln.node.transparent.TransparentNodeElement;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A machine wrecked by its own explosion (Baughn 2026-12-02): the blast is as before, but the machine's block and its
+ * ghosts are spared and stay as a wreck, burnt and out of the simulation, drawn blown apart (GlFrame.wreck). A
+ * right-click says what did it; broken, it gives scrap by the metal in its recipe, never the machine. A rebuild in place
+ * with one of the same machine only if the config allows it (failure.wrecksRepairable, default off: exploding machines
+ * dropped nothing before, so off takes nothing from players).
+ */
+public final class Wreck {
+    private Wreck() {
+    }
+
+    /** failure.wrecksRepairable (ElnConfig). */
+    public static boolean repairable = false;
+
+    /**
+     * The explosion of strength at the device's block, sparing the device's own block, its ghosts and what they stand
+     * on (with its floor blown away the wreck lost its support and broke: a bank charged past its rating left air).
+     */
+    public static void explode(Level w, Coordonate c, float strength) {
+        BlockPos own = c.pos();
+        ExplosionDamageCalculator spare = new ExplosionDamageCalculator() {
+            @Override
+            public boolean shouldBlockExplode(Explosion explosion, BlockGetter level, BlockPos pos, BlockState state, float power) {
+                return !ownBlock(w, c, own, pos) && !ownBlock(w, c, own, pos.above());
+            }
+        };
+        w.explode(null, null, spare, c.x + .5, c.y + .5, c.z + .5, strength, false, Level.ExplosionInteraction.BLOCK);
+    }
+
+    /** Is pos the device at c's block or one of its ghosts? */
+    static boolean ownBlock(Level w, Coordonate c, BlockPos own, BlockPos pos) {
+        if (pos.equals(own)) return true;
+        if (Eln.ghostManager == null) return false;
+        var g = Eln.ghostManager.getGhost(new Coordonate(pos, w));
+        return g != null && g.getObservatorCoordonate() != null && g.getObservatorCoordonate().equals(c);
+    }
+
+    /** "Wrecked (burst at 31 bar)"-style words for the action bar and Jade. */
+    public static String describe(IBurnable b) {
+        String why = b.getBurnt().text;
+        String at = valueText(b.getBurnt(), b.getBurntValue());
+        String head = at.isEmpty() ? mods.eln.i18n.I18N.tr("Wrecked (%1$)", why) : mods.eln.i18n.I18N.tr("Wrecked (%1$ at %2$)", why, at);
+        if (!repairable) return mods.eln.i18n.I18N.tr("%1$ — break it for scrap", head);
+        return mods.eln.i18n.I18N.tr("%1$ — rebuild with 1 %2$", head, Repair.partName(b));
+    }
+
+    /** The failure value in its unit, or "" where it isn't kept or has no plain unit. */
+    static String valueText(FailureCause cause, double v) {
+        if (Double.isNaN(v)) return "";
+        return switch (cause) {
+            case OVERPRESSURE -> v > 2e4 ? String.format("%.0f bar", v / 1e5) : "";
+            case OVERVOLTAGE, REVERSE_VOLTAGE -> String.format("%.0f V", Math.abs(v));
+            default -> "";
+        };
+    }
+
+    /**
+     * The scrap a broken wreck gives: per metal ingredient of the crafting recipe that makes the machine, iron nuggets
+     * (iron, steel, alloy, plates, casings, machine blocks) or copper nuggets (copper), 3 each, half of them lost;
+     * at least one iron nugget.
+     */
+    public static List<ItemStack> scrap(ServerLevel level, ItemStack machine) {
+        int iron = 0, copper = 0;
+        for (Ingredient in : ingredients(level, machine)) {
+            String id = in.items().findFirst().map(Holder::getRegisteredName).orElse("");
+            if (id.contains("copper")) copper += 3;
+            else if (id.contains("iron") || id.contains("steel") || id.contains("alloy") || id.contains("plate")
+                || id.contains("casing") || id.contains("machine_block")) iron += 3;
+        }
+        iron = Math.max(1, iron / 2);
+        copper /= 2;
+        List<ItemStack> out = new ArrayList<>();
+        add(out, Items.IRON_NUGGET, iron);
+        add(out, Items.COPPER_NUGGET, copper);
+        return out;
+    }
+
+    private static void add(List<ItemStack> out, Item item, int n) {
+        while (n > 0) {
+            int k = Math.min(n, item.getDefaultMaxStackSize());
+            out.add(new ItemStack(item, k));
+            n -= k;
+        }
+    }
+
+    /** The ingredients of the first crafting recipe whose result is machine (same item and components); none if none. */
+    static List<Ingredient> ingredients(ServerLevel level, ItemStack machine) {
+        for (RecipeHolder<?> h : level.recipeAccess().getRecipes()) {
+            var r = h.value();
+            ItemStack res = r instanceof ShapedRecipe sr ? sr.assemble(CraftingInput.EMPTY)
+                : r instanceof ShapelessRecipe sl ? sl.assemble(CraftingInput.EMPTY) : ItemStack.EMPTY;
+            if (!res.isEmpty() && ItemStack.isSameItemSameComponents(res, machine)) return r.placementInfo().ingredients();
+        }
+        return List.of();
+    }
+
+    /** Is this element a wreck? */
+    public static boolean is(Object element) {
+        return element instanceof TransparentNodeElement t && t.isWrecked();
+    }
+}

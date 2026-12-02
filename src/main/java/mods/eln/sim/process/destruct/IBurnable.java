@@ -35,4 +35,14 @@ public interface IBurnable {
     default ItemStack getRepairPart() {
         return Repair.defaultPart(this);
     }
+
+    /** Burnt, and wrecked by its own explosion (Wreck): beyond repair unless the config allows a rebuild. */
+    default boolean isWrecked() {
+        return false;
+    }
+
+    /** The watched value when it failed (Pa for a burst, V for overvoltage; NaN if not kept). */
+    default double getBurntValue() {
+        return Double.NaN;
+    }
 }

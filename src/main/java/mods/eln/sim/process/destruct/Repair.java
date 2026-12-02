@@ -88,6 +88,7 @@ public final class Repair {
     }
 
     public static String describe(IBurnable b) {
+        if (b.isWrecked()) return Wreck.describe(b);
         return mods.eln.i18n.I18N.tr("Burnt out (%1$) — repair with 1 %2$", b.getBurnt().text, partName(b));
     }
 

@@ -358,10 +358,12 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
 
     /** Bit in the header byte of networkSerialize: the element is burnt out. */
     public static final int HEADER_BURNT = 0x10;
+    /** ... and wrecked by its own explosion (Wreck). */
+    public static final int HEADER_WRECKED = 0x20;
 
     public void networkSerialize(DataOutputStream stream) {
         try {
-            stream.writeByte(front.getInt() + (grounded ? 8 : 0) + (isBurnt() ? HEADER_BURNT : 0));
+            stream.writeByte(front.getInt() + (grounded ? 8 : 0) + (isBurnt() ? HEADER_BURNT : 0) + (isWrecked() ? HEADER_WRECKED : 0));
         } catch (IOException e) {
 
             e.printStackTrace();
@@ -412,6 +414,8 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
         grounded = (b & 8) != 0;
         burnt = nbt.contains("burnt") ? FailureCause.fromOrdinal(nbt.getByteOr("burnt", (byte) 0) - 1) : null;
         burntKind = burnt != null ? Failure.Kind.fromOrdinal(nbt.getByteOr("burntKind", (byte) 0)) : null;
+        wrecked = burnt != null && nbt.getBooleanOr("wrecked", false);
+        burntValue = burnt != null ? nbt.getDoubleOr("burntValue", Double.NaN) : Double.NaN;
     }
 
 
@@ -419,6 +423,8 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
         if (burnt != null) {
             nbt.putByte("burnt", (byte) (burnt.ordinal() + 1));
             nbt.putByte("burntKind", (byte) burntKind.ordinal());
+            if (wrecked) nbt.putBoolean("wrecked", true);
+            if (!Double.isNaN(burntValue)) nbt.putDouble("burntValue", burntValue);
         }
 
         Container inv = getInventory();
@@ -517,6 +523,37 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
     @Nullable
     private Failure.Kind burntKind;
 
+    /** Wrecked by its own explosion (Wreck; saved "wrecked", additive: an older jar sees it burnt). */
+    private boolean wrecked;
+    /** The watched value when it failed (saved "burntValue"); NaN if not kept. */
+    private double burntValue = Double.NaN;
+
+    @Override
+    public boolean isWrecked() {
+        return burnt != null && wrecked;
+    }
+
+    @Override
+    public double getBurntValue() {
+        return burntValue;
+    }
+
+    /** Burn out as a wreck (Failure, outcome EXPLODE; Wreck): burnt, and drawn and dropped as one. */
+    public void wreck(FailureCause cause, Failure.Kind kind, double value) {
+        burn(cause, kind);
+        if (burnt == null) return;
+        wrecked = true;
+        burntValue = value;
+        needPublish();
+    }
+
+    /** A wreck is rebuilt with one of the same machine, and only if the config allows it (Wreck.repairable). */
+    @Override
+    public ItemStack getRepairPart() {
+        if (!isWrecked()) return mods.eln.sim.process.destruct.IBurnable.super.getRepairPart();
+        return mods.eln.sim.process.destruct.Wreck.repairable ? mods.eln.sim.process.destruct.Repair.sameItem(this) : ItemStack.EMPTY;
+    }
+
     @Override
     @Nullable
     public Failure.Kind getBurntKind() {
@@ -579,6 +616,8 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
         node.disconnect();
         burnt = null;
         burntKind = null;
+        wrecked = false;
+        burntValue = Double.NaN;
         for (NbtThermalLoad load : thermalLoadList) load.Tc = load.ambient;
         for (IProcess p : slowProcessList) if (p instanceof ValueWatchdog) ((ValueWatchdog) p).reset();
         for (IProcess p : electricalProcessList) if (p instanceof ValueWatchdog) ((ValueWatchdog) p).reset();

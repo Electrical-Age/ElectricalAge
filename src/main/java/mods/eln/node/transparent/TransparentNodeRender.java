@@ -63,15 +63,19 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
         try {
             GL11.glTranslatef(.5f, .5f, .5f);
             UtilsClient.glDefaultColor();
+            long wreck = state.render.wrecked ? state.blockPos.asLong() | 1 : 0;   // (each pass starts the parts again)
+            frame.wreck(wreck);
             GL11.glPushMatrix();
             state.render.draw();
             GL11.glPopMatrix();
             if (state.render.burnt) {
+                frame.wreck(wreck);
                 frame.soot = true;
                 UtilsClient.glDefaultColor();
                 state.render.draw();
                 frame.soot = false;
             }
+            frame.wreck(0);
         } catch (RuntimeException e) {
             ElnRenderErrors.report("transparent-node", e);
         } finally {

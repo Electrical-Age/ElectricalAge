@@ -1084,16 +1084,16 @@ public final class StillPotCases {
     }
 
     /**
-     * A pot that bursts (past BURST_PA, its relief overwhelmed: here the failure itself, as the pot raises it) goes with
-     * its seven ghost blocks: no node left in any of its cells (a failure's destruction drops no block, so the ghosts
-     * stayed behind).
+     * A pot that bursts (past BURST_PA, its relief overwhelmed: here the failure itself, as the pot raises it) stays as a
+     * wreck with its seven ghost blocks (Wreck, Baughn 2026-12-02; it used to go, ghosts and all): a node in every one of
+     * its eight cells, the pot burnt and wrecked, out of the simulation.
      */
     static final class BurstTakesGhosts extends PlumbingCases.Big {
         StillPotElement pot;
         final List<BlockPos> cells = new java.util.ArrayList<>();
 
         public String id() {
-            return "still_pot_burst_takes_its_ghosts";
+            return "still_pot_burst_leaves_a_wreck";
         }
 
         public int ticks() {
@@ -1111,7 +1111,8 @@ public final class StillPotCases {
         public void measure(TestContext ctx) {
             int left = 0;
             for (BlockPos q : cells) if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(q, ctx.level())) != null) left++;
-            ctx.check("still pot burst: it and its ghosts are gone (no node in its eight cells)", left == 0 && pot.node.isDestructing(), left + " left");
+            ctx.check("still pot burst: a wreck stands in all eight cells, burnt and wrecked", left == 8 && !pot.node.isDestructing() && pot.isWrecked()
+                && pot.getBurnt() == mods.eln.sim.process.destruct.FailureCause.OVERPRESSURE, left + " left, wrecked " + pot.isWrecked());
         }
     }
 

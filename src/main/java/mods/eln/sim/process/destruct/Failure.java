@@ -270,6 +270,13 @@ public class Failure implements IDestructable {
 
         switch (outcome) {
             case EXPLODE:
+                // a machine stays as a wreck, its blocks spared by the blast (Baughn 2026-12-02; Wreck)
+                if (target instanceof TransparentNodeElement t && node instanceof mods.eln.node.transparent.TransparentNode) {
+                    t.wreck(cause, kind, value);
+                    particles(w, pos, ParticleTypes.LARGE_SMOKE, 12, 0.3);
+                    Wreck.explode(w, c, strength);
+                    return;
+                }
                 if (node != null) {
                     node.physicalSelfDestruction(strength);
                 } else {

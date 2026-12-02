@@ -32,6 +32,7 @@ import java.util.TreeMap;
  * - `/elnlab gallery x y z`: every device, unpowered, laid out like the 1.12 gallery (selftest GalleryCase, same
  *   spacing and order), cameras written to eln-gallery-26.json in the server directory;
  * - `/elnlab burn r x y z`: burn out every device within r blocks (overvoltage), to look at burnt renders;
+ * - `/elnlab wreck r x y z`: wreck every machine (transparent node) within r blocks, without a blast (Wreck's look);
  * - `/elnlab cables n x y z`: n low-voltage cables in connected rows of 50, for frame-time measurement;
  * - `/elnlab machines n x y z`: n 50V macerators, 2 apart.
  */
@@ -50,6 +51,9 @@ public final class LabCommands {
                 .then(Commands.literal("burn").then(Commands.argument("r", IntegerArgumentType.integer(1, 64))
                     .then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .executes(c -> burn(c.getSource(), IntegerArgumentType.getInteger(c, "r"), BlockPosArgument.getLoadedBlockPos(c, "pos"))))))
+                .then(Commands.literal("wreck").then(Commands.argument("r", IntegerArgumentType.integer(1, 64))
+                    .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                        .executes(c -> wreck(c.getSource(), IntegerArgumentType.getInteger(c, "r"), BlockPosArgument.getLoadedBlockPos(c, "pos"))))))
                 .then(Commands.literal("cables").then(Commands.argument("n", IntegerArgumentType.integer(1, 5000))
                     .then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .executes(c -> cables(c.getSource(), IntegerArgumentType.getInteger(c, "n"), BlockPosArgument.getLoadedBlockPos(c, "pos"))))))
@@ -1619,6 +1623,20 @@ public final class LabCommands {
     public static int transparentId(String name) {
         for (var e : Eln.transparentNodeItem.all().entrySet()) if (e.getValue().name.equals(name)) return e.getKey();
         throw new IllegalStateException("no transparent device " + name);
+    }
+
+    static int wreck(CommandSourceStack src, int r, BlockPos at) {
+        int n = 0;
+        for (mods.eln.node.NodeBase node : new java.util.ArrayList<>(mods.eln.node.NodeManager.instance.getNodes())) {
+            if (node.coordonate.world() != src.getLevel() || !node.coordonate.pos().closerThan(at, r + 0.5)) continue;
+            if (node instanceof mods.eln.node.transparent.TransparentNode t && t.element != null && !t.element.isBurnt()) {
+                t.element.wreck(mods.eln.sim.process.destruct.FailureCause.OVERPRESSURE, mods.eln.sim.process.destruct.Failure.Kind.PRESSURE_VESSEL, 30e5);
+                n++;
+            }
+        }
+        int fn = n;
+        src.sendSuccess(() -> Component.literal("wrecked " + fn + " machine(s)"), true);
+        return n;
     }
 
     static int burn(CommandSourceStack src, int r, BlockPos at) {

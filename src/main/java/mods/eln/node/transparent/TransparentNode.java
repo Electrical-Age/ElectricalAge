@@ -289,7 +289,10 @@ public class TransparentNode extends Node implements mods.eln.bus.BusPeer, mods.
     }
 
     public void dropElement(ServerPlayer entityPlayer) {
-        // A burnt device is slag: its contents drop, the device itself doesn't.
+        // A burnt device is slag: its contents drop, the device itself doesn't; a wreck gives scrap (Wreck)
+        if (element != null && element.isWrecked() && Utils.mustDropItem(entityPlayer)
+            && coordonate.world() instanceof net.minecraft.server.level.ServerLevel sl)
+            for (var s : mods.eln.sim.process.destruct.Wreck.scrap(sl, element.getDropItemStack())) dropItem(s);
         if (element != null && !element.isBurnt())
             if (Utils.mustDropItem(entityPlayer))
                 dropItem(element.getDropItemStack());

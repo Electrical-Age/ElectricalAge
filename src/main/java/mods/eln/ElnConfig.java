@@ -13,6 +13,7 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue PROBE_DETAILS;
     static final ModConfigSpec.BooleanValue CONVERT_CABLES;
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
+    static final ModConfigSpec.BooleanValue WRECKS_REPAIRABLE;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
@@ -62,6 +63,11 @@ public final class ElnConfig {
         CABLE_AIR_COST = b.comment("Cost of a cable voxel routed through the air, as a multiple of one lying on a support.",
                 "Higher keeps routes on floors and walls longer; 1 makes the air as cheap as a support.")
             .defineInRange("cableAirCost", 1.4, 1.0, 10.0);
+        b.pop();
+        b.push("failure");
+        WRECKS_REPAIRABLE = b.comment("A machine wrecked by its own explosion (a burst tank or boiler, a blown battery) can be rebuilt in place with",
+                "one of the same machine. Off: a wreck only gives scrap when broken.")
+            .define("wrecksRepairable", false);
         b.pop();
         b.push("bike");
         BIKE_POWERED = b.comment("Electric Bike top speed under battery power, in blocks per second (an average horse is ~9.5).")
@@ -154,6 +160,7 @@ public final class ElnConfig {
         mods.eln.introspect.Introspect.remote = INTROSPECT_REMOTE.get();
         mods.eln.node.voxel.CableConverter.convertOnLoad = CONVERT_CABLES.get();
         mods.eln.node.voxel.VoxelNode.linksFrozen = LINKS_FROZEN.get();
+        mods.eln.sim.process.destruct.Wreck.repairable = WRECKS_REPAIRABLE.get();
         mods.eln.node.voxel.RouteKind.cableAirCost = CABLE_AIR_COST.get();
         mods.eln.sim.Fire.COAL.lag = COAL_LAG.get();
         mods.eln.sim.Fire.COAL.kindle = COAL_KINDLE.get();
