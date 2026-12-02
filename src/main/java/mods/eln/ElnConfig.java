@@ -15,6 +15,7 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
     static final ModConfigSpec.BooleanValue WRECKS_REPAIRABLE;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
+    static final ModConfigSpec.BooleanValue CABLE_RESTS;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
     static final ModConfigSpec.DoubleValue DEPTH_C, DEPTH_PER_BLOCK, NETHER_C, HEAT_FURNACE_FUEL;
@@ -63,6 +64,9 @@ public final class ElnConfig {
         CABLE_AIR_COST = b.comment("Cost of a cable voxel routed through the air, as a multiple of one lying on a support.",
                 "Higher keeps routes on floors and walls longer; 1 makes the air as cheap as a support.")
             .defineInRange("cableAirCost", 1.4, 1.0, 10.0);
+        CABLE_RESTS = b.comment("Cables may rest on other cables and on pipes (flush on an even-sided one, else on a cream pad a voxel deep);",
+                "taking a support away breaks what rests on it into kits. Off: cables lie only on blocks, as before.")
+            .define("cableRests", false);
         b.pop();
         b.push("failure");
         WRECKS_REPAIRABLE = b.comment("A machine wrecked by its own explosion (a burst tank or boiler, a blown battery) can be rebuilt in place with",
@@ -162,6 +166,7 @@ public final class ElnConfig {
         mods.eln.node.voxel.VoxelNode.linksFrozen = LINKS_FROZEN.get();
         mods.eln.sim.process.destruct.Wreck.repairable = WRECKS_REPAIRABLE.get();
         mods.eln.node.voxel.RouteKind.cableAirCost = CABLE_AIR_COST.get();
+        mods.eln.node.voxel.Rests.enabled = CABLE_RESTS.get();
         mods.eln.sim.Fire.COAL.lag = COAL_LAG.get();
         mods.eln.sim.Fire.COAL.kindle = COAL_KINDLE.get();
         mods.eln.sim.Fire.OIL.kindle = OIL_LIGHT.get();

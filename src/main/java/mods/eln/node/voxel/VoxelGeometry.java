@@ -378,8 +378,44 @@ public final class VoxelGeometry {
                 int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
                 cable(m, c, argb, cableBoxes, parts);
                 marks(m, c, lugs, parts);
+                pads(m, c, parts);
             }
         }
+    }
+
+    /** The cream of a resting cable's insulator pads (look C, 2026-12-02). */
+    static final int PAD = rgb(0.93f, 0.89f, 0.76f);
+
+    /**
+     * A resting cable's pads (CablePart.rests: the layer a voxel deep between it and a support with an odd top): cream
+     * insulator blocks a quarter voxel in from the cable's sides (no face in a plane of the cable's), down to the
+     * support's drawn surface (a thin pipe is drawn narrower than the voxels it takes: PipePart.DRAWN).
+     */
+    static void pads(Model m, CablePart c, List<VoxelPart> parts) {
+        int n = CablePart.normalAxis(c.face);
+        boolean up = c.face % 2 == 0;   // (the cable lies on the pad's +n side)
+        for (int[] pad : c.pads()) {
+            double[] lo = {pad[0], pad[1], pad[2]}, hi = {pad[3], pad[4], pad[5]};
+            for (int a = 0; a < 3; a++)
+                if (a != n) {
+                    lo[a] += 0.25;
+                    hi[a] -= 0.25;
+                }
+            double deeper = 0;
+            int[] beyond = pad.clone();
+            if (up) { beyond[n + 3] = pad[n]; beyond[n] = pad[n] - 1; } else { beyond[n] = pad[n + 3]; beyond[n + 3] = pad[n + 3] + 1; }
+            for (VoxelPart q : parts)
+                if (q instanceof PipePart pipe)
+                    for (int[] b : pipe.boxes())
+                        if (overlaps(b, beyond)) deeper = Math.max(deeper, (pipe.bore() - PipePart.DRAWN[pipe.tier]) / 2);
+            // (0.02 off the cable's underside: back to back with it, the two faces would fight)
+            if (up) { lo[n] -= deeper; hi[n] -= 0.02; } else { hi[n] += deeper; lo[n] += 0.02; }
+            boxD(m, lo, hi, PLAIN).named("rest pad").argb(PAD);
+        }
+    }
+
+    static boolean overlaps(int[] a, int[] b) {
+        return a[0] < b[3] && b[0] < a[3] && a[1] < b[4] && b[1] < a[4] && a[2] < b[5] && b[2] < a[5];
     }
 
     // --- the parts ---

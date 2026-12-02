@@ -486,7 +486,8 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
   `"parts"` (count), `"p<i>"` (one compound per part, `"kind"` + the part's keys).
 - `CablePart`: `"tier"` (descriptor name), `"face"`, `"pts"`, `"burnt"` (FailureCause name), `"conv"` (laid by the
   converter), `"paid"` (voxels returned on break), `"u"`, `"t"` (voltage, temperature: `CableNet.save()` copies them in
-  before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"j"` (joints: a list of int arrays, sorted; see Stored links).
+  before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"j"` (joints: a list of int arrays, sorted; see Stored links), `"rest"` (what it rests on,
+  7 ints a rest: Resting cables; absent: nothing, so older saves are as they were).
 - Each part `"id"` (in its `p<i>` compound), the node `"nextPartId"`.
 - `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`. `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
   or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).
@@ -667,6 +668,44 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   2026-11-25: given to the last arm, they squeezed its run to thousands of bar). Over its arms' rating an arm at it
   bursts. Old saves' coinciding ends (no part) stay lumped until the phase 3 converter.
   `FluidWorld` reports any node under `MIN_RELIABLE_VOLUME` (1e-6 m^3) once (Baughn). Tests: `JunctionCases`.
+
+## Resting cables (`Rests`; config `[cables] cableRests`, default off)
+
+Baughn 2026-12-02: cables may run across the top of other cables and rest on pipes ("superglued to pipes in spots"),
+with links explicit (frozen) and joints drawn; taking a support away breaks what rests on it into kits (Q2, 2026-12-01).
+- **Supports:** pipes, junctions, and cable pieces held where they lie (on their block's face, resting, or on what is
+  left of an imitated block: `Rests.held`); never a cable crossing the air (air allowances don't chain) nor a knuckle.
+  Not fittings, adapters, devices or machines.
+- **Ground:** each support's boxes grown to the even voxels round them (the cable lattice), in its block; their voxels
+  that are the support's own, free, or a pad (`Rests.ground`; the server's `VoxelNode.groundCopy`, the client's from the
+  publish, `RouteView.Voxels.ground`). `CableRouter.Space.ground(box)`: every voxel solid or ground (default: solid; on
+  only while `cableRests`). The router's support tests (`Router.surfaceSupported`, `solidBeyond`, through `Router.held`)
+  take ground, except on a plane that is a block face, whose layer below is the next block's: there only solid. So a
+  cable lies along a support's top, side or underside, climbs onto it by an inner corner and leaves by an outer corner as
+  over a slab, may cross a floor cable (it couldn't before: an air stretch may not bend), and an air stretch is measured
+  from a rest. On an even-sided support (a 2- or 4-high cable) it lies flush; on an odd one (pipes, 1-high cables) the
+  next lattice plane is a voxel off and a pad fills the layer (Baughn: no forced stand-off, "pads are fine").
+- **Rests:** `Laying.restsFor` gives each piece laid into a voxel block its rests (`Rests.of`: per stretch on ground
+  that isn't solid, flush: one record; a voxel off: pads 2 voxels long, one in the middle of a short stretch, at both ends
+  and every 8 voxels on a long one; a pad another piece of the same lay already wants is left out). `CablePart.rests`
+  (NBT `"rest"`, published after the marks); `CablePart.taken()` (its boxes and pads) is what it occupies (used voxels,
+  canAdd, the pick, the shape), `boxes()` stays the conductor (links, marks, meters). A cut or trim keeps the rests under
+  each piece (`restsUnder`); a recolour keeps them.
+- **Breaking:** at the end of every `VoxelNode.changed()` (every way a part leaves: a player, the shears, `removePart`,
+  a junction pruned, a lay taken back, a revert), `settleRests` finds pieces whose rest lost its support (`Rests.lost`:
+  no cable piece, pipe or junction beyond a pad, or in a flush rest's layer), and with them the air stretch that leaned
+  on them through CONT and SPLICE joints, here and in the voxel blocks beside, up to a piece held where it lies or ending
+  at a terminal; they are removed and dropped as kits where they lay, a block's kits poured together. Chains fall the
+  same way. A voxel block broken whole drops its resting pieces with its other parts. DevicePlacer's trial cuts don't
+  call `changed()`. A walk stops at a block whose chunk isn't loaded (the simulation runs there, but no kit can be dropped):
+  an air stretch there stays as it is.
+- **Drawn:** `VoxelGeometry.pads`: cream boxes a quarter voxel in from the cable's sides, down to a pipe's drawn surface.
+  `CableHang` counts rests as supports and never peels a hung span back off one (`Route.rest`).
+- No device goes on a resting cable (`VoxelNode.placeFace` reads `CablePlacer.supported`, solid only); a branch may start
+  on one (`branchEnd`).
+- Tests: `RestsTest`, `RestRouteTest` (the climb over a floor cable by replay and by search), GameTests `RestCases`
+  (`rest_lay_*`, `rest_break_*`, `rest_keep_other_part`, `rest_refuse_into_pad`, `rest_off_no_rest`). The route lab's v3
+  dumps carry bare and ground bitmaps (`VoxelDump`, `DumpSpace`).
 
 ## Laying and the kit UX
 

@@ -211,8 +211,59 @@ public final class CablePart extends VoxelPart {
      *  (CableMarks draws only links). Not saved; by identity. */
     final java.util.Set<int[]> unlinked = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
+    /**
+     * What it rests on (Baughn 2026-12-02: cables may lie on other cables and on pipes; a support taken away breaks them
+     * into kits): per rest REST ints {x0, y0, z0, x1, y1, z1, pad}, block-local, the layer of voxels just under one of its
+     * stretches (on its face's side). pad 1: the support lies a voxel beyond, and the layer is a cream insulator pad, which
+     * this piece occupies and draws; pad 0: it lies flush on the support, which fills the layer. Written when it is laid
+     * (Rests.of); checked against the supports when parts go (Rests.settle). NBT "rest"; published after the marks.
+     */
+    public int[] rests = NO_RESTS;
+    public static final int REST = 7;
+    static final int[] NO_RESTS = new int[0];
+
+    /** Does it rest on anything (a support part under it)? */
+    public boolean resting() {
+        return rests.length > 0;
+    }
+
+    /** Its pads' boxes (the rests a voxel off their support). */
+    public List<int[]> pads() {
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i + REST <= rests.length; i += REST)
+            if (rests[i + 6] != 0) out.add(java.util.Arrays.copyOfRange(rests, i, i + 6));
+        return out;
+    }
+
+    /** Its boxes and its pads: what it takes of the block (one part per voxel). The conductor is boxes() alone. */
+    @Override
+    public List<int[]> taken() {
+        if (rests.length == 0) return boxes();
+        List<int[]> out = new ArrayList<>(boxes());
+        out.addAll(pads());
+        return out;
+    }
+
+    /** The rests of this piece that lie under piece (a cut's or trim's: the stretches it keeps). */
+    int[] restsUnder(CablePart piece) {
+        if (rests.length == 0 || piece == null) return NO_RESTS;
+        int n = normalAxis(face);
+        java.util.List<Integer> keep = new ArrayList<>();
+        for (int i = 0; i + REST <= rests.length; i += REST)
+            for (int[] b : piece.boxes()) {
+                boolean over = true;
+                for (int a = 0; a < 3 && over; a++) if (a != n) over = rests[i + a] < b[a + 3] && b[a] < rests[i + a + 3];
+                if (over) {
+                    for (int k = 0; k < REST; k++) keep.add(rests[i + k]);
+                    break;
+                }
+            }
+        return keep.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     /** Everything but its geometry and spec from c (a recoloured piece is the same piece: its id and links stay). */
     public void copyStateFrom(CablePart c) {
+        rests = c.rests;
         id = c.id;
         burnt = c.burnt;
         paid = c.paid;
@@ -535,6 +586,7 @@ public final class CablePart extends VoxelPart {
         if (hang != null) tag.putIntArray("hang", hang);
         if (hang2 != null) tag.putIntArray("hang2", hang2);
         writeJoints(tag, true);
+        if (rests.length > 0) tag.putIntArray("rest", rests);
         tag.putDouble("u", u);
         tag.putDouble("t", t);
     }
@@ -577,6 +629,8 @@ public final class CablePart extends VoxelPart {
         tag.getList("j").ifPresent(l -> {
             for (int i = 0; i < l.size(); i++) l.getIntArray(i).filter(a -> a.length >= 2).ifPresent(a -> p.joints.add(a));
         });
+        int[] rs = tag.getIntArray("rest").orElse(null);
+        if (rs != null && rs.length % REST == 0) p.rests = rs;
         p.u = tag.getDoubleOr("u", 0);
         p.t = tag.getDoubleOr("t", 0);
         return p;
@@ -602,6 +656,10 @@ public final class CablePart extends VoxelPart {
         int nm = Math.min(255, marks.length / CableMarks.SIZE);   // (a byte's worth; more never happens in a block)
         out.writeByte(nm);
         out.write(marks, 0, nm * CableMarks.SIZE);
+        // what it rests on (pads drawn), a slot of its own after the marks
+        int nr = Math.min(255, rests.length / REST);
+        out.writeByte(nr);
+        for (int i = 0; i < nr * REST; i++) out.writeByte(rests[i]);
     }
 
     static CablePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
@@ -630,6 +688,13 @@ public final class CablePart extends VoxelPart {
             if (in.available() >= nm * CableMarks.SIZE) {
                 p.marks = new byte[nm * CableMarks.SIZE];
                 in.readFully(p.marks);
+            }
+        }
+        if (in.available() >= 1) {
+            int nr = in.readUnsignedByte();
+            if (in.available() >= nr * REST) {
+                p.rests = new int[nr * REST];
+                for (int i = 0; i < p.rests.length; i++) p.rests[i] = in.readByte();
             }
         }
         if ((b & 0x80) != 0) p.burnt = mods.eln.sim.process.destruct.FailureCause.OVERHEAT;

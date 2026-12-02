@@ -41,6 +41,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.Wp9aCases.addTo(l);
         mods.eln.gametest.cases.RouteLeakCases.addTo(l);
         mods.eln.gametest.cases.LinksCases.addTo(l);
+        mods.eln.gametest.cases.RestCases.addTo(l);
         mods.eln.gametest.cases.CableMarkCases.addTo(l);
         mods.eln.gametest.cases.Wp9bCases.addTo(l);
         mods.eln.gametest.cases.Wp9cCases.addTo(l);

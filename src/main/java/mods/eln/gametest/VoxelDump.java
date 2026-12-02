@@ -58,10 +58,15 @@ public final class VoxelDump {
         int nx = nbx * 16, ny = nby * 16, nz = nbz * 16;
         long ox = bx0 * 16L, oy = by0 * 16L, oz = bz0 * 16L;
         BitSet solid = new BitSet(nx * ny * nz), blocked = new BitSet(nx * ny * nz), hard = new BitSet(nx * ny * nz), wires = new BitSet(nx * ny * nz);
+        // (3: bare, what a cable keeps its clearance from; ground, supports' ground a cable may rest on, read with rests on)
+        BitSet bare = new BitSet(nx * ny * nz), ground = new BitSet(nx * ny * nz);
+        boolean restsWere = mods.eln.node.voxel.Rests.enabled;
         Map<String, Integer> palette = new LinkedHashMap<>();
         short[] blocks = new short[nbx * nby * nbz];
         List<int[]> odd = new ArrayList<>();   // (blocks neither wholly free nor wholly solid and blocked: where checks look)
         long perVoxel = 0;
+        mods.eln.node.voxel.Rests.enabled = true;
+        try {
         for (int i = 0; i < nbx; i++)
             for (int j = 0; j < nby; j++)
                 for (int k = 0; k < nbz; k++) {
@@ -79,6 +84,7 @@ public final class VoxelDump {
                         setBlock(solid, i, j, k, ny, nz);
                         setBlock(blocked, i, j, k, ny, nz);
                         setBlock(hard, i, j, k, ny, nz);
+                        setBlock(bare, i, j, k, ny, nz);
                         // (wires: a pin's contact may stick into a full block's voxels from a neighbour; looked at per voxel)
                         if (snap.wires(vx, vy, vz, vx + 16, vy + 16, vz + 16))
                             for (int x = 0; x < 16; x++)
@@ -99,11 +105,16 @@ public final class VoxelDump {
                                 if (anyBlocked && snap.blocked(wx, wy, wz, wx + 1, wy + 1, wz + 1)) blocked.set(idx);
                                 if (anyBlocked && snap.hard(wx, wy, wz, wx + 1, wy + 1, wz + 1)) hard.set(idx);
                                 if (snap.wires(wx, wy, wz, wx + 1, wy + 1, wz + 1)) wires.set(idx);
+                                if (anyBlocked && snap.bare(wx, wy, wz, wx + 1, wy + 1, wz + 1)) bare.set(idx);
+                                if (!solid.get(idx) && snap.ground(wx, wy, wz, wx + 1, wy + 1, wz + 1)) ground.set(idx);
                                 perVoxel++;
                             }
                 }
+        } finally {
+            mods.eln.node.voxel.Rests.enabled = restsWere;
+        }
         long tBits = System.nanoTime();
-        DumpSpace dump = new DumpSpace(ox, oy, oz, nx, ny, nz, solid, blocked).withHardWires(hard, wires);
+        DumpSpace dump = new DumpSpace(ox, oy, oz, nx, ny, nz, solid, blocked).withHardWires(hard, wires).withBareGround(bare, ground);
 
         // checks: random boxes, half round the odd blocks, answered by the bits, the snapshot and the live level
         Random rnd = new Random(name.hashCode());
@@ -166,6 +177,12 @@ public final class VoxelDump {
         try (OutputStream o = new GZIPOutputStream(Files.newOutputStream(dir.resolve(name + ".wires.bin.gz")))) {
             o.write(packed(wires, nx * ny * nz));
         }
+        try (OutputStream o = new GZIPOutputStream(Files.newOutputStream(dir.resolve(name + ".bare.bin.gz")))) {
+            o.write(packed(bare, nx * ny * nz));
+        }
+        try (OutputStream o = new GZIPOutputStream(Files.newOutputStream(dir.resolve(name + ".ground.bin.gz")))) {
+            o.write(packed(ground, nx * ny * nz));
+        }
         try (OutputStream o = new GZIPOutputStream(Files.newOutputStream(dir.resolve(name + ".blocks.bin.gz")))) {
             byte[] raw = new byte[blocks.length * 2];
             for (int i = 0; i < blocks.length; i++) {
@@ -176,7 +193,7 @@ public final class VoxelDump {
         }
         JsonObject h = new JsonObject();
         h.addProperty("format", "eln-voxeldump");
-        h.addProperty("version", 2);   // (2: hard and wires bitmaps)
+        h.addProperty("version", 3);   // (2: hard and wires bitmaps; 3: bare and ground)
         h.addProperty("name", name);
         h.addProperty("world", level.getServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().toString());
         h.addProperty("dimension", String.valueOf(level.dimension()));
@@ -191,7 +208,9 @@ public final class VoxelDump {
             + "(nx, ny, nz), C order); byte i>>3, bit i&7 counted from the least significant (numpy unpackbits bitorder='little'); "
             + "gzip. blocks: uint16 little-endian palette index per block, (bx*nby + by)*nbz + bz; gzip");
         h.addProperty("semantics", "solid: CablePlacer.space(snapshot).solid of that one voxel (a cable may lie on it); blocked: .blocked of it "
-            + "(in a route's way); hard: .hard (in the way, no voxel block's part); wires: .wires (a cable touching it would be wired). "
+            + "(in a route's way); hard: .hard (in the way, no voxel block's part); wires: .wires (cables and pin contacts); bare: .bare (in the "
+            + "way and no cable piece: what a cable keeps its clearance from); ground: .ground with cables resting on supports, not solid "
+            + "(a support's ground, Rests). "
             + "Space.solid(box) = every voxel solid; blocked, hard, wires(box) = any voxel. Outside the dump the "
             + "lab answers air with no support (DumpSpace).");
         JsonObject files = new JsonObject();
@@ -200,6 +219,8 @@ public final class VoxelDump {
         files.addProperty("blocks", name + ".blocks.bin.gz");
         files.addProperty("hard", name + ".hard.bin.gz");
         files.addProperty("wires", name + ".wires.bin.gz");
+        files.addProperty("bare", name + ".bare.bin.gz");
+        files.addProperty("ground", name + ".ground.bin.gz");
         files.addProperty("checks", name + ".checks.csv");
         h.add("files", files);
         JsonArray pal = new JsonArray();

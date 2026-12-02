@@ -155,7 +155,7 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
         java.util.BitSet used = new java.util.BitSet(4096), bare = new java.util.BitSet(4096);
         List<int[]> wires = new ArrayList<>();
         for (VoxelPart p : parts) {
-            for (int[] b : p.boxes()) VoxelNode.fill(used, b);
+            for (int[] b : p.taken()) VoxelNode.fill(used, b);
             if (!(p instanceof CablePart)) for (int[] b : p.boxes()) VoxelNode.fill(bare, b);
             if (p instanceof CablePart) wires.addAll(p.boxes());
             if (p instanceof SignalFitting f) {
@@ -187,7 +187,7 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
             VoxelNode.fill(used, b);
             VoxelNode.fill(bare, b);
         }
-        return new RouteView.Voxels(used, List.of(), List.copyOf(hostBoxes), wires, bare);
+        return new RouteView.Voxels(used, List.of(), List.copyOf(hostBoxes), wires, bare, Rests.ground(parts, used, hostBoxes));
     }
 
     /**
@@ -209,6 +209,7 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
                 .append(i & 15).append(cv.used().get(i) ? " client only" : " server only").append("); ");
         }
         if (!java.util.Objects.equals(cv.bare(), sv.bare())) out.append("bare voxels differ; ");
+        if (!java.util.Objects.equals(cv.ground(), sv.ground())) out.append("ground differs; ");
         if (!boxSet(cv.hostBoxes()).equals(boxSet(sv.hostBoxes()))) out.append("host boxes ").append(boxSet(cv.hostBoxes())).append(" vs ").append(boxSet(sv.hostBoxes())).append("; ");
         if (!boxSet(cv.wireBoxes()).equals(boxSet(sv.wireBoxes()))) out.append("wire boxes ").append(boxSet(cv.wireBoxes())).append(" vs ").append(boxSet(sv.wireBoxes())).append("; ");
         return out.isEmpty() ? null : out.toString();

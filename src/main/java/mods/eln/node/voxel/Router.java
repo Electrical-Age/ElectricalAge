@@ -266,8 +266,31 @@ public final class Router {
         return space.blocked(ol[0], ol[1], ol[2], oh[0], oh[1], oh[2]);
     }
 
-    /** Is what's under a step from p along d solid (one voxel deep on attach's side, the cable's width)? */
+    /**
+     * May a cable on plane `plane` (its coordinate on the normal axis) lie on the box: ground (solid, or a support's:
+     * Space.ground), but only solid on a block's face, where the layer is the next block's and a rest, its pad and its
+     * support must be in one block (Rests).
+     */
+    static boolean held(CableRouter.Space space, long plane, long x0, long y0, long z0, long x1, long y1, long z1) {
+        return Math.floorMod(plane, 16) == 0 ? space.solid(x0, y0, z0, x1, y1, z1) : space.ground(x0, y0, z0, x1, y1, z1);
+    }
+
+    /** Is what's under a step from p along d held (one voxel deep on attach's side, the cable's width: held)? */
     static boolean surfaceSupported(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
+        int width = kind.width(), lattice = kind.lattice();
+        int n = CableRouter.axis(attach), along = CableRouter.axis(d), w = 3 - n - along;
+        long[] lo = new long[3], hi = new long[3];
+        lo[along] = Math.min(p[along], p[along] + CableRouter.DV[d][along] * lattice);
+        hi[along] = Math.max(p[along], p[along] + CableRouter.DV[d][along] * lattice);
+        lo[w] = p[w] - width / 2;
+        hi[w] = p[w] + (width - width / 2);
+        lo[n] = attach % 2 == 0 ? p[n] - 1 : p[n];
+        hi[n] = lo[n] + 1;
+        return held(space, p[n], lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+    }
+
+    /** surfaceSupported by what is solid alone (not a support part's ground: CableHang keeps rests from peeling). */
+    static boolean surfaceOnSolid(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
         int width = kind.width(), lattice = kind.lattice();
         int n = CableRouter.axis(attach), along = CableRouter.axis(d), w = 3 - n - along;
         long[] lo = new long[3], hi = new long[3];
@@ -300,7 +323,8 @@ public final class Router {
             lo[n] = p[n] - height;
             hi[n] = p[n];
         }
-        return space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        // (the support's side: a cable on the plane p[n]; the cable's side: a wall it may turn up onto, on the plane p[ea])
+        return held(space, supportSide ? p[n] : p[ea], lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
     /** The knuckle round an outer corner at p (a box at the edge, in the block round the corner): free, and its clearance

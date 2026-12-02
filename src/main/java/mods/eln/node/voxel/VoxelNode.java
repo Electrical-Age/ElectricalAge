@@ -40,7 +40,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** The voxels of the parts and hosted elements (not the imitated block). */
     public BitSet partsVoxels() {
         BitSet s = new BitSet(4096);
-        for (VoxelPart p : parts) for (int[] b : p.boxes()) fill(s, b);
+        for (VoxelPart p : parts) for (int[] b : p.taken()) fill(s, b);
         for (int f = 0; f < 6; f++) if (sideElementList[f] != null) fill(s, plate(f));
         for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) for (int[] b : elementBoxes(i)) fill(s, b);
         return s;
@@ -79,7 +79,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Mark in s the voxels taken by everything in the block (parts, devices, the imitated block) but the parts in skip. */
     private void fillUsed(BitSet s, java.util.Set<VoxelPart> skip) {
-        for (VoxelPart p : parts) if (!skip.contains(p)) for (int[] b : p.boxes()) fill(s, b);
+        for (VoxelPart p : parts) if (!skip.contains(p)) for (int[] b : p.taken()) fill(s, b);
         for (int f = 0; f < 6; f++) if (sideElementList[f] != null || isSideKept(f)) fill(s, plate(f));
         for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) for (int[] b : elementBoxes(i)) fill(s, b);
         for (int[] b : hostBoxes()) fill(s, b);
@@ -254,6 +254,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return out;
     }
 
+    /** The ground of its supports a cable may rest on (Rests.ground; CableRouter.Space.ground). */
+    public BitSet groundCopy() {
+        return Rests.ground(parts, used, hostBoxes());
+    }
+
     /** The used voxels that aren't a cable piece's: what a cable keeps its clearance from (CableRouter.Space.bare). */
     public BitSet bareCopy() {
         BitSet s = new BitSet(4096);
@@ -276,7 +281,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Would this part fit (no voxel already used)? */
     public boolean fits(VoxelPart p) {
-        return free(p.boxes(), used);
+        return free(p.taken(), used);
     }
 
     /** Could the part go in (null), else why not. */
@@ -286,14 +291,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (p instanceof AdapterPart a) {   // (its flange sits on its own stub's end)
             BitSet others = new BitSet(4096), want = new BitSet(4096);
             PipePart stub = stubOf(a);
-            for (VoxelPart q : parts) if (q != stub) for (int[] b : q.boxes()) fill(others, b);
+            for (VoxelPart q : parts) if (q != stub) for (int[] b : q.taken()) fill(others, b);
             for (int[] b : a.boxes()) fill(want, b);
             if (stub == null) return "no pipe ends there";
             if (want.intersects(others)) return "something is in the way";
         } else if (p instanceof CablePart c) {   // (cables joined to it may overlap it where they meet)
             BitSet others = new BitSet(4096), want = new BitSet(4096);
-            for (VoxelPart q : parts) if (!(q instanceof CablePart o && o.touches(c))) for (int[] b : q.boxes()) fill(others, b);
-            for (int[] b : c.boxes()) fill(want, b);
+            for (VoxelPart q : parts)
+                if (!(q instanceof CablePart o && o.touches(c))) for (int[] b : q.taken()) fill(others, b);
+                else for (int[] b : ((CablePart) q).pads()) fill(others, b);   // (a joined cable's pads stay its own)
+            for (int[] b : c.taken()) fill(want, b);
             if (want.intersects(others)) return "something is in the way";
         } else if (!fits(p)) return "something is in the way";
         return null;
@@ -315,7 +322,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                         if (j[0] >= b[0] - 1 && j[0] <= b[3] + 1 && j[1] >= b[1] - 1 && j[1] <= b[4] + 1 && j[2] >= b[2] - 1 && j[2] <= b[5] + 1) skip.add(q);
         BitSet used = new BitSet(4096), want = new BitSet(4096);
         fillUsed(used, skip);
-        for (int[] b : c.boxes()) fill(want, b);
+        for (VoxelPart q : skip) if (q instanceof CablePart o) for (int[] b : o.pads()) fill(used, b);
+        for (int[] b : c.taken()) fill(want, b);
         return want.intersects(used) ? "something is in the way" : null;
     }
 
@@ -840,6 +848,127 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         }
         setNeedPublish(true);
         invalidateCapabilities();   // (an adapter added, removed or its pipe changed: pipes holding a cache look again)
+        if (isAdded()) settleRests();
+    }
+
+    /** Settling rests now (settleRests: its own removals call changed again). */
+    private boolean settling;
+
+    /**
+     * Cables resting on a support that is gone break into kits (Baughn 2026-12-01, Q2): every piece here with a rest whose
+     * support left this block (Rests.lost), and the air stretch that leaned on it, through CONT and SPLICE joints here
+     * and in the voxel blocks beside, up to a piece held where it lies (on a face, resting, on an imitated block's
+     * shape) or ending at a terminal. Each is removed (its joints forgotten) and its kit dropped where it lay, the kits
+     * of a block poured together. Chains (a cable on a cable on a pipe) fall the same way. Every path a part leaves by
+     * ends in changed(), and so here; DevicePlacer's trial cuts don't.
+     */
+    void settleRests() {
+        if (settling) return;
+        settling = true;
+        try {
+            for (int round = 0; round < 64; round++) {
+                java.util.LinkedHashSet<CablePart> lost = new java.util.LinkedHashSet<>();
+                for (VoxelPart p : parts) if (p instanceof CablePart c && c.resting() && Rests.lost(c, parts)) lost.add(c);
+                if (lost.isEmpty()) return;
+                breakAway(lost);
+            }
+        } finally {
+            settling = false;
+        }
+    }
+
+    /** The pieces here, and the air stretches leaning on them (here and beside), removed and dropped as kits. */
+    private void breakAway(java.util.Set<CablePart> start) {
+        java.util.Map<VoxelNode, java.util.LinkedHashSet<CablePart>> drop = new java.util.LinkedHashMap<>();
+        java.util.ArrayDeque<Object[]> todo = new java.util.ArrayDeque<>();
+        for (CablePart c : start) {
+            drop.computeIfAbsent(this, k -> new java.util.LinkedHashSet<>()).add(c);
+            todo.add(new Object[]{this, c});
+        }
+        int cap = 4096;
+        while (!todo.isEmpty() && cap-- > 0) {
+            Object[] t = todo.poll();
+            VoxelNode n = (VoxelNode) t[0];
+            CablePart c = (CablePart) t[1];
+            for (Object[] o : n.joinedPieces(c)) {
+                VoxelNode m = (VoxelNode) o[0];
+                CablePart q = (CablePart) o[1];
+                if (drop.getOrDefault(m, new java.util.LinkedHashSet<>()).contains(q) || !m.leansOn(q)) continue;
+                drop.computeIfAbsent(m, k -> new java.util.LinkedHashSet<>()).add(q);
+                todo.add(new Object[]{m, q});
+            }
+        }
+        // (this block's emptying is left to whoever took the support away: removePart answers whether it is empty)
+        for (var e : drop.entrySet()) e.getKey().dropPieces(e.getValue(), e.getKey() != this);
+    }
+
+    /** Does piece q here lean on what it is joined to: in the air (not held where it lies), not a knuckle, and with no
+     *  terminal joint (an air end at a pin is held there)? */
+    private boolean leansOn(CablePart q) {
+        if (q.isKnuckle() || Rests.held(q, hostBoxes())) return false;
+        for (int[] j : q.joints) {
+            int k = CableLinks.kind(j);
+            if (k == CableLinks.TERM_ELEMENT || k == CableLinks.TERM_NEIGHBOUR || k == CableLinks.TERM_FITTING) return false;
+        }
+        return true;
+    }
+
+    /** The cable pieces joined to piece c here by CONT or SPLICE, either way, here or in the voxel blocks beside: {node, piece}. */
+    private List<Object[]> joinedPieces(CablePart c) {
+        List<Object[]> out = new ArrayList<>();
+        for (int[] j : c.joints) {
+            int k = CableLinks.kind(j);
+            if ((k != CableLinks.CONT && k != CableLinks.SPLICE) || j.length < 6) continue;
+            VoxelNode m = at(j[2], j[3], j[4]);
+            if (m != null && m.loadedHere() && m.partById(j[5]) instanceof CablePart q) out.add(new Object[]{m, q});
+        }
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1) continue;
+                    VoxelNode m = at(dx, dy, dz);
+                    if (m == null || !m.loadedHere()) continue;
+                    for (VoxelPart p : m.parts)
+                        if (p instanceof CablePart q && q != c)
+                            for (int[] j : q.joints) {
+                                int k = CableLinks.kind(j);
+                                if ((k == CableLinks.CONT || k == CableLinks.SPLICE) && j.length >= 6 && j[2] == -dx && j[3] == -dy && j[4] == -dz && j[5] == c.id) {
+                                    out.add(new Object[]{m, q});
+                                    break;
+                                }
+                            }
+                }
+        return out;
+    }
+
+    /** Is its chunk loaded (kits can be dropped there)? A block whose chunk isn't is left as it is. */
+    private boolean loadedHere() {
+        var w = coordonate.world();
+        return w != null && w.isLoaded(coordonate.pos());
+    }
+
+    /** Remove these pieces and drop their kits here, poured together (KitItem.pour); the block goes if left empty and
+     *  emptyGoes. */
+    private void dropPieces(java.util.Set<CablePart> gone, boolean emptyGoes) {
+        List<ItemStack> kits = new ArrayList<>();
+        boolean was = settling;
+        settling = true;   // (its own removals settle once, after)
+        try {
+            for (CablePart c : gone) {
+                int i = parts.indexOf(c);
+                if (i < 0) continue;
+                ItemStack kit = partItem(c);
+                removePart(i, false);
+                if (kit.isEmpty()) continue;
+                for (ItemStack k : kits) if (!kit.isEmpty()) KitItem.pour(kit, k);
+                if (!kit.isEmpty()) kits.add(kit);
+            }
+        } finally {
+            settling = was;
+        }
+        for (ItemStack k : kits) if (!k.isEmpty()) dropItem(k);
+        if (!was) settleRests();
+        if (emptyGoes && isEmptyNode()) removeEmptyBlock();
     }
 
     /** Were there conductors at the last connect (a removed last cable must reconnect too)? */
@@ -1203,7 +1332,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
             if (axis < 0) return mods.eln.i18n.I18N.tr("must fit on a straight pipe");
             BitSet others = new BitSet(4096), want = new BitSet(4096);
-            for (int j = 0; j < parts.size(); j++) if (j != i) for (int[] b : parts.get(j).boxes()) fill(others, b);
+            for (int j = 0; j < parts.size(); j++) if (j != i) for (int[] b : parts.get(j).taken()) fill(others, b);
             ValvePart fitted = new ValvePart(x, y, z, axis, pipe.bore(), mode);
             double[] toward = Facing.toEye(eye, coordonate, x, y, z);
             if (fitted.hasSignal()) {   // (a pin on its head: headFor, by the player and a surface a cable can come from)
@@ -1475,7 +1604,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             for (PinChange o : changes) if (o.v() == c.v()) skip.add((VoxelPart) o.f());
             for (VoxelPart p : c.v().parts) if (p instanceof PipePart pipe && pipe.passes(c.f().x(), c.f().y(), c.f().z())) skip.add(p);
             BitSet base = c.v().usedExcept(skip);
-            for (int k = 0; k < planned.size(); k++) if (at.get(k).equals(c.v().coordonate.pos())) for (int[] b : planned.get(k).boxes()) fill(base, b);
+            for (int k = 0; k < planned.size(); k++) if (at.get(k).equals(c.v().coordonate.pos())) for (int[] b : planned.get(k).taken()) fill(base, b);
             for (int j = 0; j < i; j++)
                 if (changes.get(j).v() == c.v()) for (int[] b : changes.get(j).f().boxesToward(changes.get(j).way(), true)) fill(base, b);
             if (!headFits(c.f(), c.way(), true, base)) return c.f();

@@ -41,7 +41,7 @@ final class Laying {
                 && ve.getNode() instanceof VoxelNode n ? n : null;
             if (existing == null && Mimic.allowed(s)) {   // (through a stair, under a fence: clear of its own voxels)
                 for (int[] hb : Mimic.boxes(s, level, bp))
-                    for (int[] pb : part.boxes())
+                    for (int[] pb : part.taken())
                         if (overlap(hb, pb)) return "the " + s.getBlock().getName().getString() + " is in the way at " + bp.toShortString();
             } else if (existing == null && !(s.isAir() || s.canBeReplaced())) return "a block is in the way at " + bp.toShortString();
             if (existing != null) {
@@ -71,8 +71,8 @@ final class Laying {
             // route over itself)
             // (as the voxel block takes them, an end of one on the other: VoxelNode.canAdd; and there near an end of it)
             if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a)) && meetAtEnds(a, b)) continue;
-            for (int[] x : part.boxes())
-                for (int[] y : other.boxes())
+            for (int[] x : part.taken())
+                for (int[] y : other.taken())
                     if (overlap(x, y)) return "the route crosses itself at " + bp.toShortString();
         }
         return null;
@@ -149,6 +149,7 @@ final class Laying {
             String err = n.joinError(j.part(), j.x(), j.y(), j.z());
             if (err != null) return err;
         }
+        restsFor(level, at, parts);
         String err = check(level, at, parts, cableJoins);
         if (err != null) return err;
         // (each block the lay makes or changes, as it was: offered to claims and protections as a placement, below)
@@ -183,6 +184,37 @@ final class Laying {
         }
         CableLinks.laid(at, parts);
         return null;
+    }
+
+    /**
+     * The rests of the cable pieces laid into existing voxel blocks (CablePart.rests: what each lies on there, Rests.of),
+     * with cables resting on supports on ([cables] cableRests). The route's own pieces are no support for each other: they
+     * aren't in yet.
+     */
+    static void restsFor(Level level, List<BlockPos> at, List<VoxelPart> parts) {
+        if (!Rests.enabled) return;
+        // (the route's own pieces and the pads given so far, per block: two pieces meeting at a corner over a support may
+        // both want its corner voxel for a pad; the first keeps it, the later pad goes)
+        java.util.Map<BlockPos, java.util.BitSet> taken = new java.util.HashMap<>();
+        for (int i = 0; i < parts.size(); i++)
+            for (int[] b : parts.get(i).boxes()) VoxelNode.fill(taken.computeIfAbsent(at.get(i), k -> new java.util.BitSet(4096)), b);
+        for (int i = 0; i < parts.size(); i++)
+            if (parts.get(i) instanceof CablePart c && level.getBlockEntity(at.get(i)) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
+                int[] r = Rests.of(c, n.groundCopy(), n.parts, n.hostBoxes());
+                java.util.BitSet t = taken.get(at.get(i));
+                List<Integer> keep = new ArrayList<>();
+                for (int k = 0; k + CablePart.REST <= r.length; k += CablePart.REST) {
+                    int[] box = java.util.Arrays.copyOfRange(r, k, k + 6);
+                    if (r[k + 6] != 0) {
+                        java.util.BitSet want = new java.util.BitSet(4096);
+                        VoxelNode.fill(want, box);
+                        if (want.intersects(t)) continue;
+                        t.or(want);
+                    }
+                    for (int v = 0; v < CablePart.REST; v++) keep.add(r[k + v]);
+                }
+                c.rests = keep.stream().mapToInt(Integer::intValue).toArray();
+            }
     }
 
     /** Take back the parts placed so far (indices into at and parts), last first. */

@@ -117,7 +117,7 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
      *  (AdventurAgent: a 5 degree band at 3 blocks), so the outline is fatter than what collides. */
     static VoxelShape shapeOf(java.util.List<VoxelPart> parts, int grow) {
         java.util.List<int[]> boxes = new java.util.ArrayList<>();
-        for (VoxelPart p : parts) boxes.addAll(p.boxes());
+        for (VoxelPart p : parts) boxes.addAll(p.taken());
         return union(boxes, grow);
     }
 
@@ -148,7 +148,7 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
     static VoxelShape outlineOf(java.util.List<VoxelPart> parts, java.util.List<int[]> deviceBoxes) {
         java.util.List<int[]> boxes = new java.util.ArrayList<>();
         for (VoxelPart p : parts)
-            for (int[] b : p.boxes())
+            for (int[] b : p.taken())
                 boxes.add(new int[]{Math.max(0, b[0] - 2), Math.max(0, b[1] - 2), Math.max(0, b[2] - 2), Math.min(16, b[3] + 2), Math.min(16, b[4] + 2), Math.min(16, b[5] + 2)});
         for (int[] b : deviceBoxes) if (b != null) boxes.add(b);
         return union(boxes, 0);

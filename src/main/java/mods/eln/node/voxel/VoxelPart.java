@@ -23,8 +23,14 @@ public abstract class VoxelPart {
 
     public abstract String kind();
 
-    /** The voxels it occupies, as boxes (x0 y0 z0 x1 y1 z1, 0..16). */
+    /** Its own boxes (x0 y0 z0 x1 y1 z1, 0..16): what it is, as the links, the meters and its look read it. */
     public abstract List<int[]> boxes();
+
+    /** The voxels it takes of the block (one part per voxel: used voxels, room for others, the pick, the shape): its
+     *  boxes, and a resting cable's pads (CablePart.rests). */
+    public List<int[]> taken() {
+        return boxes();
+    }
 
     /** Its fluid ports, for the block at pos (none by default). */
     public List<FluidDevice.FluidPort> ports(long pos) {

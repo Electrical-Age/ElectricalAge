@@ -1,0 +1,225 @@
+package mods.eln.node.voxel;
+
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.List;
+
+/**
+ * Cables resting on cables and pipes (Baughn 2026-12-02: "cables superglued to pipes in spots"; a support taken away
+ * breaks what rests on it into kits). Pure, block-local (voxels 0..16), the same on the server and the client.
+ * <ul>
+ * <li>Supports: pipes and junctions, and cable pieces that are themselves held (on their block's face, resting, or on
+ * what is left of an imitated block), never one crossing the air (air allowances don't chain; Baughn 2026-11-11), nor
+ * a knuckle.</li>
+ * <li>A support's grown box: each face out to the next even voxel (the cable lattice), clipped to the block. On an
+ * even-sided support a cable lies flush; on an odd one the next plane is a voxel off, and a cream pad fills that layer
+ * (Baughn 2026-12-02: no forced stand-off; "pads are fine").</li>
+ * <li>Ground: the voxels of the grown boxes that are the support's own, free, or a pad. The router counts a step on
+ * ground as supported (CableRouter.Space.ground), except on a plane that is a block face, whose layer below is the
+ * next block's: there only what is solid holds a cable (Router.held), so a rest, its pad and its support are always in
+ * one block.</li>
+ * <li>A piece laid on ground records its rests (CablePart.rests: of); when parts go, a rest whose support is gone breaks
+ * its piece (lost; VoxelNode.settleRests).</li>
+ * </ul>
+ */
+public final class Rests {
+    private Rests() {
+    }
+
+    /** Config cables.cableRests (ElnConfig.refresh; synced to clients): cables may rest on supports. Off: the router's
+     *  ground is what is solid, and no rest is laid. */
+    public static volatile boolean enabled = false;
+
+    /** Is this cable piece held where it lies (a support for another): on its block's face, resting, or on host boxes? */
+    static boolean held(CablePart c, List<int[]> hostBoxes) {
+        if (c.isKnuckle()) return false;
+        if (c.onBlockFace() || c.resting()) return true;
+        if (hostBoxes == null || hostBoxes.isEmpty()) return false;
+        for (int[] b : c.boxes()) {
+            int[] under = layer(b, c.face);
+            if (!coveredBy(under, hostBoxes)) return false;
+        }
+        return true;
+    }
+
+    /** May the part hold a resting cable (a support)? */
+    static boolean support(VoxelPart p, List<int[]> hostBoxes) {
+        return p instanceof PipePart || p instanceof JunctionPart || p instanceof CablePart c && held(c, hostBoxes);
+    }
+
+    /** The box grown to the even voxels round it, inside the block. */
+    static int[] grown(int[] b) {
+        int[] g = new int[6];
+        for (int a = 0; a < 3; a++) {
+            g[a] = Math.max(0, b[a] - (b[a] & 1));
+            g[a + 3] = Math.min(16, b[a + 3] + (b[a + 3] & 1));
+        }
+        return g;
+    }
+
+    /**
+     * The block's ground (VoxelNode.voxel indices): the voxels of its supports' grown boxes that are the support's own,
+     * free (not in used), or a pad. used: the block's used voxels (pads included); hostBoxes: what is left of an
+     * imitated block (may be null).
+     */
+    static BitSet ground(List<VoxelPart> parts, BitSet used, List<int[]> hostBoxes) {
+        BitSet out = new BitSet(4096), pads = new BitSet(4096);
+        for (VoxelPart p : parts) if (p instanceof CablePart c) for (int[] b : c.pads()) VoxelNode.fill(pads, b);
+        for (VoxelPart p : parts) {
+            if (!support(p, hostBoxes)) continue;
+            BitSet own = new BitSet(4096);
+            for (int[] b : p.boxes()) VoxelNode.fill(own, b);
+            for (int[] b : p.boxes()) {
+                int[] g = grown(b);
+                for (int x = g[0]; x < g[3]; x++)
+                    for (int y = g[1]; y < g[4]; y++)
+                        for (int z = g[2]; z < g[5]; z++) {
+                            int i = VoxelNode.voxel(x, y, z);
+                            if (own.get(i) || pads.get(i) || used == null || !used.get(i)) out.set(i);
+                        }
+            }
+        }
+        return out;
+    }
+
+    /** The voxel layer just beyond a box on a cable's face's side (under a cable's box; beyond a pad, its support's). */
+    static int[] layer(int[] b, int face) {
+        int n = CablePart.normalAxis(face);
+        int[] l = b.clone();
+        if (face % 2 == 0) {   // (the cable lies on the -n side's plane, at b[n])
+            l[n + 3] = b[n];
+            l[n] = b[n] - 1;
+        } else {
+            l[n] = b[n + 3];
+            l[n + 3] = b[n + 3] + 1;
+        }
+        return l;
+    }
+
+    /**
+     * The rests of piece c laid among parts (its block's, c not among them): per stretch along its boxes, lattice step
+     * by lattice step, where the layer under it is all ground and not on a block-face plane. A stretch on a pad-deep
+     * layer (no support voxel in it) gets pads, 2 voxels long: one in its middle, or one at each end and one every 8
+     * voxels between on a stretch longer than 8; a flush stretch one record for its whole length (no pad). CablePart.REST
+     * ints each.
+     */
+    static int[] of(CablePart c, BitSet ground, List<VoxelPart> parts, List<int[]> hostBoxes) {
+        if (c.isKnuckle() || c.onBlockFace() || ground == null || ground.isEmpty()) return CablePart.NO_RESTS;
+        int n = CablePart.normalAxis(c.face), plane = c.points[n];
+        List<int[]> supports = new ArrayList<>();
+        for (VoxelPart p : parts) if (p != c && support(p, hostBoxes)) supports.addAll(p.boxes());
+        List<Integer> out = new ArrayList<>();
+        int[] pts = c.points;
+        int lo = c.tierInfo().width() / 2, hi = c.tierInfo().width() - lo;
+        for (int i = 3; i < pts.length; i += 3) {
+            int along = -1;
+            for (int a = 0; a < 3; a++) if (pts[i - 3 + a] != pts[i + a]) along = a;
+            if (along < 0) continue;
+            int w = 3 - n - along, s0 = Math.min(pts[i - 3 + along], pts[i + along]), s1 = Math.max(pts[i - 3 + along], pts[i + along]);
+            int steps = (s1 - s0) / 2;
+            int[] kind = new int[steps];   // (per lattice step: 0 not resting, 1 on a pad-deep layer, 2 flush)
+            int[][] layer = new int[steps][];
+            for (int k = 0; k < steps; k++) {
+                int[] l = new int[6];
+                l[along] = s0 + 2 * k;
+                l[along + 3] = l[along] + 2;
+                l[w] = Math.max(0, pts[i + w] - lo);
+                l[w + 3] = Math.min(16, pts[i + w] + hi);
+                l[n] = c.face % 2 == 0 ? plane - 1 : plane;
+                l[n + 3] = l[n] + 1;
+                layer[k] = l;
+                if (l[n] < 0 || l[n + 3] > 16 || !all(ground, l) || coveredBy(l, hostBoxes)) continue;
+                boolean any = false;
+                for (int x = l[0]; x < l[3] && !any; x++)
+                    for (int y = l[1]; y < l[4] && !any; y++)
+                        for (int z = l[2]; z < l[5] && !any; z++) any = inAny(supports, x, y, z);
+                // (a layer with a support's voxel in it lies flush; else a pad fills it, over the support beyond)
+                kind[k] = any ? 2 : beyondSupport(l, c.face, supports) ? 1 : 0;
+            }
+            for (int k = 0; k < steps; ) {
+                if (kind[k] == 0) {
+                    k++;
+                    continue;
+                }
+                int e = k;
+                while (e + 1 < steps && kind[e + 1] == kind[k]) e++;
+                if (kind[k] == 2) {
+                    int[] r = layer[k].clone();
+                    r[along] = Math.min(layer[k][along], layer[e][along]);
+                    r[along + 3] = Math.max(layer[k][along + 3], layer[e][along + 3]);
+                    add(out, r, 0);
+                } else {
+                    int len = e - k + 1;   // (in 2-voxel steps)
+                    List<Integer> at = new ArrayList<>();
+                    if (len <= 4) at.add(k + (len - 1) / 2);
+                    else {
+                        for (int q = k; q < e; q += 4) at.add(q);
+                        at.add(e);
+                    }
+                    for (int q : at) add(out, layer[q], 1);
+                }
+                k = e + 1;
+            }
+        }
+        return out.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    private static void add(List<Integer> out, int[] box, int pad) {
+        for (int v : box) out.add(v);
+        out.add(pad);
+    }
+
+    /** Is a support's voxel in the layer just beyond l (a pad's support)? */
+    private static boolean beyondSupport(int[] l, int face, List<int[]> supports) {
+        int[] b = layer(l, face);
+        for (int x = b[0]; x < b[3]; x++)
+            for (int y = b[1]; y < b[4]; y++)
+                for (int z = b[2]; z < b[5]; z++) if (inAny(supports, x, y, z)) return true;
+        return false;
+    }
+
+    /**
+     * Has piece c lost a support: is there a rest whose support is gone from parts (no cable piece, pipe or junction in
+     * the layer beyond its pad, or in its flush layer)?
+     */
+    static boolean lost(CablePart c, List<VoxelPart> parts) {
+        if (!c.resting()) return false;
+        List<int[]> any = new ArrayList<>();
+        for (VoxelPart p : parts) if (p != c && (p instanceof CablePart || p instanceof PipePart || p instanceof JunctionPart)) any.addAll(p.boxes());
+        int[] r = c.rests;
+        for (int i = 0; i + CablePart.REST <= r.length; i += CablePart.REST) {
+            int[] box = java.util.Arrays.copyOfRange(r, i, i + 6);
+            int[] look = r[i + 6] != 0 ? layer(box, c.face) : box;
+            boolean held = false;
+            for (int x = look[0]; x < look[3] && !held; x++)
+                for (int y = look[1]; y < look[4] && !held; y++)
+                    for (int z = look[2]; z < look[5] && !held; z++) held = inAny(any, x, y, z);
+            if (!held) return true;
+        }
+        return false;
+    }
+
+    static boolean all(BitSet bits, int[] b) {
+        for (int x = b[0]; x < b[3]; x++)
+            for (int y = b[1]; y < b[4]; y++)
+                for (int z = b[2]; z < b[5]; z++) {
+                    if (x < 0 || y < 0 || z < 0 || x >= 16 || y >= 16 || z >= 16) return false;
+                    if (!bits.get(VoxelNode.voxel(x, y, z))) return false;
+                }
+        return true;
+    }
+
+    static boolean inAny(List<int[]> boxes, int x, int y, int z) {
+        for (int[] b : boxes) if (x >= b[0] && x < b[3] && y >= b[1] && y < b[4] && z >= b[2] && z < b[5]) return true;
+        return false;
+    }
+
+    /** Is every voxel of the box inside one of boxes? */
+    static boolean coveredBy(int[] box, List<int[]> boxes) {
+        if (boxes == null || boxes.isEmpty()) return false;
+        for (int x = box[0]; x < box[3]; x++)
+            for (int y = box[1]; y < box[4]; y++)
+                for (int z = box[2]; z < box[5]; z++) if (!inAny(boxes, x, y, z)) return false;
+        return true;
+    }
+}

@@ -29,7 +29,7 @@ public final class CableHang {
 
     /** The route as a dense polyline: points on the lattice (corners repeated), the normal away from the support at
      *  each point, arc length, and per segment whether it lies on a support. */
-    record Route(List<double[]> pts, List<double[]> nrm, double[] s, boolean[] supported) {
+    record Route(List<double[]> pts, List<double[]> nrm, double[] s, boolean[] supported, boolean[] rest) {
         int n() {
             return pts.size();
         }
@@ -68,7 +68,7 @@ public final class CableHang {
     /** The route of steps as a dense polyline (CableRouter.Step points, attach faces). */
     static Route route(CableRouter.Space space, RouteKind kind, List<CableRouter.Step> steps) {
         List<double[]> pts = new ArrayList<>(), nrm = new ArrayList<>();
-        List<Boolean> sup = new ArrayList<>();
+        List<Boolean> sup = new ArrayList<>(), rest = new ArrayList<>();
         int lattice = kind.lattice();
         for (int i = 0; i < steps.size(); i++) {
             CableRouter.Step b = steps.get(i);
@@ -83,12 +83,15 @@ public final class CableHang {
                 pts.add(new double[]{b.x(), b.y(), b.z()});
                 nrm.add(away(b.attach()));
                 sup.add(true);
+                rest.add(false);
                 continue;
             }
             long[] p = {a.x(), a.y(), a.z()};
             long len = Math.abs(b.x() - a.x()) + Math.abs(b.y() - a.y()) + Math.abs(b.z() - a.z());
             for (long t = 0; t < len; t += lattice) {
-                sup.add(Router.surfaceSupported(space, kind, p, b.attach(), d));
+                boolean on = Router.surfaceSupported(space, kind, p, b.attach(), d);
+                sup.add(on);
+                rest.add(on && !Router.surfaceOnSolid(space, kind, p, b.attach(), d));
                 for (int j = 0; j < 3; j++) p[j] += CableRouter.DV[d][j] * lattice;
                 pts.add(new double[]{p[0], p[1], p[2]});
                 nrm.add(away(b.attach()));
@@ -97,8 +100,10 @@ public final class CableHang {
         double[] s = new double[pts.size()];
         for (int i = 1; i < s.length; i++) s[i] = s[i - 1] + dist(pts.get(i - 1), pts.get(i));
         boolean[] sp = new boolean[sup.size()];
+        boolean[] rs = new boolean[rest.size()];
         for (int i = 0; i < sp.length; i++) sp[i] = sup.get(i);
-        return new Route(pts, nrm, s, sp);
+        for (int i = 0; i < rs.length; i++) rs[i] = rest.get(i);
+        return new Route(pts, nrm, s, sp, rs);
     }
 
     /** The unit vector from a cable on face attach toward its body (away from its support). */
@@ -139,6 +144,12 @@ public final class CableHang {
         java.util.Map<Long, Boolean> seen = new java.util.HashMap<>();
         for (int k = 0; k < sp.size(); k++) {
             double lo = k == 0 ? 0 : sp.get(k - 1)[1], hi = k + 1 < sp.size() ? sp.get(k + 1)[0] : r.length();
+            // (it never peels off a rest: a stretch on a support part keeps its pads under it)
+            for (int i = 0; i < r.rest().length; i++)
+                if (r.rest()[i]) {
+                    if (r.s()[i + 1] <= sp.get(k)[0]) lo = Math.max(lo, r.s()[i + 1]);
+                    if (r.s()[i] >= sp.get(k)[1]) hi = Math.min(hi, r.s()[i]);
+                }
             Hang h = solve(space, seen, r, sp.get(k)[0], sp.get(k)[1], lo, hi, kind.height());
             if (h != null) out.add(h);
         }

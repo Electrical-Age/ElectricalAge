@@ -38,6 +38,12 @@ public final class CableRouter {
             return blocked(x0, y0, z0, x1, y1, z1);
         }
 
+        /** May a cable lie on every voxel of the box: solid (CablePlacer.solid), or ground of a support it may rest on
+         *  (Rests: a pipe, a held cable, their grown boxes; [cables] cableRests). Default: solid. */
+        default boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return solid(x0, y0, z0, x1, y1, z1);
+        }
+
         /** Voxels a cable touching them would be wired to (VoxelNode.wireBoxes: cables, device and fitting pin contacts;
          *  until joints alone decide links, #409). Default: blocked. */
         default boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {

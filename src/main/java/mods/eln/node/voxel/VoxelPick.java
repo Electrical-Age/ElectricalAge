@@ -113,7 +113,7 @@ public final class VoxelPick {
         List<Far> rest = new java.util.ArrayList<>();
         for (int i = 0; i < s.parts().size(); i++) {
             if (s.parts().get(i) instanceof JunctionPart || i == first.part()) continue;
-            List<int[]> boxes = s.parts().get(i).boxes();
+            List<int[]> boxes = s.parts().get(i).taken();
             rest.add(new Far(new VoxelNode.Aimed(-1, i), far(l, boxes), boxes.get(0)));
         }
         for (int f = 0; f < s.devices().size(); f++)
@@ -179,7 +179,7 @@ public final class VoxelPick {
         b[0] = before.x * 16;
         b[1] = before.y * 16;
         b[2] = before.z * 16;
-        for (VoxelPart p : s.parts()) for (int[] box : p.boxes()) if (span(a, b, box, 0) != null) return false;
+        for (VoxelPart p : s.parts()) for (int[] box : p.taken()) if (span(a, b, box, 0) != null) return false;
         for (List<int[]> boxes : s.devices()) for (int[] box : boxes) if (span(a, b, box, 0) != null) return false;
         for (int[] box : s.host()) if (span(a, b, box, 0) != null) return false;
         return true;
@@ -202,7 +202,7 @@ public final class VoxelPick {
         for (int i = 0; i < parts.size(); i++) {
             if (!junctions && parts.get(i) instanceof JunctionPart) continue;
             List<int[]> boxes = parts.get(i).boxes();
-            for (int[] box : boxes) best.enter(a, b, box, rank(parts.get(i)), boxes.get(0), -1, i);
+            for (int[] box : parts.get(i).taken()) best.enter(a, b, box, rank(parts.get(i)), boxes.get(0), -1, i);
             // a fitting's signal pin (its last box) aimed at a voxel round, as a device's pin is in the outline
             // (VoxelNodeEntity.PIN_AIM): the cable laid to it ends at its tip, and the line onto the stub's foot grazed
             // that cable first, which Jade and the outline then named (a client test, plan #653)
@@ -215,7 +215,7 @@ public final class VoxelPick {
             for (int i = 0; i < parts.size(); i++) {
                 if (!junctions && parts.get(i) instanceof JunctionPart) continue;
                 List<int[]> boxes = parts.get(i).boxes();
-                for (int[] box : boxes) best.near(a, b, box, rank(parts.get(i)), boxes.get(0), -1, i);
+                for (int[] box : parts.get(i).taken()) best.near(a, b, box, rank(parts.get(i)), boxes.get(0), -1, i);
             }
             for (int f = 0; f < s.devices().size(); f++)
                 for (int[] box : s.devices().get(f)) best.near(a, b, box, DEVICE, new int[]{f}, f, -1);

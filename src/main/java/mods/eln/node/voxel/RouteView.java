@@ -93,6 +93,23 @@ public interface RouteView {
         };
     }
 
+    /** Every voxel of the box solid (CablePlacer.solid) or a voxel block's ground (CableRouter.Space.ground, Rests). */
+    static boolean ground(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
+        if (CablePlacer.solid(view, x0, y0, z0, x1, y1, z1)) return true;
+        for (long x = x0; x < x1; x++)
+            for (long y = y0; y < y1; y++)
+                for (long z = z0; z < z1; z++) {
+                    BlockPos p = new BlockPos((int) Math.floorDiv(x, 16), (int) Math.floorDiv(y, 16), (int) Math.floorDiv(z, 16));
+                    if (view.loaded(p) && kind(view.state(p)) == Kind.VOXEL) {
+                        Voxels v = view.voxels(p);
+                        if (v != null && v.ground() != null
+                            && v.ground().get(VoxelNode.voxel((int) Math.floorMod(x, 16), (int) Math.floorMod(y, 16), (int) Math.floorMod(z, 16)))) continue;
+                    }
+                    if (!CablePlacer.solid(view, x, y, z, x + 1, y + 1, z + 1)) return false;
+                }
+        return true;
+    }
+
     /** In the way and not a cable piece (CableRouter.Space.bare): RouteView.obstacles with the voxel blocks' cable pieces
      *  left out. */
     static boolean bare(RouteView view, long x0, long y0, long z0, long x1, long y1, long z1) {
@@ -288,7 +305,7 @@ public interface RouteView {
                 used.andNot(f);
                 BitSet bare = x.bare() == null ? null : (BitSet) x.bare().clone();
                 if (bare != null) bare.andNot(f);
-                return new Voxels(used, x.partBoxes(), x.hostBoxes(), x.wireBoxes(), bare);
+                return new Voxels(used, x.partBoxes(), x.hostBoxes(), x.wireBoxes(), bare, x.ground());
             }
 
             @Override
@@ -305,11 +322,12 @@ public interface RouteView {
 
     /**
      * A voxel node block: used voxels if it has a node (else null), its parts' boxes if not, the host block's boxes, the
-     * wire boxes (cables, pin contacts), and the used voxels that aren't a cable piece's (bare; null: as used).
+     * wire boxes (cables, pin contacts), the used voxels that aren't a cable piece's (bare; null: as used), and the ground
+     * of its supports a cable may rest on (Rests.ground; null: none).
      */
-    record Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes, List<int[]> wireBoxes, BitSet bare) {
+    record Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes, List<int[]> wireBoxes, BitSet bare, BitSet ground) {
         Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes) {
-            this(used, partBoxes, hostBoxes, List.of(), null);
+            this(used, partBoxes, hostBoxes, List.of(), null, null);
         }
 
         /** Is a voxel of the box used by something that isn't a cable piece (CableRouter.Space.bare)? */
@@ -335,7 +353,7 @@ public interface RouteView {
     }
 
     static Voxels voxelsOf(VoxelNodeEntity e) {
-        if (e.getNode() instanceof VoxelNode n) return new Voxels(n.usedCopy(), List.of(), List.copyOf(e.hostBoxes()), n.wireBoxes(), n.bareCopy());
+        if (e.getNode() instanceof VoxelNode n) return new Voxels(n.usedCopy(), List.of(), List.copyOf(e.hostBoxes()), n.wireBoxes(), n.bareCopy(), n.groundCopy());
         // (the client: from what the block publishes, as the server's node has it; router study G2)
         return e.clientVoxels();
     }
@@ -637,7 +655,7 @@ public interface RouteView {
         private static boolean sameVoxels(Voxels p, Voxels q) {
             if (p == q) return true;
             if (p == null || q == null) return false;
-            return java.util.Objects.equals(p.used(), q.used()) && java.util.Objects.equals(p.bare(), q.bare()) && sameBoxes(p.partBoxes(), q.partBoxes()) && sameBoxes(p.hostBoxes(), q.hostBoxes())
+            return java.util.Objects.equals(p.used(), q.used()) && java.util.Objects.equals(p.bare(), q.bare()) && java.util.Objects.equals(p.ground(), q.ground()) && sameBoxes(p.partBoxes(), q.partBoxes()) && sameBoxes(p.hostBoxes(), q.hostBoxes())
                 && sameBoxes(p.wireBoxes(), q.wireBoxes());
         }
 

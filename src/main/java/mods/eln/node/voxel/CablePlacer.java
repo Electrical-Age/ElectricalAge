@@ -153,6 +153,11 @@ public final class CablePlacer {
             }
 
             @Override
+            public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return Rests.enabled ? RouteView.ground(view, x0, y0, z0, x1, y1, z1) : CablePlacer.solid(view, x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
             public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
                 return RouteView.wires(view, x0, y0, z0, x1, y1, z1);
             }
@@ -459,6 +464,11 @@ public final class CablePlacer {
                 return s.solid(x0, y0, z0, x1, y1, z1);
             }
 
+            @Override
+            public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return s.ground(x0, y0, z0, x1, y1, z1);
+            }
+
             // (hard things and wires as the space has them, but the old cable's wires in the cube round the junction:
             // the defaults took everything in the way for both, so a route from a cable kept an air run's clearance
             // from every pipe and part, and a placement's search took the floor at its aim for wires)
@@ -627,7 +637,8 @@ public final class CablePlacer {
         else for (VoxelPart vp : parts) if (vp instanceof CablePart o && !o.isKnuckle() && joins(o.tier, tier)) cands.add(o);
         // not a cable crossing the air: a branch from it would start its own air allowance afresh and could chain
         // past the 1.2-block limit (Baughn 2026-11-11)
-        cands.removeIf(c -> !supported(level, pos, c));
+        // (a cable resting on a support is held there too: a branch may start on it)
+        cands.removeIf(c -> !supported(level, pos, c) && !(Rests.enabled && c.resting()));
         long[] best = null;
         int bestFace = -1;
         double bd = Double.MAX_VALUE;
