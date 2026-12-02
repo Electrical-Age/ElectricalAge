@@ -389,6 +389,13 @@ fun removeBlockWithDrops(player: Player, tool: ElectricalTool, stack: ItemStack,
     val state = world.getBlockState(pos)
     val block = state.block
 
+    // the extra blocks of a 3x3 or a felled tree ask as a player's break does (claims, spawn protection, adventure
+    // mode): only the block the player dug went through those checks, so the rest dug into claims (review 2026-12-02)
+    if (player is net.minecraft.server.level.ServerPlayer) {
+        if (!world.mayInteract(player, pos) || player.blockActionRestricted(world, pos, player.gameMode.gameModeForPlayer)) return
+        if (net.neoforged.neoforge.common.CommonHooks.fireBlockBreak(world, player.gameMode.gameModeForPlayer, player, pos, state).isCanceled) return
+    }
+
     if (!state.isAir && state.getDestroyProgress(player, world, pos) > 0) {
         if (!state.canHarvestBlock(world, pos, player))
             return

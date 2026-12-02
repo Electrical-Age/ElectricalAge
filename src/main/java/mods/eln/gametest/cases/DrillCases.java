@@ -7,9 +7,7 @@ import mods.eln.item.electricalitem.DrillFaces;
 import mods.eln.item.electricalitem.ElectricalPickaxe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
@@ -50,15 +48,14 @@ public final class DrillCases {
                 for (int y = 0; y < 5; y++)
                     for (int z = 0; z < 5; z++) c.level().setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 3);
             mid = o.offset(2, 2, 2);
-            var p = c.player();
-            p.setGameMode(GameType.SURVIVAL);
             var d = (ElectricalPickaxe) Eln.sharedItemStackOne.getDescriptor(Wp12Cases.MINING_DRILL);
             ItemStack drill = d.newItemStack();
             d.setEnergy(drill, d.getEnergyMax(drill));
-            p.setItemInHand(InteractionHand.MAIN_HAND, drill);
-            DrillFaces.rememberForTests(p, mid, face);
-            if (!p.gameMode.destroyBlock(mid)) err = "the middle block didn't break";
-            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            boolean broke = c.holding(drill, p -> {
+                DrillFaces.rememberForTests(p, mid, face);
+                return p.gameMode.destroyBlock(mid);
+            });
+            if (!broke) err = "the middle block didn't break";
         }
 
         public void measure(TestContext c) {
