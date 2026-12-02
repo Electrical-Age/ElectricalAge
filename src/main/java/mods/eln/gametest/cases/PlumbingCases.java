@@ -529,6 +529,7 @@ public final class PlumbingCases {
             bWater0 = b.vessel.mLiquid();
             VoxelNode an = aStub == null ? null : ctx.voxelByEntity(aStub), bn = ctx.voxelByEntity(bStub);
             bP0 = b.vessel.P();
+            air0 = airOfB(ctx);
             Eln.simulator.addSlowProcess(watch = dt -> {
                 tick++;
                 for (VoxelNode n : an == null ? List.of(bn) : List.of(an, bn))
@@ -582,6 +583,9 @@ public final class PlumbingCases {
                     ctx.check("breather: the water reached it, and Jade says so", "Shut by liquid".equals(shown), "" + shown);
                 }
                 case PULLS_AIR -> {
+                    // (the air in: what B and its stub hold more now; read off the vents' edges in a slow process it came to
+                    // nothing whenever a lookup beside rebuilt the networks first, their new edges with no flow yet)
+                    airIn = airOfB(ctx) - air0;
                     ctx.check("breather: air comes in to the vessel at 0.5 bar (over 0.1 g)", bP0 < 0.6e5 && airIn > 1e-4, String.format("from %.0f Pa, %.6f kg", bP0, airIn));
                     ctx.check("breather: the vessel comes up to the air's pressure (within 1 kPa)", b.vessel.P() > Water.P_ATM - 1000,
                         String.format("%.0f Pa", b.vessel.P()));
@@ -593,6 +597,19 @@ public final class PlumbingCases {
                 }
                 case SAVES -> saves(ctx);
             }
+        }
+
+        double air0;
+
+        /** The air in B and the pipes of its stub's block (each lumped run once). */
+        double airOfB(TestContext ctx) {
+            var nodes = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<FluidNode, Boolean>());
+            nodes.add(mods.eln.fluid.FluidWorld.nodeFor(b.vessel));
+            for (var part : ctx.voxelByEntity(bStub).parts)
+                if (part instanceof mods.eln.node.voxel.PipePart pipe && pipe.fluid != null) nodes.add(mods.eln.fluid.FluidWorld.nodeFor(pipe.fluid));
+            double m = 0;
+            for (FluidNode n : nodes) m += n.mAir;
+            return m;
         }
 
         void saves(TestContext ctx) {
