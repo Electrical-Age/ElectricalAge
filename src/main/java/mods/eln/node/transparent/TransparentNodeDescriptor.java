@@ -22,6 +22,14 @@ import java.util.List;
 import static mods.eln.i18n.I18N.tr;
 
 public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescriptor {
+    /**
+     * A pressure vessel's shell, torn open when the machine is wrecked by a burst (gl/Tear; Baughn 2026-12-02, todo
+     * #698); null: its parts are only pushed apart (GlFrame.wreck).
+     */
+    public mods.eln.misc.Obj3D.Obj3DPart wreckShell() {
+        return null;
+    }
+
     public Class ElementClass, RenderClass;
     protected VoltageLevelColor voltageLevelColor = VoltageLevelColor.None;
 

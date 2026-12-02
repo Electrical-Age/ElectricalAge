@@ -16,6 +16,12 @@ import java.util.List;
 public class StillPotDescriptor extends TransparentNodeDescriptor implements SightGlassRender.Glazed {
     final Obj3D obj;
 
+    /** Its shell, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
+    @Override
+    public Obj3D.Obj3DPart wreckShell() {
+        return obj == null ? null : obj.getPart("main");
+    }
+
     public StillPotDescriptor(String name, String model) {
         super(name, StillPotElement.class, SightGlassRender.class);
         obj = Eln.obj.getObj(model);

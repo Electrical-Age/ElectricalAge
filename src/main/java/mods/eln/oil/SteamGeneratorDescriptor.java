@@ -30,6 +30,12 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
     final ElectricalCableDescriptor cable;
     final Obj3D obj;
 
+    /** Its shell, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
+    @Override
+    public Obj3D.Obj3DPart wreckShell() {
+        return obj == null ? null : obj.getPart("main");
+    }
+
     public SteamGeneratorDescriptor(String name, double nominalU, double nominalP, ElectricalCableDescriptor cable, String model) {
         super(name, SteamGeneratorElement.class, SteamGeneratorRender.class);
         this.nominalU = nominalU;

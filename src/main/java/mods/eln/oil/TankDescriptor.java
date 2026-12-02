@@ -20,6 +20,12 @@ public class TankDescriptor extends TransparentNodeDescriptor {
     final double volume, workingPa, burstPa;
     final Obj3D obj;
 
+    /** Its shell, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
+    @Override
+    public Obj3D.Obj3DPart wreckShell() {
+        return obj == null ? null : obj.getPart("shell");
+    }
+
     public TankDescriptor(String name, double volume, double workingPa, double burstPa, String model) {
         super(name, TankElement.class, TankRender.class);
         this.volume = volume;

@@ -251,6 +251,7 @@ public final class GlFrame {
         depth = 0;
         wreck = 0;
         listDepth = 0;
+        tearing.clear();
         if (pose != null) stack[0].set(pose);
         else stack[0].identity();
         if (normal != null) baseNormal.set(normal);
@@ -367,7 +368,11 @@ public final class GlFrame {
         }
         if (ops == null) return;
         if (wreck != 0 && listDepth == 0) {
-            wreckPart(list, ops);
+            var shell = tearing.get(list);
+            if (shell != null) {   // (a burst vessel's shell: torn open in place, Tear)
+                float[] q = Tear.mesh(list, wreck, trianglesOf(shell));
+                emit(q, q.length, true);
+            } else wreckPart(list, ops);
             return;
         }
         listDepth++;
@@ -446,9 +451,31 @@ public final class GlFrame {
         return z ^ (z >>> 31);
     }
 
-    /** Draw as a wreck, seeded by seed (0: whole). */
+    /** Draw as a wreck, seeded by seed (0: whole; it also forgets the shell to tear). */
     public void wreck(long seed) {
         wreck = seed;
+        if (seed == 0) tearing.clear();
+    }
+
+    /** While a wreck: the display lists of this part (a burst vessel's shell) are drawn torn open (Tear); null: none. */
+    public void tear(mods.eln.misc.Obj3D.Obj3DPart shell) {
+        tearing.clear();
+        if (shell == null) return;
+        for (int id : shell.listIds()) tearing.put(id, shell);
+    }
+
+    private final Map<Integer, mods.eln.misc.Obj3D.Obj3DPart> tearing = new HashMap<>();
+    private static final Map<mods.eln.misc.Obj3D.Obj3DPart, List<float[]>> TRIANGLES = new java.util.IdentityHashMap<>();
+
+    /** A part's triangles with texture coordinates (cached: models don't change in a session). */
+    private static List<float[]> trianglesOf(mods.eln.misc.Obj3D.Obj3DPart part) {
+        synchronized (TRIANGLES) {
+            return TRIANGLES.computeIfAbsent(part, p -> {
+                List<float[]> out = new ArrayList<>();
+                p.trianglesUv(out);
+                return out;
+            });
+        }
     }
 
     private long wreck;

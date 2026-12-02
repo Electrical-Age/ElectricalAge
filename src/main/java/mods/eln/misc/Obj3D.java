@@ -261,6 +261,45 @@ public class Obj3D {
             return Obj3D.this.nameOf(this);
         }
 
+        /** Its triangles with texture coordinates (x, y, z, u, v for each of the three corners, 15 floats) added to out:
+         *  a mesh to tear open (gl/Tear: a burst vessel's wreck). */
+        public void trianglesUv(List<float[]> out) {
+            for (FaceGroup fg : faceGroup)
+                for (Face f : fg.face) {
+                    Vertex[] v = f.vertex;
+                    Uv[] t = f.uv;
+                    for (int i = 1; i + 1 < v.length; i++) {
+                        float[] tri = new float[15];
+                        int[] k = {0, i, i + 1};
+                        for (int c = 0; c < 3; c++) {
+                            tri[c * 5] = v[k[c]].x;
+                            tri[c * 5 + 1] = v[k[c]].y;
+                            tri[c * 5 + 2] = v[k[c]].z;
+                            tri[c * 5 + 3] = t[k[c]] == null ? 0 : t[k[c]].u;
+                            tri[c * 5 + 4] = t[k[c]] == null ? 0 : t[k[c]].v;
+                        }
+                        out.add(tri);
+                    }
+                }
+        }
+
+        /** The display lists that draw it (one per face group), compiled now if they weren't (gl/Tear finds them by id). */
+        public int[] listIds() {
+            int[] out = new int[faceGroup.size()];
+            for (int i = 0; i < out.length; i++) {
+                FaceGroup fg = faceGroup.get(i);
+                if (!fg.listReady) {
+                    fg.listReady = true;
+                    fg.glList = GL11.glGenLists(1);
+                    GL11.glNewList(fg.glList, GL11.GL_COMPILE);
+                    fg.drawVertex();
+                    GL11.glEndList();
+                }
+                out[i] = fg.glList;
+            }
+            return out;
+        }
+
         /** Its triangles (9 coordinates each, model units) added to out: geometry for hitboxes (ModelShape). */
         public void triangles(List<double[]> out) {
             for (FaceGroup fg : faceGroup)

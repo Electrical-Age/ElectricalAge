@@ -65,6 +65,7 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
             UtilsClient.glDefaultColor();
             long wreck = state.render.wrecked ? state.blockPos.asLong() * 0x9E3779B97F4A7C15L | 1 : 0;
             frame.wreck(wreck);
+            if (wreck != 0) frame.tear(state.render.transparentNodedescriptor.wreckShell());
             GL11.glPushMatrix();
             state.render.draw();
             GL11.glPopMatrix();

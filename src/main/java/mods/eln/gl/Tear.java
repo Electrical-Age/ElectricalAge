@@ -1,0 +1,399 @@
+package mods.eln.gl;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A burst vessel's shell torn open (Baughn 2026-12-02, todo #698: "a machine that burst shouldn't display an intact
+ * tank"; option A, petals, procedural throughout). From a seeded burst point on the shell's outer surface:
+ * <ul>
+ * <li>a ragged hole, its radius wandering with the angle round the point;</li>
+ * <li>K tears (5 to 7) running out from the hole along wandering lines, each ending at its own length, open widest at
+ * the hole and closing to nothing at their ends;</li>
+ * <li>between two tears a petal, hinged where the shorter of its tears ends, curled outward about that hinge as a
+ * cylinder of its own radius (more curl toward its free edge at the hole), twisted a little about its middle;</li>
+ * <li>the rest of the shell as it was.</li>
+ * </ul>
+ * The mesh is cut finer near the burst so the edges and curls are smooth. Every face is emitted twice, outside and
+ * inside (reversed, dark: the vessel's sooty inside shows through the hole and on the petals' backs), and the torn edges
+ * are scorched by vertex colour. Built once per shell and seed (cached), in the shell's own model space, as quads in
+ * GlFrame's vertex layout.
+ */
+final class Tear {
+    private Tear() {
+    }
+
+    /** Built meshes by (list, seed); a few hundred kB at most. */
+    private static final Map<Long, float[]> CACHE = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, float[]> e) {
+            return size() > 64;
+        }
+    };
+
+    /** The torn mesh (GlFrame quads: x y z u v colour nx ny nz, 4 corners each, coloured) for triangles tris of one shell. */
+    static synchronized float[] mesh(int list, long seed, List<float[]> tris) {
+        long key = seed * 31 + list;
+        float[] m = CACHE.get(key);
+        if (m == null) {
+            m = build(tris, seed);
+            CACHE.put(key, m);
+        }
+        return m;
+    }
+
+    // ---- the build
+
+    private static final int STRIDE = GlFrame.STRIDE;
+
+    static float[] build(List<float[]> tris, long seed) {
+        if (tris.isEmpty()) return new float[0];
+        Rand rnd = new Rand(seed);
+        // its size and centre
+        float[] lo = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE}, hi = {-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        for (float[] t : tris)
+            for (int c = 0; c < 3; c++)
+                for (int a = 0; a < 3; a++) {
+                    lo[a] = Math.min(lo[a], t[c * 5 + a]);
+                    hi[a] = Math.max(hi[a], t[c * 5 + a]);
+                }
+        double[] ctr = {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2};
+        double size = 0.5 * Math.sqrt(sq(hi[0] - lo[0]) + sq(hi[1] - lo[1]) + sq(hi[2] - lo[2]));
+        // the burst point: where a seeded ray from the centre first meets the part, a little above or below level (the
+        // vessel's wall round its middle; the outermost hit was often a frame or pipe in front of it)
+        double ang = rnd.next() * 2 * Math.PI, el = (rnd.next() - 0.4) * 0.7;
+        double[] dir = norm(new double[]{Math.cos(ang) * Math.cos(el), Math.sin(el), Math.sin(ang) * Math.cos(el)});
+        double[] hit = null, n = null;
+        double best = Double.MAX_VALUE;
+        for (float[] t : tris) {
+            double[] h = ray(ctr, dir, t);
+            if (h != null && h[0] < best) {
+                best = h[0];
+                hit = new double[]{ctr[0] + dir[0] * h[0], ctr[1] + dir[1] * h[0], ctr[2] + dir[2] * h[0]};
+                n = normal(t);
+            }
+        }
+        if (hit == null) {
+            hit = new double[]{ctr[0] + dir[0] * size, ctr[1] + dir[1] * size, ctr[2] + dir[2] * size};
+            n = dir;
+        }
+        if (dot(n, dir) < 0) n = new double[]{-n[0], -n[1], -n[2]};
+        Shape s = new Shape(rnd, hit, n, size);
+        // cut finer near the burst
+        double cell = 0.035 * size, near = s.reach * 1.15;
+        List<float[]> fine = new ArrayList<>();
+        for (float[] t : tris) subdivide(t, s, cell, near, fine, 0);
+        // emit
+        List<float[]> out = new ArrayList<>();
+        for (float[] t : fine) s.emit(t, out);
+        float[] q = new float[out.size() * STRIDE];
+        for (int i = 0; i < out.size(); i++) System.arraycopy(out.get(i), 0, q, i * STRIDE, STRIDE);
+        return q;
+    }
+
+    /** Split t into 4 until its longest edge is under cell, where it comes within near of the burst. */
+    static void subdivide(float[] t, Shape s, double cell, double near, List<float[]> out, int depth) {
+        double dmin = Double.MAX_VALUE, edge = 0;
+        for (int c = 0; c < 3; c++) {
+            dmin = Math.min(dmin, s.dist(t[c * 5], t[c * 5 + 1], t[c * 5 + 2]));
+            int d = (c + 1) % 3;
+            edge = Math.max(edge, Math.sqrt(sq(t[c * 5] - t[d * 5]) + sq(t[c * 5 + 1] - t[d * 5 + 1]) + sq(t[c * 5 + 2] - t[d * 5 + 2])));
+        }
+        if (depth >= 7 || edge < cell || dmin - edge > near) {
+            out.add(t);
+            return;
+        }
+        float[] a = mid(t, 0, 1), b = mid(t, 1, 2), c = mid(t, 2, 0);
+        float[] p0 = corner(t, 0), p1 = corner(t, 1), p2 = corner(t, 2);
+        subdivide(tri(p0, a, c), s, cell, near, out, depth + 1);
+        subdivide(tri(a, p1, b), s, cell, near, out, depth + 1);
+        subdivide(tri(c, b, p2), s, cell, near, out, depth + 1);
+        subdivide(tri(a, b, c), s, cell, near, out, depth + 1);
+    }
+
+    /** The tear's layout round the burst point: hole, tears and petals. */
+    static final class Shape {
+        final double[] p, n, u0, v0;
+        final double size, hole, reach;
+        final int k;
+        /** Per tear: its angle, length, opening at the hole, wander phase and amount. */
+        final double[] tAng, tLen, tOpen, tPhase, tWander;
+        /** Per petal (between tear i and i+1): curl radius, twist. */
+        final double[] pCurl, pTwist;
+        /** The hole's radius by angle: harmonics. */
+        final double[] hAmp = new double[5], hPhase = new double[5];
+
+        Shape(Rand r, double[] p, double[] n, double size) {
+            this.p = p;
+            this.n = norm(n);
+            double[] any = Math.abs(this.n[1]) < 0.9 ? new double[]{0, 1, 0} : new double[]{1, 0, 0};
+            u0 = norm(cross(any, this.n));
+            v0 = cross(this.n, u0);
+            this.size = size;
+            hole = size * (0.14 + 0.10 * r.next());
+            k = 5 + (int) (r.next() * 3);
+            tAng = new double[k];
+            tLen = new double[k];
+            tOpen = new double[k];
+            tPhase = new double[k];
+            tWander = new double[k];
+            pCurl = new double[k];
+            pTwist = new double[k];
+            double a0 = r.next() * 2 * Math.PI, maxLen = 0;
+            for (int i = 0; i < k; i++) {
+                tAng[i] = a0 + (i + 0.5 * (r.next() - 0.5)) * 2 * Math.PI / k;
+                tLen[i] = size * (0.45 + 0.35 * r.next());
+                tOpen[i] = size * (0.03 + 0.03 * r.next());
+                tPhase[i] = r.next() * 10;
+                tWander[i] = 0.10 + 0.12 * r.next();
+                pCurl[i] = size * (0.12 + 0.18 * r.next());
+                pTwist[i] = (r.next() - 0.5) * 0.5;
+                maxLen = Math.max(maxLen, tLen[i]);
+            }
+            for (int i = 0; i < 5; i++) {
+                hAmp[i] = 0.25 / (i + 1) * r.next();
+                hPhase[i] = r.next() * 2 * Math.PI;
+            }
+            reach = maxLen;
+        }
+
+        double dist(double x, double y, double z) {
+            return Math.sqrt(sq(x - p[0]) + sq(y - p[1]) + sq(z - p[2]));
+        }
+
+        /** The hole's radius at angle a. */
+        double holeAt(double a) {
+            double f = 1;
+            for (int i = 0; i < 5; i++) f += hAmp[i] * Math.sin((i + 2) * a + hPhase[i]);
+            return hole * f;
+        }
+
+        /** Tear i's angle at distance d from the point (its line wanders). */
+        double tearAt(int i, double d) {
+            return tAng[i] + tWander[i] * Math.sin(d / size * 9 + tPhase[i]) + 0.5 * tWander[i] * Math.sin(d / size * 23 + 2 * tPhase[i]);
+        }
+
+        /** Polar coordinates of x round the point in its tangent plane: {d, angle, height off the plane}. */
+        double[] polar(double x, double y, double z) {
+            double dx = x - p[0], dy = y - p[1], dz = z - p[2];
+            double a = dx * u0[0] + dy * u0[1] + dz * u0[2], b = dx * v0[0] + dy * v0[1] + dz * v0[2];
+            double h = dx * n[0] + dy * n[1] + dz * n[2];
+            return new double[]{Math.sqrt(a * a + b * b), Math.atan2(b, a), h};
+        }
+
+        /** Signed angle from a to b in (-pi, pi]. */
+        static double ad(double a, double b) {
+            double d = (b - a) % (2 * Math.PI);
+            if (d > Math.PI) d -= 2 * Math.PI;
+            if (d <= -Math.PI) d += 2 * Math.PI;
+            return d;
+        }
+
+        /** Which petal angle a at distance d is in (between tear i and i+1), and how far (length) it is from the nearer tear. */
+        double[] petal(double a, double d) {
+            int best = 0;
+            double bestGap = Double.MAX_VALUE;
+            for (int i = 0; i < k; i++) {
+                double gap = ad(tearAt(i, d), a);
+                if (gap >= 0 && gap < bestGap) {
+                    bestGap = gap;
+                    best = i;
+                }
+            }
+            int next = (best + 1) % k;
+            double toNext = ad(a, tearAt(next, d));
+            if (toNext < 0) toNext += 2 * Math.PI;
+            return new double[]{best, Math.min(bestGap, toNext) * d, bestGap * d, toNext * d};
+        }
+
+        /** Is the material at polar (d, a) torn away: in the hole or a tear's open gap. */
+        boolean gone(double d, double a) {
+            if (d < holeAt(a)) return true;
+            for (int i = 0; i < k; i++) {
+                if (d > tLen[i]) continue;
+                double lateral = Math.abs(ad(tearAt(i, d), a)) * d;
+                double open = tOpen[i] * Math.pow(1 - d / tLen[i], 1.5);
+                if (lateral < open / 2) return true;
+            }
+            return false;
+        }
+
+        /** How far (length) material at polar (d, a) is from a torn edge, roughly; for scorching. */
+        double edgeDist(double d, double a) {
+            double e = d - holeAt(a);
+            for (int i = 0; i < k; i++) {
+                if (d > tLen[i]) continue;
+                double lateral = Math.abs(ad(tearAt(i, d), a)) * d - tOpen[i] * Math.pow(1 - d / tLen[i], 1.5) / 2;
+                e = Math.min(e, lateral);
+            }
+            return e;
+        }
+
+        /**
+         * Where a point of the petal moves: petal i (between tear i and i+1) is hinged where the shorter of its two tears
+         * ends, along the line across the petal there; what lies nearer the burst curls outward about that hinge on a
+         * cylinder of the petal's curl radius, twisted a little. Out: {x, y, z, rotation angle, axis x, y, z}.
+         */
+        double[] move(double x, double y, double z, int i) {
+            int j = (i + 1) % k;
+            double hinge = Math.min(tLen[i], tLen[j]);
+            // the petal's own frame: its middle direction m in the tangent plane, across c, out n
+            double ai = tAng[i], aj = tAng[j];
+            double mid = ai + ad(ai, aj) / 2;
+            if (ad(ai, aj) < 0) mid += Math.PI;
+            double[] m = {u0[0] * Math.cos(mid) + v0[0] * Math.sin(mid), u0[1] * Math.cos(mid) + v0[1] * Math.sin(mid), u0[2] * Math.cos(mid) + v0[2] * Math.sin(mid)};
+            double[] c = cross(n, m);
+            double dx = x - p[0], dy = y - p[1], dz = z - p[2];
+            double along = dx * m[0] + dy * m[1] + dz * m[2], across = dx * c[0] + dy * c[1] + dz * c[2], up = dx * n[0] + dy * n[1] + dz * n[2];
+            double t = hinge - along;   // (inward from the hinge, along the petal)
+            if (t <= 0) return new double[]{x, y, z, 0, 0, 0, 1};
+            double R = pCurl[i], phi = t / R;
+            phi = Math.min(phi, 2.6);   // (a petal rolls at most about 150 degrees back)
+            double arc = Math.min(t, 2.6 * R);
+            double extra = t - arc;   // (beyond the roll: straight on, along the rolled direction)
+            double along2 = hinge - R * Math.sin(phi) - extra * Math.cos(phi);
+            double up2 = up + R * (1 - Math.cos(phi)) + extra * Math.sin(phi);
+            // twist: about the petal's middle line, growing toward the free edge
+            double tw = pTwist[i] * (t / hinge);
+            double across2 = across * Math.cos(tw) - (up2 - up) * 0.0;
+            double up3 = up2 + across * Math.sin(tw);
+            double nx = p[0] + m[0] * along2 + c[0] * across2 + n[0] * up3;
+            double ny = p[1] + m[1] * along2 + c[1] * across2 + n[1] * up3;
+            double nz = p[2] + m[2] * along2 + c[2] * across2 + n[2] * up3;
+            // the surface turned by phi about the across axis (outward: from n toward -m), for normals
+            return new double[]{nx, ny, nz, phi, c[0], c[1], c[2]};
+        }
+
+        /** Emit triangle t (torn: dropped, moved, scorched) as two degenerate quads, outside and inside. */
+        void emit(float[] t, List<float[]> out) {
+            double cx = (t[0] + t[5] + t[10]) / 3, cy = (t[1] + t[6] + t[11]) / 3, cz = (t[2] + t[7] + t[12]) / 3;
+            double[] pc = polar(cx, cy, cz);
+            // (near the burst, on its side of the vessel: a point of the far wall projects near it too)
+            boolean near = pc[0] < reach * 1.2 && pc[2] > -0.45 * size;
+            if (near && gone(pc[0], pc[1])) return;
+            int petal = near ? (int) petal(pc[1], pc[0])[0] : 0;
+            double[][] pos = new double[3][];
+            float[] col = new float[3];
+            for (int cIdx = 0; cIdx < 3; cIdx++) {
+                double x = t[cIdx * 5], y = t[cIdx * 5 + 1], z = t[cIdx * 5 + 2];
+                if (near) {
+                    double[] pv = polar(x, y, z);
+                    // (moved with the petal of the triangle's centre: one triangle, one petal)
+                    pos[cIdx] = move(x, y, z, petal);
+                    double e = edgeDist(pv[0], pv[1]);
+                    col[cIdx] = (float) Math.max(0.35, Math.min(1, 0.35 + e / (0.05 * size)));
+                } else {
+                    pos[cIdx] = new double[]{x, y, z};
+                    col[cIdx] = 1;
+                }
+            }
+            double[] nrm = norm(cross(sub(pos[1], pos[0]), sub(pos[2], pos[0])));
+            if (Double.isNaN(nrm[0])) return;
+            out.add(vert(pos[0], t, 0, col[0], 1, nrm));
+            out.add(vert(pos[1], t, 1, col[1], 1, nrm));
+            out.add(vert(pos[2], t, 2, col[2], 1, nrm));
+            out.add(vert(pos[2], t, 2, col[2], 1, nrm));
+            // inside: reversed, dark soot
+            double[] inv = {-nrm[0], -nrm[1], -nrm[2]};
+            out.add(vert(pos[0], t, 0, col[0], 0.16f, inv));
+            out.add(vert(pos[2], t, 2, col[2], 0.16f, inv));
+            out.add(vert(pos[1], t, 1, col[1], 0.16f, inv));
+            out.add(vert(pos[1], t, 1, col[1], 0.16f, inv));
+        }
+    }
+
+    static float[] vert(double[] p, float[] t, int c, float scorch, float shade, double[] n) {
+        float g = scorch * shade;
+        int argb = 0xFF000000 | (clamp(g * 1.0f) << 16) | (clamp(g * 0.96f) << 8) | clamp(g * 0.92f);
+        return new float[]{(float) p[0], (float) p[1], (float) p[2], t[c * 5 + 3], t[c * 5 + 4], Float.intBitsToFloat(argb),
+            (float) n[0], (float) n[1], (float) n[2]};
+    }
+
+    static int clamp(float v) {
+        return Math.max(0, Math.min(255, (int) (v * 255 + 0.5f)));
+    }
+
+    // ---- small vector helpers
+
+    static double sq(double v) {
+        return v * v;
+    }
+
+    static double dot(double[] a, double[] b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    static double[] cross(double[] a, double[] b) {
+        return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    static double[] sub(double[] a, double[] b) {
+        return new double[]{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    }
+
+    static double[] norm(double[] a) {
+        double l = Math.sqrt(dot(a, a));
+        return l == 0 ? new double[]{Double.NaN, 0, 0} : new double[]{a[0] / l, a[1] / l, a[2] / l};
+    }
+
+    static double[] normal(float[] t) {
+        double[] a = {t[0], t[1], t[2]}, b = {t[5], t[6], t[7]}, c = {t[10], t[11], t[12]};
+        return norm(cross(sub(b, a), sub(c, a)));
+    }
+
+    /** Möller-Trumbore: {t} of the ray o + t dir hitting triangle tr (t > 0), or null. */
+    static double[] ray(double[] o, double[] dir, float[] tr) {
+        double[] a = {tr[0], tr[1], tr[2]}, b = {tr[5], tr[6], tr[7]}, c = {tr[10], tr[11], tr[12]};
+        double[] e1 = sub(b, a), e2 = sub(c, a), h = cross(dir, e2);
+        double det = dot(e1, h);
+        if (Math.abs(det) < 1e-12) return null;
+        double f = 1 / det;
+        double[] s = sub(o, a);
+        double u = f * dot(s, h);
+        if (u < 0 || u > 1) return null;
+        double[] q = cross(s, e1);
+        double v = f * dot(dir, q);
+        if (v < 0 || u + v > 1) return null;
+        double t = f * dot(e2, q);
+        return t > 1e-6 ? new double[]{t} : null;
+    }
+
+    static float[] corner(float[] t, int c) {
+        float[] o = new float[5];
+        System.arraycopy(t, c * 5, o, 0, 5);
+        return o;
+    }
+
+    static float[] mid(float[] t, int a, int b) {
+        float[] o = new float[5];
+        for (int i = 0; i < 5; i++) o[i] = (t[a * 5 + i] + t[b * 5 + i]) / 2;
+        return o;
+    }
+
+    static float[] tri(float[] a, float[] b, float[] c) {
+        float[] o = new float[15];
+        System.arraycopy(a, 0, o, 0, 5);
+        System.arraycopy(b, 0, o, 5, 5);
+        System.arraycopy(c, 0, o, 10, 5);
+        return o;
+    }
+
+    /** A small seeded generator (splitmix64), so a wreck tears the same way every time. */
+    static final class Rand {
+        long s;
+
+        Rand(long seed) {
+            s = seed;
+        }
+
+        double next() {
+            long z = (s += 0x9E3779B97F4A7C15L);
+            z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+            z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+            z ^= z >>> 31;
+            return (z >>> 11) * 0x1.0p-53;
+        }
+    }
+}
