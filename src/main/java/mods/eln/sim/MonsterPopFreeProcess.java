@@ -21,7 +21,9 @@ import java.util.function.BooleanSupplier;
  * It used to delete every new monster in range, which also took mobs from spawn eggs, soul gems, spawners and summons
  * (Lashtear 2026-12-01; nero's OK 1577612656691388528). Now each lit lamp marks itself lit in a per-level table every
  * slow tick, and {@link #onPositionCheck} refuses a NATURAL monster spawn within range of a lamp marked in the last
- * {@link #STALE_TICKS}. A lamp that goes dark, is broken or is unloaded stops marking and drops out by itself.
+ * {@link #STALE_TICKS}. A lamp that goes dark or is broken stops marking and drops out by itself; a lit lamp in an
+ * unloaded chunk keeps marking (the simulation runs there too). Patrols, sieges, reinforcements and spawners are not
+ * NATURAL and are let be.
  * Range is the old one: Manhattan distance from the socket's centre below {@link Eln#killMonstersAroundLampsRange}.
  * Endermen and withers are spared, as before.
  */
@@ -34,12 +36,10 @@ public class MonsterPopFreeProcess implements IProcess {
     private static final Map<Level, Map<Long, Long>> LIT = new ConcurrentHashMap<>();
 
     private final Coordonate coordonate;
-    private final int range;
     private final BooleanSupplier active;
 
-    public MonsterPopFreeProcess(Coordonate coordonate, int range, BooleanSupplier active) {
+    public MonsterPopFreeProcess(Coordonate coordonate, BooleanSupplier active) {
         this.coordonate = coordonate;
-        this.range = range;
         this.active = active;
     }
 

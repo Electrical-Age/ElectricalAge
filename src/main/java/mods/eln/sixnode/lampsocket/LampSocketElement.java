@@ -38,7 +38,7 @@ public class LampSocketElement extends SixNodeElement {
 
     LampSocketDescriptor socketDescriptor = null;
 
-    public MonsterPopFreeProcess monsterPopFreeProcess = new MonsterPopFreeProcess(sixNode.coordonate, Eln.killMonstersAroundLampsRange,
+    public MonsterPopFreeProcess monsterPopFreeProcess = new MonsterPopFreeProcess(sixNode.coordonate,
         () -> this.lampProcess.light > 0);
     public NbtElectricalLoad positiveLoad = new NbtElectricalLoad("positiveLoad");
 
