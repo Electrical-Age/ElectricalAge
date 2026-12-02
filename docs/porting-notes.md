@@ -590,6 +590,11 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   out of the code on 2026-11-23, Baughn: none were left on the server), the Modbus TCP server.
 - New in 26.x: oil (lakes, tar sand, pumps, heaters, boiler, column, flare stack), pipes and the fluid core, steam
   turbines, voxel cables (see voxel-cables.md), cable kits, chisel, item capabilities on machines (`ItemCapabilityCases`).
+- Exploding machines (pressure vessels, big batteries, capacitor banks, overspeed) leave a wreck instead of vanishing
+  (Baughn 2026-12-02; `Wreck`, `WreckCases`): 1.12's explosion removed the block and dropped nothing. The blast is as
+  before; the wreck says what destroyed it on a right-click and gives iron/copper nuggets when broken; config
+  `failure.wrecksRepairable` (default off) allows a rebuild with one of the same machine. Burnt devices draw under a
+  translucent ash texture instead of 1.12's near-black soot multiply.
 - Lamp sockets keep monsters from spawning naturally within 9 blocks (Manhattan) only while lit (Baughn 2026-10-27;
   1.12 did it for every socket, lit or not). 1.12 deleted every new monster in range, which also took mobs from spawn
   eggs, soul gems, spawners and summons; 26.x refuses only NATURAL spawns, at the spawn position check (nero

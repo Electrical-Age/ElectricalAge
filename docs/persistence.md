@@ -97,11 +97,13 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 | TransparentNode | `node` {NodeBase}, `eid` (short, 1.12 device id), `element` {element} | `node/transparent/TransparentNode` |
 | SixNode | `node` {NodeBase}, `cacheBlockId` (always 0), `cacheBlockMeta`, `EID0..5` (short, 0 = empty face), `ED0..5` {element}; slots past the faces (voxel blocks: devices off centre, `SixNode.SLOTS`): `EID<s>`, `ED<s>`, `EP<s>` = int[]{face, ox, oy, oz} (world voxels off the face's centre), only for taken slots. An older version ignores them (those devices are lost on a rollback). | `node/six/SixNode` |
 | VoxelNode | SixNode keys + NodeBase keys copied to the root (older versions read them there), `legacy` {six-node tag}, `host` {block state}, `carved` (long[]), `parts`, `nextPartId`, `lk` (connected under stored links), `lf` (its joints are the links: links freeze, below), `ld` (edits waiting to be recorded: a list of {face, pieces, slots, points, machine faces, all}, face -1 the block's own while it is out of the simulation), `p0..` {`kind`, `id` + part data; a cable's joints `j`; a valve's `head` and `pin`, a pipe sensor's `pin`: see below} | `node/voxel/VoxelNode`, `VoxelPart.read` |
-| Transparent element | `others` (front + 8 if grounded), `burnt`, `burntKind`, `inv`, sim parts | `node/transparent/TransparentNodeElement` |
+| Transparent element | `others` (front + 8 if grounded), `burnt`, `burntKind`, `wrecked`, `burntValue`, `inv`, sim parts | `node/transparent/TransparentNodeElement` |
 | Six element | `sixFront`, `burnt`, `burntKind`, `inv`, sim parts | `node/six/SixNodeElement` |
 | GhostElement | flat `elemCoordx/y/z/d`, `obserCoordx/y/z/d`, `UUID` | `ghost/GhostElement` |
 
 - `burnt` = `FailureCause` ordinal + 1, absent if not burnt; `burntKind` = `Failure.Kind` ordinal, only with `burnt`.
+- `wrecked` (bool, only if true) and `burntValue` (double, the watched value at failure), only with `burnt`: a machine
+  wrecked by its own explosion (`Wreck`, 2026-12-02). Additive: an older version loads it as plainly burnt.
 - `inv` (`Utils.writeToNBT(nbt, "inv", inv)`): list of `{Slot: byte, item: ItemStack.CODEC}`; empty slots
   omitted. One class for both node kinds: `node/ElementInventory` (subclasses `SixNodeElementInventory`,
   `TransparentNodeElementInventory`).

@@ -544,7 +544,21 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
         if (burnt == null) return;
         wrecked = true;
         burntValue = value;
+        onWrecked();
         needPublish();
+    }
+
+    /**
+     * Burst open: what it held escapes. Without this a burst vessel kept the pressure that burst it, and one rebuilt
+     * (failure.wrecksRepairable) burst again on its first tick (review 2026-12-02). Default: a fluid device's port
+     * nodes go to air at 1 atm; a device sharing a vessel (a tank box) leaves it first.
+     */
+    protected void onWrecked() {
+        if (!(this instanceof mods.eln.sim.fluid.FluidDevice fd)) return;
+        java.util.Set<mods.eln.sim.fluid.FluidNode> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (var p : fd.fluidPorts())
+            if (p.node() != null && !p.node().fixed && seen.add(p.node()))
+                p.node().fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.fluid.Water.T_AMBIENT);
     }
 
     /** A wreck is rebuilt with one of the same machine, and only if the config allows it (Wreck.repairable). */

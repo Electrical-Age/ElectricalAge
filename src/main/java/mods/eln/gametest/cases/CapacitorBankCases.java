@@ -178,16 +178,15 @@ public final class CapacitorBankCases {
         }
     }
 
+    /** Is a wrecked device at at (it exploded, its block spared: Wreck)? */
+    static boolean wrecked(TestContext ctx, BlockPos at) {
+        return ctx.nodeAt(at) instanceof mods.eln.node.transparent.TransparentNode t && t.element != null && t.element.isWrecked();
+    }
+
     /**
      * Past 1.3 x its rating, or past its warm limit, a bank explodes by the energy it held (Baughn 2026-10-28):
      * bankStrength 1 .. 3, sqrt(E / 40 kJ). One charged to 1.6 x its rating (800 V, 460 kJ: strength 3) goes in a few seconds.
      */
-    /** Is a wrecked device at at (it exploded, its block spared: Wreck)? */
-    static boolean wrecked(TestContext ctx, BlockPos at) {
-        return mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(at, ctx.level()))
-            instanceof mods.eln.node.transparent.TransparentNode t && t.element != null && t.element.isWrecked();
-    }
-
     static final class OverVoltage extends Room {
         BlockPos at;
 

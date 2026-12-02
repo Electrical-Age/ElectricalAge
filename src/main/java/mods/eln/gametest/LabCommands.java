@@ -1627,22 +1627,27 @@ public final class LabCommands {
 
     static int wreck(CommandSourceStack src, int r, BlockPos at) {
         int n = 0;
-        for (mods.eln.node.NodeBase node : new java.util.ArrayList<>(mods.eln.node.NodeManager.instance.getNodes())) {
-            if (node.coordonate.world() != src.getLevel() || !node.coordonate.pos().closerThan(at, r + 0.5)) continue;
+        for (mods.eln.node.NodeBase node : nodesNear(src, r, at))
             if (node instanceof mods.eln.node.transparent.TransparentNode t && t.element != null && !t.element.isBurnt()) {
                 t.element.wreck(mods.eln.sim.process.destruct.FailureCause.OVERPRESSURE, mods.eln.sim.process.destruct.Failure.Kind.PRESSURE_VESSEL, 30e5);
                 n++;
             }
-        }
         int fn = n;
         src.sendSuccess(() -> Component.literal("wrecked " + fn + " machine(s)"), true);
         return n;
     }
 
+    /** The nodes of src's level within r blocks of at (a copy: the caller may change them). */
+    static java.util.List<mods.eln.node.NodeBase> nodesNear(CommandSourceStack src, int r, BlockPos at) {
+        java.util.List<mods.eln.node.NodeBase> out = new java.util.ArrayList<>();
+        for (mods.eln.node.NodeBase node : mods.eln.node.NodeManager.instance.getNodes())
+            if (node.coordonate.world() == src.getLevel() && node.coordonate.pos().closerThan(at, r + 0.5)) out.add(node);
+        return out;
+    }
+
     static int burn(CommandSourceStack src, int r, BlockPos at) {
         int n = 0;
-        for (mods.eln.node.NodeBase node : new java.util.ArrayList<>(mods.eln.node.NodeManager.instance.getNodes())) {
-            if (node.coordonate.world() != src.getLevel() || !node.coordonate.pos().closerThan(at, r + 0.5)) continue;
+        for (mods.eln.node.NodeBase node : nodesNear(src, r, at)) {
             if (node instanceof mods.eln.node.voxel.VoxelNode v)   // (its cables too: the burnt look and repair, lab checks)
                 for (var p : v.parts)
                     if (p instanceof mods.eln.node.voxel.CablePart cp && cp.burnt == null && v.burnableOf(cp) != null) {

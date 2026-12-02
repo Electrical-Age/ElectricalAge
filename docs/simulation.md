@@ -132,8 +132,11 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   `nodeConnectionList`); only the highest `severity()` per network runs `destructImpl()`, the rest `cancelFail()`, then
   `FaultNetwork.relieve` re-arms every watchdog of that network and clamps temperatures to the limit. Decision
   (Baughn): one failure per network per tick, so a short burns the weakest cable, not the whole run.
-- `Failure.outcome(kind, cause, ...)`: burn in place (`IBurnable`, repair via `Repair`) or pop/arc flash/explode.
-- Element NBT: `burnt` (cause ordinal + 1), `burntKind`.
+- `Failure.outcome(kind, cause, ...)`: burn in place (`IBurnable`, repair via `Repair`) or pop/arc flash/explode. A
+  transparent-node machine that explodes stays as a wreck (`Wreck`, Baughn 2026-12-02): the blast spares its block, its
+  ghosts and what they stand on; it is burnt and wrecked, its fluid let out (`TransparentNodeElement.onWrecked`), drawn
+  blown apart (`GlFrame.wreck`), gives nuggets when broken, and is rebuilt only with `failure.wrecksRepairable`.
+- Element NBT: `burnt` (cause ordinal + 1), `burntKind`; a transparent element's `wrecked`, `burntValue`.
 - Burnt (`IBurnable.isBurnt`; Baughn: a damaged machine should tick, but should stop doing useful things): the node
   calls the element's `connectBurntJob` instead of `connectJob`. Only its thermal loads and the thermal connections
   with both ends among them join the simulation, so it cools to ambient through Rp; no process, watchdog or electrical

@@ -168,10 +168,10 @@ public final class TankGroup {
 
     static final Direction[] DIRS = {Direction.XN, Direction.XP, Direction.YN, Direction.YP, Direction.ZN, Direction.ZP};
 
-    /** The tank of the same tier in that direction, if any (and ready). */
+    /** The tank of the same tier in that direction, if any (and ready; a burnt one, a wreck, joins no box). */
     static TankElement neighbour(TankElement t, Direction d, TankElement excluded) {
         if (t.node.getNeighbor(d) instanceof TransparentNode n && n.element instanceof TankElement o && o != excluded
-            && o.desc == t.desc && o.own != null && !n.isDestructing()) return o;
+            && o.desc == t.desc && o.own != null && !n.isDestructing() && !o.isBurnt()) return o;
         return null;
     }
 

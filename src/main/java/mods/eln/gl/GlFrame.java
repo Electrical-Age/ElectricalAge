@@ -382,11 +382,11 @@ public final class GlFrame {
      * Draw a wreck's next part (Wreck; Baughn 2026-12-02, "L1": the device's own model blown apart, no new art): the
      * display list, an OBJ part, pushed out from the model's origin along its own centre (0.04 to 0.2 block, a little
      * down), tilted 8 to 25 degrees and crumpled about its centre; about one small part in six is gone. Seeded by the device and the
-     * part's place in the draw, so every frame and the ash pass draw it alike.
+     * part (its list), so every frame and the ash pass draw it alike.
      */
     private void wreckPart(int list, List<Object> ops) {
         float[] c = centre(list, ops);
-        long h = mix(wreck * 0x9E3779B97F4A7C15L + (wreckPart++));
+        long h = mix(wreck ^ list * 0xC2B2AE3D27D4EB4FL);   // (by the part itself: parts drawn or not with the device's state don't reshuffle the rest)
         if (c[3] < 64 && (h & 0xFF) < 42) return;   // (a small part, lost)
         float r1 = ((h >>> 8) & 0xFFFF) / 65535f, r2 = ((h >>> 24) & 0xFFFF) / 65535f, r3 = ((h >>> 40) & 0xFFFF) / 65535f;
         float len = (float) Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
@@ -446,14 +446,13 @@ public final class GlFrame {
         return z ^ (z >>> 31);
     }
 
-    /** Draw as a wreck, seeded by seed (0: whole); the part count starts again (each pass of a draw). */
+    /** Draw as a wreck, seeded by seed (0: whole). */
     public void wreck(long seed) {
         wreck = seed;
-        wreckPart = 0;
     }
 
     private long wreck;
-    private int wreckPart, listDepth;
+    private int listDepth;
     private static final Map<Integer, float[]> CENTRES = new HashMap<>();
 
     @SuppressWarnings("unchecked")

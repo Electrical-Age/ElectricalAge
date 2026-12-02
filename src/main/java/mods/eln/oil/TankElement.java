@@ -236,6 +236,26 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         }
     }
 
+    /** A burst tank leaves its box (the rest re-form without it) and holds air (TransparentNodeElement.onWrecked). */
+    @Override
+    protected void onWrecked() {
+        leaveGroup();
+        if (own != null) own.fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.fluid.Water.T_AMBIENT);
+        vessel = own;
+    }
+
+    /** Out of its box: the box's contents written back to its members, the rest re-formed without this one. */
+    private void leaveGroup() {
+        if (group == null) return;
+        TankGroup g = group;
+        g.writeBack();
+        List<TankElement> rest = new ArrayList<>(g.members);
+        rest.remove(this);
+        group = null;
+        vessel = own;
+        TankGroup.regroup(rest, this);
+    }
+
     @Override
     public void disconnectJob() {
         super.disconnectJob();
@@ -244,15 +264,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         // simulation (frozen by Stasis, reconnected after a neighbour's block changed) stays in it: splitting there left
         // the running rest as lone tanks whenever its reconnect was vetoed, on every boot of lab anvil (the late
         // re-form below then caught it); it re-forms the box with its neighbours when it connects again.
-        if (group != null && node.isDestructing()) {
-            TankGroup g = group;
-            g.writeBack();
-            List<TankElement> rest = new ArrayList<>(g.members);
-            rest.remove(this);
-            group = null;
-            vessel = own;
-            TankGroup.regroup(rest, this);
-        }
+        if (node.isDestructing()) leaveGroup();
     }
 
     @Override

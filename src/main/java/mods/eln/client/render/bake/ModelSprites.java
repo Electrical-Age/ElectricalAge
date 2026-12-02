@@ -47,14 +47,6 @@ public final class ModelSprites implements SpriteSource {
         if (h == null) return false;
         int x0 = span(Math.min(u0, u1), h.w, false), x1 = span(Math.max(u0, u1), h.w, true);
         int y0 = span(Math.min(v0, v1), h.h, false), y1 = span(Math.max(v0, v1), h.h, true);
-        if (Math.min(u0, u1) < 0 || Math.max(u0, u1) > 1) {
-            x0 = 0;
-            x1 = h.w;
-        }
-        if (Math.min(v0, v1) < 0 || Math.max(v0, v1) > 1) {
-            y0 = 0;
-            y1 = h.h;
-        }
         // (a texel in from each side of a span of 3 or more: a face's own island has a ragged edge on many models, the
         // holes round it were caught and the whole model went to the plain tint; holes well inside still count)
         if (x1 - x0 >= 3) {
@@ -64,6 +56,14 @@ public final class ModelSprites implements SpriteSource {
         if (y1 - y0 >= 3) {
             y0++;
             y1--;
+        }
+        if (Math.min(u0, u1) < 0 || Math.max(u0, u1) > 1) {
+            x0 = 0;
+            x1 = h.w;
+        }
+        if (Math.min(v0, v1) < 0 || Math.max(v0, v1) > 1) {
+            y0 = 0;
+            y1 = h.h;
         }
         if (x1 <= x0 || y1 <= y0) return false;
         int W = h.w + 1;

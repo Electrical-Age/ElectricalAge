@@ -39,7 +39,7 @@ public final class StillPotCases {
         cases.add(new SpargeLayers());
         cases.add(new ValvesShutMidBoil());
         cases.add(new ShutInRelief());
-        cases.add(new BurstTakesGhosts());
+        cases.add(new BurstLeavesWreck());
         cases.add(new ResidueDrains());
         cases.add(new SecondPass());
         for (Glass.Row r : Glass.Row.values()) cases.add(new Glass(r));
@@ -1088,7 +1088,7 @@ public final class StillPotCases {
      * wreck with its seven ghost blocks (Wreck, Baughn 2026-12-02; it used to go, ghosts and all): a node in every one of
      * its eight cells, the pot burnt and wrecked, out of the simulation.
      */
-    static final class BurstTakesGhosts extends PlumbingCases.Big {
+    static final class BurstLeavesWreck extends PlumbingCases.Big {
         StillPotElement pot;
         final List<BlockPos> cells = new java.util.ArrayList<>();
 

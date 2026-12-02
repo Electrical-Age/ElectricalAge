@@ -2,7 +2,6 @@ package mods.eln.sim.process.destruct;
 
 import mods.eln.Eln;
 import mods.eln.misc.Coordonate;
-import mods.eln.node.transparent.TransparentNodeElement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -73,8 +72,8 @@ public final class Wreck {
     static String valueText(FailureCause cause, double v) {
         if (Double.isNaN(v)) return "";
         return switch (cause) {
-            case OVERPRESSURE -> v > 2e4 ? String.format("%.0f bar", v / 1e5) : "";
-            case OVERVOLTAGE, REVERSE_VOLTAGE -> String.format("%.0f V", Math.abs(v));
+            case OVERPRESSURE -> v > 2e4 ? mods.eln.i18n.I18N.tr("%1$ bar", String.format("%.0f", v / 1e5)) : "";
+            case OVERVOLTAGE, REVERSE_VOLTAGE -> mods.eln.misc.Utils.plotVolt("", Math.abs(v)).trim();
             default -> "";
         };
     }
@@ -108,19 +107,22 @@ public final class Wreck {
         }
     }
 
-    /** The ingredients of the first crafting recipe whose result is machine (same item and components); none if none. */
+    /**
+     * The ingredients of the first of EA's crafting recipes whose result is machine (same item and components: a fresh
+     * one, as the descriptor makes it); none if none.
+     */
     static List<Ingredient> ingredients(ServerLevel level, ItemStack machine) {
         for (RecipeHolder<?> h : level.recipeAccess().getRecipes()) {
+            if (!h.id().identifier().getNamespace().equals(Eln.MODID)) continue;
             var r = h.value();
-            ItemStack res = r instanceof ShapedRecipe sr ? sr.assemble(CraftingInput.EMPTY)
-                : r instanceof ShapelessRecipe sl ? sl.assemble(CraftingInput.EMPTY) : ItemStack.EMPTY;
-            if (!res.isEmpty() && ItemStack.isSameItemSameComponents(res, machine)) return r.placementInfo().ingredients();
+            try {
+                ItemStack res = r instanceof ShapedRecipe sr ? sr.assemble(CraftingInput.EMPTY)
+                    : r instanceof ShapelessRecipe sl ? sl.assemble(CraftingInput.EMPTY) : ItemStack.EMPTY;
+                if (!res.isEmpty() && ItemStack.isSameItemSameComponents(res, machine)) return r.placementInfo().ingredients();
+            } catch (RuntimeException e) {
+                // (a recipe that reads its input: not one of ours to scrap by)
+            }
         }
         return List.of();
-    }
-
-    /** Is this element a wreck? */
-    public static boolean is(Object element) {
-        return element instanceof TransparentNodeElement t && t.isWrecked();
     }
 }
