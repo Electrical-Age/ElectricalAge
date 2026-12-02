@@ -102,6 +102,17 @@ public final class FittingPinCases {
         return c.voxelByEntity(p);
     }
 
+    /** As a save from before 2026-12-02 holds it: old pinless fitting f wired to the floor cable along z in block n (the
+     *  old rule's stored joint). No rule wires an old fitting any more; a link it has stays. */
+    static void wireOld(VoxelNode n, mods.eln.node.voxel.SignalFitting f, int z) {
+        for (VoxelPart q : n.parts)
+            if (q instanceof CablePart cp && !cp.isKnuckle() && cp.points[2] == z && cp.points[cp.points.length - 1] == z) {
+                n.wireOldFittingForTests(f, cp);
+                return;
+            }
+        throw new IllegalStateException("no cable along z " + z);
+    }
+
     /** The voxel block at p saved and loaded again as a world load does (Reload); the loaded node. */
     static VoxelNode reload(TestContext c, BlockPos p) {
         try {
@@ -512,12 +523,16 @@ public final class FittingPinCases {
             c.line(String.format("%s: at load %d boxes, pin %s, head %d; now head %d, pin %s, %.0f%% open; %s; said \"%s\"; Jade %s", id(), boxesAtLoad, pinAtLoad,
                 headAtLoad, v.head, v.pin, v.opening() * 100, turned, said, jade));
             c.check(id() + ": it loads pinless with its head up, no pin box grown", !pinAtLoad && headAtLoad == 1 && boxesAtLoad == 3, boxesAtLoad + " " + pinAtLoad + " " + headAtLoad);
-            c.check(id() + ": Jade says it is on old wiring", jade.contains("old wiring"), jade);
+            c.check(id() + ": Jade says it is an old fitting to replace or give a pin", jade.contains("old fitting"), jade);
+            BlockPos p = c.at(4, 1, 3);
+            String listed = String.join("; ", mods.eln.gametest.LabCommands.oldFittingLines(c.level(), p, 1));
+            String here = p.getX() + " " + p.getY() + " " + p.getZ() + ":";
+            c.check(id() + ": /elnlab oldfittings lists it while pinless, not once it has its pin", listed.contains(here) == !v.pin, listed);
             switch (how) {
-                case "kept", "kept_rules" -> c.check(id() + ": the floor cable under it drives it (the old rule), still pinless",
-                    !v.pin && v.head == 1 && v.opening() > 0.95, v.pin + " " + v.head + " " + v.opening());
-                case "start_cancelled" -> c.check(id() + ": a route started at it and cancelled or lapsed leaves it pinless, driven by the floor cable",
-                    !pinMidway && !v.pin && v.opening() > 0.95, pinMidway + " " + v.pin + " " + v.opening());
+                case "kept", "kept_rules" -> c.check(id() + ": a floor cable laid under it doesn't drive it (no rule wires an old fitting: Baughn 2026-12-02), still pinless",
+                    !v.pin && v.head == 1 && v.opening() < 0.05, v.pin + " " + v.head + " " + v.opening());
+                case "start_cancelled" -> c.check(id() + ": a route started at it and cancelled or lapsed leaves it pinless and unwired",
+                    !pinMidway && !v.pin && v.opening() < 0.05, pinMidway + " " + v.pin + " " + v.opening());
                 case "wrenched" -> c.check(id() + ": turned, it has its pin (its note cleared), says so, and the floor cable drives it no more",
                     v.pin && v.wire == -1 && v.head != 1 && v.opening() < 0.05 && said.equals("true|" + REWIRED), v.head + " " + v.pin + " " + v.wire + " " + v.opening() + " " + said);
                 case "in_place" -> c.check(id() + ": no other way free, the wrench gives it its pin where it is, and says so",
@@ -1183,6 +1198,7 @@ public final class FittingPinCases {
                         VoxelNode n = c.voxelByEntity(p);
                         old = (PipeSensorPart) fitting(n);
                         place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}));
+                        wireOld(n, old, 4);
                         String e = n.addSensorAimed(null, Vec3.atLowerCornerOf(p).add(0.25, 0.5, 0.5), PipeSensorPart.TEMPERATURE);
                         if (e != null) throw new IllegalStateException("new sensor: " + e);
                         for (VoxelPart q : n.parts) if (q instanceof PipeSensorPart ps && ps != old) fresh = ps;
@@ -1204,6 +1220,7 @@ public final class FittingPinCases {
                         if (e != null) throw new IllegalStateException("old sensor: " + e);
                         for (VoxelPart q : n.parts) if (q instanceof PipeSensorPart ps) old = ps;
                         place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 14, 16, 0, 14}));
+                        wireOld(n, old, 14);
                         var player = c.player();
                         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
                         mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
@@ -1230,6 +1247,8 @@ public final class FittingPinCases {
                             // (the branch first: the sensor notes it; then the cable it branches off, one conductor)
                             place(c, p, new CablePart(SIGNAL, 0, new int[]{8, 0, 12, 8, 0, 10}));
                             place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 12, 16, 0, 12}));
+                            for (VoxelPart q : n.parts)
+                                if (q instanceof CablePart cp && cp.points[5] == 10) n.wireOldFittingForTests(old, cp);   // (as saved: on the branch)
                             int noted = old.wire;
                             int idx = -1;
                             for (int k = 0; k < n.parts.size(); k++) if (n.parts.get(k).id == noted) idx = k;
@@ -1237,6 +1256,7 @@ public final class FittingPinCases {
                             n.removePart(idx, false);
                         } else {
                             place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 12, 16, 0, 12}));
+                            wireOld(n, old, 12);
                             String e = n.placeAnywhere(VoxelDeviceCases.desc("Signal Diode").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0, 12 / 16.0, c.player());
                             if (e != null) throw new IllegalStateException("diode: " + e);
                         }
@@ -1250,6 +1270,7 @@ public final class FittingPinCases {
                         VoxelNode n = oldSave(c, p);
                         valve = (ValvePart) fitting(n);
                         place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}));
+                        wireOld(n, valve, 4);
                         // (the device's cable 2 voxels from the valve's line, the old one 3)
                         if (row.startsWith("valve")) {
                             var rx = VoxelDeviceCases.put(c, n, "Wireless Signal Receiver", mods.eln.misc.Direction.YN, 4, 0, 2, mods.eln.misc.Direction.XN);

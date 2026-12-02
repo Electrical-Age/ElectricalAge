@@ -34,7 +34,7 @@ public interface SignalFitting {
     void pinned(boolean pin);
 
     /** An old pinless fitting's cable: the id of a piece of the signal cable the nearest-cable rule chose for it, kept
-     *  (and saved) so a cable laid later nearer its line doesn't take it over (VoxelNode.oldRuleCable); -1: none yet. */
+     *  (and saved; since 2026-12-02 no rule chooses one: kept for older versions, handed on with its stored joint); -1: none. */
     int wire();
 
     void wire(int piece);

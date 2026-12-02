@@ -1744,6 +1744,7 @@ public final class PipeCases {
                 }
                 if (old) m = FittingPinCases.oldSave(ctx, b);
                 control[r] = ThrottleAndControlValves.valve(ctx, b);
+                if (old) FittingPinCases.wireOld(m, control[r], 8);   // (as its save held it: on the cable under it)
                 if (!old) {
                     e = FittingPinCases.layToPin(ctx, b, control[r], b.getY() * 16L);
                     if (e != null) err += "route to the pin: " + e + "; ";
@@ -1774,7 +1775,7 @@ public final class PipeCases {
             String which = old ? "the cable under it" : "the cable at its pin";
             ctx.check("valve signal: a cable elsewhere in the block doesn't drive the valve or " + which,
                 control[0].opening() < 0.05 && Math.abs(near[0].getU()) < 0.25, control[0].opening() + " " + near[0].getU());
-            ctx.check("valve signal: " + which + " drives it" + (old ? " (an old valve, pinless)" : ""), control[1].opening() > 0.95 && control[1].pin != old,
+            ctx.check("valve signal: " + which + " drives it" + (old ? " (an old valve, pinless, by the link its save holds)" : ""), control[1].opening() > 0.95 && control[1].pin != old,
                 control[1].opening() + " pin " + control[1].pin);
         }
     }

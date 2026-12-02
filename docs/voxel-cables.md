@@ -370,17 +370,16 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   TERM_FITTING joint on the piece taking the contact. A tip on the block's face takes a cable in the face neighbour
   (`connectFittingsAcross`, from either block's connect, a NodeConnection either drops; the joint carries the
   fitting's block offset, and `acrossFromJoints` links those).
-- **Old fittings** (plan option B): a valve or sensor saved before the pins (no `pin` key) loads pinless with its
-  head where it was, and keeps the old rule exactly: the signal cable nearest the line from it to the floor under it
-  (`fittingCable(x, y, z)`, Lashtear 2026-11-28: one cable, never all of them). No pin box grows at load, so no cable
-  is swapped under a live valve. It gets its pin, and loses the old rule for good, when the wrench turns it or a
-  signal route is laid to it (`givePin`, head by the placing rule below). It keeps the cable it has
-  (`VoxelNode.oldRuleCable`; Baughn: the old rule lasts until the player rewires; the coordinator's call 2026-11-30): its
-  first choice under this jar, by the old rule, is noted (`wire`: its nearest piece's id, saved), and used while that
-  piece is a working signal cable piece in the block; a cable laid later nearer its line never takes it over (a cable to
-  a new pin beside it would pull it off its own, two outputs then on one). A noted piece removed (trimmed, shorn) or cut
-  by a device hands the note to the nearest piece left of the same cable (`handOnWire`); only with its cable gone does
-  it choose again. The pin (a laid route, the wrench) clears the note. Jade shows "Signal: old wiring: lay a signal cable to its pin" on it. Fittings fitted since are pin-only.
+- **Old fittings** (plan option B; Baughn 2026-12-02: "there's no way to make them sensible", so they are listed and
+  players replace them): a valve or sensor saved before the pins (no `pin` key) loads pinless with its head where it
+  was. No rule wires it any more (the nearest-cable rule is gone: a route laid through its block once took it over, as
+  AdventurAgent saw at Incognito 561 73 340). A link it has as a stored joint (TERM_FITTING at its point, the old rule's
+  from a save) stays, and moves with the piece holding it to the nearest piece of the same cable left when that piece is
+  trimmed or cut (`handOnWire`); nothing new. It gets its pin when the wrench turns it or a signal route is laid to it
+  (`givePin`, head by the placing rule below), which drops the old joint (`refit`). Jade: "Signal: old fitting: replace
+  it, or give it a pin with the wrench". `/elnlab oldfittings [r]` lists them, every voxel block or within r blocks,
+  with coordinates, wired or not, chunk loaded or not (eln-oldfittings.txt). The `wire` note is kept for older
+  versions. Fittings fitted since are pin-only.
 - **Where the head points** (Q2): when a valve is fitted (`addValve`) or an old fitting gets its pin, the first way of
   down, the two sides, up (`SignalFitting.preference`; an upright pipe: east, west, south, north) where the head and
   pin fit inside the block clear of everything but the fitting's own pipe (`headFits`), and the line on from the
