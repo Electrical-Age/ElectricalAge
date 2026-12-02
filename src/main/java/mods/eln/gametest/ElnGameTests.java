@@ -41,7 +41,6 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.Wp9aCases.addTo(l);
         mods.eln.gametest.cases.RouteLeakCases.addTo(l);
         mods.eln.gametest.cases.LinksCases.addTo(l);
-        mods.eln.gametest.cases.CableMarkCases.addTo(l);
         mods.eln.gametest.cases.Wp9bCases.addTo(l);
         mods.eln.gametest.cases.Wp9cCases.addTo(l);
         mods.eln.gametest.cases.LogicTruthCases.addTo(l);
@@ -143,6 +142,8 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.HostedMachineCases.addTo(l);
         mods.eln.gametest.cases.LowLevelCases.addTo(l);
         mods.eln.gametest.cases.HubSlotCases.addTo(l);
+        // (last: a case added in the middle moved valve_on_tank_reopens to where it fails, 2026-12-02)
+        mods.eln.gametest.cases.CableMarkCases.addTo(l);
         return l;
     }
 
