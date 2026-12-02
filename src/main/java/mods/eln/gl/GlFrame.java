@@ -67,8 +67,9 @@ public final class GlFrame {
     private final ArrayList<Extra> extras = new ArrayList<>();
 
     /**
-     * Burnt overlay (1.12 BurntRender): everything drawn while set is drawn again over the device in ASH, alpha-blended:
-     * translucent char with grey ash flecks, the device showing through. It was multiplied in a soot colour, with the
+     * Burnt overlay (1.12 BurntRender): everything opaque drawn while set is drawn again over the device in ASH,
+     * alpha-blended: translucent char with grey ash flecks, the device showing through. Blended parts get none; a quad
+     * cut out of its texture is tinted through that texture instead (AshMask). It was multiplied in a soot colour, with the
      * device's own texture a second time, which left a burnt device nearly black (Baughn 2026-12-02: make them
      * recognisable).
      */

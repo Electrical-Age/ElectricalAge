@@ -29,6 +29,44 @@ public final class ModelSprites implements SpriteSource {
     public static final Identifier ID = Identifier.fromNamespaceAndPath("eln", "model_textures");
     public static final MapCodec<ModelSprites> CODEC = MapCodec.unit(new ModelSprites());
 
+    /** The renderers' alpha cutout (0.1) in 0..255: a texel at or below it is a hole. */
+    public static final int HOLE = 25;
+    /** Holes per texture that has any: width, height and a summed-area table of holes ((w + 1) x (h + 1)). */
+    private record Holes(int w, int h, int[] sum) {
+    }
+
+    private static final Map<Identifier, Holes> HOLES = new ConcurrentHashMap<>();
+
+    /**
+     * Does the texel rectangle of texture id spanned by texture coordinates u0..u1, v0..v1 hold a hole? False for a
+     * texture with none, or one not loaded here. Coordinates outside 0..1 (a repeating texture) test the whole width or
+     * height. The burnt overlay asks it per quad (GlFrame, AshMask).
+     */
+    public static boolean holeIn(Identifier id, float u0, float u1, float v0, float v1) {
+        Holes h = HOLES.get(id);
+        if (h == null) return false;
+        int x0 = span(Math.min(u0, u1), h.w, false), x1 = span(Math.max(u0, u1), h.w, true);
+        int y0 = span(Math.min(v0, v1), h.h, false), y1 = span(Math.max(v0, v1), h.h, true);
+        if (Math.min(u0, u1) < 0 || Math.max(u0, u1) > 1) {
+            x0 = 0;
+            x1 = h.w;
+        }
+        if (Math.min(v0, v1) < 0 || Math.max(v0, v1) > 1) {
+            y0 = 0;
+            y1 = h.h;
+        }
+        if (x1 <= x0 || y1 <= y0) return false;
+        int W = h.w + 1;
+        int[] s = h.sum;
+        return s[y1 * W + x1] - s[y0 * W + x1] - s[y1 * W + x0] + s[y0 * W + x0] > 0;
+    }
+
+    /** A coordinate's texel edge, a hair inside the rectangle (an edge on a texel boundary leaves its neighbour out). */
+    private static int span(float c, int n, boolean hi) {
+        double t = Math.max(0, Math.min(1, c)) * n;
+        return (int) Math.max(0, Math.min(n, hi ? Math.ceil(t - 1e-3) : Math.floor(t + 1e-3)));
+    }
+
     /** Sizes as loaded: original width, height, padded width, height, 1 = has holes. */
     private static final Map<Identifier, int[]> LOADED = new ConcurrentHashMap<>();
     /** The sprites of the atlas in use, by bound texture (the white texture stands for "untextured"). Replaced whole. */
@@ -54,15 +92,20 @@ public final class ModelSprites implements SpriteSource {
             int pw = Math.max(16, (w + 15) & ~15), ph = Math.max(16, (h + 15) & ~15);
             NativeImage out = new NativeImage(NativeImage.Format.RGBA, pw, ph, false);
             boolean holes = false;
+            int[] sum = new int[(w + 1) * (h + 1)];
             for (int y = 0; y < ph; y++) {
                 for (int x = 0; x < pw; x++) {
                     int p = src.getPixel(Math.min(x, w - 1), Math.min(y, h - 1));
-                    boolean keep = (p >>> 24) > 25;
+                    boolean keep = (p >>> 24) > HOLE;
                     if (!keep) holes = true;
                     out.setPixel(x, y, keep ? p | 0xFF000000 : p & 0xFFFFFF);
+                    if (x < w && y < h)
+                        sum[(y + 1) * (w + 1) + x + 1] = (keep ? 0 : 1) + sum[y * (w + 1) + x + 1] + sum[(y + 1) * (w + 1) + x] - sum[y * (w + 1) + x];
                 }
             }
             LOADED.put(id, new int[]{w, h, pw, ph, holes ? 1 : 0});
+            if (holes) HOLES.put(id, new Holes(w, h, sum));
+            else HOLES.remove(id);
             return new SpriteContents(id, new FrameSize(pw, ph), out);
         } catch (Exception e) {
             org.slf4j.LoggerFactory.getLogger("eln").warn("model texture {} not added to the block atlas: {}", id, e.toString());
