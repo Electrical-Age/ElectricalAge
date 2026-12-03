@@ -51,7 +51,7 @@ final class Tear {
     private static final int STRIDE = GlFrame.STRIDE;
     /** A petal rolls at most this far (rad), 150 degrees: past that it rolled into itself or back into the shell (Baughn). */
     static final double MAX_ROLL = 0.85 * Math.PI;
-    /** Triangles near the burst at most after cutting (each drawn twice, outside and in; the rest once, as they were). */
+    /** Triangles the cut may add near the burst (every triangle is drawn outside and in; torn edges get rims). */
     static final int BUDGET = 1500;
     /** The outside faces at the head of the last mesh built (TearPreviewTest). */
     static int lastOutside;
@@ -98,15 +98,10 @@ final class Tear {
         }
         if (dot(n, dir) < 0) n = new double[]{-n[0], -n[1], -n[2]};
         Shape s = new Shape(rnd, hit, n, size);
-        // cut finer near the burst: cells of 8 % of its size, coarser if that would pass the budget (a 1/40 cell made a
+        // cut finer near the burst: cells of 9 % of its size, the cutting stopping at the budget (a 1/40 cell made a
         // quarter of a million quads: 1-3 fps with a few wrecks in view, AdventurAgent 2026-12-02)
-        double cell = 0.09 * size;
         List<float[]> fine = new ArrayList<>();
-        for (int tries = 0; tries < 8; tries++, cell *= 1.3) {
-            fine.clear();
-            Bisect.refine(tris, s, cell, BUDGET + tris.size(), fine);
-            if (fine.size() - tris.size() <= BUDGET) break;
-        }
+        Bisect.refine(tris, s, 0.09 * size, BUDGET + tris.size(), fine);
         // emit
         List<float[]> out = new ArrayList<>();
         s.emitAll(fine, out);
@@ -302,16 +297,19 @@ final class Tear {
             thick = Math.max(0.02, Math.min(0.05, 0.025 * size));
         }
 
+        /** How far round (off the tangent plane, a share of its size) the torn region reaches: the far wall stays out. */
+        static final double FAR = 0.7;
+
         /** Is a point near the burst, on its side of the vessel (torn and curled)? Polar pc. */
         boolean near(double[] pc) {
-            return pc[0] < reach * 1.2 && pc[2] > -0.45 * size;
+            return pc[0] < reach * 1.2 && pc[2] > -FAR * size;
         }
 
         /** May triangle t, of longest edge edge, hold points near the burst (any corner within an edge of it)? */
         boolean reaches(float[] t, double edge) {
             for (int c = 0; c < 3; c++) {
                 double[] pc = polar(t[c * 5], t[c * 5 + 1], t[c * 5 + 2]);
-                if (pc[0] - edge < reach * 1.2 && pc[2] + edge > -0.45 * size) return true;
+                if (pc[0] - edge < reach * 1.2 && pc[2] + edge > -FAR * size) return true;
             }
             return false;
         }
@@ -455,7 +453,7 @@ final class Tear {
         }
 
         /** A kept triangle: its corners moved, their scorch, its source (texture coordinates), near the burst or not. */
-        record Kept(float[] t, double[][] pos, float[] col, boolean near, long[] ids) {
+        record Kept(float[] t, double[][] pos, float[] col, boolean near, V[] ids) {
         }
 
         /**
@@ -468,20 +466,20 @@ final class Tear {
         void emitAll(List<float[]> tris, List<float[]> sink) {
             List<float[]> out = sink;
             List<Kept> kept = new ArrayList<>();
-            Map<Long, double[]> vn = new java.util.HashMap<>();
+            Map<V, double[]> vn = new java.util.HashMap<>();
             for (float[] t0 : tris)
             for (Kept k : keepAll(t0)) {
                 double[] n = cross(sub(k.pos[1], k.pos[0]), sub(k.pos[2], k.pos[0]));   // (area-weighted)
                 if (Double.isNaN(n[0]) || dot(n, n) == 0) continue;
                 kept.add(k);
-                for (long id : k.ids) {
+                for (V id : k.ids) {
                     double[] a = vn.computeIfAbsent(id, x -> new double[3]);
                     a[0] += n[0];
                     a[1] += n[1];
                     a[2] += n[2];
                 }
             }
-            Map<Long, Integer> edges = new java.util.HashMap<>();
+            Map<E, Integer> edges = new java.util.HashMap<>();
             for (Kept k : kept)
                 for (int e = 0; e < 3; e++) edges.merge(edgeKey(k.ids[e], k.ids[(e + 1) % 3]), 1, Integer::sum);
             double th = thick;
@@ -538,13 +536,22 @@ final class Tear {
         int outside;
 
         /** An edge's key from its two corners' ids, either way round. */
-        static long edgeKey(long a, long b) {
-            return a < b ? a * 0x9E3779B97F4A7C15L + b : b * 0x9E3779B97F4A7C15L + a;
+        static E edgeKey(V a, V b) {
+            return a.compareTo(b) < 0 ? new E(a, b) : new E(b, a);
         }
 
-        /** A corner's id from its source position (shared corners of the cut mesh are bit-equal: mid-points). */
-        static long vid(float x, float y, float z) {
-            return ((long) Float.floatToIntBits(x) * 31 + Float.floatToIntBits(y)) * 31 + Float.floatToIntBits(z);
+        /** A corner by its exact source position (shared corners of the cut mesh are bit-equal), and an edge by two. */
+        record V(int x, int y, int z) implements Comparable<V> {
+            public int compareTo(V o) {
+                return x != o.x ? Integer.compare(x, o.x) : y != o.y ? Integer.compare(y, o.y) : Integer.compare(z, o.z);
+            }
+        }
+
+        record E(V a, V b) {
+        }
+
+        static V vid(float x, float y, float z) {
+            return new V(Float.floatToIntBits(x), Float.floatToIntBits(y), Float.floatToIntBits(z));
         }
 
         /**
@@ -589,7 +596,7 @@ final class Tear {
         /** Where the side c-d of t crosses the torn edge (f: edgeDist at its corners), from its lower-id corner. */
         static float[] crossing(float[] t, int c, int d, double[] f) {
             int a = c, b = d;
-            if (vid(t[d * 5], t[d * 5 + 1], t[d * 5 + 2]) < vid(t[c * 5], t[c * 5 + 1], t[c * 5 + 2])) {
+            if (vid(t[d * 5], t[d * 5 + 1], t[d * 5 + 2]).compareTo(vid(t[c * 5], t[c * 5 + 1], t[c * 5 + 2])) < 0) {
                 a = d;
                 b = c;
             }
@@ -609,13 +616,17 @@ final class Tear {
             }
             double[][] pos = new double[3][];
             float[] col = new float[3];
-            long[] ids = new long[3];
+            V[] ids = new V[3];
             for (int c = 0; c < 3; c++) {
                 double x = t[c * 5], y = t[c * 5 + 1], z = t[c * 5 + 2];
                 ids[c] = vid(t[c * 5], t[c * 5 + 1], t[c * 5 + 2]);
                 if (near) {
                     double[] pv = polar(x, y, z);
-                    pos[c] = move(x, y, z, petal);
+                    // (the moves fade out toward the far side's cut-off, so torn and whole meet there without a crack)
+                    double[] mv = move(x, y, z, petal);
+                    double w = Math.max(0, Math.min(1, (pv[2] + FAR * size) / (0.3 * size)));
+                    w = w * w * (3 - 2 * w);
+                    pos[c] = new double[]{x + (mv[0] - x) * w, y + (mv[1] - y) * w, z + (mv[2] - z) * w};
                     double e = edgeDist(pv[0], pv[1]);
                     col[c] = (float) (soot(x, y, z) * Math.max(0.55, Math.min(1, 0.55 + e / (0.05 * size))));
                 } else {

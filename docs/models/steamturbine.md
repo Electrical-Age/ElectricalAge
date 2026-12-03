@@ -31,3 +31,5 @@ Design: a compact turbine-generator set on a skid, shaft running front to back.
 - Done: inventory icons of their own (`textures/item/50v_steam_turbine.png`, `200v_steam_turbine.png`; tools/icons).
 - Done: the shaft and coupling are a second part, `rotor` (origin on the shaft axis in `steamturbine*.txt`), which
   `SteamGeneratorRender` turns at 360 degrees/s times the shaft speed (synced, eased): a subtle sign it's running.
+- Done: the scroll casing and its end covers are part `shell` (2026-12-03), drawn with main and torn open when the
+  turbine is wrecked by a burst (`TransparentNodeDescriptor.wreckShell`, gl/Tear).

@@ -19,7 +19,7 @@ public class StillPotDescriptor extends TransparentNodeDescriptor implements Sig
     /** Its shell, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
     @Override
     public Obj3D.Obj3DPart wreckShell() {
-        return obj == null ? null : obj.getPart("shell") != null ? obj.getPart("shell") : obj.getPart("main");
+        return obj == null ? null : obj.getPart("shell");
     }
 
     public StillPotDescriptor(String name, String model) {

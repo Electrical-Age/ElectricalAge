@@ -28,7 +28,7 @@ class SteamTurbineDescriptor(baseName: String, obj: Obj3D, val spec: SteamTurbin
     override val rotating = arrayOf(obj.getPart("rotor"))
 
     /** Its casing, torn open in a wreck (TransparentNodeDescriptor.wreckShell). */
-    override fun wreckShell(): mods.eln.misc.Obj3D.Obj3DPart? = obj.getPart("shell") ?: obj.getPart("main")
+    override fun wreckShell(): mods.eln.misc.Obj3D.Obj3DPart? = obj.getPart("shell")
 
     fun spec() = spec
 

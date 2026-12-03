@@ -20,7 +20,8 @@ brass bolts, a paint band in the device's colour, gauges).
 - **Part `rotor`**: everything that turns with the shaft (shaft, couplings, fans, flywheel rim, visible discs), origin
   (8, 8, 8) px in NAME.txt (`shaftkit.CENTRE_ORIGIN`). The render turns it about z through that origin by the shaft's
   angle. The Joint Hub adds `rotor_x` (its shaft along x, turning about x through the same origin).
-- **Part `main`**: the static rest. Optional animated parts: `valve` (a governor/fuel valve stem: the render lifts it
+- **Part `main`**: the static rest. The steam turbines' casings are part `shell` (static too, drawn with main; torn open
+  when the turbine is wrecked by a burst: `TransparentNodeDescriptor.wreckShell`). Optional animated parts: `valve` (a governor/fuel valve stem: the render lifts it
   by up to 1.5 px with the valve's opening), `needle` (the tachometer's pointer: turned about x through its origin
   by up to 270 degrees with speed over 1000 rad/s).
 - **Ports** (fluid): `shaftkit.pipe_flange`: a port's flange as a pipe's end is drawn (small = iron/alloy r 1.5,
