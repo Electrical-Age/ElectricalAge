@@ -1060,8 +1060,18 @@ public final class VoxelGeometry {
         Mesh mesh = new Mesh(null);
         List<float[]> uvs = new ArrayList<>();
         // corners: (across c, height h) at node i
+        // (an odd width's box reaches half a voxel further on its across axis's high side (CablePart.boxes): a hung span
+        // of the stored line is shifted so, or its ends stand off the boxes it hangs from (Baughn 2026-12-03); a knee
+        // chain's line, vAt given, is centred already)
+        double[] shift = new double[n];
+        if (vAt == null && Math.round(width) % 2 == 1)
+            for (int i = 0; i < n; i++) {
+                int a = Math.abs(bb[i][0]) >= Math.abs(bb[i][1]) && Math.abs(bb[i][0]) >= Math.abs(bb[i][2]) ? 0 : Math.abs(bb[i][1]) >= Math.abs(bb[i][2]) ? 1 : 2;
+                shift[i] = 0.5 * Math.signum(bb[i][a]);
+            }
         java.util.function.BiFunction<Integer, double[], double[]> at = (i, ch) -> new double[]{
-            p[i][0] + bb[i][0] * ch[0] + nn[i][0] * ch[1], p[i][1] + bb[i][1] * ch[0] + nn[i][1] * ch[1], p[i][2] + bb[i][2] * ch[0] + nn[i][2] * ch[1]};
+            p[i][0] + bb[i][0] * (ch[0] + shift[i]) + nn[i][0] * ch[1], p[i][1] + bb[i][1] * (ch[0] + shift[i]) + nn[i][1] * ch[1],
+            p[i][2] + bb[i][2] * (ch[0] + shift[i]) + nn[i][2] * ch[1]};
         double[][] ring = {{-half, 0}, {half, 0}, {half, height}, {-half, height}};
         for (int i = 0; i + 1 < n; i++) {
             double[] mid = {(p[i][0] + p[i + 1][0]) / 2 + (nn[i][0] + nn[i + 1][0]) * height / 4, (p[i][1] + p[i + 1][1]) / 2 + (nn[i][1] + nn[i + 1][1]) * height / 4,
