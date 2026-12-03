@@ -241,13 +241,16 @@ final class Laying {
         VoxelNode.fill(want, pad);
         if (!want.intersects(taken)) return pad;
         int n = CablePart.normalAxis(c.face), along = -1;
-        for (int[] b : c.boxes()) {   // (the axis its box runs along over the pad)
+        List<int[]> boxes = c.boxes();
+        int[] q = c.points;
+        for (int i = 0; i < boxes.size(); i++) {   // (the axis its segment runs along over the pad)
+            int[] b = boxes.get(i);
             boolean over = true;
             for (int a = 0; a < 3 && over; a++) if (a != n) over = b[a] <= pad[a] && pad[a + 3] <= b[a + 3];
-            if (!over) continue;
-            int best = -1;
-            for (int a = 0; a < 3; a++) if (a != n && (best < 0 || b[a + 3] - b[a] > b[best + 3] - b[best])) best = a;
-            along = best;
+            if (!over || c.isKnuckle()) continue;
+            // (from the segment's points, not the box's longer side: a riser as long as the cable is wide has a square
+            // box, and halving across it lost the pad where a corner's piece took a voxel: RestPropertyTest)
+            for (int a = 0; a < 3; a++) if (q[3 * i + a] != q[3 * i + 3 + a]) along = a;
         }
         if (along < 0 || pad[along + 3] - pad[along] < 2) return null;
         for (int half = 0; half < 2; half++) {

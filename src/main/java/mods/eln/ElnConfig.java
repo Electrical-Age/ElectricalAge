@@ -15,6 +15,7 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
     static final ModConfigSpec.BooleanValue WRECKS_REPAIRABLE;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
+    static final ModConfigSpec.DoubleValue CABLE_REST_COST;
     static final ModConfigSpec.BooleanValue CABLE_RESTS;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
@@ -64,6 +65,10 @@ public final class ElnConfig {
         CABLE_AIR_COST = b.comment("Cost of a cable voxel routed through the air, as a multiple of one lying on a support.",
                 "Higher keeps routes on floors and walls longer; 1 makes the air as cheap as a support.")
             .defineInRange("cableAirCost", 1.4, 1.0, 10.0);
+        CABLE_REST_COST = b.comment("Cost of a cable voxel resting on another cable or a pipe (cableRests), as a multiple of one on a block.",
+                "Above 1, a route crosses over a cable but runs beside it rather than along its top; below cableAirCost, a pipe",
+                "across a gap is still taken before the air.")
+            .defineInRange("cableRestCost", 1.3, 1.0, 10.0);
         CABLE_RESTS = b.comment("Cables may rest on other cables and on pipes (flush on an even-sided one, else on a cream pad a voxel deep);",
                 "taking a support away breaks what rests on it into kits. Off: cables lie only on blocks, as before.")
             .define("cableRests", false);
@@ -166,6 +171,7 @@ public final class ElnConfig {
         mods.eln.node.voxel.VoxelNode.linksFrozen = LINKS_FROZEN.get();
         mods.eln.sim.process.destruct.Wreck.repairable = WRECKS_REPAIRABLE.get();
         mods.eln.node.voxel.RouteKind.cableAirCost = CABLE_AIR_COST.get();
+        mods.eln.node.voxel.RouteKind.cableRestCost = CABLE_REST_COST.get();
         mods.eln.node.voxel.Rests.enabled = CABLE_RESTS.get();
         mods.eln.sim.Fire.COAL.lag = COAL_LAG.get();
         mods.eln.sim.Fire.COAL.kindle = COAL_KINDLE.get();

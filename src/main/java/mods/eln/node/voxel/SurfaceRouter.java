@@ -327,7 +327,8 @@ final class SurfaceRouter {
                 case 2 -> w.blocked(p, a, d, true);
                 case 3 -> w.wall(p, a, d);
                 case 4 -> w.beyond(p, a, d);
-                default -> w.knuckle(p, a, d);
+                case 5 -> w.knuckle(p, a, d);
+                default -> w.onSolid(p, a, d);
             };
             known.put(k, kn | bit);
             if (r) value.put(k, value.get(k) | bit);
@@ -899,6 +900,11 @@ final class SurfaceRouter {
             return ask(5, p, attach, e);
         }
 
+        /** Is what holds a step from p along d solid (not a support part it rests on: Router.surfaceOnSolid)? */
+        boolean onSolid(long[] p, int attach, int d) {
+            return ask(6, p, attach, d);
+        }
+
         private boolean ask(int pred, long[] p, int attach, int d) {
             if (memo == null) {
                 // (no placement cache: the space is asked, once per state's point and face for each answer)
@@ -983,7 +989,8 @@ final class SurfaceRouter {
                 case 2 -> Router.surfaceStepBlocked(s, kind, p, attach, d, true);
                 case 3 -> Router.solidBeyond(s, kind, p, attach, d, false);
                 case 4 -> Router.solidBeyond(s, kind, p, attach, d, true);
-                default -> Router.knuckleBlocked(s, kind, p, attach, d);
+                case 5 -> Router.knuckleBlocked(s, kind, p, attach, d);
+                default -> Router.surfaceOnSolid(s, kind, p, attach, d);
             };
         }
     }
@@ -999,6 +1006,8 @@ final class SurfaceRouter {
         /** The end (a placement search's current aim; null between aims). */
         CableRouter.End b;
         final int lattice, attach0, lastDir, air0, pinLeave;
+        /** A resting step's surcharge (RouteKind.restSurcharge; 0 with rests off), read once a leg. */
+        final int rest;
         int pinArrive;
         /** A placement search (Placement): Dijkstra order (no heuristic, no block distances), a box of its own, the end
          *  changing as the player aims, the tree kept. */
@@ -1027,6 +1036,7 @@ final class SurfaceRouter {
             this.lastDir = lastDir;
             this.air0 = air0;
             lattice = kind.lattice();
+            rest = Rests.enabled ? RouteKind.restSurcharge() : 0;
             s = new long[]{a.x(), a.y(), a.z()};
             t = b == null ? s.clone() : new long[]{b.x(), b.y(), b.z()};
             lo = new long[3];
@@ -1096,7 +1106,11 @@ final class SurfaceRouter {
                     airCost = kind.airCost(nAir);
                     if (airCost < 0) return -7;
                     if (ask(2, p, attach, d)) return -8;
-                } else if (ask(1, p, attach, d)) return -8;
+                } else {
+                    if (ask(1, p, attach, d)) return -8;
+                    // (resting on a cable or pipe: dearer than a block, so a route runs beside a cable, not along its top)
+                    if (rest > 0 && !ask(6, p, attach, d)) airCost = rest;
+                }
                 // (a block entered: CableRouter.cell of p toward d and of q back toward p differ; only along d can they)
                 int ax = CableRouter.axis(d);
                 boolean entered = cellAlong(p[ax], d) != cellAlong(rq[ax], CableRouter.reverse(d));
@@ -1200,7 +1214,8 @@ final class SurfaceRouter {
                 case 2 -> w.blocked(p, attach, d, true);
                 case 3 -> w.wall(p, attach, d);
                 case 4 -> w.beyond(p, attach, d);
-                default -> w.knuckle(p, attach, d);
+                case 5 -> w.knuckle(p, attach, d);
+                default -> w.onSolid(p, attach, d);
             };
         }
 

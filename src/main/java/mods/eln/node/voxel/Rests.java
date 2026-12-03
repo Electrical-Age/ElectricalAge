@@ -123,7 +123,10 @@ public final class Rests {
             for (int a = 0; a < 3; a++) if (pts[i - 3 + a] != pts[i + a]) along = a;
             if (along < 0) continue;
             int w = 3 - n - along, s0 = Math.min(pts[i - 3 + along], pts[i + along]), s1 = Math.max(pts[i - 3 + along], pts[i + along]);
-            int steps = (s1 - s0) / 2;
+            // (on the lattice the router stepped: a piece reaching past an outer corner ends a voxel off it)
+            s0 += s0 & 1;
+            s1 -= s1 & 1;
+            int steps = Math.max(0, (s1 - s0) / 2);
             int[] kind = new int[steps];   // (per lattice step: 0 not resting, 1 on a pad-deep layer, 2 flush)
             int[][] layer = new int[steps][];
             for (int k = 0; k < steps; k++) {

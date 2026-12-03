@@ -58,6 +58,15 @@ public record RouteKind(String id, Placement placement, int width, int height, i
     /** An air voxel's cost over a supported one's (config cables.cableAirCost; ElnConfig.refresh). */
     public static volatile double cableAirCost = 1.4;
 
+    /** A resting voxel's cost (on a cable or pipe, not a block) over one on a block (config cables.cableRestCost; Baughn
+     *  2026-12-03: a route ran along on top of a cable for metres where it could run beside it). */
+    public static volatile double cableRestCost = 1.3;
+
+    /** The extra cost of one lattice step resting on a part, in SurfaceRouter's units. */
+    static int restSurcharge() {
+        return (int) Math.round(CableRouter.LATTICE * SurfaceRouter.UNIT * (cableRestCost - 1));
+    }
+
     /** A cable of this cross-section, with today's cable routing constants and the cable air allowance. */
     public static RouteKind cable(String id, int width, int height) {
         return new RouteKind(id, Placement.SURFACE, width, height, CableRouter.LATTICE, CableRouter.BEND, CableRouter.BLOCK_ENTERED,
