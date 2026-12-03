@@ -4,7 +4,7 @@
     "#c:dusts/iron",
     "#c:dusts/iron",
     "#c:dusts/coal",
-    "#eln:dusts/tungsten"
+    "#c:dusts/tungsten"
   ],
   "result": {
     "count": 2,

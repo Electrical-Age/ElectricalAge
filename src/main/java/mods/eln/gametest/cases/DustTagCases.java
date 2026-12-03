@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * EA's crafting recipes take a dust by its convention tag (c:dusts/x), never as EA's own item, so any mod's properly
  * tagged dust works, e.g. an Occultism crusher's iron dust in the Nanocrystalline Core Blank (Baughn 2026-12-03). A
- * slot that names an EA item in some c:dusts/x tag by itself, rather than through a tag, fails.
+ * slot that names an EA item in some c:dusts/x tag by itself, or through an EA-private tag, fails.
  */
 public final class DustTagCases {
     private DustTagCases() {
@@ -49,7 +49,8 @@ public final class DustTagCases {
                             : d instanceof ShapelessCraftingRecipeDisplay s ? s.ingredients() : List.of();
                         for (SlotDisplay x : slots) {
                             // (26.x shows every plain ingredient as a TagSlotDisplay; a real tag is a named holder set)
-                            boolean tagged = x instanceof SlotDisplay.TagSlotDisplay t && t.tag().unwrapKey().isPresent();
+                            boolean tagged = x instanceof SlotDisplay.TagSlotDisplay t && t.tag().unwrapKey()
+                                .filter(k -> k.location().getNamespace().equals("c")).isPresent(); // not eln:dusts/tungsten
                             for (ItemStack st : x.resolveForStacks(c)) {
                                 if (!isDust(st)) continue;
                                 if (tagged) dustSlots++;

@@ -1630,7 +1630,7 @@ public final class ElnRecipes extends ElnRecipesBase {
             "dustIron",
             "dustIron",
             "dustCoal",
-            dictTungstenDust);
+            "dustTungsten"); // any mod's tungsten dust (Baughn 2026-12-03), not the private eln: tag
 
     }
 
