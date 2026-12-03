@@ -607,6 +607,12 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
     `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
     202 cases).
+- A lift-off at a leg's first point is refused where it would turn round the support's edge toward the side the support
+  goes on (`Leg.legal`, "round the support's edge: an outer corner"): that turn is the outer-corner move, its knuckle
+  box checked and its knuckle laid. Before, from a device's port on the edge of the block under it, a route lifted off
+  down the block's face, laid no knuckle, and its first piece began in the block diagonal to the device and took no link
+  (Baughn 2026-12-03, a data logger at 211 72 212; GameTest `cable_from_a_logger_port_on_a_block`, and
+  `cable_up_the_back_to_a_device_*`).
 - A device end (`End.dir` >= 0) is left straight out, or round an outer corner at the pin; it is reached arriving
   along `dir`, or round an outer corner at the pin from the face whose support lies toward `dir` (Baughn 2026-11-18,
   #514: a pin at the edge of a block on a pillar took routes from it, down the pillar's side, but none to it).

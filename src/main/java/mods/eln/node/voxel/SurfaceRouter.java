@@ -57,6 +57,7 @@ final class SurfaceRouter {
         "no support to turn round",                       // 13
         "the corner is in the way",                       // 14
         "too thick to lie on that face there",            // 15
+        "round the support's edge: an outer corner",      // 16
     };
 
     // --- routing ---
@@ -1189,6 +1190,10 @@ final class SurfaceRouter {
                 // lifting off: up off the face, as if a wall stood straight ahead; only from a support, and only ahead (or
                 // anywhere at a leg's start, which has no way ahead: as a route arriving down onto it turns in there)
                 if (!(kind.airLimit() > 0 && air == 0 && (d == dir || k0 && dir < 0))) return -12;
+                // not at a leg's start on a support's edge toward the side the support goes on: that turn is round the
+                // edge, an outer corner (its knuckle, checked; Baughn 2026-12-03: from a logger's port on the edge of the
+                // block under it a lift-off went down the block's face, laid no knuckle, and its piece took no link)
+                if (k0 && dir < 0 && ask(4, p, attach, d) && !ask(4, p, attach, CableRouter.reverse(d))) return -17;
                 if (!fits(p, d)) return -16;
                 rAttach = d;
                 rAir = 0;

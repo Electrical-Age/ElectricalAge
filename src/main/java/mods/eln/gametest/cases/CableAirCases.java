@@ -28,6 +28,7 @@ public final class CableAirCases {
         cases.add(new AfterLayingCase());
         for (boolean device : new boolean[]{false, true}) cases.add(new QuietAfterLayCase(device));
         cases.add(new ToPinOnPillarCase());
+        cases.add(new LoggerSpotCase());
         for (String row : BackEdgeCase.ROWS) cases.add(new BackEdgeCase(row));
         cases.add(new ReachToPinCase());
         for (int g = 1; g <= 3; g++) cases.add(new BridgeToPinCase(g));
@@ -438,13 +439,13 @@ public final class CableAirCases {
                         if (mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), dp, net.minecraft.core.Direction.WEST,
                             net.minecraft.world.phys.Vec3.atLowerCornerOf(dp).add(0, 0.05, 0.5), false, new long[1][], CableCases.LV) != null) break;
                     }
-                    var a = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), sp, net.minecraft.core.Direction.EAST,
-                        net.minecraft.world.phys.Vec3.atLowerCornerOf(sp).add(1, 0.05, 0.5), true, new long[1][], CableCases.LV);
                     var b = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), dp, net.minecraft.core.Direction.WEST,
                         net.minecraft.world.phys.Vec3.atLowerCornerOf(dp).add(0, 0.05, 0.5), false, new long[1][], CableCases.LV);
                     machineEnd = String.valueOf(b);
                     if (b == null) throw new IllegalStateException("no end at the heater's back");
                     var floorEnd = new mods.eln.node.voxel.CableRouter.End(sp.getX() * 16L + 24, sp.getY() * 16L, sp.getZ() * 16L + 8, 0, -1);   // (the floor east of the source)
+                    var raw = mods.eln.node.voxel.CablePlacer.rawRouteForTests(c.level(), CableCases.LV, floorEnd, b);
+                    gate = raw == null ? "no route" : mods.eln.node.voxel.CablePlacer.validatedForTests(c.level(), c.player(), CableCases.LV, floorEnd, List.of(), b, raw);
                     String e = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), CableCases.LV, floorEnd, b);
                     if (e != null) throw new IllegalStateException("lay: " + e + " -> " + b);
                     VoxelNode q = c.voxelByEntity(c.at(3, 2, 3));
@@ -454,7 +455,6 @@ public final class CableAirCases {
                                 joints += cp.joints.stream().map(mods.eln.node.voxel.CableLinks::describe).toList() + "; ";
                                 for (int[] j : cp.joints) machineLinked |= mods.eln.node.voxel.CableLinks.kind(j) == mods.eln.node.voxel.CableLinks.TERM_NEIGHBOUR;
                             }
-                    gate = "ok";
                     return;
                 }
                 meter = six ? c.placeSix(id, dp) : CableCases.host(c, id, dp, Direction.YN);
@@ -495,6 +495,82 @@ public final class CableAirCases {
             }
             double u = meter == null ? Double.NaN : Wp9aCases.load(meter, row.endsWith("over_top") ? Direction.ZN : Direction.XN).getU();
             c.check(id() + ": the device's input sees the source", Math.abs(u - U) < 0.05 * U, String.format("%.3f V, wanted %.3f V; %s", u, U, joints));
+        }
+    }
+
+    /**
+     * Baughn's logger at 211 72 212 (2026-12-02): an Industrial Data Logger hosted on a voxel block's floor (front Down)
+     * on stone bricks, iron pipes in the voxel blocks east (down at x 4) and north (down at x 8) of it; a signal cable
+     * routed from its input port, started there, out over the stone's top edge and down to a source on the floor. It laid
+     * but didn't connect.
+     */
+    static final class LoggerSpotCase implements TestCase {
+        static final int SIGNAL = CablePart.tierOf("Signal Cable");
+        String err = "", steps = "", parts = "", gate = "";
+        boolean knuckle, joint;
+
+        public String id() {
+            return "cable_from_a_logger_port_on_a_block";
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int height() {
+            return 7;
+        }
+
+        public int depth() {
+            return 7;
+        }
+
+        public int floorDepth() {
+            return 7;
+        }
+
+        public void build(TestContext c) {
+            try {
+                BlockPos p = c.at(4, 2, 3), under = c.at(4, 1, 3);
+                c.floor(under);
+                var logger = CableCases.host(c, Ids.six("Industrial Data Logger"), p, Direction.YN);
+                logger.front = mods.eln.misc.LRDU.fromInt(2);   // (its input east, as at 211 72 212)
+                logger.sixNode.reconnect();
+                for (Object[] pp : new Object[][]{{p.east(), new int[]{4, 4, 0, 4, 4, 4, 4, 0, 4}}, {p.north(), new int[]{8, 4, 0, 8, 4, 8, 8, 0, 8}},
+                    {p.east().below(), new int[]{4, 16, 4, 4, 4, 4}}}) {
+                    String pe = mods.eln.node.voxel.PipeKitItem.place(c.level(), (BlockPos) pp[0], new mods.eln.node.voxel.PipePart(0, (int[]) pp[1]), null);
+                    if (pe != null) throw new IllegalStateException("pipe: " + pe);
+                }
+                // from the port (started there), down the stone's east face, north along it
+                var a = mods.eln.node.voxel.CablePlacer.deviceEnd(voxel(c, p), p, Direction.YN.getInt(), new double[]{0.98, 0.02, 0.5}, true, SIGNAL);
+                BlockPos e = p.east().below();
+                var b = new mods.eln.node.voxel.CableRouter.End(e.getX() * 16L, e.getY() * 16L + 14, e.getZ() * 16L + 2, 4, -1);
+                var raw = mods.eln.node.voxel.CablePlacer.rawRouteForTests(c.level(), SIGNAL, a, b);
+                steps = String.valueOf(raw);
+                gate = raw == null ? "no route" : mods.eln.node.voxel.CablePlacer.validatedForTests(c.level(), c.player(), SIGNAL, a, List.of(), b, raw);
+                String le = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), SIGNAL, a, b);
+                if (le != null) throw new IllegalStateException("lay: " + le);
+                for (BlockPos q : new BlockPos[]{p.east(), e}) {
+                    VoxelNode n = c.voxelByEntity(q);
+                    if (n == null) continue;
+                    for (var part : n.parts)
+                        if (part instanceof CablePart cp) {
+                            parts += q.toShortString() + (cp.isKnuckle() ? " knuckle " : " piece ") + java.util.Arrays.toString(cp.points) + " "
+                                + cp.joints.stream().map(mods.eln.node.voxel.CableLinks::describe).toList() + "; ";
+                            knuckle |= cp.isKnuckle() && q.equals(p.east());
+                            for (int[] j : cp.joints) joint |= mods.eln.node.voxel.CableLinks.kind(j) == mods.eln.node.voxel.CableLinks.TERM_ELEMENT;
+                        }
+                }
+            } catch (RuntimeException e) {
+                err = String.valueOf(e.getMessage());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": laid", err.isEmpty(), err);
+            c.check(id() + ": the server's gate takes the route", gate.startsWith("ok"), gate + " " + steps);
+            c.check(id() + ": round the stone's edge by a knuckle beside the logger", knuckle, parts);
+            c.check(id() + ": the cable is joined to the logger's input (TERM_ELEMENT)", joint, parts);
         }
     }
 
