@@ -955,7 +955,8 @@ public final class VoxelGeometry {
      * Where c's ends that have no joint are drawn to (Baughn 2026-12-02: touching but unjoined must look unjoined): per
      * end {segment index, the new end along its axis, outward sign}, or null where it is drawn as it lies. An end on the
      * block's boundary stops SHORT_AT_FACE short of it, an end inside another cable's box here SHORT_AT_BODY short of
-     * that box (a branch merely touching a run). Only drawn: its boxes, routes and connections stay.
+     * that box (a branch merely touching a run), unless that piece of the same cable has a joined end beside it (a lay's
+     * own corner, its joint recorded on the other side only). Only drawn: its boxes, routes and connections stay.
      */
     static double[][] shortEnds(CablePart c, List<VoxelPart> parts) {
         double[][] out = new double[2][];
@@ -970,6 +971,8 @@ public final class VoxelGeometry {
             if (end == 0 || end == 16) to = end - dir * SHORT_AT_FACE;
             for (VoxelPart vp : parts) {
                 if (vp == c || !(vp instanceof CablePart o)) continue;
+                // (a lay's own corner: the next piece's joined end lies on this one's line, and this end has none)
+                if (o.sameCable(c) && joinedEndNear(o, c, q[i], q[i + 1], q[i + 2], c.tierInfo().height())) continue;
                 for (int[] ob : o.boxes()) {
                     boolean in = true;
                     for (int a = 0; a < 3; a++) if (q[i + a] < ob[a] || q[i + a] > ob[a + 3]) in = false;
@@ -981,6 +984,18 @@ public final class VoxelGeometry {
             if (!Double.isNaN(to)) out[e] = new double[]{e == 0 ? 0 : q.length / 3 - 2, to, dir};
         }
         return out;
+    }
+
+    /** Has o an end with a joint within d of (x, y, z) on every axis, lying on c's centre line, the two meeting as a
+     *  lay's own corner does (CableKnees.knee: square, in the plane of the thickness; single straight pieces only)? */
+    static boolean joinedEndNear(CablePart o, CablePart c, int x, int y, int z, int d) {
+        if (!CableKnees.eligible(o) || !CableKnees.eligible(c)) return false;
+        int[][] ends = o.ends();
+        for (int e = 0; e < 2; e++)
+            if ((o.endsJoined >> e & 1) != 0 && c.passes(ends[e][0], ends[e][1], ends[e][2]) && Math.abs(ends[e][0] - x) <= d && Math.abs(ends[e][1] - y) <= d && Math.abs(ends[e][2] - z) <= d)
+                for (int ec = 0; ec < 2; ec++)
+                    if (CableKnees.knee(CableKnees.end(o, e), CableKnees.end(c, ec), d) != null) return true;
+        return false;
     }
 
     /** The jacket sprite of c: its tier's, with a dark rim painted along the edges of a cable as wide as c (Baughn

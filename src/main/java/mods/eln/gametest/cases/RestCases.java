@@ -341,10 +341,11 @@ public final class RestCases {
                 check(marks.isEmpty(), "no joint drawn on the climb: " + marks);
                 // and it is drawn as one bend (CableKnees: every end of the climb joined, as published)
                 VoxelNode mid = c.voxelByEntity(c.at(2, 1, 1));
-                int chained = mid == null ? 0 : CableKnees.chains(mid.parts).size();
+                java.util.Map<CablePart, CableKnees.Chain> chains = mid == null ? java.util.Map.of() : CableKnees.chains(mid.parts);
+                int chained = new java.util.HashSet<>(chains.values()).size() == 1 ? chains.size() : 0;
                 String ends = "";
                 if (mid != null) for (VoxelPart q : mid.parts) if (q instanceof CablePart cp) ends += cp.face + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined + "; ";
-                check(chained >= 4, "the climb is one swept bend: " + chained + " pieces chained; " + ends);
+                check(chained == 5, "the climb is one swept bend of its 5 pieces: " + chained + " chained; " + ends);
             }
             c.check(id() + ": " + (fails.isEmpty() ? "all as expected" : fails.get(0)), fails.isEmpty(), String.join("; ", fails) + " " + note);
         }

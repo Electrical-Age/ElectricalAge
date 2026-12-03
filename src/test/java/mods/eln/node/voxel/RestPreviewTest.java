@@ -263,6 +263,22 @@ public class RestPreviewTest {
         org.junit.jupiter.api.Assertions.assertEquals(1, boxes, "only the run underneath");
     }
 
+    /** An odd-width cable's bend lies on its boxes (they reach half a voxel further on the high side). */
+    @Test
+    void oddWidthBendOnItsBoxes() {
+        int mv = CablePart.tierOf("Medium Voltage Cable");
+        World d = new World();
+        floor(d, -1, 3, -1, 2);
+        for (int x = -1; x <= 3; x++) d.at(x, 0, 0).add(new CablePart(mv, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+        World dd = (World) laid(d, mv, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true)[0];
+        List<VoxelPart> parts = dd.blocks.get(World.key(1, 0, 0));
+        java.util.Map<CablePart, CableKnees.Chain> chains = CableKnees.chains(parts);
+        org.junit.jupiter.api.Assertions.assertFalse(chains.isEmpty(), "chained");
+        CableKnees.Chain ch = chains.values().iterator().next();
+        int[] box = ch.pieces().get(0).boxes().get(0);
+        for (double[] pt : ch.drawn().pts()) org.junit.jupiter.api.Assertions.assertEquals((box[0] + box[3]) / 2.0, pt[0], 1e-9);
+    }
+
     static void add(List<String> rows, List<List<org.erisia.cad.preview.Raster>> pics, StringBuilder notes, String name, World w, int tier, long[] a, long[] b,
                     double[] fit, double yaw, double pitch) {
         Object[] off = laid(w, tier, a, b, false), on = laid(w, tier, a, b, true);

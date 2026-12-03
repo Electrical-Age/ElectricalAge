@@ -20,6 +20,7 @@ import java.util.Set;
  * not a knuckle, not hung, and has no end drawn short outside the chain. A knee needs a joint at one of its two ends
  * (a lay's own corner has it on one side only), no other cable piece at its corner (a tee there keeps its joint mark),
  * and room for its radius; a knee without room splits the chain there. Everything else is drawn as boxes, as before.
+ * Public for the GameTests (RestCases), which check that a laid climb chains.
  */
 public final class CableKnees {
     private CableKnees() {
@@ -60,7 +61,7 @@ public final class CableKnees {
                     for (int eb = 0; eb < 2; eb++) {
                         double[] x = knee(end(a, ea), end(b, eb), a.tierInfo().height());
                         // (joined there: a lay's own corner has its joint on one side, the end lying on the other's line)
-                        if (x == null || inOther(parts, a, b, x) || ((a.endsJoined >> ea | b.endsJoined >> eb) & 1) == 0) continue;
+                        if (x == null || inOther(parts, a, b, x, 3 - axis(end(a, ea).d()) - axis(end(b, eb).d())) || ((a.endsJoined >> ea | b.endsJoined >> eb) & 1) == 0) continue;
                         mark(link, corner, ambiguous, a, ea, end(b, eb), x);
                         mark(link, corner, ambiguous, b, eb, end(a, ea), x);
                     }
@@ -141,10 +142,21 @@ public final class CableKnees {
         corner.get(c)[e] = x;
     }
 
-    /** Is corner x inside a cable piece of parts other than a and b (a tee at the knee: its joint drawn there)? */
-    static boolean inOther(List<VoxelPart> parts, CablePart a, CablePart b, double[] x) {
+    /**
+     * Does anything else meet at corner x (thickness h) of the knee between a and b: another cable piece's box over it,
+     * another piece's end within h of it in the knee's plane and half the width across (a tee at the knee), or a joint mark of a's or b's there (a ferrule, lug or
+     * sleeve: a terminal or a branch)? Its joints are drawn as boxes then.
+     */
+    static boolean inOther(List<VoxelPart> parts, CablePart a, CablePart b, double[] x, int across) {
+        double h = a.tierInfo().height(), w = a.tierInfo().width() / 2.0 + 0.5;
+        for (CablePart c : new CablePart[]{a, b})
+            for (CableMarks.Mark mk : CableMarks.read(c.marks))
+                if (mk.kind() != CableMarks.BRIDGE && near(mk.point(), x, h, across, w)) return true;
         for (VoxelPart vp : parts) {
             if (vp == a || vp == b || !(vp instanceof CablePart o)) continue;
+            // (the next piece of the same climb, at its own knee with a or b, isn't a tee)
+            if (!o.isKnuckle() && !(eligible(o) && (kneeWith(o, a) || kneeWith(o, b))))
+                for (int[] pt : o.ends()) if (near(new double[]{pt[0], pt[1], pt[2]}, x, h, across, w)) return true;
             for (int[] bx : o.boxes()) {
                 boolean in = true;
                 for (int k = 0; k < 3; k++) in &= x[k] >= bx[k] - 1e-6 && x[k] <= bx[k + 3] + 1e-6;
@@ -152,6 +164,20 @@ public final class CableKnees {
             }
         }
         return false;
+    }
+
+    /** Do o and c (single straight segments) meet at a knee at any of their ends? */
+    static boolean kneeWith(CablePart o, CablePart c) {
+        if (!eligible(c) || !o.sameCable(c)) return false;
+        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) if (knee(end(o, i), end(c, j), o.tierInfo().height()) != null) return true;
+        return false;
+    }
+
+    /** Within d of each other in the knee's plane, and within dw across it (a tee's end on the knee's side, not the
+     *  climb beside it)? */
+    static boolean near(double[] p, double[] q, double d, int across, double dw) {
+        for (int k = 0; k < 3; k++) if (Math.abs(p[k] - q[k]) > (k == across ? dw : d) + 1e-6) return false;
+        return true;
     }
 
     static boolean eligible(CablePart c) {
@@ -170,6 +196,8 @@ public final class CableKnees {
         for (int a = 0; a < 3; a++) d[a] = Math.signum(p[i + a] - p[j + a]);
         double[] q = new double[3];
         for (int a = 0; a < 3; a++) q[a] = p[i + a] + nn[a] * h / 2;
+        // (an odd width's box reaches half a voxel further on the high side: CablePart.boxes)
+        q[3 - n - axis(d)] += c.tierInfo().width() % 2 / 2.0;
         return new End(c, e, q, d, nn);
     }
 
@@ -220,12 +248,12 @@ public final class CableKnees {
         boolean[] round = new boolean[nodes.size()];
         for (int k = 1; k + 1 < nodes.size(); k++)
             round[k] = dot(normals.get(k - 1), unit(sub(nodes.get(k + 1), nodes.get(k)))) < 0;
-        // room: a rounded corner takes r from each side
+        // room: every knee takes r from each side (a rounded one's arc; a mitre's inner corner sits r back too)
         for (int k = 0; k + 1 < nodes.size(); k++) {
-            double need = (round[k] ? r : 0) + (round[k + 1] ? r : 0);
+            double need = (k > 0 ? r : 0) + (k + 2 < nodes.size() ? r : 0);
             if (dist(nodes.get(k), nodes.get(k + 1)) < need - 1e-6) {
-                // (give up a rounded corner at either end: node k is the corner between members k - 1 and k)
-                bad[0] = round[k] ? k - 1 : k;
+                // (give up a corner at either end, a rounded one first: node k is the corner between members k - 1 and k)
+                bad[0] = round[k] || k + 2 >= nodes.size() ? k - 1 : k;
                 return null;
             }
         }
