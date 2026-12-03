@@ -303,7 +303,7 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
 ## Config
 
 Not "none": `src/main/java/mods/eln/ElnConfig.java` is a SYNCED `ModConfigSpec` (`config/eln-synced.toml`):
-`balancing.batteryLifeFactor` (25), `fire.*` lags and kindle times, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md),
+`balancing.batteryLifeFactor` (25), `fire.*` lags and kindle times, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md),
 `probe.details`, `bike.*` (the electric bike's tunables, [bike.md](bike.md)), `anvil.*` and `capacitorBank.*` (the electrical anvil's and the capacitor bank's, [anvil.md](anvil.md)). It is registered in the `Eln` constructor and copied into statics on load and reload. Every other
 1.12 config value is a plain static with its 1.12 default in `Eln.java` (power factors, lamp lives, ranges,
 `xRayScannerRange` 7.5...).

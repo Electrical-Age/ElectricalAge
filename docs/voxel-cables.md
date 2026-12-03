@@ -683,6 +683,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
 
 Baughn 2026-12-02: cables may run across the top of other cables and rest on pipes ("superglued to pipes in spots"),
 with links explicit (frozen) and joints drawn; taking a support away breaks what rests on it into kits (Q2, 2026-12-01).
+- **Cost:** a step resting on a support costs `cableRestCost` times one on a block (config, default 1.3; Baughn
+  2026-12-03: a route rode along a cable's top where it could run beside it). Keep it under `cableAirCost`, so a pipe
+  across a gap is still taken before the air (`RestPreviewTest.routeRunsBesideACableNotOnIt`).
 - **Supports:** pipes, junctions, and cable pieces held where they lie (on their block's face, resting, or on what is
   left of an imitated block: `Rests.held`); never a cable crossing the air (air allowances don't chain) nor a knuckle.
   Not fittings, adapters, devices or machines.

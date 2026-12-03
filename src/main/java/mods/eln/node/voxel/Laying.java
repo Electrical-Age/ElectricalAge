@@ -247,7 +247,7 @@ final class Laying {
             int[] b = boxes.get(i);
             boolean over = true;
             for (int a = 0; a < 3 && over; a++) if (a != n) over = b[a] <= pad[a] && pad[a + 3] <= b[a + 3];
-            if (!over || c.isKnuckle()) continue;
+            if (!over) continue;
             // (from the segment's points, not the box's longer side: a riser as long as the cable is wide has a square
             // box, and halving across it lost the pad where a corner's piece took a voxel: RestPropertyTest)
             for (int a = 0; a < 3; a++) if (q[3 * i + a] != q[3 * i + 3 + a]) along = a;

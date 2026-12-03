@@ -327,9 +327,6 @@ public class RestPreviewTest {
         floor(w, -1, 3, -1, 3);
         for (int y = 0; y <= 1; y++) w.solid.add(World.key(1, y, 1));
         World dd = (World) laid(w, hv, new long[]{16, 6, 16 + 10, 5}, new long[]{16 + 10, 6, 16, 3}, false)[0];
-        for (var e : dd.blocks.entrySet()) for (VoxelPart vp : e.getValue()) if (vp instanceof CablePart c)
-            System.out.println("DUMP " + e.getKey() + " face=" + c.face + " knuckle=" + c.isKnuckle() + " pts=" + java.util.Arrays.toString(c.points)
-                + " boxes=" + c.boxes().stream().map(java.util.Arrays::toString).toList() + " ends=" + c.endsJoined + " short=" + java.util.Arrays.deepToString(VoxelGeometry.shortEnds(c, e.getValue())));
         Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
         double[] fit = {8, 2, 8, 22, 10, 22};
         CableLookPreviewTest.sheet(Path.of(dir, "wall-corner.png"), "HV round a pillar's outer corner", new String[]{"yaw 35", "yaw 125", "yaw 305"},
@@ -372,8 +369,13 @@ public class RestPreviewTest {
         List<VoxelPart> parts = new ArrayList<>(List.of(new CablePart(hv, spec, 5, new int[]{16, 12, 16, 16, 12, 12}),
             new CablePart(hv, spec, 5, new int[]{16, 12, 12, 16, 0, 12})));
         List<String> bad = new ArrayList<>();
-        for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(parts, null))) bad.add(String.valueOf(is));
+        for (List<VoxelPart> ps : List.of(parts, List.of(parts.get(1), parts.get(0))))   // (either drawn first)
+            for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(ps, null))) bad.add(String.valueOf(is));
         org.junit.jupiter.api.Assertions.assertTrue(bad.isEmpty(), String.join("\n", bad));
+        // (two pieces end to end in a straight line: no reaching on, as before)
+        List<VoxelPart> straight = List.of(new CablePart(hv, spec, 5, new int[]{16, 12, 16, 16, 12, 8}), new CablePart(hv, spec, 5, new int[]{16, 12, 8, 16, 12, 0}));
+        double[] b = VoxelGeometry.model(straight, null).bounds(sl -> sl.body == straight.get(0));
+        org.junit.jupiter.api.Assertions.assertEquals(8, b[2], 1e-9, "the first piece stops at its end");
         // (the corner square y 11-14, z 11-14 covered: its outer voxel by one of the boxes)
         boolean outer = false;
         for (VoxelGeometry.Quad q : VoxelGeometry.of(parts))
