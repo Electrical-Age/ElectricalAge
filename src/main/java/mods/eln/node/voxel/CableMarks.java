@@ -77,7 +77,8 @@ public final class CableMarks {
             for (int[] j : c.joints) {
                 if (!counts(c, j)) continue;
                 int kind = CableLinks.kind(j), end = j[1];
-                if (kind == CableLinks.SPLICE && j[2] == 0 && j[3] == 0 && j[4] == 0 && j.length >= 9)
+                // (a branch's splice; not a lay's own corner, OWN: a riser reaching past the next run's end)
+                if (kind == CableLinks.SPLICE && (j[0] & CableLinks.OWN) == 0 && j[2] == 0 && j[3] == 0 && j[4] == 0 && j.length >= 9)
                     for (CablePart t : pieces)
                         if (t.id == j[5] && !t.isKnuckle() && sleeved.add(t.face + ":" + j[6] + "," + j[7] + "," + j[8]))
                             by.get(t).add(SLEEVE, 0, j[6], j[7], j[8]);

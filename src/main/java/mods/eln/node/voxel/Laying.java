@@ -183,6 +183,9 @@ final class Laying {
             }
         }
         CableLinks.laid(at, parts);
+        // (its own corners' joints flagged now, after the connects that drew them: drawn again without their sleeves)
+        for (BlockPos p : new java.util.LinkedHashSet<>(at))
+            if (level.getBlockEntity(p) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) CableLinks.changed(n);
         return null;
     }
 

@@ -330,6 +330,15 @@ public final class RestCases {
 
         public void measure(TestContext c) {
             c.check(id() + ": built", err.isEmpty(), err);
+            if (row.equals("lay_cross_cable") || row.equals("lay_flush")) {
+                // a climb over a cable is one lay's own corners: no joint is drawn on it, nor on the cable it crosses
+                String marks = "";
+                for (BlockPos b : new BlockPos[]{c.at(1, 1, 1), c.at(2, 1, 1), c.at(3, 1, 1), c.at(2, 1, 0), c.at(2, 1, 2)}) {
+                    VoxelNode v = c.voxelByEntity(b);
+                    if (v != null) for (VoxelPart q : v.parts) if (q instanceof CablePart cp && cp.marks.length > 0) marks += java.util.Arrays.toString(cp.points) + "; ";
+                }
+                check(marks.isEmpty(), "no joint drawn on the climb: " + marks);
+            }
             c.check(id() + ": " + (fails.isEmpty() ? "all as expected" : fails.get(0)), fails.isEmpty(), String.join("; ", fails) + " " + note);
         }
     }

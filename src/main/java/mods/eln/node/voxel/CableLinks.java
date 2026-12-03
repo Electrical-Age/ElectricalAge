@@ -32,6 +32,11 @@ public final class CableLinks {
      *  apart, show a joint (CableMarks' butt sleeve); between consecutive pieces of one lay there is none. Saved with
      *  the joint; older jars ignore it (kind() reads the low byte), and joints from before it have none. */
     public static final int JOIN = 0x200;
+    /** On a joint between consecutive pieces of one lay (laid): the route's own corner, inner or outer (a riser filling
+     *  an outer corner reaches past the next run's end, so that end lies on its line: a SPLICE), not a branch, and
+     *  CableMarks draws no sleeve for it (AdventurAgent's client check of resting climbs, 2026-12-03). Saved with the
+     *  joint; older jars ignore it. */
+    public static final int OWN = 0x400;
     public static final int TERM_EDGE = 0, TERM_BUS = 1, TERM_PIN = 2;
     static final String[] NAMES = {"?", "continue", "splice", "device", "neighbour", "fitting", "touch"};
 
@@ -91,6 +96,7 @@ public final class CableLinks {
                     o[0] &= ~IMPLIED;
                     c.ruleOnly.remove(o);
                 }
+                o[0] |= j[0] & OWN;   // (a lay's own corner, written over what its record pass found)
                 if (pass != null) pass.add(o);
                 return o;
             }
@@ -226,7 +232,7 @@ public final class CableLinks {
             var pb = at.get(i + 1);
             int dx = pb.getX() - pa.getX(), dy = pb.getY() - pa.getY(), dz = pb.getZ() - pa.getZ();
             if (dx == 0 && dy == 0 && dz == 0) {
-                if (a.touches(b)) recordTouching(a, b, 0);
+                if (a.touches(b)) recordTouching(a, b, OWN);
                 continue;
             }
             if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) continue;

@@ -974,6 +974,10 @@ sleeve (each block its half across a face): the continuation recorded at a laid 
 there); consecutive pieces of one lay are not. Saved with the joint. Joints from before the flag, and those an adopted
 save's rules recorded, can't be told apart and show no butt sleeve (decided: no mark rather than a sleeve on every old
 run's block faces).
+A lay's own corners draw nothing: the joints between consecutive pieces of one lay are flagged `CableLinks.OWN`
+(an outer corner's riser reaches past the next run's end, so that end lies on its line, a SPLICE), and only a SPLICE
+without it, a real branch, takes a sleeve (AdventurAgent 2026-12-03: a climb over a cable read as a junction;
+`RestCases` `rest_lay_cross_cable`, `rest_lay_flush`). Corners laid before the flag keep their sleeves until relaid.
 A terminal where the run goes on past the end it is at draws one sleeve there, not a ferrule on each piece. A bridge's
 half leaves out its face on the block face (back to back with the other half's). A continuation (CONT) draws nothing. An end without a joint is
 drawn short (`VoxelGeometry.shortEnds`): 0.5 voxel from a block face it butts, 1 voxel from another cable's body it lies
