@@ -377,7 +377,13 @@ public final class RestCases {
                     chained += CableKnees.chains(v.parts).size();
                 }
                 check(knees == 1, "the riser on the face has its knee hint: " + knees);
-                check(chained >= 4, "the climb is drawn as bends in both blocks: " + chained + " pieces chained");
+                check(chained == 5, "the climb is drawn as bends in both blocks, all 5 pieces: " + chained + " chained");
+                // (the top's end at the face, the lay's own corner, is joined: not drawn short)
+                VoxelNode run = c.voxelByEntity(c.at(2, 1, 1));
+                if (run != null)
+                    for (VoxelPart q : run.parts)
+                        if (q instanceof CablePart cp && cp.tier == VHV && cp.face == 0 && cp.points[1] > 0)
+                            check(cp.endsJoined == 3, "the top's end at the face is joined: " + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined);
                 note += seen;
             }
             c.check(id() + ": " + (fails.isEmpty() ? "all as expected" : fails.get(0)), fails.isEmpty(), String.join("; ", fails) + " " + note);

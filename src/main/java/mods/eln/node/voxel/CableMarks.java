@@ -241,13 +241,15 @@ public final class CableMarks {
         return node.getNeighbor(d) instanceof VoxelNode v ? v : null;
     }
 
-    /** OWN TOUCH joint j of c: if c lies on the face toward the other piece (the riser of an outer corner there), a
-     *  KNEE hint at its end nearest the other piece's body. */
+    /**
+     * OWN TOUCH joint j of c (the lay's own corner across a face): c's end nearest the other piece's body is joined (it
+     * is not drawn short); and if c lies on the face toward the other piece, turning onto it as an outer corner does
+     * (CableKnees.knee: square, in the plane of the thickness), a KNEE hint at that end.
+     */
     static void knee(VoxelNode node, CablePart c, int[] j, Builder b) {
         if (c.isKnuckle()) return;
         int[] off = {j[2], j[3], j[4]};
         int fa = off[0] != 0 ? 0 : off[1] != 0 ? 1 : 2, plane = off[fa] > 0 ? 16 : 0;
-        if (CablePart.normalAxis(c.face) != fa || c.points[fa] != plane) return;
         VoxelNode o = neighbour(node, off[0], off[1], off[2]);
         if (o == null) return;
         CablePart other = null;
@@ -270,6 +272,17 @@ public final class CableMarks {
                 }
             }
         if (best < 0) return;
+        b.ends |= 1 << best;
+        if (CablePart.normalAxis(c.face) != fa || c.points[fa] != plane || !CableKnees.eligible(c) || !CableKnees.eligible(other)) return;
+        CableKnees.End mine = CableKnees.end(c, best);
+        boolean turns = false;
+        for (int eo = 0; eo < 2 && !turns; eo++) {
+            CableKnees.End theirs = CableKnees.end(other, eo);
+            double[] q = theirs.q().clone();
+            for (int a = 0; a < 3; a++) q[a] += 16 * off[a];
+            turns = CableKnees.knee(mine, new CableKnees.End(other, eo, q, theirs.d(), theirs.nn()), c.tierInfo().height()) != null;
+        }
+        if (!turns) return;
         int face = net.minecraft.core.Direction.getNearest(off[0], off[1], off[2], null).get3DDataValue();
         b.add(KNEE, best | face << 1, ends[best][0], ends[best][1], ends[best][2]);
     }

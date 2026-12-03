@@ -34,8 +34,9 @@ public final class CableLinks {
     public static final int JOIN = 0x200;
     /** On a joint between consecutive pieces of one lay (laid): the route's own corner, inner or outer (a riser filling
      *  an outer corner reaches past the next run's end, so that end lies on its line: a SPLICE), not a branch, and
-     *  CableMarks draws no sleeve for it (AdventurAgent's client check of resting climbs, 2026-12-03). Saved with the
-     *  joint; older jars ignore it. */
+     *  CableMarks draws no sleeve for it (AdventurAgent's client check of resting climbs, 2026-12-03). Also on a TOUCH
+     *  between consecutive pieces across a face (an outer corner on the boundary): no band, a KNEE hint instead. Saved
+     *  with the joint; older jars ignore it (a TOUCH then draws its band). */
     public static final int OWN = 0x400;
     public static final int TERM_EDGE = 0, TERM_BUS = 1, TERM_PIN = 2;
     static final String[] NAMES = {"?", "continue", "splice", "device", "neighbour", "fitting", "touch"};
@@ -222,7 +223,8 @@ public final class CableLinks {
 
     /**
      * A route was laid (Laying.lay: parts at their blocks, in route order): consecutive pieces of the run are joined by
-     * the layer's own joints (CONT, or a SPLICE through a knuckle), written now, before the new blocks connect. The
+     * the layer's own joints (CONT, or a SPLICE through a knuckle; across a face where no end meets an end, a TOUCH),
+     * written now, before the new blocks connect. The
      * route's two free ends keep what the rules give them (implied: a splice onto the cable it starts from, a device).
      */
     static void laid(java.util.List<net.minecraft.core.BlockPos> at, java.util.List<? extends VoxelPart> parts) {

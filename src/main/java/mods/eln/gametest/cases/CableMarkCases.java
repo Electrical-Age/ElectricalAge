@@ -105,7 +105,7 @@ public final class CableMarkCases {
         for (VoxelPart part : CableMarks.published(v))
             if (part instanceof CablePart cp)
                 for (CableMarks.Mark m : CableMarks.read(cp.marks))
-                    sb.append(new String[]{"sleeve", "bridge", "ferrule", "lug"}[m.kind()])
+                    sb.append(new String[]{"sleeve", "bridge", "ferrule", "lug", "knee"}[m.kind()])
                         .append(m.kind() == CableMarks.SLEEVE && (m.arg() & CableMarks.BUTT_HALF) != 0 ? "/half" : "")
                         .append('@').append(m.x()).append(',').append(m.y()).append(',').append(m.z()).append(' ');
         return sb.toString().trim();
@@ -290,7 +290,7 @@ public final class CableMarkCases {
                 for (VoxelPart part : CableMarks.published(c.voxelByEntity(b)))
                     if (part instanceof CablePart cp)
                         for (CableMarks.Mark m : CableMarks.read(cp.marks))
-                            sb.append(new String[]{"sleeve", "bridge", "ferrule", "lug"}[m.kind()]).append('@').append(m.x()).append(',').append(m.y())
+                            sb.append(new String[]{"sleeve", "bridge", "ferrule", "lug", "knee"}[m.kind()]).append('@').append(m.x()).append(',').append(m.y())
                                 .append(',').append(m.z()).append(' ');
             return sb.toString().trim();
         }

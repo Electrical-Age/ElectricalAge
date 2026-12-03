@@ -997,8 +997,11 @@ A climb meeting a block face (AdventurAgent 2026-12-03): a lay's consecutive pie
 (the riser lies on the face, reaching past the run's end) are joined by a TOUCH flagged `OWN` (`CableLinks.laid`), which
 draws no bridge band; `CableMarks` gives the riser a `KNEE` hint (end, face), from which `CableKnees` adds the leg up to
 the face so its top knee rounds in its own block. For the drawing only, `CableHang` counts a support part across a
-block face as holding (`Router.faceHeld`), so the descent doesn't sag; no rest is recorded there (`Router.held`'s face
-rule stands), and the riser's contact with the run it crossed links nothing (`rest_lay_flush_edge_high`). Known: a run
+block face, flush in the layer under it, as holding (`Router.faceHeld`), so the descent doesn't sag; no rest is
+recorded there (`Router.held`'s face rule stands), so the drawing stays as laid if that support goes later. The OWN
+touch also marks both pieces' ends at the corner joined (not drawn short). The riser's contact with the run it crossed
+links nothing (frozen links; `rest_lay_flush_edge_high` is in the harness's contact-on-purpose list). A cut drops body
+joints, so cutting the riser loses the OWN touch, as with any TOUCH. Known: a run
 against the face on the approach side makes the router climb elsewhere and span the air.
 Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
 confirmed (`CablePart.unlinked`, `CableMarks.noteLinked`); a terminal's only where the kinds match now

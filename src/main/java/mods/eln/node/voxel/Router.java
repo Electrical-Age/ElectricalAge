@@ -292,16 +292,13 @@ public final class Router {
         return held(space, p[n], n, attach % 2 == 0 ? -1 : 1, b[0], b[1], b[2], b[3], b[4], b[5]);
     }
 
-    /** On a block face (where held counts only what is solid), is a support part's voxel in the layer under a step, or
-     *  the layer beyond it? For drawing (CableHang) only: Rests records no rest across a face. */
+    /** On a block face (where held counts only what is solid), is a support part's voxel right in the layer under a
+     *  step (flush: no pad can be laid across a face)? For drawing (CableHang) only: Rests records no rest across a
+     *  face, so a span drawn held so stays drawn so if the support goes later. */
     static boolean faceHeld(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
         int n = CableRouter.axis(attach);
         if (Math.floorMod(p[n], 16) != 0) return false;
         long[] b = under(kind, p, attach, d);
-        if (space.support(b[0], b[1], b[2], b[3], b[4], b[5])) return true;
-        int away = attach % 2 == 0 ? -1 : 1;
-        b[n] += away;
-        b[n + 3] += away;
         return space.support(b[0], b[1], b[2], b[3], b[4], b[5]);
     }
 

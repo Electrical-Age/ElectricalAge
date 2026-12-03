@@ -43,7 +43,7 @@ public final class CableKnees {
         for (VoxelPart vp : parts)
             if (vp instanceof CablePart c && eligible(c)) cs.add(c);
         Map<CablePart, Chain> out = new IdentityHashMap<>();
-        if (cs.size() < 2) return out;
+        if (cs.isEmpty()) return out;
         // link.get(piece)[end] = the other piece's end at a knee there (null: none, or ambiguous)
         Map<CablePart, End[]> link = new IdentityHashMap<>();
         Map<CablePart, double[][]> corner = new IdentityHashMap<>();
