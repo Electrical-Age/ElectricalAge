@@ -253,16 +253,16 @@ public final class CableLinks {
             // there, so no end meets an end; their bodies touch: a TOUCH, the lay's own (no band drawn; a knee hint)
             if (!across) ownTouch(a, b, dx, dy, dz);
         }
-        // a lay's pieces a few apart touching across a face (a climb's riser just past the face, against the floor
-        // piece before it): the lay's own contact too, not a band (AdventurAgent 2026-12-03)
-        for (int i = 0; i < parts.size(); i++)
-            for (int k = i + 2; k < Math.min(parts.size(), i + 5); k++) {
-                if (!(parts.get(i) instanceof CablePart a) || !(parts.get(k) instanceof CablePart b)) continue;
-                var pa = at.get(i);
-                var pb = at.get(k);
-                int dx = pb.getX() - pa.getX(), dy = pb.getY() - pa.getY(), dz = pb.getZ() - pa.getZ();
-                if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 1) ownTouch(a, b, dx, dy, dz);
-            }
+        // a lay's pieces two apart touching across a face (a climb's riser just past the face, against the floor piece
+        // before the one it turns from): the lay's own contact too, not a band (AdventurAgent 2026-12-03; the connect
+        // had recorded it as a TOUCH, so the link is as before)
+        for (int i = 0; i + 2 < parts.size(); i++) {
+            if (!(parts.get(i) instanceof CablePart a) || !(parts.get(i + 2) instanceof CablePart b) || a.isKnuckle() || b.isKnuckle()) continue;
+            var pa = at.get(i);
+            var pb = at.get(i + 2);
+            int dx = pb.getX() - pa.getX(), dy = pb.getY() - pa.getY(), dz = pb.getZ() - pa.getZ();
+            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 1) ownTouch(a, b, dx, dy, dz);
+        }
         // the route's own ends (the first and last pieces' ends no piece of the lay continues): a run met there end to
         // end was laid apart, and its continuation is written JOIN when the connect records it (VoxelNode.settle)
         CablePart first = null, last = null;

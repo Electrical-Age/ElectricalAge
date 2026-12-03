@@ -296,6 +296,27 @@ public class RestPreviewTest {
         }
     }
 
+    /** Only a short straight drop is drawn as routed: 5 voxels down, or a drop with a step sideways, still hang. */
+    @Test
+    void shortDropOnlyStraightAndShort() {
+        java.util.function.Function<double[][], CableHang.Route> route = pts -> {
+            List<double[]> p = new ArrayList<>(), n = new ArrayList<>();
+            double[] s = new double[pts.length];
+            for (int i = 0; i < pts.length; i++) {
+                p.add(pts[i]);
+                n.add(new double[]{0, 1, 0});
+                if (i > 0) s[i] = s[i - 1] + CableHang.dist(pts[i - 1], pts[i]);
+            }
+            return new CableHang.Route(p, n, s, new boolean[pts.length - 1], new boolean[pts.length - 1]);
+        };
+        CableHang.Route four = route.apply(new double[][]{{0, 4, 0}, {0, 2, 0}, {0, 0, 0}});
+        CableHang.Route five = route.apply(new double[][]{{0, 5, 0}, {0, 3, 0}, {0, 0, 0}});
+        CableHang.Route step = route.apply(new double[][]{{0, 3, 0}, {0, 3, 1}, {0, 0, 1}});
+        org.junit.jupiter.api.Assertions.assertTrue(CableHang.shortDrop(four, new double[]{0, 4}));
+        org.junit.jupiter.api.Assertions.assertFalse(CableHang.shortDrop(five, new double[]{0, 5}));
+        org.junit.jupiter.api.Assertions.assertFalse(CableHang.shortDrop(step, new double[]{0, 4}));
+    }
+
     static void add(List<String> rows, List<List<org.erisia.cad.preview.Raster>> pics, StringBuilder notes, String name, World w, int tier, long[] a, long[] b,
                     double[] fit, double yaw, double pitch) {
         Object[] off = laid(w, tier, a, b, false), on = laid(w, tier, a, b, true);

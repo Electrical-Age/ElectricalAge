@@ -142,7 +142,7 @@ public final class CableHang {
     static final double SHORT_DROP = 4;
 
     /**
-     * Is span sp a short vertical drop (every segment in it straight up or down, SHORT_DROP or less in all)? Drawn as
+     * Is span sp a short vertical drop or rise (every segment in it straight up or down, SHORT_DROP or less in all)? Drawn as
      * routed: hung, its lowest-energy curve is a slant from the top to the floor beyond, where a cable stepping off what
      * it crossed hangs straight down (AdventurAgent 2026-12-03: an LV climb's descent beside the run, at a block face).
      */
