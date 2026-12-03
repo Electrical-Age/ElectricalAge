@@ -79,6 +79,24 @@ public class RestRouteTest {
         assertTrue(pads > 0, "pads: " + laid[1]);
     }
 
+    /** From a point at a resting support's edge down its end, the turn is an outer corner, as on a block's edge (the
+     *  k0 lift-off rule), not a lift-off. */
+    @Test
+    void offAPipesEdgeByAnOuterCorner() {
+        boolean was = Rests.enabled;
+        Rests.enabled = true;
+        try {
+            CableRouter.Space s = block(List.of(new PipePart(0, new int[]{0, 8, 8, 8, 8, 8})));
+            var a = new CableRouter.End(10, 10, 8, 0, -1);   // (the grown top's end: the pipe's box reaches 9)
+            var b = new CableRouter.End(10, 6, 8, 4, -1);
+            CableRouter.Result r = SurfaceRouter.route(s, LV, a, List.of(), b, 2000, null, null);
+            assertNull(r.error, r.error);
+            assertTrue(r.steps.size() > 1 && r.steps.get(1).outer(), "an outer corner first: " + r.steps);
+        } finally {
+            Rests.enabled = was;
+        }
+    }
+
     @Test
     void overAFloorCableByHand() {
         CableRouter.Space s = block(List.of(new CablePart(CablePart.tierOf("Low Voltage Cable"), null, 0, new int[]{0, 0, 8, 16, 0, 8})));
