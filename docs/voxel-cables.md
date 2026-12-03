@@ -993,6 +993,13 @@ over the top is rounded at half the thickness (inner corner sharp) so the stripe
 stub on a four-way hub; a rounded foot left a void). Only drawn; boxes, picks and links are the pieces' own. A knee
 without room for its radius splits the chain there; pieces with several segments, hung or with an end drawn short stay
 boxes (`RestPreviewTest.climbIsOneSweptBend`, `RestCases` `rest_lay_cross_cable`, `rest_lay_flush`).
+A climb meeting a block face (AdventurAgent 2026-12-03): a lay's consecutive pieces across a face whose ends don't meet
+(the riser lies on the face, reaching past the run's end) are joined by a TOUCH flagged `OWN` (`CableLinks.laid`), which
+draws no bridge band; `CableMarks` gives the riser a `KNEE` hint (end, face), from which `CableKnees` adds the leg up to
+the face so its top knee rounds in its own block. For the drawing only, `CableHang` counts a support part across a
+block face as holding (`Router.faceHeld`), so the descent doesn't sag; no rest is recorded there (`Router.held`'s face
+rule stands), and the riser's contact with the run it crossed links nothing (`rest_lay_flush_edge_high`). Known: a run
+against the face on the approach side makes the router climb elsewhere and span the air.
 Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
 confirmed (`CablePart.unlinked`, `CableMarks.noteLinked`); a terminal's only where the kinds match now
 (`VoxelNode.terminalJoins`: a signal cable on a power pin, an LV cable at a machine's side that takes nothing show

@@ -82,12 +82,13 @@ public final class CableKnees {
             }
         // (a knee without room for its radius splits its chain there, and the walk starts over)
         int[] bad = {-1};
+        Map<CablePart, boolean[]> noVirt = new IdentityHashMap<>();
         walk:
         for (int c0 = 0; c0 < cs.size(); c0++) {
             CablePart c = cs.get(c0);
             if (out.containsKey(c)) continue;
             End[] l = link.get(c);
-            if (l[0] == null && l[1] == null) continue;
+            if (l[0] == null && l[1] == null && virt(c, 0, noVirt) == null && virt(c, 1, noVirt) == null) continue;
             // walk back to a free end (a ring has none: skipped)
             CablePart start = c;
             int freeEnd = l[0] == null ? 0 : l[1] == null ? 1 : -1;
@@ -117,12 +118,25 @@ public final class CableKnees {
                 at = nx.c();
                 in = nx.e();
             }
-            if (members.size() < 2) continue;
+            int lastFree = 1 - in;
+            CablePart last = members.get(members.size() - 1);
+            double[][] v0 = virt(start, freeEnd, noVirt), v1 = virt(last, lastFree, noVirt);
+            if (members.size() < 2 && v0 == null && v1 == null) continue;
             bad[0] = -1;
-            Chain ch = centreLine(members, corners, start, freeEnd, bad);
+            Chain ch = centreLine(members, corners, start, freeEnd, lastFree, v0, v1, bad);
             if (ch == null) {
                 if (bad[0] < 0) continue;
-                CablePart x = members.get(bad[0]), y = members.get(bad[0] + 1);
+                // (the corner between segments bad and bad + 1, the virtual leg counted first if there is one)
+                int m0 = bad[0] - (v0 != null ? 1 : 0);
+                if (m0 < 0 || m0 + 1 >= members.size()) {
+                    // (a knee onto the next block's piece without room: drawn without that leg)
+                    if (m0 < 0) noVirt.computeIfAbsent(start, k -> new boolean[2])[freeEnd] = true;
+                    else noVirt.computeIfAbsent(last, k -> new boolean[2])[lastFree] = true;
+                    out.clear();
+                    c0 = -1;
+                    continue walk;
+                }
+                CablePart x = members.get(m0), y = members.get(m0 + 1);
                 for (int e = 0; e < 2; e++) {
                     if (link.get(x)[e] != null && link.get(x)[e].c() == y) link.get(x)[e] = null;
                     if (link.get(y)[e] != null && link.get(y)[e].c() == x) link.get(y)[e] = null;
@@ -134,6 +148,26 @@ public final class CableKnees {
             for (CablePart m : members) out.put(m, ch);
         }
         return out;
+    }
+
+    /**
+     * The leg of a knee onto the lay's next piece in the block across a face, at end e of c (its KNEE hint, CableMarks:
+     * c lies on that face and turns there): {the leg's start on the face, the corner, the leg's body normal}, or null.
+     */
+    static double[][] virt(CablePart c, int e, Map<CablePart, boolean[]> noVirt) {
+        if (noVirt.containsKey(c) && noVirt.get(c)[e]) return null;
+        for (CableMarks.Mark mk : CableMarks.read(c.marks)) {
+            if (mk.kind() != CableMarks.KNEE || (mk.arg() & 1) != e) continue;
+            int[] fd = CableRouter.DV[(mk.arg() >> 1) % 6];
+            double[] f = {fd[0], fd[1], fd[2]};
+            End en = end(c, e);
+            // (c's back faces the face it lies on, and its end runs along it)
+            if (dot(f, en.nn()) != -1 || dot(f, en.d()) != 0) return null;
+            double r = c.tierInfo().height() / 2.0;
+            double[] x = sub(en.q(), scale(en.d(), r));
+            return new double[][]{add(x, scale(f, r)), x, en.d()};
+        }
+        return null;
     }
 
     static void mark(Map<CablePart, End[]> link, Map<CablePart, double[][]> corner, Map<CablePart, boolean[]> amb, CablePart c, int e, End o, double[] x) {
@@ -151,7 +185,7 @@ public final class CableKnees {
         double h = a.tierInfo().height(), w = a.tierInfo().width() / 2.0 + 0.5;
         for (CablePart c : new CablePart[]{a, b})
             for (CableMarks.Mark mk : CableMarks.read(c.marks))
-                if (mk.kind() != CableMarks.BRIDGE && near(mk.point(), x, h, across, w)) return true;
+                if (mk.kind() != CableMarks.BRIDGE && mk.kind() != CableMarks.KNEE && near(mk.point(), x, h, across, w)) return true;
         for (VoxelPart vp : parts) {
             if (vp == a || vp == b || !(vp instanceof CablePart o)) continue;
             // (the next piece of the same climb, at its own knee with a or b, isn't a tee)
@@ -229,19 +263,26 @@ public final class CableKnees {
      * texture matches the boxes either side: run so that its across axis points the way a box's u grows, v per node the
      * position along its straight runs (as a box's), blended round each knee.
      */
-    static Chain centreLine(List<CablePart> members, List<double[]> corners, CablePart start, int freeEnd, int[] bad) {
+    static Chain centreLine(List<CablePart> members, List<double[]> corners, CablePart start, int freeEnd, int lastFree,
+                            double[][] legIn, double[][] legOut, int[] bad) {
         double h = start.tierInfo().height(), r = h / 2;
-        // nodes: the free start, the corners, the free finish; each piece's normal between them
+        // nodes: the free start, the corners, the free finish; each segment's normal between them (a knee onto the next
+        // block's piece: its leg up to the face first or last, virt)
         List<double[]> nodes = new ArrayList<>();
         List<double[]> normals = new ArrayList<>();
-        nodes.add(end(start, freeEnd).q());
+        if (legIn != null) {
+            nodes.add(legIn[0]);
+            nodes.add(legIn[1]);
+            normals.add(legIn[2]);
+        } else nodes.add(end(start, freeEnd).q());
         for (int k = 0; k < members.size(); k++) normals.add(end(members.get(k), 0).nn());
         nodes.addAll(corners);
         CablePart last = members.get(members.size() - 1);
-        // (the last piece's free end: the one that isn't at the last corner)
-        double[] lastCorner = corners.get(corners.size() - 1);
-        End l0 = end(last, 0), l1 = end(last, 1);
-        nodes.add(dist(l0.q(), lastCorner) > dist(l1.q(), lastCorner) ? l0.q() : l1.q());
+        if (legOut != null) {
+            nodes.add(legOut[1]);
+            nodes.add(legOut[0]);
+            normals.add(legOut[2]);
+        } else nodes.add(end(last, lastFree).q());
         // a knee bending toward the body (the cable's back on the outside, against what it lies on: the foot of a climb,
         // floor to wall) is mitred, so the cable hugs the corner; one bending away (over the top) is rounded, the outer
         // side in free air (Baughn 2026-12-03: a rounded foot left a void, seen as a missing triangle)

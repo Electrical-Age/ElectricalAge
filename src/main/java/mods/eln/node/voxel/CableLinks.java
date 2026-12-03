@@ -237,11 +237,22 @@ public final class CableLinks {
             }
             if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) continue;
             int f = net.minecraft.core.Direction.getNearest(dx, dy, dz, null).get3DDataValue();
+            boolean across = false;
             for (CablePart.Port p : a.cablePorts()) {
                 if (p.face() != f) continue;
                 CablePart.Port m = p.mirrored();
                 for (CablePart.Port q : b.cablePorts())
-                    if (q.equals(m)) recordAcross(a, endOf(a, p), b, endOf(b, q), dx, dy, dz, 0);
+                    if (q.equals(m)) {
+                        recordAcross(a, endOf(a, p), b, endOf(b, q), dx, dy, dz, 0);
+                        across = true;
+                    }
+            }
+            // an outer corner on the face between the blocks: the riser lies on the face, reaching past the run's end
+            // there, so no end meets an end; their bodies touch: a TOUCH, the lay's own (no band drawn; a knee hint)
+            int axis = dx != 0 ? 0 : dy != 0 ? 1 : 2, plane = dx + dy + dz > 0 ? 16 : 0;
+            if (!across && VoxelNode.touchAcross(a, b, axis, plane)) {
+                add(a, joint(TOUCH | OWN, -1, dx, dy, dz, b.id));
+                add(b, joint(TOUCH | OWN, -1, -dx, -dy, -dz, a.id));
             }
         }
         // the route's own ends (the first and last pieces' ends no piece of the lay continues): a run met there end to

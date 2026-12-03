@@ -31,7 +31,7 @@ public final class RestCases {
     private RestCases() {
     }
 
-    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
+    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
         "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest"};
 
     public static void addTo(List<TestCase> cases) {
@@ -322,6 +322,14 @@ public final class RestCases {
                         check(laid.stream().anyMatch(x -> x.resting() && x.pads().isEmpty() && x.face == CableCases.DOWN), "flush on top: resting, no pad: "
                             + laid.stream().map(x -> x.face + java.util.Arrays.toString(x.rests)).toList());
                     }
+                    case "lay_flush_edge_high" -> {
+                        // the VHV run against the block's high face (z 12-16), another laid across it into the next block:
+                        // the climb comes down on the face (AdventurAgent 2026-12-03: a sag and a band there). (Against the
+                        // low face the router climbs elsewhere and spans the air instead: todo.)
+                        for (int x = 0; x <= 5; x++) place(c, c.at(x, 1, 1), new CablePart(VHV, null, 0, new int[]{0, 0, 14, 16, 0, 14}));
+                        String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 26}, true);
+                        if (e != null) throw new IllegalStateException("lay: " + e);
+                    }
                     default -> throw new IllegalStateException("no row " + row);
                 }
             } catch (RuntimeException | java.io.IOException e) {
@@ -346,6 +354,31 @@ public final class RestCases {
                 String ends = "";
                 if (mid != null) for (VoxelPart q : mid.parts) if (q instanceof CablePart cp) ends += cp.face + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined + "; ";
                 check(chained == 5, "the climb is one swept bend of its 5 pieces: " + chained + " chained; " + ends);
+            }
+            if (row.startsWith("lay_flush_edge")) {
+                // no sag, no band at the face: the climb is drawn as bends in both blocks, the face's riser told where it turns
+                String seen = "";
+                int knees = 0, chained = 0;
+                for (BlockPos b : new BlockPos[]{c.at(2, 1, 1), c.at(2, 1, 2)}) {
+                    VoxelNode v = c.voxelByEntity(b);
+                    if (v == null) {
+                        check(false, "a block of the climb is there: " + b.toShortString());
+                        continue;
+                    }
+                    for (VoxelPart q : v.parts)
+                        if (q instanceof CablePart cp && cp.tier == VHV && !(cp.points[1] == 0 && cp.points[4] == 0 && cp.points[0] == 0 && cp.points[3] == 16)) {
+                            seen += b.toShortString() + " " + cp.face + java.util.Arrays.toString(cp.points) + (cp.hang2 != null ? " hung" : "") + " marks " + mods.eln.node.voxel.CableMarks.read(cp.marks) + "; ";
+                            check(cp.hang2 == null, "no sag on the climb: " + java.util.Arrays.toString(cp.points));
+                            for (var mk : mods.eln.node.voxel.CableMarks.read(cp.marks)) {
+                                if (mk.kind() == mods.eln.node.voxel.CableMarks.KNEE) knees++;
+                                else check(false, "no joint drawn on the climb: " + mk);
+                            }
+                        }
+                    chained += CableKnees.chains(v.parts).size();
+                }
+                check(knees == 1, "the riser on the face has its knee hint: " + knees);
+                check(chained >= 4, "the climb is drawn as bends in both blocks: " + chained + " pieces chained");
+                note += seen;
             }
             c.check(id() + ": " + (fails.isEmpty() ? "all as expected" : fails.get(0)), fails.isEmpty(), String.join("; ", fails) + " " + note);
         }

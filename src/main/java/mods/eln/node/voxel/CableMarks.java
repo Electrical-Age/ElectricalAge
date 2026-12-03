@@ -32,6 +32,10 @@ public final class CableMarks {
      *  a ferrule at end arg (a terminal); a lug at end arg (a machine beside: a lug if it has a terminal plate there,
      *  else a ferrule). */
     public static final int SLEEVE = 0, BRIDGE = 1, FERRULE = 2, LUG = 3;
+    /** Not a joint drawn, a hint for the bend (CableKnees): this piece, lying on a block face, turns at end arg onto the
+     *  lay's next piece across that face (an outer corner on the blocks' boundary: a TOUCH flagged OWN). Point: the end.
+     *  Older clients draw nothing for it. */
+    public static final int KNEE = 4;
     /** A SLEEVE's arg: this block's half of a butt sleeve across the block face its point is on (a JOIN continuation
      *  across a face); the client leaves that face open, back to back with the other half. */
     public static final int BUTT_HALF = 1;
@@ -99,7 +103,11 @@ public final class CableMarks {
                 if (!counts(c, j)) continue;
                 int end = j[1];
                 switch (CableLinks.kind(j)) {
-                    case CableLinks.TOUCH -> bridge(node, c, j, b);
+                    case CableLinks.TOUCH -> {
+                        // (a lay's own corner across the face: no band, but the piece on the face learns where it turns)
+                        if ((j[0] & CableLinks.OWN) != 0) knee(node, c, j, b);
+                        else bridge(node, c, j, b);
+                    }
                     case CableLinks.TERM_ELEMENT, CableLinks.TERM_FITTING -> {
                         if (!node.terminalJoins(c, j)) continue;
                         if (end == 0 || end == 1) atEnd(c, end, contsAt, sleeved, b, FERRULE);
@@ -231,6 +239,39 @@ public final class CableMarks {
         if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) return null;
         var d = mods.eln.misc.Direction.fromEnumFacing(net.minecraft.core.Direction.getNearest(dx, dy, dz, null));
         return node.getNeighbor(d) instanceof VoxelNode v ? v : null;
+    }
+
+    /** OWN TOUCH joint j of c: if c lies on the face toward the other piece (the riser of an outer corner there), a
+     *  KNEE hint at its end nearest the other piece's body. */
+    static void knee(VoxelNode node, CablePart c, int[] j, Builder b) {
+        if (c.isKnuckle()) return;
+        int[] off = {j[2], j[3], j[4]};
+        int fa = off[0] != 0 ? 0 : off[1] != 0 ? 1 : 2, plane = off[fa] > 0 ? 16 : 0;
+        if (CablePart.normalAxis(c.face) != fa || c.points[fa] != plane) return;
+        VoxelNode o = neighbour(node, off[0], off[1], off[2]);
+        if (o == null) return;
+        CablePart other = null;
+        for (VoxelPart p : o.parts) if (p instanceof CablePart t && t.id == j[5]) other = t;
+        if (other == null || other.isKnuckle()) return;
+        // (the other's box seen from here: shifted by the offset)
+        int[][] ends = c.ends();
+        int best = -1;
+        double bd = Double.MAX_VALUE;
+        for (int e = 0; e < 2; e++)
+            for (int[] ob : other.boxes()) {
+                double d = 0;
+                for (int a = 0; a < 3; a++) {
+                    double lo = ob[a] + 16 * off[a], hi = ob[a + 3] + 16 * off[a], v = ends[e][a];
+                    d += v < lo ? lo - v : v > hi ? v - hi : 0;
+                }
+                if (d < bd) {
+                    bd = d;
+                    best = e;
+                }
+            }
+        if (best < 0) return;
+        int face = net.minecraft.core.Direction.getNearest(off[0], off[1], off[2], null).get3DDataValue();
+        b.add(KNEE, best | face << 1, ends[best][0], ends[best][1], ends[best][2]);
     }
 
     /** TOUCH joint j of c: c's half of a band across the two bodies, at the middle of the stretch where they touch. */
