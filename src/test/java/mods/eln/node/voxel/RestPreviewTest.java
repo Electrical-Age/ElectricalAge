@@ -279,6 +279,23 @@ public class RestPreviewTest {
         for (double[] pt : ch.drawn().pts()) org.junit.jupiter.api.Assertions.assertEquals((box[0] + box[3]) / 2.0, pt[0], 1e-9);
     }
 
+    /** A climb whose descent comes down on a block face beside the run it crossed doesn't sag (AdventurAgent
+     *  2026-12-03): the run against the face (VHV), and a voxel short of it (LV). */
+    @Test
+    void edgeDescentDoesNotSag() {
+        for (int tier : new int[]{VHV, LV}) {
+            World d = new World();
+            floor(d, -1, 3, -1, 3);
+            for (int x = -1; x <= 3; x++) d.at(x, 0, 0).add(new CablePart(tier, null, 0, new int[]{0, 0, 14, 16, 0, 14}));
+            World dd = (World) laid(d, tier, new long[]{1 * 16 + 8, 0, 4}, new long[]{1 * 16 + 8, 0, 16 + 14}, true)[0];
+            String hung = "";
+            for (var e : dd.blocks.entrySet())
+                for (VoxelPart vp : e.getValue())
+                    if (vp instanceof CablePart c && c.hang2 != null) hung += e.getKey() + java.util.Arrays.toString(c.points) + " ";
+            org.junit.jupiter.api.Assertions.assertTrue(hung.isEmpty(), CablePart.TIERS[tier].name() + ": hung " + hung);
+        }
+    }
+
     static void add(List<String> rows, List<List<org.erisia.cad.preview.Raster>> pics, StringBuilder notes, String name, World w, int tier, long[] a, long[] b,
                     double[] fit, double yaw, double pitch) {
         Object[] off = laid(w, tier, a, b, false), on = laid(w, tier, a, b, true);

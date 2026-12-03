@@ -138,6 +138,24 @@ public final class CableHang {
         return out;
     }
 
+    /** The longest drop drawn as routed, not hung (voxels). */
+    static final double SHORT_DROP = 4;
+
+    /**
+     * Is span sp a short vertical drop (every segment in it straight up or down, SHORT_DROP or less in all)? Drawn as
+     * routed: hung, its lowest-energy curve is a slant from the top to the floor beyond, where a cable stepping off what
+     * it crossed hangs straight down (AdventurAgent 2026-12-03: an LV climb's descent beside the run, at a block face).
+     */
+    static boolean shortDrop(Route r, double[] sp) {
+        if (sp[1] - sp[0] > SHORT_DROP + 1e-9) return false;
+        for (int i = 0; i + 1 < r.pts().size(); i++) {
+            if (r.s()[i] < sp[0] - 1e-9 || r.s()[i + 1] > sp[1] + 1e-9 || r.s()[i + 1] - r.s()[i] < 1e-9) continue;
+            double[] a = r.pts().get(i), b = r.pts().get(i + 1);
+            if (a[0] != b[0] || a[2] != b[2]) return false;
+        }
+        return true;
+    }
+
     /** Every span of the route, hung: the lowest-energy curve found for it (none where nothing fits: drawn as routed). */
     public static List<Hang> hangs(CableRouter.Space space, RouteKind kind, List<CableRouter.Step> steps) {
         Route r = route(space, kind, steps);
@@ -145,6 +163,7 @@ public final class CableHang {
         List<Hang> out = new ArrayList<>();
         java.util.Map<Long, Boolean> seen = new java.util.HashMap<>();
         for (int k = 0; k < sp.size(); k++) {
+            if (shortDrop(r, sp.get(k))) continue;
             double lo = k == 0 ? 0 : sp.get(k - 1)[1], hi = k + 1 < sp.size() ? sp.get(k + 1)[0] : r.length();
             // (it never peels off a rest: a stretch on a support part keeps its pads under it)
             for (int i = 0; i < r.rest().length; i++)
