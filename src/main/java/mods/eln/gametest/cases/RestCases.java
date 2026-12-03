@@ -31,7 +31,7 @@ public final class RestCases {
     private RestCases() {
     }
 
-    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
+    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
         "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest"};
 
     public static void addTo(List<TestCase> cases) {
@@ -330,6 +330,13 @@ public final class RestCases {
                         String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 26}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                     }
+                    case "lay_flush_past_edge" -> {
+                        // the run 4 voxels past the face (z 2-6 of the next block): the climb's riser stands just past the
+                        // face, against the floor piece before it across the face (AdventurAgent 2026-12-03: bands there)
+                        for (int x = 0; x <= 5; x++) place(c, c.at(x, 1, 2), new CablePart(VHV, null, 0, new int[]{0, 0, 4, 16, 0, 4}));
+                        String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 26}, true);
+                        if (e != null) throw new IllegalStateException("lay: " + e);
+                    }
                     default -> throw new IllegalStateException("no row " + row);
                 }
             } catch (RuntimeException | java.io.IOException e) {
@@ -355,7 +362,7 @@ public final class RestCases {
                 if (mid != null) for (VoxelPart q : mid.parts) if (q instanceof CablePart cp) ends += cp.face + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined + "; ";
                 check(chained == 5, "the climb is one swept bend of its 5 pieces: " + chained + " chained; " + ends);
             }
-            if (row.startsWith("lay_flush_edge")) {
+            if (row.equals("lay_flush_edge_high") || row.equals("lay_flush_past_edge")) {
                 // no sag, no band at the face: the climb is drawn as bends in both blocks, the face's riser told where it turns
                 String seen = "";
                 int knees = 0, chained = 0;
@@ -376,7 +383,8 @@ public final class RestCases {
                         }
                     chained += CableKnees.chains(v.parts).size();
                 }
-                check(knees == 1, "the riser on the face has its knee hint: " + knees);
+                int wantKnees = row.equals("lay_flush_edge_high") ? 1 : 0;
+                check(knees == wantKnees, "knee hints (the riser on the face): " + knees + ", want " + wantKnees);
                 check(chained == 5, "the climb is drawn as bends in both blocks, all 5 pieces: " + chained + " chained");
                 // (the top's end at the face, the lay's own corner, is joined: not drawn short)
                 VoxelNode run = c.voxelByEntity(c.at(2, 1, 1));
