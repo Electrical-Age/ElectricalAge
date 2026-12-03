@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "eln:iron_dust"
+            "items": "#c:dusts/iron"
           }
         ]
       },

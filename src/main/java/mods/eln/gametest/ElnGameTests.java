@@ -136,6 +136,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.HandbookCases.addTo(l);
         mods.eln.gametest.cases.JeiAuditCases.addTo(l);
         mods.eln.gametest.cases.RecipeClashCases.addTo(l);
+        mods.eln.gametest.cases.DustTagCases.addTo(l);
         mods.eln.gametest.cases.KitDeviceCases.addTo(l);
         mods.eln.gametest.cases.HubRenderCases.addTo(l);
         mods.eln.gametest.cases.ArmourEnchantCases.addTo(l);

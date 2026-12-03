@@ -277,7 +277,10 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
   Test: `guide_advancements_load`.
 - Tags: `ElnItemTags` puts EA items into the tags of their 1.12 ore names (`OreDictTags.EA_ENTRIES`), and each
   `c:group/x` into `c:group`: 34 `c:` item tag files. Tungsten is EA-private (1.12 `dictionary.tungsten` = false):
-  `eln:ores|ingots|dusts/tungsten`. Hand-written in `src/main/resources/data/`: `c:raw_materials/{lead,tungsten}`
+  `eln:ores|ingots|dusts/tungsten` (its dust is in `c:dusts/tungsten` too). EA's Sulfur Dust is in `c:dusts/sulfur`.
+  EA's crafting recipes take dusts by their `c:dusts/x` tags, never as EA's items, so any mod's tagged dust works
+  (Baughn 2026-12-03; test `recipes_take_dusts_by_tag`); machine recipes match the same tags (`ElnMachineRecipes.tagsOf`).
+  Hand-written in `src/main/resources/data/`: `c:raw_materials/{lead,tungsten}`
   (note: `c:`, unlike the other tungsten tags), `minecraft:mineable/{pickaxe,shovel}`, fence/wall tags for voxel
   blocks that imitate them.
 - Loot tables: hand-written for the ores, `tar_sand` and `well_casing`. Device blocks are nodes and drop through node

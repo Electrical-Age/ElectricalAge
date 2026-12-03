@@ -1,4 +1,4 @@
-// 26.3	2026-11-27T19:26:25.300634336	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-03T11:18:31.861647963	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
 98be7e719755f1d65131e906daa7a98b081c8ce8 data/eln/advancement/recipes/misc/230v_air_blower.json
@@ -228,7 +228,7 @@ a27e31349b09577ad4c188f22d768cc06e79fa07 data/eln/advancement/recipes/misc/mediu
 dae056696c52b7e094ea8c8fa6ba7e9dcbaca62c data/eln/advancement/recipes/misc/mppt_charge_controller.json
 c212ab04301e827265d0e3361f91fb4211732103 data/eln/advancement/recipes/misc/multimeter.json
 1196464f2fb1ff0e8a9e7e0f8db5ef00bb7f2040 data/eln/advancement/recipes/misc/nand_chip.json
-1d236df7f23f5be7583b96db41bc9e826337c466 data/eln/advancement/recipes/misc/nanocrystalline_core_blank.json
+eab5e6b303ea2a1903b22871db5303e80e137f0a data/eln/advancement/recipes/misc/nanocrystalline_core_blank.json
 524e2572a2e04111a2fe6e7a0a00597ea57df809 data/eln/advancement/recipes/misc/nor_chip.json
 703ffb6ea8945986ce700e548603b5ef5b1ef339 data/eln/advancement/recipes/misc/not_chip.json
 b4326dd5965cc5affa39c7894205a3d6ff268395 data/eln/advancement/recipes/misc/nuclear_alarm.json
@@ -503,7 +503,7 @@ af3158d57d5adb8ba826254613d5e0c27f6055d6 data/eln/recipe/capacitor_bank.json
 50b17ae4822cc8fe7f74e6b92a4e7bbc84ab9af8 data/eln/recipe/capacitor_cell.json
 2654bb694e4ec304ddc307586afb15f0bfdbe5d4 data/eln/recipe/capacity_oriented_battery.json
 a0f7ef8f0e0befaccc272349a2c0c20cc3640b1e data/eln/recipe/carbon_black_burner.json
-7b8f99da913405361ad23ac994abfc786dacd68b data/eln/recipe/carbon_black_rubber_compound.json
+841b85c9b0e5e81e238869858ceb4433dac85b56 data/eln/recipe/carbon_black_rubber_compound.json
 6642247514f8b88b66706cab4b85fe4cc818527e data/eln/recipe/casing.json
 56412ab86155c5379106a743c5f67611b5ed06c1 data/eln/recipe/charcoal.json
 3dda76ae8f0f3575454b313488ed551b28f72428 data/eln/recipe/charcoal_nugget.json
@@ -603,7 +603,7 @@ fa6d8a2528ad6bccbbf91180b3bbf7978c3cafe1 data/eln/recipe/linear_servo_drive.json
 67dac147f3cb70f6dc532742617cf55ac06316bb data/eln/recipe/low_power_transmitter_antenna.json
 41448f1671e4e1abeb618476b2e0b133eb8acc76 data/eln/recipe/low_voltage_relay.json
 9f9e78f200b499ab9c22abb00392ff8403c48e11 data/eln/recipe/low_voltage_switch.json
-754c879b73a1199773b8434f47fd10b7cc682f89 data/eln/recipe/lowpass_filter.json
+0c7ee57e490d1edd01f49c1f1ba83ced8fa9fee7 data/eln/recipe/lowpass_filter.json
 0dd2fdcc228b0850eeca1f0fd06c7bd4dc442024 data/eln/recipe/lp_steam_turbine.json
 789b4cedd5840c52844b2ddc92a42e0ff82d40e1 data/eln/recipe/machine_block.json
 d5f805910e688c02cc8ec7887d09bdb0385185cb data/eln/recipe/machine_booster.json
@@ -619,7 +619,7 @@ b937a3eff0a8f08a2d43f6bc97d126a15a5689fa data/eln/recipe/monster_filter.json
 f8075c3493331fa1551aea0807c1078a45b8f4d1 data/eln/recipe/mppt_charge_controller.json
 8d83f9c1dee7864768cf6ca50fb939e1a46589e2 data/eln/recipe/multimeter.json
 98d357e0e3bb9c3b4f91a0301d5901f9a928265c data/eln/recipe/nand_chip.json
-b1089dca5ccb0c94aa3d42d1cc0b0d7f2e14a134 data/eln/recipe/nanocrystalline_core_blank.json
+fb3663626aaa1b39b1b755874d1aa5aa1a84cfb4 data/eln/recipe/nanocrystalline_core_blank.json
 2d6aaedb23ad30856db9e2788c70b180151f0b34 data/eln/recipe/nor_chip.json
 11cc97c623a3b67aaf6e7d785ffedf176c92c6f7 data/eln/recipe/not_chip.json
 6a8443ff46feb21355c0ec89ee3589657f29157b data/eln/recipe/nuclear_alarm.json
@@ -655,7 +655,7 @@ cf88d05d7133f38948590b14e13e56b8bedc883e data/eln/recipe/power_inductor.json
 9c5c6e47e7f3d04b13fc71c6b5ddfc3182ee73e2 data/eln/recipe/redstone_to_voltage_converter.json
 d8732e9aa7d5b669948f47f5e99893da8e957c5e data/eln/recipe/rheostat.json
 523703af721f00a1c538f3d0517b58c5d417367a data/eln/recipe/robust_lamp_socket.json
-4bc7dd700bb2b9d518f48e60371edec21dca8d8e data/eln/recipe/rubber_compound.json
+c09c111f2467b94232cfa3b6e0eba3706be71fac data/eln/recipe/rubber_compound.json
 17b1bd0dbd2f96fe9bcc5627f028bcb7f62837a8 data/eln/recipe/rubber_sapling.json
 777a1ab338e960595d36d2deb1d76f28adbca4ea data/eln/recipe/rubber_wood.json
 adad48cd9d9f462c2e3a5dcf4cf01bdfc515cb0e data/eln/recipe/sample_and_hold.json

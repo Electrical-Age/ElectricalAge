@@ -1,14 +1,14 @@
 {
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
-    "eln:iron_dust",
-    "eln:iron_dust",
-    "eln:iron_dust",
-    "eln:iron_dust",
-    "eln:silicon_dust",
-    "eln:silicon_dust",
-    "eln:copper_dust",
-    "eln:tungsten_dust",
+    "#c:dusts/iron",
+    "#c:dusts/iron",
+    "#c:dusts/iron",
+    "#c:dusts/iron",
+    "#c:dusts/silicon",
+    "#c:dusts/silicon",
+    "#c:dusts/copper",
+    "#c:dusts/tungsten",
     "eln:alloy_plate"
   ],
   "result": {

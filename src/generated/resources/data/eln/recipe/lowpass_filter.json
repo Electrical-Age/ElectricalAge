@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "key": {
     "C": "#eln:high_quality_plates/copper",
-    "D": "eln:coal_dust",
+    "D": "#c:dusts/coal",
     "c": "eln:copper_cable",
     "d": "eln:dielectric",
     "s": "#c:circuits/basic"

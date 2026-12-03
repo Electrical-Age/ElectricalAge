@@ -5,7 +5,7 @@
     "eln:raw_rubber",
     "eln:raw_rubber",
     "eln:raw_rubber",
-    "eln:sulfur_dust",
+    "#c:dusts/sulfur",
     "eln:soul_dust"
   ],
   "result": {

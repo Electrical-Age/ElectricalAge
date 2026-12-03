@@ -710,7 +710,7 @@ public final class ElnRecipes extends ElnRecipesBase {
             'd', findItemStack("Dielectric"),
             'c', findItemStack("Copper Cable"),
             'C', "plateCopper",
-            'D', findItemStack("Coal Dust"),
+            'D', "dustCoal",
             's', dictCheapChip);
     }
 
@@ -1277,6 +1277,7 @@ public final class ElnRecipes extends ElnRecipesBase {
     }
 
     public static void recipeGeneral() {
+        // (sulfur by its tag, a TagKey: EA fills c:dusts/sulfur itself, so the recipe needs no tag_empty condition)
         // the rubber chain (Baughn 2026-11-07): resin smelts to raw rubber, which smelts to 1 Rubber as resin did; mixed
         // with sulfur and the soul dust activator into a compound, it vulcanises to twice that
         addSmelting(treeResin.parentItem,
@@ -1285,14 +1286,14 @@ public final class ElnRecipes extends ElnRecipesBase {
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.RUBBER_COMPOUND.get()),
             stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()), stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()),
             stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()), stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()),
-            stack(mods.eln.registry.ElnRegistry.SULFUR_DUST.get()), stack(mods.eln.registry.ElnRegistry.SOUL_DUST.get()));
+            mods.eln.misc.OreDictTags.tag("dustSulfur"), stack(mods.eln.registry.ElnRegistry.SOUL_DUST.get()));
         // (the compound vulcanises only in the Electrical Furnace, held at its temperature: ElectricalFurnaceProcess.TREATMENTS)
         // carbon black as a filler (Baughn 2026-11-07, option A): the same compound with a Carbon Black vulcanises to 11;
         // and it is a black dye
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.CARBON_BLACK_COMPOUND.get()),
             stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()), stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()),
             stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()), stack(mods.eln.registry.ElnRegistry.RAW_RUBBER.get()),
-            stack(mods.eln.registry.ElnRegistry.SULFUR_DUST.get()), stack(mods.eln.registry.ElnRegistry.SOUL_DUST.get()),
+            mods.eln.misc.OreDictTags.tag("dustSulfur"), stack(mods.eln.registry.ElnRegistry.SOUL_DUST.get()),
             stack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get()));
         addShapelessRecipe(stack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("black_dye"))),
             stack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get()));
@@ -1613,10 +1614,11 @@ public final class ElnRecipes extends ElnRecipesBase {
             'D', findItemStack("Dielectric"));
         // Optimal: a nanocrystalline core (iron, silicon, a little copper and tungsten for niobium, an alloy former),
         // field-annealed in the Magnetizer (ElnMachineRecipes.recipeMagnetizer)
+        // any mod's dusts by their c: tags (Baughn 2026-12-03), tungsten too (EA's is in c:dusts/tungsten as well)
         addShapelessRecipe(findItemStack("Nanocrystalline Core Blank"),
-            findItemStack("Iron Dust"), findItemStack("Iron Dust"), findItemStack("Iron Dust"), findItemStack("Iron Dust"),
-            findItemStack("Silicon Dust"), findItemStack("Silicon Dust"), findItemStack("Copper Dust"),
-            findItemStack("Tungsten Dust"), findItemStack("Alloy Plate"));
+            "dustIron", "dustIron", "dustIron", "dustIron",
+            "dustSilicon", "dustSilicon", "dustCopper",
+            "dustTungsten", findItemStack("Alloy Plate"));
     }
 
     public static void recipeIngot() {
