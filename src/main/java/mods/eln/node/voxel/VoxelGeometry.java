@@ -862,7 +862,12 @@ public final class VoxelGeometry {
                 along = p[k] != p[k - 3] ? 0 : p[k + 1] != p[k - 2] ? 1 : 2;
                 n = CablePart.normalAxis(c.face);
             }
-            int[] bx = trim(boxes.get(i).clone(), along, drawn);
+            int[] raw = boxes.get(i).clone();
+            if (!c.isKnuckle() && hung.isEmpty()) {
+                if (i == 0) cornerFill(c, 0, raw, along, parts);
+                if (i == boxes.size() - 1) cornerFill(c, 1, raw, along, parts);
+            }
+            int[] bx = trim(raw, along, drawn);
             if (bx == null) continue;
             drawn.add(bx);
             int w = 3 - along - n;
@@ -883,8 +888,13 @@ public final class VoxelGeometry {
                     double[] v = {f.xyz[3 * j], f.xyz[3 * j + 1], f.xyz[3 * j + 2]};
                     double u, vv = v[along] / 16;
                     double depth = Math.abs(top - v[n]);
-                    if (knuckle) u = 0.25 + (v[w] - cw) / 32;   // (a knuckle: just the strip)
-                    else if (fa == w && riser) {
+                    if (knuckle) {
+                        // (a knuckle round an outer corner: the strip across the cable, which here runs along the edge (its
+                        // `along`), so the stripes go on round the corner from both runs; its two ends are the sides)
+                        double ck = (bx[along] + bx[along + 3]) / 2.0, hk = (bx[along + 3] - bx[along]) / 2.0;
+                        u = fa == along ? 0.25 + Math.signum(v[along] - ck) * hk / 32 : 0.25 + (v[along] - ck) / 32;
+                        vv = 0.5;
+                    } else if (fa == w && riser) {
                         u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + Math.abs(riserTop - v[along]) / 16);
                         vv = v[n] / 16;
                     } else if (fa == w) u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + depth / 16);
@@ -943,6 +953,33 @@ public final class VoxelGeometry {
         if (!hung.isEmpty()) {
             Identifier sprite = jacket(c);
             for (CablePart.Drawn d : hung) sweep(m, d, c.tierInfo().width(), c.tierInfo().height(), sprite, argb);
+        }
+    }
+
+    /**
+     * Box b of c's end segment (along its axis) reaching on past end e by half c's width where another piece of the same
+     * cable on the same face turns off from that end, as a piece's own bends do (CablePart.boxes): two pieces meeting
+     * at a corner (a join between two lays) otherwise leave a notch at its outside and overlap inside it, where the
+     * overlap z-fights (Baughn 2026-12-03, an odd-width HV on Incognito). trim() then cuts the later box back.
+     */
+    static void cornerFill(CablePart c, int e, int[] b, int along, List<VoxelPart> parts) {
+        if (parts == null || (c.endsJoined >> e & 1) == 0) return;
+        int[] q = c.points, pt = c.ends()[e];
+        int j = e == 0 ? 3 : q.length - 6;
+        double dir = Math.signum(pt[along] - q[j + along]);
+        for (VoxelPart vp : parts) {
+            if (vp == c || !(vp instanceof CablePart o) || o.isKnuckle() || o.face != c.face || !o.sameCable(c)) continue;
+            int[][] oe = o.ends();
+            for (int k = 0; k < 2; k++) {
+                if (oe[k][0] != pt[0] || oe[k][1] != pt[1] || oe[k][2] != pt[2]) continue;
+                int[] r = o.points;
+                int jj = k == 0 ? 3 : r.length - 6;
+                if (r[jj + along] != oe[k][along]) continue;   // (it goes on along the same axis: no corner)
+                int width = c.tierInfo().width(), lo = width / 2, hi = width - width / 2;
+                if (dir > 0) b[along + 3] = Math.max(b[along + 3], Math.min(16, pt[along] + hi));
+                else if (dir < 0) b[along] = Math.min(b[along], Math.max(0, pt[along] - lo));
+                return;
+            }
         }
     }
 

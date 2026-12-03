@@ -131,8 +131,9 @@ public class RestPreviewTest {
         try {
             CablePart.Tier t = CablePlacer.tierOf(tier, null);
             RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
-            CableRouter.Result r = SurfaceRouter.route(w, kind, new CableRouter.End(a[0], a[1], a[2], 0, -1), List.of(),
-                new CableRouter.End(b[0], b[1], b[2], 0, -1), 5000, null, null);
+            // (an end's attach face: a 4th entry, else lying on -y)
+            CableRouter.Result r = SurfaceRouter.route(w, kind, new CableRouter.End(a[0], a[1], a[2], a.length > 3 ? (int) a[3] : 0, -1), List.of(),
+                new CableRouter.End(b[0], b[1], b[2], b.length > 3 ? (int) b[3] : 0, -1), 5000, null, null);
             World out = w.copy();
             if (r.error != null) return new Object[]{out, "no route: " + r.error};
             List<BlockPos> at = new ArrayList<>();
@@ -315,6 +316,93 @@ public class RestPreviewTest {
         org.junit.jupiter.api.Assertions.assertTrue(CableHang.shortDrop(four, new double[]{0, 4}));
         org.junit.jupiter.api.Assertions.assertFalse(CableHang.shortDrop(five, new double[]{0, 5}));
         org.junit.jupiter.api.Assertions.assertFalse(CableHang.shortDrop(step, new double[]{0, 4}));
+    }
+
+    /** A wall cable round a pillar's outer corner (a knuckle; Baughn 2026-12-03: glitches at such corners). */
+    @Test
+    void wallCornerPictures() throws Exception {
+        String dir = System.getProperty("cad.previews");
+        int hv = CablePart.tierOf("High Voltage Cable");
+        World w = new World();
+        floor(w, -1, 3, -1, 3);
+        for (int y = 0; y <= 1; y++) w.solid.add(World.key(1, y, 1));
+        World dd = (World) laid(w, hv, new long[]{16, 6, 16 + 10, 5}, new long[]{16 + 10, 6, 16, 3}, false)[0];
+        for (var e : dd.blocks.entrySet()) for (VoxelPart vp : e.getValue()) if (vp instanceof CablePart c)
+            System.out.println("DUMP " + e.getKey() + " face=" + c.face + " knuckle=" + c.isKnuckle() + " pts=" + java.util.Arrays.toString(c.points)
+                + " boxes=" + c.boxes().stream().map(java.util.Arrays::toString).toList() + " ends=" + c.endsJoined + " short=" + java.util.Arrays.deepToString(VoxelGeometry.shortEnds(c, e.getValue())));
+        Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
+        double[] fit = {8, 2, 8, 22, 10, 22};
+        CableLookPreviewTest.sheet(Path.of(dir, "wall-corner.png"), "HV round a pillar's outer corner", new String[]{"yaw 35", "yaw 125", "yaw 305"},
+            List.of("HV"), List.of(List.of(CableLookPreviewTest.pic(scene(dd, fit), 35, 25, 450),
+                CableLookPreviewTest.pic(scene(dd, fit), 125, 25, 450), CableLookPreviewTest.pic(scene(dd, fit), 305, 25, 450))));
+    }
+
+    /** Baughn's live corners (Incognito 726-734 145 69-70, 2026-12-03), piece for piece. */
+    @Test
+    void baughnCornerPictures() throws Exception {
+        String dir = System.getProperty("cad.previews");
+        Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
+        int hv = CablePart.tierOf("High Voltage Cable");
+        CableSpec spec = new CableSpec(4, 1);
+        World w = new World();
+        java.util.function.BiConsumer<int[], int[]> put = (b, pts) -> w.at(b[0], b[1], b[2]).add(new CablePart(hv, spec, b[3], pts));
+        put.accept(new int[]{0, 0, 0, 5}, new int[]{16, 12, 16, 16, 12, 12});
+        put.accept(new int[]{0, 0, 0, 5}, new int[]{16, 12, 12, 16, 0, 12});
+        put.accept(new int[]{0, 0, 1, -1}, new int[]{16, 12, 0});
+        put.accept(new int[]{1, 0, 1, 2}, new int[]{16, 12, 0, 0, 12, 0});
+        put.accept(new int[]{2, 0, 1, 2}, new int[]{16, 12, 0, 8, 12, 0});
+        put.accept(new int[]{2, 0, 1, 2}, new int[]{8, 12, 0, 0, 12, 0});
+        for (int x = 3; x <= 6; x++) put.accept(new int[]{x, 0, 1, 2}, new int[]{16, 12, 0, 0, 12, 0});
+        put.accept(new int[]{7, 0, 1, 2}, new int[]{16, 12, 0, 14, 12, 0});
+        put.accept(new int[]{7, 0, 1, 2}, new int[]{14, 12, 0, 0, 12, 0});
+        put.accept(new int[]{8, 0, 1, 2}, new int[]{8, 16, 0, 8, 12, 0, 0, 12, 0});
+        put.accept(new int[]{8, 1, 1, 2}, new int[]{8, 16, 0, 8, 0, 0});
+        double[] a = {8, 4, 8, 24, 16, 24}, b = {120, 4, 8, 148, 24, 24};
+        CableLookPreviewTest.sheet(Path.of(dir, "baughn-corners.png"), "Baughn's corners", new String[]{"knuckle, from the south-west", "knuckle, south-east", "the turn up, south-west", "south-east"},
+            List.of("HV"), List.of(List.of(CableLookPreviewTest.pic(scene(w, a), 215, 20, 400), CableLookPreviewTest.pic(scene(w, a), 145, 20, 400),
+                CableLookPreviewTest.pic(scene(w, b), 215, 20, 400), CableLookPreviewTest.pic(scene(w, b), 145, 20, 400))));
+    }
+
+    /** Two pieces of an odd-width cable meeting at a corner on a wall (a join between lays, Baughn's HV on Incognito):
+     *  the corner filled with no overlap (it z-fought) and no notch. */
+    @Test
+    void oddWidthCornerBetweenPiecesIsClean() {
+        int hv = CablePart.tierOf("High Voltage Cable");
+        CableSpec spec = new CableSpec(4, 1);
+        List<VoxelPart> parts = new ArrayList<>(List.of(new CablePart(hv, spec, 5, new int[]{16, 12, 16, 16, 12, 12}),
+            new CablePart(hv, spec, 5, new int[]{16, 12, 12, 16, 0, 12})));
+        List<String> bad = new ArrayList<>();
+        for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(parts, null))) bad.add(String.valueOf(is));
+        org.junit.jupiter.api.Assertions.assertTrue(bad.isEmpty(), String.join("\n", bad));
+        // (the corner square y 11-14, z 11-14 covered: its outer voxel by one of the boxes)
+        boolean outer = false;
+        for (VoxelGeometry.Quad q : VoxelGeometry.of(parts))
+            for (int k = 0; k < 4; k++) outer |= Math.abs(q.xyz()[3 * k + 1] - 14 / 16f) < 1e-5 && Math.abs(q.xyz()[3 * k + 2] - 11 / 16f) < 1e-5;
+        org.junit.jupiter.api.Assertions.assertTrue(outer, "the corner's outside is filled");
+    }
+
+    /** A route from a cable's top to a point far along it runs down beside it, not along its top (Baughn 2026-12-03:
+     *  cableRestCost); at cost 1 it rode on top. */
+    @Test
+    void routeRunsBesideACableNotOnIt() {
+        double was = RouteKind.cableRestCost;
+        try {
+            int[] resting = new int[2];
+            for (int k = 0; k < 2; k++) {
+                RouteKind.cableRestCost = k == 0 ? 1.0 : 1.3;
+                World w = new World();
+                floor(w, -2, 10, -1, 1);
+                for (int x = 0; x <= 8; x++) w.at(x, 0, 0).add(new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                World dd = (World) laid(w, LV, new long[]{8, 2, 8}, new long[]{8 * 16 + 8, 2, 8}, true)[0];
+                for (var e : dd.blocks.entrySet())
+                    for (VoxelPart vp : e.getValue())
+                        if (vp instanceof CablePart c && c.resting()) resting[k] += c.length();
+            }
+            org.junit.jupiter.api.Assertions.assertTrue(resting[0] > 32, "at cost 1 it rides on top: " + resting[0]);
+            org.junit.jupiter.api.Assertions.assertTrue(resting[1] <= 16, "at 1.3 it runs beside: " + resting[1] + " voxels resting");
+        } finally {
+            RouteKind.cableRestCost = was;
+        }
     }
 
     static void add(List<String> rows, List<List<org.erisia.cad.preview.Raster>> pics, StringBuilder notes, String name, World w, int tier, long[] a, long[] b,

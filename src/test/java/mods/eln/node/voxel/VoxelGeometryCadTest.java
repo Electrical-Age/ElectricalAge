@@ -70,7 +70,9 @@ public class VoxelGeometryCadTest {
             || c.parts().stream().anyMatch(p -> p instanceof CablePart cp && cp.spec != null)
             // joints drawn from their marks, unjoined ends drawn short (Baughn 2026-12-02)
             || c.parts().stream().anyMatch(p -> p instanceof CablePart cp && (cp.marks.length > 0 || cp.endsJoined != 3))
-            || c.name().contains(" tee on ") || c.name().contains("spliced");
+            || c.name().contains(" tee on ") || c.name().contains("spliced")
+            // a knuckle's strip runs across the cable, round the corner (Baughn 2026-12-03: it ran along the edge)
+            || c.parts().stream().anyMatch(p -> p instanceof CablePart cp && cp.isKnuckle());
     }
 
     @Test
