@@ -79,11 +79,14 @@ public final class VoxelGeometry {
         boolean[] adapters = new boolean[6];
         for (VoxelPart part : parts) if (part instanceof AdapterPart a) adapters[a.face] = true;
         List<int[]> cableBoxes = new ArrayList<>();
+        java.util.Map<CablePart, CableKnees.Chain> knees = CableKnees.chains(parts);
         for (VoxelPart part : parts) {
             int first = m.solids.size();
-            draw(m, part, parts, lugs, adapters, cableBoxes);
+            draw(m, part, parts, lugs, adapters, cableBoxes, knees);
             // each part is a body of its own: its solids hang together (Checker.connectivity)
-            for (int i = first; i < m.solids.size(); i++) if (m.solids.get(i).body == null) m.solids.get(i).body = part;
+            // (a knee chain's pieces are one body: the sweep is its first piece's)
+            Object body = part instanceof CablePart cp && knees.containsKey(cp) ? knees.get(cp).pieces().get(0) : part;
+            for (int i = first; i < m.solids.size(); i++) if (m.solids.get(i).body == null) m.solids.get(i).body = body;
         }
         fittings(m, parts);
         return m;
@@ -358,7 +361,8 @@ public final class VoxelGeometry {
         return c.boxes().get(segAt(c, p));
     }
 
-    static void draw(Model m, VoxelPart part, List<VoxelPart> parts, float[] lugs, boolean[] adapters, List<int[]> cableBoxes) {
+    static void draw(Model m, VoxelPart part, List<VoxelPart> parts, float[] lugs, boolean[] adapters, List<int[]> cableBoxes,
+                     java.util.Map<CablePart, CableKnees.Chain> knees) {
         {
             if (part instanceof ValvePart v) valve(m, v);
             else if (part instanceof SafetyValvePart sv) safetyValve(m, sv, parts);
@@ -375,8 +379,14 @@ public final class VoxelGeometry {
             } else if (part instanceof CablePart c) {
                 // (insulation: a power cable's spec colour (Baughn 2026-11-06), else black; burnt: the char sprite)
                 // (the field bus: violet, as real Profibus cable is)
-                int argb = c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
-                cable(m, c, argb, cableBoxes, parts);
+                int argb = cableArgb(c);
+                CableKnees.Chain chain = knees.get(c);
+                if (chain == null) cable(m, c, argb, cableBoxes, parts);
+                else {
+                    // (a knee chain: drawn once, by its first piece, as one swept bend; its boxes still trim later ones)
+                    if (chain.pieces().get(0) == c) sweep(m, chain.drawn(), c.tierInfo().width(), c.tierInfo().height(), jacket(c), argb, chain.v());
+                    cableBoxes.addAll(c.boxes());
+                }
                 marks(m, c, lugs, parts);
                 pads(m, c, parts);
             }
@@ -826,6 +836,12 @@ public final class VoxelGeometry {
         }
     }
 
+    /** A cable's jacket colour: a power cable's spec colour (Baughn 2026-11-06), else black; the field bus violet, as
+     *  real Profibus cable is; a burnt one's char sprite untinted. */
+    static int cableArgb(CablePart c) {
+        return c.burnt != null ? 0xFFFFFFFF : c.tierInfo().bus() ? rgb(0.62f, 0.38f, 0.80f) : insulation(c);
+    }
+
     /**
      * A cable: its boxes, textured as six-node cables are (CableRender): the strip of the texture's left half centred
      * on u = 1/4, across the cable on top and running down its sides, v along it.
@@ -1001,6 +1017,12 @@ public final class VoxelGeometry {
      * top and down the sides, v along the length).
      */
     static void sweep(Model m, CablePart.Drawn d, double width, double height, Identifier sprite, int argb) {
+        sweep(m, d, width, height, sprite, argb, null);
+    }
+
+    /** sweep, with v per node given (0..1 of the sprite; null: the arc length, a sprite every 16 voxels). With v given
+     *  (a knee chain, CableKnees) a normal's length stretches the section along it: a mitre's node. */
+    static void sweep(Model m, CablePart.Drawn d, double width, double height, Identifier sprite, int argb, double[] vAt) {
         double[][] p = d.pts();
         int n = p.length;
         if (n < 2) return;
@@ -1013,6 +1035,10 @@ public final class VoxelGeometry {
             double dot = nr[0] * t[i][0] + nr[1] * t[i][1] + nr[2] * t[i][2];
             nn[i] = unit(new double[]{nr[0] - dot * t[i][0], nr[1] - dot * t[i][1], nr[2] - dot * t[i][2]});
             bb[i] = cross(t[i], nn[i]);
+            if (vAt != null) {
+                double len = Math.sqrt(nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2]);
+                nn[i] = new double[]{nn[i][0] * len, nn[i][1] * len, nn[i][2] * len};
+            }
             if (i > 0) s[i] = s[i - 1] + Math.sqrt(sq3(p[i], p[i - 1]));
         }
         double half = width / 2;
@@ -1037,8 +1063,10 @@ public final class VoxelGeometry {
                 float[] uv = new float[8];
                 for (int k = 0; k < 4; k++) {
                     uv[2 * k] = (float) clamp01(u[k]);
-                    uv[2 * k + 1] = (float) clamp01(ss[k] / 16 % 1);
+                    uv[2 * k + 1] = (float) clamp01(vAt != null ? vAt[k == 0 || k == 3 ? i : i + 1] : ss[k] / 16 % 1);
                 }
+                // (a knee's inner side, of radius 0: its faces there have no area)
+                if (area(q) < 1e-9) continue;
                 addQuad(mesh, uvs, q, uv, mid);
             }
         }
@@ -1059,10 +1087,27 @@ public final class VoxelGeometry {
         mesh.named("cable (hanging)").argb(argb).uv(f -> uvs.get(Math.min(f.index, uvs.size() - 1)));
     }
 
+    /** Quad q's area (as two triangles). */
+    static double area(double[][] q) {
+        double a = 0;
+        for (int k = 1; k <= 2; k++) {
+            double[] u = {q[k][0] - q[0][0], q[k][1] - q[0][1], q[k][2] - q[0][2]}, v = {q[k + 1][0] - q[0][0], q[k + 1][1] - q[0][1], q[k + 1][2] - q[0][2]};
+            double[] c = cross(u, v);
+            a += Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) / 2;
+        }
+        return a;
+    }
+
     /** Add quad q to mesh, wound to face away from point inside, with its corners' uv (reordered with it). */
     static void addQuad(Mesh mesh, List<float[]> uvs, double[][] q, float[] uv, double[] inside) {
-        double[] e1 = {q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]}, e2 = {q[2][0] - q[0][0], q[2][1] - q[0][1], q[2][2] - q[0][2]};
-        double[] nr = cross(e1, e2);
+        // (Newell's normal: right for a quad with two corners in one, as a knee's inner side has)
+        double[] nr = new double[3];
+        for (int k = 0; k < 4; k++) {
+            double[] a = q[k], b = q[(k + 1) % 4];
+            nr[0] += (a[1] - b[1]) * (a[2] + b[2]);
+            nr[1] += (a[2] - b[2]) * (a[0] + b[0]);
+            nr[2] += (a[0] - b[0]) * (a[1] + b[1]);
+        }
         double[] mid = {(q[0][0] + q[2][0]) / 2 - inside[0], (q[0][1] + q[2][1]) / 2 - inside[1], (q[0][2] + q[2][2]) / 2 - inside[2]};
         if (nr[0] * mid[0] + nr[1] * mid[1] + nr[2] * mid[2] >= 0) {
             mesh.poly(q[0], q[1], q[2], q[3]);

@@ -244,6 +244,25 @@ public class RestPreviewTest {
         org.junit.jupiter.api.Assertions.assertTrue(bad.isEmpty(), bad.size() + " issues:\n" + String.join("\n", bad.subList(0, Math.min(20, bad.size()))));
     }
 
+    /** A climb over a cable bends (Baughn 2026-12-03: the stripes curve round the knee): the crossing block's five
+     *  pieces (floor, up, over, down, floor) are one knee chain, drawn as one sweep and no boxes. */
+    @Test
+    void climbIsOneSweptBend() {
+        World d = new World();
+        floor(d, -1, 3, -1, 2);
+        for (int x = -1; x <= 3; x++) d.at(x, 0, 0).add(new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+        World dd = (World) laid(d, VHV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true)[0];
+        List<VoxelPart> parts = dd.blocks.get(World.key(1, 0, 0));
+        java.util.Map<CablePart, CableKnees.Chain> chains = CableKnees.chains(parts);
+        org.junit.jupiter.api.Assertions.assertEquals(1, new java.util.HashSet<>(chains.values()).size(), "one chain");
+        org.junit.jupiter.api.Assertions.assertEquals(5, chains.values().iterator().next().pieces().size());
+        org.erisia.cad.Model m = VoxelGeometry.model(parts, null);
+        long sweeps = m.solids.stream().filter(sl -> "cable (hanging)".equals(sl.name)).count();
+        long boxes = m.solids.stream().filter(sl -> sl.name != null && sl.name.startsWith("cable box")).count();
+        org.junit.jupiter.api.Assertions.assertEquals(1, sweeps);
+        org.junit.jupiter.api.Assertions.assertEquals(1, boxes, "only the run underneath");
+    }
+
     static void add(List<String> rows, List<List<org.erisia.cad.preview.Raster>> pics, StringBuilder notes, String name, World w, int tier, long[] a, long[] b,
                     double[] fit, double yaw, double pitch) {
         Object[] off = laid(w, tier, a, b, false), on = laid(w, tier, a, b, true);

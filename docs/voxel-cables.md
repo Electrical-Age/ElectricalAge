@@ -983,7 +983,17 @@ half leaves out its face on the block face (back to back with the other half's).
 drawn short (`VoxelGeometry.shortEnds`): 0.5 voxel from a block face it butts, 1 voxel from another cable's body it lies
 on; boxes, routes and links are as laid. Every jacket's sprite has a dark rim along its edges for its width
 (`textures/block/cable/rim/<base>_<width>.png`, written by `tools/cable_rim_sprites.py`, checked by
-`CableRimSpriteTest`), so bodies side by side read as two. Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
+`CableRimSpriteTest`), so bodies side by side read as two; the plain bases (cable, thermal) also carry near-black stripes
+along the cable, 80:20 (Baughn 2026-12-03: every cable striped, so a crossing shows which way each runs; VHV keeps its
+own, the 1 kV cable its twist). Where a cable climbs (over a cable it rests on, up a step, from the floor up a wall),
+`CableKnees` joins the single-segment pieces of a block meeting at right angles in the plane of the thickness
+(a joint at one end of each knee, no other piece at its corner) into one chain drawn by `VoxelGeometry.sweep`: a knee
+over the top is rounded at half the thickness (inner corner sharp) so the stripes bend round it; a knee at the foot
+(bending toward the cable's back) is mitred, so the cable hugs what it climbs (Baughn: a climb drawn as boxes read as a
+stub on a four-way hub; a rounded foot left a void). Only drawn; boxes, picks and links are the pieces' own. A knee
+without room for its radius splits the chain there; pieces with several segments, hung or with an end drawn short stay
+boxes (`RestPreviewTest.climbIsOneSweptBend`, `RestCases` `rest_lay_cross_cable`, `rest_lay_flush`).
+Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
 confirmed (`CablePart.unlinked`, `CableMarks.noteLinked`); a terminal's only where the kinds match now
 (`VoxelNode.terminalJoins`: a signal cable on a power pin, an LV cable at a machine's side that takes nothing show
 nothing, and that end is drawn short). The server derives the marks after every connect (and its voxel neighbours'

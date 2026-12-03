@@ -4,6 +4,7 @@ import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.CableKitItem;
 import mods.eln.node.voxel.CableLinks;
+import mods.eln.node.voxel.CableKnees;
 import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.CableRouter;
@@ -338,6 +339,12 @@ public final class RestCases {
                     if (v != null) for (VoxelPart q : v.parts) if (q instanceof CablePart cp && cp.marks.length > 0) marks += java.util.Arrays.toString(cp.points) + "; ";
                 }
                 check(marks.isEmpty(), "no joint drawn on the climb: " + marks);
+                // and it is drawn as one bend (CableKnees: every end of the climb joined, as published)
+                VoxelNode mid = c.voxelByEntity(c.at(2, 1, 1));
+                int chained = mid == null ? 0 : CableKnees.chains(mid.parts).size();
+                String ends = "";
+                if (mid != null) for (VoxelPart q : mid.parts) if (q instanceof CablePart cp) ends += cp.face + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined + "; ";
+                check(chained >= 4, "the climb is one swept bend: " + chained + " pieces chained; " + ends);
             }
             c.check(id() + ": " + (fails.isEmpty() ? "all as expected" : fails.get(0)), fails.isEmpty(), String.join("; ", fails) + " " + note);
         }
