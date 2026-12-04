@@ -423,7 +423,7 @@ public final class ElnGameTests {
 
     /** Cases whose contact on purpose is gone by the end (the support it touched taken away), so the networks agree
      *  again, but the rules found it while it lasted. */
-    static final java.util.Set<String> CONTACT_THEN_GONE = java.util.Set.of("rest_break_support_across");
+    static final java.util.Set<String> CONTACT_THEN_GONE = java.util.Set.of("rest_break_support_across", "rest_break_whole_across");
 
     /**
      * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it

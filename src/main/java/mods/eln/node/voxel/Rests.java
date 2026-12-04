@@ -229,8 +229,8 @@ public final class Rests {
     }
 
     /**
-     * lost, with the parts of the block across each face (3D value; null: not loaded or none) for rests across a face. A
-     * rest across a face whose block isn't known (not loaded) is not lost: only a support seen gone breaks a piece.
+     * lost, with the parts of the block across each face (3D value; null: no voxel block there any more) for rests across
+     * a face; without that lookup (null) such rests aren't checked. Nodes stay in unloaded chunks, so null means gone.
      */
     static boolean lost(CablePart c, List<VoxelPart> parts, java.util.function.IntFunction<List<VoxelPart>> across) {
         if (!c.resting()) return false;
@@ -242,8 +242,9 @@ public final class Rests {
             List<int[]> in = any;
             if (CablePart.across(r, i)) {
                 int f = acrossFace(look);
-                List<VoxelPart> there = across == null || f < 0 ? null : across.apply(f);
-                if (there == null) continue;
+                if (across == null || f < 0) continue;
+                List<VoxelPart> there = across.apply(f);
+                if (there == null) return true;
                 int[] d = CableRouter.DV[f];
                 for (int a = 0; a < 3; a++) {
                     look[a] -= 16 * d[a];

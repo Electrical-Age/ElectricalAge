@@ -495,7 +495,8 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
 - `CablePart`: `"tier"` (descriptor name), `"face"`, `"pts"`, `"burnt"` (FailureCause name), `"conv"` (laid by the
   converter), `"paid"` (voxels returned on break), `"u"`, `"t"` (voltage, temperature: `CableNet.save()` copies them in
   before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"j"` (joints: a list of int arrays, sorted; see Stored links), `"rest"` (what it rests on,
-  7 ints a rest: Resting cables; absent: nothing, so older saves are as they were).
+  7 ints a rest: Resting cables; absent: nothing, so older saves are as they were), `"restx"` (its rests across a block
+  face, flush on a support in the next block, the layer one voxel outside 0..16; older jars ignore it).
 - Each part `"id"` (in its `p<i>` compound), the node `"nextPartId"`.
 - `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`. `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
   or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).

@@ -882,15 +882,31 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (lost.isEmpty()) break;
                 breakAway(lost);
             }
-            // a piece in a block beside may rest across the face on what was here (Baughn 2026-12-04): those blocks look
-            // too (while this one is settling, so two blocks resting on each other don't wake each other for ever)
-            for (int f = 0; f < 6; f++) {
-                int[] d = CableRouter.DV[f];
-                VoxelNode v = at(d[0], d[1], d[2]);
-                if (v != null && v != this && v.restsAcross(f ^ 1)) v.settleRests();
-            }
+            // (while this one is settling, so two blocks resting on each other don't wake each other for ever)
+            wakeRestsAcross();
         } finally {
             settling = false;
+        }
+    }
+
+    /**
+     * A piece in a block beside may rest across the face on what was here (Baughn 2026-12-04): those blocks settle too,
+     * as a removal here would have them (creative or not), and one left empty goes. Not into a chunk that isn't loaded
+     * (as joinedPieces).
+     */
+    private void wakeRestsAcross() {
+        for (int f = 0; f < 6; f++) {
+            int[] d = CableRouter.DV[f];
+            VoxelNode v = at(d[0], d[1], d[2]);
+            if (v == null || v == this || !v.restsAcross(f ^ 1) || !v.loadedHere()) continue;
+            boolean was = v.creativeRemoval;
+            v.creativeRemoval = creativeRemoval;
+            try {
+                v.settleRests();
+            } finally {
+                v.creativeRemoval = was;
+            }
+            if (v.isEmptyNode() && !v.lastPartGone()) v.removeEmptyBlock();
         }
     }
 
@@ -4236,6 +4252,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         boolean added = isAdded();
         parts.clear();
         super.onBreakBlock();
+        // (a whole block gone, broken or blown up, takes no removePart: what rests on it across a face falls now)
+        if (added) wakeRestsAcross();
         if (added)
             for (VoxelPart p : fittings) {
                 if (p instanceof PipeSensorPart sp) Eln.simulator.removeElectricalComponent(sp.outProcess);

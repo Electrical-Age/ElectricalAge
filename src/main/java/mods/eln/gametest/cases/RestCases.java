@@ -31,7 +31,7 @@ public final class RestCases {
     private RestCases() {
     }
 
-    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
+    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "break_whole_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
         "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest"};
 
     public static void addTo(List<TestCase> cases) {
@@ -330,7 +330,7 @@ public final class RestCases {
                         String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 26}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                     }
-                    case "lay_flush_edge_low", "break_support_across" -> {
+                    case "lay_flush_edge_low", "break_support_across", "break_whole_across" -> {
                         // rests across a block face (Baughn 2026-12-04): the run against the low face of the block south of
                         // p (z 0-4), crossed from p: the climb's riser stands on the face in p, resting on the run across it
                         // (#702: the router used to climb elsewhere and span the air)
@@ -343,6 +343,11 @@ public final class RestCases {
                                 if (x.rests[i + 2] >= 16 || x.rests[i + 5] > 16) riser.add(x);
                         check(!riser.isEmpty(), "a piece in the near block rests on the run across the face: "
                             + pieces(c, VHV, p).stream().map(x -> x.face + java.util.Arrays.toString(x.points) + java.util.Arrays.toString(x.rests)).toList());
+                        if (row.equals("break_whole_across")) {
+                            // (the run's whole block broken: no removePart there, the riser across the face falls all the same)
+                            c.level().destroyBlock(c.at(2, 1, 2), false);
+                            check(pieces(c, VHV, p).stream().noneMatch(x -> riser.contains(x)), "the riser resting across the face fell with the run's block");
+                        }
                         if (row.equals("break_support_across")) {
                             VoxelNode run = c.voxelByEntity(c.at(2, 1, 2));
                             int i = -1;

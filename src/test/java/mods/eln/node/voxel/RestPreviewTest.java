@@ -307,7 +307,7 @@ public class RestPreviewTest {
             floor(d, -1, 3, -1, 3);
             int z = high ? 14 : 2, row = high ? 0 : 1;
             for (int x = -1; x <= 3; x++) d.at(x, 0, row).add(new CablePart(VHV, null, 0, new int[]{0, 0, z, 16, 0, z}));
-            World dd = (World) laid(d, VHV, high ? new long[]{1 * 16 + 8, 0, 4} : new long[]{1 * 16 + 8, 0, 4},
+            World dd = (World) laid(d, VHV, new long[]{1 * 16 + 8, 0, 4},
                 high ? new long[]{1 * 16 + 8, 0, 16 + 14} : new long[]{1 * 16 + 8, 0, 16 + 12}, true)[0];
             String across = "", hung = "", all = "";
             for (var e : dd.blocks.entrySet())
@@ -319,6 +319,29 @@ public class RestPreviewTest {
                     }
             org.junit.jupiter.api.Assertions.assertTrue(hung.isEmpty(), (high ? "high" : "low") + ": hung " + hung + "; " + all);
             org.junit.jupiter.api.Assertions.assertFalse(across.isEmpty(), (high ? "high" : "low") + ": a riser rests across the face; " + all);
+        }
+    }
+
+    /** Across the floor's face (y): a floor cable at y 0 of a block rests flush on a cable on the ceiling (y 16) of the
+     *  block below, as `restx` one voxel under its block; it is lost when that cable goes or that block does; an odd
+     *  stand-off (the support a voxel short of the face) gives no rest (no pads across a face). */
+    @Test
+    void restAcrossTheFloorFace() {
+        CablePart top = new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8});
+        java.util.function.Function<Integer, CablePart> below = h -> new CablePart(VHV, null, 1, new int[]{0, h, 8, 16, h, 8});
+        for (int h : new int[]{16, 15}) {
+            List<VoxelPart> under = List.of(below.apply(h));
+            Laying.Existing there = new Laying.Existing(Rests.ground(under, null, List.of()), under, List.of());
+            int[] r = Rests.of(top, new java.util.BitSet(4096), List.of(), List.of(), f -> f == 0 ? there : null);
+            if (h == 15) {
+                org.junit.jupiter.api.Assertions.assertEquals(0, r.length, "a voxel short: no rest across");
+                continue;
+            }
+            org.junit.jupiter.api.Assertions.assertTrue(r.length > 0 && CablePart.across(r, 0) && r[1] == -1 && r[4] == 0 && r[6] == 0, java.util.Arrays.toString(r));
+            top.rests = r;
+            org.junit.jupiter.api.Assertions.assertFalse(Rests.lost(top, List.of(), f -> f == 0 ? under : null), "held while the cable below is there");
+            org.junit.jupiter.api.Assertions.assertTrue(Rests.lost(top, List.of(), f -> f == 0 ? List.of() : null), "lost when it goes");
+            org.junit.jupiter.api.Assertions.assertTrue(Rests.lost(top, List.of(), f -> null), "lost when its block goes");
         }
     }
 

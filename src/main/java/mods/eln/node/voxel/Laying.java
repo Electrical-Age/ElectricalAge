@@ -196,7 +196,8 @@ final class Laying {
      */
     static void restsFor(Level level, List<BlockPos> at, List<VoxelPart> parts) {
         if (!Rests.enabled) return;
-        restsFor(at, parts, p -> level.getBlockEntity(p) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n
+        // (a block beside the lay is asked only if loaded: it is never loaded for this)
+        restsFor(at, parts, p -> level.isLoaded(p) && level.getBlockEntity(p) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n
             ? new Existing(n.groundCopy(), n.parts, n.hostBoxes()) : null);
     }
 
