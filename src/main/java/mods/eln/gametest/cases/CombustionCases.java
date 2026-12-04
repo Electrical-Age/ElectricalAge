@@ -485,10 +485,6 @@ public final class CombustionCases {
     }
 
     /**
-     * Two furnaces, each with an Air Blower piped to its air port (unpiped flues): one at full speed, one slowed to 55 % (by its
-     * supply): the slowed one fires between its setting and FORCED_MAX, for a fraction of the full one's power.
-     */
-    /**
      * lashtear's turbine hall in small (Baughn 2026-12-04, "C"): a fuel heat furnace fed by an Air Blower shares one iron
      * flue with two coal ovens burning hard, out to the air through a narrow way (as an exchanger and a flare). The ovens'
      * smoke goes in only up to Flue.PLAIN_CHOKED_PA, so the flue stays under the blower's head and the furnace gets its
@@ -560,6 +556,7 @@ public final class CombustionCases {
         public void measure(TestContext ctx) {
             Eln.simulator.removeSlowProcess(meter);
             mods.eln.fluid.FluidWorld.remove(outFx);
+            mods.eln.fluid.FluidWorld.remove(inFx);
             double ratio = t > 0 ? ratioS / t : 0;
             ctx.line(String.format("shared flue: furnace air ratio %.2f (mean over %.1f s), flue max %.3f bar; furnace %s; oven %s", ratio, t, flueMax / 1e5,
                 f.getWaila(), ovens[0].getWaila()));
@@ -569,6 +566,10 @@ public final class CombustionCases {
         }
     }
 
+    /**
+     * Two furnaces, each with an Air Blower piped to its air port (unpiped flues): one at full speed, one slowed to 55 % (by its
+     * supply): the slowed one fires between its setting and FORCED_MAX, for a fraction of the full one's power.
+     */
     static final class BlowerSpeed extends PlumbingCases.Big {
         FuelHeatFurnaceElement[] f = new FuelHeatFurnaceElement[2];
         mods.eln.oil.AirBlowerElement[] b = new mods.eln.oil.AirBlowerElement[2];
