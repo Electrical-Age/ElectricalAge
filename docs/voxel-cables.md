@@ -1004,7 +1004,9 @@ the face so its top knee rounds in its own block. A riser on a block face rests 
 face; the block border had made the data layout a game rule): `Rests.of` records it (its layer one voxel outside 0..16,
 NBT `restx`), `Router.held` and `Router.solidBeyond` hold a step on a face plane on a support there, flush only (no pad
 across a face), and `VoxelNode.settleRests` wakes the blocks beside that rest across a face, so taking the support
-away breaks them (`RestCases` `rest_lay_flush_edge_low`, `rest_break_support_across`). A drop that stands a voxel off
+away breaks them (`RestCases` `rest_lay_flush_edge_low`, `rest_break_support_across`, `rest_break_whole_across`; a
+block broken whole wakes them from `onBreakBlock`). Not woken: a block in a chunk that isn't loaded, and blocks beside
+one the converter's revert takes back (it removes the node first); those break at their next change. A drop that stands a voxel off
 the face (an odd-sided run) is still a free span, drawn as routed when short (`CableHang.shortDrop`). The OWN touch also
 marks both pieces' ends at the corner joined (not drawn short). The riser's contact with the run it crossed links nothing
 (frozen links). A cut drops body joints, so cutting the riser loses the OWN touch, as with any TOUCH.

@@ -328,9 +328,11 @@ public class RestPreviewTest {
     @Test
     void restAcrossTheFloorFace() {
         CablePart top = new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8});
-        java.util.function.Function<Integer, CablePart> below = h -> new CablePart(VHV, null, 1, new int[]{0, h, 8, 16, h, 8});
         for (int h : new int[]{16, 15}) {
-            List<VoxelPart> under = List.of(below.apply(h));
+            // (16: a VHV on the ceiling of the block below, flush; 15: an iron pipe whose top is a voxel short of the face, a
+            // support whose layer is ground but holds none of its voxels: in-block that would be a pad)
+            List<VoxelPart> under = List.of(h == 16 ? new CablePart(VHV, null, 1, new int[]{0, 16, 8, 16, 16, 8}) : new PipePart(0, new int[]{0, 14, 8, 16, 14, 8}));
+            org.junit.jupiter.api.Assertions.assertTrue(Rests.support(under.get(0), List.of()), "a support");
             Laying.Existing there = new Laying.Existing(Rests.ground(under, null, List.of()), under, List.of());
             int[] r = Rests.of(top, new java.util.BitSet(4096), List.of(), List.of(), f -> f == 0 ? there : null);
             if (h == 15) {
