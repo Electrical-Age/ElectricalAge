@@ -723,7 +723,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   just under a resting cable that no part takes and that has a support's voxel just beyond is drawn cream, every other
   one a darker groove set in from the cable's sides, down to a pipe's drawn surface. So a crossing's saddle, a run along
   a pipe and the sides of a climb over one read as glued along their whole contact; flush rests show none. Drawing only:
-  the rest records and the pad voxels they take are as before.
+  the rest records and the pad voxels they take are as before; glue is drawn along any supported stretch of a resting
+  piece, but only the recorded rests bind it (break it when their support goes).
   `CableHang` counts rests as supports and never peels a hung span back off one (`Route.rest`).
 - Turning `cableRests` off keeps what is laid: existing rests, their pads drawn and taking their voxels, and the break
   when a support goes. Only new routes stop resting.

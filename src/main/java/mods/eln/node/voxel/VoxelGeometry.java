@@ -419,7 +419,9 @@ public final class VoxelGeometry {
         for (VoxelPart q : parts) {
             // (another part's own voxels and pads; this cable's own pads are where its glue goes)
             taken.addAll(q == c ? q.boxes() : q.taken());
-            if (q != c && Rests.support(q, null))
+            // (for the drawing, any cable but a knuckle: this cable's own rests vouch for the contact, and a cable on a
+            // step is held by its host's boxes, which aren't known here)
+            if (q != c && (q instanceof PipePart || q instanceof JunctionPart || q instanceof CablePart o && !o.isKnuckle()))
                 for (int[] b : q.boxes()) {
                     supports.add(b);
                     deeperOf.put(b, q instanceof PipePart pipe ? (pipe.bore() - PipePart.DRAWN[pipe.tier]) / 2 : 0.0);
@@ -481,11 +483,6 @@ public final class VoxelGeometry {
                         reach[3] = Math.max(reach[3], sb[w + 3] - dd);
                     }
                 if (deeper < 0) continue;
-                for (int k = v[w]; k < v[w + 3]; k++) {
-                    int[] cell = v.clone();
-                    cell[w] = k;
-                    done.add(VoxelNode.voxel(cell[0], cell[1], cell[2]));
-                }
                 boolean groove = (t & 1) == 1;
                 double[] lo = {v[0], v[1], v[2]}, hi = {v[3], v[4], v[5]};
                 // (no wider or longer than the support's drawn shape: no lip over a thin pipe's sides)
@@ -495,14 +492,28 @@ public final class VoxelGeometry {
                 hi[w] = Math.min(hi[w], reach[3]);
                 // (in from the cable's sides, and from the block's faces, where pipes draw their flanges: no face in a
                 // plane of theirs, by more than the checker's tolerance)
-                double in = groove ? 0.3 : 0.08;
-                if (sideLo) lo[w] = Math.max(lo[w], v[w] + in);
-                if (sideHi) hi[w] = Math.min(hi[w], v[w + 3] - in);
-                double face = 0.08;
-                for (int[] pb : piped) if (VoxelNode.overlaps(pb, beyond)) face = 1.08;   // (a pipe's flange, a voxel deep)
-                lo[along] = Math.max(lo[along], face);
-                hi[along] = Math.min(hi[along], 16 - face);
+                if (sideLo) lo[w] = Math.max(lo[w], v[w] + 0.08);
+                if (sideHi) hi[w] = Math.min(hi[w], v[w + 3] - 0.08);
+                if (groove) {   // (set in from the glue's own width, so a narrow one over a thin pipe keeps its ribs)
+                    double g = Math.min(0.3, (hi[w] - lo[w]) / 4);
+                    if (sideLo) lo[w] += g;
+                    if (sideHi) hi[w] -= g;
+                }
+                // (a pipe ending on the block face draws its flange there, a voxel deep)
+                double faceLo = 0.08, faceHi = 0.08;
+                for (int[] pb : piped)
+                    if (VoxelNode.overlaps(pb, beyond)) {
+                        if (pb[along] == 0) faceLo = 1.08;
+                        if (pb[along + 3] == 16) faceHi = 1.08;
+                    }
+                lo[along] = Math.max(lo[along], faceLo);
+                hi[along] = Math.min(hi[along], 16 - faceHi);
                 if (hi[along] - lo[along] < 0.05 || hi[w] - lo[w] < 0.05) continue;
+                for (int k = v[w]; k < v[w + 3]; k++) {
+                    int[] cell = v.clone();
+                    cell[w] = k;
+                    done.add(VoxelNode.voxel(cell[0], cell[1], cell[2]));
+                }
                 // (0.02 off the cable's underside: back to back with it, the two faces would fight)
                 if (up) { lo[n] -= deeper; hi[n] -= 0.02; } else { hi[n] += deeper; lo[n] += 0.02; }
                 boxD(m, lo, hi, PLAIN).named("rest pad").argb(groove ? PAD_GROOVE : PAD);
