@@ -82,6 +82,7 @@ public final class Wp10bCases {
     public static void addTo(List<TestCase> cases) {
         cases.add(new DissipatorCase());
         cases.add(new FurnaceFlue());
+        cases.add(new FurnaceFlueChoke());
         cases.add(new LargeRheostatCase(true));
         cases.add(new LargeRheostatCase(false));
         cases.add(new RemovedHeatTurbine(1 + (4 << 6), "50v_turbine"));   // (eln-ids: transparent_node@257)
@@ -903,11 +904,47 @@ public final class Wp10bCases {
     }
 
     /**
+     * A coal oven's piped flue takes its smoke only up to Flue.PLAIN_CHOKED_PA (Baughn 2026-12-04, "C"): burning hard into
+     * a dead-ended pipe, the pipe fills to about that and no further (it pushed shared flues to 3 bar, over an Air
+     * Blower's head, and starved a fuel heat furnace beside it). The rest goes up at the oven.
+     */
+    static final class FurnaceFlueChoke extends FurnaceFlue {
+        public String id() {
+            return "heat_furnace_flue_choke";
+        }
+
+        public int ticks() {
+            return 200;
+        }
+
+        public void build(TestContext ctx) {
+            piped = lit(ctx, ctx.at(1, 1, 1));
+            try {
+                PipeCases.lay(ctx, ctx.at(1, 2, 1), 0, 8, 0, 8, 8, 12, 8);   // (up from its flange, capped: nowhere to go)
+            } catch (IllegalStateException e) {
+                err = e.getMessage();
+            }
+        }
+
+        public void measure(TestContext ctx) {
+            ctx.check("flue choke: a pipe goes up from its top flange", err == null, "" + err);
+            var n = piped.flue.node;
+            double p = n == null ? 0 : mods.eln.fluid.FluidWorld.nodeFor(n).P();
+            ctx.line(String.format("flue choke: fire %.0f W, its flue at %.3f bar (choke %.3f bar); %s", piped.furnaceProcess.getP(), p / 1e5,
+                mods.eln.fluid.Flue.PLAIN_CHOKED_PA / 1e5, piped.getWaila()));
+            ctx.check("flue choke: the dead-ended flue fills toward the choke", p > mods.eln.sim.fluid.Water.P_ATM + 0.3e5, String.format("%.3f bar", p / 1e5));
+            ctx.check("flue choke: and no further (well under an Air Blower's head)", p < mods.eln.fluid.Flue.PLAIN_CHOKED_PA + 0.1e5,
+                String.format("%.3f bar", p / 1e5));
+            ctx.check("flue choke: the oven keeps burning", piped.furnaceProcess.getP() > 100, String.format("%.0f W", piped.furnaceProcess.getP()));
+        }
+    }
+
+    /**
      * The coal oven's flue (Baughn 2026-11-03): burning, with an iron pipe up from its top flange into a tank, its smoke
      * (eln:flue_gas, hot) goes into the tank; one with nothing on its flange smokes out of its stack. Its load gets 80 %
      * of the fire's power, the smoke 35 % over the ambient.
      */
-    static final class FurnaceFlue implements TestCase {
+    static class FurnaceFlue implements TestCase {
         mods.eln.transparentnode.heatfurnace.HeatFurnaceElement piped, open;
         mods.eln.oil.TankElement tank;
         String err;

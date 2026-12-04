@@ -10,8 +10,9 @@ import net.minecraft.nbt.CompoundTag;
  * A furnace's flue (Baughn 2026-11-03): its hot smoke (eln:flue_gas) out of a pipe flange on top of its stack into an
  * EA pipe, or up the stack into the air if nothing is piped there. The furnace's load gets HEAT_SHARE of its fire's
  * power and the smoke carries SMOKE_SHARE of it over the ambient, so a heat exchanger on the flue gets back a fair bonus
- * ("20 % is about right, but an additional 15 % bonus on top"). A flue choked over CHOKED_PA vents at the furnace.
- * Piped, the smoke goes in as a source inside the fluid step (FluidDevice.Flow, gated shut over CHOKED_PA), not as a lump
+ * ("20 % is about right, but an additional 15 % bonus on top"). A plain flue (the coal oven's) choked over PLAIN_CHOKED_PA
+ * vents at the furnace, a chamber's over CHOKED_PA.
+ * Piped, the smoke goes in as a source inside the fluid step (FluidDevice.Flow, gated shut over its choke), not as a lump
  * between steps (todo #498): a small exchanger on the flue sees a steady stream.
  * <p>
  * A chamber (the fuel heat furnace's firebox, todo #504; Baughn: the burner must feel its exhaust's back-pressure): its
@@ -24,6 +25,12 @@ public final class Flue {
     public static final double HEAT_SHARE = 0.8, SMOKE_SHARE = 0.35;
     /** The smoke leaves the fire at this temperature (K). */
     public static final double SMOKE_K = 573.15, CHOKED_PA = 3e5;
+    /**
+     * A plain flue's smoke goes into its pipe only below this (Pa, absolute: 0.5 bar over the air; Baughn 2026-12-04,
+     * "C"): coal ovens sharing a flue with a fuel heat furnace pushed it to CHOKED_PA, over its Air Blower's head, and
+     * starved it (lashtear's turbine hall). The rest vents at the oven, as a choked flue always did.
+     */
+    public static final double PLAIN_CHOKED_PA = Water.P_ATM + 0.5e5;
     static final double VOLUME = 0.002;
     /**
      * A chamber's stack (m^3, laminar as every vent): wide enough that an unpiped firebox stays within a few Pa of the
@@ -41,7 +48,7 @@ public final class Flue {
     /** Smoke going up the stack into the air this step (burning, nothing piped): drawn as smoke. */
     public boolean smoking;
     /**
-     * Its smoke into the node, a source inside the fluid step (eln:flue_gas at SMOKE_K, shut over CHOKED_PA); null when
+     * Its smoke into the node, a source inside the fluid step (eln:flue_gas at SMOKE_K, shut over its choke); null when
      * the species isn't registered. Its device lists flows() as its fluidFlows. What a step cut short or a choked flue
      * didn't deliver is not carried: it went out at the furnace, as before (the smoke's heat is a bonus, booked nowhere).
      */
@@ -94,7 +101,7 @@ public final class Flue {
             stack.open = 1;
         } else if (id >= 2) {
             flow = FluidDevice.Flow.source(node, 0.5, id, SMOKE_K);
-            flow.maxPa = CHOKED_PA;
+            flow.maxPa = PLAIN_CHOKED_PA;
             flows = java.util.List.of(flow);
         } else {
             flow = null;

@@ -350,6 +350,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   4.18 - 0.47 = 3.71 kW net slowed; the 16 kW plant with four blowers 15.77 - 5.05 = 10.72 kW net. Its own CAD model
   (AirBlower) and icon; placeholder recipe. GameTests `air_blower_blocked_outlet_stalls`,
   `hp_plant_furnace_fired_blowers`, `hp_plant_midgame_one_blower`, `_low`, `hp_plant_full_blowers_16kw`.
+- A coal oven's (stone heat furnace's) piped flue takes its smoke only up to 0.5 bar over the air (`Flue.PLAIN_CHOKED_PA`;
+  Baughn 2026-12-04, "C"); past that it vents at the oven, as a flue choked at 3 bar did before. Coal ovens sharing a
+  flue with a fuel heat furnace pushed it to 3 bar, over the Air Blower's head, and starved the furnace (lashtear's turbine
+  hall). A fuel furnace's own chamber still chokes at 3 bar. GameTest `heat_furnace_flue_choke`.
 - Fuel heat furnace as a combustion chamber (todo #504/#503; Baughn 2026-11-17: the burner must feel its exhaust's
   back-pressure for the Air Blower to be realistic; flanges on the sides or back, not the front). Its flue's node is
   now its firebox: air comes in by natural draught (a tiny gas pump from the room, 1 x the air of the burner's setting

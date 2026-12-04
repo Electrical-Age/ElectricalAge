@@ -122,7 +122,7 @@ public class HeatFurnaceElement extends TransparentNodeElement implements mods.e
     }
 
     /** Its flue: smoke out of the flange on top of its stack (mods.eln.cad.models.HeatFurnace), or up the stack. */
-    final mods.eln.fluid.Flue flue = new mods.eln.fluid.Flue("flue");
+    public final mods.eln.fluid.Flue flue = new mods.eln.fluid.Flue("flue");
     private java.util.List<FluidPort> fluePorts = java.util.List.of();
     /** Smoke going up its stack this step (published): drawn as smoke. */
     boolean smoking;
