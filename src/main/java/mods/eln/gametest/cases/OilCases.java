@@ -972,7 +972,8 @@ public final class OilCases {
     /**
      * Baughn 2026-11-03: burning crude cokes the fuel heat furnace's burner, wool cleans it. Four big-burner furnaces at
      * full manual control: crude (its burner cokes, black smoke), gasoline (no coke), gasoline on a half-coked burner
-     * (half the heat of the clean one), and crude half coked, cleaned by a right click with wool (one used).
+     * (half the heat of the clean one), and crude half coked, cleaned by a right click with wool (one used), which gives a
+     * carbon black per 10 % of coke.
      */
     static final class Coke implements TestCase {
         mods.eln.transparentnode.FuelHeatFurnaceElement crude, clean, coked, wooled;
@@ -1030,9 +1031,13 @@ public final class OilCases {
                 }
             };
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.level.block.Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), 3));
+            double before = wooled.getCoke();
             boolean used = wooled.onBlockActivated(player, mods.eln.misc.Direction.YP, 0.5f, 0.5f, 0.5f);
             ctx.check("oil: wool cleans a coked burner, one used", used && wooled.getCoke() == 0 && player.getMainHandItem().getCount() == 2,
                 used + ", " + wooled.getCoke() + ", " + player.getMainHandItem());
+            int carbon = player.getInventory().countItem(mods.eln.registry.ElnRegistry.CARBON_BLACK.get());
+            ctx.check("oil: and gives a carbon black per 10 % of coke cleaned off (Baughn 2026-12-04)",
+                before >= 0.5 && carbon == (int) Math.floor(before * 10 + 1e-9), String.format("%.3f coke, %d carbon black", before, carbon));
             boolean again = wooled.onBlockActivated(player, mods.eln.misc.Direction.YP, 0.5f, 0.5f, 0.5f);
             ctx.check("oil: wool on a clean burner does nothing", !again && player.getMainHandItem().getCount() == 2, again + "");
         }

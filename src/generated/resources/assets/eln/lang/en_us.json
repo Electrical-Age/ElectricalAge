@@ -644,7 +644,7 @@
   "jei.eln.anneal": "Heat Treatment",
   "jei.eln.anneal.how": "%s–%s °C (%s kJ)",
   "jei.eln.info.blown_fuse": "What is left of a Lead Fuse after it blows. Remove it from the holder and fit a new fuse.",
-  "jei.eln.info.carbon_black": "Made in a Carbon Black Burner from heavy oil, residue, or crude. Black dye and rubber filler (vulcanises Rubber Compound to 11 Rubber).",
+  "jei.eln.info.carbon_black": "Made in a Carbon Black Burner from heavy oil, residue, or crude; a little comes off a coked Fuel Heat Furnace burner cleaned with wool. Black dye and rubber filler (vulcanises Rubber Compound to 11 Rubber).",
   "jei.eln.info.creative": "Creative only: no recipe makes it.",
   "jei.eln.info.crude_oil": "Found in underground oil lakes (via Oil Pump) or surface ponds. An empty bucket draws 1000 mB from a pond, pump, or tank.",
   "jei.eln.info.data_logger_print": "Printed from a Data Logger GUI when paper is inserted.",

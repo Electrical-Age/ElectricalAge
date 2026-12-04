@@ -265,7 +265,7 @@ public class ElnLang extends LanguageProvider {
         add("jei.eln.info.polymeriser", "Converts butadiene and Soul Dust into Raw Rubber (230 V, 1 kW). Outputs to a hopper below or on right-click.");
         add("jei.eln.info.steam_cracker", "Cracks gasoline with steam into butadiene and natural gas (400 V, 4 kW). Both outlets must be piped; stalls if either backs up.");
         add("jei.eln.info.industrial_resin_collector", "Powered latex tap (230 V): ten times faster than a Tree Resin Collector, and three times faster on a Rubber Fig.");
-        add("jei.eln.info.carbon_black", "Made in a Carbon Black Burner from heavy oil, residue, or crude. Black dye and rubber filler (vulcanises Rubber Compound to 11 Rubber).");
+        add("jei.eln.info.carbon_black", "Made in a Carbon Black Burner from heavy oil, residue, or crude; a little comes off a coked Fuel Heat Furnace burner cleaned with wool. Black dye and rubber filler (vulcanises Rubber Compound to 11 Rubber).");
         add("jei.eln.info.latex", "Tapped by an Industrial Resin Collector or pressed from dandelions in a 230V Compressor. Press 250 mB into Raw Rubber in a 230V Compressor.");
         for (var c : mods.eln.oil.Oil.Cut.values()) {
             add("fluid.eln." + c.id, c.display);
