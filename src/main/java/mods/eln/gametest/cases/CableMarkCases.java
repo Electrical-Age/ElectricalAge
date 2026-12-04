@@ -33,12 +33,11 @@ public final class CableMarkCases {
     }
 
     /**
-     * Two runs laid apart and joined end to end show their joint (a butt sleeve), the pieces of one lay none (AdventurAgent
-     * 2026-12-02 on route1129: a route started on a run's open end drew nothing): a run laid over three blocks, then a
+     * Two runs laid apart and joined end to end are fused: no sleeve (Baughn 2026-12-03; until then a butt sleeve), nor
+     * between the pieces of one lay: a run laid over three blocks, then a
      * second started on its open end and laid on in line. The continuation where they meet is written JOIN
      * (CableLinks.laid, VoxelNode.settle); the first run's own continuations across the block faces are not. atFace: the
-     * first run ends on a block face, so the join is a continuation across it: JOIN on both sides, a butt sleeve's half
-     * in each block.
+     * first run ends on a block face, so the join is a continuation across it: JOIN on both sides.
      */
     static final class RunsLaidApart implements TestCase {
         final boolean atFace;
@@ -95,8 +94,8 @@ public final class CableMarkCases {
             if (atFace) c.check(id() + ": the continuation across the face is a join on both sides, and nothing else is (" + joins + ")",
                 joins.startsWith("x2 join continue") && joins.contains("x3 join continue") && joins.split(";").length == 3, joins + " (want like " + wantJoins + ")");
             else c.check(id() + ": where the runs meet, their continuation is written as a join (" + joins + ")", !joins.isEmpty(), joins);
-            String want = atFace ? "x2: sleeve/half@16.0,0.0,8.0; x3: sleeve/half@0.0,0.0,8.0; " : "x3: sleeve@8.0,0.0,8.0; ";
-            c.check(id() + ": a sleeve where they meet (" + want + "), none along either run", marks.equals(want), marks);
+            // (fused: no sleeve where they meet either, Baughn 2026-12-03; the JOIN is still written)
+            c.check(id() + ": no mark where they meet, none along either run", marks.isEmpty(), marks);
         }
     }
 

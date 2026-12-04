@@ -334,7 +334,8 @@ public class RestPreviewTest {
                 CableLookPreviewTest.pic(scene(dd, fit), 125, 25, 450), CableLookPreviewTest.pic(scene(dd, fit), 305, 25, 450))));
     }
 
-    /** Baughn's live corners (Incognito 726-734 145 69-70, 2026-12-03), piece for piece. */
+    /** Baughn's lantern corners (Incognito 734-737 143 70-72, 2026-12-03), piece for piece, with the butt sleeve where
+     *  his two lays meet. */
     @Test
     void baughnCornerPictures() throws Exception {
         String dir = System.getProperty("cad.previews");
@@ -342,22 +343,29 @@ public class RestPreviewTest {
         int hv = CablePart.tierOf("High Voltage Cable");
         CableSpec spec = new CableSpec(4, 1);
         World w = new World();
-        java.util.function.BiConsumer<int[], int[]> put = (b, pts) -> w.at(b[0], b[1], b[2]).add(new CablePart(hv, spec, b[3], pts));
-        put.accept(new int[]{0, 0, 0, 5}, new int[]{16, 12, 16, 16, 12, 12});
-        put.accept(new int[]{0, 0, 0, 5}, new int[]{16, 12, 12, 16, 0, 12});
-        put.accept(new int[]{0, 0, 1, -1}, new int[]{16, 12, 0});
-        put.accept(new int[]{1, 0, 1, 2}, new int[]{16, 12, 0, 0, 12, 0});
-        put.accept(new int[]{2, 0, 1, 2}, new int[]{16, 12, 0, 8, 12, 0});
-        put.accept(new int[]{2, 0, 1, 2}, new int[]{8, 12, 0, 0, 12, 0});
-        for (int x = 3; x <= 6; x++) put.accept(new int[]{x, 0, 1, 2}, new int[]{16, 12, 0, 0, 12, 0});
-        put.accept(new int[]{7, 0, 1, 2}, new int[]{16, 12, 0, 14, 12, 0});
-        put.accept(new int[]{7, 0, 1, 2}, new int[]{14, 12, 0, 0, 12, 0});
-        put.accept(new int[]{8, 0, 1, 2}, new int[]{8, 16, 0, 8, 12, 0, 0, 12, 0});
-        put.accept(new int[]{8, 1, 1, 2}, new int[]{8, 16, 0, 8, 0, 0});
-        double[] a = {8, 4, 8, 24, 16, 24}, b = {120, 4, 8, 148, 24, 24};
-        CableLookPreviewTest.sheet(Path.of(dir, "baughn-corners.png"), "Baughn's corners", new String[]{"knuckle, from the south-west", "knuckle, south-east", "the turn up, south-west", "south-east"},
-            List.of("HV"), List.of(List.of(CableLookPreviewTest.pic(scene(w, a), 215, 20, 400), CableLookPreviewTest.pic(scene(w, a), 145, 20, 400),
-                CableLookPreviewTest.pic(scene(w, b), 215, 20, 400), CableLookPreviewTest.pic(scene(w, b), 145, 20, 400))));
+        floor(w, -1, 4, -1, 3);
+        for (int[] b : new int[][]{{2, 0, 0}, {1, 0, -1}, {0, 0, -1}, {3, 0, 1}, {2, 0, -1}, {3, 0, 0}}) w.solid.add(World.key(b[0], b[1], b[2]));
+        java.util.function.BiFunction<int[], int[], CablePart> put = (b, pts) -> {
+            CablePart c = new CablePart(hv, spec, b[3], pts);
+            w.at(b[0], b[1], b[2]).add(c);
+            return c;
+        };
+        put.apply(new int[]{0, 0, 0, 2}, new int[]{16, 10, 0, 8, 10, 0, 8, 16, 0});
+        put.apply(new int[]{0, 1, 0, 2}, new int[]{8, 0, 0, 8, 16, 0});
+        put.apply(new int[]{1, 0, 0, 5}, new int[]{16, 10, 16, 16, 10, 0});
+        put.apply(new int[]{1, 0, 0, 2}, new int[]{16, 10, 0, 0, 10, 0});
+        put.apply(new int[]{1, 0, 1, -1}, new int[]{16, 10, 0});
+        put.apply(new int[]{2, 0, 1, 5}, new int[]{16, 10, 16, 16, 10, 0});
+        put.apply(new int[]{2, 0, 1, 2}, new int[]{16, 10, 0, 6, 10, 0}).marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, 6, 10, 0});
+        put.apply(new int[]{2, 0, 1, 2}, new int[]{6, 10, 0, 0, 10, 0});
+        put.apply(new int[]{2, 0, 2, -1}, new int[]{16, 10, 0});
+        put.apply(new int[]{3, 0, 2, 0}, new int[]{8, 0, 16, 8, 0, 0});
+        put.apply(new int[]{3, 0, 2, 2}, new int[]{8, 0, 0, 8, 10, 0, 0, 10, 0});
+        w.cache.clear();
+        double[] a = {12, 0, 10, 60, 16, 40};
+        CableLookPreviewTest.sheet(Path.of(dir, "baughn-corners.png"), "Baughn's lantern corners", new String[]{"from the south-west", "from the south", "from the south-east"},
+            List.of("HV"), List.of(List.of(CableLookPreviewTest.pic(scene(w, a), 215, 20, 450), CableLookPreviewTest.pic(scene(w, a), 180, 15, 450),
+                CableLookPreviewTest.pic(scene(w, a), 145, 20, 450))));
     }
 
     /** Two pieces of an odd-width cable meeting at a corner on a wall (a join between lays, Baughn's HV on Incognito):

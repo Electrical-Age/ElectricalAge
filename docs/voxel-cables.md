@@ -971,12 +971,11 @@ the face), a ferrule where a cable ends on a terminal (TERM_ELEMENT, TERM_FITTIN
 Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud on the thin tiers (half the old sleeve's, Baughn: too
 bulky), more on the thick ones (`proud`: a quarter of the thickness; Baughn: on VHV, thermal, bus and 1 kV the joint
 didn't cover the joint), reaching 0.75 voxel past a branch's sides and over its top (`branchBoxes`, `coverAt`), with a
-tinned ring round its middle (brass sleeve on the 1 kV twist). Two runs laid apart and joined end to end get a butt
-sleeve (each block its half across a face): the continuation recorded at a laid route's own end is flagged
-`CableLinks.JOIN` (`CableLinks.laid` notes the route's ends, `VoxelNode.settle` flags what the connect then records
-there); consecutive pieces of one lay are not. Saved with the joint. Joints from before the flag, and those an adopted
-save's rules recorded, can't be told apart and show no butt sleeve (decided: no mark rather than a sleeve on every old
-run's block faces).
+tinned ring round its middle (brass sleeve on the 1 kV twist), reaching over branches across the cable only (not its own
+continuation). Two runs laid apart and joined end to end are fused: no sleeve (Baughn 2026-12-03: sleeves are
+unnecessary without at least a Y; until then a butt sleeve). The continuation recorded at a laid route's own end is
+still flagged `CableLinks.JOIN` (`CableLinks.laid` notes the route's ends, `VoxelNode.settle` flags what the connect
+then records there) and saved with the joint; nothing draws from it now.
 A lay's own corners draw nothing: the joints between consecutive pieces of one lay are flagged `CableLinks.OWN`
 (an outer corner's riser reaches past the next run's end, so that end lies on its line, a SPLICE), and only a SPLICE
 without it, a real branch, takes a sleeve (AdventurAgent 2026-12-03: a climb over a cable read as a junction;

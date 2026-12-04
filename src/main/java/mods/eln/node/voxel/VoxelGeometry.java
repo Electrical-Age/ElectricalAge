@@ -175,8 +175,12 @@ public final class VoxelGeometry {
         List<int[]> out = new ArrayList<>();
         int x = (int) Math.round(p[0]), y = (int) Math.round(p[1]), z = (int) Math.round(p[2]);
         if (parts == null || x != p[0] || y != p[1] || z != p[2]) return out;
+        int along = alongAt(c, p);
         for (VoxelPart vp : parts)
-            if (vp instanceof CablePart o && o != c && !o.isKnuckle() && o.face == c.face && o.passes(x, y, z)) out.add(boxAt(o, p));
+            // (a branch across c, not c's own continuation: a butt joint's other half would stretch the sleeve over its
+            // whole length (Baughn 2026-12-03, two lays joined mid-block))
+            if (vp instanceof CablePart o && o != c && !o.isKnuckle() && o.face == c.face && o.passes(x, y, z) && alongAt(o, p) != along)
+                out.add(boxAt(o, p));
         return out;
     }
 
