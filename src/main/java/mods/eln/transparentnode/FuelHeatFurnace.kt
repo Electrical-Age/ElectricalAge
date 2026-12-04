@@ -732,13 +732,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         val carbon = Math.floor(coke / CARBON_PER_COKE + 1e-9).toInt()
         coke = 0.0
         if (!entityPlayer.isCreative) held.shrink(1)
-        if (carbon > 0) {
-            val s = net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get(), carbon)
-            if (!entityPlayer.inventory.add(s)) {
-                val p = entityPlayer.position()
-                net.minecraft.world.Containers.dropItemStack(entityPlayer.level(), p.x, p.y, p.z, s)
-            }
-        }
+        if (carbon > 0) entityPlayer.inventory.placeItemBackInInventory(net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get(), carbon), net.minecraft.util.Prediction.SERVER_ONLY)
         needPublish()
         return true
     }
