@@ -432,6 +432,8 @@ public final class VoxelGeometry {
         int[] q = c.points;
         // (voxel by voxel, each once: a bend's corner square is walked by both segments)
         java.util.Set<Integer> done = new java.util.HashSet<>();
+        // (not under a hung span: the cable is drawn along its sag there, away from its boxes)
+        List<CablePart.Drawn> hung = c.drawn();
         for (int i = 0; i < boxes.size(); i++) {
             int[] b = boxes.get(i);
             int along = -1;
@@ -449,6 +451,9 @@ public final class VoxelGeometry {
                 v[n] = layer;
                 v[n + 3] = layer + 1;
                 if (anyOverlap(taken, v)) continue;
+                double[] onLine = {q[3 * i], q[3 * i + 1], q[3 * i + 2]};
+                onLine[along] = t + 0.5;
+                if (onHung(c, hung, onLine, 0.5)) continue;
                 // (the cells across not yet glued, the longest run of them: at a bend the other segment has the rest)
                 int best0 = -1, best1 = -1, run0 = -1;
                 for (int k = b[w]; k <= b[w + 3]; k++) {
