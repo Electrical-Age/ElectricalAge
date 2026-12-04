@@ -161,6 +161,9 @@ public final class ElnClient {
             mods.eln.client.render.bake.ChunkBake.INSTANCE::onGeometry);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class,
             e -> mods.eln.client.render.bake.ChunkBake.INSTANCE.tick());
+        // devices drawing past their block, while their own section is not drawn (an autominer's pipe)
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent.class,
+            mods.eln.node.transparent.TransparentNodeRender::onExtract);
         // lamp beams (flashlights, the headlamp, the bike lamp), drawn per pixel (LampBeam)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.FrameGraphSetupEvent.class, LampBeam::frame);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, LampBeam::tick);

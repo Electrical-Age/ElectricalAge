@@ -25,6 +25,12 @@ public abstract class TransparentNodeElementRender {
         return null;
     }
 
+    /**
+     * Client devices whose render reaches past their block (renderBounds not null), added on publish (main thread);
+     * TransparentNodeRender draws them while their own section is not drawn, and drops those that stopped reaching.
+     */
+    static final java.util.Set<TransparentNodeEntity> REACHING = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     public TransparentNodeEntity tileEntity;
     public Direction front;
     public boolean grounded;

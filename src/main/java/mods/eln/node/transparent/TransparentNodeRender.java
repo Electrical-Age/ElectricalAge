@@ -22,6 +22,47 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
         TransparentNodeEntity entity;
         /** Beyond the renderer's range: a far frame, which only keeps the chunk's copy current. */
         boolean far;
+        /** Drawn by {@link #onExtract} while its section is not: everything, none of it left to the chunk. */
+        boolean offSection;
+    }
+
+    /** The frame being extracted (counts {@link #onExtract} calls), stamped on each device the game extracts itself. */
+    private static long frame;
+    /**
+     * After the game's own extraction: a device that reaches past its block whose section was not drawn (out of view or
+     * hidden), while what it draws is in view, is extracted here. The game draws a block entity only with its section,
+     * so an autominer's drill pipe vanished as soon as the miner's section left the view (lashtear 1578272478382399630).
+     */
+    public static void onExtract(net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent e) {
+        long now = frame++;
+        var reaching = TransparentNodeElementRender.REACHING;
+        if (reaching.isEmpty()) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var dispatcher = mc.levelRenderer.blockEntityRenderDispatcher();
+        long fade = net.minecraft.util.Util.toMillis(mc.options.chunkSectionFadeInTime().get());
+        float partial = e.getRenderState().worldPartialTicks;
+        for (var it = reaching.iterator(); it.hasNext(); ) {
+            TransparentNodeEntity be = it.next();
+            if (be.isRemoved() || be.getLevel() != e.getLevel() || be.elementRender == null || be.elementRender.renderBounds() == null) {
+                it.remove();
+                continue;
+            }
+            // (extracted by the game this frame; or its section is not meshed and faded in, when the game draws none)
+            if (be.extractedFrame == now || !mc.levelRenderer.isSectionCompiledAndVisible(be.getBlockPos(), fade)) continue;
+            var state = dispatcher.tryExtractRenderState(be, partial, null, false, e.getFrustum());
+            if (state instanceof State s && !s.far) {
+                s.offSection = true;
+                e.getRenderState().blockEntityRenderStates.add(s);
+            }
+        }
+    }
+
+    /** Within the renderer's range: from the nearest point of what it draws, for a device that reaches past its block. */
+    private boolean near(TransparentNodeEntity be, Vec3 cameraPosition) {
+        AABB r = be.elementRender == null ? null : be.elementRender.renderBounds();
+        if (r == null) return BlockEntityRenderer.super.shouldRender(be, cameraPosition);
+        double d = getViewDistance();
+        return r.distanceToSqr(cameraPosition) < d * d;
     }
 
     @Override
@@ -35,14 +76,16 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
         BlockEntityRenderer.super.extractRenderState(be, state, partialTicks, cameraPosition, breakProgress);
         state.render = be.elementRender;
         state.entity = be;
+        state.offSection = false;
+        be.extractedFrame = frame;
         // (the same answer shouldRender got: the same camera position in the same frame)
-        state.far = !BlockEntityRenderer.super.shouldRender(be, cameraPosition);
+        state.far = !near(be, cameraPosition);
     }
 
     /** Beyond the renderer's range, a device that bakes is drawn when it is due a far frame. */
     @Override
     public boolean shouldRender(TransparentNodeEntity be, Vec3 cameraPosition) {
-        if (BlockEntityRenderer.super.shouldRender(be, cameraPosition)) return true;
+        if (near(be, cameraPosition)) return true;
         return be.elementRender != null && !be.elementRender.burnt && mods.eln.client.render.bake.ChunkBake.farDue(be);
     }
 
@@ -58,7 +101,8 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
             frame.noBake(mods.eln.gl.Bake.BURNT);
             mods.eln.client.render.bake.ChunkBake.forget(state.entity);
         }
-        else mods.eln.client.render.bake.ChunkBake.attach(frame, state.entity, state.far);
+        // (its section is not drawn, so neither is its baked copy: the frame draws everything, and touches no bake state)
+        else if (!state.offSection) mods.eln.client.render.bake.ChunkBake.attach(frame, state.entity, state.far);
         if (mods.eln.gl.BakeStats.ON && !state.far) mods.eln.gl.BakeStats.device(state.blockPos.asLong(), state.render.getClass().getSimpleName());
         try {
             GL11.glTranslatef(.5f, .5f, .5f);

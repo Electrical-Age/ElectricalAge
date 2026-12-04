@@ -70,6 +70,17 @@ public class AutoMinerRender extends TransparentNodeElementRender {
         });
     }
 
+    /**
+     * The machine (3 blocks round it, as every device) and its drill pipe down to the head, which the pipe's length
+     * eases towards: culled by the miner's box alone, the pipe vanished when the miner left the view (lashtear).
+     */
+    @Override
+    public net.minecraft.world.phys.AABB renderBounds() {
+        var p = tileEntity.getBlockPos();
+        double down = Math.max(pipeLength, pipeLengthInterpol.get()) + 3;
+        return new net.minecraft.world.phys.AABB(p).inflate(3).expandTowards(0, -down, 0);
+    }
+
     private void pushLog(String string) {
         logs.addFirst(string);
         if (logs.size() > logSizeMax)

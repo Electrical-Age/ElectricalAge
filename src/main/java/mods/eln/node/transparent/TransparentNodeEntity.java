@@ -40,6 +40,8 @@ public class TransparentNodeEntity extends NodeBlockEntity {
 
     /** Client: the device's render (null = none, or not ported yet). */
     public TransparentNodeElementRender elementRender;
+    /** Client: the frame the game last extracted this device for drawing (TransparentNodeRender). */
+    long extractedFrame = -1;
 
     /** The device's front: server from its node, client from the last publish; null before either. */
     public mods.eln.misc.Direction front() {
@@ -66,7 +68,10 @@ public class TransparentNodeEntity extends NodeBlockEntity {
                 ElnRenders.Transparent f = descriptor == null ? null : ElnRenders.transparent(descriptor);
                 if (f != null) elementRender = f.create(this, descriptor);
             }
-            if (elementRender != null) elementRender.networkUnserialize(stream);
+            if (elementRender != null) {
+                elementRender.networkUnserialize(stream);
+                if (elementRender.renderBounds() != null) TransparentNodeElementRender.REACHING.add(this);
+            }
         } catch (IOException e) {
             e.printStackTrace();
         }
