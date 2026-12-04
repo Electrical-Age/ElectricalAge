@@ -306,7 +306,7 @@ public final class CablePart extends VoxelPart {
 
     /** Its ends (bits 0, 1) that are a laid route's own ends (CableLinks.laid): a continuation recorded there later
      *  joins two runs laid apart (CableLinks.JOIN). Best effort: not saved, so a block reloaded between the lay and the
-     *  connect that records the join (a neighbour not loaded yet) loses it, and that joint shows no butt sleeve. */
+     *  connect that records the join (a neighbour not loaded yet) loses it, and that joint is saved without JOIN. */
     int joinEnds;
 
     /** Laid by the converter (a knuckle round an outer corner): a revert takes it out. */

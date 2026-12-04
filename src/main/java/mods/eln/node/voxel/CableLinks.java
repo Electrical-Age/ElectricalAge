@@ -28,9 +28,10 @@ import java.util.Set;
 public final class CableLinks {
     public static final int CONT = 1, SPLICE = 2, TERM_ELEMENT = 3, TERM_NEIGHBOUR = 4, TERM_FITTING = 5, TOUCH = 6;
     public static final int IMPLIED = 0x100;
-    /** On a CONT: written where a route was laid onto another run's open end (its join End), so the two runs, laid
-     *  apart, show a joint (CableMarks' butt sleeve); between consecutive pieces of one lay there is none. Saved with
-     *  the joint; older jars ignore it (kind() reads the low byte), and joints from before it have none. */
+    /** On a CONT: written where a route was laid onto another run's open end (its join End), so the two runs were laid
+     *  apart; between consecutive pieces of one lay there is none. Nothing draws from it (joins are fused, Baughn
+     *  2026-12-03). Saved with the joint; older jars ignore it (kind() reads the low byte), and joints from before it
+     *  have none. */
     public static final int JOIN = 0x200;
     /** On a joint between consecutive pieces of one lay (laid): the route's own corner, inner or outer (a riser filling
      *  an outer corner reaches past the next run's end, so that end lies on its line: a SPLICE), not a branch, and

@@ -334,8 +334,8 @@ public class RestPreviewTest {
                 CableLookPreviewTest.pic(scene(dd, fit), 125, 25, 450), CableLookPreviewTest.pic(scene(dd, fit), 305, 25, 450))));
     }
 
-    /** Baughn's lantern corners (Incognito 734-737 143 70-72, 2026-12-03), piece for piece, with the butt sleeve where
-     *  his two lays meet. */
+    /** Baughn's lantern corners (Incognito 734-737 143 70-72, 2026-12-03), piece for piece; his two lays meet at 6,10,0
+     *  in the third block, fused (no mark). */
     @Test
     void baughnCornerPictures() throws Exception {
         String dir = System.getProperty("cad.previews");
@@ -356,7 +356,7 @@ public class RestPreviewTest {
         put.apply(new int[]{1, 0, 0, 2}, new int[]{16, 10, 0, 0, 10, 0});
         put.apply(new int[]{1, 0, 1, -1}, new int[]{16, 10, 0});
         put.apply(new int[]{2, 0, 1, 5}, new int[]{16, 10, 16, 16, 10, 0});
-        put.apply(new int[]{2, 0, 1, 2}, new int[]{16, 10, 0, 6, 10, 0}).marks = CableMarks.of(new int[]{CableMarks.SLEEVE, 0, 6, 10, 0});
+        put.apply(new int[]{2, 0, 1, 2}, new int[]{16, 10, 0, 6, 10, 0});
         put.apply(new int[]{2, 0, 1, 2}, new int[]{6, 10, 0, 0, 10, 0});
         put.apply(new int[]{2, 0, 2, -1}, new int[]{16, 10, 0});
         put.apply(new int[]{3, 0, 2, 0}, new int[]{8, 0, 16, 8, 0, 0});

@@ -36,8 +36,9 @@ public final class CableMarks {
      *  lay's next piece across that face (an outer corner on the blocks' boundary: a TOUCH flagged OWN). Point: the end.
      *  Older clients draw nothing for it. */
     public static final int KNEE = 4;
-    /** A SLEEVE's arg: this block's half of a butt sleeve across the block face its point is on (a JOIN continuation
-     *  across a face); the client leaves that face open, back to back with the other half. */
+    /** A SLEEVE's arg: this block's half of a butt sleeve across the block face its point is on; the client leaves that
+     *  face open, back to back with the other half. Nothing derives it since joins are fused (Baughn 2026-12-03); the
+     *  drawing is kept in case butt sleeves come back. */
     public static final int BUTT_HALF = 1;
     /** How near an end (voxels along the face) a terminal's point makes it the end's ferrule rather than a tap's clamp. */
     static final int AT_END = 2;

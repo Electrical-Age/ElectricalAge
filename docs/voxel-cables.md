@@ -971,8 +971,8 @@ the face), a ferrule where a cable ends on a terminal (TERM_ELEMENT, TERM_FITTIN
 Each in the jacket's colour, `SLEEVE_PROUD` 0.225 voxel proud on the thin tiers (half the old sleeve's, Baughn: too
 bulky), more on the thick ones (`proud`: a quarter of the thickness; Baughn: on VHV, thermal, bus and 1 kV the joint
 didn't cover the joint), reaching 0.75 voxel past a branch's sides and over its top (`branchBoxes`, `coverAt`), with a
-tinned ring round its middle (brass sleeve on the 1 kV twist), reaching over branches across the cable only (not its own
-continuation). Two runs laid apart and joined end to end are fused: no sleeve (Baughn 2026-12-03: sleeves are
+tinned ring round its middle (brass sleeve on the 1 kV twist); `branchBoxes` takes in branches across the cable only, not
+its own continuation. Two runs laid apart and joined end to end are fused: no sleeve (Baughn 2026-12-03: sleeves are
 unnecessary without at least a Y; until then a butt sleeve). The continuation recorded at a laid route's own end is
 still flagged `CableLinks.JOIN` (`CableLinks.laid` notes the route's ends, `VoxelNode.settle` flags what the connect
 then records there) and saved with the joint; nothing draws from it now.
