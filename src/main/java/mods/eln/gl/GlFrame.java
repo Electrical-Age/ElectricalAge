@@ -185,6 +185,9 @@ public final class GlFrame {
     private static final ArrayList<Batch> POOL = new ArrayList<>();
     private static int poolUsed;
 
+    /** Render frames begun so far (main thread). */
+    public static long renderFrame;
+
     /** A new render frame: every batch handed out before has been drawn. */
     public static void beginRenderFrame() {
         beginRenderFrame(System.nanoTime());
@@ -193,6 +196,7 @@ public final class GlFrame {
     /** A new render frame at the given time in nanoseconds (tests set their own clock for {@link Bake}). */
     public static void beginRenderFrame(long nanos) {
         poolUsed = 0;
+        renderFrame++;
         BakeStats.frame();
         Bake.frame(nanos);
     }

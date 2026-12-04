@@ -28,7 +28,9 @@ import java.util.function.Predicate;
  * <p>
  * All of a device's geometry goes into the section of its block, however far the model reaches: the game draws a
  * block entity only while that section is drawn, so the chunk shows the device exactly when the renderer would. (A
- * section holding nothing but air is never compiled, so a part could not be put where it lies.)
+ * section holding nothing but air is never compiled, so a part could not be put where it lies.) A transparent-node
+ * device that draws past its block is also drawn while its section is out of view and its render box is in view
+ * (TransparentNodeRender.onExtract): that frame is not attached, so it draws everything and leaves this state alone.
  * <p>
  * The light a device is drawn with is not part of a call. The host reads it where the device stands whenever the
  * section is meshed, and the game meshes a section again when light in it changes, as for the blocks around.

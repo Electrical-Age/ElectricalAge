@@ -140,6 +140,12 @@ change, and the block entity renderer draws the rest. The draw code is untouched
 - Section: all of a device's calls go into the section of its block (`Device.home`), however far the model reaches.
   The game draws a block entity only while its own section is drawn, so chunk and renderer show the device under the
   same condition; and a section of nothing but air is never compiled, so a part could not be put where it lies.
+  The exception: a transparent-node device with a render box (`renderBounds`: autominer pipe, tanks, heat
+  exchangers, grid spans) is kept in `TransparentNodeElementRender.REACHING`; when its section is out of the frustum
+  but its box is in it, `TransparentNodeRender.onExtract` (`ExtractLevelRenderStateEvent`) extracts it itself. That
+  frame is not attached to the bake, so it draws everything and leaves the bake state alone (the baked copy is in the
+  section that is not drawn). A section in view but culled by the occlusion graph is left alone: drawing every such
+  device in full behind the rock would cost frames. The game's extractions are told apart by `GlFrame.renderFrame`.
 - Hanging lamps (Baughn 2026-11-15, todo #473; `sixnode/lampsocket/LampSwing.java`): **indoors a hanging lamp
   hangs still** and so its chain and head settle into the chunk like any static part; **outdoors** the wind swings it
   every frame in all weather (as 1.12) and the renderer draws chain and head every frame (only the base, which never
@@ -157,7 +163,7 @@ change, and the block entity renderer draws the rest. The draw code is untouched
   player having been near, the two node renderers' `shouldRender` also answers true beyond 64 blocks when
   `ChunkBake.farDue` says the device is due a **far frame**: the same draw code into a frame flagged far, whose
   display-list replays go through `Device.skip` and which is never submitted. Near or far is decided by the
-  default range test with the camera position the game passes to both `shouldRender` and `extractRenderState`, so
+  range test (to the block's centre, or to the nearest point of a transparent-node device's `renderBounds`) with the camera position the game passes to both `shouldRender` and `extractRenderState`, so
   both agree; it is carried in the render state. Far frames come in runs of samples 0.4 s apart: a run starts on
   the device's first far frame, after a near frame, after a packet (`ClientPacketHandler.forNode` tells
   `ChunkBake.published`) and on a retry 10 to 160 s after the last run. A settled call a sample does not find

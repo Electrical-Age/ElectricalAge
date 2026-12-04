@@ -26,30 +26,35 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
         boolean offSection;
     }
 
-    /** The frame being extracted (counts {@link #onExtract} calls), stamped on each device the game extracts itself. */
-    private static long frame;
     /**
-     * After the game's own extraction: a device that reaches past its block whose section was not drawn (out of view or
-     * hidden), while what it draws is in view, is extracted here. The game draws a block entity only with its section,
+     * After the game's own extraction: a device that reaches past its block whose section is out of view, while what it
+     * draws is in view, is extracted here. (Not one whose section is in view but hidden: the occlusion graph culled it,
+     * and drawing every such tank or pole in full behind the rock would cost frames for nothing.) The game draws a block entity only with its section,
      * so an autominer's drill pipe vanished as soon as the miner's section left the view (lashtear 1578272478382399630).
      */
     public static void onExtract(net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent e) {
-        long now = frame++;
+        long now = GlFrame.renderFrame;
         var reaching = TransparentNodeElementRender.REACHING;
         if (reaching.isEmpty()) return;
         var mc = net.minecraft.client.Minecraft.getInstance();
         var dispatcher = mc.levelRenderer.blockEntityRenderDispatcher();
         long fade = net.minecraft.util.Util.toMillis(mc.options.chunkSectionFadeInTime().get());
         float partial = e.getRenderState().worldPartialTicks;
+        Vec3 camera = e.getCamera().position();
+        var frustum = e.getFrustum();
         for (var it = reaching.iterator(); it.hasNext(); ) {
             TransparentNodeEntity be = it.next();
             if (be.isRemoved() || be.getLevel() != e.getLevel() || be.elementRender == null || be.elementRender.renderBounds() == null) {
                 it.remove();
                 continue;
             }
-            // (extracted by the game this frame; or its section is not meshed and faded in, when the game draws none)
-            if (be.extractedFrame == now || !mc.levelRenderer.isSectionCompiledAndVisible(be.getBlockPos(), fade)) continue;
-            var state = dispatcher.tryExtractRenderState(be, partial, null, false, e.getFrustum());
+            // (extracted by the game this frame; its section in view; beyond the range; or the section not meshed and faded
+            // in, when the game draws none)
+            if (be.extractedFrame == now) continue;
+            var o = net.minecraft.core.SectionPos.of(be.getBlockPos()).origin();
+            if (frustum.isVisible(new AABB(o.getX(), o.getY(), o.getZ(), o.getX() + 16, o.getY() + 16, o.getZ() + 16))) continue;
+            if (!near(be, camera) || !mc.levelRenderer.isSectionCompiledAndVisible(be.getBlockPos(), fade)) continue;
+            var state = dispatcher.tryExtractRenderState(be, partial, null, false, frustum);
             if (state instanceof State s && !s.far) {
                 s.offSection = true;
                 e.getRenderState().blockEntityRenderStates.add(s);
@@ -57,11 +62,19 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
         }
     }
 
+    /** The renderer's range (blocks; the game's default for block entities). */
+    private static final int RANGE = 64;
+
+    @Override
+    public int getViewDistance() {
+        return RANGE;
+    }
+
     /** Within the renderer's range: from the nearest point of what it draws, for a device that reaches past its block. */
-    private boolean near(TransparentNodeEntity be, Vec3 cameraPosition) {
+    private static boolean near(TransparentNodeEntity be, Vec3 cameraPosition) {
         AABB r = be.elementRender == null ? null : be.elementRender.renderBounds();
-        if (r == null) return BlockEntityRenderer.super.shouldRender(be, cameraPosition);
-        double d = getViewDistance();
+        if (r == null) return Vec3.atCenterOf(be.getBlockPos()).closerThan(cameraPosition, RANGE);
+        double d = RANGE;
         return r.distanceToSqr(cameraPosition) < d * d;
     }
 
@@ -77,7 +90,7 @@ public class TransparentNodeRender implements BlockEntityRenderer<TransparentNod
         state.render = be.elementRender;
         state.entity = be;
         state.offSection = false;
-        be.extractedFrame = frame;
+        be.extractedFrame = GlFrame.renderFrame;
         // (the same answer shouldRender got: the same camera position in the same frame)
         state.far = !near(be, cameraPosition);
     }
