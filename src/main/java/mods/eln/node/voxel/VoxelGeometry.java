@@ -399,33 +399,73 @@ public final class VoxelGeometry {
 
     /** The cream of a resting cable's insulator pads (look C, 2026-12-02). */
     static final int PAD = rgb(0.93f, 0.89f, 0.76f);
+    /** The glue's grooves, a shade darker (pads). */
+    static final int PAD_GROOVE = rgb(0.80f, 0.76f, 0.64f);
 
     /**
-     * A resting cable's pads (CablePart.rests: the layer a voxel deep between it and a support with an odd top): cream
-     * insulator blocks a quarter voxel in from the cable's sides (no face in a plane of the cable's), down to the
-     * support's drawn surface (a thin pipe is drawn narrower than the voxels it takes: PipePart.DRAWN).
+     * A resting cable's glue (Baughn 2026-12-04: the pads "basically represent glue"; the hollow under a crossing filled,
+     * ribbed, cream, from the top of what it crosses up to the cable): along each of its boxes, every voxel of the layer
+     * just under it (on its face's side) that no part takes and that has a support's voxel just beyond, drawn as a cream
+     * block, every other one a groove set in from the cable's sides. A pad of the old look is one such voxel pair; the
+     * records (CablePart.rests) and what they occupy are unchanged. Down to the support's drawn surface (a thin pipe is
+     * drawn narrower than the voxels it takes: PipePart.DRAWN).
      */
     static void pads(Model m, CablePart c, List<VoxelPart> parts) {
+        if (!c.resting() || c.isKnuckle()) return;
         int n = CablePart.normalAxis(c.face);
-        boolean up = c.face % 2 == 0;   // (the cable lies on the pad's +n side)
-        for (int[] pad : c.pads()) {
-            double[] lo = {pad[0], pad[1], pad[2]}, hi = {pad[3], pad[4], pad[5]};
-            for (int a = 0; a < 3; a++)
-                if (a != n) {
-                    lo[a] += 0.25;
-                    hi[a] -= 0.25;
+        boolean up = c.face % 2 == 0;   // (the cable lies on the glue's +n side)
+        List<int[]> taken = new ArrayList<>(), supports = new ArrayList<>();
+        java.util.Map<int[], Double> deeperOf = new java.util.IdentityHashMap<>();
+        for (VoxelPart q : parts) {
+            // (another part's own voxels and pads; this cable's own pads are where its glue goes)
+            taken.addAll(q == c ? q.boxes() : q.taken());
+            if (q != c && (q instanceof PipePart || q instanceof JunctionPart || q instanceof CablePart o && !o.isKnuckle()))
+                for (int[] b : q.boxes()) {
+                    supports.add(b);
+                    deeperOf.put(b, q instanceof PipePart pipe ? (pipe.bore() - PipePart.DRAWN[pipe.tier]) / 2 : 0.0);
                 }
-            double deeper = 0;
-            int[] beyond = pad.clone();
-            if (up) { beyond[n + 3] = pad[n]; beyond[n] = pad[n] - 1; } else { beyond[n] = pad[n + 3]; beyond[n + 3] = pad[n + 3] + 1; }
-            for (VoxelPart q : parts)
-                if (q instanceof PipePart pipe)
-                    for (int[] b : pipe.boxes())
-                        if (VoxelNode.overlaps(b, beyond)) deeper = Math.max(deeper, (pipe.bore() - PipePart.DRAWN[pipe.tier]) / 2);
-            // (0.02 off the cable's underside: back to back with it, the two faces would fight)
-            if (up) { lo[n] -= deeper; hi[n] -= 0.02; } else { hi[n] += deeper; lo[n] += 0.02; }
-            boxD(m, lo, hi, PLAIN).named("rest pad").argb(PAD);
         }
+        List<int[]> boxes = c.boxes();
+        int[] q = c.points;
+        for (int i = 0; i < boxes.size(); i++) {
+            int[] b = boxes.get(i);
+            int along = -1;
+            for (int a = 0; a < 3; a++) if (q[3 * i + a] != q[3 * i + 3 + a]) along = a;
+            if (along < 0 || along == n) continue;   // (a riser stands on nothing under it)
+            int w = 3 - n - along;
+            int layer = up ? b[n] - 1 : b[n + 3];
+            if (layer < 0 || layer >= 16) continue;
+            for (int t = b[along]; t < b[along + 3]; t++) {
+                int[] v = new int[6];
+                v[along] = t;
+                v[along + 3] = t + 1;
+                v[w] = b[w];
+                v[w + 3] = b[w + 3];
+                v[n] = layer;
+                v[n + 3] = layer + 1;
+                if (anyOverlap(taken, v)) continue;
+                int[] beyond = v.clone();
+                beyond[n] += up ? -1 : 1;
+                beyond[n + 3] += up ? -1 : 1;
+                double deeper = -1;
+                for (int[] s : supports) if (VoxelNode.overlaps(s, beyond)) deeper = Math.max(deeper, deeperOf.get(s));
+                if (deeper < 0) continue;
+                boolean groove = (t & 1) == 1;
+                double[] lo = {v[0], v[1], v[2]}, hi = {v[3], v[4], v[5]};
+                double in = groove ? 0.3 : 0.05;   // (in from the cable's sides: no face in a plane of the cable's)
+                lo[w] += in;
+                hi[w] -= in;
+                // (0.02 off the cable's underside: back to back with it, the two faces would fight)
+                if (up) { lo[n] -= deeper; hi[n] -= 0.02; } else { hi[n] += deeper; lo[n] += 0.02; }
+                boxD(m, lo, hi, PLAIN).named("rest pad").argb(groove ? PAD_GROOVE : PAD);
+            }
+        }
+    }
+
+    /** Does box v overlap one of boxes? */
+    static boolean anyOverlap(List<int[]> boxes, int[] v) {
+        for (int[] b : boxes) if (VoxelNode.overlaps(b, v)) return true;
+        return false;
     }
 
     // --- the parts ---

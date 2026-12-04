@@ -719,7 +719,11 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   same way. A voxel block broken whole drops its resting pieces with its other parts. DevicePlacer's trial cuts don't
   call `changed()`. A walk stops at a block whose chunk isn't loaded (the simulation runs there, but no kit can be dropped):
   an air stretch there stays as it is.
-- **Drawn:** `VoxelGeometry.pads`: cream boxes a quarter voxel in from the cable's sides, down to a pipe's drawn surface.
+- **Drawn:** `VoxelGeometry.pads`: glue (Baughn 2026-12-04: "the pads basically represent glue"): every voxel of the layer
+  just under a resting cable that no part takes and that has a support's voxel just beyond is drawn cream, every other
+  one a darker groove set in from the cable's sides, down to a pipe's drawn surface. So a crossing's saddle, a run along
+  a pipe and the sides of a climb over one read as glued along their whole contact; flush rests show none. Drawing only:
+  the rest records and the pad voxels they take are as before.
   `CableHang` counts rests as supports and never peels a hung span back off one (`Route.rest`).
 - Turning `cableRests` off keeps what is laid: existing rests, their pads drawn and taking their voxels, and the break
   when a support goes. Only new routes stop resting.
