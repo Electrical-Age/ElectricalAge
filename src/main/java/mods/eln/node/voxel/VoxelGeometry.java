@@ -414,24 +414,27 @@ public final class VoxelGeometry {
         if (!c.resting() || c.isKnuckle()) return;
         int n = CablePart.normalAxis(c.face);
         boolean up = c.face % 2 == 0;   // (the cable lies on the glue's +n side)
-        List<int[]> taken = new ArrayList<>(), supports = new ArrayList<>();
+        List<int[]> taken = new ArrayList<>(), supports = new ArrayList<>(), piped = new ArrayList<>();
         java.util.Map<int[], Double> deeperOf = new java.util.IdentityHashMap<>();
         for (VoxelPart q : parts) {
             // (another part's own voxels and pads; this cable's own pads are where its glue goes)
             taken.addAll(q == c ? q.boxes() : q.taken());
-            if (q != c && (q instanceof PipePart || q instanceof JunctionPart || q instanceof CablePart o && !o.isKnuckle()))
+            if (q != c && Rests.support(q, null))
                 for (int[] b : q.boxes()) {
                     supports.add(b);
                     deeperOf.put(b, q instanceof PipePart pipe ? (pipe.bore() - PipePart.DRAWN[pipe.tier]) / 2 : 0.0);
+                    if (q instanceof PipePart) piped.add(b);
                 }
         }
         List<int[]> boxes = c.boxes();
         int[] q = c.points;
+        // (voxel by voxel, each once: a bend's corner square is walked by both segments)
+        java.util.Set<Integer> done = new java.util.HashSet<>();
         for (int i = 0; i < boxes.size(); i++) {
             int[] b = boxes.get(i);
             int along = -1;
             for (int a = 0; a < 3; a++) if (q[3 * i + a] != q[3 * i + 3 + a]) along = a;
-            if (along < 0 || along == n) continue;   // (a riser stands on nothing under it)
+            if (along < 0) continue;
             int w = 3 - n - along;
             int layer = up ? b[n] - 1 : b[n + 3];
             if (layer < 0 || layer >= 16) continue;
@@ -444,17 +447,62 @@ public final class VoxelGeometry {
                 v[n] = layer;
                 v[n + 3] = layer + 1;
                 if (anyOverlap(taken, v)) continue;
+                // (the cells across not yet glued, the longest run of them: at a bend the other segment has the rest)
+                int best0 = -1, best1 = -1, run0 = -1;
+                for (int k = b[w]; k <= b[w + 3]; k++) {
+                    int[] cell = v.clone();
+                    cell[w] = k;
+                    boolean free = k < b[w + 3] && !done.contains(VoxelNode.voxel(cell[0], cell[1], cell[2]));
+                    if (free && run0 < 0) run0 = k;
+                    if (!free && run0 >= 0) {
+                        if (k - run0 > best1 - best0) {
+                            best0 = run0;
+                            best1 = k;
+                        }
+                        run0 = -1;
+                    }
+                }
+                if (best0 < 0) continue;
+                boolean sideLo = best0 == b[w], sideHi = best1 == b[w + 3];
+                v[w] = best0;
+                v[w + 3] = best1;
                 int[] beyond = v.clone();
                 beyond[n] += up ? -1 : 1;
                 beyond[n + 3] += up ? -1 : 1;
                 double deeper = -1;
-                for (int[] s : supports) if (VoxelNode.overlaps(s, beyond)) deeper = Math.max(deeper, deeperOf.get(s));
+                double[] reach = {Double.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE};   // (the support's drawn extent)
+                for (int[] sb : supports)
+                    if (VoxelNode.overlaps(sb, beyond)) {
+                        double dd = deeperOf.get(sb);
+                        deeper = Math.max(deeper, dd);
+                        reach[0] = Math.min(reach[0], sb[along] + dd);
+                        reach[1] = Math.max(reach[1], sb[along + 3] - dd);
+                        reach[2] = Math.min(reach[2], sb[w] + dd);
+                        reach[3] = Math.max(reach[3], sb[w + 3] - dd);
+                    }
                 if (deeper < 0) continue;
+                for (int k = v[w]; k < v[w + 3]; k++) {
+                    int[] cell = v.clone();
+                    cell[w] = k;
+                    done.add(VoxelNode.voxel(cell[0], cell[1], cell[2]));
+                }
                 boolean groove = (t & 1) == 1;
                 double[] lo = {v[0], v[1], v[2]}, hi = {v[3], v[4], v[5]};
-                double in = groove ? 0.3 : 0.05;   // (in from the cable's sides: no face in a plane of the cable's)
-                lo[w] += in;
-                hi[w] -= in;
+                // (no wider or longer than the support's drawn shape: no lip over a thin pipe's sides)
+                lo[along] = Math.max(lo[along], reach[0]);
+                hi[along] = Math.min(hi[along], reach[1]);
+                lo[w] = Math.max(lo[w], reach[2]);
+                hi[w] = Math.min(hi[w], reach[3]);
+                // (in from the cable's sides, and from the block's faces, where pipes draw their flanges: no face in a
+                // plane of theirs, by more than the checker's tolerance)
+                double in = groove ? 0.3 : 0.08;
+                if (sideLo) lo[w] = Math.max(lo[w], v[w] + in);
+                if (sideHi) hi[w] = Math.min(hi[w], v[w + 3] - in);
+                double face = 0.08;
+                for (int[] pb : piped) if (VoxelNode.overlaps(pb, beyond)) face = 1.08;   // (a pipe's flange, a voxel deep)
+                lo[along] = Math.max(lo[along], face);
+                hi[along] = Math.min(hi[along], 16 - face);
+                if (hi[along] - lo[along] < 0.05 || hi[w] - lo[w] < 0.05) continue;
                 // (0.02 off the cable's underside: back to back with it, the two faces would fight)
                 if (up) { lo[n] -= deeper; hi[n] -= 0.02; } else { hi[n] += deeper; lo[n] += 0.02; }
                 boxD(m, lo, hi, PLAIN).named("rest pad").argb(groove ? PAD_GROOVE : PAD);

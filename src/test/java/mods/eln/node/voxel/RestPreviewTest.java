@@ -235,8 +235,21 @@ public class RestPreviewTest {
         World a = new World();
         floor(a, -1, 3, -1, 2);
         for (int x = -1; x <= 3; x++) a.at(x, 0, 0).add(new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+        World pp = new World();
+        floor(pp, -1, 3, -1, 2);
+        for (int x = -1; x <= 3; x++) pp.at(x, 0, 0).add(new PipePart(2, new int[]{0, 4, 8, 16, 4, 8}));
+        World ap = new World();   // (along a thin pipe across the block: the glue to its block faces, by its flanges)
+        floor(ap, -1, 3, -1, 2);
+        for (int x = -1; x <= 3; x++) ap.at(x, 0, 0).add(new PipePart(0, new int[]{0, 4, 8, 16, 4, 8}));
         Object[][] laid = {laid(d, VHV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true),
-            laid(a, LV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true)};
+            laid(a, LV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true),
+            laid(pp, LV, new long[]{1 * 16 + 8, 0, -16 + 4}, new long[]{1 * 16 + 8, 0, 16 + 12}, true),
+            laid(ap, LV, new long[]{-16 + 4, 6, 8}, new long[]{3 * 16 + 12, 6, 8}, true)};
+        // (an L-bend resting on a pipe with an odd top: its corner glued once)
+        CablePart bend = new CablePart(LV, null, 0, new int[]{4, 6, 8, 12, 6, 8, 12, 6, 14});
+        bend.rests = new int[]{11, 5, 7, 13, 6, 9, 1};
+        for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(List.of(new PipePart(1, new int[]{0, 4, 8, 16, 4, 8}), bend), null)))
+            bad.add("bend: " + is);
         for (Object[] l : laid)
             for (var e : ((World) l[0]).blocks.entrySet()) {
                 for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(e.getValue(), null)))
