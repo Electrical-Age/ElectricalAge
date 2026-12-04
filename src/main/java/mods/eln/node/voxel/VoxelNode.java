@@ -871,15 +871,36 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (settling) return;
         settling = true;
         try {
+            java.util.function.IntFunction<List<VoxelPart>> across = f -> {
+                int[] d = CableRouter.DV[f];
+                VoxelNode v = at(d[0], d[1], d[2]);
+                return v == null ? null : v.parts;
+            };
             for (int round = 0; round < 64; round++) {
                 java.util.LinkedHashSet<CablePart> lost = new java.util.LinkedHashSet<>();
-                for (VoxelPart p : parts) if (p instanceof CablePart c && c.resting() && Rests.lost(c, parts)) lost.add(c);
-                if (lost.isEmpty()) return;
+                for (VoxelPart p : parts) if (p instanceof CablePart c && c.resting() && Rests.lost(c, parts, across)) lost.add(c);
+                if (lost.isEmpty()) break;
                 breakAway(lost);
+            }
+            // a piece in a block beside may rest across the face on what was here (Baughn 2026-12-04): those blocks look
+            // too (while this one is settling, so two blocks resting on each other don't wake each other for ever)
+            for (int f = 0; f < 6; f++) {
+                int[] d = CableRouter.DV[f];
+                VoxelNode v = at(d[0], d[1], d[2]);
+                if (v != null && v != this && v.restsAcross(f ^ 1)) v.settleRests();
             }
         } finally {
             settling = false;
         }
+    }
+
+    /** Has a piece here a rest across face f (3D value) of this block? */
+    boolean restsAcross(int f) {
+        for (VoxelPart p : parts)
+            if (p instanceof CablePart c)
+                for (int i = 0; i + CablePart.REST <= c.rests.length; i += CablePart.REST)
+                    if (CablePart.across(c.rests, i) && Rests.acrossFace(java.util.Arrays.copyOfRange(c.rests, i, i + 6)) == f) return true;
+        return false;
     }
 
     /** The pieces here, and the air stretches leaning on them (here and beside), removed and dropped as kits. */

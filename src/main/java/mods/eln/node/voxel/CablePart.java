@@ -215,12 +215,28 @@ public final class CablePart extends VoxelPart {
      * What it rests on (Baughn 2026-12-02: cables may lie on other cables and on pipes; a support taken away breaks them
      * into kits): per rest REST ints {x0, y0, z0, x1, y1, z1, pad}, block-local, the layer of voxels just under one of its
      * stretches (on its face's side). pad 1: the support lies a voxel beyond, and the layer is a cream insulator pad, which
-     * this piece occupies and draws; pad 0: it lies flush on the support, which fills the layer. Written when it is laid
-     * (Rests.of); checked against the supports when parts go (Rests.settle). NBT "rest"; published after the marks.
+     * this piece occupies and draws; pad 0: it lies flush on the support, which fills the layer. A piece on a block-face
+     * plane may rest flush on a support in the next block (Baughn 2026-12-04): that rest's layer lies one voxel outside
+     * 0..16 (across). Written when it is laid (Rests.of); checked against the supports when parts go (Rests.lost). NBT
+     * "rest", those across a face "restx"; published after the marks.
      */
     public int[] rests = NO_RESTS;
     public static final int REST = 7;
     static final int[] NO_RESTS = new int[0];
+
+    /** Is rest i (its first int's index) across a block face: its layer in the next block, one voxel outside 0..16? */
+    static boolean across(int[] r, int i) {
+        for (int a = 0; a < 6; a++) if (r[i + a] < 0 || r[i + a] > 16) return true;
+        return false;
+    }
+
+    /** rests split into {in its block, across a face}. */
+    static int[][] splitRests(int[] r) {
+        java.util.List<Integer> in = new ArrayList<>(), out = new ArrayList<>();
+        for (int i = 0; i + REST <= r.length; i += REST)
+            for (int k = 0; k < REST; k++) (across(r, i) ? out : in).add(r[i + k]);
+        return new int[][]{in.stream().mapToInt(Integer::intValue).toArray(), out.stream().mapToInt(Integer::intValue).toArray()};
+    }
 
     /** Does it rest on anything (a support part under it)? */
     public boolean resting() {
@@ -599,7 +615,13 @@ public final class CablePart extends VoxelPart {
         if (hang != null) tag.putIntArray("hang", hang);
         if (hang2 != null) tag.putIntArray("hang2", hang2);
         writeJoints(tag, true);
-        if (rests.length > 0) tag.putIntArray("rest", rests);
+        // (rests across a block face under their own key: an older jar ignores them, rather than breaking the piece on a
+        // box outside its block)
+        if (rests.length > 0) {
+            int[][] split = splitRests(rests);
+            if (split[0].length > 0) tag.putIntArray("rest", split[0]);
+            if (split[1].length > 0) tag.putIntArray("restx", split[1]);
+        }
         tag.putDouble("u", u);
         tag.putDouble("t", t);
     }
@@ -642,8 +664,13 @@ public final class CablePart extends VoxelPart {
         tag.getList("j").ifPresent(l -> {
             for (int i = 0; i < l.size(); i++) l.getIntArray(i).filter(a -> a.length >= 2).ifPresent(a -> p.joints.add(a));
         });
-        int[] rs = tag.getIntArray("rest").orElse(null);
-        if (rs != null && rs.length % REST == 0) p.rests = rs;
+        int[] rs = tag.getIntArray("rest").orElse(null), rx = tag.getIntArray("restx").orElse(null);
+        if (rs == null || rs.length % REST != 0) rs = NO_RESTS;
+        if (rx == null || rx.length % REST != 0) rx = NO_RESTS;
+        if (rs.length + rx.length > 0) {
+            p.rests = java.util.Arrays.copyOf(rs, rs.length + rx.length);
+            System.arraycopy(rx, 0, p.rests, rs.length, rx.length);
+        }
         p.u = tag.getDoubleOr("u", 0);
         p.t = tag.getDoubleOr("t", 0);
         return p;

@@ -31,7 +31,7 @@ public final class RestCases {
     private RestCases() {
     }
 
-    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
+    static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
         "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest"};
 
     public static void addTo(List<TestCase> cases) {
@@ -329,6 +329,29 @@ public final class RestCases {
                         for (int x = 0; x <= 5; x++) place(c, c.at(x, 1, 1), new CablePart(VHV, null, 0, new int[]{0, 0, 14, 16, 0, 14}));
                         String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 26}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
+                    }
+                    case "lay_flush_edge_low", "break_support_across" -> {
+                        // rests across a block face (Baughn 2026-12-04): the run against the low face of the block south of
+                        // p (z 0-4), crossed from p: the climb's riser stands on the face in p, resting on the run across it
+                        // (#702: the router used to climb elsewhere and span the air)
+                        for (int x = 0; x <= 5; x++) place(c, c.at(x, 1, 2), new CablePart(VHV, null, 0, new int[]{0, 0, 2, 16, 0, 2}));
+                        String e = lay(c, p, VHV, new int[]{8, 0, 4}, new int[]{8, 0, 28}, true);
+                        if (e != null) throw new IllegalStateException("lay: " + e);
+                        List<CablePart> riser = new ArrayList<>();
+                        for (CablePart x : pieces(c, VHV, p))
+                            for (int i = 0; i + CablePart.REST <= x.rests.length; i += CablePart.REST)
+                                if (x.rests[i + 2] >= 16 || x.rests[i + 5] > 16) riser.add(x);
+                        check(!riser.isEmpty(), "a piece in the near block rests on the run across the face: "
+                            + pieces(c, VHV, p).stream().map(x -> x.face + java.util.Arrays.toString(x.points) + java.util.Arrays.toString(x.rests)).toList());
+                        if (row.equals("break_support_across")) {
+                            VoxelNode run = c.voxelByEntity(c.at(2, 1, 2));
+                            int i = -1;
+                            for (int k = 0; k < run.parts.size(); k++)
+                                if (run.parts.get(k) instanceof CablePart cp && cp.points[0] == 0 && cp.points[3] == 16) i = k;
+                            run.playerAskToBreakPart(c.player(), i);
+                            check(pieces(c, VHV, p).stream().noneMatch(x -> riser.contains(x)), "the riser resting across the face fell with the run");
+                            check(kits(c)[0] > 0, "as kits");
+                        }
                     }
                     case "lay_flush_past_edge" -> {
                         // the run 4 voxels past the face (z 2-6 of the next block): the climb's riser stands just past the

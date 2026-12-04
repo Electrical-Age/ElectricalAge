@@ -697,7 +697,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   `surfaceSupported`) by solid, or by ground with a support's voxel in its layer (flush) or the layer beyond (a pad's), as
   `Rests.of` records a rest: a grown box's corner alone holds no step, but a corner's one-voxel probe (`solidBeyond`)
   takes it, so a cable turns round a support's grown edge. On a plane that is a block face, whose layer below is the next
-  block's, only solid holds. So a
+  block's, solid holds, or a support there flush (no pad across a face; Baughn 2026-12-04, see "A climb meeting a block
+  face" under the cable look). So a
   cable lies along a support's top, side or underside, climbs onto it by an inner corner and leaves by an outer corner as
   over a slab, may cross a floor cable (it couldn't before: an air stretch may not bend), and an air stretch is measured
   from a rest. On an even-sided support (a 2- or 4-high cable) it lies flush; on an odd one (pipes, 1-high cables) the
@@ -998,13 +999,14 @@ boxes (`RestPreviewTest.climbIsOneSweptBend`, `RestCases` `rest_lay_cross_cable`
 A climb meeting a block face (AdventurAgent 2026-12-03): a lay's consecutive pieces across a face whose ends don't meet
 (the riser lies on the face, reaching past the run's end) are joined by a TOUCH flagged `OWN` (`CableLinks.laid`), which
 draws no bridge band; `CableMarks` gives the riser a `KNEE` hint (end, face), from which `CableKnees` adds the leg up to
-the face so its top knee rounds in its own block. For the drawing only, `CableHang` counts a support part across a
-block face, flush in the layer under it, as holding (`Router.faceHeld`), so the descent doesn't sag; no rest is
-recorded there (`Router.held`'s face rule stands), so the drawing stays as laid if that support goes later. The OWN
-touch also marks both pieces' ends at the corner joined (not drawn short). The riser's contact with the run it crossed
-links nothing (frozen links; `rest_lay_flush_edge_high` is in the harness's contact-on-purpose list). A cut drops body
-joints, so cutting the riser loses the OWN touch, as with any TOUCH. Known: a run
-against the face on the approach side makes the router climb elsewhere and span the air.
+the face so its top knee rounds in its own block. A riser on a block face rests on a support across that face, flush in the layer under it (Baughn 2026-12-04: rests may cross a block
+face; the block border had made the data layout a game rule): `Rests.of` records it (its layer one voxel outside 0..16,
+NBT `restx`), `Router.held` and `Router.solidBeyond` hold a step on a face plane on a support there, flush only (no pad
+across a face), and `VoxelNode.settleRests` wakes the blocks beside that rest across a face, so taking the support
+away breaks them (`RestCases` `rest_lay_flush_edge_low`, `rest_break_support_across`). A drop that stands a voxel off
+the face (an odd-sided run) is still a free span, drawn as routed when short (`CableHang.shortDrop`). The OWN touch also
+marks both pieces' ends at the corner joined (not drawn short). The riser's contact with the run it crossed links nothing
+(frozen links). A cut drops body joints, so cutting the riser loses the OWN touch, as with any TOUCH.
 Only joints that link are drawn: frozen, every stored joint but a rule's own; under the rules, those the last connect
 confirmed (`CablePart.unlinked`, `CableMarks.noteLinked`); a terminal's only where the kinds match now
 (`VoxelNode.terminalJoins`: a signal cable on a power pin, an LV cable at a machine's side that takes nothing show

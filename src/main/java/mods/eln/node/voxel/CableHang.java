@@ -89,9 +89,7 @@ public final class CableHang {
             long[] p = {a.x(), a.y(), a.z()};
             long len = Math.abs(b.x() - a.x()) + Math.abs(b.y() - a.y()) + Math.abs(b.z() - a.z());
             for (long t = 0; t < len; t += lattice) {
-                // (for the drawing, a support part across a block face holds too, though no rest is recorded there:
-                // a climb's descent on the face beside the cable it crossed would otherwise sag)
-                boolean on = Router.surfaceSupported(space, kind, p, b.attach(), d) || Router.faceHeld(space, kind, p, b.attach(), d);
+                boolean on = Router.surfaceSupported(space, kind, p, b.attach(), d);
                 sup.add(on);
                 rest.add(on && !Router.surfaceOnSolid(space, kind, p, b.attach(), d));
                 for (int j = 0; j < 3; j++) p[j] += CableRouter.DV[d][j] * lattice;

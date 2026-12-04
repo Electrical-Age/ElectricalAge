@@ -213,9 +213,12 @@ final class Laying {
             for (int[] b : parts.get(i).boxes()) VoxelNode.fill(taken.computeIfAbsent(at.get(i), k -> new java.util.BitSet(4096)), b);
         for (int i = 0; i < parts.size(); i++) {
             Existing n = parts.get(i) instanceof CablePart ? blocks.apply(at.get(i)) : null;
+            // (a piece on a block face in a new block may still rest on a support across that face)
+            if (n == null && parts.get(i) instanceof CablePart cf && cf.onBlockFace()) n = new Existing(new java.util.BitSet(4096), List.of(), List.of());
             if (n != null) {
                 CablePart c = (CablePart) parts.get(i);
-                int[] r = Rests.of(c, n.ground(), n.parts(), n.hostBoxes());
+                BlockPos here = at.get(i);
+                int[] r = Rests.of(c, n.ground(), n.parts(), n.hostBoxes(), f -> blocks.apply(here.relative(net.minecraft.core.Direction.from3DDataValue(f))));
                 java.util.BitSet t = taken.get(at.get(i));
                 List<Integer> keep = new ArrayList<>();
                 for (int k = 0; k + CablePart.REST <= r.length; k += CablePart.REST) {

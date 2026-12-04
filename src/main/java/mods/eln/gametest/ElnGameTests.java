@@ -419,7 +419,11 @@ public final class ElnGameTests {
         // (a laid route's body touching a fitting's pin, a wide cable across a face, a device pin: only its ends record)
         "links_lay_air_over_fitting_pin_no_link", "links_lay_wide_parallel_across_face_no_link", "links_lay_across_device_pin_no_link",
         // (a climb's riser on a block face touches the run it crossed, across the face: resting contact, no link)
-        "rest_lay_flush_edge_high");
+        "rest_lay_flush_edge_high", "rest_lay_flush_edge_low");
+
+    /** Cases whose contact on purpose is gone by the end (the support it touched taken away), so the networks agree
+     *  again, but the rules found it while it lasted. */
+    static final java.util.Set<String> CONTACT_THEN_GONE = java.util.Set.of("rest_break_support_across");
 
     /**
      * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it
@@ -433,7 +437,7 @@ public final class ElnGameTests {
         for (var e : mods.eln.node.voxel.Unwritten.events())
             if (e.dim() == dim && e.time() >= started && bounds.contains(e.x() + .5, e.y() + .5, e.z() + .5))
                 found.add((e.found() ? "found " : "dropped ") + e.x() + "," + e.y() + "," + e.z() + " " + e.what());
-        if (LINKS_BY_CONTACT.contains(id)) {
+        if (LINKS_BY_CONTACT.contains(id) || CONTACT_THEN_GONE.contains(id)) {
             ctx.check("links: contact the edits didn't write (intended here)", true, found.size() + " finding(s)");
             return;
         }

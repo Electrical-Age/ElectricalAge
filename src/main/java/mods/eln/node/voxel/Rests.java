@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Cables resting on cables and pipes (Baughn 2026-12-02: "cables superglued to pipes in spots"; a support taken away
- * breaks what rests on it into kits). Pure, block-local (voxels 0..16), the same on the server and the client.
+ * breaks what rests on it into kits). Pure, block-local (voxels 0..16; a rest across a face one voxel out), the same on the server and the client.
  * <ul>
  * <li>Supports: pipes and junctions, and cable pieces that are themselves held (on their block's face, resting, or on
  * what is left of an imitated block), never one crossing the air (air allowances don't chain; Baughn 2026-11-11), nor
@@ -15,9 +15,9 @@ import java.util.List;
  * even-sided support a cable lies flush; on an odd one the next plane is a voxel off, and a cream pad fills that layer
  * (Baughn 2026-12-02: no forced stand-off; "pads are fine").</li>
  * <li>Ground: the voxels of the grown boxes that are the support's own, free, or a pad. The router counts a step on
- * ground as supported (CableRouter.Space.ground), except on a plane that is a block face, whose layer below is the
- * next block's: there only what is solid holds a cable (Router.held), so a rest, its pad and its support are always in
- * one block.</li>
+ * ground as supported (CableRouter.Space.ground). On a plane that is a block face, whose layer below is the next
+ * block's, a support there holds a cable flush only (Router.held; Baughn 2026-12-04: rests may cross a block face), so
+ * a pad is always in its piece's block; such a rest's layer lies one voxel outside the piece's block (CablePart.across).</li>
  * <li>A piece laid on ground records its rests (CablePart.rests: of); when parts go, a rest whose support is gone breaks
  * its piece (lost; VoxelNode.settleRests).</li>
  * </ul>
@@ -111,8 +111,26 @@ public final class Rests {
      * ints each.
      */
     static int[] of(CablePart c, BitSet ground, List<VoxelPart> parts, List<int[]> hostBoxes) {
-        if (c.isKnuckle() || c.onBlockFace() || ground == null || ground.isEmpty()) return CablePart.NO_RESTS;
+        return of(c, ground, parts, hostBoxes, null);
+    }
+
+    /**
+     * of, and on a block-face plane flush on a support in the block across that face (Baughn 2026-12-04): across gives
+     * that block as it is (Laying.Existing) by face (3D value), or null where there is none (a solid block, nothing).
+     * Such a rest is flush only (a pad would lie in the other block), its layer kept in c's block's coordinates, one
+     * voxel outside 0..16.
+     */
+    static int[] of(CablePart c, BitSet ground, List<VoxelPart> parts, List<int[]> hostBoxes, java.util.function.IntFunction<Laying.Existing> across) {
+        if (c.isKnuckle()) return CablePart.NO_RESTS;
         int n = CablePart.normalAxis(c.face), plane = c.points[n];
+        boolean onFace = c.onBlockFace();
+        if (onFace ? across == null : ground == null || ground.isEmpty()) return CablePart.NO_RESTS;
+        // (across a face: the block there, its supports' boxes, and the shift into its coordinates along n)
+        int towards = c.face % 2 == 0 ? -1 : 1, faceAcross = n == 1 ? (towards < 0 ? 0 : 1) : n == 2 ? (towards < 0 ? 2 : 3) : (towards < 0 ? 4 : 5);
+        Laying.Existing there = onFace ? across.apply(faceAcross) : null;
+        if (onFace && there == null) return CablePart.NO_RESTS;
+        List<int[]> thereSupports = new ArrayList<>();
+        if (there != null) for (VoxelPart p : there.parts()) if (support(p, there.hostBoxes())) thereSupports.addAll(p.boxes());
         List<int[]> supports = new ArrayList<>();
         for (VoxelPart p : parts) if (p != c && support(p, hostBoxes)) supports.addAll(p.boxes());
         List<Integer> out = new ArrayList<>();
@@ -138,7 +156,21 @@ public final class Rests {
                 l[n] = c.face % 2 == 0 ? plane - 1 : plane;
                 l[n + 3] = l[n] + 1;
                 layer[k] = l;
-                if (l[n] < 0 || l[n + 3] > 16 || !all(ground, l) || coveredBy(l, hostBoxes)) continue;
+                if (l[n] < 0 || l[n + 3] > 16) {
+                    if (there == null) continue;
+                    // (across the face: flush on a support there, the layer all its ground)
+                    int[] t = l.clone();
+                    t[n] -= 16 * towards;
+                    t[n + 3] -= 16 * towards;
+                    if (!all(there.ground(), t) || coveredBy(t, there.hostBoxes())) continue;
+                    boolean flush = false;
+                    for (int x = t[0]; x < t[3] && !flush; x++)
+                        for (int y = t[1]; y < t[4] && !flush; y++)
+                            for (int z = t[2]; z < t[5] && !flush; z++) flush = inAny(thereSupports, x, y, z);
+                    kind[k] = flush ? 2 : 0;
+                    continue;
+                }
+                if (!all(ground, l) || coveredBy(l, hostBoxes)) continue;
                 boolean any = false;
                 for (int x = l[0]; x < l[3] && !any; x++)
                     for (int y = l[1]; y < l[4] && !any; y++)
@@ -193,20 +225,55 @@ public final class Rests {
      * the layer beyond its pad, or in its flush layer)?
      */
     static boolean lost(CablePart c, List<VoxelPart> parts) {
+        return lost(c, parts, null);
+    }
+
+    /**
+     * lost, with the parts of the block across each face (3D value; null: not loaded or none) for rests across a face. A
+     * rest across a face whose block isn't known (not loaded) is not lost: only a support seen gone breaks a piece.
+     */
+    static boolean lost(CablePart c, List<VoxelPart> parts, java.util.function.IntFunction<List<VoxelPart>> across) {
         if (!c.resting()) return false;
-        List<int[]> any = new ArrayList<>();
-        for (VoxelPart p : parts) if (p != c && (p instanceof CablePart || p instanceof PipePart || p instanceof JunctionPart)) any.addAll(p.boxes());
+        List<int[]> any = supportBoxes(parts, c);
         int[] r = c.rests;
         for (int i = 0; i + CablePart.REST <= r.length; i += CablePart.REST) {
             int[] box = java.util.Arrays.copyOfRange(r, i, i + 6);
             int[] look = r[i + 6] != 0 ? layer(box, c.face) : box;
+            List<int[]> in = any;
+            if (CablePart.across(r, i)) {
+                int f = acrossFace(look);
+                List<VoxelPart> there = across == null || f < 0 ? null : across.apply(f);
+                if (there == null) continue;
+                int[] d = CableRouter.DV[f];
+                for (int a = 0; a < 3; a++) {
+                    look[a] -= 16 * d[a];
+                    look[a + 3] -= 16 * d[a];
+                }
+                in = supportBoxes(there, null);
+            }
             boolean held = false;
             for (int x = look[0]; x < look[3] && !held; x++)
                 for (int y = look[1]; y < look[4] && !held; y++)
-                    for (int z = look[2]; z < look[5] && !held; z++) held = inAny(any, x, y, z);
+                    for (int z = look[2]; z < look[5] && !held; z++) held = inAny(in, x, y, z);
             if (!held) return true;
         }
         return false;
+    }
+
+    /** The boxes of parts that may hold a rest's layer (cables, pipes, junctions), but c's. */
+    private static List<int[]> supportBoxes(List<VoxelPart> parts, CablePart c) {
+        List<int[]> any = new ArrayList<>();
+        for (VoxelPart p : parts) if (p != c && (p instanceof CablePart || p instanceof PipePart || p instanceof JunctionPart)) any.addAll(p.boxes());
+        return any;
+    }
+
+    /** The face (3D value) a box one voxel outside the block lies across, or -1. */
+    static int acrossFace(int[] b) {
+        for (int a = 0; a < 3; a++) {
+            if (b[a] < 0) return a == 1 ? 0 : a == 2 ? 2 : 4;
+            if (b[a + 3] > 16) return a == 1 ? 1 : a == 2 ? 3 : 5;
+        }
+        return -1;
     }
 
     static boolean all(BitSet bits, int[] b) {

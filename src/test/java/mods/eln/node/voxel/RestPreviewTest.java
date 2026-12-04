@@ -297,6 +297,31 @@ public class RestPreviewTest {
         }
     }
 
+    /** Rests across a block face (Baughn 2026-12-04): a run flush against a block face, crossed from either side, gets a
+     *  riser on that face resting on it across the face, and nothing hangs. From the near side the router climbs there
+     *  (it used to climb elsewhere and span the air: #702). */
+    @Test
+    void climbRestsAcrossTheFace() {
+        for (boolean high : new boolean[]{true, false}) {
+            World d = new World();
+            floor(d, -1, 3, -1, 3);
+            int z = high ? 14 : 2, row = high ? 0 : 1;
+            for (int x = -1; x <= 3; x++) d.at(x, 0, row).add(new CablePart(VHV, null, 0, new int[]{0, 0, z, 16, 0, z}));
+            World dd = (World) laid(d, VHV, high ? new long[]{1 * 16 + 8, 0, 4} : new long[]{1 * 16 + 8, 0, 4},
+                high ? new long[]{1 * 16 + 8, 0, 16 + 14} : new long[]{1 * 16 + 8, 0, 16 + 12}, true)[0];
+            String across = "", hung = "", all = "";
+            for (var e : dd.blocks.entrySet())
+                for (VoxelPart vp : e.getValue())
+                    if (vp instanceof CablePart c && e.getKey().get(0) == 1 && !(c.points[0] == 0 && c.points[3] == 16)) {
+                        all += e.getKey() + " " + c.face + java.util.Arrays.toString(c.points) + java.util.Arrays.toString(c.rests) + " ";
+                        if (c.hang2 != null) hung += java.util.Arrays.toString(c.points) + " ";
+                        for (int i = 0; i + CablePart.REST <= c.rests.length; i += CablePart.REST) if (CablePart.across(c.rests, i)) across += e.getKey() + java.util.Arrays.toString(c.points) + " ";
+                    }
+            org.junit.jupiter.api.Assertions.assertTrue(hung.isEmpty(), (high ? "high" : "low") + ": hung " + hung + "; " + all);
+            org.junit.jupiter.api.Assertions.assertFalse(across.isEmpty(), (high ? "high" : "low") + ": a riser rests across the face; " + all);
+        }
+    }
+
     /** Only a short straight drop is drawn as routed: 5 voxels down, or a drop with a step sideways, still hang. */
     @Test
     void shortDropOnlyStraightAndShort() {

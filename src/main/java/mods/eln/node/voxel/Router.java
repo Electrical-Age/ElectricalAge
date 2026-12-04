@@ -270,11 +270,12 @@ public final class Router {
 
     /**
      * May a cable on plane `plane` (its coordinate on the normal axis) lie on the box: ground (solid, or a support's:
-     * Space.ground), but only solid on a block's face, where the layer is the next block's and a rest, its pad and its
-     * support must be in one block (Rests).
+     * Space.ground). On a block's face the layer is the next block's: there it lies on a support only flush, a support's
+     * voxel in the layer itself (no pad across a face; Rests.of; Baughn 2026-12-04: rests may cross a face).
      */
     static boolean held(CableRouter.Space space, long plane, int axis, int away, long x0, long y0, long z0, long x1, long y1, long z1) {
-        if (Math.floorMod(plane, 16) == 0 || space.solid(x0, y0, z0, x1, y1, z1)) return space.solid(x0, y0, z0, x1, y1, z1);
+        if (space.solid(x0, y0, z0, x1, y1, z1)) return true;
+        if (Math.floorMod(plane, 16) == 0) return space.ground(x0, y0, z0, x1, y1, z1) && space.support(x0, y0, z0, x1, y1, z1);
         if (!space.ground(x0, y0, z0, x1, y1, z1)) return false;
         // (on a support: one of its voxels in the layer (flush) or in the layer beyond it, away from the cable (a pad's): as
         // Rests.of records a rest, so no step is held by a grown box's corner alone)
@@ -290,16 +291,6 @@ public final class Router {
         long[] b = under(kind, p, attach, d);
         int n = CableRouter.axis(attach);
         return held(space, p[n], n, attach % 2 == 0 ? -1 : 1, b[0], b[1], b[2], b[3], b[4], b[5]);
-    }
-
-    /** On a block face (where held counts only what is solid), is a support part's voxel right in the layer under a
-     *  step (flush: no pad can be laid across a face)? For drawing (CableHang) only: Rests records no rest across a
-     *  face, so a span drawn held so stays drawn so if the support goes later. */
-    static boolean faceHeld(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
-        int n = CableRouter.axis(attach);
-        if (Math.floorMod(p[n], 16) != 0) return false;
-        long[] b = under(kind, p, attach, d);
-        return space.support(b[0], b[1], b[2], b[3], b[4], b[5]);
     }
 
     /** surfaceSupported by what is solid alone, not a support part's ground (CableHang keeps rests from peeling). */
@@ -345,8 +336,11 @@ public final class Router {
         // (the support's side: a cable on the plane p[n]; the cable's side: a wall it may turn up onto, on the plane p[ea])
         // (a corner's probe of one voxel: a grown box's corner counts, so a cable turns round a support's grown edge; the
         // steps either side are held only beside the support itself: surfaceSupported)
+        // (on a block face, a support across it counts flush only, as held has it)
         long plane = supportSide ? p[n] : p[ea];
-        return Math.floorMod(plane, 16) == 0 ? space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) : space.ground(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+        if (space.solid(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])) return true;
+        return Math.floorMod(plane, 16) == 0 ? space.ground(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) && space.support(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2])
+            : space.ground(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
     /** The knuckle round an outer corner at p (a box at the edge, in the block round the corner): free, and its clearance
