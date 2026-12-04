@@ -30,6 +30,7 @@ public final class CombustionCases {
         cases.add(new Bench("fuel_furnace_natural_draught"));
         cases.add(new Bench("fuel_furnace_flue_back_pressure"));
         cases.add(new BlowerSpeed());
+        cases.add(new SharedFlue());
         cases.add(new Drown());
         cases.add(new AirPortAbuse());
         cases.add(new PortSpots());
@@ -487,6 +488,87 @@ public final class CombustionCases {
      * Two furnaces, each with an Air Blower piped to its air port (unpiped flues): one at full speed, one slowed to 55 % (by its
      * supply): the slowed one fires between its setting and FORCED_MAX, for a fraction of the full one's power.
      */
+    /**
+     * lashtear's turbine hall in small (Baughn 2026-12-04, "C"): a fuel heat furnace fed by an Air Blower shares one iron
+     * flue with two coal ovens burning hard, out to the air through a narrow way (as an exchanger and a flare). The ovens'
+     * smoke goes in only up to Flue.PLAIN_CHOKED_PA, so the flue stays under the blower's head and the furnace gets its
+     * air; with the old 3 bar choke the ovens held the flue over it and the furnace starved.
+     */
+    static final class SharedFlue extends PlumbingCases.Big {
+        FuelHeatFurnaceElement f;
+        final mods.eln.transparentnode.heatfurnace.HeatFurnaceElement[] ovens = new mods.eln.transparentnode.heatfurnace.HeatFurnaceElement[2];
+        FluidNode air, main;
+        FluidDevice inFx, outFx;
+        /** The shared flue's way out (m^3), as an exchanger and a flare: wide enough for the furnace alone at its blower's
+         *  head, narrow enough that the ovens' smoke, if it went in regardless, would take half of it. */
+        static final double OUT_K = 9e-13;
+        double ratioS, t, flueMax;
+        IProcess meter;
+
+        public String id() {
+            return "fuel_furnace_shared_flue";
+        }
+
+        public int ticks() {
+            return 300;
+        }
+
+        public boolean checkLimitCycles() {
+            return false;
+        }
+
+        public void build(TestContext ctx) {
+            for (int i = 0; i < 2; i++) ovens[i] = Wp10bCases.FurnaceFlue.lit(ctx, ctx.at(3 + i, 1, 3));
+            f = furnace(ctx, ctx.at(5, 1, 3), Direction.XN, 1500, true);
+            HpPlantCases.blowerOnAirPort(ctx, f, 1.0);
+            // (the shared flue as one node, as a main a few blocks long: each furnace's flue port into it through an iron
+            // pipe's worth of conductance, and its way out to the air through OUT_K)
+            int y = ctx.at(5, 2, 3).getY();
+            main = new FluidNode(0.0005, y, 0.25, false).fill(0, Water.P_ATM, 293.15);
+            air = new FluidNode(1.0, y, 1.0, true).fill(0, Water.P_ATM, 293.15);
+            double pipe = 2 * mods.eln.node.voxel.PipePart.K_PER_BLOCK[0] * 16;
+            inFx = GasPlantCases.fixtures(f.fluidLevel(),
+                new Object[]{ctx.at(3, 2, 3), 0, main, FluidDevice.FluidPort.CENTRE, pipe},
+                new Object[]{ctx.at(4, 2, 3), 0, main, FluidDevice.FluidPort.CENTRE, pipe},
+                new Object[]{ctx.at(5, 2, 3), 0, main, FluidDevice.FluidPort.CENTRE, pipe});
+            var out = new FluidDevice.Link(main, 0.5, air, 0.5, OUT_K);
+            Object level = f.fluidLevel();
+            outFx = new FluidDevice() {
+                public Object fluidLevel() {
+                    return level;
+                }
+
+                public List<FluidPort> fluidPorts() {
+                    return List.of();
+                }
+
+                public List<Link> fluidLinks() {
+                    return List.of(out);
+                }
+            };
+            mods.eln.fluid.FluidWorld.add(outFx);
+            Eln.simulator.addSlowProcess(meter = dt -> {
+                if (++tick < 150) return;   // (warmed up: the coal fires lit, the blower spun up)
+                t += dt;
+                ratioS += f.getAirRatio() * dt;
+                flueMax = Math.max(flueMax, mods.eln.fluid.FluidWorld.nodeFor(main).P());
+            });
+        }
+
+        int tick;
+
+        public void measure(TestContext ctx) {
+            Eln.simulator.removeSlowProcess(meter);
+            mods.eln.fluid.FluidWorld.remove(outFx);
+            double ratio = t > 0 ? ratioS / t : 0;
+            ctx.line(String.format("shared flue: furnace air ratio %.2f (mean over %.1f s), flue max %.3f bar; furnace %s; oven %s", ratio, t, flueMax / 1e5,
+                f.getWaila(), ovens[0].getWaila()));
+            ctx.check("shared flue: with the furnace holding the flue over their choke, the ovens choke (and say so)",
+                flueMax > mods.eln.fluid.Flue.PLAIN_CHOKED_PA && ovens[0].flue.choked && ovens[1].flue.choked, ovens[0].getWaila().get("Flue"));
+            ctx.check("shared flue: the blower's furnace gets its air", ratio > 0.9, String.format("%.2f", ratio));
+        }
+    }
+
     static final class BlowerSpeed extends PlumbingCases.Big {
         FuelHeatFurnaceElement[] f = new FuelHeatFurnaceElement[2];
         mods.eln.oil.AirBlowerElement[] b = new mods.eln.oil.AirBlowerElement[2];

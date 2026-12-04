@@ -191,22 +191,29 @@ public final class Flue {
             var sp = SpeciesRegistry.get().byId(flow.shares.length - 1);
             flow.rate = piped && q > 0 ? q / Math.max(1, sp.hVapour(SMOKE_K) - sp.hVapour(ambientK)) : 0;
         }
+        if (!piped || q <= 0) choked = false;
         boolean was = smoking;
-        smoking = !piped && q > 0;
+        smoking = q > 0 && (!piped || choked);   // (choked, the smoke its pipe won't take goes up at the furnace)
         return smoking != was;
     }
+
+    /** A plain flue piped and choked: its pipe took under half its smoke last step (the rest went up at the furnace). */
+    public boolean choked;
 
     /** After a fluid step: nothing piped, what it held went up the stack (as the gas turbine's exhaust). */
     public void afterStep(double ambientK) {
         if (chamber) return;   // (its stack lets it out)
+        if (flow != null && flow.rate > 0) choked = flow.delivered < 0.5 * flow.rate;
         if (node != null && !piped()) node.fill(0, Water.P_ATM, ambientK);
     }
 
-    /** Jade's Flue line (both heat furnaces): "Piped, 1.20 bar" or "Open stack"; null before it has a node. */
+    /** Jade's Flue line (both heat furnaces): "Piped, 1.20 bar", "Piped, choked, 1.51 bar" or "Open stack"; null before it
+     *  has a node. */
     public String jade() {
         if (node == null) return null;
-        return piped() ? String.format(mods.eln.i18n.I18N.tr("Piped, %.2f bar"), FluidWorld.nodeFor(node).P() / 1e5)
-            : mods.eln.i18n.I18N.tr("Open stack");
+        if (!piped()) return mods.eln.i18n.I18N.tr("Open stack");
+        double p = FluidWorld.nodeFor(node).P() / 1e5;
+        return choked ? String.format(mods.eln.i18n.I18N.tr("Piped, choked, %.2f bar"), p) : String.format(mods.eln.i18n.I18N.tr("Piped, %.2f bar"), p);
     }
 
     public void write(CompoundTag nbt) {

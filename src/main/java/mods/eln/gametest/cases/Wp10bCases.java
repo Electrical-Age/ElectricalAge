@@ -908,9 +908,16 @@ public final class Wp10bCases {
      * a dead-ended pipe, the pipe fills to about that and no further (it pushed shared flues to 3 bar, over an Air
      * Blower's head, and starved a fuel heat furnace beside it). The rest goes up at the oven.
      */
-    static final class FurnaceFlueChoke extends FurnaceFlue {
+    static final class FurnaceFlueChoke implements TestCase {
+        mods.eln.transparentnode.heatfurnace.HeatFurnaceElement piped;
+        String err;
+
         public String id() {
             return "heat_furnace_flue_choke";
+        }
+
+        public int width() {
+            return 3;
         }
 
         public int ticks() {
@@ -918,7 +925,7 @@ public final class Wp10bCases {
         }
 
         public void build(TestContext ctx) {
-            piped = lit(ctx, ctx.at(1, 1, 1));
+            piped = FurnaceFlue.lit(ctx, ctx.at(1, 1, 1));
             try {
                 PipeCases.lay(ctx, ctx.at(1, 2, 1), 0, 8, 0, 8, 8, 12, 8);   // (up from its flange, capped: nowhere to go)
             } catch (IllegalStateException e) {
@@ -935,7 +942,8 @@ public final class Wp10bCases {
             ctx.check("flue choke: the dead-ended flue fills toward the choke", p > mods.eln.sim.fluid.Water.P_ATM + 0.3e5, String.format("%.3f bar", p / 1e5));
             ctx.check("flue choke: and no further (well under an Air Blower's head)", p < mods.eln.fluid.Flue.PLAIN_CHOKED_PA + 0.1e5,
                 String.format("%.3f bar", p / 1e5));
-            ctx.check("flue choke: the oven keeps burning", piped.furnaceProcess.getP() > 100, String.format("%.0f W", piped.furnaceProcess.getP()));
+            ctx.check("flue choke: it says so, and smokes at the oven", piped.flue.choked && piped.flue.smoking
+                && piped.getWaila().get("Flue").contains("choked"), piped.getWaila().get("Flue"));
         }
     }
 
@@ -944,7 +952,7 @@ public final class Wp10bCases {
      * (eln:flue_gas, hot) goes into the tank; one with nothing on its flange smokes out of its stack. Its load gets 80 %
      * of the fire's power, the smoke 35 % over the ambient.
      */
-    static class FurnaceFlue implements TestCase {
+    static final class FurnaceFlue implements TestCase {
         mods.eln.transparentnode.heatfurnace.HeatFurnaceElement piped, open;
         mods.eln.oil.TankElement tank;
         String err;
@@ -961,7 +969,7 @@ public final class Wp10bCases {
             return 100;
         }
 
-        mods.eln.transparentnode.heatfurnace.HeatFurnaceElement lit(TestContext ctx, BlockPos p) {
+        static mods.eln.transparentnode.heatfurnace.HeatFurnaceElement lit(TestContext ctx, BlockPos p) {
             var f = (mods.eln.transparentnode.heatfurnace.HeatFurnaceElement) ctx.placeTransparent(HEAT_FURNACE, p);
             f.getInventory().setItem(mods.eln.transparentnode.heatfurnace.HeatFurnaceContainer.combustibleId, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL, 16));
             f.setTakeFuel(true);

@@ -381,7 +381,7 @@ public final class HeatExchangerCases {
     static final class CondensateReheat extends PlumbingCases.Big {
         static final double FIRE = 12000;
         /** The flue's smoke over the ambient (W): what a fire whose 80 % is FIRE sends up it (Flue.SMOKE_SHARE). It goes into
-         *  a 2 L node (Flue.VOLUME) as a source inside the fluid step, as Flue.step's (shut over Flue.CHOKED_PA), through a
+         *  a 2 L node (Flue.VOLUME) as a source inside the fluid step, as a coal oven's Flue.step (shut over Flue.PLAIN_CHOKED_PA), through a
          *  flange's port (PortBridge.PORT_K); out through FLUE_K (m^3) to the air. */
         static final double FLUE_W = FIRE * mods.eln.fluid.Flue.SMOKE_SHARE / mods.eln.fluid.Flue.HEAT_SHARE, FLUE_K = 1.15e-9;
         /** The boiler pressure each turbine's throttle holds (Pa): the player's regulator, as on a real plant. */
@@ -460,7 +460,7 @@ public final class HeatExchangerCases {
                 new Object[]{ctx.at(3, 1, 8), 4, flueOut, mods.eln.oil.TankElement.sideSpot(4, hi), FLUE_K});
             // (the furnace's smoke, as Flue's source: air at 300 C, inside the fluid step)
             smoke = FluidDevice.Flow.source(flueIn, 0.5, mods.eln.sim.fluid.SpeciesRegistry.AIR, mods.eln.fluid.Flue.SMOKE_K);
-            smoke.maxPa = mods.eln.fluid.Flue.CHOKED_PA;
+            smoke.maxPa = mods.eln.fluid.Flue.PLAIN_CHOKED_PA;
             smoke.rate = FLUE_W / (Water.hAir(mods.eln.fluid.Flue.SMOKE_K) - Water.hAir(293.15));
             var smokes = List.of(smoke);
             Object level = head(hx[1]).fluidLevel();
