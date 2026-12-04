@@ -598,7 +598,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   (Baughn 2026-12-02; `Wreck`, `WreckCases`): 1.12's explosion removed the block and dropped nothing. The blast is as
   before; the wreck says what destroyed it on a right-click and gives iron/copper nuggets when broken; config
   `failure.wrecksRepairable` (default off) allows a rebuild with one of the same machine. Burnt devices draw under a
-  translucent ash texture instead of 1.12's near-black soot multiply.
+  translucent ash texture instead of 1.12's near-black soot multiply. A tank box bursts whole (Baughn 2026-12-04, todo
+  #710: one tear for the box): every block is wrecked by the one blast and remembers the box (saved `wreckBox`), so its
+  lowest corner draws one torn shell over all of it; a block of it broken or rebuilt breaks the box up into one-block
+  wrecks (`WreckCases` `wreck_tank_box_bursts_whole`).
 - Lamp sockets keep monsters from spawning naturally within 9 blocks (Manhattan) only while lit (Baughn 2026-10-27;
   1.12 did it for every socket, lit or not). 1.12 deleted every new monster in range, which also took mobs from spawn
   eggs, soul gems, spawners and summons; 26.x refuses only NATURAL spawns, at the spawn position check (nero

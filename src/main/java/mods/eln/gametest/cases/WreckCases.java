@@ -30,7 +30,7 @@ public final class WreckCases {
     public static void addTo(List<TestCase> cases) {
         cases.add(new TankBurst());
         cases.add(new Rebuilt());
-        cases.add(new OutOfBox());
+        cases.add(new BoxBurstsWhole());
     }
 
     static final class TankBurst extends FittingPinCases.Scene {
@@ -145,14 +145,18 @@ public final class WreckCases {
         }
     }
 
-    /** Two tanks in a box; one is wrecked: it leaves the box, the other runs alone on its own vessel, and the wreck joins
-     *  no box again (TankGroup.neighbour skips burnt tanks; review 2026-12-02). */
-    static final class OutOfBox extends FittingPinCases.Scene {
-        TankElement a, b;
+    /**
+     * A 2 x 1 x 2 iron box over its burst pressure bursts whole (Baughn 2026-12-04, todo #710: one tear for the box): every
+     * block is wrecked by the one failure, holds air, joins no box, and remembers the box, so its lowest corner draws one
+     * torn shell over all of it (TankElement.drawnBox; saved "wreckBox"). One block broken breaks the box up: the rest draw
+     * their own wrecks.
+     */
+    static final class BoxBurstsWhole extends FittingPinCases.Scene {
+        final TankElement[] t = new TankElement[4];
         boolean boxedBefore;
 
         public String id() {
-            return "wreck_tank_leaves_its_box";
+            return "wreck_tank_box_bursts_whole";
         }
 
         public int ticks() {
@@ -160,17 +164,35 @@ public final class WreckCases {
         }
 
         public void build(TestContext ctx) {
-            a = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, ctx.at(4, 1, 3), mods.eln.misc.Direction.XN);
-            b = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, ctx.at(4, 2, 3), mods.eln.misc.Direction.XN);
-            boxedBefore = a.group != null && a.group == b.group;
-            a.wreck(FailureCause.OVERPRESSURE, Failure.Kind.PRESSURE_VESSEL, 30e5);
+            for (int i = 0; i < 4; i++)
+                t[i] = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, ctx.at(4 + i % 2, 1, 3 + i / 2), mods.eln.misc.Direction.XN);
+            boxedBefore = t[0].group != null && t[0].group.members.size() == 4;
+            if (boxedBefore) PlumbingCases.fill(t[0].group.node, 0, 100e5, mods.eln.sim.fluid.Water.T_AMBIENT);   // (far past its burst pressure)
         }
 
         public void measure(TestContext ctx) {
-            ctx.line("box: before " + boxedBefore + ", after a " + a.group + " b " + b.group + ", b on its own vessel " + (b.vessel == b.own));
-            ctx.check("box: the two tanks made a box", boxedBefore, "");
-            ctx.check("box: the wreck left it, the other runs alone on its own vessel", a.group == null && b.group == null && b.vessel == b.own && !b.isBurnt(),
-                a.group + " " + b.group);
+            int wrecked = 0, grouped = 0, vented = 0;
+            for (TankElement e : t) {
+                if (e.isWrecked()) wrecked++;
+                if (e.group != null) grouped++;
+                if (e.vessel != null && Math.abs(e.vessel.P() - mods.eln.sim.fluid.Water.P_ATM) < 0.1e5) vented++;
+            }
+            int[] lo = t[0].drawnBox(), far = t[3].drawnBox();
+            var tag = new net.minecraft.nbt.CompoundTag();
+            t[3].writeToNBT(tag);
+            boolean saved = tag.getIntArray("wreckBox").isPresent();
+            ctx.level().destroyBlock(ctx.at(5, 1, 4), false);
+            int[] after = t[0].drawnBox();
+            ctx.line(String.format("box burst: boxed %s, wrecked %d/4, in a box %d, vented %d, drawn box %s / %s, saved %s, after a block broken %s",
+                boxedBefore, wrecked, grouped, vented, java.util.Arrays.toString(lo), java.util.Arrays.toString(far), saved, java.util.Arrays.toString(after)));
+            ctx.check("box burst: the four tanks made a box", boxedBefore, "");
+            ctx.check("box burst: every block wrecked by the one burst, none left in a box, all vented to 1 atm", wrecked == 4 && grouped == 0 && vented == 4,
+                wrecked + " " + grouped + " " + vented);
+            var o = ctx.at(4, 1, 3);
+            ctx.check("box burst: every block is drawn as the burst box (from its lowest corner), and saves it",
+                lo != null && java.util.Arrays.equals(lo, far) && lo[0] == o.getX() && lo[1] == o.getY() && lo[2] == o.getZ()
+                    && lo[3] == 2 && lo[4] == 1 && lo[5] == 2 && saved, java.util.Arrays.toString(lo) + " " + saved);
+            ctx.check("box burst: one block broken breaks the box up (each wreck drawn alone)", after == null, java.util.Arrays.toString(after));
         }
     }
 }

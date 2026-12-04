@@ -104,6 +104,9 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 - `burnt` = `FailureCause` ordinal + 1, absent if not burnt; `burntKind` = `Failure.Kind` ordinal, only with `burnt`.
 - `wrecked` (bool, only if true) and `burntValue` (double, the watched value at failure), only with `burnt`: a machine
   wrecked by its own explosion (`Wreck`, 2026-12-02). Additive: an older version loads it as plainly burnt.
+- A tank's `wreckBox` (int[6]: lowest corner x y z, size x y z; only on a wreck): the box it burst with, drawn as one
+  torn shell from its lowest corner while every block of it is still its wreck. Additive: an older version draws each
+  block's own wreck.
 - `inv` (`Utils.writeToNBT(nbt, "inv", inv)`): list of `{Slot: byte, item: ItemStack.CODEC}`; empty slots
   omitted. One class for both node kinds: `node/ElementInventory` (subclasses `SixNodeElementInventory`,
   `TransparentNodeElementInventory`).

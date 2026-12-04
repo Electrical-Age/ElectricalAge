@@ -236,9 +236,34 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         }
     }
 
-    /** A burst tank leaves its box (the rest re-form without it) and holds air (TransparentNodeElement.onWrecked). */
+    /**
+     * The box this wreck was part of when it burst (x0 y0 z0 sx sy sz; null alone, or once the box is broken up): a box
+     * bursts as one (Baughn 2026-12-04, todo #710), and its lowest corner draws one torn shell over all of it. Saved
+     * "wreckBox" (additive: an older jar draws each block's own wreck).
+     */
+    int[] wreckBox;
+
+    /**
+     * A burst tank holds air (TransparentNodeElement.onWrecked). A box bursts whole (Baughn 2026-12-04: one tear for the
+     * box): every block of it is wrecked with this one, by the one blast this one's failure made, and remembers the box.
+     */
     @Override
     protected void onWrecked() {
+        if (group != null) {
+            TankGroup g = group;
+            int[] box = {g.x0, g.y0, g.z0, g.sx, g.sy, g.sz};
+            List<TankElement> members = new ArrayList<>(g.members);
+            for (TankElement m : members) {
+                m.group = null;
+                m.vessel = m.own;
+                m.wreckBox = box.clone();
+                if (m.own != null) m.own.fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.Ambient.kelvin(m.node.coordonate));
+                m.needPublish();
+            }
+            for (TankElement m : members)
+                if (m != this && !m.isBurnt()) m.wreck(getBurnt(), getBurntKind(), getBurntValue());
+            return;
+        }
         leaveGroup();
         if (own != null) own.fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
         vessel = own;
@@ -254,6 +279,63 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         group = null;
         vessel = own;
         TankGroup.regroup(rest, this);
+    }
+
+    /** The wrecked box's blocks (their elements, loaded or not: null where not loaded or no longer this box's wreck). */
+    private List<TankElement> wreckBoxMembers(boolean[] broken) {
+        List<TankElement> out = new ArrayList<>();
+        int[] b = wreckBox;
+        for (int x = 0; x < b[3]; x++)
+            for (int y = 0; y < b[4]; y++)
+                for (int z = 0; z < b[5]; z++) {
+                    var here = node.coordonate;
+                    var c = here.newWithOffset(b[0] + x - here.x, b[1] + y - here.y, b[2] + z - here.z);
+                    if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(c) instanceof TransparentNode n
+                        && n.element instanceof TankElement t && t.desc == desc && t.isWrecked() && !n.isDestructing()
+                        && java.util.Arrays.equals(t.wreckBox, b)) out.add(t);
+                    else if (c.getBlockExist()) broken[0] = true;   // (not loaded and no node: taken as still there)
+                }
+        return out;
+    }
+
+    /** Whether its wrecked box is still whole (every loaded block of it is a wreck of it); if not, it draws alone. */
+    private boolean wreckBoxWhole() {
+        if (wreckBox == null) return false;
+        boolean[] broken = {false};
+        wreckBoxMembers(broken);
+        if (broken[0]) wreckBox = null;
+        return wreckBox != null;
+    }
+
+    /** The box it is drawn as part of (x0 y0 z0 sx sy sz), or null alone: its box, or while it is whole the burst box its
+     *  wreck belongs to. */
+    public int[] drawnBox() {
+        if (group != null) return new int[]{group.x0, group.y0, group.z0, group.sx, group.sy, group.sz};
+        return wreckBoxWhole() ? wreckBox.clone() : null;
+    }
+
+    /** A wrecked box's block broken or repaired: the box breaks up, and every block of it draws its own wreck again. */
+    private void breakWreckBox() {
+        if (wreckBox == null) return;
+        for (TankElement t : wreckBoxMembers(new boolean[1])) {
+            if (t == this) continue;
+            t.wreckBox = null;
+            t.needPublish();
+        }
+        wreckBox = null;
+        needPublish();
+    }
+
+    @Override
+    public void repair() {
+        breakWreckBox();
+        super.repair();
+    }
+
+    @Override
+    public void disconnectBurntJob() {
+        super.disconnectBurntJob();
+        if (node.isDestructing()) breakWreckBox();
     }
 
     @Override
@@ -328,17 +410,19 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
                 stream.writeInt(cols[l]);
             }
             // the box: whether it draws it (its lowest corner), and its size (a lone tank: 1 1 1)
-            boolean draws = group == null || group.master() == this;
+            // (a burst box's wrecks as the box was: its lowest corner draws one torn shell over all of it)
+            var c = node.coordonate;
+            int[] box = drawnBox();
+            boolean draws = box == null || (c.x == box[0] && c.y == box[1] && c.z == box[2]);
             stream.writeBoolean(draws);
-            stream.writeByte(group == null ? 1 : group.sx);
-            stream.writeByte(group == null ? 1 : group.sy);
-            stream.writeByte(group == null ? 1 : group.sz);
+            stream.writeByte(box == null ? 1 : box[3]);
+            stream.writeByte(box == null ? 1 : box[4]);
+            stream.writeByte(box == null ? 1 : box[5]);
             stream.writeShort(coupled);
             // (its place in the box, for the nozzles from its flanges in to the box's shell)
-            var c = node.coordonate;
-            stream.writeByte(group == null ? 0 : c.x - group.x0);
-            stream.writeByte(group == null ? 0 : c.y - group.y0);
-            stream.writeByte(group == null ? 0 : c.z - group.z0);
+            stream.writeByte(box == null ? 0 : c.x - box[0]);
+            stream.writeByte(box == null ? 0 : c.y - box[1]);
+            stream.writeByte(box == null ? 0 : c.z - box[2]);
         } catch (java.io.IOException e) {
             e.printStackTrace();
         }
@@ -356,6 +440,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
             mods.eln.fluid.FluidSaves.putExtra(nbt, "vesselS", own);
             nbt.putInt("vesselFv", mods.eln.fluid.FluidSaves.FORMAT);
         }
+        if (wreckBox != null) nbt.putIntArray("wreckBox", wreckBox);
     }
 
     @Override
@@ -363,6 +448,8 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         super.readFromNBT(nbt);
         if (nbt.contains("vesselW"))
             loaded = mods.eln.fluid.FluidSaves.array(nbt, "vessel");
+        int[] box = nbt.getIntArray("wreckBox").orElse(null);
+        wreckBox = isWrecked() && box != null && box.length == 6 ? box : null;
     }
 
     /**
