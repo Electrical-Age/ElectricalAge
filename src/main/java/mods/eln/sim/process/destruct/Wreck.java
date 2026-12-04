@@ -51,12 +51,18 @@ public final class Wreck {
         w.explode(null, null, spare, c.x + .5, c.y + .5, c.z + .5, strength, false, Level.ExplosionInteraction.BLOCK);
     }
 
-    /** Is pos the device at c's block or one of its ghosts? */
+    /** Is pos the device at c's block, one of its ghosts, or a block wrecked with it (TransparentNodeElement.wreckedWith)? */
     static boolean ownBlock(Level w, Coordonate c, BlockPos own, BlockPos pos) {
         if (pos.equals(own)) return true;
-        if (Eln.ghostManager == null) return false;
-        var g = Eln.ghostManager.getGhost(new Coordonate(pos, w));
-        return g != null && g.getObservatorCoordonate() != null && g.getObservatorCoordonate().equals(c);
+        var at = new Coordonate(pos, w);
+        if (Eln.ghostManager != null) {
+            var g = Eln.ghostManager.getGhost(at);
+            if (g != null && g.getObservatorCoordonate() != null && g.getObservatorCoordonate().equals(c)) return true;
+        }
+        var nodes = mods.eln.node.NodeManager.instance;
+        return nodes != null && nodes.getNodeFromCoordonate(c) instanceof mods.eln.node.transparent.TransparentNode self && self.element != null
+            && nodes.getNodeFromCoordonate(at) instanceof mods.eln.node.transparent.TransparentNode other && other.element != null
+            && self.element.wreckedWith(other.element);
     }
 
     /** "Wrecked (burst at 31 bar)"-style words for the action bar and Jade. */

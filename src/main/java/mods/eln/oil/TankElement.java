@@ -256,7 +256,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
             for (TankElement m : members) {
                 m.group = null;
                 m.vessel = m.own;
-                m.wreckBox = box.clone();
+                m.wreckBox = m == this || !m.isBurnt() ? box.clone() : null;   // (one burnt before, not wrecked, stays out of it)
                 if (m.own != null) m.own.fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.Ambient.kelvin(m.node.coordonate));
                 m.needPublish();
             }
@@ -303,8 +303,13 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         if (wreckBox == null) return false;
         boolean[] broken = {false};
         wreckBoxMembers(broken);
-        if (broken[0]) wreckBox = null;
-        return wreckBox != null;
+        return !broken[0];
+    }
+
+    /** Blocks of its burst box are spared by its blast (Wreck.ownBlock): the box stays standing as one wreck. */
+    @Override
+    public boolean wreckedWith(TransparentNodeElement other) {
+        return wreckBox != null && other instanceof TankElement t && t.desc == desc && java.util.Arrays.equals(t.wreckBox, wreckBox);
     }
 
     /** The box it is drawn as part of (x0 y0 z0 sx sy sz), or null alone: its box, or while it is whole the burst box its
@@ -332,10 +337,11 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         super.repair();
     }
 
+    /** (Here, not in the disconnect: a block frozen by Stasis is broken without one.) */
     @Override
-    public void disconnectBurntJob() {
-        super.disconnectBurntJob();
-        if (node.isDestructing()) breakWreckBox();
+    public void onBreakElement() {
+        breakWreckBox();
+        super.onBreakElement();
     }
 
     @Override

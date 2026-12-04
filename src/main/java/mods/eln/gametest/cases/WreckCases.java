@@ -167,7 +167,11 @@ public final class WreckCases {
             for (int i = 0; i < 4; i++)
                 t[i] = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, ctx.at(4 + i % 2, 1, 3 + i / 2), mods.eln.misc.Direction.XN);
             boxedBefore = t[0].group != null && t[0].group.members.size() == 4;
-            if (boxedBefore) PlumbingCases.fill(t[0].group.node, 0, 100e5, mods.eln.sim.fluid.Water.T_AMBIENT);   // (far past its burst pressure)
+            if (!boxedBefore) return;
+            // (under its burst pressure, so its own watchdog stays quiet, then failed at full strength, 4, as a hot box
+            // bursts: a blast that takes neighbours of a tank's resistance)
+            PlumbingCases.fill(t[0].group.node, 0, 30e5, mods.eln.sim.fluid.Water.T_AMBIENT);
+            new Failure(t[3]).pressureVessel(() -> 1e6).fail(FailureCause.OVERPRESSURE, 45e5);
         }
 
         public void measure(TestContext ctx) {
@@ -177,19 +181,24 @@ public final class WreckCases {
                 if (e.group != null) grouped++;
                 if (e.vessel != null && Math.abs(e.vessel.P() - mods.eln.sim.fluid.Water.P_ATM) < 0.1e5) vented++;
             }
+            int standing = 0;
+            for (int i = 0; i < 4; i++)
+                if (ctx.nodeAt(ctx.at(4 + i % 2, 1, 3 + i / 2)) instanceof TransparentNode n && n.element == t[i]) standing++;
             int[] lo = t[0].drawnBox(), far = t[3].drawnBox();
             var tag = new net.minecraft.nbt.CompoundTag();
             t[3].writeToNBT(tag);
-            boolean saved = tag.getIntArray("wreckBox").isPresent();
+            t[3].readFromNBT(tag);
+            boolean saved = java.util.Arrays.equals(t[3].drawnBox(), lo);
             ctx.level().destroyBlock(ctx.at(5, 1, 4), false);
             int[] after = t[0].drawnBox();
-            ctx.line(String.format("box burst: boxed %s, wrecked %d/4, in a box %d, vented %d, drawn box %s / %s, saved %s, after a block broken %s",
-                boxedBefore, wrecked, grouped, vented, java.util.Arrays.toString(lo), java.util.Arrays.toString(far), saved, java.util.Arrays.toString(after)));
+            ctx.line(String.format("box burst: boxed %s, standing %d/4, wrecked %d/4, in a box %d, vented %d, drawn box %s / %s, saved %s, after a block broken %s",
+                boxedBefore, standing, wrecked, grouped, vented, java.util.Arrays.toString(lo), java.util.Arrays.toString(far), saved, java.util.Arrays.toString(after)));
             ctx.check("box burst: the four tanks made a box", boxedBefore, "");
+            ctx.check("box burst: the full-strength blast spares every block of the box", standing == 4, standing + "/4");
             ctx.check("box burst: every block wrecked by the one burst, none left in a box, all vented to 1 atm", wrecked == 4 && grouped == 0 && vented == 4,
                 wrecked + " " + grouped + " " + vented);
             var o = ctx.at(4, 1, 3);
-            ctx.check("box burst: every block is drawn as the burst box (from its lowest corner), and saves it",
+            ctx.check("box burst: every block is drawn as the burst box (from its lowest corner), and saves and loads it",
                 lo != null && java.util.Arrays.equals(lo, far) && lo[0] == o.getX() && lo[1] == o.getY() && lo[2] == o.getZ()
                     && lo[3] == 2 && lo[4] == 1 && lo[5] == 2 && saved, java.util.Arrays.toString(lo) + " " + saved);
             ctx.check("box burst: one block broken breaks the box up (each wreck drawn alone)", after == null, java.util.Arrays.toString(after));
