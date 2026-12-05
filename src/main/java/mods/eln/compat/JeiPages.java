@@ -255,6 +255,8 @@ public final class JeiPages {
             ItemStack f = eln(p);
             if (!f.isEmpty()) h.add(f.getItem());
         }
+        // the old large alloy pipe kit: an alloy kit set to XL light since 2026-12-05 (Baughn, the pipe bender); kept for old saves
+        h.add(mods.eln.registry.ElnRegistry.PIPE_KIT_LARGE_ALLOY.get());
         // the pole stasis anchor's recipe comes from Stasis Delvers (it owns the rift crystal); without it, nothing makes one
         if (!net.neoforged.fml.ModList.get().isLoaded("stasisdelvers")) h.add(mods.eln.registry.ElnRegistry.POLE_ANCHOR.get());
         return h;
