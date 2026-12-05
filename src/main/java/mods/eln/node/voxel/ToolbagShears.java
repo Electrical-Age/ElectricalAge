@@ -215,7 +215,10 @@ public final class ToolbagShears {
         }
         ToolbagItem.setContents(bag, c0);
         int dropped = 0;
-        for (ItemStack k : back) dropped += give(p, bag, k);
+        for (ItemStack k : back) {   // (in voxels: a pipe kit's stock as the voxels of its pipe)
+            int d = give(p, bag, k);
+            dropped += k.getItem() instanceof PipeKitItem ? KitSupply.PipeStock.voxels(d, PipeKitItem.specOf(k)) : d;
+        }
         p.sendOverlayMessage(Component.literal(dropped > 0
             ? mods.eln.i18n.I18N.tr("Cut %1$ blocks (%2$ dropped — bag full)", String.format("%.1f", len / 16.0), String.format("%.1f", dropped / 16.0))
             : mods.eln.i18n.I18N.tr("Cut %1$ blocks", String.format("%.1f", len / 16.0))));

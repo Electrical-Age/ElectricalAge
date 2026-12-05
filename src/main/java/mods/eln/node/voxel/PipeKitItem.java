@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class PipeKitItem extends KitItemBase {
     /** The item's old tier: 0 iron, 1 alloy, 2 the old large alloy kit (alloy). */
     public final int tier;
-    /** Stock one kit holds (64 blocks of size 2 standard pipe; 64 blocks of size 1 is 1024 voxels; PipeSpec.UNITS a voxel). */
+    /** Stock one kit holds: 16384 voxels of size-1 pipe (1024 blocks; 256 of size 2, 71 of XL light), PipeSpec.UNITS a voxel. */
     public static final int CAPACITY = 16384 * PipeSpec.UNITS;
     static final String SIZE_KEY = "pipeSize", LIGHT_KEY = "pipeLight", STOCK_KEY = "pipeStock";
 
@@ -42,7 +42,7 @@ public class PipeKitItem extends KitItemBase {
         return CAPACITY;
     }
 
-    /** Its stock (size-1 voxels). */
+    /** Its stock (PipeSpec.UNITS a voxel of size-1 pipe). */
     public static int length(ItemStack s) {
         return s.getItem() instanceof PipeKitItem ? KitItem.length(s) : 0;
     }
@@ -143,7 +143,7 @@ public class PipeKitItem extends KitItemBase {
         PipeSpec spec = specOf(stack);
         out.accept(Component.literal(mods.eln.i18n.I18N.tr("Lays %1$ pipe", spec.name()) + ", " + mods.eln.sim.fluid.EaUnits.ratedLine(spec.workingPa(), spec.burstPa())
             + ", " + mods.eln.i18n.I18N.tr("%1$ flow", String.format("%.3gx", spec.kPerBlock() / PipeSpec.IRON.kPerBlock()))).withStyle(net.minecraft.ChatFormatting.GRAY));
-        out.accept(Component.literal(mods.eln.i18n.I18N.tr("Stock: %1$ of %2$ blocks of size-1 pipe", KitItem.blocksText(length(stack) / PipeSpec.UNITS),
+        out.accept(Component.literal(mods.eln.i18n.I18N.tr("Stock: %1$ of size-1 pipe (holds %2$)", KitItem.blocksText(length(stack) / PipeSpec.UNITS),
             CAPACITY / PipeSpec.UNITS / 16)).withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
