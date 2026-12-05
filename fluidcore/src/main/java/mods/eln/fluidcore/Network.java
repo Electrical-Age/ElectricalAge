@@ -211,7 +211,9 @@ public final class Network {
         /**
          * Gas only (a purge valve, Baughn 2026-11-10: "lets out only gas, never liquid ... it goes by phase"): the
          * stream from a carries a's gas alone (gasDraw), and only as far as its port is above the liquid (a float valve):
-         * gasShare = 1 - a's liquid window at the port, taken at the step's start.
+         * gasShare = 1 - a's liquid window at the port, taken at the step's start. A gas-only REGULATOR (a Flare Stack's
+         * tip, a relief vent) carries a's gas alone too, but at its regulator's flow, not cut by gasShare: its device's
+         * float (open) shuts it near full.
          */
         public boolean gasOnly;
         double gasShare = 1;
@@ -1200,7 +1202,7 @@ public final class Network {
         if (e.kind == Kind.TURBINE || e.kind == Kind.REGULATOR) {
             double q = e.kind == Kind.TURBINE ? turbineFlow(e)[0] : regulatorFlow(e)[0];
             if (q == 0) return f;
-            double[] ca = e.a.fluid.draw(e.fa);
+            double[] ca = drawOf(e);   // (a gas-only relief vent, a flare's tip: its gas alone)
             if (f == null) f = new double[C + 1];
             for (int k = 0; k < C; k++) f[k] += q * ca[k];
             return f;
@@ -1288,8 +1290,8 @@ public final class Network {
     private static void turbineJacobian(Sparse J, Edge e, java.util.Map<Node, Integer> idx, int C, double dt) {
         int S = C - 1;
         double[] q = e.kind == Kind.REGULATOR ? regulatorFlow(e) : turbineFlow(e);
-        double[] ca = e.a.fluid.draw(e.fa);
-        double[][] dca = e.a.fluid.drawSlope(e.fa);
+        double[] ca = drawOf(e);
+        double[][] dca = gasOnly(e) ? e.a.fluid.gasDrawSlope() : e.a.fluid.drawSlope(e.fa);
         double[] dpa = e.a.fluid.portPSlope(e.fa), dpb = e.b.fluid.portPSlope(e.fb);
         double k = e.kind == Kind.TURBINE && e.drop > 0 ? e.eta * e.drop : 0;
         Integer ia = idx.get(e.a), ib = idx.get(e.b);

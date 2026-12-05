@@ -660,7 +660,7 @@ public final class CoreStep {
             double dz = (e.a.z + e.portA * e.a.height) - (e.b.z + e.portB * e.b.height);
             FluidNetwork.Packet pa = FluidNetwork.packet(e.a, e.portA, e.spanA), pb = FluidNetwork.packet(e.b, e.portB, e.spanB);
             boolean fromA = dp + pa.rhoHead * Network.G * dz >= 0 || (e.oneWay() && !pipeOfPair[k]) || e.kind == FluidEdge.Kind.PUMP;
-            xl[k] = fromA ? pa.xl : pb.xl;
+            xl[k] = e.gasOnly ? 0 : fromA ? pa.xl : pb.xl;   // (a gas-only edge's water is vapour, whatever its port sees)
             double open = Math.max(0, e.open);
             if (pipeOfPair[k]) {
                 // (each of the opening's two pipes takes half its conductance, carrying what its own edge draws)

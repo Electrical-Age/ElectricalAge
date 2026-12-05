@@ -299,13 +299,16 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   at rest is a one-way edge, which passes nothing at or under balance: machine vents are a gas-out and an air-in pair.
   A plain edge to the atmosphere airs a vessel out (`FluidCoreTest.communicatingVesselsLevelOut` uses the pair).
 - Flare stack on a fluid node: its 4-bucket tank is a fluid node behind its front flange (half way up; buckets put
-  any species in). Its tip passes every gas over the air's pressure between steps, each species by its share: natural
-  gas and oil vapours burn, steam and air just go up, so a flare burns all the gas a pipe brings (the 1.12 tank took
-  250 mB/s of anything and backed up). Liquids still burn at up to 250 mB/s, the bottom layer whole; water boils away.
-  A float vent on its tip relieves a step's surge (gas only) and a vacuum breaker lets air in as liquid burns down.
+  any species in). Its tip is a gas-only relief vent inside the fluid step, holding the vessel a few hundred Pa over the air,
+  each species by its share: natural gas and oil vapours burn, steam and air just go up, so a flare burns all the gas
+  a pipe brings (the 1.12 tank took 250 mB/s of anything and backed up). Liquids still burn at up to 250 mB/s, between
+  steps, the bottom layer whole; water boils away. The tip's float shuts it as the liquid nears the top, and a vacuum
+  breaker lets air in as liquid burns down. (The tip let the gas out between steps until 2026-12-05: beside a plant
+  stepped in the background it read a pressure a step old and vented in pulses every other step, which cost the
+  plant's solver its whole iteration limit on those steps and held its furnaces' flues near their choke.)
   What goes up it without burning shows as what it is (`anim.Plume`): water as steam, a furnace's flue gas as smoke
   (Baughn 2026-11-13; it showed nothing, having no fluid to name it by).
-  `oil_flare_live_gas`, `oil_flare_flue`, `oil_flare_legacy_tank`.
+  `oil_flare_live_gas`, `oil_flare_flue`, `oil_flare_legacy_tank`, `oil_flare_full`.
 - Fuel heat furnace on a fluid node (Baughn 2026-11-10: "mixed on the machines"; real numbers): its 2-bucket tank is a
   fluid node (flange 4 px up on its front; buckets put any species' liquid in). Its breather on top is two vents: gas
   out (gas only, its float shut once the liquid nears the top) and air in (a vacuum breaker), each opening only past
@@ -413,7 +416,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   reaches its outlet, and lets nothing back in (a gas-only, one-way vent: `Network.Edge.gasOnly`).
   `pipe_purge_valve_bleeds_the_gas`, `pipe_purge_valve_keeps_the_liquid`.
 - Pipe Breather Valve (refinery M2, Baughn 2026-11-24: a third item on the safety valve's part): a purge valve's float
-  out and a vacuum breaker in, at the air's pressure +-300 Pa (FlareStackElement's tip pair), no setting, no whistle or
+  out and a vacuum breaker in, at the air's pressure +-300 Pa (as FlareStackElement's tip was before 2026-12-05), no setting, no whistle or
   jet (shapeless: purge valve + iron bars; green cap). A still's receiver fills and drains at 1 atm behind it; a purge
   valve there pulls the still under vacuum and holds the product in the condenser. Natural gas leaves through it too
   (Baughn: "a good way to lose natural gas"; the tooltip says to pipe it to a flare or a gas tank). Fit it on top of a

@@ -28,16 +28,22 @@ import java.util.Map;
 /**
  * FlareStackDescriptor: a fluid node behind its front flange (EA pipes, half way up the block). Its tip burns all the gas
  * pushed out of it (steam and air just go up the stack), and its bottom liquid layer at up to BURN_RATE mB/s (water
- * boils away). Its tip is open: a
- * gas vent out (gas only, its float shut when the liquid nears the top) lets out air and any gas past what it burns, and
- * a vacuum breaker lets air in as it burns liquid down. Tells the client what burns, for the visuals.
+ * boils away). Its tip is a relief vent inside the fluid step, holding the vessel at the air's pressure plus
+ * FluidDevice.Vent.BREATHE_PA (its float shuts it when the liquid nears the top); a vacuum breaker lets air in as it
+ * burns liquid down. Tells the client what burns, for the visuals. (The tip once let the gas over the air's pressure out
+ * between fluid steps: beside a network stepped in the background it read a pressure one step old, vented every other
+ * step, and each vent was a shock its network took the solver's whole iteration limit to absorb.)
  */
 public class FlareStackElement extends TransparentNodeElement implements FluidDevice {
     /** Its vessel (mB of liquid's volume, as its old tank) and its height in the block (m); the flange half way up. */
     public static final double VESSEL_MB = FlareStackDescriptor.TANK_MB;
     static final double VESSEL_M3 = VESSEL_MB * EaUnits.KG_PER_MB_WATER / Water.RHO_L, VESSEL_H = 1.0, FLANGE_Y = 0.5;
-    /** Its flange's conductance (as the oil devices' ports) and the tip's vents' (small: a vent, not an opening). */
-    static final double PORT_K = 6e-11, TIP_K = 1e-11;
+    /**
+     * Its flange's conductance (as the oil devices' ports), the vacuum breaker's (small: a vent, not an opening), and the
+     * tip's: a relief vent holding the vessel at the air's pressure plus BREATHE_PA inside the fluid step, wide enough for
+     * a plant's flues (300 Pa over passes some 20 g/s of flue gas).
+     */
+    static final double PORT_K = 6e-11, TIP_K = 1e-11, TIP_RELIEF_K = 1e-9;
     /** The liquid share of the vessel at which the gas vent's float has shut (it closes over the 2 % under it). */
     static final double FLOAT_SHUT = 0.97;
 
@@ -92,13 +98,14 @@ public class FlareStackElement extends TransparentNodeElement implements FluidDe
     }
 
     /**
-     * Set the tip's two vents by the vessel's pressure against the air's, each opening over FluidDevice.Vent.BREATHE_PA:
-     * the gas over the air's pressure leaves by the tip between steps (burn), so the gas vent only relieves a step's surge.
+     * Set the tip's two vents: the relief vent's float (shut as the liquid nears the top) and set point, the air-in vent
+     * opening as the vessel falls BREATHE_PA under the air. The relief regulator opens some 500 Pa over the air (its
+     * smoothing, Network.REG_W of the set point) and passes a plant's flue gas a few hundred Pa above that.
      */
     private void setTip(FluidNode v) {
         double dp = v.P() - Water.P_ATM;
-        double fl = Math.max(0, Math.min(1, (FLOAT_SHUT - v.liquidVolume() / v.volume) / 0.02));
-        tip.open = fl * FluidDevice.Vent.breatheOut(dp);
+        tip.open = Math.max(0, Math.min(1, (FLOAT_SHUT - v.liquidVolume() / v.volume) / 0.02));
+        tip.setPa = Water.P_ATM + FluidDevice.Vent.BREATHE_PA;
         airIn.open = FluidDevice.Vent.breatheIn(dp);
     }
 
@@ -112,46 +119,57 @@ public class FlareStackElement extends TransparentNodeElement implements FluidDe
 
     @Override
     public void afterFluidStep(double dt) {
-        if (vessel != null) view.show(vessel);
+        if (vessel == null) return;
+        tipped(dt);
+        view.show(vessel);
+    }
+
+    /** What went out of the tip in this step (its edge's flows over the tick), each species by its share; what burns, burns. */
+    private double tipMb;
+    private int tipMost = -1;
+    private double tipMostMb;
+
+    /** Its tip's relief vent's edge (tests), or null before its network is built. */
+    public mods.eln.sim.fluid.FluidEdge tipEdge() {
+        return tip == null ? null : tip.edge;
+    }
+
+    private void tipped(double dt) {
+        tipMb = 0;
+        tipMost = -1;
+        tipMostMb = 0;
+        if (tip == null || tip.edge == null || tip.edge.fSpecies == null) return;
+        double[] f = tip.edge.fSpecies;
+        for (int id = 0; id < f.length; id++) {
+            double kg = f[id] * dt;
+            if (!(kg > 0) || id == SpeciesRegistry.AIR) continue;
+            double per = FluidSpecies.kgPerMb(id, true);
+            if (id != SpeciesRegistry.WATER) gasBurntKg += kg;
+            tipMb += kg / per;
+            if (kg / per > tipMostMb) {
+                tipMost = id;
+                tipMostMb = kg / per;
+            }
+        }
     }
 
     /**
-     * Burn out of the vessel, between steps: the gas over the air's pressure goes out of its tip, each species by its
-     * share, and what burns burns (steam and air just go up); then up to BURN_RATE x dt mB of the bottom liquid layer
-     * whole (drainLayer: every species in it by its share; water just boils away up the stack).
+     * Before a step: count what went out of its tip in the last one (tipped: what burns, burns; steam and air just go
+     * up), then burn up to BURN_RATE x dt mB of the bottom liquid layer whole, between steps (drainLayer: every species
+     * in it by its share; water just boils away up the stack).
      */
     void burn(FluidNode v, double dt) {
         double budget = FlareStackDescriptor.BURN_RATE * dt + carry, start = budget;
         int most = -1;
         boolean mostVapour = false;
         double mostMb = 0;
-        // (its tip: the gas over the air's pressure leaves by it every step, each species by its share; what burns, burns,
-        // and steam and air just go up the stack)
-        double gasMb = 0, f = 1 - Water.P_ATM / v.P();
-        if (f > 0) {
-            double T = v.T();
-            var reg = SpeciesRegistry.get();
-            for (int id = 0; id < v.speciesBound(); id++) {
-                double kg = v.vapour(id) * f;
-                if (kg <= 0) continue;
-                if (id == SpeciesRegistry.AIR) {
-                    v.mAir -= kg;
-                    v.energy -= kg * Water.hAir(T);
-                    continue;
-                }
-                double per = FluidSpecies.kgPerMb(id, true);
-                if (id == SpeciesRegistry.WATER) {
-                    v.mWater -= kg;
-                    v.energy -= kg * v.hVapour(T);
-                } else {
-                    v.addMass(id, -kg);
-                    v.energy -= kg * reg.byId(id).hVapour(T);
-                    gasBurntKg += kg;
-                }
-                gasMb += kg / per;
-                if (kg / per > mostMb) { most = id; mostVapour = true; mostMb = kg / per; }
-            }
-            v.update();
+        // (its tip: the gas over the air's pressure leaves by it inside the fluid step, a relief vent; what went out in the
+        // last step is counted here, steam and air going up the stack unburnt)
+        double gasMb = tipMb;
+        if (tipMost >= 0) {
+            most = tipMost;
+            mostVapour = true;
+            mostMb = tipMostMb;
         }
         int id = bottomLayer(v);
         if (id >= 0 && budget > 0) {
@@ -306,7 +324,8 @@ public class FlareStackElement extends TransparentNodeElement implements FluidDe
         legacyTank = null;
         legacyStub = null;
         vessel = v;
-        tip = new FluidDevice.Vent(v, 1.0, TIP_K);
+        tip = new FluidDevice.Vent(v, 1.0, TIP_RELIEF_K);
+        tip.setPa = Water.P_ATM + FluidDevice.Vent.BREATHE_PA;
         tip.gasOnly = true;
         airIn = new FluidDevice.Vent(v, 1.0, TIP_K);
         airIn.inward = true;

@@ -4406,12 +4406,14 @@ public final class OilCases {
      * </ul>
      */
     static final class FlareNode implements TestCase {
-        static final String[] VARIANTS = {"live_gas", "flue", "legacy_tank"};
+        static final String[] VARIANTS = {"live_gas", "flue", "legacy_tank", "full"};
         final String variant;
         mods.eln.oil.FlareStackElement flare;
         mods.eln.oil.TankElement tank;
         double ng0;
         String legacy = "", told = "";
+        /** The full variant: liquid out of its tip (kg), the most gas over the air's pressure seen (Pa), its tip's flow out. */
+        double tipLiquid, fullDp, tipOut;
         boolean plume;
         java.util.Map<String, String> jade = java.util.Map.of();
 
@@ -4447,12 +4449,34 @@ public final class OilCases {
                     PipeCases.lay(ctx, ctx.at(2, 1, 1), 0, 0, 4, 8, 8, 4, 8, 8, 8, 8, 16, 8, 8);
                     mods.eln.sim.fluid.EaUnits.add(tank.vessel, ng(), 1.4 * tank.vessel.volume, tank.vessel.T(), true);
                     tank.vessel.update();
-                    ctx.after(1, () -> ng0 = ngIn(ctx));
+                    // (from before the first step, as the flare counts what it burns: the first ticks vent the most)
+                    ng0 = tank.vessel.vapour(ng()) + flare.vessel.vapour(ng());
                     ctx.after(60, () -> {   // (while it flows)
                         told = flare.burning();
                         plume = flare.plume();
                         jade = flare.getWaila();
                     });
+                }
+                case "full" -> {
+                    // (its vessel 99 % water with natural gas squeezed over it: the tip's relief vent would let it out,
+                    // but its float shuts it, and no liquid goes up the stack by the tip)
+                    flare = (mods.eln.oil.FlareStackElement) ctx.placeTransparent(8 + (83 << 6), ctx.at(1, 1, 1));
+                    var v = flare.vessel;
+                    double T = v.T();
+                    mods.eln.sim.fluid.EaUnits.add(v, mods.eln.sim.fluid.SpeciesRegistry.WATER, 0.99 * v.volume * mods.eln.sim.fluid.Water.RHO_L, T, false);
+                    mods.eln.sim.fluid.EaUnits.add(v, ng(), 0.004 * v.volume, T, true);
+                    v.update();
+                    for (int t = 0; t < 120; t++) {
+                        final int tt = t;
+                        ctx.after(t, () -> {
+                            var e = flare.tipEdge();
+                            if (e != null) {
+                                tipLiquid += Math.max(0, e.fLiquid) * 0.05;
+                                tipOut = Math.max(tipOut, e.flow);
+                            }
+                            fullDp = Math.max(fullDp, flare.vessel.P() - mods.eln.sim.fluid.Water.P_ATM);
+                        });
+                    }
                 }
                 case "legacy_tank" -> {
                     flare = (mods.eln.oil.FlareStackElement) ctx.placeTransparent(8 + (83 << 6), ctx.at(1, 1, 1));
@@ -4495,8 +4519,8 @@ public final class OilCases {
             switch (variant) {
                 case "live_gas" -> {
                     double gone = ng0 - ngIn(ctx), dp = flare.vessel.P() - mods.eln.sim.fluid.Water.P_ATM;
-                    String what = String.format("%.6f kg gone from the rig (of %.6f), %.6f kg burnt, flare at %+.0f Pa, %s", gone, ng0, flare.gasBurntKg, dp, flare.getWaila());
-                    // (by mass: only its tip's float vent lets gas out unburnt, and only over 300 Pa)
+                    String what = String.format("%.6f kg gone from the rig (of %.6f), %.6f kg burnt, flare at %+.0f Pa, tank at %+.0f Pa, %s", gone, ng0, flare.gasBurntKg, dp, tank.vessel.P() - mods.eln.sim.fluid.Water.P_ATM, flare.getWaila());
+                    // (by mass: whatever leaves by its tip burns; the vessel is held a few hundred Pa over the air)
                     ctx.check("flare stack: the natural gas piped in burns", gone > 0.3 * ng0 && flare.gasBurntKg > 0.95 * gone && flare.gasBurntKg < 1.01 * gone, what);
                     ctx.check("flare stack: its vessel doesn't fill up with gas", dp < 2000, what);
                 }
@@ -4507,6 +4531,11 @@ public final class OilCases {
                     ctx.check("flare stack: Jade says it lets the smoke off", jade.containsKey("Venting") && !jade.containsKey("Burning"), "" + jade);
                 }
                 case "legacy_tank" -> ctx.check("flare stack: an old save's tank of residue loads into its vessel", legacy.isEmpty(), legacy);
+                case "full" -> {
+                    String what = String.format("%.3g kg of liquid out of the tip, tip's most flow %.3g kg/s, the vessel up to %+.0f Pa", tipLiquid, tipOut, fullDp);
+                    ctx.check("flare stack: a full vessel's float keeps the liquid out of its tip", tipLiquid == 0, what);
+                    ctx.check("flare stack: with gas squeezed over it (the tip would vent it if the float were open)", fullDp > 2000, what);
+                }
             }
         }
     }

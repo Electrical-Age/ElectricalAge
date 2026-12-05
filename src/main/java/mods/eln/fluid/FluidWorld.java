@@ -1021,12 +1021,13 @@ public final class FluidWorld implements IProcess {
             v.edge = v.inward ? net.connect(atm, 0, vn, drawOn(vn, v.node, v.draw), v.k).kind(FluidEdge.Kind.CHECK)
                 : net.connect(vn, drawOn(vn, v.node, v.draw), atm, 0, v.k);
             v.edge.open = v.open;
-            if (v.setPa > 0 && !v.inward && !v.gasOnly) {
+            if (v.setPa > 0 && !v.inward) {
+                // (a relief vent: the core's relief regulator; gas only, it carries its node's gas alone, a flare's tip)
                 v.edge.kind(FluidEdge.Kind.REGULATOR);
                 v.edge.relief = true;
                 v.edge.setPa = v.setPa;
-            }
-            if (v.gasOnly && !v.inward) {
+                v.edge.gasOnly = v.gasOnly;
+            } else if (v.gasOnly && !v.inward) {
                 v.edge.gasOnly = true;
                 v.edge.kind(FluidEdge.Kind.CHECK);
             }
