@@ -504,7 +504,7 @@ final class SurfaceRouter {
                 // the cheapest settled state at the aim, and the cheapest arrival through the air from a settled state
                 // near it (no state is kept for those: re-walked here)
                 int n = leg.settledGoal();
-                leg.scanAir();
+                leg.scanAir(n < 0 ? Long.MAX_VALUE : leg.g[n]);
                 if (n < 0 && leg.bestAirG == Long.MAX_VALUE) {
                     // (the constrained end: a far end out of reach is refused at once, not after the whole box)
                     if (deadEnd(w, aim, start, attach0, lo, hi, deadline, cancel)) {
@@ -1280,8 +1280,9 @@ final class SurfaceRouter {
         List<CableRouter.Step> bestAirTrail;
 
         /** Re-walk the moves of the settled states near the end (within an air stretch's reach), recording arrivals at it
-         *  through the air (states in the air being kept by no one). */
-        void scanAir() {
+         *  through the air (states in the air being kept by no one); only those that could beat settled (the cost of the
+         *  settled state at the end, or Long.MAX_VALUE) and the best arrival so far. */
+        void scanAir(long settled) {
             int r = (kind.airLimit() + 2 * lattice) / lattice;
             airExact.clear();   // (else the walks from before would be cut short where they were walked)
             for (int dx = -r; dx <= r; dx++)
@@ -1294,6 +1295,10 @@ final class SurfaceRouter {
                         for (int sub = 0; sub < SLOTS_PER_POINT; sub++) {
                             int n = nodeSlots[recNode[rec] + sub];
                             if (n < 0 || !closed[n]) continue;
+                            // (every arrival from n costs at least g + Manhattan's distance, as finish() bounds it: none
+                            // beats the settled answer or the best arrival so far, each kept only if strictly cheaper.
+                            // Near a route's join every walk asks the world uncached: 90% of an aim's time without this)
+                            if (g[n] + h(x, y, z, -1) >= Math.min(settled, bestAirG)) continue;
                             long[] pu = at(0);
                             pu[0] = x;
                             pu[1] = y;
