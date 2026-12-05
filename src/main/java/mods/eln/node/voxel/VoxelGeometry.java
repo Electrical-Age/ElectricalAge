@@ -1292,9 +1292,17 @@ public final class VoxelGeometry {
         return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
     }
 
+    /** v made unit length; a zero-length v (under 1e-12) gives up, {0, 1, 0}. The one helper (REVIEW.md). */
     static double[] unit(double[] v) {
+        return unit(v, UP);
+    }
+
+    static final double[] UP = {0, 1, 0};
+
+    /** v made unit length, or a copy of fallback for a zero-length v (a caller that must stay off up names its own). */
+    static double[] unit(double[] v, double[] fallback) {
         double l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        return l < 1e-12 ? new double[]{0, 1, 0} : new double[]{v[0] / l, v[1] / l, v[2] / l};
+        return l < 1e-12 ? fallback.clone() : new double[]{v[0] / l, v[1] / l, v[2] / l};
     }
 
     static double sq3(double[] a, double[] b) {

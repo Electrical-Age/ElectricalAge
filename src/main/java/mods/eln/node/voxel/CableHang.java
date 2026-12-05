@@ -244,8 +244,8 @@ public final class CableHang {
      *  and a wedge showed: Baughn, AdventurAgent). */
     static List<double[]> curve(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan) {
         double[] p0 = r.at(from), p1 = r.at(to);
-        double[] t0 = unit(sub(r.at(Math.min(r.length(), from + 0.5)), r.at(Math.max(0, from - 0.5))));
-        double[] t1 = unit(sub(r.at(Math.min(r.length(), to + 0.5)), r.at(Math.max(0, to - 0.5))));
+        double[] t0 = VoxelGeometry.unit(sub(r.at(Math.min(r.length(), from + 0.5)), r.at(Math.max(0, from - 0.5))));
+        double[] t1 = VoxelGeometry.unit(sub(r.at(Math.min(r.length(), to + 0.5)), r.at(Math.max(0, to - 0.5))));
         int n = (int) Math.max(4, Math.ceil(dist(p0, p1) + (ha + hb) / 3));
         List<double[]> out = new ArrayList<>();
         for (int i = 0; i <= n; i++) {
@@ -260,7 +260,7 @@ public final class CableHang {
                 double[] d = new double[3];
                 for (int c = 0; c < 3; c++) d[c] = d00 * p0[c] + d10 * ha * t0[c] + d01 * p1[c] + d11 * hb * t1[c];
                 d[1] -= sag * 16 * (2 * u * (1 - u) * (1 - u) - 2 * u2 * (1 - u));
-                tan.add(unit(d));
+                tan.add(VoxelGeometry.unit(d));
             }
         }
         return out;
@@ -282,7 +282,7 @@ public final class CableHang {
             e += (E_GRAVITY * ((p[1] + q[1]) / 2 - y0) + E_TENSION) * ds;
         }
         for (int i = 1; i < n; i++) {
-            double[] d0 = unit(sub(c.get(i), c.get(i - 1))), d1 = unit(sub(c.get(i + 1), c.get(i)));
+            double[] d0 = VoxelGeometry.unit(sub(c.get(i), c.get(i - 1))), d1 = VoxelGeometry.unit(sub(c.get(i + 1), c.get(i)));
             double cos = Math.max(-1, Math.min(1, d0[0] * d1[0] + d0[1] * d1[1] + d0[2] * d1[2]));
             double turn = Math.acos(cos), ds = (dist(c.get(i), c.get(i - 1)) + dist(c.get(i + 1), c.get(i))) / 2;
             e += E_BEND * turn * turn / Math.max(ds, 0.1);
@@ -380,7 +380,7 @@ public final class CableHang {
             double fa = (a - h.from()) / (h.to() - h.from()) * n, fb = (b - h.from()) / (h.to() - h.from()) * n;
             cp.add(chainAt(h.pts(), fa));
             cn.add(chainAt(h.nrm(), fa));
-            ct.add(unit(chainAt(tan, fa)));
+            ct.add(VoxelGeometry.unit(chainAt(tan, fa)));
             for (int i = 0; i <= n; i++) {
                 double t = h.from() + (h.to() - h.from()) * i / n;
                 if (t > a + 1e-9 && t < b - 1e-9) {
@@ -391,7 +391,7 @@ public final class CableHang {
             }
             cp.add(chainAt(h.pts(), fb));
             cn.add(chainAt(h.nrm(), fb));
-            ct.add(unit(chainAt(tan, fb)));
+            ct.add(VoxelGeometry.unit(chainAt(tan, fb)));
             if (reversed) {
                 java.util.Collections.reverse(cp);
                 java.util.Collections.reverse(cn);
@@ -404,7 +404,8 @@ public final class CableHang {
             for (int i = 0; i < cp.size(); i++) {
                 double[] t = ct.get(i), nr = cn.get(i);
                 double dot = nr[0] * t[0] + nr[1] * t[1] + nr[2] * t[2];
-                double[] sq = unit(new double[]{nr[0] - dot * t[0], nr[1] - dot * t[1], nr[2] - dot * t[2]});
+                // (the normal off the tangent; fallback x, not up: on a vertical drop up is the tangent)
+                double[] sq = VoxelGeometry.unit(new double[]{nr[0] - dot * t[0], nr[1] - dot * t[1], nr[2] - dot * t[2]}, X);
                 for (int c = 0; c < 3; c++) out.add((int) Math.round((cp.get(i)[c] - base[c]) * 8));
                 for (int c = 0; c < 3; c++) out.add((int) Math.round(sq[c] * 64));
                 for (int c = 0; c < 3; c++) out.add((int) Math.round(t[c] * 64));
@@ -437,10 +438,7 @@ public final class CableHang {
         return best;
     }
 
-    static double[] unit(double[] v) {
-        double l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-        return l < 1e-12 ? new double[]{1, 0, 0} : new double[]{v[0] / l, v[1] / l, v[2] / l};
-    }
+    private static final double[] X = {1, 0, 0};
 
     /** The chain's point at fractional node index f (linear between nodes). */
     static double[] chainAt(List<double[]> chain, double f) {
