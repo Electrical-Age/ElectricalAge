@@ -424,7 +424,7 @@ public final class VoxelGeometry {
             if (q != c && (q instanceof PipePart || q instanceof JunctionPart || q instanceof CablePart o && !o.isKnuckle()))
                 for (int[] b : q.boxes()) {
                     supports.add(b);
-                    deeperOf.put(b, q instanceof PipePart pipe ? (pipe.bore() - PipePart.DRAWN[pipe.tier]) / 2 : 0.0);
+                    deeperOf.put(b, q instanceof PipePart pipe ? (pipe.bore() - pipe.drawn()) / 2 : 0.0);
                     if (q instanceof PipePart) piped.add(b);
                 }
         }

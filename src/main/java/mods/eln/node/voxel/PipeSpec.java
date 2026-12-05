@@ -9,12 +9,17 @@ package mods.eln.node.voxel;
  * <li>volume per block x size^2;</li>
  * <li>conductance per block x size^2 up to 1.5 (iron to alloy, as before) and as size^2.5 above it (the large pipe's
  * turbulent rule: PipePart's note), so the three pipes there were keep their exact numbers;</li>
- * <li>the wall's heat capacity and its links x size;</li>
+ * <li>the wall's heat capacity and its links x size only (not by wall or material: the old three's numbers);</li>
  * <li>ratings by material x wall.</li>
  * </ul>
  * The three pipes before this are specs too: iron = size 1, alloy = size 1.5, large alloy = alloy XL light (ofTier).
  */
 public record PipeSpec(double size, boolean alloy, boolean light) {
+    /** A size from a save or the wire, made safe: finite, within the smallest size and XL (a corrupt one: 1). */
+    public static double saneSize(double size) {
+        return Math.max(SIZES[0], Math.min(XL, mods.eln.misc.Utils.finiteOr(size, 1)));
+    }
+
     /** The sizes a pipe bender makes, and the extra-large one (the large alloy pipe's: 4 x the alloy's bore). */
     public static final double[] SIZES = {0.5, 0.75, 1, 1.25, 1.5, 2};
     public static final double XL = 6;

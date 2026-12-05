@@ -1103,7 +1103,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         boolean vertical = pts[k] == j.x && pts[k + 2] == j.z;
         double draw = arm.heightVoxels() == arm.bore() ? 0.5 : (j.y - arm.minY()) / (double) arm.heightVoxels();
         double span = vertical ? 0 : Math.min(1, arm.bore() / (double) arm.heightVoxels());
-        double k0 = 2 * PipePart.K_PER_BLOCK[arm.tier] * 16.0 / Math.max(1, arm.length());
+        double k0 = 2 * arm.spec.kPerBlock() * 16.0 / Math.max(1, arm.length());
         return new Link(arm.fluid, draw, j.fluid, 0.5, k0).spans(span, 1);
     }
 

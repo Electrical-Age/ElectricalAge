@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The three pipes before sizes (Baughn 2026-12-05: one size list, no implicit multiplier) keep their exact numbers. */
 class PipeSpecTest {
     private static void same(double want, double got, String what) {
-        assertEquals(want, got, Math.abs(want) * 1e-12, what);
+        assertEquals(want, got, what);   // (bit for bit)
     }
 
     @Test
@@ -49,5 +49,35 @@ class PipeSpecTest {
         assertEquals("large alloy", new PipeSpec(6, true, true).name());
         assertEquals("1.25 alloy", new PipeSpec(1.25, true, false).name());
         assertEquals("XL Light Iron", new PipeSpec(6, false, true).title());
+    }
+
+    @Test
+    void wireRoundTripKeepsTheSpec() throws java.io.IOException {
+        PipePart p = new PipePart(new PipeSpec(1.25, true, true), new int[]{8, 0, 8, 8, 16, 8});
+        p.burst = true;
+        var bytes = new java.io.ByteArrayOutputStream();
+        p.serialize(new java.io.DataOutputStream(bytes));
+        PipePart q = PipePart.deserialize(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())));
+        assertEquals(p.spec, q.spec);
+        assertTrue(q.burst);
+        assertEquals(java.util.Arrays.toString(p.points), java.util.Arrays.toString(q.points));
+    }
+
+    @Test
+    void savesWriteSizeOnlyForNewSpecs() {
+        var legacy = new net.minecraft.nbt.CompoundTag();
+        new PipePart(1, new int[]{0, 8, 8, 16, 8, 8}).write(legacy);
+        assertTrue(!legacy.contains("size") && legacy.getIntOr("tier", -1) == 1, "the alloy pipe saves as before: " + legacy);
+        var custom = new net.minecraft.nbt.CompoundTag();
+        new PipePart(new PipeSpec(2, false, false), new int[]{0, 8, 8, 16, 8, 8}).write(custom);
+        assertEquals(2.0, custom.getDoubleOr("size", 0));
+        assertEquals(0, custom.getIntOr("tier", -1), "an older jar loads a size-2 iron pipe as iron");
+    }
+
+    @Test
+    void corruptSizesAreMadeSafe() {
+        assertEquals(1.0, PipeSpec.saneSize(Double.NaN));
+        assertEquals(0.5, PipeSpec.saneSize(-3));
+        assertEquals(PipeSpec.XL, PipeSpec.saneSize(1e9));
     }
 }

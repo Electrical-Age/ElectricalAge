@@ -295,7 +295,7 @@ public final class PipePart extends VoxelPart {
     }
 
     static PipePart read(CompoundTag t, int blockY) {
-        PipeSpec spec = t.contains("size") ? new PipeSpec(t.getDoubleOr("size", 1), t.getBooleanOr("alloy", false), t.getBooleanOr("light", false))
+        PipeSpec spec = t.contains("size") ? new PipeSpec(PipeSpec.saneSize(t.getDoubleOr("size", 1)), t.getBooleanOr("alloy", false), t.getBooleanOr("light", false))
             : PipeSpec.ofTier(Math.max(0, Math.min(GRID.length - 1, t.getIntOr("tier", 0))));
         PipePart p = new PipePart(spec, t.getIntArray("pts").orElse(new int[0]));
         p.burst = t.getBooleanOr("burst", false);
@@ -328,14 +328,14 @@ public final class PipePart extends VoxelPart {
     @Override
     public void serialize(java.io.DataOutputStream out) throws java.io.IOException {
         out.writeByte((spec.alloy() ? 1 : 0) | (spec.light() ? 2 : 0) | (burst ? 0x80 : 0));
-        out.writeFloat((float) spec.size());
+        out.writeDouble(spec.size());
         out.writeByte(points.length / 3);
         for (int v : points) out.writeByte(v);
     }
 
     static PipePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
         int b = in.readByte();
-        double size = in.readFloat();
+        double size = PipeSpec.saneSize(in.readDouble());
         int n = in.readByte();
         int[] pts = new int[3 * n];
         for (int i = 0; i < pts.length; i++) pts[i] = in.readByte();
