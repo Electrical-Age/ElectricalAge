@@ -29,6 +29,39 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
     public static final PipeSpec IRON = new PipeSpec(1, false, false), ALLOY = new PipeSpec(1.5, true, false),
         LARGE_ALLOY = new PipeSpec(XL, true, true);
 
+    /**
+     * A junction's spec where pipes a and b meet: the narrower (as the old tiers took the lower: an iron tee on an alloy
+     * line), and of two the same size the weaker (the lower working pressure: its rating is the tee's).
+     */
+    public static PipeSpec junctionOf(PipeSpec a, PipeSpec b) {
+        if (a.size != b.size) return a.size < b.size ? a : b;
+        return a.workingPa() <= b.workingPa() ? a : b;
+    }
+
+    /** Write a spec's keys into a save tag when it is none of the old three (the tag's tier then says the nearest). */
+    void writeIfNew(net.minecraft.nbt.CompoundTag t) {
+        if (equals(ofTier(legacyTier()))) return;
+        t.putDouble("size", size);
+        t.putBoolean("alloy", alloy);
+        t.putBoolean("light", light);
+    }
+
+    /** A spec from a save tag: its keys, else the old tier's. */
+    static PipeSpec read(net.minecraft.nbt.CompoundTag t, int tier) {
+        if (!t.contains("size")) return ofTier(Math.max(0, Math.min(2, tier)));
+        return new PipeSpec(saneSize(t.getDoubleOr("size", 1)), t.getBooleanOr("alloy", false), t.getBooleanOr("light", false));
+    }
+
+    /** On the wire: flags (alloy 1, light 2; the caller's bits above), then the size. */
+    void write(java.io.DataOutputStream out, int moreBits) throws java.io.IOException {
+        out.writeByte((alloy ? 1 : 0) | (light ? 2 : 0) | moreBits);
+        out.writeDouble(size);
+    }
+
+    static PipeSpec read(int flags, java.io.DataInputStream in) throws java.io.IOException {
+        return new PipeSpec(saneSize(in.readDouble()), (flags & 1) != 0, (flags & 2) != 0);
+    }
+
     /** The pipe a tier stood for before sizes (saves, kits): 0 iron, 1 alloy, 2 large alloy. */
     public static PipeSpec ofTier(int tier) {
         return tier <= 0 ? IRON : tier == 1 ? ALLOY : LARGE_ALLOY;

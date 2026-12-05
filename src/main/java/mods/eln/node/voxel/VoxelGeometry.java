@@ -99,7 +99,7 @@ public final class VoxelGeometry {
      */
     static void fittings(Model m, List<VoxelPart> parts) {
         java.util.Map<Integer, Integer> ends = new java.util.HashMap<>();
-        java.util.Map<Integer, Integer> tierAt = new java.util.HashMap<>();
+        java.util.Map<Integer, PipeSpec> specAt = new java.util.HashMap<>();
         java.util.Set<Integer> junctions = new java.util.HashSet<>();
         for (VoxelPart p : parts) if (p instanceof JunctionPart j) junctions.add(j.x << 10 | j.y << 5 | j.z);
         for (VoxelPart p : parts)
@@ -107,12 +107,12 @@ public final class VoxelGeometry {
                 for (int[] e : pipe.innerEnds()) {
                     int k = e[0] << 10 | e[1] << 5 | e[2];
                     ends.merge(k, 1, Integer::sum);
-                    tierAt.merge(k, pipe.tier, Math::min);
+                    specAt.merge(k, pipe.spec, PipeSpec::junctionOf);
                 }
         for (var en : ends.entrySet()) {
             if (en.getValue() < 3 || junctions.contains(en.getKey())) continue;
             int k = en.getKey();
-            JunctionPart shown = new JunctionPart(k >> 10, k >> 5 & 31, k & 31, tierAt.get(k));
+            JunctionPart shown = new JunctionPart(k >> 10, k >> 5 & 31, k & 31, specAt.get(k));
             box(m, shown.boxes().get(0), PIPE[shown.tier]).named("pipe junction (old)").rgb(0.82f, 0.82f, 0.86f);
         }
     }

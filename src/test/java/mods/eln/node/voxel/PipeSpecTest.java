@@ -80,4 +80,22 @@ class PipeSpecTest {
         assertEquals(0.5, PipeSpec.saneSize(-3));
         assertEquals(PipeSpec.XL, PipeSpec.saneSize(1e9));
     }
+
+    @Test
+    void junctionsTakeTheNarrowerAsTheOldTiersTookTheLower() {
+        for (int a = 0; a < 3; a++)
+            for (int b = 0; b < 3; b++)
+                assertEquals(PipeSpec.ofTier(Math.min(a, b)), PipeSpec.junctionOf(PipeSpec.ofTier(a), PipeSpec.ofTier(b)), a + " with " + b);
+        assertEquals(new PipeSpec(1, false, true), PipeSpec.junctionOf(new PipeSpec(1, true, false), new PipeSpec(1, false, true)), "same size: the weaker");
+    }
+
+    @Test
+    void junctionWireRoundTrip() throws java.io.IOException {
+        JunctionPart j = new JunctionPart(8, 8, 8, new PipeSpec(2, true, true));
+        var bytes = new java.io.ByteArrayOutputStream();
+        j.serialize(new java.io.DataOutputStream(bytes));
+        JunctionPart k = JunctionPart.deserialize(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())));
+        assertEquals(j.spec, k.spec);
+        assertEquals(8, k.x);
+    }
 }

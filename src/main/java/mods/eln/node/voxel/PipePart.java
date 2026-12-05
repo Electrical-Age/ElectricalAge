@@ -264,11 +264,7 @@ public final class PipePart extends VoxelPart {
     @Override
     public void write(CompoundTag t) {
         t.putInt("tier", tier);   // (the nearest old kind: an older jar loads it as that)
-        if (!spec.equals(PipeSpec.ofTier(tier))) {
-            t.putDouble("size", spec.size());
-            t.putBoolean("alloy", spec.alloy());
-            t.putBoolean("light", spec.light());
-        }
+        spec.writeIfNew(t);
         t.putIntArray("pts", points);
         if (burst) t.putBoolean("burst", true);
         if (burstDir >= 0) t.putInt("burstDir", burstDir);
@@ -295,8 +291,7 @@ public final class PipePart extends VoxelPart {
     }
 
     static PipePart read(CompoundTag t, int blockY) {
-        PipeSpec spec = t.contains("size") ? new PipeSpec(PipeSpec.saneSize(t.getDoubleOr("size", 1)), t.getBooleanOr("alloy", false), t.getBooleanOr("light", false))
-            : PipeSpec.ofTier(Math.max(0, Math.min(GRID.length - 1, t.getIntOr("tier", 0))));
+        PipeSpec spec = PipeSpec.read(t, t.getIntOr("tier", 0));
         PipePart p = new PipePart(spec, t.getIntArray("pts").orElse(new int[0]));
         p.burst = t.getBooleanOr("burst", false);
         p.burstDir = t.getIntOr("burstDir", -1);
@@ -327,19 +322,18 @@ public final class PipePart extends VoxelPart {
 
     @Override
     public void serialize(java.io.DataOutputStream out) throws java.io.IOException {
-        out.writeByte((spec.alloy() ? 1 : 0) | (spec.light() ? 2 : 0) | (burst ? 0x80 : 0));
-        out.writeDouble(spec.size());
+        spec.write(out, burst ? 0x80 : 0);
         out.writeByte(points.length / 3);
         for (int v : points) out.writeByte(v);
     }
 
     static PipePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
         int b = in.readByte();
-        double size = PipeSpec.saneSize(in.readDouble());
+        PipeSpec spec = PipeSpec.read(b, in);
         int n = in.readByte();
         int[] pts = new int[3 * n];
         for (int i = 0; i < pts.length; i++) pts[i] = in.readByte();
-        PipePart p = new PipePart(new PipeSpec(size, (b & 1) != 0, (b & 2) != 0), pts);
+        PipePart p = new PipePart(spec, pts);
         p.burst = (b & 0x80) != 0;
         return p;
     }

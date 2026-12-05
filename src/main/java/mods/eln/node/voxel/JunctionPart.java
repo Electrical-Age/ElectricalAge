@@ -22,16 +22,24 @@ public final class JunctionPart extends VoxelPart {
     public static final String KIND = "junction";
     /** Its volume and wall, in blocks of its bore (about a quarter block per arm of a tee: LabAgent). */
     static final double BLOCKS = 0.75;
-    public final int x, y, z, tier;
+    public final int x, y, z;
+    /** What it is (PipeSpec.junctionOf its pipes); tier: the nearest old kind (its sprite). */
+    public final PipeSpec spec;
+    public final int tier;
     public FluidNode fluid;
     /** Its wall's temperature (K; NaN: not set yet). Not saved, as a pipe's. */
     double wallTemp = Double.NaN;
 
     public JunctionPart(int x, int y, int z, int tier) {
+        this(x, y, z, PipeSpec.ofTier(tier));
+    }
+
+    public JunctionPart(int x, int y, int z, PipeSpec spec) {
         this.x = x;
         this.y = y;
         this.z = z;
-        this.tier = tier;
+        this.spec = spec;
+        this.tier = spec.legacyTier();
     }
 
     @Override
@@ -40,7 +48,7 @@ public final class JunctionPart extends VoxelPart {
     }
 
     public int bore() {
-        return PipePart.GRID[tier];
+        return spec.grid();
     }
 
     /** Its body: a cube a voxel wider than the bore each way. */
@@ -55,7 +63,7 @@ public final class JunctionPart extends VoxelPart {
     /** Its node in the block at blockY: new air at T, or saved contents {water, air, energy}. */
     void makeNode(int blockY, double T, double[] saved) {
         double h = bore() / 16.0;
-        fluid = new FluidNode(BLOCKS * PipePart.VOLUME_PER_BLOCK[tier], blockY + (y - bore() / 2.0) / 16.0, h, false);
+        fluid = new FluidNode(BLOCKS * spec.volumePerBlock(), blockY + (y - bore() / 2.0) / 16.0, h, false);
         fluid.lumpable = false;
         if (saved != null) {
             mods.eln.fluid.FluidSaves.restore(fluid, saved, T, null);
@@ -66,19 +74,20 @@ public final class JunctionPart extends VoxelPart {
     void wallBefore(double ambientK) {
         if (fluid == null) return;
         if (Double.isNaN(wallTemp)) wallTemp = fluid.mass() > 0 ? fluid.T() : ambientK;
-        fluid.wallUA = PipePart.WALL_IN_UA_PER_BLOCK[tier] * BLOCKS;
+        fluid.wallUA = spec.wallInUaPerBlock() * BLOCKS;
         fluid.wallT = wallTemp;
     }
 
     void wallAfter(double ambientK, double dt) {
         if (fluid == null || Double.isNaN(wallTemp)) return;
-        double c = PipePart.WALL_C_PER_BLOCK[tier] * BLOCKS;
-        wallTemp += (-fluid.wallJ - PipePart.WALL_UA_PER_BLOCK[tier] * BLOCKS * (wallTemp - ambientK) * dt) / c;
+        double c = spec.wallCPerBlock() * BLOCKS;
+        wallTemp += (-fluid.wallJ - spec.wallUaPerBlock() * BLOCKS * (wallTemp - ambientK) * dt) / c;
     }
 
     @Override
     public void write(CompoundTag t) {
-        t.putIntArray("at", new int[]{x, y, z, tier});
+        t.putIntArray("at", new int[]{x, y, z, tier});   // (the nearest old kind: an older jar loads it as that)
+        spec.writeIfNew(t);
         if (fluid != null) {
             t.putDouble("w", fluid.mWater);
             t.putDouble("a", fluid.mAir);
@@ -91,7 +100,7 @@ public final class JunctionPart extends VoxelPart {
     static JunctionPart read(CompoundTag t, int blockY) {
         int[] a = t.getIntArray("at").orElse(new int[]{8, 8, 8, 0});
         if (a.length < 4) return null;
-        JunctionPart j = new JunctionPart(a[0], a[1], a[2], Math.max(0, Math.min(PipePart.GRID.length - 1, a[3])));
+        JunctionPart j = new JunctionPart(a[0], a[1], a[2], PipeSpec.read(t, a[3]));
         j.makeNode(blockY, Water.T_AMBIENT, PipePart.savedContents(t));
         return j;
     }
@@ -101,11 +110,11 @@ public final class JunctionPart extends VoxelPart {
         out.writeByte(x);
         out.writeByte(y);
         out.writeByte(z);
-        out.writeByte(tier);
+        spec.write(out, 0);
     }
 
     static JunctionPart deserialize(DataInputStream in) throws IOException {
-        int x = in.readByte(), y = in.readByte(), z = in.readByte(), tier = in.readByte();
-        return new JunctionPart(x, y, z, Math.max(0, Math.min(PipePart.GRID.length - 1, tier)));
+        int x = in.readByte(), y = in.readByte(), z = in.readByte();
+        return new JunctionPart(x, y, z, PipeSpec.read(in.readByte(), in));
     }
 }

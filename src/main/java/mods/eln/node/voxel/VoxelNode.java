@@ -2310,7 +2310,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         JunctionPart j = junctionAt(x, y, z);
         boolean fresh = j == null;
         if (fresh) {
-            j = new JunctionPart(x, y, z, Math.min(old.tier, part.tier));
+            j = new JunctionPart(x, y, z, PipeSpec.junctionOf(old.spec, part.spec));
             j.makeNode(coordonate.y, T0, null);
         }
         if (saved != null) mods.eln.fluid.FluidWorld.handBack(saved);   // (and edited below if joined at its end)
@@ -2376,7 +2376,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         others.andNot(joined);
         BitSet want = new BitSet(4096);
         for (int[] b : part.boxes()) fill(want, b);
-        if (!junction) for (int[] b : new JunctionPart(x, y, z, part.tier).boxes()) fill(want, b);
+        if (!junction) for (int[] b : new JunctionPart(x, y, z, part.spec).boxes()) fill(want, b);
         BitSet wantNear = (BitSet) want.clone();
         wantNear.and(cube);
         want.andNot(cube);
