@@ -232,14 +232,14 @@ public final class ToolbagShears {
         }
         for (int i = 0; i < ToolbagItem.KITS && len > 0; i++) {
             if (!c.get(i).isEmpty()) continue;
-            int t = Math.min(KitItem.MAX, len);
+            int t = Math.min(KitItem.capacityOf(k), len);
             c.set(i, ((KitItem) k.getItem()).make(k, t));
             len -= t;
         }
         ToolbagItem.setContents(bag, c);
         int dropped = len;
         while (len > 0) {
-            int t = Math.min(KitItem.MAX, len);
+            int t = Math.min(KitItem.capacityOf(k), len);
             p.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(p.level(), p.getX(), p.getY() + 0.5, p.getZ(),
                 ((KitItem) k.getItem()).make(k, t)));
             len -= t;

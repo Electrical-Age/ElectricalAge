@@ -960,8 +960,8 @@ public final class CableCases {
                 int[] t = TABLE[q];
                 int blocks = t[0] == 0 ? 0 : 1, left = menus[q].getSlot(1).getItem().getCount();   // (iron: two slots to a block)
                 c.check("pipe kit: a table craft of a slot of " + t[1] + (t[0] == 0 ? " iron" : " alloy") + " plates makes " + blocks + " blocks and leaves " + (t[1] - blocks),
-                    mods.eln.node.voxel.PipeKitItem.length(results[q]) == 16 * blocks && left == t[1] - blocks,
-                    "result " + mods.eln.node.voxel.PipeKitItem.length(results[q]) / 16 + " blocks, " + left + " left");
+                    mods.eln.node.voxel.PipeKitItem.length(results[q]) == 36 * blocks && left == t[1] - blocks,   // (a block of alloy pipe: 36 of stock)
+                    "result " + mods.eln.node.voxel.PipeKitItem.length(results[q]) + " stock, " + left + " left");
             }
             // kits merge wherever they meet (Baughn 2026-11-28): in an inventory (the held one takes the others), and a
             // shift-clicked kit pours into the kits among its target slots, all of it or none

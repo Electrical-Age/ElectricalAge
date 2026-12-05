@@ -29,6 +29,15 @@ public final class KitRecipes {
      * @param perBlock units to a block (16 voxels) of a tier
      */
     public static int[] use(List<ItemStack> items, ToIntFunction<ItemStack> kitTier, ToIntFunction<ItemStack> unitTier, IntUnaryOperator perBlock) {
+        return use(items, kitTier, unitTier, perBlock, t -> 16, KitItem.MAX);
+    }
+
+    /**
+     * The same, with what one block's units put in a kit of a tier (blockHeld: 16 voxels; a pipe kit's stock,
+     * PipeKitItem.stockPerBlock) and a kit's capacity.
+     */
+    public static int[] use(List<ItemStack> items, ToIntFunction<ItemStack> kitTier, ToIntFunction<ItemStack> unitTier, IntUnaryOperator perBlock,
+                            IntUnaryOperator blockHeld, int capacity) {
         int tier = -1, kitLen = 0, kits = 0, slots = 0;
         for (ItemStack s : items) {
             if (s.isEmpty()) continue;
@@ -46,12 +55,13 @@ public final class KitRecipes {
         }
         if (slots < 1) return null;
         int per = perBlock.applyAsInt(tier), blocks = slots / per;
-        if (blocks < 1 || blocks * per != slots || kitLen + blocks * 16 > KitItem.MAX) return null;
+        int held = blockHeld.applyAsInt(tier);
+        if (blocks < 1 || blocks * per != slots || kitLen + blocks * held > capacity) return null;
         int[] out = new int[items.size() + 3];
         for (int i = 0; i < items.size(); i++)
             if (!items.get(i).isEmpty() && kitTier.applyAsInt(items.get(i)) < 0) out[i] = 1;
         out[items.size()] = tier;
-        out[items.size() + 1] = kitLen + blocks * 16;
+        out[items.size() + 1] = kitLen + blocks * held;
         out[items.size() + 2] = slots;
         return out;
     }
@@ -61,10 +71,15 @@ public final class KitRecipes {
      * cables): as many blocks as fit go in; take gets the units used. The blocks added, or 0.
      */
     public static int absorb(ItemStack kit, int kitTier, ItemStack units, int unitTier, int per, IntConsumer take) {
+        return absorb(kit, kitTier, units, unitTier, per, 16, take);
+    }
+
+    /** The same, a block of units putting blockHeld in the kit (a pipe kit: its stock, PipeKitItem.stockPerBlock). */
+    public static int absorb(ItemStack kit, int kitTier, ItemStack units, int unitTier, int per, int blockHeld, IntConsumer take) {
         if (kit.getCount() != 1 || unitTier != kitTier) return 0;
-        int n = Math.min(units.getCount() / per, (KitItem.MAX - KitItem.length(kit)) / 16);
+        int n = Math.min(units.getCount() / per, (KitItem.capacityOf(kit) - KitItem.length(kit)) / blockHeld);
         if (n <= 0) return 0;
-        KitItem.setLength(kit, KitItem.length(kit) + 16 * n);
+        KitItem.setLength(kit, KitItem.length(kit) + blockHeld * n);
         take.accept(n * per);
         return n;
     }
@@ -73,12 +88,18 @@ public final class KitRecipes {
     static boolean clicked(ItemStack kit, int kitTier, ItemStack units, int unitTier, int per, IntConsumer take,
                            net.minecraft.world.inventory.Slot slot, net.minecraft.world.inventory.ClickAction action,
                            net.minecraft.world.entity.player.Player player) {
+        return clicked(kit, kitTier, units, unitTier, per, 16, take, slot, action, player);
+    }
+
+    static boolean clicked(ItemStack kit, int kitTier, ItemStack units, int unitTier, int per, int blockHeld, IntConsumer take,
+                           net.minecraft.world.inventory.Slot slot, net.minecraft.world.inventory.ClickAction action,
+                           net.minecraft.world.entity.player.Player player) {
         if (action != net.minecraft.world.inventory.ClickAction.PRIMARY || !slot.allowModification(player)) return false;
         // (not in a crafting grid: the result shown would no longer be the grid's, KitItem.owned)
         if (slot.container instanceof net.minecraft.world.inventory.CraftingContainer) return false;
         // (kit onto kit: whichever is carried pours into the one in the slot)
         if (units.getItem() instanceof KitItem) return KitItem.clickedKit(slot.getItem() == kit ? units : kit, slot.getItem(), slot, action, player);
-        if (absorb(kit, kitTier, units, unitTier, per, take) == 0) return false;
+        if (absorb(kit, kitTier, units, unitTier, per, blockHeld, take) == 0) return false;
         player.playSound(net.minecraft.sounds.SoundEvents.BUNDLE_INSERT, 0.8f, 0.8f + player.level().getRandom().nextFloat() * 0.4f);
         return true;
     }
@@ -101,6 +122,11 @@ public final class KitRecipes {
         /** What a block of a tier's kit gives back (empty if none). */
         protected abstract ItemStack unit(int tier);
 
+        /** What a block of a tier takes out of its kit (16 voxels; a pipe kit's stock: PipeKitItem.stockPerBlock). */
+        protected int blockHeld(int tier) {
+            return 16;
+        }
+
         /** A kit of this kind and tier holding len voxels. */
         protected abstract ItemStack kit(int tier, int len);
 
@@ -114,7 +140,7 @@ public final class KitRecipes {
                 found = s;
             }
             if (found != null && tier >= 0 && kitTier(found) != tier) return null;
-            return found != null && KitItem.length(found) >= 16 ? found : null;
+            return found != null && KitItem.length(found) >= blockHeld(kitTier(found)) ? found : null;
         }
 
         @Override
@@ -135,7 +161,7 @@ public final class KitRecipes {
             for (int i = 0; i < input.size(); i++) {
                 ItemStack s = input.getItem(i);
                 int t = kitTier(s);
-                if (t >= 0) out.set(i, kit(t, KitItem.length(s) - 16));
+                if (t >= 0) out.set(i, kit(t, KitItem.length(s) - blockHeld(t)));
             }
             return out;
         }
@@ -149,7 +175,7 @@ public final class KitRecipes {
         @Override
         public net.minecraft.world.item.crafting.PlacementInfo placementInfo() {
             if (tier < 0) return net.minecraft.world.item.crafting.PlacementInfo.NOT_PLACEABLE;
-            return net.minecraft.world.item.crafting.PlacementInfo.create(net.minecraft.world.item.crafting.Ingredient.of(kit(tier, 32).getItem()));
+            return net.minecraft.world.item.crafting.PlacementInfo.create(net.minecraft.world.item.crafting.Ingredient.of(kit(tier, 2 * blockHeld(tier)).getItem()));
         }
 
         @Override
@@ -157,7 +183,7 @@ public final class KitRecipes {
             ItemStack u = tier < 0 ? ItemStack.EMPTY : unit(tier);
             if (u.isEmpty()) return List.of();
             return List.of(new net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay(
-                List.of(CableKitRecipes.slot(kit(tier, 32))), CableKitRecipes.slot(u), CableKitRecipes.table()));
+                List.of(CableKitRecipes.slot(kit(tier, 2 * blockHeld(tier)))), CableKitRecipes.slot(u), CableKitRecipes.table()));
         }
     }
 }

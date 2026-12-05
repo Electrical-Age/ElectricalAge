@@ -24,6 +24,66 @@ public final class PipeSizeCases {
         cases.add(new SideBySide());
         cases.add(new OldFittingsLoad());
         cases.add(new LargeFittings());
+        cases.add(new KitStock());
+    }
+
+    /**
+     * Pipe kits hold stock and lay a size and wall set on them (Baughn 2026-12-05, the pipe bender): a voxel of size b
+     * takes b^2 x wall of stock; old kits keep what they held (an alloy kit's voxels of size 1.5, the old large alloy
+     * kit's of XL light); a pipe broken gives its stock back set to it; the Toolbag lays its chosen size from a metal's
+     * stock.
+     */
+    static final class KitStock implements TestCase {
+        public String id() {
+            return "pipe_kit_stock";
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext ctx) {
+        }
+
+        public void measure(TestContext ctx) {
+            var iron = PipeKitItem.kit(0, 160);
+            mods.eln.node.voxel.PipeKitItem.setSpec(iron, new mods.eln.node.voxel.PipeSpec(2, false, false));
+            var sup = mods.eln.node.voxel.KitSupply.of(iron);
+            int before = sup.length();
+            sup.take(10);
+            ctx.check("kit stock: 160 of stock lays 40 voxels of size 2; 10 laid take 40", before == 40 && PipeKitItem.length(iron) == 120
+                && sup.spec().equals(new mods.eln.node.voxel.PipeSpec(2, false, false)), before + " / " + PipeKitItem.length(iron));
+            mods.eln.node.voxel.PipeKitItem.setSpec(iron, new mods.eln.node.voxel.PipeSpec(0.5, false, true));
+            ctx.check("kit stock: set to 0.5 light, 120 lays 1200 voxels (0.1 a voxel)", mods.eln.node.voxel.KitSupply.of(iron).length() == 1200,
+                "" + mods.eln.node.voxel.KitSupply.of(iron).length());
+            // kits from before stock: their length was voxels of their own pipe
+            var oldAlloy = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get());
+            net.minecraft.world.item.component.CustomData.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, oldAlloy, tag("kitLen", 16));
+            var oldLarge = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.PIPE_KIT_LARGE_ALLOY.get());
+            net.minecraft.world.item.component.CustomData.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, oldLarge, tag("kitLen", 16));
+            var conv = mods.eln.node.voxel.PipeKitItem.convertForTests(oldLarge);
+            ctx.check("kit stock: an old alloy kit of a block holds 36 (a block of size 1.5) and lays a block of it",
+                PipeKitItem.length(oldAlloy) == 36 && mods.eln.node.voxel.KitSupply.of(oldAlloy).length() == 16, "" + PipeKitItem.length(oldAlloy));
+            ctx.check("kit stock: an old large alloy kit of a block becomes an alloy kit of 230 set to XL light",
+                conv.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get() && PipeKitItem.length(conv) == 230
+                    && mods.eln.node.voxel.PipeSpec.LARGE_ALLOY.equals(mods.eln.node.voxel.PipeKitItem.specOf(conv)), conv + " " + PipeKitItem.length(conv));
+            var drop = mods.eln.node.voxel.PipeKitItem.forPipe(new mods.eln.node.voxel.PipeSpec(1.25, true, false), 16);
+            ctx.check("kit stock: a block of 1.25 alloy pipe broken gives an alloy kit of 25 set to it",
+                drop.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get() && PipeKitItem.length(drop) == 25
+                    && new mods.eln.node.voxel.PipeSpec(1.25, true, false).equals(mods.eln.node.voxel.PipeKitItem.specOf(drop)), drop + " " + PipeKitItem.length(drop));
+            var bag = ToolbagCases.bag(PipeKitItem.kit(0, 64), PipeKitItem.kit(1, 72));
+            var kind = mods.eln.node.voxel.ToolbagItem.Kind.pipe(new mods.eln.node.voxel.PipeSpec(2, false, false));
+            mods.eln.node.voxel.ToolbagItem.select(bag, kind);
+            var bs = mods.eln.node.voxel.ToolbagItem.supply(bag);
+            ctx.check("kit stock: a Toolbag set to size-2 iron lays 16 voxels from its 64 of iron stock (not the alloy)",
+                bs != null && bs.length() == 16 && bs.spec().equals(new mods.eln.node.voxel.PipeSpec(2, false, false)), bs == null ? "none" : bs.length() + " " + bs.spec());
+        }
+
+        static net.minecraft.nbt.CompoundTag tag(String k, int v) {
+            var t = new net.minecraft.nbt.CompoundTag();
+            t.putInt(k, v);
+            return t;
+        }
     }
 
     static int across(PipePart p) {

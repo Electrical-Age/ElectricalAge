@@ -816,11 +816,23 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
 
 ## Toolbag
 
+- **Pipe kits hold stock** (Baughn 2026-12-05, the pipe bender; `PipeKitItem`): one kit per metal (iron, alloy; the old
+  large alloy kit item is an alloy kit set to XL light, converted when a player carries it: `KitItem.tick`). Its
+  `kitLen` is stock: voxels of size-1 standard pipe of its metal, up to `PipeKitItem.CAPACITY` 16384 (`KitItem.capacityOf`;
+  cable and track kits keep `KitItem.MAX`). The pipe it lays is a setting (`pipeSize`, `pipeLight`: `PipeKitItem.specOf`,
+  default its metal's old pipe), set by its own radial (sneak-right-click in the air: `ToolbagItem.openKitRadial`, the
+  Toolbag's radial with one metal). A voxel laid takes `PipeSpec.stockPerVoxel` (size^2 x 0.4 for a light wall):
+  `KitSupply` gives the placer voxels (`KitSupply.PipeStock`). Plates put a block of their tier's old pipe in
+  (`PipeKitRecipes.stockPerBlock`: iron 16, alloy 36) and unroll at the same rate. A pipe broken gives its stock back set
+  to it (`PipeKitItem.forPipe`). Kits saved before stock (no `pipeStock`) held voxels of their own pipe (`oldStock`).
+  Kits of one metal merge whatever their settings. Test `pipe_kit_stock`.
 - `ToolbagItem` (`eln:toolbag`; Baughn 2026-11-18, todos #510/#517): a bag of cable and pipe kits used in place of a
   kit. Its contents are a `DataComponents.CONTAINER` of `SLOTS` 16: kit slots 0..14 (three rows of five; cable and pipe
   kits only) and `SHEARS_SLOT` 15 (vanilla shears: the cutting below). `ToolbagMenu` /
   client `ToolbagScreen` as the battery belt's (written back on every change, its hotbar slot locked). The chosen kind
-  (`Kind`: pipe or cable tier, a power cable's mm² index and colour) is in its custom data (`toolbagKind`).
+  (`Kind`: a cable tier with a power cable's mm² index and colour, or pipe of a metal with a size index and wall) is in
+  its custom data (`toolbagKind`). Its pipe kits are stock of their metal (`Kind.stock`); a pipe kind lays its size and
+  wall from it, and the radial's rings for a metal are every size and both walls.
 - Placers read the main hand through `KitSupply` (a kit, or the bag's kits of its chosen kind taken together:
   `ToolbagItem.supply`, its length their sum, `take` from the first slots on, emptied kits removed).
 - Right-click: the air opens it (sneaking: the radial); a cable or pipe (no route on) takes its kind (a cable laid

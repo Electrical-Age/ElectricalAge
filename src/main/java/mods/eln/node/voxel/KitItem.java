@@ -51,20 +51,32 @@ public interface KitItem extends Pourable {
         return length(s);
     }
 
+    /** What one kit of this stack's item holds at most (MAX; a pipe kit its stock: PipeKitItem.CAPACITY). */
+    static int capacityOf(ItemStack s) {
+        return s.getItem() instanceof KitItem k ? k.capacity() : MAX;
+    }
+
     static int length(ItemStack s) {
         if (!(s.getItem() instanceof KitItem)) return 0;
+        int cap = capacityOf(s);
         var data = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         if (data != null) {
             var t = data.copyTag();
-            if (t.contains(LEN_KEY)) return Math.max(0, Math.min(MAX, t.getIntOr(LEN_KEY, MAX)));
+            // (a pipe kit from before stock: its length in its own pipe's voxels, PipeKitItem.oldStock)
+            if (t.contains(LEN_KEY)) return Math.max(0, Math.min(cap, PipeKitItem.oldStock(s, t, t.getIntOr(LEN_KEY, MAX))));
         }
         Integer damage = s.get(net.minecraft.core.component.DataComponents.DAMAGE);   // (a kit from before: its damage)
-        return damage == null ? MAX : Math.max(0, MAX - damage);
+        int len = damage == null ? MAX : Math.max(0, MAX - damage);
+        return Math.max(0, Math.min(cap, PipeKitItem.oldStock(s, null, len)));
     }
 
     static void setLength(ItemStack s, int len) {
-        int v = Math.max(0, Math.min(MAX, len));
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, s, t -> t.putInt(LEN_KEY, v));
+        int v = Math.max(0, Math.min(capacityOf(s), len));
+        boolean pipe = s.getItem() instanceof PipeKitItem;
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, s, t -> {
+            t.putInt(LEN_KEY, v);
+            if (pipe) t.putBoolean(PipeKitItem.STOCK_KEY, true);
+        });
         s.remove(net.minecraft.core.component.DataComponents.DAMAGE);
     }
 
@@ -78,11 +90,11 @@ public interface KitItem extends Pourable {
 
     /** The bar: how full the kit is. */
     static int barWidth(ItemStack s) {
-        return Math.round(13f * length(s) / MAX);
+        return Math.round(13f * length(s) / capacityOf(s));
     }
 
     static int barColor(ItemStack s) {
-        return net.minecraft.util.Mth.hsvToRgb(Math.max(0f, (float) length(s) / MAX) / 3f, 1f, 1f);
+        return net.minecraft.util.Mth.hsvToRgb(Math.max(0f, (float) length(s) / capacityOf(s)) / 3f, 1f, 1f);
     }
 
     /**
@@ -131,6 +143,11 @@ public interface KitItem extends Pourable {
         var p = e.getEntity();
         if (p.level().isClientSide() || (p.tickCount + p.getId()) % 20 != 0) return;
         var inv = p.getInventory();
+        // (the old large alloy pipe kit: an alloy kit set to XL light, so it merges with the alloy kits; Baughn 2026-12-05)
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.getItem() instanceof PipeKitItem k && k.tier >= 2) inv.setItem(i, PipeKitItem.convert(s));
+        }
         tidy(inv, inv.getContainerSize(), inv.getSelectedItem().getItem() instanceof Pourable ? inv.getSelectedSlot() : -1);
     }
 

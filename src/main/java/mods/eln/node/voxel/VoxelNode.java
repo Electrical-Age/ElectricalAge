@@ -448,7 +448,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** The item a part was made from (what it drops), or empty: a burst pipe, a burnt cable. */
     static ItemStack partItem(VoxelPart p) {
-        if (p instanceof PipePart pipe) return pipe.burst ? ItemStack.EMPTY : PipeKitItem.kit(pipe.tier, pipe.length());
+        if (p instanceof PipePart pipe) return pipe.burst ? ItemStack.EMPTY : PipeKitItem.forPipe(pipe.spec, pipe.length());
         if (p instanceof CablePart c) return c.burnt != null ? ItemStack.EMPTY : CableKitItem.kit(c.tier, c.spec, c.dropLength());
         if (p instanceof ValvePart v) return valveItem(v);
         if (p instanceof AdapterPart) return new ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get());
@@ -478,7 +478,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** A part's item for a middle-click: a cable or pipe as a one-block kit of its tier (burnt or burst too). */
     static ItemStack pickPart(VoxelPart p) {
-        if (p instanceof PipePart pipe) return PipeKitItem.kit(pipe.tier, 16);
+        if (p instanceof PipePart pipe) return PipeKitItem.forPipe(pipe.spec, 16);
         if (p instanceof CablePart c) return CableKitItem.kit(c.tier, c.spec, 16);
         return partItem(p);
     }

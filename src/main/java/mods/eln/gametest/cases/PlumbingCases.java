@@ -857,7 +857,7 @@ public final class PlumbingCases {
                     tank(ctx, ALLOY_TANK, a, Direction.XN);
                     for (BlockPos q : List.of(b, c, d)) tank(ctx, IRON_TANK, q, Direction.XN);
                     var p = ctx.listener();
-                    var bag = ToolbagCases.bag(mods.eln.node.voxel.PipeKitItem.kit(1, 8), mods.eln.node.voxel.PipeKitItem.kit(0, 50));
+                    var bag = ToolbagCases.bag(mods.eln.node.voxel.PipeKitItem.forPipe(mods.eln.node.voxel.PipeSpec.ALLOY, 8), mods.eln.node.voxel.PipeKitItem.kit(0, 50));
                     p.getInventory().setItem(9, bag);
                     String err = top(ctx, p, a, BREATHER);
                     boolean slotEmpty = mods.eln.node.voxel.ToolbagItem.contents(bag).get(0).isEmpty();
@@ -891,7 +891,8 @@ public final class PlumbingCases {
                     p.getInventory().setItem(10, mods.eln.node.voxel.PipeKitItem.kit(1, 100));
                     err = top(ctx, p, a, SAFETY);
                     var sv = valve(ctx.voxelByEntity(a.above()));
-                    check("an Alloy Tank with both carried gets an alloy stub; the iron is untouched", err == null && built(ctx, a, 1, SAFETY) && carried(p, 1) == 92
+                    // (8 voxels of alloy pipe, size 1.5: 18 of its stock; Baughn 2026-12-05)
+                    check("an Alloy Tank with both carried gets an alloy stub; the iron is untouched", err == null && built(ctx, a, 1, SAFETY) && carried(p, 1) == 82
                         && carried(p, 0) == 100, err + "; alloy " + carried(p, 1) + ", iron " + carried(p, 0));
                     check("its safety valve is set to the tank's 100 bar, not an iron pipe's 10", sv != null && sv.setPa == 100e5, sv == null ? "-" : sv.setPa + " Pa");
                     // creative: the tank's kind of pipe still, nothing taken

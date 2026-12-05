@@ -62,6 +62,22 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         return new PipeSpec(saneSize(in.readDouble()), (flags & 1) != 0, (flags & 2) != 0);
     }
 
+    /** Its size's index: in SIZES, XL after them (the Toolbag's radial). */
+    public int sizeIndex() {
+        for (int i = 0; i < SIZES.length; i++) if (SIZES[i] == size) return i;
+        return SIZES.length;
+    }
+
+    /** The size at an index (sizeIndex), clamped. */
+    public static double sizeAt(int i) {
+        return i >= 0 && i < SIZES.length ? SIZES[i] : XL;
+    }
+
+    /** "0.5", "1.25", "XL". */
+    public static String sizeLabel(double size) {
+        return size >= XL ? "XL" : size == Math.rint(size) ? String.valueOf((int) size) : String.valueOf(size);
+    }
+
     /** The pipe a tier stood for before sizes (saves, kits): 0 iron, 1 alloy, 2 large alloy. */
     public static PipeSpec ofTier(int tier) {
         return tier <= 0 ? IRON : tier == 1 ? ALLOY : LARGE_ALLOY;
@@ -70,6 +86,12 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
     /** The nearest of the three old kinds (what kits, fittings and tanks still ask by): 0 iron, 1 alloy, 2 large alloy. */
     public int legacyTier() {
         return !alloy ? 0 : size >= XL ? 2 : 1;
+    }
+
+    /** Pipe stock (voxels of size-1 standard pipe of its metal) a voxel of it takes: size^2 x its wall's share (Baughn
+     *  2026-12-05: the metal goes as the bore squared at one rating, a light wall LIGHT_WALL of it). */
+    public double stockPerVoxel() {
+        return size * size * wall();
     }
 
     /** Its width on the voxel grid: even (centred on a lattice point), at least what it's drawn. */
@@ -137,7 +159,7 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         if (equals(IRON)) return "iron";
         if (equals(ALLOY)) return "alloy";
         if (equals(LARGE_ALLOY)) return "large alloy";
-        String s = size >= XL ? "XL" : (size == Math.rint(size) ? String.valueOf((int) size) : String.valueOf(size));
+        String s = sizeLabel(size);
         return s + (light ? " light " : " ") + (alloy ? "alloy" : "iron");
     }
 }

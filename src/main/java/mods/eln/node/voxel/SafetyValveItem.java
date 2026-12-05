@@ -78,7 +78,7 @@ public class SafetyValveItem extends Item implements PipeTool {
             return mods.eln.i18n.I18N.tr("the tank is at %1$ bar, over the %2$ pipe's %3$ bar", String.format("%.1f", vessel.P() / 1e5), PipePart.TIER_NAME[tier],
                 String.format("%.0f", stub.workingPa(vessel.T()) / 1e5));
         boolean free = player != null && player.isCreative();
-        KitSupply kit = free ? null : KitSupply.pipeCarried(player, tier, STUB);
+        KitSupply kit = free ? null : KitSupply.pipeCarried(player, stub.spec, STUB);
         if (!free && kit == null) return mods.eln.i18n.I18N.tr("needs half a block of %1$ pipe from a pipe kit in your inventory", PipePart.TIER_NAME[tier]);
         double setPa = mode == SafetyValvePart.SAFETY ? Math.min(stub.reliefPa(), tank.descriptor().workingPa()) : Double.NaN;
         // (both checked before either is placed: the pipe and the valve's body over its end)

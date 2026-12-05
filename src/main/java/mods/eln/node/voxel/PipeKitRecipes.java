@@ -28,6 +28,17 @@ public final class PipeKitRecipes {
      *  pipe, plateTier finding it first.) */
     static final int[] PER_BLOCK = {2, 1, 8};
 
+    /** The stock PER_BLOCK plates of a tier put in its kit: a block of the tier's old pipe (iron 16, alloy 36; Baughn
+     *  2026-12-05: the stock a voxel of pipe takes goes as its size squared). */
+    static int stockPerBlock(int tier) {
+        return (int) Math.round(16 * PipeSpec.ofTier(tier).stockPerVoxel());
+    }
+
+    /** A pipe kit's metal tier (the old large alloy kit: alloy), else -1. */
+    static int kitMetal(ItemStack s) {
+        return s.getItem() instanceof PipeKitItem k ? k.metalTier() : -1;
+    }
+
     static net.minecraft.world.item.Item plate(int tier) {
         return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(PLATE[tier]));
     }
@@ -63,7 +74,7 @@ public final class PipeKitRecipes {
 
         /** Plates taken from each slot (in order), then tier, length and plates used; or null. */
         public static int[] use(List<ItemStack> items) {
-            return KitRecipes.use(items, s -> s.getItem() instanceof PipeKitItem k ? k.tier : -1, PipeKitRecipes::plateTier, t -> PER_BLOCK[t]);
+            return KitRecipes.use(items, PipeKitRecipes::kitMetal, PipeKitRecipes::plateTier, t -> PER_BLOCK[t], PipeKitRecipes::stockPerBlock, PipeKitItem.CAPACITY);
         }
 
         static int[] total(CraftingInput in) {
@@ -119,7 +130,7 @@ public final class PipeKitRecipes {
             List<net.minecraft.world.item.crafting.display.SlotDisplay> in = new java.util.ArrayList<>();
             for (int i = 0; i < PER_BLOCK[tier]; i++) in.add(CableKitRecipes.slot(new ItemStack(plate(tier))));
             return List.of(new net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay(in,
-                CableKitRecipes.slot(PipeKitItem.kit(tier, 16)), CableKitRecipes.table()));
+                CableKitRecipes.slot(PipeKitItem.kit(tier, stockPerBlock(tier))), CableKitRecipes.table()));
         }
     }
 
@@ -150,7 +161,7 @@ public final class PipeKitRecipes {
                 out.add(new net.minecraft.world.item.crafting.RecipeHolder<>(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE,
                     net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "jei/pipe_kit_from_plates_" + t + "_" + n)),
                     new net.minecraft.world.item.crafting.ShapelessRecipe(info, book,
-                        net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(PipeKitItem.kit(t, 16 * (n / PER_BLOCK[t]))), ings)));
+                        net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(PipeKitItem.kit(t, stockPerBlock(t) * (n / PER_BLOCK[t]))), ings)));
             }
         }
         return out;
@@ -174,7 +185,7 @@ public final class PipeKitRecipes {
                 ItemStack s = in.getItem(i);
                 if (s.isEmpty()) continue;
                 if (!(s.getItem() instanceof KitItem) || s.getCount() != 1 || (kit != null && !KitItem.same(s, kit))) return null;
-                if (KitItem.length(s) >= KitItem.MAX) return null;
+                if (KitItem.length(s) >= KitItem.capacityOf(s)) return null;
                 kit = s;
                 len += KitItem.length(s);
                 n++;
@@ -190,7 +201,7 @@ public final class PipeKitRecipes {
         @Override
         public ItemStack assemble(CraftingInput input) {
             Object[] t = total(input);
-            return t == null ? ItemStack.EMPTY : ((KitItem) ((ItemStack) t[0]).getItem()).make((ItemStack) t[0], Math.min(KitItem.MAX, (Integer) t[1]));
+            return t == null ? ItemStack.EMPTY : ((KitItem) ((ItemStack) t[0]).getItem()).make((ItemStack) t[0], Math.min(KitItem.capacityOf((ItemStack) t[0]), (Integer) t[1]));
         }
 
         /** What's over a full kit stays in the grid, as one kit in the last kit's slot. */
@@ -198,10 +209,11 @@ public final class PipeKitRecipes {
         public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
             NonNullList<ItemStack> out = NonNullList.withSize(input.size(), ItemStack.EMPTY);
             Object[] t = total(input);
-            if (t == null || (Integer) t[1] <= KitItem.MAX) return out;
+            int cap = t == null ? 0 : KitItem.capacityOf((ItemStack) t[0]);
+            if (t == null || (Integer) t[1] <= cap) return out;
             for (int i = input.size() - 1; i >= 0; i--)
                 if (!input.getItem(i).isEmpty()) {
-                    out.set(i, ((KitItem) ((ItemStack) t[0]).getItem()).make((ItemStack) t[0], (Integer) t[1] - KitItem.MAX));
+                    out.set(i, ((KitItem) ((ItemStack) t[0]).getItem()).make((ItemStack) t[0], (Integer) t[1] - cap));
                     break;
                 }
             return out;
@@ -226,7 +238,12 @@ public final class PipeKitRecipes {
 
         @Override
         protected int kitTier(ItemStack s) {
-            return s.getItem() instanceof PipeKitItem k ? k.tier : -1;
+            return kitMetal(s);
+        }
+
+        @Override
+        protected int blockHeld(int tier) {
+            return stockPerBlock(tier);
         }
 
         @Override
