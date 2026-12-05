@@ -451,9 +451,9 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   one). Another kit on an old fitting ends on the floor under it, as before; on a pinned one it has no end. A route to a
   fitting's pin that finds no path says "Can't reach: pin out of reach; the wrench turns it"; other failures (too far
   or tangled, a leg before it) keep their words.
-- **Reach** (Baughn 2026-11-29, Q3 (c)): a pin counts as a support for the air limit (Routers, air runs), so a pipe
-  up to 2.5 blocks over a floor or out from a wall can be wired straight from it. `cable_air_reach_to_pin`: 20
-  voxels before, 40 now, from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
+- **Reach** (Baughn 2026-11-29, Q3 (c); since 2026-11-30 the plain air rule): a pin is an ordinary end for the air
+  limit (Routers, air runs), so a pipe up to 2 blocks (32 voxels) over a floor or out from a wall can be wired straight
+  from it. `cable_air_reach_to_pin`: from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
 - **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`): each head turned with it, every model inside its part's boxes,
   built in the fitting's own frame (`VoxelGeometry.Local`: along the pipe, out along the head, across). Own models since
   step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case whose white dial faces across
