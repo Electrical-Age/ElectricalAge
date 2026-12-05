@@ -261,7 +261,7 @@ final class SurfaceRouter {
                     if (CableRouter.axis(d) == n || next == CableRouter.reverse(d) || lifts && d != next) continue;
                     if ((q[3 - n - CableRouter.axis(d)] & 15) == 0) continue;   // (along a block's edge)
                     for (int i = 0; i < 3; i++) p[i] = q[i] - (long) CableRouter.DV[d][i] * l;
-                    if (p[0] < lo[0] || p[1] < lo[1] || p[2] < lo[2] || p[0] > hi[0] || p[1] > hi[1] || p[2] > hi[2]) continue;
+                    if (Router.out(p, lo, hi)) continue;
                     boolean sup = asks.ask(0, p, a, d);
                     if (!sup && (lifts || next >= 0 && next != d)) continue;   // (off a support, the next step goes straight on)
                     int nAir = sup ? 0 : air + l;
@@ -293,7 +293,7 @@ final class SurfaceRouter {
     private static boolean supportedInto(Asks asks, long[] q, int c, int d, long[] p, long[] lo, long[] hi, int l) {
         if (CableRouter.axis(d) == CableRouter.axis(c)) return false;
         for (int i = 0; i < 3; i++) p[i] = q[i] - (long) CableRouter.DV[d][i] * l;
-        if (p[0] < lo[0] || p[1] < lo[1] || p[2] < lo[2] || p[0] > hi[0] || p[1] > hi[1] || p[2] > hi[2]) return false;
+        if (Router.out(p, lo, hi)) return false;
         return asks.ask(0, p, c, d);
     }
 

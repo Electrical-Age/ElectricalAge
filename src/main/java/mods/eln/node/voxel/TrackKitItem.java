@@ -1,24 +1,21 @@
 package mods.eln.node.voxel;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.Level;
 
 /**
  * A Track Kit (Baughn 2026-11-27, track B): a length of servo track, laid on the shared placer from a Linear Servo Drive
  * by clicking the corners (TrackPlacer). Filled with Servo Rails, one block of track each, like a pipe kit with plates;
  * holds up to KitItem.MAX voxels (64 blocks, a drive's longest track).
  */
-public class TrackKitItem extends Item implements PipeTool, KitItem {
+public class TrackKitItem extends KitItemBase {
     /** Servo Rails per block of track. */
     public static final int PER_BLOCK = 1;
 
     public TrackKitItem(Properties p) {
-        super(p.stacksTo(1));
+        super(p);
     }
 
     /** A kit holding len voxels (empty if none). */
@@ -39,31 +36,6 @@ public class TrackKitItem extends Item implements PipeTool, KitItem {
         return s.is(mods.eln.robotics.Robotics.SERVO_RAIL_ITEM.get()) ? 0 : -1;
     }
 
-    @Override
-    public boolean isCombineRepairable(ItemStack stack) {
-        return false;
-    }
-
-    @Override
-    public boolean isBarVisible(ItemStack stack) {
-        return true;
-    }
-
-    @Override
-    public int getBarWidth(ItemStack stack) {
-        return KitItem.barWidth(stack);
-    }
-
-    @Override
-    public int getBarColor(ItemStack stack) {
-        return KitItem.barColor(stack);
-    }
-
-    @Override
-    public Component getName(ItemStack stack) {
-        return KitItem.nameWithLength(getDescriptionId(), stack);
-    }
-
     /** Servo Rails into the kit, as plates go into a pipe kit: click a stack onto the kit, or the kit onto them. */
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack self, ItemStack other, net.minecraft.world.inventory.Slot slot,
@@ -80,12 +52,8 @@ public class TrackKitItem extends Item implements PipeTool, KitItem {
     }
 
     @Override
-    public InteractionResult useOn(UseOnContext ctx) {
-        Level level = ctx.getLevel();
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
-        if (ctx.getPlayer() instanceof net.minecraft.server.level.ServerPlayer sp && level instanceof net.minecraft.server.level.ServerLevel sl
-            && RoutePlacer.use(sp, sl, ctx.getClickedPos(), ctx.getClickedFace(), KitSupply.of(ctx.getItemInHand()), ctx.getClickLocation(),
-            sp.isSecondaryUseActive())) return InteractionResult.SUCCESS;
-        return InteractionResult.PASS;
+    protected boolean place(net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel sl, UseOnContext ctx) {
+        return RoutePlacer.use(sp, sl, ctx.getClickedPos(), ctx.getClickedFace(), KitSupply.of(ctx.getItemInHand()), ctx.getClickLocation(),
+            sp.isSecondaryUseActive());
     }
 }

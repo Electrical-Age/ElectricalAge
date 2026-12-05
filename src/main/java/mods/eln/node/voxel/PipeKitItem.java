@@ -4,9 +4,7 @@ import mods.eln.misc.Coordonate;
 import mods.eln.registry.ElnRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -18,11 +16,11 @@ import net.minecraft.world.level.block.state.BlockState;
  * kit routes a cable (RoutePlacer with PipePlacer's spec: a start, waypoints, then a port, a pipe or the last waypoint
  * again to finish).
  */
-public class PipeKitItem extends Item implements PipeTool, KitItem {
+public class PipeKitItem extends KitItemBase {
     public final int tier;
 
     public PipeKitItem(int tier, Properties p) {
-        super(p.stacksTo(1));
+        super(p);
         this.tier = tier;
     }
 
@@ -42,32 +40,6 @@ public class PipeKitItem extends Item implements PipeTool, KitItem {
     @Override
     public ItemStack make(int len) {
         return kit(tier, len);
-    }
-
-    /** Not by vanilla's repair (two kits would gain 5%): kits merge by their own recipe (PipeKitRecipes). */
-    @Override
-    public boolean isCombineRepairable(ItemStack stack) {
-        return false;
-    }
-
-    @Override
-    public boolean isBarVisible(ItemStack stack) {
-        return true;
-    }
-
-    @Override
-    public int getBarWidth(ItemStack stack) {
-        return KitItem.barWidth(stack);
-    }
-
-    @Override
-    public int getBarColor(ItemStack stack) {
-        return KitItem.barColor(stack);
-    }
-
-    @Override
-    public Component getName(ItemStack stack) {
-        return KitItem.nameWithLength(getDescriptionId(), stack);
     }
 
     @Override
@@ -96,17 +68,10 @@ public class PipeKitItem extends Item implements PipeTool, KitItem {
         return KitRecipes.clicked(self, tier, plates, PipeKitRecipes.plateTier(plates), PipeKitRecipes.PER_BLOCK[tier], n -> slot.safeTake(n, n, player), slot, action, player);
     }
 
+    /** A route, laid as a cable kit lays one (RoutePlacer; Baughn 2026-11-11: the one-straight-block click is gone). */
     @Override
-    public InteractionResult useOn(UseOnContext ctx) {
-        Level level = ctx.getLevel();
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
-        ItemStack stack = ctx.getItemInHand();
-        Player player = ctx.getPlayer();
-        var face = ctx.getClickedFace();
-        // a route, laid as a cable kit lays one (RoutePlacer; Baughn 2026-11-11: the one-straight-block click is gone)
-        if (player instanceof net.minecraft.server.level.ServerPlayer sp && level instanceof net.minecraft.server.level.ServerLevel sl
-            && PipePlacer.use(sp, sl, ctx.getClickedPos(), face, stack, ctx.getClickLocation())) return InteractionResult.SUCCESS;
-        return InteractionResult.PASS;
+    protected boolean place(net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel sl, UseOnContext ctx) {
+        return PipePlacer.use(sp, sl, ctx.getClickedPos(), ctx.getClickedFace(), ctx.getItemInHand(), ctx.getClickLocation());
     }
 
     /** Put a part into the block at pos: a new voxel node in air (or anything replaceable), or into one already there. */

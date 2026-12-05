@@ -37,6 +37,10 @@ here.
 | A battery-charge bar | `client/gui/EaGauge.chargeBar` (`chargeColor`) | another bar fill or charge palette |
 | Is anything on a signal input; its default when nothing is | `NbtElectricalGateInput.isConnected()`, `normalizedOr(unconnected)` | `getConnectedComponents().isEmpty()` / `connectedComponents.count() > 0` inline |
 | Clamping | `misc/Utils.limit` | another local `clamp` |
+| A route kit item (cable, pipe, track) | `node/voxel/KitItemBase` (one per slot, the length bar, the name with its length, no vanilla repair, `useOn` to the kit's `place`) | the bar/name/repair overrides or the server-click skeleton copied into a new kit item |
+| Do two voxel boxes overlap; is a point out of a box | `VoxelNode.overlaps(a, b)` (int boxes); `Router.out(q, lo, hi)` (lattice points) | another `overlap`/`intersects` or a six-way inline comparison |
+| A snapshot box round route points | `RouteView.Around.blockBox(points, pad, up)` (`Around.box` for the preview's) | floorDiv min/max per axis by hand (a bench's box drifting from the preview's) |
+| The axis of a face or direction (3D value) | `CablePart.normalAxis(face)`; in the routers `CableRouter.axis(dir)` (-1 maps to y there) | another switch or `dir < 2 ? 1 : …` table |
 | A saved or computed value that may be NaN/infinite | `misc/Utils.finiteOr(v, fallback)` | `if (isNaN(x)) x = 0; if (x == POSITIVE_INFINITY) …` |
 | A client packet to the server | `ElnNet.sendToServer(byte[])` (or the stream form) | a ByteArrayOutputStream filled only to be sent |
 | Kit recipes | `node/voxel/KitRecipes` | a per-kit recipe skeleton |

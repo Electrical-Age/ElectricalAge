@@ -70,14 +70,9 @@ public final class RouteBench {
 
     /** The snapshot KitPreview.snapshotAround takes round these two ends (its margin and padding). */
     static RouteView snapshot(ServerLevel level, RouteLab.Pair p) {
-        long[] lo = new long[3], hi = new long[3];
-        long[] a = {p.a().x(), p.a().y(), p.a().z()}, b = {p.b().x(), p.b().y(), p.b().z()};
-        for (int k = 0; k < 3; k++) {
-            lo[k] = Math.min(Math.floorDiv(a[k], 16), Math.floorDiv(b[k], 16));
-            hi[k] = Math.max(Math.floorDiv(a[k], 16), Math.floorDiv(b[k], 16));
-        }
-        int m = Math.max(CableRouter.MARGIN, PipeRouter.MARGIN) / 16 + 2, pad = m + 8;
-        return RouteView.snapshot(level, (int) lo[0] - pad, (int) lo[1] - m, (int) lo[2] - pad, (int) hi[0] + pad, (int) hi[1] + m, (int) hi[2] + pad);
+        int[] b = RouteView.Around.blockBox(List.of(new long[]{p.a().x(), p.a().y(), p.a().z()}, new long[]{p.b().x(), p.b().y(), p.b().z()}),
+            RouteView.Around.PAD, RouteView.Around.MARGIN_BLOCKS);
+        return RouteView.snapshot(level, b[0], b[1], b[2], b[3], b[4], b[5]);
     }
 
     /**

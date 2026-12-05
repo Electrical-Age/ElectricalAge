@@ -1,8 +1,6 @@
 package mods.eln.node.voxel;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 
@@ -11,11 +9,11 @@ import net.minecraft.world.item.context.UseOnContext;
  * tier's cable, kept as the item's damage (KitItem). Right-click faces to route a cable (RoutePlacer, CablePlacer's spec). Made from the
  * old cable items ("coils", 16 voxels each) and cut back into them (CableKitRecipes).
  */
-public class CableKitItem extends Item implements PipeTool, KitItem {
+public class CableKitItem extends KitItemBase {
     public final int tier;
 
     public CableKitItem(int tier, Properties p) {
-        super(p.stacksTo(1));
+        super(p);
         this.tier = tier;
     }
 
@@ -77,31 +75,6 @@ public class CableKitItem extends Item implements PipeTool, KitItem {
             + CableSpec.jacketName(tier, spec.colour())).withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
-    @Override
-    public boolean isCombineRepairable(ItemStack stack) {
-        return false;
-    }
-
-    @Override
-    public boolean isBarVisible(ItemStack stack) {
-        return true;
-    }
-
-    @Override
-    public int getBarWidth(ItemStack stack) {
-        return KitItem.barWidth(stack);
-    }
-
-    @Override
-    public int getBarColor(ItemStack stack) {
-        return KitItem.barColor(stack);
-    }
-
-    @Override
-    public Component getName(ItemStack stack) {
-        return KitItem.nameWithLength(getDescriptionId(), stack);
-    }
-
     /**
      * Cables of this tier into the kit, like filling a bundle (Baughn: a crafted kit couldn't be topped up past nine
      * cables): click a stack of them onto the kit, or the kit onto them. As many go in as fit (16 voxels each).
@@ -122,11 +95,7 @@ public class CableKitItem extends Item implements PipeTool, KitItem {
     }
 
     @Override
-    public InteractionResult useOn(UseOnContext ctx) {
-        if (ctx.getLevel().isClientSide()) return InteractionResult.SUCCESS;
-        if (ctx.getPlayer() instanceof net.minecraft.server.level.ServerPlayer sp && ctx.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
-            && CablePlacer.use(sp, sl, ctx.getClickedPos(), ctx.getClickedFace(), ctx.getItemInHand(), ctx.getClickLocation()))
-            return InteractionResult.SUCCESS;
-        return InteractionResult.PASS;
+    protected boolean place(net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel sl, UseOnContext ctx) {
+        return CablePlacer.use(sp, sl, ctx.getClickedPos(), ctx.getClickedFace(), ctx.getItemInHand(), ctx.getClickLocation());
     }
 }

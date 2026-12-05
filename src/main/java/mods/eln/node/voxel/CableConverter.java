@@ -127,8 +127,8 @@ public final class CableConverter {
     static int[] knucklePoint(Direction d, Direction f) {
         int[] k = {8, 8, 8};
         int dv = d.toEnumFacing().get3DDataValue(), fv = f.toEnumFacing().get3DDataValue();
-        k[CablePart.axis(dv)] = dv % 2 == 0 ? 16 : 0;
-        k[CablePart.axis(fv)] = fv % 2 == 0 ? 0 : 16;
+        k[CablePart.normalAxis(dv)] = dv % 2 == 0 ? 16 : 0;
+        k[CablePart.normalAxis(fv)] = fv % 2 == 0 ? 0 : 16;
         return k;
     }
 

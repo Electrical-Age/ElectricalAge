@@ -42,7 +42,7 @@ final class Laying {
             if (existing == null && Mimic.allowed(s)) {   // (through a stair, under a fence: clear of its own voxels)
                 for (int[] hb : Mimic.boxes(s, level, bp))
                     for (int[] pb : part.taken())
-                        if (overlap(hb, pb)) return "the " + s.getBlock().getName().getString() + " is in the way at " + bp.toShortString();
+                        if (VoxelNode.overlaps(hb, pb)) return "the " + s.getBlock().getName().getString() + " is in the way at " + bp.toShortString();
             } else if (existing == null && !(s.isAir() || s.canBeReplaced())) return "a block is in the way at " + bp.toShortString();
             if (existing != null) {
                 String why;
@@ -73,7 +73,7 @@ final class Laying {
             if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a)) && meetAtEnds(a, b)) continue;
             for (int[] x : part.taken())
                 for (int[] y : other.taken())
-                    if (overlap(x, y)) return "the route crosses itself at " + bp.toShortString();
+                    if (VoxelNode.overlaps(x, y)) return "the route crosses itself at " + bp.toShortString();
         }
         return null;
     }
@@ -279,10 +279,6 @@ final class Laying {
         int idx = -1;
         for (int i = 0; i < n.parts.size(); i++) if (n.parts.get(i) == part) idx = i;
         if (idx >= 0 && n.removePart(idx, false)) n.removeEmptyBlock();
-    }
-
-    static boolean overlap(int[] a, int[] b) {
-        return a[0] < b[3] && b[0] < a[3] && a[1] < b[4] && b[1] < a[4] && a[2] < b[5] && b[2] < a[5];
     }
 
     /** For tests: lay these parts with a failure forced at index failAt (as if placing it failed). */
