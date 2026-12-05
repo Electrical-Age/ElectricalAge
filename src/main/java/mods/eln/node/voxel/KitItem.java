@@ -81,12 +81,20 @@ public interface KitItem extends Pourable {
         s.remove(net.minecraft.core.component.DataComponents.DAMAGE);
     }
 
-    /** A kit's name with its length: "Iron Pipe Kit (7.5 blocks)" (cable, pipe and track kits alike). */
+    /** A kit's name with its length: "Copper Cable Kit (7.5 blocks)" (cable and track kits; a pipe kit adds what it lays). */
     static Component nameWithLength(String descriptionId, ItemStack s) {
-        int v = length(s);
-        String blocks = v % 16 == 0 ? (v / 16) + (v == 16 ? " block" : " blocks")
+        return nameWithLength(descriptionId, length(s), "");
+    }
+
+    /** A kit's name with voxels as blocks and what follows them: "Alloy Pipe Kit (2 blocks of 1.5 alloy)". */
+    static Component nameWithLength(String descriptionId, int voxels, String after) {
+        return Component.translatable(descriptionId).append(" (" + blocksText(voxels) + after + ")");
+    }
+
+    /** Voxels as blocks: "1 block", "7.5 blocks", "2.25 blocks". */
+    static String blocksText(int v) {
+        return v % 16 == 0 ? (v / 16) + (v == 16 ? " block" : " blocks")
             : v % 8 == 0 ? String.format("%.1f blocks", v / 16.0) : String.format("%.2f blocks", v / 16.0);
-        return Component.translatable(descriptionId).append(" (" + blocks + ")");
     }
 
     /** The bar: how full the kit is. */

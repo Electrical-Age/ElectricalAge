@@ -1006,8 +1006,8 @@ public final class PipeCases {
             var p = ctx.player();
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
-            ItemStack kit = PipeKitItem.kit(0, 16 * 16);
-            kitBefore = PipeKitItem.length(kit);
+            ItemStack kit = PipeKitItem.kitVoxels(0, 16 * 16);
+            kitBefore = PipeKitItem.voxelsOf(kit);
             BlockPos a = ctx.at(1, 0, 1), b = ctx.at(5, 0, 1);
             var up = net.minecraft.core.Direction.UP;
             started = ctx.kitClick(p, kit, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5));
@@ -1018,7 +1018,7 @@ public final class PipeCases {
             startSpot = "handled " + handled + ", waypoints " + wps + ", route on " + on;
             waypoint = ctx.kitClick(p, kit, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5));
             finished = ctx.kitClick(p, kit, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5));
-            kitAfter = PipeKitItem.length(kit);
+            kitAfter = PipeKitItem.voxelsOf(kit);
             for (int x = 0; x < width(); x++) {
                 VoxelNode n = ctx.voxelByEntity(ctx.at(x, 1, 1));
                 if (n == null) continue;
@@ -1076,7 +1076,7 @@ public final class PipeCases {
             var p = ctx.player();
             p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
-            ItemStack stack = PipeKitItem.kit(0, 16 * 16);
+            ItemStack stack = PipeKitItem.kitVoxels(0, 16 * 16);
             var plain = mods.eln.node.voxel.KitSupply.of(stack);
             var wide = new mods.eln.node.voxel.KitSupply() {
                 public boolean pipe() {
@@ -1162,7 +1162,7 @@ public final class PipeCases {
             var p = ctx.player();
             p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
-            ItemStack kit = PipeKitItem.kit(0, 16 * 16);
+            ItemStack kit = PipeKitItem.kitVoxels(0, 16 * 16);
             BlockPos a = ctx.at(3, 1, 0), b = ctx.at(3, 1, 2);
             var up = net.minecraft.core.Direction.UP;
             started = ctx.kitClick(p, kit, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 9.0 / 16, 0.5));
@@ -1241,7 +1241,7 @@ public final class PipeCases {
                 cableJoin = mods.eln.node.voxel.KitPreview.previewForTests(p, cs, onCable, up,
                     net.minecraft.world.phys.Vec3.atLowerCornerOf(onCable).add(0.5, 0.5 / 16, 0.5));
                 mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
-                ItemStack pipe = PipeKitItem.kit(0, 16 * 16);
+                ItemStack pipe = PipeKitItem.kitVoxels(0, 16 * 16);
                 var ps = mods.eln.node.voxel.KitSupply.of(pipe);
                 mods.eln.node.voxel.PipePlacer.use(p, level, start, up, ps, startHit, false);
                 pipeFloor = mods.eln.node.voxel.KitPreview.previewForTests(p, ps, floor, up, floorHit);
@@ -1295,7 +1295,7 @@ public final class PipeCases {
             p.snapTo(tp.getX() - 1.5, tp.getY(), tp.getZ() + 0.5, 0, 0);
             try {
                 mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
-                ItemStack kit = PipeKitItem.kit(0, 16 * 16);
+                ItemStack kit = PipeKitItem.kitVoxels(0, 16 * 16);
                 var ks = mods.eln.node.voxel.KitSupply.of(kit);
                 // a route from the floor to the free port: laid
                 BlockPos s1 = ctx.at(1, 0, 0);
@@ -1348,8 +1348,8 @@ public final class PipeCases {
         public void build(TestContext ctx) {
             var p = ctx.player();
             p.getInventory().clearContent();
-            p.getInventory().add(PipeKitItem.kit(0, 16));
-            var ent = new net.minecraft.world.entity.item.ItemEntity(ctx.level(), p.getX(), p.getY(), p.getZ(), PipeKitItem.kit(0, 40));
+            p.getInventory().add(PipeKitItem.kitVoxels(0, 16));
+            var ent = new net.minecraft.world.entity.item.ItemEntity(ctx.level(), p.getX(), p.getY(), p.getZ(), PipeKitItem.kitVoxels(0, 40));
             ent.setNoPickUpDelay();
             ctx.level().addFreshEntity(ent);
             ent.playerTouch(p);
@@ -1359,7 +1359,7 @@ public final class PipeCases {
                 var s = p.getInventory().getItem(i);
                 if (s.getItem() instanceof PipeKitItem) {
                     kits++;
-                    held = PipeKitItem.length(s);
+                    held = PipeKitItem.voxelsOf(s);
                 }
             }
             inv = kits;
@@ -2103,76 +2103,75 @@ public final class PipeCases {
         }
 
         public void measure(TestContext ctx) {
-            // (pipe kits hold stock since 2026-12-05 (Baughn, the pipe bender): voxels of size-1 pipe, up to C; a block of
-            // alloy pipe (size 1.5) is A of it)
-            final int C = PipeKitItem.CAPACITY, A = 36;
+            // (a full iron kit: since stock (2026-12-05, the pipe bender) 16384 voxels of iron pipe, not 1024)
+            final int C = PipeKitItem.CAPACITY / mods.eln.node.voxel.PipeSpec.IRON.stockPerVoxel();
             ItemStack plate = mods.eln.Eln.findItemStack("Iron Plate");
             ItemStack k = craft(ctx, 2, 1, plate.copy(), plate.copy());
             ctx.check("pipe: 2 iron plates make an iron kit of one block (16 voxels)", k.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_IRON.get()
-                && PipeKitItem.length(k) == 16, k + " " + PipeKitItem.length(k));
+                && PipeKitItem.voxelsOf(k) == 16, k + " " + PipeKitItem.voxelsOf(k));
             ItemStack alloy = mods.eln.Eln.findItemStack("Alloy Plate");
             ItemStack k3 = craft(ctx, 3, 1, alloy.copy(), alloy.copy(), alloy.copy());
             ctx.check("pipe: 3 alloy plates make an alloy kit of three blocks (Baughn: 3 m per craft)", k3.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get()
-                && PipeKitItem.length(k3) == 3 * A, k3 + " " + PipeKitItem.length(k3));
-            ItemStack m = craft(ctx, 2, 1, PipeKitItem.kit(0, 16), PipeKitItem.kit(0, 40));
-            ctx.check("pipe: two iron kits merge (16 + 40)", PipeKitItem.length(m) == 56, "" + PipeKitItem.length(m));
-            ItemStack mix = craft(ctx, 2, 1, PipeKitItem.kit(0, 16), PipeKitItem.kit(1, 16));
+                && PipeKitItem.voxelsOf(k3) == 48, k3 + " " + PipeKitItem.voxelsOf(k3));
+            ItemStack m = craft(ctx, 2, 1, PipeKitItem.kitVoxels(0, 16), PipeKitItem.kitVoxels(0, 40));
+            ctx.check("pipe: two iron kits merge (16 + 40)", PipeKitItem.voxelsOf(m) == 56, "" + PipeKitItem.voxelsOf(m));
+            ItemStack mix = craft(ctx, 2, 1, PipeKitItem.kitVoxels(0, 16), PipeKitItem.kitVoxels(1, 16));
             ctx.check("pipe: iron and alloy kits don't merge", mix.isEmpty() || !(mix.getItem() instanceof PipeKitItem), "" + mix);
             // a lone kit gives a block's worth of plates back, as a cable kit gives a coil (Baughn: not halves)
-            ItemStack back = craft(ctx, 1, 1, PipeKitItem.kit(1, A + 17));
-            var rest = remaining(ctx, 1, 1, PipeKitItem.kit(1, A + 17));
-            ctx.check("pipe: an alloy kit gives an alloy plate back and keeps the rest (a block and 17: 17 stays)", mods.eln.node.voxel.PipeKitRecipes.plateTier(back) == 1 && back.getCount() == 1
-                && rest.size() == 1 && PipeKitItem.length(rest.get(0)) == 17, back + " / " + rest);
-            ItemStack back16 = craft(ctx, 3, 3, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, PipeKitItem.kit(0, 16),
+            ItemStack back = craft(ctx, 1, 1, PipeKitItem.kitVoxels(1, 33));
+            var rest = remaining(ctx, 1, 1, PipeKitItem.kitVoxels(1, 33));
+            ctx.check("pipe: an alloy kit gives an alloy plate back and keeps the rest (33: 17 stays)", mods.eln.node.voxel.PipeKitRecipes.plateTier(back) == 1 && back.getCount() == 1
+                && rest.size() == 1 && PipeKitItem.voxelsOf(rest.get(0)) == 17, back + " / " + rest);
+            ItemStack back16 = craft(ctx, 3, 3, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, PipeKitItem.kitVoxels(0, 16),
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
-            var rest16 = remaining(ctx, 3, 3, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, PipeKitItem.kit(0, 16),
+            var rest16 = remaining(ctx, 3, 3, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, PipeKitItem.kitVoxels(0, 16),
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
             ctx.check("pipe: a one-block iron kit gives 2 plates and is used up (in a 3x3 grid)", mods.eln.node.voxel.PipeKitRecipes.plateTier(back16) == 0 && back16.getCount() == 2
                 && rest16.stream().allMatch(ItemStack::isEmpty), back16 + " / " + rest16);
-            ItemStack short8 = craft(ctx, 1, 1, PipeKitItem.kit(0, 8));
+            ItemStack short8 = craft(ctx, 1, 1, PipeKitItem.kitVoxels(0, 8));
             ctx.check("pipe: a kit under a block gives nothing back", short8.isEmpty() || !(mods.eln.node.voxel.PipeKitRecipes.plateTier(short8) >= 0), "" + short8);
             // kits top up (Baughn: pipe kits as cable kits, by the same code): 63 + 2 blocks give a full kit, 1 block stays
-            ItemStack full = craft(ctx, 2, 1, PipeKitItem.kit(0, C - 16), PipeKitItem.kit(0, 32));
-            var left = remaining(ctx, 2, 1, PipeKitItem.kit(0, C - 16), PipeKitItem.kit(0, 32));
-            ctx.check("pipe: a block short of full + 2 blocks top up to a full kit, 1 block stays", PipeKitItem.length(full) == C
-                && left.size() == 2 && left.get(0).isEmpty() && PipeKitItem.length(left.get(1)) == 16, PipeKitItem.length(full) + " / " + left);
+            ItemStack full = craft(ctx, 2, 1, PipeKitItem.kitVoxels(0, C - 16), PipeKitItem.kitVoxels(0, 32));
+            var left = remaining(ctx, 2, 1, PipeKitItem.kitVoxels(0, C - 16), PipeKitItem.kitVoxels(0, 32));
+            ctx.check("pipe: a block short of full + 2 blocks top up to a full kit, 1 block stays", PipeKitItem.voxelsOf(full) == C
+                && left.size() == 2 && left.get(0).isEmpty() && PipeKitItem.voxelsOf(left.get(1)) == 16, PipeKitItem.voxelsOf(full) + " / " + left);
             ItemStack cfull = craft(ctx, 2, 1, mods.eln.node.voxel.CableKitItem.kit(0, 1000), mods.eln.node.voxel.CableKitItem.kit(0, 100));
             var cleft = remaining(ctx, 2, 1, mods.eln.node.voxel.CableKitItem.kit(0, 1000), mods.eln.node.voxel.CableKitItem.kit(0, 100));
             ctx.check("cable: 1000 + 100 voxels top up to a full kit, 76 stay", mods.eln.node.voxel.KitItem.length(cfull) == 1024
                 && cfull.getItem() instanceof mods.eln.node.voxel.CableKitItem && cleft.size() == 2 && mods.eln.node.voxel.KitItem.length(cleft.get(1)) == 76,
                 cfull + " / " + cleft);
-            ItemStack none = craft(ctx, 2, 1, PipeKitItem.kit(0, C), PipeKitItem.kit(0, 32));
+            ItemStack none = craft(ctx, 2, 1, PipeKitItem.kitVoxels(0, C), PipeKitItem.kitVoxels(0, 32));
             ctx.check("pipe: a full kit and another don't merge (nothing to top up)", none.isEmpty() || !(none.getItem() instanceof PipeKitItem), "" + none);
             // shift-click in a crafting table: the full kit (the rest stays: its plates are another item, so the loop stops)
-            var shift = shiftCraft(ctx, PipeKitItem.kit(0, C - 16), PipeKitItem.kit(0, 32));
+            var shift = shiftCraft(ctx, PipeKitItem.kitVoxels(0, C - 16), PipeKitItem.kitVoxels(0, 32));
             ctx.check("pipe: shift-click a block short of full + 2 blocks: a full kit, the block left over stays in the grid", shift.equals("kits [" + C + "] plates 0 grid [16]"), shift);
             // plates to kits by shift-click, the path the dup took (Lashtear 2026-11-28): every craft takes a plate a slot
             // and its kit pours into the one before, so 2 x 10 alloy plates are one 20-block kit and nothing more
             ItemStack a10 = alloy.copyWithCount(10);
             var bulk = shiftCraft(ctx, a10.copy(), a10.copy());
-            ctx.check("pipe: shift-click 2 slots of 10 alloy plates: one 20-block kit, no plate left", bulk.equals("kits [" + 20 * A + "] plates 0 grid []"), bulk);
+            ctx.check("pipe: shift-click 2 slots of 10 alloy plates: one 20-block kit, no plate left", bulk.equals("kits [320] plates 0 grid []"), bulk);
             var one = alloy.copyWithCount(1);
             var single = shiftCraft(ctx, one.copy(), alloy.copyWithCount(64));
-            ctx.check("pipe: shift-click a plate and a stack of 64: 65 blocks in one kit", single.equals("kits [" + 65 * A + "] plates 0 grid []"), single);
+            ctx.check("pipe: shift-click a plate and a stack of 64: 65 blocks in one kit", single.equals("kits [1040] plates 0 grid []"), single);
             // kits in a chest merge as it closes; a result slot's kit is no storage and stays
             var chest = new net.minecraft.world.inventory.ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x1, 9, ctx.player().getInventory(),
                 new net.minecraft.world.SimpleContainer(9), 1);
-            chest.getSlot(1).set(PipeKitItem.kit(0, 100));
-            chest.getSlot(5).set(PipeKitItem.kit(1, 60));
-            chest.getSlot(7).set(PipeKitItem.kit(0, C - 24));
+            chest.getSlot(1).set(PipeKitItem.kitVoxels(0, 100));
+            chest.getSlot(5).set(PipeKitItem.kitVoxels(1, 60));
+            chest.getSlot(7).set(PipeKitItem.kitVoxels(0, C - 24));
             mods.eln.node.voxel.KitItem.closing(ctx.player(), chest.slots);
             ctx.check("kits merge: a chest's kits of a kind are one as it closes (the rest stays; other metals apart)",
-                PipeKitItem.length(chest.getSlot(1).getItem()) == C && PipeKitItem.length(chest.getSlot(7).getItem()) == 76 && PipeKitItem.length(chest.getSlot(5).getItem()) == 60,
-                PipeKitItem.length(chest.getSlot(1).getItem()) + " " + PipeKitItem.length(chest.getSlot(7).getItem()));
+                PipeKitItem.voxelsOf(chest.getSlot(1).getItem()) == C && PipeKitItem.voxelsOf(chest.getSlot(7).getItem()) == 76 && PipeKitItem.voxelsOf(chest.getSlot(5).getItem()) == 60,
+                PipeKitItem.voxelsOf(chest.getSlot(1).getItem()) + " " + PipeKitItem.voxelsOf(chest.getSlot(7).getItem()));
             var table = new net.minecraft.world.inventory.CraftingMenu(9, ctx.player().getInventory(),
                 net.minecraft.world.inventory.ContainerLevelAccess.create(ctx.level(), BlockPos.ZERO));
-            table.getSlot(1).set(PipeKitItem.kit(0, 16));
-            table.getSlot(2).set(PipeKitItem.kit(0, 16));
+            table.getSlot(1).set(PipeKitItem.kitVoxels(0, 16));
+            table.getSlot(2).set(PipeKitItem.kitVoxels(0, 16));
             table.slotsChanged(table.getSlot(1).container);
             mods.eln.node.voxel.KitItem.closing(ctx.player(), table.slots);
             ctx.check("kits merge: a crafting table's result and grid are left alone",
-                PipeKitItem.length(table.getSlot(0).getItem()) == 32 && PipeKitItem.length(table.getSlot(1).getItem()) == 16 && PipeKitItem.length(table.getSlot(2).getItem()) == 16,
-                PipeKitItem.length(table.getSlot(0).getItem()) + " " + PipeKitItem.length(table.getSlot(1).getItem()) + " " + PipeKitItem.length(table.getSlot(2).getItem()));
+                PipeKitItem.voxelsOf(table.getSlot(0).getItem()) == 32 && PipeKitItem.voxelsOf(table.getSlot(1).getItem()) == 16 && PipeKitItem.voxelsOf(table.getSlot(2).getItem()) == 16,
+                PipeKitItem.voxelsOf(table.getSlot(0).getItem()) + " " + PipeKitItem.voxelsOf(table.getSlot(1).getItem()) + " " + PipeKitItem.voxelsOf(table.getSlot(2).getItem()));
             // a kit in a crafting grid isn't topped up in place: by a stack clicked on it, a kit clicked on it, or a kit
             // shift-clicked toward it. The result shown would stay, and taking it doubled the stacks beside it
             var fp2 = net.neoforged.neoforge.common.util.FakePlayerFactory.get(ctx.level(),
@@ -2180,34 +2179,34 @@ public final class PipeCases {
             fp2.getInventory().clearContent();
             var grid = new net.minecraft.world.inventory.CraftingMenu(10, fp2.getInventory(),
                 net.minecraft.world.inventory.ContainerLevelAccess.create(ctx.level(), BlockPos.ZERO));
-            grid.getSlot(1).set(PipeKitItem.kit(1, C - A));
+            grid.getSlot(1).set(PipeKitItem.kitVoxels(1, 1008));
             grid.getSlot(2).set(alloy.copyWithCount(64));
             grid.slotsChanged(grid.getSlot(1).container);
-            ItemStack inGrid = grid.getSlot(1).getItem(), loose = alloy.copyWithCount(5), other = PipeKitItem.kit(1, 16);
+            ItemStack inGrid = grid.getSlot(1).getItem(), loose = alloy.copyWithCount(5), other = PipeKitItem.kitVoxels(1, 16);
             var noCarry = net.minecraft.world.entity.SlotAccess.of(() -> ItemStack.EMPTY, x -> { });
             boolean c1 = inGrid.getItem().overrideOtherStackedOnMe(inGrid, loose, grid.getSlot(1), net.minecraft.world.inventory.ClickAction.PRIMARY, fp2, noCarry);
             boolean c2 = inGrid.getItem().overrideOtherStackedOnMe(inGrid, other, grid.getSlot(1), net.minecraft.world.inventory.ClickAction.PRIMARY, fp2, noCarry);
             boolean c3 = mods.eln.node.voxel.KitItem.pourIntoSlotsOf(grid, other, 1, 10, false);
             grid.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, fp2);
             ctx.check("kits merge: a kit in a crafting grid is not topped up in place, and taking the result leaves 63 plates",
-                !c1 && !c2 && !c3 && PipeKitItem.length(other) == 16 && loose.getCount() == 5 && PipeKitItem.length(grid.getCarried()) == C
+                !c1 && !c2 && !c3 && PipeKitItem.voxelsOf(other) == 16 && loose.getCount() == 5 && PipeKitItem.voxelsOf(grid.getCarried()) == 1024
                     && grid.getSlot(2).getItem().getCount() == 63,
-                c1 + " " + c2 + " " + c3 + " carried " + PipeKitItem.length(grid.getCarried()) + " plates " + grid.getSlot(2).getItem().getCount());
+                c1 + " " + c2 + " " + c3 + " carried " + PipeKitItem.voxelsOf(grid.getCarried()) + " plates " + grid.getSlot(2).getItem().getCount());
             grid.setCarried(ItemStack.EMPTY);
             fp2.getInventory().clearContent();
             // kit clicked on kit in a chest pours
-            ItemStack held = PipeKitItem.kit(0, 20);
+            ItemStack held = PipeKitItem.kitVoxels(0, 20);
             boolean c4 = held.getItem().overrideStackedOnOther(held, chest.getSlot(7), net.minecraft.world.inventory.ClickAction.PRIMARY, ctx.player());
-            ctx.check("kits merge: a kit clicked onto a kit in a chest pours into it", c4 && held.isEmpty() && PipeKitItem.length(chest.getSlot(7).getItem()) == 96,
-                c4 + " " + held + " " + PipeKitItem.length(chest.getSlot(7).getItem()));
+            ctx.check("kits merge: a kit clicked onto a kit in a chest pours into it", c4 && held.isEmpty() && PipeKitItem.voxelsOf(chest.getSlot(7).getItem()) == 96,
+                c4 + " " + held + " " + PipeKitItem.voxelsOf(chest.getSlot(7).getItem()));
             // the Toolbag holds one kit of a kind
             ItemStack bag = new ItemStack(mods.eln.registry.ElnRegistry.TOOLBAG.get());
             var bm = mods.eln.node.voxel.ToolbagMenu.forTests(ctx.player().getInventory(), bag, 0);
-            bm.getSlot(0).set(PipeKitItem.kit(0, 48));
-            bm.getSlot(3).set(PipeKitItem.kit(0, 32));
-            ctx.check("kits merge: two kits of a kind put in the Toolbag are one", PipeKitItem.length(bm.getSlot(0).getItem()) == 80 && bm.getSlot(3).getItem().isEmpty()
-                && PipeKitItem.length(mods.eln.node.voxel.ToolbagItem.contents(bag).get(0)) == 80, PipeKitItem.length(bm.getSlot(0).getItem()) + " " + bm.getSlot(3).getItem());
-            var unroll = shiftCraft(ctx, PipeKitItem.kit(0, 40));
+            bm.getSlot(0).set(PipeKitItem.kitVoxels(0, 48));
+            bm.getSlot(3).set(PipeKitItem.kitVoxels(0, 32));
+            ctx.check("kits merge: two kits of a kind put in the Toolbag are one", PipeKitItem.voxelsOf(bm.getSlot(0).getItem()) == 80 && bm.getSlot(3).getItem().isEmpty()
+                && PipeKitItem.voxelsOf(mods.eln.node.voxel.ToolbagItem.contents(bag).get(0)) == 80, PipeKitItem.voxelsOf(bm.getSlot(0).getItem()) + " " + bm.getSlot(3).getItem());
+            var unroll = shiftCraft(ctx, PipeKitItem.kitVoxels(0, 40));
             ctx.check("pipe: shift-click a 2.5-block kit: 4 plates, half a block stays", unroll.equals("kits [] plates 4 grid [8]"), unroll);
         }
 
@@ -2225,12 +2224,14 @@ public final class PipeCases {
             int plates = 0;
             for (int i = 0; i < fp.getInventory().getContainerSize(); i++) {
                 var s = fp.getInventory().getItem(i);
-                if (s.getItem() instanceof mods.eln.node.voxel.KitItem) inv.add(mods.eln.node.voxel.KitItem.length(s));
+                if (s.getItem() instanceof PipeKitItem) inv.add(PipeKitItem.voxelsOf(s));
+                else if (s.getItem() instanceof mods.eln.node.voxel.KitItem) inv.add(mods.eln.node.voxel.KitItem.length(s));
                 else if (mods.eln.node.voxel.PipeKitRecipes.plateTier(s) >= 0) plates += s.getCount();
             }
             var grid = new java.util.ArrayList<Integer>();
             for (int i = 1; i <= 9; i++)
-                if (cm.getSlot(i).getItem().getItem() instanceof mods.eln.node.voxel.KitItem) grid.add(mods.eln.node.voxel.KitItem.length(cm.getSlot(i).getItem()));
+                if (cm.getSlot(i).getItem().getItem() instanceof PipeKitItem) grid.add(PipeKitItem.voxelsOf(cm.getSlot(i).getItem()));
+                else if (cm.getSlot(i).getItem().getItem() instanceof mods.eln.node.voxel.KitItem) grid.add(mods.eln.node.voxel.KitItem.length(cm.getSlot(i).getItem()));
             fp.getInventory().clearContent();
             return "kits " + inv + " plates " + plates + " grid " + grid;
         }
@@ -2269,7 +2270,7 @@ public final class PipeCases {
 
         public void measure(TestContext ctx) {
             var items = ctx.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(2));
-            for (var it : items) dropped += PipeKitItem.length(it.getItem());
+            for (var it : items) dropped += PipeKitItem.voxelsOf(it.getItem());
             ctx.check("pipe: a crossing pipe at another height fits; one through the first is refused", refused != null, "" + refused);
             ctx.check("pipe: taking the low pipe out leaves the high one", !emptyAfterFirst && partsLeft == 1, partsLeft + " left");
             ctx.check("pipe: it drops as a kit of its length (16 voxels)", dropped == 16, dropped + " voxels dropped");
@@ -2335,17 +2336,17 @@ public final class PipeCases {
         }
 
         public void build(TestContext ctx) {
-            ItemStack pipe = PipeKitItem.kit(0, 100);
+            ItemStack pipe = PipeKitItem.kitVoxels(0, 100);
             ItemStack cable = mods.eln.node.voxel.CableKitItem.kit(1, 40);
             // a kit saved before: damage 1000 of 1024 = 24 voxels
             ItemStack old = new ItemStack(mods.eln.registry.ElnRegistry.CABLE_KITS.get(1).get());
             old.set(net.minecraft.core.component.DataComponents.DAMAGE, 1000);
             int oldLen = mods.eln.node.voxel.KitItem.length(old);
             mods.eln.node.voxel.KitItem.setLength(old, oldLen + 16);
-            result = "pipe " + PipeKitItem.length(pipe) + " damageable " + pipe.isDamageableItem() + ", cable " + mods.eln.node.voxel.KitItem.length(cable)
+            result = "pipe " + PipeKitItem.voxelsOf(pipe) + " damageable " + pipe.isDamageableItem() + ", cable " + mods.eln.node.voxel.KitItem.length(cable)
                 + " damageable " + cable.isDamageableItem() + ", old " + oldLen + " -> " + mods.eln.node.voxel.KitItem.length(old)
                 + " damage left " + old.has(net.minecraft.core.component.DataComponents.DAMAGE);
-            ok = PipeKitItem.length(pipe) == 100 && !pipe.isDamageableItem() && mods.eln.node.voxel.KitItem.length(cable) == 40 && !cable.isDamageableItem()
+            ok = PipeKitItem.voxelsOf(pipe) == 100 && !pipe.isDamageableItem() && mods.eln.node.voxel.KitItem.length(cable) == 40 && !cable.isDamageableItem()
                 && oldLen == 24 && mods.eln.node.voxel.KitItem.length(old) == 40 && !old.has(net.minecraft.core.component.DataComponents.DAMAGE);
         }
 

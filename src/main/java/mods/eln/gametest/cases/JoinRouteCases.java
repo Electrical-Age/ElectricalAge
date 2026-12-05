@@ -237,7 +237,7 @@ public final class JoinRouteCases {
             p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             PipePlacer.forget(p.getUUID());
             CablePlacer.cancelForTests(p.getUUID());
-            ItemStack kit = pipe ? PipeKitItem.kit(0, 16 * 16) : CableKitItem.kit(kitTier, 16 * 16);
+            ItemStack kit = pipe ? PipeKitItem.kitVoxels(0, 16 * 16) : CableKitItem.kit(kitTier, 16 * 16);
             BlockPos run = c.at(runBlock, 1, Z), floor = c.at(floorX, 0, floorZ);
             Vec3 onRun = Vec3.atLowerCornerOf(run).add(runX / 16.0, (pipe ? 5 : 1) / 16.0 + 0.001, 0.5);
             Vec3 onFloor = Vec3.atLowerCornerOf(floor).add(0.5, 1.0, 0.5);
@@ -435,7 +435,7 @@ public final class JoinRouteCases {
             oldRun(c, true, 8, 4, 8);
             var p = c.listener();
             p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
-            ItemStack kit = PipeKitItem.kit(0, 16 * 16);
+            ItemStack kit = PipeKitItem.kitVoxels(0, 16 * 16);
             BlockPos run = c.at(3, 1, Z), floor = c.at(3, 0, 7);
             Vec3 onRun = Vec3.atLowerCornerOf(run).add(0.5, 5 / 16.0 + 0.001, 0.5), onFloor = Vec3.atLowerCornerOf(floor).add(0.5, 1.0, 0.5);
             laid = c.kitClick(p, kit, floor, Direction.UP, onFloor) && c.kitClick(p, kit, run, Direction.UP, onRun) && !PipePlacer.active(p.getUUID());

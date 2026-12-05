@@ -362,7 +362,7 @@ public final class PipeTransmitterCases {
             if (errRoute != null) return;
             var fp = c.player();
             PipePlacer.forget(fp.getUUID());
-            var kit = mods.eln.node.voxel.PipeKitItem.kit(0, 16 * 16);
+            var kit = mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 16 * 16);
             var t = device(c, a);
             Vec3 body = new Vec3(a.getX() + (8 + t.ox) / 16.0, a.getY() + 1 / 16.0, a.getZ() + (8 + t.oz) / 16.0);
             var sl = c.level();

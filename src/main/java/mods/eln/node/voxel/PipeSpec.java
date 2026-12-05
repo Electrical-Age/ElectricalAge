@@ -88,10 +88,14 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         return !alloy ? 0 : size >= XL ? 2 : 1;
     }
 
-    /** Pipe stock (voxels of size-1 standard pipe of its metal) a voxel of it takes: size^2 x its wall's share (Baughn
-     *  2026-12-05: the metal goes as the bore squared at one rating, a light wall LIGHT_WALL of it). */
-    public double stockPerVoxel() {
-        return size * size * wall();
+    /** Pipe stock units in a voxel of size-1 standard pipe: every size^2 x wall comes out whole (0.5 light 8, 0.75 light
+     *  18, 1.25 125, 1.5 180, XL light 1152), so laying and breaking pipe take and give back stock exactly. */
+    public static final int UNITS = 80;
+
+    /** Pipe stock (UNITS a voxel of size-1 standard pipe of its metal) a voxel of it takes: size^2 x its wall's share
+     *  (Baughn 2026-12-05: the metal goes as the bore squared at one rating, a light wall LIGHT_WALL of it). */
+    public int stockPerVoxel() {
+        return (int) Math.round(size * size * wall() * UNITS);
     }
 
     /** Its width on the voxel grid: even (centred on a lattice point), at least what it's drawn. */

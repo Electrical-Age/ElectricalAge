@@ -105,7 +105,7 @@ public final class ToolbagCases {
             var m = ToolbagMenu.forTests(pl.getInventory(), bag, 0);
             var kitSlot = m.slots.get(0);
             var shearsSlot = m.slots.get(ToolbagItem.SHEARS_SLOT);
-            boolean cable = kitSlot.mayPlace(CableKitItem.kit(LV, 100)), pipe = kitSlot.mayPlace(PipeKitItem.kit(0, 100));
+            boolean cable = kitSlot.mayPlace(CableKitItem.kit(LV, 100)), pipe = kitSlot.mayPlace(PipeKitItem.kitVoxels(0, 100));
             boolean dirt = kitSlot.mayPlace(new ItemStack(Items.DIRT)), shearsInKit = kitSlot.mayPlace(new ItemStack(Items.SHEARS));
             boolean shears = shearsSlot.mayPlace(new ItemStack(Items.SHEARS)), kitInShears = shearsSlot.mayPlace(CableKitItem.kit(LV, 100));
             boolean bagInBag = kitSlot.mayPlace(bag());
@@ -212,7 +212,7 @@ public final class ToolbagCases {
                 // 4. a pipe: its kind, then Cancel
                 BlockPos pp = c.at(7, 1, 1);
                 mods.eln.node.voxel.PipeKitItem.place(level, pp, new PipePart(0, new int[]{8, 4, 0, 8, 4, 16}), null);
-                ItemStack pipes = bag(PipeKitItem.kit(0, 300), CableKitItem.kit(LV, 300));
+                ItemStack pipes = bag(PipeKitItem.kitVoxels(0, 300), CableKitItem.kit(LV, 300));
                 pl.setItemInHand(InteractionHand.MAIN_HAND, pipes);
                 ToolbagItem.click(pl, level, pipes, pp, Direction.UP, Vec3.atLowerCornerOf(pp).add(0.5, 4.5 / 16, 0.5), false);
                 boolean pipeOn = PipePlacer.active(pl.getUUID());
@@ -225,7 +225,7 @@ public final class ToolbagCases {
                 // 5. a pipe route with a waypoint: another pipe kind keeps the waypoint; a cable kind restarts without it
                 BlockPos row = c.at(2, 1, 6);
                 pl.snapTo(row.getX() + 0.5, row.getY(), row.getZ() + 0.5, 0, 0);
-                ItemStack mixed = bag(PipeKitItem.kit(0, 300), PipeKitItem.kit(1, 300), CableKitItem.kit(LV, 300));
+                ItemStack mixed = bag(PipeKitItem.kitVoxels(0, 300), PipeKitItem.kitVoxels(1, 300), CableKitItem.kit(LV, 300));
                 pl.setItemInHand(InteractionHand.MAIN_HAND, mixed);
                 floorClick(c, pl, mixed, c.at(1, 1, 6));
                 radial(pl, ToolbagItem.CHOOSE, new int[]{1, 0, -1, -1});
@@ -328,7 +328,7 @@ public final class ToolbagCases {
                 // 2. a pipe route, then a sneak-click on the pipe
                 BlockPos pp = c.at(2, 1, 1);
                 mods.eln.node.voxel.PipeKitItem.place(level, pp, new PipePart(0, new int[]{8, 4, 0, 8, 4, 16}), null);
-                ItemStack pipes = bag(PipeKitItem.kit(0, 300));
+                ItemStack pipes = bag(PipeKitItem.kitVoxels(0, 300));
                 pl.setItemInHand(InteractionHand.MAIN_HAND, pipes);
                 Vec3 onPipe = Vec3.atLowerCornerOf(pp).add(0.5, 4.5 / 16, 0.5);
                 ToolbagItem.click(pl, level, pipes, pp, Direction.UP, onPipe, false);
@@ -516,7 +516,7 @@ public final class ToolbagCases {
                 mods.eln.node.voxel.ToolbagShears.aimForTests(pl, level, p7, h7);
                 mods.eln.node.voxel.ToolbagShears.leftClick(pl, level, pb, p7, h7);
                 int pipeLen = 0;
-                for (ItemStack s : ToolbagItem.contents(pb)) if (s.getItem() instanceof PipeKitItem) pipeLen += KitItem.lengthForTests(s);
+                for (ItemStack s : ToolbagItem.contents(pb)) if (s.getItem() instanceof PipeKitItem) pipeLen += PipeKitItem.voxelsOf(s);
                 e = String.format("pipes left %d %d; iron pipe in the bag %d voxels", pieces(c, p6), pieces(c, p7), pipeLen);
                 eOk = pieces(c, p6) == 0 && pieces(c, p7) == 0 && pipeLen == 32;
                 clean(pl);

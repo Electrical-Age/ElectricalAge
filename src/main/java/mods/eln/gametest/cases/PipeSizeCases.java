@@ -46,13 +46,13 @@ public final class PipeSizeCases {
         }
 
         public void measure(TestContext ctx) {
-            var iron = PipeKitItem.kit(0, 160);
+            var iron = PipeKitItem.kitVoxels(0, 160);
             mods.eln.node.voxel.PipeKitItem.setSpec(iron, new mods.eln.node.voxel.PipeSpec(2, false, false));
             var sup = mods.eln.node.voxel.KitSupply.of(iron);
             int before = sup.length();
             sup.take(10);
-            ctx.check("kit stock: 160 of stock lays 40 voxels of size 2; 10 laid take 40", before == 40 && PipeKitItem.length(iron) == 120
-                && sup.spec().equals(new mods.eln.node.voxel.PipeSpec(2, false, false)), before + " / " + PipeKitItem.length(iron));
+            ctx.check("kit stock: 160 of stock lays 40 voxels of size 2; 10 laid take 40", before == 40 && PipeKitItem.voxelsOf(iron) == 120
+                && sup.spec().equals(new mods.eln.node.voxel.PipeSpec(2, false, false)), before + " / " + PipeKitItem.voxelsOf(iron));
             mods.eln.node.voxel.PipeKitItem.setSpec(iron, new mods.eln.node.voxel.PipeSpec(0.5, false, true));
             ctx.check("kit stock: set to 0.5 light, 120 lays 1200 voxels (0.1 a voxel)", mods.eln.node.voxel.KitSupply.of(iron).length() == 1200,
                 "" + mods.eln.node.voxel.KitSupply.of(iron).length());
@@ -62,14 +62,14 @@ public final class PipeSizeCases {
             var oldLarge = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.PIPE_KIT_LARGE_ALLOY.get());
             net.minecraft.world.item.component.CustomData.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, oldLarge, tag("kitLen", 16));
             var conv = mods.eln.node.voxel.PipeKitItem.convertForTests(oldLarge);
-            ctx.check("kit stock: an old alloy kit of a block holds 36 (a block of size 1.5) and lays a block of it",
-                PipeKitItem.length(oldAlloy) == 36 && mods.eln.node.voxel.KitSupply.of(oldAlloy).length() == 16, "" + PipeKitItem.length(oldAlloy));
-            ctx.check("kit stock: an old large alloy kit of a block becomes an alloy kit of 231 (230.4 up) set to XL light",
-                conv.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get() && PipeKitItem.length(conv) == 231
+            ctx.check("kit stock: an old alloy kit of a block holds a block of size 1.5 and lays it",
+                PipeKitItem.length(oldAlloy) == 16 * 180 && mods.eln.node.voxel.KitSupply.of(oldAlloy).length() == 16, "" + PipeKitItem.length(oldAlloy));
+            ctx.check("kit stock: an old large alloy kit of a block becomes an alloy kit of its stock set to XL light",
+                conv.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get() && PipeKitItem.length(conv) == 16 * 1152
                     && mods.eln.node.voxel.PipeSpec.LARGE_ALLOY.equals(mods.eln.node.voxel.PipeKitItem.specOf(conv)), conv + " " + PipeKitItem.length(conv));
             var drop = mods.eln.node.voxel.PipeKitItem.forPipe(new mods.eln.node.voxel.PipeSpec(1.25, true, false), 16);
-            ctx.check("kit stock: a block of 1.25 alloy pipe broken gives an alloy kit of 25 set to it",
-                drop.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get() && PipeKitItem.length(drop) == 25
+            ctx.check("kit stock: a block of 1.25 alloy pipe broken gives an alloy kit of its stock set to it",
+                drop.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get() && PipeKitItem.length(drop) == 16 * 125
                     && new mods.eln.node.voxel.PipeSpec(1.25, true, false).equals(mods.eln.node.voxel.PipeKitItem.specOf(drop)), drop + " " + PipeKitItem.length(drop));
             ctx.check("kit stock: the old large kit, converted, still lays the block it held", mods.eln.node.voxel.KitSupply.of(conv).length() == 16,
                 "" + mods.eln.node.voxel.KitSupply.of(conv).length());
@@ -78,12 +78,18 @@ public final class PipeSizeCases {
             for (double size : new double[]{0.5, 0.75, 1, 1.25, 1.5, 2, mods.eln.node.voxel.PipeSpec.XL})
                 for (boolean light : new boolean[]{false, true}) {
                     var spec = new mods.eln.node.voxel.PipeSpec(size, true, light);
-                    int taken = (int) Math.ceil(16 * 64 * spec.stockPerVoxel() - 1e-9), back = 64 * PipeKitItem.length(mods.eln.node.voxel.PipeKitItem.forPipe(spec, 16));
-                    if (back > taken) gain += " " + spec.name() + " " + taken + "->" + back;
+                    var lay = mods.eln.node.voxel.PipeKitItem.kit(1, PipeKitItem.CAPACITY);
+                    mods.eln.node.voxel.PipeKitItem.setSpec(lay, spec);
+                    var sup2 = mods.eln.node.voxel.KitSupply.of(lay);
+                    int had = PipeKitItem.length(lay), voxels = Math.min(16 * 64, sup2.length()) / 16 * 16;
+                    sup2.take(voxels);
+                    int taken = had - PipeKitItem.length(lay), back = voxels / 16 * PipeKitItem.length(mods.eln.node.voxel.PipeKitItem.forPipe(spec, 16));
+                    if (back != taken || PipeKitItem.length(mods.eln.node.voxel.PipeKitItem.forPipe(spec, 3)) != 3 * spec.stockPerVoxel())
+                        gain += " " + spec.name() + " " + taken + "->" + back;
                 }
-            ctx.check("kit stock: 64 blocks laid at once and cut a block at a time give back no more than they took", gain.isEmpty(), gain);
+            ctx.check("kit stock: a route laid from a kit and cut a block (or 3 voxels) at a time gives back exactly what it took", gain.isEmpty(), gain);
             // the setting survives plates put in and a block unrolled
-            var set = PipeKitItem.kit(0, 32);
+            var set = PipeKitItem.kitVoxels(0, 32);
             mods.eln.node.voxel.PipeKitItem.setSpec(set, new mods.eln.node.voxel.PipeSpec(2, false, false));
             var plates = mods.eln.Eln.findItemStack("Iron Plate");
             var topped = mods.eln.node.voxel.PipeKitRecipes.FromPlates.INSTANCE.assemble(net.minecraft.world.item.crafting.CraftingInput.of(3, 1,
@@ -92,12 +98,12 @@ public final class PipeSizeCases {
             var rest = mods.eln.node.voxel.PipeKitRecipes.ToPlates.INSTANCE.getRemainingItems(unrollIn);
             var two = new mods.eln.node.voxel.PipeSpec(2, false, false);
             ctx.check("kit stock: a kit topped up with plates, or unrolled a block, keeps its size",
-                PipeKitItem.length(topped) == 48 && two.equals(mods.eln.node.voxel.PipeKitItem.specOf(topped))
-                    && PipeKitItem.length(rest.get(0)) == 16 && two.equals(mods.eln.node.voxel.PipeKitItem.specOf(rest.get(0))),
+                PipeKitItem.voxelsOf(topped) == 48 && two.equals(mods.eln.node.voxel.PipeKitItem.specOf(topped))
+                    && PipeKitItem.voxelsOf(rest.get(0)) == 16 && two.equals(mods.eln.node.voxel.PipeKitItem.specOf(rest.get(0))),
                 topped + " " + rest);
             // a lone kit's radial: the choice sets the pipe it lays; another metal's is refused
             var fp = ctx.listener();
-            var held = PipeKitItem.kit(0, 64);
+            var held = PipeKitItem.kitVoxels(0, 64);
             fp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, held);
             mods.eln.node.voxel.ToolbagItem.choice(fp, mods.eln.node.voxel.ToolbagItem.CHOOSE,
                 mods.eln.node.voxel.ToolbagItem.Kind.pipe(new mods.eln.node.voxel.PipeSpec(0.75, false, true)));
@@ -114,7 +120,7 @@ public final class PipeSizeCases {
             bare.getItem().appendHoverText(bare, net.minecraft.world.item.Item.TooltipContext.EMPTY, net.minecraft.world.item.component.TooltipDisplay.DEFAULT,
                 lines::add, net.minecraft.world.item.TooltipFlag.NORMAL);
             ctx.check("kit stock: a bare iron kit is named and described", bareName.contains("iron") && !lines.isEmpty(), bareName + " / " + lines.size());
-            var bag = ToolbagCases.bag(PipeKitItem.kit(0, 64), PipeKitItem.kit(1, 72));
+            var bag = ToolbagCases.bag(PipeKitItem.kitVoxels(0, 64), PipeKitItem.kitVoxels(1, 72));
             var kind = mods.eln.node.voxel.ToolbagItem.Kind.pipe(new mods.eln.node.voxel.PipeSpec(2, false, false));
             mods.eln.node.voxel.ToolbagItem.select(bag, kind);
             var bs = mods.eln.node.voxel.ToolbagItem.supply(bag);

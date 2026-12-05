@@ -30,7 +30,7 @@ public final class PipeKitRecipes {
     /** The stock PER_BLOCK plates of a tier put in its kit: a block of the tier's old pipe (iron 16, alloy 36; Baughn
      *  2026-12-05: the stock a voxel of pipe takes goes as its size squared). */
     static int stockPerBlock(int tier) {
-        return (int) Math.round(16 * PipeSpec.ofTier(tier).stockPerVoxel());
+        return 16 * PipeSpec.ofTier(tier).stockPerVoxel();
     }
 
     /** A pipe kit's metal tier (the old large alloy kit: alloy), else -1. */
@@ -51,7 +51,7 @@ public final class PipeKitRecipes {
     }
 
     static final String[] METAL = {"iron", "alloy", "alloy"};
-    /** The tiers plates alone make (iron, alloy); the large alloy pipe has its own recipe. */
+    /** The tiers plates make (iron, alloy; index 2, the old large alloy pipe, is kept for its item only). */
     static final int PLATE_TIERS = 2;
 
     /**

@@ -472,7 +472,7 @@ public class ToolbagItem extends Item implements PipeTool {
         for (var e : kinds.entrySet()) {
             int v = e.getValue();
             if (e.getKey().pipe()) {   // (pipe: its metal's stock)
-                out.accept(Component.literal(e.getKey().label() + ": " + mods.eln.i18n.I18N.tr("%1$ stock", v)).withStyle(net.minecraft.ChatFormatting.GRAY));
+                out.accept(Component.literal(e.getKey().label() + ": " + mods.eln.i18n.I18N.tr("%1$ of size-1 pipe", KitItem.blocksText(v / PipeSpec.UNITS))).withStyle(net.minecraft.ChatFormatting.GRAY));
                 continue;
             }
             String blocks = v % 16 == 0 ? (v / 16) + (v == 16 ? " block" : " blocks") : String.format("%.1f blocks", v / 16.0);

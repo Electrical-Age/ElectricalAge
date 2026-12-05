@@ -103,12 +103,12 @@ public interface KitSupply {
 
         /** Whole voxels of spec's pipe that stock makes. */
         static int voxels(int stock, PipeSpec spec) {
-            return (int) Math.floor(stock / spec.stockPerVoxel() + 1e-9);
+            return stock / spec.stockPerVoxel();
         }
 
         /** The stock len voxels of spec's pipe take. */
         static int stock(int len, PipeSpec spec) {
-            return (int) Math.ceil(len * spec.stockPerVoxel() - 1e-9);
+            return len * spec.stockPerVoxel();
         }
     }
 
