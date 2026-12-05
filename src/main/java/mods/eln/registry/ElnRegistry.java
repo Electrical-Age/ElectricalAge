@@ -405,6 +405,7 @@ public final class ElnRegistry {
         ALL_ITEMS.add(PIPE_KIT_IRON);   // (pipes, 26.x)
         ALL_ITEMS.add(PIPE_KIT_ALLOY);
         ALL_ITEMS.add(PIPE_KIT_LARGE_ALLOY);
+        RETIRED_ITEMS.add(PIPE_KIT_LARGE_ALLOY);   // (an alloy kit set to XL light since 2026-12-05; kept for old saves)
         ALL_ITEMS.add(PIPE_VALVE);
         ALL_ITEMS.add(PIPE_CONTROL_VALVE);
         ALL_ITEMS.add(PIPE_THROTTLE_VALVE);

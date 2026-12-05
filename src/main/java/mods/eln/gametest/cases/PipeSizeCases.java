@@ -107,6 +107,13 @@ public final class PipeSizeCases {
             fp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             ctx.check("kit stock: a pipe kit's radial sets 0.75 light iron; an alloy choice leaves it",
                 new mods.eln.node.voxel.PipeSpec(0.75, false, true).equals(afterRight) && afterRight.equals(afterWrong), afterRight + " / " + afterWrong);
+            // a bare kit (the creative tab, a recipe's ingredient) has no custom data: named and described without a crash
+            var bare = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.PIPE_KIT_IRON.get());
+            String bareName = bare.getHoverName().getString();
+            var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+            bare.getItem().appendHoverText(bare, net.minecraft.world.item.Item.TooltipContext.EMPTY, net.minecraft.world.item.component.TooltipDisplay.DEFAULT,
+                lines::add, net.minecraft.world.item.TooltipFlag.NORMAL);
+            ctx.check("kit stock: a bare iron kit is named and described", bareName.contains("iron") && !lines.isEmpty(), bareName + " / " + lines.size());
             var bag = ToolbagCases.bag(PipeKitItem.kit(0, 64), PipeKitItem.kit(1, 72));
             var kind = mods.eln.node.voxel.ToolbagItem.Kind.pipe(new mods.eln.node.voxel.PipeSpec(2, false, false));
             mods.eln.node.voxel.ToolbagItem.select(bag, kind);

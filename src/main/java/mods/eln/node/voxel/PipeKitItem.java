@@ -60,8 +60,8 @@ public class PipeKitItem extends KitItemBase {
     public static PipeSpec specOf(ItemStack s) {
         if (!(s.getItem() instanceof PipeKitItem k)) return null;
         PipeSpec dflt = PipeSpec.ofTier(k.tier);
-        var t = mods.eln.generic.ItemNbt.get(s);
-        if (t.contains(SIZE_KEY)) return new PipeSpec(PipeSpec.saneSize(t.getDoubleOr(SIZE_KEY, dflt.size())), k.alloy(), t.getBooleanOr(LIGHT_KEY, false));
+        var t = mods.eln.generic.ItemNbt.get(s);   // (null on a bare stack: the creative tab, a recipe's ingredient)
+        if (t != null && t.contains(SIZE_KEY)) return new PipeSpec(PipeSpec.saneSize(t.getDoubleOr(SIZE_KEY, dflt.size())), k.alloy(), t.getBooleanOr(LIGHT_KEY, false));
         return dflt;
     }
 
