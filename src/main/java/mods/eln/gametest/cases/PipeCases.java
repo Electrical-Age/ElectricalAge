@@ -38,6 +38,7 @@ public final class PipeCases {
         cases.add(new JoinRefusedLaysNothing());
         cases.add(new LayingAllOrNothing());
         cases.add(new KitStartsAnywhereAndCaps());
+        cases.add(new KitLaysItsSpec());
         cases.add(new KitBranchesPipeToPipe());
         cases.add(new KitPreviewSaysWhatTheClickDoes());
         cases.add(new KitRefusesATakenPort());
@@ -1047,6 +1048,89 @@ public final class PipeCases {
             ctx.check("pipe kit: it lies low along the floor", lowest == 4, "lowest point y " + lowest);
             ctx.check("pipe kit: the kit pays its length", kitBefore - kitAfter >= 4 * 16, (kitBefore - kitAfter) + " voxels");
             ctx.check("pipe kit: surface starts are on the lattice, never in a face plane", validStarts, bad);
+        }
+    }
+
+    /**
+     * A pipe kit lays the pipe its supply names (KitSupply.spec: a size and wall, not just one of the old three tiers):
+     * a supply of size-2 iron lays size-2 iron, and a kit of another size takes the route over as a new one.
+     */
+    static final class KitLaysItsSpec implements TestCase {
+        static final mods.eln.node.voxel.PipeSpec WIDE = new mods.eln.node.voxel.PipeSpec(2, false, false);
+        boolean laid, restarted;
+        String specs = "";
+
+        public String id() {
+            return "pipe_kit_lays_its_spec";
+        }
+
+        public int width() {
+            return 8;
+        }
+
+        public int ticks() {
+            return 2;
+        }
+
+        public void build(TestContext ctx) {
+            var p = ctx.player();
+            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            ItemStack stack = PipeKitItem.kit(0, 16 * 16);
+            var plain = mods.eln.node.voxel.KitSupply.of(stack);
+            var wide = new mods.eln.node.voxel.KitSupply() {
+                public boolean pipe() {
+                    return true;
+                }
+
+                public int tier() {
+                    return 0;
+                }
+
+                public mods.eln.node.voxel.KitSpec spec() {
+                    return WIDE;
+                }
+
+                public int length() {
+                    return plain.length();
+                }
+
+                public void take(int len) {
+                    plain.take(len);
+                }
+            };
+            BlockPos a = ctx.at(1, 0, 1), b = ctx.at(5, 0, 1);
+            var up = net.minecraft.core.Direction.UP;
+            ctx.kitClick(p, wide, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+            var first = mods.eln.node.voxel.RouteSync.stateForTests(p.getUUID());
+            // (the plain kit clicked now: another spec, so a new route from here, not this one's waypoint)
+            ctx.kitClick(p, plain, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5), false);
+            var second = mods.eln.node.voxel.RouteSync.stateForTests(p.getUUID());
+            restarted = first.active() && WIDE.equals(first.spec()) && second.active() && second.id() != first.id()
+                && mods.eln.node.voxel.PipeSpec.IRON.equals(second.spec()) && second.waypoints().isEmpty();
+            specs = "first " + first.spec() + ", then " + second.spec() + "; ";
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            ctx.kitClick(p, wide, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+            ctx.kitClick(p, wide, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5), false);
+            ctx.kitClick(p, wide, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5), false);
+            int pipes = 0, wideOnes = 0;
+            for (int x = 0; x < width(); x++) {
+                VoxelNode n = ctx.voxelByEntity(ctx.at(x, 1, 1));
+                if (n == null) continue;
+                for (VoxelPart part : n.parts)
+                    if (part instanceof PipePart pp) {
+                        pipes++;
+                        if (pp.spec.equals(WIDE)) wideOnes++;
+                        else specs += pp.spec + " ";
+                    }
+            }
+            laid = pipes >= 4 && wideOnes == pipes;   // (5 blocks of route: at least 4 pieces however the ends fall)
+            specs += pipes + " pieces, " + wideOnes + " of size 2";
+        }
+
+        public void measure(TestContext ctx) {
+            ctx.check("pipe kit: a supply of size-2 iron lays size-2 iron pipe", laid, specs);
+            ctx.check("pipe kit: a kit of another size starts a new route, of its own spec", restarted, specs);
         }
     }
 

@@ -13,7 +13,7 @@ import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor;
  * voltage presets lose a smaller share a block, as in life (Baughn's Q2). The insulation trips at 1.3 x its voltage, the
  * copper burns at 1.2 x its rated current, as every EA cable.
  */
-public record CableSpec(int mm2, int colour) {
+public record CableSpec(int mm2, int colour) implements KitSpec {
     /** Cross-sections, mm² (index: mm2). */
     public static final double[] MM2 = {0.5, 0.75, 1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95};
     /**

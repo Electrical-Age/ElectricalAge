@@ -142,7 +142,7 @@ public final class TrackPlacer {
     /** The spec on the shared placer. */
     static final RoutePlacer.Spec<Track> ROUTE = new RoutePlacer.Spec<>("track", "the last point again", 0x8090A0, 1.2f, true, false) {
         @Override
-        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click) {
+        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click) {
             if (start) {
                 LinearServoDriveElement d = LinearServoDriveElement.at(level, pos);
                 // (the preview says nothing off a drive: it overwrote "Laid ... of track"; a click says where to start)
@@ -172,7 +172,7 @@ public final class TrackPlacer {
         }
 
         @Override
-        RoutePlacer.Routed<Track> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
+        RoutePlacer.Routed<Track> route(RouteView view, int tier, KitSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                                         CableRouter.End end, long[] endJoin, long budgetMs) {
             List<Vec3> pts = new ArrayList<>();
             List<Boolean> st = new ArrayList<>();
@@ -195,7 +195,7 @@ public final class TrackPlacer {
         }
 
         @Override
-        String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<Track> r, long[] startJoin, long[] endJoin, Player player) {
+        String lay(Level level, int tier, KitSpec spec, RoutePlacer.Routed<Track> r, long[] startJoin, long[] endJoin, Player player) {
             Vec3 s = r.path().points().get(0);
             LinearServoDriveElement d = LinearServoDriveElement.atTrackStart(level, s);
             if (d == null) return tr("its drive is gone");
@@ -203,7 +203,7 @@ public final class TrackPlacer {
         }
 
         @Override
-        List<int[]> boxes(RoutePlacer.Routed<Track> r, int tier, CableSpec spec) {
+        List<int[]> boxes(RoutePlacer.Routed<Track> r, int tier, KitSpec spec) {
             List<int[]> out = new ArrayList<>();   // (the preview: a dot every half block along the car's path)
             TrackPath path = r.path().path();
             for (double s = 0; s <= path.length() + 1e-9; s += 0.5) {

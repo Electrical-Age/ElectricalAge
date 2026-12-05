@@ -19,8 +19,9 @@ public interface KitSupply {
     /** CablePart.TIERS or PipePart tier. */
     int tier();
 
-    /** A power cable's spec (CableKitItem.specOf: the tier's preset if none is set), else null. */
-    CableSpec spec();
+    /** What it lays beyond its tier (KitSpec): a power cable's spec (CableKitItem.specOf: the tier's preset if none is
+     *  set) or a pipe's (PipeSpec.ofTier of its tier, until kits carry a size), else null. */
+    KitSpec spec();
 
     /** Voxels it holds (several kits together may hold more than one kit's KitItem.MAX). */
     int length();
@@ -48,7 +49,7 @@ public interface KitSupply {
     static KitSupply of(ItemStack kit) {
         boolean pipe = kit.getItem() instanceof PipeKitItem, track = kit.getItem() instanceof TrackKitItem;
         int tier = kit.getItem() instanceof PipeKitItem p ? p.tier : kit.getItem() instanceof CableKitItem c ? c.tier : -1;
-        CableSpec spec = CableKitItem.specOf(kit);
+        KitSpec spec = pipe ? PipeSpec.ofTier(tier) : CableKitItem.specOf(kit);
         return new KitSupply() {
             public boolean pipe() {
                 return pipe;
@@ -72,7 +73,7 @@ public interface KitSupply {
                 return tier;
             }
 
-            public CableSpec spec() {
+            public KitSpec spec() {
                 return spec;
             }
 

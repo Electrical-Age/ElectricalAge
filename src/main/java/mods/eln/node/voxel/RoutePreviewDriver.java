@@ -360,7 +360,7 @@ public final class RoutePreviewDriver {
             try {
                 SurfaceRouter.within(KitPreview.PREVIEW_BUDGET_MS, off, () -> {
                     c.observe(view);
-                    PlacementPreview.warm(key, p, rev, RouteView.cached(view, c), p.tier, p.spec, p.start, wps, KitPreview.PREVIEW_BUDGET_MS, off);
+                    PlacementPreview.warm(key, p, rev, RouteView.cached(view, c), p.tier, (CableSpec) p.spec, p.start, wps, KitPreview.PREVIEW_BUDGET_MS, off);
                     return null;
                 });
             } catch (RuntimeException ex) {

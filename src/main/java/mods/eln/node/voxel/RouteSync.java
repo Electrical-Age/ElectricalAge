@@ -82,7 +82,7 @@ public final class RouteSync {
     /** The plan as the client holds it (id 0: none). */
     /** clientPreview: the server leaves cable routes' preview to the client (KitPreview.CLIENT_PREVIEW, the server's
      *  setting: one side decides). */
-    public record PlanState(int id, int revision, int kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> waypoints,
+    public record PlanState(int id, int revision, int kind, int tier, KitSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> waypoints,
                             boolean clientPreview) {
         public static final PlanState NONE = new PlanState(0, 0, 0, 0, null, null, null, List.of(), false);
 
@@ -105,11 +105,7 @@ public final class RouteSync {
                 out.writeInt(s.revision());
                 out.writeByte(s.kind());
                 out.writeInt(s.tier());
-                out.writeBoolean(s.spec() != null);
-                if (s.spec() != null) {
-                    out.writeInt(s.spec().mm2());
-                    out.writeInt(s.spec().colour());
-                }
+                writeSpec(out, s.spec());
                 writeEnd(out, s.start());
                 writePoint(out, s.startJoin());
                 out.writeShort(s.waypoints().size());
@@ -121,12 +117,38 @@ public final class RouteSync {
         return bos.toByteArray();
     }
 
+    /** A plan's kit spec on the wire: 0 none, 1 a cable's (mm2, colour), 2 a pipe's (size, alloy, light). */
+    static void writeSpec(DataOutputStream out, KitSpec spec) throws IOException {
+        switch (spec) {
+            case null -> out.writeByte(0);
+            case CableSpec c -> {
+                out.writeByte(1);
+                out.writeInt(c.mm2());
+                out.writeInt(c.colour());
+            }
+            case PipeSpec p -> {
+                out.writeByte(2);
+                out.writeDouble(p.size());
+                out.writeBoolean(p.alloy());
+                out.writeBoolean(p.light());
+            }
+        }
+    }
+
+    static KitSpec readSpec(DataInputStream in) throws IOException {
+        return switch (in.readByte()) {
+            case 1 -> new CableSpec(in.readInt(), in.readInt());
+            case 2 -> new PipeSpec(PipeSpec.saneSize(in.readDouble()), in.readBoolean(), in.readBoolean());
+            default -> null;
+        };
+    }
+
     /** packetRoutePlan's body (after its type byte). */
     public static PlanState readPlan(DataInputStream in) throws IOException {
         int id = in.readInt();
         if (id == 0) return PlanState.NONE;
         int revision = in.readInt(), kind = in.readByte(), tier = in.readInt();
-        CableSpec spec = in.readBoolean() ? new CableSpec(in.readInt(), in.readInt()) : null;
+        KitSpec spec = readSpec(in);
         CableRouter.End start = readEnd(in);
         long[] sj = readPoint(in);
         int n = in.readShort();
@@ -409,6 +431,12 @@ public final class RouteSync {
         PlanState sb = readPlan(new DataInputStream(new java.io.ByteArrayInputStream(pb, 1, pb.length - 1)));
         if (sb.id() != 7 || sb.revision() != 5 || !sb.clientPreview() || sb.tier() != 3 || !s.spec().equals(sb.spec()) || !end.equals(sb.start()) || !java.util.Arrays.equals(join, sb.startJoin())
             || !sb.waypoints().equals(s.waypoints())) return "plan " + s + " came back " + sb;
+        // (each kind of spec on the wire: none, a cable's, a pipe's of a size the bender makes)
+        for (KitSpec ks : new KitSpec[]{null, new CableSpec(4, 2), new PipeSpec(1.25, true, true)}) {
+            byte[] qb = planBytes(new PlanState(7, 5, 1, 0, ks, end, join, List.of(), false));
+            KitSpec back2 = readPlan(new DataInputStream(new java.io.ByteArrayInputStream(qb, 1, qb.length - 1))).spec();
+            if (!java.util.Objects.equals(ks, back2)) return "spec " + ks + " came back " + back2;
+        }
         Aim a = new Aim(new BlockPos(1, -2, 3), 4, 9, -17, 30, 7, end, join, true, false, "why");
         byte[] ab = aimBytes(a);
         Aim aa = readAim(new DataInputStream(new java.io.ByteArrayInputStream(ab, 1, ab.length - 1)));

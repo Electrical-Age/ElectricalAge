@@ -27,7 +27,7 @@ public final class CablePlacer {
     /** The cable kit in RoutePlacer's one flow (a route's path: the router's steps). */
     static final RoutePlacer.Spec<List<CableRouter.Step>> ROUTE = new RoutePlacer.Spec<>("cable", "a device or cable", 0xFFB040, 0.7f, false, true) {
         @Override
-        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click) {
+        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click) {
             long[][] join = new long[1][];
             // (an old pinless fitting: the end is where its pin will be; it gets the pin only when the route lays, lay)
             CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, eye, start, join, tier);
@@ -38,20 +38,23 @@ public final class CablePlacer {
         }
 
         @Override
-        RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
+        RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, KitSpec ks, CableRouter.End start, long[] startJoin,
                                                         List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, long budgetMs) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             return CablePlacer.route(view, tier, spec, start, startJoin, wps, end, endJoin, budgetMs);
         }
 
         @Override
-        String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
+        String lay(Level level, int tier, KitSpec ks, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             return CablePlacer.lay(level, tier, spec, r.path(), player);
         }
 
         @Override
-        String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
+        String lay(Level level, int tier, KitSpec ks, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player, CableRouter.End start, CableRouter.End end) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             List<long[]> joins = new ArrayList<>();
             if (r.startJoin() != null) joins.add(r.startJoin());
             if (r.endJoin() != null) joins.add(r.endJoin());
@@ -63,16 +66,18 @@ public final class CablePlacer {
         @Override
         RoutePlacer.Routed<List<CableRouter.Step>> validate(ServerLevel level, net.minecraft.world.entity.player.Player player, RoutePlacer.Plan plan,
                                                            CableRouter.End end, long[] endJoin, RoutePlacer.Routed<List<CableRouter.Step>> r) {
-            return validated(level, player, plan.tier, plan.spec, plan.start, plan.startJoin, plan.waypoints, end, endJoin, r.raw());
+            return validated(level, player, plan.tier, (CableSpec) plan.spec, plan.start, plan.startJoin, plan.waypoints, end, endJoin, r.raw());
         }
 
         @Override
-        String layCheck(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
+        String layCheck(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, KitSpec ks) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             return Laying.checkAlone(tier, spec, r.path());
         }
 
         @Override
-        List<int[]> boxes(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec) {
+        List<int[]> boxes(RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, KitSpec ks) {
+            CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
             List<BlockPos> at = new ArrayList<>();
             List<CablePart> parts = new ArrayList<>();
             parts(tier, spec, r.path(), at, parts);
@@ -114,7 +119,7 @@ public final class CablePlacer {
 
         @Override
         boolean repair(ServerPlayer player, ServerLevel level, BlockPos pos, Vec3 hit, Vec3 eye, KitSupply kit) {
-            return CablePlacer.repair(player, level, pos, hit, eye, kit, kit.tier(), kit.spec());
+            return CablePlacer.repair(player, level, pos, hit, eye, kit, kit.tier(), (CableSpec) kit.spec());
         }
     };
 

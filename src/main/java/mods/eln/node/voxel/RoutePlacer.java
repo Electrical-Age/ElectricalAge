@@ -97,10 +97,10 @@ public final class RoutePlacer {
 
         /** A click (click) or the preview's aim at hit on face of pos, for a kit of tier; start: no route yet. eye: the
          *  player's (VoxelNode.eyeOf), by which the part or device meant is picked; null: by the point hit alone. */
-        abstract Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean click);
+        abstract Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click);
 
         /** The route from start over the waypoints to end, free round the joins (or null), over view, within budgetMs. */
-        abstract Routed<P> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
+        abstract Routed<P> route(RouteView view, int tier, KitSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                                  CableRouter.End end, long[] endJoin, long budgetMs);
 
         /**
@@ -113,23 +113,23 @@ public final class RoutePlacer {
         }
 
         /** Lay a route found by route (all or nothing, joins included); null if laid, else why not. */
-        abstract String lay(Level level, int tier, CableSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player);
+        abstract String lay(Level level, int tier, KitSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player);
 
         /** ... knowing the route's two ends (the cable kit gives an old fitting an end was aimed at its pin then:
          *  CableRouter.End.fit, CablePlacer.lay). */
-        String lay(Level level, int tier, CableSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player, CableRouter.End start,
+        String lay(Level level, int tier, KitSpec spec, Routed<P> r, long[] startJoin, long[] endJoin, Player player, CableRouter.End start,
                    CableRouter.End end) {
             return lay(level, tier, spec, r, startJoin, endJoin, player);
         }
 
         /** What a lay would refuse of the route by itself, whatever the world (Laying.checkAlone: it crosses itself, a bad
          *  piece), or null: the preview asks, so a route it shows is one the click lays. By default nothing. */
-        String layCheck(Routed<P> r, int tier, CableSpec spec) {
+        String layCheck(Routed<P> r, int tier, KitSpec spec) {
             return null;
         }
 
         /** The parts a route found by route would lay, as boxes in world voxels (the preview's outline). */
-        abstract List<int[]> boxes(Routed<P> r, int tier, CableSpec spec);
+        abstract List<int[]> boxes(Routed<P> r, int tier, KitSpec spec);
 
         /** The route's polyline for its particles: {x, y, z} in world voxels, then the offset (blocks) of the leg ending there. */
         abstract List<double[]> trace(Routed<P> r);
@@ -183,15 +183,15 @@ public final class RoutePlacer {
         final int id = NEXT_PLAN.incrementAndGet();
         final Spec<?> kind;
         final int tier;
-        /** The kit's spec (power cables): a route is laid of one cable. Null for pipes. */
-        CableSpec spec;
+        /** The kit's spec (a power cable's, a pipe's: KitSpec): a route is laid of one cable or pipe. Null for others. */
+        KitSpec spec;
         final CableRouter.End start;
         /** Where it starts on an old cable or pipe (a branch: world voxels), or null. */
         final long[] startJoin;
         final Waypoints waypoints = new Waypoints();
         final net.minecraft.resources.ResourceKey<Level> dim;
         long touched;
-        Plan(Spec<?> kind, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, net.minecraft.resources.ResourceKey<Level> dim) {
+        Plan(Spec<?> kind, int tier, KitSpec spec, CableRouter.End start, long[] startJoin, net.minecraft.resources.ResourceKey<Level> dim) {
             this.kind = kind;
             this.tier = tier;
             this.spec = spec;
@@ -351,7 +351,7 @@ public final class RoutePlacer {
     private static <P> boolean use(Spec<P> k, ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit,
                                    Vec3 eye, boolean sneak) {
         int tier = kit.tier();
-        CableSpec spec = kit.spec();
+        KitSpec spec = kit.spec();
         UUID id = player.getUUID();
         Plan plan = PLANS.get(id);
         long now = level.getGameTime();
@@ -376,7 +376,7 @@ public final class RoutePlacer {
             player.sendSystemMessage(Component.literal(sent != null && sent.refusal() != null ? "[route debug] the client's preview refused this click: \"" + sent.refusal() + "\""
                 : "[route debug] no client route came with this click: the server routes it"));
         if (sneak && k.sneakMarksStops() && plan != null) {   // (the Track Kit: a stop there, unless it is the last point)
-            Click c = k.endAt(level, pos, face, hit, eye, tier, false, true);
+            Click c = k.endAt(level, pos, face, hit, eye, tier, spec, false, true);
             if (c.at() != null && !sameSpot(plan.last(), c.at())) {
                 if (!CablePlacer.reachable(player, pos, hit)) {
                     KitPreview.note(player, mods.eln.i18n.I18N.tr("Out of reach"));
@@ -401,7 +401,7 @@ public final class RoutePlacer {
             return true;
         }
         if (plan == null && k.repair(player, level, pos, hit, eye, kit)) return true;
-        Click c = k.endAt(level, pos, face, hit, eye, tier, plan == null, true);
+        Click c = k.endAt(level, pos, face, hit, eye, tier, spec, plan == null, true);
         if (c.at() == null) {
             if (c.refusal() != null) player.sendOverlayMessage(Component.literal(c.refusal()));
             return true;

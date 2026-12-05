@@ -112,7 +112,7 @@ public final class KitPreview {
         HitResult h = p.pick(p.blockInteractionRange(), 1f, false);
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         // (a route of another kit is no route here; the lapse check above has dropped it already)
-        if (plan != null && (plan.kind != k || plan.tier != kit.tier() || plan.dim != level.dimension())) plan = null;
+        if (plan != null && (plan.kind != k || plan.tier != kit.tier() || !java.util.Objects.equals(plan.spec, kit.spec()) || plan.dim != level.dimension())) plan = null;
         // (a cable route being laid: the client previews it itself, G4; the server still resolves each aim's end for it)
         boolean clientDraws = CLIENT_PREVIEW && plan != null && k == CablePlacer.ROUTE;
         String key = h instanceof BlockHitResult bh && h.getType() == HitResult.Type.BLOCK
@@ -134,7 +134,7 @@ public final class KitPreview {
             if (!clientDraws) send(p, true, boxes);
             return;
         }
-        RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), plan == null, false);
+        RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan == null, false);
         // (the client's end for this aim, when it previews the route itself: G3, G4)
         if (clientDraws) {
             RouteSync.sendAim(p, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), plan, c);
@@ -201,7 +201,7 @@ public final class KitPreview {
     }
 
     /** A route preview to work out on the preview thread: the plan's route to the aim (to), over a snapshot round it. */
-    record Job(RoutePlacer.Spec<?> k, RouteView view, RouteView snap, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
+    record Job(RoutePlacer.Spec<?> k, RouteView view, RouteView snap, int tier, KitSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                CableRouter.End to, long[] endJoin, int have, RoutePlacer.Click c, boolean again, String refused, UUID player, RoutePlacer.Plan plan,
                int revision, java.util.function.BooleanSupplier cancel) {
         /**
@@ -226,8 +226,9 @@ public final class KitPreview {
             // search over the freed world in the router's place)
             if (k == CablePlacer.ROUTE && player != null && view.cache() != null && endJoin == null && !again) {
                 RouteCache cache = view.cache();
-                RoutePlacer.Routed<List<CableRouter.Step>> r = CablePlacer.route(view, tier, spec, start, startJoin, wps, to, null, PREVIEW_BUDGET_MS,
-                    (s, base, joins) -> PlacementPreview.search(player, plan, revision, s, base, joins.isEmpty() ? null : joins, cache, tier, spec, start, wps, to,
+                CableSpec cs = (CableSpec) spec;
+                RoutePlacer.Routed<List<CableRouter.Step>> r = CablePlacer.route(view, tier, cs, start, startJoin, wps, to, null, PREVIEW_BUDGET_MS,
+                    (s, base, joins) -> PlacementPreview.search(player, plan, revision, s, base, joins.isEmpty() ? null : joins, cache, tier, cs, start, wps, to,
                         PREVIEW_BUDGET_MS, cancel));
                 a = answerOf(CablePlacer.ROUTE, r, tier, spec, to, have);
             }
@@ -310,7 +311,7 @@ public final class KitPreview {
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         if (plan != null && plan.kind != RoutePlacer.of(kit)) plan = null;
         boolean quiet = quiet(p.getUUID(), pos, plan != null);
-        RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), plan == null, false);
+        RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan == null, false);
         if (c.at() == null) return quiet ? null : c.refusal();
         return plan == null ? null : job(p, level, kit, plan, c, false).answer().message;
     }
@@ -374,13 +375,13 @@ public final class KitPreview {
     }
 
     /** The kind's route to end over a view of the world (the preview thread): its outline and length, or why not. */
-    static <P> Answer answer(RoutePlacer.Spec<P> k, RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
+    static <P> Answer answer(RoutePlacer.Spec<P> k, RouteView view, int tier, KitSpec spec, CableRouter.End start, long[] startJoin,
                              List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, int have) {
         return answerOf(k, k.route(view, tier, spec, start, startJoin, wps, end, endJoin, PREVIEW_BUDGET_MS), tier, spec, end, have);
     }
 
     /** A routed preview's outline and line: why not, or the length (and whether the kit has it). */
-    static <P> Answer answerOf(RoutePlacer.Spec<P> k, RoutePlacer.Routed<P> r, int tier, CableSpec spec, CableRouter.End end, int have) {
+    static <P> Answer answerOf(RoutePlacer.Spec<P> k, RoutePlacer.Routed<P> r, int tier, KitSpec spec, CableRouter.End end, int have) {
         if (r.error() != null) return new Answer(false, new ArrayList<>(List.of(marker(end))), RoutePlacer.unrouted(r));
         List<int[]> boxes = k.boxes(r, tier, spec);
         // (what the lay would refuse of the route by itself: shown as the click would say it, never as a route to take)

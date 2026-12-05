@@ -162,8 +162,8 @@ public class ToolbagItem extends Item implements PipeTool {
                 return kind.tier();
             }
 
-            public CableSpec spec() {
-                return kind.spec();
+            public KitSpec spec() {
+                return kind.pipe() ? PipeSpec.ofTier(kind.tier()) : kind.spec();   // (pipes: by tier until kits carry a size)
             }
 
             public int length() {

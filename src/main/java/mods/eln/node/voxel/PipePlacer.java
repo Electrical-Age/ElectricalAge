@@ -28,8 +28,8 @@ public final class PipePlacer {
     /** The pipe kit in RoutePlacer's one flow (a route's path: the router's points). */
     static final RoutePlacer.Spec<List<long[]>> ROUTE = new RoutePlacer.Spec<>("pipe", "a port or pipe", 0x55C8FF, 0.8f, true, false) {
         @Override
-        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, boolean start,
-                                boolean click) {
+        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, KitSpec spec,
+                                boolean start, boolean click) {
             FluidDevice.FluidPort fp = portNear(level, pos, face, hit);
             // (a port coupled already, to a pipe's end or another device's flange, is one a new pipe couldn't join:
             // AdventurAgent saw a second route to a tank's piped port "give up" instead of saying so)
@@ -39,7 +39,7 @@ public final class PipePlacer {
             if (port == null) device = (port = devicePort(level, pos, hit, eye)) != null;
             if (device && portTaken(level, pos, hit, eye)) return RoutePlacer.Click.none(mods.eln.i18n.I18N.tr(PORT_TAKEN));
             long[] join = port == null ? joinPoint(level, pos, hit, eye) : null;
-            PipeRouter.End surface = port == null && join == null ? surfacePoint(RouteView.obstacles(level), pos, face, hit, PipePart.GRID[tier]) : null;
+            PipeRouter.End surface = port == null && join == null ? surfacePoint(RouteView.obstacles(level), pos, face, hit, pipe(spec, tier).grid()) : null;
             PipeRouter.End at = port != null ? port : join != null ? new PipeRouter.End(join[0], join[1], join[2], -1) : surface;
             // (the preview says nothing before a start: its outline is enough)
             if (at == null) return RoutePlacer.Click.none(click || !start ? mods.eln.i18n.I18N.tr("No room for a pipe there") : null);
@@ -47,21 +47,22 @@ public final class PipePlacer {
         }
 
         @Override
-        RoutePlacer.Routed<List<long[]>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
+        RoutePlacer.Routed<List<long[]>> route(RouteView view, int tier, KitSpec kitSpec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                                                CableRouter.End end, long[] endJoin, long budgetMs) {
             // (the two cubes are freed in either order alike: obstacles are boxes, so a box is blocked by what it overlaps
             // outside both)
             // (and through the old pipe itself near a join, JoinRun: a route running inside it is cut where it leaves it,
             // and joins it there; todo #516)
+            PipeSpec spec = pipe(kitSpec, tier);
             JoinRun sj = startJoin == null ? null : JoinRun.pipe(view, startJoin);
             JoinRun ej = endJoin == null ? null : JoinRun.pipe(view, endJoin);
-            RoutePlacer.Routed<List<long[]>> r = routeJoined(view, tier, start, startJoin, sj, wps, end, endJoin, ej, true, budgetMs);
+            RoutePlacer.Routed<List<long[]>> r = routeJoined(view, spec, start, startJoin, sj, wps, end, endJoin, ej, true, budgetMs);
             // (back onto or across the old pipe away from its cut, as after a waypoint, which the freed voxels allowed:
             // routed again without them, as before JoinRun; through the free cube round the join point it still can, and
             // is refused, not laid through the old pipe)
-            if (crosses(r, sj, ej, tier)) {
-                r = routeJoined(view, tier, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs);
-                if (crosses(r, sj, ej, tier)) return new RoutePlacer.Routed<>("it crosses the pipe it joins", 0, null);
+            if (crosses(r, sj, ej, spec)) {
+                r = routeJoined(view, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs);
+                if (crosses(r, sj, ej, spec)) return new RoutePlacer.Routed<>("it crosses the pipe it joins", 0, null);
             }
             if (r.error() != null) return r;
             // the junctions where the route meets the old pipes, checked now (the cut moves them off the click), so the
@@ -70,29 +71,30 @@ public final class PipePlacer {
                 // (the route passes through the joined pipe's block again, over or under the old pipe: it crosses it,
                 // as a cable route coming back across its cable; AdventurAgent read "doesn't end in the pipe's block")
                 if (j != null && piecesIn(r.path(), j) > 1) return new RoutePlacer.Routed<>("it crosses the pipe it joins", 0, null);
-                String err = j == null ? null : joinError(view, tier, r.path(), j);
+                String err = j == null ? null : joinError(view, spec, r.path(), j);
                 if (err != null) return RoutePlacer.Routed.said("Can't join there: " + err);
             }
             return r;
         }
 
         @Override
-        String lay(Level level, int tier, CableSpec spec, RoutePlacer.Routed<List<long[]>> r, long[] startJoin, long[] endJoin,
+        String lay(Level level, int tier, KitSpec spec, RoutePlacer.Routed<List<long[]>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player) {
             // (the joins where the route meets the old pipes: route() moves one to where the route leaves the old pipe)
             List<long[]> joins = new ArrayList<>();
             if (r.startJoin() != null) joins.add(r.startJoin());
             if (r.endJoin() != null) joins.add(r.endJoin());
-            return layJoined(level, tier, r.path(), joins, player);
+            return layJoined(level, pipe(spec, tier), r.path(), joins, player);
         }
 
         @Override
-        List<int[]> boxes(RoutePlacer.Routed<List<long[]>> r, int tier, CableSpec spec) {
+        List<int[]> boxes(RoutePlacer.Routed<List<long[]>> r, int tier, KitSpec spec) {
+            PipeSpec ps = pipe(spec, tier);
             List<int[]> bs = new ArrayList<>();
             for (var e : PipeRouter.perBlock(r.path()).entrySet()) {
                 long bx = e.getKey().get(0), by = e.getKey().get(1), bz = e.getKey().get(2);
                 for (int[] pts : e.getValue())
-                    for (int[] b : new PipePart(tier, pts).boxes())
+                    for (int[] b : new PipePart(ps, pts).boxes())
                         bs.add(new int[]{(int) bx * 16 + b[0], (int) by * 16 + b[1], (int) bz * 16 + b[2], (int) bx * 16 + b[3], (int) by * 16 + b[4], (int) bz * 16 + b[5]});
             }
             return bs;
@@ -106,8 +108,13 @@ public final class PipePlacer {
         }
     };
 
+    /** The pipe a plan lays: its spec (a pipe kit's: KitSupply.spec), or the old tier's (callers without one). */
+    static PipeSpec pipe(KitSpec spec, int tier) {
+        return spec instanceof PipeSpec p ? p : PipeSpec.ofTier(tier);
+    }
+
     /** One routing: free through the old pipe near the joins (free) or not, cut where it leaves them. */
-    static RoutePlacer.Routed<List<long[]>> routeJoined(RouteView view, int tier, CableRouter.End start, long[] startJoin, JoinRun sj,
+    static RoutePlacer.Routed<List<long[]>> routeJoined(RouteView view, PipeSpec spec, CableRouter.End start, long[] startJoin, JoinRun sj,
                                                          List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, JoinRun ej, boolean free,
                                                          long budgetMs) {
         RouteView v = view;
@@ -136,7 +143,7 @@ public final class PipePlacer {
                 }
             };
         }
-        PipeRouter.Result r = PipeRouter.route(sp, PipePart.GRID[tier], end(start), ends(wps), end(end), budgetMs);
+        PipeRouter.Result r = PipeRouter.route(sp, spec.grid(), end(start), ends(wps), end(end), budgetMs);
         if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
         List<long[]> pts = r.points;
         if (sj != null && pts != null) pts = sj.trimHead(pts);
@@ -147,9 +154,9 @@ public final class PipePlacer {
     }
 
     /** Does a route found pass through the old pipe at either join away from its cut (JoinRun.crosses)? */
-    static boolean crosses(RoutePlacer.Routed<List<long[]>> r, JoinRun sj, JoinRun ej, int tier) {
+    static boolean crosses(RoutePlacer.Routed<List<long[]>> r, JoinRun sj, JoinRun ej, PipeSpec spec) {
         if (r.error() != null) return false;
-        int h = PipePart.GRID[tier] / 2;   // (a pipe's box: its centre line grown by half its bore)
+        int h = spec.grid() / 2;   // (a pipe's box: its centre line grown by half its bore)
         boolean s = sj != null, e = ej != null;
         return s && sj.crosses(r.path(), null, s, e, h, h, 0) || e && ej.crosses(r.path(), null, s, e, h, h, 0);
     }
@@ -161,12 +168,12 @@ public final class PipePlacer {
     }
 
     /** Why the route's piece in join j's block can't join the old pipe at j (VoxelNode.joinError, on the view), or null. */
-    static String joinError(RouteView view, int tier, List<long[]> pts, long[] j) {
+    static String joinError(RouteView view, PipeSpec spec, List<long[]> pts, long[] j) {
         BlockPos b = new BlockPos((int) Math.floorDiv(j[0], 16), (int) Math.floorDiv(j[1], 16), (int) Math.floorDiv(j[2], 16));
         List<int[]> mine = PipeRouter.perBlock(pts).get(List.of((long) b.getX(), (long) b.getY(), (long) b.getZ()));
         if (mine == null || mine.size() != 1) return "the route doesn't end in the pipe's block";   // (more than one: crosses, route())
         RouteView.Voxels vx = view.voxels(b);
-        return VoxelNode.joinError(view.parts(b), vx == null ? null : vx.used(), new PipePart(tier, mine.get(0)), (int) (j[0] - b.getX() * 16L),
+        return VoxelNode.joinError(view.parts(b), vx == null ? null : vx.used(), new PipePart(spec, mine.get(0)), (int) (j[0] - b.getX() * 16L),
             (int) (j[1] - b.getY() * 16L), (int) (j[2] - b.getZ() * 16L));
     }
 
@@ -344,7 +351,7 @@ public final class PipePlacer {
     public static String layFailingForTests(Level level, int tier, List<long[]> points, int failAt) {
         List<BlockPos> at = new ArrayList<>();
         List<VoxelPart> parts = new ArrayList<>();
-        pieceParts(tier, PipeRouter.perBlock(points), at, parts);
+        pieceParts(PipeSpec.ofTier(tier), PipeRouter.perBlock(points), at, parts);
         return Laying.layFailingAtForTests(level, at, parts, failAt < 0 ? parts.size() + failAt : failAt);
     }
 
@@ -417,7 +424,7 @@ public final class PipePlacer {
 
     /** Lay a route that ends joining a pipe at join (world voxels): the last block's piece goes in as a junction. */
     public static String layJoined(Level level, int tier, List<long[]> points, long[] join, net.minecraft.world.entity.player.Player player) {
-        return layJoined(level, tier, points, join == null ? List.of() : List.of(join), player);
+        return layJoined(level, PipeSpec.ofTier(tier), points, join == null ? List.of() : List.of(join), player);
     }
 
     /**
@@ -425,7 +432,7 @@ public final class PipePlacer {
      * block's piece goes in as a junction, in the same all-or-nothing lay as the other pieces (Laying: every junction
      * and every other piece is checked before anything is laid).
      */
-    public static String layJoined(Level level, int tier, List<long[]> points, List<long[]> joins, net.minecraft.world.entity.player.Player player) {
+    public static String layJoined(Level level, PipeSpec spec, List<long[]> points, List<long[]> joins, net.minecraft.world.entity.player.Player player) {
         var pieces = PipeRouter.perBlock(points);
         List<Laying.Join> js = new ArrayList<>();
         List<BlockPos> jbs = new ArrayList<>();
@@ -435,33 +442,33 @@ public final class PipePlacer {
             List<int[]> mine = pieces.remove(List.of((long) jb.getX(), (long) jb.getY(), (long) jb.getZ()));
             if (mine == null || mine.size() != 1) return "the route doesn't end in the pipe's block";   // (more than one: crosses, route())
             jbs.add(jb);
-            js.add(new Laying.Join(jb, new PipePart(tier, mine.get(0)), (int) (join[0] - jb.getX() * 16L), (int) (join[1] - jb.getY() * 16L),
+            js.add(new Laying.Join(jb, new PipePart(spec, mine.get(0)), (int) (join[0] - jb.getX() * 16L), (int) (join[1] - jb.getY() * 16L),
                 (int) (join[2] - jb.getZ() * 16L)));
         }
         List<BlockPos> at = new ArrayList<>();
         List<VoxelPart> parts = new ArrayList<>();
-        pieceParts(tier, pieces, at, parts);
+        pieceParts(spec, pieces, at, parts);
         return Laying.lay(level, at, parts, js, player);   // (all or nothing, the junctions too)
     }
 
     /** Lay the route: one pipe part per block piece; all or nothing. */
     public static String lay(Level level, int tier, List<long[]> points, net.minecraft.world.entity.player.Player player) {
-        return lay(level, tier, PipeRouter.perBlock(points), player);
+        return lay(level, PipeSpec.ofTier(tier), PipeRouter.perBlock(points), player);
     }
 
-    static String lay(Level level, int tier, java.util.Map<List<Long>, List<int[]>> pieces, net.minecraft.world.entity.player.Player player) {
+    static String lay(Level level, PipeSpec spec, java.util.Map<List<Long>, List<int[]>> pieces, net.minecraft.world.entity.player.Player player) {
         List<BlockPos> at = new ArrayList<>();
         List<VoxelPart> parts = new ArrayList<>();
-        pieceParts(tier, pieces, at, parts);
+        pieceParts(spec, pieces, at, parts);
         return Laying.lay(level, at, parts, player);   // (all or nothing)
     }
 
     /** One pipe part per block piece, into at and parts (in the same order). */
-    static void pieceParts(int tier, java.util.Map<List<Long>, List<int[]>> pieces, List<BlockPos> at, List<VoxelPart> parts) {
+    static void pieceParts(PipeSpec spec, java.util.Map<List<Long>, List<int[]>> pieces, List<BlockPos> at, List<VoxelPart> parts) {
         for (var e : pieces.entrySet())
             for (int[] pts : e.getValue()) {
                 at.add(new BlockPos(e.getKey().get(0).intValue(), e.getKey().get(1).intValue(), e.getKey().get(2).intValue()));
-                parts.add(new PipePart(tier, pts));
+                parts.add(new PipePart(spec, pts));
             }
     }
 }

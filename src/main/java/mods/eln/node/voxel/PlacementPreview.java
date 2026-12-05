@@ -90,7 +90,7 @@ final class PlacementPreview {
     /** The placement search for the plan's open leg, the legs before it routed now; null if they don't route. */
     private static Entry entry(RoutePlacer.Plan plan, int revision, CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteCache cache,
                                RouteKind kind, CableRouter.End start, List<CableRouter.End> wps, long budgetMs, BooleanSupplier cancel) {
-        CablePart.Tier t = CablePlacer.tierOf(plan.tier, plan.spec);
+        CablePart.Tier t = CablePlacer.tierOf(plan.tier, (CableSpec) plan.spec);
         if (wps.isEmpty()) {
             SurfaceRouter.Placement p = new SurfaceRouter.Placement(space, kind, cache, start, start.attach(), -1, 0, true);
             p.setSpace(space, base, near);

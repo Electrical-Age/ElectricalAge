@@ -14,7 +14,7 @@ package mods.eln.node.voxel;
  * </ul>
  * The three pipes before this are specs too: iron = size 1, alloy = size 1.5, large alloy = alloy XL light (ofTier).
  */
-public record PipeSpec(double size, boolean alloy, boolean light) {
+public record PipeSpec(double size, boolean alloy, boolean light) implements KitSpec {
     /** A size from a save or the wire, made safe: finite, within the smallest size and XL (a corrupt one: 1). */
     public static double saneSize(double size) {
         return Math.max(SIZES[0], Math.min(XL, mods.eln.misc.Utils.finiteOr(size, 1)));
