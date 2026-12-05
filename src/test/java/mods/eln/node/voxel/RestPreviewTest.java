@@ -354,9 +354,9 @@ public class RestPreviewTest {
             }
             org.junit.jupiter.api.Assertions.assertTrue(r.length > 0 && CablePart.across(r, 0) && r[1] == -1 && r[4] == 0 && r[6] == 0, java.util.Arrays.toString(r));
             top.rests = r;
-            org.junit.jupiter.api.Assertions.assertFalse(Rests.lost(top, List.of(), f -> f == 0 ? under : null), "held while the cable below is there");
-            org.junit.jupiter.api.Assertions.assertTrue(Rests.lost(top, List.of(), f -> f == 0 ? List.of() : null), "lost when it goes");
-            org.junit.jupiter.api.Assertions.assertTrue(Rests.lost(top, List.of(), f -> null), "lost when its block goes");
+            org.junit.jupiter.api.Assertions.assertFalse(Rests.lost(top, List.of(), null, f -> f == 0 ? new Laying.Existing(null, under, List.of()) : null), "held while the cable below is there");
+            org.junit.jupiter.api.Assertions.assertTrue(Rests.lost(top, List.of(), null, f -> f == 0 ? new Laying.Existing(null, List.of(), List.of()) : null), "lost when it goes");
+            org.junit.jupiter.api.Assertions.assertTrue(Rests.lost(top, List.of(), null, f -> null), "lost when its block goes");
         }
     }
 

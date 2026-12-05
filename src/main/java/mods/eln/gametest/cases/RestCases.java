@@ -32,7 +32,7 @@ public final class RestCases {
     }
 
     static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "break_whole_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
-        "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest"};
+        "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "cut_by_device"};
 
     public static void addTo(List<TestCase> cases) {
         for (String row : ROWS) cases.add(new Rest(row));
@@ -176,6 +176,28 @@ public final class RestCases {
             try {
                 BlockPos p = c.at(2, 1, 1), q = c.at(3, 1, 1), r = c.at(1, 1, 1);
                 switch (row) {
+                    case "cut_by_device" -> {
+                        // a short LV cable (one pad, in its middle) along an iron pipe's top, then a relay clicked over its
+                        // middle: a device in line on a resting cable would cut away its pad and leave the pieces in mid-air
+                        // (restsUnder keeps only the records under each piece), but the pipe is in the device's way: it goes
+                        // beside, and the cable stays whole and resting. Should a cut ever happen, each piece must still rest
+                        place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
+                        String e = lay(c, p, LV, new int[]{4, 10, 8}, new int[]{12, 10, 8}, true);
+                        if (e != null) throw new IllegalStateException("lay: " + e);
+                        VoxelNode v = c.voxelByEntity(p);
+                        check(pieces(c, LV, p).stream().allMatch(CablePart::resting), "laid resting");
+                        boolean was = Rests.enabled;
+                        Rests.enabled = true;
+                        String err;
+                        try {
+                            var stack = VoxelDeviceCases.desc("Low Voltage Relay").newItemStack();
+                            err = v.placeAnywhere(stack, mods.eln.misc.Direction.YN, 0.5, 0.625, 0.5, c.player());
+                        } finally {
+                            Rests.enabled = was;
+                        }
+                        List<CablePart> left = pieces(c, LV, p);
+                        check(left.stream().allMatch(CablePart::resting), "a relay clicked on a resting cable: no piece left in mid-air (" + err + "): " + left.stream().map(x -> x.length() + (x.resting() ? " resting" : " in mid-air")).toList());
+                    }
                     case "lay_pipe", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe", "break_whole_block", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "break_chain", "off_no_rest" -> {
                         // an iron pipe along x through the middle of the block, an LV cable laid along its top
                         place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));

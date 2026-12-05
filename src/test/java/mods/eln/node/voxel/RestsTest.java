@@ -65,6 +65,23 @@ public class RestsTest {
         assertEquals(0, restsOf(floor, List.of(new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}))).length);
     }
 
+    /** A rest is held by what may hold one when laid (Rests.support): a cable that has lost its own rest holds nothing. */
+    @Test
+    void aCableThatLostItsRestHoldsNone() {
+        List<VoxelPart> parts = new ArrayList<>(List.of(new PipePart(0, new int[]{0, 8, 8, 16, 8, 8})));
+        CablePart sup = new CablePart(LV, null, 0, new int[]{2, 10, 8, 14, 10, 8});
+        sup.rests = restsOf(sup, parts);
+        assertTrue(sup.resting());
+        parts.add(sup);
+        CablePart c = new CablePart(LV, null, 0, new int[]{4, 12, 8, 12, 12, 8});
+        c.rests = restsOf(c, parts);
+        assertTrue(c.resting(), "it rests on the resting cable");
+        parts.add(c);
+        assertFalse(Rests.lost(c, parts));
+        sup.rests = new int[0];   // (the cable under it no longer rests: it is in mid-air)
+        assertTrue(Rests.lost(c, parts), "what rests on a cable in mid-air has lost its rest");
+    }
+
     /** A cut keeps the rests under each piece. */
     @Test
     void restsUnderACut() {

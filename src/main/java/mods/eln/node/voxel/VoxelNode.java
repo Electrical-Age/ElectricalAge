@@ -871,14 +871,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (settling) return;
         settling = true;
         try {
-            java.util.function.IntFunction<List<VoxelPart>> across = f -> {
+            java.util.function.IntFunction<Laying.Existing> across = f -> {
                 int[] d = CableRouter.DV[f];
                 VoxelNode v = at(d[0], d[1], d[2]);
-                return v == null ? null : v.parts;
+                return v == null ? null : new Laying.Existing(null, v.parts, v.hostBoxes());
             };
             for (int round = 0; round < 64; round++) {
                 java.util.LinkedHashSet<CablePart> lost = new java.util.LinkedHashSet<>();
-                for (VoxelPart p : parts) if (p instanceof CablePart c && c.resting() && Rests.lost(c, parts, across)) lost.add(c);
+                for (VoxelPart p : parts) if (p instanceof CablePart c && c.resting() && Rests.lost(c, parts, hostBoxes(), across)) lost.add(c);
                 if (lost.isEmpty()) break;
                 breakAway(lost);
             }

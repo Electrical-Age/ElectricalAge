@@ -225,16 +225,18 @@ public final class Rests {
      * the layer beyond its pad, or in its flush layer)?
      */
     static boolean lost(CablePart c, List<VoxelPart> parts) {
-        return lost(c, parts, null);
+        return lost(c, parts, null, null);
     }
 
     /**
-     * lost, with the parts of the block across each face (3D value; null: no voxel block there any more) for rests across
-     * a face; without that lookup (null) such rests aren't checked. Nodes stay in unloaded chunks, so null means gone.
+     * lost, with what is left of its block's imitated block (hostBoxes, may be null) and the block across each face (3D
+     * value: its parts and imitated block's remains, ground unused; null: no voxel block there any more) for rests across
+     * a face; without that lookup (null) such rests aren't checked. Nodes stay in unloaded chunks, so null means gone. What holds a rest is what may hold one
+     * when it is laid (support): a cable in mid-air or a knuckle doesn't.
      */
-    static boolean lost(CablePart c, List<VoxelPart> parts, java.util.function.IntFunction<List<VoxelPart>> across) {
+    static boolean lost(CablePart c, List<VoxelPart> parts, List<int[]> hostBoxes, java.util.function.IntFunction<Laying.Existing> across) {
         if (!c.resting()) return false;
-        List<int[]> any = supportBoxes(parts, c);
+        List<int[]> any = supportBoxes(parts, c, hostBoxes);
         int[] r = c.rests;
         for (int i = 0; i + CablePart.REST <= r.length; i += CablePart.REST) {
             int[] box = java.util.Arrays.copyOfRange(r, i, i + 6);
@@ -243,14 +245,14 @@ public final class Rests {
             if (CablePart.across(r, i)) {
                 int f = acrossFace(look);
                 if (across == null || f < 0) continue;
-                List<VoxelPart> there = across.apply(f);
+                Laying.Existing there = across.apply(f);
                 if (there == null) return true;
                 int[] d = CableRouter.DV[f];
                 for (int a = 0; a < 3; a++) {
                     look[a] -= 16 * d[a];
                     look[a + 3] -= 16 * d[a];
                 }
-                in = supportBoxes(there, null);
+                in = supportBoxes(there.parts(), null, there.hostBoxes());   // (the block across, judged as Rests.of judges it)
             }
             boolean held = false;
             for (int x = look[0]; x < look[3] && !held; x++)
@@ -261,10 +263,10 @@ public final class Rests {
         return false;
     }
 
-    /** The boxes of parts that may hold a rest's layer (cables, pipes, junctions), but c's. */
-    private static List<int[]> supportBoxes(List<VoxelPart> parts, CablePart c) {
+    /** The boxes of the supports (support: pipes, junctions, held cables) among parts, but c's. */
+    private static List<int[]> supportBoxes(List<VoxelPart> parts, CablePart c, List<int[]> hostBoxes) {
         List<int[]> any = new ArrayList<>();
-        for (VoxelPart p : parts) if (p != c && (p instanceof CablePart || p instanceof PipePart || p instanceof JunctionPart)) any.addAll(p.boxes());
+        for (VoxelPart p : parts) if (p != c && support(p, hostBoxes)) any.addAll(p.boxes());
         return any;
     }
 
