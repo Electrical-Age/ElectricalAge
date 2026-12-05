@@ -138,7 +138,10 @@ public class ToolbagItem extends Item implements PipeTool {
         }
 
         static Kind of(int[] a) {
-            return a == null || a.length != 4 ? null : new Kind(a[0] == 1, a[1], a[2], a[3]);
+            if (a == null || a.length != 4) return null;
+            // (a bag set to the old large alloy pipe: alloy, XL light)
+            if (a[0] == 1 && a[1] >= 2) return pipe(PipeSpec.LARGE_ALLOY);
+            return new Kind(a[0] == 1, a[1], a[2], a[3]);
         }
     }
 
@@ -468,6 +471,10 @@ public class ToolbagItem extends Item implements PipeTool {
         var kinds = kinds(stack);
         for (var e : kinds.entrySet()) {
             int v = e.getValue();
+            if (e.getKey().pipe()) {   // (pipe: its metal's stock)
+                out.accept(Component.literal(e.getKey().label() + ": " + mods.eln.i18n.I18N.tr("%1$ stock", v)).withStyle(net.minecraft.ChatFormatting.GRAY));
+                continue;
+            }
             String blocks = v % 16 == 0 ? (v / 16) + (v == 16 ? " block" : " blocks") : String.format("%.1f blocks", v / 16.0);
             out.accept(Component.literal(e.getKey().label() + ": " + blocks).withStyle(net.minecraft.ChatFormatting.GRAY));
         }

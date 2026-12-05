@@ -161,7 +161,8 @@ public final class KitRecipes {
             for (int i = 0; i < input.size(); i++) {
                 ItemStack s = input.getItem(i);
                 int t = kitTier(s);
-                if (t >= 0) out.set(i, kit(t, KitItem.length(s) - blockHeld(t)));
+                // (the rest keeps what it lays: a cable kit's spec, a pipe kit's size and wall)
+                if (t >= 0) out.set(i, s.getItem() instanceof KitItem k ? k.make(s, KitItem.length(s) - blockHeld(t)) : kit(t, KitItem.length(s) - blockHeld(t)));
             }
             return out;
         }

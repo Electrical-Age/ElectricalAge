@@ -53,25 +53,22 @@ public class PipeKitItem extends KitItemBase {
      */
     static int oldStock(ItemStack s, net.minecraft.nbt.CompoundTag t, int len) {
         if (!(s.getItem() instanceof PipeKitItem k) || t != null && t.getBooleanOr(STOCK_KEY, false)) return len;
-        return (int) Math.floor(len * PipeSpec.ofTier(k.tier).stockPerVoxel() + 1e-9);
+        return (int) Math.ceil(len * PipeSpec.ofTier(k.tier).stockPerVoxel() - 1e-9);   // (once: it still lays what it held)
     }
 
     /** The pipe a kit lays: its setting, else its item's old pipe (iron 1, alloy 1.5, the old large kit XL light). */
     public static PipeSpec specOf(ItemStack s) {
         if (!(s.getItem() instanceof PipeKitItem k)) return null;
         PipeSpec dflt = PipeSpec.ofTier(k.tier);
-        var data = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        if (data != null) {
-            var t = data.copyTag();
-            if (t.contains(SIZE_KEY)) return new PipeSpec(PipeSpec.saneSize(t.getDoubleOr(SIZE_KEY, dflt.size())), k.alloy(), t.getBooleanOr(LIGHT_KEY, false));
-        }
+        var t = mods.eln.generic.ItemNbt.get(s);
+        if (t.contains(SIZE_KEY)) return new PipeSpec(PipeSpec.saneSize(t.getDoubleOr(SIZE_KEY, dflt.size())), k.alloy(), t.getBooleanOr(LIGHT_KEY, false));
         return dflt;
     }
 
     /** Set what a kit lays (its metal stays). */
     public static void setSpec(ItemStack s, PipeSpec spec) {
         if (!(s.getItem() instanceof PipeKitItem)) return;
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, s, t -> {
+        mods.eln.generic.ItemNbt.edit(s, t -> {
             t.putDouble(SIZE_KEY, spec.size());
             t.putBoolean(LIGHT_KEY, spec.light());
         });
@@ -86,9 +83,13 @@ public class PipeKitItem extends KitItemBase {
         return s;
     }
 
-    /** A kit with the stock of `voxels` of pipe spec, set to lay it (a pipe broken or picked: VoxelNode). */
+    /**
+     * A kit with the stock of `voxels` of pipe spec, set to lay it (a pipe broken or picked: VoxelNode). Rounded down:
+     * a route is charged once, rounded up, but comes back a piece (a block) at a time, so rounding up here gave stock
+     * for nothing at every cut (review 2026-12-05).
+     */
     public static ItemStack forPipe(PipeSpec spec, int voxels) {
-        ItemStack s = kit(spec.alloy() ? 1 : 0, (int) Math.ceil(voxels * spec.stockPerVoxel() - 1e-9));
+        ItemStack s = kit(spec.alloy() ? 1 : 0, (int) Math.floor(voxels * spec.stockPerVoxel() + 1e-9));
         if (!s.isEmpty() && !spec.equals(PipeSpec.ofTier(spec.alloy() ? 1 : 0))) setSpec(s, spec);
         return s;
     }
@@ -100,6 +101,15 @@ public class PipeKitItem extends KitItemBase {
         ItemStack out = kit(1, length(s));
         if (!out.isEmpty()) setSpec(out, spec);
         return out;
+    }
+
+    /** Its name with what it lays at its setting: "Alloy Pipe Kit (12 blocks of 1.25 alloy)" (its stock: the tooltip). */
+    @Override
+    public Component getName(ItemStack stack) {
+        PipeSpec spec = specOf(stack);
+        double blocks = length(stack) / spec.stockPerVoxel() / 16;
+        String b = blocks == Math.rint(blocks) ? String.valueOf((int) blocks) : String.format("%.1f", Math.floor(blocks * 10) / 10);
+        return Component.translatable(getDescriptionId()).append(" (" + mods.eln.i18n.I18N.tr("%1$ blocks of %2$", b, spec.name()) + ")");
     }
 
     public static ItemStack convertForTests(ItemStack s) {

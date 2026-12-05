@@ -455,7 +455,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   the Large Alloy Pipe (tier 2) drawn and taking 6, 16 x the alloy's inner area (Baughn): volume 16 x, conductance
   32 x (d^2.5, turbulent; the network's linear form would give d^4), 40 / 120 bar. Fittings sized from the pipe's grid width;
   ones saved before (their "at" arrays held 4 or 6, no "g" key) load at 2. LP turbine, HP exhaust, plant condenser
-  and tank ports take a large pipe (PipePart.LARGE_END_K). Kit: 8 alloy plates in a ring. `PipeSizeCases`,
+  and tank ports take a large pipe (PipePart.LARGE_END_K). Kit: 8 alloy plates in a ring (until 2026-12-05: since then
+  an alloy kit set to XL light, PipeSpec.LARGE_ALLOY; the ring recipe is gone). `PipeSizeCases`,
   `shaft_plant_large_crossover_full_flow` (42 g/s, HP 13.7 + LP 15.0 kW on one shaft, 33 m/s in the crossover).
 - Shaft redo, part 4 (Baughn 2026-10-29). Gas Turbine (same id, GasTurbineElement): fuel (FuelRegistry's gasoline,
   gas and diesel lists, by energy per mB: e.g. gasoline 1.74 kJ/mB, diesel 2.64, natural gas 2.43) from a 16-bucket tank
@@ -1392,3 +1393,8 @@ on 1.7.10) onto 26.x.
   macerator's sinking piece (it sank through the rolls; it now starts higher on the 48V, whose rolls stand higher,
   and ends just over the axis on both). The plate machine's rolls and the shaft rotors have their origins at 0 and
   are unchanged.
+- Pipe sizes and kit stock (Baughn 2026-12-05, the pipe bender). Pipes and junctions carry a PipeSpec (size 0.5..2 or
+  XL, iron or alloy, standard or light wall) instead of a tier; the old three keep their numbers. Pipe kits hold stock
+  of one metal (voxels of size-1 pipe) and lay the size and wall set on them; old kits keep what they held. Saves: pipes
+  and junctions add "size"/"alloy"/"light" only for a new size ("tier" stays the nearest old kind); pipe kits add
+  "pipeStock" (stock format), "pipeSize", "pipeLight".

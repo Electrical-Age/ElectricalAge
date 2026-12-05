@@ -19,7 +19,8 @@ public final class ToolbagHud {
         var bag = mc.player.getMainHandItem();
         var k = ToolbagItem.selected(bag);
         if (k == null) return;
-        int voxels = ToolbagItem.kinds(bag).getOrDefault(k, 0);
+        var sup = ToolbagItem.supply(bag);   // (a pipe kind: the voxels of its size its metal's stock makes)
+        int voxels = sup == null ? 0 : sup.length();
         String blocks = voxels % 16 == 0 ? String.valueOf(voxels / 16) : String.format("%.1f", voxels / 16.0);
         String text = k.label() + " (" + blocks + " " + mods.eln.i18n.I18N.tr("bl") + ")";
         int w = mc.font.width(text);

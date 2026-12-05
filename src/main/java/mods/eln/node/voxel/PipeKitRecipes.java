@@ -24,8 +24,7 @@ public final class PipeKitRecipes {
     /** The plate a tier's pipe is made of, and how many make one block (16 voxels) of it: 2 iron plates (the old
      *  recipe), 1 alloy plate (Baughn: 3 m per craft of 3 plates instead of 1). */
     static final String[] PLATE = {"eln:iron_plate", "eln:alloy_plate", "eln:alloy_plate"};
-    /** (The large alloy pipe: 8 alloy plates a block, made by its own shaped recipe; plates on their own make the alloy
-     *  pipe, plateTier finding it first.) */
+    /** (The old large alloy pipe's 8 plates a block: its kit is an alloy kit set to XL light since 2026-12-05.) */
     static final int[] PER_BLOCK = {2, 1, 8};
 
     /** The stock PER_BLOCK plates of a tier put in its kit: a block of the tier's old pipe (iron 16, alloy 36; Baughn
@@ -95,7 +94,10 @@ public final class PipeKitRecipes {
         @Override
         public ItemStack assemble(CraftingInput input) {
             int[] t = total(input);
-            return t == null || tier >= 0 && t[0] != tier ? ItemStack.EMPTY : PipeKitItem.kit(t[0], t[1]);
+            if (t == null || tier >= 0 && t[0] != tier) return ItemStack.EMPTY;
+            for (int i = 0; i < input.size(); i++)   // (a kit topped up keeps the pipe it lays)
+                if (input.getItem(i).getItem() instanceof PipeKitItem k) return k.make(input.getItem(i), t[1]);
+            return PipeKitItem.kit(t[0], t[1]);
         }
 
         /** Nothing stays behind: the plates are used up (an EA plate's crafting remainder is the plate itself, so the

@@ -4,7 +4,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * A kit: a length of pipe or cable (Baughn: a kit holds 1024 voxels, 64 blocks, of any tier), kept in the item's custom
+ * A kit: a length of cable or track (Baughn: a kit holds 1024 voxels, 64 blocks, of any tier) or pipe stock (PipeKitItem:
+ * its own capacity, capacityOf), kept in the item's custom
  * data ("kitLen"), not as damage: other mods repair damaged items (an Occultism blacksmith familiar filled kits for free,
  * a player's report via Baughn). Kits from before keep their damage until they next change: length = MAX - damage.
  * The bar shows how full it is. Pipe kits and cable kits merge, split and top each other up alike (KitRecipes, onPickup).

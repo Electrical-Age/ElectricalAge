@@ -20,7 +20,7 @@ public interface KitSupply {
     int tier();
 
     /** What it lays beyond its tier (KitSpec): a power cable's spec (CableKitItem.specOf: the tier's preset if none is
-     *  set) or a pipe's (PipeSpec.ofTier of its tier, until kits carry a size), else null. */
+     *  set) or a pipe's (PipeKitItem.specOf: the kit's size and wall), else null. */
     KitSpec spec();
 
     /** Voxels it holds (several kits together may hold more than one kit's KitItem.MAX; a pipe kit: voxels of the pipe

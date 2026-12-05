@@ -56,7 +56,8 @@ final class ToolbagRadial {
         firsts.sort((a, b) -> a.pipe() != b.pipe() ? (a.pipe() ? -1 : 1) : Double.compare(order(a), order(b)));
         // (a pipe kind: the bag's stock of a metal, with the size and wall chosen: every size and wall is on offer)
         Kind first0 = kinds.isEmpty() ? null : kinds.keySet().iterator().next();
-        Kind[] cur = {sel != null && kinds.containsKey(sel.stock()) ? sel : first0 == null ? null : first0.pipe() ? pipeKind(first0, null) : first0};
+        Kind[] cur = {sel != null && kinds.containsKey(sel.stock()) ? (sel.pipe() && sel.mm2() < 0 ? pipeKind(sel, null) : sel)
+            : first0 == null ? null : first0.pipe() ? pipeKind(first0, null) : first0};
         boolean[] act = {false};   // (Undo or Cancel sent: nothing to commit)
         RadialMenu[] menu = new RadialMenu[1];
         List<RadialMenu.Segment> ringA = new ArrayList<>(), ringB = new ArrayList<>(), ringC = new ArrayList<>();
