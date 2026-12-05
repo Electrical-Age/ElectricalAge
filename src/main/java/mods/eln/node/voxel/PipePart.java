@@ -23,11 +23,11 @@ public final class PipePart extends VoxelPart {
      * voxel corners), and the width it is drawn (Baughn 2026-10-29: iron and alloy at a quarter of their old 4 and 6;
      * the large alloy pipe 6 voxels, the old alloy look). Volume per block of length (m^3), conductance per block (m^3).
      */
-    public static final int[] GRID = {2, 2, 6};
+    public static final int[] GRID = {PipeSpec.IRON.grid(), PipeSpec.ALLOY.grid(), PipeSpec.LARGE_ALLOY.grid()};
     /** Half-size of the cube round a junction point where a joining pipe may overlap the old one: the router frees it
      *  and addJoined allows it (one number for both, so a route the router finds is never refused when laid). */
     public static final int JOIN_CLEAR = java.util.Arrays.stream(GRID).max().getAsInt() / 2 + 1;
-    public static final double[] DRAWN = {1.0, 1.5, 6.0};
+    public static final double[] DRAWN = {PipeSpec.IRON.drawn(), PipeSpec.ALLOY.drawn(), PipeSpec.LARGE_ALLOY.drawn()};
     /** Before 2026-10-29: the grid widths saved in fittings' "at" arrays (no "g" key): iron 4, alloy 6. */
     static int oldBore(int saved) {
         return saved >= 4 ? 2 : saved;
@@ -40,10 +40,10 @@ public final class PipePart extends VoxelPart {
      * per length goes as about d^2.5. Ratings lower than the alloy's: a wide thin-walled low-pressure line.
      */
     public static final double LARGE_D = 4;
-    public static final double[] VOLUME_PER_BLOCK = {0.00003, 0.00003 * 2.25, 0.00003 * 2.25 * LARGE_D * LARGE_D};
+    public static final double[] VOLUME_PER_BLOCK = {PipeSpec.IRON.volumePerBlock(), PipeSpec.ALLOY.volumePerBlock(), PipeSpec.LARGE_ALLOY.volumePerBlock()};
     /** What saves before 2026-10-25 had (no "v" key): read scales their contents to the new volume. */
     static final double[] OLD_VOLUME_PER_BLOCK = {0.00015, 0.00015 * 2.25, 0.00015 * 2.25 * LARGE_D * LARGE_D};
-    public static final double[] K_PER_BLOCK = {3e-11, 3e-11 * 2.25, 3e-11 * 2.25 * Math.pow(LARGE_D, 2.5)};
+    public static final double[] K_PER_BLOCK = {PipeSpec.IRON.kPerBlock(), PipeSpec.ALLOY.kPerBlock(), PipeSpec.LARGE_ALLOY.kPerBlock()};
     /**
      * Its wall (Baughn 2026-11-10: pipes have walls): iron with its heat capacity (J/K a block: a small pipe's 0.4 kg a
      * metre, by its bore for the others), a heat link to the gas
@@ -51,9 +51,9 @@ public final class PipePart extends VoxelPart {
      * about 10 W/m^2K over its outside). Gas expanding into a vacuum warms back from the iron instead of falling to the
      * EOS's floor; a hot line loses a little heat to the air, slowly, as its iron cools.
      */
-    public static final double[] WALL_C_PER_BLOCK = {180, 180 * 1.5, 180 * 1.5 * LARGE_D},
-        WALL_IN_UA_PER_BLOCK = {2, 2 * 1.5, 2 * 1.5 * LARGE_D},
-        WALL_UA_PER_BLOCK = {0.25, 0.25 * 1.5, 0.25 * 1.5 * LARGE_D};
+    public static final double[] WALL_C_PER_BLOCK = {PipeSpec.IRON.wallCPerBlock(), PipeSpec.ALLOY.wallCPerBlock(), PipeSpec.LARGE_ALLOY.wallCPerBlock()},
+        WALL_IN_UA_PER_BLOCK = {PipeSpec.IRON.wallInUaPerBlock(), PipeSpec.ALLOY.wallInUaPerBlock(), PipeSpec.LARGE_ALLOY.wallInUaPerBlock()},
+        WALL_UA_PER_BLOCK = {PipeSpec.IRON.wallUaPerBlock(), PipeSpec.ALLOY.wallUaPerBlock(), PipeSpec.LARGE_ALLOY.wallUaPerBlock()};
     /** Its wall's temperature (K; NaN: not set yet, the air's). Not saved: a reloaded wall starts at its contents'. */
     public double wallTemp = Double.NaN;
     public static final String[] TIER_NAME = {"iron", "alloy", "large alloy"};
@@ -66,14 +66,19 @@ public final class PipePart extends VoxelPart {
      * twice its turbine's rating when the boilers are full, so the warning at 10 bar came on in a sound plant, and with
      * the burst close above it the warning now means something.
      */
-    public static final double[] WORKING_PA = {20e5, 100e5, 40e5}, BURST_PA = {25e5, 300e5, 120e5}, SOFT_K = {573.15, 873.15, 873.15};
+    public static final double[] WORKING_PA = {PipeSpec.IRON.workingPa(), PipeSpec.ALLOY.workingPa(), PipeSpec.LARGE_ALLOY.workingPa()},
+        BURST_PA = {PipeSpec.IRON.burstPa(), PipeSpec.ALLOY.burstPa(), PipeSpec.LARGE_ALLOY.burstPa()},
+        SOFT_K = {PipeSpec.IRON.softK(), PipeSpec.ALLOY.softK(), PipeSpec.LARGE_ALLOY.softK()};
     static final double SOFT_SPAN = 100;
     /** What a safety valve fitted to the pipe is set to at first (Pa): its working pressure, but an iron pipe's stays 10
      *  bar, the small turbine's rating, which the plants built on iron pipe run at. */
-    public static final double[] RELIEF_PA = {10e5, 100e5, 40e5};
+    public static final double[] RELIEF_PA = {PipeSpec.IRON.reliefPa(), PipeSpec.ALLOY.reliefPa(), PipeSpec.LARGE_ALLOY.reliefPa()};
     /** A burst pipe vents through this (m^3): a crack, about a third of an open bore (a jet that lasts: Gemini). */
     static final double BURST_VENT_K = 1e-11;
 
+    /** What it is (size, material, wall: PipeSpec); its physics come from this. */
+    public final PipeSpec spec;
+    /** The nearest of the three old kinds (spec.legacyTier()), for what still asks by tier (kits, fittings, tanks). */
     public final int tier;
     /** The polyline, x y z per point, in voxels. */
     public final int[] points;
@@ -85,7 +90,12 @@ public final class PipePart extends VoxelPart {
     public int burstDir = -1;
 
     public PipePart(int tier, int[] points) {
-        this.tier = tier;
+        this(PipeSpec.ofTier(tier), points);
+    }
+
+    public PipePart(PipeSpec spec, int[] points) {
+        this.spec = spec;
+        this.tier = spec.legacyTier();
         this.points = points;
     }
 
@@ -96,12 +106,12 @@ public final class PipePart extends VoxelPart {
 
     /** Its width on the voxel grid (GRID). */
     public int bore() {
-        return GRID[tier];
+        return spec.grid();
     }
 
     /** The width it is drawn (DRAWN, voxels). */
     public double drawn() {
-        return DRAWN[tier];
+        return spec.drawn();
     }
 
     /** Length in voxels. */
@@ -149,21 +159,21 @@ public final class PipePart extends VoxelPart {
 
     /** The rating at temperature T: 1 up to SOFT_K, falling to 0.5 at SOFT_K + SOFT_SPAN and staying there. */
     public double derate(double T) {
-        double over = T - SOFT_K[tier];
+        double over = T - spec.softK();
         return over <= 0 ? 1 : Math.max(0.5, 1 - 0.5 * over / SOFT_SPAN);
     }
 
     public double burstPa(double T) {
-        return BURST_PA[tier] * derate(T);
+        return spec.burstPa() * derate(T);
     }
 
     /** The set pressure of a safety valve newly fitted to it (Pa). */
     public double reliefPa() {
-        return RELIEF_PA[tier];
+        return spec.reliefPa();
     }
 
     public double workingPa(double T) {
-        return WORKING_PA[tier] * derate(T);
+        return spec.workingPa() * derate(T);
     }
 
     /** Make the contents node (server), for a pipe in the block at blockY: air at 1 atm if new (at 20 C). */
@@ -184,24 +194,24 @@ public final class PipePart extends VoxelPart {
     void wallBefore(double ambientK) {
         if (fluid == null) return;
         if (Double.isNaN(wallTemp)) wallTemp = fluid.mass() > 0 ? fluid.T() : ambientK;
-        fluid.wallUA = WALL_IN_UA_PER_BLOCK[tier] * length() / 16.0;
+        fluid.wallUA = spec.wallInUaPerBlock() * length() / 16.0;
         fluid.wallT = wallTemp;
     }
 
     /** After a fluid step of dt: the iron gives what passed to its contents (fluid.wallJ) and trades with the air. */
     void wallAfter(double ambientK, double dt) {
         if (fluid == null || Double.isNaN(wallTemp)) return;
-        double blocks = length() / 16.0, c = WALL_C_PER_BLOCK[tier] * blocks;
-        wallTemp += (-fluid.wallJ - WALL_UA_PER_BLOCK[tier] * blocks * (wallTemp - ambientK) * dt) / c;
+        double blocks = length() / 16.0, c = spec.wallCPerBlock() * blocks;
+        wallTemp += (-fluid.wallJ - spec.wallUaPerBlock() * blocks * (wallTemp - ambientK) * dt) / c;
     }
 
     /** Its node, empty air at T or holding saved ({w, a, u, extra...}, healed if corrupt: FluidSaves.restore); true if healed. */
     boolean makeNode(int blockY, double T, double[] saved) {
-        double volume = Math.max(1e-7, length() / 16.0 * VOLUME_PER_BLOCK[tier]);
+        double volume = Math.max(1e-7, length() / 16.0 * spec.volumePerBlock());
         double z = blockY + (minY() - (heightVoxels() == bore() ? bore() / 2.0 : 0)) / 16.0;
         fluid = new FluidNode(volume, z, heightVoxels() / 16.0, false);
         fluid.lumpable = true;
-        fluid.resistance = 1 / (K_PER_BLOCK[tier] * 16.0 / Math.max(1, length()));
+        fluid.resistance = 1 / (spec.kPerBlock() * 16.0 / Math.max(1, length()));
         boolean healed = false;
         if (saved != null) {
             healed = mods.eln.fluid.FluidSaves.restore(fluid, saved, T, null);
@@ -216,7 +226,7 @@ public final class PipePart extends VoxelPart {
         List<FluidDevice.FluidPort> out = new ArrayList<>();
         if (fluid == null) return out;
         int len = Math.max(1, length());
-        double k = 2 * K_PER_BLOCK[tier] * 16.0 / len;   // (half the piece's length to each end)
+        double k = 2 * spec.kPerBlock() * 16.0 / len;   // (half the piece's length to each end)
         for (int end = 0; end < 2; end++) {
             int i = end == 0 ? 0 : points.length - 3;
             int x = points[i], y = points[i + 1], z = points[i + 2];
@@ -253,7 +263,12 @@ public final class PipePart extends VoxelPart {
 
     @Override
     public void write(CompoundTag t) {
-        t.putInt("tier", tier);
+        t.putInt("tier", tier);   // (the nearest old kind: an older jar loads it as that)
+        if (!spec.equals(PipeSpec.ofTier(tier))) {
+            t.putDouble("size", spec.size());
+            t.putBoolean("alloy", spec.alloy());
+            t.putBoolean("light", spec.light());
+        }
         t.putIntArray("pts", points);
         if (burst) t.putBoolean("burst", true);
         if (burstDir >= 0) t.putInt("burstDir", burstDir);
@@ -280,12 +295,14 @@ public final class PipePart extends VoxelPart {
     }
 
     static PipePart read(CompoundTag t, int blockY) {
-        PipePart p = new PipePart(Math.max(0, Math.min(GRID.length - 1, t.getIntOr("tier", 0))), t.getIntArray("pts").orElse(new int[0]));
+        PipeSpec spec = t.contains("size") ? new PipeSpec(t.getDoubleOr("size", 1), t.getBooleanOr("alloy", false), t.getBooleanOr("light", false))
+            : PipeSpec.ofTier(Math.max(0, Math.min(GRID.length - 1, t.getIntOr("tier", 0))));
+        PipePart p = new PipePart(spec, t.getIntArray("pts").orElse(new int[0]));
         p.burst = t.getBooleanOr("burst", false);
         p.burstDir = t.getIntOr("burstDir", -1);
         double[] saved = savedContents(t);
         boolean healed = p.makeNode(blockY, Water.T_AMBIENT, saved);
-        double v0 = saved == null ? 0 : t.getDoubleOr("v", Math.max(1e-7, p.length() / 16.0 * OLD_VOLUME_PER_BLOCK[p.tier]));
+        double v0 = saved == null ? 0 : t.getDoubleOr("v", Math.max(1e-7, p.length() / 16.0 * OLD_VOLUME_PER_BLOCK[p.tier]));   // (no "v": saved before sizes, so one of the old three)
         // (a legacy solver's save: the temperature its Flash found for these contents, in the volume they were saved in)
         double tLegacy = Double.NaN;
         if (saved != null) {
@@ -310,17 +327,19 @@ public final class PipePart extends VoxelPart {
 
     @Override
     public void serialize(java.io.DataOutputStream out) throws java.io.IOException {
-        out.writeByte(tier | (burst ? 0x80 : 0));
+        out.writeByte((spec.alloy() ? 1 : 0) | (spec.light() ? 2 : 0) | (burst ? 0x80 : 0));
+        out.writeFloat((float) spec.size());
         out.writeByte(points.length / 3);
         for (int v : points) out.writeByte(v);
     }
 
     static PipePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
         int b = in.readByte();
+        double size = in.readFloat();
         int n = in.readByte();
         int[] pts = new int[3 * n];
         for (int i = 0; i < pts.length; i++) pts[i] = in.readByte();
-        PipePart p = new PipePart(Math.max(0, Math.min(GRID.length - 1, b & 0x7F)), pts);
+        PipePart p = new PipePart(new PipeSpec(size, (b & 1) != 0, (b & 2) != 0), pts);
         p.burst = (b & 0x80) != 0;
         return p;
     }
@@ -369,7 +388,7 @@ public final class PipePart extends VoxelPart {
             p1[i] = x; p1[i + 1] = y; p1[i + 2] = z;
             p2[0] = x; p2[1] = y; p2[2] = z;
             System.arraycopy(points, i, p2, 3, points.length - i);
-            PipePart a = new PipePart(tier, dedupe(p1)), b = new PipePart(tier, dedupe(p2));
+            PipePart a = new PipePart(spec, dedupe(p1)), b = new PipePart(spec, dedupe(p2));
             return new PipePart[]{a, b};
         }
         return null;

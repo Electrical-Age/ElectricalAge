@@ -11,6 +11,7 @@ unless a path says otherwise. Fluid physics and the MNA itself: see simulation.m
 | `VoxelNode` | server | `extends SixNode implements FluidDevice`; uuid `"v"` (registered in `Eln.java` via `NodeManager.registerUuid`). Holds `parts`, a `used` voxel BitSet, `legacy` (six-node NBT for revert), `host` (imitated BlockState), `carved` |
 | `VoxelPart` | both | Base of the parts; `read`/`deserialize` dispatch on `kind` |
 | `CablePart` (`"cable"`) | both | Polyline on one face (`face` 0..5, 3D value) or a knuckle (`face == -1`, a point on an edge); `TIERS[]` maps tiers to the six-node cable descriptors by name (Signal, LV, MV, HV, VHV, Copper Thermal, Field Bus, then 1 kV at index 7, appended: tiers are stored by index in kits, windings and packets; compare power tiers by `CableSpec.rank`, voltage order `CableSpec.POWER_TIERS`) |
+| `PipeSpec` | both | What a pipe is (Baughn 2026-12-05, the pipe bender): size (0.5..2 or XL, in iron bores), iron or alloy, standard or light wall; volume, conductance, wall and ratings all come from it. The old tiers are `PipeSpec.ofTier` (iron 1, alloy 1.5, large alloy = alloy XL light), with their exact numbers (`PipeSpecTest`) |
 | `PipePart` / `ValvePart` / `SafetyValvePart` / `PipeSensorPart` / `AdapterPart` | both | Pipes and fittings (`PipeSensorPart`: a signal output on a pin, as a control valve's input (see Fitting pins); fitted by the pipe sensor items again since plan #653 step 2, several to a block: Pipe sensors on pipes); `AdapterPart.tanks` is the fluid capability (capabilities.md) |
 | `SignalFitting` | both (pure) | A fitting with a signal (control and pressure valves, pipe sensors; `ValvePart` and `PipeSensorPart` implement it): its head's way, its pin's geometry (`pinAt`: tip, box, contact), the wrench's order round the pipe (`round`) and the placing order (`preference`). See Fitting pins |
 | `CableNet` | server | Groups a node's cable pieces into `Conductor`s and builds their loads |
@@ -502,7 +503,8 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
   7 ints a rest: Resting cables; absent: nothing, so older saves are as they were), `"restx"` (its rests across a block
   face, flush on a support in the next block, the layer one voxel outside 0..16; older jars ignore it).
 - Each part `"id"` (in its `p<i>` compound), the node `"nextPartId"`.
-- `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`. `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
+- `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`; a pipe that is none of the old three also
+  `"size"`, `"alloy"`, `"light"` (its `PipeSpec`; `"tier"` is then the nearest old kind, so an older jar loads it as that). `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
   or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).
   `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, `"pin"` (as a valve's), its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
 - Client publish: part count, then kind + length-prefixed bytes per part, then SixNode's elements

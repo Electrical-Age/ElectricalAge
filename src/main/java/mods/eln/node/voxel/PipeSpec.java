@@ -1,0 +1,105 @@
+package mods.eln.node.voxel;
+
+/**
+ * What a pipe is (Baughn 2026-12-05, the pipe bender): its size (the bore, in today's iron pipe's: 0.5 to 2, or XL), its
+ * material (iron or alloy: the ratings and the heat they soften at) and its wall (standard, or light: LIGHT_WALL of the
+ * metal for that share of the rating; the large alloy pipe's 40 of the alloy's 100 bar). One list of sizes for both
+ * materials, with no multiplier hidden in either. Everything a pipe does by its kind comes from here:
+ * <ul>
+ * <li>volume per block x size^2;</li>
+ * <li>conductance per block x size^2 up to 1.5 (iron to alloy, as before) and as size^2.5 above it (the large pipe's
+ * turbulent rule: PipePart's note), so the three pipes there were keep their exact numbers;</li>
+ * <li>the wall's heat capacity and its links x size;</li>
+ * <li>ratings by material x wall.</li>
+ * </ul>
+ * The three pipes before this are specs too: iron = size 1, alloy = size 1.5, large alloy = alloy XL light (ofTier).
+ */
+public record PipeSpec(double size, boolean alloy, boolean light) {
+    /** The sizes a pipe bender makes, and the extra-large one (the large alloy pipe's: 4 x the alloy's bore). */
+    public static final double[] SIZES = {0.5, 0.75, 1, 1.25, 1.5, 2};
+    public static final double XL = 6;
+    /** A light wall's share of the metal and the rating. */
+    public static final double LIGHT_WALL = 0.4;
+
+    public static final PipeSpec IRON = new PipeSpec(1, false, false), ALLOY = new PipeSpec(1.5, true, false),
+        LARGE_ALLOY = new PipeSpec(XL, true, true);
+
+    /** The pipe a tier stood for before sizes (saves, kits): 0 iron, 1 alloy, 2 large alloy. */
+    public static PipeSpec ofTier(int tier) {
+        return tier <= 0 ? IRON : tier == 1 ? ALLOY : LARGE_ALLOY;
+    }
+
+    /** The nearest of the three old kinds (what kits, fittings and tanks still ask by): 0 iron, 1 alloy, 2 large alloy. */
+    public int legacyTier() {
+        return !alloy ? 0 : size >= XL ? 2 : 1;
+    }
+
+    /** Its width on the voxel grid: even (centred on a lattice point), at least what it's drawn. */
+    public int grid() {
+        return Math.max(2, 2 * (int) Math.ceil(size / 2 - 1e-9));
+    }
+
+    /** The width it is drawn (voxels): its size (iron 1, alloy 1.5, XL 6, as before). */
+    public double drawn() {
+        return size;
+    }
+
+    public double volumePerBlock() {
+        return 0.00003 * size * size;
+    }
+
+    public double kPerBlock() {
+        return size <= 1.5 ? 3e-11 * size * size : 3e-11 * 2.25 * Math.pow(size / 1.5, 2.5);
+    }
+
+    public double wallCPerBlock() {
+        return 180 * size;
+    }
+
+    public double wallInUaPerBlock() {
+        return 2 * size;
+    }
+
+    public double wallUaPerBlock() {
+        return 0.25 * size;
+    }
+
+    double wall() {
+        return light ? LIGHT_WALL : 1;
+    }
+
+    public double workingPa() {
+        return (alloy ? 100e5 : 20e5) * wall();
+    }
+
+    public double burstPa() {
+        return (alloy ? 300e5 : 25e5) * wall();
+    }
+
+    /** The temperature its rating falls from (K). */
+    public double softK() {
+        return alloy ? 873.15 : 573.15;
+    }
+
+    /** What a safety valve fitted to it is set to at first: its working pressure, an iron pipe's at most 10 bar (the small
+     *  turbine's rating, which the plants built on iron pipe run at). */
+    public double reliefPa() {
+        return alloy ? workingPa() : Math.min(10e5, workingPa());
+    }
+
+    /** Its name as a title: "Iron", "Alloy", "Large Alloy" for the old three, else e.g. "1.25 Alloy", "XL Light Iron". */
+    public String title() {
+        StringBuilder b = new StringBuilder();
+        for (String w : name().split(" ")) b.append(b.length() > 0 ? " " : "").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        return b.toString();
+    }
+
+    /** "iron", "alloy", "large alloy" for the old three; else e.g. "1.25 alloy", "XL light iron". */
+    public String name() {
+        if (equals(IRON)) return "iron";
+        if (equals(ALLOY)) return "alloy";
+        if (equals(LARGE_ALLOY)) return "large alloy";
+        String s = size >= XL ? "XL" : (size == Math.rint(size) ? String.valueOf((int) size) : String.valueOf(size));
+        return s + (light ? " light " : " ") + (alloy ? "alloy" : "iron");
+    }
+}

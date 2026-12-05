@@ -402,7 +402,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         List<PipePart> arms = armsAt(x, y, z);
         if (arms.size() != 2 || junctionAt(x, y, z) != null) return false;
         PipePart a = arms.get(0), b = arms.get(1);
-        if (a.tier != b.tier || a.burst != b.burst) return false;
+        if (!a.spec.equals(b.spec) || a.burst != b.burst) return false;
         int[] pa = endingAt(a.points, x, y, z, true), pb = endingAt(b.points, x, y, z, false);
         int[] all = new int[pa.length + pb.length - 3];
         System.arraycopy(pa, 0, all, 0, pa.length);
@@ -417,7 +417,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             System.arraycopy(all, i + 3, cut, i, all.length - i - 3);
             all = cut;
         }
-        PipePart whole = new PipePart(a.tier, all);
+        PipePart whole = new PipePart(a.spec, all);
         if (!whole.valid()) return false;
         if (a.fluid != null) mods.eln.fluid.FluidWorld.writeBackOf(a.fluid);
         if (b.fluid != null) mods.eln.fluid.FluidWorld.writeBackOf(b.fluid);
@@ -1124,13 +1124,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 a = b;
                 b = t;
             }
-            double k = PipePart.K_PER_BLOCK[Math.min(a.tier, b.tier)] * (v.mode == ValvePart.PRESSURE ? 1 : 4);   // (a quarter block of pipe; a
+            double k = Math.min(a.spec.kPerBlock(), b.spec.kPerBlock()) * (v.mode == ValvePart.PRESSURE ? 1 : 4);   // (a quarter block of pipe; a
             // pressure valve's seat is narrower, a block's worth, so it can hold its set point without overshooting)
             // (a valve meters by the orifice law, its seat the smaller pipe's bore area: VOLUME_PER_BLOCK is m^3 a metre)
             // (it passes what stands at its own place in the run: on a level run the bottom of the bore, so liquid along
             // the bottom goes through; on an upright one its own height. It drew half way up each piece before it, so a run
             // with a riser before it had to fill half full before a drop passed: Baughn 2026-11-24, "unrealistic")
-            Link l = new Link(a.fluid, valveDraw(a, v), b.fluid, valveDraw(b, v), k).area(PipePart.VOLUME_PER_BLOCK[Math.min(a.tier, b.tier)]);
+            Link l = new Link(a.fluid, valveDraw(a, v), b.fluid, valveDraw(b, v), k).area(Math.min(a.spec.volumePerBlock(), b.spec.volumePerBlock()));
             if (v.mode == ValvePart.PRESSURE) l.kind(mods.eln.sim.fluid.FluidEdge.Kind.REGULATOR);
             l.open = v.opening();
             valveLinks.put(l, v);
@@ -1842,7 +1842,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (pi < 0) return null;
         VoxelPart part = parts.get(pi);
         if (part instanceof CablePart c) return CablePart.TIERS[c.tier].name() + (c.spec != null ? " (" + c.spec.label(c.tier) + ")" : "");
-        if (part instanceof PipePart pp) return (switch (pp.tier) { case 0 -> "Iron"; case 1 -> "Alloy"; default -> "Large Alloy"; }) + " Pipe";
+        if (part instanceof PipePart pp) return pp.spec.title() + " Pipe";
         ItemStack item = partItem(part);
         return item.isEmpty() ? null : item.getHoverName().getString();
     }
