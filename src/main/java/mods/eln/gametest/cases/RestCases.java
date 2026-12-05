@@ -178,9 +178,8 @@ public final class RestCases {
                 switch (row) {
                     case "cut_by_device" -> {
                         // a short LV cable (one pad, in its middle) along an iron pipe's top, then a relay clicked over its
-                        // middle: a device in line on a resting cable would cut away its pad and leave the pieces in mid-air
-                        // (restsUnder keeps only the records under each piece), but the pipe is in the device's way: it goes
-                        // beside, and the cable stays whole and resting. Should a cut ever happen, each piece must still rest
+                        // middle: a device never cuts or trims a resting cable (DevicePlacer: a cut could take its pads and
+                        // leave its pieces in mid-air), so no plan cuts it, and placed, the cable is whole and resting
                         place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
                         String e = lay(c, p, LV, new int[]{4, 10, 8}, new int[]{12, 10, 8}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
@@ -191,6 +190,8 @@ public final class RestCases {
                         String err;
                         try {
                             var stack = VoxelDeviceCases.desc("Low Voltage Relay").newItemStack();
+                            var plan = mods.eln.node.voxel.DevicePlacer.plan(v, stack, v.freeSlot(), mods.eln.misc.Direction.YN, new double[]{0.5, 0.625, 0.5}, c.player());
+                            check(plan.cut() == null, "no plan cuts or trims the resting cable: " + plan);
                             err = v.placeAnywhere(stack, mods.eln.misc.Direction.YN, 0.5, 0.625, 0.5, c.player());
                         } finally {
                             Rests.enabled = was;

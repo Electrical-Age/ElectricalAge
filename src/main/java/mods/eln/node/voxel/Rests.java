@@ -231,8 +231,8 @@ public final class Rests {
     /**
      * lost, with what is left of its block's imitated block (hostBoxes, may be null) and the block across each face (3D
      * value: its parts and imitated block's remains, ground unused; null: no voxel block there any more) for rests across
-     * a face; without that lookup (null) such rests aren't checked. Nodes stay in unloaded chunks, so null means gone. What holds a rest is what may hold one
-     * when it is laid (support): a cable in mid-air or a knuckle doesn't.
+     * a face; without that lookup (null) such rests aren't checked. Nodes stay in unloaded chunks, so null means gone.
+     * What holds a rest is what may hold one when it is laid (support): a cable in mid-air or a knuckle doesn't.
      */
     static boolean lost(CablePart c, List<VoxelPart> parts, List<int[]> hostBoxes, java.util.function.IntFunction<Laying.Existing> across) {
         if (!c.resting()) return false;
