@@ -106,7 +106,7 @@ window (a species without a boiling point, residue, is too heavy for any window)
 2 % of its power per 1 % outside the window (the fuel burns all the same: the heat goes out of the exhaust). Fuel whose
 coking index is over the device's balance fouls it, up to 90 %, at `FOUL_PER_INDEX` x (index - balance) per 2 h of full
 power; under the balance it clears at the same law; engines foul and clear 4 times slower (`ENGINE_SLOWER`, Baughn
-2026-11-15: time to consider a fix); wool cleans it at once; nothing is damaged. Balances: furnace burner 0.05, engines 0.02 (diesel with over 7 % heavy oil or 1 % residue fouls an engine). From
+2026-11-15: time to consider a fix); wool cleans it at once and gives a carbon black per 10 % of fouling (`FuelQuality.carbonFromCleaning`; Baughn 2026-12-05, engines too); nothing is damaged. Balances: furnace burner 0.05, engines 0.02 (diesel with over 7 % heavy oil or 1 % residue fouls an engine). From
 a class's choke index (Baughn 2026-11-23; per class 2026-11-24: piston engines can't run heavy oil) the fuel chokes an engine: it
 takes none and gives no power until the fuel in its vessel is diluted (piped full there is no room to: breaking it
 empties it); no damage, nothing saved (the rule reads the

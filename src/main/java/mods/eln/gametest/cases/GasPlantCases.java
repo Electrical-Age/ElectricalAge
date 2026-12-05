@@ -311,7 +311,11 @@ public final class GasPlantCases {
                 };
                 boolean jade = gt.getWaila().containsKey(mods.eln.i18n.I18N.tr("Fouling"));
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.level.block.Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), 3));
+                double before = gt.foul;
                 boolean used = gt.onBlockActivated(player, mods.eln.misc.Direction.YP, 0.5f, 0.5f, 0.5f);
+                int carbon = player.getInventory().countItem(mods.eln.registry.ElnRegistry.CARBON_BLACK.get());
+                ctx.check(id + ": wool gives a carbon black per 10 % of fouling (Baughn 2026-12-05)", before >= 0.2 && carbon == (int) Math.floor(before * 10 + 1e-9),
+                    String.format("%.3f fouling, %d carbon black", before, carbon));
                 boolean again = gt.onBlockActivated(player, mods.eln.misc.Direction.YP, 0.5f, 0.5f, 0.5f);
                 ctx.check(id + ": Jade shows the fouling; wool cleans it, one used; on a clean one it does nothing",
                     jade && used && !again && gt.foul == 0 && player.getMainHandItem().getCount() == 2, jade + ", " + used + ", " + again + ", " + gt.foul + ", " + player.getMainHandItem());

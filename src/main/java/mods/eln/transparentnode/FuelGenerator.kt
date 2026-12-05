@@ -205,8 +205,10 @@ class FuelGeneratorElement(transparentNode: TransparentNode, descriptor_: Transp
     override fun onBlockActivated(player: Player?, side: Direction?, vx: Float, vy: Float, vz: Float): Boolean {
         if (!(player?.level()?.isClientSide() ?: true)) {
             val bucket = player?.mainHandItem ?: ItemStack.EMPTY
-            // (wool on a fouled generator cleans it, and the wool is used: as the gas turbine and the furnace burner)
+            // (wool on a fouled generator cleans it, and the wool is used; what came off gives carbon black: as the gas
+            // turbine and the furnace burner, Baughn 2026-12-05)
             if (foul > 0.01 && bucket.`is`(net.minecraft.tags.ItemTags.WOOL)) {
+                mods.eln.sim.fluid.FuelQuality.carbonFromCleaning(player!!, foul)
                 foul = 0.0
                 if (!player!!.isCreative) bucket.shrink(1)
                 needPublish()

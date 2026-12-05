@@ -258,10 +258,15 @@ public final class FuelGeneratorCases {
                 boolean jade = gen.getWaila().containsKey(mods.eln.i18n.I18N.tr("Fouling"));
                 var p = ctx.player();
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.level.block.Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), 3));
+                double before = gen.foul;
+                int carbon0 = p.getInventory().countItem(mods.eln.registry.ElnRegistry.CARBON_BLACK.get());
                 gen.onBlockActivated(p, mods.eln.misc.Direction.YP, 0.5f, 1f, 0.5f);
                 int left = p.getMainHandItem().getCount();
+                int carbon = p.getInventory().countItem(mods.eln.registry.ElnRegistry.CARBON_BLACK.get()) - carbon0;
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                 ctx.check(id + ": Jade shows the fouling; wool cleans it, one used", jade && gen.foul == 0 && left == 2, jade + ", " + gen.foul + ", " + left);
+                ctx.check(id + ": and gives a carbon black per 10 % of fouling (Baughn 2026-12-05)", before >= 0.2 && carbon == (int) Math.floor(before * 10 + 1e-9),
+                    String.format("%.3f fouling, %d carbon black", before, carbon));
             }
             ctx.check(id + ": Jade shows the fuel's quality", gen.getWaila().containsKey(mods.eln.i18n.I18N.tr("Fuel quality")), "");
         }

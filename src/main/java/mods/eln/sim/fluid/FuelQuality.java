@@ -23,6 +23,19 @@ public final class FuelQuality {
     /** The most a burner or engine fouls: it still gives a tenth. */
     public static final double FOUL_MAX = 0.9;
     /**
+     * Fouling cleaned off with wool per carbon black it gives (Baughn 2026-12-04: one per 10 %, the furnace burner;
+     * 2026-12-05: the fuel generator and gas turbines too). Fouling builds slowly, so it's a small bonus beside the
+     * Carbon Black Burner.
+     */
+    public static final double CARBON_PER_FOUL = 0.1;
+
+    /** Wool cleaned `foul` off a burner or engine: a carbon black per CARBON_PER_FOUL, whole ones, to the player (or at their feet). */
+    public static void carbonFromCleaning(net.minecraft.world.entity.player.Player player, double foul) {
+        int carbon = (int) Math.floor(foul / CARBON_PER_FOUL + 1e-9);
+        if (carbon > 0) player.getInventory().placeItemBackInInventory(
+            new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get(), carbon), net.minecraft.util.Prediction.SERVER_ONLY);
+    }
+    /**
      * The coking index at which a device neither fouls nor clears. The furnace burner's: a plausible refinery's fuel
      * (Baughn 2026-11-11). An engine's is stricter (Baughn 2026-11-15: hard for a pot still without compromises, easy in
      * the endgame): diesel with over 7 % heavy oil or 1 % residue in it fouls an engine; a pot still's one-pass diesel

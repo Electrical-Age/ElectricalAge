@@ -119,9 +119,6 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         const val PID_TF = 2.0
         /** The most a burner cokes: it still fires a tenth. */
         const val COKE_MAX = mods.eln.sim.fluid.FuelQuality.FOUL_MAX
-        /** Coke cleaned off a burner per carbon black it gives (Baughn 2026-12-04: one per 10 %; a burner cokes slowly, so
-         *  this is a small bonus beside the Carbon Black Burner). */
-        const val CARBON_PER_COKE = 0.1
         /**
          * The coking index (each species' `coking` by its share of what burns: residue 1, heavy oil 0.15, diesel 0.01,
          * light cuts 0) at which a burner neither cokes nor clears: a plausible refinery's fuel (Baughn 2026-11-11: on
@@ -722,17 +719,16 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
     }
 
     /**
-     * Wool on a coked burner: it's cleaned, and the wool used (Baughn 2026-11-03); what came off is a carbon black per
-     * CARBON_PER_COKE of coke, whole ones, into the player's inventory or at their feet (Baughn 2026-12-04, "A").
+     * Wool on a coked burner: it's cleaned, and the wool used (Baughn 2026-11-03); what came off gives carbon black
+     * (FuelQuality.carbonFromCleaning; Baughn 2026-12-04, "A").
      * Otherwise the screen opens.
      */
     override fun onBlockActivated(entityPlayer: Player?, side: Direction?, vx: Float, vy: Float, vz: Float): Boolean {
         val held = entityPlayer?.mainHandItem ?: return false
         if (coke <= 0.01 || !held.`is`(net.minecraft.tags.ItemTags.WOOL)) return false
-        val carbon = Math.floor(coke / CARBON_PER_COKE + 1e-9).toInt()
+        mods.eln.sim.fluid.FuelQuality.carbonFromCleaning(entityPlayer, coke)
         coke = 0.0
         if (!entityPlayer.isCreative) held.shrink(1)
-        if (carbon > 0) entityPlayer.inventory.placeItemBackInInventory(net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get(), carbon), net.minecraft.util.Prediction.SERVER_ONLY)
         needPublish()
         return true
     }

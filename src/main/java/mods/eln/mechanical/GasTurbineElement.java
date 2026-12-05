@@ -404,9 +404,11 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
 
     @Override
     public boolean onBlockActivated(net.minecraft.world.entity.player.Player player, Direction side, float vx, float vy, float vz) {
-        // (wool on a fouled turbine cleans it, and the wool is used: as the fuel heat furnace's burner)
+        // (wool on a fouled turbine cleans it, and the wool is used; what came off gives carbon black: as the fuel heat
+        // furnace's burner, Baughn 2026-12-05)
         var held = player == null ? null : player.getMainHandItem();
         if (held == null || foul <= 0.01 || !held.is(net.minecraft.tags.ItemTags.WOOL)) return false;
+        mods.eln.sim.fluid.FuelQuality.carbonFromCleaning(player, foul);
         foul = 0;
         if (!player.isCreative()) held.shrink(1);
         needPublish();
