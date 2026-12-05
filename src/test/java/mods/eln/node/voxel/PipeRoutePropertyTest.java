@@ -49,7 +49,7 @@ public class PipeRoutePropertyTest {
      *  the bore box reaches past the flange into it. */
     static boolean underPort(long x, long y, long z, int h, PipeRouter.End... ends) {
         for (PipeRouter.End e : ends)
-            if (e.dir() == 3 && Math.abs(x + 0.5 - e.x()) < h && Math.abs(z + 0.5 - e.z()) < h && y < e.y() && y >= e.y() - h) return true;
+            if (e.dir() == 1 && Math.abs(x + 0.5 - e.x()) < h && Math.abs(z + 0.5 - e.z()) < h && y < e.y() && y >= e.y() - h) return true;
         return false;
     }
 
@@ -77,7 +77,7 @@ public class PipeRoutePropertyTest {
                 bx = bx - Math.floorMod(bx, 16) + 8;
                 bz = bz - Math.floorMod(bz, 16) + 8;
             }
-            PipeRouter.End na = new PipeRouter.End(ax, ay, az, portA ? 3 : -1), nb = new PipeRouter.End(bx, by, bz, portB ? 3 : -1);
+            PipeRouter.End na = new PipeRouter.End(ax, ay, az, portA ? 1 : -1), nb = new PipeRouter.End(bx, by, bz, portB ? 1 : -1);
             List<PipeRouter.End> nw = new ArrayList<>();
             if (r.nextInt(3) == 0) {
                 long[] p = top(w, r, r.nextInt(CableRoutePropertyTest.SX), r.nextInt(CableRoutePropertyTest.SZ));

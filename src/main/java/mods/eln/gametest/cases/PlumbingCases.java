@@ -2064,10 +2064,10 @@ public final class PlumbingCases {
             var hit = new net.minecraft.world.phys.Vec3(pos.getX() + 0.7, pos.getY() + 0.3, pos.getZ() + 0.75);
             var e = mods.eln.node.voxel.PipePlacer.portAtForTests(level, pos, net.minecraft.core.Direction.EAST, hit);
             ctx.check("a click inside a corner block on an inner-facing step takes its nearest side port (west, low)",
-                e != null && e.dir() == 0 && e.x() == pos.getX() * 16L && e.y() == pos.getY() * 16L + 4, String.valueOf(e));
+                e != null && e.dir() == 4 && e.x() == pos.getX() * 16L && e.y() == pos.getY() * 16L + 4, String.valueOf(e));
             var hit2 = new net.minecraft.world.phys.Vec3(pos.getX() + 0.3, pos.getY() + 0.8, pos.getZ() + 0.6);
             var e2 = mods.eln.node.voxel.PipePlacer.portAtForTests(level, pos, net.minecraft.core.Direction.SOUTH, hit2);
-            ctx.check("... and high up, its west high port", e2 != null && e2.dir() == 0 && e2.y() == pos.getY() * 16L + 12, String.valueOf(e2));
+            ctx.check("... and high up, its west high port", e2 != null && e2.dir() == 4 && e2.y() == pos.getY() * 16L + 12, String.valueOf(e2));
             var onFace = new net.minecraft.world.phys.Vec3(pos.getX() + 1, pos.getY() + 0.3, pos.getZ() + 0.5);
             ctx.check("a click on a block's own face with no port takes none",
                 mods.eln.node.voxel.PipePlacer.portAtForTests(level, pos, net.minecraft.core.Direction.EAST, onFace) == null, "");

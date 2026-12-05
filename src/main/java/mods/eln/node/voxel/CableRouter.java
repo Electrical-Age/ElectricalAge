@@ -126,8 +126,8 @@ public final class CableRouter {
         }
     }
 
-    /** Unit steps by face (0..5 = -y +y -z +z -x +x, the Direction 3D values). PipeRouter.D has the same six in pipe
-     *  order (-x +x -y +y -z +z); the two indices don't mix. */
+    /** Unit steps by face (0..5 = -y +y -z +z -x +x, the Direction 3D values): the one direction table, cables' and
+     *  pipes' (Router's FREE kinds, PipeRouter.End.dir). axis: its coordinate index (0 x, 1 y, 2 z). */
     static final int[][] DV = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 
     static int axis(int dir) {

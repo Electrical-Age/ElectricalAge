@@ -382,7 +382,7 @@ public final class CablePart extends VoxelPart {
     /** The point c moved to the block's boundary toward direction d (3D value). */
     static int[] edge(int[] c, int d) {
         int[] e = c.clone();
-        int axis = d / 2 == 0 ? 1 : d / 2 == 1 ? 2 : 0;
+        int axis = CableRouter.axis(d);
         e[axis] = d % 2 == 0 ? 0 : 16;
         return e;
     }

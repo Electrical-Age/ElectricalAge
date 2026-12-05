@@ -182,16 +182,13 @@ public final class PipePlacer {
         return p;
     }
 
-    /** A face (3D value) by pipe direction (0..5 = -x +x -y +y -z +z, dirOf), and back: RoutePlacer's ends name faces. */
-    private static final int[] FACE_OF_DIR = {4, 5, 0, 1, 2, 3}, DIR_OF_FACE = {2, 3, 4, 5, 0, 1};
-
     /** A pipe end as RoutePlacer's (attach -1, dir as a face), and back. */
     static CableRouter.End end(PipeRouter.End e) {
-        return new CableRouter.End(e.x(), e.y(), e.z(), -1, e.dir() < 0 ? -1 : FACE_OF_DIR[e.dir()]);
+        return new CableRouter.End(e.x(), e.y(), e.z(), -1, e.dir());
     }
 
     static PipeRouter.End end(CableRouter.End e) {
-        return new PipeRouter.End(e.x(), e.y(), e.z(), e.dir() < 0 ? -1 : DIR_OF_FACE[e.dir()]);
+        return new PipeRouter.End(e.x(), e.y(), e.z(), e.dir());
     }
 
     static List<PipeRouter.End> ends(List<CableRouter.End> es) {
@@ -374,16 +371,9 @@ public final class PipePlacer {
         return portAt(level, pos, face, hit);
     }
 
-    /** Router direction (0..5 = -x +x -y +y -z +z) of a face. */
+    /** A face's router direction: its 3D value (pipes and cables index directions alike, CableRouter.DV). */
     static int dirOf(Direction f) {
-        return switch (f) {
-            case WEST -> 0;
-            case EAST -> 1;
-            case DOWN -> 2;
-            case UP -> 3;
-            case NORTH -> 4;
-            case SOUTH -> 5;
-        };
+        return f.get3DDataValue();
     }
 
     /** A kit used on a block face: start, extend or finish a route (RoutePlacer). Returns false only for a sneak-click with no route. */

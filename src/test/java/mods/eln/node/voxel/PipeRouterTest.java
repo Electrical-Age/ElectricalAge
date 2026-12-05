@@ -20,6 +20,7 @@ public class PipeRouterTest {
         };
     }
 
+    /** A port on block (bx, by, bz)'s face, dir in -x +x -y +y -z +z order (this test's own), as a pipe end. */
     static PipeRouter.End face(long bx, long by, long bz, int dir) {
         long x = bx * 16 + 8, y = by * 16 + 8, z = bz * 16 + 8;
         switch (dir) {
@@ -30,7 +31,7 @@ public class PipeRouterTest {
             case 4 -> z -= 8;
             default -> z += 8;
         }
-        return new PipeRouter.End(x, y, z, dir);
+        return new PipeRouter.End(x, y, z, new int[]{4, 5, 0, 1, 2, 3}[dir]);   // (the face: pipes use the faces' order)
     }
 
     @Test
@@ -159,7 +160,7 @@ public class PipeRouterTest {
     @Test
     void reachesAPortOffTheLattice() {
         var blocks = Set.of(List.of(0L, 0L, 0L), List.of(4L, 0L, 0L));   // (the two devices)
-        var from = new PipeRouter.End(16, 6, 8, 1);   // (east face of block 0, 6 px up)
+        var from = new PipeRouter.End(16, 6, 8, 5);   // (east face of block 0, 6 px up)
         var r = PipeRouter.route(solid(blocks), 2, from, List.of(), face(4, 0, 0, 0));
         assertNull(r.error, r.error);
         assertArrayEquals(new long[]{16, 6, 8}, r.points.get(0), "starts at the flange");

@@ -362,7 +362,7 @@ public final class Router {
         return bare ? space.bare(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]) : space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
-    // --- FREE kinds (pipes): directions 0..5 = -x +x -y +y -z +z (PipeRouter.D) ---
+    // --- FREE kinds (pipes): directions are faces, as the cables' (CableRouter.DV, axis) ---
 
     /** A route through the middle of blocks from start through the waypoints to end; off-lattice ports jog onto it. */
     static PipeRouter.Result free(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
@@ -400,11 +400,11 @@ public final class Router {
         if (e.dir() < 0) return null;
         int lattice = kind.lattice();
         long[] p = {e.x(), e.y(), e.z()};
-        int along = e.dir() / 2;
+        int along = CableRouter.axis(e.dir());
         boolean off = false;
         for (int a = 0; a < 3; a++) if (Math.floorMod(p[a], lattice) != 0) off = true;
         if (!off || Math.floorMod(p[along], lattice) != 0) return null;
-        long[] q = {p[0] + PipeRouter.D[e.dir()][0] * lattice, p[1] + PipeRouter.D[e.dir()][1] * lattice, p[2] + PipeRouter.D[e.dir()][2] * lattice};
+        long[] q = {p[0] + CableRouter.DV[e.dir()][0] * lattice, p[1] + CableRouter.DV[e.dir()][1] * lattice, p[2] + CableRouter.DV[e.dir()][2] * lattice};
         if (segmentBlocked(space, kind, p, q)) return null;
         // the cross axes' lattice points either side, nearest first
         int[] cross = new int[2];
@@ -495,11 +495,11 @@ public final class Router {
                 for (int d = 0; d < 6; d++) {
                     if (k.equals(k0) && leaveDir >= 0 && d != leaveDir) continue;   // (leave a port straight out)
                     if (k.dir() >= 0 && d == (k.dir() ^ 1)) continue;               // (no doubling back)
-                    long[] q = {p[0] + PipeRouter.D[d][0] * lattice, p[1] + PipeRouter.D[d][1] * lattice, p[2] + PipeRouter.D[d][2] * lattice};
+                    long[] q = {p[0] + CableRouter.DV[d][0] * lattice, p[1] + CableRouter.DV[d][1] * lattice, p[2] + CableRouter.DV[d][2] * lattice};
                     if (out(q, lo, hi)) continue;
                     // a run stays inside blocks: it crosses a face plane, never runs in one (or it would straddle two)
                     boolean inPlane = false;
-                    for (int x = 0; x < 3; x++) if (x != d / 2 && Math.floorMod(q[x], 16) == 0) inPlane = true;
+                    for (int x = 0; x < 3; x++) if (x != CableRouter.axis(d) && Math.floorMod(q[x], 16) == 0) inPlane = true;
                     if (inPlane) continue;
                     if (freeStepBlocked(space, kind, p, d)) continue;
                     long g = g0 + lattice + (k.dir() >= 0 && k.dir() != d ? kind.bend() : 0) + (freeSupported(space, kind, q, d) ? 0 : kind.unsupported())
@@ -518,11 +518,11 @@ public final class Router {
     static boolean freeStepBlocked(PipeRouter.Space space, RouteKind kind, long[] p, int dir) {
         long h = kind.width() / 2;
         int lattice = kind.lattice();
-        long[] q = {p[0] + PipeRouter.D[dir][0] * lattice, p[1] + PipeRouter.D[dir][1] * lattice, p[2] + PipeRouter.D[dir][2] * lattice};
+        long[] q = {p[0] + CableRouter.DV[dir][0] * lattice, p[1] + CableRouter.DV[dir][1] * lattice, p[2] + CableRouter.DV[dir][2] * lattice};
         long[] lo = new long[3], hi = new long[3];
         for (int a = 0; a < 3; a++) {
             // across the bore; along the move only the step itself (a pipe leaving a device's face doesn't reach into it)
-            long e = a == dir / 2 ? 0 : h;
+            long e = a == CableRouter.axis(dir) ? 0 : h;
             lo[a] = Math.min(p[a], q[a]) - e;
             hi[a] = Math.max(p[a], q[a]) + e;
         }
@@ -533,7 +533,7 @@ public final class Router {
     static boolean freeSupported(PipeRouter.Space space, RouteKind kind, long[] q, int d) {
         long h = kind.width() / 2;
         int rest = kind.rest();
-        int along = d / 2;
+        int along = CableRouter.axis(d);
         for (int side = 0; side < 3; side++) {
             if (side == along) continue;
             for (int sgn = -1; sgn <= 1; sgn += 2) {

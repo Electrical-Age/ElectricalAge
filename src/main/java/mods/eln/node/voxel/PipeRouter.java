@@ -44,7 +44,7 @@ public final class PipeRouter {
     }
 
     /** A routing end: a point (world voxels) and, if it's a port, the direction the pipe must leave or arrive along
-     *  (dir: 0..5 = -x +x -y +y -z +z; -1 for a free point). */
+     *  (dir: a face, 0..5 = -y +y -z +z -x +x as the Direction 3D values and CableRouter.DV; -1 for a free point). */
     public record End(long x, long y, long z, int dir) {
     }
 
@@ -65,10 +65,6 @@ public final class PipeRouter {
         }
     }
 
-    /** Unit steps by pipe direction (0..5 = -x +x -y +y -z +z, PipePlacer.dirOf). CableRouter.DV has the same six in
-     *  face order (-y +y -z +z -x +x); the two indices don't mix. */
-    static final int[][] D = {{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}};
-
     /** Route from start through the waypoints to end, for a pipe of this bore (voxels). */
     public static Result route(Space space, int bore, End start, List<End> waypoints, End end) {
         return route(space, bore, start, waypoints, end, TIME_BUDGET_MS);
@@ -78,13 +74,17 @@ public final class PipeRouter {
         return Router.free(space, RouteKind.pipe("pipe", bore), start, waypoints, end, budgetMs);
     }
 
+    /** The face (CableRouter.DV) a step from a to b goes toward, by its first differing axis (x, y, z); -1 if none. */
     static int dirOf(long[] a, long[] b) {
         for (int i = 0; i < 3; i++) {
-            if (b[i] < a[i]) return 2 * i;
-            if (b[i] > a[i]) return 2 * i + 1;
+            if (b[i] < a[i]) return FACE_NEG[i];
+            if (b[i] > a[i]) return FACE_NEG[i] + 1;
         }
         return -1;
     }
+
+    /** The face toward -x, -y, -z (the + face is the next). */
+    private static final int[] FACE_NEG = {4, 0, 2};
 
     /** Keep the corners and the ends. */
     static List<long[]> simplify(List<long[]> pts) {
