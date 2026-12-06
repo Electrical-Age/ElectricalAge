@@ -311,7 +311,7 @@ public class ElectricalPoleElement extends GridElement {
     boolean dark(Level level) {
         if (darkOverride != null) return darkOverride;
         BlockPos top = coordonate().pos().above(3);
-        int sky = level.getBrightness(LightLayer.SKY, top) - level.getSkyDarken();
+        int sky = level.getBrightness(LightLayer.SKY, top) - mods.eln.misc.Utils.skyDarken(level, top);
         return lit ? sky <= DARK_OFF : sky < DARK_ON;
     }
 

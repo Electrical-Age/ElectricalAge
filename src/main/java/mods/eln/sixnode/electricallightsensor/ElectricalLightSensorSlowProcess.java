@@ -35,9 +35,9 @@ public class ElectricalLightSensorSlowProcess implements IProcess {
             Level world = coord.world();
             //if(element.descriptor.dayLightOnly) {
             if (world.dimensionType().hasSkyLight()) { // 1.7.10 !hasNoSky
-                int i1 = WorldCompat.getSavedLightValue(world, net.minecraft.world.level.LightLayer.SKY, coord.x, coord.y, coord.z) - world.getSkyDarken();
+                int i1 = WorldCompat.getSavedLightValue(world, net.minecraft.world.level.LightLayer.SKY, coord.x, coord.y, coord.z) - Utils.skyDarken(world, coord.pos());
                 i1 = Math.max(0, i1);
-                float f = (float) Utils.sunAngleRadians(world);
+                float f = (float) Utils.sunAngleRadians(world, coord.pos());
 
                 if (f < (float) Math.PI) {
                     f += (0.0F - f) * 0.2F;

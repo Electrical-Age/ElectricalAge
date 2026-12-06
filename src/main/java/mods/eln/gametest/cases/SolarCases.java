@@ -105,6 +105,25 @@ public final class SolarCases {
             } finally {
                 mods.eln.misc.Utils.weatherSource = saved;
             }
+            // local time of day (Stasis's time fields, by IMC): a field slept through to morning lights its panels while
+            // the world is at night, and a field's night darkens them at the world's noon (Dysnomia 12-06)
+            var savedDay = mods.eln.misc.Utils.daylightSource;
+            try {
+                mods.eln.misc.Utils.daylightSource = (lvl, pos) -> pos.equals(at) ? new float[]{180, 11} : null;
+                double night = process.getSolarLight();
+                ctx.check("solar: the field's midnight at the panel: dark", night == 0, String.format("light %.4f", night));
+                ctx.check("solar: the field's midnight: Jade's sun angle under the horizon", process.getSolarAlpha() >= Math.PI,
+                    String.format("alpha %.3f", process.getSolarAlpha()));
+                mods.eln.misc.Utils.daylightSource = (lvl, pos) -> pos.equals(at) ? new float[]{0, 0} : new float[]{180, 11};
+                double noon = process.getSolarLight();
+                ctx.check("solar: the field's noon: as the world's noon", Math.abs(noon - light) < 0.02, String.format("light %.4f, world %.4f", noon, light));
+                mods.eln.misc.Utils.daylightSource = (lvl, pos) -> null;
+                ctx.check("solar: no local time there: the world's", Math.abs(process.getSolarLight() - light) < 1e-9, "");
+                mods.eln.misc.Utils.daylightSource = (lvl, pos) -> new float[]{0, 11};
+                ctx.check("sky darkening: the source's", mods.eln.misc.Utils.skyDarken(panel.node.coordonate.world(), at) == 11, "");
+            } finally {
+                mods.eln.misc.Utils.daylightSource = savedDay;
+            }
         }
     }
 

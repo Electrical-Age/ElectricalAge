@@ -99,7 +99,10 @@ public class SolarPannelSlowProcess implements IProcess {
     }
 
     public static double getSolarAlpha(Level world) {
-        double alpha = mods.eln.misc.Utils.sunAngleRadians(world); // 1.12 getCelestialAngleRadians(0)
+        return toSolarAlpha(mods.eln.misc.Utils.sunAngleRadians(world)); // 1.12 getCelestialAngleRadians(0)
+    }
+
+    private static double toSolarAlpha(double alpha) {
         if (alpha < Math.PI / 2 * 3) {
             alpha += Math.PI / 2;
         } else {
@@ -109,7 +112,9 @@ public class SolarPannelSlowProcess implements IProcess {
         return alpha;
     }
 
+    /** The sun's angle as this panel sees it (a Stasis field's own sun: Utils.daylightSource). */
     public double getSolarAlpha() {
-        return getSolarAlpha(solarPannel.node.coordonate.world());
+        Coordonate c = solarPannel.node.coordonate;
+        return toSolarAlpha(Utils.sunAngleRadians(c.world(), c.pos()));
     }
 }

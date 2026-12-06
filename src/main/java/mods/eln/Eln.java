@@ -264,6 +264,17 @@ public class Eln {
                 org.slf4j.LoggerFactory.getLogger("eln").info("Weather from {}", m.senderModId());
             }
         }));
+        // and its own time of day (Stasis's time fields) for solar panels, light sensors and streetlights: IMC "daylight",
+        // a supplier of BiFunction<Level, BlockPos, float[]> ({sun angle degrees, sky darkening}; null = the world's)
+        modBus.addListener(net.neoforged.fml.event.lifecycle.InterModProcessEvent.class, e -> e.getIMCStream("daylight"::equals).forEach(m -> {
+            Object f = m.messageSupplier().get();
+            if (f instanceof java.util.function.BiFunction<?, ?, ?> fn) {
+                @SuppressWarnings("unchecked")
+                var d = (java.util.function.BiFunction<net.minecraft.world.level.Level, net.minecraft.core.BlockPos, float[]>) fn;
+                mods.eln.misc.Utils.daylightSource = d;
+                org.slf4j.LoggerFactory.getLogger("eln").info("Daylight from {}", m.senderModId());
+            }
+        }));
         modBus.addListener(net.neoforged.fml.event.config.ModConfigEvent.Loading.class, e -> {
             if (e.getConfig().getSpec() == ElnConfig.SPEC) ElnConfig.refresh();
         });

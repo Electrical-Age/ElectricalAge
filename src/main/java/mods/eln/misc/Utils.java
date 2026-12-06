@@ -390,6 +390,29 @@ public class Utils {
             * Math.PI / 180.0;
     }
 
+    /**
+     * Where another mod keeps its own time of day (Stasis's time fields, by IMC "eln"/"daylight": a supplier of this
+     * function): {sun angle in degrees, sky darkening 0..15 with the weather} at a place; null where the world's hold.
+     */
+    public static volatile java.util.function.BiFunction<net.minecraft.world.level.Level, net.minecraft.core.BlockPos, float[]> daylightSource;
+
+    /** The sun's angle at pos (radians, as sunAngleRadians(world)): the daylight source's there, else the world's. */
+    public static double sunAngleRadians(net.minecraft.world.level.Level world, net.minecraft.core.BlockPos pos) {
+        float[] d = daylightAt(world, pos);
+        return d != null ? d[0] * Math.PI / 180.0 : sunAngleRadians(world);
+    }
+
+    /** The sky darkening at pos (as Level.getSkyDarken): the daylight source's there (a Stasis field's night), else the world's. */
+    public static int skyDarken(net.minecraft.world.level.Level world, net.minecraft.core.BlockPos pos) {
+        float[] d = daylightAt(world, pos);
+        return d != null ? (int) d[1] : world.getSkyDarken();
+    }
+
+    private static float @org.jspecify.annotations.Nullable [] daylightAt(net.minecraft.world.level.Level world, net.minecraft.core.BlockPos pos) {
+        var src = daylightSource;
+        return src == null || world.isClientSide() ? null : src.apply(world, pos);
+    }
+
     /** The EA descriptor behind a stack (1.12: of a damage sub-item), else the Item itself; null for empty stacks. */
     public static Object getItemObject(net.minecraft.world.item.ItemStack stack) {
         if (isEmpty(stack)) return null;
