@@ -1404,3 +1404,12 @@ on 1.7.10) onto 26.x.
   size, wall and length at a third less metal than by hand. See content.md. Alloy pipe now comes only from the 230V
   machine: the alloy plates' hand recipe for pipe kits is gone, and alloy plates no longer click into a kit; iron's
   stays for bootstrapping (Baughn). Unrolling a kit gives a plate for what a plate puts in on the bender, either metal.
+- Transporter destinations (Baughn 2026-12-06: a list like Waystones, and coordinates). The typed destination name is
+  gone: the screen lists every other transporter in the dimension (nearest first, with distance and energy for what
+  stands in the booth), and a last row jumps to the X/Y/Z typed below it. A jump to coordinates is off by a Gaussian
+  with sigma = 10 % of the distance on each axis, then lands on the nearest safe ground in that column
+  (`TeleportLanding`: no lava, fire or cobweb, head out of liquid, a sturdy floor or water); with none after eight
+  tries (one a tick) the trip is called off. Under a roof (the Nether) the search stays below it. The power-failure
+  scatter (up to 1000 blocks, 1.12) lands on safe ground too, or leaves the entity in the booth. Same energy as a transporter trip, same dimension only. Names may repeat now (a target
+  is a transporter's floor). The screen shows why a start failed. Saves: "targetKind" and "targetX/Y/Z"; an old
+  "targetName" becomes the one transporter of that name once it is loaded.

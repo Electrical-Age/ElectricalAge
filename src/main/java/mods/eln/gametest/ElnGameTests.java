@@ -50,6 +50,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.WirelessMoreCases.addTo(l);
         mods.eln.gametest.cases.Wp10aCases.addTo(l);
         mods.eln.gametest.cases.Wp10bCases.addTo(l);
+        mods.eln.gametest.cases.TeleporterCases.addTo(l);
         mods.eln.gametest.cases.WorldSensorCases.addTo(l);
         mods.eln.gametest.cases.Wp11Cases.addTo(l);
         mods.eln.gametest.cases.MachineApiCases.addTo(l);

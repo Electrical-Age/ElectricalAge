@@ -19,14 +19,42 @@
    "fill": true
   },
   {
+   "text": "targetl",
+   "sample": "Destination"
+  },
+  {
+   "canvas": "targets",
+   "width": 200,
+   "height": 68,
+   "fill": true
+  },
+  {
    "row": [
     {
-     "text": "targetl",
-     "sample": "Destination"
+     "text": "xl",
+     "sample": "X"
     },
     {
-     "field": "target",
-     "chars": 14,
+     "field": "x",
+     "chars": 8,
+     "fill": true
+    },
+    {
+     "text": "yl",
+     "sample": "Y"
+    },
+    {
+     "field": "y",
+     "chars": 4,
+     "fill": true
+    },
+    {
+     "text": "zl",
+     "sample": "Z"
+    },
+    {
+     "field": "z",
+     "chars": 8,
      "fill": true
     }
    ],
@@ -46,6 +74,10 @@
    "width": 160,
    "height": 12,
    "fill": true
+  },
+  {
+   "text": "event",
+   "sample": "No destination: choose one in the list"
   },
   {
    "button": "start",

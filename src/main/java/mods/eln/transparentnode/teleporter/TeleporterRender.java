@@ -182,7 +182,24 @@ public class TeleporterRender extends TransparentNodeElementRender {
     }
 
     float voltage;
-    String name, targetName;
+    String name;
+    /** The destination, this booth's floor, the load's energy before distance, and the other teleporters, nearest first (sent while the screen is open). */
+    Target target = Target.NONE;
+    int floorX, floorY, floorZ;
+    float loadEnergy;
+    java.util.List<Listed> listed = java.util.List.of();
+    /** Counts list packets (the screen scrolls to its choice when one comes). */
+    int listVersion;
+    /** The last trip event (TeleporterElement.event*), 0 for none, and when it came (ms). */
+    byte lastEvent;
+    long lastEventAt;
+
+    /** A teleporter in the list: its floor and name. */
+    record Listed(int x, int y, int z, String name) {
+        double distanceFrom(int fx, int fy, int fz) {
+            return TeleporterElement.distance(fx, fy, fz, x, y, z);
+        }
+    }
     float chargePower, chargePowerLast, energyHit, energyTarget;
     boolean chargePowerNew;
     byte state;
@@ -195,7 +212,11 @@ public class TeleporterRender extends TransparentNodeElementRender {
 
         try {
             name = stream.readUTF();
-            targetName = stream.readUTF();
+            target = Target.of(stream.readByte(), stream.readInt(), stream.readInt(), stream.readInt());
+            floorX = stream.readInt();
+            floorY = stream.readInt();
+            floorZ = stream.readInt();
+            loadEnergy = stream.readFloat();
             chargePower = stream.readFloat();
             state = stream.readByte();
             byte b = stream.readByte();
@@ -239,7 +260,17 @@ public class TeleporterRender extends TransparentNodeElementRender {
 
         super.serverPacketUnserialize(stream);
         try {
-            stream.readByte();
+            byte id = stream.readByte();
+            if (id == TeleporterElement.LIST_ID) {
+                int n = stream.readUnsignedShort();
+                var list = new java.util.ArrayList<Listed>(n);
+                for (int k = 0; k < n; k++) list.add(new Listed(stream.readInt(), stream.readInt(), stream.readInt(), stream.readUTF()));
+                listed = list;
+                listVersion++;
+            } else {
+                lastEvent = id;
+                lastEventAt = System.currentTimeMillis();
+            }
         } catch (IOException e) {
 
             e.printStackTrace();

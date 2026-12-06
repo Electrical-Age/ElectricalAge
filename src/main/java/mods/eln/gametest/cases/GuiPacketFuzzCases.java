@@ -245,7 +245,17 @@ public final class GuiPacketFuzzCases {
      */
     static final Map<String, List<Valid>> VALID = Map.ofEntries(
         Map.entry("EnergyConverterElnToOtherElement", List.of(new Valid(1, floats(0.3f), "inPowerFactor", 0.3f))),
-        Map.entry("TeleporterElement", List.of(new Valid(4, floats(5000), "powerCharge", 5000))),
+        Map.entry("TeleporterElement", List.of(new Valid(4, floats(5000), "powerCharge", 5000),
+            new Valid(6, o -> {
+                o.writeInt(120);
+                o.writeInt(64);
+                o.writeInt(-340);
+            }, "targetX", 120),
+            new Valid(6, o -> {
+                o.writeInt(120);
+                o.writeInt(64);
+                o.writeInt(-340);
+            }, "targetKind", 2))),
         Map.entry("TurretElement", List.of(new Valid(2, floats(800), "chargePower", 800))),
         Map.entry("WirelessSignalRxElement", List.of(new Valid(2, o -> o.writeByte(1), "selectedAggregator", 1))),
         Map.entry("LampSupplyElement", List.of(new Valid(3, o -> {

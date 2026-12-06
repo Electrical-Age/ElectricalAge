@@ -183,6 +183,20 @@ public abstract class TransparentNodeElementRender {
 
     }
 
+    /** The id and several ints (a position). */
+    public void clientSendInts(Byte id, int... values) {
+        try {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            DataOutputStream stream = new DataOutputStream(bos);
+            preparePacketForServer(stream);
+            stream.writeByte(id);
+            for (int v : values) stream.writeInt(v);
+            sendPacketToServer(bos);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
     public void clientSendInt(Byte id, int str) {
         try {
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
