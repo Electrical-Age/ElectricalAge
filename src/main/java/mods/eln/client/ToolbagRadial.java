@@ -25,7 +25,8 @@ final class ToolbagRadial {
     }
 
     static void open(DataInputStream in) throws IOException {
-        boolean routing = in.readBoolean();
+        int mode = in.readByte();
+        boolean routing = mode == ToolbagItem.RADIAL_ROUTING, kit = mode == ToolbagItem.RADIAL_KIT;
         int[] sel = {in.readByte(), in.readByte(), in.readByte(), in.readByte()};
         int n = in.readShort();
         Map<Kind, Integer> kinds = new LinkedHashMap<>();
@@ -35,7 +36,7 @@ final class ToolbagRadial {
         }
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.screen() != null) return;
-        mc.gui.setScreen(create(routing, new Kind(sel[0] == 1, sel[1], sel[2], sel[3]), kinds));
+        mc.gui.setScreen(create(routing, kit, new Kind(sel[0] == 1, sel[1], sel[2], sel[3]), kinds));
     }
 
     /** A first-ring key's place: pipes and non-power cables by tier, power tiers by voltage (between 48 V's index 1 and
@@ -45,7 +46,7 @@ final class ToolbagRadial {
         return 1 + mods.eln.node.voxel.CableSpec.rank(k.tier()) * 0.75;
     }
 
-    static RadialMenu create(boolean routing, Kind sel, Map<Kind, Integer> kinds) {
+    static RadialMenu create(boolean routing, boolean kit, Kind sel, Map<Kind, Integer> kinds) {
         // the first ring's keys: pipes, then cables, each by tier
         List<Kind> firsts = new ArrayList<>();
         for (Kind k : kinds.keySet()) {
@@ -126,9 +127,9 @@ final class ToolbagRadial {
             ringA.add(new RadialMenu.Segment(Component.literal(mods.eln.i18n.I18N.tr("Cancel")), () -> false, () -> send(ToolbagItem.CANCEL, null, act, menu)));
         }
         refill[0].run();
-        menu[0] = new RadialMenu(Component.translatable("gui.eln.toolbag.radial"), List.of(ringA, ringB, ringC),
+        menu[0] = new RadialMenu(Component.translatable(kit ? "gui.eln.pipe_kit.radial" : "gui.eln.toolbag.radial"), List.of(ringA, ringB, ringC),
             () -> cur[0] == null ? Component.literal("-") : cur[0].pipe()
-                ? Component.literal(String.format("%s %.0f %s", cur[0].size(), kinds.getOrDefault(cur[0].stock(), 0) / cur[0].pipeSpec().stockPerVoxel() / 16.0, mods.eln.i18n.I18N.tr("bl")))
+                ? Component.literal(String.format("%.0f %s %s", kinds.getOrDefault(cur[0].stock(), 0) / cur[0].pipeSpec().stockPerVoxel() / 16.0, mods.eln.i18n.I18N.tr("bl at"), cur[0].size()))
                 : Component.literal(String.format("%s %.0f %s", cur[0].mm2() < 0 ? cur[0].first()
                 : cur[0].size(), kinds.getOrDefault(cur[0], 0) / 16.0, mods.eln.i18n.I18N.tr("bl"))),
             ClientKeys.WRENCH, () -> {

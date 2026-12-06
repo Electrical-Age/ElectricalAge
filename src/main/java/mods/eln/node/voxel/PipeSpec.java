@@ -30,12 +30,13 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         LARGE_ALLOY = new PipeSpec(XL, true, true);
 
     /**
-     * A junction's spec where pipes a and b meet: the narrower (as the old tiers took the lower: an iron tee on an alloy
-     * line), and of two the same size the weaker (the lower working pressure: its rating is the tee's).
+     * A junction's spec where pipes a and b meet: the wider's size (its body round the widest pipe: a tee of the
+     * narrower hid inside an XL pipe, AdventurAgent 2026-12-05), and the weaker's metal and wall (its rating is the
+     * tee's, as the old tiers took the lower: an iron tee on an alloy line).
      */
     public static PipeSpec junctionOf(PipeSpec a, PipeSpec b) {
-        if (a.size != b.size) return a.size < b.size ? a : b;
-        return a.workingPa() <= b.workingPa() ? a : b;
+        PipeSpec weak = a.workingPa() < b.workingPa() || a.workingPa() == b.workingPa() && a.size <= b.size ? a : b;
+        return new PipeSpec(Math.max(a.size, b.size), weak.alloy, weak.light);
     }
 
     /** Write a spec's keys into a save tag when it is none of the old three (the tag's tier then says the nearest). */

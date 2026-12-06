@@ -203,6 +203,7 @@
   "fluid_type.eln.residue": "Residue",
   "fluid_type.eln.steam": "Steam",
   "gui.eln.chisel.brush": "Chisel brush",
+  "gui.eln.pipe_kit.radial": "Pipe Kit",
   "gui.eln.toolbag.radial": "Toolbag",
   "gui.eln.toolbag.shears": "Shears",
   "item.eln.10a_diode": "10A Diode",

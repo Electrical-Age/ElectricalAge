@@ -360,14 +360,21 @@ public class ToolbagItem extends Item implements PipeTool {
         if (!(kit.getItem() instanceof PipeKitItem)) return;
         Map<Kind, Integer> kinds = new LinkedHashMap<>();
         kinds.put(Kind.of(kit), KitItem.length(kit));
-        sendRadial(p, false, Kind.pipe(PipeKitItem.specOf(kit)), kinds);
+        sendRadial(p, RADIAL_KIT, Kind.pipe(PipeKitItem.specOf(kit)), kinds);
     }
 
+    /** The radial's mode byte: the bag's, the bag's with a route on (Undo, Cancel), a lone pipe kit's. */
+    public static final int RADIAL_BAG = 0, RADIAL_ROUTING = 1, RADIAL_KIT = 2;
+
     static void sendRadial(ServerPlayer p, boolean routing, Kind sel, Map<Kind, Integer> kinds) {
+        sendRadial(p, routing ? RADIAL_ROUTING : RADIAL_BAG, sel, kinds);
+    }
+
+    static void sendRadial(ServerPlayer p, int mode, Kind sel, Map<Kind, Integer> kinds) {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bos)) {
             out.writeByte(mods.eln.Eln.packetToolbagRadial);
-            out.writeBoolean(routing);
+            out.writeByte(mode);
             for (int v : sel == null ? new int[]{-2, -2, -2, -2} : sel.ints()) out.writeByte(v);
             out.writeShort(kinds.size());
             for (var e : kinds.entrySet()) {
@@ -467,7 +474,7 @@ public class ToolbagItem extends Item implements PipeTool {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
                                 java.util.function.Consumer<Component> out, net.minecraft.world.item.TooltipFlag flag) {
-        out.accept(Component.literal(mods.eln.i18n.I18N.tr("Can place or remove cables")).withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.accept(Component.literal(mods.eln.i18n.I18N.tr("Can place or remove cables and pipes")).withStyle(net.minecraft.ChatFormatting.GRAY));
         var kinds = kinds(stack);
         for (var e : kinds.entrySet()) {
             int v = e.getValue();

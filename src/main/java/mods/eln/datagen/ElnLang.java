@@ -124,6 +124,7 @@ public class ElnLang extends LanguageProvider {
         add("gui.eln.chisel.brush", "Chisel brush");
         add("gui.eln.toolbag.shears", "Shears");
         add("gui.eln.toolbag.radial", "Toolbag");
+        add("gui.eln.pipe_kit.radial", "Pipe Kit");
         add("item.eln.handbook.no_guideme", "The Ledger's pages are blank: it needs the GuideME mod.");
         // JEI (compat/jei/ResinCategory)
         add("jei.eln.tree_resin_collector", "Tree Resin Collector");

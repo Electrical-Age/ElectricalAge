@@ -82,10 +82,15 @@ class PipeSpecTest {
     }
 
     @Test
-    void junctionsTakeTheNarrowerAsTheOldTiersTookTheLower() {
+    void junctionsTakeTheWiderSizeAndTheWeakerRating() {
         for (int a = 0; a < 3; a++)
-            for (int b = 0; b < 3; b++)
-                assertEquals(PipeSpec.ofTier(Math.min(a, b)), PipeSpec.junctionOf(PipeSpec.ofTier(a), PipeSpec.ofTier(b)), a + " with " + b);
+            for (int b = 0; b < 3; b++) {
+                PipeSpec j = PipeSpec.junctionOf(PipeSpec.ofTier(a), PipeSpec.ofTier(b));
+                assertEquals(Math.max(PipeSpec.ofTier(a).size(), PipeSpec.ofTier(b).size()), j.size(), a + " with " + b + ": the wider's size");
+                assertEquals(Math.min(PipeSpec.ofTier(a).workingPa(), PipeSpec.ofTier(b).workingPa()), j.workingPa(), a + " with " + b + ": the weaker pipe's rating");
+            }
+        assertEquals(new PipeSpec(PipeSpec.XL, false, false), PipeSpec.junctionOf(new PipeSpec(PipeSpec.XL, false, false), new PipeSpec(0.75, true, false)),
+            "XL iron and 0.75 alloy: an XL tee of iron");
         assertEquals(new PipeSpec(1, false, true), PipeSpec.junctionOf(new PipeSpec(1, true, false), new PipeSpec(1, false, true)), "same size: the weaker");
     }
 
