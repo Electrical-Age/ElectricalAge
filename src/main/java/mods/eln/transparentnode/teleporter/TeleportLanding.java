@@ -14,22 +14,30 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Where a jump to coordinates lands (Baughn 2026-12-06: a 10 % Gaussian error; the error on x, y and z, then the
- * nearest safe spot): each axis is off by a Gaussian with sigma = 10 % of the trip, then the column is searched up
- * and down from that height for the nearest place to stand. A column with none takes a fresh error: the teleporter
+ * nearest safe spot): x and z are off by a Gaussian with sigma = 10 % of the trip, y by one with sigma = the smaller
+ * of a third of the climb and 1 % of the trip (Baughn: else long jumps mostly ended in caves near bedrock), then the
+ * column is searched up and down from that height for the nearest place to stand. A column with none takes a fresh error: the teleporter
  * makes one try a tick (each may load or generate a chunk), up to ATTEMPTS.
  */
 public final class TeleportLanding {
-    /** Sigma of the error on each axis, as a share of the trip's length. */
+    /** Sigma of the error on x and z, as a share of the trip's length. */
     public static final double ERROR = 0.1;
+    /** Sigma of the error on y: the smaller of this share of the climb and Y_TRIP of the trip. */
+    public static final double Y_CLIMB = 1.0 / 3, Y_TRIP = 0.01;
     public static final int ATTEMPTS = 8;
 
     private TeleportLanding() {
     }
 
-    /** The aim with the error on each axis (sigma = ERROR x distance), not yet clamped. */
-    public static BlockPos aimed(BlockPos aim, double distance, RandomSource random) {
-        double sigma = ERROR * distance;
-        return BlockPos.containing(aim.getX() + 0.5 + random.nextGaussian() * sigma, aim.getY() + 0.5 + random.nextGaussian() * sigma,
+    /** Sigma of the error on y for a jump of that length starting at height fromY. */
+    public static double sigmaY(BlockPos aim, int fromY, double distance) {
+        return Math.min(Math.abs(aim.getY() - fromY) * Y_CLIMB, distance * Y_TRIP);
+    }
+
+    /** The aim with its error (see the class), not yet clamped; fromY is the height the jump starts at. */
+    public static BlockPos aimed(BlockPos aim, int fromY, double distance, RandomSource random) {
+        double sigma = ERROR * distance, sy = sigmaY(aim, fromY, distance);
+        return BlockPos.containing(aim.getX() + 0.5 + random.nextGaussian() * sigma, aim.getY() + 0.5 + random.nextGaussian() * sy,
             aim.getZ() + 0.5 + random.nextGaussian() * sigma);
     }
 
@@ -48,8 +56,8 @@ public final class TeleportLanding {
      * One try: the aim with its error, kept inside the world border, its chunk loaded (or generated), and the nearest
      * safe spot in that column; null when the column has none.
      */
-    public static BlockPos attempt(ServerLevel level, BlockPos aim, double distance, RandomSource random) {
-        BlockPos p = aimed(aim, distance, random);
+    public static BlockPos attempt(ServerLevel level, BlockPos aim, int fromY, double distance, RandomSource random) {
+        BlockPos p = aimed(aim, fromY, distance, random);
         var border = level.getWorldBorder();
         int x = (int) Math.max(Math.ceil(border.getMinX()) + 1, Math.min(Math.floor(border.getMaxX()) - 2, p.getX()));
         int z = (int) Math.max(Math.ceil(border.getMinZ()) + 1, Math.min(Math.floor(border.getMaxZ()) - 2, p.getZ()));

@@ -599,7 +599,8 @@ public class TeleporterElement extends TransparentNodeElement implements ITelepo
             return o == null ? null : o.getTeleportCoordonate();
         }
         if (t.kind() != Target.KIND_COORDS || !(node.coordonate.world() instanceof net.minecraft.server.level.ServerLevel level)) return null;
-        var p = TeleportLanding.attempt(level, new net.minecraft.core.BlockPos(t.x(), t.y(), t.z()), distanceTo(t), level.getRandom());
+        var p = TeleportLanding.attempt(level, new net.minecraft.core.BlockPos(t.x(), t.y(), t.z()), getTeleportCoordonate().y,
+            distanceTo(t), level.getRandom());
         return p == null ? null : new Coordonate(p.getX(), p.getY(), p.getZ(), node.coordonate.dimention);
     }
 

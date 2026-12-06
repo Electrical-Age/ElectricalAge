@@ -155,14 +155,15 @@ public final class TeleporterCases {
             ctx.check("teleporter landing: on the water's surface is safe", TeleportLanding.safe(w, ctx.at(5, 3, 1)), "");
             ctx.check("teleporter landing: in a cobweb is not safe", !TeleportLanding.safe(w, ctx.at(7, 1, 1)), "");
             BlockPos aim = ctx.at(2, 1, 1);
-            BlockPos zero = TeleportLanding.attempt(w, aim, 0, w.getRandom());
+            BlockPos zero = TeleportLanding.attempt(w, aim, aim.getY(), 0, w.getRandom());
             ctx.check("teleporter landing: a 0 m jump at a safe spot lands there", aim.equals(zero), String.valueOf(zero));
-            // the error's spread, on a seeded random: sigma = 10 % of 100 m on each axis
+            // the error's spread, on a seeded random: a 1000 m jump climbing 60 m: sigma 100 m on x and z, and on y
+            // min(60 / 3, 1 % of 1000) = 10 m
             var r = net.minecraft.util.RandomSource.create(42);
             int n = 4000;
             double[] sum = new double[3], sq = new double[3];
             for (int k = 0; k < n; k++) {
-                BlockPos p = TeleportLanding.aimed(BlockPos.ZERO, 100, r);
+                BlockPos p = TeleportLanding.aimed(BlockPos.ZERO, -60, 1000, r);
                 int[] v = {p.getX(), p.getY(), p.getZ()};
                 for (int i = 0; i < 3; i++) {
                     sum[i] += v[i];
@@ -173,10 +174,14 @@ public final class TeleporterCases {
             boolean ok = true;
             for (int i = 0; i < 3; i++) {
                 double mean = sum[i] / n, sd = Math.sqrt(sq[i] / n - mean * mean);
-                ok &= Math.abs(mean) < 0.6 && sd > 9.4 && sd < 10.6;
+                double sigma = i == 1 ? 10 : 100;
+                ok &= Math.abs(mean) < 0.06 * sigma && sd > 0.94 * sigma && sd < 1.06 * sigma;
                 spread.append(String.format("%c mean %.2f sd %.2f; ", "xyz".charAt(i), mean, sd));
             }
-            ctx.check("teleporter landing: a 100 m jump's error has mean 0 and sigma 10 m on x, y and z", ok, spread.toString());
+            ctx.check("teleporter landing: a 1000 m jump climbing 60 m: error mean 0, sigma 100 m on x and z, 10 m on y", ok, spread.toString());
+            double flat = TeleportLanding.sigmaY(new BlockPos(0, 70, 0), 70, 1000), steep = TeleportLanding.sigmaY(new BlockPos(0, 160, 0), 70, 300);
+            ctx.check("teleporter landing: y sigma 0 on the level, 1 % of 300 m (3) when a third of the climb (30) is more",
+                flat == 0 && Math.abs(steep - 3) < 1e-9, flat + ", " + steep);
         }
     }
 

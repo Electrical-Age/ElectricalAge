@@ -1407,7 +1407,8 @@ on 1.7.10) onto 26.x.
 - Transporter destinations (Baughn 2026-12-06: a list like Waystones, and coordinates). The typed destination name is
   gone: the screen lists every other transporter in the dimension (nearest first, with distance and energy for what
   stands in the booth), and a last row jumps to the X/Y/Z typed below it. A jump to coordinates is off by a Gaussian
-  with sigma = 10 % of the distance on each axis, then lands on the nearest safe ground in that column
+  with sigma = 10 % of the distance on x and z, and on y min(a third of the climb, 1 % of the distance) (Baughn), then
+  lands on the nearest safe ground in that column
   (`TeleportLanding`: no lava, fire or cobweb, head out of liquid, a sturdy floor or water); with none after eight
   tries (one a tick) the trip is called off. Under a roof (the Nether) the search stays below it. The power-failure
   scatter (up to 1000 blocks, 1.12) lands on safe ground too, or leaves the entity in the booth. Same energy as a transporter trip, same dimension only. Names may repeat now (a target
