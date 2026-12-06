@@ -64,7 +64,9 @@ public class TeleporterScreen extends ElnScreen {
             () -> Component.literal(tr("Required energy: %1$", Meters.joules(render.energyTarget)) + "  " + mods.eln.misc.Utils.plotPercent(render.processRatio)),
             2, 2);
         text("event", this::eventText, () -> ERROR_TEXT);
-        start = button("start", () -> tr("Start"), () -> render.clientSendId(TeleporterElement.startId));
+        // while it waits for someone to step into the booth, Start becomes Cancel
+        start = button("start", () -> render.state == TeleporterElement.StateStart ? tr("Cancel: nobody in the booth yet") : tr("Start"),
+            () -> render.clientSendId(render.state == TeleporterElement.StateStart ? TeleporterElement.cancelId : TeleporterElement.startId));
         update();
     }
 
@@ -156,7 +158,7 @@ public class TeleporterScreen extends ElnScreen {
             listSeen = render.listVersion;
             list.reveal(chosen());
         }
-        start.active = render.state == TeleporterElement.StateIdle;
+        start.active = render.state == TeleporterElement.StateIdle || render.state == TeleporterElement.StateStart;
         if (render.chargePowerNew) {
             charge.setFromDevice(render.chargePower);
             render.chargePowerNew = false;

@@ -608,6 +608,8 @@ public class TeleporterElement extends TransparentNodeElement implements ITelepo
     public static final byte setChargePowerId = 4;
     public static final byte setTargetBoothId = 5;
     public static final byte setTargetCoordsId = 6;
+    /** Calls off a start still waiting for someone to step in (else a stray Start held the booth for good). */
+    public static final byte cancelId = 7;
     /** At most this many teleporters in the screen's list, nearest first (a packet's size). */
     public static final int LIST_MAX = 128;
     /** Coordinates a jump may ask for, before the world border (Minecraft's own limit). */
@@ -643,6 +645,10 @@ public class TeleporterElement extends TransparentNodeElement implements ITelepo
             }
             case startId:
                 startFlag = true;
+                break;
+            case cancelId:
+                // (the target booth, no longer refreshed by this master, frees itself on its next tick)
+                if (state == StateStart) setState(StateIdle);
                 break;
             case setChargePowerId:
                 if (state != StateIdle) break;

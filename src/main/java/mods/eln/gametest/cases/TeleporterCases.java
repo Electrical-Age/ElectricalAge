@@ -27,6 +27,7 @@ public final class TeleporterCases {
         cases.add(new ListAndTargets());
         cases.add(new Landing());
         cases.add(new CoordinateTrip());
+        cases.add(new CancelWaiting());
     }
 
     static int transporter() {
@@ -245,6 +246,41 @@ public final class TeleporterCases {
             ctx.check("teleporter coordinate trip: it stands on safe ground", TeleportLanding.safe(ctx.world(), at), String.valueOf(at));
             ctx.check("teleporter coordinate trip: the transporter is idle again", TestContext.<Byte>field(tp, "state") == TeleporterElement.StateIdle,
                 String.valueOf(TestContext.<Byte>field(tp, "state")));
+        }
+    }
+
+    /** Start with nobody in the booth waits (StateStart); Cancel calls it off, back to idle. */
+    static final class CancelWaiting implements TestCase {
+        TeleporterElement tp;
+        mods.eln.sim.mna.component.VoltageSource supply;
+
+        public String name() {
+            return "teleporter cancel a waiting start";
+        }
+
+        public void build(TestContext ctx) {
+            tp = (TeleporterElement) Wp10bCases.placeFacing(ctx, transporter(), ctx.at(1, 1, 1), Direction.XN);
+            mods.eln.sim.ElectricalLoad load = TestContext.field(tp, "powerLoad");
+            Object cable = TestContext.field(TestContext.field(tp, "descriptor"), "cable");
+            supply = new mods.eln.sim.mna.component.VoltageSource("test supply", load, null)
+                .setU(TestContext.<Double>field(cable, "electricalNominalVoltage"));
+            mods.eln.Eln.simulator.addElectricalComponent(supply);
+            Coordonate f = floor(tp);
+            send(ctx, tp, TeleporterElement.setTargetCoordsId, o -> {
+                o.writeInt(f.x + 50);
+                o.writeInt(f.y);
+                o.writeInt(f.z);
+            });
+            tp.networkUnserialize(ctx.stream(o -> o.writeByte(TeleporterElement.startId)));
+        }
+
+        public void measure(TestContext ctx) {
+            byte waiting = TestContext.<Byte>field(tp, "state");
+            ctx.check("teleporter cancel: Start with nobody inside waits", waiting == TeleporterElement.StateStart, String.valueOf(waiting));
+            tp.networkUnserialize(ctx.stream(o -> o.writeByte(TeleporterElement.cancelId)));
+            byte after = TestContext.<Byte>field(tp, "state");
+            ctx.check("teleporter cancel: Cancel puts it back to idle", after == TeleporterElement.StateIdle, String.valueOf(after));
+            mods.eln.Eln.simulator.removeElectricalComponent(supply);
         }
     }
 }
