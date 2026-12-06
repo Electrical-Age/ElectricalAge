@@ -859,9 +859,10 @@ public final class CableCases {
             return "cable kits";
         }
 
-        /** Real crafts in a crafting table: {tier, plates in one slot}: a craft takes one plate a slot (Lashtear
-         *  2026-11-28: whole stacks went by a crafted event that AE2's terminal didn't raise the same way). */
-        static final int[][] TABLE = {{1, 4}, {1, 7}, {0, 5}};
+        /** Real crafts in a crafting table: {tier, plates in each slot, slots}: a craft takes one plate a slot (Lashtear
+         *  2026-11-28: whole stacks went by a crafted event that AE2's terminal didn't raise the same way); alloy plates
+         *  make no kit (Baughn 2026-12-06: alloy pipe only from the 230V Pipe Bender). */
+        static final int[][] TABLE = {{0, 4, 2}, {0, 7, 2}, {0, 5, 1}, {1, 5, 1}};
         net.minecraft.world.inventory.CraftingMenu[] menus = new net.minecraft.world.inventory.CraftingMenu[TABLE.length];
         net.minecraft.world.item.ItemStack[] results = new net.minecraft.world.item.ItemStack[TABLE.length];
 
@@ -871,8 +872,9 @@ public final class CableCases {
                 var fp = c.player();
                 var cm = new net.minecraft.world.inventory.CraftingMenu(7, fp.getInventory(),
                     net.minecraft.world.inventory.ContainerLevelAccess.create(c.level(), net.minecraft.core.BlockPos.ZERO));
-                cm.getSlot(1).set(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
-                    net.minecraft.resources.Identifier.parse(t[0] == 0 ? "eln:iron_plate" : "eln:alloy_plate")), t[1]));
+                for (int k = 1; k <= t[2]; k++)
+                    cm.getSlot(k).set(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                        net.minecraft.resources.Identifier.parse(t[0] == 0 ? "eln:iron_plate" : "eln:alloy_plate")), t[1]));
                 cm.slotsChanged(cm.getSlot(1).container);
                 results[q] = cm.getSlot(0).getItem().copy();
                 cm.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, fp);
@@ -958,8 +960,8 @@ public final class CableCases {
             // the table crafts from build()
             for (int q = 0; q < TABLE.length; q++) {
                 int[] t = TABLE[q];
-                int blocks = t[0] == 0 ? 0 : 1, left = menus[q].getSlot(1).getItem().getCount();   // (iron: two slots to a block)
-                c.check("pipe kit: a table craft of a slot of " + t[1] + (t[0] == 0 ? " iron" : " alloy") + " plates makes " + blocks + " blocks and leaves " + (t[1] - blocks),
+                int blocks = t[0] == 0 ? t[2] / 2 : 0, left = menus[q].getSlot(1).getItem().getCount();   // (iron: two slots to a block)
+                c.check("pipe kit: a table craft of " + t[2] + " slots of " + t[1] + (t[0] == 0 ? " iron" : " alloy") + " plates makes " + blocks + " blocks and leaves " + (t[1] - blocks) + " a slot",
                     mods.eln.node.voxel.PipeKitItem.voxelsOf(results[q]) == 16 * blocks && left == t[1] - blocks,
                     "result " + mods.eln.node.voxel.PipeKitItem.voxelsOf(results[q]) / 16 + " blocks, " + left + " left");
             }

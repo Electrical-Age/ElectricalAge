@@ -167,21 +167,22 @@ public class PipeKitItem extends KitItemBase {
     }
 
     /**
-     * Plates of this tier into the kit, like filling a bundle (as cable kits): click a stack onto the kit, or the kit
-     * onto them. As many blocks as fit go in, PipeKitRecipes.PER_BLOCK plates each.
+     * Iron plates into an iron kit, like filling a bundle (as cable kits): click a stack onto the kit, or the kit onto
+     * them. As many blocks as fit go in, PipeKitRecipes.PER_BLOCK plates each. Alloy plates don't go in: alloy pipe
+     * comes only from the 230V Pipe Bender (PipeKitRecipes.handPlateTier).
      */
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack self, ItemStack other, net.minecraft.world.inventory.Slot slot,
                                             net.minecraft.world.inventory.ClickAction action, net.minecraft.world.entity.player.Player player,
                                             net.minecraft.world.entity.SlotAccess carried) {
-        return KitRecipes.clicked(self, metalTier(), other, PipeKitRecipes.plateTier(other), PipeKitRecipes.PER_BLOCK[metalTier()], PipeKitRecipes.stockPerBlock(metalTier()), other::shrink, slot, action, player);
+        return KitRecipes.clicked(self, metalTier(), other, PipeKitRecipes.handPlateTier(other), PipeKitRecipes.PER_BLOCK[metalTier()], PipeKitRecipes.stockPerBlock(metalTier()), other::shrink, slot, action, player);
     }
 
     @Override
     public boolean overrideStackedOnOther(ItemStack self, net.minecraft.world.inventory.Slot slot, net.minecraft.world.inventory.ClickAction action,
                                           net.minecraft.world.entity.player.Player player) {
         ItemStack plates = slot.getItem();
-        return KitRecipes.clicked(self, metalTier(), plates, PipeKitRecipes.plateTier(plates), PipeKitRecipes.PER_BLOCK[metalTier()], PipeKitRecipes.stockPerBlock(metalTier()), n -> slot.safeTake(n, n, player), slot, action, player);
+        return KitRecipes.clicked(self, metalTier(), plates, PipeKitRecipes.handPlateTier(plates), PipeKitRecipes.PER_BLOCK[metalTier()], PipeKitRecipes.stockPerBlock(metalTier()), n -> slot.safeTake(n, n, player), slot, action, player);
     }
 
     /** Sneak-right-click in the air: the radial that sets the pipe it lays (ToolbagItem.openKitRadial). */

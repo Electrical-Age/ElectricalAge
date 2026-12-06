@@ -7,8 +7,7 @@
         "items": [
           {
             "items": [
-              "eln:iron_plate",
-              "eln:alloy_plate"
+              "eln:iron_plate"
             ]
           }
         ]
@@ -29,8 +28,7 @@
   ],
   "rewards": {
     "recipes": [
-      "eln:pipe_kit_iron",
-      "eln:pipe_kit_alloy"
+      "eln:pipe_kit_iron"
     ]
   }
 }

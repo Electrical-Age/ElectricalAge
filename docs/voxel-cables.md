@@ -822,8 +822,9 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   cable and track kits keep `KitItem.MAX`). The pipe it lays is a setting (`pipeSize`, `pipeLight`: `PipeKitItem.specOf`,
   default its metal's old pipe), set by its own radial (sneak-right-click in the air: `ToolbagItem.openKitRadial`, the
   Toolbag's radial with one metal). A voxel laid takes `PipeSpec.stockPerVoxel` (size^2 x 0.4 for a light wall):
-  `KitSupply` gives the placer voxels (`KitSupply.PipeStock`). Plates put a block of their tier's old pipe in
-  (`PipeKitRecipes.stockPerBlock`: iron 16, alloy 36); a kit unrolls a plate for what a plate puts in on a pipe bender
+  `KitSupply` gives the placer voxels (`KitSupply.PipeStock`). Iron plates put a block of iron pipe in by hand
+  (`PipeKitRecipes.stockPerBlock`: 16 voxels; alloy plates make no kit by hand since 2026-12-06: alloy pipe comes only
+  from the 230V Pipe Bender, `PipeKitRecipes.handPlateTier`); a kit unrolls a plate for what a plate puts in on a pipe bender
   (`BENDER_STOCK_PER_PLATE`: iron 12, alloy 54 voxels; the best rate, so plates never come back more). A pipe broken gives its stock back set
   to it (`PipeKitItem.forPipe`). Kits saved before stock (no `pipeStock`) held voxels of their own pipe (`oldStock`).
   Kits of one metal merge whatever their settings. Test `pipe_kit_stock`.

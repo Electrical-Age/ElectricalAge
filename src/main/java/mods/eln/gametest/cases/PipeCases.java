@@ -2110,9 +2110,18 @@ public final class PipeCases {
             ctx.check("pipe: 2 iron plates make an iron kit of one block (16 voxels)", k.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_IRON.get()
                 && PipeKitItem.voxelsOf(k) == 16, k + " " + PipeKitItem.voxelsOf(k));
             ItemStack alloy = mods.eln.Eln.findItemStack("Alloy Plate");
+            // alloy pipe comes only from the 230V Pipe Bender (Baughn 2026-12-06): no hand recipe, no plates clicked into a kit
             ItemStack k3 = craft(ctx, 3, 1, alloy.copy(), alloy.copy(), alloy.copy());
-            ctx.check("pipe: 3 alloy plates make an alloy kit of three blocks (Baughn: 3 m per craft)", k3.getItem() == mods.eln.registry.ElnRegistry.PIPE_KIT_ALLOY.get()
-                && PipeKitItem.voxelsOf(k3) == 48, k3 + " " + PipeKitItem.voxelsOf(k3));
+            ItemStack k4 = craft(ctx, 2, 1, PipeKitItem.kitVoxels(1, 16), alloy.copy());
+            ctx.check("pipe: alloy plates make no alloy kit by hand, alone or with an alloy kit", !(k3.getItem() instanceof PipeKitItem)
+                && !(k4.getItem() instanceof PipeKitItem) && mods.eln.node.voxel.PipeKitRecipes.FromPlates.use(List.of(alloy.copy())) == null, k3 + " / " + k4);
+            ItemStack akit = PipeKitItem.kitVoxels(1, 16), aplates = alloy.copyWithCount(4);
+            var abox = new net.minecraft.world.SimpleContainer(1);
+            abox.setItem(0, akit);
+            boolean clicked = akit.getItem().overrideOtherStackedOnMe(akit, aplates, new net.minecraft.world.inventory.Slot(abox, 0, 0, 0),
+                net.minecraft.world.inventory.ClickAction.PRIMARY, ctx.player(), null);
+            ctx.check("pipe: alloy plates clicked onto an alloy kit don't go in", !clicked && aplates.getCount() == 4 && PipeKitItem.voxelsOf(akit) == 16,
+                clicked + " " + aplates.getCount() + " " + PipeKitItem.voxelsOf(akit));
             ItemStack m = craft(ctx, 2, 1, PipeKitItem.kitVoxels(0, 16), PipeKitItem.kitVoxels(0, 40));
             ctx.check("pipe: two iron kits merge (16 + 40)", PipeKitItem.voxelsOf(m) == 56, "" + PipeKitItem.voxelsOf(m));
             ItemStack mix = craft(ctx, 2, 1, PipeKitItem.kitVoxels(0, 16), PipeKitItem.kitVoxels(1, 16));
@@ -2153,13 +2162,13 @@ public final class PipeCases {
             var shift = shiftCraft(ctx, PipeKitItem.kitVoxels(0, C - 16), PipeKitItem.kitVoxels(0, 32));
             ctx.check("pipe: shift-click a block short of full + 2 blocks: a full kit, the block left over stays in the grid", shift.equals("kits [" + C + "] plates 0 grid [16]"), shift);
             // plates to kits by shift-click, the path the dup took (Lashtear 2026-11-28): every craft takes a plate a slot
-            // and its kit pours into the one before, so 2 x 10 alloy plates are one 20-block kit and nothing more
-            ItemStack a10 = alloy.copyWithCount(10);
-            var bulk = shiftCraft(ctx, a10.copy(), a10.copy());
-            ctx.check("pipe: shift-click 2 slots of 10 alloy plates: one 20-block kit, no plate left", bulk.equals("kits [320] plates 0 grid []"), bulk);
-            var one = alloy.copyWithCount(1);
-            var single = shiftCraft(ctx, one.copy(), alloy.copyWithCount(64));
-            ctx.check("pipe: shift-click a plate and a stack of 64: 65 blocks in one kit", single.equals("kits [1040] plates 0 grid []"), single);
+            // and its kit pours into the one before, so 2 x 10 iron plates are one 10-block kit and nothing more (alloy plates
+            // were the case until they stopped making kits by hand, 2026-12-06)
+            ItemStack i10 = plate.copyWithCount(10);
+            var bulk = shiftCraft(ctx, i10.copy(), i10.copy());
+            ctx.check("pipe: shift-click 2 slots of 10 iron plates: one 10-block kit, no plate left", bulk.equals("kits [160] plates 0 grid []"), bulk);
+            var single = shiftCraft(ctx, plate.copyWithCount(32), plate.copyWithCount(64));
+            ctx.check("pipe: shift-click 32 and 64 plates: 32 blocks in one kit (the rest can't make a block alone)", single.equals("kits [512] plates 0 grid []"), single);
             // kits in a chest merge as it closes; a result slot's kit is no storage and stays
             var chest = new net.minecraft.world.inventory.ChestMenu(net.minecraft.world.inventory.MenuType.GENERIC_9x1, 9, ctx.player().getInventory(),
                 new net.minecraft.world.SimpleContainer(9), 1);
@@ -2186,10 +2195,11 @@ public final class PipeCases {
             fp2.getInventory().clearContent();
             var grid = new net.minecraft.world.inventory.CraftingMenu(10, fp2.getInventory(),
                 net.minecraft.world.inventory.ContainerLevelAccess.create(ctx.level(), BlockPos.ZERO));
-            grid.getSlot(1).set(PipeKitItem.kitVoxels(1, 1008));
-            grid.getSlot(2).set(alloy.copyWithCount(64));
+            grid.getSlot(1).set(PipeKitItem.kitVoxels(0, 1008));
+            grid.getSlot(2).set(plate.copyWithCount(64));
+            grid.getSlot(3).set(plate.copyWithCount(64));
             grid.slotsChanged(grid.getSlot(1).container);
-            ItemStack inGrid = grid.getSlot(1).getItem(), loose = alloy.copyWithCount(5), other = PipeKitItem.kitVoxels(1, 16);
+            ItemStack inGrid = grid.getSlot(1).getItem(), loose = plate.copyWithCount(5), other = PipeKitItem.kitVoxels(0, 16);
             var noCarry = net.minecraft.world.entity.SlotAccess.of(() -> ItemStack.EMPTY, x -> { });
             boolean c1 = inGrid.getItem().overrideOtherStackedOnMe(inGrid, loose, grid.getSlot(1), net.minecraft.world.inventory.ClickAction.PRIMARY, fp2, noCarry);
             boolean c2 = inGrid.getItem().overrideOtherStackedOnMe(inGrid, other, grid.getSlot(1), net.minecraft.world.inventory.ClickAction.PRIMARY, fp2, noCarry);

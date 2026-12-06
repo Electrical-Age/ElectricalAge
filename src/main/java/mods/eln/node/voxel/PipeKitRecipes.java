@@ -21,8 +21,8 @@ public final class PipeKitRecipes {
     private PipeKitRecipes() {
     }
 
-    /** The plate a tier's pipe is made of, and how many make one block (16 voxels) of it: 2 iron plates (the old
-     *  recipe), 1 alloy plate (Baughn: 3 m per craft of 3 plates instead of 1). */
+    /** The plate a tier's pipe is made of, and how many made one block of it by hand: 2 iron plates (the old recipe),
+     *  1 alloy plate (no longer by hand since 2026-12-06: HAND_TIERS). */
     static final String[] PLATE = {"eln:iron_plate", "eln:alloy_plate", "eln:alloy_plate"};
     /** (The old large alloy pipe's 8 plates a block: its kit is an alloy kit set to XL light since 2026-12-05.) */
     static final int[] PER_BLOCK = {2, 1, 8};
@@ -54,13 +54,23 @@ public final class PipeKitRecipes {
         return -1;
     }
 
+    /** The tier hand-made kits take plates of, else -1: iron only (Baughn 2026-12-06: alloy pipe comes only from the
+     *  230V Pipe Bender; iron's hand recipe stays for bootstrapping). Unrolling still gives either metal back. */
+    public static int handPlateTier(ItemStack s) {
+        int t = plateTier(s);
+        return t < HAND_TIERS ? t : -1;
+    }
+
+    /** The tiers plates make kits of by hand (iron). */
+    static final int HAND_TIERS = 1;
+
     static final String[] METAL = {"iron", "alloy", "alloy"};
     /** The tiers plates make (iron, alloy; index 2, the old large alloy pipe, is kept for its item only). */
     static final int PLATE_TIERS = 2;
 
     /**
      * Pipe kits from plates (Baughn: pipe kits didn't stack up or craft many at a time; cable kits had been fixed):
-     * plates of one tier, with or without a kit of that tier, make a kit a block longer per PER_BLOCK plates, one plate
+     * iron plates (handPlateTier), with or without a kit of that tier, make a kit a block longer per PER_BLOCK plates, one plate
      * from every slot (KitRecipes.use). As CableKitRecipes.FromCoils.
      */
     public static final class FromPlates extends CustomRecipe {
@@ -77,7 +87,7 @@ public final class PipeKitRecipes {
 
         /** Plates taken from each slot (in order), then tier, length and plates used; or null. */
         public static int[] use(List<ItemStack> items) {
-            return KitRecipes.use(items, PipeKitRecipes::kitMetal, PipeKitRecipes::plateTier, t -> PER_BLOCK[t], PipeKitRecipes::stockPerBlock, PipeKitItem.CAPACITY);
+            return KitRecipes.use(items, PipeKitRecipes::kitMetal, PipeKitRecipes::handPlateTier, t -> PER_BLOCK[t], PipeKitRecipes::stockPerBlock, PipeKitItem.CAPACITY);
         }
 
         static int[] total(CraftingInput in) {
@@ -154,12 +164,12 @@ public final class PipeKitRecipes {
         return false;
     }
 
-    /** JEI examples: per tier, a grid of plates (as many slots as make whole blocks) to a kit (kit to plates JEI lists itself, from display(): AdventurAgent saw it twice). */
+    /** JEI examples: per tier made by hand (iron), a grid of plates (as many slots as make whole blocks) to a kit (kit to plates JEI lists itself, from display(): AdventurAgent saw it twice). */
     public static List<net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe>> examples() {
         List<net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe>> out = new java.util.ArrayList<>();
         var info = new net.minecraft.world.item.crafting.Recipe.CommonInfo(false);
         var book = new net.minecraft.world.item.crafting.CraftingRecipe.CraftingBookInfo(net.minecraft.world.item.crafting.CraftingBookCategory.MISC, "eln_pipe_kit");
-        for (int t = 0; t < PLATE_TIERS; t++) {
+        for (int t = 0; t < HAND_TIERS; t++) {
             var ing = net.minecraft.world.item.crafting.Ingredient.of(plate(t));
             for (int n : new int[]{9 - 9 % PER_BLOCK[t]}) {   // (whole blocks; the one-block recipe JEI lists itself, from display())
                 List<net.minecraft.world.item.crafting.Ingredient> ings = new java.util.ArrayList<>();

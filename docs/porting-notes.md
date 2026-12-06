@@ -456,7 +456,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   32 x (d^2.5, turbulent; the network's linear form would give d^4), 40 / 120 bar. Fittings sized from the pipe's grid width;
   ones saved before (their "at" arrays held 4 or 6, no "g" key) load at 2. LP turbine, HP exhaust, plant condenser
   and tank ports take a large pipe (PipePart.LARGE_END_K). Kit: 8 alloy plates in a ring (until 2026-12-05: since then
-  an alloy kit set to XL light, PipeSpec.LARGE_ALLOY; the ring recipe is gone). `PipeSizeCases`,
+  an alloy kit set to XL light, PipeSpec.LARGE_ALLOY; the ring recipe is gone; since 2026-12-06 alloy kits come only
+  from the 230V Pipe Bender). `PipeSizeCases`,
   `shaft_plant_large_crossover_full_flow` (42 g/s, HP 13.7 + LP 15.0 kW on one shaft, 33 m/s in the crossover).
 - Shaft redo, part 4 (Baughn 2026-10-29). Gas Turbine (same id, GasTurbineElement): fuel (FuelRegistry's gasoline,
   gas and diesel lists, by energy per mB: e.g. gasoline 1.74 kJ/mB, diesel 2.64, natural gas 2.43) from a 16-bucket tank
@@ -1400,4 +1401,6 @@ on 1.7.10) onto 26.x.
   "pipeStock" (stock format), "pipeSize", "pipeLight".
 - Pipe benders (new, Baughn 2026-12-06, option A; `transparentnode/pipebender`): the wire drawers' twin for pipe. A
   48V (iron, up to size 1.25) and a 230V machine (iron and alloy, every size and XL) bend plates into a kit of a set
-  size, wall and length at a third less metal than by hand. See content.md.
+  size, wall and length at a third less metal than by hand. See content.md. Alloy pipe now comes only from the 230V
+  machine: the alloy plates' hand recipe for pipe kits is gone, and alloy plates no longer click into a kit; iron's
+  stays for bootstrapping (Baughn). Unrolling a kit gives a plate for what a plate puts in on the bender, either metal.
