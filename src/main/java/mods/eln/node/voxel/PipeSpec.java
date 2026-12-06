@@ -152,18 +152,18 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         return alloy ? workingPa() : Math.min(10e5, workingPa());
     }
 
-    /** Its name as a title: "Iron", "Alloy", "Large Alloy" for the old three, else e.g. "1.25 Alloy", "XL Light Iron". */
+    /** Its name as a title: "Iron", "Alloy" for the old two, else e.g. "1.25 Alloy", "XL Light Alloy". */
     public String title() {
         StringBuilder b = new StringBuilder();
         for (String w : name().split(" ")) b.append(b.length() > 0 ? " " : "").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
         return b.toString();
     }
 
-    /** "iron", "alloy", "large alloy" for the old three; else e.g. "1.25 alloy", "XL light iron". */
+    /** "iron", "alloy" for the old two; else e.g. "1.25 alloy", "XL light alloy" (the old large alloy pipe: AdventurAgent
+     *  saw it named apart from XL iron). */
     public String name() {
         if (equals(IRON)) return "iron";
         if (equals(ALLOY)) return "alloy";
-        if (equals(LARGE_ALLOY)) return "large alloy";
         String s = sizeLabel(size);
         return s + (light ? " light " : " ") + (alloy ? "alloy" : "iron");
     }

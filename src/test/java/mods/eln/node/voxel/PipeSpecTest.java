@@ -46,7 +46,7 @@ class PipeSpecTest {
         PipeSpec light = new PipeSpec(1, false, true);
         same(8e5, light.workingPa(), "a light iron wall: 0.4 of 20 bar");
         same(8e5, light.reliefPa(), "its relief under the iron's 10 bar default");
-        assertEquals("large alloy", new PipeSpec(6, true, true).name());
+        assertEquals("XL light alloy", new PipeSpec(6, true, true).name());
         assertEquals("1.25 alloy", new PipeSpec(1.25, true, false).name());
         assertEquals("XL Light Iron", new PipeSpec(6, false, true).title());
     }
