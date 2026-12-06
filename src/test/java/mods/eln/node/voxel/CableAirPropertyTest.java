@@ -85,6 +85,15 @@ public class CableAirPropertyTest {
         airRunsAreWholeAndWithinTheLimit(13, 0, 0, 0, 0, 1);
     }
 
+    /**
+     * A sample the property found (seed 9206752556646312894, #730): a one-voxel cable rounds an outer corner inside a
+     * block whose corner point lies on a block boundary along the run; the corner met the run at an edge only.
+     */
+    @Example
+    void anOuterCornerAtABlockBoundaryTouchesItsRun() {
+        airRunsAreWholeAndWithinTheLimit(-405, 0, 0, 5, 4, 4);
+    }
+
     @AfterContainer
     static void enoughCrossedTheAir() {
         System.out.println("CableAirPropertyTest: " + routes.get() + " routes, " + airy.get() + " through the air");

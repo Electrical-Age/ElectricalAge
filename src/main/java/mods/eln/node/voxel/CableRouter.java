@@ -199,6 +199,7 @@ public final class CableRouter {
     public static List<Piece> pieces(List<Step> steps, int width, int height) {
         List<Piece> out = new ArrayList<>();
         Gap gap = null;   // (an outer corner inside a block still to fill)
+        List<Piece> afterGap = new ArrayList<>();   // (pieces laid right after the corner's own piece)
         int[] inner = null;   // (the faces of an inner corner the next run leaves from)
         // densify: a point at every block boundary crossed along a run
         List<Step> dense = new ArrayList<>();
@@ -235,9 +236,11 @@ public final class CableRouter {
                 // round a step inside a block (or across one block face): no knuckle, the faces just change, and the run
                 // that stays in its block past the corner reaches over it
                 gap = new Gap(new long[]{b.x, b.y, b.z}, a.attach, b.attach, height);
-                if (gap.fillBefore(poly, curKey)) gap = null;
+                boolean filled = gap.fillBefore(poly, curKey);
+                if (filled) gap = null;
                 else alongEdge(poly, curKey, a.attach, b.attach, width);
                 flush(out, curKey, poly);
+                if (!filled && boundaryCorner(out, afterGap, poly, a.attach, b.attach, width)) gap = null;
                 curKey = null;
                 poly = null;
                 continue;
@@ -282,12 +285,15 @@ public final class CableRouter {
             if (gap != null && poly.size() == 2) {
                 if (!gap.fillAfter(poly, curKey)) {
                     gap.stub(out);
+                    out.addAll(afterGap);
                     alongEdgeStart(poly, curKey, gap.from(), gap.to(), width);
                 }
+                afterGap.clear();
                 gap = null;
             }
         }
         if (gap != null) gap.stub(out);
+        out.addAll(afterGap);
         flush(out, curKey, poly);
         return out;
     }
@@ -335,6 +341,36 @@ public final class CableRouter {
         int h = d % 2 == 1 ? width - width / 2 : width / 2;
         if (h == 0 || reach(poly, key, h, true)) return null;
         return new long[]{end[0] + DV[d][0] * h, end[1] + DV[d][1] * h, end[2] + DV[d][2] * h};
+    }
+
+    /**
+     * A one-voxel cable along the edge of an outer corner inside a block, whose corner point lies on a block boundary
+     * along the run (#730): the run (on face from) ends at the boundary and the next (on face to) starts there, so they
+     * met at an edge only (wider cables overlap there already). One voxel more joins them, clear of both supports:
+     * <ul>
+     * <li>off a face on the far side (odd), toward +: the run reaches on over the boundary (as at an inner corner);</li>
+     * <li>from a near face onto a far one, toward +: the new face's cable reaches back into the run's block;</li>
+     * <li>toward -, off a far face onto a near one: the run reaches on, which is the whole corner (its own piece goes);</li>
+     * <li>toward -, between far faces: after the corner's own piece (when it is laid: not when the next run already
+     *     reaches back over the corner), the new face's cable reaches back into the run's block.</li>
+     * </ul>
+     * Returns true when the corner's own piece is not wanted. Checked for every case by OuterCornerBoundaryTest.
+     */
+    private static boolean boundaryCorner(List<Piece> out, List<Piece> after, List<long[]> poly, int from, int to, int width) {
+        if (width / 2 != 0 || poly == null || poly.size() < 2) return false;
+        long[] end = poly.get(poly.size() - 1);
+        int d = dirOf(poly.get(poly.size() - 2), end);
+        if (d < 0 || axis(d) == axis(from) || axis(d) == axis(to) || Math.floorMod(end[axis(d)], 16) != 0) return false;
+        long[] on = {end[0] + DV[d][0], end[1] + DV[d][1], end[2] + DV[d][2]};
+        long[] back = {end[0] - DV[d][0], end[1] - DV[d][1], end[2] - DV[d][2]};
+        boolean plus = d % 2 == 1, farFrom = from % 2 == 1, farTo = to % 2 == 1;
+        if (plus && farFrom) stub(out, end, on, from);
+        else if (plus && farTo) stub(out, back, end, to);
+        else if (!plus && farFrom && !farTo) {
+            stub(out, end, on, from);
+            return true;
+        } else if (!plus && farFrom) stub(after, back, end, to);
+        return false;
     }
 
     /** A straight piece from p to q on a face, in the block it lies in. */
