@@ -106,7 +106,7 @@ public final class KitRecipes {
 
     /**
      * A lone kit gives one block's worth of what it's made of back and keeps the rest in the grid (cable kits: a coil;
-     * pipe kits: PipeKitRecipes.PER_BLOCK plates; Baughn: the same way for both, not halving pipe kits, whose shift-click
+     * pipe kits: a plate, PipeKitRecipes.ToPlates; Baughn: the same way for both, not halving pipe kits, whose shift-click
      * halved again and again). Shift-click unrolls the kit. One recipe per tier; -1 matches any (tests).
      */
     public abstract static class Unroll extends net.minecraft.world.item.crafting.CustomRecipe {
@@ -122,7 +122,8 @@ public final class KitRecipes {
         /** What a block of a tier's kit gives back (empty if none). */
         protected abstract ItemStack unit(int tier);
 
-        /** What a block of a tier takes out of its kit (16 voxels; a pipe kit's stock: PipeKitItem.stockPerBlock). */
+        /** What one unit given back takes out of its kit (16 voxels; a pipe kit: the stock a plate puts in on a pipe bender,
+         *  PipeKitRecipes.ToPlates). */
         protected int blockHeld(int tier) {
             return 16;
         }

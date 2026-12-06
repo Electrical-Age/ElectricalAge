@@ -823,7 +823,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   default its metal's old pipe), set by its own radial (sneak-right-click in the air: `ToolbagItem.openKitRadial`, the
   Toolbag's radial with one metal). A voxel laid takes `PipeSpec.stockPerVoxel` (size^2 x 0.4 for a light wall):
   `KitSupply` gives the placer voxels (`KitSupply.PipeStock`). Plates put a block of their tier's old pipe in
-  (`PipeKitRecipes.stockPerBlock`: iron 16, alloy 36) and unroll at the same rate. A pipe broken gives its stock back set
+  (`PipeKitRecipes.stockPerBlock`: iron 16, alloy 36); a kit unrolls a plate for what a plate puts in on a pipe bender
+  (`BENDER_STOCK_PER_PLATE`: iron 12, alloy 54 voxels; the best rate, so plates never come back more). A pipe broken gives its stock back set
   to it (`PipeKitItem.forPipe`). Kits saved before stock (no `pipeStock`) held voxels of their own pipe (`oldStock`).
   Kits of one metal merge whatever their settings. Test `pipe_kit_stock`.
 - `ToolbagItem` (`eln:toolbag`; Baughn 2026-11-18, todos #510/#517): a bag of cable and pipe kits used in place of a

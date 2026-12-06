@@ -14,8 +14,8 @@ import java.util.List;
 
 /**
  * Pipe kits in the crafting grid (Baughn, notes/pipes/DESIGN.md 6a): kits of one tier put together merge (their lengths
- * add; over a full kit the rest stays in the grid); a lone kit gives a block's worth of plates back and keeps the rest
- * (Baughn: as cable kits, not halves).
+ * add; over a full kit the rest stays in the grid); a lone kit gives a plate back and keeps the rest (Baughn: as cable
+ * kits, not halves; ToPlates).
  */
 public final class PipeKitRecipes {
     private PipeKitRecipes() {
@@ -231,7 +231,9 @@ public final class PipeKitRecipes {
         }
     }
 
-    /** A lone kit gives a block's worth of plates back and keeps the rest (KitRecipes.Unroll, as cable kits). */
+    /** A lone kit gives a plate back for the stock a plate puts in on a pipe bender, the most any route puts in, and
+     *  keeps the rest (KitRecipes.Unroll, as cable kits). At the hand rate a bent kit unrolled gave half as many plates
+     *  again as went in. */
     public static final class ToPlates extends KitRecipes.Unroll {
         public static final ToPlates INSTANCE = new ToPlates(-1);
         public static final MapCodec<ToPlates> MAP_CODEC = CableKitRecipes.tierCodec(ToPlates::new, r -> r.tier);
@@ -249,12 +251,12 @@ public final class PipeKitRecipes {
 
         @Override
         protected int blockHeld(int tier) {
-            return stockPerBlock(tier);
+            return BENDER_STOCK_PER_PLATE[tier];
         }
 
         @Override
         protected ItemStack unit(int tier) {
-            return new ItemStack(plate(tier), PER_BLOCK[tier]);
+            return new ItemStack(plate(tier));
         }
 
         @Override

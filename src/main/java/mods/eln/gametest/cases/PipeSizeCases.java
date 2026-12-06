@@ -99,7 +99,7 @@ public final class PipeSizeCases {
             var two = new mods.eln.node.voxel.PipeSpec(2, false, false);
             ctx.check("kit stock: a kit topped up with plates, or unrolled a block, keeps its size",
                 PipeKitItem.voxelsOf(topped) == 48 && two.equals(mods.eln.node.voxel.PipeKitItem.specOf(topped))
-                    && PipeKitItem.voxelsOf(rest.get(0)) == 16 && two.equals(mods.eln.node.voxel.PipeKitItem.specOf(rest.get(0))),
+                    && PipeKitItem.voxelsOf(rest.get(0)) == 20 && two.equals(mods.eln.node.voxel.PipeKitItem.specOf(rest.get(0))),
                 topped + " " + rest);
             // a lone kit's radial: the choice sets the pipe it lays; another metal's is refused
             var fp = ctx.listener();

@@ -2117,19 +2117,26 @@ public final class PipeCases {
             ctx.check("pipe: two iron kits merge (16 + 40)", PipeKitItem.voxelsOf(m) == 56, "" + PipeKitItem.voxelsOf(m));
             ItemStack mix = craft(ctx, 2, 1, PipeKitItem.kitVoxels(0, 16), PipeKitItem.kitVoxels(1, 16));
             ctx.check("pipe: iron and alloy kits don't merge", mix.isEmpty() || !(mix.getItem() instanceof PipeKitItem), "" + mix);
-            // a lone kit gives a block's worth of plates back, as a cable kit gives a coil (Baughn: not halves)
+            // a lone kit gives a plate back, as a cable kit gives a coil (Baughn: not halves), for what a plate puts in on a
+            // pipe bender: the most any route puts in, so plates bent and unrolled never come back more
             ItemStack back = craft(ctx, 1, 1, PipeKitItem.kitVoxels(1, 33));
             var rest = remaining(ctx, 1, 1, PipeKitItem.kitVoxels(1, 33));
-            ctx.check("pipe: an alloy kit gives an alloy plate back and keeps the rest (33: 17 stays)", mods.eln.node.voxel.PipeKitRecipes.plateTier(back) == 1 && back.getCount() == 1
-                && rest.size() == 1 && PipeKitItem.voxelsOf(rest.get(0)) == 17, back + " / " + rest);
+            ctx.check("pipe: an alloy kit gives an alloy plate back and keeps the rest (33 voxels less 24: 9 stay)", mods.eln.node.voxel.PipeKitRecipes.plateTier(back) == 1 && back.getCount() == 1
+                && rest.size() == 1 && PipeKitItem.voxelsOf(rest.get(0)) == 9, back + " / " + rest);
+            for (int t = 0; t < 2; t++) {
+                var left = mods.eln.node.voxel.PipeKitRecipes.ToPlates.INSTANCE.getRemainingItems(net.minecraft.world.item.crafting.CraftingInput.of(1, 1,
+                    List.of(PipeKitItem.kit(t, 10000)))).get(0);
+                ctx.check("pipe: unrolling takes the stock a plate puts in on a pipe bender (tier " + t + ")",
+                    PipeKitItem.length(left) == 10000 - mods.eln.node.voxel.PipeKitRecipes.BENDER_STOCK_PER_PLATE[t], "" + PipeKitItem.length(left));
+            }
             ItemStack back16 = craft(ctx, 3, 3, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, PipeKitItem.kitVoxels(0, 16),
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
             var rest16 = remaining(ctx, 3, 3, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, PipeKitItem.kitVoxels(0, 16),
                 ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY);
-            ctx.check("pipe: a one-block iron kit gives 2 plates and is used up (in a 3x3 grid)", mods.eln.node.voxel.PipeKitRecipes.plateTier(back16) == 0 && back16.getCount() == 2
-                && rest16.stream().allMatch(ItemStack::isEmpty), back16 + " / " + rest16);
+            ctx.check("pipe: a one-block iron kit gives a plate and keeps 4 voxels (in a 3x3 grid)", mods.eln.node.voxel.PipeKitRecipes.plateTier(back16) == 0 && back16.getCount() == 1
+                && rest16.stream().mapToInt(PipeKitItem::voxelsOf).sum() == 4, back16 + " / " + rest16);
             ItemStack short8 = craft(ctx, 1, 1, PipeKitItem.kitVoxels(0, 8));
-            ctx.check("pipe: a kit under a block gives nothing back", short8.isEmpty() || !(mods.eln.node.voxel.PipeKitRecipes.plateTier(short8) >= 0), "" + short8);
+            ctx.check("pipe: a kit under a plate's stock gives nothing back", short8.isEmpty() || !(mods.eln.node.voxel.PipeKitRecipes.plateTier(short8) >= 0), "" + short8);
             // kits top up (Baughn: pipe kits as cable kits, by the same code): 63 + 2 blocks give a full kit, 1 block stays
             ItemStack full = craft(ctx, 2, 1, PipeKitItem.kitVoxels(0, C - 16), PipeKitItem.kitVoxels(0, 32));
             var left = remaining(ctx, 2, 1, PipeKitItem.kitVoxels(0, C - 16), PipeKitItem.kitVoxels(0, 32));
@@ -2207,7 +2214,7 @@ public final class PipeCases {
             ctx.check("kits merge: two kits of a kind put in the Toolbag are one", PipeKitItem.voxelsOf(bm.getSlot(0).getItem()) == 80 && bm.getSlot(3).getItem().isEmpty()
                 && PipeKitItem.voxelsOf(mods.eln.node.voxel.ToolbagItem.contents(bag).get(0)) == 80, PipeKitItem.voxelsOf(bm.getSlot(0).getItem()) + " " + bm.getSlot(3).getItem());
             var unroll = shiftCraft(ctx, PipeKitItem.kitVoxels(0, 40));
-            ctx.check("pipe: shift-click a 2.5-block kit: 4 plates, half a block stays", unroll.equals("kits [] plates 4 grid [8]"), unroll);
+            ctx.check("pipe: shift-click a 2.5-block kit: 3 plates (960 stock each), a quarter block stays", unroll.equals("kits [] plates 3 grid [4]"), unroll);
         }
 
         /** Shift-click the result of a crafting table holding items (from slot 1): "kits [lengths] plates n grid [kit lengths]". */
