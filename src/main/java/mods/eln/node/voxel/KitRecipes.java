@@ -8,7 +8,7 @@ import java.util.function.IntUnaryOperator;
 import java.util.function.ToIntFunction;
 
 /**
- * Filling kits, shared by cable kits (from coils, one to a block) and pipe kits (from plates, PipeKitRecipes.PER_BLOCK
+ * Filling kits, shared by cable kits (from coils, one to a block) and iron pipe kits (from plates, PipeKitRecipes.PER_BLOCK
  * to a block) (Baughn: they should top up the same way, by the same code): in the crafting grid (a unit a slot), by
  * clicking a stack onto a kit, and kit onto kit (PipeKitRecipes.Merge; KitItem.pour wherever kits meet).
  */
@@ -105,8 +105,9 @@ public final class KitRecipes {
     }
 
     /**
-     * A lone kit gives one block's worth of what it's made of back and keeps the rest in the grid (cable kits: a coil;
-     * pipe kits: a plate, PipeKitRecipes.ToPlates; Baughn: the same way for both, not halving pipe kits, whose shift-click
+     * A lone kit gives one unit of what it's made of back and keeps the rest in the grid (cable kits: a coil, a block's
+     * worth; pipe kits: a plate, for the stock a plate puts in on a pipe bender, PipeKitRecipes.ToPlates; Baughn: the
+     * same way for both, not halving pipe kits, whose shift-click
      * halved again and again). Shift-click unrolls the kit. One recipe per tier; -1 matches any (tests).
      */
     public abstract static class Unroll extends net.minecraft.world.item.crafting.CustomRecipe {
@@ -119,7 +120,7 @@ public final class KitRecipes {
         /** The tier of a kit of this kind, or -1. */
         protected abstract int kitTier(ItemStack s);
 
-        /** What a block of a tier's kit gives back (empty if none). */
+        /** What one unit given back is (a coil; a plate), empty if none; blockHeld is what it takes out of the kit. */
         protected abstract ItemStack unit(int tier);
 
         /** What one unit given back takes out of its kit (16 voxels; a pipe kit: the stock a plate puts in on a pipe bender,

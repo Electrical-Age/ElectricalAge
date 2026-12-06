@@ -1,13 +1,15 @@
 package mods.eln.transparentnode.pipebender;
 
-import mods.eln.node.transparent.TransparentNodeElement;
 import mods.eln.node.transparent.TransparentNodeElementInventory;
 import net.minecraft.world.item.ItemStack;
 
-/** Hoppers may feed plates (any face) and take the finished kit. */
+/** Hoppers may feed plates the machine bends (any face) and take the finished kit. */
 public class PipeBenderInventory extends TransparentNodeElementInventory {
-    public PipeBenderInventory(TransparentNodeElement element) {
+    final PipeBenderElement bender;
+
+    public PipeBenderInventory(PipeBenderElement element) {
         super(2, 64, element);
+        bender = element;
     }
 
     @Override
@@ -17,7 +19,7 @@ public class PipeBenderInventory extends TransparentNodeElementInventory {
 
     @Override
     public boolean canInsertItem(int slot, ItemStack stack, int side) {
-        return slot == PipeBenderElement.PLATES && PipeBenderElement.isPlate(stack);
+        return slot == PipeBenderElement.PLATES && bender.takes(stack);
     }
 
     @Override

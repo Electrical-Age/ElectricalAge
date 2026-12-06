@@ -35,6 +35,8 @@ public class PipeBenderDescriptor extends TransparentNodeDescriptor {
     /** Energy to bend a block of size-1 standard pipe, J; any other pipe by its metal (Baughn 2026-12-06: ~4 kJ, twice
      *  the wire drawer's block of 2.5 mm² wire: a 64-block size-1 kit takes about 4 minutes at 1 kW). */
     public static final double JOULES_PER_BLOCK = 4000;
+    /** The 48 V machine's largest size (PipeSpec.sizeIndex): 1.25 (Baughn 2026-12-06). */
+    public static final int SMALL_MAX_INDEX = 3;
     /** Longest kit, blocks (fewer where a kit's capacity holds fewer: maxBlocks). */
     public static final int MAX_BLOCKS = 64;
 
@@ -59,6 +61,12 @@ public class PipeBenderDescriptor extends TransparentNodeDescriptor {
     /** Bends plates of this metal tier (0 iron, 1 alloy). */
     public boolean bends(int metal) {
         return metal == 0 || metal == 1 && alloy;
+    }
+
+    /** Plates this machine bends (its slot's filter, hoppers too: the 48 V machine takes no alloy plates). */
+    public boolean takes(ItemStack s) {
+        int t = PipeKitRecipes.plateTier(s);
+        return t >= 0 && bends(t);
     }
 
     // ---- costs (per block of pipe: 16 voxels of its spec)

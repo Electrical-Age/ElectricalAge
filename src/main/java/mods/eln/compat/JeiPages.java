@@ -159,7 +159,7 @@ public final class JeiPages {
         int plates = (int) Math.ceil(blocks * mods.eln.transparentnode.pipebender.PipeBenderDescriptor.platesPerBlock(spec) - 1e-9);
         ItemStack plate = eln(spec.alloy() ? "alloy_plate" : "iron_plate").copyWithCount(Math.max(1, plates));
         return new Bend(plate, mods.eln.node.voxel.PipeKitItem.forPipe(spec, 16 * blocks),
-            blocks * mods.eln.transparentnode.pipebender.PipeBenderDescriptor.energyPerBlock(spec) / 1000, !spec.alloy() && spec.size() <= 1.25);
+            blocks * mods.eln.transparentnode.pipebender.PipeBenderDescriptor.energyPerBlock(spec) / 1000, !spec.alloy() && spec.sizeIndex() <= mods.eln.transparentnode.pipebender.PipeBenderDescriptor.SMALL_MAX_INDEX);
     }
 
     /** Iron pipe as by hand, a small and a big size, the old alloy pipe and the old large alloy pipe (alloy only from

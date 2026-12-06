@@ -73,6 +73,13 @@ public final class PipeBenderCases {
             lv.tick(0.05);
             ctx.check("pipe bender: the 48 V machine refuses alloy plates (needs iron)", lv.status == PipeBenderElement.NEEDS_IRON && lv.metal == 0
                 && lv.getInventory().getItem(PipeBenderElement.PLATES).getCount() == 4, lv.status + " metal " + lv.metal);
+            var lvInv = (mods.eln.transparentnode.pipebender.PipeBenderInventory) lv.getInventory();
+            var mvInv = (mods.eln.transparentnode.pipebender.PipeBenderInventory) mv.getInventory();
+            ctx.check("pipe bender: the 48 V machine's slot (hoppers, its screen) refuses alloy plates and takes iron; the 230 V one takes both",
+                !lvInv.canInsertItem(PipeBenderElement.PLATES, plates(true, 1), 1)
+                    && lvInv.canInsertItem(PipeBenderElement.PLATES, plates(false, 1), 1)
+                    && mvInv.canInsertItem(PipeBenderElement.PLATES, plates(true, 1), 1)
+                    && !lv.takes(plates(true, 1)) && lv.takes(plates(false, 1)) && mv.takes(plates(true, 1)), "");
             lv.getInventory().setItem(PipeBenderElement.PLATES, ItemStack.EMPTY);
             lv.tick(0.05);
             ctx.check("pipe bender: no plates, it waits for plates", lv.status == PipeBenderElement.NO_PLATES, "" + lv.status);
@@ -119,6 +126,9 @@ public final class PipeBenderCases {
             mv.writeToNBT(nbt);
             mv.running = false;
             mv.configure(5, true, 9);
+            mv.metal = 1;
+            mv.plates[0] = 3;
+            mv.plates[1] = 4;
             mv.readFromNBT(nbt);
             ctx.check("pipe bender: a save keeps the pipe, its progress, its metal and its buffers", mv.spec().equals(PipeSpec.IRON) && mv.blocks == 4
                 && mv.done == 1 && mv.running && mv.metal == 0 && mv.plates[0] == 0.25 && mv.plates[1] == 0.5,

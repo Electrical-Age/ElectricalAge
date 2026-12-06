@@ -121,7 +121,8 @@ public class Wp10aContent implements ElnContent {
      */
     public static void registerPipeBender(int id) {
         transparentNodeItem.addDescriptor(0 + (id << 6), new mods.eln.transparentnode.pipebender.PipeBenderDescriptor(
-            TR_NAME(Type.NONE, "48V Pipe Bender"), "pipebender48", LVU, 400, lowVoltageCableDescriptor, 3, false));
+            TR_NAME(Type.NONE, "48V Pipe Bender"), "pipebender48", LVU, 400, lowVoltageCableDescriptor,
+            mods.eln.transparentnode.pipebender.PipeBenderDescriptor.SMALL_MAX_INDEX, false));
         transparentNodeItem.addDescriptor(4 + (id << 6), new mods.eln.transparentnode.pipebender.PipeBenderDescriptor(
             TR_NAME(Type.NONE, "230V Pipe Bender"), "pipebender230", MVU, 1600, meduimVoltageCableDescriptor,
             mods.eln.node.voxel.PipeSpec.SIZES.length, true));

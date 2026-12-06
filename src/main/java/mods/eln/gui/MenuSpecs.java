@@ -177,7 +177,7 @@ public final class MenuSpecs {
         // the pipe benders (Baughn 2026-12-06): plates, the kit
         put(mods.eln.transparentnode.pipebender.PipeBenderDescriptor.class, d -> MenuSpec.of(
             SlotSpec.filter(mods.eln.transparentnode.pipebender.PipeBenderElement.PLATES, 8, 25, 64,
-                mods.eln.transparentnode.pipebender.PipeBenderElement::isPlate, MEDIUM,
+                d::takes, MEDIUM,
                 d.alloy ? tr("Plates: iron or alloy") : tr("Plates: iron")),
             SlotSpec.output(mods.eln.transparentnode.pipebender.PipeBenderElement.OUT, 50, 25, BIG)).publishing(1).inventoryAt(170));
         // the robotics computer (Baughn 2026-11-05): 8 chip slots of 1 MB under its terminal, then floppy drives A and B

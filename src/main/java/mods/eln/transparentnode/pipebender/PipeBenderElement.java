@@ -63,9 +63,9 @@ public class PipeBenderElement extends TransparentNodeElement {
         slowProcessList.add(new NodePeriodicPublishProcess(node, 2, 1));
     }
 
-    /** Plates any pipe bender takes (iron or alloy, EA's or tagged: PipeKitRecipes.plateTier). */
-    public static boolean isPlate(ItemStack s) {
-        return PipeKitRecipes.plateTier(s) >= 0;
+    /** Plates this machine bends (PipeBenderDescriptor.takes). */
+    public boolean takes(ItemStack s) {
+        return descriptor.takes(s);
     }
 
     /** The pipe it bends. */
@@ -223,14 +223,22 @@ public class PipeBenderElement extends TransparentNodeElement {
     public void readFromNBT(CompoundTag nbt) {
         super.readFromNBT(nbt);
         double d = nbt.getDoubleOr("done", 0);
-        int index = new PipeSpec(PipeSpec.saneSize(nbt.getDoubleOr("size", 1)), false, false).sizeIndex();
-        apply(index, nbt.getBooleanOr("light", light), nbt.getIntOr("blocks", blocks));
+        apply(nearestSizeIndex(nbt.getDoubleOr("size", 1)), nbt.getBooleanOr("light", light), nbt.getIntOr("blocks", blocks));
         int m = nbt.getIntOr("metal", 0);
         metal = descriptor.bends(m) ? m : 0;
-        done = Utils.finiteOr(d, 0);
+        done = Utils.limit(Utils.finiteOr(d, 0), 0, blocks);
         running = nbt.getBooleanOr("running", false);
         plates[0] = Utils.finiteOr(nbt.getDoubleOr("iron", 0), 0);
         plates[1] = Utils.finiteOr(nbt.getDoubleOr("alloy", 0), 0);
+    }
+
+    /** The index (PipeSpec.sizeIndex) of the size nearest a saved one (a size no longer offered: the closest that is). */
+    static int nearestSizeIndex(double size) {
+        double s = PipeSpec.saneSize(size);
+        int best = 0;
+        for (int i = 1; i <= PipeSpec.SIZES.length; i++)
+            if (Math.abs(PipeSpec.sizeAt(i) - s) < Math.abs(PipeSpec.sizeAt(best) - s)) best = i;
+        return best;
     }
 
     @Override
