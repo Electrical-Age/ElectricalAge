@@ -249,38 +249,58 @@ public final class TeleporterCases {
         }
     }
 
-    /** Start with nobody in the booth waits (StateStart); Cancel calls it off, back to idle. */
+    /**
+     * Start with nobody in the booth waits (StateStart) and reserves the target teleporter; Cancel calls it off, back to
+     * idle, and the target, no longer refreshed, frees itself.
+     */
     static final class CancelWaiting implements TestCase {
-        TeleporterElement tp;
-        mods.eln.sim.mna.component.VoltageSource supply;
+        TeleporterElement tp, other;
+        final java.util.List<mods.eln.sim.mna.component.VoltageSource> supplies = new java.util.ArrayList<>();
 
         public String name() {
             return "teleporter cancel a waiting start";
         }
 
+        public int width() {
+            return 16;
+        }
+
+        void feed(TeleporterElement t) {
+            mods.eln.sim.ElectricalLoad load = TestContext.field(t, "powerLoad");
+            Object cable = TestContext.field(TestContext.field(t, "descriptor"), "cable");
+            var s = new mods.eln.sim.mna.component.VoltageSource("test supply", load, null)
+                .setU(TestContext.<Double>field(cable, "electricalNominalVoltage"));
+            mods.eln.Eln.simulator.addElectricalComponent(s);
+            supplies.add(s);
+        }
+
         public void build(TestContext ctx) {
             tp = (TeleporterElement) Wp10bCases.placeFacing(ctx, transporter(), ctx.at(1, 1, 1), Direction.XN);
-            mods.eln.sim.ElectricalLoad load = TestContext.field(tp, "powerLoad");
-            Object cable = TestContext.field(TestContext.field(tp, "descriptor"), "cable");
-            supply = new mods.eln.sim.mna.component.VoltageSource("test supply", load, null)
-                .setU(TestContext.<Double>field(cable, "electricalNominalVoltage"));
-            mods.eln.Eln.simulator.addElectricalComponent(supply);
-            Coordonate f = floor(tp);
-            send(ctx, tp, TeleporterElement.setTargetCoordsId, o -> {
-                o.writeInt(f.x + 50);
+            other = (TeleporterElement) Wp10bCases.placeFacing(ctx, transporter(), ctx.at(9, 1, 1), Direction.XN);
+            feed(tp);
+            feed(other);
+            Coordonate f = floor(other);
+            send(ctx, tp, TeleporterElement.setTargetBoothId, o -> {
+                o.writeInt(f.x);
                 o.writeInt(f.y);
                 o.writeInt(f.z);
             });
-            tp.networkUnserialize(ctx.stream(o -> o.writeByte(TeleporterElement.startId)));
+            ctx.after(20, () -> tp.networkUnserialize(ctx.stream(o -> o.writeByte(TeleporterElement.startId))));
         }
 
         public void measure(TestContext ctx) {
-            byte waiting = TestContext.<Byte>field(tp, "state");
+            byte waiting = TestContext.<Byte>field(tp, "state"), reserved = TestContext.<Byte>field(other, "state");
             ctx.check("teleporter cancel: Start with nobody inside waits", waiting == TeleporterElement.StateStart, String.valueOf(waiting));
+            ctx.check("teleporter cancel: the target is reserved meanwhile", reserved == TeleporterElement.StateReserved, String.valueOf(reserved));
             tp.networkUnserialize(ctx.stream(o -> o.writeByte(TeleporterElement.cancelId)));
             byte after = TestContext.<Byte>field(tp, "state");
             ctx.check("teleporter cancel: Cancel puts it back to idle", after == TeleporterElement.StateIdle, String.valueOf(after));
-            mods.eln.Eln.simulator.removeElectricalComponent(supply);
+            // the target's next slow ticks see no refresh
+            Object proc = TestContext.field(other, "slowProcess");
+            for (int k = 0; k < 3; k++) ((mods.eln.sim.IProcess) proc).process(0.05);
+            byte freed = TestContext.<Byte>field(other, "state");
+            ctx.check("teleporter cancel: the target frees itself", freed == TeleporterElement.StateIdle, String.valueOf(freed));
+            for (var s : supplies) mods.eln.Eln.simulator.removeElectricalComponent(s);
         }
     }
 }

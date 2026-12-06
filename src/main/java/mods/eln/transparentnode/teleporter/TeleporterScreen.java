@@ -68,7 +68,7 @@ public class TeleporterScreen extends ElnScreen {
             2, 2);
         text("event", this::eventText, () -> ERROR_TEXT);
         // while it waits for someone to step into the booth, Start becomes Cancel
-        start = button("start", () -> render.state == TeleporterElement.StateStart ? tr("Cancel: nobody in the booth yet") : tr("Start"),
+        start = button("start", () -> render.state == TeleporterElement.StateStart ? tr("Cancel") : tr("Start"),
             () -> render.clientSendId(render.state == TeleporterElement.StateStart ? TeleporterElement.cancelId : TeleporterElement.startId));
         update();
     }
@@ -138,6 +138,7 @@ public class TeleporterScreen extends ElnScreen {
     }
 
     String eventText() {
+        if (render.state == TeleporterElement.StateStart) return tr("Waiting for someone to step into the booth");
         if (render.lastEvent == 0 || System.currentTimeMillis() - render.lastEventAt > EVENT_MS) return "";
         return switch (render.lastEvent) {
             case TeleporterElement.eventNoTargetFind -> tr("No destination: choose one in the list");
