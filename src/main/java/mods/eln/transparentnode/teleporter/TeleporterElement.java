@@ -276,9 +276,14 @@ public class TeleporterElement extends TransparentNodeElement implements ITelepo
     }
 
     @Override
+    public boolean powered() {
+        return powerLoad.getU() >= descriptor.cable.electricalNominalVoltage * 0.8;
+    }
+
+    @Override
     public boolean reservate() {
         if (state != StateIdle) return false;
-        if (powerLoad.getU() < descriptor.cable.electricalNominalVoltage * 0.8) return false;
+        if (!powered()) return false;
 
         setState(StateReserved);
         imMaster = false;
@@ -311,6 +316,7 @@ public class TeleporterElement extends TransparentNodeElement implements ITelepo
     public static final byte eventInstablePowerSupply = 7;
     public static final byte eventLowVoltage = 8;
     public static final byte eventNoLanding = 9;
+    public static final byte eventTargetNoPower = 10;
     boolean imMaster = false;
 
     class TeleporterSlowProcess implements IProcess {
@@ -373,6 +379,10 @@ public class TeleporterElement extends TransparentNodeElement implements ITelepo
                         }
                         if (powerLoad.getU() < descriptor.cable.electricalNominalVoltage * 0.8) {
                             sendIdToAllClient(eventLowVoltage);
+                            break;
+                        }
+                        if (other != null && !other.powered()) {
+                            sendIdToAllClient(eventTargetNoPower);
                             break;
                         }
                         if (other != null && other.reservate() == false) {

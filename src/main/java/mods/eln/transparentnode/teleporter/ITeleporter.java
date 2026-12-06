@@ -9,5 +9,8 @@ public interface ITeleporter {
 
     boolean reservate();
 
+    /** Whether it has the voltage to take a trip (a frozen or unfed one reads 0 V). */
+    boolean powered();
+
     void reservateRefresh(boolean doorState, float processRatio);
 }

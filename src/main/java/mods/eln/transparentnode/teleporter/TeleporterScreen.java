@@ -50,6 +50,9 @@ public class TeleporterScreen extends ElnScreen {
         text("targetl", () -> tr("Destination"));
         list = list("targets", this::rows, this::chosen, this::choose);
         list.reveal(chosen());
+        list.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+            tr("Distance, direction, and the energy for what stands in the booth now"))));
+        list.setTooltipDelay(java.time.Duration.ofMillis(1500));   // (only for a pointer that rests: it covers rows)
         text("xl", () -> "X");
         text("yl", () -> "Y");
         text("zl", () -> "Z");
@@ -75,11 +78,19 @@ public class TeleporterScreen extends ElnScreen {
         List<EaList.Row> out = new ArrayList<>();
         for (TeleporterRender.Listed l : render.listed) {
             String n = l.name() == null || l.name().isBlank() ? tr("(unnamed)") : l.name();
-            out.add(new EaList.Row(n, note(l.distanceFrom(render.floorX, render.floorY, render.floorZ))));
+            out.add(new EaList.Row(n, compass(l.x() - render.floorX, l.z() - render.floorZ) + " " + note(l.distanceFrom(render.floorX, render.floorY, render.floorZ))));
         }
         double d = TeleporterElement.distance(render.floorX, render.floorY, render.floorZ, cx, cy, cz);
-        out.add(new EaList.Row(tr("Coordinates (X Y Z below)"), note(d)));
+        out.add(new EaList.Row(tr("Coordinates"), compass(cx - render.floorX, cz - render.floorZ) + " " + note(d)));
         return out;
+    }
+
+    /** The way to a place, N NE E .. NW (north is -Z), so two of one name tell apart (AdventurAgent). */
+    static String compass(int dx, int dz) {
+        if (dx == 0 && dz == 0) return "";
+        String[] p = {"E", "SE", "S", "SW", "W", "NW", "N", "NE"};
+        int k = (int) Math.round(Math.atan2(dz, dx) / (Math.PI / 4));
+        return p[Math.floorMod(k, 8)];
     }
 
     String note(double distance) {
@@ -133,6 +144,7 @@ public class TeleporterScreen extends ElnScreen {
             case TeleporterElement.eventSameTarget -> render.target.kind() == Target.KIND_COORDS ? tr("That is here: change X, Y or Z")
                 : tr("That is this teleporter");
             case TeleporterElement.eventTargetBusy -> tr("The destination is busy");
+            case TeleporterElement.eventTargetNoPower -> tr("The destination has no power");
             case TeleporterElement.eventInstablePowerSupply -> tr("Power failed: the trip went astray");
             case TeleporterElement.eventLowVoltage -> tr("Not enough voltage to start");
             case TeleporterElement.eventNoLanding -> tr("No safe ground there: trip called off");
