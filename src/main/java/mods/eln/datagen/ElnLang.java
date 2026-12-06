@@ -156,6 +156,10 @@ public class ElnLang extends LanguageProvider {
         add("jei.eln.wire_drawing.either", "48V or 230V machine, %s kJ");
         add("jei.eln.wire_drawing.big", "230V machine only, %s kJ");
         add("jei.eln.wire_drawing.how", "Set gauge, voltage and colour in the machine GUI.");
+        add("jei.eln.pipe_bending", "Pipe Bending");
+        add("jei.eln.pipe_bending.either", "48V or 230V bender, %s kJ");
+        add("jei.eln.pipe_bending.big", "230V bender only, %s kJ");
+        add("jei.eln.pipe_bending.how", "Set size, wall and length in the machine GUI.");
         add("jei.eln.machine.macerator", "Macerator");
         add("jei.eln.machine.compressor", "Compressor");
         add("jei.eln.machine.plate_machine", "Plate Machine");

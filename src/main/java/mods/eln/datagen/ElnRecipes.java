@@ -2519,6 +2519,27 @@ public final class ElnRecipes extends ElnRecipesBase {
             'd', stack(Items.DIAMOND),
             'D', "plateAlloy");
 
+        // the pipe benders (Baughn 2026-12-06): a piston (the upper roll's press) between two motors
+        addRecipe(findItemStack("48V Pipe Bender", 1),
+            "IpI",
+            "cMc",
+            "IRI",
+            'M', findItemStack("Machine Block"),
+            'c', findItemStack("Electrical Motor"),
+            'p', stack(Items.PISTON),
+            'I', stack(Items.IRON_INGOT),
+            'R', stack(Items.REDSTONE));
+
+        addRecipe(findItemStack("230V Pipe Bender", 1),
+            "DpD",
+            "cMc",
+            "DCD",
+            'M', findItemStack("Advanced Machine Block"),
+            'C', dictAdvancedChip,
+            'c', findItemStack("Advanced Electrical Motor"),
+            'p', stack(Items.PISTON),
+            'D', "plateAlloy");
+
         addRecipe(findItemStack("48V Magnetizer", 1),
             "IRI",
             "cMc",

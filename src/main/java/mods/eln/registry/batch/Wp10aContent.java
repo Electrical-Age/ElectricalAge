@@ -48,6 +48,7 @@ public class Wp10aContent implements ElnContent {
         registerColumn(83);
         registerAnvil(85);
         registerWireDrawing(88);
+        registerPipeBender(89);
         registerResinCollector(92);
         registerCarbonBlackBurner(93);
         registerDesulfuriser(94);
@@ -111,6 +112,19 @@ public class Wp10aContent implements ElnContent {
         transparentNodeItem.addDescriptor(4 + (id << 6), new mods.eln.transparentnode.wiredrawing.WireDrawingDescriptor(
             TR_NAME(Type.NONE, "230V Wire Drawing Machine"), "wiredrawer230", MVU, 1600, meduimVoltageCableDescriptor,
             mods.eln.node.voxel.CableSpec.MM2.length - 1, 4, mods.eln.node.voxel.CableSpec.BLACK));
+    }
+
+    /**
+     * The pipe benders (Baughn 2026-12-06, option A: the wire drawers' twin, the group after theirs): pipe kits of any
+     * size and wall from plates; the 48 V one iron up to size 1.25, the 230 V one iron and alloy, every size and XL.
+     * Model mods.eln.cad.models.PipeBender.
+     */
+    public static void registerPipeBender(int id) {
+        transparentNodeItem.addDescriptor(0 + (id << 6), new mods.eln.transparentnode.pipebender.PipeBenderDescriptor(
+            TR_NAME(Type.NONE, "48V Pipe Bender"), "pipebender48", LVU, 400, lowVoltageCableDescriptor, 3, false));
+        transparentNodeItem.addDescriptor(4 + (id << 6), new mods.eln.transparentnode.pipebender.PipeBenderDescriptor(
+            TR_NAME(Type.NONE, "230V Pipe Bender"), "pipebender230", MVU, 1600, meduimVoltageCableDescriptor,
+            mods.eln.node.voxel.PipeSpec.SIZES.length, true));
     }
 
     /** The electrical anvil (Baughn 2026-10-28): a workshop desk on 800 V; model mods.eln.cad.models.ElectricalAnvil. */

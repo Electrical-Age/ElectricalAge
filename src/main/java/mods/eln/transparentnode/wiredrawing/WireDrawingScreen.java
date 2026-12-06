@@ -23,12 +23,9 @@ public class WireDrawingScreen extends ElnScreen {
         this.render = (WireDrawingRender) render;
     }
 
-    /** The settings' widgets, greyed while it draws: a change would scrap the item in progress (Baughn 2026-11-08). */
-    final java.util.List<net.minecraft.client.gui.components.AbstractWidget> lockedWhileDrawing = new java.util.ArrayList<>();
-
+    /** A setting's widget, greyed while it draws: a change would scrap the item in progress (Baughn 2026-11-08). */
     <W extends net.minecraft.client.gui.components.AbstractWidget> W locked(W w) {
-        lockedWhileDrawing.add(w);
-        return w;
+        return lockedWhile(() -> render.running, w);
     }
 
     void set(int mode, int mm2, int tier, int colour, int amount) {
@@ -146,7 +143,6 @@ public class WireDrawingScreen extends ElnScreen {
         }, tr("Changing settings discards progress"));
         refreshers.add(() -> {
             run.active = !r.running;
-            for (var w : lockedWhileDrawing) w.active = !r.running;
             for (var e : shownWhen) e.getKey().visible = e.getValue().getAsBoolean();
         });
     }

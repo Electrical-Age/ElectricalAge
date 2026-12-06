@@ -56,6 +56,10 @@ public final class JeiPages {
         }
     }
 
+    /** A pipe bender's example: plates to a kit, its energy, and whether the 48 V machine bends it too. */
+    public record Bend(ItemStack plates, ItemStack out, double kJ, boolean small) {
+    }
+
     /** A fluid and an amount (mB), for the oil route's pages. */
     public record Fl(net.minecraft.world.level.material.Fluid fluid, long mb) {
     }
@@ -132,11 +136,42 @@ public final class JeiPages {
 
     /** The wire-drawing machines, small first. */
     public static List<ItemStack> drawers() {
+        return registered("48V Wire Drawing Machine", "230V Wire Drawing Machine");
+    }
+
+    /** The pipe benders, small first. */
+    public static List<ItemStack> benders() {
+        return registered("48V Pipe Bender", "230V Pipe Bender");
+    }
+
+    /** The items of these names that are registered, in order. */
+    static List<ItemStack> registered(String... names) {
         List<ItemStack> l = new ArrayList<>();
-        for (String n : new String[]{"48V Wire Drawing Machine", "230V Wire Drawing Machine"}) {
+        for (String n : names) {
             ItemStack m = Eln.findItemStack(n, 1);
             if (!m.isEmpty()) l.add(m);
         }
+        return l;
+    }
+
+    /** A pipe bender's kit of blocks of spec, with the whole plates it takes. */
+    static Bend bend(mods.eln.node.voxel.PipeSpec spec, int blocks) {
+        int plates = (int) Math.ceil(blocks * mods.eln.transparentnode.pipebender.PipeBenderDescriptor.platesPerBlock(spec) - 1e-9);
+        ItemStack plate = eln(spec.alloy() ? "alloy_plate" : "iron_plate").copyWithCount(Math.max(1, plates));
+        return new Bend(plate, mods.eln.node.voxel.PipeKitItem.forPipe(spec, 16 * blocks),
+            blocks * mods.eln.transparentnode.pipebender.PipeBenderDescriptor.energyPerBlock(spec) / 1000, !spec.alloy() && spec.size() <= 1.25);
+    }
+
+    /** Iron pipe as by hand, a small and a big size, the old alloy pipe and the old large alloy pipe (alloy only from
+     *  the 230 V machine: Baughn 2026-12-06). */
+    public static List<Bend> bends() {
+        if (benders().isEmpty()) return List.of();
+        List<Bend> l = new ArrayList<>();
+        l.add(bend(mods.eln.node.voxel.PipeSpec.IRON, 16));
+        l.add(bend(new mods.eln.node.voxel.PipeSpec(0.5, false, true), 64));
+        l.add(bend(new mods.eln.node.voxel.PipeSpec(2, false, false), 16));
+        l.add(bend(mods.eln.node.voxel.PipeSpec.ALLOY, 16));
+        l.add(bend(mods.eln.node.voxel.PipeSpec.LARGE_ALLOY, 8));
         return l;
     }
 

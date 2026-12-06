@@ -50,6 +50,7 @@ code on purpose.
 | Compressor | ram, items | `RcInterpolator` ram; `ItemMotion` squash | own (ram) |
 | Compact turbine, steam generator | rotor, steam puffs from the vent | `Spin`, `Smooth`, `Emitter` + `Emitter.vent`, `Plume.STEAM` | lib |
 | Inline pump, active dissipator, alarm beacon, anemometer, auto miner pipe, wire drawer | rotors | `Spin` | lib |
+| Pipe benders | three rolls (the upper one the other way, faster by its smaller groove) | `Spin` | lib |
 | Wind turbine | rotor (root of the eased power), blade-pass sound, halo | `Smooth`, `Spin`, `Blink` | lib |
 | Water turbine | wheel either way, paddle sound | `Smooth` (direction), `Spin` | lib |
 | Egg incubator | egg turning on its nest | `Spin` | lib |

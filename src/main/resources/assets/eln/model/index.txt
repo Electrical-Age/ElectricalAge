@@ -85,6 +85,8 @@ mpptcontroller/mpptcontroller.obj
 oilpump200v/oilpump200v.obj
 oilpump50v/oilpump50v.obj
 passivethermaldissipatora/passivethermaldissipatora.obj
+pipebender230/pipebender230.obj
+pipebender48/pipebender48.obj
 pipeheater200v/pipeheater200v.obj
 pipemixer/pipemixer.obj
 plantcondenser/plantcondenser.obj

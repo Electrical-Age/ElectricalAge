@@ -1,0 +1,137 @@
+{
+ "column": [
+  {
+   "text": "title",
+   "sample": "230V Pipe Bender"
+  },
+  {
+   "row": [
+    {
+     "slot": "0"
+    },
+    {
+     "progress": "work"
+    },
+    {
+     "slot": "1",
+     "big": true
+    },
+    {
+     "space": 0,
+     "fill": true
+    }
+   ],
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "text": "sizel",
+     "sample": "Size"
+    },
+    {
+     "space": 0,
+     "fill": true
+    },
+    {
+     "button": "sizedn",
+     "sample": [
+      "<"
+     ],
+     "width": 16
+    },
+    {
+     "text": "size",
+     "sample": "1.25"
+    },
+    {
+     "button": "sizeup",
+     "sample": [
+      ">"
+     ],
+     "width": 16
+    }
+   ],
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "text": "walll",
+     "sample": "Wall"
+    },
+    {
+     "space": 0,
+     "fill": true
+    },
+    {
+     "button": "wall",
+     "sample": [
+      "Standard",
+      "Light"
+     ],
+     "width": 70
+    }
+   ],
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "text": "blocksl",
+     "sample": "Length"
+    },
+    {
+     "space": 0,
+     "fill": true
+    },
+    {
+     "field": "blocks",
+     "chars": 5
+    },
+    {
+     "text": "blocksu",
+     "sample": "blocks"
+    }
+   ],
+   "fill": true
+  },
+  {
+   "text": "cost",
+   "sample": "Takes 9999.9 alloy plates, 999.9kJ"
+  },
+  {
+   "text": "buffer",
+   "sample": "Has 64.9 alloy plates"
+  },
+  {
+   "row": [
+    {
+     "text": "status",
+     "sample": "Needs alloy plates"
+    },
+    {
+     "space": 0,
+     "fill": true
+    },
+    {
+     "button": "run",
+     "sample": [
+      "Start",
+      "Stop"
+     ],
+     "width": 44
+    }
+   ],
+   "fill": true
+  },
+  {
+   "text": "inventory",
+   "sample": "Inventory"
+  },
+  {
+   "inventory": true
+  }
+ ],
+ "gap": 3
+}

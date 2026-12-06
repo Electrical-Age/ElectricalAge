@@ -259,3 +259,26 @@ def radar_goggles():
                 if d <= 10:
                     cv.set(cx + dx, 11 + dy, DARK[1] if d >= 5 else (h('#bfe6f2') if dx + dy < 0 else h('#6aa8c0')))
     return cv
+
+
+# ------------------------------------------------------------------------------- pipe benders
+def pipe_bender(tier):
+    """The three-roll pipe bender from the front (src/cadmodels PipeBender): the stand in the tier colour, the cast
+    housing with its yoke and handwheel, the upper roll over the pipe and the two lower rolls under it, the pipe curving
+    up out of them."""
+    B = tier_ramp(tier)
+    cv = Canvas(16)
+    box(cv, 0, 15, 15, 1, 1, DARK, bevel=False)                                    # plinth
+    box(cv, 1, 11, 13, 4, 1, B)                                                    # the stand
+    sub(cv, lambda c: box(c, 3, 3, 9, 8, 2, MINER))                                # housing
+    sub(cv, lambda c: box(c, 2, 2, 11, 1, 2, MINER, bevel=False))                  # yoke
+    for x in range(7, 10):
+        cv.set(x, 0, STEEL[1])                                                     # handwheel
+    sub(cv, lambda c: disc(c, 6, 2, 4, STEEL))                                     # upper roll
+    for x, y in [(1, 4), (2, 4), (3, 5), (4, 5), (5, 6), (6, 6), (7, 6), (8, 6), (9, 6), (10, 6), (11, 5), (12, 5),
+                 (13, 4), (14, 4)]:
+        cv.set(x, y, STEEL[4])                                                     # the pipe
+        cv.set(x, y + 1, STEEL[2])
+    sub(cv, lambda c: disc(c, 1, 8, 5, STEEL))                                     # lower rolls
+    sub(cv, lambda c: disc(c, 10, 8, 5, STEEL))
+    return cv

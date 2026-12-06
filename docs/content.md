@@ -220,6 +220,19 @@ downlinks and grid transformers are strung with (they refuse cable kits). A span
 resistance x its length; the poles' line is 11 kV, set by their insulators. Spans strung with kits before then load and
 keep their kits' tier. Pieces of one cross-section merge wherever they meet, as kits do.
 
+The pipe benders (`transparentnode/pipebender`, `eln:transparent_node@5696` `pipe_bender_48v` and `@5700`
+`pipe_bender_230v`; Baughn 2026-12-06, option A: the wire drawers' twin) bend plates into a pipe kit set to a chosen
+`PipeSpec` (size, wall) and length (1..64 blocks; fewer where a kit's capacity holds fewer: 28 blocks of XL standard).
+The metal is the plates' in its slot (`PipeKitRecipes.plateTier`), chosen when a kit starts: the 48 V machine (400 W)
+bends iron only, up to size 1.25; the 230 V machine (1.6 kW) iron and alloy, every size and XL. A plate puts
+`PipeKitRecipes.BENDER_STOCK_PER_PLATE` in the kit (a third less metal than by hand: iron 12 voxels of size-1 pipe, by
+hand 8; alloy 54, the old hand rate 36); energy 4 kJ a block of size-1 standard pipe, by the metal a block takes
+(`PipeBenderDescriptor.energyPerBlock`). Whole plates go into a buffer per metal (saved `iron`, `alloy`) that keeps the
+fraction; progress is `done` (blocks), and the pipe `size` (the size itself), `light`, `blocks`, `metal`. A kit of the
+same metal in the output slot with room is topped up and set to the pipe (`PipeKitItem.topUp`); anything else there
+waits. One kit a Start; Stop keeps the progress; changing the pipe or the length scraps it. Model
+`mods.eln.cad.models.PipeBender`; JEI `compat/jei/PipeBendingCategory`; GameTests `PipeBenderCases`.
+
 The servo layer (`robotics`, Baughn 2026-11-02: the servo layer first, 200 V only): the Linear Servo Drive (transparent
 node `eln:transparent_node@5504`, `linear_servo_drive`), `eln:servo_rail` and `eln:station_marker` (plain blocks with
 checked models, `ServoParts`), and the elevator car entity `eln:elevator_car` (not saved, not summonable). Recipes: the

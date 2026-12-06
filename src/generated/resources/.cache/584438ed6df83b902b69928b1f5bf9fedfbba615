@@ -1,4 +1,4 @@
-// 26.3	2026-12-03T11:31:00.915581517	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-06T01:16:33.102064228	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
 98be7e719755f1d65131e906daa7a98b081c8ce8 data/eln/advancement/recipes/misc/230v_air_blower.json
@@ -18,6 +18,7 @@ b31beb201cd017bf7b45f084369e032c673f41f7 data/eln/advancement/recipes/misc/230v_
 4f34ede9703f66eab8c091731dedfb757fb3a9d5 data/eln/advancement/recipes/misc/230v_macerator.json
 10cc285538d3583d8dd852de266a5a318f82af5e data/eln/advancement/recipes/misc/230v_magnetizer.json
 f810edac8015fce58fc8b20b8273733cb0b5dae8 data/eln/advancement/recipes/misc/230v_oil_pump.json
+9760b4f6e2ad418c53e137e6d93e377724c81363 data/eln/advancement/recipes/misc/230v_pipe_bender.json
 891053b6af46f273a216521088a96068199552a2 data/eln/advancement/recipes/misc/230v_pipe_heater.json
 d8315d77168d0070acade95b6932c508f28b99e6 data/eln/advancement/recipes/misc/230v_plate_machine.json
 ecd902b2213a1761325442b159c85dc633b6c9de data/eln/advancement/recipes/misc/230v_power_socket.json
@@ -58,6 +59,7 @@ d05b054c9cbc0243373c3b04130a45adf452fd6c data/eln/advancement/recipes/misc/48v_l
 eb4871e8b04a10b34f4752aabde482079cd70590 data/eln/advancement/recipes/misc/48v_macerator.json
 2dce93c2bb611e4bff1e63c936318a94b0ffb12d data/eln/advancement/recipes/misc/48v_magnetizer.json
 611f1d5ecb396ff6da0fc4d22a1ff53b79814f9d data/eln/advancement/recipes/misc/48v_oil_pump.json
+e6bccb5d5742cba9870a20f336420c3b5cdcb708 data/eln/advancement/recipes/misc/48v_pipe_bender.json
 3962052b3eae35d15496967e7e08d309f1fb2ef8 data/eln/advancement/recipes/misc/48v_plate_machine.json
 5e9939f00237b2a7bfb7267bbe59645abd4d6c6c data/eln/advancement/recipes/misc/48v_power_socket.json
 087490ec4a9bc05ef05457cefd3908d885af660a data/eln/advancement/recipes/misc/48v_steam_turbine.json
@@ -409,6 +411,7 @@ bb52ea119c34f3e68042bb58e800a272744be9d6 data/eln/recipe/230v_iron_heating_corp.
 b2bc41b4629f2c46260114fcfdff7291a52c17f2 data/eln/recipe/230v_macerator.json
 85b337d8c2972bad481b20f081d80f73afa315c8 data/eln/recipe/230v_magnetizer.json
 f52b8037748b5855a326b573fe52f465705d9bea data/eln/recipe/230v_oil_pump.json
+ddb36b284ffdf735c3a0edf109a134e7c40bfee1 data/eln/recipe/230v_pipe_bender.json
 d3e5e039ddcecaa1aeb1b5ba1550b8cc514fac0f data/eln/recipe/230v_pipe_heater.json
 145d0d1fc7f4a0631ef21e5b2768de5439aa100c data/eln/recipe/230v_plate_machine.json
 d65b891d3b5433a63e5220932399f63f82936541 data/eln/recipe/230v_power_socket.json
@@ -449,6 +452,7 @@ c3df0135648fa5da128634cd93db0a29ae90c1d2 data/eln/recipe/48v_iron_heating_corp.j
 672f6570b6753daf81085b8ae2c2f7ff7ca46a9f data/eln/recipe/48v_macerator.json
 26130b38651d15a70cf75803d4255d8c6712abd8 data/eln/recipe/48v_magnetizer.json
 d01ad86ab044c11612d4f5d583c593d8d2050917 data/eln/recipe/48v_oil_pump.json
+820a32b16de7e7fbe6a2ead53f06d7516f158733 data/eln/recipe/48v_pipe_bender.json
 e3498ec55daf9124e4b38e6dfa6dd8810d4d2147 data/eln/recipe/48v_plate_machine.json
 ee8f8b7f906a8ce59b623d24b6f39eadc9d7006c data/eln/recipe/48v_power_socket.json
 56d554979047ba19827bb6918c2f25280b6486f7 data/eln/recipe/48v_steam_turbine.json

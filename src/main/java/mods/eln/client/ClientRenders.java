@@ -89,6 +89,7 @@ public final class ClientRenders {
         ElnRenders.transparent(mods.eln.oil.SteamOvenDescriptor.class, mods.eln.oil.SteamOvenRender::new);
         ElnRenders.transparent(mods.eln.anvil.ElectricalAnvilDescriptor.class, mods.eln.anvil.ElectricalAnvilRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.wiredrawing.WireDrawingDescriptor.class, mods.eln.transparentnode.wiredrawing.WireDrawingRender::new);
+        ElnRenders.transparent(mods.eln.transparentnode.pipebender.PipeBenderDescriptor.class, mods.eln.transparentnode.pipebender.PipeBenderRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.resincollector.IndustrialResinCollectorDescriptor.class, mods.eln.node.transparent.LeverMachineRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.carbonblack.CarbonBlackBurnerDescriptor.class, mods.eln.transparentnode.carbonblack.CarbonBlackBurnerRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.desulfuriser.DesulfuriserDescriptor.class, mods.eln.node.transparent.LeverMachineRender::new);

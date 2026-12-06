@@ -1,4 +1,4 @@
-// 26.3	2026-11-27T19:26:25.296944044	eln-global/EA models
+// 26.3	2026-12-06T01:16:33.096525698	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -79,6 +79,8 @@ f0ed42296ed8f581741e53ea14400c53a04c1ba2 assets/eln/blockstates/light_block.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/lp_steam_turbine.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/medium_power_receiver_antenna.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/medium_power_transmitter_antenna.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/pipe_bender_230v.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/pipe_bender_48v.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/pipe_mixer.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/plant_steam_condenser.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/polymeriser.json
@@ -383,6 +385,8 @@ ff6e2b28162f15aa2036f97affcfd80a1465b7d9 assets/eln/items/ore_scanner.json
 0f02a092e70e85b3657bef77f92fd664ad0f65fa assets/eln/items/pid_regulator.json
 fc7072eabfb82943749e3a2f64a672ea69f015d6 assets/eln/items/pink_brush.json
 876c6cd76e0b214eeae30fe23294840ee09fb077 assets/eln/items/pipe_adapter.json
+9ab8e2ef3b0dc6e72e4b1d4db84f178b55a39509 assets/eln/items/pipe_bender_230v.json
+411ac5a71ea3c9929d74d932729ccbadad638acc assets/eln/items/pipe_bender_48v.json
 c40677d77db5821ac49a950028abef57c47e56ad assets/eln/items/pipe_breather_valve.json
 eabbe6806f655e756f9e1a5051cd7d097dade7af assets/eln/items/pipe_control_valve.json
 c37d42d320e747a50897587a392f8eac6ad1a86d assets/eln/items/pipe_kit_alloy.json
@@ -917,6 +921,10 @@ b9cc5a91629389539f8d34138c7844fc8c015a86 assets/eln/models/item/pid_regulator.js
 5fc27be2ceebb3d231d5d90cc6567f3ea45fd67b assets/eln/models/item/pid_regulator_3d.json
 579902b074770a6931aff7e763a1cd7319c986d7 assets/eln/models/item/pink_brush.json
 ed17386abf1e7b55e0167a95e65e07395740cece assets/eln/models/item/pipe_adapter.json
+9664b5c4e9ef6ad08b10d5457ecd724174ac6bb5 assets/eln/models/item/pipe_bender_230v.json
+1ca1f6cba92bead771ce8aa8cbe8a7da1ae8b7cd assets/eln/models/item/pipe_bender_230v_3d.json
+21b5c3aa4679ef87f3f1965d90203ddacec7fd6d assets/eln/models/item/pipe_bender_48v.json
+048048453b03cc398c423607815e8be4973d56a2 assets/eln/models/item/pipe_bender_48v_3d.json
 b63b51837ec93b574c300e0331dd28263a1eea4a assets/eln/models/item/pipe_breather_valve.json
 a2f6b25ea172857c6a5851ca0009d2f8ba6f7dc2 assets/eln/models/item/pipe_control_valve.json
 2ae6590e9e266b8fca106dc1fe2fd75e4e862731 assets/eln/models/item/pipe_kit_alloy.json

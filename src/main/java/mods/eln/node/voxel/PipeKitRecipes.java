@@ -27,6 +27,10 @@ public final class PipeKitRecipes {
     /** (The old large alloy pipe's 8 plates a block: its kit is an alloy kit set to XL light since 2026-12-05.) */
     static final int[] PER_BLOCK = {2, 1, 8};
 
+    /** The stock a plate of a tier puts in a kit on a pipe bender (Baughn 2026-12-06: a third less metal than by hand, so
+     *  an iron plate 12 voxels of size-1 pipe, by hand 8; an alloy plate 54, the old hand rate 36). */
+    public static final int[] BENDER_STOCK_PER_PLATE = {12 * PipeSpec.UNITS, 54 * PipeSpec.UNITS};
+
     /** The stock PER_BLOCK plates of a tier put in its kit: a block of the tier's old pipe (iron 16, alloy 36; Baughn
      *  2026-12-05: the stock a voxel of pipe takes goes as its size squared). */
     static int stockPerBlock(int tier) {

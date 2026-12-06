@@ -309,6 +309,7 @@ final class GoldenSlotsCase implements TestCase {
         mods.eln.robotics.computer.ComputerDescriptor.class,
         mods.eln.transparentnode.groundradar.GroundRadarDescriptor.class,   // (the Ground Radar's batteries: Baughn 2026-11-24)
         mods.eln.gridnode.electricalpole.ElectricalPoleDescriptor.class,   // (the utility pole's equipment: Baughn 2026-11-08)
+        mods.eln.transparentnode.pipebender.PipeBenderDescriptor.class,   // (the pipe benders: Baughn 2026-12-06)
         mods.eln.transparentnode.wiredrawing.WireDrawingDescriptor.class);   // (the wire-drawing machines: Wires stage 4)   // (the computer's chips and drives: Baughn 2026-11-05)
 
     /** A spec without its filters (lambdas): kind, index, position, limit per slot. */

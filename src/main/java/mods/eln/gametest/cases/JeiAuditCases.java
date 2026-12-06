@@ -154,6 +154,13 @@ public final class JeiAuditCases {
             slots.add(drawers);
             ways.add(new Way("wire drawing", slots, one(d.out())));
         }
+        // pipe bending (Baughn 2026-12-06): the 48 V machine's examples by either machine, the rest by the 230 V one
+        List<ItemStack> benders = mods.eln.compat.JeiPages.benders();
+        for (var b : mods.eln.compat.JeiPages.bends()) {
+            Set<Item> by = new LinkedHashSet<>();
+            for (int k = b.small() ? 0 : benders.size() - 1; k < benders.size(); k++) by.addAll(one(benders.get(k)));
+            ways.add(new Way("pipe bending", List.of(one(b.plates()), by), one(b.out())));
+        }
         // the oil route to rubber (Baughn 2026-11-09): its item outputs from its item inputs and machine (fluids come by pipe)
         for (var st : mods.eln.compat.JeiPages.oilSteps()) {
             List<Set<Item>> slots = new ArrayList<>(List.of(one(st.machine())));

@@ -88,9 +88,28 @@ public class PipeKitItem extends KitItemBase {
      * laying it took, whatever the pieces (stock units: PipeSpec.UNITS).
      */
     public static ItemStack forPipe(PipeSpec spec, int voxels) {
-        ItemStack s = kit(spec.alloy() ? 1 : 0, voxels * spec.stockPerVoxel());
+        return ofStock(spec, voxels * spec.stockPerVoxel());
+    }
+
+    /** A kit of spec's metal holding stock, set to lay spec (empty if none). */
+    public static ItemStack ofStock(PipeSpec spec, int stock) {
+        ItemStack s = kit(spec.alloy() ? 1 : 0, stock);
         if (!s.isEmpty() && !spec.equals(PipeSpec.ofTier(spec.alloy() ? 1 : 0))) setSpec(s, spec);
         return s;
+    }
+
+    /** Does the one kit `into` take all of `kit` (a kit of the same item, so of the same metal; room for its stock)? */
+    public static boolean takesAll(ItemStack into, ItemStack kit) {
+        return into.getCount() == 1 && kit.getCount() == 1 && Pourable.same(kit, into) && Pourable.room(into) >= Pourable.amount(kit);
+    }
+
+    /** Pours all of kit into `into` (KitItem.pour) and sets `into` to lay spec (the pipe bender's output topped up);
+     *  false, and nothing changed, if it doesn't take all (takesAll). */
+    public static boolean topUp(ItemStack into, ItemStack kit, PipeSpec spec) {
+        if (!takesAll(into, kit)) return false;
+        KitItem.pour(kit, into);
+        setSpec(into, spec);
+        return true;
     }
 
     /** The old large alloy kit made an alloy kit set to XL light, its stock kept (a player's inventory: KitItem.tick). */

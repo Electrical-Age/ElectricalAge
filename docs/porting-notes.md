@@ -1398,3 +1398,6 @@ on 1.7.10) onto 26.x.
   of one metal (voxels of size-1 pipe) and lay the size and wall set on them; old kits keep what they held. Saves: pipes
   and junctions add "size"/"alloy"/"light" only for a new size ("tier" stays the nearest old kind); pipe kits add
   "pipeStock" (stock format), "pipeSize", "pipeLight".
+- Pipe benders (new, Baughn 2026-12-06, option A; `transparentnode/pipebender`): the wire drawers' twin for pipe. A
+  48V (iron, up to size 1.25) and a 230V machine (iron and alloy, every size and XL) bend plates into a kit of a set
+  size, wall and length at a third less metal than by hand. See content.md.

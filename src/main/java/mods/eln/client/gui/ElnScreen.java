@@ -221,6 +221,13 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
 
     protected final java.util.List<Runnable> refreshers = new java.util.ArrayList<>();
 
+    /** A widget greyed while busy (a setting whose change would scrap the work in progress: the wire drawer, the pipe
+     *  bender; Baughn 2026-11-08). */
+    protected <W extends net.minecraft.client.gui.components.AbstractWidget> W lockedWhile(java.util.function.BooleanSupplier busy, W w) {
+        refreshers.add(() -> w.active = !busy.getAsBoolean());
+        return w;
+    }
+
     @Override
     protected void containerTick() {
         super.containerTick();
