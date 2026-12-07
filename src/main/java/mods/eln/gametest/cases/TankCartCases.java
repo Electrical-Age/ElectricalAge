@@ -767,7 +767,7 @@ public final class TankCartCases {
                 masses(after) + " vs " + masses(before));
             ctx.check("tank cart: a station with no cart is out of the fluid world", !FluidWorld.devices().contains(l.station) && l.station.signal() == 0, "");
             ctx.check("tank cart: its two flanges are there for the pipe kit", ports == 2, ports + "");
-            ctx.check("tank cart: Jade on a station with no cart says so", "None docked".equals(l.station.waila().get("Cart")), l.station.waila().toString());
+            ctx.check("tank cart: Jade on a station with nothing docked says so", "none".equals(l.station.waila().get("Docked")), l.station.waila().toString());
         }
     }
 }

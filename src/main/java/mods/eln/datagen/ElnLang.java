@@ -38,9 +38,10 @@ public class ElnLang extends LanguageProvider {
     protected void addTranslations() {
         add("item.eln.electric_bike.tooltip", "Not a motorcycle");   // (Baughn)
         // the Tank Loading Station (Baughn 2026-11-25, todo #611)
-        add("item.eln.tank_loading_station.tip1", "Rail station that couples stopped Tank Minecarts to side pipes.");
-        add("item.eln.tank_loading_station.tip2", "Unpowered holds the cart; redstone releases it.");
-        add("item.eln.tank_loading_station.tip3", "Comparator: 0 no cart, 1 empty, up to 15 at 90% liquid.");
+        // (it docks Tank Minecarts and, with trainmod, pressure tank cars: the text names neither alone)
+        add("item.eln.tank_loading_station.tip1", "Rail station that couples a stopped tank cart or car to side pipes.");
+        add("item.eln.tank_loading_station.tip2", "Unpowered it holds a minecart; redstone releases it. Trains brake themselves.");
+        add("item.eln.tank_loading_station.tip3", "Comparator: 0 nothing docked, 1 empty, up to 15 at 90% liquid.");
         add("item.eln.terrain_bike.tooltip", "Still not a motorcycle");
         // the pressure tank cars (Baughn 2026-12-07; trainmod railcars, compat/trainmod): literal keys, so the file is the
         // same whether trainmod is loaded or not

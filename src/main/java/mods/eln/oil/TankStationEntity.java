@@ -181,7 +181,7 @@ public class TankStationEntity extends BlockEntity implements FluidDevice, mods.
         level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
     }
 
-    /** Its Jade lines: the docked vehicle's, as a tank shows them, or that it has none. */
+    /** Its Jade lines: the docked vehicle's, as a tank shows them, or "Docked: none" (a cart or a car alike). */
     public Map<String, String> waila() {
         DockedTank c = docked();
         if (c != null) {
@@ -191,7 +191,7 @@ public class TankStationEntity extends BlockEntity implements FluidDevice, mods.
             return info;
         }
         var info = mods.eln.compat.jade.ProbeLines.of();
-        info.headline(mods.eln.i18n.I18N.tr("Cart"), mods.eln.i18n.I18N.tr("None docked"));
+        info.headline(mods.eln.i18n.I18N.tr("Docked"), mods.eln.i18n.I18N.tr("none"));
         return info;
     }
 }
