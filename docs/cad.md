@@ -66,7 +66,9 @@ committed. `assets/eln/model/index.txt` (`script/gen_model_index.py`) still list
 - **NodeModel** (EA Obj3D): parts in order (`main` first, moving parts named as the Render draws them), the materials'
   palette entries (`paint` is the device's paint), `origin(part, x, y, z)` px for NAME.txt, extra NAME.txt lines,
   `hitbox(...)` px for NAME.hitbox. **BlockModel**: a neoforge:obj block model, its sprites painted from the palette
-  (`textures/blocks/<dir>/<material>.png`) and its model JSON.
+  (`textures/blocks/<dir>/<material>.png`) and its model JSON; `item` writes it under models/item, and `parent` names
+  the model its display transforms come from (default `minecraft:block/block`). Coordinates may leave 0..16 (the OBJ
+  has no limit): the pressure tank cars' bodies run z -12..28.
 - **Checker fixes** carry a comment "(the checker: what was wrong; what changed)". A deliberate decal or floating detail
   is `.free(reason)`; a decal lifted off its surface is `.layer(1)`.
 

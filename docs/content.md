@@ -41,9 +41,11 @@ architecture.md.
   Tank's volume x 32/12 and ratings), 3.0 blocks long, docked by the Tank Loading Station (`oil/DockedTank`) when the
   whole train stands still with the car's centre over it; the station doesn't hold trains. Broken, its item carries its
   contents (trainmod's state); a burst leaves nothing. Recipe (a placeholder): trainmod's Flatcar and four empty tanks of
-  the tier, with a `neoforge:mod_loaded` condition (datagen needs trainmod loaded). Models: hand-made cuboids in
-  `src/main/resources` (`items/<name>_body.json`, trainmod's placed model; the station's post comes up through the
-  gap in the middle), on the Tank Minecart's sprites (`blocks/tankcart/*`, made by the cad catalog).
+  the tier, with a `neoforge:mod_loaded` condition (datagen needs trainmod loaded). Model: the checked library's
+  (src/cadmodels `TankCartParts.car`, item models `models/item/<name>`, the Tank Minecart's tank in two sections with
+  the middle clear for the station's post and hose arm); both item definitions (`items/<name>.json`, and
+  `items/<name>_body.json`, trainmod's placed model) point at it, its display transforms from
+  `models/item/pressure_tank_car_display.json` (`BlockModel.parent`).
   Details: porting-notes.md.
 - `src/main/java/mods/eln/client/ItemTooltips.java` (client): the descriptor's 1.12 `addInformation` lines on
   `ItemTooltipEvent`. A descriptor that throws is logged once, then skipped. Test: `gametest/cases/TooltipCases`.
