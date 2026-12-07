@@ -14,16 +14,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.state.properties.RailShape;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.ja4.trainmod.api.RailcarType;
@@ -63,6 +59,7 @@ public final class PressureTankCarCases {
         cases.add(new Rolling());
         cases.add(new TwoStations());
         for (boolean ownTick : new boolean[]{true, false}) cases.add(new MovedOff(ownTick));
+        cases.add(new DataMerge());
     }
 
     /** trainmod's rail level above a rail block's floor (its rail point on a vanilla rail). */
@@ -80,13 +77,11 @@ public final class PressureTankCarCases {
         e.setUUID(uuid);
         e.setPos(p.getX() + 0.5, p.getY() + RAIL_Y, p.getZ() + 0.5);
         e.setYRot(yaw);
-        var out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        e.saveWithoutId(out);
-        CompoundTag tag = out.buildResult();
+        CompoundTag tag = ctx.saved(e);
         tag.store("Rail", BlockPos.CODEC, p);
         if (front != null) tag.store("Front", UUIDUtil.CODEC, front);
         if (rear != null) tag.store("Rear", UUIDUtil.CODEC, rear);
-        e.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
+        ctx.load(e, tag);
         level.addFreshEntity(e);
         return e;
     }
@@ -132,12 +127,6 @@ public final class PressureTankCarCases {
         return PressureTankCars.of(of(e).alloy).state(e).orElse(null);
     }
 
-    /** The car as saved now (the entity's tag: trainmod's state under TrainmodRailcar). */
-    static CompoundTag savedTag(TestContext ctx, Entity e) {
-        var out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, ctx.level().registryAccess());
-        e.saveWithoutId(out);
-        return out.buildResult();
-    }
 
     /** Water and crude at 320 K, 30 % and 20 % of its volume, and 3 bar (written to its state, as a step would). */
     static void waterAndCrude(Entity e) {
@@ -148,15 +137,28 @@ public final class PressureTankCarCases {
         of(e).saveContents();
     }
 
-    /** The items lying within r of p, taken (copied and removed). */
-    static List<ItemStack> take(TestContext ctx, BlockPos p, double r) {
-        List<ItemStack> got = new ArrayList<>();
-        for (ItemEntity i : ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(r))) {
-            got.add(i.getItem().copy());
-            i.discard();
+    /** Runs at the start of the next server tick, after the simulator's tick (its fluid step), before entities tick. */
+    static void afterSimulator(Runnable r) {
+        synchronized (AFTER_SIMULATOR) {
+            if (!hooked) {
+                hooked = true;
+                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                    net.neoforged.neoforge.event.tick.ServerTickEvent.Pre.class, e -> {
+                        Runnable x;
+                        while ((x = AFTER_SIMULATOR.poll()) != null)
+                            try {
+                                x.run();
+                            } catch (RuntimeException ex) {
+                                mods.eln.Eln.LOG.error("pressure tank car GameTest: a check after the simulator's tick threw", ex);
+                            }
+                    });
+            }
         }
-        return got;
+        AFTER_SIMULATOR.add(r);
     }
+
+    private static final java.util.Queue<Runnable> AFTER_SIMULATOR = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static boolean hooked;
 
     /** Whether a stack is a pressure tank car or an EA tank. */
     static boolean carOrTank(ItemStack s) {
@@ -205,7 +207,7 @@ public final class PressureTankCarCases {
     /**
      * A car 60 % full of water at 5 bar, docked at a station (TankCartCases.Line: a feed tank piped to its west flange),
      * drains into the empty feed tank: none lost (the feed, the pipe and the car hold the water and air they held
-     * together), the energy too but for the heat to the ambient. Its Jade lines and its action-bar reading show its tank.
+     * together), the energy too but for the heat to the ambient. Its Jade lines show its tank.
      */
     static final class Drain implements TestCase {
         TankCartCases.Line l;
@@ -253,11 +255,6 @@ public final class PressureTankCarCases {
             var w = of(c).waila();
             ctx.check("pressure tank car: Jade shows its tank's lines and the station", w.containsKey("Pressure") && w.containsKey("Contents")
                 && w.containsKey("Station"), w.toString());
-            var p = ctx.listener();
-            of(c).interact(new RailcarType.Interaction(p, net.minecraft.world.InteractionHand.MAIN_HAND, c, Vec3.ZERO, state(c)));
-            ctx.line("pressure tank car reading: " + p.actionBar);
-            ctx.check("pressure tank car: a click shows its pressure and fill on the action bar", p.actionBar.size() == 1
-                && p.actionBar.get(0).contains("bar") && p.actionBar.get(0).contains("32"), p.actionBar.toString());
             c.discard();
         }
     }
@@ -320,7 +317,7 @@ public final class PressureTankCarCases {
                         prev[0] = was[0];
                         String d = differs(was, saved(state(c)), 0);
                         if (!d.isEmpty()) bad.append("tick ").append(k).append(": the state tag differs from the node: ").append(d);
-                        d = differs(was, saved(savedTag(ctx, c).getCompoundOrEmpty("TrainmodRailcar")), 0);
+                        d = differs(was, saved(ctx.saved(c).getCompoundOrEmpty("TrainmodRailcar")), 0);
                         if (!d.isEmpty()) bad.append("tick ").append(k).append(": the saved entity differs from the node: ").append(d);
                     });
                 }
@@ -337,7 +334,7 @@ public final class PressureTankCarCases {
                 // (its state tag follows its node: what a chunk unload saves, before the car is told it is removed)
                 String d = differs(was, saved(state(c)), 0);
                 if (!d.isEmpty()) bad.append("the state tag differs from the node: ").append(d);
-                d = differs(was, saved(savedTag(ctx, c).getCompoundOrEmpty("TrainmodRailcar")), 0);
+                d = differs(was, saved(ctx.saved(c).getCompoundOrEmpty("TrainmodRailcar")), 0);
                 if (!d.isEmpty()) bad.append("the saved entity differs from the node: ").append(d);
                 if (row == Row.STATION_BROKEN) {
                     ctx.level().removeBlock(p, false);
@@ -349,11 +346,11 @@ public final class PressureTankCarCases {
                         FluidWorld.devices().contains(s));
                     return;
                 }
-                CompoundTag tag = savedTag(ctx, c);
+                CompoundTag tag = ctx.saved(c);
                 c.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                 if (s != null && (s.docked() != null || FluidWorld.devices().contains(s))) bad.append("unloaded, the station kept it; ");
                 copy = c.getType().create(ctx.level(), EntitySpawnReason.LOAD);
-                copy.load(TagValueInput.create(ProblemReporter.DISCARDING, ctx.level().registryAccess(), tag));
+                ctx.load(copy, tag);
                 ctx.level().addFreshEntity(copy);
                 d = differs(was, snap(node(copy)), 0);
                 if (!d.isEmpty()) bad.append("loaded, it differs: ").append(d);
@@ -409,7 +406,7 @@ public final class PressureTankCarCases {
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             c.hurtServer(ctx.level(), ctx.level().damageSources().playerAttack(player), 100);
             if (!c.isRemoved()) bad.append("not broken; ");
-            List<ItemStack> got = take(ctx, p, 3);
+            List<ItemStack> got = ctx.drops(p, 3);
             ItemStack item = got.stream().filter(s -> s.is(PressureTankCars.IRON.item().get())).findFirst().orElse(ItemStack.EMPTY);
             if (item.isEmpty() || got.size() != 1) bad.append("dropped ").append(got).append("; ");
             if (item.isEmpty()) return;
@@ -515,7 +512,7 @@ public final class PressureTankCarCases {
         }
 
         public void measure(TestContext ctx) {
-            List<ItemStack> got = take(ctx, p, 7);
+            List<ItemStack> got = ctx.drops(p, 7);
             boolean left = got.stream().anyMatch(PressureTankCarCases::carOrTank);
             ctx.line("pressure tank car burst " + row + ": removed " + c.isRemoved() + ", dropped " + got);
             ctx.check("pressure tank car: bursts over its burst pressure, the car destroyed", c.isRemoved(), "");
@@ -560,7 +557,7 @@ public final class PressureTankCarCases {
                 c.kill(ctx.level());
                 if (!c.isRemoved()) bad.append("not removed; ");
                 if (s.docked() != null || FluidWorld.devices().contains(s)) bad.append("the station kept it; ");
-                line = "dropped " + take(ctx, p, 3);
+                line = "dropped " + ctx.drops(p, 3);
             });
         }
 
@@ -694,9 +691,9 @@ public final class PressureTankCarCases {
     }
 
     /**
-     * A docked car moved off its station, by its train (the front car pushed: its tick moves the whole train), or
-     * without a tick of its own (moved, then the station's fluid step before the car ticks): the station lets go (no
-     * ports, out of the fluid world), and the car keeps its contents.
+     * A docked car moved off its station, by its train (the front car pushed: its tick moves the whole train; the car
+     * keeps its contents), or without a tick of its own (buildMoved): the station lets go (no ports, out of the fluid
+     * world).
      */
     static final class MovedOff implements TestCase {
         final boolean byTrain;
@@ -723,6 +720,10 @@ public final class PressureTankCarCases {
         }
 
         public void build(TestContext ctx) {
+            if (!byTrain) {
+                buildMoved(ctx);
+                return;
+            }
             s = station(ctx, ctx.at(3, 1, 1), RailShape.EAST_WEST);
             railsX(ctx, 0, 15, 1);
             UUID ua = UUID.randomUUID(), ub = UUID.randomUUID();
@@ -732,22 +733,42 @@ public final class PressureTankCarCases {
             ctx.after(15, () -> {
                 if (s.docked() != of(b)) bad.append("not docked first; ");
                 atDock = snap(node(b));
-                if (!byTrain) {
-                    // (the whole train moved two blocks along, as its front car's tick moves it, then the station's step)
-                    b.setPos(b.getX() + 2, b.getY(), b.getZ());
-                    a.setPos(a.getX() + 2, a.getY(), a.getZ());
-                    s.afterFluidStep(0.05);
-                    line = String.format("moved 2 blocks: docked %s, ports %d, in the fluid world %s", s.docked() != null, s.fluidPorts().size(),
-                        FluidWorld.devices().contains(s));
-                    if (s.docked() != null || !s.fluidPorts().isEmpty() || FluidWorld.devices().contains(s) || of(b).dockedAt() != null)
-                        bad.append("the station kept the car moved off it: ").append(line).append("; ");
-                }
             });
             if (byTrain) for (int t = 16; t <= 40; t++) ctx.after(t, () -> a.push(0.05, 0, 0));
         }
 
+        /**
+         * The car filling at a station (TankCartCases.Line: a feed at 8 bar piped to its flange) is moved two blocks off
+         * it; the next fluid step (still with the car's node in it) is the station's, before the car ticks: the station
+         * lets go, and the car's saved state equals its node exactly, that step's flow included.
+         */
+        void buildMoved(TestContext ctx) {
+            var l = new TankCartCases.Line(ctx);
+            s = l.station;
+            PlumbingCases.fill(l.feed.vessel, 0.7 * l.feed.vessel.volume * Water.RHO_L, 8e5, 293.15);
+            railsZ(ctx, 3, 0, 2);
+            b = car(ctx, ctx.at(3, 1, 1), false, SOUTH);
+            ctx.after(7, () -> {   // (just docked: filling fast)
+                if (s.docked() != of(b)) bad.append("not docked first; ");
+                atDock = snap(node(b));
+                b.setPos(b.getX(), b.getY(), b.getZ() + 2);
+                afterSimulator(() -> {
+                    double[] now = snap(node(b));
+                    line = String.format("moved 2 blocks, then the station's step: docked %s, ports %d, in the fluid world %s; %.6f -> %.6f kg water",
+                        s.docked() != null, s.fluidPorts().size(), FluidWorld.devices().contains(s), atDock[0], now[0]);
+                    if (s.docked() != null || !s.fluidPorts().isEmpty() || FluidWorld.devices().contains(s) || of(b).dockedAt() != null)
+                        bad.append("the station kept the car moved off it; ");
+                    if (now[0] == atDock[0]) bad.append("nothing flowed in that step (the check proves nothing); ");
+                    String d = differs(now, saved(state(b)), 0);
+                    if (!d.isEmpty()) bad.append("its saved state misses the last step: ").append(d);
+                    atDock = null;   // (it took that step's flow: no "unchanged" check)
+                });
+            });
+        }
+
         public void measure(TestContext ctx) {
             double x0 = ctx.at(0, 0, 0).getX();
+            if (!byTrain && line.isEmpty()) bad.append("the check after the station's step never ran; ");
             if (byTrain) {
                 line = String.format("the train pushed: the car at x %.2f, docked %s, ports %d, in the fluid world %s", b.getX() - x0,
                     s.docked() != null, s.fluidPorts().size(), FluidWorld.devices().contains(s));
@@ -762,8 +783,65 @@ public final class PressureTankCarCases {
             }
             ctx.line("pressure tank car moved off: " + line);
             ctx.check("pressure tank car: moved off its station, the station lets go", bad.isEmpty(), bad.toString());
-            a.discard();
+            if (a != null) a.discard();
             b.discard();
+        }
+    }
+
+    /**
+     * A command's data merge of other contents onto a live, docked car (Entity.load, as /data merge runs it: trainmod
+     * makes a new state tag): the car leaves its station, which held the old node; its node is the merged contents
+     * exactly, and saved again it has them (the old ones don't come back); it docks again with the new node.
+     */
+    static final class DataMerge implements TestCase {
+        TankStationEntity s;
+        Entity c;
+        double[] merged;
+        final StringBuilder bad = new StringBuilder();
+        String line = "";
+
+        public String id() {
+            return "pressure_tank_car_data_merge_replaces_its_contents";
+        }
+
+        public int ticks() {
+            return 40;
+        }
+
+        public void build(TestContext ctx) {
+            BlockPos p = ctx.at(3, 1, 1);
+            s = station(ctx, p, RailShape.NORTH_SOUTH);
+            railsZ(ctx, 3, 0, 2);
+            c = car(ctx, p, true, SOUTH);
+            waterAndCrude(c);
+            ctx.after(12, () -> {
+                if (s.docked() != of(c)) bad.append("not docked first; ");
+                FluidNode m = new FluidNode(node(c).volume, 0, 1, false);
+                PlumbingCases.fill(m, 0.5 * m.volume * Water.RHO_L, 2e5, 300);
+                CompoundTag tag = ctx.saved(c);
+                CompoundTag merge = tag.getCompoundOrEmpty("TrainmodRailcar");
+                merge.store(PressureTankCar.TANK, TankContents.CODEC, TankContents.of(m));
+                tag.put("TrainmodRailcar", merge);
+                merged = saved(merge);
+                ctx.load(c, tag);
+            });
+            ctx.after(13, () -> {
+                double[] now = snap(node(c));
+                line = String.format("merged %.4f kg water over %.4f: now %.4f kg, docked %s", merged[0], 0.3 * node(c).volume * Water.RHO_L, now[0],
+                    s.docked() != null);
+                if (s.docked() != null || FluidWorld.devices().contains(s)) bad.append("the station kept the old node; ");
+                String d = differs(merged, now, 0);
+                if (!d.isEmpty()) bad.append("its node isn't the merged contents: ").append(d);
+                d = differs(merged, saved(ctx.saved(c).getCompoundOrEmpty("TrainmodRailcar")), 0);
+                if (!d.isEmpty()) bad.append("saved again, it differs from the merged contents: ").append(d);
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            if (s.docked() != of(c) || s.fluidPorts().isEmpty() || s.fluidPorts().get(0).node() != node(c)) bad.append("not docked again on its new node; ");
+            ctx.line("pressure tank car data merge: " + line);
+            ctx.check("pressure tank car: a data merge replaces its contents, the station lets go of the old", bad.isEmpty(), bad.toString());
+            c.discard();
         }
     }
 }

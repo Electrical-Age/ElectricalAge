@@ -38,22 +38,16 @@ import java.util.Map;
 public class TankCart extends AbstractMinecart implements IBurnable, DockedTank {
     /** The tank's bottom above the rail block's floor and its inside height (m): where it sits on the cart. */
     public static final double TANK_Z = 6 / 16.0, TANK_H = 9 / 16.0;
-    /** The cart counts as standing under this speed (blocks a tick); it docks at a station after DOCK_TICKS standing there. */
+    /** The cart counts as standing under this speed (blocks a tick); it docks at a station after TankVessel.DOCK_TICKS standing there. */
     static final double DOCK_SPEED = 0.05;
-    static final int DOCK_TICKS = 5;
     /** Released by its station, a cart standing on it is sent off the way it came in at this speed (blocks a tick). */
     static final double RELEASE_SPEED = 0.1;
 
     public final boolean alloy;
     /** Its tank (made at the first use): its contents, heat and burst. */
     private TankVessel vessel;
-    /** The station it is docked at, or null. */
-    TankStationEntity dockedAt;
     /** Which way it last travelled (horizontal, unit), to leave a station the way it came in. */
     private Vec3 travel = Vec3.ZERO;
-    private int heatTicks;
-    /** Ticks it has stood on a station without being docked (DOCK_TICKS). */
-    private int standing;
     private FailureCause burnt;
 
     public TankCart(EntityType<? extends TankCart> type, Level level) {
@@ -100,42 +94,20 @@ public class TankCart extends AbstractMinecart implements IBurnable, DockedTank 
         Vec3 v = getDeltaMovement();
         double speed = v.horizontalDistance();
         if (speed > 0.01) travel = new Vec3(v.x / speed, 0, v.z / speed);
+        // (its docking and heat as any vehicle's tank, standing still under DOCK_SPEED; then the minecart's own hold)
         TankVessel tank = vessel();
-        if (tank.bursting()) {
-            // (the burst ran: an explosion that left the cart standing, or none with explosions off)
-            burn(FailureCause.OVERPRESSURE, Failure.Kind.PRESSURE_VESSEL);
-            return;
-        }
-        if (tank.overBurst()) {
-            queueBurst();
-            undock();
-            return;
-        }
-        dock(speed);
+        if (!tank.tick(this, () -> speed < DOCK_SPEED)) return;
+        TankStationEntity dockedAt = tank.dockedAt();
         if (dockedAt != null) {
-            dockedAt.whileDocked();
             if (!dockedAt.released()) setDeltaMovement(Vec3.ZERO);   // (held)
             else if (speed < 0.01) setDeltaMovement(leaving().scale(RELEASE_SPEED));
-        } else if (++heatTicks >= 20) {
-            heatTicks = 0;
-            exchangeHeat(1.0);
         }
     }
 
-    /**
-     * Docks at the station under it once it has stood there DOCK_TICKS, and leaves it only when it is no longer on it:
-     * a docked cart jostled about on the station stays docked (each dock and undock rebuilds the fluid world).
-     */
-    private void dock(double speed) {
-        BlockPos rail = getCurrentBlockPosOrRailBelow();
-        TankStationEntity s = level().getBlockEntity(rail) instanceof TankStationEntity t ? t : null;
-        if (dockedAt != null && dockedAt != s) undock();
-        if (dockedAt != null || s == null) {
-            standing = 0;
-            return;
-        }
-        standing = speed < DOCK_SPEED ? standing + 1 : 0;
-        if (standing >= DOCK_TICKS && s.dock(this)) dockedAt = s;
+    /** The station under it: the rail it is on. */
+    @Override
+    public TankStationEntity stationUnder() {
+        return TankStationEntity.at(level(), getCurrentBlockPosOrRailBelow());
     }
 
     /**
@@ -144,6 +116,7 @@ public class TankCart extends AbstractMinecart implements IBurnable, DockedTank 
      */
     private Vec3 leaving() {
         if (travel.lengthSqr() > 0) return travel;
+        TankStationEntity dockedAt = vessel().dockedAt();
         BlockPos p = dockedAt.getBlockPos();
         var shape = dockedAt.getBlockState().getValue(net.minecraft.world.level.block.PoweredRailBlock.SHAPE);
         boolean alongX = shape == net.minecraft.world.level.block.state.properties.RailShape.EAST_WEST
@@ -156,26 +129,12 @@ public class TankCart extends AbstractMinecart implements IBurnable, DockedTank 
 
     /** Leaves its station: the station drops its port; the contents stay in the cart's node, as they always were. */
     void undock() {
-        TankStationEntity s = dockedAt;
-        dockedAt = null;
-        if (s != null) s.undock(this);
-    }
-
-    /** Its station went (broken, or its chunk unloaded). */
-    @Override
-    public void stationGone(TankStationEntity s) {
-        if (dockedAt == s) dockedAt = null;
+        if (vessel != null) vessel.undock(this);
     }
 
     @Override
     public boolean gone() {
         return isRemoved();
-    }
-
-    /** Whether it still stands on s: s is the rail it is on (as dock finds its station). */
-    @Override
-    public boolean over(TankStationEntity s) {
-        return getCurrentBlockPosOrRailBelow().equals(s.getBlockPos());
     }
 
     /** Removed for any reason (broken, killed, unloaded with its chunk, changing dimension): it leaves its station first. */
@@ -311,6 +270,7 @@ public class TankCart extends AbstractMinecart implements IBurnable, DockedTank 
     public Map<String, String> waila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         vessel().putProbe(info);
+        TankStationEntity dockedAt = vessel().dockedAt();
         if (dockedAt != null) info.headline(mods.eln.i18n.I18N.tr("Station"), dockedAt.released() ? mods.eln.i18n.I18N.tr("Docked (released)")
             : mods.eln.i18n.I18N.tr("Docked (held)"));
         return info;

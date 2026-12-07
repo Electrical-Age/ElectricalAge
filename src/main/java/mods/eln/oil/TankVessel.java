@@ -36,6 +36,12 @@ public final class TankVessel {
     private Failure burst;
     /** Its vehicle survives an explosion (a trainmod railcar): its burst burns it out after the blast too. */
     private boolean blastProof;
+    /** The station it is docked at, or null; ticks its vehicle has stood still over a station undocked; ticks to its next heat step. */
+    private TankStationEntity dockedAt;
+    private int standing, heatTicks;
+
+    /** Ticks a vehicle stands still over a station before it docks. */
+    public static final int DOCK_TICKS = 5;
 
     public TankVessel(Entity host, double volume, double tankZ, double height, double workingPa, double burstPa) {
         this.host = host;
@@ -138,6 +144,58 @@ public final class TankVessel {
     /** The burst queued (or run), or null. */
     public Failure queuedBurst() {
         return burst;
+    }
+
+    /**
+     * One server tick of its vehicle (the Tank Minecart's, a pressure tank car's: their one docking rule). A burst queued
+     * earlier and not yet run burns the vehicle out now; over its burst pressure it queues its burst and leaves its
+     * station. Else it docks at the station under it (DockedTank.stationUnder) once it has stood still there (still:
+     * the vehicle's own test) DOCK_TICKS, and leaves it only when no longer over it: a docked vehicle jostled about on
+     * the station stays docked (each dock and undock rebuilds the fluid world). Docked, the station follows (whileDocked);
+     * undocked, a heat step to the ambient every 20 ticks (docked, the station steps it). False if it burst (the vehicle
+     * stops there).
+     */
+    public boolean tick(DockedTank owner, java.util.function.BooleanSupplier still) {
+        if (bursting) {
+            // (the burst ran: an explosion that left the vehicle standing, or none with explosions off)
+            owner.burn(FailureCause.OVERPRESSURE, Failure.Kind.PRESSURE_VESSEL);
+            return false;
+        }
+        if (overBurst()) {
+            owner.queueBurst();
+            undock(owner);
+            return false;
+        }
+        TankStationEntity s = owner.stationUnder();
+        if (dockedAt != null && dockedAt != s) undock(owner);
+        if (dockedAt != null || s == null) standing = 0;
+        else {
+            standing = still.getAsBoolean() ? standing + 1 : 0;
+            if (standing >= DOCK_TICKS && s.dock(owner)) dockedAt = s;
+        }
+        if (dockedAt != null) dockedAt.whileDocked();
+        else if (++heatTicks >= 20) {
+            heatTicks = 0;
+            exchangeHeat(1.0);
+        }
+        return true;
+    }
+
+    /** The station it is docked at, or null. */
+    public TankStationEntity dockedAt() {
+        return dockedAt;
+    }
+
+    /** Leaves its station: the station drops its ports; the contents stay in its node, as they always were. */
+    public void undock(DockedTank owner) {
+        TankStationEntity s = dockedAt;
+        dockedAt = null;
+        if (s != null) s.undock(owner);
+    }
+
+    /** Its station went (broken, unloaded, or it let go of a vehicle no longer over it). */
+    public void stationGone(TankStationEntity s) {
+        if (dockedAt == s) dockedAt = null;
     }
 
     /** Whether its node is over its burst pressure. */

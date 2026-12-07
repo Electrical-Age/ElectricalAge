@@ -1,29 +1,38 @@
 package mods.eln.oil;
 
 import mods.eln.sim.process.destruct.Failure;
+import mods.eln.sim.process.destruct.IBurnable;
 
 import java.util.Map;
 
 /**
  * A vehicle's tank a Tank Loading Station can dock (TankStationEntity): the Tank Minecart, a pressure tank car. The
  * station couples its flanges to the vehicle's own node (vessel), at its tank's height (TankVessel.tankZ); the vehicle
- * keeps the node all along.
+ * keeps the node all along. Its docking (when it docks, when it leaves, its heat while undocked) is TankVessel.tick's;
+ * a burst burns it out (IBurnable.burn).
  */
-public interface DockedTank {
+public interface DockedTank extends IBurnable {
     /** Its tank. */
     TankVessel vessel();
 
     /** Removed from the world: a station holding it lets it go. */
     boolean gone();
 
+    /** The station it stands over (the rail under it, by its own rule), or null. */
+    TankStationEntity stationUnder();
+
     /**
      * Whether it still stands over s. Asked by the station in its fluid step: a vehicle can be moved without its own
      * tick (a train car moved by its leader's tick, its own tick skipped), so the station checks for itself.
      */
-    boolean over(TankStationEntity s);
+    default boolean over(TankStationEntity s) {
+        return !gone() && stationUnder() == s;
+    }
 
     /** Its station went (broken, unloaded, or it let go of a vehicle no longer over it). */
-    void stationGone(TankStationEntity s);
+    default void stationGone(TankStationEntity s) {
+        vessel().stationGone(s);
+    }
 
     /** Over its burst pressure: its burst, queued (TankVessel.queueBurst); null if one is queued already. */
     Failure queueBurst();

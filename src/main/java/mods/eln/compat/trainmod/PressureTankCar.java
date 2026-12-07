@@ -10,13 +10,11 @@ import mods.eln.oil.TankStationEntity;
 import mods.eln.oil.TankVessel;
 import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.FluidNode;
-import mods.eln.sim.fluid.Water;
 import mods.eln.sim.process.destruct.Failure;
 import mods.eln.sim.process.destruct.FailureCause;
 import mods.eln.sim.process.destruct.IBurnable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -30,11 +28,12 @@ import java.util.Optional;
 
 /**
  * A pressure tank car's behaviour (PressureTankCars; Baughn 2026-12-07, Discord 1579545981798719539): one EA vessel of
- * 32 B (the Iron or Alloy Tank's volume x 32/12; a tank is 12 B) with that tank's ratings, held by the car for its whole
- * life (TankVessel). It fills and drains at a Tank Loading Station: standing still with its centre over one (the rail
- * block under it) for DOCK_TICKS, it docks, and the station couples its flanges to the car's own node; it undocks as
- * soon as its centre leaves the station. Nothing moves at docking or leaving, and the station does not hold the train.
- * Undocked it trades heat with the ambient where it stands (docked, the station steps it).
+ * 32 B with the Iron or Alloy Tank's ratings, held by the car for its whole life (TankVessel). It fills and drains at a
+ * Tank Loading Station: its whole train standing still (RailcarType.stationaryForTransfer) with its centre over one (the
+ * rail block under it) for TankVessel.DOCK_TICKS, it docks, and the station couples its flanges to the car's own node;
+ * it undocks as soon as its centre leaves the station (TankVessel.tick, the Tank Minecart's rule). Nothing moves at
+ * docking or leaving, and the station does not hold the train. Undocked it trades heat with the ambient where it stands
+ * (docked, the station steps it). Jade reads it (waila), as it reads the Tank Minecart.
  *
  * <p>Its contents are in trainmod's state tag under "tank" (TankContents, as the tank item and the Tank Minecart save
  * them), kept current after every change (each heat step, each fluid step while docked): trainmod saves the tag on a
@@ -48,19 +47,16 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
     public static final String TANK = "tank";
     /** Its tank's bottom above the floor of the rail block it stands on (rail level 0.25, the tank on a deck 0.5 above it) and its inside height (m). */
     public static final double TANK_Z = 0.75, TANK_H = 0.8;
-    /** Its volume in buckets, and a tank's (the descriptor's volume is a tank's). */
-    static final double BUCKETS = 32, TANK_BUCKETS = 12;
+    /** Its volume in buckets (Baughn: 32 B, a trainmod Frameless car's). */
+    public static final double BUCKETS = 32;
     /** Contents per trainmod mass unit (kg): a full 32 B built-in trainmod tank car is one unit, 32000 mB of water in EA's units. */
     public static final double KG_PER_UNIT = 32000 * EaUnits.KG_PER_MB_WATER;
-    /** Ticks it stands still over a station (RailcarType.stationaryForTransfer) before it docks. */
-    static final int DOCK_TICKS = 5;
 
     public final boolean alloy;
     /** Its tank (server only; made when it is added to the level, from the state tag). */
     private TankVessel vessel;
-    /** The station it is docked at, or null. */
-    private TankStationEntity dockedAt;
-    private int standing, heatTicks;
+    /** The state tag trainmod handed it last (a command's data merge replaces it, with the contents in it). */
+    private CompoundTag seen;
     private FailureCause burnt;
     /** The contents last written to the state tag (TankVessel's raw W, A, U and species), or null. */
     private double[] written;
@@ -79,7 +75,7 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
     public TankVessel vessel() {
         if (vessel == null) {
             TankDescriptor t = tier();
-            vessel = new TankVessel(entity(), t.volume() * BUCKETS / TANK_BUCKETS, TANK_Z, TANK_H, t.workingPa(), t.burstPa()).blastProof();
+            vessel = new TankVessel(entity(), TankDescriptor.bucketsVolume(BUCKETS), TANK_Z, TANK_H, t.workingPa(), t.burstPa()).blastProof();
         }
         return vessel;
     }
@@ -89,9 +85,19 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         return PressureTankCars.of(alloy).state(entity());
     }
 
-    /** Restores its contents from the tag once (onLoaded, or the first tick if that didn't run), and writes them back. */
-    private void loadFrom(CompoundTag state) {
-        if (vessel != null) return;
+    /**
+     * Its vessel follows the state tag trainmod hands it: the first (onLoaded, or the first tick if that didn't run) is
+     * restored and written back; another one later means its contents were replaced (a command's data merge: trainmod's
+     * load makes a new tag), so the car leaves its station (which holds the old node) and its vessel is made again from
+     * the new tag, as the Tank Minecart does on a data merge. Else nothing.
+     */
+    private void follow(CompoundTag state) {
+        if (state == seen && vessel != null) return;
+        if (vessel != null) {
+            undock();
+            vessel = null;
+        }
+        seen = state;
         TankContents c = state.read(TANK, TankContents.CODEC).orElse(null);
         if (c != null) vessel().load(c);
         vessel().node();   // (made now, where it stands: fresh air at 1 atm and the ambient if the tag had none)
@@ -101,67 +107,34 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
 
     @Override
     public void onLoaded(ServerLevel level, CompoundTag state) {
-        loadFrom(state);
+        follow(state);
     }
 
     @Override
     public void serverTick(ServerLevel level, CompoundTag state) {
-        loadFrom(state);
+        follow(state);
         if (burnt != null) return;
-        TankVessel v = vessel;
-        if (v.bursting()) {
-            // (its failure, queued in an earlier tick, burns it out at the end of the simulator's tick, blast or not;
-            // should it not have, the car goes now)
-            burn(FailureCause.OVERPRESSURE, Failure.Kind.PRESSURE_VESSEL);
-            return;
-        }
-        if (v.overBurst()) {
-            queueBurst();
-            undock();
-            return;
-        }
-        dock();
-        if (dockedAt != null) dockedAt.whileDocked();
-        else if (++heatTicks >= 20) {
-            heatTicks = 0;
-            v.exchangeHeat(1.0);
-        }
+        if (!vessel.tick(this, () -> RailcarType.stationaryForTransfer(entity()))) return;
         save(state);
     }
 
-    /**
-     * Docks at the station under its centre once its whole train has stood still (RailcarType.stationaryForTransfer)
-     * for DOCK_TICKS, and leaves it as soon as its centre is no longer over it.
-     */
-    private void dock() {
-        TankStationEntity s = stationUnder();
-        if (dockedAt != null && dockedAt != s) undock();
-        if (dockedAt != null || s == null) {
-            standing = 0;
-            return;
-        }
-        standing = RailcarType.stationaryForTransfer(entity()) ? standing + 1 : 0;
-        if (standing >= DOCK_TICKS && s.dock(this)) dockedAt = s;
-    }
-
     /** The Tank Loading Station that is the rail block under its centre (or the block under that), or null. */
-    private TankStationEntity stationUnder() {
+    @Override
+    public TankStationEntity stationUnder() {
         Level level = entity().level();
         BlockPos p = entity().blockPosition();
-        if (level.getBlockEntity(p) instanceof TankStationEntity s) return s;
-        return level.getBlockEntity(p.below()) instanceof TankStationEntity s ? s : null;
+        TankStationEntity s = TankStationEntity.at(level, p);
+        return s != null ? s : TankStationEntity.at(level, p.below());
     }
 
     /** The station it is docked at, or null. */
     public TankStationEntity dockedAt() {
-        return dockedAt;
+        return vessel == null ? null : vessel.dockedAt();
     }
 
     /** Leaves its station: the station drops its ports; the contents stay in the car's node, as they always were. */
     void undock() {
-        TankStationEntity s = dockedAt;
-        dockedAt = null;
-        if (s != null) s.undock(this);
+        if (vessel != null) vessel.undock(this);
     }
 
     @Override
@@ -169,25 +142,21 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         return entity().isRemoved();
     }
 
-    @Override
-    public boolean over(TankStationEntity s) {
-        return !entity().isRemoved() && stationUnder() == s;
-    }
-
-    @Override
-    public void stationGone(TankStationEntity s) {
-        if (dockedAt == s) dockedAt = null;
-    }
-
-    /** After each fluid step while docked: the state tag follows the contents. */
+    /** After each fluid step while docked: the state tag follows the contents (or the car follows a new tag). */
     @Override
     public void afterStep() {
         saveContents();
     }
 
-    /** Writes its contents to the state tag if they changed since last written (its station's step, a test's fill). */
+    /**
+     * Writes its contents to the state tag if they changed since last written (its station's step, a test's fill); a tag
+     * trainmod replaced is followed instead (follow).
+     */
     public void saveContents() {
-        state().ifPresent(this::save);
+        state().ifPresent(s -> {
+            if (s != seen) follow(s);
+            else save(s);
+        });
     }
 
     private void save(CompoundTag state) {
@@ -233,10 +202,8 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
     public double additionalMass(ServerLevel level, CompoundTag state) {
         FluidNode n = vessel == null ? null : vessel.nodeIfMade();
         double kg = 0;
-        if (n != null) {
-            kg = n.mWater + n.mAir;
-            if (n.extra != null) for (double x : n.extra) kg += x;
-        } else {
+        if (n != null) kg = n.mass();
+        else {
             TankContents c = state.read(TANK, TankContents.CODEC).orElse(null);
             if (c != null) {
                 kg = c.water() + c.air();
@@ -246,22 +213,12 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         return Math.max(0, mods.eln.misc.Utils.finiteOr(kg / KG_PER_UNIT, 0));
     }
 
-    /** A click on the body: its pressure, contents and temperature, and its liquid fill, on the action bar. */
-    @Override
-    public void interact(RailcarType.Interaction click) {
-        FluidNode n = vessel().node();
-        n.update();
-        double mbPerM3 = Water.RHO_L / EaUnits.KG_PER_MB_WATER;
-        click.player().sendOverlayMessage(Component.translatable("message.eln.pressure_tank_car.reading",
-            EaUnits.pressureLine(n), EaUnits.tank(n.liquidVolume() * mbPerM3, n.volume * mbPerM3)));
-    }
-
     /** Its Jade lines: a tank's (TankVessel.putProbe), and whether it is docked. */
     @Override
     public Map<String, String> waila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         vessel().putProbe(info);
-        if (dockedAt != null) info.headline(I18N.tr("Station"), I18N.tr("Docked"));
+        if (dockedAt() != null) info.headline(I18N.tr("Station"), I18N.tr("Docked"));
         return info;
     }
 

@@ -37,6 +37,11 @@ public class TankStationEntity extends BlockEntity implements FluidDevice, mods.
     /** Carts docked since it was loaded (each one rebuilds the fluid world): how a test sees a dock flicker. */
     public int dockings;
 
+    /** The station at p, or null (a vehicle's lookup of the rail under it). */
+    public static TankStationEntity at(net.minecraft.world.level.Level level, BlockPos p) {
+        return level.getBlockEntity(p) instanceof TankStationEntity s ? s : null;
+    }
+
     public TankStationEntity(BlockPos pos, BlockState state) {
         super(ElnRegistry.TANK_STATION_ENTITY.get(), pos, state);
     }
@@ -141,22 +146,24 @@ public class TankStationEntity extends BlockEntity implements FluidDevice, mods.
     }
 
     /**
-     * Checked here too, as a vehicle that is loaded but not ticking would never check it (a train car is moved by its
-     * leader's tick, and its own can be skipped): a docked vehicle no longer over the station is let go; one over its
-     * burst pressure bursts (DockedTank.queueBurst: run at the end of the simulator's tick; it leaves the station when it
-     * bursts). Then the vehicle brings what it keeps of its contents up to date (DockedTank.afterStep).
+     * The docked vehicle first brings what it keeps of its contents up to date with this step (DockedTank.afterStep;
+     * it may let go there). Then, checked here too, as a vehicle that is loaded but not ticking would never check it (a
+     * train car is moved by its leader's tick, and its own can be skipped): one no longer over the station is let go;
+     * one over its burst pressure bursts (DockedTank.queueBurst: run at the end of the simulator's tick; it leaves the
+     * station when it bursts).
      */
     @Override
     public void afterFluidStep(double dt) {
         DockedTank c = docked();
         if (c == null) return;
+        c.afterStep();
+        if (docked() != c) return;
         if (!c.over(this)) {
             undock(c);
             c.stationGone(this);
             return;
         }
         if (!c.vessel().bursting() && c.vessel().overBurst()) c.queueBurst();
-        c.afterStep();
     }
 
     /**

@@ -99,6 +99,11 @@ public class TankDescriptor extends TransparentNodeDescriptor {
 
     /** Its size and pressure rating, a tooltip line (the tank's and its minecart's). */
     public String ratingLine() {
+        return ratingLine(volume, workingPa, burstPa);
+    }
+
+    /** A vessel's size and pressure rating, a tooltip line (a tank's, a tank vehicle's: the pressure tank cars' 32 B). */
+    public static String ratingLine(double volume, double workingPa, double burstPa) {
         return mods.eln.i18n.I18N.tr("Capacity: %1$ B", String.format("%.0f", volume * mods.eln.sim.fluid.Water.RHO_L / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER / 1000))
             + " | " + mods.eln.sim.fluid.EaUnits.ratedLine(workingPa, burstPa);
     }
