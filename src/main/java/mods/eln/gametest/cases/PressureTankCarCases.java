@@ -414,8 +414,12 @@ public final class PressureTankCarCases {
             double[] onItem = saved(data == null ? null : data.copyTag().getCompoundOrEmpty("TrainmodRailcar"));
             if (!filled) {
                 if (onItem != null) bad.append("an empty car's item carries contents: ").append(item.getComponentsPatch()).append("; ");
-                if (TankCartCases.tooltip(ctx, item).stream().anyMatch(t -> t.startsWith("Contents: "))) bad.append("an empty car's tooltip shows contents; ");
-                line = "dropped " + got;
+                // (as the Tank Minecart item's: its size and rating, and where it is filled)
+                List<String> tip = TankCartCases.tooltip(ctx, item);
+                if (tip.stream().anyMatch(t -> t.startsWith("Contents: ")) || tip.stream().noneMatch(t -> t.startsWith("Capacity: 32 B | Rated 10 bar"))
+                    || tip.stream().noneMatch(t -> t.contains("Tank Loading Station")))
+                    bad.append("an empty car's tooltip: ").append(tip).append("; ");
+                line = "dropped " + got + " (tooltip " + tip + ")";
                 return;
             }
             if (onItem == null) {

@@ -1,11 +1,8 @@
 package mods.eln.compat.trainmod;
 
 import mods.eln.Eln;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
@@ -40,10 +37,6 @@ public final class PressureTankCars {
     public static final RailcarType.Registration IRON = car("iron_pressure_tank_car", false);
     public static final RailcarType.Registration ALLOY = car("alloy_pressure_tank_car", true);
 
-    /** EA's creative tab (ElnRegistry.TABS "eln"), which lists ElnRegistry's items by itself. */
-    private static final ResourceKey<CreativeModeTab> TAB = ResourceKey.create(Registries.CREATIVE_MODE_TAB,
-        Identifier.fromNamespaceAndPath(Eln.MODID, "eln"));
-
     private static RailcarType.Registration car(String name, boolean alloy) {
         return RailcarType.register(ENTITIES, ITEMS, name, new RailcarType.Definition(
             Identifier.fromNamespaceAndPath(Eln.MODID, name + "_body"), WIDTH, HEIGHT, LENGTH, List.of(BODY), HANDBRAKE),
@@ -55,7 +48,8 @@ public final class PressureTankCars {
         ENTITIES.register(modBus);
         ITEMS.register(modBus);
         modBus.addListener(BuildCreativeModeTabContentsEvent.class, e -> {
-            if (e.getTabKey().equals(TAB)) {
+            // (EA's tab lists ElnRegistry's items by itself)
+            if (e.getTabKey().equals(mods.eln.registry.ElnRegistry.TAB.getKey())) {
                 e.accept(IRON.item().get());
                 e.accept(ALLOY.item().get());
             }
@@ -67,21 +61,48 @@ public final class PressureTankCars {
     /** trainmod's key for a railcar's state on its item's custom data (TrainVehicle.RAILCAR_STATE; not in its API). */
     static final String ITEM_STATE = "TrainmodRailcar";
 
-    /** The contents a car item carries (a broken car's: trainmod's state on the item, PressureTankCar.TANK), or null. */
+    /**
+     * The contents a car item carries (a broken car's: trainmod's state on the item, PressureTankCar.TANK), or null.
+     * Custom data without trainmod's state means trainmod renamed its key: warned once.
+     */
     public static mods.eln.oil.TankContents contents(net.minecraft.world.item.ItemStack s) {
         var data = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         if (data == null) return null;
-        return data.copyTag().getCompoundOrEmpty(ITEM_STATE).read(PressureTankCar.TANK, mods.eln.oil.TankContents.CODEC).orElse(null);
+        var tag = data.copyTag();
+        if (!tag.contains(ITEM_STATE)) {
+            warnOnce("a pressure tank car item has custom data without trainmod's railcar state \"" + ITEM_STATE
+                + "\": its contents can't be read (trainmod renamed it?)");
+            return null;
+        }
+        return tag.getCompoundOrEmpty(ITEM_STATE).read(PressureTankCar.TANK, mods.eln.oil.TankContents.CODEC).orElse(null);
     }
 
-    /** A car item carrying contents shows them as a filled tank's item does (TankContents.lines: contents, pressure). */
+    /**
+     * A car item's tooltip, as the Tank Minecart item's (TankCartItem): carrying contents, only those and the pressure
+     * (TankContents.lines, a filled tank's); else its size and rating (32 B, the tier's) and where it is filled.
+     */
     static void tooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) {
         var s = e.getItemStack();
-        if (!s.is(IRON.item().get()) && !s.is(ALLOY.item().get())) return;
+        boolean alloy = s.is(ALLOY.item().get());
+        if (!alloy && !s.is(IRON.item().get())) return;
+        var gray = net.minecraft.ChatFormatting.GRAY;
         var c = contents(s);
-        if (c == null) return;
-        for (String line : c.lines())
-            e.getToolTip().add(net.minecraft.network.chat.Component.literal(line).withStyle(net.minecraft.ChatFormatting.GRAY));
+        if (c != null) {
+            for (String line : c.lines()) e.getToolTip().add(net.minecraft.network.chat.Component.literal(line).withStyle(gray));
+            return;
+        }
+        if (mods.eln.Eln.transparentNodeItem.getDescriptor(alloy ? mods.eln.oil.TankDescriptor.ALLOY_ID : mods.eln.oil.TankDescriptor.IRON_ID)
+            instanceof mods.eln.oil.TankDescriptor t)
+            e.getToolTip().add(net.minecraft.network.chat.Component.literal(mods.eln.oil.TankDescriptor.ratingLine(
+                mods.eln.oil.TankDescriptor.bucketsVolume(PressureTankCar.BUCKETS), t.workingPa(), t.burstPa())).withStyle(gray));
+        e.getToolTip().add(mods.eln.client.ItemTooltips.hintLine(mods.eln.i18n.I18N.tr("Fill and empty at a Tank Loading Station.")));
+    }
+
+    private static final java.util.Set<String> WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Logs a warning about trainmod's internals once per message (a rename there shouldn't go unnoticed). */
+    static void warnOnce(String message) {
+        if (WARNED.add(message)) Eln.LOG.warn("Electrical Age (trainmod compat): {}", message);
     }
 
     /** The registration of a tier. */
@@ -105,6 +126,7 @@ public final class PressureTankCars {
         try {
             return Class.forName("org.ja4.trainmod.TrainVehicle").asSubclass(Entity.class);
         } catch (ClassNotFoundException | ClassCastException e) {
+            warnOnce("trainmod's railcar class org.ja4.trainmod.TrainVehicle is not there (" + e + "): Jade shows no pressure tank car lines");
             return null;
         }
     }
