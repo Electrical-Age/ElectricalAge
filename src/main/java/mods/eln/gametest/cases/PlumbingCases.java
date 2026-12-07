@@ -1251,7 +1251,7 @@ public final class PlumbingCases {
             mods.eln.fluid.FluidWorld.add(asker);
             if (mode == AFTER_STEP) {
                 // (after the asker in the loop: the edges it reads in afterFluidStep are the ones the step just moved,
-                // the same objects as before the step, not a rebuild's new ones with no flow yet)
+                // the same objects the asker read just before it asked, not a rebuild's new ones with no flow yet)
                 reader = new mods.eln.sim.fluid.FluidDevice() {
                     public Object fluidLevel() {
                         return a.fluidLevel();
