@@ -1127,6 +1127,11 @@ In the port:
   screen; a click with the wrench key held never places (a device that can't turn says nothing); pipe tools (kits,
   valves, sensors) go to the item before the block. Other items (vanilla blocks too) are
   still swallowed by a device, and six-node and voxel blocks are unchanged. GameTests `tank_on_tank_*`.
+- **The 230V Oil Pump no longer burns its cable** (lashtear 2026-12-07). It drew 4 kW on the 3 kW Medium Voltage Cable
+  (1.2 x is its most), so at its rated voltage the cable overheated and burnt. Baughn: 1 kW, pumping a quarter as fast
+  (same energy per mB). Lakes seep as before: their yardstick (`OilRecovery.pumpRate`) keeps the 4 kW it had.
+  GameTests `oil_pump_rated_*` (each pump a minute at its rated voltage through its own tier's cable: neither burns,
+  the cable stays under its warm limit, the pump draws its nominal power less the cable's drop).
 
 ## Deferred
 
@@ -1161,7 +1166,7 @@ on 1.7.10) onto 26.x.
 - Oil lakes (todo #138, Baughn 2026-10-30, after Argon's review): new lakes are `oilLakes.sizeMultiplier` (2) times as
   big, all by depth (same footprint; the scale is saved in the lake's structure piece, 1 for older lakes). An oil lake
   refills by seepage lerped by its fill (Baughn 2026-11-11, "so it's easier to tell what's going on"): none when full,
-  rising linearly to `oilLakes.seepMaxShare` (25 %) of a 230V oil pump's nominal rate (~7.8 mB/s) at `seepFullAt` (25 %)
+  rising linearly to `oilLakes.seepMaxShare` (25 %) of a 4 kW oil pump's nominal rate (~7.8 mB/s; the 230V pump's until it went to 1 kW on 2026-12-07) at `seepFullAt` (25 %)
   full and below. (Until 2026-11-11: 18 % below a 20 % tail, refilling only up to the tail; the new config keys keep the
   old defaults out of existing configs.) The seepage goes into the lake (Baughn 2026-11-08: more pumps don't mean more
   oil), caught up lazily by game time in closed form (`seep_time` per lake in `eln:oil_recovery`), so a lake left alone

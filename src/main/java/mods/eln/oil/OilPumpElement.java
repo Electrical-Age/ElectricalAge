@@ -80,6 +80,16 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
     /** What it has pumped (mB) since it was made: the tests weigh it against the lake. */
     public long producedMb;
 
+    /** The power it draws now (W). */
+    public double powerW() {
+        return resistor.getP();
+    }
+
+    /** Its rated power (W): the descriptor's nominal. */
+    public double nominalW() {
+        return desc.nominalP;
+    }
+
     static double crudeMb(mods.eln.sim.fluid.FluidNode n) {
         int id = mods.eln.sim.fluid.SpeciesRegistry.get().id("eln:crude_oil");
         return n.liquid(id) / mods.eln.fluid.FluidSpecies.kgPerMb(id, false);

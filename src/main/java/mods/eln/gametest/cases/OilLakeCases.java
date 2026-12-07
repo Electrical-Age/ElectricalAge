@@ -73,7 +73,7 @@ public final class OilLakeCases {
     /**
      * A pumped-out lake (empty: at most seepage, under 25 % full) under the test floor, a 50V oil pump on well casing down to it:
      * <ul>
-     * <li>SEEPAGE: it never runs dry: it seeps 25 % of a 230V pump's nominal rate (OilRecovery.seepRate) into the lake,
+     * <li>SEEPAGE: it never runs dry: it seeps 25 % of a 4 kW pump's nominal rate (OilRecovery.seepRate) into the lake,
      * which its pump drains, so the lake stays near empty; Jade says so;</li>
      * <li>TWO_PUMPS: two pumps on it share that one seepage (Baughn 2026-11-08: more pumps mustn't mean more oil);</li>
      * <li>STEAM: steam at 3 bar down a second casing through a wellhead (more than the well's head) raises the seepage to

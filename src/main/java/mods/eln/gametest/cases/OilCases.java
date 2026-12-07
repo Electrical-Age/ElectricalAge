@@ -45,6 +45,7 @@ public final class OilCases {
         cases.add(new SeparatorSound());
         cases.add(new Pump(false));
         cases.add(new Pump(true));
+        for (String[] row : RatedPump.ROWS) cases.add(new RatedPump(row[0], row[1]));
         cases.add(new Boiler());
         cases.add(new ColdBoilerOtherPipes());
         cases.add(new SteamTurbine());
@@ -1626,14 +1627,7 @@ public final class OilCases {
             if (water) {
                 ctx.level().setBlock(under, Blocks.WATER.defaultBlockState(), 3);
             } else {
-                // (below the test floor is the structure's barrier layer: clear room for the lake, or it'd be a dam)
-                for (int dx = -1; dx <= 1; dx++)
-                    for (int dz = -1; dz <= 1; dz++) ctx.level().setBlock(under.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 3);
-                int[] floor = new int[9], mask = new int[9];
-                java.util.Arrays.fill(floor, under.getY());
-                java.util.Arrays.fill(mask, 1);
-                r = mods.eln.oil.OilReservoirs.create(ctx.level(), null, under.getX() - 1, under.getZ() - 1, 3, 3, floor, mask, Long.MAX_VALUE);
-                Reservoirs.sweep(ctx.level(), r, under.getX() >> 4, under.getZ() >> 4);
+                r = lakeUnder(ctx, under);
                 before = r.amount();
             }
             Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
@@ -1660,6 +1654,104 @@ public final class OilCases {
                 ctx.check("oil: the lake lost what the tank gained", before - r.amount() == got, (before - r.amount()) + " vs " + got);
                 ReservoirData.get(ctx.level()).remove(r);
             }
+        }
+    }
+
+    /** A full 3 x 3 oil lake one cell deep centred on `under` (below the test floor: its barrier layer cleared first). */
+    static Reservoir lakeUnder(TestContext ctx, BlockPos under) {
+        // (below the test floor is the structure's barrier layer: clear room for the lake, or it'd be a dam)
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) ctx.level().setBlock(under.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 3);
+        int[] floor = new int[9], mask = new int[9];
+        java.util.Arrays.fill(floor, under.getY());
+        java.util.Arrays.fill(mask, 1);
+        Reservoir r = mods.eln.oil.OilReservoirs.create(ctx.level(), null, under.getX() - 1, under.getZ() - 1, 3, 3, floor, mask, Long.MAX_VALUE);
+        Reservoirs.sweep(ctx.level(), r, under.getX() >> 4, under.getZ() >> 4);
+        return r;
+    }
+
+    /**
+     * Each oil pump at its rated voltage through its own tier's cable (lashtear 2026-12-07: the 230V pump drew 4 kW on a
+     * 3 kW Medium Voltage Cable and burnt it; Baughn: the 230V pump to 1 kW): a minute pumping water (a source under its
+     * casing; drawn off through its fluid capability every tick, as a pipe would, so it never fills or stalls; crude's gas
+     * would bring its tank to its head within the minute), and neither the pump nor the cable burns, and it draws its
+     * nominal power, less its cable's drop, all the while (sampled every tick after its first look at the well), pumping
+     * at power / energy per mB.
+     */
+    static final class RatedPump implements TestCase {
+        static final String[][] ROWS = {
+            {"48V Oil Pump", "Low Voltage Cable"},
+            {"230V Oil Pump", "Medium Voltage Cable"}};
+        final String pumpName, cableName;
+        mods.eln.oil.OilPumpElement pump;
+        mods.eln.node.six.SixNodeElement cable;
+        final double[] seen = {Double.MAX_VALUE, 0, 0};   // min, max, samples (W, after the first look at the well)
+        double hottest;   // the cable's highest temperature (K over ambient)
+        long ticks;
+        mods.eln.sim.IProcess sampler;
+
+        RatedPump(String pumpName, String cableName) {
+            this.pumpName = pumpName;
+            this.cableName = cableName;
+        }
+
+        public String id() {
+            return "oil_pump_rated_" + pumpName.substring(0, pumpName.indexOf('V')) + "v";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 1260;
+        }
+
+        public void build(TestContext ctx) {
+            BlockPos casing = ctx.at(2, 0, 1);
+            ctx.level().setBlock(casing, mods.eln.oil.OilWorldgen.WELL_CASING.get().defaultBlockState(), 3);
+            ctx.level().setBlock(casing.below(), Blocks.WATER.defaultBlockState(), 3);
+            Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
+            pump = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent(pumpName), 2, 1);
+            double volts = ((mods.eln.sixnode.electricalcable.ElectricalCableDescriptor) mods.eln.Eln.sixNodeItem.getDescriptor(Ids.six(cableName))).electricalNominalVoltage;
+            cable = l.feed(ctx.at(2, 1, 1), pump.front.left(), Ids.six(cableName), volts)[1];
+            mods.eln.sim.ThermalLoad heat = TestContext.field(cable, "thermalLoad");
+            // (the first second: it finds its well; then it must run flat out)
+            BlockPos at = ctx.at(2, 1, 1);
+            mods.eln.Eln.simulator.addSlowProcess(sampler = t -> {
+                var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, null);
+                if (cap != null)
+                    try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                        cap.extract(net.neoforged.neoforge.transfer.fluid.FluidResource.of(net.minecraft.world.level.material.Fluids.WATER), 1_000_000, tx);
+                        tx.commit();
+                    }
+                hottest = Math.max(hottest, heat.getT());
+                if (++ticks < 40) return;
+                double p = pump.powerW();
+                seen[0] = Math.min(seen[0], p);
+                seen[1] = Math.max(seen[1], p);
+                seen[2]++;
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            mods.eln.Eln.simulator.removeSlowProcess(sampler);
+            double nominal = pump.nominalW(), s = ticks / 20.0;
+            ctx.line(String.format("%s: %.0f..%.0f W over %.0f samples (nominal %.0f W), %d mB in %.0f s; %s; cable %s", pumpName, seen[0], seen[1], seen[2],
+                nominal, pump.producedMb, s, pump.getWaila(), cable.getWaila()));
+            ctx.check(pumpName + ": a minute at its rated voltage, the pump does not burn", !pump.isBurnt(), "");
+            // (a cable over its warm limit burns once it has run up its overflow budget: the 230V pump's 4 kW took its
+            // Medium Voltage Cable there in under a minute, though not yet to burning)
+            double limit = ((mods.eln.sixnode.electricalcable.ElectricalCableElement) cable).descriptor.thermalWarmLimit;
+            ctx.check(pumpName + ": nor its " + cableName + ", which stays under its warm limit", !cable.isBurnt() && hottest < limit,
+                String.format("%.0f K over ambient, limit %.0f", hottest, limit));
+            // (the cable's drop takes a few %: 4 % on the Low Voltage Cable at its rated current)
+            ctx.check(pumpName + ": it draws its nominal power all the while (within 5 %, never over)", seen[2] > 1000 && seen[0] > 0.95 * nominal && seen[1] < 1.001 * nominal,
+                String.format("%.0f..%.0f W", seen[0], seen[1]));
+            // water at the power it drew / energy per mB (a block of casing), over the time it ran
+            double perMb = mods.eln.oil.OilPumpDescriptor.energyPerMb(true, 1), expect = seen[0] * (s - 2) / perMb;
+            ctx.check(pumpName + ": it pumps at its power's rate", pump.producedMb > 0.97 * expect && pump.producedMb < nominal * s / perMb,
+                String.format("%d mB, ~%.0f expected", pump.producedMb, expect));
         }
     }
 

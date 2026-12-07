@@ -203,12 +203,13 @@ public class Wp10aContent implements ElnContent {
             mods.eln.oil.HeatExchangerDescriptor.SLICE_UA / 4, mods.eln.oil.HeatExchangerDescriptor.SIDE_VOLUME, "heatexchanger"));
     }
 
-    /** 26.x oil: the pump (on well casing; oil lakes and water). Model: mods.eln.cad.models.OilPump. */
+    /** 26.x oil: the pump (on well casing; oil lakes and water). Model: mods.eln.cad.models.OilPump. Each draws no more than
+     *  its own tier's cable carries (lashtear 2026-12-07: the 230V pump drew 4 kW on a 3 kW cable; Baughn: 1 kW). */
     public static void registerOilPump(int id) {
         transparentNodeItem.addDescriptor(0 + (id << 6), new mods.eln.oil.OilPumpDescriptor(TR_NAME(Type.NONE, "48V Oil Pump"),
             LVU, 1000, lowVoltageCableDescriptor, "oilpump50v"));
         transparentNodeItem.addDescriptor(4 + (id << 6), new mods.eln.oil.OilPumpDescriptor(TR_NAME(Type.NONE, "230V Oil Pump"),
-            MVU, 4000, meduimVoltageCableDescriptor, "oilpump200v"));
+            MVU, 1000, meduimVoltageCableDescriptor, "oilpump200v"));
         // the steam injection wellhead (todo #138; Baughn 2026-10-30: enhanced recovery by steam, not water)
         transparentNodeItem.addDescriptor(16 + (id << 6), new mods.eln.oil.SteamInjectionDescriptor(TR_NAME(Type.NONE, "Steam Injection Wellhead"),
             "oilpump50v"));
