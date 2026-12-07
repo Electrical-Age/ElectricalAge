@@ -1,11 +1,9 @@
 package mods.eln.oil;
 
 import mods.eln.Eln;
-import mods.eln.fluid.FluidSaves;
 import mods.eln.misc.Coordonate;
 import mods.eln.registry.ElnRegistry;
 import mods.eln.sim.fluid.FluidNode;
-import mods.eln.sim.fluid.Water;
 import mods.eln.sim.process.destruct.Failure;
 import mods.eln.sim.process.destruct.FailureCause;
 import mods.eln.sim.process.destruct.IBurnable;
@@ -47,22 +45,15 @@ public class TankCart extends AbstractMinecart implements IBurnable {
     static final double RELEASE_SPEED = 0.1;
 
     public final boolean alloy;
-    /** Its contents (server only; made at the first use from `loaded`, or fresh). */
-    private FluidNode node;
-    /** Contents read from a save or the item it was placed from, to restore when the node is made. */
-    private TankContents loaded;
+    /** Its tank (made at the first use): its contents, heat and burst. */
+    private TankVessel vessel;
     /** The station it is docked at, or null. */
     TankStationEntity dockedAt;
-    /** The ambient where it is (K) and the block it was read at: read again only when the cart moves to another block. */
-    private double ambientK = Double.NaN;
-    private BlockPos ambientAt;
     /** Which way it last travelled (horizontal, unit), to leave a station the way it came in. */
     private Vec3 travel = Vec3.ZERO;
     private int heatTicks;
     /** Ticks it has stood on a station without being docked (DOCK_TICKS). */
     private int standing;
-    /** A burst queued (Failure, run at the end of the next simulator tick), and done. */
-    private boolean bursting;
     private FailureCause burnt;
 
     public TankCart(EntityType<? extends TankCart> type, Level level) {
@@ -75,63 +66,30 @@ public class TankCart extends AbstractMinecart implements IBurnable {
         return (TankDescriptor) Eln.transparentNodeItem.getDescriptor(alloy ? TankDescriptor.ALLOY_ID : TankDescriptor.IRON_ID);
     }
 
+    /** Its tank: the tier's volume and ratings, sitting TANK_Z above the rail block's floor. */
+    public TankVessel vessel() {
+        if (vessel == null) vessel = new TankVessel(this, desc(), TANK_Z, TANK_H);
+        return vessel;
+    }
+
     /** Its contents (server side), made on first use: what it was saved or placed with, else air at 1 atm and the ambient. */
     public FluidNode node() {
-        if (node == null) {
-            node = newNode(Math.floor(getY()) + TANK_Z);
-            if (loaded != null) {
-                FluidSaves.restore(node, loaded.saved(), ambientK(), this);
-                node.update();
-                loaded = null;
-            } else node.fill(0, Water.P_ATM, ambientK());
-        }
-        return node;
+        return vessel().node();
     }
 
-    private FluidNode newNode(double z) {
-        FluidNode n = new FluidNode(desc().volume, z, TANK_H, false);
-        n.lossWPerK = 0;   // (its heat goes by exchangeHeat, to the ambient where it is, docked or not)
-        return n;
-    }
-
-    /**
-     * Its node with its bottom at z (m): a node's height is fixed, so a station at another height gets a new node with
-     * the same contents, through the tank item's arrays (TankContents, FluidSaves), exactly. Only while not in a network.
-     */
+    /** Its node with its bottom at z (m), the same contents (TankVessel.rebase). Only while not in a network. */
     void rebase(double z) {
-        FluidNode n = node();
-        if (n.z == z) return;
-        FluidNode m = newNode(z);
-        FluidSaves.restore(m, TankContents.of(n).saved(), ambientK(), this);
-        m.update();
-        node = m;
+        vessel().rebase(z);
     }
 
     /** The ambient where it stands (K), read again when it has moved to another block. */
     public double ambientK() {
-        BlockPos p = blockPosition();
-        if (Double.isNaN(ambientK) || !p.equals(ambientAt)) {
-            ambientAt = p;
-            ambientK = mods.eln.sim.Ambient.kelvin(level(), p);
-        }
-        return ambientK;
+        return vessel().ambientK();
     }
 
-    /**
-     * dt seconds of heat to the ambient where it stands, through the tank's loss coefficient (TankElement.LOSS_W_PER_K),
-     * never past it. A tank in the fluid world loses its heat in the core towards a fixed 20 C; the cart goes to the
-     * local ambient instead, which it reads where it is.
-     */
+    /** dt seconds of heat to the ambient where it stands (TankVessel.exchangeHeat). */
     void exchangeHeat(double dt) {
-        FluidNode n = node();
-        n.update();
-        double ta = ambientK(), t = n.T();
-        if (!(Math.abs(t - ta) > 1e-9)) return;
-        double target = n.energyAt(ta);
-        double dE = -TankElement.LOSS_W_PER_K * (t - ta) * dt;
-        if (Math.abs(dE) > Math.abs(target - n.energy)) dE = target - n.energy;
-        n.energy += dE;
-        n.update();
+        vessel().exchangeHeat(dt);
     }
 
     @Override
@@ -141,13 +99,13 @@ public class TankCart extends AbstractMinecart implements IBurnable {
         Vec3 v = getDeltaMovement();
         double speed = v.horizontalDistance();
         if (speed > 0.01) travel = new Vec3(v.x / speed, 0, v.z / speed);
-        FluidNode n = node();
-        if (bursting) {
+        TankVessel tank = vessel();
+        if (tank.bursting()) {
             // (the burst ran: an explosion that left the cart standing, or none with explosions off)
             burn(FailureCause.OVERPRESSURE, Failure.Kind.PRESSURE_VESSEL);
             return;
         }
-        if (n.P() > desc().burstPa) {
+        if (tank.overBurst()) {
             queueBurst();
             undock();
             return;
@@ -216,7 +174,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
 
     /** Whether its burst is queued or done. */
     public boolean bursting() {
-        return bursting;
+        return vessel().bursting();
     }
 
     /**
@@ -225,13 +183,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
      * null if one is queued already.
      */
     public Failure queueBurst() {
-        if (bursting) return null;
-        bursting = true;
-        FluidNode n = node();
-        Failure f = new Failure(this, null, new Coordonate(blockPosition(), level()), "Tank Minecart at " + blockPosition().toShortString())
-            .pressureVessel(() -> n.energy - n.mWater * Water.uLiquid(Water.TB));
-        f.fail(FailureCause.OVERPRESSURE, n.P());
-        return f;
+        return vessel().queueBurst(this, "Tank Minecart at " + blockPosition().toShortString());
     }
 
     @Override
@@ -249,7 +201,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
     public void burn(FailureCause cause, Failure.Kind kind) {
         if (burnt != null || isRemoved()) return;
         burnt = cause;
-        bursting = true;
+        vessel().markBursting();
         undock();
         if (level() instanceof ServerLevel sl) destroy(sl, sl.damageSources().generic());
     }
@@ -275,7 +227,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
      */
     @Override
     public void remove(RemovalReason reason) {
-        if (!level().isClientSide() && reason.shouldDestroy() && !bursting && !tankDropped && level() instanceof ServerLevel sl) {
+        if (!level().isClientSide() && reason.shouldDestroy() && !bursting() && !tankDropped && level() instanceof ServerLevel sl) {
             tankDropped = true;
             ItemStack tank = getDropItemStack();
             if (!tank.isEmpty()) spawnAtLocation(sl, tank);
@@ -318,8 +270,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
     protected <T> boolean applyImplicitComponent(DataComponentType<T> type, T value) {
         if (type == ElnRegistry.TANK_CONTENTS.get()) {
             undock();   // (its station holds the old node: it docks again with the new one next tick)
-            loaded = (TankContents) value;
-            node = null;
+            vessel().load((TankContents) value);
             return true;
         }
         return super.applyImplicitComponent(type, value);
@@ -328,7 +279,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
         super.addAdditionalSaveData(out);
-        TankContents c = node != null ? TankContents.of(node) : loaded;
+        TankContents c = vessel == null ? null : vessel.contents();
         if (c != null) out.store("tank", TankContents.CODEC, c);
     }
 
@@ -337,17 +288,14 @@ public class TankCart extends AbstractMinecart implements IBurnable {
         super.readAdditionalSaveData(in);
         in.read("tank", TankContents.CODEC).ifPresent(c -> {
             undock();   // (a command's data merge on a docked cart: its station holds the old node)
-            loaded = c;
-            node = null;
+            vessel().load(c);
         });
     }
 
     /** Its Jade lines: a tank's (TankDescriptor.putProbe), and whether it is docked. */
     public Map<String, String> waila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
-        FluidNode n = node();
-        n.update();
-        desc().putProbe(info, n);
+        vessel().putProbe(info);
         if (dockedAt != null) info.headline(mods.eln.i18n.I18N.tr("Station"), dockedAt.released() ? mods.eln.i18n.I18N.tr("Docked (released)")
             : mods.eln.i18n.I18N.tr("Docked (held)"));
         return info;

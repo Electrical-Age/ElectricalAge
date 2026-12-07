@@ -39,6 +39,16 @@ public class TankDescriptor extends TransparentNodeDescriptor {
         return workingPa;
     }
 
+    /** The pressure it bursts at (Pa). */
+    public double burstPa() {
+        return burstPa;
+    }
+
+    /** Its volume (m^3). */
+    public double volume() {
+        return volume;
+    }
+
     /**
      * The pipe that suits it (PipePart tier): the lowest of iron and alloy whose working pressure covers the tank's, so
      * iron for the Iron Tank and alloy for the Alloy Tank. What a valve clicked on the tank builds its stub of
@@ -69,11 +79,22 @@ public class TankDescriptor extends TransparentNodeDescriptor {
      */
     public ItemStack dropStack(mods.eln.sim.fluid.FluidNode n) {
         ItemStack stack = newItemStack();
-        n.update();
-        if (n.P() > burstPa || TankContents.empty(n)) return stack;
-        stack.set(mods.eln.registry.ElnRegistry.TANK_CONTENTS.get(), TankContents.of(n));
+        TankContents c = kept(n, burstPa);
+        if (c == null) return stack;
+        stack.set(mods.eln.registry.ElnRegistry.TANK_CONTENTS.get(), c);
         stack.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1);   // (filled tanks don't stack)
         return stack;
+    }
+
+    /**
+     * The one rule for what a broken vessel keeps (Baughn 2026-11-25): n's contents, or null (it drops plain) if n holds
+     * what a fresh tank does (TankContents.empty) or is over burstPa (it vents as it breaks). The tank, the Tank Minecart
+     * and the pressure tank cars.
+     */
+    public static TankContents kept(mods.eln.sim.fluid.FluidNode n, double burstPa) {
+        n.update();
+        if (n.P() > burstPa || TankContents.empty(n)) return null;
+        return TankContents.of(n);
     }
 
     /** Its size and pressure rating, a tooltip line (the tank's and its minecart's). */
@@ -84,6 +105,11 @@ public class TankDescriptor extends TransparentNodeDescriptor {
 
     /** A vessel's Jade headline as a tank shows it (pressure with inline rating/burst warning, contents, liquid, viscosity). */
     public void putProbe(mods.eln.compat.jade.ProbeLines info, mods.eln.sim.fluid.FluidNode v) {
+        putProbe(info, v, workingPa, burstPa);
+    }
+
+    /** A vessel's Jade headline as a tank shows it, for a vessel rated workingPa that bursts at burstPa. */
+    public static void putProbe(mods.eln.compat.jade.ProbeLines info, mods.eln.sim.fluid.FluidNode v, double workingPa, double burstPa) {
         double fill = Math.min(1, v.liquidVolume() / v.volume);
         String warn = v.P() > 0.85 * burstPa ? " — " + mods.eln.i18n.I18N.tr("near bursting")
             : v.P() > workingPa ? " (" + String.format(mods.eln.i18n.I18N.tr("over %.0f bar rating"), workingPa / 1e5) + ")" : "";
