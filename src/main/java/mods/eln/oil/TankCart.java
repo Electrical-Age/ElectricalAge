@@ -35,7 +35,7 @@ import java.util.Map;
  * bursts as a tank does (Failure.pressureVessel): the cart is destroyed and drops only the minecart. Broken, it drops a
  * minecart and the tank, with the contents by the tank's rule (TankDescriptor.dropStack).
  */
-public class TankCart extends AbstractMinecart implements IBurnable {
+public class TankCart extends AbstractMinecart implements IBurnable, DockedTank {
     /** The tank's bottom above the rail block's floor and its inside height (m): where it sits on the cart. */
     public static final double TANK_Z = 6 / 16.0, TANK_H = 9 / 16.0;
     /** The cart counts as standing under this speed (blocks a tick); it docks at a station after DOCK_TICKS standing there. */
@@ -67,6 +67,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
     }
 
     /** Its tank: the tier's volume and ratings, sitting TANK_Z above the rail block's floor. */
+    @Override
     public TankVessel vessel() {
         if (vessel == null) vessel = new TankVessel(this, desc(), TANK_Z, TANK_H);
         return vessel;
@@ -161,8 +162,20 @@ public class TankCart extends AbstractMinecart implements IBurnable {
     }
 
     /** Its station went (broken, or its chunk unloaded). */
-    void stationGone(TankStationEntity s) {
+    @Override
+    public void stationGone(TankStationEntity s) {
         if (dockedAt == s) dockedAt = null;
+    }
+
+    @Override
+    public boolean gone() {
+        return isRemoved();
+    }
+
+    /** Whether it still stands on s: s is the rail it is on (as dock finds its station). */
+    @Override
+    public boolean over(TankStationEntity s) {
+        return getCurrentBlockPosOrRailBelow().equals(s.getBlockPos());
     }
 
     /** Removed for any reason (broken, killed, unloaded with its chunk, changing dimension): it leaves its station first. */
@@ -182,6 +195,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
      * at the end of the simulator's tick (the cart's tick or its station's fluid step queue it). Returns the failure, or
      * null if one is queued already.
      */
+    @Override
     public Failure queueBurst() {
         return vessel().queueBurst(this, "Tank Minecart at " + blockPosition().toShortString());
     }
@@ -293,6 +307,7 @@ public class TankCart extends AbstractMinecart implements IBurnable {
     }
 
     /** Its Jade lines: a tank's (TankDescriptor.putProbe), and whether it is docked. */
+    @Override
     public Map<String, String> waila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         vessel().putProbe(info);
