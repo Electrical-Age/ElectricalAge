@@ -59,7 +59,7 @@ public final class PressureTankCarCases {
         cases.add(new Rolling());
         cases.add(new TwoStations());
         for (boolean ownTick : new boolean[]{true, false}) cases.add(new MovedOff(ownTick));
-        cases.add(new DataMerge());
+        for (DataMerge.Row r : DataMerge.Row.values()) cases.add(new DataMerge(r));
     }
 
     /** trainmod's rail level above a rail block's floor (its rail point on a vanilla rail). */
@@ -793,19 +793,34 @@ public final class PressureTankCarCases {
     }
 
     /**
-     * A command's data merge of other contents onto a live, docked car (Entity.load, as /data merge runs it: trainmod
-     * makes a new state tag): the car leaves its station, which held the old node; its node is the merged contents
-     * exactly, and saved again it has them (the old ones don't come back); it docks again with the new node.
+     * A command's data merge onto a live car docked and filling at a station (TankCartCases.Line, a feed at 8 bar): of
+     * other contents, or of nothing but its own data (as a name change is; trainmod still makes a new state tag). Run
+     * between ticks, the next fluid step must not move anything into the old node: the car follows the new tag first,
+     * leaving the station, which held the old node; its node is then the merged contents exactly, a fresh save has them
+     * (the old ones don't come back), it docks again on the new node, and the feed, the pipe and the car hold what they
+     * did plus what the merge put in for what it took out (masses exactly, the energy but for heat to the ambient).
+     * Broken by a player right after the merge, before it ticks, its item carries the merged contents.
      */
     static final class DataMerge implements TestCase {
-        TankStationEntity s;
+        enum Row {CONTENTS, NOTHING, BROKEN_AT_ONCE}
+
+        final Row row;
+        TankCartCases.Line l;
         Entity c;
-        double[] merged;
+        double[] before, merged, shift;
         final StringBuilder bad = new StringBuilder();
         String line = "";
 
+        DataMerge(Row row) {
+            this.row = row;
+        }
+
         public String id() {
-            return "pressure_tank_car_data_merge_replaces_its_contents";
+            return switch (row) {
+                case CONTENTS -> "pressure_tank_car_data_merge_replaces_its_contents";
+                case NOTHING -> "pressure_tank_car_data_merge_of_nothing_loses_no_flow";
+                case BROKEN_AT_ONCE -> "pressure_tank_car_data_merge_then_broken_drops_the_merged";
+            };
         }
 
         public int ticks() {
@@ -813,27 +828,42 @@ public final class PressureTankCarCases {
         }
 
         public void build(TestContext ctx) {
-            BlockPos p = ctx.at(3, 1, 1);
-            s = station(ctx, p, RailShape.NORTH_SOUTH);
+            l = new TankCartCases.Line(ctx);
+            PlumbingCases.fill(l.feed.vessel, 0.7 * l.feed.vessel.volume * Water.RHO_L, 8e5, 293.15);
             railsZ(ctx, 3, 0, 2);
-            c = car(ctx, p, true, SOUTH);
-            waterAndCrude(c);
-            ctx.after(12, () -> {
-                if (s.docked() != of(c)) bad.append("not docked first; ");
-                FluidNode m = new FluidNode(node(c).volume, 0, 1, false);
-                PlumbingCases.fill(m, 0.5 * m.volume * Water.RHO_L, 2e5, 300);
+            c = car(ctx, ctx.at(3, 1, 1), true, SOUTH);
+            before = plus(l.rest(), snap(node(c)));
+            ctx.after(8, () -> {   // (just docked: filling fast)
+                if (l.station.docked() != of(c)) bad.append("not docked first; ");
+                double[] old = snap(node(c));
                 CompoundTag tag = ctx.saved(c);
-                CompoundTag merge = tag.getCompoundOrEmpty("TrainmodRailcar");
-                merge.store(PressureTankCar.TANK, TankContents.CODEC, TankContents.of(m));
-                tag.put("TrainmodRailcar", merge);
-                merged = saved(merge);
+                CompoundTag state = tag.getCompoundOrEmpty("TrainmodRailcar");
+                if (row != Row.NOTHING) {
+                    FluidNode m = new FluidNode(node(c).volume, 0, 1, false);
+                    PlumbingCases.fill(m, 0.5 * m.volume * Water.RHO_L, 2e5, 293.15);
+                    state.store(PressureTankCar.TANK, TankContents.CODEC, TankContents.of(m));
+                    tag.put("TrainmodRailcar", state);
+                }
+                merged = saved(state);
+                shift = plus(merged, java.util.Arrays.stream(old).map(x -> -x).toArray());
                 ctx.load(c, tag);
+                if (row != Row.BROKEN_AT_ONCE) return;
+                c.hurtServer(ctx.level(), ctx.level().damageSources().playerAttack(ctx.player()), 100);
+                ItemStack item = ctx.drops(ctx.at(3, 1, 1), 3).stream().filter(x -> x.is(PressureTankCars.ALLOY.item().get())).findFirst().orElse(ItemStack.EMPTY);
+                var data = item.get(DataComponents.CUSTOM_DATA);
+                double[] onItem = saved(data == null ? null : data.copyTag().getCompoundOrEmpty("TrainmodRailcar"));
+                line = "broken at once: the item carries " + (onItem == null ? "nothing" : String.format("%.4f kg water", onItem[0]));
+                if (!c.isRemoved() || onItem == null) bad.append("not broken, or no contents on its item; ");
+                else {
+                    String d = differs(merged, onItem, 0);
+                    if (!d.isEmpty()) bad.append("its item doesn't carry the merged contents: ").append(d);
+                }
             });
-            ctx.after(13, () -> {
+            if (row == Row.BROKEN_AT_ONCE) return;
+            ctx.after(9, () -> {
                 double[] now = snap(node(c));
-                line = String.format("merged %.4f kg water over %.4f: now %.4f kg, docked %s", merged[0], 0.3 * node(c).volume * Water.RHO_L, now[0],
-                    s.docked() != null);
-                if (s.docked() != null || FluidWorld.devices().contains(s)) bad.append("the station kept the old node; ");
+                line = String.format("merged %.4f kg water: now %.4f kg, docked %s", merged[0], now[0], l.station.docked() != null);
+                if (l.station.docked() != null || FluidWorld.devices().contains(l.station)) bad.append("the station kept the old node; ");
                 String d = differs(merged, now, 0);
                 if (!d.isEmpty()) bad.append("its node isn't the merged contents: ").append(d);
                 d = differs(merged, saved(ctx.saved(c).getCompoundOrEmpty("TrainmodRailcar")), 0);
@@ -842,9 +872,20 @@ public final class PressureTankCarCases {
         }
 
         public void measure(TestContext ctx) {
-            if (s.docked() != of(c) || s.fluidPorts().isEmpty() || s.fluidPorts().get(0).node() != node(c)) bad.append("not docked again on its new node; ");
-            ctx.line("pressure tank car data merge: " + line);
-            ctx.check("pressure tank car: a data merge replaces its contents, the station lets go of the old", bad.isEmpty(), bad.toString());
+            if (row == Row.BROKEN_AT_ONCE) {
+                ctx.line("pressure tank car data merge " + row + ": " + line);
+                ctx.check("pressure tank car: broken right after a data merge, its item carries the merged contents", bad.isEmpty(), bad.toString());
+                return;
+            }
+            if (l.station.docked() != of(c) || l.station.fluidPorts().isEmpty() || l.station.fluidPorts().get(0).node() != node(c))
+                bad.append("not docked again on its new node; ");
+            double[] after = plus(l.rest(), snap(node(c))), want = plus(before, shift == null ? new double[0] : shift);
+            String d = differs(new double[]{want[0], want[1]}, new double[]{after[0], after[1]}, 1e-9);
+            if (!d.isEmpty()) bad.append("fluid made or lost across the merge: ").append(masses(after)).append(" vs ").append(masses(want)).append("; ");
+            if (!(Math.abs(after[2] - want[2]) < 25)) bad.append(String.format("energy %+.3f J across the merge; ", after[2] - want[2]));
+            line += String.format("; total %s, expected %s, energy %+.3f J", masses(after), masses(want), after[2] - want[2]);
+            ctx.line("pressure tank car data merge " + row + ": " + line);
+            ctx.check("pressure tank car: a data merge (" + row + ") loses no flow, the station lets go of the old node", bad.isEmpty(), bad.toString());
             c.discard();
         }
     }

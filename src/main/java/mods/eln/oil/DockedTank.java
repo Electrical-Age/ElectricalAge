@@ -40,6 +40,14 @@ public interface DockedTank extends IBurnable {
     /** Its Jade lines (a tank's, and whether it is docked). */
     Map<String, String> waila();
 
+    /**
+     * Before each fluid step while docked, first of all: what it keeps of its contents may have been replaced between
+     * ticks (a command's data merge on a train car), and it follows that now, before the step moves anything into its
+     * old node (it may let go of the station here).
+     */
+    default void beforeStep() {
+    }
+
     /** After each fluid step while docked (its contents may have changed): what it keeps of them is brought up to date. */
     default void afterStep() {
     }

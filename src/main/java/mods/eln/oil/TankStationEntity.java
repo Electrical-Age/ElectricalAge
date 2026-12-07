@@ -138,10 +138,17 @@ public class TankStationEntity extends BlockEntity implements FluidDevice, mods.
         return ports;
     }
 
-    /** The docked vehicle's heat goes to the ambient where it stands (TankVessel.exchangeHeat), step by step while docked. */
+    /**
+     * The docked vehicle first follows contents replaced since the last step (DockedTank.beforeStep: it may let go, and
+     * the fluid world rebuilds before the networks step); then its heat goes to the ambient where it stands
+     * (TankVessel.exchangeHeat), step by step while docked.
+     */
     @Override
     public void beforeFluidStep(double dt) {
         DockedTank c = docked();
+        if (c == null) return;
+        c.beforeStep();
+        c = docked();
         if (c != null) c.vessel().exchangeHeat(dt);
     }
 

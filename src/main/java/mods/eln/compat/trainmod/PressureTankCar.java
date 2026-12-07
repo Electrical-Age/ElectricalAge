@@ -142,6 +142,17 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         return entity().isRemoved();
     }
 
+    /**
+     * Before each fluid step while docked: a state tag trainmod replaced since (a command's data merge, run between ticks)
+     * is followed now, so the step moves nothing into the old node that following it after would throw away.
+     */
+    @Override
+    public void beforeStep() {
+        state().ifPresent(s -> {
+            if (s != seen) follow(s);
+        });
+    }
+
     /** After each fluid step while docked: the state tag follows the contents (or the car follows a new tag). */
     @Override
     public void afterStep() {
@@ -186,6 +197,7 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
      */
     @Override
     public void onRemoved(ServerLevel level, Entity.RemovalReason reason, CompoundTag state) {
+        if (state != seen && burnt == null) follow(state);   // (a data merge since its last tick: its contents are the tag's)
         undock();
         if (reason == Entity.RemovalReason.KILLED && burnt == null && vessel != null) {
             TankContents keep = vessel.dropContents();
