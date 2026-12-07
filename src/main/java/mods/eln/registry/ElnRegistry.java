@@ -66,7 +66,8 @@ public final class ElnRegistry {
     public static final List<DeferredItem<? extends Item>> ALL_ITEMS = new ArrayList<>();
     /** Items kept registered (and in the data) but out of the tab: no longer made. */
     public static final java.util.Set<DeferredItem<? extends Item>> RETIRED_ITEMS = new java.util.HashSet<>();
-    /** Listed in the tab after ALL_ITEMS, without its datagen (lang, models): the fuel buckets, made by Oil. */
+    /** Items registered outside ALL_ITEMS, listed in the tab after it: the fuel buckets (Oil), the rubber tree and latex
+     *  items, and the pressure tank cars when trainmod is loaded (compat/trainmod). */
     public static final java.util.List<java.util.function.Supplier<? extends Item>> TAB_EXTRAS = new java.util.ArrayList<>();
 
     public static final DeferredBlock<SixNodeBlock> SIX_NODE_BLOCK = BLOCKS.registerBlock("six_node", SixNodeBlock::new,
@@ -446,7 +447,7 @@ public final class ElnRegistry {
                 ALL_ITEMS.forEach(i -> {
                     if (i != tabIcon && !RETIRED_ITEMS.contains(i) && !mods.eln.node.DescriptorRegistry.isHiddenItem(i.get())) out.accept(i.get()); // 1.12 addWithoutRegistry
                 });
-                // JEI lists what the tabs list: the buckets too, so their information pages can be found (JeiPages)
+                // JEI lists what the tabs list: TAB_EXTRAS too, so their information pages can be found (JeiPages)
                 TAB_EXTRAS.forEach(i -> out.accept(i.get()));
             })
             .build());
