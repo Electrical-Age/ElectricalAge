@@ -7,7 +7,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 
 | Item | 26.x | Where |
 |---|---|---|
-| Loader | NeoForge `26.3.0.75-beta`, pinned (`minecraft_version_range=[26.3]`); a beta, bump deliberately | `gradle.properties` |
+| Loader | NeoForge `26.3.0.119`, pinned (`minecraft_version_range=[26.3]`; Incognito runs .119, and trainmod needs .115 or later); bump deliberately | `gradle.properties` |
 | Java | 25 toolchain (Mojang ships 25); JDK 21 also needed by the NeoForge runs | `build.gradle`, `flake.nix` |
 | Kotlin | 2.4.21 stdlib **jarJar'd** in the mod jar (also commons-math3). No Kotlin for Forge dependency: KFF 6.3.0 stops at 26.2. NeoForge picks the newest copy if several mods ship it | `build.gradle`; guarded by `gametest/KotlinRuntimeCase.kt` |
 | Names | Mojang (26.x is unobfuscated) | |
