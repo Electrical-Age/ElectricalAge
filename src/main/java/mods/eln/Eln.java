@@ -363,6 +363,8 @@ public class Eln {
         mods.eln.robotics.Robotics.register(modBus);
         mods.eln.item.belt.CuriosCompat.register(modBus);
         mods.eln.oil.Oil.register(modBus);
+        // jrddunbr's trainmod (optional): the pressure tank cars (Baughn 2026-12-07); nothing else loads its classes
+        if (net.neoforged.fml.ModList.get().isLoaded("trainmod")) mods.eln.compat.trainmod.PressureTankCars.register(modBus);
         mods.eln.rubber.RubberTrees.register(modBus);   // rubber trees (Baughn 2026-11-07)
         mods.eln.sound.ElnSounds.register(modBus);
         mods.eln.datagen.ElnDataGen.register(modBus);

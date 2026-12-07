@@ -34,6 +34,16 @@ architecture.md.
   across the track; a cart standing on it is a vessel on those flanges until it leaves; unpowered it holds the cart,
   powered it lets it go; a comparator reads 0 no cart, 1 no liquid, 2..14 by liquid, 15 at 90 %. The hidden
   `tank_cart_load` block is the cart's display block (its tank). Icons `tools/icons/vanilla/families/tank_carts.py`.
+- Pressure tank cars (`compat/trainmod`: `PressureTankCars.IRON`, `ALLOY`, items and entities `eln:iron_pressure_tank_car`
+  / `eln:alloy_pressure_tank_car`; Baughn 2026-12-07): jrddunbr's trainmod railcars (an optional dependency, registered
+  through its public `RailcarType` API only when it is loaded; build.gradle compiles against its API jar and copies the
+  full jar into run/mods, `-PelnNoTrainmod` runs without it). One vessel of 32 B (`oil/TankVessel`, the Iron or Alloy
+  Tank's volume x 32/12 and ratings), 3.0 blocks long, docked by the Tank Loading Station (`oil/DockedTank`) when the
+  whole train stands still with the car's centre over it; the station doesn't hold trains. Broken, its item carries its
+  contents (trainmod's state); a burst leaves nothing. Recipe (a placeholder): trainmod's Flatcar and four empty tanks of
+  the tier, with a `neoforge:mod_loaded` condition (datagen needs trainmod loaded). Models: hand-made cuboids in
+  `src/main/resources` (`items/<name>_body.json`, trainmod's placed model; the station's post comes up through the
+  gap in the middle), on the Tank Minecart's sprites (`blocks/tankcart/*`, made by the cad catalog).
   Details: porting-notes.md.
 - `src/main/java/mods/eln/client/ItemTooltips.java` (client): the descriptor's 1.12 `addInformation` lines on
   `ItemTooltipEvent`. A descriptor that throws is logged once, then skipped. Test: `gametest/cases/TooltipCases`.

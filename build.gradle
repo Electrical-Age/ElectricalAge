@@ -20,6 +20,17 @@ repositories {
         forRepository { maven { url = "https://api.modrinth.com/maven" } }
         filter { includeGroup "maven.modrinth" }
     }
+    // jrddunbr's trainmod: its GitHub release assets (it has no maven repository), for compat/trainmod (optional at runtime)
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = "https://github.com/"
+                patternLayout { artifact "[organisation]/[module]/releases/download/v[revision]/[module]-[revision](-[classifier]).[ext]" }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup "jrddunbr" }
+    }
 }
 
 // datagen output (P5) is part of the mod's resources
@@ -146,6 +157,7 @@ neoForge {
     }
 }
 
+configurations { trainmodRun { transitive = false } }
 dependencies {
     // Kotlin: shipped inside the mod jar (jarJar), so the pack doesn't need Kotlin for Forge
     // (KFF 6.3.0 supports Minecraft up to 26.2 only). Several mods jarJar'ing it is fine: NeoForge loads the newest.
@@ -166,6 +178,10 @@ dependencies {
     // GuideME (the pack's version, also AE2's): the Electrical Engineer's Ledger is a GuideME guide. Optional at runtime.
     compileOnly "org.appliedenergistics:guideme:${guideme_version}:api"
     runtimeOnly "org.appliedenergistics:guideme:${guideme_version}"
+    // jrddunbr's trainmod (optional at runtime): compat/trainmod (the pressure tank cars) compiles against its public
+    // railcar API only; the full jar goes into run/mods for the dev runs and GameTests (copyTrainmodToRun)
+    compileOnly "jrddunbr:trainmod:0.8.4:api"
+    trainmodRun "jrddunbr:trainmod:0.8.4"
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation platform('org.junit:junit-bom:5.13.4')
@@ -365,3 +381,18 @@ publishing {
         }
     }
 }
+
+// trainmod's full jar into run/mods, so every dev run (GameTests, datagen, client, server) loads it as a real mod; an
+// older trainmod jar left there is deleted first (it would load instead). -PelnNoTrainmod deletes it and copies none:
+// EA without trainmod (nothing of compat/trainmod may load then).
+def deleteTrainmod = tasks.register('deleteTrainmodFromRun', Delete) {
+    delete fileTree('run/mods') { include 'trainmod-*.jar' }
+}
+def copyTrainmod = tasks.register('copyTrainmodToRun', Copy) {
+    dependsOn deleteTrainmod
+    def noTrainmod = project.hasProperty('elnNoTrainmod')
+    onlyIf { !noTrainmod }
+    from configurations.trainmodRun
+    into file('run/mods')
+}
+tasks.matching { it.name.startsWith('run') }.configureEach { dependsOn copyTrainmod }

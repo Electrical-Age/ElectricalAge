@@ -42,6 +42,14 @@ public class ElnLang extends LanguageProvider {
         add("item.eln.tank_loading_station.tip2", "Unpowered holds the cart; redstone releases it.");
         add("item.eln.tank_loading_station.tip3", "Comparator: 0 no cart, 1 empty, up to 15 at 90% liquid.");
         add("item.eln.terrain_bike.tooltip", "Still not a motorcycle");
+        // the pressure tank cars (Baughn 2026-12-07; trainmod railcars, compat/trainmod): literal keys, so the file is the
+        // same whether trainmod is loaded or not
+        for (String tier : new String[]{"Iron", "Alloy"}) {
+            String id = tier.toLowerCase(java.util.Locale.ROOT) + "_pressure_tank_car";
+            add("item.eln." + id, tier + " Pressure Tank Car");
+            add("entity.eln." + id, tier + " Pressure Tank Car");
+        }
+        add("message.eln.pressure_tank_car.reading", "%1$s; liquid %2$s");
         add("container.eln.electric_bike", "Bike Trunk");
         add("message.eln.electric_bike.no_battery", "No battery: pedalling only");
         add("message.eln.electric_bike.flat_battery", "Battery flat: pedalling only");

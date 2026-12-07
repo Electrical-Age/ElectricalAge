@@ -105,6 +105,14 @@ config="${mod_id}.common.mixins.json"
     ordering="NONE"
     side="BOTH"
 
+# jrddunbr's trainmod (optional): the Iron and Alloy Pressure Tank Cars (compat/trainmod), registered only with it
+[[dependencies.${mod_id}]]
+    modId="trainmod"
+    type="optional"
+    versionRange="[0.8.4,)"
+    ordering="AFTER"
+    side="BOTH"
+
 # Features are specific properties of the game environment, that you may want to declare you require. This example declares
 # that your mod requires GL version 3.2 or higher. Other features will be added. They are side aware so declaring this won't
 # stop your mod loading on the server for example.

@@ -1,0 +1,27 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "trainmod"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "trainmod:flatcar",
+    "T": {
+      "neoforge:ingredient_type": "neoforge:components",
+      "components": {
+        "!eln:tank_contents": {}
+      },
+      "items": "eln:iron_tank"
+    }
+  },
+  "pattern": [
+    " T ",
+    "TFT",
+    " T "
+  ],
+  "result": {
+    "id": "eln:iron_pressure_tank_car"
+  }
+}

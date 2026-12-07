@@ -17,6 +17,7 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 | Tutorial sign texts | `<world>/EA/tutorialSign.txt`, read only (the `.xml` reader is commented out) | `sixnode/tutorialsign/TutorialSignElement` via `Utils.readMapFile` |
 | Block entities | nothing persistent | `node/NodeBlockEntity` |
 | Tank Minecart contents | the entity's own data, key `tank` (in the chunk) | `oil/TankCart` |
+| Pressure tank car contents | trainmod's railcar state (`TrainmodRailcar` in the entity's data and on its dropped item's `minecraft:custom_data`), key `tank` | `compat/trainmod/PressureTankCar` |
 | Machines at other mods' block entities (Machine API) | that block entity's NeoForge data attachment `eln:machine`, in the chunk | `api/impl/MachineData` |
 
 - `<dim>` = `misc/Dimensions.id(level)`: overworld 0, nether -1, end 1, others the hash of the dimension id.
@@ -146,6 +147,12 @@ ids that old worlds depend on. All of it is server side; clients get state only 
   `S`, `Fv`, `V`, and what it read), restored through `FluidSaves` as a tank item is. Absent: a fresh cart (air at
   1 atm). Saved with the entity in the chunk. Docked or not makes no difference: the cart always holds its own node;
   the Tank Loading Station's block entity saves nothing and docks the cart again when both are loaded.
+- A pressure tank car (entity and item `eln:iron_pressure_tank_car` / `eln:alloy_pressure_tank_car`, trainmod railcars;
+  Baughn 2026-12-07): trainmod's car data, and in its railcar state (`TrainmodRailcar`) `tank`, the contents as the
+  Tank Minecart's (`TankContents.CODEC`). Kept current after every change (each heat step, each fluid step while
+  docked), since trainmod saves the state on a chunk unload before it tells the car it is removed. trainmod copies the
+  state onto the car item a broken car drops (`minecraft:custom_data`, `TrainmodRailcar`) and back onto a car placed
+  from it; broken, `tank` follows the tanks' drop rule (removed if fresh or over its burst pressure). Absent: a fresh car.
 - Oil pump and tar sand separator (2026-11-11): each one's tank is a fluid node saved as `vessel*` (with `vesselFv`),
   and its outlet node behind the flange keeps the old PortBridge stub's key (`discharge*`, `outlet*`), so a stub's
   contents load as the outlet's. An older save's `tank*` (an 8- or 4-bucket fluid tank) is read only when `vesselW` is

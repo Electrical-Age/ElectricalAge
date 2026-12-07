@@ -1,4 +1,4 @@
-// 26.3	2026-12-06T01:16:33.102064228	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-07T18:07:42.310674227	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
 98be7e719755f1d65131e906daa7a98b081c8ce8 data/eln/advancement/recipes/misc/230v_air_blower.json
@@ -77,6 +77,7 @@ fa365aabe999e77b03e64373107eb501cad2b094 data/eln/advancement/recipes/misc/advan
 b675ba6d892208147a703b0863ba3e5fb2522643 data/eln/advancement/recipes/misc/advanced_mppt_charge_controller.json
 f70b299049c176c75a99881d9bb884024c4a16e1 data/eln/advancement/recipes/misc/allmeter.json
 44d9994058ce6f90ef2b7f32ea0381792d6ad2ec data/eln/advancement/recipes/misc/alloy_dust.json
+b9d9398070a48b0ef0174f66929389b93567e34f data/eln/advancement/recipes/misc/alloy_pressure_tank_car.json
 46a1bc5bf44016039d5a7b278377fac0d516c730 data/eln/advancement/recipes/misc/alloy_tank.json
 a1cf82595d006f75f0f822cd2b753d3b0749e75d data/eln/advancement/recipes/misc/alloy_tank_minecart.json
 d5fb6b8e7356d15e8befa93dd2868cd5e615f99c data/eln/advancement/recipes/misc/amplifier.json
@@ -189,6 +190,7 @@ d198aa5f080fdcdca5072523cf2e55fe56c2d598 data/eln/advancement/recipes/misc/hot_b
 26baca3846cf3c09885134d3b1f92feb7bf65a5a data/eln/advancement/recipes/misc/industrial_data_logger.json
 9b8601e87485588a1d3f04b45278c4988b733e06 data/eln/advancement/recipes/misc/industrial_resin_collector.json
 23e7e1a3c03fa30b6de61225a6f5a79bb8c48b5e data/eln/advancement/recipes/misc/iron_cable.json
+f65fd58a81802ea5a43827fa44a5117878db7227 data/eln/advancement/recipes/misc/iron_pressure_tank_car.json
 caa773201e3270ec7194fa6ad69acb7e3b4f7c13 data/eln/advancement/recipes/misc/iron_tank.json
 07738cf2223caefefdafdcd9b48dfdddcb85a1c2 data/eln/advancement/recipes/misc/iron_tank_minecart.json
 594b66a9bcba4caa1404e3f5a46caea38718bd95 data/eln/advancement/recipes/misc/janet_rom_chip.json
@@ -470,6 +472,7 @@ a423457ff31535b559770376ebc14b04c271f5e8 data/eln/recipe/advanced_machine_block.
 8b81e0a0bd813fb26ce7be0f62bb86cc774f977f data/eln/recipe/advanced_mppt_charge_controller.json
 23dc3a28332b359aee832565c162e5f1e53db807 data/eln/recipe/allmeter.json
 d07e7d7b3ff2da74b30fe25f56ec88dcd5c2005e data/eln/recipe/alloy_dust.json
+65a8b950afc40fba634e1adda5b7e5f683611e85 data/eln/recipe/alloy_pressure_tank_car.json
 46e58385304e0c25757994edeaed6661cd245524 data/eln/recipe/alloy_tank.json
 35ac8078937c474f67bb787d9614d145f9d3130c data/eln/recipe/alloy_tank_minecart.json
 df6fff4b10786a0a7c9cec342b128d16cceeb85d data/eln/recipe/amplifier.json
@@ -582,6 +585,7 @@ c03c6b5a7cb7b8e05dcfb00e52be4720905f56d3 data/eln/recipe/generator.json
 4a6c0ad115aeb7f8a62cb0fab925aac8786d0226 data/eln/recipe/industrial_data_logger.json
 7477e2b0fcc3a058e82c51f76fcf597019a42361 data/eln/recipe/industrial_resin_collector.json
 441236a83e9903671ee085ecd8705c19a822f2ac data/eln/recipe/iron_cable.json
+27b2020faa48408e72dd71ab1ff3a9c40b0c8464 data/eln/recipe/iron_pressure_tank_car.json
 4b9f9ef5fa11f713b714c8dd328c65558f315235 data/eln/recipe/iron_tank.json
 c2f4a337fc63ea0c6ee4feafff3f2e0b55dafa9d data/eln/recipe/iron_tank_minecart.json
 ea42d036d4911bc6d7b3539c2c241dae7182251f data/eln/recipe/janet_rom_chip.json

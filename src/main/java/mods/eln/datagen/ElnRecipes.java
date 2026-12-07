@@ -829,6 +829,7 @@ public final class ElnRecipes extends ElnRecipesBase {
         // itemIngredient), and the Tank Loading Station that fills and empties them: a powered rail under a hopper
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.IRON_TANK_MINECART.get()), stack(Items.MINECART), findItemStack("Iron Tank"));
         addShapelessRecipe(stack(mods.eln.registry.ElnRegistry.ALLOY_TANK_MINECART.get()), stack(Items.MINECART), findItemStack("Alloy Tank"));
+        pressureTankCars();
         addRecipe(stack(mods.eln.registry.ElnRegistry.TANK_STATION_ITEM.get()),
             "iHi",
             " R ",
@@ -1030,6 +1031,28 @@ public final class ElnRecipes extends ElnRecipesBase {
             'C', findItemStack("Copper Cable"),
             'p', stack(Items.CHARCOAL),
             'I', "ingotCopper");
+    }
+
+    /**
+     * The pressure tank cars (Baughn 2026-12-07, a placeholder): trainmod's Flatcar and four empty tanks of the tier
+     * (a filled tank is no ingredient, itemIngredient), loaded only with trainmod (neoforge:mod_loaded). Datagen runs
+     * with trainmod (build.gradle copies it into run/mods); without it the recipes can't be written, which fails datagen
+     * rather than dropping them.
+     */
+    static void pressureTankCars() {
+        var flatcar = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.fromNamespaceAndPath("trainmod", "flatcar"));
+        if (!net.neoforged.fml.ModList.get().isLoaded("trainmod") || flatcar.isEmpty()) {
+            problems.add(section + ": trainmod is not loaded (trainmod:flatcar): the pressure tank car recipes need it");
+            return;
+        }
+        ICondition[] trainmod = {new net.neoforged.neoforge.common.conditions.ModLoadedCondition("trainmod")};
+        for (boolean alloy : new boolean[]{false, true})
+            addRecipeIf(stack(mods.eln.compat.trainmod.PressureTankCars.of(alloy).item().get()), trainmod,
+                " T ",
+                "TFT",
+                " T ",
+                'T', findItemStack(alloy ? "Alloy Tank" : "Iron Tank"),
+                'F', stack(flatcar.get()));
     }
 
     /**
