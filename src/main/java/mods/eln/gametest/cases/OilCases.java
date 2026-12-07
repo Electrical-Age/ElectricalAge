@@ -1647,6 +1647,11 @@ public final class OilCases {
             BlockPos under = ctx.at(2, 0, 1).below();
             ctx.line("oil: pump " + (water ? "water" : "lake") + ": " + got + " mB in 5 s, " + pump.getWaila() + ", at(under) "
                 + ReservoirData.get(ctx.level()).at(ctx.level(), under) + ", block under " + ctx.level().getBlockState(under) + ", casing " + ctx.level().getBlockState(ctx.at(2, 0, 1)));
+            // (Baughn 2026-12-07: casings were painfully hard to remove; no tool tag, so every tool mined them at hand speed)
+            var casingState = ctx.level().getBlockState(ctx.at(2, 0, 1));
+            ctx.check("well casing: pickaxe-mineable, an iron pickaxe mines and drops it", casingState.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)
+                && new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE).isCorrectToolForDrops(casingState)
+                && new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE).getDestroySpeed(casingState) > 1, casingState.toString());
             if (water) {
                 // 1000 W / (20 J/mB + lift) ~ 50 mB/s
                 ctx.check("oil: the pump draws water", fluid.isSame(net.minecraft.world.level.material.Fluids.WATER) && got > 100, got + " mB of " + fluid);
