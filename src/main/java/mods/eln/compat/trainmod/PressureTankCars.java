@@ -60,6 +60,28 @@ public final class PressureTankCars {
                 e.accept(ALLOY.item().get());
             }
         });
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent.class,
+            PressureTankCars::tooltip);
+    }
+
+    /** trainmod's key for a railcar's state on its item's custom data (TrainVehicle.RAILCAR_STATE; not in its API). */
+    static final String ITEM_STATE = "TrainmodRailcar";
+
+    /** The contents a car item carries (a broken car's: trainmod's state on the item, PressureTankCar.TANK), or null. */
+    public static mods.eln.oil.TankContents contents(net.minecraft.world.item.ItemStack s) {
+        var data = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (data == null) return null;
+        return data.copyTag().getCompoundOrEmpty(ITEM_STATE).read(PressureTankCar.TANK, mods.eln.oil.TankContents.CODEC).orElse(null);
+    }
+
+    /** A car item carrying contents shows them as a filled tank's item does (TankContents.lines: contents, pressure). */
+    static void tooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) {
+        var s = e.getItemStack();
+        if (!s.is(IRON.item().get()) && !s.is(ALLOY.item().get())) return;
+        var c = contents(s);
+        if (c == null) return;
+        for (String line : c.lines())
+            e.getToolTip().add(net.minecraft.network.chat.Component.literal(line).withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
     /** The registration of a tier. */

@@ -417,6 +417,7 @@ public final class PressureTankCarCases {
             double[] onItem = saved(data == null ? null : data.copyTag().getCompoundOrEmpty("TrainmodRailcar"));
             if (!filled) {
                 if (onItem != null) bad.append("an empty car's item carries contents: ").append(item.getComponentsPatch()).append("; ");
+                if (TankCartCases.tooltip(ctx, item).stream().anyMatch(t -> t.startsWith("Contents: "))) bad.append("an empty car's tooltip shows contents; ");
                 line = "dropped " + got;
                 return;
             }
@@ -425,6 +426,10 @@ public final class PressureTankCarCases {
                 return;
             }
             bad.append(differs(was, onItem, 0));
+            // (its tooltip: the contents and pressure, as a filled tank item's)
+            List<String> tip = TankCartCases.tooltip(ctx, item);
+            if (tip.stream().noneMatch(t -> t.startsWith("Contents: ")) || tip.stream().noneMatch(t -> t.startsWith("Pressure: ")))
+                bad.append("its tooltip shows no contents: ").append(tip).append("; ");
             // (placed again on another rail, as a player does)
             var placed = ctx.holding(item.copy(), pl -> ctx.useOn(pl, p2, net.minecraft.core.Direction.UP, Vec3.atCenterOf(p2)));
             List<Entity> cars = ctx.level().getEntities(PressureTankCars.IRON.entityType().get(), new AABB(p2).inflate(2), Entity::isAlive);
@@ -434,7 +439,7 @@ public final class PressureTankCarCases {
             }
             String d = differs(was, snap(node(cars.get(0))), 0);
             if (!d.isEmpty()) bad.append("placed again, it differs: ").append(d);
-            line = "dropped " + got + "; placed again: " + mods.eln.sim.fluid.EaUnits.composition(node(cars.get(0)));
+            line = "dropped " + got + " (tooltip " + tip + "); placed again: " + mods.eln.sim.fluid.EaUnits.composition(node(cars.get(0)));
             cars.get(0).discard();
         }
     }
