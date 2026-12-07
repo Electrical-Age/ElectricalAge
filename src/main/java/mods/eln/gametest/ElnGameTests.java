@@ -60,6 +60,8 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.PipeHeaterCases.addTo(l);
         mods.eln.gametest.cases.TankItemCases.addTo(l);
         mods.eln.gametest.cases.TankCartCases.addTo(l);
+        // (the pressure tank cars are trainmod railcars: only with trainmod, which build.gradle copies into run/mods)
+        if (net.neoforged.fml.ModList.get().isLoaded("trainmod")) mods.eln.gametest.cases.PressureTankCarCases.addTo(l);
         mods.eln.gametest.cases.ShaftPlantCases.addTo(l);
         mods.eln.gametest.cases.HpPlantCases.addTo(l);
         mods.eln.gametest.cases.StillPotCases.addTo(l);
