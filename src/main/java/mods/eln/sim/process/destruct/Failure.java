@@ -142,6 +142,17 @@ public class Failure implements IDestructable {
         return this;
     }
 
+    private boolean burnAfterExplosion;
+
+    /**
+     * Its target is burnt out after its explosion too (IBurnable.burn), at once: for a target the blast can't destroy (a
+     * trainmod railcar takes damage only from a player's hit), which would otherwise stand until something else noticed.
+     */
+    public Failure burnsAfterExplosion() {
+        burnAfterExplosion = true;
+        return this;
+    }
+
     /** A pressure vessel that holds more than the usual: its burst may be stronger than TNT, up to cap. */
     public Failure strengthCap(float cap) {
         strengthCap = cap;
@@ -281,6 +292,7 @@ public class Failure implements IDestructable {
                     node.physicalSelfDestruction(strength);
                 } else {
                     w.explode(null, c.x + .5, c.y + .5, c.z + .5, strength, Level.ExplosionInteraction.BLOCK);
+                    if (burnAfterExplosion && target != null) target.burn(cause, kind);
                 }
                 return;
             case POP:

@@ -79,7 +79,7 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
     public TankVessel vessel() {
         if (vessel == null) {
             TankDescriptor t = tier();
-            vessel = new TankVessel(entity(), t.volume() * BUCKETS / TANK_BUCKETS, TANK_Z, TANK_H, t.workingPa(), t.burstPa());
+            vessel = new TankVessel(entity(), t.volume() * BUCKETS / TANK_BUCKETS, TANK_Z, TANK_H, t.workingPa(), t.burstPa()).blastProof();
         }
         return vessel;
     }
@@ -110,7 +110,8 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         if (burnt != null) return;
         TankVessel v = vessel;
         if (v.bursting()) {
-            // (the burst ran and left the car: its explosion can't hurt a railcar, or explosions are off)
+            // (its failure, queued in an earlier tick, burns it out at the end of the simulator's tick, blast or not;
+            // should it not have, the car goes now)
             burn(FailureCause.OVERPRESSURE, Failure.Kind.PRESSURE_VESSEL);
             return;
         }

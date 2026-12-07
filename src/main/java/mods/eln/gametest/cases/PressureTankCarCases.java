@@ -441,15 +441,18 @@ public final class PressureTankCarCases {
 
     /**
      * Over its burst pressure (air at 50 bar in an iron car, bursting over 40) a car bursts as a tank does and leaves
-     * nothing: no car item, no tank, and with explosions off it burns out at once (Failure, then discarded). A car
-     * bursting in the middle of a train of three leaves the other two, uncoupled from it, each a train of its own.
+     * nothing: no car item, no tank. Its failure itself burns it out (discarded), explosions on or off, without waiting
+     * for the car's tick: queued by its station's fluid step (as for a car that doesn't tick) and run at once, the car is
+     * gone before it ticks again. A car bursting in the middle of a train of three leaves the other two, uncoupled from
+     * it, each a train of its own.
      */
     static final class Bursts implements TestCase {
-        enum Row {EXPLOSIONS, EXPLOSIONS_OFF, MIDDLE_OF_THREE}
+        enum Row {EXPLOSIONS, EXPLOSIONS_OFF, STATION_QUEUED, MIDDLE_OF_THREE}
 
         final Row row;
         Entity c, a, b;
         BlockPos p;
+        final StringBuilder bad = new StringBuilder();
 
         Bursts(Row row) {
             this.row = row;
@@ -475,6 +478,24 @@ public final class PressureTankCarCases {
                 a = car(ctx, ctx.at(2, 1, 1), false, EAST, ua, uc, null);
                 c = car(ctx, p, false, EAST, uc, ub, ua);
                 b = car(ctx, ctx.at(8, 1, 1), false, EAST, ub, null, uc);
+            } else if (row == Row.STATION_QUEUED) {
+                TankStationEntity s = station(ctx, p, RailShape.EAST_WEST);
+                railsX(ctx, 0, 10, 1);
+                c = car(ctx, p, false, EAST);
+                ctx.after(10, () -> {
+                    if (s.docked() != of(c)) bad.append("not docked; ");
+                    PlumbingCases.fill(node(c), 0, 50e5, 293.15);
+                    s.afterFluidStep(0.05);   // (the station's step finds it over its burst pressure and queues the burst)
+                    var f = of(c).vessel().queuedBurst();
+                    if (f == null || c.isRemoved()) {
+                        bad.append("the station queued no burst, or the car went before it ran; ");
+                        return;
+                    }
+                    f.destructImpl();   // (what the simulator runs at the end of its tick: the explosion, then the burn-out)
+                    if (!c.isRemoved()) bad.append("the failure ran and left the car standing; ");
+                    if (s.docked() != null || FluidWorld.devices().contains(s)) bad.append("the station kept the burst car; ");
+                });
+                return;
             } else c = car(ctx, p, false, EAST);
             PlumbingCases.fill(node(c), 0, 50e5, 293.15);
             of(c).saveContents();
@@ -491,9 +512,10 @@ public final class PressureTankCarCases {
         public void measure(TestContext ctx) {
             List<ItemStack> got = take(ctx, p, 7);
             boolean left = got.stream().anyMatch(PressureTankCarCases::carOrTank);
-            ctx.line("pressure tank car burst " + row + ": removed " + c.isRemoved() + ", burnt " + of(c) + ", dropped " + got);
+            ctx.line("pressure tank car burst " + row + ": removed " + c.isRemoved() + ", dropped " + got);
             ctx.check("pressure tank car: bursts over its burst pressure, the car destroyed", c.isRemoved(), "");
             ctx.check("pressure tank car: a burst car leaves no car and no tank", !left, got.toString());
+            ctx.check("pressure tank car: its failure burns it out, without its own tick", bad.isEmpty(), bad.toString());
             if (row == Row.MIDDLE_OF_THREE) {
                 int ka = RailcarType.consist(a).map(k -> k.members().size()).orElse(0), kb = RailcarType.consist(b).map(k -> k.members().size()).orElse(0);
                 ctx.line(String.format("the rest of the train: front %d car(s), rear %d car(s); alive %s %s", ka, kb, a.isAlive(), b.isAlive()));

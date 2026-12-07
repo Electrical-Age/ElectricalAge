@@ -31,8 +31,11 @@ public final class TankVessel {
     /** The ambient where it is (K) and the block it was read at: read again only when the vehicle moves to another block. */
     private double ambientK = Double.NaN;
     private BlockPos ambientAt;
-    /** A burst queued (Failure, run at the end of the next simulator tick), or done. */
+    /** A burst queued (Failure, run at the end of the next simulator tick), or done; the failure queued. */
     private boolean bursting;
+    private Failure burst;
+    /** Its vehicle survives an explosion (a trainmod railcar): its burst burns it out after the blast too. */
+    private boolean blastProof;
 
     public TankVessel(Entity host, double volume, double tankZ, double height, double workingPa, double burstPa) {
         this.host = host;
@@ -123,6 +126,20 @@ public final class TankVessel {
         n.update();
     }
 
+    /**
+     * Its vehicle survives an explosion (a trainmod railcar takes damage only from a player's hit): its burst burns it
+     * out at once after the blast (Failure.burnsAfterExplosion) rather than leaving it standing until its next tick.
+     */
+    public TankVessel blastProof() {
+        blastProof = true;
+        return this;
+    }
+
+    /** The burst queued (or run), or null. */
+    public Failure queuedBurst() {
+        return burst;
+    }
+
     /** Whether its node is over its burst pressure. */
     public boolean overBurst() {
         return node().P() > burstPa;
@@ -149,6 +166,8 @@ public final class TankVessel {
         FluidNode n = node();
         Failure f = new Failure(target, null, new Coordonate(host.blockPosition(), host.level()), what)
             .pressureVessel(() -> n.energy - n.mWater * Water.uLiquid(Water.TB));
+        if (blastProof) f.burnsAfterExplosion();
+        burst = f;
         f.fail(FailureCause.OVERPRESSURE, n.P());
         return f;
     }
