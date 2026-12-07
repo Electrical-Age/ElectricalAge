@@ -1239,6 +1239,10 @@ public final class PlumbingCases {
                 public void afterFluidStep(double dt) {
                     inStep = false;
                     if (mode == AFTER_STEP && ticked <= ASK) {
+                        // (this step's edges, read just before asking: not in the reader's beforeFluidStep, after which
+                        // another test's device asking in its own beforeFluidStep still rebuilt them before the step;
+                        // queue #163 flaked on that, 1 tick of 40)
+                        before = mods.eln.fluid.FluidWorld.edgesOf(a.vessel);
                         asked++;
                         mods.eln.fluid.FluidWorld.changed(this);
                     }
@@ -1255,10 +1259,6 @@ public final class PlumbingCases {
 
                     public List<FluidPort> fluidPorts() {
                         return List.of();
-                    }
-
-                    public void beforeFluidStep(double dt) {
-                        before = mods.eln.fluid.FluidWorld.edgesOf(a.vessel);
                     }
 
                     public void afterFluidStep(double dt) {
