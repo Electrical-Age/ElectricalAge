@@ -37,8 +37,8 @@ architecture.md.
 - Pressure tank cars (`compat/trainmod`: `PressureTankCars.IRON`, `ALLOY`, items and entities `eln:iron_pressure_tank_car`
   / `eln:alloy_pressure_tank_car`; Baughn 2026-12-07): jrddunbr's trainmod railcars (an optional dependency, registered
   through its public `RailcarType` API only when it is loaded; build.gradle compiles against its API jar and copies the
-  full jar into run/mods, `-PelnNoTrainmod` runs without it). One vessel of 32 B (`oil/TankVessel`, the Iron or Alloy
-  Tank's volume x 32/12 and ratings), 3.0 blocks long, docked by the Tank Loading Station (`oil/DockedTank`) when the
+  full jar into run/mods, `-PelnNoTrainmod` runs without it). One vessel of 32 B (`oil/TankVessel`,
+  `TankDescriptor.bucketsVolume(32)`, the Iron or Alloy Tank's ratings), 3.0 blocks long, docked by the Tank Loading Station (`oil/DockedTank`) when the
   whole train stands still with the car's centre over it; the station doesn't hold trains. Broken, its item carries its
   contents (trainmod's state); a burst leaves nothing. Recipe (a placeholder): trainmod's Flatcar and four empty tanks of
   the tier, with a `neoforge:mod_loaded` condition (datagen needs trainmod loaded). Model: the checked library's

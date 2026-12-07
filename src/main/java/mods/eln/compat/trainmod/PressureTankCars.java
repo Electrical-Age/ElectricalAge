@@ -5,7 +5,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.ja4.trainmod.api.RailcarType;
 
@@ -47,13 +46,9 @@ public final class PressureTankCars {
     public static void register(IEventBus modBus) {
         ENTITIES.register(modBus);
         ITEMS.register(modBus);
-        modBus.addListener(BuildCreativeModeTabContentsEvent.class, e -> {
-            // (EA's tab lists ElnRegistry's items by itself)
-            if (e.getTabKey().equals(mods.eln.registry.ElnRegistry.TAB.getKey())) {
-                e.accept(IRON.item().get());
-                e.accept(ALLOY.item().get());
-            }
-        });
+        // (in EA's tab, after ElnRegistry's items)
+        mods.eln.registry.ElnRegistry.TAB_EXTRAS.add(IRON.item());
+        mods.eln.registry.ElnRegistry.TAB_EXTRAS.add(ALLOY.item());
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent.class,
             PressureTankCars::tooltip);
     }
@@ -62,20 +57,34 @@ public final class PressureTankCars {
     static final String ITEM_STATE = "TrainmodRailcar";
 
     /**
-     * The contents a car item carries (a broken car's: trainmod's state on the item, PressureTankCar.TANK), or null.
-     * Custom data without trainmod's state means trainmod renamed its key: warned once.
+     * The contents a car item carries (a broken car's: trainmod's state on the item, PressureTankCar.TANK), or null. Read
+     * again only for other custom data than last time (it is immutable; a tooltip asks every frame). Custom data with something that looks like our
+     * state (a compound holding "tank") under another key than trainmod's means trainmod renamed it: warned once.
      */
     public static mods.eln.oil.TankContents contents(net.minecraft.world.item.ItemStack s) {
         var data = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         if (data == null) return null;
+        Read last = lastRead;
+        if (last != null && last.data == data) return last.contents;
+        mods.eln.oil.TankContents c = null;
         var tag = data.copyTag();
-        if (!tag.contains(ITEM_STATE)) {
-            warnOnce("a pressure tank car item has custom data without trainmod's railcar state \"" + ITEM_STATE
-                + "\": its contents can't be read (trainmod renamed it?)");
-            return null;
-        }
-        return tag.getCompoundOrEmpty(ITEM_STATE).read(PressureTankCar.TANK, mods.eln.oil.TankContents.CODEC).orElse(null);
+        if (tag.contains(ITEM_STATE)) c = tag.getCompoundOrEmpty(ITEM_STATE).read(PressureTankCar.TANK, mods.eln.oil.TankContents.CODEC).orElse(null);
+        else
+            for (String k : tag.keySet())
+                if (tag.getCompound(k).map(t -> t.contains(PressureTankCar.TANK)).orElse(false)) {
+                    warnOnce("a pressure tank car item has a railcar state under \"" + k + "\", not trainmod's \"" + ITEM_STATE
+                        + "\": its contents can't be read (trainmod renamed it?)");
+                    break;
+                }
+        lastRead = new Read(data, c);
+        return c;
     }
+
+    /** The custom data last read (by identity: the component is immutable) and what it carries. */
+    private record Read(net.minecraft.world.item.component.CustomData data, mods.eln.oil.TankContents contents) {
+    }
+
+    private static volatile Read lastRead;
 
     /**
      * A car item's tooltip, as the Tank Minecart item's (TankCartItem): carrying contents, only those and the pressure

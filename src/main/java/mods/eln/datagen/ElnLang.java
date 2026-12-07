@@ -50,7 +50,6 @@ public class ElnLang extends LanguageProvider {
             add("item.eln." + id, tier + " Pressure Tank Car");
             add("entity.eln." + id, tier + " Pressure Tank Car");
         }
-        add("message.eln.pressure_tank_car.reading", "%1$s; liquid %2$s");
         add("container.eln.electric_bike", "Bike Trunk");
         add("message.eln.electric_bike.no_battery", "No battery: pedalling only");
         add("message.eln.electric_bike.flat_battery", "Battery flat: pedalling only");

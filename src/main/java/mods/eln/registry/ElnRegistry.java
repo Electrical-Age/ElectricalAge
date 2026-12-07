@@ -61,8 +61,6 @@ public final class ElnRegistry {
         DATA_COMPONENTS.register("tank_contents", () -> net.minecraft.core.component.DataComponentType.<mods.eln.oil.TankContents>builder()
             .persistent(mods.eln.oil.TankContents.CODEC).networkSynchronized(mods.eln.oil.TankContents.STREAM_CODEC).build());
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Eln.MODID);
-    /** EA's creative tab (registered in register; others add to it through BuildCreativeModeTabContentsEvent by its key). */
-    public static net.neoforged.neoforge.registries.DeferredHolder<CreativeModeTab, CreativeModeTab> TAB;
 
     /** Every EA item, in 1.12 id order (creative tab, tests). */
     public static final List<DeferredItem<? extends Item>> ALL_ITEMS = new ArrayList<>();
@@ -441,7 +439,7 @@ public final class ElnRegistry {
         ALL_ITEMS.add(RUBBER_COMPOUND);
         ALL_ITEMS.add(CARBON_BLACK);
         ALL_ITEMS.add(CARBON_BLACK_COMPOUND);
-        TAB = TABS.register("eln", () -> CreativeModeTab.builder()
+        TABS.register("eln", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.eln"))
             .icon(() -> new ItemStack(tabIcon.get()))
             .displayItems((params, out) -> {

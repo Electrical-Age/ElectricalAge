@@ -701,7 +701,6 @@
   "key.eln.wrench": "Wrench / Tool Menu",
   "message.eln.electric_bike.flat_battery": "Battery flat: pedalling only",
   "message.eln.electric_bike.no_battery": "No battery: pedalling only",
-  "message.eln.pressure_tank_car.reading": "%1$s; liquid %2$s",
   "subtitles.eln.alarma": "Nuclear alarm wails",
   "subtitles.eln.arc_flash": "Arc flash",
   "subtitles.eln.arc_weld": "Arc welder crackles",
