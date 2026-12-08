@@ -76,7 +76,7 @@ public final class Converter {
         int n = t.bushings();
         for (int i = 0; i < n; i++) {
             double x = n == 1 ? 8.0 : 8.0 + (i - (n - 1) / 2.0) * 2.25, z = 8.0;
-            m.add(prism('y', x, z, t.r(), by, by + t.h(), "porcelain", 8, false, false));
+            m.add(prism('y', x, z, t.r(), by, by + t.h(), "porcelain", 8, false, true));   // (capped: its top showed the open inside, lashtear 2026-12-08)
             m.add(prism('y', x, z, 0.45, by + t.h(), by + t.h() + 0.5, "copper", 6, false, true));
             for (int k = 0; k < t.sheds(); k++) {
                 double sy = by + (k + 1) * t.h() / (t.sheds() + 1) - 0.2;
