@@ -219,6 +219,26 @@ public class CheckerTest {
         assertTrue(closure(m).get(0).contains("is open"), closure(m).toString());
     }
 
+    @Test
+    void aLayeredMeshStaysClosed() {
+        // (each polygon moved out on its own parted the seams; its corners move instead)
+        Mesh box = boxMesh(0, 0, 0, 2, 1, 3).layer(1);
+        assertEquals(null, Checker.open(box.faces()));
+        double[] b = Checker.bounds(box.faces());
+        assertEquals(-0.1, b[0], 1e-9);
+        assertEquals(3.1, b[5], 1e-9);
+        Mesh pyramid = new Mesh("steel");   // four faces meet at its tip
+        double[][] c = {{0, 0, 0}, {2, 0, 0}, {2, 0, 2}, {0, 0, 2}, {1, 2, 1}};
+        pyramid.poly(c[0], c[1], c[2], c[3]);
+        for (int i = 0; i < 4; i++) pyramid.poly(c[(i + 1) % 4], c[i], c[4]);
+        if (Checker.open(pyramid.faces()) != null) pyramid = pyramid.mapped(p -> {
+        }, true);
+        assertEquals(null, Checker.open(pyramid.faces()));
+        pyramid.layer(2);
+        assertEquals(null, Checker.open(pyramid.faces()));
+        assertEquals(-0.2, Checker.bounds(pyramid.faces())[1], 1e-9);
+    }
+
     /** A closed box as a Mesh (for pieces that carry Mesh.coax). */
     static Mesh boxMesh(double x0, double y0, double z0, double x1, double y1, double z1) {
         Mesh m = new Mesh("steel");
