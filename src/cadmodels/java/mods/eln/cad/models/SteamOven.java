@@ -42,7 +42,7 @@ public final class SteamOven {
         m.add(box(0.0, 6.5, 12.6, 0.5, 8.5, 13.2, "brass"));                            // the handle
         for (double y : new double[]{4.5, 10.0}) m.add(box(0.2, y, 2.3, 0.8, y + 1, 2.9, "darksteel"));   // hinges
         // the steam pipe in on top: an iron pipe's bore to a laid pipe's flange
-        // (the checker: closed, the pipe's foot lay in the collar's; it starts 0.1 px down in the trim band)
+        // (the checker: closed, the pipe's foot lay in the collar's; it starts 0.1 px down in the cabinet)
         m.add(prism('y', 8, 8, PIPE_R, 12.9, 15, "castiron", 12));
         m.add(prism('y', 8, 8, PIPE_R + 0.75, 15, 16, "steel", 12));
         m.add(prism('y', 8, 8, PIPE_R + 0.35, 13, 13.6, "paint", 12));     // (50 V green collar)

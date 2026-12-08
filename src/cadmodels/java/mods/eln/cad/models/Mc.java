@@ -183,20 +183,31 @@ public final class Mc {
             m.poly(oriented(q, radial(axis, (angs[k] + angs[k + 1]) / 2)));
             for (int s = -1; s <= 1; s += 2) {
                 double a = s < 0 ? a0 : a1;
-                double[][] tri = k < n - 1 ? new double[][]{f(axis, a, c1, c2), pt(axis, c1, c2, a, angs[k], rad[k]), pt(axis, c1, c2, a, angs[k + 1], rad[k + 1])}
+                double[] pk = pt(axis, c1, c2, a, angs[k], rad[k]);
+                double[][] tri = k < n - 1 ? new double[][]{f(axis, a, c1, c2), pk, pt(axis, c1, c2, a, angs[k + 1], rad[k + 1])}
                     // (the last one's edge back to the centre runs along the tongue: its inner corner on it, where the
-                    // first triangle and the tongue wall meet it, so no edge ends mid-edge)
-                    : new double[][]{f(axis, a, c1, c2), pt(axis, c1, c2, a, angs[k], rad[k]), pt(axis, c1, c2, a, angs[k + 1], rad[k + 1]),
-                    pt(axis, c1, c2, a, start, r0)};
+                    // first triangle and the tongue wall meet it, so no edge ends mid-edge; begun at pk, so a fan from
+                    // its first corner makes no triangle of the three corners in a line)
+                    : new double[][]{pk, pt(axis, c1, c2, a, angs[k + 1], rad[k + 1]), pt(axis, c1, c2, a, start, r0), f(axis, a, c1, c2)};
                 double[] u = new double[3];
                 u[ai] = s;
-                m.poly(oriented(tri, u));
+                m.poly(startingAt(oriented(tri, u), pk));
             }
         }
         double[] tang = f(axis, 0, -Math.sin(start), Math.cos(start));
         m.poly(oriented(new double[][]{pt(axis, c1, c2, a0, start, r0), pt(axis, c1, c2, a0, start, r1), pt(axis, c1, c2, a1, start, r1),
             pt(axis, c1, c2, a1, start, r0)}, tang));
         return m;
+    }
+
+    /** The polygon's corners turned round so that it begins at corner c (the same array object). */
+    static double[][] startingAt(double[][] poly, double[] c) {
+        int i = 0;
+        while (i < poly.length && poly[i] != c) i++;
+        if (i == poly.length) return poly;
+        double[][] r = new double[poly.length][];
+        for (int j = 0; j < poly.length; j++) r[j] = poly[(i + j) % poly.length];
+        return r;
     }
 
     static double[] pt(char axis, double c1, double c2, double a, double ang, double rr) {
