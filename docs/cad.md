@@ -7,12 +7,31 @@ towergen) for geometry that is checked by tests.
 - **Authoring**: px, y up. Solids: `Box`, `Frustum` (cylinder, prism, cone), `Ring` (a hollow cylinder),
   `Sweep.along` (a round section along a polyline). Each has a material, a colour, a texture mapping (`UvMap`) and
   optionally a `Part` (a movable piece with a pivot and a rotation, for entity models). Solids may overlap (the
-  house style); nothing is cut.
+  house style); nothing is cut. **Every solid is closed** (Baughn 2026-12-08: "there should be no zero-volume parts to a
+  model"; an open prism end showed the prism's inside, its back faces culled): the model kit has no options that leave
+  faces out (box face masks, open prism ends, a tube without its inner wall), and a decal or a sight glass is a thin
+  solid too. An opening is a **hollow**: `Hollow.hollow(solid, faces, wall)` takes faces away from a `Box` (Box face
+  numbers) or a `Frustum` (`CAP0`, `CAP1`) and leaves a wall `wall` px thick, one closed concave `Mesh` (a cup, a
+  trough, a duct; the steam oven's upper trim band, a band round its cabinet's top). `Box.skip` and `Frustum.open` remain for the runtime voxel geometry alone
+  (VoxelGeometry's cable sleeve halves, pipe ends in adapters, the valve actuator's seam) until it moves to closed
+  solids and the culling pass; a device model's solids fail the checker with them.
 - **Emitters** turn a `Model` into a target's convention: `EntityLayout` (`org.erisia.cad.entity`, vanilla `ModelPart`
-  cubes: y down, ground at 24, with vanilla's box unwrap). In `eln` itself, `mods.eln.node.voxel.VoxelGeometry` emits
-  block-local 0..16 quads with sprites and cull faces.
+  cubes: y down, ground at 24, with vanilla's box unwrap) and the OBJ writer (below). In `eln` itself,
+  `mods.eln.node.voxel.VoxelGeometry` emits block-local 0..16 quads with sprites and cull faces.
+- **Culling** (`Cull.visible`), the OBJ writer's pass after the checker has seen the whole closed model: it leaves out
+  the faces no one can see, so closed modelling costs few faces. Conservative, it drops only (1) a face wholly inside
+  another solid that is closed and convex (both checked), unless it lies in that solid's face plane facing the same way,
+  and (2) two faces of closed solids back to back (one plane, opposite facing, the same corners). Solids hide each other
+  only within what is drawn together and opaque: a block model, or one part of a node model, but for parts declared
+  `NodeModel.seeThrough` (drawn blended: the furnaces' glass). `-PcadCounts` prints each model's triangles, written and
+  before culling.
 - **Checker** (`Checker.check`), run by unit tests, never by the game, and it never moves anything:
   - degenerate: a solid thinner than 0.05 px, a face of no area;
+  - closed (`Checker.closure`, run on every device model by `Catalog.check`; not part of `Checker.check` while the
+    runtime voxel geometry leaves faces out): each drawn solid is one closed surface: every edge met once each way, by
+    two of its faces wound alike (corners welded within 1e-4 px; an edge with another face's corner on it is split
+    there), and it encloses over 1e-4 px^3, outward. A cap that lies in another solid's face facing the same way
+    z-fights: sink or shorten one by a hair (0.1 px), never reopen it (the culling pass drops it if it ends up hidden);
   - z-fight: two faces of different solids facing the same way within 0.05 px of one plane, overlapping by area, that
     look different there (material, colour or texture coordinates). Opposite-facing faces are fine (back faces are
     culled); an overlap wholly inside another convex solid is hidden and not reported;
@@ -26,7 +45,8 @@ towergen) for geometry that is checked by tests.
     joints that each hold at least 50 % of the narrower piece's outline, seen along the joint (a tube's end inside
     another: its whole section). A solid meant to float says so with `free(reason)`. Coaxial solids of revolution (`Mesh.coax`, set by `Mc.tube` and straight `Mc.prism`) also join when one sits on the other's skin (by their common length) or they butt end to end (by the ring they share), which the hull contact can't see: a band on a former, a flange on a tube's end; VoxelGeometry makes each part a
     body of its own;
-  - a decal that is meant to lie over a surface says so with `layer(n)` (n x 0.1 px out).
+  - a decal that is meant to lie over a surface says so with `layer(n)` (n x 0.1 px out; a `Mesh` grows by moving its
+    corners, so it stays closed).
   - swept (`Motion.sweep`): a part declared turning (`NodeModel.spin(part, axis)`, about its origin) swept a full
     turn against main: a solid clear of it at rest but inside the ring a piece of it sweeps (cut to that piece's extent
     along the axis) is in its way. Solids touching it at rest (bearings) are left out;
@@ -60,8 +80,8 @@ Python code-CAD (tools/models, retired 2026-10-30) with their z-fights and loose
 runs the checker over them, fails the build on any issue, and writes them into `build/generated/cad`: nothing of it is
 committed. `assets/eln/model/index.txt` (`script/gen_model_index.py`) still lists every OBJ by name.
 
-- **Kit**: `Mc` (mcmodel's primitives, corner for corner: `box(..., faces)` with faces by letter u d s n e w,
-  `prism(axis, c1, c2, r, a0, a1, mat, n, rEnd, cap0, cap1, phase)`, `tube(...)` annulus, `volute(...)`), `OilKit`
+- **Kit**: `Mc` (mcmodel's primitives, corner for corner, but always closed: `box(...)`,
+  `prism(axis, c1, c2, r, a0, a1, mat, n, rEnd, phase)`, `tube(...)` annulus (tapered: `rInEnd, rOutEnd`), `volute(...)`), `OilKit`
   (oriented box, quarter turns about the block's vertical centre line, mirror, terminal/signal plates, heat pad, bolt
   ring, handwheel, dial), `ShaftKit` (the shaft line, half couplings, port flanges). Meshes are `org.erisia.cad.Mesh`.
 - **NodeModel** (EA Obj3D): parts in order (`main` first, moving parts named as the Render draws them), the materials'
@@ -71,7 +91,8 @@ committed. `assets/eln/model/index.txt` (`script/gen_model_index.py`) still list
   the model its display transforms come from (default `minecraft:block/block`). Coordinates may leave 0..16 (the OBJ
   has no limit): the pressure tank cars' bodies run z -12..28.
 - **Checker fixes** carry a comment "(the checker: what was wrong; what changed)". A deliberate decal or floating detail
-  is `.free(reason)`; a decal lifted off its surface is `.layer(1)`.
+  is `.free(reason)`; a decal lifted off its surface is `.layer(1)`. A dark bore (a vent's or a nozzle's inside) is a
+  tube with a thin dark disc down it, or a thin dark disc on the closed end, not an open end.
 
 ### Conventions (EA Obj3D node models, as the Render classes read them)
 - **Coordinates**: px 0..16, corner origin, y up; written centred (-0.5..0.5, floor at -0.5). **Front XN (x = 0)**:
