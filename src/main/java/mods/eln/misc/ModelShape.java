@@ -9,8 +9,9 @@ import java.util.List;
  * when a triangle passes through it, or its centre is inside one of the model's closed parts (two of three axis rays
  * cross that part an odd number of times). Parts are tested one by one: overlapping parts (a battery body sunk into its
  * base) cancelled each other's crossings, and an open part (a decal, a flap) has no inside, so only its surface counts
- * (AdventurAgent saw a battery's outline with a slab the model hasn't); a triangle that lies on cell faces only (a panel on a grid line)
- * fills the cells beside it. With closing (a dilation then an erosion by one cell), gaps up to two cells wide and inner
+ * (AdventurAgent saw a battery's outline with a slab the model hasn't). A part the cad library wrote (org.erisia.cad.Cull)
+ * is open where the writer dropped faces hidden inside other solids, so only its surface counts, as for any open part;
+ * a triangle that lies on cell faces only (a panel on a grid line) fills the cells beside it. With closing (a dilation then an erosion by one cell), gaps up to two cells wide and inner
  * corners are filled (Baughn's collision choice A: players stand on what they see without slipping into slots or
  * snagging on bolts). Over maxBoxes boxes, the grid is halved. Pure.
  */
