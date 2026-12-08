@@ -148,10 +148,14 @@ neoForge {
             sourceSet(sourceSets.api)
             sourceSet(sourceSets.apiTestkit)
             sourceSet(sourceSets.fluidcore)
-            // (in dev runs and unit tests only, for the preview tests that draw the models' solids; not in the jar)
+        }
+        // the model catalog, for the unit tests alone (OutlinePreviewTest draws the models' solids): loaded there as a
+        // mod of its own (the tests run under FML), never in the game's runs or the jar
+        elncadmodels {
             sourceSet(sourceSets.cadmodels)
         }
     }
+    runs.configureEach { loadedMods = [mods."${mod_id}"] }
 
     addModdingDependenciesTo(sourceSets.api)
     addModdingDependenciesTo(sourceSets.apiTestkit)
@@ -160,6 +164,7 @@ neoForge {
     unitTest {
         enable()
         testedMod = mods."${mod_id}"
+        loadedMods = [mods."${mod_id}", mods.elncadmodels]
     }
 }
 

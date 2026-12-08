@@ -38,6 +38,18 @@ public final class Catalog {
         return out;
     }
 
+    /** The node models a model class makes (its static models(): "SteamTurbine"), or null if there is no such class. */
+    @SuppressWarnings("unchecked")
+    public static List<NodeModel> ofClass(String name) {
+        try {
+            var m = Class.forName(Catalog.class.getPackageName() + "." + name).getDeclaredMethod("models");
+            m.setAccessible(true);
+            return (List<NodeModel>) m.invoke(null);
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            return null;
+        }
+    }
+
     public static List<BlockModel> blocks() {
         List<BlockModel> out = new ArrayList<>();
         for (var supplier : Models.BLOCKS) out.addAll(supplier.get());
