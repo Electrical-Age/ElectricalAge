@@ -36,19 +36,19 @@ public final class CondenserCoil {
     static List<Mesh> frontFlange(double y, double z) {
         List<Mesh> m = new ArrayList<>();
         m.add(prism('x', y, z, 2.75, 0.0, 1.0, "steel", 12));
-        m.add(prism('x', y, z, 2.0, 1.0, 1.4, "steel", 12, false, true));
+        m.add(prism('x', y, z, 2.0, 1.0, 1.4, "steel", 12));
         m.addAll(boltRing('x', y, z, 2.35, 1.0, 1.2, 6, "brass", 0.2, 0));
-        m.add(prism('x', y, z, 1.2, 1.4, C - R + 0.8, "steel", 10, false, false));
+        m.add(prism('x', y, z, 1.2, 1.4, C - R + 0.8, "steel", 10));
         return m;
     }
 
     static List<Solid> main() {
         List<Solid> m = new ArrayList<>();
         // the drum, its heads and a foot band; four legs on the diagonals up to the band
-        m.add(prism('y', C, C, R, Y0, Y1, "steel", N, false, false));
-        m.add(prism('y', C, C, R - 1.2, Y0 - 1.0, Y0, "steel", N, R, true, false, Double.NaN));
-        m.add(prism('y', C, C, R, Y1, Y1 + 1.0, "steel", N, R - 1.2, false, true, Double.NaN));
-        m.add(prism('y', C, C, R + 0.6, 3.6, 4.6, "darksteel", N, false, false));
+        m.add(prism('y', C, C, R, Y0, Y1, "steel", N));
+        m.add(prism('y', C, C, R - 1.2, Y0 - 1.0, Y0, "steel", N, R, Double.NaN));
+        m.add(prism('y', C, C, R, Y1, Y1 + 1.0, "steel", N, R - 1.2, Double.NaN));
+        m.add(prism('y', C, C, R + 0.6, 3.6, 4.6, "darksteel", N));
         for (double[] q : new double[][]{{4.4, 4.4}, {11.6, 4.4}, {4.4, 11.6}, {11.6, 11.6}})
             m.add(box(q[0] - 0.5, 0, q[1] - 0.5, q[0] + 0.5, 4.4, q[1] + 0.5, "darksteel"));
         // the cooling coil: a copper tube wound round the drum, in at the top and out at the bottom through the shell
@@ -79,13 +79,13 @@ public final class CondenserCoil {
             m.add(box(7.0, y - 1.0, 12.5, 9.0, y + 1.0, 15.0, "hotcopper"));
         }
         // the vapour inlet on top: a neck off the head, the flange at the top face
-        m.add(prism('y', C, C, 1.4, Y1 + 0.6, 31.0, "steel", 12, false, false));
+        m.add(prism('y', C, C, 1.4, Y1 + 0.6, 31.0, "steel", 12));
         m.add(prism('y', C, C, 2.75, 31.0, 32.0, "steel", 12));
         m.addAll(boltRing('y', C, C, 2.35, 30.8, 31.0, 6, "brass", 0.2, 0));
         // the gas offtake (front, high) and the condensate outlets (front, low; underneath, on the drain)
         m.addAll(frontFlange(28.0, C));
         m.addAll(frontFlange(4.0, C));
-        m.add(prism('y', C, C, 1.2, 1.0, Y0 - 0.6, "steel", 10, false, false));
+        m.add(prism('y', C, C, 1.2, 1.0, Y0 - 0.6, "steel", 10));
         m.add(prism('y', C, C, 2.75, 0.0, 1.0, "steel", 12));
         return m;
     }

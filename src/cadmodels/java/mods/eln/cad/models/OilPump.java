@@ -62,8 +62,8 @@ public final class OilPump {
         List<Mesh> m = new ArrayList<>();
         // skid, four floor terminals with junction boxes
         double sk = t.skid;
-        m.add(box(1.0, 0, 1.0, 15.0, sk, 15.0, "darksteel", "nsewu"));
-        List<Mesh> jb = List.of(box(0.85, sk, 5.5, 2.0, 3.0, 10.5, "steel", "nsewu"), box(0.85, 3.0, 5.35, 2.15, 3.3, 10.65, "darksteel", "nsewu"));
+        m.add(box(1.0, 0, 1.0, 15.0, sk, 15.0, "darksteel"));
+        List<Mesh> jb = List.of(box(0.85, sk, 5.5, 2.0, 3.0, 10.5, "steel"), box(0.85, 3.0, 5.35, 2.15, 3.3, 10.65, "darksteel"));
         for (int k = 0; k < 4; k++) {
             m.addAll(turned(terminalPlate(), k));
             m.addAll(turned(jb, k));
@@ -71,56 +71,59 @@ public final class OilPump {
         // casing head flange (meets the well casing below), tubing head, flanged flow tee
         double fr = t.fr;
         double fh = t.fh;
-        m.add(prism('y', C, C, fr, 0, fh, "castiron", 12, false, true));
+        // (the checker: closed, its bottom lay in the skid's; it starts 0.1 px up, in the skid)
+        m.add(prism('y', C, C, fr, 0.1, fh, "castiron", 12));
         m.addAll(boltRing('y', C, C, fr - 0.55 - (t.rb - 0.3), fh, fh + 0.35, t.nb, "brass", t.rb, 0));
         double st = t.stack;
-        m.add(prism('y', C, C, 2.0 * st, fh, 3.5, "castiron", 10, false, false));
+        m.add(prism('y', C, C, 2.0 * st, fh, 3.5, "castiron", 10));
         m.add(prism('y', C, C, 2.6 * st, 3.5, 4.1, "steel", 12));
         m.addAll(boltRing('y', C, C, 2.25 * st, 4.1, 4.35, 6, "brass", 0.22, 0));
-        m.add(prism('y', C, C, 1.4 * st, 4.1, 7.0, "steel", 8, false, false));
+        m.add(prism('y', C, C, 1.4 * st, 4.1, 7.0, "steel", 8));
         m.add(prism('y', C, C, 1.8 * st, 7.0, 7.4, "steel", 10));
         // discharge line to z+: pipe, gate valve with bonnet and handwheel, flange at the face (vt: the valve body's half
         // height; up: how much higher the bonnet stands for it, 0 on the 230V's girth)
         double dy = 6.0, vt = 1.1 * st, up = vt - 1.1;
-        m.add(prism('z', C, dy, 0.75 * st, C + 1.2, 15.3, "darksteel", 6, false, false));
+        m.add(prism('z', C, dy, 0.75 * st, C + 1.2, 15.3, "darksteel", 6));
         m.add(box(C - 1.0 * st, dy - vt, 10.75, C + 1.0 * st, dy + vt, 12.5, "castiron"));
-        m.add(prism('y', C, 11.6, 0.5 * st, dy + vt, dy + 2.4 + up, "castiron", 6, false, true));
-        m.add(prism('y', C, 11.6, 0.2 * st, dy + 2.4 + up, dy + 3.0 + up, "darksteel", 6, false, false));
+        m.add(prism('y', C, 11.6, 0.5 * st, dy + vt, dy + 2.4 + up, "castiron", 6));
+        m.add(prism('y', C, 11.6, 0.2 * st, dy + 2.4 + up, dy + 3.0 + up, "darksteel", 6));
         m.addAll(handwheel(C, dy + 3.1 + up, 11.6, t.hw, 'y'));
         m.add(prism('z', C, dy, 1.2 * st, 15.3, 15.85, "steel", 8));
         // pressure gauge on the tee, facing the front
-        m.add(prism('x', 5.6, C, 0.2, C - 2.6, C - 1.3, "brass", 6, false, false));
+        m.add(prism('x', 5.6, C, 0.2, C - 2.6, C - 1.3, "brass", 6));
         m.addAll(dial(C - 3.0, 5.6, C, 0.8, "xn", 0.4));
         // stuffing box, polished rod, drive-head frame, gearbox
-        m.add(prism('y', C, C, 1.0 * st, 7.4, 8.6, "brass", 8, false, true));
+        m.add(prism('y', C, C, 1.0 * st, 7.4, 8.6, "brass", 8));
         m.addAll(boltRing('y', C, C, 0.8 * st, 8.6, 8.8, 2, "brass", 0.2, Math.PI / 2));
-        m.add(prism('y', C, C, 0.35 * st, 8.6, 10.0, "steel", 6, false, false));
+        m.add(prism('y', C, C, 0.35 * st, 8.6, 10.0, "steel", 6));
         for (double z : new double[]{C - 1.4 - t.post, C + 1.4}) m.add(box(C - 0.5, 7.4, z, C + 0.5, 10.0, z + t.post, "darksteel"));
         double g0 = t.gb[0], g1 = t.gb[1], gz = t.gz;
-        // (the checker: the gearbox's bottom z-fought its flange plate's; dropped, the plate covers it)
-        m.add(box(g0, 10.0, C - gz, g1, t.gtop, C + gz, "castiron", "nsewu"));
+        // (the checker: the gearbox's bottom z-fought its flange plate's; it starts 0.1 px up, in the plate)
+        m.add(box(g0, 10.1, C - gz, g1, t.gtop, C + gz, "castiron"));
         m.add(box(g0 - 0.15, 10.0, C - gz - 0.15, g1 + 0.15, 10.4, C + gz + 0.15, "darksteel"));
-        m.add(prism('x', 11.25, C, 0.6, g0 - 0.3, g0, "darksteel", 6, true, false));   // inspection plug
+        m.add(prism('x', 11.25, C, 0.6, g0 - 0.3, g0, "darksteel", 6));   // inspection plug
         // motor: pedestal, bottom bell, finned frame, tier band, adapter into the belt guard
         double mx = t.mx, mr = t.mr;
-        m.add(box(mx - 1.75 * t.ped, sk, C - 2.0 * t.ped, mx + 1.75 * t.ped, 3.5, C + 2.0 * t.ped, "darksteel"));
-        m.add(prism('y', mx, C, mr - 0.5, 3.5, 4.25, "darksteel", 10, false, false));
-        m.add(prism('y', mx, C, mr, 4.25, 12.0, "steel", 10, false, false));
+        // (the checker: closed, the pedestal's bottom lay in the back junction box's and the bell's in the 400V's tee
+        // flange's; the pedestal starts 0.1 px down in the skid, the bell 0.1 px down in the pedestal)
+        m.add(box(mx - 1.75 * t.ped, sk - 0.1, C - 2.0 * t.ped, mx + 1.75 * t.ped, 3.5, C + 2.0 * t.ped, "darksteel"));
+        m.add(prism('y', mx, C, mr - 0.5, 3.4, 4.25, "darksteel", 10));
+        m.add(prism('y', mx, C, mr, 4.25, 12.0, "steel", 10));
         for (double y : t.fins) m.add(prism('y', mx, C, mr + 0.35, y - 0.2, y + 0.2, "darksteel", 10));
         m.add(prism('y', mx, C, mr + 0.3, 10.9, 11.6, "paint", 10));
-        m.add(prism('y', mx, C, 1.5, 12.0, t.gtop + 0.1, "darksteel", 8, false, false));
+        m.add(prism('y', mx, C, 1.5, 12.0, t.gtop + 0.1, "darksteel", 8));
         // terminal box on the motor's z- side, conduit to the skid
-        // (the checker: the box's top, under its lid, z-fought the 200V's third motor fin, 0.05 px below it; dropped, the
-        // lid covers it)
-        m.add(box(mx - 1.0, 6.5, C - mr - 0.9, mx + 1.0, 9.0, C - mr + 0.3, "steel", "nsewd"));
-        m.add(box(mx - 1.15, 9.0, C - mr - 1.05, mx + 1.15, 9.3, C - mr + 0.3, "darksteel"));
+        // (the checker: the box's top, under its lid, z-fought the 200V's third motor fin, 0.05 px below it; the lid reaches
+        // 0.1 px down over the box, y 8.9, and 0.1 px further into the motor, and hides it)
+        m.add(box(mx - 1.0, 6.5, C - mr - 0.9, mx + 1.0, 9.0, C - mr + 0.3, "steel"));
+        m.add(box(mx - 1.15, 8.9, C - mr - 1.05, mx + 1.15, 9.3, C - mr + 0.4, "darksteel"));
         m.add(box(mx - 0.35, sk, C - mr - 0.75, mx + 0.35, 6.5, C - mr - 0.15, "darksteel"));
         // belt guard (tier paint): rounded ends over the gearbox and the motor, lid
         double gy0 = t.gtop + 0.1, gy1 = t.gtop + 1.9;
         double gr = t.gr, gm = gr - 0.3;
         m.add(prism('y', C, C, gr, gy0, gy1, "paint", 10));
         m.add(prism('y', mx, C, gm, gy0, gy1, "paint", 10));
-        m.add(box(C, gy0, C - gm, mx, gy1, C + gm, "paint", "nsud"));
+        m.add(box(C, gy0, C - gm, mx, gy1, C + gm, "paint"));
         m.add(box(C - 0.5, gy1, C - 0.6, mx + 0.5, gy1 + 0.3, C + 0.6, "darksteel"));   // lid seam / lifting bar
         if (t.heavy) m.addAll(heavy(t));
         return m;
@@ -131,16 +134,16 @@ public final class OilPump {
     static List<Mesh> heavy(Tier t) {
         List<Mesh> m = new ArrayList<>();
         double sk = t.skid;
-        List<Mesh> pad = List.of(box(1.2, sk, 1.2, 2.8, sk + 0.35, 2.8, "castiron", "nsewu"),
-            box(1.5, sk + 0.35, 1.5, 2.5, 8.6, 2.5, "darksteel", "nsew"), box(1.3, 8.6, 1.3, 2.7, 9.0, 2.7, "castiron", "nsewu"));
+        List<Mesh> pad = List.of(box(1.2, sk, 1.2, 2.8, sk + 0.35, 2.8, "castiron"),
+            box(1.5, sk + 0.35, 1.5, 2.5, 8.6, 2.5, "darksteel"), box(1.3, 8.6, 1.3, 2.7, 9.0, 2.7, "castiron"));
         for (int k = 0; k < 4; k++) m.addAll(turned(pad, k));
-        for (double z : new double[]{C - 1.75, C + 1.45}) m.add(box(t.gb[0] - 0.3, 10.5, z, t.gb[0], t.gtop - 0.2, z + 0.3, "castiron", "nsewu"));
+        for (double z : new double[]{C - 1.75, C + 1.45}) m.add(box(t.gb[0] - 0.3, 10.5, z, t.gb[0], t.gtop - 0.2, z + 0.3, "castiron"));
         // the bushings: from the terminal box's outer face (z = C - mr - 0.9), sheds on a porcelain stem, a brass stud
         double bz = t.mr + 0.9, by = 7.75;
         for (double x : new double[]{t.mx - 0.65, t.mx + 0.65}) {
-            m.add(prism('z', x, by, 0.25, C - bz - 1.0, C - bz + 0.1, "porcelain", 8, true, false));
+            m.add(prism('z', x, by, 0.25, C - bz - 1.0, C - bz + 0.1, "porcelain", 8));
             m.add(prism('z', x, by, 0.45, C - bz - 0.63, C - bz - 0.47, "porcelain", 8));
-            m.add(prism('z', x, by, 0.12, C - bz - 1.3, C - bz - 1.0, "brass", 6, true, false));
+            m.add(prism('z', x, by, 0.12, C - bz - 1.3, C - bz - 1.0, "brass", 6));
         }
         return m;
     }

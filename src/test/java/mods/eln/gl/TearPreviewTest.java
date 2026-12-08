@@ -74,8 +74,9 @@ public class TearPreviewTest {
                         q[i + 2 * GlFrame.STRIDE], q[i + 2 * GlFrame.STRIDE + 1], q[i + 2 * GlFrame.STRIDE + 2]);
                 double share = kept / whole;
                 System.out.println("tear " + m[0] + " variant " + v + ": " + shell.size() + " triangles -> " + quads + " quads, " + Math.round(share * 100) + " % of the shell kept");
-                // (a petal's curl stretches it a little: the area can come out over the whole's)
-                assertTrue(share > 0.4 && share < 1.1 && Tear.lastGone > 0, m[0] + " variant " + v + ": " + share + " of the shell kept, "
+                // (a petal's curl stretches it a little: the area can come out over the whole's. Up to 1.15: the large
+                // boiler's variant 3 came to 1.10 with open seam bands, 1.11 with closed ones, whose ring ends curl too)
+                assertTrue(share > 0.4 && share < 1.15 && Tear.lastGone > 0, m[0] + " variant " + v + ": " + share + " of the shell kept, "
                     + Tear.lastGone + " triangles torn away");
                 if (dir == null || v >= 3) continue;
                 List<Face> drawn = new ArrayList<>(rest);

@@ -34,10 +34,10 @@ public final class TankCartParts {
 
     static Model load(String shell, String band) {
         Model m = new Model();
-        m.add(prism('x', 8, 8, 6, 1, 15, shell, 16, Double.NaN, false, false, Double.NaN));        // the shell
-        m.add(prism('x', 8, 8, 4.5, 0, 1, shell, 16, 6, true, false, Double.NaN));                 // its dished ends
-        m.add(prism('x', 8, 8, 6, 15, 16, shell, 16, 4.5, false, true, Double.NaN));
-        for (double x : new double[]{4.2, 11.2}) m.add(tube('x', 8, 8, 5.9, 6.4, x, x + 0.6, band, 16, Double.NaN, false));
+        m.add(prism('x', 8, 8, 6, 1, 15, shell, 16, Double.NaN, Double.NaN));        // the shell
+        m.add(prism('x', 8, 8, 4.5, 0, 1, shell, 16, 6, Double.NaN));                 // its dished ends
+        m.add(prism('x', 8, 8, 6, 15, 16, shell, 16, 4.5, Double.NaN));
+        for (double x : new double[]{4.2, 11.2}) m.add(tube('x', 8, 8, 5.9, 6.4, x, x + 0.6, band, 16, Double.NaN));
         m.add(prism('y', 8, 8, 1.6, 13.6, 15, "steel", 12));                                      // the manway
         m.add(box(3, 0, 3, 5, 3, 13, "darksteel"));                                               // the saddles
         m.add(box(11, 0, 3, 13, 3, 13, "darksteel"));
@@ -73,18 +73,18 @@ public final class TankCartParts {
             java.util.function.DoubleUnaryOperator z = v -> minus ? 16 - v : v;
             double z0 = Math.min(z.applyAsDouble(12), z.applyAsDouble(27.2)), z1 = Math.max(z.applyAsDouble(12), z.applyAsDouble(27.2));
             double in0 = minus ? z1 - 0.8 : z0, out0 = minus ? z0 : z1 - 0.8;   // (the inner and outer dished ends' near faces)
-            m.add(prism('z', 8, y, r, z0 + 0.8, z1 - 0.8, shell, 16, Double.NaN, false, false, Double.NaN));                // the shell
+            m.add(prism('z', 8, y, r, z0 + 0.8, z1 - 0.8, shell, 16, Double.NaN, Double.NaN));                // the shell
             // its dished ends: from 4.8 at the end out to the shell's radius
             if (minus) {
-                m.add(prism('z', 8, y, r, in0, in0 + 0.8, shell, 16, 4.8, false, true, Double.NaN));
-                m.add(prism('z', 8, y, 4.8, out0, out0 + 0.8, shell, 16, r, true, false, Double.NaN));
+                m.add(prism('z', 8, y, r, in0, in0 + 0.8, shell, 16, 4.8, Double.NaN));
+                m.add(prism('z', 8, y, 4.8, out0, out0 + 0.8, shell, 16, r, Double.NaN));
             } else {
-                m.add(prism('z', 8, y, 4.8, in0, in0 + 0.8, shell, 16, r, true, false, Double.NaN));
-                m.add(prism('z', 8, y, r, out0, out0 + 0.8, shell, 16, 4.8, false, true, Double.NaN));
+                m.add(prism('z', 8, y, 4.8, in0, in0 + 0.8, shell, 16, r, Double.NaN));
+                m.add(prism('z', 8, y, r, out0, out0 + 0.8, shell, 16, 4.8, Double.NaN));
             }
             for (double b : new double[]{17, 23.1}) {                                                                // two bands
                 double a = z.applyAsDouble(b), c = z.applyAsDouble(b + 0.6);
-                m.add(tube('z', 8, y, r - 0.1, r + 0.4, Math.min(a, c), Math.max(a, c), band, 16, Double.NaN, false));
+                m.add(tube('z', 8, y, r - 0.1, r + 0.4, Math.min(a, c), Math.max(a, c), band, 16, Double.NaN));
             }
             m.add(prism('y', 8, z.applyAsDouble(14.6), 1.6, y + r - 0.4, y + r + 1.4, "steel", 12));                    // the manway
             for (double s0 : new double[]{14, 24}) {                                                                    // two saddles

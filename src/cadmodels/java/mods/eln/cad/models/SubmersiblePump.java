@@ -39,9 +39,9 @@ public final class SubmersiblePump {
         List<Mesh> m = new ArrayList<>();
         double r = t.r;
         // skid, terminal plates (signal on the front, power on the flanks) and their conduits to the can
-        m.add(box(2.0, 0, 2.0, 14.0, 1.25, 14.0, "castiron", "nsewu"));
-        m.add(box(14.0, 0, 6.5, 16.0, 0.75, 9.5, "castiron", "nsewu"));          // tongue with the lifting eye, back
-        m.add(box(14.75, 0.75, 7.5, 15.5, 2.25, 8.5, "darksteel", "nsewu"));
+        m.add(box(2.0, 0, 2.0, 14.0, 1.25, 14.0, "castiron"));
+        m.add(box(14.0, 0, 6.5, 16.0, 0.75, 9.5, "castiron"));          // tongue with the lifting eye, back
+        m.add(box(14.75, 0.75, 7.5, 15.5, 2.25, 8.5, "darksteel"));
         for (int k : new int[]{1, 3}) {
             List<Mesh> tp = terminalPlate();
             tp.add(box(0.85, 1.9, 7.4, C - r + 0.2, 2.6, 8.6, "darksteel"));
@@ -52,12 +52,13 @@ public final class SubmersiblePump {
         m.addAll(turned(sp, 0));
         // intake screen, can, seam bands
         m.add(prism('y', C, C, r - 0.3, 1.25, 1.5, "darksteel", 12));
-        m.add(prism('y', C, C, r, 1.5, 3.75, "louvre", 12, false, false));
-        m.add(prism('y', C, C, r, 3.75, t.top, "paint", 12, false, true));
-        for (double y : new double[]{3.75, t.top - 0.6}) m.add(prism('y', C, C, r + 0.15, y, y + 0.5, "darksteel", 12, false, false));
+        m.add(prism('y', C, C, r, 1.5, 3.75, "louvre", 12));
+        // (the checker: closed, its bottom lay in the lower band's; it starts 0.1 px up, inside the band)
+        m.add(prism('y', C, C, r, 3.85, t.top, "paint", 12));
+        for (double y : new double[]{3.75, t.top - 0.6}) m.add(prism('y', C, C, r + 0.15, y, y + 0.5, "darksteel", 12));
         // pump head, riser, flange (an iron pipe's) with bolts
-        m.add(prism('y', C, C, t.head, t.top, t.top + 1.75, "steel", 12, false, true));
-        m.add(prism('y', C, C, 2.0, t.top + 1.75, 15.0, "steel", 12, false, false));
+        m.add(prism('y', C, C, t.head, t.top, t.top + 1.75, "steel", 12));
+        m.add(prism('y', C, C, 2.0, t.top + 1.75, 15.0, "steel", 12));
         m.add(prism('y', C, C, 2.75, 15.0, 16.0, "steel", 12));
         m.addAll(boltRing('y', C, C, 2.35, 14.75, 15.0, 4, "brass", 0.22, 0));
         return m;

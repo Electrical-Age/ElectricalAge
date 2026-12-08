@@ -1,5 +1,7 @@
 package mods.eln.cad.models;
 
+import org.erisia.cad.Box;
+import org.erisia.cad.Hollow;
 import org.erisia.cad.Mesh;
 
 import java.util.ArrayList;
@@ -8,6 +10,7 @@ import java.util.Locale;
 
 import static mods.eln.cad.models.Mc.box;
 import static mods.eln.cad.models.Mc.prism;
+import static mods.eln.cad.models.Mc.tube;
 
 /**
  * Steam oven (Baughn 2026-10-23, was tools/models/steamoven.py): a steel cabinet on feet with a glass door in front,
@@ -28,24 +31,29 @@ public final class SteamOven {
         List<Mesh> m = new ArrayList<>();
         for (double[] xz : new double[][]{{1.5, 1.5}, {13, 1.5}, {1.5, 13}, {13, 13}})   // feet
             m.add(box(xz[0], 0, xz[1], xz[0] + 1.5, 1.5, xz[1] + 1.5, "darksteel"));
-        // (the checker: the cabinet's bottom lay in the plane of the trim band's bottom; the cabinet's, hidden, is dropped)
-        m.add(box(1, 1.5, 1, 15, 13, 15, "steel", "nsewu"));                            // the cabinet
-        // trim (bands round the sides)
-        m.add(box(0.8, 1.5, 0.8, 15.2, 2.0, 15.2, "darksteel", "nsewd"));
-        m.add(box(0.8, 12.5, 0.8, 15.2, 13.0, 15.2, "darksteel", "nsew"));
+        // (the checker: the cabinet's bottom lay in the plane of the lower trim band's; it starts 0.1 px up, inside it)
+        m.add(box(1, 1.6, 1, 15, 13, 15, "steel"));                              // the cabinet
+        // trim (bands round the sides; the upper one a band, its top open, round the cabinet's steel top: closed as a
+        // slab it covered the top in dark steel)
+        m.add(box(0.8, 1.5, 0.8, 15.2, 2.0, 15.2, "darksteel"));
+        m.add(Hollow.hollow(new Box(0.8, 12.5, 0.8, 15.2, 13.0, 15.2).material("darksteel"), new int[]{2, 3}, 0.2));
         m.add(box(0.5, 3, 2.5, 1.0, 12, 13.5, "darksteel"));                            // the door frame
-        m.add(box(0.4, 4, 3.5, 0.5, 11, 12.5, "darkglass", "w").free("the window pane, a decal 0.1 px proud of the door frame"));   // its window
+        m.add(box(0.4, 4, 3.5, 0.5, 11, 12.5, "darkglass").free("the window pane, a decal 0.1 px proud of the door frame"));   // its window
         m.add(box(0.0, 6.5, 12.6, 0.5, 8.5, 13.2, "brass"));                            // the handle
         for (double y : new double[]{4.5, 10.0}) m.add(box(0.2, y, 2.3, 0.8, y + 1, 2.9, "darksteel"));   // hinges
         // the steam pipe in on top: an iron pipe's bore to a laid pipe's flange
-        m.add(prism('y', 8, 8, PIPE_R, 13, 15, "castiron", 12, false, false));
+        // (the checker: closed, the pipe's foot lay in the collar's; it starts 0.1 px down in the trim band)
+        m.add(prism('y', 8, 8, PIPE_R, 12.9, 15, "castiron", 12));
         m.add(prism('y', 8, 8, PIPE_R + 0.75, 15, 16, "steel", 12));
-        m.add(prism('y', 8, 8, PIPE_R + 0.35, 13, 13.6, "paint", 12, false, true));     // (50 V green collar)
+        m.add(prism('y', 8, 8, PIPE_R + 0.35, 13, 13.6, "paint", 12));     // (50 V green collar)
         // the vent out of the back face, high up (a boiler set on top would hide one on the roof, AdventurAgent)
-        m.add(prism('x', 11, 8, 0.9, 15, 15.9, "castiron", 8, false, false));
-        m.add(prism('x', 11, 8, 1.2, 15.6, 16, "darksteel", 8, false, false));
-        // (the checker: the soot plug's 0.05 px side walls lay 0.05 px inside the pipe's and z-fought; only its face is kept)
-        m.add(capOnly(prism('x', 11, 8, 0.85, 15.3, 15.35, "soot", 8, false, true)));
+        // (the checker: the stub and its collar were open ends round a lone soot face, which was no solid; the stub is a
+        // solid foot and a bored tube, the collar a ring sunk 0.1 px into the tube's wall, the soot a 0.1 px disc down the
+        // bore with its rim in the tube's wall)
+        m.add(prism('x', 11, 8, 0.9, 15, 15.3, "castiron", 8));
+        m.add(tube('x', 11, 8, 0.7, 0.9, 15.3, 15.9, "castiron", 8));
+        m.add(tube('x', 11, 8, 0.82, 1.2, 15.6, 16, "darksteel", 8));
+        m.add(prism('x', 11, 8, 0.8, 15.4, 15.5, "soot", 8));
         // the fan's 50 V terminal plates, low on both sides
         // (the checker: the plates stood 0.15 px off the cabinet, held only by the trim band's edge; they reach back 0.15 px
         // to the cabinet's side now, behind the trim: plate z 0.1..1.0 and 15.0..15.9, was ..0.85 and 15.15..)
@@ -56,13 +64,6 @@ public final class SteamOven {
             for (double x : new double[]{5.75, 8.0, 10.25}) m.add(box(x - 0.5, 1.75, z0 - 0.1, x + 0.5, 2.75, z1 + 0.1, "copper"));
         }
         return m;
-    }
-
-    /** Only the last polygon (a prism's far cap): a disc without its side walls. */
-    static Mesh capOnly(Mesh m) {
-        Mesh d = new Mesh((String) m.material);
-        d.polys.add(m.polys.get(m.polys.size() - 1));
-        return d;
     }
 
     public static List<NodeModel> models() {

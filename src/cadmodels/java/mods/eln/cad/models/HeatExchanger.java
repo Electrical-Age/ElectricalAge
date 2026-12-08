@@ -42,29 +42,32 @@ public final class HeatExchanger {
     static List<Mesh> frontEnd() {
         List<Mesh> ms = new ArrayList<>();
         // square channel header plate: covers the face area so every flange of a 2 x 2 stack lands on it
-        ms.add(box(HDR[0], 1.0, 1.0, HDR[1], 15.0, 15.0, "castiron", "nsewu"));
+        ms.add(box(HDR[0], 1.0, 1.0, HDR[1], 15.0, 15.0, "castiron"));
         // header rim band (darker edge) and its bolts along the rim
-        ms.add(box(HDR[1], 1.0, 1.0, GIRTH[0] + 0.3, 15.0, 1.6, "darksteel", "nsewu"));
-        ms.add(box(HDR[1], 1.0, 14.4, GIRTH[0] + 0.3, 15.0, 15.0, "darksteel", "nsewu"));
-        ms.add(box(HDR[1], 14.4, 1.6, GIRTH[0] + 0.3, 15.0, 14.4, "darksteel", "nsewu"));
+        ms.add(box(HDR[1], 1.0, 1.0, GIRTH[0] + 0.3, 15.0, 1.6, "darksteel"));
+        ms.add(box(HDR[1], 1.0, 14.4, GIRTH[0] + 0.3, 15.0, 15.0, "darksteel"));
+        ms.add(box(HDR[1], 14.4, 1.6, GIRTH[0] + 0.3, 15.0, 14.4, "darksteel"));
         // girth flange (tube sheet ring) and bolts
-        ms.add(prism('x', C, C, R + 0.75, GIRTH[0], GIRTH[1], "steel", N_SH, false, true));
+        // (the checker: closed, its face against the header lay in the rim bands' ends; it starts 0.1 px into the header)
+        ms.add(prism('x', C, C, R + 0.75, GIRTH[0] - 0.1, GIRTH[1], "steel", N_SH));
         ms.addAll(boltRing('x', C, C, R + 0.4, GIRTH[1], GIRTH[1] + 0.25, 8, "brass", 0.22, 0));
         // foot under the header, on the floor at the face
-        ms.add(box(0.0, 0.0, 2.0, 1.75, 1.0, 14.0, "darksteel", "nsewu"));
-        ms.add(box(1.75, 0.0, 3.0, 2.5, 0.6, 13.0, "darksteel", "nsewu"));
+        ms.add(box(0.0, 0.0, 2.0, 1.75, 1.0, 14.0, "darksteel"));
+        ms.add(box(1.75, 0.0, 3.0, 2.5, 0.6, 13.0, "darksteel"));
         return ms;
     }
 
     static List<Mesh> shell() {
         List<Mesh> m = new ArrayList<>();
-        m.add(prism('x', C, C, R, GIRTH[1], 16.0 - GIRTH[1], "paint", N_SH, false, false));
-        for (double x : BANDS) m.add(tube('x', C, C, R - 0.1, R + 0.35, x - 0.2, x + 0.2, "darksteel", N_SH, Double.NaN, false));
+        // (the checker: closed, its ends lay 0.05 px off the nozzles' inner ends; they reach 0.1 px into the girth flanges)
+        m.add(prism('x', C, C, R, GIRTH[1] - 0.1, 16.0 - GIRTH[1] + 0.1, "paint", N_SH));
+        for (double x : BANDS) m.add(tube('x', C, C, R - 0.1, R + 0.35, x - 0.2, x + 0.2, "darksteel", N_SH, Double.NaN));
         // mid saddle (one, between the bands at 6 and 10) with a skid rail each side, floor to the shell
-        // (the checker: the saddle's foot ended at z 3 / 13 in the planes of the rails' ends; it is 0.1 px narrower each side)
-        m.add(box(7.0, 0.0, 3.1, 9.0, 1.0, 12.9, "castiron", "nsewu"));
-        m.add(box(7.25, 1.0, 4.5, 8.75, 2.75, 11.5, "castiron", "nsew"));
-        for (double z0 : new double[]{3.0, 12.25}) m.add(box(2.5, 0.0, z0, 13.5, 0.5, z0 + 0.75, "darksteel", "nsu"));
+        // (the checker: the saddle's foot ended at z 3 / 13 in the planes of the rails' ends; it is 0.1 px narrower each side.
+        // Closed, its bottom lay in the rails'; it stands 0.1 px up, on them)
+        m.add(box(7.0, 0.1, 3.1, 9.0, 1.0, 12.9, "castiron"));
+        m.add(box(7.25, 1.0, 4.5, 8.75, 2.75, 11.5, "castiron"));
+        for (double z0 : new double[]{3.0, 12.25}) m.add(box(2.5, 0.0, z0, 13.5, 0.5, z0 + 0.75, "darksteel"));
         List<Mesh> fe = frontEnd();
         m.addAll(fe);
         m.addAll(mirroredX(fe, 8.0));
@@ -83,10 +86,10 @@ public final class HeatExchanger {
         // face (0.1 px proud of it, inside the bolt-free middle, below B's disc)
         // (the checker: each label ring, listed after its flange, wasn't seen as joined to it, a tube with a bore can't
         // hold anything; listed before its flange it is)
-        m.add(tube('x', C, C, 1.5, 2.4, 0.1, 0.2, "paint", 12, Double.NaN, true));
+        m.add(tube('x', C, C, 1.5, 2.4, 0.1, 0.2, "paint", 12, Double.NaN));
         m.addAll(shiftX(pipeFlange("x0", C, C, "large", 2.0, "steel", -1), 0.2));
         // stream B: small flange at (y 12, z 8), its face (x 0.1) 0.1 px proud of A's (x 0.2); label: a copper ring on it
-        m.add(tube('x', 12.0, C, 0.75, 1.25, 0.0, 0.1, "copper", 10, Double.NaN, true));
+        m.add(tube('x', 12.0, C, 0.75, 1.25, 0.0, 0.1, "copper", 10, Double.NaN));
         m.addAll(shiftX(pipeFlange("x0", 12.0, C, "small", 2.0, "steel", -1), 0.1));
         return m;
     }

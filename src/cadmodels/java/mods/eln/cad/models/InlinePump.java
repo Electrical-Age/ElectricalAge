@@ -28,29 +28,29 @@ public final class InlinePump {
 
     static List<Mesh> mainPart() {
         List<Mesh> m = new ArrayList<>();
-        m.add(box(2.0, 0, 3.0, 14.0, 1.0, 13.0, "darksteel", "nsewu"));
+        m.add(box(2.0, 0, 3.0, 14.0, 1.0, 13.0, "darksteel"));
         // the volute: a drum across the line, its axis along x
         // (the checker: the foot's back face, the drum's back cap and the steel band's end were one plane at x = 10 and
         // z-fought; the foot ends 0.1 px short of it (x 9.9) and the band 0.1 px past it (x 10.1))
         m.add(box(5.5, 1.0, 6.0, 9.9, 4.5, 10.0, "castiron"));   // (its foot)
         m.add(prism('x', C, C, 4.0, 5.0, 10.0, "paint", 14));
-        m.add(tube('x', C, C, 3.9, 4.3, 9.5, 10.1, "steel", 14, Double.NaN, false));
+        m.add(tube('x', C, C, 3.9, 4.3, 9.5, 10.1, "steel", 14, Double.NaN));
         // the line, low (LINE_Y = 4 px: InlinePumpElement), into the volute's foot: pipe stubs to flanges on z = 0 and 16
         // (an alloy pipe's size: drawn 1.5 voxels, its flange 0.75 wider each way)
-        m.add(prism('z', C, LY, 0.75, 0.9, 15.1, "steel", 8, false, false));
-        m.add(prism('z', C, LY, 1.5, 0.0, 1.0, "steel", 10, true, false));
-        m.add(prism('z', C, LY, 1.5, 15.0, 16.0, "steel", 10, false, true));
+        m.add(prism('z', C, LY, 0.75, 0.9, 15.1, "steel", 8));
+        m.add(prism('z', C, LY, 1.5, 0.0, 1.0, "steel", 10));
+        m.add(prism('z', C, LY, 1.5, 15.0, 16.0, "steel", 10));
         // the motor behind, on a saddle
         m.add(box(11.5, 1.0, 5.5, 15.0, 5.5, 10.5, "castiron"));
         m.add(prism('x', C, C, 2.75, 11.0, 15.5, "steel", 12));
-        for (double x : new double[]{12.0, 13.25, 14.5}) m.add(tube('x', C, C, 2.65, 3.1, x, x + 0.4, "darksteel", 12, Double.NaN, false));
+        for (double x : new double[]{12.0, 13.25, 14.5}) m.add(tube('x', C, C, 2.65, 3.1, x, x + 0.4, "darksteel", 12, Double.NaN));
         // (the checker: the power plate stood 1.15 px clear of the skid; a darksteel plinth under it, 1 px high like the
         // skid, joins them. The signal plate stood 0.15 px clear of the motor's saddle; a backing joins it, hidden behind
         // the plate)
         m.addAll(terminalPlate());
-        m.add(box(0.85, 0, 4.5, 2.0, 1.0, 11.5, "darksteel", "nsu"));
+        m.add(box(0.85, 0, 4.5, 2.0, 1.0, 11.5, "darksteel"));
         m.addAll(turned(signalPlate(), 2));
-        m.addAll(turned(List.of(box(0.85, 0, 6.5, 1.0, 3.5, 9.5, "steel", "nsu")), 2));
+        m.addAll(turned(List.of(box(0.85, 0, 6.5, 1.0, 3.5, 9.5, "steel")), 2));
         return m;
     }
 

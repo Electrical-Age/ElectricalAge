@@ -10,6 +10,7 @@ import java.util.List;
 
 import static mods.eln.cad.models.Mc.box;
 import static mods.eln.cad.models.Mc.prism;
+import static mods.eln.cad.models.Mc.tube;
 import static mods.eln.cad.models.OilKit.boltRing;
 import static mods.eln.cad.models.OilKit.dial;
 import static mods.eln.cad.models.OilKit.handwheel;
@@ -66,10 +67,11 @@ public final class StillPot {
     static List<Mesh> frontFlange(double y, double z, double rs) {
         List<Mesh> m = new ArrayList<>();
         m.add(prism('x', y, z, 2.75, 0.0, 1.05, "steel", 12));
-        m.add(prism('x', y, z, 2.0, 1.05, 1.45, "steel", 12, false, true));
-        // (turned a twelfth of a half turn: no bolt head level with the deck's top)
-        m.addAll(boltRing('x', y, z, 2.35, 1.05, 1.25, 6, "brass", 0.2, Math.PI / 12));
-        m.add(prism('x', y, z, rs, 1.45, frontSkin(y, z) + 0.6, "copper", 10, false, false));
+        m.add(prism('x', y, z, 2.0, 1.05, 1.45, "steel", 12));
+        // (turned a twelfth of a half turn: no bolt head level with the deck's top; the checker: closed, the low bolts' ends
+        // lay 0.05 px off the bed's face; they reach 0.15 px into the flange)
+        m.addAll(boltRing('x', y, z, 2.35, 0.9, 1.25, 6, "brass", 0.2, Math.PI / 12));
+        m.add(prism('x', y, z, rs, 1.45, frontSkin(y, z) + 0.6, "copper", 10));
         return m;
     }
 
@@ -80,16 +82,18 @@ public final class StillPot {
         // (the checker: flush with the skid's bed at 1 and 31, the flange's inner face z-fought it; it stands 0.05 proud)
         double f0 = right ? 30.95 : 0.0, f1 = right ? 32.0 : 1.05, r0 = right ? 30.55 : 1.05, r1 = right ? 30.95 : 1.45;
         m.add(prism('z', x, y, 2.75, f0, f1, "steel", 12));
-        m.add(prism('z', x, y, 2.0, r0, r1, "steel", 12, !right, right));
-        m.add(prism('z', x, y, 1.2, right ? CZ + skin - 0.6 : r1, right ? r0 : CZ - skin + 0.6, "copper", 10, false, false));
+        m.add(prism('z', x, y, 2.0, r0, r1, "steel", 12));
+        m.add(prism('z', x, y, 1.2, right ? CZ + skin - 0.6 : r1, right ? r0 : CZ - skin + 0.6, "copper", 10));
         return m;
     }
 
     static List<Solid> main() {
         List<Solid> m = new ArrayList<>();
         // the skid: the Large Boiler's cast-iron bed under a darksteel deck
-        m.add(box(1.0, 0, 1.0, 31.0, DECK - 0.8, 31.0, "castiron", "nsew"));
-        m.add(box(0.6, DECK - 0.8, 0.6, 31.4, DECK, 31.4, "darksteel", "nsewud"));
+        // (the checker: closed, the bed's underside lay in the floor plane with the heat plate's and the terminal backing's;
+        // it stops 0.1 px above the floor)
+        m.add(box(1.0, 0.1, 1.0, 31.0, DECK - 0.8, 31.0, "castiron"));
+        m.add(box(0.6, DECK - 0.8, 0.6, 31.4, DECK, 31.4, "darksteel"));
         // the kettle: a darksteel foot ring, the copper body, riveted seam bands, the dome and its crown
         m.add(prism('y', CX, CZ, R + 0.4, DECK, DECK + 1.7, "darksteel", N));
         // the heat plates on the skid's back and flanks, each with a hot copper shoe in to the kettle's foot
@@ -102,7 +106,7 @@ public final class StillPot {
         m.add(prism('y', CX, CZ, 2.6, TOP + 0.4, TOP + 1.4, "darksteel", 12));
         double ny = 29.6;
         for (Frustum f : Sweep.along(new double[]{CX, TOP + 0.6, CZ, CX, ny, CZ, VX, ny, VZ, VX, 30.6, VZ}, 1.6, 0.5)) m.add(f.material("copper"));
-        m.add(prism('y', VX, VZ, 2.0, 30.0, 31.0, "steel", 12, true, false));
+        m.add(prism('y', VX, VZ, 2.0, 30.0, 31.0, "steel", 12));
         m.add(prism('y', VX, VZ, 2.75, 31.0, 32.0, "steel", 12));
         m.addAll(boltRing('y', VX, VZ, 2.35, 30.8, 31.0, 6, "brass", 0.2, 0));
         // its safety valve on the crown, front right of the neck's collar: a brass body, a darksteel bonnet and lever
@@ -118,29 +122,30 @@ public final class StillPot {
         m.addAll(boltRing('y', RX, RZ, 1.7, 30.8, 31.0, 4, "brass", 0.2, 0));
         // the neck's stay down to the dome
         double stayX = (CX + VX) / 2, stayZ = (CZ + VZ) / 2;
-        m.add(prism('y', stayX, stayZ, 0.4, TOP - 1.0, ny - 1.4, "darksteel", 8, false, false));
+        m.add(prism('y', stayX, stayZ, 0.4, TOP - 1.0, ny - 1.4, "darksteel", 8));
         // the front: the bottoms drain, low right at the kettle's floor, its cock on the deck over the stub
         m.addAll(frontFlange(4.0, 24.0, 1.2));
         m.add(box(2.4, DECK, 22.8, 4.2, DECK + 1.6, 25.2, "castiron"));
-        m.add(prism('y', 3.3, 24.0, 0.25, DECK + 1.6, DECK + 2.3, "darksteel", 6, false, false));
+        m.add(prism('y', 3.3, 24.0, 0.25, DECK + 1.6, DECK + 2.3, "darksteel", 6));
         m.addAll(handwheel(3.3, DECK + 2.4, 24.0, 0.9, 'y'));
         // the fill (left flank) and the steam inlet (right flank), low on the rear blocks, at a tank's low flange height
         m.addAll(flankFlange(false));
         m.addAll(flankFlange(true));
         // the temperature signal: the plate at the floor of the origin's front, its transmitter on the deck, its line up
         m.addAll(signalPlate());
-        m.add(box(0.85, 0, 6.5, 1.2, 3.5, 9.5, "steel", "nsu"));
+        m.add(box(0.85, 0, 6.5, 1.2, 3.5, 9.5, "steel"));
         m.add(box(1.0, DECK, 7.0, 2.8, DECK + 1.6, 10.2, "darksteel"));
         // the thermometer: a dial on a stalk out of the kettle's front, its sensor line down to the transmitter
         double ty = 15.0, tz = 13.0, skin = frontSkin(ty, tz);
-        m.add(prism('x', ty, tz, 0.4, skin - 1.6, skin + 0.5, "brass", 8, false, false));
+        m.add(prism('x', ty, tz, 0.4, skin - 1.6, skin + 0.5, "brass", 8));
         m.addAll(dial(skin - 2.0, ty, tz, 2.0, "xn", 0.4).subList(0, 2));
-        m.add(prism('y', 2.3, 8.6, 0.25, DECK + 1.6, ty - 2.2, "darksteel", 6, false, false));
+        m.add(prism('y', 2.3, 8.6, 0.25, DECK + 1.6, ty - 2.2, "darksteel", 6));
         m.add(box(2.05, ty - 2.45, 8.35, 2.55, ty - 1.95, tz - 0.6, "darksteel"));
         // the sight glass: an empty glass tube between two brass cocks on the kettle's front right (its liquid: part level)
         double gz = GLASS_Z, g0 = GLASS_Y0, g1 = GLASS_Y1, gx = glassX();
         for (double y : new double[]{g0 - 0.8, g1}) m.add(box(gx - 0.8, y, gz - 0.8, frontSkin(y, gz) + 0.6, y + 0.8, gz + 0.8, "brass"));
-        m.add(prism('y', gx, gz, 0.4, g0, g1, "sightglass", 8, false, false));
+        // (the checker: closed, the glass's ends lay in the liquid column's; it reaches 0.1 px into each cock)
+        m.add(prism('y', gx, gz, 0.4, g0 - 0.1, g1 + 0.1, "sightglass", 8));
         return m;
     }
 
@@ -157,16 +162,20 @@ public final class StillPot {
      * pot's level and tints it in the liquid's colour (mods.eln.oil.SightGlass).
      */
     static List<Mesh> level() {
-        return List.of(prism('y', glassX(), GLASS_Z, 0.5, GLASS_Y0, GLASS_Y1, "gaugeliquid", 8, false, true));
+        return List.of(prism('y', glassX(), GLASS_Z, 0.5, GLASS_Y0, GLASS_Y1, "gaugeliquid", 8));
     }
 
     /** The kettle's copper body, seam bands and dome: a part of their own, torn open when it bursts (TransparentNodeDescriptor.wreckShell). */
     static List<Mesh> shell() {
         List<Mesh> m = new ArrayList<>();
-        m.add(prism('y', CX, CZ, R, DECK, SEAM, "copper", N, false, false));
-        for (double y : new double[]{DECK + 5.0, DECK + 10.5, SEAM - 0.4}) m.add(prism('y', CX, CZ, R + 0.15, y, y + 0.4, "darksteel", N, false, false));
-        m.add(prism('y', CX, CZ, R, SEAM, TOP, "copper", N, R_TOP, false, false, Double.NaN));
-        m.add(prism('y', CX, CZ, R_TOP, TOP, TOP + 0.6, "copper", N, R_TOP - 1.0, false, true, Double.NaN));
+        // (the checker: closed, the body's foot lay in the foot ring's and its top in the top band's; it starts 0.1 px up in
+        // the foot ring, the top band ends 0.1 px under the seam)
+        m.add(prism('y', CX, CZ, R, DECK + 0.1, SEAM, "copper", N));
+        // (seam bands are rings sunk into the shell: closed as discs they partitioned its inside, which shows when it bursts
+        // torn open, TransparentNodeDescriptor.wreckShell)
+        for (double y : new double[]{DECK + 5.0, DECK + 10.5, SEAM - 0.5}) m.add(tube('y', CX, CZ, R - 0.1, R + 0.15, y, y + 0.4, "darksteel", N, Double.NaN));
+        m.add(prism('y', CX, CZ, R, SEAM, TOP, "copper", N, R_TOP, Double.NaN));
+        m.add(prism('y', CX, CZ, R_TOP, TOP, TOP + 0.6, "copper", N, R_TOP - 1.0, Double.NaN));
         for (Mesh x : m) x.body("main");   // (one body with main for the checker: what hangs on the vessel stays in main)
         return m;
     }

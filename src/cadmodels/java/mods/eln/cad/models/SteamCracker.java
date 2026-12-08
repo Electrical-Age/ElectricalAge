@@ -37,7 +37,7 @@ public final class SteamCracker {
     /** A blue IN flange on the back (x = 16) at z, its pipe from the firebox. */
     static List<Mesh> inFlange(double z, String label) {
         List<Mesh> m = new ArrayList<>();
-        m.add(prism('x', FY, z, 0.45, X1, 15.5, "darksteel", 8, false, false));
+        m.add(prism('x', FY, z, 0.45, X1, 15.5, "darksteel", 8));
         m.add(prism('x', FY, z, 1.0, 15.5, 15.7, "paint_blue", 12));
         m.add(prism('x', FY, z, 1.45, 15.7, 15.9, "steel", 12));
         m.addAll(OilKit.boltRing('x', FY, z, 1.25, 15.9, 15.98, 4, "darksteel", 0.17, Math.PI / 4));
@@ -48,7 +48,7 @@ public final class SteamCracker {
     /** A red OUT flange on the front (x = 0) at z, its pipe from the firebox. */
     static List<Mesh> outFlange(double z, String label) {
         List<Mesh> m = new ArrayList<>();
-        m.add(prism('x', FY, z, 0.45, 0.5, X0, "darksteel", 8, false, false));
+        m.add(prism('x', FY, z, 0.45, 0.5, X0, "darksteel", 8));
         m.add(prism('x', FY, z, 1.0, 0.3, 0.5, "paint_red", 12));
         m.add(prism('x', FY, z, 1.45, 0.1, 0.3, "steel", 12));
         m.addAll(MachineKit.mirroredBoltsX(0.02, 0.1, FY, z));
@@ -75,10 +75,10 @@ public final class SteamCracker {
         leds.addAll(MachineKit.controlBox(m, X0, 8.0, 8.0));
         // the transfer-line exchanger on the roof, and the coil's crossover into it
         m.add(prism('y', 8.0, 8.0, 1.8, Y1 + 0.6, 14.6, "steel", 16));
-        m.add(prism('y', 8.0, 8.0, 1.8, 14.6, 15.6, "steel", 16, 1.0, false, true, Double.NaN));
+        m.add(prism('y', 8.0, 8.0, 1.8, 14.6, 15.6, "steel", 16, 1.0, Double.NaN));
         for (double y : new double[]{13.4, 14.3}) m.add(Mc.tube('y', 8.0, 8.0, 1.8, 1.95, y - 0.12, y + 0.12, "darksteel", 16));
-        m.add(prism('y', 10.6, 5.0, 0.45, Y1 + 0.6, 14.0, "darksteel", 8, false, false));                // crossover: up from the roof
-        m.add(prism('x', 14.0, 5.0, 0.45, 8.0, 10.6, "darksteel", 8, false, false).free("the crossover's run into the drum, through its wall"));
+        m.add(prism('y', 10.6, 5.0, 0.45, Y1 + 0.6, 14.0, "darksteel", 8));                // crossover: up from the roof
+        m.add(prism('x', 14.0, 5.0, 0.45, 8.0, 10.6, "darksteel", 8).free("the crossover's run into the drum, through its wall"));
         m.add(prism('y', 10.6, 5.0, 0.6, 13.6, 14.4, "darksteel", 8).free("the crossover's elbow"));
         m.add(prism('y', 8.0, 8.0, 0.3, 15.5, 15.75, "brass", 6));                                     // a vent on the drum
         m.add(prism('y', 8.0, 8.0, 0.45, 15.75, 15.95, "red", 6));
@@ -99,7 +99,7 @@ public final class SteamCracker {
 
     static List<Mesh> glow() {
         List<Mesh> g = new ArrayList<>();
-        for (double z : new double[]{5.2, 10.8}) g.add(prism('x', 8.0, z, 0.55, X0 - 0.1, X0, "glow", 10, true, false).free("a peephole's glass, set in the firebox wall"));
+        for (double z : new double[]{5.2, 10.8}) g.add(prism('x', 8.0, z, 0.55, X0 - 0.1, X0, "glow", 10).free("a peephole's glass, set in the firebox wall"));
         return g;
     }
 

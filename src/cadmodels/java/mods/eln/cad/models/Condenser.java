@@ -46,32 +46,33 @@ public final class Condenser {
         List<Mesh> m = new ArrayList<>();
         double r = t.r;
         // skid and saddles
-        m.add(box(1.5, 0, 3.0, 14.5, 1.0, 13.0, "darksteel", "nsewu"));
-        // (the checker: the saddles' bottoms z-fought the pump motor's on the skid's top; dropped, they sit on the skid)
-        for (double x : new double[]{3.0, 11.5}) m.add(box(x, 1.0, C - r + 0.75, x + 1.5, SY - r + 1.0, C + r - 0.75, "castiron", "nsewu"));
+        m.add(box(1.5, 0, 3.0, 14.5, 1.0, 13.0, "darksteel"));
+        // (the checker: the saddles' bottoms z-fought the pump motor's on the skid's top; the motor's foot is sunk 0.1 px
+        // into the skid)
+        for (double x : new double[]{3.0, 11.5}) m.add(box(x, 1.0, C - r + 0.75, x + 1.5, SY - r + 1.0, C + r - 0.75, "castiron"));
         // the shell (tier band), end caps, cooling fins
-        m.add(prism('x', SY, C, r, 2.0, 14.0, "steel", 14, false, false));
-        m.add(prism('x', SY, C, r - 1.0, 1.25, 2.0, "steel", 14, r, true, false, Double.NaN));
-        m.add(prism('x', SY, C, r, 14.0, 14.75, "steel", 14, r - 1.0, false, true, Double.NaN));
-        for (double x : t.fins) m.add(tube('x', SY, C, r - 0.1, r + 0.7, x, x + 0.4, "copper", 14, Double.NaN, false));
-        m.add(tube('x', SY, C, r - 0.1, r + 0.3, 13.0, 13.75, "paint", 14, Double.NaN, false));
+        m.add(prism('x', SY, C, r, 2.0, 14.0, "steel", 14));
+        m.add(prism('x', SY, C, r - 1.0, 1.25, 2.0, "steel", 14, r, Double.NaN));
+        m.add(prism('x', SY, C, r, 14.0, 14.75, "steel", 14, r - 1.0, Double.NaN));
+        for (double x : t.fins) m.add(tube('x', SY, C, r - 0.1, r + 0.7, x, x + 0.4, "copper", 14, Double.NaN));
+        m.add(tube('x', SY, C, r - 0.1, r + 0.3, 13.0, 13.75, "paint", 14, Double.NaN));
         // makeup: a riser to an iron pipe's flange on the top face
-        m.add(prism('y', C, C, 2.0, SY + r - 0.5, 15.0, "steel", 12, false, false));
+        m.add(prism('y', C, C, 2.0, SY + r - 0.5, 15.0, "steel", 12));
         m.add(prism('y', C, C, 2.75, 15.0, 16.0, "steel", 12));
         m.addAll(boltRing('y', C, C, 2.35, 14.75, 15.0, 4, "brass", 0.22, 0));
         // condensate pump (under the front cap) and the outlet: an iron pipe's flange at the front face's centre, where its
         // port is (CondenserElement: FluidPort CENTRE; it was drawn low, 2.75 px up, lashtear 2026-12-08, Baughn A), on a
         // nozzle out of the shell's front cap
-        m.add(prism('y', 3.5, C, 1.75, 1.0, 3.75, "paint", 10));                       // pump motor
-        m.add(prism('x', OUTLET, C, 1.25, 0.75, 1.5, "steel", 10, false, true));        // nozzle into the front cap
-        m.add(prism('x', OUTLET, C, 2.0, 0.0, 0.75, "steel", 12, true, false));         // outlet flange on the face
+        m.add(prism('y', 3.5, C, 1.75, 0.9, 3.75, "paint", 10));                       // pump motor
+        m.add(prism('x', OUTLET, C, 1.25, 0.75, 1.5, "steel", 10));                    // nozzle into the front cap
+        m.add(prism('x', OUTLET, C, 2.0, 0.0, 0.75, "steel", 12));                     // outlet flange on the face
         m.addAll(boltRing('x', OUTLET, C, 1.6, 0.75, 1.0, 4, "brass", 0.2, 0));
         // thermal pads on the floor of the three other sides (cables there take its heat)
         // (the checker: the pads stood clear of the skid, 0.25 px at the back and 1.75 px on the flanks; a darksteel foot,
         // 1 px high like the skid, joins each pad's backing to the skid)
         for (int k : new int[]{1, 2, 3}) {
             m.addAll(turned(heatPad(0.75, 3.0), k));
-            m.addAll(turned(List.of(box(1.25, 0, 4.0, k == 2 ? 1.5 : 3.0, 1.0, 12.0, "darksteel", "nsu")), k));
+            m.addAll(turned(List.of(box(1.25, 0, 4.0, k == 2 ? 1.5 : 3.0, 1.0, 12.0, "darksteel")), k));
         }
         return m;
     }
@@ -79,8 +80,8 @@ public final class Condenser {
     /** Toward the turbine on the x = 0 side (turned for the others): the shell's nozzle to a flange on that face. */
     static List<Mesh> duct(Tier t) {
         List<Mesh> ms = new ArrayList<>();
-        ms.add(prism('x', t.cy, C, EXHAUST_R, 0.75, C - t.r + 1.0, "castiron", 12, false, false));
-        ms.add(prism('x', t.cy, C, EXHAUST_R + 0.75, 0.0, 0.75, "steel", 12, true, false));
+        ms.add(prism('x', t.cy, C, EXHAUST_R, 0.75, C - t.r + 1.0, "castiron", 12));
+        ms.add(prism('x', t.cy, C, EXHAUST_R + 0.75, 0.0, 0.75, "steel", 12));
         ms.addAll(boltRing('x', t.cy, C, EXHAUST_R + 0.4, 0.75, 1.0, 4, "brass", 0.25, 0));
         return ms;
     }

@@ -55,57 +55,61 @@ public final class ElectricHeater {
         double back = 12.5;                         // cabinet back
         double bp = 13.6;                           // backing plate front
         // plinth (reaches the front face at the floor)
-        m.add(box(0.1, 0, z0 - 0.25, bp, 1.25, z1 + 0.25, "darksteel", "nsewu"));
+        m.add(box(0.1, 0, z0 - 0.25, bp, 1.25, z1 + 0.25, "darksteel"));
         // cabinet body behind the window, dark inner wall, framed front
-        m.add(box(bx, 1.25, z0, back, top, z1, "steel", "nseu"));
-        m.add(box(bx - 0.1, w0, zi0, bx, w1, zi1, "darksteel", "w"));
-        m.add(box(fx, 1.25, z0, bx, top, zi0, "steel", "nswu"));
-        m.add(box(fx, 1.25, zi1, bx, top, z1, "steel", "nswu"));
-        m.add(box(fx, w1, zi0, bx, top, zi1, "steel", "wud"));
-        m.add(box(fx, 1.25, zi0, bx, w0, zi1, "steel", "wu"));
+        m.add(box(bx, 1.25, z0, back, top, z1, "steel"));
+        m.add(box(bx - 0.1, w0, zi0, bx, w1, zi1, "darksteel"));
+        m.add(box(fx, 1.25, z0, bx, top, zi0, "steel"));
+        m.add(box(fx, 1.25, zi1, bx, top, z1, "steel"));
+        m.add(box(fx, w1, zi0, bx, top, zi1, "steel"));
+        m.add(box(fx, 1.25, zi0, bx, w0, zi1, "steel"));
         // heating elements: coil on a rod between ceramic end insulators
         double ex = (fx + bx) / 2 + 0.25;
         for (double y : t.el) {
             // (the checker: part element is checked on its own, where the coils don't touch; each hangs between its
             // insulators in part main)
-            hot.add(prism('z', ex, y, t.er, zi0 + 0.75, zi1 - 0.75, "coil", 6, false, false).free("a coil, held by its ceramic insulators in part main"));
-            m.add(prism('z', ex, y, t.er + 0.25, zi0 + 0.05, zi0 + 0.75, "ceramic", 6, false, true));
-            m.add(prism('z', ex, y, t.er + 0.25, zi1 - 0.75, zi1 - 0.05, "ceramic", 6, true, false));
+            hot.add(prism('z', ex, y, t.er, zi0 + 0.75, zi1 - 0.75, "coil", 6).free("a coil, held by its ceramic insulators in part main"));
+            // (the checker: closed, their outer ends lay 0.05 px off the dark inner wall's ends; they reach 0.1 px into the
+            // frame)
+            m.add(prism('z', ex, y, t.er + 0.25, zi0 - 0.1, zi0 + 0.75, "ceramic", 6));
+            m.add(prism('z', ex, y, t.er + 0.25, zi1 - 0.75, zi1 + 0.1, "ceramic", 6));
         }
         // grille: vertical bars and one cross bar in front of the elements
         int nb = (int) ((zi1 - zi0) / 1.25);
         for (int k = 1; k < nb; k++) {
             double z = zi0 + (zi1 - zi0) * k / nb;
-            m.add(box(fx + 0.05, w0, z - 0.15, fx + 0.35, w1, z + 0.15, "darksteel", "nsw"));
+            m.add(box(fx + 0.05, w0, z - 0.15, fx + 0.35, w1, z + 0.15, "darksteel"));
         }
-        m.add(box(fx - 0.05, (w0 + w1) / 2 - 0.15, zi0, fx + 0.05, (w0 + w1) / 2 + 0.15, zi1, "darksteel", "wud"));
+        m.add(box(fx - 0.05, (w0 + w1) / 2 - 0.15, zi0, fx + 0.05, (w0 + w1) / 2 + 0.15, zi1, "darksteel"));
         // top rail: dial, pilot lamp, nameplate
         double ry = (w1 + top) / 2, rr = Math.min(0.7, (top - w1) / 2 - 0.1);
         // (the checker: the dial's case was flush with the rail's face and z-fought it; the dial stands 0.1 px proud)
         double dx = fx - 0.1, dz = zi1 - 1.2;
         m.addAll(dial(dx, ry, dz, rr, "xn", 0.3));
-        m.add(prism('x', ry, zi0 + 1.0, rr * 0.6, fx - 0.3, fx, "lamp", 6, true, false));
-        m.add(prism('x', ry, zi0 + 1.0, rr * 0.85, fx - 0.15, fx, "darksteel", 6, true, false));
-        m.add(box(fx - 0.1, ry - rr * 0.6, zi0 + 2.2, fx, ry + rr * 0.6, zi1 - 2.4, "brass", "w").free("a nameplate decal, 0.1 px proud of the rail"));
+        // (the checker: closed, the lamp's and its bezel's backs lay in one plane, the rail's face; they reach into the rail)
+        m.add(prism('x', ry, zi0 + 1.0, rr * 0.6, fx - 0.3, fx + 0.2, "lamp", 6));
+        m.add(prism('x', ry, zi0 + 1.0, rr * 0.85, fx - 0.15, fx + 0.1, "darksteel", 6));
+        m.add(box(fx - 0.1, ry - rr * 0.6, zi0 + 2.2, fx, ry + rr * 0.6, zi1 - 2.4, "brass").free("a nameplate decal, 0.1 px proud of the rail"));
         // tier cap and louvred vent hood
         m.add(box(fx - 0.15, top, z0 - 0.15, back + 0.15, top + 0.75, z1 + 0.15, "paint"));
-        m.add(box(fx + 2.0, top + 0.75, z0 + 1.0, back - 1.25, top + 1.2, z1 - 1.0, "louvre", "nsewu"));
+        m.add(box(fx + 2.0, top + 0.75, z0 + 1.0, back - 1.25, top + 1.2, z1 - 1.0, "louvre"));
         // side terminals: floor plates on both z faces, terminal boxes behind them, conduit into the cabinet
-        List<Mesh> side = List.of(box(5.0, 1.25, 0.85, 11.0, 5.5, z0, "steel", "nweu"),
-            box(4.85, 5.5, 0.7, 11.15, 5.85, z0, "darksteel", "nweud"),
-            prism('y', 8.0, (0.85 + z0) / 2, 0.45, 5.85, 6.5, "brass", 6, false, true));
+        List<Mesh> side = List.of(box(5.0, 1.25, 0.85, 11.0, 5.5, z0, "steel"),
+            box(4.85, 5.5, 0.7, 11.15, 5.85, z0, "darksteel"),
+            prism('y', 8.0, (0.85 + z0) / 2, 0.45, 5.85, 6.5, "brass", 6));
         m.addAll(turned(terminalPlate(), 1));
         m.addAll(turned(terminalPlate(), 3));
         m.addAll(side);
         m.addAll(turned(side, 2));
         // heat path: copper heat pipes into the backing plate, bolts, hot contact flange on the back face
         double fz0 = t.fl[0], fz1 = t.fl[1], ftop = t.fl[2];
-        for (double[] p : t.pipes) m.add(prism('x', p[0], p[1], 0.6, back, bp, "copper", 6, false, false));
-        m.add(box(bp, 0, fz0 - 0.5, 14.1, ftop + 0.5, fz1 + 0.5, "castiron", "nsewu"));
-        m.add(box(14.1, 0, fz0, 15.9, ftop, fz1, "hotcopper", "nseu"));
+        for (double[] p : t.pipes) m.add(prism('x', p[0], p[1], 0.6, back, bp, "copper", 6));
+        m.add(box(bp, 0, fz0 - 0.5, 14.1, ftop + 0.5, fz1 + 0.5, "castiron"));
+        m.add(box(14.1, 0, fz0, 15.9, ftop, fz1, "hotcopper"));
         for (double[] b : t.bolts) {
             double zz = b[1] < 8 ? b[1] - 0.25 : b[1] + 0.25;
-            m.add(prism('x', b[0], zz, 0.3, bp - 0.3, bp, "brass", 6, true, false));
+            // (the checker: closed, the low bolts' backs lay in the plinth's end; they reach 0.1 px into the plate)
+            m.add(prism('x', b[0], zz, 0.3, bp - 0.3, bp + 0.1, "brass", 6));
         }
         return List.of(m, hot);
     }

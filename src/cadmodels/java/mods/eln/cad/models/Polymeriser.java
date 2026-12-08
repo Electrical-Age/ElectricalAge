@@ -33,7 +33,7 @@ public final class Polymeriser {
         List<Mesh> m = new ArrayList<>();
         m.add(box(1.0, 0, 0.85, 14.5, 1.0, 15.15, "darksteel"));                                       // skid
         m.add(prism('y', CX, CZ, R, 1.0, TOP, "steel", 20));                                           // the vessel
-        m.add(prism('y', CX, CZ, R, TOP, HEAD, "steel", 20, 2.0, false, true, Double.NaN));            // its domed head
+        m.add(prism('y', CX, CZ, R, TOP, HEAD, "steel", 20, 2.0, Double.NaN));            // its domed head
         m.add(Mc.tube('y', CX, CZ, R, R + 0.25, 3.0, 8.0, "paint", 20));                               // the jacket
         for (double y : new double[]{3.3, 7.7}) m.add(Mc.tube('y', CX, CZ, R + 0.25, R + 0.4, y - 0.15, y + 0.15, "darksteel", 20));
         m.add(Mc.tube('y', CX, CZ, R, R + 0.15, 1.0, 1.4, "darksteel", 20));                           // the foot ring
@@ -53,7 +53,7 @@ public final class Polymeriser {
         m.add(box(4.2, 2.6, 7.4, 5.2, 4.0, 8.6, "darksteel"));
         leds.addAll(MachineKit.controlBox(m, CX - R + 0.05, 9.2, CZ));
         // the butadiene's blue IN flange on the back, its pipe from the vessel
-        m.add(prism('x', 4.0, 8.0, 0.45, CX + R - 0.2, 15.5, "darksteel", 8, false, false));
+        m.add(prism('x', 4.0, 8.0, 0.45, CX + R - 0.2, 15.5, "darksteel", 8));
         m.add(prism('x', 4.0, 8.0, 1.0, 15.5, 15.7, "paint_blue", 12));
         m.add(prism('x', 4.0, 8.0, 1.45, 15.7, 15.9, "steel", 12));
         m.addAll(OilKit.boltRing('x', 4.0, 8.0, 1.25, 15.9, 15.98, 4, "darksteel", 0.17, Math.PI / 4));

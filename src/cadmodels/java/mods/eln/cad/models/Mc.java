@@ -99,6 +99,11 @@ public final class Mc {
         return prism(axis, c1, c2, r, a0, a1, mat, n, Double.NaN, cap0, cap1, Double.NaN);
     }
 
+    /** A capped n-gon cylinder, or a frustum to rEnd (prism's 12-argument form with both caps). */
+    public static Mesh prism(char axis, double c1, double c2, double r, double a0, double a1, String mat, int n, double rEnd, double phase) {
+        return prism(axis, c1, c2, r, a0, a1, mat, n, rEnd, true, true, phase);
+    }
+
     /** n-gon cylinder, or a frustum to rEnd, along axis from a0 to a1 (a0 < a1); phase (radians) default pi / n: a flat side up. */
     public static Mesh prism(char axis, double c1, double c2, double r, double a0, double a1, String mat, int n, double rEnd, boolean cap0,
                              boolean cap1, double phase) {
@@ -134,13 +139,37 @@ public final class Mc {
         return tube(axis, c1, c2, rIn, rOut, a0, a1, mat, n, Double.NaN, true);
     }
 
+    /** Annulus: outer wall, inner wall, flat ring ends. */
+    public static Mesh tube(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n, double phase) {
+        return tube(axis, c1, c2, rIn, rOut, a0, a1, mat, n, phase, true);
+    }
+
     /** Annulus: outer wall, inner wall (inner false: it sits on a body), flat ring ends. */
     public static Mesh tube(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n, double phase,
                             boolean inner) {
+        Mesh m = annulus(axis, c1, c2, rIn, rOut, a0, a1, mat, n, phase, rIn, rOut, inner);
+        m.closed = inner;
+        m.coax = new double[]{axis - 'x', c1, c2, rIn, rOut, a0, a1};
+        return m;
+    }
+
+    /**
+     * A tapered annulus (a hopper's or a funnel's wall): radii rIn..rOut at a0, rInEnd..rOutEnd at a1; outer wall, inner
+     * wall, flat ring ends.
+     */
+    public static Mesh tube(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n, double phase,
+                            double rInEnd, double rOutEnd) {
+        Mesh m = annulus(axis, c1, c2, rIn, rOut, a0, a1, mat, n, phase, rInEnd, rOutEnd, true);
+        m.closed = true;
+        return m;
+    }
+
+    static Mesh annulus(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n, double phase,
+                        double rInEnd, double rOutEnd, boolean inner) {
         boolean right = rh(axis);
         double ph = Double.isNaN(phase) ? Math.PI / n : phase;
-        double[][] o0 = ring(axis, c1, c2, a0, rOut, n, ph), o1 = ring(axis, c1, c2, a1, rOut, n, ph), i0 = ring(axis, c1, c2, a0, rIn, n, ph),
-            i1 = ring(axis, c1, c2, a1, rIn, n, ph);
+        double[][] o0 = ring(axis, c1, c2, a0, rOut, n, ph), o1 = ring(axis, c1, c2, a1, rOutEnd, n, ph), i0 = ring(axis, c1, c2, a0, rIn, n, ph),
+            i1 = ring(axis, c1, c2, a1, rInEnd, n, ph);
         Mesh m = new Mesh(mat);
         for (int i = 0; i < n; i++) {
             int j = (i + 1) % n;
@@ -156,8 +185,6 @@ public final class Mc {
                 m.poly(o1[j], o1[i], i1[i], i1[j]);
             }
         }
-        m.closed = inner;
-        m.coax = new double[]{axis - 'x', c1, c2, rIn, rOut, a0, a1};
         return m;
     }
 
@@ -178,7 +205,11 @@ public final class Mc {
             m.poly(oriented(q, radial(axis, (angs[k] + angs[k + 1]) / 2)));
             for (int s = -1; s <= 1; s += 2) {
                 double a = s < 0 ? a0 : a1;
-                double[][] tri = {f(axis, a, c1, c2), pt(axis, c1, c2, a, angs[k], rad[k]), pt(axis, c1, c2, a, angs[k + 1], rad[k + 1])};
+                double[][] tri = k < n - 1 ? new double[][]{f(axis, a, c1, c2), pt(axis, c1, c2, a, angs[k], rad[k]), pt(axis, c1, c2, a, angs[k + 1], rad[k + 1])}
+                    // (the last one's edge back to the centre runs along the tongue: its inner corner on it, where the
+                    // first triangle and the tongue wall meet it, so no edge ends mid-edge)
+                    : new double[][]{f(axis, a, c1, c2), pt(axis, c1, c2, a, angs[k], rad[k]), pt(axis, c1, c2, a, angs[k + 1], rad[k + 1]),
+                    pt(axis, c1, c2, a, start, r0)};
                 double[] u = new double[3];
                 u[ai] = s;
                 m.poly(oriented(tri, u));

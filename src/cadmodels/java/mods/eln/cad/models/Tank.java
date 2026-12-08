@@ -37,33 +37,33 @@ public final class Tank {
 
     static List<Mesh> shellPart(Tier t) {
         List<Mesh> m = new ArrayList<>();
-        m.add(box(1.5, 0, 1.5, 14.5, 1.0, 14.5, "darksteel", "nsewu"));
-        m.add(prism('y', C, C, R, 1.0, 14.5, t.shell, 14, false, false));
-        m.add(prism('y', C, C, R, 14.5, 15.0, t.shell, 14, R - 1.5, false, true, Double.NaN));
-        m.add(prism('y', C, C, R - 0.5, 1.0, 1.5, t.shell, 14, true, false));
-        for (double y : new double[]{3.0, 8.0, 13.0}) m.add(tube('y', C, C, R - 0.1, R + 0.4, y, y + 0.6, t.band, 14, Double.NaN, false));
+        m.add(box(1.5, 0, 1.5, 14.5, 1.0, 14.5, "darksteel"));
+        m.add(prism('y', C, C, R, 1.0, 14.5, t.shell, 14));
+        m.add(prism('y', C, C, R, 14.5, 15.0, t.shell, 14, R - 1.5, Double.NaN));
+        m.add(prism('y', C, C, R - 0.5, 1.0, 1.5, t.shell, 14));
+        for (double y : new double[]{3.0, 8.0, 13.0}) m.add(tube('y', C, C, R - 0.1, R + 0.4, y, y + 0.6, t.band, 14, Double.NaN));
         return m;
     }
 
     /**
      * Unit continuation pipe (radius 1 px, length 1 px along +x from PORT_X0): TankRender translates and scales it to
-     * run from the block boundary into the shell at the connected pipe's radius and metal. Open on the outer seam
-     * (x = PORT_X0), closed at the inner end inside the shell.
+     * run from the block boundary into the shell at the connected pipe's radius and metal. Closed at
+     * both ends: the outer cap (x = PORT_X0) lies in the pipe's own bore, the inner one inside the shell.
      */
     static List<Mesh> pipePart(double y, String mat) {
-        return List.of(prism('x', y, C, 1.0, PORT_X0, PORT_X0 + 1.0, mat, 12, false, true));
+        return List.of(prism('x', y, C, 1.0, PORT_X0, PORT_X0 + 1.0, mat, 12));
     }
 
     /**
      * Unit flange collar (radius 1 px, length 1 px along +x from PORT_X0): TankRender scales it to ~1.3x the connected
-     * pipe's diameter and seats it where the pipe penetrates the tank shell, with six brass screws on its outer face.
+     * pipe's diameter and seats it where the pipe penetrates the tank shell, with six brass screws sunk in its outer face.
      */
     static List<Mesh> collarPart(Tier t) {
         List<Mesh> m = new ArrayList<>();
-        m.add(prism('x', COLLAR_Y, C, 1.0, PORT_X0 + 0.14, PORT_X0 + 1.0, t.collar, 12, true, true));
+        m.add(prism('x', COLLAR_Y, C, 1.0, PORT_X0 + 0.14, PORT_X0 + 1.0, t.collar, 12));
         for (int k = 0; k < 6; k++) {
             double a = Math.PI / 6 + 2 * Math.PI * k / 6;   // (aligned with 12-gon flats, centred cleanly inside the rim)
-            m.add(prism('x', COLLAR_Y + 0.87 * Math.cos(a), C + 0.87 * Math.sin(a), 0.08, PORT_X0, PORT_X0 + 0.14, "brass", 6, true, false));
+            m.add(prism('x', COLLAR_Y + 0.87 * Math.cos(a), C + 0.87 * Math.sin(a), 0.08, PORT_X0, PORT_X0 + 0.2, "brass", 6));
         }
         return m;
     }
@@ -77,29 +77,31 @@ public final class Tank {
      */
     static List<Mesh> glassPart() {
         double h = GLASS_W / 2, x0 = C - R - 0.75, x1 = C - R + 1.1;
-        return List.of(box(x0, GLASS_Y0 - 0.5, C - h - 0.75, x1, GLASS_Y1 + 0.5, C - h, "brass"),
-            box(x0, GLASS_Y0 - 0.5, C + h, x1, GLASS_Y1 + 0.5, C + h + 0.75, "brass"),
-            box(x0, GLASS_Y0 - 0.5, C - h, x1, GLASS_Y0, C + h, "brass", "wud"),
-            box(x0, GLASS_Y1, C - h, x1, GLASS_Y1 + 0.5, C + h, "brass", "wud"),
-            box(C - R - 0.4, GLASS_Y0, C - h, C - R - 0.3, GLASS_Y1, C + h, "darksteel", "w"));   // (behind the contents)
+        // (the checker: closed, the rails' and the top cap's tops lay in the shell's top; they end 0.1 px lower)
+        return List.of(box(x0, GLASS_Y0 - 0.5, C - h - 0.75, x1, GLASS_Y1 + 0.4, C - h, "brass"),
+            box(x0, GLASS_Y0 - 0.5, C + h, x1, GLASS_Y1 + 0.4, C + h + 0.75, "brass"),
+            box(x0, GLASS_Y0 - 0.5, C - h, x1, GLASS_Y0, C + h, "brass"),
+            box(x0, GLASS_Y1, C - h, x1, GLASS_Y1 + 0.4, C + h, "brass"),
+            box(C - R - 0.4, GLASS_Y0, C - h, C - R - 0.3, GLASS_Y1, C + h, "darksteel"));   // (behind the contents)
     }
 
     /** The liquid in the window, its whole height: TankRender scales it about its foot to the fill. */
     static List<Mesh> levelPart() {
-        return List.of(box(C - R - 0.7, GLASS_Y0, C - GLASS_W / 2, C - R - 0.55, GLASS_Y1, C + GLASS_W / 2, "gaugewater", "w"));
+        // (the checker: closed, the three layers overlapped; each is a 0.1 px slab, one behind the other, x 1.8..2.1)
+        return List.of(box(C - R - 0.7, GLASS_Y0, C - GLASS_W / 2, C - R - 0.6, GLASS_Y1, C + GLASS_W / 2, "gaugewater"));
     }
 
     /** Any other liquid's layer (oil...), its whole height: white, TankRender tints it by the species' colour. */
     static List<Mesh> liquidPart() {
         // (the checker: in the level's plane it z-fought it; 0.1 px further back, the steam and the backing 0.1 px behind that)
-        return List.of(box(C - R - 0.6, GLASS_Y0, C - GLASS_W / 2, C - R - 0.55, GLASS_Y1, C + GLASS_W / 2, "gaugeliquid", "w"));
+        return List.of(box(C - R - 0.6, GLASS_Y0, C - GLASS_W / 2, C - R - 0.5, GLASS_Y1, C + GLASS_W / 2, "gaugeliquid"));
     }
 
     /** Steam over the liquid (a vessel whose gas is mostly steam), its whole height: scaled about its top. */
     static List<Mesh> vapourPart() {
         // (the checker: modelled full height, it z-fought the level's face; drawn they never overlap, but it sits 0.1 px
-        // further back, x 1.9)
-        return List.of(box(C - R - 0.5, GLASS_Y0, C - GLASS_W / 2, C - R - 0.45, GLASS_Y1, C + GLASS_W / 2, "gaugesteam", "w"));
+        // further back, x 2.0)
+        return List.of(box(C - R - 0.5, GLASS_Y0, C - GLASS_W / 2, C - R - 0.4, GLASS_Y1, C + GLASS_W / 2, "gaugesteam"));
     }
 
     public static List<NodeModel> models() {
