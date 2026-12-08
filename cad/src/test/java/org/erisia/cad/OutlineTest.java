@@ -106,4 +106,35 @@ public class OutlineTest {
         assertEquals(1, c[0], 1e-9);
         assertEquals(0.5, c[1], 1e-9);
     }
+
+    @Test
+    void aNearPieceTooBigToJoinStaysOnItsOwnIfBigAndIsDroppedIfSmall() {
+        // a body, and a long bar 1 px off its side reaching 6 px past it (it doesn't fit the body grown by the gap)
+        List<Solid> big = List.of(new Box(0, 0, 0, 8, 8, 8), new Box(9, 0, 0, 10, 8, 14));
+        Outline.Settings one = new Outline.Settings(0.9, 1, 2, 0.03);
+        List<double[]> o = Outline.boxes(big, 0, 0, 0, one);
+        assertEquals(2, o.size());
+        assertArrayEquals(new double[]{0, 0, 0, 8, 8, 8}, o.get(0), 1e-9);
+        // the same bar thin: under 3 % of the body, dropped
+        List<Solid> small = List.of(new Box(0, 0, 0, 8, 8, 8), new Box(9, 0, 0, 9.2, 1, 14));
+        assertEquals(1, Outline.boxes(small, 0, 0, 0, one).size());
+    }
+
+    @Test
+    void joinsDoNotChain() {
+        // posts in a row off the body's side, each 1.5 px farther out: only those within the body grown by 2 px join
+        List<Solid> s = new ArrayList<>();
+        s.add(new Box(0, 0, 0, 8, 8, 8));
+        for (int i = 0; i < 4; i++) s.add(new Box(8.5 + i * 1.5, 0, 0, 9 + i * 1.5, 1, 1));
+        List<double[]> o = Outline.boxes(s, 0, 0, 0, new Outline.Settings(0.9, 1, 2, 0.5));
+        assertEquals(1, o.size());
+        assertEquals(9, o.get(0)[3], 1e-9);   // (the second post would fit the box grown from the joined first one)
+    }
+
+    @Test
+    void aPlateThinnerThanASampleStillCounts() {
+        var b = new Outline.Block(List.of(new Box(0, 0, 0, 8, 8, 0.1)), 0, 0, 0);
+        assertTrue(b.volume() > 0);
+        assertEquals(0, b.overshoot(new double[]{0, 0, 0, 8, 8, 0.1}), 1e-9);
+    }
 }

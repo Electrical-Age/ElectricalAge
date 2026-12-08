@@ -70,8 +70,9 @@ towergen) for geometry that is checked by tests.
   draws, four sides and above, e.g. for handbook pictures).
 - **Outlines** (`Outline`, not wired into the game yet): a device's selection boxes from its drawn solids, block by
   block (Baughn chose this over today's voxel cover of the triangles, `ModelShape`): each solid's tight box cut to the
-  block, pairs merged while the merged box stays `fill` solid (sampled every 1/4 px), the `max` largest kept, small
-  near pieces joined and far small ones dropped (`Outline.Settings`). `OutlinePreviewTest` draws today's outline and
+  block, pairs merged while the merged box stays `fill` solid (sampled every 1/4 px), the `max` largest kept
+  (not a cap: a dropped piece over `minIsland` of the largest box stays on its own), small near pieces joined where they
+  grow a kept box by at most `gap`, small far ones dropped (`Outline.Settings`). `OutlinePreviewTest` draws today's outline and
   the new one over each model, with box counts, overshoot, fill and cover in `summary.txt`:
   `./gradlew :test --tests mods.eln.cad.models.OutlinePreviewTest -PcadPreviews=DIR -PcadPreviewModels=priority,all
   -PcadOutlineSettings=0.6:8,0.5:6` (the unit tests see the catalog: `src/cadmodels` is a source set of the mod in dev

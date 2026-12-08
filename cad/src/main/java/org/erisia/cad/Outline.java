@@ -15,10 +15,10 @@ import java.util.List;
  * <li>Merge: the pair whose union box adds the least empty space is merged, while that box stays filled by solid to at
  *     least {@link Settings#fill} (fill: the share of a box's samples, every {@link #STEP} px, inside some solid), and
  *     again; a box wholly inside another is absorbed.</li>
- * <li>Keep the {@link Settings#max} largest by volume.</li>
+ * <li>Keep the {@link Settings#max} largest by volume (not a cap: big pieces dropped by it come back below).</li>
  * <li>Islands: kept boxes are grouped by gaps up to {@link Settings#gap}; the group with the most volume stays, another
  *     only if its volume is over {@link Settings#minIsland} of the largest box. A dropped box within the gap of a kept
- *     box joins (is merged into) the nearest one if that grows it by at most the gap on each side (a bolt, a knob); any
+ *     box joins (is merged into) the nearest kept box that grows by at most the gap on each side for it (a bolt, a knob); any
  *     other is dropped unless it is over minIsland itself: then it stays a box of its own, past max (dropped, a
  *     compact turbine's whole side went unselectable).</li>
  * </ol>
@@ -90,18 +90,19 @@ public final class Outline {
         kept = mainland(kept, s.gap, minVol);
         List<double[]> before = new ArrayList<>(kept), islands = new ArrayList<>();
         for (double[] d : dropped) {
-            int near = -1;
-            double best = Double.MAX_VALUE;
+            // (it joins the nearest kept box it fits, grown by the gap, as that box was before any joined: joined
+            // unbounded, a pipe dragged the body's box out along it, and joins chained into one block-sized box)
+            int join = -1;
+            double best = Double.MAX_VALUE, far = Double.MAX_VALUE;
             for (int i = 0; i < before.size(); i++) {
                 double g = distance(d, before.get(i));
-                if (g < best) {
+                far = Math.min(far, g);
+                if (g <= s.gap && g < best && inside(d, grown(before.get(i), s.gap))) {
                     best = g;
-                    near = i;
+                    join = i;
                 }
             }
-            // (it joins only if that grows the kept box by at most the gap on each side, as it was before any joined:
-            // joined unbounded, a pipe dragged the body's box out along it, and joins chained into one block-sized box)
-            if (best <= s.gap && inside(d, grown(before.get(near), s.gap))) kept.set(near, union(kept.get(near), d));
+            if (join >= 0) kept.set(join, union(kept.get(join), d));
             else if (volume(d) > minVol) islands.add(d);
         }
         kept.addAll(islands);
@@ -219,7 +220,7 @@ public final class Outline {
             for (Solid s : solids) {
                 if (s.ghost) continue;
                 List<Face> faces = s.faces();
-                double[] b = intersectionOrNull(Checker.bounds(faces), cell);
+                double[] b = intersection(Checker.bounds(faces), cell);
                 if (b == null) continue;
                 int[] got = fill(faces, b);
                 if (Math.min(b[3] - b[0], Math.min(b[4] - b[1], b[5] - b[2])) < 2 * STEP) {
@@ -245,11 +246,6 @@ public final class Outline {
                     for (int z = 0; z < N; z++)
                         sum[at(x + 1, y + 1, z + 1)] = (in[(x * N + y) * N + z] ? 1 : 0) + sum[at(x, y + 1, z + 1)] + sum[at(x + 1, y, z + 1)] + sum[at(x + 1, y + 1, z)]
                             - sum[at(x, y, z + 1)] - sum[at(x, y + 1, z)] - sum[at(x + 1, y, z)] + sum[at(x, y, z)];
-        }
-
-        static double[] intersectionOrNull(double[] a, double[] b) {
-            double[] r = {Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2]), Math.min(a[3], b[3]), Math.min(a[4], b[4]), Math.min(a[5], b[5])};
-            return r[0] < r[3] && r[1] < r[4] && r[2] < r[5] ? r : null;
         }
 
         static int at(int x, int y, int z) {

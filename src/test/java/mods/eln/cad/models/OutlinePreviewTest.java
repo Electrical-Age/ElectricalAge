@@ -115,7 +115,8 @@ public class OutlinePreviewTest {
         Path root = DeviceModelPreviewTest.generated();
         List<String> summary = new ArrayList<>();
         summary.add("Outlines: old = ModelShape.outlineOfParts on the generated triangles, per block (+ hand = the hand-written .hitbox, which the game adds);");
-        summary.add("new = org.erisia.cad.Outline from the solids. overshoot: the farthest point of any box from a solid (px, to 1/4 px);");
+        summary.add("new = org.erisia.cad.Outline from the solids. overshoot: the farthest point of any box from a solid (px, to 1/4 px): the");
+        summary.add("empty corners inside a merged box or round a round solid count, so it is not how far a box face stands off the model;");
         summary.add("fill: the share of the outline's space that is solid; cover: the share of the solid inside the outline. Multiblocks (blocks > 1) keep");
         summary.add("today a plain block shape in the game (TransparentNodeDescriptor.modelHitbox is null with a ghost group): their old row is what");
         summary.add("ModelShape would give, not what the game shows.");
