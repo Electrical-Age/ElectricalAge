@@ -27,17 +27,18 @@ public final class HandDrill {
         List<Mesh> m = new ArrayList<>();
         // motor housing along the axis, a darker back cap with vent slots, a gearbox nose
         m.add(prism('x', AY, AZ, 2.2, 4.0, 10.0, "paint", 12));
-        m.add(prism('x', AY, AZ, 1.9, 3.0, 4.0, "darksteel", 12, true, false));
-        for (double y : new double[]{-1.0, 0.0, 1.0}) m.add(box(3.6, AY + y - 0.2, AZ - 2.25, 4.4, AY + y + 0.2, AZ - 2.05, "darksteel", "nswdu").free("a vent slot, a decal on the housing"));
-        m.add(prism('x', AY, AZ, 1.6, 10.0, NOSE, "darksteel", 12, true, true));
-        m.add(prism('x', AY, AZ, 2.35, 6.4, 7.0, "darksteel", 12, false, false));       // a band round the housing
+        m.add(prism('x', AY, AZ, 1.9, 3.0, 4.0, "darksteel", 12));
+        for (double y : new double[]{-1.0, 0.0, 1.0}) m.add(box(3.6, AY + y - 0.2, AZ - 2.25, 4.4, AY + y + 0.2, AZ - 2.05, "darksteel").free("a vent slot, a decal on the housing"));
+        m.add(prism('x', AY, AZ, 1.6, 10.0, NOSE, "darksteel", 12));
+        m.add(prism('x', AY, AZ, 2.35, 6.4, 7.0, "darksteel", 12));       // a band round the housing
         // the pistol grip, raked back, the trigger in front of it, the battery pack under it
         double gx = 6.2, gy = 5.6;
         double c = Math.cos(Math.toRadians(15)), s = Math.sin(Math.toRadians(15));
         m.add(obox(v(gx, gy, AZ), v(c, s, 0), v(-s, c, 0), v(0, 0, 1), 1.1, 3.4, 1.1, "rubber"));
         m.add(box(gx + 0.9, 7.2, AZ - 0.35, gx + 1.7, 8.4, AZ + 0.35, "red"));
         m.add(box(3.0, 0.6, AZ - 1.9, 9.0, 2.6, AZ + 1.9, "darksteel"));
-        m.add(box(3.4, 0.6, AZ - 2.0, 8.6, 1.2, AZ + 2.0, "paint_green", "ns").free("the battery's charge stripe, a decal on its pack"));
+        // (the checker: the stripe was its two side faces; closed, its underside lay in the pack's: it starts 0.1 px up)
+        m.add(box(3.4, 0.7, AZ - 2.0, 8.6, 1.2, AZ + 2.0, "paint_green"));                // the battery's charge stripe
         m.add(box(8.6, 1.6, AZ - 0.6, 9.1, 2.2, AZ + 0.6, "lamp"));                       // its charge lamp
         return m;
     }
@@ -46,7 +47,7 @@ public final class HandDrill {
         List<Mesh> m = new ArrayList<>();
         // the chuck: a knurled collar, a tapered nose, three jaws gripping the bit
         m.add(prism('x', AY, AZ, 1.35, NOSE, 12.6, "steel", 8));
-        m.add(prism('x', AY, AZ, 1.35, 12.6, 13.5, "steel", 8, 0.75, true, true, Double.NaN));
+        m.add(prism('x', AY, AZ, 1.35, 12.6, 13.5, "steel", 8, 0.75, Double.NaN));
         for (int k = 0; k < 3; k++) {
             double a = 2 * Math.PI * k / 3;
             m.add(obox(v(13.7, AY + 0.45 * Math.cos(a), AZ + 0.45 * Math.sin(a)), v(1, 0, 0), v(0, Math.cos(a), Math.sin(a)), v(0, -Math.sin(a), Math.cos(a)),

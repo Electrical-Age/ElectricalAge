@@ -34,7 +34,8 @@ public final class ServoParts {
 
     static List<Mesh> drive() {
         List<Mesh> m = new ArrayList<>();
-        m.add(box(0.5, 0, 0.5, 15.5, 1.5, 15.5, "darksteel"));                  // the plinth
+        // (the checker: closed, the plinth's underside lay in the floor plane with the plates'; 0.1 px above the floor)
+        m.add(box(0.5, 0.1, 0.5, 15.5, 1.5, 15.5, "darksteel"));                // the plinth
         m.add(box(0.85, 1.5, 0.85, 15.15, 14, 15.15, "paint"));                  // the cabinet
         m.add(box(1.5, 14, 1.5, 14.5, 14.6, 14.5, "darksteel"));                 // its lid
         m.add(box(6, 14.6, 6, 10, 16, 10, "steel"));                             // the rail's foot (the rail's post above)
@@ -50,8 +51,8 @@ public final class ServoParts {
 
     /** A pin plate on the x = 0 face's floor edge, dz from the middle: the signal plate, its cap in `cap`. */
     static List<Mesh> pinPlate(double dz, String cap) {
-        return new ArrayList<>(List.of(box(0.1, 0, 6.5 + dz, 0.85, 3.5, 9.5 + dz, "steel", "nsewu"), box(0.1, 3.5, 6.5 + dz, 0.85, 3.9, 9.5 + dz, cap, "nsewu"),
-            box(0.0, 1.9, 7.6 + dz, 0.1, 2.6, 8.4 + dz, "copper", "nsewu")));
+        return new ArrayList<>(List.of(box(0.1, 0, 6.5 + dz, 0.85, 3.5, 9.5 + dz, "steel"), box(0.1, 3.5, 6.5 + dz, 0.85, 3.9, 9.5 + dz, cap),
+            box(0.0, 1.9, 7.6 + dz, 0.1, 2.6, 8.4 + dz, "copper")));
     }
 
     static List<Mesh> lamp() {

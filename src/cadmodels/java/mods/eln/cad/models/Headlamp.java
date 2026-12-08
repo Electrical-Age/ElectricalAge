@@ -25,12 +25,12 @@ public final class Headlamp {
         m.add(box(12.6, 6.3, 7.0, 13.4, 7.7, 9.0, "steel"));
         // the lamp: a housing on the strap's front, a reflector rim, the lens, a switch on top
         m.add(box(6.3, 5.4, 2.0, 9.7, 8.6, 3.5, "darksteel"));
-        m.add(prism('z', 8, 7, 1.6, 1.4, 2.0, "steel", 12, true, false));
-        m.add(prism('z', 8, 7, 1.3, 1.3, 1.4, "lamp", 12, true, false).free("the lens, a disc in the rim's mouth"));
+        m.add(prism('z', 8, 7, 1.6, 1.4, 2.0, "steel", 12));
+        m.add(prism('z', 8, 7, 1.3, 1.3, 1.4, "lamp", 12).free("the lens, a disc in the rim's mouth"));
         m.add(box(7.6, 8.6, 2.4, 8.4, 9.0, 3.1, "red"));
         // the battery pack at the back, a wire round the strap's top to the lamp
         m.add(box(6.6, 5.6, 12.5, 9.4, 8.4, 13.8, "darksteel"));
-        m.add(box(8.9, 6.3, 13.8, 9.3, 7.7, 13.9, "paint_green", "s").free("the charge stripe, a decal on the pack"));
+        m.add(box(8.9, 6.3, 13.8, 9.3, 7.7, 13.9, "paint_green").free("the charge stripe, a decal on the pack"));
         Model model = new Model();
         model.addAll(m);
         return model;

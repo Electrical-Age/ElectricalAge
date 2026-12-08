@@ -44,13 +44,14 @@ public final class ComputerParts {
 
     static List<Mesh> cabinet() {
         List<Mesh> m = new ArrayList<>();
-        m.add(box(0.5, 0, 0.5, 15.5, 1, 15.5, "darksteel"));                     // the skid
+        // (the checker: closed, its bottom lay in the floor terminals'; it stands 0.1 px up)
+        m.add(box(0.5, 0.1, 0.5, 15.5, 1, 15.5, "darksteel"));                   // the skid
         m.add(box(1, 1, 1, 15, 15, 15, "paint"));                                // the case
         m.add(box(1.5, 15, 1.5, 14.5, 15.4, 14.5, "darksteel"));                 // its lid
         for (double z0 : new double[]{2, 8.5}) {                                  // the drives: bezel, slot, eject button
             m.add(box(0.4, 8.5, z0, 1, 11.5, z0 + 5.5, "darksteel"));
-            m.add(box(0.3, 9.8, z0 + 0.8, 0.4, 10.3, z0 + 4.7, "steel", "nsewu"));
-            m.add(box(0.3, 8.9, z0 + 4.2, 0.4, 9.4, z0 + 4.9, "white", "nsewu"));
+            m.add(box(0.3, 9.8, z0 + 0.8, 0.4, 10.3, z0 + 4.7, "steel"));
+            m.add(box(0.3, 8.9, z0 + 4.2, 0.4, 9.4, z0 + 4.9, "white"));
         }
         for (double y = 3; y < 7.5; y += 1.1) m.add(box(0.6, y, 3, 1, y + 0.5, 13, "darksteel"));   // the vent grille
         m.add(box(0.6, 12, 2, 1, 14, 11, "screen"));                             // the status strip
@@ -67,9 +68,9 @@ public final class ComputerParts {
         m.add(box(BEZEL_X, 17.5, 0.6, 9.0, 28.2, 15.4, "paint"));                // the front shell
         // the tube's back, a square frustum tapering to the rear (its corners on the diagonals: phase pi / 4)
         double cy = 22.85, cz = 8.0, half = 5.0, halfEnd = 2.8;
-        m.add(prism('x', cy, cz, half * Math.sqrt(2), 9.0, 14.8, "paint", 4, halfEnd * Math.sqrt(2), true, true, Math.PI / 4));
+        m.add(prism('x', cy, cz, half * Math.sqrt(2), 9.0, 14.8, "paint", 4, halfEnd * Math.sqrt(2), Math.PI / 4));
         m.add(box(14.6, cy - 2.6, cz - 2.6, 15.6, cy + 2.6, cz + 2.6, "darksteel"));   // the cap at the tube's end
-        for (double y = cy - 1.8; y < cy + 2.0; y += 1.2) m.add(box(15.6, y, cz - 1.8, 15.9, y + 0.5, cz + 1.8, "darksteel", "nsewu"));   // its vents
+        for (double y = cy - 1.8; y < cy + 2.0; y += 1.2) m.add(box(15.6, y, cz - 1.8, 15.9, y + 0.5, cz + 1.8, "darksteel"));   // its vents
         // the glass, sunk in a dark surround, and the strip under it: brightness and contrast knobs
         m.add(box(BEZEL_X - 0.2, SCREEN_Y0 - 0.6, SCREEN_Z0 - 0.6, BEZEL_X, SCREEN_Y1 + 0.6, SCREEN_Z1 + 0.6, "darksteel"));
         m.add(box(SCREEN_X, SCREEN_Y0, SCREEN_Z0, BEZEL_X - 0.2, SCREEN_Y1, SCREEN_Z1, "screen"));

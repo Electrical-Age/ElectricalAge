@@ -54,7 +54,7 @@ public final class TiltedTerminal {
         String[] col = {"red", "blue", "paint_green"};
         for (int i = 0; i < 3; i++) {
             // down on the face and out to the block's edge, over the cable's end (CableEnds)
-            Mesh t = box(8.0, ty[i] - 1.5, 14.05, 9.6, ty[i] + 1.5, 16.0 + CableEnds.PAST, col[i], "udsne");   // (no face on the floor)
+            Mesh t = box(8.0, ty[i] - 1.5, 14.05, 9.6, ty[i] + 1.5, 16.0 + CableEnds.PAST, col[i]);
             CableEnds.check("tiltedterminal", t, 2, true, 1, ty[i]);
             m.add(t);
         }
