@@ -20,7 +20,7 @@ public final class HitboxCases {
     }
 
     public static List<TestCase> cases() {
-        return List.of(new Survey(), new WallDevices(), new Turned());
+        return List.of(new Survey(), new WallDevices(), new Turned(), new FromSolids());
     }
 
     static final class Survey implements TestCase {
@@ -37,7 +37,7 @@ public final class HitboxCases {
 
         public void measure(TestContext ctx) {
             int with = 0, empty = 0;
-            List<String> lostIn = new java.util.ArrayList<>();
+            List<String> lostIn = new java.util.ArrayList<>(), dropped = new java.util.ArrayList<>();
             for (Map.Entry<Integer, TransparentNodeDescriptor> e : new TreeMap<>(Eln.transparentNodeItem.all()).entrySet()) {
                 TransparentNodeDescriptor d = e.getValue();
                 List<double[]> t = d.hitboxTriangles();
@@ -66,6 +66,9 @@ public final class HitboxCases {
                     ctx.line("hitbox: " + d.name + ": no model parts;" + why);
                     continue;
                 }
+                StringBuilder held = new StringBuilder();
+                for (var p : d.hitboxModelParts()) held.append(' ').append(p.model().filePath).append(':').append(p.name());
+                ctx.line("hitbox parts: " + d.name + (d.hasGhostGroup() ? " (multiblock)" : "") + ":" + held);
                 int out = 0, n = 0;
                 double[] lo = {9, 9, 9}, hi = {-9, -9, -9};
                 for (double[] tri : t)
@@ -95,7 +98,8 @@ public final class HitboxCases {
                         if (lost == 1) ctx.line(String.format("hitbox: %s leaves out a triangle at %.4f %.4f %.4f", d.name, cx, cy, cz));
                     }
                 }
-                if (lost > 0) lostIn.add(d.name + " (" + lost + ")");
+                // (an outline from the solids drops small far pieces on purpose: Outline's islands)
+                if (lost > 0) (h.fromSolids() ? dropped : lostIn).add(d.name + " (" + lost + ")");
                 double vol = 0;
                 int boxes = 0;
                 if (h != null) for (double[] b : h.boxes()) {
@@ -112,7 +116,8 @@ public final class HitboxCases {
                 if (e.getValue().footprintFromModel())
                     ctx.line("footprint: " + e.getValue().name + ": " + java.util.Arrays.toString(e.getValue().footprint()));
             ctx.line("hitbox: " + with + " computed or hand-written, " + empty + " without (multiblocks and models outside their block)");
-            ctx.check("hitbox: every drawn triangle in its block lies in the outline", lostIn.isEmpty(), String.join(", ", lostIn));
+            ctx.line("hitbox: outlines from the solids that leave out small pieces: " + String.join(", ", dropped));
+            ctx.check("hitbox: every drawn triangle in its block lies in the voxel outline", lostIn.isEmpty(), String.join(", ", lostIn));
         }
     }
 
@@ -264,6 +269,82 @@ public final class HitboxCases {
             // (the small solar panel keeps its own box: its render turns and tilts it unlike the rest; AdventurAgent)
             double top = ctx.level().getBlockState(solar).getShape(ctx.level(), solar).max(net.minecraft.core.Direction.Axis.Y);
             ctx.check("small solar panel: outlined as flat as its frame, 3/16", Math.abs(top - 3 / 16.0) < 1e-9, "" + top);
+        }
+    }
+
+    /**
+     * Outlines from the solids (Baughn's choice B, settings s1): every single-block device with a cad model loads its
+     * NAME.outline (its held parts are the file's); at most 16 boxes; each within its held parts' bounds in the block
+     * (+ 0.01 px); its collision covers every outline box. The devices whose voxel outlines grew when the solids were
+     * closed are listed with their outline and collision.
+     */
+    static final class FromSolids implements TestCase {
+        static final java.util.Set<String> LISTED = java.util.Set.of("48V Submersible Pump", "48V Electric Heater", "Steam Oven", "Pipe Mixer",
+            "230V Plate Machine", "Steam Turbine", "48V Steam Turbine", "230V Steam Turbine");
+
+        public String id() {
+            return "hitbox_outline_from_solids";
+        }
+
+        public int ticks() {
+            return 2;
+        }
+
+        public void build(TestContext ctx) {
+        }
+
+        static String px(List<double[]> boxes) {
+            StringBuilder b = new StringBuilder();
+            for (double[] x : boxes) {
+                b.append(" [");
+                for (int i = 0; i < 6; i++) b.append(i == 0 ? "" : " ").append(String.format(java.util.Locale.ROOT, "%.2f", x[i] * 16).replaceAll("\\.?0+$", ""));
+                b.append(']');
+            }
+            return b.toString();
+        }
+
+        public void measure(TestContext ctx) {
+            int n = 0;
+            List<String> bad = new java.util.ArrayList<>();
+            double eps = 0.01 / 16;
+            for (Map.Entry<Integer, TransparentNodeDescriptor> e : new TreeMap<>(Eln.transparentNodeItem.all()).entrySet()) {
+                TransparentNodeDescriptor d = e.getValue();
+                if (d.hasGhostGroup()) continue;
+                var parts = d.hitboxModelParts();
+                if (parts.isEmpty()) continue;
+                ModelHitbox.Outline o = ModelHitbox.outline(parts.get(0).model());
+                if (o == null) continue;
+                n++;
+                ModelHitbox h = d.modelHitbox();
+                java.util.Set<String> held = new java.util.TreeSet<>();
+                for (var p : parts) held.add(p.model().filePath + ":" + p.name());
+                if (h == null || !h.fromSolids()) {
+                    bad.add(d.name + ": not loaded (the outline's parts " + new java.util.TreeSet<>(o.parts()) + ", held " + held + ")");
+                    continue;
+                }
+                if (o.boxes().size() > 16) bad.add(d.name + ": " + o.boxes().size() + " boxes");
+                double[] lo = {1, 1, 1}, hi = {0, 0, 0};
+                for (List<double[]> p : d.hitboxParts())
+                    for (double[] t : p)
+                        for (int v = 0; v < 9; v++) {
+                            lo[v % 3] = Math.min(lo[v % 3], Math.max(0, t[v]));
+                            hi[v % 3] = Math.max(hi[v % 3], Math.min(1, t[v]));
+                        }
+                var collision = h.collision(mods.eln.misc.Direction.XN);
+                for (double[] b : o.boxes()) {
+                    for (int a = 0; a < 3; a++)
+                        if (b[a] < lo[a] - eps || b[a + 3] > hi[a] + eps) bad.add(d.name + ": a box past its model's bounds:" + px(List.of(b)));
+                    var box = net.minecraft.world.phys.shapes.Shapes.create(new net.minecraft.world.phys.AABB(b[0], b[1], b[2], b[3], b[4], b[5]));
+                    if (net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(box, collision, net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST))
+                        bad.add(d.name + ": its collision leaves out an outline box:" + px(List.of(b)));
+                }
+                if (LISTED.contains(d.name))
+                    ctx.line("outline from solids: " + d.name + ": " + o.boxes().size() + " boxes" + px(o.boxes()) + "; collision " + h.collisionBoxes().size()
+                        + " boxes" + px(h.collisionBoxes()));
+            }
+            ctx.line("outline from solids: " + n + " devices");
+            ctx.check("outline from solids: on every single-block cad device", n >= 40, "" + n);
+            ctx.check("outline from solids: loaded, at most 16 boxes, within the model, under its collision", bad.isEmpty(), String.join("; ", bad));
         }
     }
 }

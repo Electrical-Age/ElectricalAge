@@ -144,6 +144,7 @@ public final class ShaftTurbines {
         n.part("shell", shell);
         n.part("rotor", rotor);
         n.part("valve", valve);
+        n.outlineWithout("valve");   // (SimpleShaft draws it through a getter: the descriptor doesn't hold it)
         n.origin("rotor", CENTRE_ORIGIN[0], CENTRE_ORIGIN[1], CENTRE_ORIGIN[2]).origin("valve", vx, vtop, vz);
         n.hitbox(hitbox);
         return n;

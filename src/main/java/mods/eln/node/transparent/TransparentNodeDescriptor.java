@@ -198,8 +198,9 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
 
     /**
      * Its model's hitbox, turned with its front (ModelHitbox), or null: then addCollisionBoxesToList's boxes. By default
-     * computed from its model's geometry (Baughn 2026-10-30: "hitboxes should be computed from geometry"), with a
-     * model's hand-written NAME.hitbox added where it has one (the CAD library's shaft parts, furnaces, condensers), once.
+     * computed from its model's geometry (Baughn 2026-10-30: "hitboxes should be computed from geometry"): a cad model's
+     * outline from its solids (NAME.outline), else from its triangles (ModelShape), with a model's hand-written
+     * NAME.hitbox added where it has one (the CAD library's shaft parts, furnaces, condensers), once.
      */
     /**
      * The outline (collision false) or collision of this device at its block entity, if it depends on more than its
@@ -214,10 +215,15 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
             hitboxTried = true;
             // (a multiblock's model spans its ghost blocks, which have shapes of their own: its block keeps the old one)
             if (ghostGroup != null && ghostGroup.size() > 0) return null;   // (the small solar panel has an empty one)
-            List<List<double[]>> parts = hitboxParts();
             ModelHitbox hand = null;
             for (var m : heldModels()) if (hand == null) hand = ModelHitbox.of(m);
-            computedHitbox = ModelHitbox.union(hand, parts.isEmpty() ? null : ModelHitbox.computedParts(parts));
+            // (a cad model's outline from its solids, written at build time for the parts it holds; else from the triangles)
+            ModelHitbox computed = ModelHitbox.outlined(hitboxModelParts());
+            if (computed == null) {
+                List<List<double[]>> parts = hitboxParts();
+                computed = parts.isEmpty() ? null : ModelHitbox.computedParts(parts);
+            }
+            computedHitbox = ModelHitbox.union(hand, computed);
         }
         return computedHitbox;
     }
@@ -252,6 +258,16 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
 
     /** hitboxTriangles part by part (each tested on its own for an inside: ModelShape). */
     public List<List<double[]>> hitboxParts() {
+        List<List<double[]>> out = new ArrayList<>();
+        for (var p : hitboxModelParts()) addPartTriangles(p, out);
+        return out;
+    }
+
+    /**
+     * The model parts its hitbox is computed from: the parts its fields hold, else every part of the models they hold
+     * (a legacy model also has other variants' parts, a battery all six), see-through light planes left out.
+     */
+    public List<mods.eln.misc.Obj3D.Obj3DPart> hitboxModelParts() {
         java.util.LinkedHashSet<mods.eln.misc.Obj3D.Obj3DPart> parts = new java.util.LinkedHashSet<>(), whole = new java.util.LinkedHashSet<>();
         for (Class<?> c = getClass(); c != null && c != Object.class; c = c.getSuperclass())
             for (var f : c.getDeclaredFields()) {
@@ -271,12 +287,8 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
                     whole.addAll(m.parts());
                 }
             }
-        List<List<double[]>> out = new ArrayList<>();
-        // (the parts it holds when it holds any: a legacy model also has other variants' parts, a battery all six)
-        for (var p : parts.isEmpty() ? whole : parts) {
-            if (mods.eln.misc.Obj3D.isLightPlane(p.name())) continue;
-            addPartTriangles(p, out);
-        }
+        List<mods.eln.misc.Obj3D.Obj3DPart> out = new ArrayList<>();
+        for (var p : parts.isEmpty() ? whole : parts) if (!mods.eln.misc.Obj3D.isLightPlane(p.name())) out.add(p);
         return out;
     }
 

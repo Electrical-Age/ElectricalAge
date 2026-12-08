@@ -139,6 +139,7 @@ public final class ShaftGas {
         n.part("main", main());
         n.part("rotor", rotor());
         n.part("valve", valve());
+        n.outlineWithout("valve");   // (SimpleShaft draws it through a getter: the descriptor doesn't hold it)
         n.origin("rotor", CENTRE_ORIGIN[0], CENTRE_ORIGIN[1], CENTRE_ORIGIN[2]).origin("valve", VX, FUEL_Y + 1.0, 8.0);
         n.hitbox(1.0, 0.0, 1.25, 16.0, 1.0, 14.75,        // skid and feet
             3.75, 1.0, 1.0, 12.25, 12.25, 5.5,                // compressor casing

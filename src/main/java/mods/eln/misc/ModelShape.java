@@ -56,6 +56,30 @@ public final class ModelShape {
         return boxesOfParts(parts, COARSE, true, MAX_COLLISION_BOXES);
     }
 
+    /**
+     * The collision of an outline (boxes x0 y0 z0 x1 y1 z1, block units; what lies outside 0..1 is cut off): its boxes
+     * snapped out to the coarse grid, gaps closed as for triangles, merged; the grid halved while over
+     * MAX_COLLISION_BOXES.
+     */
+    public static List<double[]> collisionOfBoxes(List<double[]> boxes) {
+        for (int n = COARSE; ; n /= 2) {
+            boolean[] solid = new boolean[n * n * n];
+            for (double[] b : boxes) {
+                int[] lo = new int[3], hi = new int[3];
+                boolean empty = false;
+                for (int a = 0; a < 3; a++) {
+                    lo[a] = Math.max(0, (int) Math.floor(b[a] * n + 1e-9));
+                    hi[a] = Math.min(n - 1, (int) Math.ceil(b[a + 3] * n - 1e-9) - 1);
+                    empty |= hi[a] < lo[a];
+                }
+                if (empty) continue;
+                for (int x = lo[0]; x <= hi[0]; x++) for (int y = lo[1]; y <= hi[1]; y++) for (int z = lo[2]; z <= hi[2]; z++) solid[(x * n + y) * n + z] = true;
+            }
+            List<double[]> out = merge(closed(solid, n), n);
+            if (out.size() <= MAX_COLLISION_BOXES || n <= 2) return out;
+        }
+    }
+
     static List<double[]> boxesAt(List<List<double[]>> parts, int n, boolean close) {
         boolean[] solid = new boolean[n * n * n];
         List<double[]> all = new ArrayList<>();

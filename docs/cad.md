@@ -68,15 +68,16 @@ towergen) for geometry that is checked by tests.
 - **Previews**: `preview.Raster`, a small software renderer for before/after pictures (`-PcadPreviews=DIR` runs the
   preview tests; `-PcadPreviewModels=boiler,largeboiler` or `all` picks the device models `DeviceModelPreviewTest`
   draws, four sides and above, e.g. for handbook pictures).
-- **Outlines** (`Outline`, not wired into the game yet): a device's selection boxes from its drawn solids, block by
-  block (Baughn chose this over today's voxel cover of the triangles, `ModelShape`): each solid's tight box cut to the
-  block, pairs merged while the merged box stays `fill` solid (sampled every 1/4 px), the `max` largest kept
-  (not a cap: a dropped piece over `minIsland` of the largest box stays on its own), small near pieces joined where they
-  grow a kept box by at most `gap`, small far ones dropped (`Outline.Settings`). `OutlinePreviewTest` draws today's outline and
-  the new one over each model, with box counts, overshoot, fill and cover in `summary.txt`:
-  `./gradlew :test --tests mods.eln.cad.models.OutlinePreviewTest -PcadPreviews=DIR -PcadPreviewModels=priority,all
-  -PcadOutlineSettings=0.6:8,0.5:6` (the unit tests see the catalog: `src/cadmodels` is a source set of the mod in dev
-  runs and tests, not in the jar).
+- **Outlines** (`Outline`): a device's selection boxes from its drawn solids, block by block (Baughn chose this over
+  the voxel cover of the triangles, `ModelShape`, and the settings fill 0.6, N 8, gap 2 px, island 3 %:
+  `Outline.Settings.DEFAULT`): each solid's tight box cut to the block, pairs merged while the merged box stays `fill`
+  solid (sampled every 1/4 px), the `max` largest kept (not a cap: a dropped piece over `minIsland` of the largest box
+  stays on its own), small near pieces joined where they grow a kept box by at most `gap`, small far ones dropped
+  (`Outline.Settings`). `generateCadModels` writes it as NAME.outline (below); `OutlinePreviewTest` draws the voxel
+  outline and collision against the new ones over each model, with box counts, overshoot, fill, cover and the
+  collision's change in `summary.txt`: `./gradlew :test --tests mods.eln.cad.OutlinePreviewTest -PcadPreviews=DIR
+  -PcadPreviewModels=priority,all -PcadOutlineSettings=0.6:8,0.5:6` (the unit tests load the catalog, `src/cadmodels`,
+  as a game library of its own: `elncadmodels` in build.gradle, never in the game's runs or the jar).
 
 Users: `VoxelGeometry` (pipes, fittings, valves, cables; `VoxelGeometryCadTest` checks every tier x fitting x mode x
 orientation x route shape), `BikeShape`/`BikeModel`/`BikeTexture` (both bikes; `BikeModelCadTest`).
@@ -111,6 +112,12 @@ committed. `assets/eln/model/index.txt` (`script/gen_model_index.py`) still list
   usemtl's group). Origins in NAME.txt (`o part`, `f originX ...`, centred block units) name parts exactly.
 - **UVs**: V up (Obj3D flips). One atlas per model, 16 px cells, UVs inset 0.3 texel. Lines split on single spaces.
 - **Hitbox**: NAME.hitbox, one box a line (x0 y0 z0 x1 y1 z1 px, front XN); `ModelHitbox.of(obj)` turns it.
+- **Outline**: NAME.outline, written for every node model: a `parts` line (the parts it is from: all but
+  `NodeModel.outlineWithout`, those the descriptor doesn't hold), then one box a line as in NAME.hitbox, its own block
+  only. `ModelHitbox.outlined` uses it when a descriptor's hitbox parts (`TransparentNodeDescriptor.hitboxModelParts`)
+  are exactly those; its collision is the boxes snapped out to 2 px with gaps closed (`ModelShape.collisionOfBoxes`).
+  A hand-written NAME.hitbox is added to both, as before; a model without NAME.outline, or a multiblock (a ghost
+  group: no computed hitbox), keeps what it had. `HitboxCases.FromSolids` checks every single-block cad device.
 - **Discovery**: models are keyed by the OBJ file name (directory and file named the same).
 - **Pitfalls**: coplanar faces z-fight (the checker finds them; offset >= 0.1 px); plates on a face are recessed 0.1 px
   with studs reaching the face; stacked blocks (the column) have a half-height flange at each joint so neighbours form

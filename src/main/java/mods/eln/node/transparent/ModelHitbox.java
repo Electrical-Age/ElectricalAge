@@ -22,10 +22,85 @@ import java.util.Map;
 public final class ModelHitbox {
     private final List<double[]> boxes, collisionBoxes;
     private final Map<Direction, VoxelShape> shapes = new EnumMap<>(Direction.class), collisions = new EnumMap<>(Direction.class);
+    /** Is it (or does it hold) an outline from the model's solids (NAME.outline)? */
+    private final boolean fromSolids;
 
     private ModelHitbox(List<double[]> boxes, List<double[]> collisionBoxes) {
+        this(boxes, collisionBoxes, false);
+    }
+
+    private ModelHitbox(List<double[]> boxes, List<double[]> collisionBoxes, boolean fromSolids) {
         this.boxes = boxes;
         this.collisionBoxes = collisionBoxes;
+        this.fromSolids = fromSolids;
+    }
+
+    /**
+     * From the outline the cad library wrote from the model's solids (NAME.outline beside NAME.obj, Baughn's choice B:
+     * x0 y0 z0 x1 y1 z1 px a line, front XN, after a "parts" line naming the parts it is from), if the parts are exactly
+     * those (all of one model): the outline is its boxes, the collision those boxes snapped out to the coarse grid with
+     * gaps closed (ModelShape.collisionOfBoxes). Null if the model has none or other parts are held: then the voxel method.
+     */
+    public static ModelHitbox outlined(List<Obj3D.Obj3DPart> parts) {
+        if (parts.isEmpty()) return null;
+        Obj3D obj = parts.get(0).model();
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (var p : parts) {
+            if (p.model() != obj) return null;
+            names.add(p.name());
+        }
+        Outline o = outline(obj);
+        if (o == null || !o.parts.equals(names) || o.boxes.isEmpty()) return null;
+        return new ModelHitbox(o.boxes, mods.eln.misc.ModelShape.collisionOfBoxes(o.boxes), true);
+    }
+
+    /** A model's NAME.outline: the parts it is from and its boxes (block units). */
+    public record Outline(java.util.Set<String> parts, List<double[]> boxes) {
+    }
+
+    /** The model's NAME.outline, or null. */
+    public static Outline outline(Obj3D obj) {
+        List<String> lines = lines(obj, ".outline");
+        if (lines == null) return null;
+        java.util.Set<String> parts = new java.util.HashSet<>();
+        List<double[]> boxes = new ArrayList<>();
+        for (String line : lines) {
+            String[] w = line.trim().split("\\s+");
+            if (w[0].startsWith("#")) continue;
+            if (w[0].equals("parts")) parts.addAll(List.of(w).subList(1, w.length));
+            else if (w.length == 6) boxes.add(box(w));
+        }
+        return new Outline(parts, boxes);
+    }
+
+    /** A box line's six px values in block units. */
+    static double[] box(String[] w) {
+        double[] b = new double[6];
+        for (int i = 0; i < 6; i++) b[i] = Double.parseDouble(w[i]) / 16.0;
+        return b;
+    }
+
+    /** The lines of the file beside the model's OBJ with this extension, or null. */
+    static List<String> lines(Obj3D obj, String ext) {
+        if (obj == null || obj.filePath == null) return null;
+        String path = obj.filePath.toLowerCase(java.util.Locale.ROOT).replaceAll("\\.obj$", ext);
+        if (!path.startsWith("model/")) path = "model/" + path;
+        try (InputStream in = ModelHitbox.class.getClassLoader().getResourceAsStream("assets/eln/" + path)) {
+            if (in == null) return null;
+            return new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).lines().toList();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Is it (or does it hold) an outline from the model's solids? */
+    public boolean fromSolids() {
+        return fromSolids;
+    }
+
+    /** Its collision boxes (block units, front XN). */
+    public List<double[]> collisionBoxes() {
+        return collisionBoxes;
     }
 
     /**
@@ -53,7 +128,7 @@ public final class ModelHitbox {
         List<double[]> outline = new ArrayList<>(hand.boxes), collision = new ArrayList<>(hand.collisionBoxes);
         outline.addAll(computed.boxes);
         collision.addAll(computed.collisionBoxes);
-        return new ModelHitbox(outline, collision);
+        return new ModelHitbox(outline, collision, hand.fromSolids || computed.fromSolids);
     }
 
     /** Its outline boxes (block units, front XN). */
@@ -63,21 +138,16 @@ public final class ModelHitbox {
 
     /** The model's hitbox, or null (no .hitbox file, or no model). */
     public static ModelHitbox of(Obj3D obj) {
-        if (obj == null || obj.filePath == null) return null;
-        String path = obj.filePath.toLowerCase(java.util.Locale.ROOT).replaceAll("\\.obj$", ".hitbox");
-        if (!path.startsWith("model/")) path = "model/" + path;
-        try (InputStream in = ModelHitbox.class.getClassLoader().getResourceAsStream("assets/eln/" + path)) {
-            if (in == null) return null;
+        List<String> lines = lines(obj, ".hitbox");
+        if (lines == null) return null;
+        try {
             List<double[]> boxes = new ArrayList<>();
-            for (String line : new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).lines().toList()) {
+            for (String line : lines) {
                 String[] w = line.trim().split("\\s+");
-                if (w.length != 6) continue;
-                double[] b = new double[6];
-                for (int i = 0; i < 6; i++) b[i] = Double.parseDouble(w[i]) / 16.0;
-                boxes.add(b);
+                if (w.length == 6) boxes.add(box(w));
             }
             return boxes.isEmpty() ? null : new ModelHitbox(boxes, boxes);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return null;
         }
     }

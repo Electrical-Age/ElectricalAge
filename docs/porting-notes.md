@@ -501,6 +501,9 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   half coupling at each shaft face, rotor/valve/needle parts that move. Hitboxes: a model may carry NAME.hitbox beside its
   OBJ; a descriptor that returns it from `modelHitbox()` (`ModelHitbox`) gets that outline and collision turned with
   the block's front (read from the block entity), instead of its collision boxes (`shaft_hitbox_per_facing`).
+  Every single-block device with a cad model is now outlined from its solids (NAME.outline, Baughn's option B with
+  fill 0.6, N 8: a few boxes on the model's own edges, no cell-sized overshoot or noise; small far pieces left out) and
+  collides with those boxes snapped out to 2 px with gaps closed (docs/cad.md; `hitbox_outline_from_solids`).
   Sounds: turbines play rotor tones, steam hiss or the new gas_turbine_roar, and an overspeed_whistle over 105 %; the
   LP's wet-steam knock (steam_knock) and the inline pump's cavitation (pump_cavitation) replace the vanilla anvil and
   grindstone. Jade's first line on turbines, the gas turbine and the plant condenser says why it isn't working.

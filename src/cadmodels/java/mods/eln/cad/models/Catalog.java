@@ -64,6 +64,25 @@ public final class Catalog {
         return all;
     }
 
+    /** The parts its selection outline is from: all but those it leaves out (NodeModel.outlineWithout). */
+    public static List<String> outlineParts(NodeModel n) {
+        List<String> out = new ArrayList<>();
+        for (String p : n.parts.keySet()) if (!n.outlineWithout.contains(p)) out.add(p);
+        return out;
+    }
+
+    /** Those parts' solids. */
+    public static List<Solid> outlineSolids(NodeModel n) {
+        List<Solid> out = new ArrayList<>();
+        for (String p : outlineParts(n)) out.addAll(n.parts.get(p).solids);
+        return out;
+    }
+
+    /** Its selection outline (Baughn chose fill 0.6, N 8, gap 2, island 3 %: Outline.Settings.DEFAULT) in its own block, px. */
+    public static List<double[]> outline(NodeModel n) {
+        return org.erisia.cad.Outline.boxes(outlineSolids(n), 0, 0, 0, org.erisia.cad.Outline.Settings.DEFAULT);
+    }
+
     public static void writeNode(Path res, NodeModel n) throws IOException {
         Path dir = res.resolve("assets/eln/model/" + n.name);
         Files.createDirectories(dir);
@@ -84,6 +103,18 @@ public final class Catalog {
                     "f originZ " + fmt(e.getValue()[2] / 16 - 0.5)));
             txt.addAll(n.txt);
             Files.writeString(dir.resolve(n.name + ".txt"), String.join("\n", txt) + "\n");
+        }
+        List<double[]> outline = outline(n);
+        if (!outline.isEmpty()) {
+            StringBuilder b = new StringBuilder("# selection outline from the solids (org.erisia.cad.Outline: " + org.erisia.cad.Outline.Settings.DEFAULT
+                + "): x0 y0 z0 x1 y1 z1 px, front XN, its block only\nparts");
+            for (String p : outlineParts(n)) b.append(' ').append(p);
+            b.append('\n');
+            for (double[] h : outline) {
+                for (int i = 0; i < 6; i++) b.append(i == 0 ? "" : " ").append(fmt(h[i]));
+                b.append('\n');
+            }
+            Files.writeString(dir.resolve(n.name + ".outline"), b.toString());
         }
         if (n.writeHitbox) {
             StringBuilder b = new StringBuilder();

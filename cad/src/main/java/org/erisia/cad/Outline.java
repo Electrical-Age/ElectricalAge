@@ -39,6 +39,7 @@ public final class Outline {
      * kept one to join it; minIsland: the share of the largest box's volume over which a far box stays on its own.
      */
     public record Settings(double fill, int max, double gap, double minIsland) {
+        /** The game's (Baughn chose these from the previews). */
         public static final Settings DEFAULT = new Settings(0.6, 8, 2, 0.03);
 
         @Override
