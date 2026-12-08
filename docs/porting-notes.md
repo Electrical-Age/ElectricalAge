@@ -1132,6 +1132,9 @@ In the port:
   (same energy per mB). Lakes seep as before: their yardstick (`OilRecovery.pumpRate`) keeps the 4 kW it had.
   GameTests `oil_pump_rated_*` (each pump a minute at its rated voltage through its own tier's cable: neither burns,
   the cable stays under its warm limit, the pump draws its nominal power less the cable's drop).
+  The **400V Oil Pump** (new, Baughn 2026-12-07) takes over the 4 kW rate on the High Voltage Cable (5 kW), in a heftier
+  model (HV orange); recipe: the 230V pump with two more Advanced Electrical Motors, a piston, alloy plates and copper
+  cable. `oil_pump_rated_400v`, `oil_pump_400v_four_times_230v`.
 
 ## Deferred
 
@@ -1166,7 +1169,7 @@ on 1.7.10) onto 26.x.
 - Oil lakes (todo #138, Baughn 2026-10-30, after Argon's review): new lakes are `oilLakes.sizeMultiplier` (2) times as
   big, all by depth (same footprint; the scale is saved in the lake's structure piece, 1 for older lakes). An oil lake
   refills by seepage lerped by its fill (Baughn 2026-11-11, "so it's easier to tell what's going on"): none when full,
-  rising linearly to `oilLakes.seepMaxShare` (25 %) of a 4 kW oil pump's nominal rate (~7.8 mB/s; the 230V pump's until it went to 1 kW on 2026-12-07) at `seepFullAt` (25 %)
+  rising linearly to `oilLakes.seepMaxShare` (25 %) of a 4 kW (400V) oil pump's nominal rate (~7.8 mB/s; the 230V pump's until it went to 1 kW on 2026-12-07) at `seepFullAt` (25 %)
   full and below. (Until 2026-11-11: 18 % below a 20 % tail, refilling only up to the tail; the new config keys keep the
   old defaults out of existing configs.) The seepage goes into the lake (Baughn 2026-11-08: more pumps don't mean more
   oil), caught up lazily by game time in closed form (`seep_time` per lake in `eln:oil_recovery`), so a lake left alone

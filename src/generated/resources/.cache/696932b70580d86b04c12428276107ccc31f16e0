@@ -1,4 +1,4 @@
-// 26.3	2026-12-06T01:16:33.096525698	eln-global/EA models
+// 26.3	2026-12-07T23:49:46.371142421	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -16,6 +16,7 @@
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/230v_pipe_heater.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/2x3_rotating_solar_panel.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/2x3_solar_panel.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/400v_oil_pump.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/50v_compact_steam_turbine.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/50v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/50v_egg_incubator.json
@@ -150,6 +151,7 @@ c68115a39d794c6702c98e9cf8e229aaf49cc12e assets/eln/items/200v_tungsten_heating_
 d1f94e7fb1a9bc16ffa9e0f8524ae70d6917f64b assets/eln/items/25a_diode.json
 507b9088655a2bbd0bd3a3d06d266d6f17c2dcb9 assets/eln/items/2x3_rotating_solar_panel.json
 861291c51eba402c3930f1b4a65d550c96054a14 assets/eln/items/2x3_solar_panel.json
+68d27ac62a9e7b58f61e05bda2bffbd77c859cf1 assets/eln/items/400v_oil_pump.json
 55fc5a17b18fc0b2c2300c914ec12011790942f1 assets/eln/items/50v_battery_charger.json
 37a4b70ca3294977e668f4d53f321c6dfe13804a assets/eln/items/50v_carbon_incandescent_light_bulb.json
 dda2f3d7cd8abeb93378f9704a853487dc58c3e2 assets/eln/items/50v_compact_steam_turbine.json
@@ -595,6 +597,7 @@ f0ccd44245eafc70c0ee233a21c51ed9e4d42191 assets/eln/models/item/25a_diode_3d.jso
 20aa2918d882b915847904d54ea9b0ae68a9da63 assets/eln/models/item/2x3_rotating_solar_panel_3d.json
 533ab7a54f474ff6038450c4ae8f59fc68689d56 assets/eln/models/item/2x3_solar_panel.json
 58ee4af41e28eec052f6dab6934e9b3ccb288d27 assets/eln/models/item/2x3_solar_panel_3d.json
+1e057a0516ce2a0e43892a66b0a68a4e8f02966f assets/eln/models/item/400v_oil_pump.json
 4ff3fae23b56570fd74cda7ca80f44533441111b assets/eln/models/item/50v_battery_charger.json
 6df47b30dbf44675490226b28834d475197d6cb2 assets/eln/models/item/50v_battery_charger_3d.json
 449866fb75db036bc53204a0fd8f2c78041382eb assets/eln/models/item/50v_carbon_incandescent_light_bulb.json

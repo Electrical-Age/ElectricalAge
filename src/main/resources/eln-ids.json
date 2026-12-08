@@ -2051,6 +2051,12 @@
   "kind": "transparent_node",
   "name": "steam_injection_wellhead"
  },
+ "eln:transparent_node@5204": {
+  "descriptor": "OilPumpDescriptor",
+  "display": "400V Oil Pump",
+  "kind": "transparent_node",
+  "name": "400v_oil_pump"
+ },
  "eln:transparent_node@5248": {
   "descriptor": "ElectricHeaterDescriptor",
   "display": "48V Electric Heater",

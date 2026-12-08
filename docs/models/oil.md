@@ -18,7 +18,7 @@ dial, handwheel, bolt ring, composed preview); `Mc` is unchanged. Each script wr
 | electricheater50v / 200v | main | 708 / 814 | ElectricHeaterDescriptor (draws main/dissipator/body if present) | largerheostat |
 | boiler | main, shell (the drum: torn open in a wreck), level, needle | ~1330 | BoilerDescriptor (draws main/shell/body/furnace if present) | electricfurnace |
 | largeboiler | main, shell (the drum), level, needle (+ .txt origins) | ~3000 | BoilerDescriptor.twoByTwo (drawn full size, 0..32 px, from the origin block) | |
-| oilpump50v / 200v | main | 1426 / 1462 | OilPumpDescriptor (draws main) | compressora / compressorb |
+| oilpump50v / 200v / 400v | main | 1426 / 1462 / ~1790 | OilPumpDescriptor (draws main) | compressora / compressorb (400v new) |
 | tarsandseparator50v / 200v | main, rot1, rot2, oil (+ .txt origins) | ~1600 / ~1700 | OilSeparatorDescriptor (the oil, then MaceratorDescriptor's draw) | maceratora / maceratorb |
 
 ## Electric heater (`ElectricHeater`)
@@ -56,6 +56,11 @@ casing-head flange with bolts, tubing head, flanged flow tee (pressure gauge to 
 valve + red handwheel to z+), brass stuffing box, polished rod, drive-head frame, cast-iron gearbox; vertical finned
 motor at the back on a pedestal, tier band, terminal box + conduit, tier-painted belt guard on top. A progressing-
 cavity style drive head, not a pumpjack: with the well at the block centre a beam pump does not fit one block.
+The 400V (HV orange, Baughn 2026-12-07: "heftier-looking") is the same machine built heavier: a thicker skid with a
+post on a bolted pad at each corner (its outline), a taller casing flange with eight heavier bolts, the wellhead stack
+and discharge line a quarter thicker, stouter drive-head posts, a bigger, taller gearbox with front ribs, a fatter
+five-finned motor on a wider pedestal with two porcelain HV bushings out of its terminal box, a wider belt guard.
+The 48V and 230V keep their geometry exactly (the Tier's short constructor).
 
 ## Tar sand separator (`TarSandSeparator`)
 A heated twin-shaft paddle trough (conditioning mixer). Designed for MaceratorDescriptor.draw as it is:

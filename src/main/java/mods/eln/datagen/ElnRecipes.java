@@ -2271,6 +2271,17 @@ public final class ElnRecipes extends ElnRecipesBase {
             'P', stack(Blocks.PISTON),
             'W', stack(mods.eln.oil.OilWorldgen.WELL_CASING_ITEM.get()),
             'I', "ingotAlloy");
+        // the 400V pump (Baughn 2026-12-07: heftier, 4 kW): the 230V pump built up, two more motors (four times its power)
+        // and a second piston in an alloy-plate frame, with copper cable for its heavier feed
+        addRecipe(findItemStack("400V Oil Pump", 1),
+            "APA",
+            "cOc",
+            "AEA",
+            'O', findItemStack("230V Oil Pump"),
+            'c', findItemStack("Advanced Electrical Motor"),
+            'P', stack(Blocks.PISTON),
+            'E', findItemStack("Copper Cable"),
+            'A', "plateAlloy");
 
         // electric heaters: heating corps around a thermal cable out of the back; the boiler: a kettle on a thermal face
         addRecipe(findItemStack("48V Electric Heater", 1),

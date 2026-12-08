@@ -83,6 +83,7 @@ magnetizerb/magnetizerb.obj
 mediumvoltageswitch/mediumvoltageswitch.obj
 mpptcontroller/mpptcontroller.obj
 oilpump200v/oilpump200v.obj
+oilpump400v/oilpump400v.obj
 oilpump50v/oilpump50v.obj
 passivethermaldissipatora/passivethermaldissipatora.obj
 pipebender230/pipebender230.obj

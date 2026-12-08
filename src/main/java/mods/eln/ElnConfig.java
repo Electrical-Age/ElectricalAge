@@ -138,8 +138,8 @@ public final class ElnConfig {
         LAKE_SIZE = b.comment("Volume multiplier for newly generated underground oil lakes (increases depth while keeping the same footprint).")
             .defineInRange("sizeMultiplier", 2.0, 0.25, 5.0);
         FULL_AT = b.comment("Oil lake fill fraction at or below which natural seepage reaches maximum; above this it falls linearly to zero when full.").defineInRange("seepFullAt", 0.25, 0.0, 1.0);
-        SEEP_SHARE = b.comment("Maximum natural oil lake seepage rate, as a fraction of a 4 kW Oil Pump's nominal rate (shared by all pumps on the lake).").defineInRange("seepMaxShare", 0.25, 0.0, 1.0);
-        STEAM_SHARE = b.comment("Maximum steam-boosted oil lake seepage rate, as a fraction of a 4 kW Oil Pump's nominal rate.").defineInRange("seepSteamShare", 1.0, 0.0, 10.0);
+        SEEP_SHARE = b.comment("Maximum natural oil lake seepage rate, as a fraction of a 400 V (4 kW) Oil Pump's nominal rate (shared by all pumps on the lake).").defineInRange("seepMaxShare", 0.25, 0.0, 1.0);
+        STEAM_SHARE = b.comment("Maximum steam-boosted oil lake seepage rate, as a fraction of a 400 V (4 kW) Oil Pump's nominal rate.").defineInRange("seepSteamShare", 1.0, 0.0, 10.0);
         STEAM_PER_BUCKET = b.comment("Mass of injected steam (kg) required to boost oil lake seepage by one bucket of crude.")
             .defineInRange("steamKgPerBucket", 0.2, 0.001, 100.0);
         b.pop();

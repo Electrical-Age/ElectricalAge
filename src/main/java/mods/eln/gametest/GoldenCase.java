@@ -219,6 +219,7 @@ final class GoldenCase implements TestCase {
         "eln:six_node@6402", "eln:six_node@6403", "eln:six_node@6404",   // the pipe sensors as devices (Baughn 2026-11-02)
         "eln:transparent_node@5120", "eln:transparent_node@5124",   // 26.x oil: tar sand separators
         "eln:transparent_node@5184", "eln:transparent_node@5188",   // 26.x oil: pumps
+        "eln:transparent_node@5204",   // the 400V Oil Pump (Baughn 2026-12-07)
         "eln:transparent_node@5192", "eln:transparent_node@5196",   // submersible pumps (Baughn 2026-10-25)
         "eln:transparent_node@5248", "eln:transparent_node@5252", "eln:transparent_node@5256",  // heaters, boiler
         "eln:transparent_node@5260", "eln:transparent_node@5264",  // small steam turbines

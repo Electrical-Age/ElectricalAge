@@ -16,7 +16,7 @@ import java.util.Map;
  * <ul>
  * <li>primary: a pump takes oil from the lake at its full rate, all of it if it can;</li>
  * <li>seepage: the lake refills from fractures at a rate lerped by its fill (Baughn 2026-11-11, "so it's easier to
- * tell what's going on"): none when full, SEEP_SHARE of a 4 kW oil pump's nominal rate at FULL_AT of its capacity and
+ * tell what's going on"): none when full, SEEP_SHARE of a 4 kW (400V) oil pump's nominal rate at FULL_AT of its capacity and
  * below. The seepage goes into the lake, not to the pumps (Baughn 2026-11-08: more pumps mustn't mean more oil), so the
  * lake's pumps share it by draining what came in. It is caught up lazily, by the game time since the lake was last
  * looked at, so a lake left alone refills (ever more slowly as it nears full);</li>
@@ -41,7 +41,7 @@ public final class OilRecovery extends SavedData {
     final Map<String, Long> seepTime;
     final Map<Integer, Double> seepCarry = new HashMap<>();
 
-    /** A 4 kW oil pump's nominal rate from 40 blocks down (its tooltip's), mB/s: the seepage's yardstick. (The 230V pump's
+    /** A 4 kW oil pump's (the 400V's) nominal rate from 40 blocks down (its tooltip's), mB/s: the seepage's yardstick. (The 230V pump's
      *  until it went to 1 kW on 2026-12-07; the yardstick kept its 4 kW, so lakes seep as before.) */
     static double pumpRate() {
         return 4000 / OilPumpDescriptor.energyPerMb(false, 40);

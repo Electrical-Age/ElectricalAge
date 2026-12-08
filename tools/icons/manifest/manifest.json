@@ -6897,6 +6897,26 @@
   "model_texture_notes": ""
  },
  {
+  "item_id": "400v_oil_pump",
+  "display_name": "400V Oil Pump",
+  "family": "machine",
+  "placeable": true,
+  "tier": "hv",
+  "vanilla_size": 16,
+  "schematic_scope": true,
+  "model": "cad oilpump400v",
+  "parts": [],
+  "appearance": "",
+  "function": "",
+  "current_texture": "",
+  "shares_texture_with": [],
+  "notes": "added 2026-12-07 (Baughn: a heftier 400V pump)",
+  "redraw": true,
+  "tier_cue": "body",
+  "node_kind": "transparent_node",
+  "model_texture_notes": ""
+ },
+ {
   "item_id": "50v_tar_sand_separator",
   "display_name": "48V Tar Sand Separator",
   "family": "machine",

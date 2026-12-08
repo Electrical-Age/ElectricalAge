@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "#eln:high_quality_plates/alloy",
+    "E": "eln:copper_cable",
+    "O": "eln:200v_oil_pump",
+    "P": "minecraft:piston",
+    "c": "eln:advanced_electrical_motor"
+  },
+  "pattern": [
+    "APA",
+    "cOc",
+    "AEA"
+  ],
+  "result": {
+    "id": "eln:400v_oil_pump"
+  }
+}

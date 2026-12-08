@@ -46,6 +46,7 @@ public final class OilCases {
         cases.add(new Pump(false));
         cases.add(new Pump(true));
         for (String[] row : RatedPump.ROWS) cases.add(new RatedPump(row[0], row[1]));
+        cases.add(new PumpTiers());
         cases.add(new Boiler());
         cases.add(new ColdBoilerOtherPipes());
         cases.add(new SteamTurbine());
@@ -1681,7 +1682,8 @@ public final class OilCases {
     static final class RatedPump implements TestCase {
         static final String[][] ROWS = {
             {"48V Oil Pump", "Low Voltage Cable"},
-            {"230V Oil Pump", "Medium Voltage Cable"}};
+            {"230V Oil Pump", "Medium Voltage Cable"},
+            {"400V Oil Pump", "High Voltage Cable"}};
         final String pumpName, cableName;
         mods.eln.oil.OilPumpElement pump;
         mods.eln.node.six.SixNodeElement cable;
@@ -1752,6 +1754,53 @@ public final class OilCases {
             double perMb = mods.eln.oil.OilPumpDescriptor.energyPerMb(true, 1), expect = seen[0] * (s - 2) / perMb;
             ctx.check(pumpName + ": it pumps at its power's rate", pump.producedMb > 0.97 * expect && pump.producedMb < nominal * s / perMb,
                 String.format("%d mB, ~%.0f expected", pump.producedMb, expect));
+        }
+    }
+
+    /**
+     * The 400V pump (Baughn 2026-12-07: the 230V pump's old 4 kW) beside the 230V one (1 kW), each on its own lake at its
+     * rated voltage: it pumps four times the crude.
+     */
+    static final class PumpTiers implements TestCase {
+        mods.eln.oil.OilPumpElement mv, hv;
+        Reservoir rmv, rhv;
+
+        public String id() {
+            return "oil_pump_400v_four_times_230v";
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int ticks() {
+            return 200;
+        }
+
+        mods.eln.oil.OilPumpElement pump(TestContext ctx, Wp10aCases.Layout l, int dx, String name, String cable, double volts) {
+            BlockPos casing = ctx.at(dx, 0, 1);
+            ctx.level().setBlock(casing, mods.eln.oil.OilWorldgen.WELL_CASING.get().defaultBlockState(), 3);
+            var p = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent(name), dx, 1);
+            l.feed(ctx.at(dx, 1, 1), p.front.left(), Ids.six(cable), volts);
+            return p;
+        }
+
+        public void build(TestContext ctx) {
+            rmv = lakeUnder(ctx, ctx.at(2, 0, 1).below());
+            rhv = lakeUnder(ctx, ctx.at(6, 0, 1).below());
+            Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
+            mv = pump(ctx, l, 2, "230V Oil Pump", "Medium Voltage Cable", mods.eln.Eln.MVU);
+            hv = pump(ctx, l, 6, "400V Oil Pump", "High Voltage Cable", mods.eln.Eln.HVU);
+        }
+
+        public void measure(TestContext ctx) {
+            double ratio = hv.producedMb / (double) Math.max(1, mv.producedMb);
+            ctx.line(String.format("oil: 230V pump %d mB (%s), 400V pump %d mB (%s)", mv.producedMb, mv.getWaila(), hv.producedMb, hv.getWaila()));
+            ctx.check("oil: the 230V pump pumps crude at 1 kW", mv.nominalW() == 1000 && mv.producedMb > 50, mv.producedMb + " mB");
+            ctx.check("oil: the 400V pump pumps four times as much at 4 kW", hv.nominalW() == 4000 && ratio > 3.7 && ratio < 4.3,
+                String.format("%d vs %d mB, x%.2f", hv.producedMb, mv.producedMb, ratio));
+            ReservoirData.get(ctx.level()).remove(rmv);
+            ReservoirData.get(ctx.level()).remove(rhv);
         }
     }
 
