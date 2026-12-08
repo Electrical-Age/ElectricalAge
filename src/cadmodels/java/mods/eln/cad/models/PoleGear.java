@@ -34,7 +34,7 @@ public final class PoleGear {
     }
 
     static List<Mesh> lens() {
-        return List.of(box(-25, 0.9, 6.2, -17, 1.0, 9.8, "lamp", "d").free("the lens, a pane under the head"));
+        return List.of(box(-25, 0.9, 6.2, -17, 1.0, 9.8, "lamp").free("the lens, a pane under the head"));
     }
 
     static List<Mesh> anchor() {

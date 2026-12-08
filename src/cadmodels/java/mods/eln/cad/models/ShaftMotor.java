@@ -38,14 +38,15 @@ public final class ShaftMotor {
     static List<Mesh> main() {
         List<Mesh> m = new ArrayList<>();
         // skid and feet
-        m.add(box(2.0, 0, 1.75, 14.0, 1.0, 14.25, "darksteel", "nsewu"));
+        m.add(box(2.0, 0, 1.75, 14.0, 1.0, 14.25, "darksteel"));
         for (double z : new double[]{3.5, 10.0}) {
             m.add(box(3.25, 1.0, z, 12.75, 1.6, z + 2.0, "castiron"));
             m.add(box(4.25, 1.6, z + 0.25, 11.75, AY - R + 1.25, z + 1.75, "paint"));
-            for (double x : new double[]{3.75, 12.25}) m.add(prism('y', x, z + 1.0, 0.3, 1.6, 1.9, "brass", 6, false, true));
+            for (double x : new double[]{3.75, 12.25}) m.add(prism('y', x, z + 1.0, 0.3, 1.6, 1.9, "brass", 6));
         }
         // ribbed frame: the drum and axial cooling fins
-        m.add(prism('z', AX, AY, R, Z0, Z1, "paint", 14, false, false));
+        // (the checker: closed, the drum's ends lay in the end rings' faces; it stops 0.1 px inside each ring)
+        m.add(prism('z', AX, AY, R, Z0 + 0.1, Z1 - 0.1, "paint", 14));
         int nf = 14;
         for (int k = 0; k < nf; k++) {
             double a = 2 * Math.PI * (k + 0.5) / nf;
@@ -56,17 +57,18 @@ public final class ShaftMotor {
                 (Z1 - Z0) / 2 - 0.3, "paint"));
         }
         // drive-end bell (left) and bearing cap, non-drive end shield (right)
-        m.add(prism('z', AX, AY, R - 1.4, 1.5, Z0, "castiron", 14, R + 0.2, true, false, Double.NaN));
-        m.add(tube('z', AX, AY, R - 0.1, R + 0.3, Z0, Z0 + 0.4, "darksteel", 14, Double.NaN, false));
-        m.add(prism('z', AX, AY, 1.6, 1.0, 1.5, "darksteel", 10, true, false));
+        m.add(prism('z', AX, AY, R - 1.4, 1.5, Z0, "castiron", 14, R + 0.2, Double.NaN));
+        m.add(tube('z', AX, AY, R - 0.1, R + 0.3, Z0, Z0 + 0.4, "darksteel", 14, Double.NaN));
+        m.add(prism('z', AX, AY, 1.6, 1.0, 1.5, "darksteel", 10));
         m.addAll(boltRing('z', AX, AY, R - 0.6, 1.95, 2.2, 6, "brass", 0.2, 0));
-        m.add(tube('z', AX, AY, R - 0.1, R + 0.3, Z1 - 0.4, Z1, "darksteel", 14, Double.NaN, false));
+        m.add(tube('z', AX, AY, R - 0.1, R + 0.3, Z1 - 0.4, Z1, "darksteel", 14, Double.NaN));
         // fan cowl: a sheet-steel shroud, open (dark) inside, a grille over its end; the fan turns behind it
         // (the checker: the cowl, the rim, the grille bars and the grille hub all ended in the plane z 15 and z-fought;
         // the cowl now ends 0.1 px inside the rim, the horizontal bars 0.2 px short of the rim's face, the hub starts
         // 0.1 px deeper than the vertical bars)
         m.add(tube('z', AX, AY, R - 0.2, R + 0.15, COWL[0], COWL[1] - 0.1, "steel", 14));
-        m.add(prism('z', AX, AY, R - 0.15, Z1 - 0.01, Z1 + 0.2, "darksteel", 14, false, true));   // end shield face (dark)
+        // (the checker: closed, its back lay 0.01 px off the cowl's end; it starts 0.1 px deeper, inside the end ring)
+        m.add(prism('z', AX, AY, R - 0.15, Z1 - 0.1, Z1 + 0.2, "darksteel", 14));   // end shield face (dark)
         double gz = COWL[1] - 0.35;
         for (double y : new double[]{-3.0, -1.5, 1.5, 3.0}) {                     // horizontal grille bars (the hub bar carries the bearing)
             double w = Math.sqrt(Math.max(0, (R - 0.2) * (R - 0.2) - y * y));
@@ -77,22 +79,23 @@ public final class ShaftMotor {
             m.add(box(AX + x - 0.2, AY - w, gz - 0.2, AX + x + 0.2, AY + w, gz, "louvre"));
         }
         m.add(tube('z', AX, AY, 1.2, 1.9, gz - 0.3, COWL[1], "darksteel", 10));   // grille hub (the shaft through it)
-        m.add(tube('z', AX, AY, R - 0.2, R + 0.35, COWL[1] - 0.45, COWL[1], "darksteel", 14, Double.NaN, false));   // rim
-        // (the checker: the rim's inner face at z 14.6 lay 0.05 px off the bars' ends; the rim starts 0.05 px lower)
+        m.add(tube('z', AX, AY, R - 0.1, R + 0.35, COWL[1] - 0.45, COWL[1], "darksteel", 14, Double.NaN));   // rim
+        // (the checker: the rim's inner face at z 14.6 lay 0.05 px off the bars' ends; the rim starts 0.05 px lower. Closed,
+        // its bore lay in the cowl's; it is 0.1 px wider, its inner wall in the cowl's sheet)
         // terminal box on the front flank, conduit down to the power terminal
         double tx0 = AX - R - 1.0;
         m.add(box(tx0, 6.0, 5.5, AX - R + 1.0, 10.0, 10.5, "paint"));
         m.add(box(tx0 - 0.3, 5.75, 5.25, tx0, 10.25, 10.75, "darksteel"));                 // lid
         for (double[] yz : new double[][]{{6.25, 5.5}, {6.25, 10.5}, {9.75, 5.5}, {9.75, 10.5}})
-            m.add(prism('x', yz[0], yz[1], 0.2, tx0 - 0.5, tx0 - 0.3, "brass", 6, true, false));
+            m.add(prism('x', yz[0], yz[1], 0.2, tx0 - 0.5, tx0 - 0.3, "brass", 6));
         m.add(box(tx0 + 0.25, 1.0, 7.0, tx0 + 1.5, 6.0, 9.0, "darksteel"));                // conduit
-        m.add(box(0.85, 0.0, 6.5, tx0 + 1.5, 1.4, 9.5, "darksteel", "nsewu"));            // into the plate
+        m.add(box(0.85, 0.0, 6.5, tx0 + 1.5, 1.4, 9.5, "darksteel"));            // into the plate
         m.addAll(terminalPlate());
         // signal: a small junction box on the back flank, conduit down to the back terminal
         double sx = AX + R + 0.5;
         m.add(box(sx - 0.5, 6.5, 6.75, sx + 1.0, 8.5, 9.25, "steel"));
         m.add(box(sx, 1.0, 7.5, sx + 0.75, 6.5, 8.5, "darksteel"));
-        m.add(box(sx, 0.0, 7.25, 15.15, 1.2, 8.75, "darksteel", "nsewu"));
+        m.add(box(sx, 0.0, 7.25, 15.15, 1.2, 8.75, "darksteel"));
         m.addAll(turned(signalPlate(), 2));
         // lifting eye
         // (the checker: drawn after its stem the eye counted as unjoined, a tube with a bore can't hold anything; drawn

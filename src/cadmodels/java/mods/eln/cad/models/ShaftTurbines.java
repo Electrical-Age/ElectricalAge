@@ -58,7 +58,7 @@ public final class ShaftTurbines {
         double b0 = face > 0 ? z1 : z0 - 0.25, b1 = face > 0 ? z1 + 0.25 : z0;
         for (int k = 0; k < bolts; k++) {
             double a = 2 * Math.PI * (k + 0.5) / bolts;
-            ms.add(prism('z', AX + (r - 0.5) * Math.cos(a), AY + (r - 0.5) * Math.sin(a), 0.25, b0, b1, "brass", 6, face < 0, face > 0));
+            ms.add(prism('z', AX + (r - 0.5) * Math.cos(a), AY + (r - 0.5) * Math.sin(a), 0.25, b0, b1, "brass", 6));
         }
         return ms;
     }
@@ -97,7 +97,7 @@ public final class ShaftTurbines {
         double xb = xc + side * (r + 0.35);
         for (int k = 0; k < bolts; k++) {
             double z = z0 + (z1 - z0) * (k + 0.5) / bolts;
-            ms.add(prism('y', xb, z, 0.25, AY + 0.4, AY + 0.7, "brass", 6, false, true));
+            ms.add(prism('y', xb, z, 0.25, AY + 0.4, AY + 0.7, "brass", 6));
         }
         return ms;
     }
@@ -107,25 +107,26 @@ public final class ShaftTurbines {
      * lifted by 1.5 px it stays in the block for top <= 14.
      */
     static List<Mesh> valve(double vx, double vz, double top) {
-        return List.of(prism('y', vx, vz, 0.3, top - 0.3, top + 0.2, "steel", 6, false, false),
+        return List.of(prism('y', vx, vz, 0.3, top - 0.3, top + 0.2, "steel", 6),
             box(vx - 0.35, top + 0.2, vz - 0.9, vx + 0.35, top + 0.45, vz + 0.9, "darksteel"),
-            prism('y', vx, vz, 0.3, top + 0.45, top + 0.5, "brass", 6, false, true));
+            prism('y', vx, vz, 0.3, top + 0.45, top + 0.5, "brass", 6));
     }
 
     /** Valve bonnet on the chest (static, top at top) and the two yoke posts guiding the stem's crosshead. */
     static List<Mesh> bonnet(double vx, double vz, double y0, double top) {
-        List<Mesh> ms = new ArrayList<>(List.of(prism('y', vx, vz, 0.9, y0, top - 0.25, "steel", 8, false, true),
-            prism('y', vx, vz, 0.5, top - 0.25, top, "darksteel", 8, false, true)));
+        List<Mesh> ms = new ArrayList<>(List.of(prism('y', vx, vz, 0.9, y0, top - 0.25, "steel", 8),
+            prism('y', vx, vz, 0.5, top - 0.25, top, "darksteel", 8)));
         // (the checker: the post at vz - 1.2 .. vz - 0.95 was given z0 > z1, a box turned inside out; now in order)
         for (int s : new int[]{-1, 1})
-            ms.add(box(vx - 0.2, y0, Math.min(vz + s * 0.95, vz + s * 1.2), vx + 0.2, 15.75, Math.max(vz + s * 0.95, vz + s * 1.2), "darksteel", "nsewu"));
+            ms.add(box(vx - 0.2, y0, Math.min(vz + s * 0.95, vz + s * 1.2), vx + 0.2, 15.75, Math.max(vz + s * 0.95, vz + s * 1.2), "darksteel"));
         return ms;
     }
 
     /** Signal floor terminal on the front, and the junction box behind it (on the skid line). */
     static List<Mesh> frontTerminal() {
         List<Mesh> ms = signalPlate();
-        ms.add(box(0.85, 0.0, 6.75, 1.75, 3.25, 9.25, "darksteel", "nsewu"));
+        // (the checker: closed, it stood against the skid's end, held by 25 %; it reaches 1 px over the skid, x 2.75)
+        ms.add(box(0.85, 0.0, 6.75, 2.75, 3.25, 9.25, "darksteel"));
         return ms;
     }
 
@@ -154,39 +155,40 @@ public final class ShaftTurbines {
         List<Mesh> m = new ArrayList<>();
         double R = 5.0;
         // skid with two cross sills, bearing pedestals, casing saddles
-        m.add(box(1.75, 0, 1.5, 14.25, 0.75, 14.5, "darksteel", "nsewu"));
+        m.add(box(1.75, 0, 1.5, 14.25, 0.75, 14.5, "darksteel"));
         for (double[] zz : new double[][]{{1.75, 3.25}, {12.75, 14.25}}) m.addAll(pedestal(zz[0], zz[1], 0.75, 2.0));
         for (double z : new double[]{4.5, 10.75}) m.add(box(4.25, 0.75, z, 11.75, 4.0, z + 0.75, "castiron"));
         // casing: barrel with end covers (part "shell"), a paint band at each end of the barrel
         List<Mesh> shell = new ArrayList<>();
-        shell.add(prism('z', AX, AY, R, 4.5, 11.5, "castiron", 12, false, false));
-        shell.add(prism('z', AX, AY, 2.25, 3.5, 4.5, "castiron", 12, R, true, false, Double.NaN));
-        shell.add(prism('z', AX, AY, R, 11.5, 12.5, "castiron", 12, 2.25, false, true, Double.NaN));
-        for (double z : new double[]{4.6, 10.65}) m.add(tube('z', AX, AY, R - 0.1, R + 0.3, z, z + 0.75, "paint", 12, Double.NaN, false));
+        shell.add(prism('z', AX, AY, R, 4.5, 11.5, "castiron", 12));
+        shell.add(prism('z', AX, AY, 2.25, 3.5, 4.5, "castiron", 12, R, Double.NaN));
+        shell.add(prism('z', AX, AY, R, 11.5, 12.5, "castiron", 12, 2.25, Double.NaN));
+        for (double z : new double[]{4.6, 10.65}) m.add(tube('z', AX, AY, R - 0.1, R + 0.3, z, z + 0.75, "paint", 12, Double.NaN));
         // split-line flange: front full length, back either side of the exhaust duct
         m.addAll(splitFlange(C, R, 4.5, 11.5, -1, 4));
         // (the checker: the back lips' inner ends at z 5.4 / 10.6 lay 0.05 px off the paint bands' faces; 0.1 px longer)
         m.addAll(splitFlange(C, R, 4.5, 5.5, 1, 1));
         m.addAll(splitFlange(C, R, 10.5, 11.5, 1, 1));
         // exhaust: cast duct from the barrel to the large flange at the back centre, a stand under it to the back floor
-        m.add(prism('x', AY, C, 3.25, 11.0, 14.5, "castiron", 12, false, false));
+        m.add(prism('x', AY, C, 3.25, 11.0, 14.5, "castiron", 12));
         m.addAll(pipeFlange("x16", AY, C, "large", 0.5, "steel", -1));
         m.add(box(12.25, 0.75, 6.5, 14.5, 5.0, 9.5, "castiron"));
-        m.add(box(12.0, 0, 5.75, 15.9, 0.75, 10.25, "darksteel", "nsewu"));
+        m.add(box(12.0, 0, 5.75, 15.9, 0.75, 10.25, "darksteel"));
         // governor valve chest on top, the small inlet flange above its middle, the valve on its front end
         m.add(box(3.75, 10.0, 5.75, 10.25, 12.75, 10.25, "castiron"));
         m.add(box(3.5, 12.75, 5.5, 10.5, 13.1, 10.5, "castiron"));          // chest cover
         m.addAll(boltRing('y', C, C, 1.9, 13.1, 13.3, 4, "brass", 0.2, 0));
-        m.add(prism('y', C, C, 1.1, 13.1, 15.0, "castiron", 10, false, false));   // inlet neck
+        // (the checker: closed, its top lay in the flange stub's and bolts' tops; it runs 0.1 px on into the flange)
+        m.add(prism('y', C, C, 1.1, 13.1, 15.1, "castiron", 10));   // inlet neck
         m.addAll(pipeFlange("y16", C, C, "small", 0.5, "steel", -1));
         double vx = 5.0, vz = 8.0, vtop = 14.0;
         m.addAll(bonnet(vx, vz, 13.1, vtop));
         // pressure gauge on the chest's front
-        m.add(prism('x', 11.5, 9.0, 0.2, 3.0, 3.75, "brass", 6, false, false));
+        m.add(prism('x', 11.5, 9.0, 0.2, 3.0, 3.75, "brass", 6));
         m.addAll(gauge(2.5, 11.5, 9.0));
         // signal terminal on the front; a conduit up to the governor
         m.addAll(frontTerminal());
-        m.add(prism('y', 1.3, 9.5, 0.3, 3.25, 7.6, "darksteel", 6, false, false));
+        m.add(prism('y', 1.3, 9.5, 0.3, 3.25, 7.6, "darksteel", 6));
         // (the checker: this box's underside lay in the plane of the split flange's; it sits 0.1 px lower)
         m.add(box(1.0, 7.5, 9.2, 2.6, 7.5 + 0.6, 9.8, "darksteel"));
         return finish("shaftsteamhp", ShaftKit.PAINT_HP, m, shell, rotor(14.5, 15.1, 1.0, 1.5), valve(vx, vz, vtop), vx, vtop, vz,
@@ -204,15 +206,17 @@ public final class ShaftTurbines {
         List<Mesh> m = new ArrayList<>();
         double RB = 6.0, RE = 6.75;          // belt radius, flow end radius
         // skid, pedestals
-        m.add(box(1.75, 0, 1.25, 14.25, 0.75, 14.75, "darksteel", "nsewu"));
+        m.add(box(1.75, 0, 1.25, 14.25, 0.75, 14.75, "darksteel"));
         for (double[] zz : new double[][]{{1.75, 3.25}, {12.75, 14.25}}) m.addAll(pedestal(zz[0], zz[1], 0.75, 1.75));
         // casing: central inlet belt, two flows widening to the ends, end walls (part "shell")
         List<Mesh> shell = new ArrayList<>();
-        shell.add(prism('z', AX, AY, RB, 6.0, 10.0, "paint", 14, false, false));      // (the painted inlet belt)
-        shell.add(prism('z', AX, AY, RE, 4.0, 6.0, "castiron", 14, RB, false, false, Double.NaN));
-        shell.add(prism('z', AX, AY, RB, 10.0, 12.0, "castiron", 14, RE, false, false, Double.NaN));
-        shell.add(prism('z', AX, AY, 2.5, 3.4, 4.0, "castiron", 14, RE, true, false, Double.NaN));
-        shell.add(prism('z', AX, AY, RE, 12.0, 12.6, "castiron", 14, 2.5, false, true, Double.NaN));
+        // (the checker: closed, the belt's ends lay in the valve chest's and the split flange's; they reach 0.1 px into the
+        // flows)
+        shell.add(prism('z', AX, AY, RB, 5.9, 10.1, "paint", 14));      // (the painted inlet belt)
+        shell.add(prism('z', AX, AY, RE, 4.0, 6.0, "castiron", 14, RB, Double.NaN));
+        shell.add(prism('z', AX, AY, RB, 10.0, 12.0, "castiron", 14, RE, Double.NaN));
+        shell.add(prism('z', AX, AY, 2.5, 3.4, 4.0, "castiron", 14, RE, Double.NaN));
+        shell.add(prism('z', AX, AY, RE, 12.0, 12.6, "castiron", 14, 2.5, Double.NaN));
         // feet under the flows (on the skid)
         for (double z : new double[]{4.5, 10.75}) m.add(box(3.0, 0.75, z, 11.0, 2.25, z + 0.75, "castiron"));
         // split-line flange on the front flank (the hood covers the back)
@@ -226,10 +230,10 @@ public final class ShaftTurbines {
         // (the checker: with a 0.25 px stub the stub's end lay in the plane of the ribs' ends at x 14.75; 0.5 px, the
         // end inside the hood)
         m.addAll(pipeFlange("x16", AY, C, "large", 0.5, "steel", -1));
-        m.add(box(11.25, 0, 4.0, 15.9, 0.75, 12.0, "darksteel", "nsewu"));
+        m.add(box(11.25, 0, 4.0, 15.9, 0.75, 12.0, "darksteel"));
         // inlet: neck from the belt to the large flange at the top centre
-        m.add(prism('y', C, C, 3.0, 13.0, 14.75, "castiron", 12, false, false));   // (the flange stub carries on)
-        m.add(tube('y', C, C, 2.95, 3.4, 13.5, 14.1, "castiron", 12, Double.NaN, false));
+        m.add(prism('y', C, C, 3.0, 13.0, 14.75, "castiron", 12));   // (the flange stub carries on)
+        m.add(tube('y', C, C, 2.95, 3.4, 13.5, 14.1, "castiron", 12, Double.NaN));
         m.addAll(pipeFlange("y16", C, C, "large", 0.25, "steel", -1));
         // governor valve chest on the front shoulder, feeding the neck
         m.add(box(2.0, 9.5, 6.0, 6.5, 12.75, 10.0, "castiron"));
@@ -238,13 +242,13 @@ public final class ShaftTurbines {
         m.addAll(bonnet(vx, vz, 13.1, vtop));
         for (double z : new double[]{6.25, 9.75}) m.add(prism('y', 5.4, z, 0.2, 13.1, 13.3, "brass", 6));
         // pressure gauge on the chest's front
-        m.add(prism('x', 11.5, 9.0, 0.2, 1.5, 2.0, "brass", 6, false, false));
+        m.add(prism('x', 11.5, 9.0, 0.2, 1.5, 2.0, "brass", 6));
         m.addAll(gauge(1.0, 11.5, 9.0));
         // signal terminal on the front, conduit up to the governor
         m.addAll(frontTerminal());
         // (the checker: at z 9.6 the conduit missed the junction box, which then hung on the skid's edge; at z 9.5, as
         // the HP's, it rises out of the box)
-        m.add(prism('y', 1.3, 9.5, 0.3, 3.25, 7.6, "darksteel", 6, false, false));
+        m.add(prism('y', 1.3, 9.5, 0.3, 3.25, 7.6, "darksteel", 6));
         return finish("shaftsteamlp", ShaftKit.PAINT_LP, m, shell, rotor(14.6, 15.2, 1.0, 1.5), valve(vx, vz, vtop), vx, vtop, vz,
             1.75, 0, 1.25, 14.25, 2.0, 14.75,         // skid, feet
             1.0, 1.25, 3.4, 15.0, 15.0, 12.6,         // casing, hood

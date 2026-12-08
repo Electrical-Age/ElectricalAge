@@ -58,9 +58,9 @@ public final class SteamTurbine {
         for (double z : new double[]{5.75, 8.0, 10.25})
             m.add(box(Math.min(faceX, studOut), 1.75, z - 0.5, Math.max(faceX, studOut), 2.75, z + 0.5, "copper"));
         // gasket edges (the checker: the back plate's z- gasket's face against the plate lay in the plane of the bus duct's
-        // side; the gaskets' faces against the plate, hidden, are dropped)
-        m.add(box(x0, 0.5, 4.25, x1, 3.5, 4.5, "rubber", "newud"));
-        m.add(box(x0, 0.5, 11.5, x1, 3.5, 11.75, "rubber", "sewud"));
+        // side; the duct ends at the plate's face)
+        m.add(box(x0, 0.5, 4.25, x1, 3.5, 4.5, "rubber"));
+        m.add(box(x0, 0.5, 11.5, x1, 3.5, 11.75, "rubber"));
     }
 
     static NodeModel turbine(Tier t) {
@@ -73,12 +73,12 @@ public final class SteamTurbine {
         double[] feet = {gx0 + 0.5, gx1 - 2.0};
         for (double x : new double[]{feet[0], feet[1], tcx - 0.75}) m.add(box(x, 0.25, 4.0, x + 1.5, 1.25, 12.0, "darksteel"));   // cross members
         // --- generator: ribbed stator, end bells, tier band, cradle feet, terminal box
-        m.add(prism('x', cy, CZ, rg, gx0, gx1, "steel", 12, false, false));
-        m.add(prism('x', cy, CZ, rg - 1.25, gx0 - 0.75, gx0, "steel", 12, rg, true, false, Double.NaN));
-        m.add(prism('x', cy, CZ, rg, gx1, gx1 + 0.6, "steel", 12, rg - 1.0, false, true, Double.NaN));
-        for (double x : t.fins) m.add(tube('x', cy, CZ, rg - 0.1, rg + 0.6, x, x + 0.5, "darksteel", 12, Double.NaN, false));
+        m.add(prism('x', cy, CZ, rg, gx0, gx1, "steel", 12));
+        m.add(prism('x', cy, CZ, rg - 1.25, gx0 - 0.75, gx0, "steel", 12, rg, Double.NaN));
+        m.add(prism('x', cy, CZ, rg, gx1, gx1 + 0.6, "steel", 12, rg - 1.0, Double.NaN));
+        for (double x : t.fins) m.add(tube('x', cy, CZ, rg - 0.1, rg + 0.6, x, x + 0.5, "darksteel", 12, Double.NaN));
         double bx = (gx0 + gx1) / 2;
-        m.add(tube('x', cy, CZ, rg - 0.1, rg + 0.4, bx - 0.75, bx + 0.75, "paint", 12, Double.NaN, false));
+        m.add(tube('x', cy, CZ, rg - 0.1, rg + 0.4, bx - 0.75, bx + 0.75, "paint", 12, Double.NaN));
         double foot = cy - rg + 0.6;
         for (double x : feet) {
             m.add(box(x, 1.25, 4.75, x + 1.5, foot, 6.5, "steel"));
@@ -92,25 +92,29 @@ public final class SteamTurbine {
         // (the checker: the conduit's sides lay in the planes of the tier band's rims, bx -+ 0.75; it is 0.1 px narrower
         // each side, 1.3 px wide)
         m.add(box(bx - 0.65, 1.5, tz0 + 0.25, bx + 0.65, cy - 1.75, tz0 + 1.75, "darksteel"));      // conduit
-        m.add(box(bx - 1.0, 1.5, 2.5, 15.25, 3.0, 4.5, "darksteel"));                               // bus duct (on the rail) to the back plate
+        // (the checker: closed, the back plate's z- gasket's side lay in the duct's where the duct ran 0.1 px into the plate;
+        // the duct ends at the plate's face, x 15.15)
+        m.add(box(bx - 1.0, 1.5, 2.5, 15.15, 3.0, 4.5, "darksteel"));                               // bus duct (on the rail) to the back plate
         // nameplate on the z+ flank
         m.add(box(bx - 1.5, cy - 0.75, CZ + rg + 0.0, bx + 1.5, cy + 0.75, CZ + rg + 0.1, "brass"));
         // --- shaft and coupling: a part of their own, which the renderer turns with the shaft's speed (Baughn); the
         // coupling's bolts show it turning
         List<Mesh> rotor = new ArrayList<>();
-        rotor.add(prism('x', cy, CZ, 0.6, gx1 + 0.6, tx0 - 0.5, "darksteel", 8, false, false));
+        // (the checker: closed, the shaft's ends lay 0.05 px off the coupling's faces (50v) and the bolts' ends 0.03 px off
+        // the end cover's face (200v); the shaft runs 0.2 px into the end bell and the cover, the bolts are 1 px long, were 1.1)
+        rotor.add(prism('x', cy, CZ, 0.6, gx1 + 0.4, tx0 - 0.3, "darksteel", 8));
         double cx = (gx1 + 0.6 + tx0 - 0.5) / 2;
         rotor.add(prism('x', cy, CZ, 1.5, cx - 0.4, cx + 0.4, "copper", 8));
         for (int k = 0; k < 4; k++) {
             double a = Math.PI / 2 * k + Math.PI / 4;
-            rotor.add(prism('x', cy + 1.45 * Math.cos(a), CZ + 1.45 * Math.sin(a), 0.3, cx - 0.55, cx + 0.55, "brass", 6));
+            rotor.add(prism('x', cy + 1.45 * Math.cos(a), CZ + 1.45 * Math.sin(a), 0.3, cx - 0.5, cx + 0.5, "brass", 6));
         }
         // --- turbine: scroll casing, end covers (part "shell": torn open when it bursts, TransparentNodeDescriptor.wreckShell;
         // one body with main for the checker), pedestal
         List<Mesh> shell = new ArrayList<>();
         shell.add(volute('x', cy, CZ, t.r0, t.r1, tx0, tx1, "castiron", 20, START));
-        shell.add(prism('x', cy, CZ, t.r0 - 1.25, tx0 - 0.5, tx0, "castiron", 10, t.r0 - 0.5, true, false, Double.NaN));
-        shell.add(prism('x', cy, CZ, t.r0 - 0.25, tx1, tx1 + 0.75, "castiron", 10, t.r0 - 1.25, false, true, Double.NaN));
+        shell.add(prism('x', cy, CZ, t.r0 - 1.25, tx0 - 0.5, tx0, "castiron", 10, t.r0 - 0.5, Double.NaN));
+        shell.add(prism('x', cy, CZ, t.r0 - 0.25, tx1, tx1 + 0.75, "castiron", 10, t.r0 - 1.25, Double.NaN));
         for (Mesh x : shell) x.body("main");
         m.add(prism('x', cy, CZ, 1.1, tx1 + 0.75, 15.0, "darksteel", 8));                          // rear bearing
         double bottom = cy - scrollR(t, Math.PI) + 0.5;
@@ -123,14 +127,13 @@ public final class SteamTurbine {
         // or a pipe laid to it, couples there)
         double top = cy + scrollR(t, 0.0);
         double yh = Math.min(15.75 - PIPE_R, top + PIPE_R);   // (the run across: clear of the scroll where there's room, under the top flange's face)
-        m.add(prism('y', tcx, CZ, PIPE_R, top - 1.0, yh + PIPE_R, "castiron", 12, false, true));
+        m.add(prism('y', tcx, CZ, PIPE_R, top - 1.0, yh + PIPE_R, "castiron", 12));
         double c0 = top - 0.5, c1 = Math.min(top + 0.25, yh - PIPE_R + 0.25);
-        Mesh collar = prism('y', tcx, CZ, PIPE_R + 0.25, c0, c1, "paint", 12, false, true);   // tier collar
-        // (the checker, 200v: there c1 == c0 (12.0) and the collar's sides had no height (a Python slip); only its top
-        // ring, all that was drawn, is kept)
-        m.add(c1 - c0 < 1e-9 ? capOnly(collar) : collar);
-        m.add(prism('x', yh, CZ, PIPE_R, 8.0, tcx, "castiron", 12, false, false));
-        m.add(prism('y', 8.0, CZ, PIPE_R, yh - PIPE_R, 15.0, "castiron", 12, true, false));
+        // (the checker, 200v: there c1 == c0 (12.0) and the collar had no height (a Python slip), only its top drawn; it is
+        // 0.1 px high there, under that top (above it, it grew the turbine's hitbox), clear of the riser's foot and the run)
+        m.add(prism('y', tcx, CZ, PIPE_R + 0.25, Math.min(c0, c1 - 0.1), c1, "paint", 12));   // tier collar
+        m.add(prism('x', yh, CZ, PIPE_R, 8.0, tcx, "castiron", 12));
+        m.add(prism('y', 8.0, CZ, PIPE_R, yh - PIPE_R, 15.0, "castiron", 12));
         m.add(prism('y', 8.0, CZ, PIPE_R + 0.75, 15.0, 16.0, "steel", 12));                       // top flange, a laid pipe's
         double br = PIPE_R + 0.4;
         for (int k = 0; k < t.bolts; k++) {
@@ -142,31 +145,32 @@ public final class SteamTurbine {
         }
         // pressure gauge on the bend over the generator, facing the front
         double gx = 8.0 - PIPE_R;
-        m.add(prism('x', yh, CZ, 0.25, gx - 0.5, gx + 0.2, "brass", 6, false, false));
+        m.add(prism('x', yh, CZ, 0.25, gx - 0.5, gx + 0.2, "brass", 6));
         m.add(prism('x', yh, CZ, 0.9, gx - 1.0, gx - 0.5, "brass", 10));
         // (the checker: the 0.05 px glass's face lay 0.05 px off the case's front and z-fought; it is 0.1 px thick, gx - 1.1)
-        m.add(prism('x', yh, CZ, 0.7, gx - 1.1, gx - 1.0, "dialglass", 10, true, false));
+        m.add(prism('x', yh, CZ, 0.7, gx - 1.1, gx - 1.0, "dialglass", 10));
         // --- exhaust vent stack on the z+ side (vents to air): a part of its own ("vent"), drawn unless a condenser
         // stands against that side; then the "exhaust" part, a duct out to a flange on the z+ face, joins the condenser's
         double ez = CZ + scrollR(t, Math.PI / 2) + 1.0;
         List<Mesh> vent = new ArrayList<>();
-        vent.add(prism('z', tcx, cy - 0.25, 0.9, CZ + 1.0, ez + 0.9, "castiron", 8, false, true));
+        vent.add(prism('z', tcx, cy - 0.25, 0.9, CZ + 1.0, ez + 0.9, "castiron", 8));
         // straight up to an open outlet: the steam leaves there (Baughn). (A boiler set on top would hide it, but nobody
         // builds like that, Baughn: pipes are cheap.)
         // (the checker: the outlet "touched nothing": it judges a joint by the part of the first piece inside the second's
         // hull, and a tube with an inner wall has none; the outlet is listed before the riser it stands on, no change)
         vent.add(tube('y', tcx, ez, 0.8, 1.25, 12.75, 13.75, "darksteel", 8));                    // open outlet
-        vent.add(prism('y', tcx, ez, 0.9, cy - 0.25, 12.75, "castiron", 8, true, false));
-        // (dark inside the bore; the checker: its 0.5 px sides lay 0.05 px inside the riser's and z-fought, only its face is kept)
-        vent.add(capOnly(prism('y', tcx, ez, 0.85, 12.0, 12.5, "rubber", 8, false, true)));
+        vent.add(prism('y', tcx, ez, 0.9, cy - 0.25, 12.75, "castiron", 8));
+        // (dark inside the bore; the checker: it was a lone face down an open riser; the riser is closed and the dark is a
+        // 0.1 px disc on its top, inside the outlet's bore)
+        vent.add(prism('y', tcx, ez, 0.65, 12.75, 12.85, "rubber", 8));
         // (out of the scroll along z, an elbow, along x to the face's middle, out to the flange: the condenser's duct
         // meets it at the middle of its face whichever way it faces)
         List<Mesh> ex = new ArrayList<>();
         double zr = 13.0;
-        ex.add(prism('z', tcx, cy, EXHAUST_R, CZ + 1.0, zr + EXHAUST_R, "castiron", 12, false, true));
-        ex.add(prism('x', cy, zr, EXHAUST_R, 8.0 - EXHAUST_R, tcx + EXHAUST_R, "castiron", 12, true, true));
-        ex.add(prism('z', 8.0, cy, EXHAUST_R, zr, 15.0, "castiron", 12, false, false));
-        ex.add(prism('z', 8.0, cy, EXHAUST_R + 0.75, 15.0, 16.0, "steel", 12, true, false));      // flange on the face
+        ex.add(prism('z', tcx, cy, EXHAUST_R, CZ + 1.0, zr + EXHAUST_R, "castiron", 12));
+        ex.add(prism('x', cy, zr, EXHAUST_R, 8.0 - EXHAUST_R, tcx + EXHAUST_R, "castiron", 12));
+        ex.add(prism('z', 8.0, cy, EXHAUST_R, zr, 15.0, "castiron", 12));
+        ex.add(prism('z', 8.0, cy, EXHAUST_R + 0.75, 15.0, 16.0, "steel", 12));      // flange on the face
         for (int k = 0; k < t.bolts; k++) {
             double a = 2 * Math.PI * (k + 0.5) / t.bolts, b = EXHAUST_R + 0.4;
             ex.add(prism('z', 8.0 + b * Math.cos(a), cy + b * Math.sin(a), 0.25, 14.75, 15.0, "brass", 6));
@@ -194,13 +198,6 @@ public final class SteamTurbine {
         n.txt.addAll(List.of("o rotor", "f originY " + (cy / 16 - 0.5), "f originZ " + (CZ / 16 - 0.5), "o main",
             "f ventX " + (tcx / 16 - 0.5), "f ventY " + (13.75 / 16 - 0.5), "f ventZ " + (ez / 16 - 0.5)));
         return n;
-    }
-
-    /** Only the last polygon (a prism's far cap): a disc without its side walls. */
-    static Mesh capOnly(Mesh m) {
-        Mesh d = new Mesh((String) m.material);
-        d.polys.add(m.polys.get(m.polys.size() - 1));
-        return d;
     }
 
     public static List<NodeModel> models() {

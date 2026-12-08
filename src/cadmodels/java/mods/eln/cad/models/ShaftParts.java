@@ -68,9 +68,9 @@ public final class ShaftParts {
         ms.add(box(0.85, 0, 5.0, 2.75, 4.25, 11.0, "darksteel"));
         ms.add(box(0.95, 4.25, 4.8, 2.95, 4.6, 11.2, "steel"));
         double yc = 6.0, xs = AX - Math.sqrt(rg * rg - (AY - yc) * (AY - yc)) + 0.5;
-        ms.add(prism('y', 1.85, 8.0, 0.75, 4.6, 5.0, "brass", 6, false, true));      // gland
-        ms.add(prism('y', 1.85, 8.0, 0.45, 5.0, yc + 0.45, "steel", 8, false, true));
-        ms.add(prism('x', yc, 8.0, 0.45, 1.85, xs, "steel", 8, false, false));
+        ms.add(prism('y', 1.85, 8.0, 0.75, 4.6, 5.0, "brass", 6));      // gland
+        ms.add(prism('y', 1.85, 8.0, 0.45, 5.0, yc + 0.45, "steel", 8));
+        ms.add(prism('x', yc, 8.0, 0.45, 1.85, xs, "steel", 8));
         return ms;
     }
 
@@ -83,7 +83,7 @@ public final class ShaftParts {
         double ap = rg * Math.cos(Math.PI / 12);
         // stator (painted), cooling fins
         m.add(prism('z', AX, AY, rg, zs0, zs1, "paint", 12));
-        for (double z : fins) m.add(tube('z', AX, AY, rg - 0.1, rg + 0.55, z, z + 0.4, "darksteel", 12, Double.NaN, false));
+        for (double z : fins) m.add(tube('z', AX, AY, rg - 0.1, rg + 0.55, z, z + 0.4, "darksteel", 12, Double.NaN));
         // nameplate on the top flat
         double hw = rg > 5 ? 0.9 : 0.7;
         m.add(box(AX - hw, AY + ap - 0.2, 7.0, AX + hw, AY + ap + 0.12, 9.0, "steel"));
@@ -92,7 +92,7 @@ public final class ShaftParts {
         m.add(tube('z', AX, AY, rg - 1.0, rg - 0.4, cz0, cz0 + 0.5, "castiron", 12));
         for (int k = 0; k < 6; k++) {
             double a = 2 * Math.PI * k / 6;
-            m.add(prism('z', AX + (rg - 0.7) * Math.cos(a), AY + (rg - 0.7) * Math.sin(a), 0.3, cz0 + 0.5, zs0, "castiron", 4, false, false));
+            m.add(prism('z', AX + (rg - 0.7) * Math.cos(a), AY + (rg - 0.7) * Math.sin(a), 0.3, cz0 + 0.5, zs0, "castiron", 4));
         }
         for (int k = 0; k < 3; k++) {
             double a = Math.PI / 2 + 2 * Math.PI * k / 3, rr = (rg - 0.7 + 1.3) / 2;
@@ -100,10 +100,10 @@ public final class ShaftParts {
             m.add(obox(v(AX + rr * u[0], AY + rr * u[1], cz0 + 0.25), u, v(-u[1], u[0], 0), v(0, 0, 1), (rg - 0.7 - 1.3) / 2, 0.3, 0.22, "castiron"));
         }
         m.add(prism('z', AX, AY, 1.5, cz0 - 0.25, cz0 + 0.6, "castiron", 10));
-        m.add(prism('z', AX, AY, 1.25, 1.0, cz0 - 0.25, "darksteel", 10, true, false));
+        m.add(prism('z', AX, AY, 1.25, 1.0, cz0 - 0.25, "darksteel", 10));
         // right end: closed end bell, bearing cap
-        m.add(prism('z', AX, AY, rg, zs1, zs1 + 1.2, "castiron", 12, rg - 1.6, false, true, Double.NaN));
-        m.add(prism('z', AX, AY, 1.4, zs1 + 1.2, zs1 + 1.8, "darksteel", 10, false, true));
+        m.add(prism('z', AX, AY, rg, zs1, zs1 + 1.2, "castiron", 12, rg - 1.6, Double.NaN));
+        m.add(prism('z', AX, AY, 1.4, zs1 + 1.2, zs1 + 1.8, "darksteel", 10));
         m.addAll(boltRing('z', AX, AY, rg - 2.2, zs1 + 1.2, zs1 + 1.4, 4, "brass", 0.3, 0.0));
         // skid rails (front-back) with cradle saddles, cross ties
         for (double[] r : rails) {
@@ -111,7 +111,7 @@ public final class ShaftParts {
             m.add(box(2.75, 0, za, 13.25, 1.5, zb, "darksteel"));
             m.add(box(AX - 0.75 * rg, 1.5, za + 0.25, AX + 0.75 * rg, AY - 0.62 * rg, zb - 0.25, "castiron"));
             for (double x : new double[]{AX - 0.75 * rg + 0.6, AX + 0.75 * rg - 0.6})   // hold-down bolts
-                m.add(prism('y', x, (za + zb) / 2, 0.3, AY - 0.62 * rg, AY - 0.62 * rg + 0.35, "brass", 6, false, true));
+                m.add(prism('y', x, (za + zb) / 2, 0.3, AY - 0.62 * rg, AY - 0.62 * rg + 0.35, "brass", 6));
         }
         double z0 = rails[0][1], z1 = rails[1][0];
         for (double x : new double[]{3.25, 11.5}) m.add(box(x, 0.25, z0, x + 1.25, 1.25, z1, "darksteel"));
@@ -122,7 +122,7 @@ public final class ShaftParts {
         // rotor: shaft, couplings, the fan in the cage
         List<Mesh> r = couplings();
         double fz = zs0 - 0.5;
-        r.add(prism('z', AX, AY, 1.1, cz0 + 0.6, zs0, "steel", 8, true, false));
+        r.add(prism('z', AX, AY, 1.1, cz0 + 0.6, zs0, "steel", 8));
         double pitch = Math.toRadians(35), R = rg - 1.15;
         for (int k = 0; k < 6; k++) {
             double a = 2 * Math.PI * k / 6;
@@ -157,11 +157,11 @@ public final class ShaftParts {
         m.add(box(AX - rh - 0.6, AY - 0.2, z0 + 0.1, AX + rh + 0.6, AY + 0.3, z1 - 0.1, "paint"));          // split line
         if (bolts) {
             for (double x : new double[]{fx0 + 0.75, fx1 - 0.75})                                          // hold-down bolts
-                m.add(prism('y', x, zc, 0.35, baseY + 1.0, baseY + 1.5, "brass", 6, false, true));
+                m.add(prism('y', x, zc, 0.35, baseY + 1.0, baseY + 1.5, "brass", 6));
             for (double x : new double[]{AX - rh - 0.15, AX + rh + 0.15})                                  // cap bolts
-                m.add(prism('y', x, zc, 0.3, AY + 0.3, AY + 1.3, "brass", 6, false, true));
+                m.add(prism('y', x, zc, 0.3, AY + 0.3, AY + 1.3, "brass", 6));
         }
-        m.add(prism('y', AX, zc, 0.35, AY + rh - 0.3, AY + rh + 0.6, "brass", 6, false, false));          // grease cup
+        m.add(prism('y', AX, zc, 0.35, AY + rh - 0.3, AY + rh + 0.6, "brass", 6));          // grease cup
         m.add(prism('y', AX, zc, 0.6, AY + rh + 0.6, AY + rh + 1.2, "brass", 8));
     }
 
@@ -172,7 +172,7 @@ public final class ShaftParts {
         List<Mesh> r = couplings();
         for (double za : new double[]{4.6, 10.65}) {                                     // collars with set screws
             r.add(prism('z', AX, AY, 1.45, za, za + 0.75, "steel", 10));
-            r.add(prism('y', AX, za + 0.375, 0.2, AY + 1.3, AY + 1.6, "darksteel", 6, false, true));
+            r.add(prism('y', AX, za + 0.375, 0.2, AY + 1.3, AY + 1.6, "darksteel", 6));
         }
         NodeModel n = model("shaftjoint", ShaftKit.PAINT_PLAIN, new double[]{0, 0, 1.5, 16, 2.0, 14.5},
             new double[]{1.5 + 1.0, 2.0, 5.5, 13.5, 12.2, 10.5}, SHAFT_BOX);
@@ -186,9 +186,9 @@ public final class ShaftParts {
 
     /** Bevel gear on the z shaft, z+ side of the centre: pitch cone apex at (8, 8, 8), r = z - 8 from 2.5 to 3.5. */
     static List<Mesh> bevelGearZp(int teeth) {
-        List<Mesh> ms = new ArrayList<>(List.of(prism('z', AX, AY, 2.5, 10.5, 11.5, "brass", teeth, 3.5, true, true, Double.NaN),
-            prism('z', AX, AY, 3.5, 11.5, 11.9, "brass", teeth, false, true),
-            prism('z', AX, AY, 1.5, 11.9, 12.6, "steel", 8, false, true)));
+        List<Mesh> ms = new ArrayList<>(List.of(prism('z', AX, AY, 2.5, 10.5, 11.5, "brass", teeth, 3.5, Double.NaN),
+            prism('z', AX, AY, 3.5, 11.5, 11.9, "brass", teeth),
+            prism('z', AX, AY, 1.5, 11.9, 12.6, "steel", 8)));
         double s2 = Math.sqrt(0.5);
         for (int k = 0; k < teeth; k++) {
             double a = 2 * Math.PI * (k + 0.5) / teeth;
@@ -218,9 +218,9 @@ public final class ShaftParts {
         m.add(box(lo - 0.15, top, 4.15, 4.15, top + 0.35, 11.85, "castiron"));
         m.add(box(11.85, top, 4.15, hi + 0.15, top + 0.35, 11.85, "castiron"));
         // bearing bosses on the four faces of the case, with seals
-        List<Mesh> boss = new ArrayList<>(List.of(prism('z', AX, AY, 2.0, 1.75, lo, "castiron", 10, true, false)));
+        List<Mesh> boss = new ArrayList<>(List.of(prism('z', AX, AY, 2.0, 1.75, lo, "castiron", 10)));
         List<Mesh> bolts = boltRing('z', AX, AY, 2.4, hi - 0.05, hi + 0.3, 4, "brass", 0.3, 0.0);   // (heads +z; turned for the z- face)
-        List<Mesh> boss2 = new ArrayList<>(List.of(prism('z', AX, AY, 2.0, hi, 14.25, "castiron", 10, false, true)));
+        List<Mesh> boss2 = new ArrayList<>(List.of(prism('z', AX, AY, 2.0, hi, 14.25, "castiron", 10)));
         boss2.addAll(bolts);
         boss.addAll(turned(bolts, 2));
         List<Mesh> both = new ArrayList<>(boss);
@@ -265,8 +265,8 @@ public final class ShaftParts {
             m.add(box(AX - 1.6, 2.0, z0 + 0.25, AX + 1.6, AY - 1.0, z1 - 0.25, "castiron"));
             m.add(prism('z', AX, AY, 2.25, z0 + 0.25, z1 - 0.25, "castiron", 10));
             m.add(box(AX - 2.75, AY - 0.15, z0 + 0.35, AX + 2.75, AY + 0.3, z1 - 0.35, "paint"));
-            for (double x : new double[]{AX - 2.45, AX + 2.45}) m.add(prism('y', x, zc, 0.25, AY + 0.3, AY + 1.0, "brass", 6, false, true));
-            for (double x : new double[]{4.2, 11.8}) m.add(prism('y', x, zc, 0.35, 2.0, 2.5, "brass", 6, false, true));
+            for (double x : new double[]{AX - 2.45, AX + 2.45}) m.add(prism('y', x, zc, 0.25, AY + 0.3, AY + 1.0, "brass", 6));
+            for (double x : new double[]{4.2, 11.8}) m.add(prism('y', x, zc, 0.35, 2.0, 2.5, "brass", 6));
             m.add(prism('y', AX, zc, 0.5, AY + 2.0, AY + 2.9, "brass", 8));
         }
         List<Mesh> r = couplings();
@@ -310,12 +310,12 @@ public final class ShaftParts {
         List<Mesh> m = new ArrayList<>();
         m.add(box(0.95, 0, 4.5, 15.05, 1.25, 11.5, "castiron"));                                 // base plate
         for (double x : new double[]{2.6, 13.4})
-            for (double z : new double[]{5.1, 10.9}) m.add(prism('y', x, z, 0.3, 1.25, 1.6, "brass", 6, false, true));
+            for (double z : new double[]{5.1, 10.9}) m.add(prism('y', x, z, 0.3, 1.25, 1.6, "brass", 6));
         m.add(box(5.5, 1.25, 6.0, 10.5, 4.75, 10.0, "castiron"));                                 // pedestal
         m.add(box(5.0, 4.75, 5.5, 11.0, 11.25, 10.5, "paint"));                                   // drive box
         m.add(box(4.8, 11.25, 5.3, 11.2, 11.6, 10.7, "castiron"));                                // lid
         for (double x : new double[]{5.4, 10.6})
-            for (double z : new double[]{5.7, 10.3}) m.add(prism('y', x, z, 0.2, 11.6, 11.85, "brass", 6, false, true));
+            for (double z : new double[]{5.7, 10.3}) m.add(prism('y', x, z, 0.2, 11.6, 11.85, "brass", 6));
         for (double[] zz : new double[][]{{4.25, 5.5}, {10.5, 11.75}}) {                         // bearing bosses
             double z0 = zz[0], z1 = zz[1];
             // (the checker: the seal, listed after its boss, wasn't seen as joined to it; listed first it is)
@@ -323,10 +323,11 @@ public final class ShaftParts {
             m.add(prism('z', AX, AY, 2.0, z0, z1, "castiron", 10));
         }
         double x = DIAL[0], y = DIAL[1], z = DIAL[2];
-        m.add(prism('x', y, z, 0.7, 3.2, 5.0, "steel", 8, false, false));               // drive neck to the dial
+        m.add(prism('x', y, z, 0.7, 3.2, 5.0, "steel", 8));               // drive neck to the dial
         m.add(prism('x', y, z, DIAL_R, 2.2, 3.2, "brass", 14));                          // case
         m.add(tube('x', y, z, DIAL_R - 0.35, DIAL_R + 0.1, 2.0, 2.2, "brass", 14));      // bezel
-        m.add(prism('x', y, z, DIAL_R - 0.3, 2.1, 2.2, "glass", 14, true, false));       // face
+        // (the checker: closed, the face's back lay in the bezel's back ring; it reaches 0.1 px into the case)
+        m.add(prism('x', y, z, DIAL_R - 0.3, 2.1, 2.3, "glass", 14));       // face
         for (int k = 0; k < 7; k++) {                                                     // scale ticks, 7:30 .. 4:30
             double a = Math.toRadians(-135 + 45 * k), dy = Math.cos(a), dz = Math.sin(a);
             m.add(obox(v(2.05, y + 1.75 * dy, z + 1.75 * dz), v(1, 0, 0), v(0, dy, dz), v(0, -dz, dy), 0.04, 0.3, 0.08, k >= 5 ? "red" : "darksteel"));
@@ -337,11 +338,11 @@ public final class ShaftParts {
         List<Mesh> r = couplings();
         for (double za : new double[]{3.4, 11.85}) {
             r.add(prism('z', AX, AY, 1.4, za, za + 0.75, "steel", 10));
-            r.add(prism('y', AX, za + 0.375, 0.2, AY + 1.25, AY + 1.55, "darksteel", 6, false, true));
+            r.add(prism('y', AX, za + 0.375, 0.2, AY + 1.25, AY + 1.55, "darksteel", 6));
         }
         List<Mesh> nd = new ArrayList<>();
         nd.add(obox(v(x - 0.1, y + 0.8, z), v(1, 0, 0), v(0, 1, 0), v(0, 0, 1), 0.04, 1.15, 0.09, "red"));   // pointing up: 0
-        nd.add(prism('x', y, z, 0.3, x - 0.25, x, "darksteel", 6, true, false));
+        nd.add(prism('x', y, z, 0.3, x - 0.25, x, "darksteel", 6));
         NodeModel n = model("shafttacho", ShaftKit.PAINT_PLAIN, new double[]{0, 0, 4.5, 16, 4.0, 11.5},
             new double[]{4.8, 4.0, 5.3, 11.2, 11.85, 10.7},
             new double[]{1.6, y - DIAL_R - 0.1, z - DIAL_R - 0.1, 5.0, y + DIAL_R + 0.1, z + DIAL_R + 0.1}, SHAFT_BOX);

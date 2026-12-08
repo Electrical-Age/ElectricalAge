@@ -52,13 +52,14 @@ public final class PlantCondenser {
     static List<Mesh> lowPad() {
         double top = 2.25, depth = 0.75;
         // (the checker: turned onto the flanks the backing stood 0.25 px clear of the skid and hung on nothing; a sill at
-        // the floor joins it to the skid, in the 0.25 px gap behind it)
+        // the floor joins it to the skid, in the 0.25 px gap behind it. Closed, the sill's underside lay in the backing's
+        // at the floor; it stands 0.1 px up)
         return new ArrayList<>(List.of(box(0.1, 0, 4.0, depth, top, 12.0, "hotcopper"), box(depth, 0, 3.5, depth + 0.5, top + 0.25, 12.5, "castiron"),
-            box(depth + 0.25, 0, 3.75, depth + 0.85, 1.0, 12.25, "darksteel", "nsewu")));
+            box(depth + 0.25, 0.1, 3.75, depth + 0.85, 1.0, 12.25, "darksteel")));
     }
 
     /**
-     * pipeFlange with square bolt heads (5 faces: 8 triangles each rather than a hex prism's 16) on the flange's inner
+     * pipeFlange with square bolt heads (12 triangles each rather than a hex prism's 20) on the flange's inner
      * side, to keep the many ports within the triangle budget.
      */
     static List<Mesh> flange(String face, double c1, double c2, String size, double stub, int bolts) {
@@ -66,16 +67,14 @@ public final class PlantCondenser {
         double fr = FLANGE_R.get(size);
         char axis = face.charAt(0);
         boolean at0 = face.endsWith("0") && !face.endsWith("16");
-        double a0 = at0 ? 1.0 : 14.75, a1 = at0 ? 1.25 : 15.0, h = size.equals("large") ? 0.25 : 0.18;
-        String pair = axis == 'x' ? "we" : axis == 'y' ? "du" : "ns";
-        char skip = pair.charAt(at0 ? 0 : 1);                  // the face against the disc
-        String faces = "nsewud".replace(String.valueOf(skip), "");
+        // (the checker: closed, the heads' faces against the disc lay in the stub's end; they reach 0.1 px into the disc)
+        double a0 = at0 ? 0.9 : 14.75, a1 = at0 ? 1.25 : 15.1, h = size.equals("large") ? 0.25 : 0.18;
         for (int k = 0; k < bolts; k++) {
             double ang = 2 * Math.PI * (k + 0.5) / bolts, p = c1 + (fr - 0.45) * Math.cos(ang), q = c2 + (fr - 0.45) * Math.sin(ang);
             ms.add(switch (axis) {
-                case 'x' -> box(a0, p - h, q - h, a1, p + h, q + h, "brass", faces);
-                case 'y' -> box(p - h, a0, q - h, p + h, a1, q + h, "brass", faces);
-                default -> box(p - h, q - h, a0, p + h, q + h, a1, "brass", faces);
+                case 'x' -> box(a0, p - h, q - h, a1, p + h, q + h, "brass");
+                case 'y' -> box(p - h, a0, q - h, p + h, a1, q + h, "brass");
+                default -> box(p - h, q - h, a0, p + h, q + h, a1, "brass");
             });
         }
         return ms;
@@ -88,20 +87,22 @@ public final class PlantCondenser {
     static List<Mesh> main() {
         List<Mesh> m = new ArrayList<>();
         // skid, saddles, hotwell
-        m.add(box(1.0, 0, 1.5, 15.0, 1.0, 14.5, "darksteel", "nsewu"));
+        // (the checker: closed, the skid's underside lay in the back heat pad's backing's at the floor; it ends at the backing)
+        m.add(box(1.0, 0, 1.5, 14.75, 1.0, 14.5, "darksteel"));
         for (double x : new double[]{4.25, 11.0}) {
             m.add(box(x, 1.0, C - R + 0.75, x + 1.5, AY - R + 1.25, C + R - 0.75, "castiron"));
             m.add(box(x - 0.25, 1.0, C - R + 0.5, x + 1.75, 1.5, C + R - 0.5, "castiron"));
         }
         m.add(box(6.0, 1.0, 5.0, 10.75, AY - R + 0.75, 11.0, "steel"));                 // hotwell
         // the shell: cylinder, dished heads, tube-sheet flanges at the joints, a paint band
-        m.add(prism('x', AY, C, R, SX[0], SX[1], "paint", 14, false, false));
-        m.add(prism('x', AY, C, R - 1.75, SX[0] - 0.75, SX[0], "paint", 14, R, true, false, Double.NaN));
-        m.add(prism('x', AY, C, R, SX[1], SX[1] + 0.75, "paint", 14, R - 1.5, false, true, Double.NaN));
-        for (double x : new double[]{SX[0], SX[1] - 0.5}) m.add(tube('x', AY, C, R - 0.1, R + 0.4, x, x + 0.5, "darksteel", 12, Double.NaN, false));
+        // (the checker: closed, the cylinder's ends lay in the tube-sheet flanges' ends; it stops 0.1 px inside them)
+        m.add(prism('x', AY, C, R, SX[0] + 0.1, SX[1] - 0.1, "paint", 14));
+        m.add(prism('x', AY, C, R - 1.75, SX[0] - 0.75, SX[0], "paint", 14, R, Double.NaN));
+        m.add(prism('x', AY, C, R, SX[1], SX[1] + 0.75, "paint", 14, R - 1.5, Double.NaN));
+        for (double x : new double[]{SX[0], SX[1] - 0.5}) m.add(tube('x', AY, C, R - 0.1, R + 0.4, x, x + 0.5, "darksteel", 12, Double.NaN));
         // exhaust inlets (large): top riser, back nozzle, right nozzle (its flange recessed 0.1 px under the small one)
         m.addAll(flange("y16", C, C, "large", 15.0 - (AY + R - 0.75)));
-        m.addAll(flange("x16", AY, C, "large", 15.0 - SX[1]));
+        m.addAll(flange("x16", AY, C, "large", 15.0 - SX[1] + 0.2));   // (the checker: its stub's end lay in the head's; it starts in the shell)
         m.addAll(shifted(flange("z16", C, AY, "large", 15.0 - (C + R - 0.75)), 0, 0, -0.1));
         // cooling water: in on the left LOW, out on the right LOW, pipes into the shell's lower flanks
         m.addAll(flange("z0", C, 4.0, "small", 5.25));
@@ -110,23 +111,24 @@ public final class PlantCondenser {
         m.addAll(flange("z0", C, 12.0, "small", 5.0));
         // circulating pump on the left flank (its shaft at the shaft line, z = 0 face): volute, bearing cap
         m.add(prism('z', C, AY, 2.1, 1.25, 3.0, "paint", 10));
-        m.add(prism('z', C, AY, 1.0, 0.9, 1.25, "darksteel", 8, true, false));
-        m.add(prism('z', C, AY, 1.2, 3.0, 4.0, "castiron", 8, false, false));    // discharge into the shell
+        m.add(prism('z', C, AY, 1.0, 0.9, 1.25, "darksteel", 8));
+        m.add(prism('z', C, AY, 1.2, 3.0, 4.0, "castiron", 8));    // discharge into the shell
         // condensate pump on the front head (shaft at (y 8, z 8), x = 0 face): volute, bearing cap
         m.add(prism('x', AY, C, 2.1, 1.25, 3.0, "paint", 10));
-        m.add(prism('x', AY, C, 1.0, 0.9, 1.25, "darksteel", 8, true, false));
+        m.add(prism('x', AY, C, 1.0, 0.9, 1.25, "darksteel", 8));
         // its suction from the hotwell, its discharge down to the condensate flange (front LOW)
         m.addAll(flange("x0", 4.0, C, "small", 1.25));
-        m.add(prism('y', 2.0, C, 0.75, 3.25, AY - 1.5, "steel", 8, true, false));
-        m.add(prism('x', 2.25, 10.75, 0.6, 2.4, 6.0, "steel", 8, true, false));
-        m.add(prism('y', 2.4 + 0.6, 10.75, 0.6, 1.65, AY - 1.0, "steel", 8, true, false));
+        m.add(prism('y', 2.0, C, 0.75, 3.25, AY - 1.5, "steel", 8));
+        m.add(prism('x', 2.25, 10.75, 0.6, 2.4, 6.0, "steel", 8));
+        m.add(prism('y', 2.4 + 0.6, 10.75, 0.6, 1.65, AY - 1.0, "steel", 8));
         // steam-jet air ejector on top, front-left: a nozzle and diffuser off the shell
         double ez = 4.25, ey = AY + 3.6;
         m.add(prism('x', ey, ez, 0.45, 3.0, 5.0, "steel", 8));
-        m.add(prism('x', ey, ez, 0.45, 5.0, 7.25, "steel", 8, 0.8, true, true, Double.NaN));
-        m.add(prism('y', 7.0, ez, 0.4, AY + 2.0, ey, "steel", 6, false, false));
+        m.add(prism('x', ey, ez, 0.45, 5.0, 7.25, "steel", 8, 0.8, Double.NaN));
+        m.add(prism('y', 7.0, ez, 0.4, AY + 2.0, ey, "steel", 6));
         // vacuum gauge on the front head
-        m.add(prism('x', AY + 3.0, C + 2.75, 0.25, SX[0] - 1.6, SX[0] - 0.4, "brass", 6, false, false));
+        // (the checker: closed, the stem's end barely reached the head (17 %); it runs 0.3 px further in)
+        m.add(prism('x', AY + 3.0, C + 2.75, 0.25, SX[0] - 1.6, SX[0] - 0.1, "brass", 6));
         m.addAll(dial(SX[0] - 2.1, AY + 3.0, C + 2.75, 0.85, "xn", 0.5));
         // thermal pads: back full height (4 px under the back flange), flanks low (under the cooling-water flanges)
         m.addAll(turned(heatPad(0.75, 3.0), 2));

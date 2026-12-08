@@ -41,12 +41,12 @@ public final class ShaftGas {
     static List<Mesh> main() {
         List<Mesh> m = new ArrayList<>();
         // skid, with feet out to the back face at the corners (the floor middle stays clear)
-        m.add(box(1.0, 0, 1.25, 15.0, 1.0, 14.75, "darksteel", "nsewu"));
-        for (double z0 : new double[]{1.5, 12.5}) m.add(box(15.0, 0, z0, 16.0, 0.75, z0 + 2.0, "darksteel", "nsewu"));
+        m.add(box(1.0, 0, 1.25, 15.0, 1.0, 14.75, "darksteel"));
+        for (double z0 : new double[]{1.5, 12.5}) m.add(box(15.0, 0, z0, 16.0, 0.75, z0 + 2.0, "darksteel"));
         // compressor casing (left), its saddle; the starter end bell with a bolted pad
-        m.add(prism('z', AX, AY, 4.25, 1.75, PZ[0] + 0.25, "paint", 12, false, true));
-        m.add(prism('z', AX, AY, 2.6, 1.0, 1.75, "castiron", 12, 4.25, true, false, Double.NaN));
-        m.add(tube('z', AX, AY, 4.15, 4.6, 4.75, 5.15, "darksteel", 12, Double.NaN, false));
+        m.add(prism('z', AX, AY, 4.25, 1.75, PZ[0] + 0.25, "paint", 12));
+        m.add(prism('z', AX, AY, 2.6, 1.0, 1.75, "castiron", 12, 4.25, Double.NaN));
+        m.add(tube('z', AX, AY, 4.15, 4.6, 4.75, 5.15, "darksteel", 12, Double.NaN));
         m.add(box(4.25, 1.0, 2.25, 11.75, AY - 3.5, 4.25, "castiron"));
         // intake plenum: four plates round an open front (the grille) and the collector behind
         m.add(box(PX[0], PY[1] - T, PZ[0], PX[1], PY[1], PZ[1], "paint"));             // roof
@@ -73,34 +73,36 @@ public final class ShaftGas {
         m.add(box(PX[1], 3.0, 5.0, 14.5, 11.0, 11.0, "hotcopper"));
         // stiffener bands (the checker: the first band's face at x 10.5 lay 0.016 px off the cans' front flats; it moved
         // 0.2 px to the front)
-        for (double x : new double[]{10.3, 13.0}) m.add(box(x, 2.9, 4.9, x + 0.4, 11.1, 11.1, "darksteel", "nsewu"));
-        m.add(prism('x', AY, 8.0, 3.25, 14.5, 15.0, "hotcopper", 14, false, false));
+        for (double x : new double[]{10.3, 13.0}) m.add(box(x, 2.9, 4.9, x + 0.4, 11.1, 11.1, "darksteel"));
+        // (the checker: closed, the duct's ends lay in the flange stub's and its bolts'; it reaches 0.1 px into the collector
+        // and the flange)
+        m.add(prism('x', AY, 8.0, 3.25, 14.4, 15.1, "hotcopper", 14));
         m.addAll(pipeFlange("x16", AY, 8.0, "large", 0.5, "steel", -1));
         // turbine casing (right): flanged, a cone down to the shaft
-        m.add(prism('z', AX, AY, 3.75, 11.0, 14.25, "castiron", 14, true, false));
-        m.add(prism('z', AX, AY, 3.75, 14.25, 15.0, "castiron", 14, 2.6, false, true, Double.NaN));
-        m.add(tube('z', AX, AY, 3.65, 4.15, 13.0, 13.4, "darksteel", 14, Double.NaN, false));
+        m.add(prism('z', AX, AY, 3.75, 11.0, 14.25, "castiron", 14));
+        m.add(prism('z', AX, AY, 3.75, 14.25, 15.0, "castiron", 14, 2.6, Double.NaN));
+        m.add(tube('z', AX, AY, 3.65, 4.15, 13.0, 13.4, "darksteel", 14, Double.NaN));
         m.add(box(4.5, 1.0, 12.0, 11.5, AY - 3.25, 13.5, "castiron"));
         // combustor cans on the collector, the fuel manifold and line to the top flange through the valve
         for (double[] c : CANS) {
             double x = c[0], z = c[1];
-            m.add(prism('y', x, z, 1.1, 10.75, 12.25, "steel", 8, false, false));
-            m.add(prism('y', x, z, 1.1, 12.25, 12.75, "steel", 8, 0.5, false, true, Double.NaN));
-            m.add(tube('y', x, z, 1.0, 1.35, 11.25, 11.6, "darksteel", 8, Double.NaN, false));
+            m.add(prism('y', x, z, 1.1, 10.75, 12.25, "steel", 8));
+            m.add(prism('y', x, z, 1.1, 12.25, 12.75, "steel", 8, 0.5, Double.NaN));
+            m.add(tube('y', x, z, 1.0, 1.35, 11.25, 11.6, "darksteel", 8, Double.NaN));
             // injector (the checker: r 0.3, its flats 0.04 px inside the manifold's; now r 0.2)
-            m.add(prism('y', x, z, 0.2, 12.75, FUEL_Y, "brass", 6, false, false));
+            m.add(prism('y', x, z, 0.2, 12.75, FUEL_Y, "brass", 6));
         }
         m.add(prism('z', CANS[0][0], FUEL_Y, 0.35, CANS[0][1] - 0.35, CANS[1][1] + 0.35, "copper", 6));
-        m.add(prism('x', FUEL_Y, 8.0, 0.35, 8.0, CANS[0][0], "copper", 6, false, false));
+        m.add(prism('x', FUEL_Y, 8.0, 0.35, 8.0, CANS[0][0], "copper", 6));
         // (the checker: the flange stub's bottom cap at y 12.65 lay 0.05 px under the fuel line's underside; the stub runs
         // 0.15 px deeper, inside the riser)
         m.addAll(pipeFlange("y16", AX, 8.0, "small", 15.0 - FUEL_Y + 0.5, "steel", -1));
-        m.add(prism('y', AX, 8.0, 0.75, FUEL_Y - 0.6, 13.5, "steel", 8, true, false));
+        m.add(prism('y', AX, 8.0, 0.75, FUEL_Y - 0.6, 13.5, "steel", 8));
         m.add(box(VX - 0.55, FUEL_Y - 0.6, 7.45, VX + 0.55, FUEL_Y + 0.6, 8.55, "castiron"));      // valve body
         m.add(prism('y', VX, 8.0, 0.45, FUEL_Y + 0.6, FUEL_Y + 1.0, "steel", 8));               // bonnet
         // signal terminal on the front, a conduit back into the skid
         m.addAll(signalPlate());
-        m.add(box(0.85, 0, 7.25, 1.75, 1.25, 8.75, "darksteel", "nsewu"));
+        m.add(box(0.85, 0, 7.25, 1.75, 1.25, 8.75, "darksteel"));
         return m;
     }
 
@@ -108,7 +110,8 @@ public final class ShaftGas {
         // (the checker: the shaft was drawn only from the couplings to the casings and through the plenum, so the
         // couplings weren't joined to the wheel; one shaft now runs through, hidden in the casings)
         List<Mesh> m = new ArrayList<>(shaftEnds(PZ[0], PZ[1]));
-        m.add(shaft(PZ[0], PZ[1]));
+        // (the checker: closed, the plenum's piece's ends lay in the plenum walls' outer faces; it runs 0.2 px on past them)
+        m.add(shaft(PZ[0] - 0.2, PZ[1] + 0.2));
         // compressor wheel: hub with a nose cone and pitched blades
         m.add(prism('z', AX, AY, 1.3, 7.0, 9.0, "darksteel", 10));
         int nb = 8;
@@ -126,7 +129,7 @@ public final class ShaftGas {
         double top = FUEL_Y + 1.0;
         List<Mesh> m = new ArrayList<>();
         // (the checker: the stem's flats lay 0.04 px off the handwheel's spoke; it ends 0.15 px lower, in the hub)
-        m.add(prism('y', VX, 8.0, 0.18, top, top + 0.1, "steel", 6, false, true));
+        m.add(prism('y', VX, 8.0, 0.18, top, top + 0.1, "steel", 6));
         m.addAll(handwheel(VX, top + 0.25, 8.0, 0.8, 'y'));
         return m;
     }
