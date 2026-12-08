@@ -71,10 +71,11 @@ public final class Catalog {
         List<ObjWriter.EPart> parts = new ArrayList<>();
         for (var e : n.parts.entrySet()) {
             for (Solid s : e.getValue().solids) cells.putIfAbsent(String.valueOf(s.material), n.palette.getOrDefault(String.valueOf(s.material), String.valueOf(s.material)));
-            parts.add(new ObjWriter.EPart(e.getKey(), e.getValue().solids));
+            parts.add(new ObjWriter.EPart(e.getKey(), e.getValue().solids, n.seeThrough.contains(e.getKey())));
         }
         Atlas atlas = new Atlas(4, cells);
-        ObjWriter.eln(parts, atlas, dir, n.name, "tex.png");
+        int tris = ObjWriter.eln(parts, atlas, dir, n.name, "tex.png");
+        count(n.name, whole(n), tris);
         atlas.paint(n.name.hashCode()).writePng(dir.resolve("tex.png"));
         if (!n.origins.isEmpty() || !n.txt.isEmpty()) {
             List<String> txt = new ArrayList<>();
@@ -98,7 +99,7 @@ public final class Catalog {
         String kind = b.item() ? "item" : "block";
         Path dir = res.resolve("assets/eln/models/" + kind);
         Files.createDirectories(dir);
-        ObjWriter.block(b.model(), dir, b.name());
+        count(b.name(), b.model(), ObjWriter.block(b.model(), dir, b.name()));
         Set<String> mats = new TreeSet<>();
         for (Solid s : b.model().solids) mats.add(String.valueOf(s.material));
         StringBuilder tx = new StringBuilder();
@@ -188,6 +189,16 @@ public final class Catalog {
         return out;
     }
 
+    /** Triangles written, and before culling, over all models; per model too with -Dcad.counts (gradle -PcadCounts). */
+    static int written, drawn;
+
+    static void count(String name, Model m, int tris) {
+        int all = ObjWriter.triangles(m.faces());
+        written += tris;
+        drawn += all;
+        if (Boolean.getBoolean("cad.counts")) System.out.println("cad count " + name + " " + tris + " " + all);
+    }
+
     /** Usage: Catalog OUT_RESOURCES_DIR [--no-check]. */
     public static void main(String[] args) throws IOException {
         Path out = Path.of(args[0]);
@@ -206,6 +217,6 @@ public final class Catalog {
             writeBlock(out, b);
             n++;
         }
-        System.out.println("generateCadModels: " + n + " models written to " + out);
+        System.out.println("generateCadModels: " + n + " models written to " + out + ", " + written + " triangles (" + drawn + " before hidden faces were culled)");
     }
 }

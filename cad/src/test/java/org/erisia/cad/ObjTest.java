@@ -32,7 +32,9 @@ public class ObjTest {
         ObjWriter.block(sample(), tmp, "s");
         var back = ObjReader.read(tmp.resolve("s.obj"), false);
         assertTrue(back.problems().isEmpty());
-        List<Face> mine = sample().faces();
+        // (the cylinder's bottom cap lies on the box's top facing into it: culled)
+        List<Face> mine = Cull.visible(sample().solids);
+        assertEquals(sample().faces().size() - 1, mine.size());
         for (Face f : mine) f.uv = null;
         assertEquals(List.of(), ObjCompare.differences(mine, back.faces(), f -> String.valueOf(f.material()).replaceAll("^.*/", ""), 5));
         Atlas a = new Atlas(2, "steel", "copper");

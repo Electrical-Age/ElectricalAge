@@ -222,6 +222,26 @@ public final class Geom {
         return polys;
     }
 
+    /**
+     * Does the polygon (x y z per corner) lie in the convex solid whose faces these are: every corner at most tol out of
+     * each face's plane (a negative tol: clear of its surface by that much)? With facing (the polygon's unit normal), not
+     * if it lies in one of those planes (within |tol|) facing the same way: it is on the solid's surface there, seen.
+     */
+    static boolean inConvex(double[] poly, List<Face> hull, double tol, double[] facing) {
+        for (Face f : hull) {
+            if (f.nx == 0 && f.ny == 0 && f.nz == 0) continue;
+            double d = f.plane();
+            boolean on = true;
+            for (int i = 0; i < poly.length; i += 3) {
+                double h = f.nx * poly[i] + f.ny * poly[i + 1] + f.nz * poly[i + 2] - d;
+                if (h > tol) return false;
+                on &= Math.abs(h) <= Math.abs(tol);
+            }
+            if (on && facing != null && f.nx * facing[0] + f.ny * facing[1] + f.nz * facing[2] > 0) return false;
+        }
+        return true;
+    }
+
     /** The part of a inside b grown by eps, as polygons (b convex: its faces' planes; a ring's outer hull). */
     static List<double[]> inside(List<Face> a, List<Face> b, double eps) {
         List<double[]> polys = polys(a);

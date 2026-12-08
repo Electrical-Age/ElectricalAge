@@ -1,5 +1,6 @@
 package org.erisia.cad.obj;
 
+import org.erisia.cad.Cull;
 import org.erisia.cad.Face;
 import org.erisia.cad.Model;
 import org.erisia.cad.Solid;
@@ -25,8 +26,9 @@ import java.util.TreeSet;
  * (o NAME, each with its own usemtl), one atlas (16 px cells per material, UVs inset 0.3 texel from the cell
  * borders, V up: Obj3D flips it).</li>
  * </ul>
- * Polygons are fan-triangulated from their first corner (they are convex). Not byte-identical with mcmodel.py's
- * output; the geometry is the same.
+ * Polygons are fan-triangulated from their first corner (they are convex). Faces no one can see are left out (Cull: a
+ * block model as a whole, a node model part by part, but for its see-through parts). Not byte-identical with
+ * mcmodel.py's output; the geometry is the same.
  */
 public final class ObjWriter {
     private ObjWriter() {
@@ -53,11 +55,11 @@ public final class ObjWriter {
         }
     }
 
-    /** A neoforge:obj block model: NAME.obj and NAME.mtl in dir. Returns the triangle count. */
+    /** A neoforge:obj block model: NAME.obj and NAME.mtl in dir (drawn opaque, as one piece). Returns the triangle count. */
     public static int block(Model m, Path dir, String name) throws IOException {
         Table v = new Table(), vt = new Table(), vn = new Table();
         List<String> body = new ArrayList<>();
-        List<Face> faces = m.faces();
+        List<Face> faces = Cull.visible(m.solids);
         TreeSet<String> mats = new TreeSet<>();
         for (Face f : faces) mats.add(String.valueOf(f.solid.material));
         int tris = 0;
@@ -92,8 +94,21 @@ public final class ObjWriter {
         return tris;
     }
 
-    /** One part of an EA node model: its name and solids (px, this model's frame). */
-    public record EPart(String name, List<Solid> solids) {
+    /**
+     * One part of an EA node model: its name and solids (px, this model's frame). seeThrough: its render draws it blended
+     * (a furnace's glass at 0.3 alpha), so nothing in it hides anything and none of its faces are culled.
+     */
+    public record EPart(String name, List<Solid> solids, boolean seeThrough) {
+        public EPart(String name, List<Solid> solids) {
+            this(name, solids, false);
+        }
+    }
+
+    /** The triangles a model's drawn faces make (fan-triangulated, faces of no area left out). */
+    public static int triangles(List<Face> faces) {
+        int n = 0;
+        for (Face f : faces) if (f.nx != 0 || f.ny != 0 || f.nz != 0) n += f.n - 2;
+        return n;
     }
 
     /**
@@ -109,26 +124,27 @@ public final class ObjWriter {
             List<String> out = new ArrayList<>();
             for (Solid s : part.solids()) {
                 if (s.ghost) continue;
-                int[] cell = atlas.cells.get(String.valueOf(s.material));
-                if (cell == null) throw new IllegalArgumentException(s + ": no atlas cell for " + s.material);
-                for (Face f : s.faces()) {
-                    if (f.nx == 0 && f.ny == 0 && f.nz == 0) continue;
-                    // a solid's own UvMap (cell-local 0..1, V up) wins over the planar default: e.g. a label's whole
-                    // cell squeezed onto a small face, for text finer than a pixel
-                    double[] uv = PlanarUv.of(f.xyz, f.n, f.nx, f.ny, f.nz);
-                    if (f.uv != null && f.uv.length == 2 * f.n)
-                        for (int i = 0; i < 2 * f.n; i++) uv[i] = f.uv[i];
-                    String[] ids = new String[f.n];
-                    for (int i = 0; i < f.n; i++) {
-                        double u = inset + uv[2 * i] * (1 - 2 * inset), w = inset + uv[2 * i + 1] * (1 - 2 * inset);
-                        String t = num((cell[0] + u) / atlas.cols) + " " + num((atlas.rows - 1 - cell[1] + w) / atlas.rows);
-                        String p = num(f.xyz[3 * i] / 16 - 0.5) + " " + num(f.xyz[3 * i + 1] / 16 - 0.5) + " " + num(f.xyz[3 * i + 2] / 16 - 0.5);
-                        ids[i] = v.ref(p, "v " + p) + "/" + vt.ref(t, "vt " + t);
-                    }
-                    for (int k = 1; k + 1 < f.n; k++) {
-                        out.add("f " + ids[0] + " " + ids[k] + " " + ids[k + 1]);
-                        tris++;
-                    }
+                if (atlas.cells.get(String.valueOf(s.material)) == null) throw new IllegalArgumentException(s + ": no atlas cell for " + s.material);
+            }
+            List<Face> faces = part.seeThrough() ? new Model().addAll(part.solids()).faces() : Cull.visible(part.solids());
+            for (Face f : faces) {
+                int[] cell = atlas.cells.get(String.valueOf(f.solid.material));
+                if (f.nx == 0 && f.ny == 0 && f.nz == 0) continue;
+                // a solid's own UvMap (cell-local 0..1, V up) wins over the planar default: e.g. a label's whole
+                // cell squeezed onto a small face, for text finer than a pixel
+                double[] uv = PlanarUv.of(f.xyz, f.n, f.nx, f.ny, f.nz);
+                if (f.uv != null && f.uv.length == 2 * f.n)
+                    for (int i = 0; i < 2 * f.n; i++) uv[i] = f.uv[i];
+                String[] ids = new String[f.n];
+                for (int i = 0; i < f.n; i++) {
+                    double u = inset + uv[2 * i] * (1 - 2 * inset), w = inset + uv[2 * i + 1] * (1 - 2 * inset);
+                    String t = num((cell[0] + u) / atlas.cols) + " " + num((atlas.rows - 1 - cell[1] + w) / atlas.rows);
+                    String p = num(f.xyz[3 * i] / 16 - 0.5) + " " + num(f.xyz[3 * i + 1] / 16 - 0.5) + " " + num(f.xyz[3 * i + 2] / 16 - 0.5);
+                    ids[i] = v.ref(p, "v " + p) + "/" + vt.ref(t, "vt " + t);
+                }
+                for (int k = 1; k + 1 < f.n; k++) {
+                    out.add("f " + ids[0] + " " + ids[k] + " " + ids[k + 1]);
+                    tris++;
                 }
             }
             groups.add(out);

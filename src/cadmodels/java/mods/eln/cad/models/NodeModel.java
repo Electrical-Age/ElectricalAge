@@ -26,6 +26,8 @@ public final class NodeModel {
     /** Parts that turn full circles, and about which axis (0 x, 1 y, 2 z) through their origin: the checker sweeps them
      *  (org.erisia.cad.Motion.sweep) against main. */
     public final Map<String, Integer> spins = new LinkedHashMap<>();
+    /** Parts its render draws blended (a furnace's glass at 0.3 alpha): written whole, nothing culled in them (Cull). */
+    public final java.util.Set<String> seeThrough = new java.util.HashSet<>();
 
     public NodeModel(String name, String paint) {
         this.name = name;
@@ -47,6 +49,12 @@ public final class NodeModel {
     /** The part turns full circles about axis ('x', 'y' or 'z') through its origin (for the checker's sweep). */
     public NodeModel spin(String part, char axis) {
         spins.put(part, axis - 'x');
+        return this;
+    }
+
+    /** These parts are drawn see-through (blended), so the writer culls none of their faces. */
+    public NodeModel seeThrough(String... names) {
+        seeThrough.addAll(java.util.List.of(names));
         return this;
     }
 

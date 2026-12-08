@@ -81,6 +81,9 @@ def generateCadModels = tasks.register('generateCadModels', JavaExec) {
     def out = layout.buildDirectory.dir('generated/cad')
     args out.get().asFile.absolutePath
     inputs.files(sourceSets.cadmodels.runtimeClasspath).withNormalizer(ClasspathNormalizer)
+    // -PcadCounts: print each model's triangles, written and before culling ("cad count NAME WRITTEN DRAWN")
+    inputs.property('cadCounts', project.hasProperty('cadCounts'))
+    if (project.hasProperty('cadCounts')) systemProperty 'cad.counts', 'true'
     outputs.dir(out)
     outputs.cacheIf { true }
     doFirst { delete out }

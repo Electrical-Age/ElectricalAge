@@ -154,6 +154,7 @@ public final class FuelHeater {
         n.part("heatled", led(11.8));
         n.part("glow", glow());
         n.part("glass", glass());
+        n.seeThrough("glass");   // (the render draws it at 0.3 alpha)
         n.hitbox(2.0, 0, 0.8, 16, 13, 15.2,     // the housing, its front, the back pad and air port, the flank plates
             11.5, 13, 6.5, 14.5, 16, 9.5,        // the fuel flange
             0.3, 5.6, 8.1, 2.6, 10.6, 14.2,      // the burner (the big one)

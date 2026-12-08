@@ -102,6 +102,7 @@ public final class HeatFurnace {
         n.part("main", main());
         n.part("glow", glow());
         n.part("glass", glass());
+        n.seeThrough("glass");   // (the render draws it at 0.3 alpha)
         n.hitbox(0.5, 0, 1, 16, 11.5, 15,     // the body, its doors and the back pad
             3, 11.5, 3, 13, 12.25, 13,          // the crown
             6, 12.25, 6, 10, 16, 10);           // the flue

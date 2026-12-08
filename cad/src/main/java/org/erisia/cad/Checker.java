@@ -335,14 +335,7 @@ public final class Checker {
     static boolean hidden(double[] poly, Solid a, Solid b, List<Solid> occluders, Map<Solid, List<Face>> cache) {
         for (Solid s : occluders) {
             if (s == a || s == b) continue;
-            boolean in = true;
-            for (Face f : cache.computeIfAbsent(s, Solid::faces)) {
-                if (f.nx == 0 && f.ny == 0 && f.nz == 0) continue;
-                double d = f.plane();
-                for (int i = 0; i < poly.length && in; i += 3) in = f.nx * poly[i] + f.ny * poly[i + 1] + f.nz * poly[i + 2] - d < -1e-6;
-                if (!in) break;
-            }
-            if (in) return true;
+            if (Geom.inConvex(poly, cache.computeIfAbsent(s, Solid::faces), -1e-6, null)) return true;
         }
         return false;
     }
