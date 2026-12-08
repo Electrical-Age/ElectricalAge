@@ -66,7 +66,8 @@ public final class Checker {
     /**
      * Why these faces (one solid's) aren't a closed surface, or null if they are: each edge (corners welded within
      * WELD; an edge with another face's corner on it is split there, as a cap fanned to a ring's corners meets a side)
-     * must be met once each way, by exactly two faces wound alike, and the surface must enclose over VOLUME, outward.
+     * must be met once each way, by exactly two faces wound alike; the faces must hang together through their edges as
+     * one surface (not two shells, nor a shell with a two-sided sheet inside it), and it must enclose over VOLUME, outward.
      */
     public static String open(List<Face> faces) {
         List<double[]> verts = new ArrayList<>();
@@ -84,9 +85,14 @@ public final class Checker {
         }
         if (polys.isEmpty()) return "has no faces";
         Map<Long, Integer> edges = new HashMap<>();
+        Map<Long, Integer> owner = new HashMap<>();   // (an edge, either way, to the first polygon on it: to join them)
+        int[] shell = new int[polys.size()];
+        for (int i = 0; i < shell.length; i++) shell[i] = i;
+        double[] part = new double[polys.size()];
         long nv = verts.size();
         double volume = 0;
-        for (int[] p : polys) {
+        for (int pi = 0; pi < polys.size(); pi++) {
+            int[] p = polys.get(pi);
             for (int i = 0; i < p.length; i++) {
                 int a = p[i], b = p[(i + 1) % p.length];
                 List<double[]> on = new ArrayList<>();   // (corners lying inside the edge: t, id)
@@ -104,15 +110,18 @@ public final class Checker {
                 int from = a;
                 for (double[] o : on) {
                     edges.merge(from * nv + (int) o[1], 1, Integer::sum);
+                    join(owner, shell, from, (int) o[1], nv, pi);
                     from = (int) o[1];
                 }
                 edges.merge(from * nv + b, 1, Integer::sum);
+                join(owner, shell, from, b, nv, pi);
             }
             double[] o = verts.get(p[0]);
             for (int i = 1; i + 1 < p.length; i++) {
                 double[] u = verts.get(p[i]), w = verts.get(p[i + 1]);
-                volume += (o[0] * (u[1] * w[2] - u[2] * w[1]) + o[1] * (u[2] * w[0] - u[0] * w[2]) + o[2] * (u[0] * w[1] - u[1] * w[0])) / 6;
+                part[pi] += (o[0] * (u[1] * w[2] - u[2] * w[1]) + o[1] * (u[2] * w[0] - u[0] * w[2]) + o[2] * (u[0] * w[1] - u[1] * w[0])) / 6;
             }
+            volume += part[pi];
         }
         int lone = 0, twice = 0;
         long eg = -1;
@@ -131,9 +140,23 @@ public final class Checker {
                 + " met by more than two faces or wound against their neighbours" : "") + at;
             return "isn't one closed surface: " + twice + " edge" + (twice == 1 ? "" : "s") + " met by more than two faces or wound against their neighbours" + at;
         }
+        Map<Integer, Double> shells = new java.util.TreeMap<>();
+        for (int i = 0; i < part.length; i++) shells.merge(find(shell, i), part[i], Double::sum);
+        if (shells.size() > 1) {
+            double least = Double.MAX_VALUE;
+            for (double v : shells.values()) least = Math.min(least, v);
+            return "isn't one closed surface: " + shells.size() + " separate shells, the least enclosing " + fmt(least) + " px^3"
+                + (least <= VOLUME ? " (a two-sided sheet)" : "");
+        }
         if (volume < 0) return "is inside out (its faces wound inward, " + fmt(-volume) + " px^3)";
         if (volume <= VOLUME) return "encloses no volume (" + fmt(volume) + " px^3)";
         return null;
+    }
+
+    /** Polygon pi is on the edge a-b (either way): join it to the first polygon seen on that edge. */
+    static void join(Map<Long, Integer> owner, int[] shell, int a, int b, long nv, int pi) {
+        Integer first = owner.putIfAbsent(Math.min(a, b) * nv + Math.max(a, b), pi);
+        if (first != null) union(shell, first, pi);
     }
 
     /** The vertex within WELD of (x, y, z), added if there is none. */

@@ -30,7 +30,8 @@ towergen) for geometry that is checked by tests.
   - closed (`Checker.closure`, run on every device model by `Catalog.check`; not part of `Checker.check` while the
     runtime voxel geometry leaves faces out): each drawn solid is one closed surface: every edge met once each way, by
     two of its faces wound alike (corners welded within 1e-4 px; an edge with another face's corner on it is split
-    there), and it encloses over 1e-4 px^3, outward. A cap that lies in another solid's face facing the same way
+    there), its faces hanging together through their edges as one shell (not two, nor a shell with a two-sided sheet
+    inside), and it encloses over 1e-4 px^3, outward. A cap that lies in another solid's face facing the same way
     z-fights: sink or shorten one by a hair (0.1 px), never reopen it (the culling pass drops it if it ends up hidden);
   - z-fight: two faces of different solids facing the same way within 0.05 px of one plane, overlapping by area, that
     look different there (material, colour or texture coordinates). Opposite-facing faces are fine (back faces are

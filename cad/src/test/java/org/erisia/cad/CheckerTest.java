@@ -206,6 +206,21 @@ public class CheckerTest {
     }
 
     @Test
+    void oneSolidIsOneSurface() {
+        // two boxes' faces in one mesh: each closed, but two shells
+        Mesh two = boxMesh(0, 0, 0, 1, 1, 1);
+        two.polys.addAll(boxMesh(2, 0, 0, 3, 1, 1).polys);
+        List<String> got = closure(two);
+        assertTrue(got.size() == 1 && got.get(0).contains("2 separate shells"), got.toString());
+        // a closed box with a two-sided sheet inside it: every edge met once each way, no volume added
+        Mesh sheet = boxMesh(0, 0, 0, 2, 2, 2);
+        sheet.poly(new double[]{0.5, 0.5, 1}, new double[]{1.5, 0.5, 1}, new double[]{1.5, 1.5, 1}, new double[]{0.5, 1.5, 1});
+        sheet.poly(new double[]{0.5, 1.5, 1}, new double[]{1.5, 1.5, 1}, new double[]{1.5, 0.5, 1}, new double[]{0.5, 0.5, 1});
+        got = closure(sheet);
+        assertTrue(got.size() == 1 && got.get(0).contains("two-sided sheet"), got.toString());
+    }
+
+    @Test
     void anEdgeSplitByAnotherFacesCornerStillCloses() {
         // a box whose top is two faces: the side under them meets them along one long edge (a T-junction)
         Mesh m = new Mesh("steel");
