@@ -53,10 +53,11 @@ final class MachineKit {
      */
     static List<List<Mesh>> controlBox(List<Mesh> main, double x, double y, double z) {
         main.add(box(x - 0.8, y - 1.0, z - 1.2, x + 0.05, y + 1.0, z + 1.2, "darksteel"));
-        main.add(box(x - 0.9, y - 0.9, z - 1.1, x - 0.8, y + 0.9, z + 1.1, "steel", "w").free("the control box's face plate, a decal"));
+        main.add(box(x - 0.9, y - 0.9, z - 1.1, x - 0.8, y + 0.9, z + 1.1, "steel").free("the control box's face plate, a decal"));
         main.add(box(x - 1.05, y - 0.6, z + 0.5, x - 0.8, y - 0.1, z + 0.9, "steel"));                    // the lever's boss
-        List<Mesh> pw = new ArrayList<>(List.of(prism('x', y + 0.4, z - 0.5, 0.28, x - 1.05, x - 0.8, "led_green", 8)));
-        List<Mesh> run = new ArrayList<>(List.of(prism('x', y + 0.4, z + 0.5, 0.28, x - 1.05, x - 0.8, "led_amber", 8)));
+        // (the checker: closed, the face plate's back lay in the LEDs' back caps' plane; the LEDs reach 0.1 px into the box)
+        List<Mesh> pw = new ArrayList<>(List.of(prism('x', y + 0.4, z - 0.5, 0.28, x - 1.05, x - 0.7, "led_green", 8)));
+        List<Mesh> run = new ArrayList<>(List.of(prism('x', y + 0.4, z + 0.5, 0.28, x - 1.05, x - 0.7, "led_amber", 8)));
         // the on/off lever (Nero 2026-11-08: it works now; high enough on the box that, down, its knob stays on it): its own part, turned about its root by MachineSwitch.drawToggle
         List<Mesh> lever = new ArrayList<>(List.of(box(x - 1.8, y - 0.42, z + 0.63, x - 1.05, y - 0.28, z + 0.77, "steel"),
             box(x - 2.0, y - 0.55, z + 0.5, x - 1.75, y - 0.15, z + 0.9, "red")));
@@ -68,14 +69,14 @@ final class MachineKit {
         List<Mesh> ms = new ArrayList<>();
         for (int k = 0; k < 4; k++) {
             double a = Math.PI / 4 + Math.PI / 2 * k;
-            ms.add(prism('x', y + 1.25 * Math.cos(a), z + 1.25 * Math.sin(a), 0.17, x0, x1, "darksteel", 6, true, false));
+            ms.add(prism('x', y + 1.25 * Math.cos(a), z + 1.25 * Math.sin(a), 0.17, x0, x1, "darksteel", 6));
         }
         return ms;
     }
 
     /** The label on a flange's face facing -x (the front) at x, centre (y, z), radius r: readable from the front. */
     static Mesh flangeLabelFront(double x, double y, double z, double r, String mat) {
-        Mesh d = prism('x', y, z, r, x - 0.06, x, mat, 12, true, false);
+        Mesh d = prism('x', y, z, r, x - 0.06, x, mat, 12);
         d.uv(f -> {
             float[] uv = new float[2 * f.n];
             for (int i = 0; i < f.n; i++) {
@@ -92,7 +93,7 @@ final class MachineKit {
 
     /** The label on a flange's face facing up at y, centre (x, z), radius r; readable from the front (x-). */
     static Mesh flangeLabelUp(double y, double x, double z, double r, String mat) {
-        Mesh d = prism('y', x, z, r, y, y + 0.06, mat, 12, false, true);
+        Mesh d = prism('y', x, z, r, y, y + 0.06, mat, 12);
         d.uv(f -> {
             float[] uv = new float[2 * f.n];
             for (int i = 0; i < f.n; i++) {
@@ -109,7 +110,7 @@ final class MachineKit {
 
     /** The label on a flange's face facing up at y, centre (x, z), radius r; readable from the back (x+, behind the machine). */
     static Mesh flangeLabelUpFromBack(double y, double x, double z, double r, String mat) {
-        Mesh d = prism('y', x, z, r, y, y + 0.06, mat, 12, false, true);
+        Mesh d = prism('y', x, z, r, y, y + 0.06, mat, 12);
         d.uv(f -> {
             float[] uv = new float[2 * f.n];
             for (int i = 0; i < f.n; i++) {
@@ -129,7 +130,7 @@ final class MachineKit {
      * material's whole cell, upright and readable from behind the machine.
      */
     static Mesh flangeLabel(double x, double y, double z, double r, String mat) {
-        Mesh d = prism('x', y, z, r, x, x + 0.06, mat, 12, false, true);
+        Mesh d = prism('x', y, z, r, x, x + 0.06, mat, 12);
         d.uv(f -> {
             float[] uv = new float[2 * f.n];
             for (int i = 0; i < f.n; i++) {

@@ -71,9 +71,9 @@ public final class OilKit {
 
     /** Electric floor terminal on the x = 0 face: steel plate recessed 0.1 px, 7 px wide, floor to 4 px, three copper studs, tier stripe, rubber edges. */
     public static List<Mesh> terminalPlate(String paint) {
-        List<Mesh> ms = new ArrayList<>(List.of(box(0.1, 0, 4.5, 0.85, 4.0, 11.5, "steel", "nsewu"), box(0.1, 4.0, 4.5, 0.85, 4.5, 11.5, paint, "nsewu"),
-            box(0.1, 0.5, 4.25, 0.85, 3.5, 4.5, "rubber", "nweu"), box(0.1, 0.5, 11.5, 0.85, 3.5, 11.75, "rubber", "sweu")));
-        for (double z : new double[]{5.75, 8.0, 10.25}) ms.add(box(0.0, 1.75, z - 0.5, 0.1, 2.75, z + 0.5, "copper", "nsewu"));
+        List<Mesh> ms = new ArrayList<>(List.of(box(0.1, 0, 4.5, 0.85, 4.0, 11.5, "steel"), box(0.1, 4.0, 4.5, 0.85, 4.5, 11.5, paint),
+            box(0.1, 0.5, 4.25, 0.85, 3.5, 4.5, "rubber"), box(0.1, 0.5, 11.5, 0.85, 3.5, 11.75, "rubber")));
+        for (double z : new double[]{5.75, 8.0, 10.25}) ms.add(box(0.0, 1.75, z - 0.5, 0.1, 2.75, z + 0.5, "copper"));
         return ms;
     }
 
@@ -83,15 +83,15 @@ public final class OilKit {
 
     /** Signal terminal on the x = 0 face: a narrow plate, 3 px wide, floor to 4 px, one small copper stud. */
     public static List<Mesh> signalPlate() {
-        return new ArrayList<>(List.of(box(0.1, 0, 6.5, 0.85, 3.5, 9.5, "steel", "nsewu"), box(0.1, 3.5, 6.5, 0.85, 3.9, 9.5, "darksteel", "nsewu"),
-            box(0.0, 1.9, 7.6, 0.1, 2.6, 8.4, "copper", "nsewu")));
+        return new ArrayList<>(List.of(box(0.1, 0, 6.5, 0.85, 3.5, 9.5, "steel"), box(0.1, 3.5, 6.5, 0.85, 3.9, 9.5, "darksteel"),
+            box(0.0, 1.9, 7.6, 0.1, 2.6, 8.4, "copper")));
     }
 
     /** Thermal floor contact on the x = 0 face: heat-tinted copper pad 8 px wide, recessed 0.1 px, cast-iron backing, four bolt heads. */
     public static List<Mesh> heatPad(double depth, double top) {
         List<Mesh> ms = new ArrayList<>(List.of(box(0.1, 0, 4.0, depth, top, 12.0, "hotcopper"), box(depth, 0, 3.5, depth + 0.5, top + 0.5, 12.5, "castiron")));
         for (double[] yz : new double[][]{{top - 0.9, 4.9}, {top - 0.9, 11.1}, {0.9, 4.9}, {0.9, 11.1}})
-            ms.add(prism('x', yz[0], yz[1], 0.35, 0.0, 0.1, "brass", 6, true, false));
+            ms.add(prism('x', yz[0], yz[1], 0.35, 0.0, 0.1, "brass", 6));
         return ms;
     }
 
@@ -103,7 +103,7 @@ public final class OilKit {
         List<Mesh> ms = new ArrayList<>();
         for (int k = 0; k < count; k++) {
             double a = phase + 2 * Math.PI * (k + 0.5) / count;
-            ms.add(prism(axis, c1 + r * Math.cos(a), c2 + r * Math.sin(a), rb, a0, a1, mat, 6, false, true));
+            ms.add(prism(axis, c1 + r * Math.cos(a), c2 + r * Math.sin(a), rb, a0, a1, mat, 6));
         }
         return ms;
     }
@@ -145,11 +145,11 @@ public final class OilKit {
      */
     public static List<Mesh> dial(double x, double y, double z, double r, String facing, double depth) {
         if (facing.equals("xn"))
-            return new ArrayList<>(List.of(prism('x', y, z, r, x, x + depth, "brass", 10), prism('x', y, z, r - 0.25, x - 0.1, x, "glass", 10, true, false),
+            return new ArrayList<>(List.of(prism('x', y, z, r, x, x + depth, "brass", 10), prism('x', y, z, r - 0.25, x - 0.1, x, "glass", 10),
                 obox(v(x - 0.15, y + 0.25 * r, z + 0.2 * r), v(1, 0, 0), v(0, 0.8, 0.6), v(0, -0.6, 0.8), 0.04, 0.5 * r, 0.08, "darksteel")));
         int s = facing.equals("zn") ? -1 : 1;
         double a0 = s > 0 ? z - depth : z, a1 = s > 0 ? z : z + depth;
-        Mesh glass = s > 0 ? prism('z', x, y, r - 0.25, a1, a1 + 0.1, "glass", 10, false, true) : prism('z', x, y, r - 0.25, a0 - 0.1, a0, "glass", 10, true, false);
+        Mesh glass = s > 0 ? prism('z', x, y, r - 0.25, a1, a1 + 0.1, "glass", 10) : prism('z', x, y, r - 0.25, a0 - 0.1, a0, "glass", 10);
         return new ArrayList<>(List.of(prism('z', x, y, r, a0, a1, "brass", 10), glass,
             obox(v(x - 0.3 * r, y + 0.22 * r, s > 0 ? a1 + 0.15 : a0 - 0.15), v(0.6, 0.8, 0), v(-0.8, 0.6, 0), v(0, 0, 1), 0.08, 0.5 * r, 0.04, "darksteel")));
     }

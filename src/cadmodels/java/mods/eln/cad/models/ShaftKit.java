@@ -26,7 +26,7 @@ public final class ShaftKit {
         PAINT_MOTOR = "paint_blue", PAINT_PLAIN = "paint_plain", PAINT_CONDENSER = "paint_condenser", PAINT_HX = "paint_hx";
 
     public static Mesh shaft(double z0, double z1, String mat, double r) {
-        return prism('z', AX, AY, r, z0, z1, mat, 8, false, false);
+        return prism('z', AX, AY, r, z0, z1, mat, 8);
     }
 
     public static Mesh shaft(double z0, double z1) {
@@ -85,15 +85,15 @@ public final class ShaftKit {
         int nb = bolts >= 0 ? bolts : large ? 6 : 4;
         List<Mesh> ms = new ArrayList<>();
         if (at0) {
-            ms.add(prism(axis, c1, c2, fr, 0.0, 1.0, mat, large ? 14 : 10, true, true));
-            ms.add(prism(axis, c1, c2, pr, 1.0, 1.0 + stub, mat, large ? 12 : 8, false, true));
+            ms.add(prism(axis, c1, c2, fr, 0.0, 1.0, mat, large ? 14 : 10));
+            ms.add(prism(axis, c1, c2, pr, 1.0, 1.0 + stub, mat, large ? 12 : 8));
             ms.addAll(OilKit.boltRing(axis, c1, c2, fr - 0.45, 1.0, 1.25, nb, "brass", large ? 0.25 : 0.18, 0));
         } else {
-            ms.add(prism(axis, c1, c2, fr, 15.0, 16.0, mat, large ? 14 : 10, true, true));
-            ms.add(prism(axis, c1, c2, pr, 15.0 - stub, 15.0, mat, large ? 12 : 8, true, false));
+            ms.add(prism(axis, c1, c2, fr, 15.0, 16.0, mat, large ? 14 : 10));
+            ms.add(prism(axis, c1, c2, pr, 15.0 - stub, 15.0, mat, large ? 12 : 8));
             for (int k = 0; k < nb; k++) {
                 double a = 2 * Math.PI * (k + 0.5) / nb, r = fr - 0.45;
-                ms.add(prism(axis, c1 + r * Math.cos(a), c2 + r * Math.sin(a), large ? 0.25 : 0.18, 14.75, 15.0, "brass", 6, true, false));
+                ms.add(prism(axis, c1 + r * Math.cos(a), c2 + r * Math.sin(a), large ? 0.25 : 0.18, 14.75, 15.0, "brass", 6));
             }
         }
         return ms;
