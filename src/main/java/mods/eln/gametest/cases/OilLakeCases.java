@@ -127,12 +127,17 @@ public final class OilLakeCases {
             amount0 = r.amount();
             for (int x : new int[]{1, 4}) level.setBlock(ctx.at(x, 0, 1), mods.eln.oil.OilWorldgen.WELL_CASING.get().defaultBlockState(), 3);
             Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
-            // (the 230V pump: 1 kW, the rate a seeping lake's 25 % of a 4 kW pump matches; the 48V one is 500 W since 2026-12-08)
-            pump = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent("230V Oil Pump"), 1, 1);
-            l.feed(ctx.at(1, 1, 1), pump.front.left(), Ids.six("Medium Voltage Cable"), mods.eln.Eln.MVU);
-            if (mode == Mode.TWO_PUMPS) {
-                pump2 = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent("230V Oil Pump"), 4, 1);
-                l.feed(ctx.at(4, 1, 1), pump2.front.left(), Ids.six("Medium Voltage Cable"), mods.eln.Eln.MVU);
+            // (the 230V pump: 1 kW, the rate a seeping lake's 25 % of a 4 kW pump matches; the 48V one is 500 W since 2026-12-08.
+            // Two pumps sharing the seepage: the 400V ones, each well over it so both are throttled to a share; a 1 kW pump sits
+            // right at the seepage, and which of two takes it all then depends on the order they run in)
+            boolean two = mode == Mode.TWO_PUMPS;
+            String name = two ? "400V Oil Pump" : "230V Oil Pump", cable = two ? "High Voltage Cable" : "Medium Voltage Cable";
+            double volts = two ? mods.eln.Eln.HVU : mods.eln.Eln.MVU;
+            pump = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent(name), 1, 1);
+            l.feed(ctx.at(1, 1, 1), pump.front.left(), Ids.six(cable), volts);
+            if (two) {
+                pump2 = (mods.eln.oil.OilPumpElement) l.device(Ids.transparent(name), 4, 1);
+                l.feed(ctx.at(4, 1, 1), pump2.front.left(), Ids.six(cable), volts);
             } else if (mode != Mode.SEEPAGE) {
                 well = (mods.eln.oil.SteamInjectionElement) ctx.placeTransparent(16 + (81 << 6), ctx.at(4, 1, 1));
                 net.minecraft.core.BlockPos above = ctx.at(4, 2, 1);
