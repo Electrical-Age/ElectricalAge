@@ -42,8 +42,8 @@ public final class Compressor {
         m.add(box(2.0, 1.0, 3.0, 14.0, 5.0, 13.0, "paint"));                                           // bed
         m.add(box(1.8, 5.0, 2.8, 14.2, 5.5, 13.2, "darksteel"));                                       // bed top plate
         m.add(box(6.0, 5.5, 6.0, 10.0, 6.5, 10.0, "steel"));                                           // die
-        // (the checker: their feet lay in the tray's underside; no bottom caps, they stand on the bed)
-        for (double z : new double[]{4.0, 12.0}) m.add(prism('y', 8.0, z, 0.8, 5.5, 13.5, "steel", 10, false, true));   // columns
+        // (the checker: their feet lay in the tray's underside; they start 0.1 px down in the bed's top plate)
+        for (double z : new double[]{4.0, 12.0}) m.add(prism('y', 8.0, z, 0.8, 5.4, 13.5, "steel", 10));   // columns
         m.add(box(4.5, 13.0, 2.6, 11.5, 15.0, 13.4, "paint"));                                         // crown
         m.add(box(6.0, 15.0, 5.5, 10.0, 15.8, 10.5, "castiron"));                                      // gearbox
         m.add(prism('z', 8.0, 15.4, 0.35, 10.5, 12.5, "darksteel", 8));                                // its shaft
@@ -55,13 +55,13 @@ public final class Compressor {
         for (double z : new double[]{4.0, 12.0}) m.add(prism('y', 8.0, z, 1.1, 12.4, 13.0, "darksteel", 10));
         MachineKit.rivetsX(m, 3.5, 12.5, 14.0, 4.5, -1, 5);
         MachineKit.rivetsX(m, 4.5, 11.5, 14.0, 11.5, 1, 4);
-        m.add(box(1.9, 1.6, 2.9, 14.1, 2.0, 13.1, "darksteel", "nsewu"));
+        m.add(box(1.9, 1.6, 2.9, 14.1, 2.0, 13.1, "darksteel"));
         for (double z : new double[]{13.8, 14.3}) m.add(prism('z', 8.0, 14.4, 1.05, z - 0.15, z + 0.15, "darksteel", 10));
         m.add(box(8.6, 14.4, 13.6, 9.6, 15.6, 14.6, "darksteel"));   // (motor terminal box, from the motor's axis)
         leds.addAll(MachineKit.controlBox(m, 2.0, 3.2, 11.5));
         m.add(box(13.0, 5.5, 12.6, 13.6, 13.0, 13.2, "darksteel"));
         // a nameplate on the bed's front
-        m.add(box(1.9, 2.0, 6.0, 2.0, 3.5, 10.0, "brass", "w").free("a nameplate, a decal on the bed"));
+        m.add(box(1.9, 2.0, 6.0, 2.0, 3.5, 10.0, "brass").free("a nameplate, a decal on the bed"));
         // power: floor terminals on the z faces, against junction boxes on the bed
         m.addAll(turned(terminalPlate(), 1));
         m.addAll(turned(terminalPlate(), 3));
@@ -128,7 +128,7 @@ public final class Compressor {
         m.add(box(1.5, 1.0, 2.5, 11.5, 5.0, 13.5, "castiron"));                                        // bed
         m.add(box(5.0, 5.0, 6.0, 8.0, 7.0, 10.0, "steel"));                                            // die (top 7)
         for (double[] c : COLS) {
-            m.add(prism('y', c[0], c[1], 0.8, 5.0, 13.0, "steel", 10, false, true));   // (no foot cap: it lay in the nut's)
+            m.add(prism('y', c[0], c[1], 0.8, 4.9, 13.0, "steel", 10));   // (the checker: its foot lay in the nut's; 0.1 px down in the bed)
             m.add(prism('y', c[0], c[1], 1.15, 5.0, 5.6, "darksteel", 10));                            // column nuts
         }
         m.add(box(1.5, 13.0, 2.5, 11.5, 15.0, 13.5, "castiron"));                                      // crown
@@ -141,8 +141,8 @@ public final class Compressor {
         MachineKit.rivetsX(m, 3.3, 12.7, 14.0, 1.5, -1, 6);
         MachineKit.rivetsX(m, 3.3, 9.6, 3.0, 1.5, -1, 4);
         MachineKit.rivetsZ(m, 2.5, 10.5, 14.0, 13.5, 1, 4);
-        m.add(box(11.4, 3.6, 1.9, 15.1, 4.0, 10.1, "darksteel", "nsewu"));
-        m.add(prism('z', 13.0, 1.8, 0.35, 1.6, 2.0, "brass", 6, true, false));
+        m.add(box(11.4, 3.6, 1.9, 15.1, 4.0, 10.1, "darksteel"));
+        m.add(prism('z', 13.0, 1.8, 0.35, 1.6, 2.0, "brass", 6));
         for (double y : new double[]{8.4, 9.2, 11.4}) m.add(prism('y', 13.2, 4.6, 1.7, y - 0.15, y + 0.15, "darksteel", 12));
         m.add(box(11.0, 9.0, 4.0, 11.8, 10.4, 5.2, "darksteel"));
         leds.addAll(MachineKit.controlBox(m, 1.5, 3.0, 11.6));
@@ -153,8 +153,9 @@ public final class Compressor {
         m.add(prism('y', 13.2, 4.6, 1.65, 10.0, 10.8, "paint", 12));
         m.add(box(12.2, 7.4, 7.0, 14.6, 9.4, 9.6, "castiron"));                                        // pump
         m.add(prism('y', 13.4, 8.3, 0.4, 9.4, 14.0, "darksteel", 8));                                  // pressure line up
-        m.add(prism('x', 14.0, 8.3, 0.4, 8.5, 13.4, "darksteel", 8, false, false));                    // ... across to the cylinder
-        m.add(prism('y', 8.7, 8.3, 0.4, 14.0, 15.0, "darksteel", 8, false, false));
+        m.add(prism('x', 14.0, 8.3, 0.4, 8.5, 13.4, "darksteel", 8));                    // ... across to the cylinder
+        // (the checker: closed, its top lay in the crown's; it runs 0.2 px on up into the cylinder)
+        m.add(prism('y', 8.7, 8.3, 0.4, 14.0, 15.2, "darksteel", 8));
         m.addAll(dial(11.4, 5.0, 6.0, 0.9));                                                          // gauge (front of the tank)
         // the two flanges on a bracket at the back (Baughn: blue IN, red OUT; the words in miniature on each flange's face)
         // and their pipes, run in plain sight into the machine (Baughn: they had no visible connection): IN back along the
@@ -163,16 +164,16 @@ public final class Compressor {
         MachineKit.rivetsX(m, 12.2, 13.8, 6.2, 15.5, 1, 2);
         m.addAll(flange(4.0, 13.0, "paint_blue", "label_in"));   // (on whole px: a pipe port's spot, PortBridge.endSpot)
         m.addAll(flange(9.0, 13.0, "paint_red", "label_out"));
-        m.add(prism('x', 4.0, 13.0, 0.45, 12.6, 15.0, "darksteel", 8, false, false));                  // IN: inward
+        m.add(prism('x', 4.0, 13.0, 0.45, 12.6, 15.0, "darksteel", 8));                  // IN: inward
         m.add(box(12.3, 3.5, 12.7, 13.3, 4.5, 13.7, "darksteel"));                                       // elbow
-        m.add(prism('z', 12.8, 4.0, 0.45, 10.0, 12.7, "darksteel", 8, false, false));                  // ... into the tank
-        m.add(prism('x', 9.0, 13.0, 0.45, 13.0, 15.0, "darksteel", 8, false, false));                  // OUT: inward
+        m.add(prism('z', 12.8, 4.0, 0.45, 10.0, 12.7, "darksteel", 8));                  // ... into the tank
+        m.add(prism('x', 9.0, 13.0, 0.45, 13.0, 15.0, "darksteel", 8));                  // OUT: inward
         m.add(box(12.7, 8.5, 12.7, 13.7, 9.5, 13.7, "darksteel"));                                       // elbow
-        m.add(prism('z', 13.2, 8.6, 0.45, 9.6, 12.7, "darksteel", 8, false, false));                   // ... into the pump
+        m.add(prism('z', 13.2, 8.6, 0.45, 9.6, 12.7, "darksteel", 8));                   // ... into the pump
         for (double[] p : new double[][]{{12.8, 4.0, 11.3}, {13.2, 8.6, 11.0}})                         // pipe clamps
             m.add(Mc.tube('z', p[0], p[1], 0.45, 0.65, p[2] - 0.2, p[2] + 0.2, "steel", 8));
         // a nameplate on the bed's front
-        m.add(box(1.4, 2.0, 6.0, 1.5, 3.5, 10.0, "brass", "w").free("a nameplate, a decal on the bed"));
+        m.add(box(1.4, 2.0, 6.0, 1.5, 3.5, 10.0, "brass").free("a nameplate, a decal on the bed"));
         // power: floor terminals on the z faces, junction boxes against the bed and the tank
         m.addAll(turned(terminalPlate(), 1));
         m.addAll(turned(terminalPlate(), 3));

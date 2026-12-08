@@ -52,7 +52,7 @@ public final class CapacitorBank {
             double y0 = l[0], y1 = l[1];
             for (double z : ZS) {
                 m.add(prism('y', 8.0, z, CAN_R, y0, y1 - 0.6, "can", 12));
-                m.add(tube('y', 8.0, z, CAN_R - 0.05, CAN_R + 0.08, y0 + 1.0, y0 + 1.8, "hvtier", 12, Double.NaN, false));
+                m.add(tube('y', 8.0, z, CAN_R - 0.05, CAN_R + 0.08, y0 + 1.0, y0 + 1.8, "hvtier", 12, Double.NaN));
                 m.add(prism('y', 8.0, z, CAN_R - 0.2, y1 - 0.6, y1 - 0.3, "cantop", 12));
                 // the studs, marked: + red (the + busbar's side), - blue
                 m.add(prism('y', 6.9, z, 0.45, y1 - 0.3, y1, "red", 6));
@@ -74,7 +74,7 @@ public final class CapacitorBank {
             for (double x : new double[]{5.75, 8.0, 10.25}) m.add(box(x - 0.5, 1.75, z0 - 0.1, x + 0.5, 2.75, z1 + 0.1, "copper"));
         }
         // a rating label on the front of the base
-        m.add(box(0.9, 0.2, 4.0, 1.0, 0.9, 12.0, "label", "w").free("the rating label, a decal 0.1 px proud of the base"));
+        m.add(box(0.9, 0.2, 4.0, 1.0, 0.9, 12.0, "label").free("the rating label, a decal 0.1 px proud of the base"));
         return m;
     }
 

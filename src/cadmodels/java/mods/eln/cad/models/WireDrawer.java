@@ -32,14 +32,14 @@ public final class WireDrawer {
         // base and cabinet
         m.add(box(0.5, 0, 0.5, 15.5, 1.0, 15.5, "darksteel"));
         m.add(box(1.0, 1.0, 1.0, 15.0, TOP, 15.0, "paint"));
-        m.add(box(0.9, 2.0, 4.0, 1.0, 5.0, 12.0, "dials", "w").free("the control panel, a decal 0.1 px proud of the cabinet"));
+        m.add(box(0.9, 2.0, 4.0, 1.0, 5.0, 12.0, "dials").free("the control panel, a decal 0.1 px proud of the cabinet"));
         // the rod spool at the back: two uprights, an axle, a copper drum between steel flanges
         for (double z0 : new double[]{1.5, 13.5}) m.add(box(SPOOL_X - 0.6, TOP, z0, SPOOL_X + 0.6, SPOOL_Y + 0.7, z0 + 1.0, "darksteel"));
         m.add(prism('z', SPOOL_X, SPOOL_Y, 0.45, 1.3, 14.7, "steel", 8));
         // (the drum: part "spool")
         // the die block in the middle, with the die's brass ring on its back face
         m.add(box(6.5, TOP, 6.0, 8.5, TOP + 3.5, 10.0, "steel"));
-        m.add(tube('x', WIRE_Y, 8.0, 0.4, 1.0, 8.5, 8.8, "brass", 10, Double.NaN, true));
+        m.add(tube('x', WIRE_Y, 8.0, 0.4, 1.0, 8.5, 8.8, "brass", 10, Double.NaN));
         // the capstan at the front, wound with finished wire
         // (the capstan: part "capstan")
         // the wire: bare copper from the spool's underside to the die, sheathed from the die to the capstan
@@ -68,7 +68,7 @@ public final class WireDrawer {
     static List<Mesh> capstan() {
         List<Mesh> m = new ArrayList<>();
         m.add(prism('y', 3.5, 8.0, 2.2, TOP, TOP + 3.6, "steel", 16));
-        m.add(tube('y', 3.5, 8.0, 2.0, 2.7, TOP + 1.2, TOP + 3.0, "rubber", 16, Double.NaN, false));
+        m.add(tube('y', 3.5, 8.0, 2.0, 2.7, TOP + 1.2, TOP + 3.0, "rubber", 16, Double.NaN));
         m.add(prism('y', 3.5, 8.0, 2.6, TOP + 3.6, TOP + 3.9, "darksteel", 16));
         m.add(box(3.5 - 2.2, TOP + 3.9, 7.7, 3.5 + 2.2, TOP + 4.2, 8.3, "steel").free("a spoke on the capstan's cap"));
         m.add(box(3.2, TOP + 3.9, 8.0 - 2.2, 3.8, TOP + 4.2, 8.0 + 2.2, "steel").free("a spoke on the capstan's cap"));

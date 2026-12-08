@@ -49,8 +49,9 @@ public final class Magnetizer {
     static List<Mesh> bodyA(List<List<Mesh>> leds) {
         List<Mesh> m = new ArrayList<>();
         m.add(box(1.0, 0, 1.0, 15.0, 1.5, 15.0, "darksteel"));                                         // plinth
-        m.add(box(5.5, 1.5, 5.5, 10.5, 7.0, 10.5, "paint"));                                           // pedestal
-        m.add(box(5.2, 1.5, 5.2, 10.8, 2.0, 10.8, "darksteel", "nsewu"));                             // its foot band
+        // (the checker: closed, the pedestal's bottom lay in its foot band's; it starts 0.1 px up, in the band)
+        m.add(box(5.5, 1.6, 5.5, 10.5, 7.0, 10.5, "paint"));                                           // pedestal
+        m.add(box(5.2, 1.5, 5.2, 10.8, 2.0, 10.8, "darksteel"));                             // its foot band
         m.add(box(4.5, 7.0, 2.5, 11.5, 8.0, 13.5, "paint"));                                           // the bracket's bridge
         for (double[] z : new double[][]{{2.5, 3.5}, {12.5, 13.5}}) {                                    // its arms, bearings
             m.add(box(6.0, 8.0, z[0], 10.0, AY, z[1], "paint"));
@@ -63,10 +64,10 @@ public final class Magnetizer {
         // fiddly bits: rivets on the bridge, bolts on the plinth, a conduit up the pedestal, the control box
         MachineKit.rivetsX(m, 3.5, 12.5, 7.5, 4.5, -1, 6);
         for (double[] p : new double[][]{{2.0, 2.0}, {14.0, 2.0}, {2.0, 14.0}, {14.0, 14.0}})
-            m.add(prism('y', p[0], p[1], 0.3, 1.5, 1.7, "brass", 6, false, true));
+            m.add(prism('y', p[0], p[1], 0.3, 1.5, 1.7, "brass", 6));
         m.add(box(10.5, 1.5, 7.6, 11.1, 7.0, 8.4, "darksteel"));
         leds.addAll(MachineKit.controlBox(m, 5.5, 4.5, 8.0));
-        m.add(box(5.4, 2.4, 6.0, 5.5, 3.2, 7.4, "brass", "w").free("a nameplate, a decal on the pedestal"));
+        m.add(box(5.4, 2.4, 6.0, 5.5, 3.2, 7.4, "brass").free("a nameplate, a decal on the pedestal"));
         power(m, 1.5);
         return m;
     }
@@ -100,12 +101,13 @@ public final class Magnetizer {
         List<Mesh> m = new ArrayList<>();
         m.add(box(0.85, 0, 0.85, 15.15, 1.5, 15.15, "darksteel"));                                    // skid
         // the C-yoke: back leg, bottom and top arms; bolts on its flanks
-        m.add(box(11.0, 1.5, 4.5, 14.0, 14.5, 11.5, "castiron", "nsewu"));
-        m.add(box(2.5, 1.5, 4.5, 11.0, 3.5, 11.5, "castiron", "nsewu"));
+        m.add(box(11.0, 1.5, 4.5, 14.0, 14.5, 11.5, "castiron"));
+        m.add(box(2.5, 1.5, 4.5, 11.0, 3.5, 11.5, "castiron"));
         m.add(box(2.5, 12.5, 4.5, 11.0, 14.5, 11.5, "castiron"));
         for (double z : new double[]{4.5, 11.5})
             for (double[] p : new double[][]{{4.0, 2.5}, {8.0, 2.5}, {4.0, 13.5}, {8.0, 13.5}, {12.5, 5.0}, {12.5, 8.0}, {12.5, 11.0}})
-                m.add(prism('z', p[0], p[1], 0.25, z < 8 ? z - 0.12 : z, z < 8 ? z : z + 0.12, "brass", 6, z < 8, z > 8));
+                // (the checker: closed, the z+ heads' backs lay in the fan cowl's end; the heads reach 0.1 px into the yoke)
+                m.add(prism('z', p[0], p[1], 0.25, z < 8 ? z - 0.12 : z - 0.1, z < 8 ? z + 0.1 : z + 0.12, "brass", 6));
         // pole pieces and their coils
         m.add(prism('y', PX, PZ, 1.6, 3.5, GAP0 - 0.1, "steel", 16));   // (ends inside the pole face)
         m.add(prism('y', PX, PZ, 1.6, GAP1 + 0.1, 12.5, "steel", 16));
@@ -127,7 +129,7 @@ public final class Magnetizer {
         // the cable from the coils to the capacitors, the control box, a nameplate
         m.add(box(3.0, 3.5, 7.7, 3.6, 7.5, 8.3, "darksteel"));
         leds.addAll(MachineKit.controlBox(m, 2.5, 2.4, 8.0));
-        m.add(box(10.9, 6.0, 6.5, 11.0, 7.4, 9.5, "brass", "w").free("a nameplate on the yoke's back leg"));
+        m.add(box(10.9, 6.0, 6.5, 11.0, 7.4, 9.5, "brass").free("a nameplate on the yoke's back leg"));
         power(m, 1.5);
         return m;
     }

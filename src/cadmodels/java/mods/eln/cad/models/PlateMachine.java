@@ -81,7 +81,7 @@ public final class PlateMachine {
         m.add(prism('z', 13.2, 6.3, 1.0, 5.5, 10.5, "steel", 12));
         m.add(prism('z', 13.2, 6.3, 1.12, 7.6, 8.4, "paint", 12));
         leds.addAll(MachineKit.controlBox(m, 4.5, 3.4, 3.0));
-        m.add(box(4.4, 6.0, 2.4, 4.5, 8.0, 3.6, "brass", "w").free("a nameplate on the housing"));
+        m.add(box(4.4, 6.0, 2.4, 4.5, 8.0, 3.6, "brass").free("a nameplate on the housing"));
         m.addAll(turned(terminalPlate(), 1));
         m.addAll(turned(terminalPlate(), 3));
         m.add(box(4.5, 1.0, 0.85, 11.5, 4.5, 2.0, "castiron"));
@@ -124,7 +124,7 @@ public final class PlateMachine {
         for (double z : new double[]{7.0, 8.3, 9.6}) m.add(prism('z', 13.6, 2.6, 1.9, z - 0.2, z + 0.2, "darksteel", 14));
         m.add(prism('z', 13.6, 2.6, 1.85, 10.4, 11.0, "paint", 14));
         leds.addAll(MachineKit.controlBox(m, 4.0, 11.0, 3.6));
-        m.add(box(3.9, 4.0, 2.9, 4.0, 6.0, 4.3, "brass", "w").free("a nameplate on the housing"));
+        m.add(box(3.9, 4.0, 2.9, 4.0, 6.0, 4.3, "brass").free("a nameplate on the housing"));
         m.addAll(turned(terminalPlate(), 1));
         m.addAll(turned(terminalPlate(), 3));
         m.add(box(4.5, 1.0, 13.4, 11.5, 4.5, 15.15, "castiron"));

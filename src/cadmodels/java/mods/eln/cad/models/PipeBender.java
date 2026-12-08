@@ -40,7 +40,7 @@ public final class PipeBender {
         // the stand: a dark plinth and the painted body, a control panel on its front
         m.add(box(0.5, 0, 0.5, 15.5, 1.0, 15.5, "darksteel"));
         m.add(box(1.0, 1.0, 1.0, 15.0, TOP, 15.0, "paint"));
-        m.add(box(0.9, 1.8, 4.0, 1.0, 4.2, 12.0, "dials", "w").free("the control panel, a decal 0.1 px proud of the stand"));
+        m.add(box(0.9, 1.8, 4.0, 1.0, 4.2, 12.0, "dials").free("the control panel, a decal 0.1 px proud of the stand"));
         // the cast housing the rolls stand out of, the slide block of the upper roll in it, the yoke on top
         m.add(box(9.0, TOP - 0.2, 1.2, 11.0, 14.4, 14.8, "castiron"));
         m.add(box(8.8, UP_Y - 1.3, 6.3, 11.2, UP_Y + 1.3, 9.7, "steel"));
@@ -52,7 +52,7 @@ public final class PipeBender {
         m.add(box(10.8, TOP - 0.1, 2.5, 13.6, 12.0, 13.5, "castiron"));
         m.add(box(13.6, TOP - 0.1, 6.0, 14.9, 6.4, 10.0, "castiron"));
         m.add(prism('x', 8.5, 8.0, 2.6, 13.4, 15.4, "paint", 16));
-        for (double x : new double[]{13.9, 14.5, 15.1}) m.add(tube('x', 8.5, 8.0, 2.5, 2.85, x - 0.12, x + 0.12, "darksteel", 16, Double.NaN, true));
+        for (double x : new double[]{13.9, 14.5, 15.1}) m.add(tube('x', 8.5, 8.0, 2.5, 2.85, x - 0.12, x + 0.12, "darksteel", 16, Double.NaN));
         m.add(prism('x', 8.5, 8.0, 1.8, 15.4, 15.8, "darksteel", 16));
         // the pipe in the rolls: an arc on the lower rolls' grooves and under the upper one's, curving up at both ends
         double low = LOW_Y + LOW_GROOVE + GAP + PIPE_R, up = UP_Y - UP_GROOVE - GAP - PIPE_R;

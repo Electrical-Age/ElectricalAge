@@ -88,7 +88,7 @@ public final class Macerator {
         m.add(box(13.5, 4.5, 5.6, 14.2, 7.5, 6.4, "darksteel"));                                       // motor bracket
         m.add(box(13.5, 4.5, 9.6, 14.2, 7.5, 10.4, "darksteel"));
         // a brass nameplate on the front of the z- cheek
-        m.add(box(2.4, 4.0, 2.4, 2.5, 6.0, 3.6, "brass", "w").free("a nameplate, a decal on the cheek"));
+        m.add(box(2.4, 4.0, 2.4, 2.5, 6.0, 3.6, "brass").free("a nameplate, a decal on the cheek"));
         // fiddly bits (Baughn: too clean): rivets round the cheeks' faces, a band across their feet, bolts on the gear
         // cover, the motor's fins, fan cowl and terminal box, a conduit from the z+ junction box up to it, the control
         // box with the status LEDs on the z+ cheek's front
@@ -96,9 +96,11 @@ public final class Macerator {
             MachineKit.rivetsZ(m, 3.3, 12.7, 5.4, z[0], (int) z[1], 6);   // (above the junction boxes)
             MachineKit.rivetsZ(m, 3.3, 12.7, 9.2, z[0], (int) z[1], 6);
         }
-        m.add(box(2.4, 1.0, 1.9, 13.6, 1.5, 14.1, "darksteel", "nsewu"));
+        // (the checker: closed, the band's bottom lay in the cheeks' and the junction boxes'; it starts 0.1 px down in the
+        // plinth)
+        m.add(box(2.4, 0.9, 1.9, 13.6, 1.5, 14.1, "darksteel"));
         for (double[] p : new double[][]{{4.5, 10.0}, {11.5, 10.0}, {4.5, 13.8}, {11.5, 13.8}})
-            m.add(prism('z', p[0], p[1], 0.25, 1.15, 1.3, "brass", 6, true, false));
+            m.add(prism('z', p[0], p[1], 0.25, 1.15, 1.3, "brass", 6));
         for (double z : new double[]{6.2, 9.8}) m.add(prism('z', 14.6, 6.0, 1.45, z - 0.15, z + 0.15, "darksteel", 12));
         m.add(prism('z', 14.6, 6.0, 1.15, 11.0, 11.6, "darksteel", 12));
         m.add(box(14.0, 7.2, 6.8, 15.2, 8.2, 7.6, "darksteel"));
@@ -162,13 +164,13 @@ public final class Macerator {
         m.add(box(1.2, 15.5, 11.5, 14.8, 15.9, 12.0, "darksteel"));
         // front cross beam under the hopper, back plate
         // (the checker: their tops lay in the housings' caps' and their feet in the motor feet's plane; tops sunk into the
-        // caps, no bottom faces on the skid)
+        // caps, the motor feet start lower)
         m.add(box(1.5, 10.6, 3.6, 2.6, 12.4, 11.4, "castiron"));
-        m.add(box(13.4, 1.5, 3.6, 14.5, 12.4, 11.4, "castiron", "nsewu"));
+        m.add(box(13.4, 1.5, 3.6, 14.5, 12.4, 11.4, "castiron"));
         // chute under the rolls and the dust bin (the output item sits in it)
         double ca = Math.atan2(3.6, 5.5);
         m.add(obox(v(8.8, 5.4, 7.5), v(-Math.cos(ca), -Math.sin(ca), 0), v(-Math.sin(ca), Math.cos(ca), 0), zz, 3.4, 0.2, 3.9, "steel"));
-        m.add(box(4.0, 1.5, 4.3, 12.0, 1.9, 10.9, "steel", "nsewu"));
+        m.add(box(4.0, 1.5, 4.3, 12.0, 1.9, 10.9, "steel"));
         m.add(box(4.0, 1.9, 4.3, 4.4, 3.2, 10.9, "steel"));
         m.add(box(4.4, 1.9, 4.3, 12.0, 3.2, 4.7, "steel"));
         m.add(box(4.4, 1.9, 10.5, 12.0, 3.2, 10.9, "steel"));
@@ -176,15 +178,16 @@ public final class Macerator {
         m.add(prism('z', PX, PY + 0.4, 1.9, 5.0, 13.7, "steel", 14));   // (ends inside the housing)
         for (double z : new double[]{6.5, 8.5, 10.5}) m.add(prism('z', PX, PY + 0.4, 2.15, z - 0.25, z + 0.25, "darksteel", 14));
         m.add(prism('z', PX, PY + 0.4, 2.05, 12.0, 12.8, "paint", 14));
-        m.add(box(11.0, 1.5, 7.6, 14.8, 2.0, 9.4, "darksteel", "nsewu"));                              // motor feet
+        // (the checker: closed, the feet's bottom lay in the tray's and the housing's; they start 0.1 px down in the skid)
+        m.add(box(11.0, 1.4, 7.6, 14.8, 2.0, 9.4, "darksteel"));                              // motor feet
         m.add(prism('z', PX, PY + 0.4, 0.4, 13.9, FW_Z1, "darksteel", 8));                              // motor shaft
         m.add(prism('z', PX, PY + 0.4, PR, FW_Z0 + 0.1, FW_Z1 - 0.1, "steel", 12));                     // pulley
         // (the belt is drawn by mods.eln.anim.Belt from part beltlink, wrapping the flywheel and the pulley, running)
         // a brass nameplate on the front of the z- housing
-        m.add(box(1.4, 6.0, 1.3, 1.5, 8.0, 3.1, "brass", "w").free("a nameplate, a decal on the housing"));
+        m.add(box(1.4, 6.0, 1.3, 1.5, 8.0, 3.1, "brass").free("a nameplate, a decal on the housing"));
         // fiddly bits: ribs and rivet rows on the housings' outer faces, bolt rings and grease nipples on the bearing
         // caps, lifting eyes on the caps, hopper rim bolts, the motor's terminal box and conduit, the control box
-        for (double x : new double[]{2.6, 13.4}) m.add(box(x - 0.4, 1.5, 0.55, x + 0.4, 12.0, 0.85, "castiron", "nwue"));
+        for (double x : new double[]{2.6, 13.4}) m.add(box(x - 0.4, 1.5, 0.55, x + 0.4, 12.0, 0.85, "castiron"));
         MachineKit.rivetsZ(m, 2.2, 13.8, 2.2, 0.85, -1, 7);
         MachineKit.rivetsZ(m, 2.2, 13.8, 11.4, 0.85, -1, 7);
         MachineKit.rivetsZ(m, 2.2, 13.8, 11.4, 13.9, 1, 7);
@@ -196,8 +199,8 @@ public final class Macerator {
         for (double[] p : new double[][]{{2.2, 2.2}, {13.8, 2.2}, {2.2, 12.6}, {13.8, 12.6}})
             m.add(Mc.tube('x', 13.0, p[1], 0.3, 0.6, p[0] - 0.25, p[0] + 0.25, "darksteel", 8));
         for (double x : new double[]{3.0, 8.0, 13.0}) {
-            m.add(prism('y', x, 3.25, 0.18, 15.85, 15.98, "brass", 6, false, true));
-            m.add(prism('y', x, 11.75, 0.18, 15.85, 15.98, "brass", 6, false, true));
+            m.add(prism('y', x, 3.25, 0.18, 15.85, 15.98, "brass", 6));
+            m.add(prism('y', x, 11.75, 0.18, 15.85, 15.98, "brass", 6));
         }
         m.add(box(PX - 0.8, PY + 2.2, 9.0, PX + 0.8, PY + 3.2, 10.6, "darksteel"));                    // motor terminal box
         leds.addAll(MachineKit.controlBox(m, 1.5, 9.0, 2.2));
