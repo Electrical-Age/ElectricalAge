@@ -50,20 +50,19 @@ public final class Mc {
 
     // ---- box ----
 
+    /**
+     * A box, all six faces (mcmodel's face letters, which left faces out, are gone: every solid is closed, Baughn
+     * 2026-12-08).
+     */
     public static Mesh box(double x0, double y0, double z0, double x1, double y1, double z1, String mat) {
-        return box(x0, y0, z0, x1, y1, z1, mat, "nsewud");
-    }
-
-    /** Faces by letter: u (+y), d (-y), s (+z), n (-z), e (+x), w (-x). */
-    public static Mesh box(double x0, double y0, double z0, double x1, double y1, double z1, String mat, String faces) {
         Mesh m = new Mesh(mat);
-        if (faces.contains("u")) m.poly(v(x0, y1, z0), v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0));
-        if (faces.contains("d")) m.poly(v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1));
-        if (faces.contains("s")) m.poly(v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1));
-        if (faces.contains("n")) m.poly(v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0));
-        if (faces.contains("e")) m.poly(v(x1, y0, z1), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1));
-        if (faces.contains("w")) m.poly(v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0));
-        m.closed = m.convex = faces.length() == 6;
+        m.poly(v(x0, y1, z0), v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0));
+        m.poly(v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1));
+        m.poly(v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1));
+        m.poly(v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0));
+        m.poly(v(x1, y0, z1), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1));
+        m.poly(v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0));
+        m.convex = true;
         return m;
     }
 
@@ -88,25 +87,18 @@ public final class Mc {
     // ---- prism ----
 
     public static Mesh prism(char axis, double c1, double c2, double r, double a0, double a1, String mat) {
-        return prism(axis, c1, c2, r, a0, a1, mat, 12, Double.NaN, true, true, Double.NaN);
+        return prism(axis, c1, c2, r, a0, a1, mat, 12, Double.NaN, Double.NaN);
     }
 
     public static Mesh prism(char axis, double c1, double c2, double r, double a0, double a1, String mat, int n) {
-        return prism(axis, c1, c2, r, a0, a1, mat, n, Double.NaN, true, true, Double.NaN);
+        return prism(axis, c1, c2, r, a0, a1, mat, n, Double.NaN, Double.NaN);
     }
 
-    public static Mesh prism(char axis, double c1, double c2, double r, double a0, double a1, String mat, int n, boolean cap0, boolean cap1) {
-        return prism(axis, c1, c2, r, a0, a1, mat, n, Double.NaN, cap0, cap1, Double.NaN);
-    }
-
-    /** A capped n-gon cylinder, or a frustum to rEnd (prism's 12-argument form with both caps). */
+    /**
+     * n-gon cylinder, or a frustum to rEnd, along axis from a0 to a1 (a0 < a1), both ends capped (mcmodel's open ends are
+     * gone: every solid is closed); phase (radians) default pi / n: a flat side up.
+     */
     public static Mesh prism(char axis, double c1, double c2, double r, double a0, double a1, String mat, int n, double rEnd, double phase) {
-        return prism(axis, c1, c2, r, a0, a1, mat, n, rEnd, true, true, phase);
-    }
-
-    /** n-gon cylinder, or a frustum to rEnd, along axis from a0 to a1 (a0 < a1); phase (radians) default pi / n: a flat side up. */
-    public static Mesh prism(char axis, double c1, double c2, double r, double a0, double a1, String mat, int n, double rEnd, boolean cap0,
-                             boolean cap1, double phase) {
         boolean right = rh(axis);
         double re = Double.isNaN(rEnd) ? r : rEnd, ph = Double.isNaN(phase) ? Math.PI / n : phase;
         double[][] lo = ring(axis, c1, c2, a0, r, n, ph), hi = ring(axis, c1, c2, a1, re, n, ph);
@@ -116,9 +108,9 @@ public final class Mc {
             if (right) m.poly(lo[i], lo[j], hi[j], hi[i]);
             else m.poly(lo[j], lo[i], hi[i], hi[j]);
         }
-        if (cap0 && r > 0) m.poly(right ? reversed(lo) : lo);
-        if (cap1 && re > 0) m.poly(right ? hi : reversed(hi));
-        m.closed = m.convex = cap0 && cap1 && r > 0 && re > 0;
+        if (r > 0) m.poly(right ? reversed(lo) : lo);
+        if (re > 0) m.poly(right ? hi : reversed(hi));
+        m.convex = true;
         if (re == r) m.coax = new double[]{axis - 'x', c1, c2, 0, r, a0, a1};
         return m;
     }
@@ -132,23 +124,16 @@ public final class Mc {
     // ---- tube ----
 
     public static Mesh tube(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat) {
-        return tube(axis, c1, c2, rIn, rOut, a0, a1, mat, 12, Double.NaN, true);
+        return tube(axis, c1, c2, rIn, rOut, a0, a1, mat, 12, Double.NaN);
     }
 
     public static Mesh tube(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n) {
-        return tube(axis, c1, c2, rIn, rOut, a0, a1, mat, n, Double.NaN, true);
+        return tube(axis, c1, c2, rIn, rOut, a0, a1, mat, n, Double.NaN);
     }
 
     /** Annulus: outer wall, inner wall, flat ring ends. */
     public static Mesh tube(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n, double phase) {
-        return tube(axis, c1, c2, rIn, rOut, a0, a1, mat, n, phase, true);
-    }
-
-    /** Annulus: outer wall, inner wall (inner false: it sits on a body), flat ring ends. */
-    public static Mesh tube(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n, double phase,
-                            boolean inner) {
-        Mesh m = annulus(axis, c1, c2, rIn, rOut, a0, a1, mat, n, phase, rIn, rOut, inner);
-        m.closed = inner;
+        Mesh m = tube(axis, c1, c2, rIn, rOut, a0, a1, mat, n, phase, rIn, rOut);
         m.coax = new double[]{axis - 'x', c1, c2, rIn, rOut, a0, a1};
         return m;
     }
@@ -159,13 +144,6 @@ public final class Mc {
      */
     public static Mesh tube(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n, double phase,
                             double rInEnd, double rOutEnd) {
-        Mesh m = annulus(axis, c1, c2, rIn, rOut, a0, a1, mat, n, phase, rInEnd, rOutEnd, true);
-        m.closed = true;
-        return m;
-    }
-
-    static Mesh annulus(char axis, double c1, double c2, double rIn, double rOut, double a0, double a1, String mat, int n, double phase,
-                        double rInEnd, double rOutEnd, boolean inner) {
         boolean right = rh(axis);
         double ph = Double.isNaN(phase) ? Math.PI / n : phase;
         double[][] o0 = ring(axis, c1, c2, a0, rOut, n, ph), o1 = ring(axis, c1, c2, a1, rOutEnd, n, ph), i0 = ring(axis, c1, c2, a0, rIn, n, ph),
@@ -175,12 +153,12 @@ public final class Mc {
             int j = (i + 1) % n;
             if (right) {
                 m.poly(o0[i], o0[j], o1[j], o1[i]);
-                if (inner) m.poly(i0[j], i0[i], i1[i], i1[j]);
+                m.poly(i0[j], i0[i], i1[i], i1[j]);
                 m.poly(o0[j], o0[i], i0[i], i0[j]);
                 m.poly(o1[i], o1[j], i1[j], i1[i]);
             } else {
                 m.poly(o0[j], o0[i], o1[i], o1[j]);
-                if (inner) m.poly(i0[i], i0[j], i1[j], i1[i]);
+                m.poly(i0[i], i0[j], i1[j], i1[i]);
                 m.poly(o0[i], o0[j], i0[j], i0[i]);
                 m.poly(o1[j], o1[i], i1[i], i1[j]);
             }
@@ -218,7 +196,6 @@ public final class Mc {
         double[] tang = f(axis, 0, -Math.sin(start), Math.cos(start));
         m.poly(oriented(new double[][]{pt(axis, c1, c2, a0, start, r0), pt(axis, c1, c2, a0, start, r1), pt(axis, c1, c2, a1, start, r1),
             pt(axis, c1, c2, a1, start, r0)}, tang));
-        m.closed = true;
         return m;
     }
 

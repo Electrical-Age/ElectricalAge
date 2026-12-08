@@ -1480,7 +1480,6 @@ public final class VoxelGeometry {
             }
             addQuad(mesh, uvs, q, uv, rs.get(end == 0 ? 1 : n - 2).c());
         }
-        mesh.closed(true);
         m.add(mesh).material(sprite);
         mesh.named(name).argb(argb).uv(f -> uvs.get(Math.min(f.index, uvs.size() - 1)));
     }

@@ -245,7 +245,7 @@ public class CheckerTest {
         double[][] c = {{x0, y0, z0}, {x1, y0, z0}, {x1, y1, z0}, {x0, y1, z0}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}};
         int[][] f = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4}, {2, 3, 7, 6}, {1, 2, 6, 5}, {0, 4, 7, 3}};
         for (int[] q : f) m.poly(c[q[0]], c[q[1]], c[q[2]], c[q[3]]);
-        m.closed = m.convex = true;
+        m.convex = true;
         return m;
     }
 

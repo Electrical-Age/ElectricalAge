@@ -44,7 +44,7 @@ public final class OilKit {
                 double[] hint = {s * axes[axis][0], s * axes[axis][1], s * axes[axis][2]};
                 m.poly(oriented(quad, hint));
             }
-        m.closed = m.convex = true;
+        m.convex = true;
         return m;
     }
 

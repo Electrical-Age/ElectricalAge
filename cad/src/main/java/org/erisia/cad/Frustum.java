@@ -31,6 +31,11 @@ public final class Frustum extends Solid {
         return new Frustum(axis, c1, c2, r, r, a0, a1, 12, 0.5);
     }
 
+    /**
+     * Leave the caps out at these ends. Runtime voxel geometry only (VoxelGeometry: a pipe's end inside an adapter, the
+     * valve actuator's seam) until it moves to closed solids and the culling pass (Cull); a model's solids are closed
+     * (Checker.closure), and an open end fails it.
+     */
     public Frustum open(boolean at0, boolean at1) {
         cap0 = !at0;
         cap1 = !at1;

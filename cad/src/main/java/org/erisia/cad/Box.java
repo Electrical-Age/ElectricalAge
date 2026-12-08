@@ -4,7 +4,11 @@ package org.erisia.cad;
 public final class Box extends Solid {
     public static final int FACE = 1;
     public final double[] lo, hi;
-    /** Faces left out, as Box face numbers (bit i: -x +x -y +y -z +z): a face that lies on another solid. */
+    /**
+     * Faces left out, as Box face numbers (bit i: -x +x -y +y -z +z). Runtime voxel geometry only (VoxelGeometry: a cable
+     * sleeve's half, back to back with the other half's across a block face) until it moves to closed solids and the
+     * culling pass (Cull); a model's solids are closed (Checker.closure), and a box with a face left out fails it.
+     */
     public int skip;
 
     public Box(double x0, double y0, double z0, double x1, double y1, double z1) {
@@ -15,14 +19,6 @@ public final class Box extends Solid {
     public Box(double[] lo, double[] hi) {
         this.lo = lo.clone();
         this.hi = hi.clone();
-    }
-
-    /** Only these faces, in mcmodel's letters: n (-z), s (+z), e (+x), w (-x), u (+y), d (-y). */
-    public Box only(String faces) {
-        skip = 0;
-        String letters = "weduns";   // (Box face order: -x +x -y +y -z +z)
-        for (int i = 0; i < 6; i++) if (faces.indexOf(letters.charAt(i)) < 0) skip |= 1 << i;
-        return this;
     }
 
     @Override

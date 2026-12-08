@@ -7,13 +7,12 @@ import java.util.Map;
 
 /**
  * A solid given as its polygons (convex, wound counter-clockwise seen from outside), for shapes the other solids
- * don't make: what mcmodel.py's primitives made, oriented boxes, swept and turned pieces. closed: the polygons enclose
- * a volume (its thickness is checked); an open mesh is a surface (a single face, a tube without caps). A layer grows it
- * by moving its corners so that each polygon lies layer x LAYER px further out, the corners still shared.
+ * don't make: what mcmodel.py's primitives made, oriented boxes, swept and turned pieces. Like every solid it must be
+ * closed (Checker.closure): its polygons enclose a volume, each edge met by two of them. A layer grows it by moving its
+ * corners so that each polygon lies layer x LAYER px further out, the corners still shared.
  */
 public final class Mesh extends Solid {
     public final List<double[]> polys = new ArrayList<>();
-    public boolean closed;
     /** Closed and convex (a box, a capped prism): it may hide what lies inside it from the checker. */
     public boolean convex;
     /**
@@ -54,15 +53,9 @@ public final class Mesh extends Solid {
         return this;
     }
 
-    public Mesh closed(boolean c) {
-        closed = c;
-        return this;
-    }
-
     /** A copy with each corner mapped (in place on the copy's arrays) and, if flip, the winding reversed. */
     public Mesh mapped(java.util.function.Consumer<double[]> map, boolean flip) {
         Mesh m = new Mesh((String) material);
-        m.closed = closed;
         m.convex = convex;
         m.name = name;
         m.argb = argb;
@@ -82,7 +75,6 @@ public final class Mesh extends Solid {
 
     @Override
     public double thickness() {
-        if (!closed) return Double.POSITIVE_INFINITY;
         double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE}, hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
         for (double[] p : polys)
             for (int i = 0; i < p.length; i++) {

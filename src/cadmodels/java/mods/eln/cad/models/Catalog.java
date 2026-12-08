@@ -25,7 +25,7 @@ import java.util.TreeSet;
 /**
  * Every static model made with the checked model library (board #44), written at build time into generated resources
  * (./gradlew generateCadModels, run by processResources, cached on its inputs). The build fails if any of them breaks
- * the checker: z-fights, thin solids, loose pieces.
+ * the checker: open solids, z-fights, thin solids, loose pieces.
  */
 public final class Catalog {
     private Catalog() {
@@ -177,15 +177,19 @@ public final class Catalog {
         return out;
     }
 
-    /** The checker's issues for every catalog model, as lines (empty: all pass). */
+    /** The checker's issues for every catalog model, as lines (empty: all pass): every solid closed, too. */
     public static List<String> check() {
         List<String> out = new ArrayList<>();
         for (NodeModel n : nodes()) {
-            for (Checker.Issue is : Checker.check(whole(n))) out.add(n.name + ": " + is);
+            Model w = whole(n);
+            for (Checker.Issue is : Checker.check(w)) out.add(n.name + ": " + is);
+            for (Checker.Issue is : Checker.closure(w)) out.add(n.name + ": " + is);
             for (Checker.Issue is : motion(n)) out.add(n.name + ": " + is);
         }
-        for (BlockModel b : blocks())
+        for (BlockModel b : blocks()) {
             for (Checker.Issue is : Checker.check(b.model())) out.add(b.name() + ": " + is);
+            for (Checker.Issue is : Checker.closure(b.model())) out.add(b.name() + ": " + is);
+        }
         return out;
     }
 

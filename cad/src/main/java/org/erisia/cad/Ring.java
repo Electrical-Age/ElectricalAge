@@ -8,9 +8,8 @@ public final class Ring extends Solid {
     public static final int OUTER = 5, INNER = 6, END0 = 7, END1 = 8;
     public final int axis, n;
     public final double c1, c2, rIn, rOut, a0, a1;
-    /** Corners at 2 pi (k + phase) / n; no inner wall (it sits on a body). */
+    /** Corners at 2 pi (k + phase) / n. */
     public double phase;
-    public boolean inner = true;
 
     public Ring(int axis, double c1, double c2, double rIn, double rOut, double a0, double a1, int n) {
         this.axis = axis;
@@ -51,7 +50,7 @@ public final class Ring extends Solid {
             down[axis] = -1;
             int k1 = (k + 1) % n, N = n;
             quad(sink, f, o00, o10, o11, o01, out[0], out[1], out[2], OUTER, k, 2 * N + k, 2 * N + k1, 3 * N + k1, 3 * N + k);
-            if (inner) quad(sink, f, i00, i10, i11, i01, -out[0], -out[1], -out[2], INNER, k, k, k1, N + k1, N + k);
+            quad(sink, f, i00, i10, i11, i01, -out[0], -out[1], -out[2], INNER, k, k, k1, N + k1, N + k);
             quad(sink, f, i00, i10, o10, o00, down[0], down[1], down[2], END0, k, k, k1, 2 * N + k1, 2 * N + k);
             quad(sink, f, i01, i11, o11, o01, -down[0], -down[1], -down[2], END1, k, N + k, N + k1, 3 * N + k1, 3 * N + k);
         }
