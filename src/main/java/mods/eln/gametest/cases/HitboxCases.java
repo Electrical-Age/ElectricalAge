@@ -104,12 +104,61 @@ public final class HitboxCases {
                 }
                 if (h == null) empty++;
                 else with++;
-                ctx.line(String.format("hitbox: %s: %d triangles, %.0f%% outside, model %.2f..%.2f x %.2f..%.2f y %.2f..%.2f z; %d boxes, %.2f of the block",
-                    d.name, t.size(), 100.0 * out / n, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], boxes, vol));
+                ctx.line(String.format("hitbox: %s: %d triangles, %.0f%% outside, model %.2f..%.2f x %.2f..%.2f y %.2f..%.2f z; %d boxes, %.2f of the block%s",
+                    d.name, t.size(), 100.0 * out / n, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], boxes, vol,
+                    h == null ? "" : "; outline " + print(h.shape(mods.eln.misc.Direction.XN)) + ", collision " + print(h.collision(mods.eln.misc.Direction.XN))));
             }
+            for (var e : new TreeMap<>(Eln.sixNodeItem.all()).entrySet())
+                if (e.getValue().footprintFromModel())
+                    ctx.line("footprint: " + e.getValue().name + ": " + java.util.Arrays.toString(e.getValue().footprint()));
             ctx.line("hitbox: " + with + " computed or hand-written, " + empty + " without (multiblocks and models outside their block)");
             ctx.check("hitbox: every drawn triangle in its block lies in the outline", lostIn.isEmpty(), String.join(", ", lostIn));
         }
+    }
+
+    /**
+     * A shape as a short print to compare runs by (a model change that moves a device's hitbox shows as another print):
+     * its boxes, merged, to 1/64 block, hashed; their count; and its envelope's hash and size in cells (the shape with the
+     * cavities no one can reach filled, from the sides and above: the floor closes what is open below; what can be bumped
+     * into or seen outlined, whatever lies hidden inside).
+     */
+    static String print(net.minecraft.world.phys.shapes.VoxelShape s) {
+        List<String> bs = new java.util.ArrayList<>();
+        int n = 64;
+        boolean[] full = new boolean[n * n * n];
+        for (var b : s.toAabbs()) {
+            int[] lo = {cell(b.minX), cell(b.minY), cell(b.minZ)}, hi = {cell(b.maxX), cell(b.maxY), cell(b.maxZ)};
+            bs.add(lo[0] + " " + lo[1] + " " + lo[2] + " " + hi[0] + " " + hi[1] + " " + hi[2]);
+            for (int x = lo[0]; x < hi[0]; x++) for (int y = lo[1]; y < hi[1]; y++) for (int z = lo[2]; z < hi[2]; z++) full[(x * n + y) * n + z] = true;
+        }
+        java.util.Collections.sort(bs);
+        // (the envelope: flood the empty cells from the grid's faces but the floor; what the flood doesn't reach is inside)
+        boolean[] out = new boolean[full.length];
+        java.util.ArrayDeque<Integer> todo = new java.util.ArrayDeque<>();
+        for (int x = 0; x < n; x++) for (int y = 0; y < n; y++) for (int z = 0; z < n; z++)
+            if ((x == 0 || z == 0 || x == n - 1 || y == n - 1 || z == n - 1) && !full[(x * n + y) * n + z]) {
+                out[(x * n + y) * n + z] = true;
+                todo.add((x * n + y) * n + z);
+            }
+        while (!todo.isEmpty()) {
+            int i = todo.poll(), x = i / (n * n), y = i / n % n, z = i % n;
+            int[][] next = {{x - 1, y, z}, {x + 1, y, z}, {x, y - 1, z}, {x, y + 1, z}, {x, y, z - 1}, {x, y, z + 1}};
+            for (int[] q : next) {
+                if (q[0] < 0 || q[1] < 0 || q[2] < 0 || q[0] >= n || q[1] >= n || q[2] >= n) continue;
+                int j = (q[0] * n + q[1]) * n + q[2];
+                if (!full[j] && !out[j]) {
+                    out[j] = true;
+                    todo.add(j);
+                }
+            }
+        }
+        int in = 0;
+        for (boolean o : out) if (!o) in++;
+        return String.format("%08x/%d env %08x/%d", String.join(",", bs).hashCode(), bs.size(), java.util.Arrays.hashCode(out), in);
+    }
+
+    static int cell(double v) {
+        return (int) Math.max(0, Math.min(64, Math.round(v * 64)));
     }
 
     /**
