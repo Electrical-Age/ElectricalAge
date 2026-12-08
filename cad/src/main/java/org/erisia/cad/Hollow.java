@@ -15,10 +15,13 @@ public final class Hollow {
 
     /**
      * The solid with these faces taken away and a wall `wall` px thick left on the others (and round the opening). A Box:
-     * faces by Box face number (0 -x, 1 +x, 2 -y, 3 +y, 4 -z, 5 +z), any non-empty set but all six; the wall is
-     * measured square to each face. A Frustum: Frustum.CAP0 and/or CAP1; the wall is measured across the axis on the
-     * sides and along it at a kept cap. The mesh takes the solid's name, material, colour, part, frame, body and free
-     * reason (a UvMap made for the solid's own face kinds is not carried over); it can't be layered.
+     * faces by Box face number (0 -x, 1 +x, 2 -y, 3 +y, 4 -z, 5 +z), any non-empty set but all six, and not one that
+     * keeps only two opposite faces (two walls apart, no one solid); the wall is measured square to each face. A
+     * Frustum: Frustum.CAP0 and/or CAP1 (its side always stays, so it is one solid); the wall is measured across the
+     * axis on the sides and along it at a kept cap. The mesh takes the solid's name, material, colour, part, frame,
+     * body, free reason, culling and ghost flags (a UvMap made for the solid's own face kinds is not carried over); it
+     * can't be layered. It is a new solid: a relation (attach, abut, within...) must name it, not the solid it was made
+     * from, which is left out of the model.
      */
     public static Mesh hollow(Solid solid, int[] faces, double wall) {
         if (faces == null || faces.length == 0) throw new IllegalArgumentException("hollow: no faces taken away from " + solid);
@@ -35,6 +38,7 @@ public final class Hollow {
         m.body = solid.body;
         m.free = solid.free;
         m.cull = solid.cull;
+        m.ghost = solid.ghost;
         return m;
     }
 
@@ -48,6 +52,10 @@ public final class Hollow {
         int kept = 0;
         for (boolean g : gone) if (!g) kept++;
         if (kept == 0) throw new IllegalArgumentException("hollow: all six faces of " + b + " taken away");
+        for (int k = 0; k < 3; k++)
+            if (kept == 2 && !gone[2 * k] && !gone[2 * k + 1])
+                throw new IllegalArgumentException("hollow: only the two opposite faces " + 2 * k + " and " + (2 * k + 1) + " of " + b
+                    + " kept: two walls apart, not one solid");
         double[] ilo = new double[3], ihi = new double[3];
         double[][] grid = new double[3][];
         for (int k = 0; k < 3; k++) {
@@ -180,17 +188,11 @@ public final class Hollow {
         return p;
     }
 
-    /** The polygon, its winding reversed if its normal points against the hint. */
+    /** The polygon, its winding reversed if its normal (as a Face reads it) points against the hint. */
     static double[] outward(double[] p, double[] hint) {
         int n = p.length / 3;
-        double x = 0, y = 0, z = 0;
-        for (int i = 0; i < n; i++) {
-            int j = (i + 1) % n;
-            x += (p[3 * i + 1] - p[3 * j + 1]) * (p[3 * i + 2] + p[3 * j + 2]);
-            y += (p[3 * i + 2] - p[3 * j + 2]) * (p[3 * i] + p[3 * j]);
-            z += (p[3 * i] - p[3 * j]) * (p[3 * i + 1] + p[3 * j + 1]);
-        }
-        if (x * hint[0] + y * hint[1] + z * hint[2] >= 0) return p;
+        Face f = new Face(null, p, new int[n], 0, 0);
+        if (f.nx * hint[0] + f.ny * hint[1] + f.nz * hint[2] >= 0) return p;
         double[] q = new double[p.length];
         for (int i = 0; i < n; i++) System.arraycopy(p, 3 * (n - 1 - i), q, 3 * i, 3);
         return q;
