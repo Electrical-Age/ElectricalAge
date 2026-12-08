@@ -1129,7 +1129,8 @@ In the port:
   still swallowed by a device, and six-node and voxel blocks are unchanged. GameTests `tank_on_tank_*`.
 - **The 230V Oil Pump no longer burns its cable** (lashtear 2026-12-07). It drew 4 kW on the 3 kW Medium Voltage Cable
   (1.2 x is its most), so at its rated voltage the cable overheated and burnt. Baughn: 1 kW, pumping a quarter as fast
-  (same energy per mB). Lakes seep as before: their yardstick (`OilRecovery.pumpRate`) keeps the 4 kW it had.
+  (same energy per mB); the 48V Oil Pump halved to 500 W (Baughn 2026-12-08, it ran its Low Voltage Cable at its full
+  rated current). Lakes seep as before: their yardstick (`OilRecovery.pumpRate`) keeps the 4 kW it had.
   GameTests `oil_pump_rated_*` (each pump a minute at its rated voltage through its own tier's cable: neither burns,
   the cable stays under its warm limit, the pump draws its nominal power less the cable's drop).
   The **400V Oil Pump** (new, Baughn 2026-12-07) takes over the 4 kW rate on the High Voltage Cable (5 kW), in a heftier

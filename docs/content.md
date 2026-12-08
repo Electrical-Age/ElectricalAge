@@ -78,7 +78,7 @@ a view of a `Reservoir`'s pooled volume), steam, and the fractions in `Oil.Cut` 
 oil, residue). `oil/OilWorldgen.java` registers the oil lake structure and its piece (`OilLakeStructure`,
 `OilLakePiece`; data `worldgen/structure/oil_lake.json`, `structure_set/oil_lakes.json`), tar sand (placed by the
 lakes) and well casing. Lake records are the saved data `eln:oil_reservoirs` (`ReservoirData`; codec fields
-`next_id`, `reservoirs`, `keys`), kept in step with the blocks by `Reservoirs`. Devices (oil pumps: 48V and 230V
+`next_id`, `reservoirs`, `keys`), kept in step with the blocks by `Reservoirs`. Devices (oil pumps: 48V 500 W, 230V
 1 kW, 400V 4 kW (Baughn 2026-12-07; `transparent_node@5204` `400v_oil_pump`, each within its own tier's cable), boiler,
 fractionating column, flare stack, electric heater, steam generator) are registered in `registry/batch/Wp10aContent`.
 Over half the lakes (a fixed roll on the lake's key) a small surface pond, its own reservoir `oil-pond:<lake>`, rimmed

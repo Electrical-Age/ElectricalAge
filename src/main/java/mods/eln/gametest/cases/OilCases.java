@@ -1648,7 +1648,7 @@ public final class OilCases {
                 && new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE).isCorrectToolForDrops(casingState)
                 && new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE).getDestroySpeed(casingState) > 1, casingState.toString());
             if (water) {
-                // 1000 W / (20 J/mB + lift) ~ 50 mB/s
+                // 500 W / (20 J/mB + lift) ~ 25 mB/s
                 ctx.check("oil: the pump draws water", fluid.isSame(net.minecraft.world.level.material.Fluids.WATER) && got > 100, got + " mB of " + fluid);
             } else {
                 ctx.check("oil: the pump draws crude", fluid.isSame(Oil.CRUDE.get()) && got > 15 && got < 60, got + " mB of " + fluid);

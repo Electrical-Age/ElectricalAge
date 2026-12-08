@@ -207,7 +207,7 @@ public class Wp10aContent implements ElnContent {
      *  its own tier's cable carries (lashtear 2026-12-07: the 230V pump drew 4 kW on a 3 kW cable; Baughn: 1 kW). */
     public static void registerOilPump(int id) {
         transparentNodeItem.addDescriptor(0 + (id << 6), new mods.eln.oil.OilPumpDescriptor(TR_NAME(Type.NONE, "48V Oil Pump"),
-            LVU, 1000, lowVoltageCableDescriptor, "oilpump50v"));
+            LVU, 500, lowVoltageCableDescriptor, "oilpump50v"));
         transparentNodeItem.addDescriptor(4 + (id << 6), new mods.eln.oil.OilPumpDescriptor(TR_NAME(Type.NONE, "230V Oil Pump"),
             MVU, 1000, meduimVoltageCableDescriptor, "oilpump200v"));
         // (Baughn 2026-12-07: the 230V pump's old 4 kW, on the High Voltage Cable's 5 kW, in a heftier body)
