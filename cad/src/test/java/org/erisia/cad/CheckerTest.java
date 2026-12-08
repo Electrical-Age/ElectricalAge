@@ -169,6 +169,56 @@ public class CheckerTest {
         assertTrue(got.get(1).contains("away") && got.get(1).contains("touches nothing"), got.toString());
     }
 
+    static List<String> closure(Solid s) {
+        Model m = new Model();
+        m.add(s);
+        return Checker.closure(m).stream().map(Checker.Issue::toString).toList();
+    }
+
+    @Test
+    void everySolidIsClosed() {
+        // (Baughn 2026-12-08: no zero-volume parts; the library's own solids are always closed)
+        assertEquals(List.of(), closure(new Box(0, 0, 0, 2, 1, 3)));
+        assertEquals(List.of(), closure(new Frustum(1, 0, 0, 1, 0, 0, 2, 8, 0.5)));          // a cone: no cap at its tip
+        assertEquals(List.of(), closure(new Ring(2, 0, 0, 1, 1.5, 0, 1, 12)));
+        assertEquals(List.of(), closure(boxMesh(0, 0, 0, 1, 1, 1)));
+    }
+
+    @Test
+    void openInsideOutAndFlatSolidsAreNot() {
+        Mesh masked = boxMesh(0, 0, 0, 1, 1, 1);
+        masked.polys.remove(1);                                                                  // a box without one face
+        List<String> got = closure(masked);
+        assertTrue(got.size() == 1 && got.get(0).contains("is open: 4 edges"), got.toString());
+        Mesh inverted = boxMesh(0, 0, 0, 1, 1, 1).mapped(p -> {
+        }, true);
+        got = closure(inverted);
+        assertTrue(got.size() == 1 && got.get(0).contains("inside out"), got.toString());
+        Mesh sheet = new Mesh("steel");                                                          // a face and its back: no volume
+        sheet.poly(new double[]{0, 0, 0}, new double[]{1, 0, 0}, new double[]{1, 1, 0}, new double[]{0, 1, 0});
+        sheet.poly(new double[]{0, 1, 0}, new double[]{1, 1, 0}, new double[]{1, 0, 0}, new double[]{0, 0, 0});
+        got = closure(sheet);
+        assertTrue(got.size() == 1 && got.get(0).contains("no volume"), got.toString());
+        Mesh twice = boxMesh(0, 0, 0, 1, 1, 1);
+        twice.polys.add(twice.polys.get(0));                                                     // a face drawn twice
+        got = closure(twice);
+        assertTrue(got.size() == 1 && got.get(0).contains("more than two faces"), got.toString());
+    }
+
+    @Test
+    void anEdgeSplitByAnotherFacesCornerStillCloses() {
+        // a box whose top is two faces: the side under them meets them along one long edge (a T-junction)
+        Mesh m = new Mesh("steel");
+        double[][] c = {{0, 0, 0}, {2, 0, 0}, {2, 1, 0}, {0, 1, 0}, {0, 0, 1}, {2, 0, 1}, {2, 1, 1}, {0, 1, 1}};
+        int[][] f = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4}, {1, 2, 6, 5}, {0, 4, 7, 3}};
+        for (int[] q : f) m.poly(c[q[0]], c[q[1]], c[q[2]], c[q[3]]);
+        m.poly(c[3], c[7], new double[]{1, 1, 1}, new double[]{1, 1, 0});
+        m.poly(new double[]{1, 1, 0}, new double[]{1, 1, 1}, c[6], c[2]);
+        assertEquals(List.of(), closure(m));
+        m.polys.remove(m.polys.size() - 1);
+        assertTrue(closure(m).get(0).contains("is open"), closure(m).toString());
+    }
+
     /** A closed box as a Mesh (for pieces that carry Mesh.coax). */
     static Mesh boxMesh(double x0, double y0, double z0, double x1, double y1, double z1) {
         Mesh m = new Mesh("steel");

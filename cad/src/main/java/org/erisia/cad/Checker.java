@@ -9,6 +9,9 @@ import java.util.Map;
  * Checks a model (board #44; Baughn: stop whack-a-moling clipping bugs). It reports, it never nudges:
  * <ul>
  * <li>degenerate: a solid thinner than EPS on some dimension, or a face of no area;</li>
+ * <li>closed (closure, not part of check: the device models' catalog runs it; the runtime voxel geometry still leaves
+ * faces out): every drawn solid is a closed surface enclosing a volume (Baughn 2026-12-08: "there should be no
+ * zero-volume parts to a model"; an open prism end showed the prism's inside, its back faces culled);</li>
  * <li>z-fight: two faces of different solids facing the same way, in the same plane (within EPS), overlapping by more
  * than AREA, that look different there (another material, colour or texture mapping). Opposite-facing faces in one
  * plane don't z-fight: back faces are culled;</li>
@@ -42,6 +45,114 @@ public final class Checker {
         out.addAll(relations(m));
         out.addAll(connectivity(m));
         return out;
+    }
+
+    /** How near (px) two corners of a solid must be to be one vertex, and a corner to an edge to split it there. */
+    static final double WELD = 1e-4;
+    /** The volume (px^3) a closed solid must enclose. */
+    public static final double VOLUME = 1e-4;
+
+    /** Every drawn solid that isn't closed (Checker.open says how). */
+    public static List<Issue> closure(Model m) {
+        List<Issue> out = new ArrayList<>();
+        for (Solid s : m.solids) {
+            if (s.ghost) continue;
+            String why = open(s.faces());
+            if (why != null) out.add(new Issue("closed", s + " " + why));
+        }
+        return out;
+    }
+
+    /**
+     * Why these faces (one solid's) aren't a closed surface, or null if they are: each edge (corners welded within
+     * WELD; an edge with another face's corner on it is split there, as a cap fanned to a ring's corners meets a side)
+     * must be met once each way, by exactly two faces wound alike, and the surface must enclose over VOLUME, outward.
+     */
+    public static String open(List<Face> faces) {
+        List<double[]> verts = new ArrayList<>();
+        Map<Long, List<Integer>> grid = new HashMap<>();
+        List<int[]> polys = new ArrayList<>();
+        for (Face f : faces) {
+            int[] ids = new int[f.n];
+            int k = 0;
+            for (int i = 0; i < f.n; i++) {
+                int id = weld(verts, grid, f.xyz[3 * i], f.xyz[3 * i + 1], f.xyz[3 * i + 2]);
+                if (k == 0 || ids[k - 1] != id) ids[k++] = id;
+            }
+            while (k > 1 && ids[k - 1] == ids[0]) k--;
+            if (k >= 3) polys.add(java.util.Arrays.copyOf(ids, k));
+        }
+        if (polys.isEmpty()) return "has no faces";
+        Map<Long, Integer> edges = new HashMap<>();
+        long nv = verts.size();
+        double volume = 0;
+        for (int[] p : polys) {
+            for (int i = 0; i < p.length; i++) {
+                int a = p[i], b = p[(i + 1) % p.length];
+                List<double[]> on = new ArrayList<>();   // (corners lying inside the edge: t, id)
+                double[] va = verts.get(a), vb = verts.get(b);
+                double dx = vb[0] - va[0], dy = vb[1] - va[1], dz = vb[2] - va[2], len2 = dx * dx + dy * dy + dz * dz;
+                for (int v = 0; v < verts.size(); v++) {
+                    if (v == a || v == b) continue;
+                    double[] c = verts.get(v);
+                    double t = ((c[0] - va[0]) * dx + (c[1] - va[1]) * dy + (c[2] - va[2]) * dz) / len2;
+                    if (t <= 0 || t >= 1) continue;
+                    double ex = va[0] + t * dx - c[0], ey = va[1] + t * dy - c[1], ez = va[2] + t * dz - c[2];
+                    if (ex * ex + ey * ey + ez * ez < WELD * WELD) on.add(new double[]{t, v});
+                }
+                on.sort((x, y) -> Double.compare(x[0], y[0]));
+                int from = a;
+                for (double[] o : on) {
+                    edges.merge(from * nv + (int) o[1], 1, Integer::sum);
+                    from = (int) o[1];
+                }
+                edges.merge(from * nv + b, 1, Integer::sum);
+            }
+            double[] o = verts.get(p[0]);
+            for (int i = 1; i + 1 < p.length; i++) {
+                double[] u = verts.get(p[i]), w = verts.get(p[i + 1]);
+                volume += (o[0] * (u[1] * w[2] - u[2] * w[1]) + o[1] * (u[2] * w[0] - u[0] * w[2]) + o[2] * (u[0] * w[1] - u[1] * w[0])) / 6;
+            }
+        }
+        int lone = 0, twice = 0;
+        long eg = -1;
+        for (var e : edges.entrySet()) {
+            long a = e.getKey() / nv, b = e.getKey() % nv;
+            int back = edges.getOrDefault(b * nv + a, 0);
+            if (back == 0) lone++;
+            else if (e.getValue() != 1 || back != 1) twice++;
+            else continue;
+            if (eg < 0) eg = e.getKey();
+        }
+        if (lone + twice > 0) {
+            double[] a = verts.get((int) (eg / nv)), b = verts.get((int) (eg % nv));
+            String at = String.format(java.util.Locale.ROOT, " (e.g. %.2f %.2f %.2f to %.2f %.2f %.2f)", a[0], a[1], a[2], b[0], b[1], b[2]);
+            if (lone > 0) return "is open: " + lone + " edge" + (lone == 1 ? "" : "s") + " with a face on one side only" + (twice > 0 ? ", " + twice
+                + " met by more than two faces or wound against their neighbours" : "") + at;
+            return "isn't one closed surface: " + twice + " edge" + (twice == 1 ? "" : "s") + " met by more than two faces or wound against their neighbours" + at;
+        }
+        if (volume < 0) return "is inside out (its faces wound inward, " + fmt(-volume) + " px^3)";
+        if (volume <= VOLUME) return "encloses no volume (" + fmt(volume) + " px^3)";
+        return null;
+    }
+
+    /** The vertex within WELD of (x, y, z), added if there is none. */
+    static int weld(List<double[]> verts, Map<Long, List<Integer>> grid, double x, double y, double z) {
+        long ix = Math.round(x / (4 * WELD)), iy = Math.round(y / (4 * WELD)), iz = Math.round(z / (4 * WELD));
+        for (long a = ix - 1; a <= ix + 1; a++)
+            for (long b = iy - 1; b <= iy + 1; b++)
+                for (long c = iz - 1; c <= iz + 1; c++)
+                    for (int id : grid.getOrDefault(cell(a, b, c), List.of())) {
+                        double[] v = verts.get(id);
+                        if (Math.abs(v[0] - x) < WELD && Math.abs(v[1] - y) < WELD && Math.abs(v[2] - z) < WELD) return id;
+                    }
+        verts.add(new double[]{x, y, z});
+        grid.computeIfAbsent(cell(ix, iy, iz), k -> new ArrayList<>()).add(verts.size() - 1);
+        return verts.size() - 1;
+    }
+
+    static long cell(long a, long b, long c) {
+        return (a * 73856093L) ^ (b * 19349663L) ^ (c * 83492791L);
     }
 
     /** The contact share two solids of a body must reach to count as joined. */
