@@ -20,7 +20,7 @@ import static mods.eln.cad.models.OilKit.turned;
  * CondenserDescriptor.draw() after front.glRotateXnRef(): part main always, and one of duct_right (z = 16), duct_back
  * (x = 16), duct_left (z = 0) toward the turbine exhausting into it (its exhaust flange meets the stub's, at the
  * turbine's shaft height: the steam turbine's EXHAUST_R and cy). Front XN (x = 0): the condensate outlet (an iron
- * pipe's flange, low on the front face, the pump behind it); top: makeup flange at the centre; thermal cables on the
+ * pipe's flange at the face's centre, its port's spot; the pump below it); top: makeup flange at the centre; thermal cables on the
  * other sides at the floor.
  */
 public final class Condenser {
@@ -39,6 +39,8 @@ public final class Condenser {
     static final double SY = 7.5;
     /** The steam turbine's. */
     static final double EXHAUST_R = 2.25;
+    /** The condensate outlet flange's height on the front face: the face's centre, where CondenserElement's port is. */
+    static final double OUTLET = 8.0;
 
     static List<Mesh> mainPart(Tier t) {
         List<Mesh> m = new ArrayList<>();
@@ -57,11 +59,13 @@ public final class Condenser {
         m.add(prism('y', C, C, 2.0, SY + r - 0.5, 15.0, "steel", 12, false, false));
         m.add(prism('y', C, C, 2.75, 15.0, 16.0, "steel", 12));
         m.addAll(boltRing('y', C, C, 2.35, 14.75, 15.0, 4, "brass", 0.22, 0));
-        // condensate pump (under the front cap) and the outlet: an iron pipe's flange low on the front face
+        // condensate pump (under the front cap) and the outlet: an iron pipe's flange at the front face's centre, where its
+        // port is (CondenserElement: FluidPort CENTRE; it was drawn low, 2.75 px up, lashtear 2026-12-08, Baughn A), on a
+        // nozzle out of the shell's front cap
         m.add(prism('y', 3.5, C, 1.75, 1.0, 3.75, "paint", 10));                       // pump motor
-        m.add(prism('x', 2.75, C, 1.25, 1.0, 2.5, "steel", 10, false, true));
-        m.add(prism('x', 2.75, C, 2.0, 0.0, 1.0, "steel", 12, true, false));          // outlet flange on the face
-        m.addAll(boltRing('x', 2.75, C, 1.6, 1.0, 1.25, 4, "brass", 0.2, 0));
+        m.add(prism('x', OUTLET, C, 1.25, 0.75, 1.5, "steel", 10, false, true));        // nozzle into the front cap
+        m.add(prism('x', OUTLET, C, 2.0, 0.0, 0.75, "steel", 12, true, false));         // outlet flange on the face
+        m.addAll(boltRing('x', OUTLET, C, 1.6, 0.75, 1.0, 4, "brass", 0.2, 0));
         // thermal pads on the floor of the three other sides (cables there take its heat)
         // (the checker: the pads stood clear of the skid, 0.25 px at the back and 1.75 px on the flanks; a darksteel foot,
         // 1 px high like the skid, joins each pad's backing to the skid)
