@@ -41,26 +41,61 @@ public final class Raster {
      */
     public void draw(List<Face> faces, Sampler s, double yaw, double pitch, double[] fit) {
         double cy = Math.cos(Math.toRadians(yaw)), sy = Math.sin(Math.toRadians(yaw)), cp = Math.cos(Math.toRadians(pitch)), sp = Math.sin(Math.toRadians(pitch));
-        double mx = (fit[0] + fit[3]) / 2, my = (fit[1] + fit[4]) / 2, mz = (fit[2] + fit[5]) / 2;
-        double ext = Math.max(fit[3] - fit[0], Math.max(fit[4] - fit[1], fit[5] - fit[2])) * 0.62;
-        double scale = size / (2 * ext);
         // light from the upper left front
         double lx = -0.4, ly = 0.8, lz = -0.45, ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
         for (Face f : faces) {
-            // view space: x right, y up, z away from the eye
             double[] v = new double[3 * f.n];
-            for (int i = 0; i < f.n; i++) {
-                double x = f.xyz[3 * i] - mx, y = f.xyz[3 * i + 1] - my, z = f.xyz[3 * i + 2] - mz;
-                double x1 = cy * x - sy * z, z1 = sy * x + cy * z;
-                double y2 = cp * y - sp * z1, z2 = sp * y + cp * z1;
-                v[3 * i] = size / 2.0 - x1 * scale;   // (looking along +z with y up, +x is on the left)
-                v[3 * i + 1] = size / 2.0 - y2 * scale;
-                v[3 * i + 2] = z2;
-            }
+            for (int i = 0; i < f.n; i++) System.arraycopy(project(f.xyz[3 * i], f.xyz[3 * i + 1], f.xyz[3 * i + 2], yaw, pitch, fit), 0, v, 3 * i, 3);
             double nz1 = sy * f.nx + cy * f.nz, nvz = sp * f.ny + cp * nz1;
             if (nvz >= 0) continue;   // facing away
             double light = ambient + direct * Math.max(0, (f.nx * lx + f.ny * ly + f.nz * lz) / ll) + headlight * -nvz;
             for (int t = 1; t + 1 < f.n; t++) tri(f, s, v, 0, t, t + 1, light);
+        }
+    }
+
+    /** A point in the picture as draw places it: {x, y (pixels), depth (away from the eye, model units)}. */
+    public double[] project(double px, double py, double pz, double yaw, double pitch, double[] fit) {
+        double cy = Math.cos(Math.toRadians(yaw)), sy = Math.sin(Math.toRadians(yaw)), cp = Math.cos(Math.toRadians(pitch)), sp = Math.sin(Math.toRadians(pitch));
+        double mx = (fit[0] + fit[3]) / 2, my = (fit[1] + fit[4]) / 2, mz = (fit[2] + fit[5]) / 2;
+        double ext = Math.max(fit[3] - fit[0], Math.max(fit[4] - fit[1], fit[5] - fit[2])) * 0.62;
+        double scale = size / (2 * ext);
+        // view space: x right, y up, z away from the eye
+        double x = px - mx, y = py - my, z = pz - mz;
+        double x1 = cy * x - sy * z, z1 = sy * x + cy * z;
+        double y2 = cp * y - sp * z1, z2 = sp * y + cp * z1;
+        return new double[]{size / 2.0 - x1 * scale, size / 2.0 - y2 * scale, z2};   // (looking along +z with y up, +x is on the left)
+    }
+
+    /**
+     * A box's twelve edges (x0 y0 z0 x1 y1 z1) as lines over what is drawn: in argb where nothing drawn is in front of
+     * them (two pixels wide), in hidden where something is (one pixel), seen as draw sees.
+     */
+    public void box(double[] b, int argb, int hidden, double yaw, double pitch, double[] fit) {
+        for (int e = 0; e < 12; e++) {
+            int axis = e / 4, i = e % 4;
+            double[] p = new double[3], q = new double[3];
+            int u = (axis + 1) % 3, w = (axis + 2) % 3;
+            p[axis] = b[axis];
+            q[axis] = b[axis + 3];
+            p[u] = q[u] = (i & 1) == 0 ? b[u] : b[u + 3];
+            p[w] = q[w] = (i & 2) == 0 ? b[w] : b[w + 3];
+            line(project(p[0], p[1], p[2], yaw, pitch, fit), project(q[0], q[1], q[2], yaw, pitch, fit), argb, hidden, Math.max(fit[3] - fit[0], fit[4] - fit[1]) * 0.004);
+        }
+    }
+
+    /** A line between two projected points, tested against the depths drawn (bias: model units it may be behind). */
+    void line(double[] a, double[] b, int argb, int hidden, double bias) {
+        int n = (int) Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 2) + 1;
+        for (int k = 0; k <= n; k++) {
+            double t = k / (double) n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t;
+            int ix = (int) Math.floor(x), iy = (int) Math.floor(y);
+            if (ix < 0 || iy < 0 || ix >= size || iy >= size) continue;
+            boolean seen = z <= depth[iy * size + ix] + bias;
+            if (seen) {
+                rgb[iy * size + ix] = argb;
+                if (ix + 1 < size) rgb[iy * size + ix + 1] = argb;
+                if (iy + 1 < size) rgb[(iy + 1) * size + ix] = argb;
+            } else if (rgb[iy * size + ix] != argb) rgb[iy * size + ix] = hidden;
         }
     }
 

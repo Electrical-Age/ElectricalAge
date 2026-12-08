@@ -68,6 +68,14 @@ towergen) for geometry that is checked by tests.
 - **Previews**: `preview.Raster`, a small software renderer for before/after pictures (`-PcadPreviews=DIR` runs the
   preview tests; `-PcadPreviewModels=boiler,largeboiler` or `all` picks the device models `DeviceModelPreviewTest`
   draws, four sides and above, e.g. for handbook pictures).
+- **Outlines** (`Outline`, not wired into the game yet): a device's selection boxes from its drawn solids, block by
+  block (Baughn chose this over today's voxel cover of the triangles, `ModelShape`): each solid's tight box cut to the
+  block, pairs merged while the merged box stays `fill` solid (sampled every 1/4 px), the `max` largest kept, small
+  near pieces joined and far small ones dropped (`Outline.Settings`). `OutlinePreviewTest` draws today's outline and
+  the new one over each model, with box counts, overshoot, fill and cover in `summary.txt`:
+  `./gradlew :test --tests mods.eln.cad.models.OutlinePreviewTest -PcadPreviews=DIR -PcadPreviewModels=priority,all
+  -PcadOutlineSettings=0.6:8,0.5:6` (the unit tests see the catalog: `src/cadmodels` is a source set of the mod in dev
+  runs and tests, not in the jar).
 
 Users: `VoxelGeometry` (pipes, fittings, valves, cables; `VoxelGeometryCadTest` checks every tier x fitting x mode x
 orientation x route shape), `BikeShape`/`BikeModel`/`BikeTexture` (both bikes; `BikeModelCadTest`).

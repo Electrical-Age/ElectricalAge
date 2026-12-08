@@ -73,6 +73,8 @@ sourceSets {
 }
 dependencies {
     cadmodelsImplementation project(':cad')
+    // (the preview tests draw the models' solids: mods.eln.cad.models.OutlinePreviewTest; the library itself comes from main)
+    testImplementation sourceSets.cadmodels.output
 }
 def generateCadModels = tasks.register('generateCadModels', JavaExec) {
     description = 'Writes the checked device models (mods.eln.cad.models.Catalog) into build/generated/cad'
@@ -146,6 +148,8 @@ neoForge {
             sourceSet(sourceSets.api)
             sourceSet(sourceSets.apiTestkit)
             sourceSet(sourceSets.fluidcore)
+            // (in dev runs and unit tests only, for the preview tests that draw the models' solids; not in the jar)
+            sourceSet(sourceSets.cadmodels)
         }
     }
 
@@ -225,6 +229,8 @@ test {
     if (project.hasProperty('cableContinuityScenes')) systemProperty 'cable.continuity.scenes', project.property('cableContinuityScenes')
     // which device models DeviceModelPreviewTest draws: -PcadPreviewModels=boiler,largeboiler or all (default: its own list)
     if (project.hasProperty('cadPreviewModels')) systemProperty 'cad.preview.models', project.property('cadPreviewModels')
+    // the outline settings OutlinePreviewTest compares: -PcadOutlineSettings=0.6:8,0.5:6 (fill:N[:gap:minIsland])
+    if (project.hasProperty('cadOutlineSettings')) systemProperty 'cad.outline.settings', project.property('cadOutlineSettings')
     systemProperty 'eln.resources', file('src/main/resources').absolutePath
     // machine API golden traces (BenchTest): -PapiTraces rewrites src/test/resources/mods/eln/api/*.trace instead of comparing
     if (project.hasProperty('apiTraces')) systemProperty 'eln.api.traces', file('src/test/resources/mods/eln/api').absolutePath
