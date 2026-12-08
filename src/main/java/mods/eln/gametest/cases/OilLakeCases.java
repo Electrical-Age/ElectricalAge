@@ -167,7 +167,7 @@ public final class OilLakeCases {
             var info = pump.getWaila();
             ctx.line(String.format("%s: pump %.2f mB/s (nominal %.2f, %.0f%%); lake %d -> %d mB of %d; steam %.4f kg; pump %s%s", mode, rate, nominal,
                 100 * rate / nominal, amount0, r.amount(), r.capacity(), steam, info, well == null ? "" : "; wellhead " + well.getWaila()));
-            if (mode == Mode.STEAM)   // (steam raises the seepage to a 230V pump's rate, 4x what this 50V pump takes)
+            if (mode == Mode.STEAM)   // (steam raises the seepage to a 4 kW (400V) pump's rate, 4x what this 48V pump takes)
                 ctx.check("steam: the lake fills with what its pump doesn't take", r.amount() > 200, r.amount() + " mB");
             else ctx.check(mode + ": the lake stays near empty (its pumps drain what seeps in)", r.amount() < 2 * mods.eln.oil.OilRecovery.seepRate() + 50,
                 r.amount() + " mB");

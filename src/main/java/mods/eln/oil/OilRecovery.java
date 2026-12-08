@@ -21,7 +21,7 @@ import java.util.Map;
  * lake's pumps share it by draining what came in. It is caught up lazily, by the game time since the lake was last
  * looked at, so a lake left alone refills (ever more slowly as it nears full);</li>
  * <li>boosted: steam pumped down a second well (SteamInjectionElement) pays for oil at STEAM_KG_PER_BUCKET, which raises
- * the seepage, by the same lerp, to STEAM_SHARE of a pump's rate (100 %: a pump's full rate at FULL_AT and below).</li>
+ * the seepage, by the same lerp, to STEAM_SHARE of a 4 kW pump's rate (100 %: a 4 kW pump's full rate at FULL_AT and below).</li>
  * </ul>
  * Surface ponds (OilPonds, keys "oil-pond:") don't recover at all: they run dry (Baughn 2026-11-08: only the lake below
  * regenerates). Water lakes (Watershed) aren't touched either (Baughn: no infinite water). The steam's credit and each
