@@ -217,7 +217,11 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   (2026-12-08): the steam rising through its top port took ~0.2 bar, which held its riser's condensate up (62 % full);
   `large_boiler_riser_drains_into_the_boiler`, `pipe_sealed_riser_drains_into_a_tank`, the replay
   `ReplayTest.boilerRiserDrainsThroughTheExchange`. Pipe-to-pipe couplings are inside a run and links (valves) are
-  single edges: neither has one. Liquid counts by volume against a node's room; each
+  single edges: neither has one. A step whose start finds no liquid at the upper port or no gas at the lower (under
+  `Network.EXCHANGE_FLOOR`, 1e-9 kg) leaves that exchange out, flux and slopes, for the whole step (`Edge.exchangeOn`;
+  `ScenarioTest.anExchangeWithNothingToExchangeIsLeftOut`): a dry riser costs nothing. A flooding cap (the exchange
+  scaled down as the gas flow through the face rises, so fast steam carries the condensate up instead) is a known later
+  refinement. Liquid counts by volume against a node's room; each
   layer's volume moves at most half a band a step; a node gives at most half of each layer (and of its gas) a step.
   With water and air alone every step is bit-identical to the two-species core it replaced (checked on 400 random
   networks), and `mLiquid()`, `mVapour()`, `pVapour()` and `FluidEdge.fLiquid/fVapour/fAir` stay water's and air's;

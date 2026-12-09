@@ -429,8 +429,9 @@ class ReplayTest {
                             riser.liquidMass(0) * 1000, riser.level() * 100, riser.P() / 1e5, hp.liquidMass(0) * 1000, hpOut.liquidMass(0) * 1000));
                     if (s < steps) net.step(dt[0]);
                 }
-                out.append(String.format("  %.3f ms a step, %.1f iterations, %.1f solves, %.2f sub-steps a step%n", (System.nanoTime() - t0) / 1e6 / steps,
-                    net.stats.iterations / (double) steps, net.stats.solves / (double) steps, net.stats.substeps / (double) steps));
+                out.append(String.format("  %.3f ms a step, %.1f iterations, %.1f solves, %.2f sub-steps a step; exchange edge-steps run %d, left out %d%n",
+                    (System.nanoTime() - t0) / 1e6 / steps, net.stats.iterations / (double) steps, net.stats.solves / (double) steps,
+                    net.stats.substeps / (double) steps, net.stats.exchangeSteps, net.stats.exchangeSkips));
                 end[v] = riser.liquidMass(0);
                 assertEquals(0, net.stats.failures, names[v] + ": failed sub-steps");
             }

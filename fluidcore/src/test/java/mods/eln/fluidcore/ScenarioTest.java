@@ -124,4 +124,54 @@ class ScenarioTest {
             assertEquals(0, net.stats.failures, "failures");
         }
     }
+    /**
+     * An exchange with nothing to exchange is left out of the step (Network.exchangeLive, decided at each step's start): a
+     * dry upper node over a wet one, and a wet one over a node full of liquid, cost no exchange work and step exactly as
+     * without one. A wet stack over gas runs it every step until the upper is drained, and drains as it did with the
+     * exchange always on (EXCHANGE_FLOOR 0).
+     */
+    @Test
+    void anExchangeWithNothingToExchangeIsLeftOut() {
+        // (upper water kg, upper air, lower water kg, lower air): dry over wet; wet over liquid-full
+        double[][] cases = {{0, RHO_AIR * 0.5, 300, RHO_AIR * 0.2}, {300, RHO_AIR * 0.2, 499, 0}};
+        for (double[] c : cases) {
+            Network[] nets = new Network[2];
+            for (int v = 0; v < 2; v++) {
+                Network net = nets[v] = new Network();
+                var upper = net.add(new Network.Node(0.5, 1, 1, false).fill(c[0], c[1], 293));
+                var lower = net.add(new Network.Node(0.5, 0, 1, false).fill(c[2], c[3], 293));
+                net.connect(upper, 0, lower, 1, 1e-7).exchange = v == 0 ? 1e-6 : 0;
+                for (int s = 0; s < 200; s++) net.step(DT);
+                assertEquals(0, net.stats.failures, "failures");
+            }
+            assertEquals(0, nets[0].stats.exchangeSteps, "the exchange never ran");
+            assertEquals(200, nets[0].stats.exchangeSkips, "left out every step");
+            for (int i = 0; i < 2; i++) {
+                var a = nets[0].nodes.get(i);
+                var b = nets[1].nodes.get(i);
+                assertEquals(b.mw(), a.mw(), 1e-12 * Math.max(1, b.mw()), "node " + i + " water as without an exchange");
+                assertEquals(b.U, a.U, 1e-12 * Math.abs(b.U), "node " + i + " energy as without an exchange");
+            }
+        }
+        double floor = Network.EXCHANGE_FLOOR;
+        try {
+            double[] left = new double[2];
+            long[] ran = new long[2];
+            for (int v = 0; v < 2; v++) {
+                Network.EXCHANGE_FLOOR = v == 0 ? floor : 0;
+                Network net = new Network();
+                var upper = net.add(new Network.Node(0.5, 1, 1, false).fill(300, RHO_AIR * 0.2, 293));
+                var lower = net.add(new Network.Node(0.5, 0, 1, false).fill(0, RHO_AIR * 0.5, 293));
+                net.connect(upper, 0, lower, 1, 1e-7).exchange = 1e-6;
+                for (int s = 0; s < 2000; s++) net.step(DT);
+                left[v] = upper.mw();
+                ran[v] = net.stats.exchangeSteps;
+            }
+            assertTrue(ran[0] > 100, "a wet stack runs its exchange: " + ran[0] + " steps");
+            assertTrue(left[0] < 10, "and drains: " + left[0] + " kg left");
+            assertEquals(left[1], left[0], 1e-6, "as with the exchange always on");
+        } finally {
+            Network.EXCHANGE_FLOOR = floor;
+        }
+    }
 }

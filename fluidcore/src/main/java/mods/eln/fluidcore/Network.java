@@ -228,6 +228,11 @@ public final class Network {
          */
         public double exchange;
         /**
+         * This step's exchange runs (exchangeLive at the step's start: liquid at a's port, gas at b's). Decided once a step
+         * and held through its Newton iterations and sub-steps; off, the exchange adds no flux and no slopes.
+         */
+        boolean exchangeOn;
+        /**
          * Heat conductance between the two nodes (W/K, 0 for none): a pipe wall, a heat exchanger's plates. It acts in full
          * between nodes holding at least about M_CONTACT kg/m^3, fading to nothing for an empty one (wetted(): with
          * nothing to hold it, a near-empty node's temperature answers a joule by thousands of kelvin, and Newton failed).
@@ -351,11 +356,31 @@ public final class Network {
         return n.fluid.portP(f);
     }
 
-    /** The exchange's fluxes (each component, a to b; negative: b to a) at the current states (Edge.exchange). */
+    /**
+     * The least liquid at a's port and gas at b's (kg, each window share x the node's liquid or gas) for an exchange to run
+     * in a step. Under it the step leaves the exchange out (Edge.exchangeOn): a dry riser over its boiler, the usual case,
+     * cost twelve state solves a Jacobian for its slopes (Baughn's plant: 28 % of its steps with three such edges).
+     */
+    public static double EXCHANGE_FLOOR = 1e-9;
+
+    /** Is there liquid at e's a port and gas at its b port to exchange (EXCHANGE_FLOOR), at the current states. */
+    static boolean exchangeLive(Edge e) {
+        if (e.exchange <= 0) return false;
+        NodeFluid a = e.a.fluid, b = e.b.fluid;
+        double liq = 0, gas = 0;
+        for (int j = 0; j < e.a.m.length; j++) liq += a.liquidMass(j);
+        for (int j = 0; j < e.b.m.length; j++) gas += b.vapourMass(j);
+        return a.liquidWindow(e.fa) * liq >= EXCHANGE_FLOOR && (1 - b.liquidWindow(e.fb)) * gas >= EXCHANGE_FLOOR;
+    }
+
+    /**
+     * The exchange's fluxes (each component, a to b; negative: b to a) at the current states (Edge.exchange): none in a
+     * step that left it out (Edge.exchangeOn).
+     */
     static double[] exchangeFlux(Edge e) {
         int C = e.a.m.length + 1;
         double[] f = new double[C];
-        if (e.exchange <= 0) return f;
+        if (e.exchange <= 0 || !e.exchangeOn) return f;
         NodeFluid a = e.a.fluid, b = e.b.fluid;
         double wl = a.liquidWindow(e.fa), wg = 1 - b.liquidWindow(e.fb);
         double rhoG = b.rhoGas(), rhoL = a.rhoLiquid(e.fa);
@@ -754,6 +779,8 @@ public final class Network {
         public long holdsWrong;
         /** Times a changed input woke it from sleep. */
         public long wakes;
+        /** Exchange edges' steps run, and left out as dry (Network.exchangeLive), one per edge a step. */
+        public long exchangeSteps, exchangeSkips;
         /** Steps ended early (CUT_SHORT): their remaining time dropped; and of those, steps that moved nothing at all. */
         public long cut, stuck;
         /** Steps that ran out of MAX_STEP_NANOS. */
@@ -813,6 +840,13 @@ public final class Network {
             e.rhoA = !f ? Double.NaN : e.kind == Kind.TURBINE ? e.a.fluid.rhoGas() : e.gas ? gasDraw(e) : rhoDraw(e.a, e.fa);
             e.rhoB = f ? rhoDraw(e.b, e.fb) : Double.NaN;
             if (e.gasOnly) e.gasShare = Math.max(0, 1 - e.a.fluid.liquidWindow(e.fa));
+            // (once a step, never mid-step: an exchange switching between iterations would stall Newton. Liquid that
+            // reaches a dry port during the step starts it at the next)
+            e.exchangeOn = exchangeLive(e);
+            if (e.exchange > 0) {
+                if (e.exchangeOn) stats.exchangeSteps++;
+                else stats.exchangeSkips++;
+            }
         }
         progressed = false;
         stepSubsteps = 0;
@@ -1194,7 +1228,7 @@ public final class Network {
             f = new double[C + 1];
             f[C] = conduction(e);
         }
-        if (e.exchange > 0) {
+        if (e.exchange > 0 && e.exchangeOn) {
             double[] x = exchangeFlux(e);
             if (f == null) f = new double[C + 1];
             for (int k = 0; k < C; k++) f[k] += x[k];
@@ -1464,6 +1498,18 @@ public final class Network {
         for (Edge e : edges) {
             if (e.exchange <= 0) continue;
             Integer ia = idx.get(e.a), ib = idx.get(e.b);
+            if (!e.exchangeOn) {
+                // (left out this step: its entries as zeros, so the sparse pattern stays the same either way)
+                for (Integer col : new Integer[]{ia, ib}) {
+                    if (col == null) continue;
+                    for (int j = 0; j < C; j++)
+                        for (int k = 0; k < C; k++) {
+                            if (ia != null) J.add(C * ia + k, C * col + j, 0);
+                            if (ib != null) J.add(C * ib + k, C * col + j, 0);
+                        }
+                }
+                continue;
+            }
             for (int side = 0; side < 2; side++) {
                 Node n = side == 0 ? e.a : e.b;
                 Integer col = side == 0 ? ia : ib;
