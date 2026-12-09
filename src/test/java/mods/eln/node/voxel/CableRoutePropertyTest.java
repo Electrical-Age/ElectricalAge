@@ -111,6 +111,14 @@ public class CableRoutePropertyTest {
         routesAreWholeAndOutOfTheWay(211, 0, 4, 3, 6, 6);
     }
 
+    /** A sample the property once failed on (merge queue #179-#182): a cable rising beside a top slab's overhang turned
+     *  onto the slab's corner as a wall, its riser reaching on past the corner inside the slab
+     *  (Router.edgeReachBlocked); and the same world for the wider tiers. */
+    @net.jqwik.api.Example
+    void edgeReachUnderAnOverhangIsFree() {
+        for (int tier = 0; tier <= 4; tier++) routesAreWholeAndOutOfTheWay(5279843692535L, tier, 4, 4, 6, 3);
+    }
+
     @Property(tries = 1000)
     void routesAreWholeAndOutOfTheWay(@ForAll long seed, @ForAll @IntRange(min = 0, max = 4) int tier, @ForAll @IntRange(min = 0, max = SX - 1) int ax, @ForAll @IntRange(min = 0, max = SZ - 1) int az,
                                       @ForAll @IntRange(min = 0, max = SX - 1) int bx, @ForAll @IntRange(min = 0, max = SZ - 1) int bz) {

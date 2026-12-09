@@ -328,6 +328,7 @@ final class SurfaceRouter {
                 case 3 -> w.wall(p, a, d);
                 case 4 -> w.beyond(p, a, d);
                 case 5 -> w.knuckle(p, a, d);
+                case 7 -> w.edgeReach(p, a, d);
                 default -> w.onSolid(p, a, d);
             };
             known.put(k, kn | bit);
@@ -900,6 +901,12 @@ final class SurfaceRouter {
             return ask(5, p, attach, e);
         }
 
+        /** Is the reach past p of a run on face attach arriving along d, at a corner along its edge, in the way
+         *  (Router.edgeReachBlocked)? */
+        boolean edgeReach(long[] p, int attach, int d) {
+            return ask(7, p, attach, d);
+        }
+
         /** Is what holds a step from p along d solid (not a support part it rests on: Router.surfaceOnSolid)? */
         boolean onSolid(long[] p, int attach, int d) {
             return ask(6, p, attach, d);
@@ -990,6 +997,7 @@ final class SurfaceRouter {
                 case 3 -> Router.solidBeyond(s, kind, p, attach, d, false);
                 case 4 -> Router.solidBeyond(s, kind, p, attach, d, true);
                 case 5 -> Router.knuckleBlocked(s, kind, p, attach, d);
+                case 7 -> Router.edgeReachBlocked(s, kind, p, attach, d);
                 default -> Router.surfaceOnSolid(s, kind, p, attach, d);
             };
         }
@@ -1134,6 +1142,7 @@ final class SurfaceRouter {
             if (move == INNER) {
                 if (!wall) return -10;
                 if (!fits(p, d)) return -16;
+                if (edgeReachBlocked(p, attach, dir, d)) return -8;
                 rAttach = d;
                 rAir = air;
                 return (long) kind.bend() * UNIT;
@@ -1148,6 +1157,7 @@ final class SurfaceRouter {
                 // block under it a lift-off went down the block's face, laid no knuckle, and its piece took no link)
                 if (k0 && dir < 0 && ask(4, p, attach, d) && !ask(4, p, attach, CableRouter.reverse(d))) return -17;
                 if (!fits(p, d)) return -16;
+                if (edgeReachBlocked(p, attach, dir, d)) return -8;
                 rAttach = d;
                 rAir = 0;
                 return (long) kind.bend() * UNIT;
@@ -1157,10 +1167,20 @@ final class SurfaceRouter {
             if (!ask(4, p, attach, CableRouter.reverse(d))) return -14;
             if (ask(5, p, attach, d)) return -15;
             if (!fits(p, CableRouter.reverse(d))) return -16;
+            // (inside a block the run before it reaches on past the corner; on a block's edge a knuckle joins them)
+            if (!(Math.floorMod(p[CableRouter.axis(d)], 16) == 0 && Math.floorMod(p[n], 16) == 0)
+                && edgeReachBlocked(p, attach, dir, CableRouter.reverse(d))) return -8;
             rAttach = CableRouter.reverse(d);
             rAir = air;
             rOuter = true;
             return (long) kind.bend() * UNIT;
+        }
+
+        /** Does a turn at p from face attach onto face to, arriving along dir, have the run before it reach on past p
+         *  into something (it runs along the corner's edge: Router.edgeReachBlocked)? */
+        boolean edgeReachBlocked(long[] p, int attach, int dir, int to) {
+            int a = CableRouter.axis(dir);
+            return dir >= 0 && a != CableRouter.axis(attach) && a != CableRouter.axis(to) && ask(7, p, attach, dir);
         }
 
         /**
@@ -1215,6 +1235,7 @@ final class SurfaceRouter {
                 case 3 -> w.wall(p, attach, d);
                 case 4 -> w.beyond(p, attach, d);
                 case 5 -> w.knuckle(p, attach, d);
+                case 7 -> w.edgeReach(p, attach, d);
                 default -> w.onSolid(p, attach, d);
             };
         }

@@ -349,6 +349,28 @@ public final class Router {
         return knuckleBox(space, kind, p, attach, e, kind.clearance(), true) || knuckleBox(space, kind, p, attach, e, 0, false);
     }
 
+    /**
+     * The reach of a run on face attach arriving at p along d past p, at a corner along whose edge it runs (an inner
+     * corner, a lift-off, an outer corner inside a block): CableRouter.pieces stretches it by the half of its width on
+     * d's side (alongEdge), its own cross-section, to meet the next run's. Its step swept only up to p
+     * (surfaceStepBlocked). Is any of those voxels in the way? (Merge queue #179-#182: a cable rising under a top slab's
+     * overhang turned onto the slab's corner as a wall, its riser's stretch inside the slab.)
+     */
+    static boolean edgeReachBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
+        int width = kind.width(), height = kind.height();
+        int h = d % 2 == 1 ? width - width / 2 : width / 2;
+        if (h == 0) return false;
+        int n = CableRouter.axis(attach), along = CableRouter.axis(d), w = 3 - n - along;
+        long[] lo = new long[3], hi = new long[3];
+        lo[along] = d % 2 == 1 ? p[along] : p[along] - h;
+        hi[along] = lo[along] + h;
+        lo[w] = p[w] - width / 2;
+        hi[w] = p[w] + (width - width / 2);
+        lo[n] = attach % 2 == 0 ? p[n] : p[n] - height;
+        hi[n] = lo[n] + height;
+        return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+    }
+
     private static boolean knuckleBox(CableRouter.Space space, RouteKind kind, long[] p, int attach, int e, int clearance, boolean bare) {
         int width = kind.width(), height = kind.height();
         int n = CableRouter.axis(attach), ea = CableRouter.axis(e), w = 3 - n - ea;
