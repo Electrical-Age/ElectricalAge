@@ -3744,7 +3744,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (!compareConnectionMask(a.mask, b.mask)) continue;
                 if (!element || !recordOnly) recordAcross(dir, a, b);
                 if (recordOnly) {   // (what the links would join, so touching bodies skip the pairs ends already join)
-                    if (a.bus != null && b.bus != null) continue;
+                    // (bus ends too: else connectTouching records a TOUCH for them, which CableMarks draws as a band)
+                    if (a.bus != null && b.bus != null) joined.add(java.util.List.of(a.bus, b.bus));
                     if (a.load != null && b.load != null) joined.add(java.util.List.of(a.load, b.load));
                     if (a.thermal != null && b.thermal != null) joined.add(java.util.List.of(a.thermal, b.thermal));
                     continue;
@@ -3760,7 +3761,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 mods.eln.sim.ThermalConnection t = null;
                 if (a.load != null && b.load != null) joined.add(java.util.List.of(a.load, b.load));
                 if (a.thermal != null && b.thermal != null) joined.add(java.util.List.of(a.thermal, b.thermal));
-                if (a.bus != null && b.bus != null) joined.add(java.util.List.of(a.bus, b.bus));
                 if (a.load != null && b.load != null) {
                     e = new mods.eln.sim.ElectricalConnection(a.load, b.load);
                     Eln.simulator.addElectricalComponent(e);

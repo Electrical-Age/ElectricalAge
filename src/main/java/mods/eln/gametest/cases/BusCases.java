@@ -4,6 +4,7 @@ import mods.eln.bus.BusNet;
 import mods.eln.bus.BusPort;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.CableLinks;
 import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.VoxelNode;
 
@@ -20,6 +21,7 @@ public final class BusCases {
     public static void addTo(List<TestCase> cases) {
         cases.add(new Across());
         cases.add(new KitOwnTier());
+        cases.add(new NoBands());
     }
 
     static final int BUS = CablePart.BUS, DOWN = 0, WEST = 4, EAST = 5;
@@ -28,6 +30,47 @@ public final class BusCases {
     static mods.eln.bus.Bus bus(VoxelNode v) {
         List<BusPort> ps = v.busPorts();
         return ps.isEmpty() ? null : ps.get(0).bus();
+    }
+
+    /**
+     * A straight bus run across blocks, laid with joints frozen (as live): its ends join across each face, so no TOUCH
+     * is recorded and no band drawn there (lashtear 2026-12-08: a Field Bus Cable riser had a band at every block, as
+     * the connect never counted bus ends as joined). Runs laid before keep their bands until re-laid (Baughn: fine).
+     */
+    static final class NoBands implements TestCase {
+        String touches = "", marks = "", err = "";
+
+        public String id() {
+            return "bus_cable_straight_no_bands";
+        }
+
+        public int ticks() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            boolean was = VoxelNode.linksFrozen;
+            try {
+                VoxelNode.linksFrozen = true;
+                for (int x = 1; x <= 3; x++) CableCases.voxel(c, c.at(x, 1, 1), CablePart.arms(BUS, DOWN, WEST, EAST));
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            } finally {
+                VoxelNode.linksFrozen = was;
+            }
+        }
+
+        public void measure(TestContext c) {
+            List<net.minecraft.core.BlockPos> blocks = List.of(c.at(1, 1, 1), c.at(2, 1, 1), c.at(3, 1, 1));
+            for (var b : blocks)
+                for (var part : c.voxelAt(b).parts)
+                    if (part instanceof CablePart cp)
+                        for (int[] j : cp.joints) if (CableLinks.kind(j) == CableLinks.TOUCH) touches += b.getX() + ":" + java.util.Arrays.toString(j) + " ";
+            marks = CableMarkCases.Row.marks(c, blocks);
+            c.check(id() + ": laid", err.isEmpty(), err);
+            c.check(id() + ": no touch recorded between pieces that continue end to end", touches.isEmpty(), touches);
+            c.check(id() + ": no band drawn", !marks.contains("bridge"), marks);
+        }
     }
 
     /** Three blocks of bus cable in a row (x 1-3), a fourth apart (x 5). */
