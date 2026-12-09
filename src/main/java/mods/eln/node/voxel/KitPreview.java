@@ -5,8 +5,10 @@ import mods.eln.network.ElnNet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -83,6 +85,7 @@ public final class KitPreview {
         LAST.remove(player);
         GEN.remove(player);
         LAST_NOTE.remove(player);
+        BAG_AIM.remove(player);
     }
 
     /** The player logged out: everything of its previews goes, the placement's and what its client was sent too. */
@@ -101,6 +104,14 @@ public final class KitPreview {
         if (ToolbagShears.tick(p, level)) return;   // (the Toolbag's shears outline the run to cut instead)
         Last last = LAST.get(p.getUUID());
         KitSupply kit = KitSupply.held(p);
+        ItemStack hand = p.getMainHandItem();
+        boolean bag = hand.getItem() instanceof ToolbagItem;
+        HitResult h = kit != null || bag ? p.pick(p.blockInteractionRange(), 1f, false) : null;
+        // (the bag with no route on: the kind a click there would start from, whatever was chosen last; ToolbagItem.fitAt)
+        if (bag && !RoutePlacer.active(p.getUUID()) && !p.isSecondaryUseActive() && h instanceof BlockHitResult bh0 && h.getType() == HitResult.Type.BLOCK) {
+            KitSupply at = bagSupply(p, level, hand, bh0);
+            if (at != null) kit = at;
+        }
         if (kit == null) {
             if (last != null && !last.sentEmpty) {
                 send(p, true, List.of());
@@ -109,7 +120,6 @@ public final class KitPreview {
             return;
         }
         RoutePlacer.Spec k = RoutePlacer.of(kit);
-        HitResult h = p.pick(p.blockInteractionRange(), 1f, false);
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         // (a route of another kit is no route here; the lapse check above has dropped it already)
         if (plan != null && (plan.kind != k || plan.tier != kit.tier() || !java.util.Objects.equals(plan.spec, kit.spec()) || plan.dim != level.dimension())) plan = null;
@@ -184,6 +194,22 @@ public final class KitPreview {
             p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(a.message));
             growLater(id);
         });
+    }
+
+    /** Per player: the bag's aim (block, face, cell, part, contents, chosen kind) and the supply fitAt gave for it. */
+    private static final Map<UUID, Object[]> BAG_AIM = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The bag's supply for the aim bh (ToolbagItem.supplyAt), worked out again only when the aim or the bag changes. */
+    private static KitSupply bagSupply(ServerPlayer p, ServerLevel level, ItemStack bag, BlockHitResult bh) {
+        Vec3 eye = VoxelNode.eyeOf(p);
+        String key = bh.getBlockPos().toShortString() + bh.getDirection() + RouteSync.cell(bh.getLocation().x) + "," + RouteSync.cell(bh.getLocation().y)
+            + "," + RouteSync.cell(bh.getLocation().z) + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(eye, bh.getLocation()).toString() : "")
+            + "|" + ToolbagItem.kinds(bag) + "|" + ToolbagItem.selected(bag);
+        Object[] last = BAG_AIM.get(p.getUUID());
+        if (last != null && last[0].equals(key)) return (KitSupply) last[1];
+        KitSupply s = ToolbagItem.supplyAt(level, bag, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), eye);
+        BAG_AIM.put(p.getUUID(), new Object[]{key, s});
+        return s;
     }
 
     /** While the worker has nothing else to do, grow the player's placement search a slice at a time. */

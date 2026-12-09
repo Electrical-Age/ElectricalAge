@@ -839,7 +839,17 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   `ToolbagItem.supply`, its length their sum, `take` from the first slots on, emptied kits removed).
 - Right-click: the air opens it (sneaking: the radial); a cable or pipe (no route on) takes its kind (a cable laid
   without a spec is its tier's preset; colour must match) and starts or finishes a route from it as that kit would,
-  else "No ... kit in the toolbag" (`KitPreview.note`); anywhere else with no route on, or sneaking, opens the radial
+  else "No ... kit in the toolbag" (`KitPreview.note`). A port (no route on) starts with the bag's kit that fits it,
+  whatever was chosen last (`ToolbagItem.fitAt`; Baughn 2026-12-09: "the toolbag should be stateless, which means every
+  port needs to be available"): each kind's `Spec.endAt` is asked for a port end there (a machine's or device's
+  connector of its kind, a fitting's signal pin, a fluid port); a cable kind counts only at the end a cable of any kind
+  finds there (tier -1: the connector nearest the click, so a face with power and signal edges gives the one clicked).
+  Among the kinds that fit: the one chosen last, else the first in slot order (a pipe port: the chosen size and wall if
+  that metal, else its metal's old pipe); a cable and a pipe both fitting, the end nearer the click. So a signal pin or
+  port takes signal cable, a power terminal the chosen power cable or the first in the bag, a fluid port pipe. A port
+  nothing in the bag fits says "No signal cable kit in toolbag" (power cable, thermal cable, bus cable, pipe; a pin
+  whose cable runs on, a socket in Lamp Supply mode: the cable kit's reason). The no-route preview follows the same
+  choice (`KitPreview.bagSupply`). Anywhere else with no route on (a floor beside a machine too), or sneaking, opens the radial
   (`packetToolbagRadial` -> client `ToolbagRadial`, `RadialMenu` with `stayOpen`): kind or voltage, then cross-section,
   then colour, only what it holds; a pick that leaves no choice beyond, or the centre, sends `packetToolbagChoice`.
   The click that opened it is kept (`PENDING`, 30 s, same dimension, within 10 blocks) and replayed as the route's
@@ -864,7 +874,9 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   rest dropped at the player) and wears the shears by one. A right-click, or the bag leaving the hand, cancels.
 - `ToolbagCases`: slots; a cable click lays its kind across two kits; a kind it lacks; the radial starts at the click
   and a new kind keeps the start; a pipe click; a new pipe kind keeps the waypoints, a cable kind doesn't; Cancel; reach, sneak on a pipe route, Undo; the shears (a span back
-  into the bag, not past a junction; a full bag drops; no shears; cancel; a pipe run).
+  into the bag, not past a junction; a full bag drops; no shears; cancel; a pipe run); `toolbag_port_*` (a pipe sensor's
+  dial after a cancelled iron pipe route starts signal; a tank's port, and a Still Pot's on a ghost cell, start pipe with signal chosen last; a turbine's
+  terminal takes the first power kit, or the one chosen, and its flank signal; a port the bag has no kit for names it).
 
 ## Chisel
 

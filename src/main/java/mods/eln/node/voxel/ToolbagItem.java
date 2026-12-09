@@ -31,10 +31,11 @@ import java.util.UUID;
  * The Toolbag (Baughn 2026-11-18, todos #510/#517): a bag of cable and pipe kits (KITS slots) and a pair of shears
  * (SHEARS_SLOT: a left-click cuts cables and pipes back into the bag, ToolbagShears), used in place of a kit. Right-click in the air opens it (ToolbagMenu).
  * Right-click on a cable or pipe takes its kind from the bag and starts or finishes a route as that kit would (an error
- * if the bag holds none); right-click anywhere else to start a route, or sneak-right-click, opens a radial menu of the
- * kinds it holds (client ToolbagRadial; kind or voltage, then cross-section, then colour), the start kept. The route is
- * laid from the bag's kits of the chosen kind together (supply). With a route on, the radial also offers Undo and
- * Cancel (the bag's sneak-click opens the radial instead of undoing).
+ * if the bag holds none); on a port (a machine's connector, a fitting's pin, a fluid port) it starts with the bag's kit
+ * that fits it, whatever was chosen last (fitAt); right-click anywhere else to start a route, or sneak-right-click,
+ * opens a radial menu of the kinds it holds (client ToolbagRadial; kind or voltage, then cross-section, then colour),
+ * the start kept. The route is laid from the bag's kits of the chosen kind together (supply). With a route on, the
+ * radial also offers Undo and Cancel (the bag's sneak-click opens the radial instead of undoing).
  */
 public class ToolbagItem extends Item implements PipeTool {
     public static final int KITS = 15, SHEARS_SLOT = 15, SLOTS = 16;
@@ -298,18 +299,18 @@ public class ToolbagItem extends Item implements PipeTool {
             return;
         }
         if (!routing) {
-            Kind k = kindAt(level, pos, hit, eye);
-            if (k == null) {   // (no cable or pipe there: which kind to lay from here?)
+            Fit fit = fitAt(level, bag, pos, face, hit, eye);
+            if (fit.kind() == null && fit.refusal() == null) {   // (no port, cable or pipe there: which kind to lay from here?)
                 openRadial(p, bag, c);
                 return;
             }
-            if (!kinds(bag).containsKey(k.stock())) {
-                KitPreview.note(p, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", k.label()));
+            if (fit.kind() == null) {
+                KitPreview.note(p, fit.refusal());
                 return;
             }
-            select(bag, k);
+            select(bag, fit.kind());
             STARTED.put(p.getUUID(), c);
-            lay(p, level, supply(bag, k), c);
+            lay(p, level, supply(bag, fit.kind()), c);
             return;
         }
         KitSupply s = supply(bag);
@@ -333,6 +334,97 @@ public class ToolbagItem extends Item implements PipeTool {
         if (part instanceof CablePart cp) return Kind.cable(cp.tier, cp.spec);
         if (part instanceof PipePart pp) return Kind.pipe(pp.spec);
         return null;
+    }
+
+    /** What a click with no route on starts from (fitAt): the bag's kind for it, or why nothing starts; both null: no
+     *  port, cable or pipe there (the radial asks). */
+    record Fit(Kind kind, String refusal) {
+        static final Fit NONE = new Fit(null, null);
+    }
+
+    /** A kind of each family a port may take, to name the one a bag without it lacks (fitAt). */
+    static final List<Kind> FAMILIES = List.of(Kind.cable(0, null), Kind.cable(1, null), Kind.cable(5, null), Kind.cable(CablePart.BUS, null),
+        new Kind(true, 0, -1, -1));
+
+    /** The family's name in "No ... kit in toolbag". */
+    static String family(Kind k) {
+        if (k.pipe()) return mods.eln.i18n.I18N.tr("pipe");
+        if (CableSpec.power(k.tier())) return mods.eln.i18n.I18N.tr("power cable");
+        return switch (k.tier()) {
+            case 0 -> mods.eln.i18n.I18N.tr("signal cable");
+            case 5 -> mods.eln.i18n.I18N.tr("thermal cable");
+            default -> mods.eln.i18n.I18N.tr("bus cable");
+        };
+    }
+
+    /**
+     * The kind a click with no route on starts from, whatever was chosen last (Baughn 2026-12-09: "the toolbag should be
+     * stateless, which means every port needs to be available"): a cable or pipe clicked, its own kind (a cable's colour
+     * must match); a port, the bag's kind that fits it, as each kind's spec finds its end there (RoutePlacer.Spec.endAt: a
+     * machine's or device's connector of the kit's kind, a fitting's signal pin, a fluid port), the kind chosen last if it
+     * fits, else the first that fits in slot order (a pipe port: the chosen size and wall if of that metal, else its
+     * metal's old pipe). Where both a cable and a pipe fit, the end nearer the click. A port nothing in the bag fits names
+     * the kit missing; a bare surface (a floor by a machine too) has no port.
+     */
+    static Fit fitAt(Level level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye) {
+        Kind on = kindAt(level, pos, hit, eye);
+        if (on != null)
+            return kinds(bag).containsKey(on.stock()) ? new Fit(on, null) : new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", on.label()));
+        if (hit == null || !portsMayBeAt(level, pos)) return Fit.NONE;
+        Kind sel = selected(bag);
+        var held = kinds(bag).keySet();
+        List<Kind> cands = new ArrayList<>();
+        if (sel != null && held.contains(sel.stock())) cands.add(sel);
+        for (Kind k : held) {
+            Kind c = k.pipe() && sel != null && sel.pipe() && sel.tier() == k.tier() ? sel : k;
+            if (!cands.contains(c)) cands.add(c);
+        }
+        // (a cable's end there, whatever its kind: on a device with connectors of two kinds the one nearest the click,
+        // which only the kinds it takes reach)
+        RoutePlacer.Click any = CablePlacer.ROUTE.endAt(level, pos, face, hit, eye, -1, null, true, false);
+        Kind best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Kind k : cands) {
+            CableRouter.End e = portEnd(level, bag, k, any, pos, face, hit, eye);
+            if (e == null) continue;
+            double d = Math.pow(e.x() - hit.x * 16, 2) + Math.pow(e.y() - hit.y * 16, 2) + Math.pow(e.z() - hit.z * 16, 2);
+            if (best == null || best.pipe() != k.pipe() && d < bestD) {   // (within a family the earlier: the chosen, then slot order)
+                best = k;
+                bestD = d;
+            }
+        }
+        if (best != null) return new Fit(best, null);
+        List<String> missing = new ArrayList<>();
+        for (Kind k : FAMILIES)
+            if (portEnd(level, bag, k, any, pos, face, hit, eye) != null && !missing.contains(family(k))) missing.add(family(k));
+        if (!missing.isEmpty()) return new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", String.join(" " + mods.eln.i18n.I18N.tr("or") + " ", missing)));
+        // (a pin whose cable runs on elsewhere, a socket in Lamp Supply mode: the cable kit's own reason)
+        if (CablePlacer.PIN_TAKEN.equals(any.refusal()) || CablePlacer.LAMP_SUPPLY.equals(any.refusal())) return new Fit(null, any.refusal());
+        return Fit.NONE;
+    }
+
+    /** May the block at pos have a port: a node (a multiblock's ghost cells too), a block entity, a ghost block? Else
+     *  it is a bare surface, asked no further. */
+    static boolean portsMayBeAt(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) != null || level.getBlockState(pos).getBlock() instanceof mods.eln.ghost.GhostBlock
+            || mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level)) != null;
+    }
+
+    /** Where kind k would start at a port there (its spec's end, a machine's or fitting's port only), or null; a cable
+     *  kind only at the port any (a cable's end there of any kind) is. */
+    static CableRouter.End portEnd(Level level, ItemStack bag, Kind k, RoutePlacer.Click any, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit,
+                                   Vec3 eye) {
+        if (!k.pipe() && (any.at() == null || !any.port())) return null;
+        KitSupply s = supply(bag, k);
+        RoutePlacer.Click c = RoutePlacer.of(s).endAt(level, pos, face, hit, eye, s.tier(), s.spec(), true, false);
+        if (c.at() == null || !c.port()) return null;
+        return k.pipe() || RoutePlacer.sameSpot(any.at(), c.at()) ? c.at() : null;
+    }
+
+    /** The bag's supply a click there with no route on would start from (fitAt; the preview's), or null. */
+    static KitSupply supplyAt(Level level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye) {
+        Kind k = fitAt(level, bag, pos, face, hit, eye).kind();
+        return k == null ? null : supply(bag, k);
     }
 
     // ---- the radial: the server sends the kinds it holds, the client sends the choice back
