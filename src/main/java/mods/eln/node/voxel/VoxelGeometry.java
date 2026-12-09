@@ -764,19 +764,26 @@ public final class VoxelGeometry {
      */
     static final class Local {
         final double[] c;
-        final int pa, ha, wa, sg;
+        final int pa, ha, wa, sg, ws;
 
         Local(double[] c, int pipeAxis, int head) {
+            this(c, pipeAxis, head, false);
+        }
+
+        /** reversed: turned half round about the head's axis (PipeSensorPart.flip), so +w is the world's -across and +p
+         *  its -along: a half turn, not a mirror, so what reads clockwise still does. */
+        Local(double[] c, int pipeAxis, int head, boolean reversed) {
             this.c = c;
             this.pa = pipeAxis;
             this.ha = CableRouter.axis(head);
             this.wa = 3 - pipeAxis - ha;
             this.sg = head % 2 == 1 ? 1 : -1;
+            this.ws = reversed ? -1 : 1;
         }
 
         /** The world coordinate on axis a of a point (p, h, w). */
         double world(int a, double p, double h, double w) {
-            return a == pa ? c[a] + p : a == ha ? c[a] + sg * h : c[a] + w;
+            return a == pa ? c[a] + ws * p : a == ha ? c[a] + sg * h : c[a] + ws * w;
         }
 
         /** A box from (p0, h0, w0) to (p1, h1, w1). */
@@ -820,7 +827,8 @@ public final class VoxelGeometry {
      * round one end.</li>
      * </ul>
      * The temperature and quality sensors' bands show the reading as the old dial did, green at zero to red at full
-     * scale (Baughn 2026-11-29), so all three kinds show it.
+     * scale (Baughn 2026-11-29), so all three kinds show it. A reversed sensor (PipeSensorPart.flip) is built in its
+     * frame turned half round about the head: the dial faces the other way, the band at the can's other end.
      * Sized to the pipe as drawn (the old dial's step, fittingScale), its pin from the top of the head's box.
      */
     static void sensor(Model m, PipeSensorPart ps, List<VoxelPart> parts) {
@@ -828,21 +836,22 @@ public final class VoxelGeometry {
         int ax = outletAxis(ps.outlet);
         double[] c = {ps.x, ps.y, ps.z};
         int pa = pipeAxis(parts, ps.x, ps.y, ps.z, ax);
-        Local l = new Local(c, pa, ps.outlet);
+        Local l = new Local(c, pa, ps.outlet, ps.flip);
         double top = ps.bore / 2.0 + 3;   // (the box's far side: the head reaches it, the pin starts there)
         Solid pipe = pipeUnder(m, pa, c, rp);
         Solid hit = box(m, ps.boxes().get(0), null).named("sensor hitbox").ghost();
         Solid stem, head;
         if (ps.sensing == PipeSensorPart.PRESSURE) {
             // (r: the case's flat radius, its flats facing the head's way and along the pipe; between the box's near side,
-            // the grid width's half, and its far side; its dial faces across the pipe and the head, toward +across, so it is
-            // read from beside the pipe; with a level pipe and the head to a side that is up)
+            // the grid width's half, and its far side; its dial faces across the pipe and the head, toward +across (-across
+            // reversed: PipeSensorPart.flip), so it is read from beside the pipe; with a level pipe and the head to a side
+            // that is up, or down reversed)
             double r = Math.min(1.8, (top - Math.max(rp, ps.bore / 2.0) - 0.3) / 2), mid = top - r, t = 1.0;   // (t: half its thickness, over the pin's)
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.35 * s + 0.15, 0, mid - r).named("sensor siphon").rgb(0.62f, 0.63f, 0.66f);
             double k8 = Math.cos(Math.PI / 8);   // (eight sides)
             head = l.frustum(m, 'w', 0, mid, 0, r / k8, r / k8, -t, t, 8).named("gauge case").rgb(0.7f, 0.7f, 0.72f);
             Solid face = l.frustum(m, 'w', 0, mid, 0, (r - 0.25) / k8, (r - 0.25) / k8, t, t + 0.1, 8).named("gauge dial").material(PLAIN).rgb(0.95f, 0.95f, 0.92f);
-            // the needle: built along +h from the dial's centre, turned about the dial's normal (+across) so it reads as a
+            // the needle: built along +h from the dial's centre, turned about the dial's normal (+w) so it reads as a
             // gauge does in the world: twelve o'clock up (or, on a dial facing up, away from the pipe), from half past seven
             // at zero clockwise (seen from the dial) to half past four at full scale; a positive turn about +across is
             // anticlockwise seen from there
@@ -853,7 +862,7 @@ public final class VoxelGeometry {
             int e1 = (l.wa + 1) % 3, e2 = (l.wa + 2) % 3;   // (right-handed about +across)
             double hAng = Math.atan2(hv[e2], hv[e1]);
             double upAng = Math.abs(up[e1]) + Math.abs(up[e2]) < 1e-9 ? hAng : Math.atan2(up[e2], up[e1]);
-            double ang = upAng + Math.toRadians(135 - 270 * f) - hAng;
+            double ang = upAng + l.ws * Math.toRadians(135 - 270 * f) - hAng;   // (reversed: the dial faces -across, seen from there)
             double[] at = {l.world(0, 0, mid, 0), l.world(1, 0, mid, 0), l.world(2, 0, mid, 0)};
             org.erisia.cad.Frame turn = l.wa == 0 ? org.erisia.cad.Frame.rotX(ang) : l.wa == 1 ? org.erisia.cad.Frame.rotY(ang) : org.erisia.cad.Frame.rotZ(ang);
             needle.at(org.erisia.cad.Frame.translation(at[0], at[1], at[2]).then(turn).then(org.erisia.cad.Frame.translation(-at[0], -at[1], -at[2])));

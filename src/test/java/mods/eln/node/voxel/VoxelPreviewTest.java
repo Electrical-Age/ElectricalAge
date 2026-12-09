@@ -190,8 +190,8 @@ public class VoxelPreviewTest {
     }
     /**
      * The pressure gauge's dial and needle (plan #653 step 3): on a half block of iron pipe, the head down (as fitted in
-     * play), up and to a side, the needle at zero, half and full scale; one row per head way, seen from the dial's side
-     * (yaw: the view's turn).
+     * play), up and to a side, the needle at zero, half and full scale; one row per head way, and head down reversed, seen
+     * from the dial's side (yaw: the view's turn).
      */
     @Test
     void gaugeNeedle() throws Exception {
@@ -210,6 +210,16 @@ public class VoxelPreviewTest {
             }
             Raster.writeRow(Path.of(dir, "gauge-head-" + way[k] + ".png"), row);
         }
+        // (head down reversed, PipeSensorPart.flip: the dial on the pipe's other side, seen from there)
+        List<Raster> rev = new ArrayList<>();
+        for (double f : new double[]{0, 0.5, 1}) {
+            PipeSensorPart g = new PipeSensorPart(8, 8, 8, 0, 2, PipeSensorPart.PRESSURE, 1);
+            g.pin = true;
+            g.flip = true;
+            g.shown = f;
+            rev.add(pic(faces(VoxelGeometry.of(List.of(new PipePart(0, new int[]{4, 8, 8, 12, 8, 8}), g))), new double[]{4, 2, 2, 12, 14, 14}, yaw + 180, 10, false, true));
+        }
+        Raster.writeRow(Path.of(dir, "gauge-head-down-reversed.png"), rev);
         // (and head down in the default light, about as bright as the game draws it: the dial still white)
         List<Raster> row = new ArrayList<>();
         for (double f : new double[]{0, 0.5, 1}) {

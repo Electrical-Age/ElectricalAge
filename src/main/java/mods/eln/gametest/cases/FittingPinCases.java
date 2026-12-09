@@ -55,7 +55,8 @@ public final class FittingPinCases {
         cases.add(new BrokenWhole());
         for (String kind : new String[]{"control", "sensor"})
             for (boolean broken : new boolean[]{false, true}) cases.add(new AcrossNeighbour(kind, broken));
-        for (String row : new String[]{"control", "blocked", "wired", "handwheel", "old_sensor"}) cases.add(new WrenchTurn(row));
+        for (String row : new String[]{"control", "blocked", "wired", "handwheel", "old_sensor", "sensor_open", "sensor_blocked", "sensor_wired",
+            "sensor_saved", "sensor_temperature"}) cases.add(new WrenchTurn(row));
     }
 
     /** A straight pipe of tier along x through the block at p, at y 8, and a fitting of kind on it at its middle: a control
@@ -367,7 +368,9 @@ public final class FittingPinCases {
             c.check(id() + ": started and finished", started && finished && err.isEmpty(), started + " " + finished + " " + err);
             if (kind.equals("sensor")) c.check(id() + ": the preview leaves the old sensor pinless (the laid route gives it its pin)", !pinnedAfterPreview, "");
             c.check(id() + ": a cable takes its pin", cable != null, laid);
-            c.check(id() + ": the wrench won't turn it now (a cable at its pin)", mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins").equals(refusal), refusal);
+            if (f instanceof PipeSensorPart ps)   // (a sensor is reversed instead, its pin where it was: PipeSensorPart.flip)
+                c.check(id() + ": the wrench won't turn it now (a cable at its pin), only reverses it", refusal == null && ps.flip, refusal + " " + ps.flip);
+            else c.check(id() + ": the wrench won't turn it now (a cable at its pin)", mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins").equals(refusal), refusal);
             if (cable == null) return;
             if (f instanceof ValvePart) c.check(id() + ": it reads that cable", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
             else c.check(id() + ": it drives that cable", fu > 0.05 && Math.abs(cu - fu) < 0.02, String.format("%.2f / %.2f V", fu, cu));
@@ -551,8 +554,12 @@ public final class FittingPinCases {
     /**
      * The wrench on a fitting (Baughn 2026-11-29, Q9): a control valve's head turns a quarter turn about the pipe, its pin
      * with it; one way blocked (a second pipe beside the first) is skipped; refused while a cable is joined at its pin, in
-     * the devices' words; a handwheel valve turns too (no pin); an old pinless sensor turns and gets its pin. Clicked as
-     * the server runs a right-click (TestContext.rightClick), the wrench key held, empty-handed.
+     * the devices' words; a handwheel valve turns too (no pin); an old pinless sensor turns and gets its pin. A pressure
+     * sensor with its pin (Baughn 2026-12-09: "there's actually six"): each way it fits, then reversed (PipeSensorPart.flip),
+     * so 8 on an open pipe and 6 with one way blocked, round to where it began; wired, the wrench reverses it and back,
+     * unturned, and it still drives its pin's cable; reversed, it is saved and loaded so, and a tag without "flip" loads
+     * unreversed; a temperature sensor (round: reversing shows nothing) only turns. Clicked as the server runs a
+     * right-click (TestContext.rightClick), the wrench key held, empty-handed.
      */
     static final class WrenchTurn extends Scene {
         final String row;
@@ -560,6 +567,10 @@ public final class FittingPinCases {
         int before, after;
         boolean used, pinBefore;
         String said = "", err = "";
+        /** The sensor rows: its way after each click ("1" up, "1r" up reversed), from where it began. */
+        final List<String> ways = new ArrayList<>();
+        boolean allUsed = true, flipLoaded, flipOldTag;
+        ElectricalLoad pinCable;
 
         WrenchTurn(String row) {
             this.row = row;
@@ -569,16 +580,24 @@ public final class FittingPinCases {
             return "wrench_turn_fitting_" + row;
         }
 
+        static String way(SignalFitting f) {
+            return f.head() + (f instanceof PipeSensorPart s && s.flip ? "r" : "");
+        }
+
         public void build(TestContext c) {
             BlockPos p = c.at(4, 1, 3);
             String kind = switch (row) {
                 case "handwheel" -> "handwheel";
                 case "old_sensor" -> "sensor";
-                default -> "control";
+                default -> row.startsWith("sensor_") ? "new_sensor" : "control";
             };
-            if (row.equals("blocked")) PipeCases.lay(c, p, 0, 0, 8, 4, 16, 8, 4);   // (where its head would go next: north)
+            if (row.equals("blocked") || row.equals("sensor_blocked")) PipeCases.lay(c, p, 0, 0, 8, 4, 16, 8, 4);   // (where its head would go next: north)
             f = fit(c, p, 0, kind, false);
             VoxelNode n = c.voxelByEntity(p);
+            if (row.startsWith("sensor_")) {
+                buildSensor(c, p, n);
+                return;
+            }
             if (row.equals("wired")) {
                 String e = layToPin(c, p, f, p.getY() * 16L);
                 if (e != null) err = "route to the pin: " + e;
@@ -591,8 +610,91 @@ public final class FittingPinCases {
             after = f.head();
         }
 
+        /** The sensor rows: a pressure sensor (temperature for sensor_temperature) fitted with its pin, head down. */
+        void buildSensor(TestContext c, BlockPos p, VoxelNode n) {
+            PipeSensorPart s = (PipeSensorPart) f;
+            if (row.equals("sensor_temperature")) {
+                n.removePart(n.parts.indexOf(s), false);
+                String e = n.addSensorAimed(null, Vec3.atLowerCornerOf(p).add(0.5, 0.5, 0.5), PipeSensorPart.TEMPERATURE);
+                if (e != null) {
+                    err = "temperature sensor: " + e;
+                    return;
+                }
+                f = s = (PipeSensorPart) fitting(n);
+            }
+            before = s.head();
+            ways.add(way(s));
+            int clicks = switch (row) {
+                case "sensor_wired" -> 3;
+                case "sensor_saved" -> 1;
+                default -> 8;
+            };
+            if (row.equals("sensor_wired")) {
+                s.scale = 2;   // (the pipe's air at about 1 bar: half scale, 2.5 V)
+                String e = layToPin(c, p, f, p.getY() * 16L);
+                if (e != null) {
+                    err = "route to the pin: " + e;
+                    return;
+                }
+            }
+            for (int k = 0; k < clicks; k++) {
+                String r = wrenchClick(c, p, f);
+                allUsed &= r.startsWith("true|");
+                said += r.substring(r.indexOf('|') + 1);
+                ways.add(way(f));
+            }
+            if (row.equals("sensor_wired")) pinCable = atPin(n, f);
+            if (row.equals("sensor_saved")) {
+                f = fitting(reload(c, p));
+                flipLoaded = ((PipeSensorPart) f).flip;
+                try {
+                    Reload.node(c.level(), p, t -> {
+                        for (String k : t.keySet())
+                            if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part && PipeSensorPart.KIND.equals(part.getStringOr("kind", ""))) part.remove("flip");
+                        return t;
+                    });
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("reload: " + e);
+                }
+                flipOldTag = ((PipeSensorPart) fitting(c.voxelByEntity(p))).flip;
+                f = fitting(c.voxelByEntity(p));
+            }
+            after = f.head();
+        }
+
+        void measureSensor(TestContext c) {
+            c.line(id() + ": ways " + ways + (said.isEmpty() ? "" : ", says " + said));
+            c.check(id() + ": every wrench click is used, nothing said", allUsed && said.isEmpty(), allUsed + " " + said);
+            c.check(id() + ": fitted head down, as it was", ways.get(0).equals("0"), ways.get(0));
+            switch (row) {
+                case "sensor_open", "sensor_blocked" -> {
+                    int n = row.equals("sensor_open") ? 8 : 6;
+                    List<String> want = row.equals("sensor_open") ? List.of("0", "0r", "2", "2r", "1", "1r", "3", "3r")
+                        : List.of("0", "0r", "1", "1r", "3", "3r");
+                    c.check(id() + ": each way it fits, then reversed (" + n + "), round to where it began", ways.subList(0, n).equals(want)
+                        && ways.get(n).equals("0"), ways.toString());
+                }
+                case "sensor_wired" -> {
+                    c.check(id() + ": wired, the wrench reverses it and back, unturned", ways.equals(List.of("0", "0r", "0", "0r")), ways.toString());
+                    double fu = load(f).getU(), pu = pinCable == null ? 0 : pinCable.getU();
+                    c.check(id() + ": reversed, it still drives its pin's cable", fu > 0.5 && Math.abs(pu - fu) < 0.02, String.format("%.2f / %.2f V", fu, pu));
+                }
+                case "sensor_saved" -> {
+                    c.check(id() + ": reversed, saved and loaded reversed, head as it was", flipLoaded && after == before && ways.get(1).equals("0r"), flipLoaded + " " + after);
+                    c.check(id() + ": a tag without \"flip\" loads unreversed", !flipOldTag, "" + flipOldTag);
+                }
+                default -> c.check(id() + ": a temperature sensor only turns (reversing a round head shows nothing)",
+                    ways.subList(0, 5).equals(List.of("0", "2", "1", "3", "0")), ways.toString());
+            }
+        }
+
         public void measure(TestContext c) {
             c.check(id() + ": built", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            if (row.startsWith("sensor_")) {
+                measureSensor(c);
+                return;
+            }
             c.line(id() + ": head " + before + " -> " + after + ", pin " + pinBefore + " -> " + f.pinned() + (said.isEmpty() ? "" : ", says " + said));
             c.check(id() + ": the wrench click is used", used, "");
             int[] ring = SignalFitting.round(0);
@@ -668,7 +770,7 @@ public final class FittingPinCases {
      * A large pipe's fitting with its pin's tip on the block's face, in a block with no cables, over a voxel block that
      * already holds the cable reaching the pin's contact (laid first). Fitted (a control valve, or a pipe sensor given its
      * pin), it is joined to that cable at once: the cable at 3 V drives the valve, the sensor drives the cable; the wrench
-     * won't turn it. Broken: the cable below is free again, no joint or link to the block above, and a broken sensor no
+     * won't turn it (a sensor it reverses, and it goes on driving the cable). Broken: the cable below is free again, no joint or link to the block above, and a broken sensor no
      * longer drives it.
      */
     static final class AcrossNeighbour extends Scene {
@@ -716,7 +818,9 @@ public final class FittingPinCases {
             c.check(id() + ": built", err.isEmpty() && cable != null, err + " cable " + cable);
             if (!err.isEmpty() || cable == null) return;
             c.line(String.format("%s: fitting %.2f V, cable below %.2f V, wrench said %s", id(), fu, cu, refusal));
-            c.check(id() + ": the wrench won't turn it (a cable at its pin, in the next block)", refusal.equals("true|" + mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins")), refusal);
+            if (f instanceof PipeSensorPart ps)   // (a sensor is reversed instead, its pin where it was: PipeSensorPart.flip)
+                c.check(id() + ": the wrench won't turn it (a cable at its pin, in the next block), only reverses it", refusal.equals("true|") && ps.flip && f.head() == 0, refusal + " " + ps.flip + " " + f.head());
+            else c.check(id() + ": the wrench won't turn it (a cable at its pin, in the next block)", refusal.equals("true|" + mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins")), refusal);
             if (!broken) {
                 if (f instanceof ValvePart) c.check(id() + ": the cable below drives it", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
                 else c.check(id() + ": it drives the cable below", fu > 0.05 && Math.abs(cu - fu) < 0.02, String.format("%.2f / %.2f V", fu, cu));

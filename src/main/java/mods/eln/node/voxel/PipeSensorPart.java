@@ -18,7 +18,7 @@ import java.util.List;
  * blades die of wet steam) reads the run's wetness: the share of its water that is liquid, in percent. From 2026-11-02
  * the pipe sensor items placed a device on a face instead (PipeTransmitterElement, Baughn); since plan #653 step 2 they
  * fit this on the pipe again, with its pin, several to a block (PipeSensorItem). Its head (stem and dial) points along
- * its outlet, which the wrench turns about the pipe.
+ * its outlet, which the wrench turns about the pipe, and the wrench reverses it between the turns (flip).
  */
 public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     public static final String KIND = "pipe_sensor";
@@ -45,6 +45,13 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     public int outlet;
     /** Wired by its pin, not by the nearest cable (SignalFitting). */
     public boolean pin;
+    /**
+     * Reversed (Baughn 2026-12-09: "the visual sensor part of it should be reversible"): its head turned half round about
+     * its own axis, so the gauge's dial faces -across instead of +across (VoxelGeometry.Local) and the calorimeter's band
+     * sits at its other end. The stem, the pin and the boxes stay as they are (all on the head's axis, the box symmetric
+     * across), so the wrench reverses it even while a cable is joined at its pin. Only where it shows: reversible().
+     */
+    public boolean flip;
     /** Full scale: bar or degrees C. */
     public double scale;
     /** Server: the signal out (in the simulation while the block is). */
@@ -121,6 +128,16 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     @Override
     public void pinned(boolean pin) {
         this.pin = pin;
+    }
+
+    /** Does reversing it show (flip)? The gauge's dial and the calorimeter's band are off its axis; the thermowell is
+     *  round about it, so reversing it would change nothing to see. */
+    public boolean reversible() {
+        return reversible(sensing);
+    }
+
+    public static boolean reversible(int sensing) {
+        return sensing != TEMPERATURE;
     }
 
     /** The stack's far end (voxels from its point), where the pin starts. */
@@ -208,6 +225,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         t.putDouble("scale", scale);
         if (pin) t.putBoolean("pin", true);   // (absent: a sensor from before the pins, on the nearest-cable rule)
         else if (wire >= 0) t.putInt("wire", wire);   // (its old-rule cable, kept: SignalFitting.wire)
+        if (flip) t.putBoolean("flip", true);   // (absent: not reversed, as every sensor before 2026-12-09; an older jar ignores it)
         if (outProcess != null) outProcess.writeToNBT(t, "");
     }
 
@@ -217,6 +235,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         var p = new PipeSensorPart(a[0], a[1], a[2], a[3], t.getBooleanOr("g", false) ? a[4] : PipePart.oldBore(a[4]), sensing, t.getDoubleOr("scale", defaultScale(sensing)));
         p.pin = t.getBooleanOr("pin", false);
         p.wire = p.pin ? -1 : t.getIntOr("wire", -1);
+        p.flip = t.getBooleanOr("flip", false) && p.reversible();
         p.outProcess.readFromNBT(t, "");
         return p;
     }
@@ -226,7 +245,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         o.writeByte(x);
         o.writeByte(y);
         o.writeByte(z);
-        o.writeByte(outlet | sensing << 4 | (pin ? 0x40 : 0));
+        o.writeByte(outlet | (flip ? 0x08 : 0) | sensing << 4 | (pin ? 0x40 : 0));
         o.writeByte(bore);
         o.writeFloat((float) scale);
         o.writeByte((int) Math.round(share() * 255));
@@ -236,6 +255,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         int x = in.readByte(), y = in.readByte(), z = in.readByte(), a = in.readByte(), b = in.readByte();
         var p = new PipeSensorPart(x, y, z, a & 7, b, (a >> 4) & 3, in.readFloat());
         p.pin = (a & 0x40) != 0;
+        p.flip = (a & 0x08) != 0;
         p.out = null;   // (client: the published reading only)
         p.outProcess = null;
         p.shown = (in.readByte() & 0xff) / 255.0;

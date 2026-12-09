@@ -118,6 +118,40 @@ public class VoxelGeometryCadTest {
     }
 
     @Test
+    void aReversedGaugeFacesTheOtherWayAndStillReadsClockwise() {
+        // Baughn 2026-12-09: the sensor reversible. On a pipe along x with the head up the dial faces south (+z), or north
+        // reversed; seen from the dial, zero is at half past seven (down and to the left) and full scale at half past four
+        // either way: west of the dial's centre at zero seen from the south, east of it seen from the north
+        PipePart pipe = new PipePart(0, new int[]{0, 8, 8, 16, 8, 8});
+        for (boolean flip : new boolean[]{false, true}) {
+            String way = flip ? "reversed" : "as fitted";
+            for (double f : new double[]{0, 1}) {
+                PipeSensorPart g = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.PRESSURE, 1);
+                g.pin = true;
+                g.flip = flip;
+                g.shown = f;
+                var m = VoxelGeometry.model(List.of(pipe, g), null);
+                double[] dial = m.bounds(s -> s.name.equals("gauge dial")), needle = m.bounds(s -> s.name.equals("gauge needle"));
+                double dialZ = (dial[2] + dial[5]) / 2, nx = (needle[0] + needle[3]) / 2 - 8, ny = (needle[1] + needle[4]) / 2 - (dial[1] + dial[4]) / 2;
+                assertTrue(flip ? dialZ < 8 : dialZ > 8, way + ": the dial faces " + (flip ? "north" : "south") + " (z " + dialZ + ")");
+                boolean west = (f == 0) != flip;
+                assertTrue(west ? nx < -0.1 : nx > 0.1, way + " at " + f + ": the needle " + (west ? "west" : "east") + " of the centre (" + nx + ")");
+                assertTrue(ny < -0.1, way + " at " + f + ": below the centre (" + ny + ")");
+            }
+        }
+        // the boxes and the pin don't move
+        PipeSensorPart a = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.QUALITY, 1), b = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.QUALITY, 1);
+        a.pin = b.pin = true;
+        b.flip = true;
+        assertEquals(java.util.Arrays.deepToString(a.boxes().toArray()), java.util.Arrays.deepToString(b.boxes().toArray()), "the boxes as unreversed");
+        assertEquals(java.util.Arrays.deepToString(a.pin()), java.util.Arrays.deepToString(b.pin()), "the pin as unreversed");
+        // the calorimeter's band at the can's other end
+        double[] ba = VoxelGeometry.model(List.of(pipe, a), null).bounds(s -> s.name.equals("calorimeter band")),
+            bb = VoxelGeometry.model(List.of(pipe, b), null).bounds(s -> s.name.equals("calorimeter band"));
+        assertEquals(16 - ba[5], bb[2], 1e-9, "the band mirrored across the pipe");
+    }
+
+    @Test
     void closeBendsShareOneSleeve() {
         // the large pipe's S (bends 4 voxels apart): one sleeve along the piece between the bends, not two rings crossed
         // at right angles (each one's end poked out through the other's side: AdventurAgent 2026-10-30)

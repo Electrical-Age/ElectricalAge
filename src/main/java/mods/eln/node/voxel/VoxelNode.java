@@ -1521,12 +1521,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * The wrench on a fitting (plan #653; Baughn 2026-11-29, Q9: the handwheel valves too): its head turns about the pipe
      * to the next way, a quarter turn at a time, where it (and its pin, for a fitting with a signal) fits. An old pinless
      * fitting with a signal gets its pin with the turn (in place if no other way has room), and its nearest-cable rule
-     * is gone for good. Refused while a cable is joined at its pin, in the devices' words (wrenchTurn(element)). What to
+     * is gone for good. Refused while a cable is joined at its pin, in the devices' words (wrenchTurn(element)). A pinned
+     * pipe sensor that shows it is reversed between the turns (PipeSensorPart.flip), wired or not. What to
      * tell the player: null (turned), CablePlacer.REWIRED (an old fitting rewired to its pin), or why it didn't turn.
      */
     public String wrenchTurn(int part) {
         if (part >= 0 && part < parts.size() && parts.get(part) instanceof SafetyValvePart sv) return wrenchTurn(sv);
         if (part < 0 || part >= parts.size() || !(parts.get(part) instanceof SignalFitting f)) return null;
+        // a pinned sensor that shows it reversed (Baughn 2026-12-09: six ways where three heads fit, not three): each
+        // head way unreversed, then reversed, then the next way; reversing moves neither its boxes nor its pin, so it
+        // keeps its joints (no refit) and goes on while a cable is joined at its pin, where turning is refused
+        boolean reversing = f instanceof PipeSensorPart ps && ps.reversible() && ps.pin;
+        if (reversing && (!((PipeSensorPart) f).flip || pinWired(f))) return reverse((PipeSensorPart) f);
         if (pinWired(f)) return mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins");
         int[] ring = SignalFitting.round(pipeAxisOf(f));
         int at = 0;
@@ -1537,6 +1543,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             int d = ring[(at + k) % 4];
             if (!headFits(f, d, f.hasSignal(), others)) continue;
             f.head(d);
+            if (reversing) ((PipeSensorPart) f).flip = false;
             if (f.hasSignal()) {
                 f.pinned(true);
                 f.wire(-1);
@@ -1546,6 +1553,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             changed();
             return old ? CablePlacer.REWIRED : null;
         }
+        // a reversed sensor whose own way is the only one with room: back the right way round
+        if (reversing) return reverse((PipeSensorPart) f);
         // an old fitting whose own way is the only one with room: its pin there, unturned
         if (old && headFits(f, f.head(), true, others)) {
             f.pinned(true);
@@ -1556,6 +1565,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             return CablePlacer.REWIRED;
         }
         return mods.eln.i18n.I18N.tr("No other orientation fits: %1$", mods.eln.i18n.I18N.tr("something is in the way"));
+    }
+
+    /** A sensor reversed or put back (PipeSensorPart.flip): only published (as a full-scale step), its boxes, pin and
+     *  links as they were. What to tell the player: null. */
+    String reverse(PipeSensorPart s) {
+        s.flip = !s.flip;
+        setNeedPublish(true);
+        return null;
     }
 
     /**

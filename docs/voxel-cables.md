@@ -435,6 +435,17 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   without disconnecting pins"). Handwheel valves (on/off, throttle) turn too (Q9), and safety, purge and breather
   valves on a pipe's side (2026-12-02; GameTest `fitting_facing_wrench_safety`). A pipe tool in hand (a valve, a
   kit) is used by the item, not here.
+- **Reversing a sensor** (Baughn 2026-12-09: "there's actually six -- that is to say, the visual sensor part of it should
+  be reversible"): a pressure or steam quality sensor with its pin (`PipeSensorPart.reversible`) can be reversed
+  (`PipeSensorPart.flip`): its head turned half round about its own axis, so the gauge's dial faces -across instead of
+  +across and the calorimeter's band sits at the can's other end. The stem, the pin and the boxes are on the head's
+  axis or symmetric across it, so nothing else moves: the outline, the pick, the used voxels and the pin's joints stay.
+  The wrench steps each way the head fits, then that way reversed, then the next way unreversed (`VoxelNode.reverse`
+  between the turns): six where three ways fit (a pipe on a floor or beside another), eight on an open pipe. Wired at
+  its pin, where turning is refused, the wrench reverses it and back, its links kept (no `refit`). A reversed sensor
+  with no other way free goes back unreversed. Fitted, a sensor is unreversed. The temperature sensor's thermowell is
+  round about its axis, so reversing would show nothing: it only turns. Valves aren't reversed (the actuator's yoke and
+  the pressure valve's arrows are alike on both sides).
 - A block with a fitting with a signal (or one at its last connect: `fittingsBuilt`) reconnects on every change, cables
   or not, so a pin on the face is joined or let go of when its fitting comes, turns or goes; a removed fitting's load
   (and a sensor's output process) leaves the simulation with it, and so do all of them when the block is broken whole.
@@ -458,7 +469,8 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
 - **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`): each head turned with it, every model inside its part's boxes,
   built in the fitting's own frame (`VoxelGeometry.Local`: along the pipe, out along the head, across). Own models since
   step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case whose white dial faces across
-  both the pipe and the head, always toward +across, so up when the head is sideways on a level pipe; twelve o'clock
+  both the pipe and the head, toward +across (-across reversed, as above: built in `Local`'s frame turned half round
+about the head, so it still reads clockwise), so up when the head is sideways on a level pipe; twelve o'clock
   is world up, or away from the pipe on a dial facing up, and the needle rises clockwise from half past seven at zero
   to half past four at full scale with the published reading: the section re-meshes on a 5 % change, as the old
   dial's colour did; the CAD rows draw it at 0, 0.5 and 1 on every outlet, and `VoxelPreviewTest.gaugeNeedle` draws
@@ -476,10 +488,13 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   `gaugeNeedle`, `sensorBands` (-PcadPreviews=DIR; lit more strongly than the game, `Raster.ambient`, `direct`,
   `headlight`; `gauge-head-down-game-light` in the game's light: the dial, needle, pins and bands are drawn on the
   light `PLAIN` sprite so they read in their own colours in play too).
-- Publish: the valve's mode byte carries `head << 2` and the pin (0x80), the sensor's outlet byte its pin (0x40).
+- Publish: the valve's mode byte carries `head << 2` and the pin (0x80), the sensor's outlet byte its pin (0x40) and
+  whether it is reversed (0x08).
 - Tests: `FittingPinCases` (`fitting_pin_links_one_cable_<control|pressure|sensor>`,
   `fitting_pin_kit_<iron|large>_<control|sensor>_<floor_level|block_above>`, `fitting_pin_kit_out_of_reach`,
-  `fitting_pin_old_valve_<kept|wrenched|wired>`, `wrench_turn_fitting_<control|blocked|wired|handwheel|old_sensor>`),
+  `fitting_pin_old_valve_<kept|wrenched|wired>`, `wrench_turn_fitting_<control|blocked|wired|handwheel|old_sensor>`,
+  `wrench_turn_fitting_sensor_<open|blocked|wired|saved|temperature>`: eight and six ways, reversed while wired, saved),
+  `VoxelGeometryCadTest.aReversedGaugeFacesTheOtherWayAndStillReadsClockwise`, the reversed CAD rows (`VoxelCases`),
   `voxel_pick_fittings` (the pin, with the client's view), `pipe_valve_refit_and_one_cable` (and `_old_save`),
   `cable_air_reach_to_pin`.
 
@@ -506,7 +521,7 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
 - `PipePart`: `"tier"`, `"pts"`, `"burst"`, `"burstDir"`, `"w"`, `"a"`, `"u"`; a pipe that is none of the old three also
   `"size"`, `"alloy"`, `"light"` (its `PipeSpec`; `"tier"` is then the nearest old kind, so an older jar loads it as that). `ValvePart`: `"at"`, `"open"`, `"head"` (absent: up,
   or east on an upright pipe), `"pin"` (absent: an old valve on the nearest-cable rule; Fitting pins).
-  `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, `"pin"` (as a valve's), its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
+  `SafetyValvePart`: `"at"`, `"set"`, `"purge"` (a purge valve), `"breather"` (a breather valve; absent on the others, so their saves are as before), `"end"` (on a pipe's end, 2026-11-28; absent on a valve on a pipe's side, so those save as before). `PipeSensorPart`: `"at"` (x, y, z, outlet, bore, kind), `"scale"`, `"pin"` (as a valve's), `"flip"` (reversed, 2026-12-09; written only when true, so others save as before; an older jar ignores it and draws it unreversed), its output. `AdapterPart`: `"face"`. Unknown kinds load as nothing (dropped).
 - Client publish: part count, then kind + length-prefixed bytes per part, then SixNode's elements
   (`publishBeforeElements`). A cable piece's bytes end with what its joints look like (`CableMarks`, derived just
   before): a byte of joined ends, a mark count, 5 bytes a mark.

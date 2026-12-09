@@ -88,14 +88,24 @@ final class VoxelCases {
                         pinned.shown = 0.5;
                         pinned.pin = true;
                         if (whole(pinned.boxes().get(0), 3) && inBlock(pinned)) out.add(new Case(t + " sensor " + s + " pinned" + where, List.of(pipe, pinned)));
-                        // the gauge's needle at zero, half and full scale (turned: the checker sees it rotated)
+                        // reversed (PipeSensorPart.flip: the dial facing -across, the band at the can's other end)
+                        if (PipeSensorPart.reversible(s) && whole(pinned.boxes().get(0), 3) && inBlock(pinned)) {
+                            PipeSensorPart r = new PipeSensorPart(c[0], c[1], c[2], outlet, bore, s, 1);
+                            r.shown = 0.5;
+                            r.pin = true;
+                            r.flip = true;
+                            out.add(new Case(t + " sensor " + s + " pinned reversed" + where, List.of(pipe, r)));
+                        }
+                        // the gauge's needle at zero, half and full scale (turned: the checker sees it rotated), both ways round
                         if (s == PipeSensorPart.PRESSURE && whole(pinned.boxes().get(0), 3) && inBlock(pinned))
-                            for (double shown : new double[]{0, 0.5, 1}) {
-                                PipeSensorPart g = new PipeSensorPart(c[0], c[1], c[2], outlet, bore, s, 1);
-                                g.pin = true;
-                                g.shown = shown;
-                                out.add(new Case(t + " gauge at " + shown + where, List.of(pipe, g)));
-                            }
+                            for (boolean flip : new boolean[]{false, true})
+                                for (double shown : new double[]{0, 0.5, 1}) {
+                                    PipeSensorPart g = new PipeSensorPart(c[0], c[1], c[2], outlet, bore, s, 1);
+                                    g.pin = true;
+                                    g.flip = flip;
+                                    g.shown = shown;
+                                    out.add(new Case(t + " gauge" + (flip ? " reversed" : "") + " at " + shown + where, List.of(pipe, g)));
+                                }
                     }
                 }
         // on the upper end of a stub standing in the block (VoxelNode.addSafetyValveOnEnd: the tank shortcut's stub, and one cut short)
