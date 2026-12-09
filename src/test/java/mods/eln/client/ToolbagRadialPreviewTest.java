@@ -172,8 +172,12 @@ public class ToolbagRadialPreviewTest {
                 }
             }
         }
-        String centre = m.centre().get().getString();   // (as RadialMenu: unscaled, white)
-        text(px, side, gs, awt, centre, half - width(centre) / 2, half - 4, 1, 0xFFFFFFFF);
+        var c = RadialMenu.fitCentre(m.centre().get().getString(), ToolbagRadialPreviewTest::width, minScale);   // (as RadialMenu draws it)
+        for (int j = 0; j < c.lines().size(); j++) {
+            String s = c.lines().get(j);
+            double top = c.scale() == 1 && c.lines().size() == 1 ? half - 4 : half - c.height() / 2 + j * 9 * c.scale();
+            text(px, side, gs, awt, s, half - (width(s) / 2) * c.scale(), top, c.scale(), 0xFFFFFFFF);
+        }
         var img = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
         img.setRGB(0, 0, side, side, px, 0, side);
         if (awt != null) {

@@ -31,7 +31,7 @@ final class ChiselRadial {
         for (var sh : ChiselBrush.Shape.values())
             shapes.add(new RadialMenu.Segment(ChiselItem.shapeName(sh), () -> shape[0] == sh, () -> shape[0] = sh));
         return new RadialMenu(Component.translatable("gui.eln.chisel.brush"), List.of(sizes, shapes),
-            () -> Component.literal(size[0] + ", ").append(ChiselItem.shapeName(shape[0])), key, held, () -> {
+            () -> Component.literal(size[0] + ",\n").append(ChiselItem.shapeName(shape[0])), key, held, () -> {
                 if (size[0] == size0 && shape[0] == shape0) return;
                 ElnNet.sendToServer(ChiselItem.brushPacket(size[0], shape[0]));
             });

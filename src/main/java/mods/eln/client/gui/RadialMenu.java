@@ -208,7 +208,14 @@ public class RadialMenu extends Screen {
                 }
             }
         }
-        g.centeredText(font, centre.get(), cx, cy - 4, COL_TEXT);
+        Label c = centreLabel(centre.get().getString(), font::width, minScale);
+        for (int j = 0; j < c.lines().size(); j++) {   // (at scale 1 on one line: as it always was)
+            g.pose().pushMatrix();
+            g.pose().translate((float) cx, (float) (c.scale() == 1 && c.lines().size() == 1 ? cy - 4 : cy - c.height() / 2 + j * LINE * c.scale()));
+            g.pose().scale((float) c.scale(), (float) c.scale());
+            g.centeredText(font, Component.literal(c.lines().get(j)), 0, 0, COL_TEXT);
+            g.pose().popMatrix();
+        }
         g.centeredText(font, title, cx, cy - outer - 12, COL_TEXT);
     }
 
@@ -328,6 +335,38 @@ public class RadialMenu extends Screen {
         String key = k + "|" + minScale + "|" + String.join("\n", texts);
         if (fitted.size() > 64) fitted.clear();
         return fitted.computeIfAbsent(key, x -> fitRing(texts, width, k, minScale));
+    }
+
+    /** The centre text as fitCentre lays it out (cached). */
+    Label centreLabel(String text, ToIntFunction<String> width, double minScale) {
+        String key = "centre|" + minScale + "|" + text;
+        if (fitted.size() > 64) fitted.clear();
+        return fitted.computeIfAbsent(key, x -> List.of(fitCentre(text, width, minScale))).get(0);
+    }
+
+    /**
+     * The centre text laid out inside the centre disc, FIT_MARGIN clear of its rim: at the largest scale up to 1 (not
+     * under minScale) on one line, or on two where that is larger: split at the newline in the text (its natural
+     * break: "1.5 mm²" / "20 bl"), or at the space that makes the wider line narrowest if that is larger still
+     * ("9999 bl" / "at 1.25"). The newline reads as a space. Radius 0: centred.
+     */
+    public static Label fitCentre(String text, ToIntFunction<String> width, double minScale) {
+        int nl = text.indexOf('\n');
+        String flat = text.replace('\n', ' ');
+        List<List<String>> ways = new ArrayList<>(layouts(flat, width));
+        if (nl >= 0) ways.add(1, List.of(text.substring(0, nl), text.substring(nl + 1)));   // (before the other split: ties go to it)
+        double room = CENTRE - 1 - FIT_MARGIN, bestS = -1;   // (the disc is drawn to CENTRE - 1)
+        List<String> best = ways.get(0);
+        for (var l : ways) {
+            int w = 0;
+            for (String line : l) w = Math.max(w, width.applyAsInt(line));
+            double h = l.size() * LINE - 1, s = Math.min(1, room / Math.hypot(w / 2.0, h / 2.0));   // (the corners reach farthest)
+            if (s > bestS + 1e-9) {
+                bestS = s;
+                best = l;
+            }
+        }
+        return new Label(best, mods.eln.misc.Utils.limit(bestS, minScale, 1), 0);
     }
 
     /**

@@ -113,6 +113,25 @@ public class RadialMenuTest {
         }
     }
 
+    /** The centre text inside the centre disc (it ran past it: "1.5 mm² 20 bl"), at the natural break when split. */
+    @Test
+    void theCentreTextFitsTheDisc() {
+        // the longest the Toolbag (a cable's size and blocks, a pipe's blocks and size, a sizeless cable) and the chisel
+        // write; 9999 blocks: a full bag of one kind is under that
+        for (String t : List.of("0.75 mm²\n9999 bl", "9999 bl at\n1.25", "Thermal\n9999 bl", "8,\ntunnel", "1.5 mm²\n20 bl", "0 bl at\n1.25", "-")) {
+            var l = RadialMenu.fitCentre(t, MC, 0.5);
+            int w = 0;
+            for (String line : l.lines()) w = Math.max(w, MC.applyAsInt(line));
+            assertTrue(Math.hypot(w * l.scale() / 2, l.height() / 2) <= RadialMenu.CENTRE - 1, t + ": " + l);
+            assertTrue(l.scale() > 0.8, t + ": " + l);
+        }
+        assertEquals(new RadialMenu.Label(List.of("1.5 mm²", "20 bl"), 1, 0), RadialMenu.fitCentre("1.5 mm²\n20 bl", MC, 0.5));
+        assertEquals(new RadialMenu.Label(List.of("0 bl at", "1.25"), 1, 0), RadialMenu.fitCentre("0 bl at\n1.25", MC, 0.5));
+        assertEquals(new RadialMenu.Label(List.of("-"), 1, 0), RadialMenu.fitCentre("-", MC, 0.5));
+        assertEquals(List.of("8, tunnel"), RadialMenu.fitCentre("8,\ntunnel", MC, 0.5).lines().size() == 1
+            ? List.of("8, tunnel") : List.of(String.join(" ", RadialMenu.fitCentre("8,\ntunnel", MC, 0.5).lines())), "the newline reads as a space");
+    }
+
     static List<String> concat(List<String> a, List<String> b) {
         var out = new java.util.ArrayList<>(a);
         out.addAll(b);

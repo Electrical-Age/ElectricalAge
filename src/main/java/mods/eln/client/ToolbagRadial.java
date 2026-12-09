@@ -25,7 +25,7 @@ import java.util.Map;
  * Colour-coded, in muted tints (Baughn 2026-12-09: "low saturation; we don't want to make it harder to read"): each
  * family of kinds has a hue (power cables, signal, thermal, the field bus, pipes; Undo and Cancel stay grey), its
  * kinds on the inner ring shades of it (tint); the sizes and pipe walls are shades of the picked kind's hue, a
- * cable's colours their jacket's dye, muted.
+ * cable's colours their jacket's dye, muted. The centre text has a newline where it may split (RadialMenu.fitCentre).
  */
 final class ToolbagRadial {
     private ToolbagRadial() {
@@ -174,8 +174,8 @@ final class ToolbagRadial {
         refill[0].run();
         return new Spec(Component.translatable(kit ? "gui.eln.pipe_kit.radial" : "gui.eln.toolbag.radial"), List.of(ringA, ringB, ringC),
             () -> cur[0] == null ? Component.literal("-") : cur[0].pipe()
-                ? Component.literal(String.format("%.0f %s %s", kinds.getOrDefault(cur[0].stock(), 0) / cur[0].pipeSpec().stockPerVoxel() / 16.0, mods.eln.i18n.I18N.tr("bl at"), cur[0].size()))
-                : Component.literal(String.format("%s %.0f %s", cur[0].mm2() < 0 ? cur[0].first()
+                ? Component.literal(String.format("%.0f %s\n%s", kinds.getOrDefault(cur[0].stock(), 0) / cur[0].pipeSpec().stockPerVoxel() / 16.0, mods.eln.i18n.I18N.tr("bl at"), cur[0].size()))
+                : Component.literal(String.format("%s\n%.0f %s", cur[0].mm2() < 0 ? cur[0].first()
                 : cur[0].size(), kinds.getOrDefault(cur[0], 0) / 16.0, mods.eln.i18n.I18N.tr("bl"))),
             () -> {
                 if (act[0] || cur[0] == null) return;
