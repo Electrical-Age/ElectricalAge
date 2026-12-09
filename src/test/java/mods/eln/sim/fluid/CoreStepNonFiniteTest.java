@@ -75,4 +75,18 @@ public class CoreStepNonFiniteTest {
         for (int i = 0; i < 5; i++) net.step(DT);
         assertTrue(Double.isFinite(e.fLiquid) && Double.isFinite(e.fVapour) && e.fLiquid > 0, e.fLiquid + " " + e.fVapour);
     }
+    /** The exchange's viscosity scale: water exactly 1; an infinite or unknown (NaN) viscosity none. */
+    @Test
+    void exchangeScaleOfWaterAndOfNoViscosity() {
+        FluidNetwork net = new FluidNetwork();
+        FluidNode up = net.add(new FluidNode(0.001, 1, 1, false).fill(0.5, 1e5, 300));
+        FluidNode lo = net.add(new FluidNode(0.01, 0, 1, false).fill(0, 1e5, 300));
+        FluidEdge e = net.connect(up, 0, lo, 1, 1e-11);
+        FluidNetwork.Packet pa = FluidNetwork.packet(up, 0, 0);
+        assertEquals(1, CoreStep.exchangeScale(e, pa), 0, "water");
+        pa.liqMu = Double.POSITIVE_INFINITY;
+        assertEquals(0, CoreStep.exchangeScale(e, pa), 0, "infinite");
+        pa.liqMu = Double.NaN;
+        assertEquals(0, CoreStep.exchangeScale(e, pa), 0, "NaN");
+    }
 }

@@ -105,10 +105,12 @@ public final class CoreStep {
                 ce[k].kind = Network.Kind.FLOW;
                 continue;
             }
-            // (an exchange-only edge, no stream through it, joins two heights on purpose: an upright link's upper side's
-            // floor to its lower's top; the exchange takes no head, so it isn't checked)
+            // (an exchange-only edge, no stream through it, takes no head: a junction's joins its floor to an arm's top, or
+            // an arm's foot to its top, on purpose; an upright valve's is level. Only a gap over the taller node's height
+            // is reported)
             boolean exchangeOnly = e.k == 0 && e.exchange > 0;
-            if (!exchangeOnly && Math.abs(za - zb) > 1e-6) {
+            double allowed = exchangeOnly ? Math.max(e.a.height, e.b.height) : 1e-6;
+            if (Math.abs(za - zb) > allowed) {
                 notLevel++;
                 String what = String.format("dz %.3f: %s %s at %.3f -> %s %s at %.3f (z %.3f / %.3f, h %.3f / %.3f)", za - zb,
                     e.kind, e.a.fixed ? "fixed" : "node", fa, e.b.fixed ? "fixed" : "node", e.b.lumpable ? "lump" : "", fb, e.a.z, e.b.z, e.a.height, e.b.height);
@@ -192,10 +194,10 @@ public final class CoreStep {
         if (pa.window != null) for (int l = 0; l < pa.window.length && l < st.layers; l++) w += pa.window[l];
         // (the packet's liquid viscosity is its window's sum of share x viscosity; a port the window misses: the layer
         // nearest it, the top one if the port is above them all, else the bottom)
-        double mu = w > 0 && pa.liqMu > 0 ? pa.liqMu / w
+        double mu = w > 0 ? pa.liqMu / w
             : FluidNetwork.layerMu(st, e.portA >= e.a.level() ? st.layers - 1 : 0, e.a.T());
-        if (Double.isNaN(mu) || mu <= 0) return 1;
-        if (Double.isInfinite(mu)) return 0;   // (a solid: no swap)
+        if (Double.isNaN(mu) || Double.isInfinite(mu)) return 0;   // (unknown or a solid: no swap)
+        if (mu <= 0) return 1;
         double s = Water.MU_L / mu;
         return Math.abs(s - 1) < 1e-9 ? 1 : Math.min(1, s);
     }
@@ -895,7 +897,7 @@ public final class CoreStep {
                 for (Network.Edge c : es)
                     if (c != null) {
                         c.workJ = 0;
-                        c.exLiquid = c.exVapour = 0;   // (maybe NaN: it would stick in what is still to hand out)
+                        c.exLiquid = c.exVapour = 0;   // (belt and braces: failed()'s discard() has zeroed them)
                     }
         }
         else if (net.stats.cut > cut0 || net.stats.substeps - sub0 > 64L * p.span) slow(dt, m0, u0, h0, net.stats.substeps - sub0);
