@@ -182,9 +182,12 @@ a family asks for more (up to 50 %; `tintOf` takes the colour's chroma, so the g
 menu with tints is 85 % opaque (its grey segments and centre too), so grass, sky or the route's outline behind
 barely show. Hovered is 16 L* lighter (up to L* 49) and its label turns white; current is 6 L* lighter with a light
 rim. On the lightest shade white text keeps 4.7:1 opaque and 3.5:1 over a white sky when hovered, and a dimmed label
-(plain fills only) 4.7:1 and 3.2:1; on the grey ring a dim label gets 2.0:1 over a white sky. Untinted segments keep
-the grey ring, green current and dim labels. Where the window is too small for the rings and title (720p at GUI
-scale 3), the whole menu is scaled down about the centre (`zoom`).
+(plain fills only) 4.7:1 and 3.2:1; on the grey ring a dim label gets 2.0:1 over a white sky. In a menu with tints a
+hovered grey label (Undo, Cancel) turns white too; a menu without (the chisel's) keeps its grey ring, green current
+and dim labels. Where the window is too small for the rings shown and the title, the whole menu is scaled down about
+the centre (`zoom`, by the outermost ring with segments; clicks and hover through `hit`). That is the usual case:
+automatic GUI scale leaves 240 to 270 GUI px of height and the Toolbag's three rings need 294. The smallest label
+scale (`minScale`) is a font pixel per screen pixel after the zoom, at least 0.5, never above 1.
 
 The Toolbag (`client/ToolbagRadial`) tints by family: power amber (38°, 50 % saturation so it reads as amber; a
 progression from 48 V lightest to 11 kV darkest: #6d5224, #5f4820, #513e1b, #443417, #372a12, Baughn from
@@ -213,7 +216,7 @@ needs the stack in that slot to still be a scanner. Screen: `client/gui/XRayScan
 | `gametest/PublishRenderCase` (`publish_render`) | every render consumes its publish packet exactly and draws |
 | `gametest/XRayCase` (`xray_scanner`) | scanner menu and filters |
 | `gametest/cases/CableCases` (`chisel_brush_shapes`) | `packetChiselBrush` through `ServerPacketHandler.handle`: applied to a held chisel; bad size, bad shape, short packet or no chisel ignored |
-| `src/test/java/mods/eln/client/gui/RadialMenuTest.java` | radial menu hit test: centre, gaps, segments clockwise from the top; label fitting (the chisel's unchanged; sizes and dyes clear of seams and rim, sampled with colourAt; the longest centre texts inside the disc); tints muted, in their band, grey dyes grey, like dyes apart, text contrast on every state; the menu scaled to a small window |
+| `src/test/java/mods/eln/client/gui/RadialMenuTest.java` | radial menu hit test: centre, gaps, segments clockwise from the top; label fitting (the chisel's unchanged; sizes and dyes clear of seams and rim, sampled with colourAt; the longest centre texts inside the disc); tints muted, in their band, grey dyes grey, like dyes apart, text contrast on every state; the menu zoomed to the window by the rings shown, hits through the zoom, the smallest label scale, hovered labels |
 | `src/test/java/mods/eln/client/ToolbagRadialTest.java` | a full Toolbag's labels fit at one scale per ring, clear of seams and rim (with and without a route); its tints: a hue per family, distinct per kind, the power tiers an amber progression (darker with voltage, apart from thermal), jacket tints distinct, the built rings carry them |
 | `src/test/java/mods/eln/client/ToolbagRadialPreviewTest.java` | `-PcadPreviews=DIR`: `toolbag-radial.png`, the radial drawn offline (fills, layout, game font if on the classpath) at GUI scale 2 and 3 |
 

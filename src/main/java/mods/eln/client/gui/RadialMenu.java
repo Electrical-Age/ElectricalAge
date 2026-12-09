@@ -145,18 +145,37 @@ public class RadialMenu extends Screen {
     }
 
     int[] hovered() {
-        return at((mouseX - width / 2.0) / zoom(), (mouseY - height / 2.0) / zoom(), counts());
+        return hit(mouseX, mouseY, width, height, counts());
     }
 
-    /** The menu's scale about the screen's centre: 1, or less where the window is too small for the rings and the title
-     *  above them (720p at GUI scale 3). */
-    double zoom() {
-        return zoom(width, height, rings.size());
-    }
-
-    static double zoom(int width, int height, int rings) {
-        int outer = outer(rings);
+    /**
+     * The menu's scale about the screen's centre: 1, or less where the window is too small for the rings shown and the
+     * title above them. The usual case: automatic GUI scale leaves 240 to 270 GUI px of height, and the Toolbag's three
+     * rings and title need 294.
+     */
+    static double zoom(int width, int height, int shown) {
+        int outer = outer(shown);
         return Math.min(1, Math.min((height / 2.0 - 1) / (outer + 13), (width / 2.0 - 1) / outer));
+    }
+
+    /** The smallest label scale at that GUI scale and zoom: a font pixel no smaller than a screen pixel (unreadable),
+     *  nor than MIN_SCALE; never above 1 (a tiny window at GUI scale 1 would ask for more than full size). */
+    public static double minScale(double guiScale, double zoom) {
+        return Math.min(1, Math.max(MIN_SCALE, 1.0 / (guiScale * zoom)));
+    }
+
+    /** How many rings are shown: up to the outermost with segments (at least one); the zoom and title go by these. */
+    static int shown(int[] counts) {
+        int n = 1;
+        for (int k = 0; k < counts.length; k++) if (counts[k] > 0) n = k + 1;
+        return n;
+    }
+
+    /** The {ring, segment} under screen point (x, y) of a menu centred in a width x height screen, zoomed as drawn
+     *  (at; null between rings or outside). */
+    public static int[] hit(double x, double y, int width, int height, int[] counts) {
+        double z = zoom(width, height, shown(counts));
+        return at((x - width / 2.0) / z, (y - height / 2.0) / z, counts);
     }
 
     @Override
@@ -186,10 +205,11 @@ public class RadialMenu extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float a) {
         mouseX = mx;
         mouseY = my;
-        int cx = width / 2, cy = height / 2, outer = outer(rings.size());
         int[] counts = counts(), hover = hovered();
+        int cx = width / 2, cy = height / 2, outer = outer(shown(counts));
         int[][][] shades = shadesOf(rings);
-        float z = (float) zoom();
+        float z = (float) zoom(width, height, shown(counts));
+        boolean firm = firm(shades);
         g.pose().pushMatrix();   // (scaled about the centre where the window is small)
         g.pose().translate(cx * (1 - z), cy * (1 - z));
         g.pose().scale(z, z);
@@ -205,7 +225,7 @@ public class RadialMenu extends Screen {
                 }
             }
         }
-        double minScale = Math.max(MIN_SCALE, 1.0 / (minecraft.getWindow().getGuiScale() * z));   // (under a screen pixel a font pixel: unreadable)
+        double minScale = minScale(minecraft.getWindow().getGuiScale(), z);
         for (int k = 0; k < rings.size(); k++) {
             var ring = rings.get(k);
             List<Label> labels = labels(k, font::width, minScale);
@@ -213,7 +233,7 @@ public class RadialMenu extends Screen {
                 var s = ring.get(i);
                 var lines = place(labels.get(i), k, i, ring.size());
                 boolean h = hover != null && hover[0] == k && hover[1] == i;
-                for (var l : lines) draw(g, cx, cy, l, lines.size() == 1 ? s.label() : Component.literal(l.text()), textColour(s, h));
+                for (var l : lines) draw(g, cx, cy, l, lines.size() == 1 ? s.label() : Component.literal(l.text()), textColour(s, h, firm));
             }
         }
         for (var l : placeCentre(centreLabel(centre.get().getString(), font::width, minScale)))
@@ -313,10 +333,11 @@ public class RadialMenu extends Screen {
         return sh[cur ? (h ? 3 : 2) : h ? 1 : 0];
     }
 
-    /** A segment's label colour: white if it is the current choice (or, tinted, hovered), else dimmed. */
-    public static int textColour(Segment s, boolean hovered) {
-        if (s.current().getAsBoolean()) return COL_TEXT;
-        return s.tint() == NO_TINT ? COL_TEXT_DIM : hovered ? COL_TEXT : COL_TEXT_DIM_TINTED;
+    /** A segment's label colour: white if it is the current choice, or hovered in a menu with tints (firm: Undo and
+     *  Cancel too); else dimmed. The chisel's (no tints) stay dim when hovered, as they were. */
+    public static int textColour(Segment s, boolean hovered, boolean firm) {
+        if (s.current().getAsBoolean() || hovered && firm) return COL_TEXT;
+        return s.tint() == NO_TINT ? COL_TEXT_DIM : COL_TEXT_DIM_TINTED;
     }
 
     // --- tints ---
@@ -616,7 +637,7 @@ public class RadialMenu extends Screen {
             return true;
         }
         if (e.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;   // (26.3: left is 1, AdventurAgent)
-        int[] h = at((e.x() - width / 2.0) / zoom(), (e.y() - height / 2.0) / zoom(), counts());
+        int[] h = hit(e.x(), e.y(), width, height, counts());
         if (h == null) return true;
         if (stayOpen && h[0] >= 0) {
             rings.get(h[0]).get(h[1]).pick().run();

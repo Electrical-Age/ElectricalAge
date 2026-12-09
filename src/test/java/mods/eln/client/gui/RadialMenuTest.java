@@ -49,6 +49,42 @@ public class RadialMenuTest {
         assertEquals(1, RadialMenu.zoom(426, 240, 2), "the chisel's two rings fit");
     }
 
+    /** The zoom goes by the rings shown (nothing chosen yet: only the inner ring), and a point on a drawn segment hits
+     *  that segment when the menu is zoomed (hovered and mouseClicked both use hit). */
+    @Test
+    void hitsFollowTheZoom() {
+        assertEquals(1, RadialMenu.shown(new int[]{10, 0, 0}));
+        assertEquals(3, RadialMenu.shown(new int[]{10, 0, 16}));
+        assertEquals(1, RadialMenu.zoom(426, 240, RadialMenu.shown(new int[]{10, 0, 0})), "only the inner ring: no zoom");
+        int[] counts = {10, 14, 16};
+        double z = RadialMenu.zoom(426, 240, RadialMenu.shown(counts));
+        assertTrue(z < 1);
+        for (int k = 0; k < 3; k++)
+            for (int i = 0; i < counts[k]; i++) {
+                double ang = i * 2 * Math.PI / counts[k], r = mid(k);
+                assertArrayEquals(new int[]{k, i}, RadialMenu.hit(213 + z * r * Math.sin(ang), 120 - z * r * Math.cos(ang), 426, 240, counts), k + "/" + i);
+            }
+        assertNull(RadialMenu.hit(213, 120 - z * (RadialMenu.outer(3) + 2), 426, 240, counts), "outside the drawn rings");
+    }
+
+    @Test
+    void theSmallestLabelScale() {
+        assertEquals(0.5, RadialMenu.minScale(3, 1));
+        assertEquals(0.5, RadialMenu.minScale(2, 1));
+        assertEquals(1 / (3 * 0.5), RadialMenu.minScale(3, 0.5), 1e-9);
+        assertEquals(1, RadialMenu.minScale(1, 0.8), "never above full size");
+    }
+
+    /** Hovered labels turn white in a menu with tints, the grey Undo and Cancel too; the chisel's stay dim. */
+    @Test
+    void hoveredLabels() {
+        var undo = seg("Undo", RadialMenu.NO_TINT);
+        assertEquals(RadialMenu.COL_TEXT, RadialMenu.textColour(undo, true, true));
+        assertEquals(RadialMenu.COL_TEXT_DIM, RadialMenu.textColour(undo, false, true));
+        assertEquals(RadialMenu.COL_TEXT_DIM, RadialMenu.textColour(undo, true, false), "the chisel's, as before");
+        assertEquals(RadialMenu.COL_TEXT, RadialMenu.textColour(seg("48V", RadialMenu.tint(38, 50, 1)), true, true));
+    }
+
     /** A menu with tints is 85 % opaque everywhere, its grey segments (the Toolbag's Undo, Cancel) and centre too, so
      *  the route's outline doesn't show through; a menu without (the chisel's) keeps the grey ring as it was. */
     @Test
