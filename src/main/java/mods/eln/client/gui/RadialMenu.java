@@ -222,14 +222,22 @@ public class RadialMenu extends Screen {
         g.pose().popMatrix();
     }
 
-    /** Each segment's shades() (null untinted), by ring: once a frame, not for every pixel. */
+    /**
+     * Each segment's fills by ring, once a frame (not for every pixel): a tinted one's shades(); in a menu with tints,
+     * an untinted one (the Toolbag's Undo and Cancel) the grey ring's colours at TINT_ALPHA, so every ring is as
+     * opaque (the route's outline behind showed through); in a menu without tints (the chisel's) null: as it was.
+     */
     public static int[][][] shadesOf(List<List<Segment>> rings) {
+        boolean tinted = false;
+        for (var ring : rings) tinted |= rimmed(ring);
+        int a = TINT_ALPHA << 24;
+        int[] grey = {a | COL_RING & 0xFFFFFF, a | COL_HOVER & 0xFFFFFF, a | COL_CURRENT & 0xFFFFFF, a | COL_CURRENT_HOVER & 0xFFFFFF, 0};
         int[][][] out = new int[rings.size()][][];
         for (int k = 0; k < out.length; k++) {
             out[k] = new int[rings.get(k).size()][];
             for (int i = 0; i < out[k].length; i++) {
                 int t = rings.get(k).get(i).tint();
-                out[k][i] = t == NO_TINT ? null : shades(t);
+                out[k][i] = t != NO_TINT ? shades(t) : tinted ? grey : null;
             }
         }
         return out;
@@ -270,13 +278,20 @@ public class RadialMenu extends Screen {
         return out;
     }
 
+    /** Whether the menu's fills are TINT_ALPHA opaque (it has tints: shadesOf gave every segment fills); then the
+     *  centre disc is too. */
+    static boolean firm(int[][][] shades) {
+        for (var ring : shades) for (var sh : ring) if (sh != null) return true;
+        return false;
+    }
+
     /** The ARGB at (x, y) from the centre of those rings (0: nothing drawn), shades from shadesOf, hover the hovered
      *  {ring, segment} or null. */
     public static int colourAt(List<List<Segment>> rings, int[][][] shades, double x, double y, int[] counts, int[] hover) {
         double r = Math.sqrt(x * x + y * y);
         int[] at = at(x, y, counts);
         if (at == null) return 0;
-        if (at[0] < 0) return r < CENTRE - 1 ? COL_CENTRE : 0;
+        if (at[0] < 0) return r < CENTRE - 1 ? firm(shades) ? TINT_ALPHA << 24 | COL_CENTRE & 0xFFFFFF : COL_CENTRE : 0;
         double step = 2 * Math.PI / counts[at[0]];
         if (counts[at[0]] > 1) {
             double a = Math.atan2(x, -y) + step / 2;
@@ -286,9 +301,9 @@ public class RadialMenu extends Screen {
         boolean h = hover != null && hover[0] == at[0] && hover[1] == at[1];
         var seg = rings.get(at[0]).get(at[1]);
         boolean cur = seg.current().getAsBoolean();
-        if (seg.tint() == NO_TINT) return cur ? (h ? COL_CURRENT_HOVER : COL_CURRENT) : h ? COL_HOVER : COL_RING;
         int[] sh = shades[at[0]][at[1]];
-        if (cur) {   // (the current one also gets a light rim, in any hue)
+        if (sh == null) return cur ? (h ? COL_CURRENT_HOVER : COL_CURRENT) : h ? COL_HOVER : COL_RING;
+        if (cur && seg.tint() != NO_TINT) {   // (the current one also gets a light rim, in any hue)
             double a = Math.atan2(x, -y) + step / 2;
             a = (a % step + step) % step;
             double edge = Math.min(r - inner(at[0]), inner(at[0]) + RING - r);

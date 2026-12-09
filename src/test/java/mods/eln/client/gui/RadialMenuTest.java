@@ -49,6 +49,29 @@ public class RadialMenuTest {
         assertEquals(1, RadialMenu.zoom(426, 240, 2), "the chisel's two rings fit");
     }
 
+    /** A menu with tints is 85 % opaque everywhere, its grey segments (the Toolbag's Undo, Cancel) and centre too, so
+     *  the route's outline doesn't show through; a menu without (the chisel's) keeps the grey ring as it was. */
+    @Test
+    void everyFillOfATintedMenuIsAsOpaque() {
+        int t = RadialMenu.tint(40, 2, 5);
+        var tinted = List.of(List.of(seg("48V", t), seg("Undo", RadialMenu.NO_TINT), seg("Cancel", RadialMenu.NO_TINT)), ring(MM2, t), ring(DYES, t));
+        int[] counts = RadialMenu.counts(tinted);
+        int[][][] sh = RadialMenu.shadesOf(tinted);
+        for (int k = 0; k < 3; k++)
+            for (double a = 0; a < 2 * Math.PI; a += 0.05) {
+                double r = mid(k);
+                int c = RadialMenu.colourAt(tinted, sh, r * Math.sin(a), -r * Math.cos(a), counts, null);
+                if (c != 0) assertEquals(0xD8, c >>> 24, "ring " + k + " at " + a);
+            }
+        assertEquals(0xD8, RadialMenu.colourAt(tinted, sh, 0, 0, counts, null) >>> 24, "centre");
+        var chisel = List.of(ring(List.of("1", "2", "4", "8"), RadialMenu.NO_TINT), ring(List.of("cube", "flat", "tunnel"), RadialMenu.NO_TINT));
+        int[][][] none = RadialMenu.shadesOf(chisel);
+        int[] cc = RadialMenu.counts(chisel);
+        assertEquals(RadialMenu.COL_RING, RadialMenu.colourAt(chisel, none, 0, -mid(0), cc, null));
+        assertEquals(RadialMenu.COL_HOVER, RadialMenu.colourAt(chisel, none, 0, -mid(1), cc, new int[]{1, 0}));
+        assertEquals(RadialMenu.COL_CENTRE, RadialMenu.colourAt(chisel, none, 0, 0, cc, null));
+    }
+
     static final ToIntFunction<String> MC = FontWidths::of;
 
     /**

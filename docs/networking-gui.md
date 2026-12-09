@@ -177,13 +177,14 @@ along each boundary and, on a ring with tints, the current segment's 1 px rim. T
 offline preview both use them). Labels that fit as they are draw on whole pixels as before (the chisel's ring labels).
 
 Tints (Baughn 2026-12-09, "low saturation"): a `Segment` may carry a tint (`RadialMenu.tint(hue, saturation, t)`,
-`tint(hue, i, n)`, `tintOf(rgb)`), by CIE lightness L* 16 .. 37 (even steps to the eye), HSL saturation 30 % unless a
-family asks for more (up to 50 %; `tintOf` takes the colour's chroma, so the grey dyes stay grey). Fills are 85 %
-opaque, so grass or sky behind barely shifts the hue. Hovered is 16 L* lighter (up to L* 49) and its label turns
-white; current is 6 L* lighter with a light rim. On the lightest shade white text keeps 4.7:1 opaque and 3.5:1 over
-a white sky when hovered, and a dimmed label (plain fills only) 4.7:1 and 3.2:1; on the grey ring a dim label gets
-2.0:1 over a white sky. Untinted segments keep the grey ring, green current and dim labels. Where the window is too
-small for the rings and title (720p at GUI scale 3), the whole menu is scaled down about the centre (`zoom`).
+`tint(hue, i, n)`, `tintOf(rgb)`), by CIE lightness L* 16 .. 37 (even steps to the eye), HSL saturation 30 % unless
+a family asks for more (up to 50 %; `tintOf` takes the colour's chroma, so the grey dyes stay grey). Every fill of a
+menu with tints is 85 % opaque (its grey segments and centre too), so grass, sky or the route's outline behind
+barely show. Hovered is 16 L* lighter (up to L* 49) and its label turns white; current is 6 L* lighter with a light
+rim. On the lightest shade white text keeps 4.7:1 opaque and 3.5:1 over a white sky when hovered, and a dimmed label
+(plain fills only) 4.7:1 and 3.2:1; on the grey ring a dim label gets 2.0:1 over a white sky. Untinted segments keep
+the grey ring, green current and dim labels. Where the window is too small for the rings and title (720p at GUI
+scale 3), the whole menu is scaled down about the centre (`zoom`).
 
 The Toolbag (`client/ToolbagRadial`) tints by family: power amber (38°, 50 % saturation so it reads as amber; a
 progression from 48 V lightest to 11 kV darkest: #6d5224, #5f4820, #513e1b, #443417, #372a12, Baughn from
