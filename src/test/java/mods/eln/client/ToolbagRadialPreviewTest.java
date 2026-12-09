@@ -152,7 +152,8 @@ public class ToolbagRadialPreviewTest {
             var ring = m.rings().get(k);
             var labels = RadialMenu.fitRing(RadialMenu.texts(ring), ToolbagRadialPreviewTest::width, k, minScale, RadialMenu.rimmed(ring));
             for (int i = 0; i < ring.size(); i++)
-                for (var l : RadialMenu.place(labels.get(i), k, i, ring.size())) line(px, side, gs, awt, half, l, RadialMenu.textColour(ring.get(i)));
+                for (var l : RadialMenu.place(labels.get(i), k, i, ring.size())) line(px, side, gs, awt, half, l,
+                    RadialMenu.textColour(ring.get(i), hover != null && hover[0] == k && hover[1] == i));
         }
         for (var l : RadialMenu.placeCentre(RadialMenu.fitCentre(m.centre().get().getString(), ToolbagRadialPreviewTest::width, minScale)))
             line(px, side, gs, awt, half, l, 0xFFFFFFFF);

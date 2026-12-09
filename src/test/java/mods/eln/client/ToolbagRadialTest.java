@@ -71,13 +71,23 @@ public class ToolbagRadialTest {
             float d = Math.abs(hsl[0] - ToolbagRadial.hue(k));
             assertTrue(Math.min(d, 360 - d) < 8, k.first() + " hue " + hsl[0]);
         }
-        // the power tiers lighter with the voltage
-        double last = 0;
+        // the power tiers a progression (Baughn 2026-12-09): one amber, 48 V lightest to 11 kV darkest, steps apart
+        double last = 101;
+        int prev = -1;
         for (int t : CableSpec.POWER_TIERS) {
-            double y = luminance(ToolbagRadial.tint(new Kind(false, t, -1, -1)));
-            assertTrue(y > last, CableSpec.voltsLabel(t));
-            last = y;
+            int c = ToolbagRadial.tint(new Kind(false, t, -1, -1));
+            double l = RadialMenu.lightness(luminance(c));
+            assertTrue(l < last - 4, CableSpec.voltsLabel(t) + " darker than the tier below");
+            float[] hsl = mods.eln.misc.HSLColor.Companion.fromRGB(new java.awt.Color(c));
+            assertTrue(hsl[1] >= 40, CableSpec.voltsLabel(t) + " reads as amber: saturation " + hsl[1]);
+            if (prev >= 0) assertTrue(mods.eln.client.gui.RadialMenuTest.deltaE(prev, c) > 5, CableSpec.voltsLabel(t) + " apart from the tier below");
+            last = l;
+            prev = c;
         }
+        // thermal (copper red) clearly apart from every amber, the darkest too
+        int thermal = ToolbagRadial.tint(new Kind(false, 5, -1, -1));
+        for (int t : CableSpec.POWER_TIERS)
+            assertTrue(mods.eln.client.gui.RadialMenuTest.deltaE(thermal, ToolbagRadial.tint(new Kind(false, t, -1, -1))) > 15, "thermal vs " + CableSpec.voltsLabel(t));
     }
 
     @Test

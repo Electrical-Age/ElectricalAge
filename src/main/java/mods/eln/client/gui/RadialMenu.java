@@ -42,19 +42,21 @@ public class RadialMenu extends Screen {
     static final int CENTRE = 22, GAP = 3, RING = 34;
     static final int COL_RING = 0x90101010, COL_HOVER = 0xB0505050, COL_CURRENT = 0xA0285A28, COL_CURRENT_HOVER = 0xC0408040,
         COL_CENTRE = 0xA0000000, COL_TEXT = 0xFFFFFFFF, COL_TEXT_DIM = 0xFFB0B0B0;
-    /** A tinted segment's label when not current (lighter than COL_TEXT_DIM: its fills are lighter than COL_RING). */
+    /** A tinted segment's label when neither current nor hovered (lighter than COL_TEXT_DIM: its fills are lighter
+     *  than COL_RING); current or hovered, it is white. */
     static final int COL_TEXT_DIM_TINTED = 0xFFD0D0D0;
     /**
-     * Tints: relative luminance (WCAG) of the darkest and lightest fill a tint() gives; hover and current add to it,
-     * up to 0.125 (current and hovered on the lightest). There white text (the current label) keeps 6:1 opaque and
-     * 4.3:1 over a white sky; a dimmed label (COL_TEXT_DIM_TINTED, on a plain or hovered fill) at worst 4.0:1 opaque,
-     * 3.8:1 over mid-grey and 2.8:1 over a white sky (hovered, lightest). The grey ring gives its dim labels 2.0:1
-     * over a white sky. The HSL saturation is TINT_SATURATION at most (low: Baughn, "we don't want to make it harder
-     * to read").
+     * Tints, by CIE lightness L* (even steps to the eye): a tint() lies from TINT_DARK_L to TINT_LIGHT_L; hovered it is
+     * TINT_HOVER_L lighter, up to TINT_HOVER_MAX_L; current, TINT_CURRENT_L lighter and rimmed at TINT_RIM_L. Fills are
+     * TINT_ALPHA (85 %) opaque, so the world behind barely shifts their hue. On the lightest shade white text (the
+     * current or hovered label) keeps 4.7:1 opaque and 3.5:1 over a white sky when hovered; a dimmed label (plain fills
+     * only) 4.7:1 opaque and 3.2:1 over a white sky (the grey ring's: 2.0:1). The HSL saturation is TINT_SATURATION unless a family asks for
+     * more, up to TINT_SATURATION_MAX (low: Baughn, "we don't want to make it harder to read"; the power family's
+     * amber more, to read as amber).
      */
-    static final double TINT_DARK = 0.018, TINT_LIGHT = 0.07, TINT_HOVER = 0.05, TINT_CURRENT = 0.03, TINT_OUTLINE = 0.45;
-    static final float TINT_SATURATION = 30;
-    static final int TINT_ALPHA = 0xC8, TINT_ALPHA_LIT = 0xD8;
+    static final double TINT_DARK_L = 16, TINT_LIGHT_L = 37, TINT_HOVER_L = 16, TINT_HOVER_MAX_L = 49, TINT_CURRENT_L = 6, TINT_RIM_L = 73;
+    public static final float TINT_SATURATION = 30, TINT_SATURATION_MAX = 50;
+    static final int TINT_ALPHA = 0xD8;
     /** The gap drawn along each boundary between segments, and the depth of a current tinted segment's rim (GUI px). */
     static final double SEAM = 1, RIM = 1;
     /** Label fitting: the font's line height, the clearance kept from what is drawn at a segment's edges (the seam,
@@ -143,7 +145,18 @@ public class RadialMenu extends Screen {
     }
 
     int[] hovered() {
-        return at(mouseX - width / 2.0, mouseY - height / 2.0, counts());
+        return at((mouseX - width / 2.0) / zoom(), (mouseY - height / 2.0) / zoom(), counts());
+    }
+
+    /** The menu's scale about the screen's centre: 1, or less where the window is too small for the rings and the title
+     *  above them (720p at GUI scale 3). */
+    double zoom() {
+        return zoom(width, height, rings.size());
+    }
+
+    static double zoom(int width, int height, int rings) {
+        int outer = outer(rings);
+        return Math.min(1, Math.min((height / 2.0 - 1) / (outer + 13), (width / 2.0 - 1) / outer));
     }
 
     @Override
@@ -176,6 +189,10 @@ public class RadialMenu extends Screen {
         int cx = width / 2, cy = height / 2, outer = outer(rings.size());
         int[] counts = counts(), hover = hovered();
         int[][][] shades = shadesOf(rings);
+        float z = (float) zoom();
+        g.pose().pushMatrix();   // (scaled about the centre where the window is small)
+        g.pose().translate(cx * (1 - z), cy * (1 - z));
+        g.pose().scale(z, z);
         // the rings, a row of spans at a time (GuiGraphicsExtractor only fills rectangles); 1-pixel gaps between segments
         for (int y = -outer; y < outer; y++) {
             int runStart = -outer, runCol = 0;
@@ -188,19 +205,21 @@ public class RadialMenu extends Screen {
                 }
             }
         }
-        double minScale = Math.max(MIN_SCALE, 1.0 / minecraft.getWindow().getGuiScale());   // (under a screen pixel a font pixel: unreadable)
+        double minScale = Math.max(MIN_SCALE, 1.0 / (minecraft.getWindow().getGuiScale() * z));   // (under a screen pixel a font pixel: unreadable)
         for (int k = 0; k < rings.size(); k++) {
             var ring = rings.get(k);
             List<Label> labels = labels(k, font::width, minScale);
             for (int i = 0; i < ring.size(); i++) {
                 var s = ring.get(i);
                 var lines = place(labels.get(i), k, i, ring.size());
-                for (var l : lines) draw(g, cx, cy, l, lines.size() == 1 ? s.label() : Component.literal(l.text()), textColour(s));
+                boolean h = hover != null && hover[0] == k && hover[1] == i;
+                for (var l : lines) draw(g, cx, cy, l, lines.size() == 1 ? s.label() : Component.literal(l.text()), textColour(s, h));
             }
         }
         for (var l : placeCentre(centreLabel(centre.get().getString(), font::width, minScale)))
             draw(g, cx, cy, l, Component.literal(l.text()), COL_TEXT);
         g.centeredText(font, title, cx, cy - outer - 12, COL_TEXT);
+        g.pose().popMatrix();
     }
 
     /** Each segment's shades() (null untinted), by ring: once a frame, not for every pixel. */
@@ -279,9 +298,10 @@ public class RadialMenu extends Screen {
         return sh[cur ? (h ? 3 : 2) : h ? 1 : 0];
     }
 
-    /** A segment's label colour: white if it is the current choice, else dimmed. */
-    public static int textColour(Segment s) {
-        return s.current().getAsBoolean() ? COL_TEXT : s.tint() == NO_TINT ? COL_TEXT_DIM : COL_TEXT_DIM_TINTED;
+    /** A segment's label colour: white if it is the current choice (or, tinted, hovered), else dimmed. */
+    public static int textColour(Segment s, boolean hovered) {
+        if (s.current().getAsBoolean()) return COL_TEXT;
+        return s.tint() == NO_TINT ? COL_TEXT_DIM : hovered ? COL_TEXT : COL_TEXT_DIM_TINTED;
     }
 
     // --- tints ---
@@ -308,46 +328,55 @@ public class RadialMenu extends Screen {
         return hsl(hue, saturation, lo);
     }
 
+    /** CIE L* of a relative luminance, and back. */
+    public static double lightness(double y) {
+        return 116 * (y > 216 / 24389.0 ? Math.cbrt(y) : (24389 / 27.0 * y + 16) / 116) - 16;
+    }
+
+    static double luminanceOf(double l) {
+        double f = (l + 16) / 116;
+        return f * f * f > 216 / 24389.0 ? f * f * f : l * 27 / 24389.0;
+    }
+
     static int hsl(float hue, float saturation, double lightness) {
         return mods.eln.misc.HSLColor.Companion.toRGB(hue, saturation, (float) lightness, 1f).getRGB() & 0xFFFFFF;
     }
 
     /**
-     * A segment tint: hue (degrees) at shade t, 0 the darkest (TINT_DARK) to 1 the lightest (TINT_LIGHT), with the
-     * saturation given (percent, at most TINT_SATURATION).
+     * A segment tint: hue (degrees) at shade t, 0 the darkest (TINT_DARK_L) to 1 the lightest (TINT_LIGHT_L), with the
+     * saturation given (percent, at most TINT_SATURATION_MAX).
      */
     public static int tint(float hue, float saturation, double t) {
         t = mods.eln.misc.Utils.limit(t, 0, 1);
-        return ofLuminance(hue, Math.min(saturation, TINT_SATURATION), TINT_DARK + t * (TINT_LIGHT - TINT_DARK));
+        return ofLuminance(hue, Math.min(saturation, TINT_SATURATION_MAX), luminanceOf(TINT_DARK_L + t * (TINT_LIGHT_L - TINT_DARK_L)));
     }
 
-    /** Shade i of n of a hue, darkest first (one alone: the middle shade). */
+    /** Shade i of n of a hue at TINT_SATURATION, darkest first (one alone: the middle shade). */
     public static int tint(float hue, int i, int n) {
         return tint(hue, TINT_SATURATION, n <= 1 ? 0.5 : (double) i / (n - 1));
     }
 
     /**
      * A colour's tint (0xRRGGBB): its hue; its chroma as the saturation, up to TINT_SATURATION (HSL saturation alone
-     * is near 100 % for a near-white, so the white dye would come out teal); its luminance put in the tint band, by
-     * its square root (dark colours apart, not all at the bottom) from 0.1 (the black dye) the darkest to 1 the
-     * lightest.
+     * is near 100 % for a near-white, so the white dye would come out teal); its lightness put in the tint band, from
+     * L* 12 (the black dye) the darkest to 100 the lightest.
      */
     public static int tintOf(int rgb) {
         float[] hsl = mods.eln.misc.HSLColor.Companion.fromRGB(new java.awt.Color(rgb & 0xFFFFFF));
         double chroma = hsl[1] * (1 - Math.abs(2 * hsl[2] / 100 - 1));
-        return tint(hsl[0], (float) chroma, (Math.sqrt(luminance(rgb)) - 0.1) / 0.9);
+        return tint(hsl[0], (float) Math.min(chroma, TINT_SATURATION), (lightness(luminance(rgb)) - 12) / 88);
     }
 
-    /** A tint's ARGB fills: plain, hovered, current, current and hovered; then the current one's rim. */
+    /** A tint's ARGB fills: plain, hovered, current, current and hovered (as hovered: the rim marks it); then the
+     *  current one's rim. */
     static int[] shades(int tint) {
         float[] hsl = mods.eln.misc.HSLColor.Companion.fromRGB(new java.awt.Color(tint & 0xFFFFFF));
-        double y = luminance(tint);
-        int plain = TINT_ALPHA << 24 | tint;
-        int hover = TINT_ALPHA_LIT << 24 | ofLuminance(hsl[0], hsl[1], y + TINT_HOVER);
-        int current = TINT_ALPHA_LIT << 24 | ofLuminance(hsl[0], hsl[1], y + TINT_CURRENT);
-        int both = TINT_ALPHA_LIT << 24 | ofLuminance(hsl[0], hsl[1], y + TINT_CURRENT + TINT_HOVER / 2);
-        int rim = 0xF0000000 | ofLuminance(hsl[0], hsl[1], TINT_OUTLINE);
-        return new int[]{plain, hover, current, both, rim};
+        double l = lightness(luminance(tint));
+        int a = TINT_ALPHA << 24;
+        int hover = a | ofLuminance(hsl[0], hsl[1], luminanceOf(Math.min(l + TINT_HOVER_L, Math.max(l, TINT_HOVER_MAX_L))));
+        int current = a | ofLuminance(hsl[0], hsl[1], luminanceOf(l + TINT_CURRENT_L));
+        int rim = 0xF0000000 | ofLuminance(hsl[0], hsl[1], luminanceOf(TINT_RIM_L));
+        return new int[]{a | tint, hover, current, hover, rim};
     }
 
     // --- fitting labels ---
@@ -572,7 +601,7 @@ public class RadialMenu extends Screen {
             return true;
         }
         if (e.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;   // (26.3: left is 1, AdventurAgent)
-        int[] h = at(e.x() - width / 2.0, e.y() - height / 2.0, counts());
+        int[] h = at((e.x() - width / 2.0) / zoom(), (e.y() - height / 2.0) / zoom(), counts());
         if (h == null) return true;
         if (stayOpen && h[0] >= 0) {
             rings.get(h[0]).get(h[1]).pick().run();

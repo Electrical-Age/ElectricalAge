@@ -38,6 +38,17 @@ public class RadialMenuTest {
         assertArrayEquals(new int[]{1, 2}, RadialMenu.at(-r * 0.87, r * 0.5, COUNTS));  // 240 degrees
     }
 
+    /** A small window (720p at GUI scale 3: 426 x 240) scales the menu so its rings and title stay inside; a big one
+     *  doesn't. */
+    @Test
+    void theMenuFitsTheWindow() {
+        assertEquals(1, RadialMenu.zoom(640, 360, 3));   // (1080p at GUI scale 3)
+        double z = RadialMenu.zoom(426, 240, 3);
+        assertTrue(z < 1);
+        assertTrue(z * (RadialMenu.outer(3) + 13) <= 120 && z * RadialMenu.outer(3) <= 213);
+        assertEquals(1, RadialMenu.zoom(426, 240, 2), "the chisel's two rings fit");
+    }
+
     static final ToIntFunction<String> MC = FontWidths::of;
 
     /**
@@ -163,41 +174,49 @@ public class RadialMenuTest {
 
     static final float[] HUES = {0, 40, 60, 140, 210, 275, 330};
 
+    static final float[] SATURATIONS = {RadialMenu.TINT_SATURATION, RadialMenu.TINT_SATURATION_MAX};
+
     @Test
     void tintsAreMutedAndInTheirBand() {
-        for (float h : HUES)
-            for (int i = 0; i < 5; i++) {
-                int c = RadialMenu.tint(h, i, 5);
-                float[] hsl = mods.eln.misc.HSLColor.Companion.fromRGB(new java.awt.Color(c));
-                assertTrue(hsl[1] <= RadialMenu.TINT_SATURATION + 1, "saturation " + hsl[1]);
-                double y = RadialMenu.luminance(c);
-                assertTrue(y > RadialMenu.TINT_DARK - 0.002 && y < RadialMenu.TINT_LIGHT + 0.002, "luminance " + y);
-                if (i > 0) assertTrue(y - RadialMenu.luminance(RadialMenu.tint(h, i - 1, 5)) > 0.009, "shades apart");
-            }
+        for (float sat : SATURATIONS)
+            for (float h : HUES)
+                for (int i = 0; i < 5; i++) {
+                    int c = RadialMenu.tint(h, sat, i / 4.0);
+                    float[] hsl = mods.eln.misc.HSLColor.Companion.fromRGB(new java.awt.Color(c));
+                    assertTrue(hsl[1] <= sat + 2, "saturation " + hsl[1]);
+                    double l = RadialMenu.lightness(RadialMenu.luminance(c));
+                    assertTrue(l > RadialMenu.TINT_DARK_L - 0.5 && l < RadialMenu.TINT_LIGHT_L + 0.5, "lightness " + l);
+                    if (i > 0) assertTrue(l - RadialMenu.lightness(RadialMenu.luminance(RadialMenu.tint(h, sat, (i - 1) / 4.0))) > 4.5, "shades apart");
+                }
     }
 
-    /** White text stays readable on every state of every tint: opaque, over a mid-grey, and over a white sky (the menu
-     *  doesn't dim the world) at least as well as on the grey ring's same state; the dimmed labels too; hover, current
-     *  and its rim stand out from the plain fill. */
+    /**
+     * Text stays readable on every state of every tint (TINT_ALPHA over the world: over black, mid-grey and a white
+     * sky). White (current or hovered labels): 4.5:1 opaque, 3.3:1 over a white sky. Dimmed (plain fills only): 4.5:1
+     * opaque, 3:1 over a white sky. Hover is clearly lighter (12 L* at least), current lighter and rimmed.
+     */
     @Test
     void textKeepsItsContrastOnEveryShade() {
         int dim = RadialMenu.COL_TEXT_DIM_TINTED & 0xFFFFFF;
-        int[] grey = {RadialMenu.COL_RING, RadialMenu.COL_HOVER, RadialMenu.COL_CURRENT, RadialMenu.COL_CURRENT_HOVER};
-        for (float h : HUES)
-            for (int i = 0; i < 5; i++) {
-                int[] sh = RadialMenu.shades(RadialMenu.tint(h, i, 5));
-                for (int k = 0; k < 4; k++) {
-                    String what = "hue " + h + " shade " + i + " state " + k;
-                    assertTrue(contrast(0xFFFFFF, sh[k] & 0xFFFFFF) >= 6, "opaque, " + what);
-                    assertTrue(contrast(0xFFFFFF, over(sh[k], 0x808080)) >= 5, "over grey, " + what);
-                    assertTrue(contrast(0xFFFFFF, over(sh[k], 0xFFFFFF)) >= contrast(0xFFFFFF, over(grey[k], 0xFFFFFF)), "over white, " + what);
-                    assertTrue(contrast(dim, over(sh[k], 0x808080)) >= 3.5, "dim over grey, " + what);
+        for (float sat : SATURATIONS)
+            for (float h : HUES)
+                for (int i = 0; i < 5; i++) {
+                    int[] sh = RadialMenu.shades(RadialMenu.tint(h, sat, i / 4.0));
+                    String what = "hue " + h + " saturation " + sat + " shade " + i;
+                    for (int k = 0; k < 4; k++) {
+                        assertTrue(contrast(0xFFFFFF, sh[k] & 0xFFFFFF) >= 4.5, "white opaque, state " + k + ", " + what);
+                        for (int bg : new int[]{0x000000, 0x808080, 0xFFFFFF})
+                            assertTrue(contrast(0xFFFFFF, over(sh[k], bg)) >= 3.3, "white over " + bg + ", state " + k + ", " + what);
+                    }
+                    assertTrue(contrast(dim, sh[0] & 0xFFFFFF) >= 4.5, "dim opaque, " + what);
+                    for (int bg : new int[]{0x000000, 0x808080, 0xFFFFFF})
+                        assertTrue(contrast(dim, over(sh[0], bg)) >= 3, "dim over " + bg + ", " + what);
+                    double l = RadialMenu.lightness(RadialMenu.luminance(sh[0] & 0xFFFFFF));
+                    assertTrue(RadialMenu.lightness(RadialMenu.luminance(sh[1] & 0xFFFFFF)) - l >= 11.5, "hover, " + what);
+                    assertTrue(RadialMenu.lightness(RadialMenu.luminance(sh[2] & 0xFFFFFF)) - l >= 5, "current, " + what);
+                    assertTrue(contrast(sh[4] & 0xFFFFFF, sh[2] & 0xFFFFFF) > 2.5, "rim, " + what);
+                    assertEquals(0xD8, sh[0] >>> 24, "about 85 % opaque");
                 }
-                double y = RadialMenu.luminance(sh[0] & 0xFFFFFF);
-                assertTrue(RadialMenu.luminance(sh[1] & 0xFFFFFF) - y > 0.04, "hover");
-                assertTrue(RadialMenu.luminance(sh[2] & 0xFFFFFF) - y > 0.02, "current");
-                assertTrue(contrast(sh[4] & 0xFFFFFF, sh[2] & 0xFFFFFF) > 2.5, "rim");
-            }
     }
 
     @Test
@@ -222,7 +241,7 @@ public class RadialMenuTest {
     }
 
     /** CIE76 colour difference of two 0xRRGGBB (about 2.3 is just noticeable). */
-    static double deltaE(int a, int b) {
+    public static double deltaE(int a, int b) {
         double[] la = lab(a), lb = lab(b);
         return Math.sqrt(Math.pow(la[0] - lb[0], 2) + Math.pow(la[1] - lb[1], 2) + Math.pow(la[2] - lb[2], 2));
     }

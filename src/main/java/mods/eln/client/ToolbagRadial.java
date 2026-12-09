@@ -24,7 +24,7 @@ import java.util.Map;
  * <p>
  * Colour-coded, in muted tints (Baughn 2026-12-09: "low saturation; we don't want to make it harder to read"): each
  * family of kinds has a hue (power cables, signal, thermal, the field bus, pipes; Undo and Cancel stay grey), its
- * kinds on the inner ring shades of it (tint); the sizes and pipe walls are shades of the picked kind's hue, a
+ * kinds on the inner ring shades of it (tint; the power tiers a progression, 48 V lightest to 11 kV darkest); the sizes and pipe walls are shades of the picked kind's hue, a
  * cable's colours their jacket's dye, muted. The centre text has a newline where it may split (RadialMenu.fitCentre).
  */
 final class ToolbagRadial {
@@ -48,7 +48,18 @@ final class ToolbagRadial {
 
     /** The families' hues (degrees): power amber, signal green (as EA's signal tint), thermal copper red, the field
      *  bus purple (as its jacket), pipes steel blue. */
-    static final float HUE_POWER = 40, HUE_SIGNAL = 140, HUE_THERMAL = 5, HUE_BUS = 275, HUE_PIPE = 210;
+    static final float HUE_POWER = 38, HUE_SIGNAL = 140, HUE_THERMAL = 5, HUE_BUS = 275, HUE_PIPE = 210;
+    /** The power family's saturation: enough to read as amber (Baughn 2026-12-09, from AdventurAgent's palette A),
+     *  still muted beside a full amber; the other families keep RadialMenu.TINT_SATURATION. */
+    static final float SATURATION_POWER = 50;
+    /** The power tiers' ramp, as shades of the band: 48 V the lightest (1), 11 kV the darkest (POWER_DARKEST), in
+     *  even steps of lightness (a progression, Baughn). */
+    static final double POWER_DARKEST = 0.1;
+
+    /** A kind's family saturation. */
+    static float saturation(Kind k) {
+        return !k.pipe() && CableSpec.power(k.tier()) ? SATURATION_POWER : RadialMenu.TINT_SATURATION;
+    }
 
     /** A kind's family hue. */
     static float hue(Kind k) {
@@ -58,11 +69,12 @@ final class ToolbagRadial {
         return k.tier() >= 0 && k.tier() < CablePart.TIERS.length && CablePart.TIERS[k.tier()].thermal() ? HUE_THERMAL : HUE_SIGNAL;
     }
 
-    /** An inner-ring kind's tint: its family's hue; the power tiers from 48 V darkest to 11 kV lightest, iron pipe
+    /** An inner-ring kind's tint: its family's hue; the power tiers from 48 V lightest to 11 kV darkest, iron pipe
      *  darker than alloy. */
     static int tint(Kind k) {
         if (k.pipe()) return RadialMenu.tint(HUE_PIPE, (int) mods.eln.misc.Utils.limit(k.tier(), 0, 1), 2);
-        if (CableSpec.power(k.tier())) return RadialMenu.tint(HUE_POWER, CableSpec.rank(k.tier()), CableSpec.POWER_TIERS.length);
+        if (CableSpec.power(k.tier()))
+            return RadialMenu.tint(HUE_POWER, SATURATION_POWER, 1 - (1 - POWER_DARKEST) * CableSpec.rank(k.tier()) / (CableSpec.POWER_TIERS.length - 1));
         return RadialMenu.tint(hue(k), 0, 1);
     }
 
@@ -135,14 +147,14 @@ final class ToolbagRadial {
                 if (k.mm2() == cur[0].mm2() && !colours.contains(k.colour())) colours.add(k.colour());
             }
             sizes.sort(null);
-            float hue = hue(cur[0]);
+            float hue = hue(cur[0]), sat = saturation(cur[0]);
             for (int m : sizes) {
                 Kind label = new Kind(false, cur[0].tier(), m, 0);
                 ringB.add(new RadialMenu.Segment(Component.literal(label.size()), () -> cur[0] != null && cur[0].mm2() == m, () -> {
                     cur[0] = pick(kinds, cur[0].tier(), m, cur[0].colour());
                     refill[0].run();
                     if (ringC.size() <= 1) menu[0].commitAndClose();
-                }, RadialMenu.tint(hue, sizes.indexOf(m), sizes.size())));
+                }, RadialMenu.tint(hue, sat, sizes.size() <= 1 ? 0.5 : sizes.indexOf(m) / (sizes.size() - 1.0))));
             }
             for (int c : colours) {
                 Kind label = new Kind(false, cur[0].tier(), 0, c);
