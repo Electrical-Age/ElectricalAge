@@ -46,4 +46,33 @@ public class CoreStepNonFiniteTest {
         assertEquals(0, a.stallNow, 0);
         assertTrue(Math.abs(a.P() - b.P()) < Math.abs(3e5 - 2e5), "it moved on");
     }
+    /**
+     * A step put back books no exchange: CoreStep zeroes the core edges' exLiquid and exVapour with their moves (a NaN
+     * left there was handed out as equal and opposite liquid and vapour flows, and stuck in what was still owed).
+     */
+    @Test
+    void aPutBackStepBooksNoExchange() {
+        FluidNetwork net = new FluidNetwork();
+        FluidNode up = net.add(new FluidNode(0.001, 1, 1, false).fill(0.5, 1e5, 300));
+        FluidNode lo = net.add(new FluidNode(0.01, 0, 1, false).fill(0, 1e5, 300));
+        FluidEdge e = net.connect(up, 0, lo, 1, 1e-11);
+        e.exchange = 1e-9;
+        for (int i = 0; i < 20; i++) net.step(DT);
+        assertTrue(e.fLiquid > 0, "the exchange runs liquid down: " + e.fLiquid);
+        CoreStep.testAfterStep = n -> {
+            n.nodes.get(0).U = Double.NaN;
+            n.edges.get(0).exLiquid = Double.NaN;
+            n.edges.get(0).exVapour = Double.NaN;
+        };
+        try {
+            net.step(DT);
+        } finally {
+            CoreStep.testAfterStep = null;
+        }
+        assertEquals(1, net.core.nonFiniteRun);
+        assertEquals(0, e.fLiquid, 0, "nothing booked as liquid");
+        assertEquals(0, e.fVapour, 0, "nor as vapour");
+        for (int i = 0; i < 5; i++) net.step(DT);
+        assertTrue(Double.isFinite(e.fLiquid) && Double.isFinite(e.fVapour) && e.fLiquid > 0, e.fLiquid + " " + e.fVapour);
+    }
 }

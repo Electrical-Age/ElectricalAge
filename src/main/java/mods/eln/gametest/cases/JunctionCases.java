@@ -100,7 +100,8 @@ public final class JunctionCases {
             }
             double after = water(n, up);
             c.line(String.format("junction riser: water %.5f kg before, %.5f after; %.5f in the level arms and junction", before, after, low));
-            c.check("pipe junction: a sealed riser's water runs down into the level arms through it", low > 0.5 * riserBefore,
+            // (90 %: 99 % with the exchange on its vertical arm's link, 71 % with the counter-flow pair alone)
+            c.check("pipe junction: a sealed riser's water runs down into the level arms through it (90 %+)", low > 0.9 * riserBefore,
                 String.format("%.5f of %.5f kg", low, riserBefore));
             c.check("pipe junction: no water made or lost", Math.abs(after - before) < 0.01 * before, String.format("%.5f -> %.5f kg", before, after));
         }

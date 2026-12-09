@@ -941,6 +941,10 @@ public final class StillPotCases {
                 case OVERFIRE -> {
                     ctx.check("still pot: overfired it boils over, and Jade says so", maxEntrain > 0 && sawOver, String.format("%.4f g/s", 1000 * maxEntrain));
                     ctx.check("still pot: residue reached the receiver", r.liquid(sp("residue")) > 0.001, String.format("%.4f kg", r.liquid(sp("residue"))));
+                    // (the vapour line's down-leg passes its liquid into the receiver by the counter-current exchange, as thick
+                    // oil can run: 2.5 g of residue. At water's rate whatever the liquid, before CoreStep.exchangeScale, 14 g)
+                    ctx.check("still pot: thick residue in the line doesn't swap down into the receiver at water's rate (under 6 g)",
+                        r.liquid(sp("residue")) < 0.006, String.format("%.4f kg", r.liquid(sp("residue"))));
                     // (a piston engine's limit, Baughn 2026-11-24: an overfired product (coking 0.14 here) chokes a Fuel
                     // Generator; a gas turbine only fouls on it, it keeps heavy oil. Fed as a pipe or buckets would: into its
                     // vessel. This pins FuelQuality.PISTON_CHOKE: the product's rating against it, the generator's own reading
@@ -948,7 +952,7 @@ public final class StillPotCases {
                     for (int i = 2; i < r.speciesBound(); i++) if (r.liquid(i) > 0) EaUnits.add(gen.inlet.vessel, i, r.liquid(i), 293.15, false);
                     gen.inlet.vessel.update();
                     boolean takesNone = gen.inlet.feedId() < 0;
-                    ctx.check("still pot: what reached the receiver chokes a Fuel Generator", rating != null && rating.choked(FuelQuality.PISTON_CHOKE),
+                    ctx.check("still pot: what reached the receiver chokes a Fuel Generator", gen.choked() && rating != null && rating.choked(FuelQuality.PISTON_CHOKE),
                         rating == null ? "nothing" : String.format("coking %.3f, %s; the generator %s", rating.coking(), FuelQuality.describe(rating, FuelQuality.PISTON_CHOKE),
                             takesNone ? "takes none of it" : gen.choked() ? "chokes" : "runs"));
                 }

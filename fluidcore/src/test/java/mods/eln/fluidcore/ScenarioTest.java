@@ -184,4 +184,40 @@ class ScenarioTest {
             Network.EXCHANGE_FLOOR = floor;
         }
     }
+    /**
+     * The exchange's water is booked within moved (Edge.exLiquid down, exVapour up): on an edge with no stream of its own,
+     * moved[0] is exactly exLiquid - exVapour each step, also when solves are thrown away and the step sub-steps
+     * (MAX_ITERS 2 and 30 bar of air let into the lower node: restore takes back their share as it takes back moved's).
+     */
+    @Test
+    void theExchangesWaterIsBookedWithinMoved() {
+        int iters = Network.MAX_ITERS, sleep = Network.SLEEP_STEPS;
+        Network.SLEEP_STEPS = 0;
+        try {
+            for (int it : new int[]{iters, 2}) {
+                Network.MAX_ITERS = it;
+                Network net = new Network();
+                var upper = net.add(new Network.Node(0.5, 1, 1, false).fill(300, RHO_AIR * 0.2, 353));
+                var lower = net.add(new Network.Node(0.5, 0, 1, false).fill(10, RHO_AIR * 0.5, 353));
+                var e = net.connect(upper, 0, lower, 1, 0);
+                e.exchange = 1e-6;
+                // (air at 30 bar let into the lower node: a hard step for Newton, so solves fail and are thrown away)
+                var high = net.add(new Network.Node(0.5, 0, 1, false).fill(0, RHO_AIR * 30, 353));
+                net.connect(high, 0.5, lower, 0.5, 1e-4);
+                double down = 0;
+                for (int s = 0; s < 50; s++) {
+                    net.step(DT);
+                    assertTrue(e.moved != null && e.exLiquid > 0, "it swaps (MAX_ITERS " + it + ", step " + s + ")");
+                    assertEquals(e.exLiquid - e.exVapour, e.moved[0], 1e-12 * Math.max(1e-6, Math.abs(e.moved[0])),
+                        "moved[0] is the exchange's water (MAX_ITERS " + it + ", step " + s + ")");
+                    down += e.exLiquid;
+                }
+                assertTrue(down > 1, "liquid went down: " + down + " kg");
+                if (it == 2) assertTrue(net.stats.substeps > 0, "solves were thrown away: " + net.stats.substeps + " sub-steps");
+            }
+        } finally {
+            Network.MAX_ITERS = iters;
+            Network.SLEEP_STEPS = sleep;
+        }
+    }
 }

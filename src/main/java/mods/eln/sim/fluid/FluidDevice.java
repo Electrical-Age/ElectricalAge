@@ -130,9 +130,9 @@ public interface FluidDevice {
 
         /**
          * An upright link through a horizontal face (a valve in a riser, a junction's vertical arm): 1, a is the upper
-         * side; 2, b is; 0, neither. The world gives it the couplings' counter-current exchange as an edge of its own
-         * from the upper side's drawn point to the lower's (exchangeEdge), scaled by open, so condensate runs down
-         * through it against steam rising.
+         * side; 2, b is; 0, neither. The world gives it the couplings' counter-current exchange as an edge of its own,
+         * no stream through it, between the two sides' points (drawA/drawB, or upperDraw/lowerDraw where given: a
+         * junction's floor or top) (exchangeEdge), scaled by open, so condensate runs down through it against steam rising.
          */
         public int upper;
         /** The lower side's draw for that exchange, when it isn't drawB/drawA (a junction: its body's top). */

@@ -387,30 +387,33 @@ public final class Network {
     static double[] exchangeFlux(Edge e) {
         int C = e.a.m.length + 1;
         double[] f = new double[C];
-        if (e.exchange <= 0 || !e.exchangeOn) return f;
-        NodeFluid a = e.a.fluid, b = e.b.fluid;
-        double wl = a.liquidWindow(e.fa), wg = 1 - b.liquidWindow(e.fb);
-        double rhoG = b.rhoGas(), rhoL = a.rhoLiquid(e.fa);
-        double Q = e.exchange * Math.max(0, rhoL - rhoG) * G * wl * wg;
+        double Q = exchangeQ(e);
         if (Q <= 0) return f;
         // liquid down: Q rhoL of a's liquid; gas up: Q of b's gas
-        double gasM = Q * rhoG;
-        double[] liq = a.liquidDraw(e.fa), gas = b.gasDraw();
+        double gasM = Q * e.b.fluid.rhoGas(), rhoL = e.a.fluid.rhoLiquid(e.fa);
+        double[] liq = e.a.fluid.liquidDraw(e.fa), gas = e.b.fluid.gasDraw();
         for (int k = 0; k < C; k++) f[k] = Q * rhoL * liq[k] - gasM * gas[k];
         return f;
+    }
+
+    /**
+     * The exchange's volume swapped (m^3/s) at the current states: Q = exchange x (rho_liquid - rho_gas) g x a's liquid
+     * window x b's gas window; none in a step that left it out. The one law (exchangeFlux, exchangeWater).
+     */
+    private static double exchangeQ(Edge e) {
+        if (e.exchange <= 0 || !e.exchangeOn) return 0;
+        NodeFluid a = e.a.fluid, b = e.b.fluid;
+        double wl = a.liquidWindow(e.fa), wg = 1 - b.liquidWindow(e.fb);
+        return e.exchange * Math.max(0, a.rhoLiquid(e.fa) - b.rhoGas()) * G * wl * wg;
     }
 
     /** The exchange's water at the current states (kg/s): {liquid down a to b, vapour up b to a}; exchangeFlux's parts. */
     static double[] exchangeWater(Edge e) {
         double[] w = new double[2];
-        if (e.exchange <= 0 || !e.exchangeOn) return w;
-        NodeFluid a = e.a.fluid, b = e.b.fluid;
-        double wl = a.liquidWindow(e.fa), wg = 1 - b.liquidWindow(e.fb);
-        double rhoG = b.rhoGas(), rhoL = a.rhoLiquid(e.fa);
-        double Q = e.exchange * Math.max(0, rhoL - rhoG) * G * wl * wg;
+        double Q = exchangeQ(e);
         if (Q <= 0) return w;
-        w[0] = Q * rhoL * a.liquidDraw(e.fa)[0];
-        w[1] = Q * rhoG * b.gasDraw()[0];
+        w[0] = Q * e.a.fluid.rhoLiquid(e.fa) * e.a.fluid.liquidDraw(e.fa)[0];
+        w[1] = Q * e.b.fluid.rhoGas() * e.b.fluid.gasDraw()[0];
         return w;
     }
 

@@ -1099,8 +1099,10 @@ public final class FluidWorld implements IProcess {
 
     /**
      * An upright link's counter-current exchange (FluidDevice.Link.upper): an edge of its own, no stream through it, from
-     * the upper side's drawn point to the lower's, EXCHANGE_PER_K over the link's resistance r (its runs' halves in);
-     * opened with the link each step. The link's own edge keeps its sides, which its device reads.
+     * the upper side's point to the lower's (a valve: each pipe at the valve's height; a junction: an arm's end and the
+     * junction's top, or the junction's floor and an arm's end), EXCHANGE_PER_K over the link's resistance r (its runs'
+     * halves in); opened with the link each step. The link's own edge keeps its sides, which its device reads. Its ends
+     * are at two heights; CoreStep doesn't call that unlevel (the exchange takes no head).
      */
     private static void exchangeEdge(FluidDevice.Link l, FluidNode a, FluidNode b, FluidNetwork net, double r) {
         l.exchangeEdge = null;

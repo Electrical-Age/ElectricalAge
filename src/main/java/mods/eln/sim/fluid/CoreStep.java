@@ -105,7 +105,10 @@ public final class CoreStep {
                 ce[k].kind = Network.Kind.FLOW;
                 continue;
             }
-            if (Math.abs(za - zb) > 1e-6) {
+            // (an exchange-only edge, no stream through it, joins two heights on purpose: an upright link's upper side's
+            // floor to its lower's top; the exchange takes no head, so it isn't checked)
+            boolean exchangeOnly = e.k == 0 && e.exchange > 0;
+            if (!exchangeOnly && Math.abs(za - zb) > 1e-6) {
                 notLevel++;
                 String what = String.format("dz %.3f: %s %s at %.3f -> %s %s at %.3f (z %.3f / %.3f, h %.3f / %.3f)", za - zb,
                     e.kind, e.a.fixed ? "fixed" : "node", fa, e.b.fixed ? "fixed" : "node", e.b.lumpable ? "lump" : "", fb, e.a.z, e.b.z, e.a.height, e.b.height);
@@ -185,14 +188,14 @@ public final class CoreStep {
     static double exchangeScale(FluidEdge e, FluidNetwork.Packet pa) {
         Flash st = e.a.state;
         if (st == null || st.layers == 0) return 1;
-        double w = 0, mu = 0;
-        if (pa.window != null)
-            for (int l = 0; l < pa.window.length && l < st.layers; l++) {
-                w += pa.window[l];
-                if (pa.window[l] != 0) mu += pa.window[l] * FluidNetwork.layerMu(st, l, pa.T);
-            }
-        mu = w > 0 ? mu / w : FluidNetwork.layerMu(st, e.portA < 0.5 ? 0 : st.layers - 1, e.a.T());
-        if (!(mu > 0) || !Double.isFinite(mu)) return 1;
+        double w = 0;
+        if (pa.window != null) for (int l = 0; l < pa.window.length && l < st.layers; l++) w += pa.window[l];
+        // (the packet's liquid viscosity is its window's sum of share x viscosity; a port the window misses: the layer
+        // nearest it, the top one if the port is above them all, else the bottom)
+        double mu = w > 0 && pa.liqMu > 0 ? pa.liqMu / w
+            : FluidNetwork.layerMu(st, e.portA >= e.a.level() ? st.layers - 1 : 0, e.a.T());
+        if (Double.isNaN(mu) || mu <= 0) return 1;
+        if (Double.isInfinite(mu)) return 0;   // (a solid: no swap)
         double s = Water.MU_L / mu;
         return Math.abs(s - 1) < 1e-9 ? 1 : Math.min(1, s);
     }
@@ -312,8 +315,12 @@ public final class CoreStep {
     /** Back to the step's start, with nothing moved. */
     private void discard(double[][] m0, double[] u0) {
         restore(m0, u0);
-        for (Network.Edge c : ce) if (c != null && c.moved != null) java.util.Arrays.fill(c.moved, 0);
-        for (Network.Edge c : ceTop) if (c != null && c.moved != null) java.util.Arrays.fill(c.moved, 0);
+        for (Network.Edge[] es : new Network.Edge[][]{ce, ceTop})
+            for (Network.Edge c : es) {
+                if (c == null) continue;
+                if (c.moved != null) java.util.Arrays.fill(c.moved, 0);
+                c.exLiquid = c.exVapour = 0;   // (within moved: none of it moved either)
+            }
     }
 
     /** A step that took many sub-steps (or hit the cap): written out once per network, as failures are. */
@@ -884,8 +891,12 @@ public final class CoreStep {
                 nodes.get(i).heat += p.heat0[i];
                 cn[i].wallJ = 0;
             }
-            for (Network.Edge c : ce) if (c != null) c.workJ = 0;
-            for (Network.Edge c : ceTop) if (c != null) c.workJ = 0;
+            for (Network.Edge[] es : new Network.Edge[][]{ce, ceTop})
+                for (Network.Edge c : es)
+                    if (c != null) {
+                        c.workJ = 0;
+                        c.exLiquid = c.exVapour = 0;   // (maybe NaN: it would stick in what is still to hand out)
+                    }
         }
         else if (net.stats.cut > cut0 || net.stats.substeps - sub0 > 64L * p.span) slow(dt, m0, u0, h0, net.stats.substeps - sub0);
         dt = tick;

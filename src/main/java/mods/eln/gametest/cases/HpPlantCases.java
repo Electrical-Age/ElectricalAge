@@ -741,7 +741,8 @@ public final class HpPlantCases {
         final Resistor[] loads = new Resistor[2];
         IProcess clock;
         int tick;
-        double steam0, wetMax, riserMax, riserEnd;
+        double steam0, wetMax, riserMax, riserEnd, meterSum;
+        int meterN;
         final StringBuilder trace = new StringBuilder();
 
         public String id() {
@@ -803,6 +804,8 @@ public final class HpPlantCases {
                     wetMax = Math.max(wetMax, hp.waterShare());
                     riserMax = Math.max(riserMax, r);
                     riserEnd = r;
+                    meterSum += boiler.steamRate * EaUnits.KG_PER_MB_STEAM;
+                    meterN++;
                 }
             });
         }
@@ -818,6 +821,11 @@ public final class HpPlantCases {
             ctx.check("large boiler riser: its condensate runs back into the boiler (the riser under 10 % water over the last minute)", riserMax < 0.10,
                 String.format("%.1f %%", riserMax * 100));
             ctx.check("large boiler riser: the turbine gets dry steam (its inlet under 1 % water)", wetMax < 0.01, String.format("%.2f %%", wetMax * 100));
+            // (the boiler's meter counts the steam that goes up, the riser's condensate coming back apart: the turbine's draw
+            // and what the riser's walls condense, 7.1 against 6.6 g/s. Netted with the condensate it read 6.6)
+            double meter = meterSum / Math.max(1, meterN);
+            ctx.check("large boiler riser: the boiler's steam meter reads what goes up (over the turbine's draw by 0.2 g/s+, the riser's condensate)",
+                meter > steam + 0.2e-3, String.format("%.2f against %.2f g/s", meter * 1000, steam * 1000));
         }
     }
 
