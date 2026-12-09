@@ -24,6 +24,39 @@ public class ToolbagRadialTest {
         return out;
     }
 
+    /** A bag with every kind: both pipe metals, signal, each power tier (230 V in several sizes and colours), thermal, bus. */
+    public static Map<Kind, Integer> fullBag() {
+        Map<Kind, Integer> kinds = new LinkedHashMap<>();
+        kinds.put(new Kind(true, 0, -1, -1), 640);
+        kinds.put(new Kind(true, 1, -1, -1), 640);
+        kinds.put(new Kind(false, 0, -1, -1), 320);
+        for (int t : CableSpec.POWER_TIERS) kinds.put(Kind.cable(t, null), 320);
+        for (int[] mc : new int[][]{{2, CableSpec.BLACK}, {4, CableSpec.BLACK}, {5, CableSpec.BLACK}, {7, CableSpec.BLACK}, {3, CableSpec.BROWN},
+            {3, CableSpec.GRAY}, {3, CableSpec.RED}, {3, 11}, {3, 0}, {3, 13}})
+            kinds.put(new Kind(false, 2, mc[0], mc[1]), 160);
+        kinds.put(new Kind(false, 5, -1, -1), 320);
+        kinds.put(new Kind(false, CablePart.BUS, -1, -1), 320);
+        return kinds;
+    }
+
+    /** Baughn 2026-12-09: with every kind in the bag the inner ring's text didn't fit. Every label now does, larger
+     *  than the smallest scale, at one scale for the ring, clear of the rim and seams on every ring; with a route on
+     *  (Undo, Cancel) too. */
+    @Test
+    void aFullToolbagsLabelsFit() {
+        Kind cable = new Kind(false, 2, 3, CableSpec.BLACK), pipe = new Kind(true, 1, 3, 0);
+        for (boolean routing : new boolean[]{false, true})
+            for (Kind sel : List.of(cable, pipe)) {
+                var rings = ToolbagRadial.spec(routing, false, sel, fullBag(), new RadialMenu[1]).rings();
+                var labels = RadialMenu.fitRing(RadialMenu.texts(rings.get(0)), mods.eln.client.gui.FontWidths::of, 0, 0.5, true);
+                double s = labels.get(0).scale();
+                assertTrue(s > 0.5 && s < 1, "scale " + s);
+                for (var l : labels) assertEquals(s, l.scale(), "one scale for the ring");
+                assertTrue(labels.stream().anyMatch(l -> l.lines().size() == 2), "a two-word label split");
+                for (double min : new double[]{0.5, 1 / 3.0}) mods.eln.client.gui.RadialMenuTest.assertLabelsClear(rings, min);
+            }
+    }
+
     @Test
     void everyKindHasItsOwnTintInItsFamilysHue() {
         var seen = new HashSet<Integer>();

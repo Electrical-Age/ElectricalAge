@@ -38,76 +38,83 @@ public class RadialMenuTest {
         assertArrayEquals(new int[]{1, 2}, RadialMenu.at(-r * 0.87, r * 0.5, COUNTS));  // 240 degrees
     }
 
-    /** A conservative stand-in for the game font: 6 font pixels a character (most of its glyphs are 5 wide and 1 apart). */
-    static final ToIntFunction<String> W6 = t -> 6 * t.length();
+    static final ToIntFunction<String> MC = FontWidths::of;
 
-    /** The game font's widths (its ascii.png: 6 font pixels a glyph but these). */
-    static final ToIntFunction<String> MC = t -> {
-        int w = 0;
-        for (char c : t.toCharArray()) w += switch (c) {
-            case ' ', 'I', 't' -> 4;
-            case ',', '.', 'i' -> 2;
-            case 'f', 'k', '²' -> 5;
-            case 'l' -> 3;
-            default -> 6;
-        };
-        return w;
-    };
-
-    static void assertAllFit(List<RadialMenu.Label> labels, int k) {
-        for (int i = 0; i < labels.size(); i++) {
-            var l = labels.get(i);
-            int w = 0;
-            for (String line : l.lines()) w = Math.max(w, W6.applyAsInt(line));
-            assertTrue(RadialMenu.fits(w * l.scale(), l.height(), l.radius(), k, i, labels.size()), "label " + i + " " + l + " overflows");
+    /**
+     * Every label of those rings, drawn as RadialMenu places it, lies on its own segment's fill: sampled with colourAt
+     * over the box its glyphs and shadow cover, never the seam, the rim, the next segment or outside. Each segment is
+     * made current for this (the current one has the rim), with no hover.
+     */
+    public static void assertLabelsClear(List<List<RadialMenu.Segment>> rings0, double minScale) {
+        List<List<RadialMenu.Segment>> rings = new java.util.ArrayList<>();
+        for (var ring : rings0) {
+            List<RadialMenu.Segment> r = new java.util.ArrayList<>();
+            for (var s : ring) r.add(new RadialMenu.Segment(s.label(), () -> true, () -> {
+            }, s.tint()));
+            rings.add(r);
         }
+        int[] counts = RadialMenu.counts(rings);
+        int[][][] shades = RadialMenu.shadesOf(rings);
+        for (int k = 0; k < rings.size(); k++) {
+            var ring = rings.get(k);
+            var labels = RadialMenu.fitRing(RadialMenu.texts(ring), MC, k, minScale, RadialMenu.rimmed(ring));
+            for (int i = 0; i < ring.size(); i++) {
+                int want = shades[k][i] != null ? shades[k][i][2] : RadialMenu.COL_CURRENT;
+                for (var line : RadialMenu.place(labels.get(i), k, i, ring.size())) {
+                    int w = MC.applyAsInt(line.text());
+                    double left = line.x() - (w / 2) * line.scale(), right = left + w * line.scale();   // (centeredText: x - width / 2)
+                    double top = line.y(), bottom = top + RadialMenu.LINE * line.scale();               // (8 rows and the shadow's)
+                    for (double y = top; y <= bottom; y += 0.25)
+                        for (double x = left; x <= right; x += 0.25)
+                            assertEquals(want, RadialMenu.colourAt(rings, shades, x, y, counts, null),
+                                "ring " + k + " '" + line.text() + "' at " + x + ", " + y + " off its fill");
+                }
+            }
+        }
+    }
+
+    static RadialMenu.Segment seg(String label, int tint) {
+        return new RadialMenu.Segment(net.minecraft.network.chat.Component.literal(label), () -> false, () -> {
+        }, tint);
+    }
+
+    static List<RadialMenu.Segment> ring(List<String> labels, int tint) {
+        return labels.stream().map(l -> seg(l, tint)).toList();
     }
 
     @Test
     void theChiselsLabelsStayAsTheyAre() {
         double mid0 = mid(0), mid1 = mid(1);
-        for (var l : RadialMenu.fitRing(List.of("1", "2", "4", "8"), MC, 0, 0.5))
+        for (var l : RadialMenu.fitRing(List.of("1", "2", "4", "8"), MC, 0, 0.5, false))
             assertEquals(new RadialMenu.Label(List.of(l.lines().get(0)), 1, mid0), l);
-        for (var l : RadialMenu.fitRing(List.of("cube", "flat", "tunnel"), MC, 1, 0.5))
+        for (var l : RadialMenu.fitRing(List.of("cube", "flat", "tunnel"), MC, 1, 0.5, false))
             assertEquals(new RadialMenu.Label(List.of(l.lines().get(0)), 1, mid1), l);
+        assertLabelsClear(List.of(ring(List.of("1", "2", "4", "8"), RadialMenu.NO_TINT), ring(List.of("cube", "flat", "tunnel"), RadialMenu.NO_TINT)), 0.5);
     }
 
-    /** Baughn 2026-12-09: with every kind in the bag the inner ring's text didn't fit. Every label now does, larger
-     *  than the smallest scale, at one scale for the ring; the routing ring (Undo, Cancel) too. */
-    @Test
-    void aFullToolbagsInnerRingFits() {
-        List<String> all = List.of("Iron pipe", "Alloy pipe", "Signal", "48V", "230V", "400V", "1kV", "11kV", "Thermal", "Bus");
-        for (List<String> ring : List.of(all, concat(all, List.of("Undo", "Cancel")))) {
-            var labels = RadialMenu.fitRing(ring, W6, 0, 0.5);
-            assertAllFit(labels, 0);
-            double s = labels.get(0).scale();
-            assertTrue(s > 0.5 && s < 1, "scale " + s);
-            for (var l : labels) assertEquals(s, l.scale(), "one scale for the ring");
-            assertTrue(labels.stream().anyMatch(l -> l.lines().size() == 2), "a two-word label split");
-        }
-    }
+    static final List<String> MM2 = List.of("0.5 mm²", "0.75 mm²", "1 mm²", "1.5 mm²", "2.5 mm²", "4 mm²", "6 mm²", "10 mm²", "16 mm²", "25 mm²", "35 mm²",
+        "50 mm²", "70 mm²", "95 mm²");
+    static final List<String> DYES = List.of("white", "orange", "magenta", "light blue", "yellow", "lime", "pink", "gray", "light gray", "cyan", "purple",
+        "blue", "brown", "green", "red", "black");
 
+    /** Every size and every dye name on their rings, tinted (so rimmed), clear of the rim and seams. */
     @Test
     void sizesAndColoursFit() {
-        List<String> mm2 = List.of("0.5 mm²", "0.75 mm²", "1 mm²", "1.5 mm²", "2.5 mm²", "4 mm²", "6 mm²", "10 mm²", "16 mm²", "25 mm²", "35 mm²",
-            "50 mm²", "70 mm²", "95 mm²");
-        assertAllFit(RadialMenu.fitRing(mm2, W6, 1, 0.5), 1);
-        List<String> dyes = List.of("white", "orange", "magenta", "light blue", "yellow", "lime", "pink", "gray", "light gray", "cyan", "purple", "blue",
-            "brown", "green", "red", "black");
-        assertAllFit(RadialMenu.fitRing(dyes, W6, 2, 0.5), 2);
+        int t = RadialMenu.tint(40, 2, 5);
+        assertLabelsClear(List.of(ring(List.of("230V"), t), ring(MM2, t), ring(DYES, t)), 0.5);
+        assertLabelsClear(List.of(ring(List.of("230V"), t), ring(MM2, t), ring(DYES, t)), 1 / 3.0);
     }
 
     @Test
     void aLabelThatFitsNowhereOverflowsAtTheSmallestScale() {
-        var labels = RadialMenu.fitRing(List.of("Supercalifragilistic", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"), W6, 0, 0.5);
+        var labels = RadialMenu.fitRing(List.of("Supercalifragilistic", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"), MC, 0, 0.5, true);
         assertEquals(0.5, labels.get(0).scale());
         assertEquals(1, labels.get(0).lines().size());
     }
 
     @Test
     void twoLinesOnlyWhenNeeded() {
-        var labels = RadialMenu.fitRing(List.of("Iron pipe", "Alloy pipe"), W6, 0, 0.5);
-        for (var l : labels) {
+        for (var l : RadialMenu.fitRing(List.of("Iron pipe", "Alloy pipe"), MC, 0, 0.5, true)) {
             assertEquals(1, l.scale());
             assertEquals(1, l.lines().size());
         }
@@ -119,23 +126,22 @@ public class RadialMenuTest {
         // the longest the Toolbag (a cable's size and blocks, a pipe's blocks and size, a sizeless cable) and the chisel
         // write; 9999 blocks: a full bag of one kind is under that
         for (String t : List.of("0.75 mm²\n9999 bl", "9999 bl at\n1.25", "Thermal\n9999 bl", "8,\ntunnel", "1.5 mm²\n20 bl", "0 bl at\n1.25", "-")) {
-            var l = RadialMenu.fitCentre(t, MC, 0.5);
-            int w = 0;
-            for (String line : l.lines()) w = Math.max(w, MC.applyAsInt(line));
-            assertTrue(Math.hypot(w * l.scale() / 2, l.height() / 2) <= RadialMenu.CENTRE - 1, t + ": " + l);
-            assertTrue(l.scale() > 0.8, t + ": " + l);
+            var c = RadialMenu.fitCentre(t, MC, 0.5);
+            assertTrue(c.scale() > 0.8, t + ": " + c);
+            for (var line : RadialMenu.placeCentre(c)) {   // (every corner of what is drawn inside the disc)
+                int w = MC.applyAsInt(line.text());
+                double left = line.x() - (w / 2) * line.scale(), right = left + w * line.scale(), bottom = line.y() + RadialMenu.LINE * line.scale();
+                for (double x : new double[]{left, right})
+                    for (double y : new double[]{line.y(), bottom})
+                        assertTrue(Math.hypot(x, y) <= RadialMenu.CENTRE - 1, t + ": " + line);
+            }
         }
         assertEquals(new RadialMenu.Label(List.of("1.5 mm²", "20 bl"), 1, 0), RadialMenu.fitCentre("1.5 mm²\n20 bl", MC, 0.5));
         assertEquals(new RadialMenu.Label(List.of("0 bl at", "1.25"), 1, 0), RadialMenu.fitCentre("0 bl at\n1.25", MC, 0.5));
+        assertEquals(List.of("9999 bl", "at 1.25"), RadialMenu.fitCentre("9999 bl at\n1.25", MC, 0.5).lines(), "a better space than the mark");
+        assertEquals(List.of("8,", "tunnel"), RadialMenu.fitCentre("8,\ntunnel", MC, 0.5).lines());
         assertEquals(new RadialMenu.Label(List.of("-"), 1, 0), RadialMenu.fitCentre("-", MC, 0.5));
-        assertEquals(List.of("8, tunnel"), RadialMenu.fitCentre("8,\ntunnel", MC, 0.5).lines().size() == 1
-            ? List.of("8, tunnel") : List.of(String.join(" ", RadialMenu.fitCentre("8,\ntunnel", MC, 0.5).lines())), "the newline reads as a space");
-    }
-
-    static List<String> concat(List<String> a, List<String> b) {
-        var out = new java.util.ArrayList<>(a);
-        out.addAll(b);
-        return out;
+        assertEquals(List.of("1 2"), RadialMenu.fitCentre("1\n2", MC, 0.5).lines(), "on one line the newline reads as a space");
     }
 
     // --- tints ---
@@ -201,5 +207,47 @@ public class RadialMenuTest {
         assertTrue(hsl[0] < 10 || hsl[0] > 350, "hue " + hsl[0]);
         assertTrue(hsl[1] <= RadialMenu.TINT_SATURATION + 1);
         assertTrue(RadialMenu.luminance(RadialMenu.tintOf(0xF9FFFE)) > RadialMenu.luminance(RadialMenu.tintOf(0x1D1D21)), "white lighter than black");
+
+    }
+
+    /** The grey dyes (white, light grey, grey, black) come out grey, within 6/255 a channel (the grey dye is a little
+     *  blue). Near-white is about 100 % HSL saturation, so the white jacket was teal before the saturation followed
+     *  the chroma. */
+    @Test
+    void greyDyesStayGrey() {
+        for (int rgb : new int[]{0xF9FFFE, 0x9D9D97, 0x474F52, 0x1D1D21}) {
+            int t = RadialMenu.tintOf(rgb), r = t >> 16 & 0xFF, g = t >> 8 & 0xFF, b = t & 0xFF;
+            assertTrue(Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) <= 6, String.format("%06x -> %06x", rgb, t));
+        }
+    }
+
+    /** CIE76 colour difference of two 0xRRGGBB (about 2.3 is just noticeable). */
+    static double deltaE(int a, int b) {
+        double[] la = lab(a), lb = lab(b);
+        return Math.sqrt(Math.pow(la[0] - lb[0], 2) + Math.pow(la[1] - lb[1], 2) + Math.pow(la[2] - lb[2], 2));
+    }
+
+    static double[] lab(int rgb) {
+        double[] c = new double[3];
+        for (int i = 0; i < 3; i++) {
+            double v = (rgb >> (16 - 8 * i) & 0xFF) / 255.0;
+            c[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }
+        double x = (0.4124 * c[0] + 0.3576 * c[1] + 0.1805 * c[2]) / 0.95047, y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2],
+            z = (0.0193 * c[0] + 0.1192 * c[1] + 0.9505 * c[2]) / 1.08883;
+        java.util.function.DoubleUnaryOperator f = t -> t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116.0;
+        return new double[]{116 * f.applyAsDouble(y) - 16, 500 * (f.applyAsDouble(x) - f.applyAsDouble(y)), 200 * (f.applyAsDouble(y) - f.applyAsDouble(z))};
+    }
+
+    /** The dyes that share a hue still tell apart: orange and brown, lime and green; and every pair of the 16. */
+    @Test
+    void likeDyesTellApart() {
+        assertTrue(deltaE(RadialMenu.tintOf(0xF9801D), RadialMenu.tintOf(0x835432)) > 5, "orange, brown");
+        assertTrue(deltaE(RadialMenu.tintOf(0x80C71F), RadialMenu.tintOf(0x5E7C16)) > 5, "lime, green");
+        int[] dyes = {0xF9FFFE, 0xF9801D, 0xC74EBD, 0x3AB3DA, 0xFED83D, 0x80C71F, 0xF38BAA, 0x474F52, 0x9D9D97, 0x169C9C, 0x8932B8, 0x3C44AA, 0x835432,
+            0x5E7C16, 0xB02E26, 0x1D1D21};
+        for (int i = 0; i < dyes.length; i++)
+            for (int j = i + 1; j < dyes.length; j++)
+                assertTrue(deltaE(RadialMenu.tintOf(dyes[i]), RadialMenu.tintOf(dyes[j])) > 4, i + ", " + j);
     }
 }

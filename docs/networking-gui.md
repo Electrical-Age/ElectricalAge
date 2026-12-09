@@ -167,16 +167,26 @@ key is held, otherwise pick and commit; a centre click commits; Esc cancels. `Gu
 mappings, so the screen watches `keyReleased`/`mouseReleased` against the key itself. A tap (no hold seen) leaves it
 open until a click, the key again, or Esc. The commit sends whatever packet the tool needs.
 
-Labels (`RadialMenu.fitRing`, pure): a ring's labels share one scale, the largest up to 1 at which each fits its segment
-(1 px clear of its edges) on one line or split onto two at a space, placed at the radius nearest the ring's middle; never
-under `max(0.5, 1/GUI scale)` (a font pixel under a screen pixel). Labels that fit as they are draw exactly as before
-(the chisel's ring labels). The centre text fits the centre disc the same way (`fitCentre`): one line, or two at the
-newline its text marks ("1.5 mm²" / "20 bl", the chisel's "4," / "tunnel") or at a better space. Tints (Baughn 2026-12-09, "low saturation"): a `Segment` may carry a tint (`RadialMenu.tint(hue, i, n)`,
-`tintOf(rgb)`): HSL saturation at most 30 %, relative luminance 0.025 .. 0.07, so white text keeps 6:1 on every state;
-hover and current are lighter, current with a light rim. Untinted segments keep the grey ring and green current. The
-Toolbag (`client/ToolbagRadial`) tints by family: power amber (40°, 48 V darkest .. 11 kV lightest), signal green
-(140°), thermal red (5°), field bus purple (275°), pipes steel blue (210°, iron darker than alloy); Undo and Cancel
-grey. Sizes and pipe walls are shades of the picked kind's hue, a cable's colours its jacket dye, muted.
+Labels (`RadialMenu.fitRing`, pure): a ring's labels share one scale, the largest up to 1 at which each fits its
+segment on one line or split onto two at a space, placed at the radius nearest the ring's middle. The box fitted is
+what the glyphs and their shadow cover, kept 0.5 px clear of what is drawn at the segment's edges: the 1 px seam
+along each boundary and, on a ring with tints, the current segment's 1 px rim. The scale never goes under
+`max(0.5, 1/GUI scale)` (a font pixel under a screen pixel). The centre text fits the centre disc the same way
+(`fitCentre`): on one line, or on two at the newline its text marks ("1.5 mm²" / "20 bl", the chisel's "4," /
+"tunnel") or at a better space. `place` and `placeCentre` put the lines where they are drawn (the screen and the
+offline preview both use them). Labels that fit as they are draw on whole pixels as before (the chisel's ring labels).
+
+Tints (Baughn 2026-12-09, "low saturation"): a `Segment` may carry a tint (`RadialMenu.tint(hue, i, n)`,
+`tintOf(rgb)`), with HSL saturation at most 30 % (`tintOf` takes the colour's chroma, so the grey dyes stay grey)
+and relative luminance 0.018 .. 0.07. Hover and current are lighter, up to 0.125, and the current segment has a
+light rim. White text, on the current segment, keeps at least 6:1 opaque and 4.3:1 over a white sky. A dimmed
+label at worst (hovered, lightest shade) gets 4.0:1 opaque, 3.8:1 over mid-grey and 2.8:1 over a white sky; on
+the grey ring a dim label gets 2.0:1 over a white sky. Untinted segments keep the grey ring and green current.
+
+The Toolbag (`client/ToolbagRadial`) tints by family: power amber (40°; 48 V darkest to 11 kV lightest), signal
+green (140°), thermal red (5°), field bus purple (275°), pipes steel blue (210°; iron darker than alloy). Undo and
+Cancel stay grey. Sizes and pipe walls are shades of the picked kind's hue, and a cable's colours are its jacket
+dye, muted.
 
 ## Item-held screen: X-ray scanner
 
@@ -199,8 +209,8 @@ needs the stack in that slot to still be a scanner. Screen: `client/gui/XRayScan
 | `gametest/PublishRenderCase` (`publish_render`) | every render consumes its publish packet exactly and draws |
 | `gametest/XRayCase` (`xray_scanner`) | scanner menu and filters |
 | `gametest/cases/CableCases` (`chisel_brush_shapes`) | `packetChiselBrush` through `ServerPacketHandler.handle`: applied to a held chisel; bad size, bad shape, short packet or no chisel ignored |
-| `src/test/java/mods/eln/client/gui/RadialMenuTest.java` | radial menu hit test: centre, gaps, segments clockwise from the top; label fitting (the chisel's unchanged, a full Toolbag's inner ring, sizes and dyes fit, the longest centre texts inside the disc); tints muted, in their band, text contrast on every state |
-| `src/test/java/mods/eln/client/ToolbagRadialTest.java` | the Toolbag's tints: a hue per family, distinct per kind, power tiers lighter with voltage, jacket tints distinct, the built rings carry them |
+| `src/test/java/mods/eln/client/gui/RadialMenuTest.java` | radial menu hit test: centre, gaps, segments clockwise from the top; label fitting (the chisel's unchanged; sizes and dyes clear of seams and rim, sampled with colourAt; the longest centre texts inside the disc); tints muted, in their band, grey dyes grey, like dyes apart, text contrast on every state |
+| `src/test/java/mods/eln/client/ToolbagRadialTest.java` | a full Toolbag's labels fit at one scale per ring, clear of seams and rim (with and without a route); its tints: a hue per family, distinct per kind, power tiers lighter with voltage, jacket tints distinct, the built rings carry them |
 | `src/test/java/mods/eln/client/ToolbagRadialPreviewTest.java` | `-PcadPreviews=DIR`: `toolbag-radial.png`, the radial drawn offline (fills, layout, game font if on the classpath) at GUI scale 2 and 3 |
 
 ## Gotchas

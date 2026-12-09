@@ -69,16 +69,7 @@ public class ToolbagRadialPreviewTest {
     static McFont font;
 
     static int width(String s) {
-        if (font != null) return font.width(s);
-        int w = 0;   // (the ascii page's advances: 6 but these)
-        for (char c : s.toCharArray()) w += switch (c) {
-            case ' ', 'I', 't' -> 4;
-            case ',', '.', 'i' -> 2;
-            case 'f', 'k', '²' -> 5;
-            case 'l' -> 3;
-            default -> 6;
-        };
-        return w;
+        return font != null ? font.width(s) : mods.eln.client.gui.FontWidths.of(s);
     }
 
     static void blend(int[] px, int w, int x, int y, int argb) {
@@ -130,6 +121,11 @@ public class ToolbagRadialPreviewTest {
         }
     }
 
+    /** A placed line as centeredText draws it: from x - width / 2, scaled about (x, y). */
+    static void line(int[] px, int side, int gs, Graphics awt, int half, RadialMenu.Line l, int colour) {
+        text(px, side, gs, awt, l.text(), half + l.x() - (width(l.text()) / 2) * l.scale(), half + l.y(), l.scale(), colour);
+    }
+
     /** The menu at GUI scale gs, the mouse over hover ({ring, segment} or null). */
     static BufferedImage draw(ToolbagRadial.Spec m, int[] hover, int gs) {
         int rings = m.rings().size(), outer = RadialMenu.outer(rings), half = outer + 8, side = 2 * half * gs;
@@ -142,42 +138,24 @@ public class ToolbagRadialPreviewTest {
                 px[y * side + x] = 0xFF000000 | (sky ? (check ? 0xA8C4F0 : 0xDCE8FA) : (check ? 0x5D8A3A : 0x7A5A3C));
             }
         int[] counts = RadialMenu.counts(m.rings());
+        int[][][] shades = RadialMenu.shadesOf(m.rings());
         for (int y = -half; y < half; y++)
             for (int x = -half; x < half; x++) {
-                int c = RadialMenu.colourAt(m.rings(), x + 0.5, y + 0.5, counts, hover);
+                int c = RadialMenu.colourAt(m.rings(), shades, x + 0.5, y + 0.5, counts, hover);
                 if (c == 0) continue;
                 for (int yy = 0; yy < gs; yy++)
                     for (int xx = 0; xx < gs; xx++) blend(px, side, (x + half) * gs + xx, (y + half) * gs + yy, c);
             }
         Graphics awt = font == null ? new Graphics() : null;
         double minScale = Math.max(0.5, 1.0 / gs);
-        for (int k = 0; k < rings; k++) {
+        for (int k = 0; k < rings; k++) {   // (placed as RadialMenu.extractRenderState places them)
             var ring = m.rings().get(k);
-            double mid = RadialMenu.mid(k);
-            var labels = RadialMenu.fitRing(RadialMenu.texts(ring), ToolbagRadialPreviewTest::width, k, minScale);
-            for (int i = 0; i < ring.size(); i++) {
-                double ang = i * 2 * Math.PI / ring.size();
-                var l = labels.get(i);
-                int col = RadialMenu.textColour(ring.get(i));
-                if (l.scale() == 1 && l.lines().size() == 1 && l.radius() == mid) {
-                    String s = l.lines().get(0);
-                    int cx = half + (int) Math.round(mid * Math.sin(ang)), cy = half - (int) Math.round(mid * Math.cos(ang)) - 4;
-                    text(px, side, gs, awt, s, cx - width(s) / 2, cy, 1, col);
-                    continue;
-                }
-                double x = half + l.radius() * Math.sin(ang), top = half - l.radius() * Math.cos(ang) - l.height() / 2;
-                for (int j = 0; j < l.lines().size(); j++) {
-                    String s = l.lines().get(j);
-                    text(px, side, gs, awt, s, x - (width(s) / 2) * l.scale(), top + j * 9 * l.scale(), l.scale(), col);
-                }
-            }
+            var labels = RadialMenu.fitRing(RadialMenu.texts(ring), ToolbagRadialPreviewTest::width, k, minScale, RadialMenu.rimmed(ring));
+            for (int i = 0; i < ring.size(); i++)
+                for (var l : RadialMenu.place(labels.get(i), k, i, ring.size())) line(px, side, gs, awt, half, l, RadialMenu.textColour(ring.get(i)));
         }
-        var c = RadialMenu.fitCentre(m.centre().get().getString(), ToolbagRadialPreviewTest::width, minScale);   // (as RadialMenu draws it)
-        for (int j = 0; j < c.lines().size(); j++) {
-            String s = c.lines().get(j);
-            double top = c.scale() == 1 && c.lines().size() == 1 ? half - 4 : half - c.height() / 2 + j * 9 * c.scale();
-            text(px, side, gs, awt, s, half - (width(s) / 2) * c.scale(), top, c.scale(), 0xFFFFFFFF);
-        }
+        for (var l : RadialMenu.placeCentre(RadialMenu.fitCentre(m.centre().get().getString(), ToolbagRadialPreviewTest::width, minScale)))
+            line(px, side, gs, awt, half, l, 0xFFFFFFFF);
         var img = new BufferedImage(side, side, BufferedImage.TYPE_INT_ARGB);
         img.setRGB(0, 0, side, side, px, 0, side);
         if (awt != null) {
@@ -188,27 +166,12 @@ public class ToolbagRadialPreviewTest {
         return img;
     }
 
-    /** A bag with every kind: both pipe metals, signal, each power tier (230 V in several sizes and colours), thermal, bus. */
-    static Map<Kind, Integer> fullBag() {
-        Map<Kind, Integer> kinds = new LinkedHashMap<>();
-        kinds.put(new Kind(true, 0, -1, -1), 640);
-        kinds.put(new Kind(true, 1, -1, -1), 640);
-        kinds.put(new Kind(false, 0, -1, -1), 320);
-        for (int t : CableSpec.POWER_TIERS) kinds.put(Kind.cable(t, null), 320);
-        for (int[] mc : new int[][]{{2, CableSpec.BLACK}, {4, CableSpec.BLACK}, {5, CableSpec.BLACK}, {7, CableSpec.BLACK}, {3, CableSpec.BROWN},
-            {3, CableSpec.GRAY}, {3, CableSpec.RED}, {3, 11}, {3, 0}, {3, 13}})
-            kinds.put(new Kind(false, 2, mc[0], mc[1]), 160);
-        kinds.put(new Kind(false, 5, -1, -1), 320);
-        kinds.put(new Kind(false, CablePart.BUS, -1, -1), 320);
-        return kinds;
-    }
-
     @Test
     void preview() throws Exception {
         String dir = System.getProperty("cad.previews");
         Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
         font = McFont.load();
-        var bag = fullBag();
+        var bag = ToolbagRadialTest.fullBag();
         Kind cable = new Kind(false, 2, 3, CableSpec.BLACK), pipe = new Kind(true, 1, 3, 0);
         List<String> captions = new ArrayList<>();
         List<BufferedImage> pics = new ArrayList<>();

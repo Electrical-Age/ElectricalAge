@@ -46,8 +46,6 @@ final class ToolbagRadial {
         mc.gui.setScreen(create(routing, kit, new Kind(sel[0] == 1, sel[1], sel[2], sel[3]), kinds));
     }
 
-    /** A first-ring key's place: pipes and non-power cables by tier, power tiers by voltage (between 48 V's index 1 and
-     *  11 kV's 4: 1 kV, index 7, sorts as 3.25). */
     /** The families' hues (degrees): power amber, signal green (as EA's signal tint), thermal copper red, the field
      *  bus purple (as its jacket), pipes steel blue. */
     static final float HUE_POWER = 40, HUE_SIGNAL = 140, HUE_THERMAL = 5, HUE_BUS = 275, HUE_PIPE = 210;
@@ -63,7 +61,7 @@ final class ToolbagRadial {
     /** An inner-ring kind's tint: its family's hue; the power tiers from 48 V darkest to 11 kV lightest, iron pipe
      *  darker than alloy. */
     static int tint(Kind k) {
-        if (k.pipe()) return RadialMenu.tint(HUE_PIPE, Math.min(1, Math.max(0, k.tier())), 2);
+        if (k.pipe()) return RadialMenu.tint(HUE_PIPE, (int) mods.eln.misc.Utils.limit(k.tier(), 0, 1), 2);
         if (CableSpec.power(k.tier())) return RadialMenu.tint(HUE_POWER, CableSpec.rank(k.tier()), CableSpec.POWER_TIERS.length);
         return RadialMenu.tint(hue(k), 0, 1);
     }
@@ -73,6 +71,8 @@ final class ToolbagRadial {
         return RadialMenu.tintOf(net.minecraft.world.item.DyeColor.byId(dye).getTextureDiffuseColor());
     }
 
+    /** A first-ring key's place: pipes and non-power cables by tier, power tiers by voltage (between 48 V's index 1 and
+     *  11 kV's 4: 1 kV, index 7, sorts as 3.25). */
     static double order(Kind k) {
         if (k.pipe() || !CableSpec.power(k.tier())) return k.tier();
         return 1 + CableSpec.rank(k.tier()) * 0.75;
