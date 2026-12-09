@@ -52,7 +52,8 @@ public final class PlumbingCases {
         cases.add(new LiquidStaysIncompressible());
         cases.add(new TankTakesOil());
         cases.add(new TankStandsWithoutFloor());
-        cases.add(new SealedRiserDrains());
+        cases.add(new SealedRiserDrains(false));
+        cases.add(new SealedRiserDrains(true));
         cases.add(new PurgeValve(false));
         cases.add(new PurgeValve(true));
         for (Breather.Row r : Breather.Row.values()) cases.add(new Breather(r));
@@ -362,7 +363,8 @@ public final class PlumbingCases {
      * A tank needs no floor (Baughn 2026-11-10): tank A stands on a stone block, the block is taken away (it used to
      * break the tank), and a pipe in its place runs from A's underside port down into tank B's top port. A stays, and
      * its water runs down into B (both are sealed, so B's air has to climb the same pipe: ~10 g/s with the counter-current
-     * exchange on its two couplings across horizontal faces, ~4 g/s before).
+     * exchange on its two couplings across horizontal faces; with their plain edges alone, before it, 4.4 g/s, 44 g in its
+     * 10 s, the air coming up only through the edges' two-way stream at rest).
      */
     static final class TankStandsWithoutFloor extends Big {
         TankElement a, b;
@@ -404,18 +406,39 @@ public final class PlumbingCases {
      * under it: the water runs down into the tank while the air comes up through the same port (the core's
      * counter-current exchange on a coupling across a horizontal face, FluidWorld.EXCHANGE_PER_K, ~2 g/s here, beside the
      * plain edge's two-way stream at rest), all of it in 13 s. With the plain edge alone it ran at 1.6 g/s and left a
-     * puddle of 1.1 g standing in the pipe: 19 g were still up after 15 s.
+     * puddle of 1.1 g standing in the pipe: 19 g were still up after 15 s. With an open valve in the riser's middle block
+     * the water (21.6 g) starts above it and goes down through the valve's own exchange too (an upright valve's link):
+     * gone in 12 s; without any exchange 11.4 g were still up at 16 s.
      */
     static final class SealedRiserDrains extends Big {
+        final boolean valve;
         TankElement t;
-        mods.eln.node.voxel.PipePart foot;
+        mods.eln.node.voxel.PipePart foot, top;
         IProcess clock;
         double water0, start = -1;
         int tick;
+        String err;
         final StringBuilder trace = new StringBuilder();
 
+        SealedRiserDrains(boolean valve) {
+            this.valve = valve;
+        }
+
         public String id() {
-            return "pipe_sealed_riser_drains_into_a_tank";
+            return valve ? "pipe_sealed_riser_drains_through_a_valve" : "pipe_sealed_riser_drains_into_a_tank";
+        }
+
+        /** The water in the riser's runs (below and above the valve). */
+        double inPipe() {
+            var lo = mods.eln.fluid.FluidWorld.nodeFor(foot.fluid);
+            var hi = mods.eln.fluid.FluidWorld.nodeFor(top.fluid);
+            return lo.mLiquid() + (hi == lo ? 0 : hi.mLiquid());
+        }
+
+        double pipeWater() {
+            var lo = mods.eln.fluid.FluidWorld.nodeFor(foot.fluid);
+            var hi = mods.eln.fluid.FluidWorld.nodeFor(top.fluid);
+            return lo.mWater + (hi == lo ? 0 : hi.mWater);
         }
 
         public int ticks() {
@@ -428,29 +451,33 @@ public final class PlumbingCases {
             PipeCases.lay(ctx, ctx.at(2, 3, 1), 0, 8, 0, 8, 8, 16, 8);
             PipeCases.lay(ctx, ctx.at(2, 4, 1), 0, 8, 0, 8, 8, 12, 8);   // (its top end inside the block: sealed)
             foot = (mods.eln.node.voxel.PipePart) ctx.voxelByEntity(ctx.at(2, 2, 1)).parts.get(0);
+            top = (mods.eln.node.voxel.PipePart) ctx.voxelByEntity(ctx.at(2, 4, 1)).parts.get(0);
+            if (valve) err = ctx.voxelByEntity(ctx.at(2, 3, 1)).addValve();
             Eln.simulator.addSlowProcess(clock = dt -> {
-                if (t.vessel == null || mods.eln.fluid.FluidWorld.networkOf(foot.fluid) == null) return;
-                var run = mods.eln.fluid.FluidWorld.nodeFor(foot.fluid);
+                if (t.vessel == null || mods.eln.fluid.FluidWorld.networkOf(foot.fluid) == null || mods.eln.fluid.FluidWorld.networkOf(top.fluid) == null) return;
                 if (start < 0) {
+                    // (the run the water starts in: the whole riser, or the part above the valve)
+                    var run = mods.eln.fluid.FluidWorld.nodeFor(top.fluid);
                     fill(run, 0.6 * run.volume * Water.RHO_L, Water.P_ATM, 293.15);
                     start = run.mLiquid();
-                    water0 = run.mWater + t.vessel.mWater;
+                    water0 = pipeWater() + t.vessel.mWater;
                     return;
                 }
                 tick++;
-                if (tick % 60 == 0) trace.append(String.format(" %ds %.1f g;", tick / 20, run.mLiquid() * 1000));
+                if (tick % 60 == 0) trace.append(String.format(" %ds %.1f g;", tick / 20, inPipe() * 1000));
             });
         }
 
         public void measure(TestContext ctx) {
             Eln.simulator.removeSlowProcess(clock);
-            var run = mods.eln.fluid.FluidWorld.nodeFor(foot.fluid);
-            double water = run.mWater + t.vessel.mWater;
-            ctx.line(String.format("sealed riser over a tank: %.1f g of water in the pipe at the start, %.1f g left, %.1f g in the tank; tank %.3f bar, pipe %.3f bar; in the pipe:%s",
-                start * 1000, run.mLiquid() * 1000, t.vessel.mLiquid() * 1000, t.vessel.P() / 1e5, run.P() / 1e5, trace));
-            ctx.check("sealed riser: its water runs down into the tank in 15 s (under 5 % left in the pipe)", start > 0 && run.mLiquid() < 0.05 * start,
-                String.format("%.1f of %.1f g", run.mLiquid() * 1000, start * 1000));
-            ctx.check("sealed riser: no water made or lost (within 0.1 %)", Math.abs(water - water0) < 1e-3 * water0, String.format("%.4f -> %.4f kg", water0, water));
+            double water = pipeWater() + t.vessel.mWater, left = inPipe();
+            String id = valve ? "sealed riser through a valve" : "sealed riser";
+            ctx.line(String.format("%s over a tank: %.1f g of water in the pipe at the start, %.1f g left, %.1f g in the tank; tank %.3f bar; in the pipe:%s",
+                id, start * 1000, left * 1000, t.vessel.mLiquid() * 1000, t.vessel.P() / 1e5, trace));
+            if (valve) ctx.check(id + ": the valve fits", err == null, "" + err);
+            ctx.check(id + ": its water runs down into the tank in 15 s (under 5 % left in the pipe)", start > 0 && left < 0.05 * start,
+                String.format("%.1f of %.1f g", left * 1000, start * 1000));
+            ctx.check(id + ": no water made or lost (within 0.1 %)", Math.abs(water - water0) < 1e-3 * water0, String.format("%.4f -> %.4f kg", water0, water));
         }
     }
 

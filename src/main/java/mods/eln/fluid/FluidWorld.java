@@ -29,7 +29,7 @@ public final class FluidWorld implements IProcess {
      * riser (k 1.2e-11: half the run and the boiler's port in series) drain ~1.1 g/s of water through it, three times
      * what the riser's bare walls condense (0.37 g/s); a sealed iron pipe on a tank's top (k 2.2e-11) ~2 g/s.
      */
-    static final double EXCHANGE_PER_K = 10;
+    static final double EXCHANGE_PER_K = 10;   // (fluidcore's ReplayTest.EXCHANGE_PER_K repeats it)
 
     public static final FluidWorld INSTANCE = new FluidWorld();
 
@@ -416,6 +416,7 @@ public final class FluidWorld implements IProcess {
         }
         for (FluidDevice.Link l : links) {
             l.edge.open = l.open;
+            if (l.exchangeEdge != null) l.exchangeEdge.open = l.open;
             l.edge.boost = l.boost;
             l.edge.speed = l.speed;
             l.edge.qMax = l.qMax;
@@ -974,7 +975,8 @@ public final class FluidWorld implements IProcess {
                 // whatever the pressure flow does. Baughn's boiler (2026-12-08): the steam rising through its top port
                 // took ~0.2 bar, which held the riser's condensate up until its head beat that (62 % of the riser full,
                 // still filling); a counter-flow pair wouldn't drain it (its liquid stream sees the same drop)
-                boolean across = sA == 0 && sB == 0 && p.face() <= 1 && q.face() <= 1 && p.face() != q.face();
+                // (couples() has q facing back at p: p up means q down, and the other way)
+                boolean across = sA == 0 && sB == 0 && p.face() <= 1;
                 boolean swap = across && p.face() == 1;   // (p is the lower side's top port)
                 var edge = swap ? net.connect(b, dB, a, dA, k) : net.connect(a, dA, b, dB, k);
                 edge.spanA = swap ? sB : sA;
@@ -986,6 +988,7 @@ public final class FluidWorld implements IProcess {
         }
         for (FluidDevice.Link l : plan.links) {
             FluidNode a = repr.apply(l.a), b = repr.apply(l.b);
+            l.exchangeEdge = null;
             if (a == b) continue;   // (both sides in one run: the valve can't hold anything back)
             double rA = a != l.a ? runR.get(a) / 2 : 0, rB = b != l.b ? runR.get(b) / 2 : 0, r = 1 / l.k + rA + rB;
             double lsA = spanOn(a, l.a, l.spanA), lsB = spanOn(b, l.b, l.spanB);
@@ -1005,6 +1008,7 @@ public final class FluidWorld implements IProcess {
                 back.entrySpan = span;
                 back.shareA = rD / r;
                 back.shareB = rO / r;
+                exchangeEdge(l, a, b, net, r);
                 links.add(l);
                 continue;
             }
@@ -1028,6 +1032,7 @@ public final class FluidWorld implements IProcess {
             l.edge.drop = l.drop;
             l.edge.conductance = l.conductance;
             l.edge.band = l.band;
+            exchangeEdge(l, a, b, netOf.get(a), r);
             links.add(l);
         }
         Map<FluidNetwork, FluidNode> air = new IdentityHashMap<>();
@@ -1090,6 +1095,24 @@ public final class FluidWorld implements IProcess {
             out.add(l.b);
         }
         return out;
+    }
+
+    /**
+     * An upright link's counter-current exchange (FluidDevice.Link.upper): an edge of its own, no stream through it, from
+     * the upper side's drawn point to the lower's, EXCHANGE_PER_K over the link's resistance r (its runs' halves in);
+     * opened with the link each step. The link's own edge keeps its sides, which its device reads.
+     */
+    private static void exchangeEdge(FluidDevice.Link l, FluidNode a, FluidNode b, FluidNetwork net, double r) {
+        l.exchangeEdge = null;
+        if (l.upper == 0) return;
+        boolean aUp = l.upper == 1;
+        FluidNode up = aUp ? a : b, lo = aUp ? b : a, upN = aUp ? l.a : l.b, loN = aUp ? l.b : l.a;
+        double dU = Double.isNaN(l.upperDraw) ? (aUp ? l.drawA : l.drawB) : l.upperDraw;
+        double dL = Double.isNaN(l.lowerDraw) ? (aUp ? l.drawB : l.drawA) : l.lowerDraw;
+        var x = net.connect(up, drawOn(up, upN, dU), lo, drawOn(lo, loN, dL), 0);
+        x.exchange = EXCHANGE_PER_K / r;
+        x.open = l.open;
+        l.exchangeEdge = x;
     }
 
     /** A port's draw on its node, as a draw on the node standing for it (the same height in the world). */

@@ -66,9 +66,11 @@ public final class FluidEdge {
     /** Heat conductance between its two nodes (W/K), in the fluid core's step (Network.Edge.conductance): an exchanger. */
     public double conductance;
     /**
-     * Counter-current exchange (Network.Edge.exchange; 0 for none): a over b through a horizontal face, a's port at its
-     * floor and b's at its ceiling: a's liquid runs down while b's gas comes up, by gravity, whatever the pressure flow
-     * through the edge does (a steam riser's condensate back into its boiler while the steam rises).
+     * Counter-current exchange (Network.Edge.exchange, for water; 0 for none): a over b through a horizontal face: the
+     * liquid a's port draws runs down while the gas b's port draws comes up, by gravity, whatever the pressure flow through
+     * the edge does (a steam riser's condensate back into its boiler while the steam rises). The ports' windows gate it:
+     * a port high on its node (a Boiler's dome flange at 0.97, a Steam Generator's inlet at 0.5) swaps only once liquid
+     * reaches it. The step scales it by open and by water's viscosity over the liquid's (CoreStep.exchangeScale).
      */
     public double exchange;
     /** Its own stream band (Pa; NaN: the core's): Network.Edge.band. */

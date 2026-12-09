@@ -132,6 +132,16 @@ class ScenarioTest {
      */
     @Test
     void anExchangeWithNothingToExchangeIsLeftOut() {
+        int sleep = Network.SLEEP_STEPS;
+        Network.SLEEP_STEPS = 0;   // (a network asleep takes no step at all: the counts below are of steps taken)
+        try {
+            leftOut();
+        } finally {
+            Network.SLEEP_STEPS = sleep;
+        }
+    }
+
+    private void leftOut() {
         // (upper water kg, upper air, lower water kg, lower air): dry over wet; wet over liquid-full
         double[][] cases = {{0, RHO_AIR * 0.5, 300, RHO_AIR * 0.2}, {300, RHO_AIR * 0.2, 499, 0}};
         for (double[] c : cases) {

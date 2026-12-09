@@ -233,6 +233,13 @@ public final class Network {
          */
         boolean exchangeOn;
         /**
+         * What the last step's exchange swapped of water (species 0), within moved: kg of liquid down from a to b, and kg of
+         * vapour up from b to a (a reader splitting moved by phase takes these out first: a boiler's steam meter).
+         */
+        public double exLiquid, exVapour;
+        /** The last solve's share of exLiquid, exVapour (taken back out if that solve is thrown away). */
+        double pendingExL, pendingExV;
+        /**
          * Heat conductance between the two nodes (W/K, 0 for none): a pipe wall, a heat exchanger's plates. It acts in full
          * between nodes holding at least about M_CONTACT kg/m^3, fading to nothing for an empty one (wetted(): with
          * nothing to hold it, a near-empty node's temperature answers a joule by thousands of kelvin, and Newton failed).
@@ -391,6 +398,20 @@ public final class Network {
         double[] liq = a.liquidDraw(e.fa), gas = b.gasDraw();
         for (int k = 0; k < C; k++) f[k] = Q * rhoL * liq[k] - gasM * gas[k];
         return f;
+    }
+
+    /** The exchange's water at the current states (kg/s): {liquid down a to b, vapour up b to a}; exchangeFlux's parts. */
+    static double[] exchangeWater(Edge e) {
+        double[] w = new double[2];
+        if (e.exchange <= 0 || !e.exchangeOn) return w;
+        NodeFluid a = e.a.fluid, b = e.b.fluid;
+        double wl = a.liquidWindow(e.fa), wg = 1 - b.liquidWindow(e.fb);
+        double rhoG = b.rhoGas(), rhoL = a.rhoLiquid(e.fa);
+        double Q = e.exchange * Math.max(0, rhoL - rhoG) * G * wl * wg;
+        if (Q <= 0) return w;
+        w[0] = Q * rhoL * a.liquidDraw(e.fa)[0];
+        w[1] = Q * rhoG * b.gasDraw()[0];
+        return w;
     }
 
     /** The edge's mass flow at the current states. */
@@ -812,6 +833,7 @@ public final class Network {
             if (e.moved != null) java.util.Arrays.fill(e.moved, 0);
             if (e.pending != null) java.util.Arrays.fill(e.pending, 0);
             e.workJ = e.pendingWork = 0;
+            e.exLiquid = e.exVapour = e.pendingExL = e.pendingExV = 0;
         }
         for (Node n : free) n.wallJ = n.pendingWall = 0;
     }
@@ -1201,6 +1223,9 @@ public final class Network {
         for (Edge e : edges) {
             e.workJ -= e.pendingWork;
             e.pendingWork = 0;
+            e.exLiquid -= e.pendingExL;
+            e.exVapour -= e.pendingExV;
+            e.pendingExL = e.pendingExV = 0;
             if (e.pending == null) continue;
             for (int k = 0; k < e.pending.length; k++) e.moved[k] -= e.pending[k];
             java.util.Arrays.fill(e.pending, 0);
@@ -1706,6 +1731,13 @@ public final class Network {
             Edge e = edges.get(g);
             double[] f = flux(e, C);
             if (e.pending != null) java.util.Arrays.fill(e.pending, 0);
+            if (e.exchange > 0 && e.exchangeOn) {
+                double[] xw = exchangeWater(e);
+                e.pendingExL = dt * xw[0];
+                e.pendingExV = dt * xw[1];
+                e.exLiquid += e.pendingExL;
+                e.exVapour += e.pendingExV;
+            } else e.pendingExL = e.pendingExV = 0;
             if (f == null) continue;
             if (e.moved == null || e.moved.length != C) {
                 e.moved = new double[C];

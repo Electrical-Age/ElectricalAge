@@ -52,7 +52,7 @@ public final class FuelQuality {
      * crude chokes it, and so does diesel with over 17 % residue in it.</li>
      * <li>PISTON_CHOKE (the Fuel Generator; a diesel motor later): from the Still Pot's GameTests, between a sensibly run
      * still's cuts (gasoline 0.000, diesel 0.022 with its 9 % heavy oil: still_pot_sensible_batch, StillSketchTest) and a
-     * badly run one's products (overfired at 25 kW 0.10-0.19: still_pot_overfire, StillSketchTest). A 15 kW batch's
+     * badly run one's products (overfired at 25 kW 0.10-0.17: still_pot_overfire, StillSketchTest). A 15 kW batch's
      * product (0.03, still_pot_overfired_batch) fouls a piston engine and doesn't choke it. Straight heavy oil (0.15) and
      * a heavy cut (0.09-0.13) choke one.</li>
      * </ul>

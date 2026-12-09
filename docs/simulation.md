@@ -212,12 +212,19 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   back over its liquid (Baughn 2026-11-03; `pipe_sealed_run_drains`). Two point ports across a horizontal face (one
   facing up, the other down: a riser on a boiler's or a tank's top, a run down onto a turbine's top inlet, a tank on a
   tank of another kind: tanks of one kind merge into one vessel) are one edge with the upper side as a, and the core's counter-current exchange on it (`Network.Edge.exchange`,
-  `FluidWorld.EXCHANGE_PER_K` x the coupling's conductance): the upper's liquid runs down through the face while the
-  lower's gas comes up, volume for volume, whatever the pressure flow through the edge does. Baughn's Large Boiler
+  `FluidWorld.EXCHANGE_PER_K` x the coupling's conductance): the liquid the upper's port draws runs down through the
+  face while the gas the lower's port draws comes up, volume for volume, whatever the pressure flow through the edge
+  does. The ports' windows gate it, wherever the ports draw (a Boiler's dome flange at 0.97 of its height, a Flue's
+  collar, a Steam Generator's or Steam Oven's inlet at 0.5: none until liquid reaches them). Each step scales it by
+  water's viscosity over the liquid's at the upper port (`CoreStep.exchangeScale`; water 1, never over 1), so a thick
+  oil or cold residue swaps no faster than it could run down. Its water is booked by phase (`Edge.exLiquid/exVapour`):
+  a boiler's steam meter reads the steam going up, not that less the condensate coming back. Baughn's Large Boiler
   (2026-12-08): the steam rising through its top port took ~0.2 bar, which held its riser's condensate up (62 % full);
   `large_boiler_riser_drains_into_the_boiler`, `pipe_sealed_riser_drains_into_a_tank`, the replay
   `ReplayTest.boilerRiserDrainsThroughTheExchange`. Pipe-to-pipe couplings are inside a run and links (valves) are
-  single edges: neither has one. A step whose start finds no liquid at the upper port or no gas at the lower (under
+  single edges. An upright link (a valve in a riser, scaled by its opening; a junction's vertical arm, whose
+  counter-flow pair alone won't drain against a steam drop) gets the exchange as an edge of its own from the upper
+  side's drawn point to the lower's (`FluidDevice.Link.upper`, `FluidWorld.exchangeEdge`); a pressure valve gets none. A step whose start finds no liquid at the upper port or no gas at the lower (under
   `Network.EXCHANGE_FLOOR`, 1e-9 kg) leaves that exchange out, flux and slopes, for the whole step (`Edge.exchangeOn`;
   `ScenarioTest.anExchangeWithNothingToExchangeIsLeftOut`): a dry riser costs nothing. A flooding cap (the exchange
   scaled down as the gas flow through the face rises, so fast steam carries the condensate up instead) is a known later

@@ -176,6 +176,27 @@ public final class CoreStep {
         return pk.mu + share * (there - pk.liqMu);
     }
 
+    /**
+     * The exchange's share for the liquid at a's port (FluidEdge.exchange is set for water): Water.MU_L over its viscosity,
+     * held for the step, so a thick oil or a cold residue swaps no faster than it could run down on its own; water, 1
+     * exactly. The packet's window over the port weighs the layers; a port the window misses takes the layer nearest it
+     * (the exchange then moves next to nothing anyway).
+     */
+    static double exchangeScale(FluidEdge e, FluidNetwork.Packet pa) {
+        Flash st = e.a.state;
+        if (st == null || st.layers == 0) return 1;
+        double w = 0, mu = 0;
+        if (pa.window != null)
+            for (int l = 0; l < pa.window.length && l < st.layers; l++) {
+                w += pa.window[l];
+                if (pa.window[l] != 0) mu += pa.window[l] * FluidNetwork.layerMu(st, l, pa.T);
+            }
+        mu = w > 0 ? mu / w : FluidNetwork.layerMu(st, e.portA < 0.5 ? 0 : st.layers - 1, e.a.T());
+        if (!(mu > 0) || !Double.isFinite(mu)) return 1;
+        double s = Water.MU_L / mu;
+        return Math.abs(s - 1) < 1e-9 ? 1 : Math.min(1, s);
+    }
+
     /** The network's core, built or rebuilt as needed. */
     static CoreStep of(FluidNetwork fn) {
         CoreStep c = fn.core;
@@ -655,11 +676,11 @@ public final class CoreStep {
             }
             c.boost = e.boost;
             c.conductance = e.conductance;
-            c.exchange = e.exchange;
             c.band = e.band;
             double dp = e.a.pressureOver(e.portA, e.spanA) - e.b.pressureOver(e.portB, e.spanB) + e.boost;
             double dz = (e.a.z + e.portA * e.a.height) - (e.b.z + e.portB * e.b.height);
             FluidNetwork.Packet pa = FluidNetwork.packet(e.a, e.portA, e.spanA), pb = FluidNetwork.packet(e.b, e.portB, e.spanB);
+            c.exchange = e.exchange > 0 ? e.exchange * Math.max(0, e.open) * exchangeScale(e, pa) : 0;
             boolean fromA = dp + pa.rhoHead * Network.G * dz >= 0 || (e.oneWay() && !pipeOfPair[k]) || e.kind == FluidEdge.Kind.PUMP;
             // (a gas-only edge's water is vapour, whatever its port sees, and so is a gas pump's: the core carries its gas draw)
             xl[k] = e.gasOnly || e.kind == FluidEdge.Kind.PUMP && e.gas ? 0 : fromA ? pa.xl : pb.xl;
@@ -911,8 +932,11 @@ public final class CoreStep {
                 mv = mv.clone();
                 for (int j = 0; j < mv.length; j++) mv[j] *= kept;
             }
-            r[0] += mv[0] * xl[k];
-            r[1] += mv[0] * (1 - xl[k]);
+            // (the exchange's water by its own phases: liquid down, vapour up; the streams' net by the upwind packet. Netted
+            // and split by one xl, a boiler's steam meter read the steam out less the condensate coming back)
+            double exL = c == null ? 0 : c.exLiquid * kept, exV = c == null ? 0 : c.exVapour * kept, streams = mv[0] - (exL - exV);
+            r[0] += streams * xl[k] + exL;
+            r[1] += streams * (1 - xl[k]) - exV;
             r[2] += mv[1];
             r[3] += mv[S];
             if (remS[k] == null || remS[k].length < size) remS[k] = remS[k] == null ? new double[size] : java.util.Arrays.copyOf(remS[k], size);

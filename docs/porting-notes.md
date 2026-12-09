@@ -1144,7 +1144,10 @@ In the port:
   comes up, whatever the pressure flow does (~1.1 g/s on his riser, three times what its walls condense). Replayed
   from his plant's dump, the riser empties in about eight minutes instead of filling up and spilling into the turbine
   (`ReplayTest.boilerRiserDrainsThroughTheExchange`). GameTests `large_boiler_riser_drains_into_the_boiler` (under 1 %
-  at three minutes; 38 % and filling without), `pipe_sealed_riser_drains_into_a_tank`.
+  at three minutes; 38 % and filling without), `pipe_sealed_riser_drains_into_a_tank`. An upright valve (as far open as
+  it is) and a junction's vertical arm pass it too (`pipe_sealed_riser_drains_through_a_valve`). It goes as water's
+  viscosity over the liquid's, so thick oil and cold residue barely swap; a boiler's steam meter counts the steam going
+  up, not that less the condensate coming back.
 
 ## Deferred
 

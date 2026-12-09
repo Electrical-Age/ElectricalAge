@@ -407,7 +407,9 @@ class ReplayTest {
             try (var in = ReplayTest.class.getResourceAsStream("/replay/baughn-boiler-riser.txt")) {
                 text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             }
-            double ex = 10;   // (FluidWorld.EXCHANGE_PER_K)
+            // (the mod's FluidWorld.EXCHANGE_PER_K: fluidcore compiles without the mod, so it can't name it. Water, so the
+            // step's viscosity scale is 1)
+            double ex = EXCHANGE_PER_K;
             String boiler = upperFirst(text, 14, 1, ex * 1.2e-11);
             String game = upperFirst(upperFirst(boiler, 4, 1, ex * 1.49e-11), 16, 12, ex * 4.5e-11);
             String[] names = {"as dumped", "exchange at the boiler", "as the game builds it"};
@@ -446,6 +448,9 @@ class ReplayTest {
             Network.CUT_SHORT = cut;
         }
     }
+
+    /** FluidWorld.EXCHANGE_PER_K, the exchange per unit of a coupling's conductance; keep the two the same. */
+    static final double EXCHANGE_PER_K = 10;
 
     /** The dump with its edge "a b" turned round (the upper side, b, first: its ports and stream conductances swapped) and given the exchange. */
     static String upperFirst(String text, int a, int b, double exchange) {

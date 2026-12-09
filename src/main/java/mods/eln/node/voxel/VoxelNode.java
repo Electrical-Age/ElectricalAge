@@ -1104,7 +1104,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         double draw = arm.heightVoxels() == arm.bore() ? 0.5 : (j.y - arm.minY()) / (double) arm.heightVoxels();
         double span = vertical ? 0 : Math.min(1, arm.bore() / (double) arm.heightVoxels());
         double k0 = 2 * arm.spec.kPerBlock() * 16.0 / Math.max(1, arm.length());
-        return new Link(arm.fluid, draw, j.fluid, 0.5, k0).spans(span, 1);
+        Link l = new Link(arm.fluid, draw, j.fluid, 0.5, k0).spans(span, 1);
+        // (a vertical arm also gets the exchange, the upper side first: an arm over the junction from its foot to the
+        // junction's top, the junction over an arm from its floor; the counter-flow pair alone held a riser's condensate
+        // up against steam rising through it)
+        if (vertical) l.upright(pts[k + 1] > j.y ? 1 : 2, pts[k + 1] > j.y ? draw : 0, pts[k + 1] > j.y ? 1 : draw);
+        return l;
     }
 
     private List<Link> valveLinks() {
@@ -1132,6 +1137,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             // with a riser before it had to fill half full before a drop passed: Baughn 2026-11-24, "unrealistic")
             Link l = new Link(a.fluid, valveDraw(a, v), b.fluid, valveDraw(b, v), k).area(Math.min(a.spec.volumePerBlock(), b.spec.volumePerBlock()));
             if (v.mode == ValvePart.PRESSURE) l.kind(mods.eln.sim.fluid.FluidEdge.Kind.REGULATOR);
+            // (an upright valve also passes the exchange, as far open as it is: condensate down through it against steam
+            // rising; a pressure valve holds its set point one way and gets none)
+            else if (v.axis == 1) l.upright(side(a, v) > 0 ? 1 : 2, Double.NaN, Double.NaN);
             l.open = v.opening();
             valveLinks.put(l, v);
         }
