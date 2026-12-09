@@ -465,8 +465,8 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   fitting's pin that finds no path says "Can't reach: pin out of reach; the wrench turns it"; other failures (too far
   or tangled, a leg before it) keep their words.
 - **Reach** (Baughn 2026-11-29, Q3 (c); since 2026-11-30 the plain air rule): a pin is an ordinary end for the air
-  limit (Routers, air runs), so a pipe up to 2 blocks (32 voxels) over a floor or out from a wall can be wired straight
-  from it. `cable_air_reach_to_pin`: from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
+  limit (Routers, air runs), so a pipe up to 2 blocks (32 voxels) over a floor or out from a wall can be wired from it,
+  straight or with its lead bent near the tip. `cable_air_reach_to_pin`: from the floor up to a pin, a pin down to the floor, a wall to a pin and back.
 - **Drawing** (`VoxelGeometry.valve`, `sensor`, `pin`): each head turned with it, every model inside its part's boxes,
   built in the fitting's own frame (`VoxelGeometry.Local`: along the pipe, out along the head, across). Own models since
   step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case whose white dial faces across
@@ -641,7 +641,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     world and clicks with its route.
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
     `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
-    202 cases).
+    202 cases, before pin leads: it has none, so pin chains may differ now).
 - A lift-off at a leg's first point is refused where it would turn round the support's edge toward the side the support
   goes on (`Leg.legal`, "round the support's edge: an outer corner"): that turn is the outer-corner move, its knuckle
   box checked and its knuckle laid. Before, from a device's port on the edge of the block under it, a route lifted off
@@ -657,7 +657,10 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   times a supported one (Baughn 2026-11-30; before, 10 voxels at +4 a step and 20 at +16, 40 to a pin). Costs are in
   `SurfaceRouter.UNIT` (10) per voxel. An air stretch is one straight line: off an edge, or lifted off a face (a turn
   as if a wall stood straight ahead, only from a support; at a leg's start toward any side), to where it lands (a
-  supported step, or an inner corner onto a wall). No bends in the air. In the air a step's own voxels must be free and
+  supported step, or an inner corner onto a wall). No bends in the air, except a pin's lead: within `SurfaceRouter.PIN_LEAD`
+  (8 voxels each way) of a route's start or end pin's tip an air run may turn, still counted toward the 2 blocks
+  (Baughn 2026-12-09, #754: a sensor's pin pointing up into open air, its pipe 6 voxels under the tip, could reach
+  nothing; its lead now bends down onto the pipe). In the air a step's own voxels must be free and
   its clearance free only of hard things (blocks, machines, decorative shapes: `CableRouter.Space.hard`); it may pass
   beside and over pipes and other parts (one part per voxel; D3). On a support the clearance is kept from what is in
   the way but no cable (`Space.bare`: `VoxelNode.bareCopy`, the client's from its publish). Cables keep no clearance
@@ -673,7 +676,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   (`SurfaceRouterLabTest`: 6 of the 202 lab cases still differ, where an air stretch ends turning onto a wall in mid-air,
   which no move mirrors). A pin keeps its line: today's link rule wires a cable to a pin only if it covers the voxel
   past the tip (`VoxelNode.cableTaking`), so until joints alone decide links (#409) a pin is left and reached along it,
-  and one whose line meets a part first is refused at once ("something blocks the line to the pin"). A fitting's head
+  and one whose line meets a part at its tip is refused at once ("something blocks the line to the pin"); a part further
+  along the line is left to the search, as the lead may bend round it. A fitting's head
   turns toward the player, then a support it can be reached from within 2 blocks (`VoxelNode.headFor`).
 - How air cables hang (Baughn 2026-11-12: energy minimisation once at placement; route, preview and hitbox stay as
   routed): `CableHang` finds the free spans (from where the cable leaves a support to where it lands, round corners: a

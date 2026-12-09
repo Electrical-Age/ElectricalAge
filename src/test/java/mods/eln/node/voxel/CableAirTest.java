@@ -67,6 +67,67 @@ public class CableAirTest {
     }
 
     @Test
+    void aPinsLeadBendsDownOntoTheSupportUnderIt() {
+        // a pin pointing up into open air, its tip 10 voxels over a floor (as a sensor on a pipe; #754, Baughn
+        // 1580346537593274429): up off the tip, over and down onto the floor within PIN_LEAD, then along it. Straight on
+        // from the tip, nothing is in reach.
+        var solid = strip(0, 1, 2, 3);
+        var space = CableRouterTest.world(solid);
+        var pin = new CableRouter.End(24, 10, 8, -1, 1, true);
+        var floor = CableRouterTest.onFloor(3, 0);
+        var r = CableRouter.route(space, LV, pin, List.of(), floor, 10_000);
+        assertNull(r.error, "the lead bends down onto the floor");
+        long cost = SurfaceRouter.LAST_COST.get();
+        // the server's check of a client's route takes the bent lead, at the search's cost
+        var rp = SurfaceRouter.replay(space, LV, pin, List.of(), floor, r.steps);
+        assertTrue(rp.ok(), "replay: " + rp.violation());
+        assertEquals(cost, rp.cost(), "replay's cost");
+        assertTrue(longestAir(space, LV, r.steps) <= 32, "within the air allowance");
+        for (CableRouter.Piece pc : CableRouter.pieces(r.steps, 2, 1))
+            assertTrue(new CablePart(CableRouterTest.LV, pc.face(), pc.points()).valid(), "piece " + pc);
+        // the same pin as the route's end, reached along its line (down onto its tip)
+        var back = new CableRouter.End(24, 10, 8, -1, 0, true);
+        assertNull(CableRouter.route(space, LV, floor, List.of(), back, 10_000).error, "to the pin");
+    }
+
+    @Test
+    void theFloodAllowsAPinsLead() {
+        // one block (x 32..48, y 0..16) off every straight line from a pin's tip at (28, 36, 8) pointing up: no straight
+        // air run from the tip reaches it, only one bent in the lead (up, east to x 34, down 22 onto its top). The flood
+        // that proves a route impossible must allow that bend too (it keeps no pin rules, so only the bend tells), both
+        // ways.
+        var space = CableRouterTest.world(java.util.Set.of(List.of(2L, 0L, 0L)));
+        var pin = new CableRouter.End(28, 36, 8, -1, 1, true);
+        var top = new CableRouter.End(40, 16, 8, 0, -1);
+        assertNull(CableRouter.route(space, LV, pin, List.of(), top, 10_000).error, "routed from the pin");
+        assertFalse(SurfaceRouter.refutedForTests(space, LV, pin, top), "not refuted from the pin");
+        assertFalse(SurfaceRouter.refutedForTests(space, LV, top, new CableRouter.End(28, 36, 8, -1, 0, true)), "not refuted to the pin");
+    }
+
+    @Test
+    void aPartOnAPinsLineBeyondItsTipIsNoRefusal() {
+        // a pin pointing up, a part (in the way, no support) 10 voxels over its tip on its line (the
+        // line alone would be blocked), its floor 10 voxels under the tip: not refused at once (the lead may bend round
+        // what is on its line), and routed down onto the floor
+        var solid = strip(0, 1, 2, 3);
+        var space = new CableRouter.Space() {
+            final CableRouter.Space f = CableRouterTest.world(solid);
+            boolean part(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return x1 > 22 && x0 < 26 && y1 > 20 && y0 < 24 && z1 > 6 && z0 < 10;
+            }
+            public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return f.blocked(x0, y0, z0, x1, y1, z1) || part(x0, y0, z0, x1, y1, z1);
+            }
+            public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return f.solid(x0, y0, z0, x1, y1, z1);
+            }
+        };
+        var pin = new CableRouter.End(24, 10, 8, -1, 1, true);
+        assertFalse(Router.lineBlocked(space, LV, pin, true), "a part 10 voxels up the line proves nothing");
+        assertNull(CableRouter.route(space, LV, pin, List.of(), CableRouterTest.onFloor(3, 0), 10_000).error);
+    }
+
+    @Test
     void noAllowanceNoBridge() {
         assertNotNull(route(strip(0, 1, 2, 4, 5, 6), LV.withAir(RouteKind.NO_AIR), 1, 5).error);
     }

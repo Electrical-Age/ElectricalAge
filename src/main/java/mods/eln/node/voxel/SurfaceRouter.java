@@ -14,12 +14,13 @@ import java.util.function.BooleanSupplier;
  * outer corner round the support's edge. The search asks it for each move it tries; {@link #replay} asks it for each
  * move of a given route (the server's check of a route it didn't search itself).</li>
  * <li>Air runs are edges: the state has no air counter. A move that leaves support starts an air stretch, which is
- * walked at once, depth first, through the moves legal() allows an air state (straight on along its direction; an inner
+ * walked at once, depth first, through the moves legal() allows an air state (straight on along its direction, but any
+ * way within PIN_LEAD of a pin's tip; an inner
  * corner onto a wall met at any point, which keeps the air; an outer corner, which keeps it too; after either a step in
  * any direction of the new face). Every way out becomes an edge: a supported step (it lands: a state), or the leg's
  * end reached in mid-air (pushed with its air, which carries into the next leg). Nothing else leaves an air state: a
  * lift-off needs air 0. The routes and costs are those of the router before it (two passes with an air counter,
- * LegacySurfaceRouter): equal on the route lab's 202 cases.</li>
+ * LegacySurfaceRouter): equal on the route lab's 202 cases, before pin leads (PIN_LEAD), which it lacks.</li>
  * <li>The core: a state packed in a long (lattice offsets in the leg's box, face, direction), one primitive map from
  * key to node, node arrays, a binary heap on (f, larger g first), a cancel check beside the deadline.</li>
  * <li>World answers come from the space, or through the placement's RouteCache (KitPreview) across preview jobs.</li>
@@ -35,6 +36,28 @@ final class SurfaceRouter {
     /** Cost units per voxel on a support: a step costs lattice x UNIT, a bend bend x UNIT, a block entered blockEntered x
      *  UNIT; air surcharges are in these units (RouteKind.cableAir: 1.4x a supported voxel is +8 a 2-voxel step). */
     static final int UNIT = 10;
+
+    /** Voxels round a pin's tip (each axis) in which a cable in the air may bend: the lead off the pin, which points into
+     *  open air, may turn down onto a pipe or toward a wall beside it (Baughn 1580346537593274429, #754: a sensor's pin
+     *  pointing up, its pipe 6 voxels under the tip). The stretch still counts toward the air allowance. */
+    static final int PIN_LEAD = 8;
+
+    /** The box within PIN_LEAD of a pin's tip ({lo, hi}), or null for no pin. (A pin with a stub cable on it: the stub's
+     *  free end, the route's end there: CablePlacer.fittingEnd.) */
+    static long[][] leadBox(long[] tip) {
+        if (tip == null) return null;
+        long[][] b = new long[2][3];
+        for (int i = 0; i < 3; i++) {
+            b[0][i] = tip[i] - PIN_LEAD;
+            b[1][i] = tip[i] + PIN_LEAD;
+        }
+        return b;
+    }
+
+    /** Is p in a pin's lead box (leadBox; null: none)? */
+    static boolean inLead(long[] p, long[][] box) {
+        return box != null && !Router.out(p, box[0], box[1]);
+    }
 
     /** Moves (legal()'s move argument). */
     static final int STEP = 0, INNER = 1, LIFT = 2, OUTER = 3;
@@ -214,7 +237,7 @@ final class SurfaceRouter {
      * Has the flood from end proved that no route from start reaches it in the box [lo, hi]? It runs out of states within
      * cap, never at start's point. It walks Leg.legal's moves backwards, each checked by the forward rule at the state it
      * comes from (exact: the same predicates at the same point), keeping what the forward rule needs of what follows: the
-     * next move's direction (no U-turn; off a support, straight on) and the unsupported run's length (the air allowance,
+     * next move's direction (no U-turn; off a support, straight on, but within either end's pin lead if a pin) and the unsupported run's length (the air allowance,
      * which counts the same either way). It keeps less than the rule (no pin rules, two corners may meet at a point), so its moves are a superset of every legal route reversed and running out is a proof. (The
      * forward search from the far end, used before, proved nothing: a route reversed may break the rule, as a mid-air
      * inner corner reversed is no lift-off, nor an outer corner always one.) A state: point, face and the next move's
@@ -237,6 +260,7 @@ final class SurfaceRouter {
         it.unimi.dsi.fastutil.longs.LongOpenHashSet onSupport = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         Asks asks = new Asks(w, lo, ny, nz, l);
         long[] p = new long[3], q = new long[3];
+        long[][] leadS = start.pin() ? leadBox(new long[]{start.x(), start.y(), start.z()}) : null, leadE = end.pin() ? leadBox(e) : null;
         try {
             while (!open.isEmpty()) {
                 long sk = open.dequeueLong();
@@ -255,6 +279,8 @@ final class SurfaceRouter {
                 q[1] = lo[1] + qi / nz % ny * l;
                 q[0] = lo[0] + qi / nz / ny * l;
                 if (q[0] == start.x() && q[1] == start.y() && q[2] == start.z()) return false;
+                // (off a support the next step goes straight on, but near a pin's tip, as the forward rule: PIN_LEAD)
+                boolean bends = inLead(q, leadS) || inLead(q, leadE);
                 // a step p -> q along d on face a, checked as the forward rule checks it at p
                 int n = CableRouter.axis(a);
                 for (int d = 0; d < 6; d++) {
@@ -263,7 +289,7 @@ final class SurfaceRouter {
                     for (int i = 0; i < 3; i++) p[i] = q[i] - (long) CableRouter.DV[d][i] * l;
                     if (Router.out(p, lo, hi)) continue;
                     boolean sup = asks.ask(0, p, a, d);
-                    if (!sup && (lifts || next >= 0 && next != d)) continue;   // (off a support, the next step goes straight on)
+                    if (!sup && (lifts || next >= 0 && next != d && !bends)) continue;   // (off a support, the next step goes straight on)
                     int nAir = sup ? 0 : air + l;
                     if (nAir > 0 && kind.airCost(nAir) < 0) continue;
                     if (asks.ask(sup ? 1 : 2, p, a, d)) continue;
@@ -1017,6 +1043,10 @@ final class SurfaceRouter {
         /** A resting step's surcharge (RouteKind.restSurcharge; 0 with rests off), read once a leg. */
         final int rest;
         int pinArrive;
+        /** The boxes round the start's and the end's pin tips (null: not a pin end of the route), in which the air may bend
+         *  (PIN_LEAD). */
+        final long[][] leadA;
+        long[][] leadB;
         /** A placement search (Placement): Dijkstra order (no heuristic, no block distances), a box of its own, the end
          *  changing as the player aims, the tree kept. */
         final boolean placement;
@@ -1064,6 +1094,8 @@ final class SurfaceRouter {
             // its tip, which a cable does arriving along its line; until joints alone decide links, #409)
             pinLeave = first && a.pin() ? a.dir() : -1;
             pinArrive = last && b != null && b.pin() ? b.dir() : -1;
+            leadA = pinLeave >= 0 ? leadBox(s) : null;
+            leadB = pinArrive >= 0 ? leadBox(t) : null;
         }
 
         /**
@@ -1098,8 +1130,9 @@ final class SurfaceRouter {
                 if (!fits(p, attach)) return -16;
                 if (k0 && pinLeave >= 0 && d != pinLeave) return -2;
                 if (dir >= 0 && d == CableRouter.reverse(dir)) return -3;
-                // in the air a run goes straight on: one straight line from where it leaves a support to where it lands
-                if (air > 0 && dir >= 0 && d != dir) return -4;
+                // in the air a run goes straight on: one straight line from where it leaves a support to where it lands;
+                // but near a pin's tip, its lead (PIN_LEAD)
+                if (air > 0 && dir >= 0 && d != dir && !inLead(p, leadA) && !inLead(p, leadB)) return -4;
                 long qx = p[0] + CableRouter.DV[d][0] * lattice, qy = p[1] + CableRouter.DV[d][1] * lattice, qz = p[2] + CableRouter.DV[d][2] * lattice;
                 if (qx < lo[0] || qy < lo[1] || qz < lo[2] || qx > hi[0] || qy > hi[1] || qz > hi[2]) return -5;
                 // a cable stays inside its block: it crosses a block's edge, never runs along one
@@ -1262,6 +1295,7 @@ final class SurfaceRouter {
                 t[2] = nb.z();
             }
             pinArrive = nb != null && nb.pin() ? nb.dir() : -1;
+            leadB = pinArrive >= 0 ? leadBox(t) : null;
             if (!started) return;
             // re-key the heap (dropping stale entries) and heapify
             int m = 0;

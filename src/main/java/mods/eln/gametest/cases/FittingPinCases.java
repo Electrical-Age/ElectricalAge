@@ -1157,8 +1157,9 @@ public final class FittingPinCases {
      * The client test's failing scene as it stood in the lab world (read from its save, 2026-11-30): the pressure valve a
      * block up beside the 2-high pillar, and an older signal cable on the floor right under it, from the north edge to
      * the middle and on east ({8,0,0, 8,0,8, 16,0,8}): the foot of the pin's line. A cable reaches the pin only up that
-     * line, from the floor, so routes from the floor north or south can't (they searched to 400 001 expansions and said
-     * "too far or tangled"): they are refused at once, "something blocks the line to the pin". A route started on that
+     * line, from the floor, so routes from the floor north or south couldn't (they searched to 400 001 expansions and said
+     * "too far or tangled", then were refused at once). Since pin leads bend (SurfaceRouter.PIN_LEAD; Baughn 2026-12-09,
+     * #754), they reach it in a short search. A route started on that
      * cable right under the pin rises from it into the pin, and one from the pin finishes on it. Rewired that way, then
      * the block under the valve removed (set to air, or broken part by part as a player does), a stub of the riser is
      * left on the pin in the valve's block: a click on the valve then ends at the stub's free end, and a route from the
@@ -1273,8 +1274,8 @@ public final class FittingPinCases {
                     directTip);
             }
             else if (row.equals("from_the_floor"))
-                c.check(id() + ": refused at once (no search), saying why", result.equals(mods.eln.node.voxel.Router.PIN_BLOCKED + " (0 expansions); "
-                    + mods.eln.node.voxel.Router.PIN_BLOCKED + " (0 expansions); "), result);
+                c.check(id() + ": both routes from the floor reach the pin, in a short search",
+                    result.matches("null \\(\\d+ expansions\\); null \\(\\d+ expansions\\); ") && expansions < 20_000, result);
             else {
                 c.check(id() + ": laid", result.equals("null"), result);
                 c.check(id() + ": the cable takes the pin, and the old cable's signal drives the valve", cable != null && Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
