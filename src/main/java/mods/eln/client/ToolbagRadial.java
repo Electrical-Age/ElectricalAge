@@ -2,6 +2,8 @@ package mods.eln.client;
 
 import mods.eln.client.gui.RadialMenu;
 import mods.eln.network.ElnNet;
+import mods.eln.node.voxel.CablePart;
+import mods.eln.node.voxel.CableSpec;
 import mods.eln.node.voxel.ToolbagItem;
 import mods.eln.node.voxel.ToolbagItem.Kind;
 import net.minecraft.client.Minecraft;
@@ -19,6 +21,11 @@ import java.util.Map;
  * cable voltage (and kind), the next the cross-sections of the power cable picked, the outer their colours. A pick that
  * leaves no choice on the rings beyond takes the kind (packetToolbagChoice), as does the centre; Esc keeps the old one.
  * With a route on, the inner ring also has Undo (the last waypoint) and Cancel.
+ * <p>
+ * Colour-coded, in muted tints (Baughn 2026-12-09: "low saturation; we don't want to make it harder to read"): each
+ * family of kinds has a hue (power cables, signal, thermal, the field bus, pipes; Undo and Cancel stay grey), its
+ * kinds on the inner ring shades of it (tint); the sizes and pipe walls are shades of the picked kind's hue, a
+ * cable's colours their jacket's dye, muted.
  */
 final class ToolbagRadial {
     private ToolbagRadial() {
@@ -41,12 +48,49 @@ final class ToolbagRadial {
 
     /** A first-ring key's place: pipes and non-power cables by tier, power tiers by voltage (between 48 V's index 1 and
      *  11 kV's 4: 1 kV, index 7, sorts as 3.25). */
+    /** The families' hues (degrees): power amber, signal green (as EA's signal tint), thermal copper red, the field
+     *  bus purple (as its jacket), pipes steel blue. */
+    static final float HUE_POWER = 40, HUE_SIGNAL = 140, HUE_THERMAL = 5, HUE_BUS = 275, HUE_PIPE = 210;
+
+    /** A kind's family hue. */
+    static float hue(Kind k) {
+        if (k.pipe()) return HUE_PIPE;
+        if (CableSpec.power(k.tier())) return HUE_POWER;
+        if (k.tier() == CablePart.BUS) return HUE_BUS;
+        return k.tier() >= 0 && k.tier() < CablePart.TIERS.length && CablePart.TIERS[k.tier()].thermal() ? HUE_THERMAL : HUE_SIGNAL;
+    }
+
+    /** An inner-ring kind's tint: its family's hue; the power tiers from 48 V darkest to 11 kV lightest, iron pipe
+     *  darker than alloy. */
+    static int tint(Kind k) {
+        if (k.pipe()) return RadialMenu.tint(HUE_PIPE, Math.min(1, Math.max(0, k.tier())), 2);
+        if (CableSpec.power(k.tier())) return RadialMenu.tint(HUE_POWER, CableSpec.rank(k.tier()), CableSpec.POWER_TIERS.length);
+        return RadialMenu.tint(hue(k), 0, 1);
+    }
+
+    /** A cable colour segment's tint: its jacket's dye, muted (RadialMenu.tintOf). */
+    static int jacketTint(int dye) {
+        return RadialMenu.tintOf(net.minecraft.world.item.DyeColor.byId(dye).getTextureDiffuseColor());
+    }
+
     static double order(Kind k) {
-        if (k.pipe() || !mods.eln.node.voxel.CableSpec.power(k.tier())) return k.tier();
-        return 1 + mods.eln.node.voxel.CableSpec.rank(k.tier()) * 0.75;
+        if (k.pipe() || !CableSpec.power(k.tier())) return k.tier();
+        return 1 + CableSpec.rank(k.tier()) * 0.75;
+    }
+
+    /** The menu's parts: its title, rings, centre text and commit (spec, apart from the screen so tests can see it). */
+    record Spec(Component title, List<List<RadialMenu.Segment>> rings, java.util.function.Supplier<Component> centre, Runnable commit) {
     }
 
     static RadialMenu create(boolean routing, boolean kit, Kind sel, Map<Kind, Integer> kinds) {
+        RadialMenu[] menu = new RadialMenu[1];
+        Spec s = spec(routing, kit, sel, kinds, menu);
+        menu[0] = new RadialMenu(s.title(), s.rings(), s.centre(), ClientKeys.WRENCH, s.commit(), true);
+        return menu[0];
+    }
+
+    /** The menu's parts; its picks that take the choice close menu[0]. */
+    static Spec spec(boolean routing, boolean kit, Kind sel, Map<Kind, Integer> kinds, RadialMenu[] menu) {
         // the first ring's keys: pipes, then cables, each by tier
         List<Kind> firsts = new ArrayList<>();
         for (Kind k : kinds.keySet()) {
@@ -60,26 +104,26 @@ final class ToolbagRadial {
         Kind[] cur = {sel != null && kinds.containsKey(sel.stock()) ? (sel.pipe() && sel.mm2() < 0 ? pipeKind(sel, null) : sel)
             : first0 == null ? null : first0.pipe() ? pipeKind(first0, null) : first0};
         boolean[] act = {false};   // (Undo or Cancel sent: nothing to commit)
-        RadialMenu[] menu = new RadialMenu[1];
         List<RadialMenu.Segment> ringA = new ArrayList<>(), ringB = new ArrayList<>(), ringC = new ArrayList<>();
         Runnable[] refill = new Runnable[1];
         refill[0] = () -> {
             ringB.clear();
             ringC.clear();
             if (cur[0] != null && cur[0].pipe()) {
-                for (int i = 0; i <= mods.eln.node.voxel.PipeSpec.SIZES.length; i++) {
+                int nSizes = mods.eln.node.voxel.PipeSpec.SIZES.length + 1;
+                for (int i = 0; i < nSizes; i++) {
                     int m = i;
                     ringB.add(new RadialMenu.Segment(Component.literal(new Kind(true, cur[0].tier(), m, 0).size()), () -> cur[0] != null && cur[0].mm2() == m, () -> {
                         cur[0] = new Kind(true, cur[0].tier(), m, cur[0].colour());
                         refill[0].run();
-                    }));
+                    }, RadialMenu.tint(HUE_PIPE, m, nSizes)));
                 }
                 for (int c = 0; c <= 1; c++) {
                     int w = c;
                     ringC.add(new RadialMenu.Segment(Component.literal(new Kind(true, cur[0].tier(), 0, w).colourName()), () -> cur[0] != null && cur[0].colour() == w, () -> {
                         cur[0] = new Kind(true, cur[0].tier(), cur[0].mm2(), w);
                         menu[0].commitAndClose();
-                    }));
+                    }, RadialMenu.tint(HUE_PIPE, w, 2)));
                 }
                 return;
             }
@@ -91,20 +135,21 @@ final class ToolbagRadial {
                 if (k.mm2() == cur[0].mm2() && !colours.contains(k.colour())) colours.add(k.colour());
             }
             sizes.sort(null);
+            float hue = hue(cur[0]);
             for (int m : sizes) {
                 Kind label = new Kind(false, cur[0].tier(), m, 0);
                 ringB.add(new RadialMenu.Segment(Component.literal(label.size()), () -> cur[0] != null && cur[0].mm2() == m, () -> {
                     cur[0] = pick(kinds, cur[0].tier(), m, cur[0].colour());
                     refill[0].run();
                     if (ringC.size() <= 1) menu[0].commitAndClose();
-                }));
+                }, RadialMenu.tint(hue, sizes.indexOf(m), sizes.size())));
             }
             for (int c : colours) {
                 Kind label = new Kind(false, cur[0].tier(), 0, c);
                 ringC.add(new RadialMenu.Segment(Component.literal(label.colourName()), () -> cur[0] != null && cur[0].colour() == c, () -> {
                     cur[0] = pick(kinds, cur[0].tier(), cur[0].mm2(), c);
                     menu[0].commitAndClose();
-                }));
+                }, jacketTint(c)));
             }
         };
         for (Kind f : firsts)
@@ -121,22 +166,21 @@ final class ToolbagRadial {
                         cur[0] = k;
                 refill[0].run();
                 if (ringB.size() <= 1 && ringC.size() <= 1) menu[0].commitAndClose();
-            }));
+            }, tint(f)));
         if (routing) {
             ringA.add(new RadialMenu.Segment(Component.literal(mods.eln.i18n.I18N.tr("Undo")), () -> false, () -> send(ToolbagItem.UNDO, null, act, menu)));
             ringA.add(new RadialMenu.Segment(Component.literal(mods.eln.i18n.I18N.tr("Cancel")), () -> false, () -> send(ToolbagItem.CANCEL, null, act, menu)));
         }
         refill[0].run();
-        menu[0] = new RadialMenu(Component.translatable(kit ? "gui.eln.pipe_kit.radial" : "gui.eln.toolbag.radial"), List.of(ringA, ringB, ringC),
+        return new Spec(Component.translatable(kit ? "gui.eln.pipe_kit.radial" : "gui.eln.toolbag.radial"), List.of(ringA, ringB, ringC),
             () -> cur[0] == null ? Component.literal("-") : cur[0].pipe()
                 ? Component.literal(String.format("%.0f %s %s", kinds.getOrDefault(cur[0].stock(), 0) / cur[0].pipeSpec().stockPerVoxel() / 16.0, mods.eln.i18n.I18N.tr("bl at"), cur[0].size()))
                 : Component.literal(String.format("%s %.0f %s", cur[0].mm2() < 0 ? cur[0].first()
                 : cur[0].size(), kinds.getOrDefault(cur[0], 0) / 16.0, mods.eln.i18n.I18N.tr("bl"))),
-            ClientKeys.WRENCH, () -> {
+            () -> {
                 if (act[0] || cur[0] == null) return;
                 ElnNet.sendToServer(ToolbagItem.choicePacket(ToolbagItem.CHOOSE, new int[]{cur[0].pipe() ? 1 : 0, cur[0].tier(), cur[0].mm2(), cur[0].colour()}));
-            }, true);
-        return menu[0];
+            });
     }
 
     /** A metal's pipe kind with like's size and wall (a pipe kind), else the metal's old pipe's. */
