@@ -382,4 +382,87 @@ class ReplayTest {
             MixFluid.STEP_FLOOR = true;
         }
     }
+    /**
+     * Baughn's Large Boiler and its steam riser (2026-12-08, /elnlab fluiddump at the boiler): a 9-block alloy riser (0.61
+     * L) up from the boiler's top port to an HP turbine's top inlet, 21 bar, the riser 62 % full of its walls' condensate.
+     * The boiler's top port and the riser's foot were one plain edge: the steam rising through it
+     * takes ~0.2 bar, which holds the condensate up until its head beats that. The game now gives a coupling across a
+     * horizontal face the core's counter-current exchange (FluidWorld.EXCHANGE_PER_K x its conductance k, the upper side
+     * as a): here k = 1 / (half the run's resistance + 1 / the port's k), 1.2e-11 at the boiler (alloy 6.75e-11 a block,
+     * the boiler's port 6e-11), 1.49e-11 at the HP turbine's inlet (its port 2.16e-9), 4.5e-11 where the 3-block exhaust
+     * run comes down onto the LP turbine (its port 6.9e-8); the dump's stream conductances (rho k / mu, steam at 1.3e-5
+     * Pa s) agree within 2 %. Replayed as dumped: every stream conductance, the turbines' and pumps' settings, the boiler's
+     * wall (800 W/K at 219 C, its fire) and the riser wall's temperature stay as they were, so this is the next minute
+     * with the plant's inputs held, not a whole plant settling. Run on for ten minutes (not here): as dumped the riser fills
+     * to 95 % and spills into the turbine's inlet at ~9 min; with the exchange it is down to 5 g (0.8 %) at ~8 min and stays.
+     */
+    @Test
+    void boilerRiserDrainsThroughTheExchange() throws Exception {
+        int depth = Network.MAX_DEPTH;
+        boolean cut = Network.CUT_SHORT;
+        try {
+            Network.MAX_DEPTH = 8;
+            Network.CUT_SHORT = true;
+            String text;
+            try (var in = ReplayTest.class.getResourceAsStream("/replay/baughn-boiler-riser.txt")) {
+                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            double ex = 10;   // (FluidWorld.EXCHANGE_PER_K)
+            String boiler = upperFirst(text, 14, 1, ex * 1.2e-11);
+            String game = upperFirst(upperFirst(boiler, 4, 1, ex * 1.49e-11), 16, 12, ex * 4.5e-11);
+            String[] names = {"as dumped", "exchange at the boiler", "as the game builds it"};
+            String[] texts = {text, boiler, game};
+            double[] end = new double[3];
+            int steps = 1200;
+            var out = new StringBuilder();
+            for (int v = 0; v < 3; v++) {
+                double[] dt = new double[1];
+                Network net = NetworkDump.read(texts[v], dt);
+                Network.Node riser = net.nodes.get(1), hp = net.nodes.get(4), hpOut = net.nodes.get(5);
+                double w0 = 0;
+                for (Network.Node n : net.nodes) if (!n.fixed) w0 += n.mw();
+                out.append(String.format("%s:%n", names[v]));
+                long t0 = System.nanoTime();
+                for (int s = 0; s <= steps; s++) {
+                    if (s % 100 == 0)
+                        out.append(String.format("  %4.0f s: riser %.1f g liquid (level %.1f %%), %.2f bar; HP inlet %.2f g liquid, exhaust %.1f g%n", s * dt[0],
+                            riser.liquidMass(0) * 1000, riser.level() * 100, riser.P() / 1e5, hp.liquidMass(0) * 1000, hpOut.liquidMass(0) * 1000));
+                    if (s < steps) net.step(dt[0]);
+                }
+                out.append(String.format("  %.3f ms a step, %.1f iterations, %.1f solves, %.2f sub-steps a step%n", (System.nanoTime() - t0) / 1e6 / steps,
+                    net.stats.iterations / (double) steps, net.stats.solves / (double) steps, net.stats.substeps / (double) steps));
+                end[v] = riser.liquidMass(0);
+                assertEquals(0, net.stats.failures, names[v] + ": failed sub-steps");
+            }
+            System.out.print(out);
+            Files.writeString(TestOut.path("boiler-riser-replay.txt"), out);
+            // (as dumped the riser fills on at its walls' 0.37 g/s; with the exchange it drains 0.7 g/s net. The HP turbine's
+            // wet reading in the game was its exhaust's water, backed up from the LP side: its inlet stays dry in all three)
+            org.junit.jupiter.api.Assertions.assertTrue(end[1] < end[0] - 0.02, "the exchange drains the riser: " + end[1] + " against " + end[0] + " kg");
+            org.junit.jupiter.api.Assertions.assertTrue(end[2] < end[0] - 0.02, "as the game builds it, too: " + end[2] + " against " + end[0] + " kg");
+        } finally {
+            Network.MAX_DEPTH = depth;
+            Network.CUT_SHORT = cut;
+        }
+    }
+
+    /** The dump with its edge "a b" turned round (the upper side, b, first: its ports and stream conductances swapped) and given the exchange. */
+    static String upperFirst(String text, int a, int b, double exchange) {
+        var sb = new StringBuilder();
+        boolean found = false;
+        for (String line : text.split("\n")) {
+            String[] w = line.trim().split(" ");
+            if (w[0].equals("edge") && w[1].equals(String.valueOf(a)) && w[2].equals(String.valueOf(b)) && w[6].equals("PIPE")) {
+                found = true;
+                String t = w[1]; w[1] = w[2]; w[2] = t;
+                t = w[3]; w[3] = w[4]; w[4] = t;
+                t = w[5]; w[5] = w[10]; w[10] = t;
+                w[8] = Double.toHexString(exchange);
+                line = String.join(" ", w);
+            }
+            sb.append(line).append('\n');
+        }
+        if (!found) throw new IllegalArgumentException("no edge " + a + " " + b);
+        return sb.toString();
+    }
 }

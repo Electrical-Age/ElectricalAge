@@ -23,6 +23,14 @@ import java.util.Set;
  * a node Stasis keeps frozen is out of its network; the networks are rebuilt when that set changes.
  */
 public final class FluidWorld implements IProcess {
+    /**
+     * A coupling's counter-current exchange across a horizontal face per unit of its conductance (Network.Edge.exchange /
+     * k; k is the world's, the core's stream conductance being rho k / mu). Baughn's Large Boiler and its 9-block alloy
+     * riser (k 1.2e-11: half the run and the boiler's port in series) drain ~1.1 g/s of water through it, three times
+     * what the riser's bare walls condense (0.37 g/s); a sealed iron pipe on a tank's top (k 2.2e-11) ~2 g/s.
+     */
+    static final double EXCHANGE_PER_K = 10;
+
     public static final FluidWorld INSTANCE = new FluidWorld();
 
     private final Set<FluidDevice> devices = new LinkedHashSet<>();
@@ -960,11 +968,20 @@ public final class FluidWorld implements IProcess {
                 in.shareA = 1 - shareO;
                 in.shareB = shareO;
             } else {
-                var edge = net.connect(a, dA, b, dB, k);
-                edge.spanA = sA;
-                edge.spanB = sB;
-                edge.shareA = rA / (rA + rB);   // (each end's share of its viscosity: option A')
-                edge.shareB = rB / (rA + rB);
+                // two points across a horizontal face (a pipe riser on a boiler's or a tank's top, a run down onto a
+                // device's top port): the upper side first, its port facing down, and the core's counter-current
+                // exchange on the edge, so the upper's liquid runs down through the hole while the lower's gas comes up,
+                // whatever the pressure flow does. Baughn's boiler (2026-12-08): the steam rising through its top port
+                // took ~0.2 bar, which held the riser's condensate up until its head beat that (62 % of the riser full,
+                // still filling); a counter-flow pair wouldn't drain it (its liquid stream sees the same drop)
+                boolean across = sA == 0 && sB == 0 && p.face() <= 1 && q.face() <= 1 && p.face() != q.face();
+                boolean swap = across && p.face() == 1;   // (p is the lower side's top port)
+                var edge = swap ? net.connect(b, dB, a, dA, k) : net.connect(a, dA, b, dB, k);
+                edge.spanA = swap ? sB : sA;
+                edge.spanB = swap ? sA : sB;
+                edge.shareA = (swap ? rB : rA) / (rA + rB);   // (each end's share of its viscosity: option A')
+                edge.shareB = (swap ? rA : rB) / (rA + rB);
+                if (across) edge.exchange = EXCHANGE_PER_K * k;
             }
         }
         for (FluidDevice.Link l : plan.links) {

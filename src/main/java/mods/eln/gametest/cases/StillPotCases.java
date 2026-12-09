@@ -841,7 +841,7 @@ public final class StillPotCases {
      * <li>CALM: 20 B of dead crude near its bubble point, 4 kW (a medium burner): it boils, Jade says what, the signal
      * reads its temperature at 1 V a 100 °C, and nothing is carried over;</li>
      * <li>OVERFIRE: the same at 25 kW (a big burner forced): it boils over, Jade says so, residue reaches the receiver, and
-     * the product chokes a Fuel Generator (over PISTON_CHOKE). Whether a whole overfired batch chokes a turbine
+     * a Fuel Generator won't run on the product (coking 0.19, over PISTON_CHOKE, and heavy oil the most of it). Whether a whole overfired batch chokes a turbine
      * (the step-0 sketch: 0.26) needs the condenser: without one its vapour must all leave by the breather, the line
      * pressurises and, run longer, the network stalls;</li>
      * <li>RESIDUE: residue with a little heavy oil, 10 kW: "only residue left", then its watchdog burns it at its shell
@@ -942,11 +942,16 @@ public final class StillPotCases {
                     ctx.check("still pot: overfired it boils over, and Jade says so", maxEntrain > 0 && sawOver, String.format("%.4f g/s", 1000 * maxEntrain));
                     ctx.check("still pot: residue reached the receiver", r.liquid(sp("residue")) > 0.001, String.format("%.4f kg", r.liquid(sp("residue"))));
                     // (a piston engine's limit, Baughn 2026-11-24: an overfired product (coking ~0.15) chokes a Fuel Generator; a
-                    // gas turbine only fouls on it, it keeps heavy oil. Fed as a pipe or buckets would: into its vessel)
+                    // gas turbine only fouls on it, it keeps heavy oil. Fed as a pipe or buckets would: into its vessel. Since the
+                    // vapour line's down-leg passes its liquid into the receiver's top port (the counter-current exchange,
+                    // 2026-12-09), the receiver gets the line's whole condensate, not only what was carried over: 40 % heavy oil
+                    // and residue, coking 0.19, heavy oil the most of it by mass, and a Fuel Generator takes none of that at all)
                     for (int i = 2; i < r.speciesBound(); i++) if (r.liquid(i) > 0) EaUnits.add(gen.inlet.vessel, i, r.liquid(i), 293.15, false);
                     gen.inlet.vessel.update();
-                    ctx.check("still pot: what reached the receiver chokes a Fuel Generator", gen.choked(),
-                        rating == null ? "nothing" : String.format("coking %.3f, %s", rating.coking(), FuelQuality.describe(rating, FuelQuality.PISTON_CHOKE)));
+                    boolean takesNone = gen.inlet.feedId() < 0;
+                    ctx.check("still pot: a Fuel Generator won't run on what reached the receiver (it chokes, or takes none of it)", gen.choked() || takesNone,
+                        rating == null ? "nothing" : String.format("coking %.3f, %s; %s", rating.coking(), FuelQuality.describe(rating, FuelQuality.PISTON_CHOKE),
+                            takesNone ? "takes none of it" : gen.choked() ? "chokes" : "runs"));
                 }
                 case RESIDUE -> {
                     ctx.check("still pot: boiled down to residue, Jade warns", sawResidueBeforeBurn, jade);

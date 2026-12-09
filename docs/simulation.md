@@ -209,7 +209,15 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   its puddle until half full). Device flanges are points. An opening coupled to a point port is two one-way edges
   (FluidWorld): out of the opening its wetted mix at the wet mean, into it what the other port gives (liquid at the wet
   mean, gas at the opening's height as a point: `FluidEdge.entrySpan`), so a dead-ended pipe drains while gas comes
-  back over its liquid (Baughn 2026-11-03; `pipe_sealed_run_drains`). Liquid counts by volume against a node's room; each
+  back over its liquid (Baughn 2026-11-03; `pipe_sealed_run_drains`). Two point ports across a horizontal face (one
+  facing up, the other down: a riser on a boiler's or a tank's top, a run down onto a turbine's top inlet, a tank on a
+  tank of another kind: tanks of one kind merge into one vessel) are one edge with the upper side as a, and the core's counter-current exchange on it (`Network.Edge.exchange`,
+  `FluidWorld.EXCHANGE_PER_K` x the coupling's conductance): the upper's liquid runs down through the face while the
+  lower's gas comes up, volume for volume, whatever the pressure flow through the edge does. Baughn's Large Boiler
+  (2026-12-08): the steam rising through its top port took ~0.2 bar, which held its riser's condensate up (62 % full);
+  `large_boiler_riser_drains_into_the_boiler`, `pipe_sealed_riser_drains_into_a_tank`, the replay
+  `ReplayTest.boilerRiserDrainsThroughTheExchange`. Pipe-to-pipe couplings are inside a run and links (valves) are
+  single edges: neither has one. Liquid counts by volume against a node's room; each
   layer's volume moves at most half a band a step; a node gives at most half of each layer (and of its gas) a step.
   With water and air alone every step is bit-identical to the two-species core it replaced (checked on 400 random
   networks), and `mLiquid()`, `mVapour()`, `pVapour()` and `FluidEdge.fLiquid/fVapour/fAir` stay water's and air's;

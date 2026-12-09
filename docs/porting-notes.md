@@ -1136,6 +1136,15 @@ In the port:
   The **400V Oil Pump** (new, Baughn 2026-12-07) takes over the 4 kW rate on the High Voltage Cable (5 kW), in a heftier
   model (HV orange); recipe: the 230V pump with two more Advanced Electrical Motors, a piston, alloy plates and copper
   cable. `oil_pump_rated_400v`, `oil_pump_400v_four_times_230v`.
+- **A steam riser's condensate runs back into its boiler** (Baughn 2026-12-08). A pipe standing on a device's top
+  port (or coming down onto one, or one vessel on another) met it through one plain edge, so the steam rising through it
+  held the condensate up until its head beat the ~0.2 bar the steam took: his Large Boiler's riser stood 62 % full
+  and filling. Such a coupling, two point ports across a horizontal face, now carries the fluid core's counter-current
+  exchange (`FluidWorld.EXCHANGE_PER_K`, 10 x its conductance): the upper side's liquid runs down while the lower's gas
+  comes up, whatever the pressure flow does (~1.1 g/s on his riser, three times what its walls condense). Replayed
+  from his plant's dump, the riser empties in about eight minutes instead of filling up and spilling into the turbine
+  (`ReplayTest.boilerRiserDrainsThroughTheExchange`). GameTests `large_boiler_riser_drains_into_the_boiler` (under 1 %
+  at three minutes; 38 % and filling without), `pipe_sealed_riser_drains_into_a_tank`.
 
 ## Deferred
 

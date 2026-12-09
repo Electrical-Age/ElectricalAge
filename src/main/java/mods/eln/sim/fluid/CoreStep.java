@@ -655,6 +655,7 @@ public final class CoreStep {
             }
             c.boost = e.boost;
             c.conductance = e.conductance;
+            c.exchange = e.exchange;
             c.band = e.band;
             double dp = e.a.pressureOver(e.portA, e.spanA) - e.b.pressureOver(e.portB, e.spanB) + e.boost;
             double dz = (e.a.z + e.portA * e.a.height) - (e.b.z + e.portB * e.b.height);

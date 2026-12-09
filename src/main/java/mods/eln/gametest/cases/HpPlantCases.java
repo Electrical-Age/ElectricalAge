@@ -74,6 +74,7 @@ public final class HpPlantCases {
         cases.add(new LargeBoilerPlant(true));
         cases.add(new LargeBoilerPlant(false, true));
         cases.add(new LargeBoilerBurst());
+        cases.add(new LargeBoilerRiser());
     }
 
     static final int AIR_BLOWER = 20 + (84 << 6);
@@ -719,6 +720,106 @@ public final class HpPlantCases {
         }
     }
 
+
+    /**
+     * Baughn's Large Boiler (2026-12-08): steam up a riser from its top port, four blocks of alloy pipe and across three to
+     * a shaft HP turbine on a platform, its inlet above the boiler's top, its exhaust to the air. Its riser's walls
+     * condense steam (a slug as they warm, then ~0.3 g/s); the condensate must run back down into the boiler while the
+     * steam rises through the same port. One plain edge there held it up behind the ~0.2 bar the rising steam took: his
+     * riser stood 62 % full. The coupling across the horizontal face now has the core's counter-current exchange
+     * (FluidWorld.EXCHANGE_PER_K): the riser drains and the turbine gets dry steam. The boiler starts full at 212 C, its
+     * shell held at 230 C (a steady fire, ~13 kW into the water); the turbine's regulator holds 20 bar and takes ~6.5 g/s.
+     * With the exchange the riser's warm-up slug peaks at 7 % of its volume after a minute and is down to 1 % at three;
+     * without it the riser held 38 % at three minutes and was still filling. The turbine's inlet stays dry either way in
+     * that time: the condensate collects at the riser's foot, under it.
+     */
+    static final class LargeBoilerRiser implements TestCase {
+        static final int TICKS = 3600, WATCH = 2400;
+        BoilerElement boiler;
+        ShaftSteamTurbineElement hp;
+        mods.eln.node.voxel.PipePart foot;
+        final Resistor[] loads = new Resistor[2];
+        IProcess clock;
+        int tick;
+        double steam0, wetMax, riserMax, riserEnd;
+        final StringBuilder trace = new StringBuilder();
+
+        public String id() {
+            return "large_boiler_riser_drains_into_the_boiler";
+        }
+
+        public int width() {
+            return 11;
+        }
+
+        public int height() {
+            return 12;
+        }
+
+        public int depth() {
+            return 9;
+        }
+
+        public int floorDepth() {
+            return 9;
+        }
+
+        public int ticks() {
+            return TICKS;
+        }
+
+        /** The riser's liquid as a share of its run's volume (as the turbine's waterShare). */
+        double riser() {
+            var run = mods.eln.fluid.FluidWorld.nodeFor(foot.fluid);
+            return run.mLiquid() / Water.RHO_L / run.volume;
+        }
+
+        public void build(TestContext ctx) {
+            BlockPos bp = ctx.at(2, 1, 4), tp = ctx.at(6, 6, 5);
+            boiler = largeBoiler(ctx, bp);
+            if (boiler == null) throw new IllegalStateException("the Large Boiler could not be placed");
+            boiler.thermal.Tc = 212 - (mods.eln.sim.PhysicalConstant.Tref - mods.eln.sim.PhysicalConstant.TCelsius);
+            boiler.fromTanks(boiler.desc.waterMb, 0);
+            boiler.showTanks();
+            // the riser: up from the rear top right outlet (3,2,5) to y 7, east along it, down into the turbine's inlet
+            for (int y = 3; y < 7; y++) PipeCases.lay(ctx, ctx.at(3, y, 5), 1, 8, 0, 8, 8, 16, 8);
+            PipeCases.lay(ctx, ctx.at(3, 7, 5), 1, 8, 0, 8, 8, 8, 8, 16, 8, 8);
+            for (int x = 4; x < 6; x++) PipeCases.lay(ctx, ctx.at(x, 7, 5), 1, 0, 8, 8, 16, 8, 8);
+            PipeCases.lay(ctx, ctx.at(6, 7, 5), 1, 0, 8, 8, 8, 8, 8, 8, 0, 8);
+            foot = (mods.eln.node.voxel.PipePart) ctx.voxelByEntity(ctx.at(3, 3, 5)).parts.get(0);
+            // the platform the turbine set stands on
+            for (int x = 5; x <= 7; x++)
+                for (int z = 2; z <= 8; z++) ctx.level().setBlock(ctx.at(x, 5, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            hp = hpTurbine(ctx, tp, 3000, 20, loads);
+            Eln.simulator.addSlowProcess(clock = dt -> {
+                if (boiler.vessel == null || hp.inlet == null) return;
+                boiler.thermal.Tc = 230 - (mods.eln.sim.PhysicalConstant.Tref - mods.eln.sim.PhysicalConstant.TCelsius);
+                tick++;
+                double r = riser();
+                if (tick % 300 == 0)
+                    trace.append(String.format(" %ds: riser %.1f %%, inlet %.2f %%, %.2f bar;", tick / 20, r * 100, hp.waterShare() * 100, boiler.vessel.P() / 1e5));
+                if (tick == WATCH) steam0 = hp.totalKg;
+                if (tick > WATCH) {
+                    wetMax = Math.max(wetMax, hp.waterShare());
+                    riserMax = Math.max(riserMax, r);
+                    riserEnd = r;
+                }
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            Eln.simulator.removeSlowProcess(clock);
+            for (Resistor r : loads) Eln.simulator.removeElectricalComponent(r);
+            double steam = (hp.totalKg - steam0) / ((TICKS - WATCH) * 0.05);
+            ctx.line(String.format("large boiler riser: riser %.1f %% full at the end (max %.1f %% over the last minute), turbine inlet up to %.2f %% water, "
+                + "steam %.2f g/s; over time:%s", riserEnd * 100, riserMax * 100, wetMax * 100, steam * 1000, trace));
+            ctx.line("large boiler riser: boiler " + boiler.getWaila() + "; HP " + hp.getWaila());
+            ctx.check("large boiler riser: the turbine runs off the boiler's steam (3 g/s+)", steam > 3e-3, String.format("%.2f g/s", steam * 1000));
+            ctx.check("large boiler riser: its condensate runs back into the boiler (the riser under 10 % water over the last minute)", riserMax < 0.10,
+                String.format("%.1f %%", riserMax * 100));
+            ctx.check("large boiler riser: the turbine gets dry steam (its inlet under 1 % water)", wetMax < 0.01, String.format("%.2f %%", wetMax * 100));
+        }
+    }
 
     /**
      * A Boiler and a Large Boiler, each full to its mark with water at 212 C (20 bar): what would flash if each burst,
