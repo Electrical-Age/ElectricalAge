@@ -83,17 +83,20 @@ public final class FittingPinCases {
      * wrote it: its valves without "pin" and "head" (pinless, the head up or east as it was). Returns the loaded node.
      */
     static VoxelNode oldSave(TestContext c, BlockPos p) {
+        // (saved before the pins, so before stored links too: no joints, no "lk")
+        return savedWithout(c, p, true, ValvePart.KIND, "pin", "head");
+    }
+
+    /** The voxel block at p saved and loaded again (Reload) from its tag with keys taken out of every part of kind, as a
+     *  version before those keys wrote it; noLinks: its stored links too (no "lk", no joints "j"). The loaded node. */
+    static VoxelNode savedWithout(TestContext c, BlockPos p, boolean noLinks, String kind, String... keys) {
         try {
             Reload.node(c.level(), p, t -> {
-                // (saved before the pins, so before stored links too: no joints, no "lk")
-                t.remove("lk");
+                if (noLinks) t.remove("lk");
                 for (String k : t.keySet())
                     if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part) {
-                        part.remove("j");
-                        if (ValvePart.KIND.equals(part.getStringOr("kind", ""))) {
-                            part.remove("pin");
-                            part.remove("head");
-                        }
+                        if (noLinks) part.remove("j");
+                        if (kind.equals(part.getStringOr("kind", ""))) for (String key : keys) part.remove(key);
                     }
                 return t;
             });
@@ -294,7 +297,9 @@ public final class FittingPinCases {
         final int tier, up;
         final String kind;
         SignalFitting f;
-        String err = "", preview, laid = "", refusal, afterLay;
+        String err = "", preview, laid = "", refusal, refusal2, afterLay;
+        int headWired;
+        boolean flipAfterSecond;
         boolean started, finished, pinnedAfterPreview;
         ElectricalLoad cable;
 
@@ -350,7 +355,12 @@ public final class FittingPinCases {
                 return;
             }
             cable = atPin(n, f);
+            headWired = f.head();
             refusal = n.wrenchTurn(n.parts.indexOf((VoxelPart) f));
+            if (f instanceof PipeSensorPart ps) {   // (reversed by the first click: the second would turn it, and the cable holds it)
+                refusal2 = n.wrenchTurn(n.parts.indexOf((VoxelPart) f));
+                flipAfterSecond = ps.flip;
+            }
             for (VoxelPart q : n.parts)
                 if (q instanceof CablePart cp) laid += java.util.Arrays.toString(cp.points) + " ";
             if (cable != null && f instanceof ValvePart) sources.add(hold(cable, U));
@@ -369,7 +379,9 @@ public final class FittingPinCases {
             if (kind.equals("sensor")) c.check(id() + ": the preview leaves the old sensor pinless (the laid route gives it its pin)", !pinnedAfterPreview, "");
             c.check(id() + ": a cable takes its pin", cable != null, laid);
             if (f instanceof PipeSensorPart ps)   // (a sensor is reversed instead, its pin where it was: PipeSensorPart.flip)
-                c.check(id() + ": the wrench won't turn it now (a cable at its pin), only reverses it", refusal == null && ps.flip, refusal + " " + ps.flip);
+                c.check(id() + ": the wrench won't turn it now (a cable at its pin): reversed, then back unturned, saying why",
+                    refusal == null && mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins").equals(refusal2) && !flipAfterSecond && !ps.flip && f.head() == headWired,
+                    refusal + " / " + refusal2 + " " + flipAfterSecond + " " + f.head() + " (was " + headWired + ")");
             else c.check(id() + ": the wrench won't turn it now (a cable at its pin)", mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins").equals(refusal), refusal);
             if (cable == null) return;
             if (f instanceof ValvePart) c.check(id() + ": it reads that cable", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));
@@ -647,24 +659,17 @@ public final class FittingPinCases {
             if (row.equals("sensor_saved")) {
                 f = fitting(reload(c, p));
                 flipLoaded = ((PipeSensorPart) f).flip;
-                try {
-                    Reload.node(c.level(), p, t -> {
-                        for (String k : t.keySet())
-                            if (t.get(k) instanceof net.minecraft.nbt.CompoundTag part && PipeSensorPart.KIND.equals(part.getStringOr("kind", ""))) part.remove("flip");
-                        return t;
-                    });
-                } catch (ReflectiveOperationException e) {
-                    throw new IllegalStateException("reload: " + e);
-                }
-                flipOldTag = ((PipeSensorPart) fitting(c.voxelByEntity(p))).flip;
-                f = fitting(c.voxelByEntity(p));
+                f = fitting(savedWithout(c, p, false, PipeSensorPart.KIND, "flip"));
+                flipOldTag = ((PipeSensorPart) f).flip;
             }
             after = f.head();
         }
 
         void measureSensor(TestContext c) {
             c.line(id() + ": ways " + ways + (said.isEmpty() ? "" : ", says " + said));
-            c.check(id() + ": every wrench click is used, nothing said", allUsed && said.isEmpty(), allUsed + " " + said);
+            String held = mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins");
+            c.check(id() + ": every wrench click is used, nothing said" + (row.equals("sensor_wired") ? " but why it didn't turn, once" : ""),
+                allUsed && said.equals(row.equals("sensor_wired") ? held : ""), allUsed + " " + said);
             c.check(id() + ": fitted head down, as it was", ways.get(0).equals("0"), ways.get(0));
             switch (row) {
                 case "sensor_open", "sensor_blocked" -> {
@@ -675,7 +680,7 @@ public final class FittingPinCases {
                         && ways.get(n).equals("0"), ways.toString());
                 }
                 case "sensor_wired" -> {
-                    c.check(id() + ": wired, the wrench reverses it and back, unturned", ways.equals(List.of("0", "0r", "0", "0r")), ways.toString());
+                    c.check(id() + ": wired, the wrench reverses it and back (saying it can't turn), unturned", ways.equals(List.of("0", "0r", "0", "0r")), ways.toString());
                     double fu = load(f).getU(), pu = pinCable == null ? 0 : pinCable.getU();
                     c.check(id() + ": reversed, it still drives its pin's cable", fu > 0.5 && Math.abs(pu - fu) < 0.02, String.format("%.2f / %.2f V", fu, pu));
                 }
@@ -779,7 +784,8 @@ public final class FittingPinCases {
         SignalFitting f;
         VoxelNode below;
         ElectricalLoad cable;
-        String err = "", refusal = "";
+        String err = "", refusal = "", refusal2 = "";
+        boolean flipAfterFirst;
 
         AcrossNeighbour(String kind, boolean broken) {
             this.kind = kind;
@@ -808,6 +814,10 @@ public final class FittingPinCases {
             }
             cable = atPin(n, f);
             refusal = wrenchClick(c, p, f);
+            if (f instanceof PipeSensorPart ps) {   // (reversed by the first click: the second would turn it, and the cable below holds it)
+                flipAfterFirst = ps.flip;
+                refusal2 = wrenchClick(c, p, f);
+            }
             if (broken) n.removePart(n.parts.indexOf((VoxelPart) f), false);
             else if (f instanceof ValvePart && cable != null) sources.add(hold(cable, U));
         }
@@ -819,7 +829,9 @@ public final class FittingPinCases {
             if (!err.isEmpty() || cable == null) return;
             c.line(String.format("%s: fitting %.2f V, cable below %.2f V, wrench said %s", id(), fu, cu, refusal));
             if (f instanceof PipeSensorPart ps)   // (a sensor is reversed instead, its pin where it was: PipeSensorPart.flip)
-                c.check(id() + ": the wrench won't turn it (a cable at its pin, in the next block), only reverses it", refusal.equals("true|") && ps.flip && f.head() == 0, refusal + " " + ps.flip + " " + f.head());
+                c.check(id() + ": the wrench won't turn it (a cable at its pin, in the next block): reversed, then back unturned, saying why",
+                    refusal.equals("true|") && flipAfterFirst && refusal2.equals("true|" + mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins")) && !ps.flip && f.head() == 0,
+                    refusal + " / " + refusal2 + " " + flipAfterFirst + " " + ps.flip + " " + f.head());
             else c.check(id() + ": the wrench won't turn it (a cable at its pin, in the next block)", refusal.equals("true|" + mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins")), refusal);
             if (!broken) {
                 if (f instanceof ValvePart) c.check(id() + ": the cable below drives it", Math.abs(fu - U) < 0.05, String.format("%.2f V", fu));

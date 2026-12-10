@@ -1522,7 +1522,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * to the next way, a quarter turn at a time, where it (and its pin, for a fitting with a signal) fits. An old pinless
      * fitting with a signal gets its pin with the turn (in place if no other way has room), and its nearest-cable rule
      * is gone for good. Refused while a cable is joined at its pin, in the devices' words (wrenchTurn(element)). A pinned
-     * pipe sensor that shows it is reversed between the turns (PipeSensorPart.flip), wired or not. What to
+     * pipe sensor that shows it is reversed between the turns (PipeSensorPart.flip), wired or not (wired, back the right
+     * way round where it would have turned, with the refusal's words). What to
      * tell the player: null (turned), CablePlacer.REWIRED (an old fitting rewired to its pin), or why it didn't turn.
      */
     public String wrenchTurn(int part) {
@@ -1532,8 +1533,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // head way unreversed, then reversed, then the next way; reversing moves neither its boxes nor its pin, so it
         // keeps its joints (no refit) and goes on while a cable is joined at its pin, where turning is refused
         boolean reversing = f instanceof PipeSensorPart ps && ps.reversible() && ps.pin;
-        if (reversing && (!((PipeSensorPart) f).flip || pinWired(f))) return reverse((PipeSensorPart) f);
-        if (pinWired(f)) return mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins");
+        if (reversing && !((PipeSensorPart) f).flip) return reverse((PipeSensorPart) f);
+        if (pinWired(f)) {
+            // (a reversed sensor held by its pin's cable goes back the right way round, and says why it didn't turn)
+            if (reversing) reverse((PipeSensorPart) f);
+            return mods.eln.i18n.I18N.tr("Can't turn without disconnecting pins");
+        }
         int[] ring = SignalFitting.round(pipeAxisOf(f));
         int at = 0;
         for (int k = 0; k < 4; k++) if (ring[k] == f.head()) at = k;

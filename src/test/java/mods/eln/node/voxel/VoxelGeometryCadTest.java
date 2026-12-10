@@ -139,16 +139,43 @@ public class VoxelGeometryCadTest {
                 assertTrue(ny < -0.1, way + " at " + f + ": below the centre (" + ny + ")");
             }
         }
-        // the boxes and the pin don't move
+        // the drawn pin doesn't move (its box, the outline's and the pick's, is the same either way round)
         PipeSensorPart a = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.QUALITY, 1), b = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.QUALITY, 1);
         a.pin = b.pin = true;
         b.flip = true;
-        assertEquals(java.util.Arrays.deepToString(a.boxes().toArray()), java.util.Arrays.deepToString(b.boxes().toArray()), "the boxes as unreversed");
-        assertEquals(java.util.Arrays.deepToString(a.pin()), java.util.Arrays.deepToString(b.pin()), "the pin as unreversed");
+        for (int k : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.QUALITY}) {
+            PipeSensorPart u = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], k, 1), r = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], k, 1);
+            u.pin = r.pin = true;
+            r.flip = true;
+            double[] pu = VoxelGeometry.model(List.of(pipe, u), null).bounds(s -> s.name.equals("signal pin")),
+                pr = VoxelGeometry.model(List.of(pipe, r), null).bounds(s -> s.name.equals("signal pin"));
+            assertTrue(pu != null && java.util.Arrays.equals(pu, pr), k + ": the drawn pin as unreversed: " + java.util.Arrays.toString(pu) + " / " + java.util.Arrays.toString(pr));
+        }
         // the calorimeter's band at the can's other end
         double[] ba = VoxelGeometry.model(List.of(pipe, a), null).bounds(s -> s.name.equals("calorimeter band")),
             bb = VoxelGeometry.model(List.of(pipe, b), null).bounds(s -> s.name.equals("calorimeter band"));
         assertEquals(16 - ba[5], bb[2], 1e-9, "the band mirrored across the pipe");
+    }
+
+    @Test
+    void aSensorsPublishedByteKeepsItsReversal() throws java.io.IOException {
+        // the outlet byte carries outlet, reversal (0x08), kind and pin together: each comes back as it went
+        for (int outlet = 0; outlet < 6; outlet++)
+            for (int k : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY})
+                for (boolean pin : new boolean[]{false, true})
+                    for (boolean flip : new boolean[]{false, true}) {
+                        PipeSensorPart s = new PipeSensorPart(4, 8, 12, outlet, 4, k, 25);
+                        s.pin = pin;
+                        s.flip = flip;
+                        var bytes = new java.io.ByteArrayOutputStream();
+                        s.serialize(new java.io.DataOutputStream(bytes));
+                        PipeSensorPart t = PipeSensorPart.deserialize(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())));
+                        String what = "outlet " + outlet + " kind " + k + " pin " + pin + " flip " + flip;
+                        assertEquals(outlet, t.outlet, what);
+                        assertEquals(k, t.sensing, what);
+                        assertEquals(pin, t.pin, what);
+                        assertEquals(flip, t.flip, what);
+                    }
     }
 
     @Test

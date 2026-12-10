@@ -442,7 +442,8 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   axis or symmetric across it, so nothing else moves: the outline, the pick, the used voxels and the pin's joints stay.
   The wrench steps each way the head fits, then that way reversed, then the next way unreversed (`VoxelNode.reverse`
   between the turns): six where three ways fit (a pipe on a floor or beside another), eight on an open pipe. Wired at
-  its pin, where turning is refused, the wrench reverses it and back, its links kept (no `refit`). A reversed sensor
+  its pin, where turning is refused, the wrench reverses it and back, its links kept (no `refit`), and where it would
+  have turned says so ("Can't turn without disconnecting pins"). A reversed sensor
   with no other way free goes back unreversed. Fitted, a sensor is unreversed. The temperature sensor's thermowell is
   round about its axis, so reversing would show nothing: it only turns. Valves aren't reversed (the actuator's yoke and
   the pressure valve's arrows are alike on both sides).
@@ -470,7 +471,7 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   built in the fitting's own frame (`VoxelGeometry.Local`: along the pipe, out along the head, across). Own models since
   step 3: the pressure sensor a bourdon gauge (steel siphon, an eight-sided steel case whose white dial faces across
   both the pipe and the head, toward +across (-across reversed, as above: built in `Local`'s frame turned half round
-about the head, so it still reads clockwise), so up when the head is sideways on a level pipe; twelve o'clock
+  about the head, so it still reads clockwise), so up when the head is sideways on a level pipe; twelve o'clock
   is world up, or away from the pipe on a dial facing up, and the needle rises clockwise from half past seven at zero
   to half past four at full scale with the published reading: the section re-meshes on a 5 % change, as the old
   dial's colour did; the CAD rows draw it at 0, 0.5 and 1 on every outlet, and `VoxelPreviewTest.gaugeNeedle` draws

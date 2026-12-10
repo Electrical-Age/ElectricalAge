@@ -235,7 +235,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         var p = new PipeSensorPart(a[0], a[1], a[2], a[3], t.getBooleanOr("g", false) ? a[4] : PipePart.oldBore(a[4]), sensing, t.getDoubleOr("scale", defaultScale(sensing)));
         p.pin = t.getBooleanOr("pin", false);
         p.wire = p.pin ? -1 : t.getIntOr("wire", -1);
-        p.flip = t.getBooleanOr("flip", false) && p.reversible();
+        p.flip = t.getBooleanOr("flip", false) && p.reversible() && p.pin;   // (only a pinned sensor is reversed: VoxelNode.wrenchTurn)
         p.outProcess.readFromNBT(t, "");
         return p;
     }
