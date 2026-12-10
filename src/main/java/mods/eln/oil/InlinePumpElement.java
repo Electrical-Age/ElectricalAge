@@ -37,7 +37,9 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
     /** The height of its line (voxels): low, as the tanks' low ports. */
     public static final int LINE_Y = 4;
     public final NbtElectricalLoad load = new NbtElectricalLoad("load");
-    final Resistor resistor = new Resistor(load, null);
+    public final Resistor resistor = new Resistor(load, null);
+    /** The resistor follows the demand averaged over a second (it hunts with the flow). */
+    final mods.eln.sim.AveragedDraw draw = new mods.eln.sim.AveragedDraw(resistor);
     public final NbtElectricalGateInput speed = new NbtElectricalGateInput("speed");
     public FluidNode inlet, outlet;
     private double[] loadedIn, loadedOut;
@@ -57,7 +59,6 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
         electricalLoadList.add(speed);
         electricalComponentList.add(resistor);
         slowProcessList.add(new NodePeriodicPublishProcess(node, 2, 1));
-        resistor.setR(1e9);
     }
 
     /** Its speed now (0..1): the signal (or full, with none) as far as the supply allows. */
@@ -115,7 +116,7 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
         double shaft = pump.edge == null ? 0 : Math.max(0, pump.edge.work);
         wantW = share <= 0.01 ? 0 : Math.min(1.2 * InlinePumpDescriptor.NOMINAL_P, shaft + InlinePumpDescriptor.IDLE_W * share);
         double u = load.getU();
-        resistor.setR(wantW > 1 && u > 1 ? u * u / wantW : 1e9);
+        draw.step(wantW, u, dt);
         if (cavitating && node.coordonate.world() instanceof net.minecraft.server.level.ServerLevel sl && sl.getGameTime() % 8 == 0)
             sl.playSound(null, node.coordonate.pos(), mods.eln.sound.ElnSounds.event("eln:pump_cavitation"), net.minecraft.sounds.SoundSource.BLOCKS,
                 0.5f, 0.9f + 0.2f * (float) Math.random());   // (the rattle of cavitation)

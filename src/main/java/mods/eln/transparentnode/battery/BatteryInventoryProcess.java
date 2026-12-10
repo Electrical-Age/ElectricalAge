@@ -31,6 +31,10 @@ public class BatteryInventoryProcess implements IProcess {
     int state;
     /** The charge current the limiter allows now (A). */
     double chargeLimit;
+    /** The drain's conductance is averaged over this window (s): every change rebuilds the circuit's matrix. */
+    static final double DRAIN_WINDOW_S = 1;
+    private double drainG, drainTime;
+    private boolean drained;
 
     public BatteryInventoryProcess(BatteryElement battery) {
         this.battery = battery;
@@ -68,10 +72,17 @@ public class BatteryInventoryProcess implements IProcess {
         double U = battery.positiveLoad.getU() - battery.negativeLoad.getU();
 
         double currentDropPower = (U - battery.descriptor.currentDropVoltage) / battery.descriptor.electricalU * battery.descriptor.currentDropFactor;
-        if (currentDropPower > 0.1) {
-            battery.dischargeResistor.setR(1 / (1 / battery.descriptor.electricalRp + 1 / ((U * U) / currentDropPower)));
-        } else {
-            battery.dischargeResistor.setR(battery.descriptor.electricalRp);
+        double g = 1 / battery.descriptor.electricalRp + (currentDropPower > 0.1 ? currentDropPower / (U * U) : 0);
+        drained |= currentDropPower > 0.1;
+        // the drain's conductance averaged over a second: it follows the terminal volts, which a charge controller keeps
+        // moving, and every change rebuilds the circuit's matrix (a bank on a solar controller rebuilt it every step)
+        drainG += g * time;
+        drainTime += time;
+        if (drainTime >= DRAIN_WINDOW_S) {
+            if (drained) battery.dischargeResistor.setRWithin(drainTime / drainG, 0.05);
+            else battery.dischargeResistor.setR(battery.descriptor.electricalRp);   // (exact when idle: self-discharge as rated)
+            drainG = drainTime = 0;
+            drained = false;
         }
     }
 

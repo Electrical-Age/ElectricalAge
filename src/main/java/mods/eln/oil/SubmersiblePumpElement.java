@@ -70,7 +70,7 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
             var state = node.coordonate.world().getBlockState(node.coordonate.pos());
             submerged = state.hasProperty(TransparentNodeBlock.WATERLOGGED) && state.getValue(TransparentNodeBlock.WATERLOGGED);
             speed = node.lrduCubeMask.get(front, LRDU.Down) ? control.getNormalized() : 1;
-            motor.setR(submerged && speed > 0.01 ? desc.resistorR / speed : MnaConst.highImpedance);
+            motor.setRWithin(submerged && speed > 0.01 ? desc.resistorR / speed : MnaConst.highImpedance, 0.02);
         });
     }
 

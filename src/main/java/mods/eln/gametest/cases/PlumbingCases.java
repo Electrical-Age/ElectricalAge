@@ -1388,7 +1388,8 @@ public final class PlumbingCases {
         TankElement a, b;
         InlinePumpElement p;
         IProcess watch;
-        double bWater0, maxW;
+        double bWater0, maxW, rLast;
+        int ticks, rChanges;
         boolean sawCavitate, sawSteamBound, sawSteamCavitating;
         String steamJade = "", airJade = "";
 
@@ -1498,6 +1499,9 @@ public final class PlumbingCases {
                 }
                 sawCavitate |= boiling ? p.cavitating : p.cavitating && !p.gasBound;
                 maxW = Math.max(maxW, p.wantW);
+                ticks++;
+                if (p.resistor.getR() != rLast) rChanges++;
+                rLast = p.resistor.getR();
                 // (Jade: gas at its inlet reads as what it moves, steam or air; Baughn 2026-11-15: the pump works on gas as on water)
                 if (p.gasBound && p.steamBound) {
                     sawSteamBound = true;
@@ -1539,6 +1543,8 @@ public final class PlumbingCases {
                 // (more than its idling: the pump puts its real hydraulic power into the water, over its efficiency, a few W
                 // against these low heads; the old law charged the full shut-off head on whatever moved)
                 ctx.check("pump: it draws power doing it", maxW > mods.eln.oil.InlinePumpDescriptor.IDLE_W + 1, String.format("%.0f W", maxW));
+                // (every change rebuilds the circuit's matrix: its resistor follows the demand's 1 s mean, mods.eln.sim.AveragedDraw)
+                ctx.check("pump: its resistor changes at most once a second", rChanges <= ticks / 20 + 2, rChanges + " changes in " + ticks + " ticks");
                 ctx.check("pump: it primed itself (passed the line's air on) and then pumped water", p.totalKg > 0.05, String.format("%.3f kg", p.totalKg));
                 ctx.check("pump: Jade says it is moving the air at its inlet", airJade.contains("(air)"), airJade);
             } else {

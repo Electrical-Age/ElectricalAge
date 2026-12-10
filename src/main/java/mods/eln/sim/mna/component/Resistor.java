@@ -61,6 +61,16 @@ public class Resistor extends Bipole {
         return this;
     }
 
+    /**
+     * setR(r) unless r lies within share of the present resistance, either way. Every change rebuilds the SubSystem's
+     * matrix, so a load that follows the line every step (U^2 / P from the last step's volts) uses this to keep its
+     * value through small moves (/elnlab mnastats names who rebuilds).
+     */
+    public Resistor setRWithin(double r, double share) {
+        if (!(Math.abs(r - this.r) <= share * Math.min(r, this.r))) setR(r);
+        return this;
+    }
+
     public void highImpedance() {
         setR(MnaConst.highImpedance);
     }

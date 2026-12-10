@@ -32,6 +32,8 @@ public class AirBlowerElement extends TransparentNodeElement implements FluidDev
     final AirBlowerDescriptor desc;
     public final NbtElectricalLoad load = new NbtElectricalLoad("load");
     final Resistor resistor = new Resistor(load, null);
+    /** The resistor follows the demand averaged over a second (it hunts with the flow). */
+    final mods.eln.sim.AveragedDraw draw = new mods.eln.sim.AveragedDraw(resistor);
     /** A speed signal on its back (0-5 V; none: full speed), as the Inline Pump's: its pressure goes with the speed's square. */
     public final mods.eln.sim.nbt.NbtElectricalGateInput speed = new mods.eln.sim.nbt.NbtElectricalGateInput("speed");
     public FluidNode intake, outlet;
@@ -51,7 +53,6 @@ public class AirBlowerElement extends TransparentNodeElement implements FluidDev
         electricalLoadList.add(speed);
         electricalComponentList.add(resistor);
         slowProcessList.add(new NodePeriodicPublishProcess(node, 2, 1));
-        resistor.setR(1e9);
     }
 
     @Override
@@ -82,7 +83,7 @@ public class AirBlowerElement extends TransparentNodeElement implements FluidDev
         idleW = share <= 0.01 ? 0 : AirBlowerDescriptor.BLOWER_IDLE_W * share;
         wantW = share <= 0.01 ? 0 : work / (AirBlowerDescriptor.MOTOR_ETA * AirBlowerDescriptor.OUTPUT_PER_WATT) + idleW;
         double u = load.getU();
-        resistor.setR(wantW > 1 && u > 1 ? u * u / wantW : 1e9);
+        draw.step(wantW, u, dt);
     }
 
     @Override
