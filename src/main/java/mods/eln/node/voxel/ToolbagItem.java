@@ -32,7 +32,8 @@ import java.util.UUID;
  * (SHEARS_SLOT: a left-click cuts cables and pipes back into the bag, ToolbagShears), used in place of a kit. Right-click in the air opens it (ToolbagMenu).
  * Right-click on a cable or pipe takes its kind from the bag and starts or finishes a route as that kit would (an error
  * if the bag holds none); on a port (a machine's connector, a fitting's pin, a fluid port) it starts with the bag's kit
- * that fits it, whatever was chosen last (fitAt); right-click anywhere else to start a route, or sneak-right-click,
+ * that fits it, whatever was chosen last, or for a pipe port or power terminal offers the radial of the kits that fit
+ * it (fitAt); right-click anywhere else to start a route, or sneak-right-click,
  * opens a radial menu of the kinds it holds (client ToolbagRadial; kind or voltage, then cross-section, then colour),
  * the start kept. The route is laid from the bag's kits of the chosen kind together (supply). With a route on, the
  * radial also offers Undo and Cancel (the bag's sneak-click opens the radial instead of undoing).
@@ -133,6 +134,13 @@ public class ToolbagItem extends Item implements PipeTool {
         public String familyLabel() {
             if (pipe) return first();
             return (CableSpec.power(tier) ? "Power" : first()) + " cable";
+        }
+
+        /** Does a port of this kind ask which kit (the radial, filtered to the kits that fit it) rather than take it:
+         *  pipes and power cables (Baughn 2026-12-10: the bag may hold many kits that fit, and holding one alone may be
+         *  only because the others ran out). A signal, bus or thermal port has one obvious kit. */
+        public boolean asks() {
+            return pipe || CableSpec.power(tier);
         }
 
         /** Its family's key in the bag's data (LAST_KEY): a pipe's metal, power, or another cable's tier. */
@@ -278,6 +286,7 @@ public class ToolbagItem extends Item implements PipeTool {
     public static void forget(UUID p) {
         PENDING.remove(p);
         STARTED.remove(p);
+        LAST_RADIAL.remove(p);
     }
 
     static boolean routing(Player p) {
@@ -338,6 +347,10 @@ public class ToolbagItem extends Item implements PipeTool {
                 KitPreview.note(p, fit.refusal());
                 return;
             }
+            if (fit.menu() != null) {   // (a pipe port, a power terminal: which of the kits that fit it)
+                openRadial(p, bag, c, fit.menu(), fit.kind());
+                return;
+            }
             select(bag, fit.kind());
             STARTED.put(p.getUUID(), c);
             lay(p, level, supply(bag, fit.kind()), c);
@@ -367,24 +380,41 @@ public class ToolbagItem extends Item implements PipeTool {
     }
 
     /** What a click with no route on starts from (fitAt): the bag's kind for it, or why nothing starts; both null: no
-     *  port, cable or pipe there (the radial asks). */
-    record Fit(Kind kind, String refusal) {
-        static final Fit NONE = new Fit(null, null);
+     *  port, cable or pipe there (the radial asks, of all it holds). With a menu: the port asks (Kind.asks), the radial
+     *  offers the bag's kinds that fit it (held voxels), kind preselected. */
+    record Fit(Kind kind, String refusal, Map<Kind, Integer> menu) {
+        static final Fit NONE = new Fit(null, null, null);
+
+        Fit(Kind kind, String refusal) {
+            this(kind, refusal, null);
+        }
     }
 
-    /** A kind of each family a port may take, to name the one a bag without it lacks (fitAt). */
-    static final List<Kind> FAMILIES = List.of(Kind.cable(0, null), Kind.cable(1, null), Kind.cable(5, null), Kind.cable(CablePart.BUS, null),
-        new Kind(true, 0, -1, -1), new Kind(true, 1, -1, -1));
+    /** A kind of each family a port may take (each power tier), to name the one a bag without it lacks (fitAt). */
+    static final List<Kind> FAMILIES = families();
+
+    private static List<Kind> families() {
+        List<Kind> out = new ArrayList<>();
+        out.add(new Kind(false, 0, -1, -1));
+        for (int t : CableSpec.POWER_TIERS) out.add(new Kind(false, t, -1, -1));
+        out.add(new Kind(false, 5, -1, -1));
+        out.add(new Kind(false, CablePart.BUS, -1, -1));
+        out.add(new Kind(true, 0, -1, -1));
+        out.add(new Kind(true, 1, -1, -1));
+        return out;
+    }
 
     /**
-     * The kind a click with no route on starts from, whatever was chosen last (Baughn 2026-12-09: "the toolbag should be
+     * What a click with no route on starts from, whatever was chosen last (Baughn 2026-12-09: "the toolbag should be
      * stateless, which means every port needs to be available"): a cable or pipe clicked, its own kind (a cable's colour
-     * must match); a port, the bag's kind whose spec starts there (RoutePlacer.Spec.portStart: a machine's or device's
-     * connector of the kit's kind, the one nearest the click; a fitting's signal pin; a fluid port). Of the kinds that
-     * fit: the end nearest where the line of sight met what it picked (VoxelNode.met), and of ends alike the kind chosen
-     * last, then the one last chosen in its family (a pipe's size and wall kept per metal, the power cable: last), then
-     * slot order. A port refused (a pin whose cable runs on, a port already piped) gives its kind's reason; a port
-     * nothing in the bag fits names the kit missing; a bare surface (a floor by a machine too) has no port.
+     * must match); a port, the bag's kinds whose spec starts there (RoutePlacer.Spec.portStart: a machine's or device's
+     * connector of the kit's kind, the one nearest the click, a power cable of the device's voltage; a fitting's signal
+     * pin; a fluid port). The port is the end nearest where the line of sight met what it picked (VoxelNode.met). A
+     * signal, bus or thermal port takes its kit at once; a pipe port or power terminal (Kind.asks) offers the radial,
+     * filtered to the bag's kinds that fit it, even one (Baughn 2026-12-10). Preferred, and preselected: the kind
+     * chosen last, then the one last chosen in its family (a pipe's size and wall kept per metal), then slot order. A
+     * port refused (a pin whose cable runs on, a port already piped) gives its kind's reason; a port nothing in the bag
+     * fits names the kit missing; a bare surface (a floor by a machine too) has no port.
      */
     static Fit fitAt(Level level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye) {
         Kind on = kindAt(level, pos, hit, eye);
@@ -392,7 +422,9 @@ public class ToolbagItem extends Item implements PipeTool {
             return kinds(bag).containsKey(on.stock()) ? new Fit(on, null) : new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", on.label()));
         if (hit == null || !portsMayBeAt(level, pos)) return Fit.NONE;
         Vec3 met = metAt(level, pos, hit, eye);
-        Kind best = null;
+        List<Kind> fits = new ArrayList<>();
+        List<CableRouter.End> ends = new ArrayList<>();
+        int best = -1;
         double bestD = Double.MAX_VALUE;
         String refused = null;
         for (Kind k : candidates(bag)) {
@@ -402,28 +434,46 @@ public class ToolbagItem extends Item implements PipeTool {
                 if (refused == null) refused = c.refusal();
                 continue;
             }
+            fits.add(k);
+            ends.add(c.at());
             double d = Math.pow(c.at().x() - met.x * 16, 2) + Math.pow(c.at().y() - met.y * 16, 2) + Math.pow(c.at().z() - met.z * 16, 2);
             if (d < bestD - 1e-6) {   // (an end as near: the earlier kind)
-                best = k;
+                best = fits.size() - 1;
                 bestD = d;
             }
         }
-        if (best != null) return new Fit(best, null);
+        if (best >= 0) {
+            Kind k = fits.get(best);
+            if (!k.asks()) return new Fit(k, null);
+            // (the radial: every kind held that starts at this same port, the preferred one preselected)
+            var held = kinds(bag);
+            Map<Kind, Integer> menu = new LinkedHashMap<>();
+            for (int i = 0; i < fits.size(); i++)
+                if (fits.get(i).asks() && RoutePlacer.sameSpot(ends.get(i), ends.get(best))) menu.putIfAbsent(fits.get(i).stock(), held.get(fits.get(i).stock()));
+            return new Fit(k, null, menu);
+        }
         if (refused != null) return new Fit(null, refused);
-        List<String> missing = new ArrayList<>();
+        // (nothing held fits: the kits that would; a family all of whose kinds fit by its name, "Power cable")
+        Map<String, List<Kind>> missing = new LinkedHashMap<>(), family = new LinkedHashMap<>();
         for (Kind k : FAMILIES) {
+            family.computeIfAbsent(k.family(), f -> new ArrayList<>()).add(k);
             RoutePlacer.Click c = portStart(level, bag, k, pos, face, hit, eye);
             if (c == null) continue;
             if (c.at() == null) refused = refused == null ? c.refusal() : refused;
-            else if (!missing.contains(k.familyLabel())) missing.add(k.familyLabel());
+            else missing.computeIfAbsent(k.family(), f -> new ArrayList<>()).add(k);
         }
-        if (!missing.isEmpty())
-            return new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", String.join(" " + mods.eln.i18n.I18N.tr("or") + " ", missing)));
+        List<String> names = new ArrayList<>();
+        for (var e : missing.entrySet()) {
+            if (e.getValue().size() > 1 && e.getValue().size() == family.get(e.getKey()).size()) names.add(e.getValue().get(0).familyLabel());
+            else for (Kind k : e.getValue()) names.add(k.label());
+        }
+        if (!names.isEmpty())
+            return new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", String.join(" " + mods.eln.i18n.I18N.tr("or") + " ", names)));
         return refused != null ? new Fit(null, refused) : Fit.NONE;
     }
 
     /** The kinds a port may take from the bag, in their order of preference (fitAt): the kind chosen last, then for each
-     *  kind held in slot order the one last chosen in its family if held (a pipe's metal: its size and wall), else it. */
+     *  kind held in slot order the one last chosen in its family if held (a pipe's metal: its size and wall), then it. */
     static List<Kind> candidates(ItemStack bag) {
         Kind sel = selected(bag);
         var held = kinds(bag).keySet();
@@ -431,8 +481,8 @@ public class ToolbagItem extends Item implements PipeTool {
         if (sel != null && held.contains(sel.stock())) out.add(sel);
         for (Kind k : held) {
             Kind l = last(bag, k);
-            Kind c = l != null && held.contains(l.stock()) ? l : k;
-            if (!out.contains(c)) out.add(c);
+            if (l != null && held.contains(l.stock()) && !out.contains(l)) out.add(l);
+            if (!out.contains(k)) out.add(k);
         }
         return out;
     }
@@ -461,7 +511,11 @@ public class ToolbagItem extends Item implements PipeTool {
 
     /** Open the radial on p's client (packetToolbagRadial): the kinds in the bag, the one chosen, whether a route is on. */
     static void openRadial(ServerPlayer p, ItemStack bag, Click start) {
-        var kinds = kinds(bag);
+        openRadial(p, bag, start, kinds(bag), selected(bag));
+    }
+
+    /** ... offering these kinds (a port's: those that fit it), sel preselected. */
+    static void openRadial(ServerPlayer p, ItemStack bag, Click start, Map<Kind, Integer> kinds, Kind sel) {
         boolean routing = routing(p);
         if (kinds.isEmpty() && !routing) {
             KitPreview.note(p, mods.eln.i18n.I18N.tr("Toolbag is empty"));
@@ -470,7 +524,7 @@ public class ToolbagItem extends Item implements PipeTool {
         RoutePlacer.touch(p.getUUID(), p.level().getGameTime());   // (the radial open isn't idleness)
         if (start != null) PENDING.put(p.getUUID(), start);
         else PENDING.remove(p.getUUID());
-        sendRadial(p, routing, selected(bag), kinds);
+        sendRadial(p, routing, sel, kinds);
     }
 
     /**
@@ -492,7 +546,22 @@ public class ToolbagItem extends Item implements PipeTool {
         sendRadial(p, routing ? RADIAL_ROUTING : RADIAL_BAG, sel, kinds);
     }
 
+    /** Per player: the radial sent last, its preselected kind and its kinds (GameTests: radialForTests). */
+    static final Map<UUID, Object[]> LAST_RADIAL = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The kinds the radial sent to p last offered, its preselected kind first (null if none); null if none was sent. */
+    public static List<Kind> radialForTests(UUID p) {
+        Object[] r = LAST_RADIAL.get(p);
+        if (r == null) return null;
+        List<Kind> out = new ArrayList<>();
+        out.add((Kind) r[0]);
+        @SuppressWarnings("unchecked") var kinds = (Map<Kind, Integer>) r[1];
+        out.addAll(kinds.keySet());
+        return out;
+    }
+
     static void sendRadial(ServerPlayer p, int mode, Kind sel, Map<Kind, Integer> kinds) {
+        LAST_RADIAL.put(p.getUUID(), new Object[]{sel, new LinkedHashMap<>(kinds)});
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bos)) {
             out.writeByte(mods.eln.Eln.packetToolbagRadial);

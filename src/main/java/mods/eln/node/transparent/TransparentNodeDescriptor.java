@@ -33,6 +33,11 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
     public Class ElementClass, RenderClass;
     protected VoltageLevelColor voltageLevelColor = VoltageLevelColor.None;
 
+    /** Its voltage level (the item's colour mark): which power cables its terminals take (the Toolbag's menu). */
+    public VoltageLevelColor voltageLevel() {
+        return voltageLevelColor;
+    }
+
     /** Faces with a floor terminal plate, where floor cables draw a lug (null = none; see CableTerminals). */
     public mods.eln.cable.CableTerminals cableTerminals;
 

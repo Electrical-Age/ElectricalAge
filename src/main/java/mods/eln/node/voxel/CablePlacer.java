@@ -41,13 +41,15 @@ public final class CablePlacer {
         }
 
         /** A cable kind's port is the connector nearest the click of any kind's (tier -1), if it takes that one: on a
-         *  face with power and signal edges, only the kind of the edge clicked near starts there. */
+         *  face with power and signal edges, only the kind of the edge clicked near starts there; a power cable only
+         *  of the device's voltage (tierFits). */
         @Override
         RoutePlacer.Click portStart(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
             RoutePlacer.Click c = super.portStart(level, pos, face, hit, eye, tier, spec);
             if (c == null || c.at() == null) return c;
             RoutePlacer.Click any = endAt(level, pos, face, hit, eye, -1, null, true, false);
-            return any.at() != null && RoutePlacer.sameSpot(any.at(), c.at()) ? c : null;
+            if (any.at() == null || !RoutePlacer.sameSpot(any.at(), c.at())) return null;
+            return tierFits(levelAt(level, pos, hit, eye), tier) ? c : null;
         }
 
         @Override
@@ -554,6 +556,29 @@ public final class CablePlacer {
     static String noEnd(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
         String why = portRefusal(level, pos, hit, eye);
         return why != null ? why : noEnd(level, pos);
+    }
+
+    /** The voltage level of the machine or device clicked (its descriptor's colour mark), or None if not known. */
+    static mods.eln.misc.VoltageLevelColor levelAt(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
+        var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
+        if (n instanceof VoxelNode v && hit != null) {
+            int el = v.aimed(eye, hit).element();
+            var e = el < 0 ? null : v.getElement(el);
+            return e == null ? mods.eln.misc.VoltageLevelColor.None : e.sixNodeElementDescriptor.voltageLevelColor;
+        }
+        if (n instanceof mods.eln.node.transparent.TransparentNode t && t.element != null) return t.element.transparentNodeDescriptor.voltageLevel();
+        return mods.eln.misc.VoltageLevelColor.None;
+    }
+
+    /** May a power cable of tier take a terminal of a device at level? Of its own level (a 230V machine: 230V cable; a
+     *  high-voltage one: 400V and 1kV); any power tier where the level says no voltage (neutral, a resistor, a
+     *  transformer of two). Other tiers: their connectors decide (kindOn). */
+    static boolean tierFits(mods.eln.misc.VoltageLevelColor level, int tier) {
+        if (!CableSpec.power(tier)) return true;
+        return switch (level) {
+            case LowVoltage, MediumVoltage, HighVoltage, VeryHighVoltage -> mods.eln.misc.VoltageLevelColor.fromVoltage(CableSpec.volts(tier)) == level;
+            default -> true;
+        };
     }
 
     /** Why a cable can't take the port clicked at hit (a pin whose cable runs on, a socket in Lamp Supply mode), or null. */
