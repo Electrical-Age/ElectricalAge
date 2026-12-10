@@ -128,6 +128,18 @@ public class ToolbagItem extends Item implements PipeTool {
             return colour < 0 ? "" : net.minecraft.world.item.DyeColor.byId(colour).getName().replace('_', ' ');
         }
 
+        /** Its family as the player names it: its first-ring name, power cables of any voltage together ("Signal
+         *  cable", "Power cable", "Thermal cable", "Bus cable", "Iron pipe"; the kit a port takes that the bag lacks). */
+        public String familyLabel() {
+            if (pipe) return first();
+            return (CableSpec.power(tier) ? "Power" : first()) + " cable";
+        }
+
+        /** Its family's key in the bag's data (LAST_KEY): a pipe's metal, power, or another cable's tier. */
+        String family() {
+            return pipe ? "pipe" + tier : CableSpec.power(tier) ? "power" : "cable" + tier;
+        }
+
         public String label() {
             if (pipe) return mm2 < 0 ? first() : first() + ", " + size() + ", " + colourName();
             if (mm2 < 0) return first() + " cable";
@@ -166,8 +178,26 @@ public class ToolbagItem extends Item implements PipeTool {
         return Kind.of(data.copyTag().getIntArray(SEL_KEY).orElse(null));
     }
 
+    /** The kind chosen last in each family (Kind.family: a pipe's metal with its size and wall, the power cable, ...). */
+    static final String LAST_KEY = "toolbagLast";
+
+    /** Choose kind k (the radial's choice, or the kind a click started from): it lays the route, and is the one its
+     *  family's ports take first next time (last), whatever is chosen later in another family. */
     public static void select(ItemStack bag, Kind k) {
-        CustomData.update(DataComponents.CUSTOM_DATA, bag, t -> t.putIntArray(SEL_KEY, k.ints()));
+        CustomData.update(DataComponents.CUSTOM_DATA, bag, t -> {
+            t.putIntArray(SEL_KEY, k.ints());
+            var last = t.getCompoundOrEmpty(LAST_KEY);
+            last.putIntArray(k.family(), k.ints());
+            t.put(LAST_KEY, last);
+        });
+    }
+
+    /** The kind chosen last in k's family, or null. */
+    static Kind last(ItemStack bag, Kind k) {
+        var data = bag.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return null;
+        Kind l = Kind.of(data.copyTag().getCompoundOrEmpty(LAST_KEY).getIntArray(k.family()).orElse(null));
+        return l != null && l.family().equals(k.family()) ? l : null;
     }
 
     /** The bag's kits of its chosen kind as one supply; null if none is chosen or it holds none of it. */
@@ -344,63 +374,74 @@ public class ToolbagItem extends Item implements PipeTool {
 
     /** A kind of each family a port may take, to name the one a bag without it lacks (fitAt). */
     static final List<Kind> FAMILIES = List.of(Kind.cable(0, null), Kind.cable(1, null), Kind.cable(5, null), Kind.cable(CablePart.BUS, null),
-        new Kind(true, 0, -1, -1));
-
-    /** The family's name in "No ... kit in toolbag". */
-    static String family(Kind k) {
-        if (k.pipe()) return mods.eln.i18n.I18N.tr("pipe");
-        if (CableSpec.power(k.tier())) return mods.eln.i18n.I18N.tr("power cable");
-        return switch (k.tier()) {
-            case 0 -> mods.eln.i18n.I18N.tr("signal cable");
-            case 5 -> mods.eln.i18n.I18N.tr("thermal cable");
-            default -> mods.eln.i18n.I18N.tr("bus cable");
-        };
-    }
+        new Kind(true, 0, -1, -1), new Kind(true, 1, -1, -1));
 
     /**
      * The kind a click with no route on starts from, whatever was chosen last (Baughn 2026-12-09: "the toolbag should be
      * stateless, which means every port needs to be available"): a cable or pipe clicked, its own kind (a cable's colour
-     * must match); a port, the bag's kind that fits it, as each kind's spec finds its end there (RoutePlacer.Spec.endAt: a
-     * machine's or device's connector of the kit's kind, a fitting's signal pin, a fluid port), the kind chosen last if it
-     * fits, else the first that fits in slot order (a pipe port: the chosen size and wall if of that metal, else its
-     * metal's old pipe). Where both a cable and a pipe fit, the end nearer the click. A port nothing in the bag fits names
-     * the kit missing; a bare surface (a floor by a machine too) has no port.
+     * must match); a port, the bag's kind whose spec starts there (RoutePlacer.Spec.portStart: a machine's or device's
+     * connector of the kit's kind, the one nearest the click; a fitting's signal pin; a fluid port). Of the kinds that
+     * fit: the end nearest where the line of sight met what it picked (VoxelNode.met), and of ends alike the kind chosen
+     * last, then the one last chosen in its family (a pipe's size and wall kept per metal, the power cable: last), then
+     * slot order. A port refused (a pin whose cable runs on, a port already piped) gives its kind's reason; a port
+     * nothing in the bag fits names the kit missing; a bare surface (a floor by a machine too) has no port.
      */
     static Fit fitAt(Level level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye) {
         Kind on = kindAt(level, pos, hit, eye);
         if (on != null)
             return kinds(bag).containsKey(on.stock()) ? new Fit(on, null) : new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", on.label()));
         if (hit == null || !portsMayBeAt(level, pos)) return Fit.NONE;
-        Kind sel = selected(bag);
-        var held = kinds(bag).keySet();
-        List<Kind> cands = new ArrayList<>();
-        if (sel != null && held.contains(sel.stock())) cands.add(sel);
-        for (Kind k : held) {
-            Kind c = k.pipe() && sel != null && sel.pipe() && sel.tier() == k.tier() ? sel : k;
-            if (!cands.contains(c)) cands.add(c);
-        }
-        // (a cable's end there, whatever its kind: on a device with connectors of two kinds the one nearest the click,
-        // which only the kinds it takes reach)
-        RoutePlacer.Click any = CablePlacer.ROUTE.endAt(level, pos, face, hit, eye, -1, null, true, false);
+        Vec3 met = metAt(level, pos, hit, eye);
         Kind best = null;
         double bestD = Double.MAX_VALUE;
-        for (Kind k : cands) {
-            CableRouter.End e = portEnd(level, bag, k, any, pos, face, hit, eye);
-            if (e == null) continue;
-            double d = Math.pow(e.x() - hit.x * 16, 2) + Math.pow(e.y() - hit.y * 16, 2) + Math.pow(e.z() - hit.z * 16, 2);
-            if (best == null || best.pipe() != k.pipe() && d < bestD) {   // (within a family the earlier: the chosen, then slot order)
+        String refused = null;
+        for (Kind k : candidates(bag)) {
+            RoutePlacer.Click c = portStart(level, bag, k, pos, face, hit, eye);
+            if (c == null) continue;
+            if (c.at() == null) {
+                if (refused == null) refused = c.refusal();
+                continue;
+            }
+            double d = Math.pow(c.at().x() - met.x * 16, 2) + Math.pow(c.at().y() - met.y * 16, 2) + Math.pow(c.at().z() - met.z * 16, 2);
+            if (d < bestD - 1e-6) {   // (an end as near: the earlier kind)
                 best = k;
                 bestD = d;
             }
         }
         if (best != null) return new Fit(best, null);
+        if (refused != null) return new Fit(null, refused);
         List<String> missing = new ArrayList<>();
-        for (Kind k : FAMILIES)
-            if (portEnd(level, bag, k, any, pos, face, hit, eye) != null && !missing.contains(family(k))) missing.add(family(k));
-        if (!missing.isEmpty()) return new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", String.join(" " + mods.eln.i18n.I18N.tr("or") + " ", missing)));
-        // (a pin whose cable runs on elsewhere, a socket in Lamp Supply mode: the cable kit's own reason)
-        if (CablePlacer.PIN_TAKEN.equals(any.refusal()) || CablePlacer.LAMP_SUPPLY.equals(any.refusal())) return new Fit(null, any.refusal());
-        return Fit.NONE;
+        for (Kind k : FAMILIES) {
+            RoutePlacer.Click c = portStart(level, bag, k, pos, face, hit, eye);
+            if (c == null) continue;
+            if (c.at() == null) refused = refused == null ? c.refusal() : refused;
+            else if (!missing.contains(k.familyLabel())) missing.add(k.familyLabel());
+        }
+        if (!missing.isEmpty())
+            return new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", String.join(" " + mods.eln.i18n.I18N.tr("or") + " ", missing)));
+        return refused != null ? new Fit(null, refused) : Fit.NONE;
+    }
+
+    /** The kinds a port may take from the bag, in their order of preference (fitAt): the kind chosen last, then for each
+     *  kind held in slot order the one last chosen in its family if held (a pipe's metal: its size and wall), else it. */
+    static List<Kind> candidates(ItemStack bag) {
+        Kind sel = selected(bag);
+        var held = kinds(bag).keySet();
+        List<Kind> out = new ArrayList<>();
+        if (sel != null && held.contains(sel.stock())) out.add(sel);
+        for (Kind k : held) {
+            Kind l = last(bag, k);
+            Kind c = l != null && held.contains(l.stock()) ? l : k;
+            if (!out.contains(c)) out.add(c);
+        }
+        return out;
+    }
+
+    /** Where the line of sight from eye met what it picked at hit (world, blocks: VoxelNode.met); off a voxel block, hit. */
+    static Vec3 metAt(Level level, BlockPos pos, Vec3 hit, Vec3 eye) {
+        if (!(mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level)) instanceof VoxelNode v)) return hit;
+        VoxelPick.Met m = v.met(eye, hit);
+        return new Vec3(pos.getX() + m.x(), pos.getY() + m.y(), pos.getZ() + m.z());
     }
 
     /** May the block at pos have a port: a node (a multiblock's ghost cells too), a block entity, a ghost block? Else
@@ -410,21 +451,10 @@ public class ToolbagItem extends Item implements PipeTool {
             || mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level)) != null;
     }
 
-    /** Where kind k would start at a port there (its spec's end, a machine's or fitting's port only), or null; a cable
-     *  kind only at the port any (a cable's end there of any kind) is. */
-    static CableRouter.End portEnd(Level level, ItemStack bag, Kind k, RoutePlacer.Click any, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit,
-                                   Vec3 eye) {
-        if (!k.pipe() && (any.at() == null || !any.port())) return null;
+    /** Kind k's start at a port there (its spec's portStart: an end, a port refused), or null. */
+    static RoutePlacer.Click portStart(Level level, ItemStack bag, Kind k, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye) {
         KitSupply s = supply(bag, k);
-        RoutePlacer.Click c = RoutePlacer.of(s).endAt(level, pos, face, hit, eye, s.tier(), s.spec(), true, false);
-        if (c.at() == null || !c.port()) return null;
-        return k.pipe() || RoutePlacer.sameSpot(any.at(), c.at()) ? c.at() : null;
-    }
-
-    /** The bag's supply a click there with no route on would start from (fitAt; the preview's), or null. */
-    static KitSupply supplyAt(Level level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye) {
-        Kind k = fitAt(level, bag, pos, face, hit, eye).kind();
-        return k == null ? null : supply(bag, k);
+        return RoutePlacer.of(s).portStart(level, pos, face, hit, eye, s.tier(), s.spec());
     }
 
     // ---- the radial: the server sends the kinds it holds, the client sends the choice back

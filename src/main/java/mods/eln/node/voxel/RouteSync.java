@@ -230,7 +230,7 @@ public final class RouteSync {
     static void sendAim(ServerPlayer p, BlockPos pos, net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit, RoutePlacer.Plan plan,
                         RoutePlacer.Click c) {
         send(p, aimBytes(new Aim(pos.immutable(), face.get3DDataValue(), cell(hit.x), cell(hit.y), cell(hit.z), plan == null ? 0 : plan.id, c.at(), c.join(),
-            c.finish(), c.port(), c.refusal())));
+            c.finish(), c.at() != null && c.port(), c.refusal())));   // (a refused port: a refusal like any to the client)
     }
 
     // ---- the click (C -> S) ----

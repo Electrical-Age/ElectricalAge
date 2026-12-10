@@ -33,11 +33,11 @@ public final class PipePlacer {
             FluidDevice.FluidPort fp = portNear(level, pos, face, hit);
             // (a port coupled already, to a pipe's end or another device's flange, is one a new pipe couldn't join:
             // AdventurAgent saw a second route to a tank's piped port "give up" instead of saying so)
-            if (fp != null && !mods.eln.fluid.FluidPlacement.partners(level, fp).isEmpty()) return RoutePlacer.Click.none(mods.eln.i18n.I18N.tr(PORT_TAKEN));
+            if (fp != null && !mods.eln.fluid.FluidPlacement.partners(level, fp).isEmpty()) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
             PipeRouter.End port = fp == null ? null : endOf(pos, fp);
             boolean device = false;
             if (port == null) device = (port = devicePort(level, pos, hit, eye)) != null;
-            if (device && portTaken(level, pos, hit, eye)) return RoutePlacer.Click.none(mods.eln.i18n.I18N.tr(PORT_TAKEN));
+            if (device && portTaken(level, pos, hit, eye)) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
             long[] join = port == null ? joinPoint(level, pos, hit, eye) : null;
             PipeRouter.End surface = port == null && join == null ? surfacePoint(RouteView.obstacles(level), pos, face, hit, pipe(spec, tier).grid()) : null;
             PipeRouter.End at = port != null ? port : join != null ? new PipeRouter.End(join[0], join[1], join[2], -1) : surface;

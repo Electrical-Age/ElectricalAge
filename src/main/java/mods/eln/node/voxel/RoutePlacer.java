@@ -31,11 +31,17 @@ public final class RoutePlacer {
     /**
      * A click (or the aim) as a route end (Spec.endAt): the end, or null with why not (refusal; null: say nothing); the
      * point on an old cable or pipe it joins (world voxels, or null); whether a click there finishes the route (a
-     * machine's connector or port; a join always finishes); whether the preview marks it as a machine's port.
+     * machine's connector or port; a join always finishes); whether the preview marks it as a machine's port (with no
+     * end: a port is there, refused for refusal: Click.refused).
      */
     record Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal) {
         static Click none(String refusal) {
             return new Click(null, null, false, false, refusal);
+        }
+
+        /** A port there that this kind can't take now, and why (a pin whose cable runs on, a port already piped). */
+        static Click refused(String refusal) {
+            return new Click(null, null, false, true, refusal);
         }
     }
 
@@ -164,6 +170,16 @@ public final class RoutePlacer {
          *  than the server resolves (the client's guess, or its aim a moment before): the server routes instead. */
         boolean endsAt(P path, CableRouter.End a, CableRouter.End b) {
             return false;
+        }
+
+        /**
+         * A start at a machine's or fitting's port there for a kit of tier and spec (the Toolbag's choice,
+         * ToolbagItem.fitAt): the click (its end, port), a port refused (Click.refused), or null where this kind has no
+         * port. By default endAt's port ends.
+         */
+        Click portStart(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
+            Click c = endAt(level, pos, face, hit, eye, tier, spec, true, false);
+            return c.port() ? c : null;
         }
 
         /** A click with no route yet that this kind handles itself (cables: mending a burnt run); true if handled. */

@@ -107,10 +107,20 @@ public final class KitPreview {
         ItemStack hand = p.getMainHandItem();
         boolean bag = hand.getItem() instanceof ToolbagItem;
         HitResult h = kit != null || bag ? p.pick(p.blockInteractionRange(), 1f, false) : null;
-        // (the bag with no route on: the kind a click there would start from, whatever was chosen last; ToolbagItem.fitAt)
+        // (the bag with no route on: the kind a click there would start from, whatever was chosen last, or the click's
+        // refusal, said as the click says it; ToolbagItem.fitAt)
         if (bag && !RoutePlacer.active(p.getUUID()) && !p.isSecondaryUseActive() && h instanceof BlockHitResult bh0 && h.getType() == HitResult.Type.BLOCK) {
-            KitSupply at = bagSupply(p, level, hand, bh0);
-            if (at != null) kit = at;
+            ToolbagItem.Fit fit = bagFit(p, level, hand, bh0);
+            if (fit.kind() != null) kit = ToolbagItem.supply(hand, fit.kind());
+            else if (fit.refusal() != null) {
+                String key = "bag|" + fit.refusal() + "|" + bh0.getBlockPos().toShortString();
+                if (last == null || !last.key.equals(key)) {
+                    LAST.put(p.getUUID(), new Last(key, false));
+                    send(p, false, List.of());
+                    if (!quiet(p.getUUID(), bh0.getBlockPos(), false)) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(fit.refusal()));
+                }
+                return;
+            }
         }
         if (kit == null) {
             if (last != null && !last.sentEmpty) {
@@ -196,20 +206,24 @@ public final class KitPreview {
         });
     }
 
-    /** Per player: the bag's aim (block, face, cell, part, contents, chosen kind) and the supply fitAt gave for it. */
+    /** Per player: the bag's aim (block, face, cell, part, contents, chosen kind, second) and what fitAt gave for it. */
     private static final Map<UUID, Object[]> BAG_AIM = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** The bag's supply for the aim bh (ToolbagItem.supplyAt), worked out again only when the aim or the bag changes. */
-    private static KitSupply bagSupply(ServerPlayer p, ServerLevel level, ItemStack bag, BlockHitResult bh) {
+    /**
+     * The bag's choice for the aim bh (ToolbagItem.fitAt), worked out again only when the aim or the bag changes, or a
+     * second on. The key holds no world state: a device placed, turned or piped, or a pin's cable laid, under a steady
+     * crosshair shows the old answer for up to a second. The click itself always asks fitAt afresh.
+     */
+    private static ToolbagItem.Fit bagFit(ServerPlayer p, ServerLevel level, ItemStack bag, BlockHitResult bh) {
         Vec3 eye = VoxelNode.eyeOf(p);
         String key = bh.getBlockPos().toShortString() + bh.getDirection() + RouteSync.cell(bh.getLocation().x) + "," + RouteSync.cell(bh.getLocation().y)
             + "," + RouteSync.cell(bh.getLocation().z) + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(eye, bh.getLocation()).toString() : "")
-            + "|" + ToolbagItem.kinds(bag) + "|" + ToolbagItem.selected(bag);
+            + "|" + ToolbagItem.kinds(bag) + "|" + ToolbagItem.selected(bag) + "|" + level.getGameTime() / 20;
         Object[] last = BAG_AIM.get(p.getUUID());
-        if (last != null && last[0].equals(key)) return (KitSupply) last[1];
-        KitSupply s = ToolbagItem.supplyAt(level, bag, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), eye);
-        BAG_AIM.put(p.getUUID(), new Object[]{key, s});
-        return s;
+        if (last != null && last[0].equals(key)) return (ToolbagItem.Fit) last[1];
+        ToolbagItem.Fit f = ToolbagItem.fitAt(level, bag, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), eye);
+        BAG_AIM.put(p.getUUID(), new Object[]{key, f});
+        return f;
     }
 
     /** While the worker has nothing else to do, grow the player's placement search a slice at a time. */
@@ -340,6 +354,14 @@ public final class KitPreview {
         RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan == null, false);
         if (c.at() == null) return quiet ? null : c.refusal();
         return plan == null ? null : job(p, level, kit, plan, c, false).answer().message;
+    }
+
+    /** What the bag's preview aimed at hit says with no route on (tick's bag branch): fitAt's refusal, else the
+     *  preview of the kind it picks (previewForTests), else null. GameTests: the preview and the click agree. */
+    public static String bagPreviewForTests(ServerPlayer p, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit) {
+        ToolbagItem.Fit fit = ToolbagItem.fitAt(p.level(), bag, pos, face, hit, VoxelNode.eyeOf(p));
+        if (fit.kind() == null) return fit.refusal();
+        return previewForTests(p, ToolbagItem.supply(bag, fit.kind()), pos, face, hit);
     }
 
     /**

@@ -839,17 +839,20 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   `ToolbagItem.supply`, its length their sum, `take` from the first slots on, emptied kits removed).
 - Right-click: the air opens it (sneaking: the radial); a cable or pipe (no route on) takes its kind (a cable laid
   without a spec is its tier's preset; colour must match) and starts or finishes a route from it as that kit would,
-  else "No ... kit in the toolbag" (`KitPreview.note`). A port (no route on) starts with the bag's kit that fits it,
+  else "No ... kit in toolbag" (`KitPreview.note`). A port (no route on) starts with the bag's kit that fits it,
   whatever was chosen last (`ToolbagItem.fitAt`; Baughn 2026-12-09: "the toolbag should be stateless, which means every
-  port needs to be available"): each kind's `Spec.endAt` is asked for a port end there (a machine's or device's
-  connector of its kind, a fitting's signal pin, a fluid port); a cable kind counts only at the end a cable of any kind
-  finds there (tier -1: the connector nearest the click, so a face with power and signal edges gives the one clicked).
-  Among the kinds that fit: the one chosen last, else the first in slot order (a pipe port: the chosen size and wall if
-  that metal, else its metal's old pipe); a cable and a pipe both fitting, the end nearer the click. So a signal pin or
-  port takes signal cable, a power terminal the chosen power cable or the first in the bag, a fluid port pipe. A port
-  nothing in the bag fits says "No signal cable kit in toolbag" (power cable, thermal cable, bus cable, pipe; a pin
-  whose cable runs on, a socket in Lamp Supply mode: the cable kit's reason). The no-route preview follows the same
-  choice (`KitPreview.bagSupply`). Anywhere else with no route on (a floor beside a machine too), or sneaking, opens the radial
+  port needs to be available"): each kind's `Spec.portStart` says whether it starts at a port there (a machine's or
+  device's connector of its kind, a fitting's signal pin, a fluid port), or that the port is there but refused
+  (`RoutePlacer.Click.refused`: a pin whose cable runs on, a socket in Lamp Supply mode, a port already piped). A cable
+  kind counts only at the connector nearest the click of any kind's (tier -1), so a face with power and signal edges
+  gives the one clicked near. Of the kinds that fit: the end nearest where the line of sight met what it picked
+  (`VoxelNode.met`), and of ends alike the kind chosen last, then the one last chosen in its family, then slot order.
+  The bag keeps the last kind of each family (`toolbagLast`: each pipe metal with its size and wall, the power cable,
+  each other cable), so a radial choice of 1.25 light iron pipe survives a signal cable picked at a pin. So a signal pin
+  or port takes signal cable, a power terminal the power cable last chosen or the first in the bag, a fluid port pipe.
+  A refused port says its kind's reason; a port nothing in the bag fits names the kit missing ("No Signal cable kit in
+  toolbag"; `Kind.familyLabel`). The no-route preview shows the same choice or the same refusal (`KitPreview.bagFit`,
+  cached by aim, bag and second: no world state in its key). Anywhere else with no route on (a floor beside a machine too), or sneaking, opens the radial
   (`packetToolbagRadial` -> client `ToolbagRadial`, `RadialMenu` with `stayOpen`): kind or voltage, then cross-section,
   then colour, only what it holds; a pick that leaves no choice beyond, or the centre, sends `packetToolbagChoice`.
   The click that opened it is kept (`PENDING`, 30 s, same dimension, within 10 blocks) and replayed as the route's
@@ -876,7 +879,9 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   and a new kind keeps the start; a pipe click; a new pipe kind keeps the waypoints, a cable kind doesn't; Cancel; reach, sneak on a pipe route, Undo; the shears (a span back
   into the bag, not past a junction; a full bag drops; no shears; cancel; a pipe run); `toolbag_port_*` (a pipe sensor's
   dial after a cancelled iron pipe route starts signal; a tank's port, and a Still Pot's on a ghost cell, start pipe with signal chosen last; a turbine's
-  terminal takes the first power kit, or the one chosen, and its flank signal; a port the bag has no kit for names it).
+  terminal takes the first power kit, or the one chosen, and its flank signal; a port the bag has no kit for names it; the
+  radial's pipe size survives a signal pick; a piped port refused alike in preview and click; a pipe sensor device by
+  where the line of sight met it).
 
 ## Chisel
 

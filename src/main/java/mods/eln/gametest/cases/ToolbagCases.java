@@ -37,7 +37,8 @@ public final class ToolbagCases {
         cases.add(new LayCase());
         cases.add(new ReachSneakUndoCase());
         cases.add(new ShearsCase());
-        for (String row : new String[]{"sensor_after_pipe", "tank_port", "ghost_port", "power_terminal", "nothing_fits"}) cases.add(new PortCase(row));
+        for (String row : new String[]{"sensor_after_pipe", "tank_port", "ghost_port", "power_terminal", "nothing_fits", "pipe_size_kept", "taken_port",
+            "transmitter"}) cases.add(new PortCase(row));
     }
 
     static final int SIGNAL = CablePart.tierOf("Signal Cable"), LV = CablePart.tierOf("Low Voltage Cable"), MV = CablePart.tierOf("Medium Voltage Cable");
@@ -589,11 +590,17 @@ public final class ToolbagCases {
      * steam turbine's terminal takes the first power kit in the bag, 48 V; with 230 V chosen on the radial, that one; its
      * signal flank takes the signal kit),
      * nothing_fits (a bag without a kit for it: the terminal and the dial each say which kit is missing, and start
-     * nothing; no radial).
+     * nothing; no radial), pipe_size_kept (iron pipe of 1.25, light wall chosen on the radial, then signal picked at a
+     * pin: a tank's port still lays the chosen pipe), taken_port (a tank port already piped: the preview and the click
+     * both say so; no radial), transmitter (a voxel-hosted pipe sensor device, its port and signal pin both fit: clicked
+     * from above near its pin, signal; over its port, pipe; by where the line of sight met it).
      */
     static final class PortCase implements TestCase {
         /** The 50V steam turbine: power terminals front and back, its control signal on its left flank. */
         static final int TURBINE_50V = 12 + (82 << 6);
+
+        /** An iron pipe kind of another size and wall than its old pipe, as the radial sends it: 1.25, light. */
+        static final int[] SIZED_IRON = {1, 0, 3, 1};
 
         /** A click low on a machine's face d (where its connector is). */
         static Vec3 low(BlockPos p, Direction d) {
@@ -711,6 +718,81 @@ public final class ToolbagCases {
                         ok = firstOn && ToolbagItem.Kind.cable(LV, lvSpec).equals(first) && chosenOn && ToolbagItem.Kind.cable(MV, mvSpec).equals(chosen)
                             && CablePlacer.active(uuid) && flank != null && !flank.pipe() && flank.tier() == SIGNAL;
                     }
+                    case "pipe_size_kept" -> {
+                        BlockPos tp = c.at(4, 1, 1);
+                        var tank = (mods.eln.oil.TankElement) c.placeTransparent(PlumbingCases.IRON_TANK, tp);
+                        tank.front = mods.eln.misc.Direction.XP;
+                        tank.reconnect();
+                        BlockPos p = c.at(4, 1, 5);
+                        var f = FittingPinCases.fit(c, p, 0, "new_sensor", true);
+                        double[] h = FittingPinCases.headMiddle(f);
+                        ItemStack bag = bag(PipeKitItem.kitVoxels(0, 600), CableKitItem.kit(SIGNAL, 300));
+                        pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
+                        radial(pl, ToolbagItem.CHOOSE, SIZED_IRON);   // (no click waiting: the bag is set to it)
+                        ToolbagItem.click(pl, level, bag, p, Direction.UP, Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16), false);
+                        var pin = ToolbagItem.selected(bag);
+                        clean(pl);
+                        pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
+                        ToolbagItem.click(pl, level, bag, tp, Direction.WEST, Vec3.atLowerCornerOf(tp).add(0, 0.3, 0.5), false);
+                        var port = ToolbagItem.selected(bag);
+                        var want = new ToolbagItem.Kind(true, SIZED_IRON[1], SIZED_IRON[2], SIZED_IRON[3]);
+                        got = String.format("the pin: kind %s; then the tank's port: pipe route %b, kind %s (chosen on the radial: %s)", pin == null ? null : pin.label(),
+                            PipePlacer.active(uuid), port == null ? null : port.label(), want.label());
+                        ok = pin != null && pin.tier() == SIGNAL && !pin.pipe() && PipePlacer.active(uuid) && want.equals(port);
+                    }
+                    case "taken_port" -> {
+                        BlockPos tp = c.at(4, 1, 1);
+                        var tank = (mods.eln.oil.TankElement) c.placeTransparent(PlumbingCases.IRON_TANK, tp);
+                        tank.front = mods.eln.misc.Direction.XP;
+                        tank.reconnect();
+                        Vec3 portHit = Vec3.atLowerCornerOf(tp).add(0, 0.3, 0.5);
+                        var ks = mods.eln.node.voxel.KitSupply.of(PipeKitItem.kitVoxels(0, 16 * 16));
+                        BlockPos s1 = c.at(1, 0, 0);
+                        PipePlacer.use(pl, level, s1, Direction.UP, ks, Vec3.atLowerCornerOf(s1).add(0.5, 1, 0.5), false);
+                        PipePlacer.use(pl, level, tp, Direction.WEST, ks, portHit, false);
+                        boolean piped = !PipePlacer.active(uuid) && c.voxelByEntity(c.at(3, 1, 1)) != null;
+                        ItemStack bag = bag(CableKitItem.kit(SIGNAL, 300), PipeKitItem.kitVoxels(0, 600));
+                        ToolbagItem.select(bag, ToolbagItem.Kind.cable(SIGNAL, null));
+                        pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
+                        String preview = mods.eln.node.voxel.KitPreview.bagPreviewForTests(pl, bag, tp, Direction.WEST, portHit);
+                        ToolbagItem.click(pl, level, bag, tp, Direction.WEST, portHit, false);
+                        String note = mods.eln.node.voxel.KitPreview.lastNoteForTests(uuid);
+                        boolean quiet = !mods.eln.node.voxel.RoutePlacer.active(uuid) && !ToolbagItem.pendingForTests(uuid);
+                        got = String.format("piped first %b; preview \"%s\", click \"%s\", nothing started and no radial %b", piped, preview, note, quiet);
+                        ok = piped && quiet && note != null && note.startsWith("Port already connected") && note.equals(preview);
+                    }
+                    case "transmitter" -> {
+                        BlockPos a = c.at(4, 1, 3);
+                        String perr = mods.eln.node.voxel.PipeSensorItem.placeDeviceForTests(level, a.below(), Direction.UP, new Vec3(a.getX() + 0.5, a.getY(), a.getZ() + 0.5),
+                            mods.eln.node.voxel.PipeSensorPart.PRESSURE, pl);
+                        if (perr != null) throw new IllegalStateException("the pipe sensor device: " + perr);
+                        var t = PipeTransmitterCases.device(c, a);
+                        var v = c.voxelByEntity(a);
+                        int[] tip = VoxelDeviceCases.tip(v, t, PipeTransmitterCases.out(t)), port = t.port();
+                        ItemStack bag = bag(PipeKitItem.kitVoxels(0, 600), CableKitItem.kit(SIGNAL, 300));
+                        pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
+                        // near its pin: the first point from the tip in toward its middle on the device, off the port's aim box,
+                        // clicked from straight above (the line of sight meets the body there)
+                        Vec3 near = null;
+                        for (double fr = 0.95; fr > 0.3 && near == null; fr -= 0.05) {
+                            double x = port[0] + (tip[0] - port[0]) * fr, z = port[2] + (tip[2] - port[2]) * fr;
+                            if (Math.abs(x - port[0]) <= 3.5 && Math.abs(z - port[2]) <= 3.5) break;
+                            Vec3 hit = Vec3.atLowerCornerOf(a).add(x / 16, 1.5 / 16, z / 16);
+                            if (v.aimed(hit.add(0, 1.2, 0), hit).element() == t.slot) near = hit;
+                        }
+                        if (near == null) throw new IllegalStateException("no point on the device near its pin " + java.util.Arrays.toString(tip) + ", port " + java.util.Arrays.toString(port));
+                        ToolbagItem.click(pl, level, bag, a, Direction.UP, near, near.add(0, 1.2, 0), false);
+                        var byPin = ToolbagItem.selected(bag);
+                        boolean cableOn = CablePlacer.active(uuid);
+                        clean(pl);
+                        pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
+                        Vec3 over = Vec3.atLowerCornerOf(a).add(port[0] / 16.0, 1.5 / 16, port[2] / 16.0);
+                        ToolbagItem.click(pl, level, bag, a, Direction.UP, over, over.add(0, 1.2, 0), false);
+                        var byPort = ToolbagItem.selected(bag);
+                        got = String.format("pin tip %s, port %s; near the pin %s: cable route %b, kind %s; over the port: pipe route %b, kind %s", java.util.Arrays.toString(tip),
+                            java.util.Arrays.toString(port), near, cableOn, byPin == null ? null : byPin.label(), PipePlacer.active(uuid), byPort == null ? null : byPort.label());
+                        ok = cableOn && byPin != null && !byPin.pipe() && byPin.tier() == SIGNAL && PipePlacer.active(uuid) && byPort != null && byPort.pipe();
+                    }
                     default -> {   // nothing_fits
                         BlockPos tp = c.at(4, 1, 3);
                         Direction front = c.placeTransparent(TURBINE_50V, tp).front.toEnumFacing();
@@ -729,7 +811,7 @@ public final class ToolbagCases {
                         boolean signalQuiet = !mods.eln.node.voxel.RoutePlacer.active(uuid) && !ToolbagItem.pendingForTests(uuid);
                         got = String.format("terminal, pipe kits only: \"%s\", nothing started %b; dial, a 48 V kit only: \"%s\", nothing started %b", power, powerQuiet,
                             signal, signalQuiet);
-                        ok = powerQuiet && signalQuiet && "No power cable kit in toolbag".equals(power) && "No signal cable kit in toolbag".equals(signal);
+                        ok = powerQuiet && signalQuiet && "No Power cable kit in toolbag".equals(power) && "No Signal cable kit in toolbag".equals(signal);
                     }
                 }
             } catch (Exception ex) {
@@ -748,6 +830,9 @@ public final class ToolbagCases {
                 case "tank_port" -> "a tank's port starts a pipe route, signal chosen last";
                 case "ghost_port" -> "a multiblock's port on a ghost cell starts a pipe route, signal chosen last";
                 case "power_terminal" -> "a power terminal takes the first power kit, or the one chosen on the radial";
+                case "pipe_size_kept" -> "the radial's pipe size and wall outlive an automatic signal pick";
+                case "taken_port" -> "a port already piped says so, in the preview and on the click, and opens no radial";
+                case "transmitter" -> "a pipe sensor device: near its pin signal, over its port pipe";
                 default -> "with no kit that fits, it names the kit missing and starts nothing";
             }, ok, got);
         }
