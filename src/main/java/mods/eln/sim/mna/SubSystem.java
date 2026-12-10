@@ -71,7 +71,21 @@ public class SubSystem {
     }
 
     public void invalidate() {
+        if (matrixValid && RootSystem.traceDirty) noteDirtyCause();
         matrixValid = false;
+    }
+
+    /** /elnlab mnastats: what made a valid matrix invalid, by the first three callers outside the MNA package. */
+    java.util.Map<String, Integer> dirtyCauses;
+
+    private void noteDirtyCause() {
+        String cause = StackWalker.getInstance().walk(f -> f
+            .filter(x -> !x.getClassName().startsWith("mods.eln.sim.mna."))
+            .limit(3)
+            .map(x -> x.getClassName().substring(x.getClassName().lastIndexOf('.') + 1) + "." + x.getMethodName() + ":" + x.getLineNumber())
+            .collect(java.util.stream.Collectors.joining(" < ")));
+        if (dirtyCauses == null) dirtyCauses = new java.util.HashMap<>();
+        dirtyCauses.merge(cause, 1, Integer::sum);
     }
 
     public void addComponent(Component c) {

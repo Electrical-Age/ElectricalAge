@@ -278,6 +278,8 @@ public class RootSystem {
     private long statsSteps, statsRebuilds, statsRebuildNanos;
     private final long[] statsStageNs = new long[5];
     private final Map<SubSystem, long[]> statsSeen = new WeakHashMap<>();
+    /** Set by the first mnastats call: SubSystems note what invalidates their matrix (a stack walk per rebuild). */
+    static volatile boolean traceDirty;
 
     /**
      * /elnlab mnastats: the SubSystems by size, the pre-step processes by kind, and since the last call the stage times
@@ -319,6 +321,10 @@ public class RootSystem {
                 Map<String, Integer> comps = new TreeMap<>();
                 for (Component c : s.component) comps.merge(kindName(c), 1, Integer::sum);
                 out.add(String.format("  %d states: %.2f rebuilds a step, %.3f ms a step; %s", s.states.size(), (double) r[1] / n, r[2] / 1e6 / n, comps));
+                if (s.dirtyCauses != null) {
+                    s.dirtyCauses.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(4)
+                        .forEach(e -> out.add(String.format("      %.2f a step from %s", (double) e.getValue() / n, e.getKey())));
+                }
             }
         } else {
             out.add("call again in some seconds for the times and rebuilds since now");
@@ -328,7 +334,11 @@ public class RootSystem {
         statsRebuildNanos = rebuildNanos;
         System.arraycopy(stageNs, 0, statsStageNs, 0, 5);
         statsSeen.clear();
-        for (SubSystem s : systems) statsSeen.put(s, new long[]{s.matrixVersion, s.rebuildNanos});
+        for (SubSystem s : systems) {
+            statsSeen.put(s, new long[]{s.matrixVersion, s.rebuildNanos});
+            s.dirtyCauses = null;
+        }
+        traceDirty = true;
         return out;
     }
 
