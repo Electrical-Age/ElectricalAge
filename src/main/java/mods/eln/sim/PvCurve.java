@@ -119,12 +119,24 @@ public final class PvCurve {
         }
         double u = Double.isFinite(guess) ? Math.min(Math.max(guess, lo), hi) : 0.5 * (lo + hi);
         for (int it = 0; it < 40; it++) {
-            double fu = f(u, uth, rth);
+            // f and its slope from one exp (Math.expm1 is not an intrinsic: it was most of an array's electrical step)
+            double fu, d;
+            if (u < 0) {
+                fu = (u - uth) / rth - current(u);
+                d = 1 / rth + 1 / BYPASS_OHMS;
+            } else {
+                double x = u / this.a, e = Math.exp(x);
+                fu = (u - uth) / rth - (this.iph - this.i0 * (x < 0.5 ? Math.expm1(x) : e - 1));
+                d = 1 / rth + this.i0 / this.a * e;
+            }
             if (fu > 0) hi = u; else lo = u;
-            double d = 1 / rth - slope(u);
-            double next = u - fu / d;
+            double step = fu / d;
+            // converged: before the bracket test, since at the root the step rounds to the bracket's end (u itself),
+            // which bisected the bracket down to 1e-13 (up to 40 iterations a solve)
+            if (Math.abs(step) <= 1e-12 * Math.max(1, Math.abs(u))) return u - step;
+            double next = u - step;
             if (!(next > lo && next < hi)) next = 0.5 * (lo + hi);   // Newton left the bracket: bisect
-            if (Math.abs(next - u) <= 1e-12 * Math.max(1, Math.abs(next)) || hi - lo <= 1e-13 * Math.max(1, hi)) return next;
+            if (hi - lo <= 1e-13 * Math.max(1, hi)) return next;
             u = next;
         }
         return u;
