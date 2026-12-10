@@ -481,26 +481,29 @@ public class SubSystem {
         }
     }
 
+    /**
+     * The Thevenin equivalent of the circuit at d, seen through voltageSource (from d to ground), with every other source
+     * as it is now; leaves the source at d's voltage. One solve: the source's current is linear in its voltage, with the
+     * slope A^-1's diagonal entry at its current state, so Rth = -1 / that entry (1.12 solved twice, at 10 V and 5 V,
+     * for the slope: the same number, less the cancellation in the difference; a solar array spent half its electrical
+     * step there).
+     */
     public Th getTh(State d, VoltageSource voltageSource) {
         Th th = new Th();
         double originalU = d.state;
 
-        double aU = 10;
-        voltageSource.setU(aU);
-        double aI = solve(voltageSource.getCurrentState());
+        voltageSource.setU(originalU);
+        State cs = voltageSource.getCurrentState();
+        double i0 = solve(cs);   // (builds the matrix if it has to)
+        double slope = singularMatrix ? 0 : AInvdata[cs.getId()][cs.getId()];
 
-        double bU = 5;
-        voltageSource.setU(bU);
-        double bI = solve(voltageSource.getCurrentState());
-
-        double Rth = (aU - bU) / (bI - aI);
+        double Rth = -1 / slope;
         double Uth;
-        //if(Double.isInfinite(d.Rth)) d.Rth = Double.MAX_VALUE;
-        if (Rth > 10000000000000000000.0 || Rth < 0) {
+        if (Rth > 10000000000000000000.0 || Rth < 0) {   // (a zero slope: nothing connected; singular: as nothing)
             Uth = 0;
             Rth = 10000000000000000000.0;
         } else {
-            Uth = aU + Rth * aI;
+            Uth = originalU + Rth * i0;
         }
         voltageSource.setU(originalU);
         if (!Double.isFinite(Uth) || Double.isNaN(Rth)) {   // (a singular system: as nothing connected)
