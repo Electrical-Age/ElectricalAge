@@ -242,6 +242,8 @@ public class RootSystem {
 
     /** Electrical steps run (/elnlab mnastats). */
     long steps;
+    /** Matrix rebuilds of every SubSystem and their time (ns), running totals: SubSystems broken since still count. */
+    long rebuilds, rebuildNanos;
 
     public void step() {
         steps++;
@@ -273,7 +275,7 @@ public class RootSystem {
     }
 
     /** What /elnlab mnastats saw at its last call: the steps, the stage times, each SubSystem's rebuilds and their time. */
-    private long statsSteps;
+    private long statsSteps, statsRebuilds, statsRebuildNanos;
     private final long[] statsStageNs = new long[5];
     private final Map<SubSystem, long[]> statsSeen = new WeakHashMap<>();
 
@@ -294,7 +296,7 @@ public class RootSystem {
         out.add(String.format("%d SubSystems, %d states (1-4: %d, 5-10: %d, 11-30: %d, 31+: %d)", systems.size(), states,
             bySize[0], bySize[1], bySize[2], bySize[3]));
         Map<String, Integer> kinds = new TreeMap<>();
-        for (IRootSystemPreStepProcess p : processPre) kinds.merge(p.getClass().getSimpleName(), 1, Integer::sum);
+        for (IRootSystemPreStepProcess p : processPre) kinds.merge(kindName(p), 1, Integer::sum);
         out.add(processPre.size() + " pre-step processes, each run " + interSystemOverSampling + " times a step: " + kinds);
         long n = steps - statsSteps;
         if (statsSteps > 0 && n > 0) {
@@ -303,31 +305,43 @@ public class RootSystem {
             for (int k = 0; k < 5; k++) b.append(String.format(" %s %.3f", names[k], (stageNs[k] - statsStageNs[k]) / 1e6 / n));
             out.add(b.toString());
             List<long[]> rebuilt = new ArrayList<>();   // {index, rebuilds, ns}
-            long all = 0, allNs = 0;
             for (int i = 0; i < systems.size(); i++) {
                 SubSystem s = systems.get(i);
                 long[] seen = statsSeen.getOrDefault(s, new long[2]);
                 long r = s.matrixVersion - seen[0], ns = s.rebuildNanos - seen[1];
-                all += r;
-                allNs += ns;
                 if (r > 0) rebuilt.add(new long[]{i, r, ns});
             }
-            out.add(String.format("matrix rebuilds: %.2f a step, %.3f ms a step, in %d SubSystems", (double) all / n, allNs / 1e6 / n, rebuilt.size()));
+            out.add(String.format("matrix rebuilds: %.2f a step, %.3f ms a step (SubSystems broken since included); %d of the SubSystems now rebuilt",
+                (double) (rebuilds - statsRebuilds) / n, (rebuildNanos - statsRebuildNanos) / 1e6 / n, rebuilt.size()));
             rebuilt.sort((x, y) -> Long.compare(y[2], x[2]));
             for (long[] r : rebuilt.subList(0, Math.min(10, rebuilt.size()))) {
                 SubSystem s = systems.get((int) r[0]);
                 Map<String, Integer> comps = new TreeMap<>();
-                for (Component c : s.component) comps.merge(c.getClass().getSimpleName(), 1, Integer::sum);
+                for (Component c : s.component) comps.merge(kindName(c), 1, Integer::sum);
                 out.add(String.format("  %d states: %.2f rebuilds a step, %.3f ms a step; %s", s.states.size(), (double) r[1] / n, r[2] / 1e6 / n, comps));
             }
         } else {
             out.add("call again in some seconds for the times and rebuilds since now");
         }
         statsSteps = steps;
+        statsRebuilds = rebuilds;
+        statsRebuildNanos = rebuildNanos;
         System.arraycopy(stageNs, 0, statsStageNs, 0, 5);
         statsSeen.clear();
         for (SubSystem s : systems) statsSeen.put(s, new long[]{s.matrixVersion, s.rebuildNanos});
         return out;
+    }
+
+    /** A class's simple name; for a lambda or an anonymous class, the class it is written in, "(lambda)" or "(anonymous)". */
+    static String kindName(Object o) {
+        String name = o.getClass().getName();
+        int lambda = name.indexOf("$$Lambda");
+        if (lambda >= 0) return name.substring(name.lastIndexOf('.', lambda) + 1, lambda) + " (lambda)";
+        if (o.getClass().isAnonymousClass()) {
+            Class<?> outer = o.getClass().getEnclosingClass();
+            return (outer == null ? "?" : outer.getSimpleName()) + " (anonymous)";
+        }
+        return o.getClass().getSimpleName();
     }
 
     private void buildSubSystem(State root) {

@@ -440,9 +440,14 @@ public class Utils {
         int y = c.y + dy;
         if (src != null && c.getWorldExist()) {
             double w = src.applyAsDouble(c.world(), new net.minecraft.core.BlockPos(c.x, y, c.z));
-            if (!Double.isNaN(w)) return Math.max(0.0, w * Math.min(Math.max(y, 0), 100) / 100.0);
+            if (!Double.isNaN(w)) return scaledWind(w, y);
         }
         return getWind(c.dimention, y);
+    }
+
+    /** The wind source's speed w scaled by height as EA's own wind: full at y 100 and above, none at y 0. */
+    private static double scaledWind(double w, int y) {
+        return Math.max(0.0, w * Math.min(Math.max(y, 0), 100) / 100.0);
     }
 
     public static double getWind(int worldId, int y) {
@@ -724,7 +729,9 @@ public class Utils {
     /**
      * The wind at c, dy blocks up, as {@link #getWind(Coordonate, int)}, but the wind source's speed is asked once per
      * 16-block column and COLUMN_TICKS: for what needs only the local wind (a solar panel's air cooling, some times a
-     * second per panel), not a turbine's power. Without a source, getWind's own answer.
+     * second per panel), not a turbine's power. The cache is per column: the source is asked at the first caller's
+     * height (Watershed's wind is a map over x and z, the same at any height), and EA's height scaling is still each
+     * caller's own. Without a source, getWind's own answer.
      */
     public static double windNear(Coordonate c, int dy) {
         var src = windSource;
@@ -732,7 +739,7 @@ public class Utils {
         var world = c.world();
         int y = c.y + dy;
         Double w = WIND_COLUMNS.get(src, world, c.pos(), () -> src.applyAsDouble(world, new net.minecraft.core.BlockPos(c.x, y, c.z)));
-        if (!Double.isNaN(w)) return Math.max(0.0, w * Math.min(Math.max(y, 0), 100) / 100.0);
+        if (!Double.isNaN(w)) return scaledWind(w, y);
         return getWind(c.dimention, y);
     }
 

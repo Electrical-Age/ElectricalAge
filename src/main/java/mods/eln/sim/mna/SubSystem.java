@@ -185,7 +185,12 @@ public class SubSystem {
 
         p.stop();
         Utils.println(p);
-        rebuildNanos += System.nanoTime() - t0;
+        long ns = System.nanoTime() - t0;
+        rebuildNanos += ns;
+        if (root != null) {
+            root.rebuilds++;
+            root.rebuildNanos += ns;
+        }
     }
 
     public void addToA(State a, State b, double v) {
