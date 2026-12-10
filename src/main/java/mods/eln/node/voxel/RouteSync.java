@@ -297,6 +297,8 @@ public final class RouteSync {
         int n = in.readInt();
         if (n < 0 || n > 16 * MAX_STEPS + 64 || mine == null || mine.id != plan || kindId(mine.kind) != kind) {
             PENDING.remove(p.getUUID());
+            DROPPED.put(p.getUUID(), "dropped on arrival: " + (mine == null ? "no plan" : mine.id != plan ? "plan " + plan + ", now " + mine.id
+                : kindId(mine.kind) != kind ? "another kind" : n + " bytes"));
             return;
         }
         byte[] b = new byte[n];
@@ -315,9 +317,21 @@ public final class RouteSync {
     /** What p's client sent for this click of plan (taken), or null: none, stale, too old. */
     static Pending takePending(ServerPlayer p, RoutePlacer.Plan plan, long now) {
         Pending pd = PENDING.remove(p.getUUID());
-        if (pd == null || plan == null || pd.plan() != plan.id || pd.revision() != plan.revision() || now - pd.tick() > PENDING_TICKS) return null;
+        String why = pd == null ? DROPPED.remove(p.getUUID()) : plan == null ? "no plan" : pd.plan() != plan.id ? "plan " + pd.plan() + ", now " + plan.id
+            : pd.revision() != plan.revision() ? "revision " + pd.revision() + ", now " + plan.revision()
+            : now - pd.tick() > PENDING_TICKS ? (now - pd.tick()) + " ticks old" : null;
+        if (pd == null && why == null) why = "none";
+        DROPPED.remove(p.getUUID());
+        if (why != null) {
+            LAST_DROP.put(p.getUUID(), why);
+            return null;
+        }
+        LAST_DROP.remove(p.getUUID());
         return pd;
     }
+
+    /** Why a client's route was not taken for p's last click, for the route debug kit (DROPPED: at its arrival). */
+    static final Map<UUID, String> LAST_DROP = new java.util.concurrent.ConcurrentHashMap<>(), DROPPED = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A pending route's path, read by the kind; null: none (a refusal), unreadable. */
     static <P> P read(RoutePlacer.Spec<P> k, Pending pd) {
@@ -332,6 +346,8 @@ public final class RouteSync {
     public static void forget(UUID player) {
         PENDING.remove(player);
         SENT.remove(player);
+        LAST_DROP.remove(player);
+        DROPPED.remove(player);
     }
 
     // ---- cable steps on the wire ----
