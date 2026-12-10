@@ -43,6 +43,7 @@ here.
 | Do two voxel boxes overlap; is a point out of a box | `VoxelNode.overlaps(a, b)` (int boxes); `Router.out(q, lo, hi)` (lattice points) | another `overlap`/`intersects` or a six-way inline comparison |
 | A snapshot box round route points | `RouteView.Around.blockBox(points, pad, up)` (`Around.box` for the preview's) | floorDiv min/max per axis by hand (RouteBench passes its own `up`, so its box still differs from `Around.box` on purpose) |
 | A unit vector in voxel geometry (cables, hung spans, knees) | `VoxelGeometry.unit(v)` (zero length: up), `unit(v, fallback)` where up would be wrong (a normal off a vertical tangent) | a local `unit`/`norm` with its own zero-length answer (CableHang's gave x, VoxelGeometry's up) |
+| Dot and cross products in voxel geometry | `VoxelGeometry.dot`, `VoxelGeometry.cross` | a local copy (CableHang had both, CableKnees `dot`) |
 | The axis of a face or direction (3D value) | `CablePart.normalAxis(face)`; in the routers `CableRouter.axis(dir)` (-1 maps to y there) | another switch or `dir < 2 ? 1 : …` table |
 | A saved or computed value that may be NaN/infinite | `misc/Utils.finiteOr(v, fallback)` | `if (isNaN(x)) x = 0; if (x == POSITIVE_INFINITY) …` |
 | A client packet to the server | `ElnNet.sendToServer(byte[])` (or the stream form) | a ByteArrayOutputStream filled only to be sent |
