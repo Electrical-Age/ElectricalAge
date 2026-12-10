@@ -240,7 +240,11 @@ public class RootSystem {
     /** Time spent in each stage of step(), ns, accumulated: generate, inter-system, stepCalc, stepFlush, line flush (the cable benchmark reads it). */
     public final long[] stageNs = new long[5];
 
+    /** Electrical steps run (/elnlab mnastats). */
+    long steps;
+
     public void step() {
+        steps++;
         long t = System.nanoTime(), t1;
         generate();
         stageNs[0] += (t1 = System.nanoTime()) - t;
@@ -266,6 +270,64 @@ public class RootSystem {
             p.simProcessFlush();
         }
         stageNs[4] += System.nanoTime() - t;
+    }
+
+    /** What /elnlab mnastats saw at its last call: the steps, the stage times, each SubSystem's rebuilds and their time. */
+    private long statsSteps;
+    private final long[] statsStageNs = new long[5];
+    private final Map<SubSystem, long[]> statsSeen = new WeakHashMap<>();
+
+    /**
+     * /elnlab mnastats: the SubSystems by size, the pre-step processes by kind, and since the last call the stage times
+     * and matrix rebuilds per step, with the SubSystems that rebuilt most (a component changed every step: a
+     * resistor's setR, a switch). Call it twice some seconds apart.
+     */
+    public List<String> costReport() {
+        List<String> out = new ArrayList<>();
+        int[] bySize = new int[4];
+        int states = 0;
+        for (SubSystem s : systems) {
+            int n = s.states.size();
+            states += n;
+            bySize[n <= 4 ? 0 : n <= 10 ? 1 : n <= 30 ? 2 : 3]++;
+        }
+        out.add(String.format("%d SubSystems, %d states (1-4: %d, 5-10: %d, 11-30: %d, 31+: %d)", systems.size(), states,
+            bySize[0], bySize[1], bySize[2], bySize[3]));
+        Map<String, Integer> kinds = new TreeMap<>();
+        for (IRootSystemPreStepProcess p : processPre) kinds.merge(p.getClass().getSimpleName(), 1, Integer::sum);
+        out.add(processPre.size() + " pre-step processes, each run " + interSystemOverSampling + " times a step: " + kinds);
+        long n = steps - statsSteps;
+        if (statsSteps > 0 && n > 0) {
+            String[] names = {"generate", "pre-step", "stepCalc", "flush", "line flush"};
+            StringBuilder b = new StringBuilder("over the last " + n + " steps, ms a step:");
+            for (int k = 0; k < 5; k++) b.append(String.format(" %s %.3f", names[k], (stageNs[k] - statsStageNs[k]) / 1e6 / n));
+            out.add(b.toString());
+            List<long[]> rebuilt = new ArrayList<>();   // {index, rebuilds, ns}
+            long all = 0, allNs = 0;
+            for (int i = 0; i < systems.size(); i++) {
+                SubSystem s = systems.get(i);
+                long[] seen = statsSeen.getOrDefault(s, new long[2]);
+                long r = s.matrixVersion - seen[0], ns = s.rebuildNanos - seen[1];
+                all += r;
+                allNs += ns;
+                if (r > 0) rebuilt.add(new long[]{i, r, ns});
+            }
+            out.add(String.format("matrix rebuilds: %.2f a step, %.3f ms a step, in %d SubSystems", (double) all / n, allNs / 1e6 / n, rebuilt.size()));
+            rebuilt.sort((x, y) -> Long.compare(y[2], x[2]));
+            for (long[] r : rebuilt.subList(0, Math.min(10, rebuilt.size()))) {
+                SubSystem s = systems.get((int) r[0]);
+                Map<String, Integer> comps = new TreeMap<>();
+                for (Component c : s.component) comps.merge(c.getClass().getSimpleName(), 1, Integer::sum);
+                out.add(String.format("  %d states: %.2f rebuilds a step, %.3f ms a step; %s", s.states.size(), (double) r[1] / n, r[2] / 1e6 / n, comps));
+            }
+        } else {
+            out.add("call again in some seconds for the times and rebuilds since now");
+        }
+        statsSteps = steps;
+        System.arraycopy(stageNs, 0, statsStageNs, 0, 5);
+        statsSeen.clear();
+        for (SubSystem s : systems) statsSeen.put(s, new long[]{s.matrixVersion, s.rebuildNanos});
+        return out;
     }
 
     private void buildSubSystem(State root) {

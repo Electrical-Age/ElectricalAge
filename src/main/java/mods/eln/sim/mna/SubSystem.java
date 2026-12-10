@@ -34,6 +34,8 @@ public class SubSystem {
     boolean matrixValid = false;
     /** Counts matrix rebuilds: inter-system Thevenin resistances depend only on the matrix (DelayInterSystem2). */
     public int matrixVersion = 0;
+    /** Time spent rebuilding the matrix, ns, accumulated (/elnlab mnastats). */
+    public long rebuildNanos;
 
     int stateCount;
     RealMatrix A;
@@ -130,6 +132,7 @@ public class SubSystem {
     //double[][] getDataRef()
 
     public void generateMatrix() {
+        long t0 = System.nanoTime();
         stateCount = states.size();
 
         Profiler p = new Profiler();
@@ -182,6 +185,7 @@ public class SubSystem {
 
         p.stop();
         Utils.println(p);
+        rebuildNanos += System.nanoTime() - t0;
     }
 
     public void addToA(State a, State b, double v) {

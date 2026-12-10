@@ -202,7 +202,9 @@ machine, floor ghost, a mob carried, the cabin's walls; structure `floor_11x12x9
 ### Tools that are not tests
 
 - `LabCommands` (`/elnlab`, op level 2, registered unconditionally): `gallery`, `burn`, `cables`, `machines`,
-  `devicevolts`, `voxelcables convert|dry|revert`, `oil`, `netdump`, `remove`, `reconnect`, `inspect`.
+  `devicevolts`, `voxelcables convert|dry|revert`, `oil`, `netdump`, `remove`, `reconnect`, `inspect`, `mnastats`
+  (`RootSystem.costReport`: SubSystems by size, pre-step processes by kind, and since the last call the stage times and matrix
+  rebuilds a step, with the SubSystems that rebuilt most; server log).
 - `NetDump` (`/elnlab netdump [pos [r]]`): the solved network (after Line collapse) to `eln-netdump/<stamp>.json` and
   `.falstad.txt` in the server directory.
 - `bench/CableBench`: ~20k cable blocks; per-tick sim cost in steady, churn, fault and teardown phases, written as JSON.

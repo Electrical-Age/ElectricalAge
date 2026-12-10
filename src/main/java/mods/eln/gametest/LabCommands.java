@@ -296,6 +296,12 @@ public final class LabCommands {
                     c.getSource().sendSuccess(() -> Component.literal(lines.size() + " lines (server log, 'fluidstats')"), false);
                     return lines.size();
                 }))
+                .then(Commands.literal("mnastats").executes(c -> {
+                    var lines = mods.eln.Eln.simulator.mna.costReport();
+                    for (String l : lines) mods.eln.Eln.LOG.info("mnastats: " + l);
+                    c.getSource().sendSuccess(() -> Component.literal(lines.size() + " lines (server log, 'mnastats')"), false);
+                    return lines.size();
+                }))
                 .then(Commands.literal("fluidscan").then(Commands.argument("n", IntegerArgumentType.integer(5, 2000))
                     .executes(c -> {
                         mods.eln.fluid.FluidWorld.startScan(IntegerArgumentType.getInteger(c, "n"));

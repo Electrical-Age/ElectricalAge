@@ -149,6 +149,7 @@ public class SolarArrayBench {
         String fingerprint = String.format("panels %.9g W, controllers in %.9g W out %.9g W", a.panelW(),
             a.convs.stream().mapToDouble(BuckConverterProcess::getInputP).sum(),
             a.convs.stream().mapToDouble(BuckConverterProcess::getOutputP).sum());
+        a.root.costReport();
         int reps = 40, r0 = a.rebuilds();
         long[] ns = new long[reps];
         long[] st0 = a.root.stageNs.clone();
@@ -164,6 +165,7 @@ public class SolarArrayBench {
             label, ns[reps / 2] / 1e6, reps, ns[0] / 1e6, (a.rebuilds() - r0) / (20.0 * reps),
             (st[1] - st0[1]) * perSec, (st[2] - st0[2]) * perSec, (st[3] - st0[3]) * perSec);
         System.out.println("MNABENCH   " + a.sizes());
+        for (String l : a.root.costReport()) System.out.println("MNABENCH   mnastats: " + l);
         System.out.println("MNABENCH   after 20 s: " + fingerprint);
     }
 }

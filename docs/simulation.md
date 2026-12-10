@@ -82,7 +82,8 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
 - Any add/remove calls `breakSystems` on the touched `SubSystem` (and its inter-system neighbours): its parts go back to
   the root's pending sets and are rebuilt lazily on the next step.
 - `SubSystem`: one connected component, dense matrix, inverse by `QRDecomposition`, rebuilt when `matrixValid` is
-  false (`matrixVersion` counts rebuilds). Singular matrix -> all states 0. `addToI` superposes (1.7.10 assigned).
+  false (`matrixVersion` counts rebuilds). Singular matrix -> all states 0. `getTh` (a Thevenin equivalent through a
+  voltage source, the pre-step processes' read) is one solve, Rth = -1 / the inverse's diagonal at the source's current state. `addToI` superposes (1.7.10 assigned).
   Diodes (`ResistorSwitch.isDiode`): up to `DIODE_PASSES = 3` re-solves per step on polarity change.
 - Components (`mna/component/`): `Resistor`, `ResistorSwitch`, `VoltageSource` (adds a `CurrentState`), `Capacitor`,
   `Inductor` (backward Euler), `Delay`, `PowerSource`, `Transformer` (ideal, one SubSystem), `Monopole` (abstract,
@@ -94,6 +95,8 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
 - States (`mna/state/`): `VoltageState`, `CurrentState`, `VoltageStateLineReady` (`ElectricalLoad` extends it).
   Flags: `setCanBeSimplifiedByLine(true)` (cables, poles, downlinks, CableNet), `setAsMustBeFarFromInterSystem()`
   (capacitors/inductors: their SubSystem is seeded first), `setAsPrivate()` (never merged with public states).
+- `/elnlab mnastats` (`RootSystem.costReport`): the SubSystems by size, the pre-step processes by kind, and since its last call
+  the stage times and matrix rebuilds a step (`SubSystem.rebuildNanos`), with the SubSystems that rebuilt most.
 - Line collapse (`generateLine`, `Line.newLine`): a line-ready state with exactly two `Resistor`s is folded with its
   neighbours into one `Line` (R = sum); inner states are recomputed in `Line.simProcessFlush`.
 - Size limit `maxSubSystemSize = 100`: past it, components with `canBeReplacedByInterSystem()` are left out; leftovers
