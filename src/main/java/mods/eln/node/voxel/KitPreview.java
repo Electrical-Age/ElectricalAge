@@ -370,6 +370,8 @@ public final class KitPreview {
      */
     public static void note(ServerPlayer p, String message) {
         LAST_NOTE.put(p.getUUID(), message);
+        // (the route debug kit: in chat too, where nothing on the HUD can cover it)
+        if (RouteDebug.on(p)) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("[route debug] note: " + message));
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bos)) {
             out.writeByte(Eln.packetRouteNote);

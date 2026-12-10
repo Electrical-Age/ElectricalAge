@@ -285,6 +285,9 @@ public final class RoutePreviewDriver {
      * The packetRouteClick bytes for a click now, aimed at the end at: the route of the last answer if it is for this
      * plan, revision and end and works; else null (the server routes the click). The preview starts afresh after.
      */
+    /** Why the last click went without the preview's route (null: it went with it), for the route debug kit. */
+    public volatile String noSend;
+
     public byte[] clickBytes(RouteSync.PlanState ps, CableRouter.End at, long gameTime) {
         Shown s = latest;
         lastKey = null;   // (the preview goes on afresh, over a new snapshot, once the click is answered: hold)
@@ -294,6 +297,10 @@ public final class RoutePreviewDriver {
             holdRev = ps.revision();
             holdUntil = gameTime + HOLD_TICKS;
         }
+        noSend = !active ? "no preview" : s == null ? "no answer yet" : at == null ? "no end here"
+            : s.plan() != ps.id() || s.revision() != ps.revision() ? "the answer is for another plan or revision"
+            : !at.equals(s.aim()) ? "the answer is for " + s.aim() + ", the click at " + at
+            : !s.ok() ? "the preview found no route" : s.raw() == null ? "the answer has no route" : null;
         if (!active || s == null || at == null || s.plan() != ps.id() || s.revision() != ps.revision() || !at.equals(s.aim())) return null;
         // (the preview refused this end: the click goes as that refusal, the server says it and routes nothing; only a
         // refusal the server would make too (the start, a route the lay refuses, a kit short for a finishing click) and

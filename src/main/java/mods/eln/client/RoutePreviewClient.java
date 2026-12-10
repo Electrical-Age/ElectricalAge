@@ -57,6 +57,7 @@ public final class RoutePreviewClient {
         RouteSync.PlanState ps = RouteClient.plan();
         byte[] b = ClientRoutePreview.clickBytes(ps, RouteClient.endFor(bh, ps.tier()).at(), mc.level.getGameTime());
         if (b != null) ElnNet.sendToServer(b);
-        else if (debug) mc.player.sendSystemMessage(Component.literal("[route debug] no previewed route for this click: the server routes it"));
+        else if (debug) mc.player.sendSystemMessage(Component.literal("[route debug] no previewed route for this click (" + ClientRoutePreview.noSend()
+            + "): the server routes it"));
     }
 }

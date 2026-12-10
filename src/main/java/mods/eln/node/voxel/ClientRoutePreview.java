@@ -66,6 +66,11 @@ public final class ClientRoutePreview {
         return CLIENT.clickBytes(ps, at, gameTime);
     }
 
+    /** Why the last click went without the preview's route (the route debug kit). */
+    public static String noSend() {
+        return CLIENT.noSend;
+    }
+
     public static void lean(net.minecraft.world.phys.Vec3 at) {
         CLIENT.lean(at);
     }
