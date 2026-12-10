@@ -688,7 +688,10 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   bending (turn squared per voxel), tension per voxel of length (so a short slant wins over a vertical drop and a
   right angle; length may exceed the route's by 5 %, so a straight bridge can sag), and a cost per voxel peeled;
   candidates whose cable would touch a blocked voxel are out (none fits: drawn as routed). Coarse grid, then a local
-  search; ~5-10 ms a span. Each piece stores its share (`CablePart.hang2`: the arc range of its own polyline the curve
+  search; ~5-10 ms a span. The cross-section's normals along the curve (`CableHang.frames`) are carried without
+  turning about it (a rotation-minimising frame), from the support at the end that has one when the other is in the
+  air (a pin's lead), and with both ends on supports the turn between their faces is spread evenly (before, the route's
+  normals along the arc, which twisted where the route turned faces in mid-air: #754, #709). Each piece stores its share (`CablePart.hang2`: the arc range of its own polyline the curve
   replaces, the curve's points, normals and tangents; NBT `hang2`, its own stream slot after the old `hang` slot).
   `VoxelGeometry.cable` draws the boxes outside those ranges and `sweep` carries the cross-section along the curve with
   a turning frame. Cables laid by the 11-12 jar keep their `hang` (drawn through the same path).

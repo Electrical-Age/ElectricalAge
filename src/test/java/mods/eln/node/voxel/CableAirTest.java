@@ -91,6 +91,24 @@ public class CableAirTest {
     }
 
     @Test
+    void aBendBeyondAPinsLeadIsStillRefused() {
+        // the lead is the pin's alone: the same bend in the air half a block further up the pin's line is refused (more
+        // than PIN_LEAD from the tip, and more than PIN_LEAD of air off it), one within it is not
+        var space = CableRouterTest.world(strip(0, 1, 2, 3));
+        var pin = new CableRouter.End(24, 10, 8, -1, 1, true);
+        var floor = CableRouterTest.onFloor(3, 0);
+        for (int up : new int[]{4, 12}) {
+            var steps = List.of(new CableRouter.Step(24, 10, 8, 3, false), new CableRouter.Step(24, 10 + up, 8, 3, false),
+                new CableRouter.Step(20, 10 + up, 8, 3, false));
+            var rp = SurfaceRouter.replay(space, LV, pin, List.of(), floor, steps);
+            if (up > SurfaceRouter.PIN_LEAD) {
+                assertEquals("bends in the air", rp.violation(), up + " up");
+                assertEquals(2, rp.at(), "at the bend");
+            } else assertNotEquals("bends in the air", rp.violation(), up + " up (it stops short of the floor, no more)");
+        }
+    }
+
+    @Test
     void theFloodAllowsAPinsLead() {
         // one block (x 32..48, y 0..16) off every straight line from a pin's tip at (28, 36, 8) pointing up: no straight
         // air run from the tip reaches it, only one bent in the lead (up, east to x 34, down 22 onto its top). The flood

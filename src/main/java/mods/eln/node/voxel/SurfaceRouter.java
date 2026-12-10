@@ -244,8 +244,10 @@ final class SurfaceRouter {
      * Has the flood from end proved that no route from start reaches it in the box [lo, hi]? It runs out of states within
      * cap, never at start's point. It walks Leg.legal's moves backwards, each checked by the forward rule at the state it
      * comes from (exact: the same predicates at the same point), keeping what the forward rule needs of what follows: the
-     * next move's direction (no U-turn; off a support, straight on, but within either end's pin lead if a pin) and the unsupported run's length (the air allowance,
-     * which counts the same either way). It keeps less than the rule (no pin rules, two corners may meet at a point), so its moves are a superset of every legal route reversed and running out is a proof. (The
+     * next move's direction (no U-turn; off a support, straight on, but free within a cube round either end's pin tip,
+     * leadBox, which holds its pin lead) and the unsupported run's length (the air allowance, which counts the same
+     * either way). It keeps less than the rule (no pin rules, two corners may meet at a point), so its moves are a
+     * superset of every legal route reversed and running out is a proof. (The
      * forward search from the far end, used before, proved nothing: a route reversed may break the rule, as a mid-air
      * inner corner reversed is no lift-off, nor an outer corner always one.) A state: point, face and the next move's
      * direction, with the least air it was reached with.

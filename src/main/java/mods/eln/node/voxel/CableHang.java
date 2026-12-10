@@ -48,6 +48,14 @@ public final class CableHang {
             return lerp(nrm, t);
         }
 
+        /** The normal at arc length t, after any corners there: the face the route goes on along (normal(t) gives
+         *  the one it came on, at the first of a corner's repeated points). */
+        double[] normalAfter(double t) {
+            for (int i = s.length - 1; i >= 0; i--)
+                if (Math.abs(s[i] - t) < 1e-9) return nrm.get(i).clone();
+            return normal(t);
+        }
+
         private double[] lerp(List<double[]> v, double t) {
             if (t <= 0) return v.get(0).clone();
             for (int i = 1; i < s.length; i++)
@@ -227,8 +235,9 @@ public final class CableHang {
         double from = a - bestP[0], to = b + bestP[1];
         List<double[]> tan = new ArrayList<>();
         List<double[]> pts = curve(r, from, to, bestP[2], bestP[3], bestP[4], tan);
+        // (an end in the air: the route's own end, on an unsupported segment; a pin's)
         boolean freeStart = from < 1e-9 && !r.supported()[0], freeEnd = to > r.length() - 1e-9 && !r.supported()[r.supported().length - 1];
-        return new Hang(from, to, pts, frames(pts, tan, r.normal(from), r.normal(to), freeStart, freeEnd), tan);
+        return new Hang(from, to, pts, frames(pts, tan, r.normal(from), r.normalAfter(to), freeStart, freeEnd), tan);
     }
 
     /**
@@ -236,7 +245,8 @@ public final class CableHang {
      * about the curve (a rotation-minimising frame, by double reflection), from the surface it leaves (normal n0) and
      * meeting the one it lands on (n1), the turn about the curve the two need spread evenly over it. An end in the air
      * (freeStart, freeEnd: a pin's lead, a route's end in mid-air) has no surface of its own: the frame comes from the
-     * other end alone. Before, the route's normals along the arc, which change at each face the route turned onto in
+     * other end alone; with both ends in the air (pin to pin, or to an end in mid-air) it is carried from n0, the face
+     * the route's first step took, untwisted but at whatever roll that face gives. Before, the route's normals along the arc, which change at each face the route turned onto in
      * mid-air: a pin's lead off its tip onto a pipe's top (#754) and a short stub after a corner (#709) drew twisted.
      */
     static List<double[]> frames(List<double[]> pts, List<double[]> tan, double[] n0, double[] n1, boolean freeStart, boolean freeEnd) {
@@ -255,16 +265,17 @@ public final class CableHang {
         for (int i = 0; i < n; i++) {
             double[] r = out.get(i), ti = t.get(i), tj = t.get(i + 1);
             double[] v1 = sub(p.get(i + 1), p.get(i));
-            double c1 = dot(v1, v1);
-            double[] rl = c1 < 1e-12 ? r : axpy(r, v1, -2 / c1 * dot(v1, r)), tl = c1 < 1e-12 ? ti : axpy(ti, v1, -2 / c1 * dot(v1, ti));
+            double c1 = VoxelGeometry.dot(v1, v1);
+            double[] rl = c1 < 1e-12 ? r : axpy(r, v1, -2 / c1 * VoxelGeometry.dot(v1, r));
+            double[] tl = c1 < 1e-12 ? ti : axpy(ti, v1, -2 / c1 * VoxelGeometry.dot(v1, ti));
             double[] v2 = sub(tj, tl);
-            double c2 = dot(v2, v2);
-            out.add(perp(c2 < 1e-12 ? rl : axpy(rl, v2, -2 / c2 * dot(v2, rl)), tj));
+            double c2 = VoxelGeometry.dot(v2, v2);
+            out.add(perp(c2 < 1e-12 ? rl : axpy(rl, v2, -2 / c2 * VoxelGeometry.dot(v2, rl)), tj));
         }
         if (!(freeStart || freeEnd)) {
             // (the turn about the curve from the carried normal to the landing surface's, spread evenly)
             double[] tn = t.get(n), want = perp(b, tn), got = out.get(n);
-            double ang = Math.atan2(dot(tn, cross(got, want)), dot(got, want));
+            double ang = Math.atan2(VoxelGeometry.dot(tn, VoxelGeometry.cross(got, want)), VoxelGeometry.dot(got, want));
             for (int i = 1; i <= n; i++) out.set(i, rotate(out.get(i), t.get(i), ang * i / n));
         }
         if (back) java.util.Collections.reverse(out);
@@ -273,17 +284,9 @@ public final class CableHang {
 
     /** v made perpendicular to unit t and unit length (fallback: any perpendicular). */
     static double[] perp(double[] v, double[] t) {
-        double[] q = axpy(v, t, -dot(v, t));
-        if (dot(q, q) < 1e-12) q = cross(t, Math.abs(t[0]) < 0.9 ? new double[]{1, 0, 0} : new double[]{0, 0, 1});
+        double[] q = axpy(v, t, -VoxelGeometry.dot(v, t));
+        if (VoxelGeometry.dot(q, q) < 1e-12) q = VoxelGeometry.cross(t, Math.abs(t[0]) < 0.9 ? new double[]{1, 0, 0} : new double[]{0, 0, 1});
         return VoxelGeometry.unit(q);
-    }
-
-    static double dot(double[] a, double[] b) {
-        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    }
-
-    static double[] cross(double[] a, double[] b) {
-        return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
     }
 
     /** a + k b. */
@@ -293,8 +296,8 @@ public final class CableHang {
 
     /** v rotated by ang about unit axis k (Rodrigues). */
     static double[] rotate(double[] v, double[] k, double ang) {
-        double c = Math.cos(ang), sn = Math.sin(ang), kd = dot(k, v);
-        double[] kx = cross(k, v);
+        double c = Math.cos(ang), sn = Math.sin(ang), kd = VoxelGeometry.dot(k, v);
+        double[] kx = VoxelGeometry.cross(k, v);
         return new double[]{v[0] * c + kx[0] * sn + k[0] * kd * (1 - c), v[1] * c + kx[1] * sn + k[1] * kd * (1 - c), v[2] * c + kx[2] * sn + k[2] * kd * (1 - c)};
     }
 
