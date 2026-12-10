@@ -227,10 +227,75 @@ public final class CableHang {
         double from = a - bestP[0], to = b + bestP[1];
         List<double[]> tan = new ArrayList<>();
         List<double[]> pts = curve(r, from, to, bestP[2], bestP[3], bestP[4], tan);
-        List<double[]> nrm = new ArrayList<>();
+        boolean freeStart = from < 1e-9 && !r.supported()[0], freeEnd = to > r.length() - 1e-9 && !r.supported()[r.supported().length - 1];
+        return new Hang(from, to, pts, frames(pts, tan, r.normal(from), r.normal(to), freeStart, freeEnd), tan);
+    }
+
+    /**
+     * The cross-section's normal along a hung curve (points pts, unit tangents tan): carried along it without turning
+     * about the curve (a rotation-minimising frame, by double reflection), from the surface it leaves (normal n0) and
+     * meeting the one it lands on (n1), the turn about the curve the two need spread evenly over it. An end in the air
+     * (freeStart, freeEnd: a pin's lead, a route's end in mid-air) has no surface of its own: the frame comes from the
+     * other end alone. Before, the route's normals along the arc, which change at each face the route turned onto in
+     * mid-air: a pin's lead off its tip onto a pipe's top (#754) and a short stub after a corner (#709) drew twisted.
+     */
+    static List<double[]> frames(List<double[]> pts, List<double[]> tan, double[] n0, double[] n1, boolean freeStart, boolean freeEnd) {
         int n = pts.size() - 1;
-        for (int i = 0; i <= n; i++) nrm.add(r.normal(from + (to - from) * i / n));
-        return new Hang(from, to, pts, smooth(nrm), tan);
+        boolean back = freeStart && !freeEnd;   // (carried from the end it lands on)
+        List<double[]> p = pts, t = tan;
+        if (back) {
+            p = new ArrayList<>(pts);
+            java.util.Collections.reverse(p);
+            t = new ArrayList<>();
+            for (int i = n; i >= 0; i--) t.add(new double[]{-tan.get(i)[0], -tan.get(i)[1], -tan.get(i)[2]});
+        }
+        double[] a = back ? n1 : n0, b = back ? n0 : n1;
+        List<double[]> out = new ArrayList<>();
+        out.add(perp(a, t.get(0)));
+        for (int i = 0; i < n; i++) {
+            double[] r = out.get(i), ti = t.get(i), tj = t.get(i + 1);
+            double[] v1 = sub(p.get(i + 1), p.get(i));
+            double c1 = dot(v1, v1);
+            double[] rl = c1 < 1e-12 ? r : axpy(r, v1, -2 / c1 * dot(v1, r)), tl = c1 < 1e-12 ? ti : axpy(ti, v1, -2 / c1 * dot(v1, ti));
+            double[] v2 = sub(tj, tl);
+            double c2 = dot(v2, v2);
+            out.add(perp(c2 < 1e-12 ? rl : axpy(rl, v2, -2 / c2 * dot(v2, rl)), tj));
+        }
+        if (!(freeStart || freeEnd)) {
+            // (the turn about the curve from the carried normal to the landing surface's, spread evenly)
+            double[] tn = t.get(n), want = perp(b, tn), got = out.get(n);
+            double ang = Math.atan2(dot(tn, cross(got, want)), dot(got, want));
+            for (int i = 1; i <= n; i++) out.set(i, rotate(out.get(i), t.get(i), ang * i / n));
+        }
+        if (back) java.util.Collections.reverse(out);
+        return out;
+    }
+
+    /** v made perpendicular to unit t and unit length (fallback: any perpendicular). */
+    static double[] perp(double[] v, double[] t) {
+        double[] q = axpy(v, t, -dot(v, t));
+        if (dot(q, q) < 1e-12) q = cross(t, Math.abs(t[0]) < 0.9 ? new double[]{1, 0, 0} : new double[]{0, 0, 1});
+        return VoxelGeometry.unit(q);
+    }
+
+    static double dot(double[] a, double[] b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    static double[] cross(double[] a, double[] b) {
+        return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    /** a + k b. */
+    static double[] axpy(double[] a, double[] b, double k) {
+        return new double[]{a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]};
+    }
+
+    /** v rotated by ang about unit axis k (Rodrigues). */
+    static double[] rotate(double[] v, double[] k, double ang) {
+        double c = Math.cos(ang), sn = Math.sin(ang), kd = dot(k, v);
+        double[] kx = cross(k, v);
+        return new double[]{v[0] * c + kx[0] * sn + k[0] * kd * (1 - c), v[1] * c + kx[1] * sn + k[1] * kd * (1 - c), v[2] * c + kx[2] * sn + k[2] * kd * (1 - c)};
     }
 
     /** Points along the curve from route arc from to to (~1 voxel apart): Hermite along the route's directions there
@@ -320,22 +385,6 @@ public final class CableHang {
         long vx = (long) Math.floor(p[0]), vy = (long) Math.floor(p[1]), vz = (long) Math.floor(p[2]);
         long key = (vx & 0x1FFFFF) << 42 | (vy & 0x1FFFFF) << 21 | (vz & 0x1FFFFF);
         return seen.computeIfAbsent(key, k -> space.blocked(vx, vy, vz, vx + 1, vy + 1, vz + 1));
-    }
-
-    /** Normals averaged with their neighbours twice (a turn at a corner spread over a few links, for the drawing). */
-    static List<double[]> smooth(List<double[]> v) {
-        List<double[]> cur = v;
-        for (int pass = 0; pass < 2; pass++) {
-            List<double[]> out = new ArrayList<>();
-            for (int i = 0; i < cur.size(); i++) {
-                double[] a = cur.get(Math.max(0, i - 1)), b = cur.get(i), c = cur.get(Math.min(cur.size() - 1, i + 1));
-                double[] m = {a[0] + 2 * b[0] + c[0], a[1] + 2 * b[1] + c[1], a[2] + 2 * b[2] + c[2]};
-                double l = Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
-                out.add(l < 1e-9 ? b : new double[]{m[0] / l, m[1] / l, m[2] / l});
-            }
-            cur = out;
-        }
-        return cur;
     }
 
     /** Is the voxel half a voxel off the line, on the cable's body side (normal n), blocked? (The line lies on its
