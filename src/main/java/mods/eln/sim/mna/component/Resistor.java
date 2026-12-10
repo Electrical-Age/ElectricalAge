@@ -54,11 +54,21 @@ public class Resistor extends Bipole {
             r = MnaConst.highImpedance;
         }
         if (this.r != r) {
+            double g0 = rInv;
             this.r = r;
             this.rInv = 1 / r;
-            dirty();
+            if (!lowRank(g0)) dirty();
         }
         return this;
+    }
+
+    /** The kinds whose stamp is exactly the four +-rInv entries at their pins (applyTo below), so a change of r is a
+     *  rank-1 change of the matrix (SubSystem.lowRank). Line and the inter-system kinds are left out. */
+    private static final java.util.Set<Class<?>> PLAIN = java.util.Set.of(Resistor.class, ResistorSwitch.class, mods.eln.sim.nbt.NbtResistor.class);
+
+    /** Is the change from conductance g0 carried as a low-rank update of the SubSystem's matrix (not a rebuild)? */
+    private boolean lowRank(double g0) {
+        return abstractedBy == null && subSystem != null && PLAIN.contains(getClass()) && subSystem.noteConductance(this, g0);
     }
 
     /**

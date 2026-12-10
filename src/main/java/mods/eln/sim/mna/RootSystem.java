@@ -244,6 +244,9 @@ public class RootSystem {
     long steps;
     /** Matrix rebuilds of every SubSystem and their time (ns), running totals: SubSystems broken since still count. */
     long rebuilds, rebuildNanos;
+    /** Low-rank updates applied instead of rebuilds (SubSystem.lowRank), and the changes that rebuilt instead, by why. */
+    long lowRankUpdates;
+    final Map<String, Integer> lowRankFallbacks = new TreeMap<>();
 
     public void step() {
         steps++;
@@ -275,7 +278,7 @@ public class RootSystem {
     }
 
     /** What /elnlab mnastats saw at its last call: the steps, the stage times, each SubSystem's rebuilds and their time. */
-    private long statsSteps, statsRebuilds, statsRebuildNanos;
+    private long statsSteps, statsRebuilds, statsRebuildNanos, statsLowRank;
     private final long[] statsStageNs = new long[5];
     private final Map<SubSystem, long[]> statsSeen = new WeakHashMap<>();
     /** Set by the first mnastats call: SubSystems note what invalidates their matrix (a stack walk per rebuild). */
@@ -310,11 +313,13 @@ public class RootSystem {
             for (int i = 0; i < systems.size(); i++) {
                 SubSystem s = systems.get(i);
                 long[] seen = statsSeen.getOrDefault(s, new long[2]);
-                long r = s.matrixVersion - seen[0], ns = s.rebuildNanos - seen[1];
+                long r = s.rebuildCount - seen[0], ns = s.rebuildNanos - seen[1];
                 if (r > 0) rebuilt.add(new long[]{i, r, ns});
             }
             out.add(String.format("matrix rebuilds: %.2f a step, %.3f ms a step (SubSystems broken since included); %d of the SubSystems now rebuilt",
                 (double) (rebuilds - statsRebuilds) / n, (rebuildNanos - statsRebuildNanos) / 1e6 / n, rebuilt.size()));
+            out.add(String.format("low-rank updates instead: %.2f a step; changes that rebuilt instead, since the last call: %s",
+                (double) (lowRankUpdates - statsLowRank) / n, lowRankFallbacks));
             rebuilt.sort((x, y) -> Long.compare(y[2], x[2]));
             for (long[] r : rebuilt.subList(0, Math.min(10, rebuilt.size()))) {
                 SubSystem s = systems.get((int) r[0]);
@@ -332,10 +337,12 @@ public class RootSystem {
         statsSteps = steps;
         statsRebuilds = rebuilds;
         statsRebuildNanos = rebuildNanos;
+        statsLowRank = lowRankUpdates;
+        lowRankFallbacks.clear();
         System.arraycopy(stageNs, 0, statsStageNs, 0, 5);
         statsSeen.clear();
         for (SubSystem s : systems) {
-            statsSeen.put(s, new long[]{s.matrixVersion, s.rebuildNanos});
+            statsSeen.put(s, new long[]{s.rebuildCount, s.rebuildNanos});
             s.dirtyCauses = null;
         }
         traceDirty = true;

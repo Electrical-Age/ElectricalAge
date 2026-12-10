@@ -32,8 +32,55 @@ public class SubSystem {
 
     double dt;
     boolean matrixValid = false;
-    /** Counts matrix rebuilds: inter-system Thevenin resistances depend only on the matrix (DelayInterSystem2). */
+    /** Counts changes of the matrix (rebuilds and low-rank updates): inter-system Thevenin resistances depend only on
+     *  the matrix (DelayInterSystem2). */
     public int matrixVersion = 0;
+    /** Counts full rebuilds (/elnlab mnastats). */
+    public int rebuildCount = 0;
+
+    /**
+     * A plain resistor's moderate change is applied as a low-rank update of the factored matrix instead of a rebuild
+     * (two O(n^3) factorisations): the step solves with the LU factors and a Woodbury correction, and the inverse's
+     * reads (solve(pin), getTh, drivingPointOhms) take the same correction from the inverse as built. Resistor.setR
+     * notes the change (noteConductance) and the next solve applies it (applyChanges); a change too large for that, a
+     * structural one, or too many resistors changed since the build rebuild as before. (A pump, battery or Machine API
+     * consumer following its line set its resistor every tick and rebuilt circuits of 100-150 states: ~4 ms a tick on
+     * Incognito, 2026-12-10.) Off: every change rebuilds (tests compare the two).
+     */
+    public static boolean lowRank = true;
+    /** At most this many resistors changed since the build are carried as a low-rank update. */
+    static final int LOW_RANK_MAX = 8;
+    /** A change is carried only while both the built and the present resistance are at most LOW_RANK_OHMS and within
+     *  LOW_RANK_RATIO of each other (a switch opening to 1e9 ohm, or a short, rebuilds: the correction would swamp it). */
+    static final double LOW_RANK_OHMS = 1e7, LOW_RANK_RATIO = 100;
+
+    /** One resistor changed since the build: its pins' state ids (-1: ground), the conductance built in, and
+     *  w = A0^-1 (e_a - e_b) by the LU factors. */
+    static final class Changed {
+        final Resistor r;
+        final int a, b;
+        final double g0;
+        double[] w;
+
+        Changed(Resistor r, int a, int b, double g0) {
+            this.r = r;
+            this.a = a;
+            this.b = b;
+            this.g0 = g0;
+        }
+    }
+
+    /** The resistors changed since the build (noteConductance), in order. */
+    final java.util.LinkedHashMap<Resistor, Changed> changed = new java.util.LinkedHashMap<>();
+    /** A change noted but not yet applied (applyChanges before the next solve). */
+    boolean changesPending;
+    /** The low-rank update as applied: its columns, D (conductance changes), M = I + D U^T W LU-factored (mLu, mPerm),
+     *  and Z = M^-1 D U^T A0^-1 (the inverse's correction rows, k x n). rank 0: none. */
+    int rank;
+    Changed[] cols = new Changed[0];
+    double[] dg = new double[0];
+    double[][] mLu, z;
+    int[] mPerm;
     /** Time spent rebuilding the matrix, ns, accumulated (/elnlab mnastats). */
     public long rebuildNanos;
 
@@ -73,6 +120,155 @@ public class SubSystem {
     public void invalidate() {
         if (matrixValid && RootSystem.traceDirty) noteDirtyCause();
         matrixValid = false;
+    }
+
+    /**
+     * Resistor r of this SubSystem changed from conductance g0 (its value since the build, if this is its first change
+     * since): true if that is carried as a low-rank update (applied before the next solve), false if the caller must
+     * invalidate. Only a built, regular matrix and pins of this SubSystem (or ground).
+     */
+    public boolean noteConductance(Resistor r, double g0) {
+        if (!lowRank || !matrixValid || singularMatrix || statesTab == null) return false;
+        int a = localId(r.aPin), b = localId(r.bPin);
+        if (a == -2 || b == -2 || a == b) return false;
+        changed.putIfAbsent(r, new Changed(r, a, b, g0));
+        changesPending = true;
+        return true;
+    }
+
+    /** s's id in this SubSystem's matrix, -1 for ground (null), -2 if it isn't one of its states. */
+    private int localId(State s) {
+        if (s == null) return -1;
+        int i = s.getId();
+        return i >= 0 && i < stateCount && statesTab[i] == s ? i : -2;
+    }
+
+    /** Applies the noted changes (noteConductance) as the low-rank update, or invalidates if they don't qualify. */
+    void applyChanges() {
+        changesPending = false;
+        if (!matrixValid) return;
+        List<Changed> live = new ArrayList<>();
+        for (Changed c : changed.values()) {
+            double g = c.r.getRInv(), r = 1 / g, r0 = 1 / c.g0;
+            if (g == c.g0) continue;
+            if (!(r <= LOW_RANK_OHMS && r0 <= LOW_RANK_OHMS && Math.max(r, r0) <= LOW_RANK_RATIO * Math.min(r, r0)) || r <= 0 || r0 <= 0) {
+                fallback("large change");
+                return;
+            }
+            live.add(c);
+        }
+        if (live.size() > LOW_RANK_MAX) {
+            fallback("too many changed");
+            return;
+        }
+        int k = live.size(), n = stateCount;
+        double[] d = new double[k];
+        Changed[] cs = live.toArray(new Changed[0]);
+        for (int j = 0; j < k; j++) {
+            Changed c = cs[j];
+            d[j] = c.r.getRInv() - c.g0;
+            if (c.w == null) {
+                double[] u = new double[n];
+                if (c.a >= 0) u[c.a] += 1;
+                if (c.b >= 0) u[c.b] -= 1;
+                c.w = new double[n];
+                luSolve(u, c.w);
+            }
+        }
+        // M = I + D U^T W, factored with partial pivoting; a near-zero pivot (the changed circuit near singular) rebuilds
+        double[][] m = new double[k][k];
+        for (int i = 0; i < k; i++)
+            for (int j = 0; j < k; j++)
+                m[i][j] = (i == j ? 1 : 0) + d[i] * (at(cs[j].w, cs[i].a) - at(cs[j].w, cs[i].b));
+        int[] mp = new int[k];
+        if (!factorSmall(m, mp)) {
+            fallback("near singular");
+            return;
+        }
+        // Z = M^-1 D U^T A0^-1, for the inverse's reads
+        double[][] zz = new double[k][];
+        for (int i = 0; i < k; i++) {
+            double[] row = new double[n];
+            Changed c = cs[i];
+            for (int q = 0; q < n; q++) row[q] = d[i] * ((c.a >= 0 ? AInvdata[c.a][q] : 0) - (c.b >= 0 ? AInvdata[c.b][q] : 0));
+            zz[i] = row;
+        }
+        double[] col = new double[k];
+        for (int q = 0; q < n; q++) {
+            for (int i = 0; i < k; i++) col[i] = zz[i][q];
+            solveSmall(m, mp, col);
+            for (int i = 0; i < k; i++) zz[i][q] = col[i];
+        }
+        rank = k;
+        cols = cs;
+        dg = d;
+        mLu = m;
+        mPerm = mp;
+        z = zz;
+        matrixVersion++;
+        if (root != null) root.lowRankUpdates++;
+    }
+
+    private void fallback(String why) {
+        if (root != null) root.lowRankFallbacks.merge(why, 1, Integer::sum);
+        invalidate();
+    }
+
+    private static double at(double[] v, int i) {
+        return i < 0 ? 0 : v[i];
+    }
+
+    /** LU-factors the small matrix m in place (partial pivoting, row order in p); false if a pivot is near zero. */
+    static boolean factorSmall(double[][] m, int[] p) {
+        int k = m.length;
+        double scale = 0;
+        for (double[] row : m) for (double v : row) scale = Math.max(scale, Math.abs(v));
+        for (int i = 0; i < k; i++) p[i] = i;
+        for (int c = 0; c < k; c++) {
+            int best = c;
+            for (int r = c + 1; r < k; r++) if (Math.abs(m[r][c]) > Math.abs(m[best][c])) best = r;
+            if (best != c) {
+                double[] t = m[c]; m[c] = m[best]; m[best] = t;
+                int tp = p[c]; p[c] = p[best]; p[best] = tp;
+            }
+            if (!(Math.abs(m[c][c]) > 1e-9 * Math.max(1, scale))) return false;
+            for (int r = c + 1; r < k; r++) {
+                double f = m[r][c] / m[c][c];
+                m[r][c] = f;
+                for (int q = c + 1; q < k; q++) m[r][q] -= f * m[c][q];
+            }
+        }
+        return true;
+    }
+
+    /** Solves (factorSmall's m, p) x = v in place. */
+    static void solveSmall(double[][] m, int[] p, double[] v) {
+        int k = m.length;
+        double[] x = new double[k];
+        for (int i = 0; i < k; i++) {
+            double s = v[p[i]];
+            for (int q = 0; q < i; q++) s -= m[i][q] * x[q];
+            x[i] = s;
+        }
+        for (int i = k - 1; i >= 0; i--) {
+            double s = x[i];
+            for (int q = i + 1; q < k; q++) s -= m[i][q] * x[q];
+            x[i] = s / m[i][i];
+        }
+        System.arraycopy(x, 0, v, 0, k);
+    }
+
+    /** The matrix ready to solve with: the noted changes applied, rebuilt if invalid. */
+    private void ensureMatrix() {
+        if (changesPending) applyChanges();
+        if (!matrixValid) generateMatrix();
+    }
+
+    /** The present inverse's entry (p, q): the built inverse's, less the low-rank correction. */
+    double inverseAt(int p, int q) {
+        double v = AInvdata[p][q];
+        for (int j = 0; j < rank; j++) v -= cols[j].w[p] * z[j][q];
+        return v;
     }
 
     /** /elnlab mnastats: what made a valid matrix invalid, by the first three callers outside the MNA package. */
@@ -194,8 +390,15 @@ public class SubSystem {
         statesTab = new State[stateCount];
         statesTab = states.toArray(statesTab);
 
+        // (every resistor as it is now is built in)
+        changed.clear();
+        changesPending = false;
+        rank = 0;
+        cols = new Changed[0];
+        z = null;
         matrixValid = true;
         matrixVersion++;
+        rebuildCount++;
 
         p.stop();
         Utils.println(p);
@@ -240,9 +443,7 @@ public class SubSystem {
     public void stepCalc() {
         Profiler profiler = new Profiler();
         //	profiler.add("generateMatrix");
-        if (!matrixValid) {
-            generateMatrix();
-        }
+        ensureMatrix();
 
         if (!singularMatrix) {
             //profiler.add("generateMatrix");
@@ -272,6 +473,7 @@ public class SubSystem {
                     }
                 }
                 if (!flipped) break;
+                if (changesPending) applyChanges();   // (a flip within LOW_RANK_RATIO: carried; an on/off flip rebuilds)
                 if (!matrixValid) {
                     double[] rhs = Idata; // generateMatrix reallocates Idata; the RHS itself is unchanged
                     generateMatrix();
@@ -291,18 +493,33 @@ public class SubSystem {
      * an ohm came out ~2e-6 relative off (MnaPropertyTest.deadEndNodesMatchTheReference).
      */
     private void multiplyAInvI() {
+        luSolve(Idata, XtempData);
+        if (rank == 0) return;
+        // Woodbury: x -= W M^-1 D U^T x
+        double[] c = new double[rank];
+        for (int i = 0; i < rank; i++) c[i] = dg[i] * (at(XtempData, cols[i].a) - at(XtempData, cols[i].b));
+        solveSmall(mLu, mPerm, c);
+        for (int j = 0; j < rank; j++) {
+            double[] w = cols[j].w;
+            double y = c[j];
+            if (y != 0) for (int i = 0; i < stateCount; i++) XtempData[i] -= w[i] * y;
+        }
+    }
+
+    /** x = A0^-1 rhs by the LU factors of the matrix as built (rhs is not changed). */
+    private void luSolve(double[] rhs, double[] x) {
         int n = stateCount;
         for (int i = 0; i < n; i++) {
-            double v = Idata[perm[i]];
+            double v = rhs[perm[i]];
             double[] row = lu[i];
-            for (int k = 0; k < i; k++) v -= row[k] * XtempData[k];
-            XtempData[i] = v;
+            for (int k = 0; k < i; k++) v -= row[k] * x[k];
+            x[i] = v;
         }
         for (int i = n - 1; i >= 0; i--) {
-            double v = XtempData[i];
+            double v = x[i];
             double[] row = lu[i];
-            for (int k = i + 1; k < n; k++) v -= row[k] * XtempData[k];
-            XtempData[i] = v * invDiag[i];
+            for (int k = i + 1; k < n; k++) v -= row[k] * x[k];
+            x[i] = v * invDiag[i];
         }
     }
 
@@ -340,9 +557,7 @@ public class SubSystem {
 
     public double solve(State pin) {
         //Profiler profiler = new Profiler();
-        if (!matrixValid) {
-            generateMatrix();
-        }
+        ensureMatrix();
 
         if (!singularMatrix) {
             for (int y = 0; y < stateCount; y++) {
@@ -354,8 +569,17 @@ public class SubSystem {
 
             int idx2 = pin.getId();
             double stack = 0;
+            double[] row = AInvdata[idx2];
             for (int idx = 0; idx < stateCount; idx++) {
-                stack += AInvdata[idx2][idx] * Idata[idx];
+                stack += row[idx] * Idata[idx];
+            }
+            // (the low-rank correction: row p of W M^-1 D U^T A0^-1, times I)
+            for (int j = 0; j < rank; j++) {
+                double zi = 0, wp = cols[j].w[idx2];
+                if (wp == 0) continue;
+                double[] zr = z[j];
+                for (int idx = 0; idx < stateCount; idx++) zi += zr[idx] * Idata[idx];
+                stack -= wp * zi;
             }
             return stack;
         }
@@ -491,9 +715,10 @@ public class SubSystem {
      * matrix's diagonal), ohm, from the matrix as last built; NaN if it isn't built, or is singular. No solve.
      */
     public double drivingPointOhms(State s) {
+        if (changesPending) applyChanges();
         if (!matrixValid || singularMatrix || AInvdata == null) return Double.NaN;
         int i = s.getId();
-        return i >= 0 && i < AInvdata.length ? AInvdata[i][i] : Double.NaN;
+        return i >= 0 && i < AInvdata.length ? inverseAt(i, i) : Double.NaN;
     }
 
     static public class Th {
@@ -518,7 +743,7 @@ public class SubSystem {
         voltageSource.setU(originalU);
         State cs = voltageSource.getCurrentState();
         double i0 = solve(cs);   // (builds the matrix if it has to)
-        double slope = singularMatrix ? 0 : AInvdata[cs.getId()][cs.getId()];
+        double slope = singularMatrix ? 0 : inverseAt(cs.getId(), cs.getId());
 
         double Rth = -1 / slope;
         double Uth;
