@@ -317,8 +317,13 @@ public final class CablePart extends VoxelPart {
      * lay and at or near those ends, not for what its body merely touches on the way (VoxelNode.midRouteOk). Not saved;
      * cleared when the lay is done.
      */
-    Object lay;
+    Lay lay;
     int layEnds;
+
+    /** A lay in progress (by identity), and its join points in world voxels: the only places it may join old cables
+     *  (null: unknown, an unrouted lay; any old cable near its ends may join, as before routed joins). */
+    record Lay(List<long[]> joins) {
+    }
 
     /** Its ends (bits 0, 1) that are a laid route's own ends (CableLinks.laid): a continuation recorded there later
      *  joins two runs laid apart (CableLinks.JOIN). Best effort: not saved, so a block reloaded between the lay and the

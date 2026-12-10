@@ -3016,9 +3016,23 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (tr && kind == CableLinks.CONT && j.length >= 7 && j[6] >= 0 && j[6] < 2 && (tc.layEnds >> j[6] & 1) != 0) return true;
         double[] at = contactPoint(c, j, t, tc);
         if (at == null) return false;
+        // (an old cable touched near a routed lay's end joins only at the lay's join: a route from a pin that climbs over
+        // a cable beside it rests on it, lashtear 2026-12-10)
+        if (tc != null && cr != tr && !nearJoin(cr ? c.lay : tc.lay, at)) return false;
         if (cr && nearLayEnd(c, at, 0, 0, 0)) return true;
         int[] o = CableLinks.offset(j);
         return tr && o != null && nearLayEnd(tc, at, o[0], o[1], o[2]);
+    }
+
+    /** Is the point (this block's voxels) within ROUTE_END_REACH of one of the lay's join points? True if the lay doesn't
+     *  know its joins (an unrouted lay). */
+    private boolean nearJoin(CablePart.Lay lay, double[] at) {
+        if (lay.joins() == null) return true;
+        net.minecraft.core.BlockPos b = coordonate.pos();
+        for (long[] q : lay.joins())
+            if (Math.abs(q[0] - (b.getX() * 16L + at[0])) <= ROUTE_END_REACH && Math.abs(q[1] - (b.getY() * 16L + at[1])) <= ROUTE_END_REACH
+                && Math.abs(q[2] - (b.getZ() * 16L + at[2])) <= ROUTE_END_REACH) return true;
+        return false;
     }
 
     /** Is the point (this block's voxels) within ROUTE_END_REACH of one of piece c's route ends, c in the block at offset? */

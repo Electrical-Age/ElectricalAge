@@ -29,6 +29,7 @@ public final class LinksCases {
         for (String row : EditWrites.ROWS) cases.add(new EditWrites(row));
         for (String row : EdgeHeight.ROWS) cases.add(new EdgeHeight(row));
         for (String row : LayScope.ROWS) cases.add(new LayScope(row));
+        cases.add(new ClimbNearEnds());
         cases.add(new FrozenBlockSaves());
         cases.add(new FrozenContact());
         cases.add(new FrozenMigrates());
@@ -1013,6 +1014,87 @@ public final class LinksCases {
             c.check(id() + ": the run passes over the contact", covered, note);
             c.check(id() + ": no joint toward what its body touches", joints.isEmpty(), joints);
             c.check(id() + ": nothing drawn as a joint there", marks.isEmpty(), marks);
+        }
+    }
+
+    /**
+     * A route that climbs over an old cable near its ends (lashtear 2026-12-10, Incognito 198 77 226; pin leads let a
+     * route from a pin reach the cable): three old signal cables along x at z 2, 6 and 10; the route, laid as the kit laid
+     * it there, comes 6 voxels from its start onto the first old cable, climbs it, runs along its top and comes down onto
+     * it again by its finish. It rests on that cable: no joint toward the old cables, so no link (with no join points, a
+     * route joins no old cable).
+     */
+    static final class ClimbNearEnds implements TestCase {
+        static final int SIGNAL = CablePart.tierOf("Signal Cable");
+        String err = "", joints = "";
+        BlockPos row;
+
+        public String id() {
+            return "links_lay_climb_over_cable_near_ends_no_link";
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public int height() {
+            return 7;
+        }
+
+        public int depth() {
+            return 7;
+        }
+
+        public void build(TestContext c) {
+            try {
+                row = c.at(1, 1, 3);
+                for (int x = 0; x < 7; x++)
+                    for (int z : new int[]{2, 6, 10})
+                        CableCases.voxel(c, row.east(x), List.of(new CablePart(SIGNAL, CableCases.DOWN, new int[]{0, 0, z, 16, 0, z})));
+                long sx = row.east(4).getX() * 16L + 8, lx = row.east(2).getX() * 16L + 8, y = row.getY() * 16L, zr = row.getZ() * 16L, zd = zr - 16;
+                // (the live route's pieces: floor, a riser against the old cable, its top, a riser down, floor)
+                List<CableRouter.Step> steps = List.of(
+                    new CableRouter.Step(sx, y, zd + 12, 0, false), new CableRouter.Step(sx, y, zr + 2, 0, false),
+                    new CableRouter.Step(sx, y, zr + 2, CableCases.SOUTH, false), new CableRouter.Step(sx, y + 2, zr + 2, CableCases.SOUTH, false),
+                    new CableRouter.Step(sx, y + 2, zr + 2, 0, false), new CableRouter.Step(lx, y + 2, zr + 2, 0, false),
+                    new CableRouter.Step(lx, y + 2, zr + 2, CableCases.SOUTH, false), new CableRouter.Step(lx, y, zr + 2, CableCases.SOUTH, false),
+                    new CableRouter.Step(lx, y, zr + 2, 0, false), new CableRouter.Step(lx, y, zd + 12, 0, false));
+                String e = CablePlacer.layAsKitForTests(c.level(), SIGNAL, steps, new ArrayList<>());
+                if (e != null) throw new IllegalStateException("lay: " + e);
+            } catch (RuntimeException e) {
+                err = String.valueOf(e.getMessage());
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": laid", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            // (the old pieces: along x at floor level, a whole block long; by block)
+            java.util.Map<BlockPos, java.util.Set<Integer>> old = new java.util.HashMap<>();
+            for (int x = 0; x < 7; x++) {
+                java.util.Set<Integer> ids = new java.util.HashSet<>();
+                for (var p : c.voxelByEntity(row.east(x)).parts)
+                    if (p instanceof CablePart cp && isOld(cp)) ids.add(cp.id);
+                old.put(row.east(x), ids);
+            }
+            StringBuilder out = new StringBuilder();
+            for (int x = 0; x < 7; x++) {
+                BlockPos at = row.east(x);
+                for (var p : c.voxelByEntity(at).parts)
+                    if (p instanceof CablePart cp)
+                        for (int[] j : cp.joints) {
+                            int k = CableLinks.kind(j);
+                            if (k != CableLinks.CONT && k != CableLinks.SPLICE && k != CableLinks.TOUCH) continue;
+                            boolean targetOld = old.getOrDefault(at.offset(j[2], j[3], j[4]), java.util.Set.of()).contains(j[5]);
+                            if (isOld(cp) != targetOld) out.append(at.toShortString()).append(" #").append(cp.id).append(' ').append(CableLinks.describe(j)).append("; ");
+                        }
+            }
+            joints = out.toString();
+            c.check(id() + ": no joint between the old cables and the route", joints.isEmpty(), joints);
+        }
+
+        static boolean isOld(CablePart cp) {
+            return cp.points.length == 6 && cp.points[1] == 0 && cp.points[4] == 0 && cp.points[2] == cp.points[5] && cp.points[0] == 0 && cp.points[3] == 16;
         }
     }
 

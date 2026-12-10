@@ -422,6 +422,8 @@ public final class ElnGameTests {
         "cable_marks_tee", "cable_marks_touch", "cable_marks_pin",
         // (a laid route's body touching a fitting's pin, a wide cable across a face, a device pin: only its ends record)
         "links_lay_air_over_fitting_pin_no_link", "links_lay_wide_parallel_across_face_no_link", "links_lay_across_device_pin_no_link",
+        // (a route climbing an old cable near its ends: it rests on it, no join point there; lashtear 2026-12-10)
+        "links_lay_climb_over_cable_near_ends_no_link",
         // (a climb's riser on a block face touches the run it crossed, across the face: resting contact, no link)
         "rest_lay_flush_edge_high", "rest_lay_flush_edge_low");
 

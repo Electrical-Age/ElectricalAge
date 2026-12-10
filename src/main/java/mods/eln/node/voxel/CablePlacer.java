@@ -1206,6 +1206,12 @@ public final class CablePlacer {
         return lay(level, tier, r.path(), null);
     }
 
+    /** Lay a route as a kit lays it, with these join points (none: an empty list), the only places it may join old cables
+     *  (GameTests). Null if laid, else why not. */
+    public static String layAsKitForTests(Level level, int tier, List<CableRouter.Step> steps, List<long[]> joins) {
+        return lay(level, tier, null, steps, null, List.of(), joins);
+    }
+
     /** Route between two ends with a kit of that tier, without laying (GameTests: how far a route reaches). */
     public static CableRouter.Result routeForTests(Level level, int tier, CableRouter.End start, CableRouter.End end) {
         CablePart.Tier t = tierOf(tier, null);
@@ -1312,7 +1318,7 @@ public final class CablePlacer {
         for (int i = 0; i < cps.size(); i++) if (!cps.get(i).isKnuckle()) cps.get(i).hang2 = CableHang.encode(pieces.get(i), hung.route(), hung.hangs());
         List<VoxelPart> parts = new ArrayList<>(cps);
         // (the lay these pieces are, and the route's own ends: what its record pass may join; VoxelNode.midRouteOk)
-        Object lay = new Object();
+        CablePart.Lay lay = new CablePart.Lay(joins);
         long[] s0 = {steps.get(0).x(), steps.get(0).y(), steps.get(0).z()};
         long[] s1 = {steps.get(steps.size() - 1).x(), steps.get(steps.size() - 1).y(), steps.get(steps.size() - 1).z()};
         for (int i = 0; i < cps.size(); i++) {
