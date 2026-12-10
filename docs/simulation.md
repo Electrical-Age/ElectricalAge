@@ -87,7 +87,8 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   whose resistance changes within 100x (both at most 10 Mohm) is noted by `setR` (`noteConductance`) and applied before
   the next solve as a Woodbury correction on the factors as built (`applyChanges`); the inverse's reads (`solve(pin)`,
   `getTh`, `drivingPointOhms`) take the same correction (`inverseAt`). Larger changes, more than 8 changed resistors, a
-  near-singular update, Lines, inter-system resistors and every structural change rebuild. A load following its line
+  near-singular update, Lines, `ElectricalConnection`s and every structural change rebuild (an abstracted connection's
+  change reaches its two SubSystems through `InterSystemAbstraction`'s plain half-resistors: low-rank in both). A load following its line
   every tick (pumps, batteries, Machine API consumers) rebuilt circuits of 100-150 states every tick before
   (`LowRankTest`). Singular matrix -> all states 0. `getTh` (a Thevenin equivalent through a
   voltage source, the pre-step processes' read) is one solve, Rth = -1 / the inverse's diagonal at the source's current state. `addToI` superposes (1.7.10 assigned).

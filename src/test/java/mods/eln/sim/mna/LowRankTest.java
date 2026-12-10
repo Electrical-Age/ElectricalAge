@@ -1,5 +1,6 @@
 package mods.eln.sim.mna;
 
+import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.mna.component.Capacitor;
 import mods.eln.sim.mna.component.Inductor;
 import mods.eln.sim.mna.component.Resistor;
@@ -7,6 +8,7 @@ import mods.eln.sim.mna.component.ResistorSwitch;
 import mods.eln.sim.mna.component.VoltageSource;
 import mods.eln.sim.mna.state.State;
 import mods.eln.sim.mna.state.VoltageState;
+import mods.eln.sim.nbt.NbtResistor;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.IntRange;
@@ -148,6 +150,117 @@ public class LowRankTest {
             assertEquals(y.thU, x.thU, 1e-8 * Math.max(1, Math.abs(y.thU)), "tick " + t + ": Uth");
         }
         assertTrue(x.src.getSubSystem().rebuildCount < y.src.getSubSystem().rebuildCount, "fewer rebuilds: " + x.src.getSubSystem().rebuildCount + " vs " + y.src.getSubSystem().rebuildCount);
+    }
+
+    /** Over 100 states (InterSystemAbstraction): ground resistors and cable loads' Rs hunting every step, a
+     *  connection's change reaching both SubSystems through the abstraction's half-resistors (and DelayInterSystem2's
+     *  Rth cache, keyed on matrixVersion): as the twin that rebuilds. */
+    @Test
+    void aSplitNetworkHuntingMatchesTheRebuild() {
+        Random rnd = new Random(7);
+        int n = 150;
+        RandomNet net = new RandomNet(n);
+        for (int i = 1; i < n; i++) net.edges.add(new RandomNet.Edge(i, rnd.nextInt(i), 0));
+        for (int i = 0; i < n; i++) if (rnd.nextDouble() < 0.08) net.edges.add(new RandomNet.Edge(i, -1, RandomNet.logUniform(rnd, 1, 1e3)));
+        net.vs[0] = 230;
+        net.vs[n / 2] = 200;
+        SubSystem.lowRank = false;
+        MnaPropertyTest.Built b = new MnaPropertyTest.Built(net, 50, true, new Random(11), 0.1);
+        SubSystem.lowRank = true;
+        MnaPropertyTest.Built a = new MnaPropertyTest.Built(net, 50, true, new Random(11), 0.1);
+        for (int t = 0; t < 300; t++) {
+            step(a, true);
+            step(b, false);
+        }
+        assertTrue(a.root.getSubSystemCount() > 1, "a split network");
+        long updates = a.root.lowRankUpdates;
+        for (int t = 0; t < 200; t++) {
+            double f = 1 + 0.05 * Math.sin(t * 1.3);
+            for (int k = 0; k < net.edges.size(); k++) {
+                if (net.edges.get(k).b() >= 0 || k % 3 != 0) continue;
+                double r = net.edges.get(k).r() * f;
+                setR(a, k, r, true);
+                setR(b, k, r, false);
+            }
+            ElectricalLoad la = (ElectricalLoad) a.nodes[n / 3], lb = (ElectricalLoad) b.nodes[n / 3];
+            double rs = 0.05 * f;
+            la.setRs(rs);
+            SubSystem.lowRank = false;
+            lb.setRs(rs);
+            SubSystem.lowRank = true;
+            step(a, true);
+            step(b, false);
+            for (int i = 0; i < n; i++)
+                assertEquals(b.nodes[i].state, a.nodes[i].state, 1e-7 * 230, "tick " + t + " node " + i);
+        }
+        assertTrue(a.root.lowRankUpdates > updates + 150, "low-rank updates: " + (a.root.lowRankUpdates - updates));
+    }
+
+    /** Pending changes meeting a structural change, a switch and an NBT resistor hunting while on, ground on the a side,
+     *  two changes at once read through getTh, and the refusals counted by reason. */
+    @Test
+    void edgeCasesOfTheUpdate() {
+        RootSystem root = new RootSystem(0.05, 1);
+        State a = new VoltageState(), b = new VoltageState(), c = new VoltageState();
+        root.addState(a);
+        root.addState(b);
+        root.addState(c);
+        VoltageSource v = new VoltageSource("v", a, null).setU(100);
+        root.addComponent(v);
+        ResistorSwitch sw = new ResistorSwitch("s", a, b);
+        sw.setR(1);
+        sw.setState(true);
+        root.addComponent(sw);
+        NbtResistor nr = new NbtResistor("n", null, b);   // (ground on the a side)
+        nr.setR(10);
+        root.addComponent(nr);
+        Resistor bc = new Resistor(b, c).setR(5);
+        root.addComponent(bc);
+        Resistor cg = new Resistor(c, null).setR(20);
+        root.addComponent(cg);
+        root.step();
+        SubSystem s = b.getSubSystem();
+        int built = s.rebuildCount;
+        for (int t = 0; t < 50; t++) {
+            double rs = 1 + 0.2 * Math.sin(t), rn = 10 * (1 + 0.3 * Math.cos(t));
+            sw.setR(rs);
+            nr.setR(rn);
+            // b: rs from a at 100 V, to ground through rn || (5 + 20)
+            double rest = rn * 25 / (rn + 25), ub = 100 * rest / (rs + rest);
+            assertEquals(rs + rest, s.getTh(a, v).R, 1e-9, "tick " + t + ": Rth with two changes pending");
+            root.step();
+            assertEquals(ub, b.state, 1e-9, "tick " + t);
+            assertEquals(ub * 20 / 25, c.state, 1e-9, "tick " + t);
+        }
+        assertEquals(built, s.rebuildCount, "switch and NBT resistor carried");
+        // a change pending, then a component added: the rebuild takes both
+        sw.setR(2);
+        Resistor extra = new Resistor(c, null).setR(20);
+        root.addComponent(extra);
+        root.step();
+        double rest = 10 * (1 + 0.3 * Math.cos(49));
+        rest = rest * 15 / (rest + 15);
+        assertEquals(100 * rest / (2 + rest), b.state, 1e-9, "after the add");
+        // refusals by reason
+        SubSystem s2 = b.getSubSystem();
+        sw.setState(false);                  // to 1e9: a large change
+        assertTrue(root.lowRankFallbacks.getOrDefault("large change", 0) >= 1, root.lowRankFallbacks.toString());
+        root.step();
+        assertTrue(s2.rebuildCount > 0);
+    }
+
+    /** factor: a singular or near-singular matrix is refused at its tolerance; a regular one solves. */
+    @Test
+    void theSmallFactorRefusesNearSingular() {
+        double[][] m = {{1, 2}, {2, 4 + 1e-12}};
+        assertEquals(null, SubSystem.factor(m, new int[2], 1e-9));
+        double[][] g = {{4, 1}, {2, 3}};
+        int[] p = new int[2];
+        double[] inv = SubSystem.factor(g, p, 1e-9);
+        double[] x = new double[2];
+        SubSystem.luSolve(g, p, inv, new double[]{9, 13}, x);
+        assertEquals(1.4, x[0], 1e-12);
+        assertEquals(3.4, x[1], 1e-12);
     }
 
     static final class Circuit {

@@ -25,7 +25,7 @@ import java.util.List;
  * and checkSimulator refuse a simulator that steps otherwise, since the energy books count one step per tick. A host
  * that joins the simulator through lists of its own (an element) adds loads() and components().
  * <p>
- * Every resistance change rebuilds the circuit's matrix, so a consumer's resistor keeps its value while that draws
+ * Every resistance change updates the circuit's matrix (low-rank, SubSystem.lowRank), so a consumer's resistor keeps its value while that draws
  * at most OHMS_DEADBAND less than planned (never more, but for 1 ppm of rounding); the books read the resistor as it is, so they stay exact.
  */
 public final class MnaMachine implements IRootSystemPreStepProcess {

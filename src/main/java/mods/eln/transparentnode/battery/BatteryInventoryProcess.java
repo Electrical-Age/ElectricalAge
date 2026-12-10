@@ -31,7 +31,7 @@ public class BatteryInventoryProcess implements IProcess {
     int state;
     /** The charge current the limiter allows now (A). */
     double chargeLimit;
-    /** The drain's conductance is averaged over this window (s): every change rebuilds the circuit's matrix. */
+    /** The drain's conductance is averaged over this window (s): every change updates the circuit's matrix. */
     static final double DRAIN_WINDOW_S = 1;
     private double drainG, drainTime;
     private boolean drained;
@@ -75,7 +75,7 @@ public class BatteryInventoryProcess implements IProcess {
         double g = 1 / battery.descriptor.electricalRp + (currentDropPower > 0.1 ? currentDropPower / (U * U) : 0);
         drained |= currentDropPower > 0.1;
         // the drain's conductance averaged over a second: it follows the terminal volts, which a charge controller keeps
-        // moving, and every change rebuilds the circuit's matrix (a bank on a solar controller rebuilt it every step)
+        // moving, and every change updates the circuit's matrix (a bank on a solar controller rebuilt it every step)
         drainG += g * time;
         drainTime += time;
         if (drainTime >= DRAIN_WINDOW_S) {

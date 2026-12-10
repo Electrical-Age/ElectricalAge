@@ -119,7 +119,7 @@ public class SolarArrayBench {
 
         int rebuilds() {
             int n = 0;
-            for (SubSystem s : root.systems) n += s.matrixVersion;
+            for (SubSystem s : root.systems) n += s.rebuildCount;
             return n;
         }
 
@@ -139,7 +139,13 @@ public class SolarArrayBench {
     void bench() {
         Assumptions.assumeTrue(System.getProperty("eln.mnaBench") != null, "-PmnaBench");
         run("50 panels, 4+3+3 strings", new int[]{4, 3, 3}, false);
-        run("50 panels, a battery resistor changing every tick", new int[]{4, 3, 3}, true);
+        run("50 panels, a battery resistor changing every tick (low-rank)", new int[]{4, 3, 3}, true);
+        SubSystem.lowRank = false;
+        try {
+            run("50 panels, a battery resistor changing every tick (rebuilt)", new int[]{4, 3, 3}, true);
+        } finally {
+            SubSystem.lowRank = true;
+        }
         run("150 panels, 10 x 3 strings", new int[]{3, 3, 3, 3, 3, 3, 3, 3, 3, 3}, false);
     }
 

@@ -29,6 +29,7 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
 | `sim/mna/TopologyTest` | `RootSystem` splitting into `SubSystem`s, lazy rebuild, cable `Line` collapse, >100-state split at InterSystem resistors. |
 | `sim/mna/TransientTest` | Capacitor/inductor backward-Euler recurrence (tight) and exp(-t/tau) (loose). |
 | `sim/mna/MnaPropertyTest` (jqwik) | Random DC nets (`RandomNet`, own dense solver) vs `RootSystem`: KCL, add/remove transitions, Lines, InterSystem, Monopole, PowerSourceBipole. Helpers `mna/component/TestConductance`, `TestCurrentSource`. |
+| `sim/mna/LowRankTest` (jqwik) | `SubSystem.lowRank`: moderate resistor changes as low-rank updates vs a twin that rebuilds (states, driving point, getTh; a split network through InterSystemAbstraction), a hunting load rebuilding nothing, refusals, the small factor. |
 | `sim/ThermalTest`, `ThermalUnitsTest` | Explicit-Euler thermal network; `movePowerTo` (W, one step) vs `moveEnergyTo` (J). |
 | `sim/ThermalPropertyTest` (jqwik) | Closed nets conserve heat and stay within extremes; open nets balance energy. |
 | `sim/SimulatorTimingTest` | Electrical/fast-thermal interleave per 50 ms tick (1 electrical + 20 fast thermal steps). `SimHarness` = Eln defaults. |
