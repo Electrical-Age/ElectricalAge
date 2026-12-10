@@ -143,7 +143,7 @@ public class SolarPanelElement extends TransparentNodeElement {
         if (node != null && node.coordonate.getWorldExist()) {
             double[] w = Utils.weatherAt(node.coordonate.world(), node.coordonate.pos());
             rain = Math.max(w[0], w[1]);
-            wind = Math.min(Utils.getWind(node.coordonate, 0) / 10.0, 1.0);
+            wind = Math.min(Utils.windNear(node.coordonate, 0) / 10.0, 1.0);
         }
         panelHeat.Rp = descriptor.panelRp() / (1 + 0.6 * rain + 0.5 * wind);
     }

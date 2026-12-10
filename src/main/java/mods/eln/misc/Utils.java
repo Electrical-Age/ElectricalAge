@@ -705,49 +705,72 @@ public class Utils {
     /**
      * Where the rain comes from, if another mod models it locally (Watershed's showers, by IMC "eln"/"weather": a supplier
      * of this function): {rain, thunder}, each 0..1, at a place now; null where it doesn't. Null: the world's weather.
-     * weatherAt asks it once per 16-block column and WEATHER_TICKS.
+     * weatherAt asks it once per 16-block column and COLUMN_TICKS.
      */
     public static volatile java.util.function.BiFunction<net.minecraft.world.level.Level, net.minecraft.core.BlockPos, double[]> weatherSource;
 
     /** {rain, thunder} 0..1 over pos's 16-block column (Baughn: EA's solar panels see Watershed's showers): the weather
-     *  source's there, at most WEATHER_TICKS old, else the world's rain and thunder levels. */
+     *  source's there, at most COLUMN_TICKS old, else the world's rain and thunder levels. */
     public static double[] weatherAt(net.minecraft.world.level.Level world, net.minecraft.core.BlockPos pos) {
         var src = weatherSource;
         if (src != null) {
-            // (every panel asks twice a slow tick, and the source's lookup is not cheap: a column's answer is kept
-            // WEATHER_TICKS, showers move slower than that)
-            long now = world.getGameTime(), key = net.minecraft.world.level.ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4);
-            double[] w;
-            synchronized (WEATHER_CACHE) {
-                if (src != weatherCachedFor) {   // (a new source: its answers, not the last one's)
-                    WEATHER_CACHE.clear();
-                    weatherCachedFor = src;
-                }
-                var cache = WEATHER_CACHE.computeIfAbsent(world, l -> new java.util.HashMap<>());
-                WeatherEntry e = cache.get(key);
-                if (e != null && now - e.at() >= 0 && now - e.at() < WEATHER_TICKS) w = e.w();
-                else {
-                    w = src.apply(world, pos);
-                    if (cache.size() > 8192) cache.clear();
-                    cache.put(key, new WeatherEntry(now, w));
-                }
-            }
+            // (every panel asks twice a slow tick, and the source's lookup is not cheap; showers move slower than that)
+            double[] w = WEATHER_COLUMNS.get(src, world, pos, () -> src.apply(world, pos));
             if (w != null) return w.clone();
         }
         return new double[]{world.getRainLevel(1), world.getThunderLevel(1)};
     }
 
-    /** How long weatherAt keeps a column's answer from the weather source (ticks). */
-    private static final int WEATHER_TICKS = 20;
-
-    private record WeatherEntry(long at, double[] w) {
+    /**
+     * The wind at c, dy blocks up, as {@link #getWind(Coordonate, int)}, but the wind source's speed is asked once per
+     * 16-block column and COLUMN_TICKS: for what needs only the local wind (a solar panel's air cooling, some times a
+     * second per panel), not a turbine's power. Without a source, getWind's own answer.
+     */
+    public static double windNear(Coordonate c, int dy) {
+        var src = windSource;
+        if (src == null || !c.getWorldExist()) return getWind(c, dy);
+        var world = c.world();
+        int y = c.y + dy;
+        Double w = WIND_COLUMNS.get(src, world, c.pos(), () -> src.applyAsDouble(world, new net.minecraft.core.BlockPos(c.x, y, c.z)));
+        if (!Double.isNaN(w)) return Math.max(0.0, w * Math.min(Math.max(y, 0), 100) / 100.0);
+        return getWind(c.dimention, y);
     }
 
-    /** The weather source WEATHER_CACHE holds answers from. */
-    private static Object weatherCachedFor;
+    /** How long a ColumnCache keeps a column's answer (ticks). */
+    private static final int COLUMN_TICKS = 20;
 
-    /** weatherAt's answers per level and 16-block column (synchronized on itself; null w: the source had none there). */
-    private static final java.util.Map<net.minecraft.world.level.Level, java.util.Map<Long, WeatherEntry>> WEATHER_CACHE = new java.util.WeakHashMap<>();
+    /**
+     * Another mod's answers per level and 16-block column, each kept COLUMN_TICKS (Watershed's rain and wind lookups walk
+     * its rain cells: a solar farm asked them hundreds of times a tick). A new source drops the last one's answers.
+     * Synchronized on itself.
+     */
+    private static final class ColumnCache<T> {
+        private record Entry<T>(long at, T value) {
+        }
+
+        private final java.util.Map<net.minecraft.world.level.Level, java.util.Map<Long, Entry<T>>> byLevel = new java.util.WeakHashMap<>();
+        private Object source;
+
+        synchronized T get(Object src, net.minecraft.world.level.Level world, net.minecraft.core.BlockPos pos, java.util.function.Supplier<T> ask) {
+            if (src != source) {   // (a new source: its answers, not the last one's)
+                byLevel.clear();
+                source = src;
+            }
+            long now = world.getGameTime(), key = net.minecraft.world.level.ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4);
+            var cache = byLevel.computeIfAbsent(world, l -> new java.util.HashMap<>());
+            Entry<T> e = cache.get(key);
+            if (e != null && now - e.at() >= 0 && now - e.at() < COLUMN_TICKS) return e.value();
+            T v = ask.get();
+            if (cache.size() > 8192) cache.clear();
+            cache.put(key, new Entry<>(now, v));
+            return v;
+        }
+    }
+
+    /** weatherAt's answers from the weather source (null: the source had none there). */
+    private static final ColumnCache<double[]> WEATHER_COLUMNS = new ColumnCache<>();
+    /** windNear's answers from the wind source (m/s before the height scaling; NaN: none there). */
+    private static final ColumnCache<Double> WIND_COLUMNS = new ColumnCache<>();
 
     /** The weather at c, 0 clear, 0.5 rain, 1 thunder (graded in between), as getWeatherNoLoad; 0 if c's world isn't loaded. */
     public static double getWeatherNoLoad(Coordonate c) {

@@ -105,6 +105,27 @@ public final class SolarCases {
             } finally {
                 mods.eln.misc.Utils.weatherSource = saved;
             }
+            // the panel's air cooling reads the wind source as the weather: once per column for a second (Watershed's
+            // wind walks its rain cells), at the speed a turbine would see there
+            var savedWind = mods.eln.misc.Utils.windSource;
+            try {
+                int[] asked = {0};
+                mods.eln.misc.Utils.windSource = (lvl, pos) -> {
+                    asked[0]++;
+                    return 8.0;
+                };
+                var c = panel.node.coordonate;
+                double w = mods.eln.misc.Utils.windNear(c, 0);
+                mods.eln.misc.Utils.windNear(c, 0);
+                int same = asked[0];
+                mods.eln.misc.Utils.windNear(new mods.eln.misc.Coordonate(c.x + 40, c.y, c.z, c.world()), 0);
+                ctx.check("solar: the wind source is asked once per column, again for another column", same == 1 && asked[0] == 2,
+                    same + " then " + asked[0]);
+                ctx.check("solar: the cooling wind is the turbine's wind there", Math.abs(w - mods.eln.misc.Utils.getWind(c, 0)) < 1e-12,
+                    w + " vs " + mods.eln.misc.Utils.getWind(c, 0));
+            } finally {
+                mods.eln.misc.Utils.windSource = savedWind;
+            }
             // local time of day (Stasis's time fields, by IMC): a field slept through to morning lights its panels while
             // the world is at night, and a field's night darkens them at the world's noon (Dysnomia 12-06)
             var savedDay = mods.eln.misc.Utils.daylightSource;
