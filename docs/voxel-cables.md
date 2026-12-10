@@ -658,7 +658,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   `SurfaceRouter.UNIT` (10) per voxel. An air stretch is one straight line: off an edge, or lifted off a face (a turn
   as if a wall stood straight ahead, only from a support; at a leg's start toward any side), to where it lands (a
   supported step, or an inner corner onto a wall). No bends in the air, except a pin's lead: within `SurfaceRouter.PIN_LEAD`
-  (8 voxels each way) of a route's start or end pin's tip an air run may turn, still counted toward the 2 blocks
+  (8 voxels, |dx| + |dy| + |dz|) of a route's start or end pin's tip, and off a start pin only in its first 8 voxels
+  of air, an air run may turn, still counted toward the 2 blocks
   (Baughn 2026-12-09, #754: a sensor's pin pointing up into open air, its pipe 6 voxels under the tip, could reach
   nothing; its lead now bends down onto the pipe). In the air a step's own voxels must be free and
   its clearance free only of hard things (blocks, machines, decorative shapes: `CableRouter.Space.hard`); it may pass
