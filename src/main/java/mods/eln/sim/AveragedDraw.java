@@ -6,7 +6,7 @@ import mods.eln.sim.mna.component.Resistor;
  * A motor's resistor for a power that moves every step (a pump or blower following its flow, which hunts under a
  * player's control loop): set to the window's mean power once a WINDOW_S, since every change updates the circuit's
  * matrix (low-rank, SubSystem.lowRank; /elnlab mnastats); at once when the draw starts or stops, or when the window's mean after a fifth of it is half
- * again off what it draws (a pump spinning up; a demand swinging wider each step stays at 5 rebuilds a second). A draw switched on and off every step still rebuilds every step.
+ * again off what it draws (a pump spinning up; a demand swinging wider each step stays at 5 updates a second). A draw switched on and off every step still rebuilds every step.
  */
 public final class AveragedDraw {
     public static final double WINDOW_S = 1;

@@ -1,8 +1,8 @@
 package mods.eln.sim.mna;
 
-import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.mna.component.Capacitor;
 import mods.eln.sim.mna.component.Inductor;
+import mods.eln.sim.mna.component.InterSystemAbstraction;
 import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.mna.component.ResistorSwitch;
 import mods.eln.sim.mna.component.VoltageSource;
@@ -152,9 +152,9 @@ public class LowRankTest {
         assertTrue(x.src.getSubSystem().rebuildCount < y.src.getSubSystem().rebuildCount, "fewer rebuilds: " + x.src.getSubSystem().rebuildCount + " vs " + y.src.getSubSystem().rebuildCount);
     }
 
-    /** Over 100 states (InterSystemAbstraction): ground resistors and cable loads' Rs hunting every step, a
+    /** Over 100 states (InterSystemAbstraction): ground resistors and an abstracted connection hunting every step, the
      *  connection's change reaching both SubSystems through the abstraction's half-resistors (and DelayInterSystem2's
-     *  Rth cache, keyed on matrixVersion): as the twin that rebuilds. */
+     *  Rth cache, keyed on matrixVersion) without a rebuild: as the twin that rebuilds. */
     @Test
     void aSplitNetworkHuntingMatchesTheRebuild() {
         Random rnd = new Random(7);
@@ -173,7 +173,15 @@ public class LowRankTest {
             step(b, false);
         }
         assertTrue(a.root.getSubSystemCount() > 1, "a split network");
-        long updates = a.root.lowRankUpdates;
+        int ik = -1;
+        for (int k = 0; k < a.res.size() && ik < 0; k++)
+            if (a.res.get(k).abstractedBy instanceof InterSystemAbstraction) ik = k;
+        assertTrue(ik >= 0, "an abstracted connection");
+        Resistor ia = a.res.get(ik);
+        SubSystem sa = ia.aPin.getSubSystem(), sb = ia.bPin.getSubSystem();
+        assertTrue(sa != sb, "it joins two SubSystems");
+        int rebuiltA = sa.rebuildCount, rebuiltB = sb.rebuildCount, versionA = sa.matrixVersion, versionB = sb.matrixVersion;
+        double r0 = ia.getR();
         for (int t = 0; t < 200; t++) {
             double f = 1 + 0.05 * Math.sin(t * 1.3);
             for (int k = 0; k < net.edges.size(); k++) {
@@ -182,18 +190,16 @@ public class LowRankTest {
                 setR(a, k, r, true);
                 setR(b, k, r, false);
             }
-            ElectricalLoad la = (ElectricalLoad) a.nodes[n / 3], lb = (ElectricalLoad) b.nodes[n / 3];
-            double rs = 0.05 * f;
-            la.setRs(rs);
-            SubSystem.lowRank = false;
-            lb.setRs(rs);
-            SubSystem.lowRank = true;
+            setR(a, ik, r0 * f, true);
+            setR(b, ik, r0 * f, false);
             step(a, true);
             step(b, false);
             for (int i = 0; i < n; i++)
                 assertEquals(b.nodes[i].state, a.nodes[i].state, 1e-7 * 230, "tick " + t + " node " + i);
         }
-        assertTrue(a.root.lowRankUpdates > updates + 150, "low-rank updates: " + (a.root.lowRankUpdates - updates));
+        assertEquals(rebuiltA, sa.rebuildCount, "no rebuild of one side");
+        assertEquals(rebuiltB, sb.rebuildCount, "no rebuild of the other");
+        assertTrue(sa.matrixVersion > versionA + 150 && sb.matrixVersion > versionB + 150, "both sides updated");
     }
 
     /** Pending changes meeting a structural change, a switch and an NBT resistor hunting while on, ground on the a side,
@@ -241,12 +247,23 @@ public class LowRankTest {
         double rest = 10 * (1 + 0.3 * Math.cos(49));
         rest = rest * 15 / (rest + 15);
         assertEquals(100 * rest / (2 + rest), b.state, 1e-9, "after the add");
-        // refusals by reason
-        SubSystem s2 = b.getSubSystem();
-        sw.setState(false);                  // to 1e9: a large change
-        assertTrue(root.lowRankFallbacks.getOrDefault("large change", 0) >= 1, root.lowRankFallbacks.toString());
+        // refusals by reason: the ninth resistor changed since the build, then a switch opening (to 1e9)
+        Resistor[] many = new Resistor[9];
+        for (int i = 0; i < 9; i++) root.addComponent(many[i] = new Resistor(c, null).setR(1000 + i));
         root.step();
-        assertTrue(s2.rebuildCount > 0);
+        SubSystem s2 = b.getSubSystem();
+        int r2 = s2.rebuildCount;
+        for (int i = 0; i < 8; i++) many[i].setR(1100 + i);
+        assertEquals(r2, s2.rebuildCount);
+        many[8].setR(1200);
+        root.step();
+        assertEquals(1, (int) root.lowRankFallbacks.getOrDefault("too many changed", 0), root.lowRankFallbacks.toString());
+        assertEquals(r2 + 1, s2.rebuildCount, "the ninth rebuilds");
+        sw.setState(false);
+        root.step();
+        assertTrue(root.lowRankFallbacks.getOrDefault("large change", 0) >= 1, root.lowRankFallbacks.toString());
+        assertEquals(r2 + 2, b.getSubSystem().rebuildCount, "the switch opening rebuilds");
+        assertEquals(0, b.state, 1e-3);
     }
 
     /** factor: a singular or near-singular matrix is refused at its tolerance; a regular one solves. */
@@ -254,6 +271,8 @@ public class LowRankTest {
     void theSmallFactorRefusesNearSingular() {
         double[][] m = {{1, 2}, {2, 4 + 1e-12}};
         assertEquals(null, SubSystem.factor(m, new int[2], 1e-9));
+        assertEquals(null, SubSystem.factor(new double[][]{{1, 2}, {2, 4}}, new int[2], 0), "an exact zero pivot at tol 0");
+        assertEquals(null, SubSystem.factor(new double[][]{{Double.NaN, 0}, {0, 1}}, new int[2], 0), "NaN: singular");
         double[][] g = {{4, 1}, {2, 3}};
         int[] p = new int[2];
         double[] inv = SubSystem.factor(g, p, 1e-9);

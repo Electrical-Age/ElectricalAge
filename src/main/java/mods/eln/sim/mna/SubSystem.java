@@ -199,10 +199,10 @@ public class SubSystem {
             for (int q = 0; q < n; q++) row[q] = d[i] * ((c.a >= 0 ? AInvdata[c.a][q] : 0) - (c.b >= 0 ? AInvdata[c.b][q] : 0));
             zz[i] = row;
         }
-        double[] col = new double[k];
+        double[] col = new double[k], rhs = new double[k];
         for (int q = 0; q < n; q++) {
-            for (int i = 0; i < k; i++) col[i] = zz[i][q];
-            luSolve(m, mp, mInv, col.clone(), col);
+            for (int i = 0; i < k; i++) rhs[i] = zz[i][q];
+            luSolve(m, mp, mInv, rhs, col);
             for (int i = 0; i < k; i++) zz[i][q] = col[i];
         }
         rank = k;
@@ -458,9 +458,9 @@ public class SubSystem {
         luSolve(lu, perm, invDiag, Idata, XtempData);
         if (rank == 0) return;
         // Woodbury: x -= W M^-1 D U^T x
-        double[] c = new double[rank];
-        for (int i = 0; i < rank; i++) c[i] = dg[i] * (at(XtempData, cols[i].a) - at(XtempData, cols[i].b));
-        luSolve(mLu, mPerm, mInvDiag, c.clone(), c);
+        double[] rhs = new double[rank], c = new double[rank];
+        for (int i = 0; i < rank; i++) rhs[i] = dg[i] * (at(XtempData, cols[i].a) - at(XtempData, cols[i].b));
+        luSolve(mLu, mPerm, mInvDiag, rhs, c);
         for (int j = 0; j < rank; j++) {
             double[] w = cols[j].w;
             double y = c[j];
@@ -495,7 +495,8 @@ public class SubSystem {
 
     /**
      * LU-factors a in place (Doolittle, partial pivoting: L below the diagonal, unit; U on and above; the row order in
-     * perm) and returns 1 / U's diagonal, or null if a pivot is at most tol times a's largest entry (tol 0: exactly 0).
+     * perm) and returns 1 / U's diagonal, or null if a pivot is at most tol times a's largest entry (tol 0: exactly 0);
+     * a NaN pivot, or an infinite entry (a setR(0)), is singular too (before, those went on to NaN states).
      */
     static double[] factor(double[][] lu, int[] perm, double tol) {
         int n = lu.length;
