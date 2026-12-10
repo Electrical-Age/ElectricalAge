@@ -206,6 +206,10 @@ machine, floor ghost, a mob carried, the cabin's walls; structure `floor_11x12x9
 - `NetDump` (`/elnlab netdump [pos [r]]`): the solved network (after Line collapse) to `eln-netdump/<stamp>.json` and
   `.falstad.txt` in the server directory.
 - `bench/CableBench`: ~20k cable blocks; per-tick sim cost in steady, churn, fault and teardown phases, written as JSON.
+- `sim/mna/SolarArrayBench` (unit test, skipped unless `./gradlew test --tests '*SolarArrayBench' -PmnaBench`): 50 and
+  150 small panels in strings of 5 on MPPT controllers in the bare simulator, wired as the game wires them; ms per
+  simulated second, matrix rebuilds per tick, SubSystem sizes and a result fingerprint, as `MNABENCH` lines in the test's
+  output (`build/test-results/test/`).
 - `bench/RenderBench`: every device with a render (the `publish_render` path), drawn some thousand times into a
   `GlFrame` on the server thread; vertices (exact) and times (loose) as JSON. Compare two results with
   `tools/bench/render-bench-compare.py A.json B.json` (exit 1 when an exact field differs). The client tier
