@@ -64,6 +64,23 @@ public class IncandescenceTest {
     }
 
     @Test
+    void stripsBecomeProudQuads() {
+        // (the top of a run along x at y 2: one strip, a quad at y 2.1 facing up)
+        var strips = Incandescence.cableSurface(java.util.List.of(new float[]{900, 0, 0, 6, 16, 2, 10}));
+        var polys = Incandescence.stripPolygons(strips);
+        assertEquals(strips.size(), polys.size());
+        boolean top = false;
+        for (float[] q : polys) {
+            assertEquals(16, q.length);
+            if (q[2] == 1) {
+                top = true;
+                for (int i = 0; i < 4; i++) assertEquals(2.1f, q[5 + 3 * i], 1e-6f);
+            }
+        }
+        assertTrue(top);
+    }
+
+    @Test
     void cableSurfaceHasNoJointsOrDoubles() {
         // a straight run through the block along x (4 wide, 2 high on the floor): no faces at the block joints
         var run = Incandescence.cableSurface(java.util.List.of(new float[]{900, 0, 0, 6, 16, 2, 10}));

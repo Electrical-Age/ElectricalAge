@@ -357,7 +357,7 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
         return clientHost;
     }
 
-    /** Client: the glowing surface strips of hot thermal cables (Incandescence.cableSurface). */
+    /** Client: the glow polygons of hot thermal cables (Incandescence.drawCableGlow). */
     public volatile List<float[]> clientGlow = List.of();
 
     /** Client: when a cable here was last seen to burn (game time), or MIN_VALUE. */
@@ -416,14 +416,23 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
             // the thermal cables' glow: a step per part (VoxelNode.publishBeforeElements), drawn by SixNodeRender
             byte[] steps = new byte[n];
             stream.readFully(steps);
-            List<float[]> glow = new ArrayList<>();
+            List<float[]> glow = new ArrayList<>(), shaped = new ArrayList<>();
             for (int i = 0; i < n; i++) {
                 int st = steps[i] & 255;
                 if (st == 0 || read[i] == null) continue;
                 float c = (float) mods.eln.misc.Incandescence.stepCelsius(st);
-                for (int[] b : read[i].boxes()) glow.add(new float[]{c, b[0], b[1], b[2], b[3], b[4], b[5]});
+                List<double[]> faces = read[i] instanceof CablePart cp ? VoxelGeometry.shapeGlow(cp) : null;
+                if (faces != null)   // (drawn from its shape: it glows along it)
+                    for (double[] q : faces) {
+                        float[] f = new float[q.length + 1];
+                        f[0] = c;
+                        for (int k = 0; k < q.length; k++) f[k + 1] = (float) q[k];
+                        shaped.add(f);
+                    }
+                else for (int[] b : read[i].boxes()) glow.add(new float[]{c, b[0], b[1], b[2], b[3], b[4], b[5]});
             }
-            clientGlow = glow.isEmpty() ? List.of() : List.copyOf(mods.eln.misc.Incandescence.cableSurface(glow));
+            if (!glow.isEmpty()) shaped.addAll(mods.eln.misc.Incandescence.stripPolygons(mods.eln.misc.Incandescence.cableSurface(glow)));
+            clientGlow = shaped.isEmpty() ? List.of() : List.copyOf(shaped);
             clientKept = stream.readUnsignedByte();
             int[][] slots = new int[stream.readUnsignedByte()][];
             for (int k = 0; k < slots.length; k++)

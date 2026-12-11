@@ -154,6 +154,30 @@ public class ShapeStorageTest {
     }
 
     @Test
+    void aShapedPieceGlowsAlongItsShape() {
+        // (the straight piece's sweep: four sides and two caps, each a hair proud of the cable, out along its normal)
+        CablePart c = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        c.shape = CableShape.encode(straight(), 2, 0, 3);
+        List<double[]> g = VoxelGeometry.shapeGlow(c);
+        assertNotNull(g);
+        assertEquals(6, g.size());
+        double w = c.tierInfo().width() / 2.0, h = c.tierInfo().height() / 2.0;
+        for (double[] q : g)
+            for (int i = 3; i < q.length; i += 3) {
+                // (each corner lies GLOW_PROUD outside the box x 0..16, y 0.5 +- h, z 8 +- w along the face's normal)
+                double x = q[i] - q[0] * VoxelGeometry.GLOW_PROUD, y = q[i + 1] - q[1] * VoxelGeometry.GLOW_PROUD, z = q[i + 2] - q[2] * VoxelGeometry.GLOW_PROUD;
+                assertTrue(x > -1e-6 && x < 16 + 1e-6 && Math.abs(y - 0.5) < h + 1e-6 && Math.abs(z - 8) < w + 1e-6, "on the cable: " + x + " " + y + " " + z);
+            }
+        boolean was = VoxelGeometry.cableShapes;
+        try {
+            VoxelGeometry.cableShapes = false;
+            assertNull(VoxelGeometry.shapeGlow(c), "drawn from its boxes: glows from them");
+        } finally {
+            VoxelGeometry.cableShapes = was;
+        }
+    }
+
+    @Test
     void anEmptySliceIsStoredAndDrawsNothing() {
         int[] a = CableShape.encode(new CableShape.Slice(List.of(), List.of()), 0, 0, 0);
         assertArrayEquals(new int[]{1, 0, 0}, a);

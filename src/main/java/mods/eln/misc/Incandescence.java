@@ -229,44 +229,56 @@ public final class Incandescence {
     }
 
     /**
-     * The glow of a voxel block's hot thermal cables (SixNodeRender, origin at the block's centre): the surface strips of
-     * {@link #cableSurface}, a hair proud of the cable, additive and untextured (the cable is in the chunk mesh), and
-     * one small halo per block at the hottest strip.
+     * cableSurface's strips as glow polygons, a hair (0.1 voxel) proud of the cable: {celsius, nx, ny, nz, then x y z
+     * per corner} in voxels (drawCableGlow).
      */
-    public static void drawCableGlow(java.util.List<float[]> strips, int daylight) {
-        if (strips.isEmpty()) return;
+    public static java.util.List<float[]> stripPolygons(java.util.List<float[]> strips) {
+        java.util.List<float[]> out = new java.util.ArrayList<>();
+        for (float[] f : strips) {
+            int a = (int) f[1], u = (a + 1) % 3, v = (a + 2) % 3;
+            float plane = f[3] + (f[2] == 1 ? 0.1f : -0.1f);
+            float[][] corners = {{f[4], f[5]}, {f[6], f[5]}, {f[6], f[7]}, {f[4], f[7]}};
+            float[] q = new float[16];
+            q[0] = f[0];
+            q[1 + a] = f[2] == 1 ? 1 : -1;
+            for (int i = 0; i < 4; i++) {
+                q[4 + 3 * i + a] = plane;
+                q[4 + 3 * i + u] = corners[i][0];
+                q[4 + 3 * i + v] = corners[i][1];
+            }
+            out.add(q);
+        }
+        return out;
+    }
+
+    /**
+     * The glow of a voxel block's hot thermal cables (SixNodeRender, origin at the block's centre): its glow polygons
+     * ({celsius, nx, ny, nz, then x y z per corner} in voxels: stripPolygons for cables drawn from boxes, the shape's
+     * faces for those drawn from a shape), additive and untextured (the cable is in the chunk mesh), and one small halo
+     * per block at the hottest polygon.
+     */
+    public static void drawCableGlow(java.util.List<float[]> polys, int daylight) {
+        if (polys.isEmpty()) return;
         float hot = 0, cx = 0, cy = 0, cz = 0;
         GL11.glPushAttrib(0);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glDisable(GL11.GL_CULL_FACE);
-        for (float[] f : strips) {
-            int a = (int) f[1], u = (a + 1) % 3, v = (a + 2) % 3;
-            float plane = (f[3] + (f[2] == 1 ? 0.1f : -0.1f)) / 16 - 0.5f;
-            float u0 = f[4] / 16 - 0.5f, v0 = f[5] / 16 - 0.5f, u1 = f[6] / 16 - 0.5f, v1 = f[7] / 16 - 0.5f;
-            float[][] corners = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
-            float[] nrm = new float[3];
-            nrm[a] = f[2] == 1 ? 1 : -1;
+        for (float[] f : polys) {
+            int n = (f.length - 4) / 3;
             drawGlow(f[0], () -> {
-                GL11.glBegin(GL11.GL_QUADS);
-                GL11.glNormal3f(nrm[0], nrm[1], nrm[2]);
-                for (float[] c : corners) {
-                    float[] p = new float[3];
-                    p[a] = plane;
-                    p[u] = c[0];
-                    p[v] = c[1];
-                    GL11.glVertex3f(p[0], p[1], p[2]);
-                }
+                GL11.glBegin(n == 4 ? GL11.GL_QUADS : GL11.GL_POLYGON);
+                GL11.glNormal3f(f[1], f[2], f[3]);
+                for (int i = 0; i < n; i++) GL11.glVertex3f(f[4 + 3 * i] / 16 - 0.5f, f[5 + 3 * i] / 16 - 0.5f, f[6 + 3 * i] / 16 - 0.5f);
                 GL11.glEnd();
             });
             if (f[0] > hot) {
                 hot = f[0];
-                float[] p = new float[3];
-                p[a] = plane;
-                p[u] = (u0 + u1) / 2;
-                p[v] = (v0 + v1) / 2;
-                cx = p[0];
-                cy = p[1];
-                cz = p[2];
+                cx = cy = cz = 0;
+                for (int i = 0; i < n; i++) {
+                    cx += (f[4 + 3 * i] / 16 - 0.5f) / n;
+                    cy += (f[5 + 3 * i] / 16 - 0.5f) / n;
+                    cz += (f[6 + 3 * i] / 16 - 0.5f) / n;
+                }
             }
         }
         GL11.glPopAttrib();

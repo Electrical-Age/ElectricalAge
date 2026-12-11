@@ -1185,6 +1185,38 @@ public final class VoxelGeometry {
                 boxD(m, b.lo(), b.hi(), sprite).named("cable shape box " + i++).argb(argb);
     }
 
+    /** How far a glow surface stands proud of the cable (voxels): over it, not z-fighting. */
+    static final double GLOW_PROUD = 0.1;
+
+    /**
+     * The glow surface of c drawn from its shape (Incandescence.drawCableGlow): every face of its sweep and corner boxes
+     * as shape() draws them, GLOW_PROUD out along its normal, each {nx, ny, nz, then x y z per corner} in block-local
+     * voxels; null if c isn't drawn from a shape. Its caps where it meets the next piece lie inside the cable, so the
+     * cable hides them.
+     */
+    public static List<double[]> shapeGlow(CablePart c) {
+        if (!shaped(c)) return null;
+        CableShape.Slice sl = CableShape.decode(c.shape);
+        if (sl == null) return null;
+        Model m = new Model();
+        shape(m, c, sl, -1);
+        List<double[]> out = new ArrayList<>();
+        for (Face f : m.faces()) {
+            if (f.n < 3 || f.area() < 1e-9) continue;
+            double[] q = new double[3 + 3 * f.n];
+            q[0] = f.nx;
+            q[1] = f.ny;
+            q[2] = f.nz;
+            for (int i = 0; i < f.n; i++) {
+                q[3 + 3 * i] = f.xyz[3 * i] + f.nx * GLOW_PROUD;
+                q[4 + 3 * i] = f.xyz[3 * i + 1] + f.ny * GLOW_PROUD;
+                q[5 + 3 * i] = f.xyz[3 * i + 2] + f.nz * GLOW_PROUD;
+            }
+            out.add(q);
+        }
+        return out;
+    }
+
     /**
      * A tube through rings (CableShape.Ring: centre, half-extent directions n and b), width x height: four flat quads
      * between each two rings, capped at both ends, one closed mesh. The stripes run along it: v from the arc length, a

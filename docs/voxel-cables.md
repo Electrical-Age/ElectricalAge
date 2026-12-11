@@ -1089,7 +1089,7 @@ boxes while the neighbour still draws that stretch.
 Older saves and converted cables keep the old drawing for good (Baughn, option C, Discord 1580896417705238651): their
 shape can't be rebuilt reliably from the stored pieces (the router stretches pieces past corners and adds stubs, the
 joints there are one-way), and worlds don't survive a Minecraft upgrade, so the old drawing goes with the old saves
-(PORTING.md). Not on the shape: the glow, the route preview (Baughn 1580752940841312399: route previews needn't follow
+(PORTING.md). The glow follows the shape (`VoxelGeometry.shapeGlow`, docs/rendering.md). Not on the shape: the route preview (Baughn 1580752940841312399: route previews needn't follow
 the shape), the pick and hitbox (they stay on boxes).
 
 ## Rendering pointers
