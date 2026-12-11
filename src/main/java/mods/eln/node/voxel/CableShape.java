@@ -356,7 +356,6 @@ public final class CableShape {
         return new Ring(0, lerp(a.c(), b.c(), u), unit(n), unit(bn), END);
     }
 
-
     static Ring asEnd(Ring r) {
         return new Ring(r.s(), r.c(), r.n(), r.b(), END);
     }
