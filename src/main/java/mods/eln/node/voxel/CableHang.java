@@ -177,7 +177,7 @@ public final class CableHang {
                     if (r.s()[i + 1] <= sp.get(k)[0]) lo = Math.max(lo, r.s()[i + 1]);
                     if (r.s()[i] >= sp.get(k)[1]) hi = Math.min(hi, r.s()[i]);
                 }
-            Hang h = solve(space, seen, r, sp.get(k)[0], sp.get(k)[1], lo, hi, kind.height());
+            Hang h = solve(space, seen, r, sp.get(k)[0], sp.get(k)[1], lo, hi, kind.height(), kind.width());
             if (h != null) out.add(h);
         }
         return out;
@@ -193,7 +193,7 @@ public final class CableHang {
      * per voxel peeled (Baughn: strain on the attachment). A candidate whose cable would touch a blocked voxel is out.
      * A coarse grid, then a local search round the best. Null when nothing fits.
      */
-    static Hang solve(CableRouter.Space space, java.util.Map<Long, Boolean> seen, Route r, double a, double b, double lo, double hi, double height) {
+    static Hang solve(CableRouter.Space space, java.util.Map<Long, Boolean> seen, Route r, double a, double b, double lo, double hi, double height, double width) {
         double maxA = Math.min(MAX_PEEL, a - lo), maxB = Math.min(MAX_PEEL, hi - b);
         double from0 = a - Math.max(0, maxA), to0 = b + Math.max(0, maxB);
         // (heights from the stretch's lowest end: in absolute world height every extra voxel of length cost y times the
@@ -207,7 +207,7 @@ public final class CableHang {
                 for (double ha : HANDLES)
                     for (double hb : HANDLES)
                         for (double sag : SAGS) {
-                            double e = score(space, seen, r, a - pa, b + pb, ha * chord, hb * chord, sag, from0, to0, height, y0);
+                            double e = score(space, seen, r, a - pa, b + pb, ha * chord, hb * chord, sag, from0, to0, height, width, y0);
                             if (e + E_PEEL * (pa + pb) < best) {
                                 best = e + E_PEEL * (pa + pb);
                                 bestP = new double[]{pa, pb, ha * chord, hb * chord, sag};
@@ -223,7 +223,7 @@ public final class CableHang {
                 for (int sign = -1; sign <= 1; sign += 2) {
                     double[] t = bestP.clone();
                     t[q] = Math.max(q == 4 ? 0 : 0.1, t[q] + sign * step[q]);
-                    double e = score(space, seen, r, a - t[0], b + t[1], t[2], t[3], t[4], from0, to0, height, y0) + E_PEEL * (t[0] + t[1]);
+                    double e = score(space, seen, r, a - t[0], b + t[1], t[2], t[3], t[4], from0, to0, height, width, y0) + E_PEEL * (t[0] + t[1]);
                     if (e < best - 1e-9) {
                         best = e;
                         bestP = t;
@@ -312,8 +312,10 @@ public final class CableHang {
      *  and a wedge showed: Baughn, AdventurAgent). */
     static List<double[]> curve(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan) {
         double[] p0 = r.at(from), p1 = r.at(to);
-        double[] t0 = VoxelGeometry.unit(sub(r.at(Math.min(r.length(), from + 0.5)), r.at(Math.max(0, from - 0.5))));
-        double[] t1 = VoxelGeometry.unit(sub(r.at(Math.min(r.length(), to + 0.5)), r.at(Math.max(0, to - 0.5))));
+        // (it leaves along the run it leaves and lands along the run it lands on: at a corner the direction across it
+        // was the two runs' mean, and the span left the run at an angle and doubled back over it)
+        double[] t0 = from > 1e-9 ? VoxelGeometry.unit(sub(p0, r.at(Math.max(0, from - 0.5)))) : VoxelGeometry.unit(sub(r.at(Math.min(r.length(), from + 0.5)), p0));
+        double[] t1 = to < r.length() - 1e-9 ? VoxelGeometry.unit(sub(r.at(Math.min(r.length(), to + 0.5)), p1)) : VoxelGeometry.unit(sub(p1, r.at(Math.max(0, to - 0.5))));
         int n = (int) Math.max(4, Math.ceil(dist(p0, p1) + (ha + hb) / 3));
         List<double[]> out = new ArrayList<>();
         for (int i = 0; i <= n; i++) {
@@ -334,12 +336,26 @@ public final class CableHang {
         return out;
     }
 
-    /** The energy of a candidate over route arc [from0, to0] (see solve), or MAX_VALUE if it touches a blocked voxel or
-     *  is longer than the route it replaces. */
+    /** The energy of a candidate over route arc [from0, to0] (see solve), or MAX_VALUE if it touches a blocked voxel,
+     *  bends tighter than the cable's thickness (toward its body) or half its width, or is longer than the route it replaces. */
     static double score(CableRouter.Space space, java.util.Map<Long, Boolean> seen, Route r, double from, double to, double ha, double hb, double sag,
-                        double from0, double to0, double height, double y0) {
-        List<double[]> c = curve(r, from, to, ha, hb, sag);
+                        double from0, double to0, double height, double width, double y0) {
+        List<double[]> tan = new ArrayList<>();
+        List<double[]> c = curve(r, from, to, ha, hb, sag, tan);
         int n = c.size() - 1;
+        // no tighter than the cable is thick: the line is its bottom, so bent toward its body round less than its
+        // thickness, or sideways round less than half its width (an odd width's far side half a voxel more), its inner
+        // side folds through itself; bent away from the body its inner side is the line itself
+        double side = width / 2 + (Math.round(width) % 2 == 1 ? 0.5 : 0);
+        for (int i = 0; i < n; i++) {
+            double ds = dist(c.get(i), c.get(i + 1));
+            if (ds < 1e-9) continue;
+            double[] k = CableShape.scale(sub(tan.get(i + 1), tan.get(i)), 1 / ds);
+            double[] nr = r.normal(from + (to - from) * (i + 0.5) / n);
+            double kn = VoxelGeometry.dot(k, nr), kk = VoxelGeometry.dot(k, k);
+            double kb = Math.sqrt(Math.max(0, kk - kn * kn));
+            if (kn * height > 1 || kb * side > 1) return Double.MAX_VALUE;
+        }
         double len = 0;
         for (int i = 1; i <= n; i++) len += dist(c.get(i - 1), c.get(i));
         if (len > (to - from) * (1 + SLACK) + 1e-6) return Double.MAX_VALUE;   // (a little more than the route laid)

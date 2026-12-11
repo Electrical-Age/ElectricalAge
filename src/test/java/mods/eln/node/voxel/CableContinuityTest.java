@@ -67,7 +67,7 @@ public class CableContinuityTest {
             int bodies = bodies(boxes);
             if (bodies != 1) found.add(new Finding(seed, (String) sc[5], "drawn in " + bodies + " pieces apart", ((long[]) sc[2]).clone()));
             String name = (String) sc[5];
-            int margin = CablePart.TIERS[(int) sc[1]].width() / 2 + 2, reach = CablePart.TIERS[(int) sc[1]].width() + 3;
+            int margin = CablePlacer.tierOf((int) sc[1], null).width() / 2 + 2, reach = CablePlacer.tierOf((int) sc[1], null).width() + 3;
             for (int i = 1; i < steps.size(); i++) {
                 CableRouter.Step a = steps.get(i - 1), b = steps.get(i);
                 int k = axis(a, b);
@@ -353,7 +353,7 @@ public class CableContinuityTest {
         java.util.Set<Integer> used = new java.util.HashSet<>();
         for (int i = 0; i < n; i++) {
             int t = rnd.nextInt(5), bz = 1 + rnd.nextInt(6), off = 2 + 2 * rnd.nextInt(7);
-            int lo = (off - CablePart.TIERS[t].width() / 2) - 1, hi = off + CablePart.TIERS[t].width() / 2 + 1;
+            int lo = (off - CablePlacer.tierOf(t, null).width() / 2) - 1, hi = off + CablePlacer.tierOf(t, null).width() / 2 + 1;
             boolean clash = false;
             for (int z = lo; z <= hi; z++) clash |= used.contains(bz * 16 + z);
             if (clash) continue;
