@@ -215,7 +215,7 @@ public final class CableKnees {
     }
 
     static boolean eligible(CablePart c) {
-        return !c.isKnuckle() && c.points.length == 6 && c.drawn().isEmpty() && !VoxelGeometry.shaped(c);
+        return !c.isKnuckle() && c.points.length == 6 && c.drawn().isEmpty();
     }
 
     /** End e of c (a single straight segment). */

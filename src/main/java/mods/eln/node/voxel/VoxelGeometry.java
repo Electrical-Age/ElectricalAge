@@ -80,6 +80,8 @@ public final class VoxelGeometry {
         for (VoxelPart part : parts) if (part instanceof AdapterPart a) adapters[a.face] = true;
         List<int[]> cableBoxes = new ArrayList<>();
         java.util.Map<CablePart, CableKnees.Chain> knees = CableKnees.chains(parts);
+        // (a chain with a piece drawn from its shape isn't drawn as a chain: that piece draws itself, the rest as before)
+        knees.values().removeIf(ch -> ch.pieces().stream().anyMatch(VoxelGeometry::shaped));
         for (VoxelPart part : parts) {
             int first = m.solids.size();
             draw(m, part, parts, lugs, adapters, cableBoxes, knees);

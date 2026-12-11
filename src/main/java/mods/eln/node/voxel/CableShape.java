@@ -170,9 +170,14 @@ public final class CableShape {
         return out;
     }
 
-    /** The ring at arc s between rings a and b: on the quads joining them. */
+    /** The ring at arc s between rings a and b: on the quads joining them. Measured from the one that isn't a mitre: a
+     *  mitre's centre lies up to height/2 short of its corner's arc, the others' over theirs (so a cut at a block's face
+     *  lies on the face); between two mitres, or two others, in proportion. */
     static Ring seam(Ring a, Ring b, double s) {
+        double len = CableHang.dist(a.c(), b.c());
         double u = b.s() - a.s() < 1e-12 ? 0 : (s - a.s()) / (b.s() - a.s());
+        if (len > 1e-9 && (a.kind() == MITRE) != (b.kind() == MITRE))
+            u = Math.max(0, Math.min(1, a.kind() != MITRE ? (s - a.s()) / len : 1 - (b.s() - s) / len));
         return new Ring(s, lerp(a.c(), b.c(), u), lerp(a.n(), b.n(), u), lerp(a.b(), b.b(), u), SEAM);
     }
 
