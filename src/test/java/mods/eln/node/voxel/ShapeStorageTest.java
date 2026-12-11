@@ -107,15 +107,15 @@ public class ShapeStorageTest {
         List<String> wrapped = new ArrayList<>();
         VoxelGeometry.model(List.of(c), null).emit(f -> {
             if (f.uv == null || Math.abs(f.nx) > 0.5) return;   // (the caps)
-            // (along x: v should grow with x, or fall with it, over the whole quad; never both)
-            int up = 0, down = 0;
+            // (along x, v grows a sprite per 16 voxels: never falls, never runs faster or slower)
             for (int i = 0; i < f.n; i++)
                 for (int j = 0; j < f.n; j++) {
                     double dx = f.xyz[3 * j] - f.xyz[3 * i], dv = f.uv[2 * j + 1] - f.uv[2 * i + 1];
-                    if (dx > 1e-6 && dv > 1e-6) up++;
-                    if (dx > 1e-6 && dv < -1e-6) down++;
+                    if (dx > 1e-6 && Math.abs(dv - dx / 16) > 1e-3) {
+                        wrapped.add(java.util.Arrays.toString(f.uv));
+                        return;
+                    }
                 }
-            if (up > 0 && down > 0) wrapped.add(java.util.Arrays.toString(f.uv));
         });
         assertTrue(wrapped.isEmpty(), "quads wrapping the sprite: " + wrapped);
     }

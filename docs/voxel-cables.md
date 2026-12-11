@@ -1054,8 +1054,10 @@ simple to have continuity errors. `CableShape.of(steps, width, height, hangs)` g
   too short for its mitres, or the cable must also roll about its length) is an axis-aligned corner box: both runs'
   sections at the corner; the chains end flush on its faces. Where the two sections lie in one plane (the cable rolls
   over an edge and goes on the same way) the box reaches half the width back or on along the edge, whichever is clear of
-  what's in the way, and stays flat (not drawn) when neither is: then wider cables' ends overlap anyway, but a 1-wide
-  one rolling between a ceiling and a wall meets along an edge only (a known gap, reported by CableShapeTest).
+  what's in the way, and stays flat (not drawn) when neither is. Known gaps (CableShapeTest reports them): where the two
+  sections touch corner to corner (outer corners on a block boundary, OuterCornerBoundaryTest's), no box over both
+  keeps clear of the supports, so a 1-wide roll between a ceiling and a wall meets along an edge and a bend's box
+  reaches into the next run's support (hidden in a solid block; the pieces' corner stubs fill the square beside both).
 - Hung spans come from `CableHang`, their bottom line raised to the section's middle, an odd width's shift carried from
   the run before to the run after; mitred onto the runs they leave and land on.
 
@@ -1160,8 +1162,8 @@ previews `CableLookPreviewTest`.
   `-PcableContinuityPictures=DIR` draws the findings; the old drawing had them at hung spans). Ends are even voxels, as
   clicks are (`RoutePreviewDriver` snaps them): the router finds no path from an odd one.
 - `CableShapeTest`: the same scenes' shapes (no fold, no kink at a smooth ring, frames square, mitres within their cap,
-  supported stretches inside the laid boxes, hung ones and corner boxes clear of blocks, corner boxes with volume and
-  the chains' whole sections on their faces, the route covered, deterministic; free spans the solver found no curve for
+  supported stretches inside the laid boxes, hung ones and corner boxes clear of blocks, corner boxes with volume (or
+  flat where the runs' ends on them share an area) and the chains' whole sections on their faces, the route covered, deterministic; free spans the solver found no curve for
   are counted), and the pieces' stored slices put back together: ring for ring the shape, every box once, sound as
   stored. `outerCornersOnABlockBoundary` checks OuterCornerBoundaryTest's corners, every tier's size, against the layers
   that test keeps clear; `aHangLandingJustBeforeABoxedCorner` a box that takes a hang's landing. `-PcableShape=FILE`,
