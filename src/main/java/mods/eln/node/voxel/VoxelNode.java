@@ -3002,8 +3002,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * May a laid route's record pass write joint j (piece c's): between pieces of the lay, at one of the route's own ends
      * (its start or finish: a join, a device, a pin, a fitting, a machine), or touching something within
      * ROUTE_END_REACH of one; not what its body merely touches on the way (Baughn 2026-12-02: with no clearance a route
-     * lies beside and over cables, pins and fittings, and that must not link them). Joints of pieces no lay is laying
-     * (devices, fittings placed; a cut) are as the rules give them.
+     * lies beside and over cables, pins and fittings, and that must not link them). An old cable joins a routed lay (one
+     * that knows its join points, CablePart.Lay) only at one of them (JOIN_REACH), at its ends too. Joints of pieces no
+     * lay is laying (devices, fittings placed; a cut) are as the rules give them.
      */
     private boolean midRouteOk(CablePart c, int[] j) {
         int kind = CableLinks.kind(j);
@@ -3012,26 +3013,28 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         boolean cr = c.lay != null, tr = tc != null && tc.lay != null;
         if (!cr && !tr) return true;
         if (cr && tr && c.lay == tc.lay) return true;
+        double[] at = contactPoint(c, j, t, tc);
+        // (an old cable joins a routed lay only at the lay's join point, even at its ends: a route that climbs over a cable
+        // beside its pin rests on it, lashtear 2026-12-10; one joined to a cable doesn't take the one beside it)
+        if (tc != null && cr != tr && (cr ? c.lay : tc.lay).joins() != null) return at != null && atJoin(cr ? c.lay : tc.lay, at);
         if (cr && j[1] >= 0 && j[1] < 8 && (c.layEnds >> j[1] & 1) != 0) return true;
         if (tr && kind == CableLinks.CONT && j.length >= 7 && j[6] >= 0 && j[6] < 2 && (tc.layEnds >> j[6] & 1) != 0) return true;
-        double[] at = contactPoint(c, j, t, tc);
         if (at == null) return false;
-        // (an old cable touched near a routed lay's end joins only at the lay's join: a route from a pin that climbs over
-        // a cable beside it rests on it, lashtear 2026-12-10)
-        if (tc != null && cr != tr && !nearJoin(cr ? c.lay : tc.lay, at)) return false;
         if (cr && nearLayEnd(c, at, 0, 0, 0)) return true;
         int[] o = CableLinks.offset(j);
         return tr && o != null && nearLayEnd(tc, at, o[0], o[1], o[2]);
     }
 
-    /** Is the point (this block's voxels) within ROUTE_END_REACH of one of the lay's join points? True if the lay doesn't
-     *  know its joins (an unrouted lay). */
-    private boolean nearJoin(CablePart.Lay lay, double[] at) {
-        if (lay.joins() == null) return true;
+    /** How near (voxels, each axis) a lay's join point a contact with an old cable must be to join it: a thin cable's
+     *  thickness, less than two cables' spacing (4). */
+    static final int JOIN_REACH = 2;
+
+    /** Is the point (this block's voxels) within JOIN_REACH of one of the lay's join points? */
+    private boolean atJoin(CablePart.Lay lay, double[] at) {
         net.minecraft.core.BlockPos b = coordonate.pos();
         for (long[] q : lay.joins())
-            if (Math.abs(q[0] - (b.getX() * 16L + at[0])) <= ROUTE_END_REACH && Math.abs(q[1] - (b.getY() * 16L + at[1])) <= ROUTE_END_REACH
-                && Math.abs(q[2] - (b.getZ() * 16L + at[2])) <= ROUTE_END_REACH) return true;
+            if (Math.abs(q[0] - (b.getX() * 16L + at[0])) <= JOIN_REACH && Math.abs(q[1] - (b.getY() * 16L + at[1])) <= JOIN_REACH
+                && Math.abs(q[2] - (b.getZ() * 16L + at[2])) <= JOIN_REACH) return true;
         return false;
     }
 
