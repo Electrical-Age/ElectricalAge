@@ -1052,8 +1052,10 @@ simple to have continuity errors. `CableShape.of(steps, width, height, hangs)` g
   or a foot of a climb is mitred (least rotation from one run's frame to the next). A corner over an edge is a quarter
   turn of radius height/2 about it (6 links) where both runs have room, else mitred. A corner no ring can make (runs
   too short for its mitres, or the cable must also roll about its length) is an axis-aligned corner box: both runs'
-  sections at the corner, the cable's width along the edge when they lie in one plane; the chains end flush on its
-  faces.
+  sections at the corner; the chains end flush on its faces. Where the two sections lie in one plane (the cable rolls
+  over an edge and goes on the same way) the box reaches half the width back or on along the edge, whichever is clear of
+  what's in the way, and stays flat (not drawn) when neither is: then wider cables' ends overlap anyway, but a 1-wide
+  one rolling between a ceiling and a wall meets along an edge only (a known gap, reported by CableShapeTest).
 - Hung spans come from `CableHang`, their bottom line raised to the section's middle, an odd width's shift carried from
   the run before to the run after; mitred onto the runs they leave and land on.
 
@@ -1061,7 +1063,7 @@ Slicing (`CableShape.slices`): `CableRouter.pieces` gives each piece the route a
 knuckle or a corner's stub has `lo == hi`). A piece takes each chain from arc `lo` to `hi`, with a SEAM ring where no ring
 is: measured from the ring that isn't a mitre, so a cut at a block face lies on the face, and computed the same by both
 neighbours. A knee's rings, all at its corner's arc, go to the knuckle or stub at that arc, else to the piece ending
-there; a box to the piece at its arc alone, else the first holding it. Every piece cut from the route stores its slice
+there; a box to the piece at its arc alone, else the first holding it, else the nearest. Every piece cut from the route stores its slice
 (`CablePart.shape`, NBT `shape`, its own stream slot after the rests), an empty one too (`{1, 0, 0}`: drawn by a
 neighbour). `CableShape.encode`: block-local, centres in 1/64 voxel, frames in 1/4096, rounded once in world units so a
 ring two pieces share is the same on both; null (drawn as before) if a value won't fit the stream's shorts.
@@ -1070,8 +1072,8 @@ Drawing: `VoxelGeometry.shape` sweeps each chain (`ringSweep`: four flat quads b
 ends, the stripes a sprite every 16 voxels of arc) and draws the corner boxes. A piece without a shape (laid by an
 older jar, cut by a device, converted) is drawn from its boxes and `hang2` as before, and so is every piece with the
 client config `rendering.cableShapes` off; knee chains with a shaped piece in them are dropped at draw time. Not yet on
-the shape: edits after laying (a device's cut drops the slice), older saves, the glow, the route preview (Baughn: it
-needn't follow the shape), the pick and hitbox (they stay on boxes).
+the shape: edits after laying (a device's cut drops the slice), older saves, the glow, the route preview (Baughn
+1580752940841312399: route previews needn't follow the shape), the pick and hitbox (they stay on boxes).
 
 ## Rendering pointers
 
@@ -1161,7 +1163,8 @@ previews `CableLookPreviewTest`.
   supported stretches inside the laid boxes, hung ones and corner boxes clear of blocks, corner boxes with volume and
   the chains' whole sections on their faces, the route covered, deterministic; free spans the solver found no curve for
   are counted), and the pieces' stored slices put back together: ring for ring the shape, every box once, sound as
-  stored. `outerCornersOnABlockBoundary` does the same for OuterCornerBoundaryTest's corners. `-PcableShape=FILE`,
+  stored. `outerCornersOnABlockBoundary` checks OuterCornerBoundaryTest's corners, every tier's size, against the layers
+  that test keeps clear; `aHangLandingJustBeforeABoxedCorner` a box that takes a hang's landing. `-PcableShape=FILE`,
   `-PcableShapeScenes=N` (default 60), `-PcableShapeDebug=SEEDS` (`-i`: lines starting SHAPEDBG). `ShapeStorageTest`:
   the slice through saves, the stream and an older reader, what isn't stored, the stripes.
 - GameTests `gametest/cases/CableCases.java` (currents vs six-node to 0.1%): "voxel cable straight / inner corners /

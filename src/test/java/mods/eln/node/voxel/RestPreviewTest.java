@@ -144,7 +144,7 @@ public class RestPreviewTest {
             List<BlockPos> at = new ArrayList<>();
             List<CablePart> cps = new ArrayList<>();
             List<CableRouter.Piece> pieces = CablePlacer.parts(tier, null, r.steps, at, cps);
-            CablePlacer.shapeParts(cps, pieces, r.steps, CableHang.laid(w, kind, r.steps), kind);
+            CablePlacer.shapeParts(cps, pieces, r.steps, w, kind);
             List<VoxelPart> parts = new ArrayList<>(cps);
             Laying.restsFor(at, parts, p -> {
                 List<Long> k = World.key(p.getX(), p.getY(), p.getZ());

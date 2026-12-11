@@ -44,7 +44,8 @@ public class ShapeStorageTest {
         c.serialize(new DataOutputStream(bo));
         byte[] bytes = bo.toByteArray();
         assertArrayEquals(a, CablePart.deserialize(new DataInputStream(new ByteArrayInputStream(bytes))).shape);
-        // (an older reader stops after the rests: the same bytes without the shape's slot read as before, no shape)
+        // (a stream from an older server ends after the rests: read as before, no shape; an older client reading this
+        // stream stops after the rests itself, the slot being last)
         int slot = 2 + 2 * a.length;
         byte[] old = java.util.Arrays.copyOf(bytes, bytes.length - slot);
         CablePart o = CablePart.deserialize(new DataInputStream(new ByteArrayInputStream(old)));
@@ -83,7 +84,8 @@ public class ShapeStorageTest {
         assertNull(CablePart.read(tag).shape, "a broken key is dropped: drawn as before");
     }
 
-    /** The stripes run along a straight piece: its sides' v covers the sprite once over its 16 voxels, not one row. */
+    /** The stripes run along a piece: on a straight one its sides' v covers the sprite once over its 16 voxels (not one
+     *  row), and on one 20 voxels long no quad wraps round the sprite's end (v going back along it). */
     @Test
     void aStraightPieceIsStriped() {
         CablePart c = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
@@ -97,5 +99,24 @@ public class ShapeStorageTest {
             }
         });
         assertTrue(v[0] < 0.01 && v[1] > 0.99, "v from " + v[0] + " to " + v[1]);
+        // (20 voxels: cut at 16; each side quad's v runs one way along it, 0..1 then 0..0.25)
+        List<CableShape.Ring> l = new ArrayList<>();
+        l.add(new CableShape.Ring(0, new double[]{28, 0.5, 56}, new double[]{0, 1, 0}, new double[]{0, 0, -1}, CableShape.SEAM));
+        l.add(new CableShape.Ring(20, new double[]{48, 0.5, 56}, new double[]{0, 1, 0}, new double[]{0, 0, -1}, CableShape.SEAM));
+        c.shape = CableShape.encode(new CableShape.Slice(List.of(l), List.of()), 2, 0, 3);
+        List<String> wrapped = new ArrayList<>();
+        VoxelGeometry.model(List.of(c), null).emit(f -> {
+            if (f.uv == null || Math.abs(f.nx) > 0.5) return;   // (the caps)
+            // (along x: v should grow with x, or fall with it, over the whole quad; never both)
+            int up = 0, down = 0;
+            for (int i = 0; i < f.n; i++)
+                for (int j = 0; j < f.n; j++) {
+                    double dx = f.xyz[3 * j] - f.xyz[3 * i], dv = f.uv[2 * j + 1] - f.uv[2 * i + 1];
+                    if (dx > 1e-6 && dv > 1e-6) up++;
+                    if (dx > 1e-6 && dv < -1e-6) down++;
+                }
+            if (up > 0 && down > 0) wrapped.add(java.util.Arrays.toString(f.uv));
+        });
+        assertTrue(wrapped.isEmpty(), "quads wrapping the sprite: " + wrapped);
     }
 }

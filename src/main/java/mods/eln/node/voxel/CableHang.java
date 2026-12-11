@@ -3,6 +3,8 @@ package mods.eln.node.voxel;
 import java.util.ArrayList;
 import java.util.List;
 
+import static mods.eln.node.voxel.VoxelGeometry.sub;
+
 /**
  * How a cable crossing the air hangs (Baughn 2026-11-12: physics run once at placement; the route, its preview and its
  * hitbox stay as routed). A free span runs from where the cable leaves a support to where it lands on the next, round
@@ -497,10 +499,6 @@ public final class CableHang {
             e += (E_GRAVITY * ((p[1] + q[1]) / 2 - y0) + E_TENSION) * ds;
         }
         return e;
-    }
-
-    static double[] sub(double[] a, double[] b) {
-        return new double[]{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
     }
 
     /** Is the voxel holding point p blocked? Remembered per voxel (the search asks about the same few many times). */

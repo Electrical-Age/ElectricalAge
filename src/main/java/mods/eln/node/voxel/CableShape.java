@@ -274,9 +274,15 @@ public final class CableShape {
 
     /** Collects the chains and boxes in route order. */
     static final class Builder {
+        /** What's in the way (a corner box keeps out of it where it can), or null. */
+        final CableRouter.Space space;
         final List<List<Ring>> chains = new ArrayList<>();
         final List<Box> boxes = new ArrayList<>();
         List<Ring> cur;
+
+        Builder(CableRouter.Space space) {
+            this.space = space;
+        }
 
         void ring(Ring r) {
             if (cur == null) {
@@ -298,13 +304,13 @@ public final class CableShape {
 
     /** The shape of a route (steps as the router gives them) of kind in space, hung as CableHang hangs it. */
     public static Shape of(List<CableRouter.Step> steps, RouteKind kind, CableRouter.Space space) {
-        return of(steps, kind.width(), kind.height(), CableHang.hangs(space, kind, steps));
+        return of(steps, kind.width(), kind.height(), CableHang.hangs(space, kind, steps), space);
     }
 
-    /** ... with its hung spans given. */
-    static Shape of(List<CableRouter.Step> steps, double width, double height, List<CableHang.Hang> hangs) {
+    /** ... with its hung spans given (space: what's in the way, or null). */
+    static Shape of(List<CableRouter.Step> steps, double width, double height, List<CableHang.Hang> hangs, CableRouter.Space space) {
         List<Seg> segs = segments(steps, width, height);
-        Builder out = new Builder();
+        Builder out = new Builder(space);
         if (segs.isEmpty()) return new Shape(out.chains, out.boxes, width, height);
         double total = segs.get(segs.size() - 1).s1();
         // the supported stretches between hung spans, each drawn straight; the spans hung between them
@@ -411,7 +417,7 @@ public final class CableShape {
         List<double[][]> cbox = new ArrayList<>();
         for (int k = 1; k < m; k++) {
             if (!boxed[k]) continue;
-            double[][] bx = cornerBox(in.get(k - 1), in.get(k), width, height);
+            double[][] bx = cornerBox(in.get(k - 1), in.get(k), width, height, out.space);
             if (!clusters.isEmpty() && clusters.get(clusters.size() - 1)[1] == k - 1) {
                 int[] cl = clusters.get(clusters.size() - 1);
                 cl[1] = k;
@@ -432,14 +438,14 @@ public final class CableShape {
                 double entry = before.sAt(enter(before, bx));
                 double startBefore = cl[0] - 1 == 0 ? Math.max(before.s0(), from) : before.s0() + lo[cl[0] - 1];
                 if (cl[0] - 1 > 0 && entry < startBefore + ext(boxed, ext, cl[0] - 1) - 1e-9) {
-                    grow(clusters, cbox, q, cl[0] - 1, in, width, height, boxed, true);
+                    grow(clusters, cbox, q, cl[0] - 1, in, width, height, boxed, true, out.space);
                     changed = true;
                     continue;
                 }
                 double exit = after.sAt(leave(after, bx));
                 double endAfter = cl[1] == m - 1 ? Math.min(after.s1(), to) : after.s0() + hi[cl[1]];
                 if (cl[1] + 1 < m && exit > endAfter - ext(boxed, ext, cl[1] + 1) + 1e-9) {
-                    grow(clusters, cbox, q, cl[1] + 1, in, width, height, boxed, false);
+                    grow(clusters, cbox, q, cl[1] + 1, in, width, height, boxed, false, out.space);
                     changed = true;
                 }
             }
@@ -468,10 +474,13 @@ public final class CableShape {
                 if (clusterOf[k + 1] >= 0) {
                     double[][] bx = cbox.get(clusterOf[k + 1]);
                     double s = g.sAt(enter(g, bx));
-                    Ring last = out.last();
-                    if (last != null && out.cur.size() == 1 && last.s() >= s - 1e-9) {
-                        out.chains.remove(out.chains.size() - 1);   // (the box holds the stretch's start)
-                    } else if (last != null) out.ring(new Ring(s, g.centre(s), g.n().clone(), g.b().clone(), BUTT));
+                    if (out.last() != null) {
+                        // (rings at or past where the box begins are the box's: the stretch's start, or a hung span's
+                        // landing just before the corner; a chain left with none goes)
+                        while (!out.cur.isEmpty() && out.last().s() >= s - 1e-9) out.cur.remove(out.cur.size() - 1);
+                        if (out.cur.isEmpty()) out.chains.remove(out.chains.size() - 1);
+                        else out.ring(new Ring(s, g.centre(s), g.n().clone(), g.b().clone(), BUTT));
+                    }
                     out.cut();
                     out.boxes.add(new Box(sc, bx[0], bx[1], g.t().clone(), g.n().clone()));
                 } else if (radius[k + 1] > 0) arc(out, g, h, vtx[k + 1], radius[k + 1], sc);
@@ -485,10 +494,11 @@ public final class CableShape {
     }
 
     /** Merge corner k into cluster q (before it or after it), its box grown to hold k's. */
-    static void grow(List<int[]> clusters, List<double[][]> cbox, int q, int k, List<Seg> in, double width, double height, boolean[] boxed, boolean before) {
+    static void grow(List<int[]> clusters, List<double[][]> cbox, int q, int k, List<Seg> in, double width, double height, boolean[] boxed, boolean before,
+                     CableRouter.Space space) {
         boxed[k] = true;
         int[] cl = clusters.get(q);
-        double[][] bx = union(cbox.get(q), cornerBox(in.get(k - 1), in.get(k), width, height));
+        double[][] bx = union(cbox.get(q), cornerBox(in.get(k - 1), in.get(k), width, height, space));
         if (before) cl[0] = k;
         else cl[1] = k;
         // (a neighbouring cluster now touching this one merges into it)
@@ -522,7 +532,7 @@ public final class CableShape {
     }
 
     /** The box over the corner where run a meets run b: round both runs' sections at the corner's point. */
-    static double[][] cornerBox(Seg a, Seg b, double width, double height) {
+    static double[][] cornerBox(Seg a, Seg b, double width, double height, CableRouter.Space space) {
         double[] p = a.p1();
         double[][] bx = {{Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE}, {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE}};
         for (Seg g : new Seg[]{a, b}) {
@@ -536,14 +546,31 @@ public final class CableShape {
                     }
                 }
         }
-        // (both sections in one plane: the cable rolls over an edge and goes on the same way; the runs either side
-        // would only touch along the edge, so the box is the cable's width along it, as the pieces' corner stub is)
+        // (both sections in one plane: the cable rolls over an edge and goes on the same way. The box reaches half the
+        // width back or on along the edge, whichever is clear of what's in the way (both ways reached into the runs'
+        // supports), so the runs meet over an area; neither clear, it stays flat, not drawn, the runs' ends meeting as
+        // they are)
         for (int i = 0; i < 3; i++)
-            if (bx[1][i] - bx[0][i] < 1e-6) {
-                bx[0][i] = p[i] - width / 2;
-                bx[1][i] = p[i] + width / 2;
-            }
+            if (bx[1][i] - bx[0][i] < 1e-6)
+                for (int side = -1; side <= 1; side += 2) {
+                    double[][] t = {bx[0].clone(), bx[1].clone()};
+                    t[side < 0 ? 0 : 1][i] = p[i] + side * width / 2;
+                    if (space != null && !clear(space, t)) continue;
+                    bx = t;
+                    break;
+                }
         return bx;
+    }
+
+    /** Is box bx (world voxels) clear of space's blocked voxels, a hair in from its faces? */
+    static boolean clear(CableRouter.Space space, double[][] bx) {
+        long[] lo = new long[3], hi = new long[3];
+        for (int i = 0; i < 3; i++) {
+            lo[i] = (long) Math.floor(bx[0][i] + 0.01);
+            hi[i] = (long) Math.ceil(bx[1][i] - 0.01);
+            if (hi[i] <= lo[i]) hi[i] = lo[i] + 1;
+        }
+        return !space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
     static double[][] union(double[][] a, double[][] b) {

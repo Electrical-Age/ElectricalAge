@@ -1179,7 +1179,10 @@ public final class VoxelGeometry {
         for (List<CableShape.Ring> rs : sl.chains())
             ringSweep(m, rs, c.tierInfo().width(), c.tierInfo().height(), sprite, argb, null, "cable shape " + k++);
         int i = 0;
-        for (CableShape.Box b : sl.boxes()) boxD(m, b.lo(), b.hi(), sprite).named("cable shape box " + i++).argb(argb);
+        for (CableShape.Box b : sl.boxes())
+            // (a flat one, where a roll over an edge had no clear side to reach into, isn't drawn: the runs meet as they are)
+            if (b.hi()[0] - b.lo()[0] > 1e-6 && b.hi()[1] - b.lo()[1] > 1e-6 && b.hi()[2] - b.lo()[2] > 1e-6)
+                boxD(m, b.lo(), b.hi(), sprite).named("cable shape box " + i++).argb(argb);
     }
 
     /**

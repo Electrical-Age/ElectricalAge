@@ -445,12 +445,14 @@ public final class CablePlacer {
     }
 
     /** What a lay stores on its pieces besides their points: the hung spans (hang2) and each piece's slice of the
-     *  route's shape (shape, CableShape: what the piece is drawn as). The tests' lays share it. */
-    static void shapeParts(List<CablePart> cps, List<CableRouter.Piece> pieces, List<CableRouter.Step> steps, CableHang.Laid hung, RouteKind kind) {
+     *  route's shape (shape, CableShape: what the piece is drawn as), in space (what's in the way). The tests' lays share
+     *  it. */
+    static void shapeParts(List<CablePart> cps, List<CableRouter.Piece> pieces, List<CableRouter.Step> steps, CableRouter.Space space, RouteKind kind) {
+        CableHang.Laid hung = CableHang.laid(space, kind, steps);
         for (int i = 0; i < cps.size(); i++) if (!cps.get(i).isKnuckle()) cps.get(i).hang2 = CableHang.encode(pieces.get(i), hung.route(), hung.hangs());
         List<CableShape.Slice> slices;
         try {
-            slices = CableShape.slices(CableShape.of(steps, kind.width(), kind.height(), hung.hangs()), pieces);
+            slices = CableShape.slices(CableShape.of(steps, kind.width(), kind.height(), hung.hangs(), space), pieces);
         } catch (RuntimeException e) {
             // (no shape: the pieces are drawn from their boxes, as before)
             mods.eln.Eln.LOG.warn("Electrical Age: no cable shape for a route of {} steps", steps.size(), e);
@@ -1339,7 +1341,7 @@ public final class CablePlacer {
         List<CableRouter.Piece> pieces = parts(tier, spec, steps, at, cps);
         // (how its spans across the air hang: worked out once, now, and stored on the pieces; CableHang)
         RouteKind kind = RouteKind.cable(tier, spec);
-        shapeParts(cps, pieces, steps, CableHang.laid(space(level), kind, steps), kind);
+        shapeParts(cps, pieces, steps, space(level), kind);
         List<VoxelPart> parts = new ArrayList<>(cps);
         // (the lay these pieces are, and the route's own ends: what its record pass may join; VoxelNode.midRouteOk)
         CablePart.Lay lay = new CablePart.Lay(joins);
