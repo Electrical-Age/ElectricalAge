@@ -1199,11 +1199,17 @@ public final class CablePlacer {
         return new CablePart(tier, spec, 0, new int[0]).tierInfo();
     }
 
-    /** Route between two ends, each maybe joining an old cable (join point or null), and lay it (GameTests). */
+    /** Route between two ends, each maybe joining an old cable (join point or null), and lay it as a kit's click does:
+     *  with its join points, the only places it may join old cables (GameTests). Null if laid, else why not. */
     public static String routeAndLayJoinedForTests(Level level, int tier, CableRouter.End start, long[] startJoin, CableRouter.End end, long[] endJoin) {
         var r = route(RouteView.live(level), tier, null, start, startJoin, List.of(), end, endJoin, PipeRouter.TIME_BUDGET_MS);
         if (r.error() != null) return r.error();
-        return lay(level, tier, r.path(), null);
+        List<long[]> joins = new ArrayList<>();
+        if (r.startJoin() != null) joins.add(r.startJoin());
+        if (r.endJoin() != null) joins.add(r.endJoin());
+        if (startJoin != null) joins.add(startJoin);
+        if (endJoin != null) joins.add(endJoin);
+        return lay(level, tier, null, r.path(), null, List.of(start, end), joins);
     }
 
     /** Lay a route as a kit lays it, with these join points (none: an empty list), the only places it may join old cables

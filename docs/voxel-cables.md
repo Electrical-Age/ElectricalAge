@@ -142,8 +142,9 @@ from the joints (below); the rules above only record them:
   one of its join points (`CablePart.Lay`, within `VoxelNode.JOIN_REACH`, 2 voxels: less than two cables' spacing),
   at its ends too; a lay that doesn't know its joins (`lay` without them) joins as before. So a route that climbs over
   a cable beside its end rests on it (lashtear 2026-12-10: a route from a pin over the floor cable next to it,
-  `links_lay_climb_over_cable_near_ends_no_link`), and one joined to a cable doesn't take the one beside it. Placing a device or fitting, a cut, a block
-  recorded whole record as before. An edit deferred for a neighbour out of the simulation loses the lay (it is not
+  `links_lay_climb_over_cable_near_ends_no_link`), and one joined to a cable doesn't take the one beside it. A kit's
+  route ended on the floor against an old cable's free end, not clicked on that cable, doesn't join it either. Placing
+  a device or fitting, a cut, a block recorded whole record as before. An edit deferred for a neighbour out of the simulation loses the lay (it is not
   saved) and records all it touches when the neighbour joins. GameTests `links_lay_*`.
 - **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
   that isn't in the simulation (Stasis), or isn't there yet but may come without being placed (no node, and its chunk

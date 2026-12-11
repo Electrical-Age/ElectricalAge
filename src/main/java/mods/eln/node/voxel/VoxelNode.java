@@ -3016,7 +3016,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         double[] at = contactPoint(c, j, t, tc);
         // (an old cable joins a routed lay only at the lay's join point, even at its ends: a route that climbs over a cable
         // beside its pin rests on it, lashtear 2026-12-10; one joined to a cable doesn't take the one beside it)
-        if (tc != null && cr != tr && (cr ? c.lay : tc.lay).joins() != null) return at != null && atJoin(cr ? c.lay : tc.lay, at);
+        if (tc != null && cr != tr && (cr ? c.lay : tc.lay).joins() != null) {
+            // (a knuckle's joint makes its contact at its point: a route that goes over an edge right at its join)
+            if (at == null && c.isKnuckle() && c.points.length >= 3) at = new double[]{c.points[0], c.points[1], c.points[2]};
+            return at != null && atJoin(cr ? c.lay : tc.lay, at);
+        }
         if (cr && j[1] >= 0 && j[1] < 8 && (c.layEnds >> j[1] & 1) != 0) return true;
         if (tr && kind == CableLinks.CONT && j.length >= 7 && j[6] >= 0 && j[6] < 2 && (tc.layEnds >> j[6] & 1) != 0) return true;
         if (at == null) return false;
@@ -3026,7 +3030,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /** How near (voxels, each axis) a lay's join point a contact with an old cable must be to join it: a thin cable's
-     *  thickness, less than two cables' spacing (4). */
+     *  thickness, less than two cables' spacing (4; a route joined to one cable took the one beside it, lashtear's
+     *  report 2026-12-10). The join point itself lies within a voxel of the cable it joins (canAddRouted). */
     static final int JOIN_REACH = 2;
 
     /** Is the point (this block's voxels) within JOIN_REACH of one of the lay's join points? */

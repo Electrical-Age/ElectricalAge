@@ -320,9 +320,18 @@ public final class CablePart extends VoxelPart {
     Lay lay;
     int layEnds;
 
-    /** A lay in progress (by identity), and its join points in world voxels: the only places it may join old cables
-     *  (null: unknown, an unrouted lay; any old cable near its ends may join, as before routed joins). */
-    record Lay(List<long[]> joins) {
+    /** A lay in progress (compared by identity), and its join points in world voxels: the only places it may join old
+     *  cables (null: unknown, an unrouted lay; any old cable near its ends may join, as before routed joins). */
+    static final class Lay {
+        private final List<long[]> joins;
+
+        Lay(List<long[]> joins) {
+            this.joins = joins;
+        }
+
+        List<long[]> joins() {
+            return joins;
+        }
     }
 
     /** Its ends (bits 0, 1) that are a laid route's own ends (CableLinks.laid): a continuation recorded there later
