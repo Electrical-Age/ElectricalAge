@@ -1072,8 +1072,9 @@ ring two pieces share is the same on both; null (drawn as before) if a value won
 
 Drawing: `VoxelGeometry.shape` sweeps each chain (`ringSweep`: four flat quads between each two rings, capped at both
 ends, the stripes a sprite every 16 voxels of arc) and draws the corner boxes. A piece without a shape (laid by an
-older jar, converted) is drawn from its boxes and `hang2` as before, and so is every piece with the client config
-`rendering.cableShapes` off; knee chains with a shaped piece in them are dropped at draw time.
+older jar, converted) is drawn from its boxes and `hang2` as before (PORTING.md); knee chains with a shaped piece in
+them are dropped at draw time. (The client config `rendering.cableShapes`, for the in-game A/B, went once step 3 was
+live: Baughn 1581004936068595773.)
 
 Edits: a device's cut or trim (`DevicePlacer`) keeps each new piece's share of the old one's slice
 (`CablePart.shapeUnder`, `CableShape.clip`). The rings are placed along the piece's line in order (`arcsAlong`: a

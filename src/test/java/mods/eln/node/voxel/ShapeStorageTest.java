@@ -168,13 +168,8 @@ public class ShapeStorageTest {
                 double x = q[i] - q[0] * VoxelGeometry.GLOW_PROUD, y = q[i + 1] - q[1] * VoxelGeometry.GLOW_PROUD, z = q[i + 2] - q[2] * VoxelGeometry.GLOW_PROUD;
                 assertTrue(x > -1e-6 && x < 16 + 1e-6 && Math.abs(y - 0.5) < h + 1e-6 && Math.abs(z - 8) < w + 1e-6, "on the cable: " + x + " " + y + " " + z);
             }
-        boolean was = VoxelGeometry.cableShapes;
-        try {
-            VoxelGeometry.cableShapes = false;
-            assertNull(VoxelGeometry.shapeGlow(c), "drawn from its boxes: glows from them");
-        } finally {
-            VoxelGeometry.cableShapes = was;
-        }
+        c.shape = null;
+        assertNull(VoxelGeometry.shapeGlow(c), "drawn from its boxes: glows from them");
     }
 
     @Test

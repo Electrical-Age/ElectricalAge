@@ -1158,12 +1158,9 @@ public final class VoxelGeometry {
         return false;
     }
 
-    /** Whether cables with a stored shape are drawn along it (client config cableShapes; off: from their boxes). */
-    public static volatile boolean cableShapes = true;
-
-    /** Is c drawn from its stored shape? */
+    /** Is c drawn from its stored shape (laid since the cable shape; older and converted cables have none)? */
     static boolean shaped(CablePart c) {
-        return cableShapes && c.shape != null;
+        return c.shape != null;
     }
 
     /**

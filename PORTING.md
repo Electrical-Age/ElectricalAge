@@ -8,8 +8,7 @@ the reason and what replaces it.
 ## Old cable drawing (cables without a stored shape)
 
 Cables laid since the cable shape (docs/voxel-cables.md, "Cable shape") store their slice of one route-wide
-`CableShape` (`CablePart.shape`) and are drawn from it (unless `rendering.cableShapes` is off, or a fallback below
-applies). Cables laid by earlier jars, and cables made by
+`CableShape` (`CablePart.shape`) and are drawn from it (unless a fallback below applies). Cables laid by earlier jars, and cables made by
 `CableConverter`, have no shape and keep the old drawing (Baughn, option C, Discord 1580896417705238651: rebuilding
 their shape from the stored pieces is lossy, and the old drawing goes with the old saves).
 
@@ -17,8 +16,7 @@ Delete when the world is new:
 - `CableKnees` (the knee chains drawn across pieces) and its uses in `VoxelGeometry` and `CableMarks`, with the
   published KNEE mark (`CableMarks`), which changes the mark stream.
 - In `VoxelGeometry`: `cable()` for unshaped pieces with `cornerFill`, `shortEnds`, the trimmed knee ends, and the
-  `hang2`/`hang` sweep (`c.drawn()`) for unshaped pieces; the `cableShapes` switch and the client config
-  `rendering.cableShapes` (`ElnClientConfig.CABLE_SHAPES`) that turns the shape off.
+  `hang2`/`hang` sweep (`c.drawn()`) for unshaped pieces.
 - In `CablePart`: `hang` (the 11-12 format), its branch in `drawn()` and `arcOf`, which only that branch uses. `hang2`
   stays: `shapeUnder` reads it (through `drawn()`) to refuse a cut in a hung span.
 - The fallback to the old drawing for a piece that loses a shape (`CablePart.shapeUnder`/`CableShape.clip`
