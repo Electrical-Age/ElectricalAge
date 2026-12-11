@@ -124,8 +124,13 @@ public class RestPreviewTest {
     }
 
     /** Route tier from a to b (world voxels, lying on -y) in w with rests on or off; lay it into a copy of w: the copy,
-     *  and what happened. */
+     *  and what happened (and, when routed, the route's steps and the laid pieces). */
     static Object[] laid(World w, int tier, long[] a, long[] b, boolean rests) {
+        return laid(w, tier, a, b, rests, 5000);
+    }
+
+    /** ... with the router's budget in ms. */
+    static Object[] laid(World w, int tier, long[] a, long[] b, boolean rests, long budgetMs) {
         boolean was = Rests.enabled;
         Rests.enabled = rests;
         try {
@@ -133,7 +138,7 @@ public class RestPreviewTest {
             RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
             // (an end's attach face: a 4th entry, else lying on -y)
             CableRouter.Result r = SurfaceRouter.route(w, kind, new CableRouter.End(a[0], a[1], a[2], a.length > 3 ? (int) a[3] : 0, -1), List.of(),
-                new CableRouter.End(b[0], b[1], b[2], b.length > 3 ? (int) b[3] : 0, -1), 5000, null, null);
+                new CableRouter.End(b[0], b[1], b[2], b.length > 3 ? (int) b[3] : 0, -1), budgetMs, null, null);
             World out = w.copy();
             if (r.error != null) return new Object[]{out, "no route: " + r.error};
             List<BlockPos> at = new ArrayList<>();
@@ -153,7 +158,7 @@ public class RestPreviewTest {
                 pads += cps.get(i).pads().size();
                 len += cps.get(i).length();
             }
-            return new Object[]{out, String.format("%.1f blocks, %d pads", len / 16.0, pads)};
+            return new Object[]{out, String.format("%.1f blocks, %d pads", len / 16.0, pads), r.steps, cps};
         } finally {
             Rests.enabled = was;
         }

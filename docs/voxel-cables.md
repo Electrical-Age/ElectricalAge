@@ -1109,6 +1109,11 @@ previews `CableLookPreviewTest`.
   linked both ways; knuckles sit on an edge), `ChiselBrushTest` (every shape, size, axis and hit voxel: inside the
   block, volumes, flat/tunnel boxes, brush validation). MNA lines ending at ground: `sim/mna/TopologyTest`
   (`lineEndingAtGround`, `lineGroundedAtBothEnds`), `MnaPropertyTest.lineCollapseKeepsThePhysics`.
+- `CableContinuityTest`: random small worlds (blocks, ledges, old cables and pipes, every third one hops across several
+  old cables), a route laid as the kit lays it, drawn by `VoxelGeometry`; every voxel boundary a straight run crosses is
+  cut either side (no gap, no jog, no step in size past the run's slope), and the drawn route is one piece. A report
+  for now (`-PcableContinuity=FILE`, `-PcableContinuityPictures=DIR`): today's hung spans kink at block seams. Ends are
+  even voxels, as clicks are (`RoutePreviewDriver` snaps them): the router finds no path from an odd one.
 - GameTests `gametest/cases/CableCases.java` (currents vs six-node to 0.1%): "voxel cable straight / inner corners /
   outer corners / tee", their "converted ..." and "reverted ..." variants, "voxel cable burn chain" (exactly one of 6
   burns), "routed cable over a wall", "cable kits", "six-node device hosted in a voxel block", "break a device in a
