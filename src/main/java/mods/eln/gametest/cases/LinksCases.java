@@ -1309,7 +1309,7 @@ public final class LinksCases {
     }
 
     static final class LaidCutBroken implements TestCase {
-        String layErr, laidBefore = "", cutErr, afterCut = "", afterBreak = "", cutShape = "";
+        String layErr, laidBefore = "", cutErr, afterCut = "", afterBreak = "", cutShape = "", emptyAfterBreak = "";
         int contsBefore, contsAfterCut, leftToBroken = -1;
 
         public String id() {
@@ -1338,8 +1338,14 @@ public final class LinksCases {
             afterCut = joints(mid);
             cutShape = shapes(mid);
             contsAfterCut = laidConts(mid, 1, 0, 0) + laidConts(mid, -1, 0, 0);
-            // break the last block's piece: the block before it keeps no joint to it
+            // break the last block's piece: the block before it keeps no joint to it. The piece before it stands in for one
+            // whose share of the shape the broken piece drew (an empty slice, as a short piece at a corner can have): it
+            // is drawn from its boxes from then on, not left drawing nothing
             VoxelNode last = c.voxelByEntity(c.at(4, 1, 1));
+            CablePart standIn = null;
+            VoxelNode prev = c.voxelByEntity(c.at(3, 1, 1));
+            if (prev != null) for (var part : prev.parts) if (part instanceof CablePart cp) standIn = cp;
+            if (standIn != null) standIn.shape = new int[]{1, 0, 0};
             if (last != null)
                 for (int i = last.parts.size() - 1; i >= 0; i--)
                     if (last.parts.get(i) instanceof CablePart) {
@@ -1349,6 +1355,7 @@ public final class LinksCases {
             VoxelNode before = c.voxelByEntity(c.at(3, 1, 1));
             leftToBroken = laidConts(before, 1, 0, 0);
             afterBreak = joints(before);
+            emptyAfterBreak = standIn == null ? "no piece before" : standIn.shape == null ? "" : java.util.Arrays.toString(standIn.shape);
         }
 
         public void measure(TestContext c) {
@@ -1358,6 +1365,7 @@ public final class LinksCases {
             c.check("links: the cut's pieces took over the joints to both neighbours", contsAfterCut == 2, contsAfterCut + ": " + afterCut);
             c.check("links: each cut piece keeps its shape, capped at the device", cutShape.equals("capped"), cutShape);
             c.check("links: no joint points at a broken piece", leftToBroken == 0, leftToBroken + ": " + afterBreak);
+            c.check("links: a piece the broken one drew for is drawn from its boxes", emptyAfterBreak.isEmpty(), emptyAfterBreak);
             List<VoxelNode> scope = new ArrayList<>();
             for (int x = 0; x < 5; x++) {
                 VoxelNode v = c.voxelByEntity(c.at(x, 1, 1));

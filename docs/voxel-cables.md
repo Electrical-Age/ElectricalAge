@@ -1078,7 +1078,8 @@ older jar, converted) is drawn from its boxes and `hang2` as before, and so is e
 Edits: a device's cut or trim (`DevicePlacer`) keeps each new piece's share of the old one's slice
 (`CablePart.shapeUnder`, `CableShape.clip`): rings are placed along the piece's line, and where a cut falls between two
 an END ring (capped) goes in on the cut's plane. Shears and dropped pieces remove whole pieces, so their neighbours'
-slices stand. Not yet on the shape: older saves, the glow, the route preview (Baughn
+slices stand, except an empty one: a piece losing a joint to a removed piece drops an empty slice and is drawn from its
+boxes (`CableLinks.dropTargeting`), not left drawing nothing. Not yet on the shape: older saves, the glow, the route preview (Baughn
 1580752940841312399: route previews needn't follow the shape), the pick and hitbox (they stay on boxes).
 
 ## Rendering pointers

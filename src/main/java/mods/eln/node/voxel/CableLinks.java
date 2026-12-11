@@ -311,14 +311,24 @@ public final class CableLinks {
     }
 
     private static void dropTargeting(VoxelNode v, int dx, int dy, int dz, int id) {
-        boolean any = false;
+        boolean any = false, drawn = false;
         for (VoxelPart p : v.parts)
-            if (p instanceof CablePart c)
-                any |= c.joints.removeIf(j -> {
+            if (p instanceof CablePart c) {
+                boolean lost = c.joints.removeIf(j -> {
                     int[] o = offset(j);
                     return target(j) == id && o != null && o[0] == dx && o[1] == dy && o[2] == dz;
                 });
+                any |= lost;
+                if (lost && c.shape != null) {   // (a piece whose share of the shape that piece drew: drawn from its boxes now)
+                    CableShape.Slice sl = CableShape.decode(c.shape);
+                    if (sl != null && sl.isEmpty()) {
+                        c.shape = null;
+                        drawn = true;
+                    }
+                }
+            }
         if (any) changed(v);
+        if (drawn) v.setNeedPublish(true);
     }
 
     /** v's joints may have changed: what it draws of them (CableMarks) is published again if it differs. */
