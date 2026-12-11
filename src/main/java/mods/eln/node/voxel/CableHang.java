@@ -197,6 +197,8 @@ public final class CableHang {
                     if (r.s()[i + 1] <= sp.get(k)[0]) lo = Math.max(lo, r.s()[i + 1]);
                     if (r.s()[i] >= sp.get(k)[1]) hi = Math.min(hi, r.s()[i]);
                 }
+            // (nor back past where the span before it landed: two hangs over one stretch would run backwards)
+            if (!out.isEmpty()) lo = Math.max(lo, out.get(out.size() - 1).to());
             Hang h = solve(space, seen, r, sp.get(k)[0], sp.get(k)[1], lo, hi, kind.height(), kind.width());
             if (h != null) out.add(h);
         }
@@ -340,11 +342,8 @@ public final class CableHang {
 
     /** ... with n links. */
     static List<double[]> curve(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan, int n) {
-        double[] p0 = r.at(from), p1 = r.at(to);
-        // (it leaves along the run it leaves and lands along the run it lands on: at a corner the direction across it
-        // was the two runs' mean, and the span left the run at an angle and doubled back over it)
-        double[] t0 = from > 1e-9 ? VoxelGeometry.unit(sub(p0, r.at(Math.max(0, from - 0.5)))) : VoxelGeometry.unit(sub(r.at(Math.min(r.length(), from + 0.5)), p0));
-        double[] t1 = to < r.length() - 1e-9 ? VoxelGeometry.unit(sub(r.at(Math.min(r.length(), to + 0.5)), p1)) : VoxelGeometry.unit(sub(p1, r.at(Math.max(0, to - 0.5))));
+        double[][] ends = ends(r, from, to);
+        double[] p0 = ends[0], p1 = ends[1], t0 = ends[2], t1 = ends[3];
         List<double[]> out = new ArrayList<>();
         for (int i = 0; i <= n; i++) {
             double u = (double) i / n, u2 = u * u, u3 = u2 * u;
@@ -364,11 +363,22 @@ public final class CableHang {
         return out;
     }
 
-    /** The curvature vector of curve() (see there) at parameter u: toward the centre of its bend, 1 / radius long. */
-    static double[] curvature(Route r, double from, double to, double ha, double hb, double sag, double u) {
+    /**
+     * A curve's ends over route arc [from, to]: {p0, p1, t0, t1}, its points and its directions there. It leaves along
+     * the run it leaves and lands along the run it lands on (at a corner the direction across it was the two runs' mean,
+     * and the span left the run at an angle and doubled back over it).
+     */
+    static double[][] ends(Route r, double from, double to) {
         double[] p0 = r.at(from), p1 = r.at(to);
         double[] t0 = from > 1e-9 ? VoxelGeometry.unit(sub(p0, r.at(Math.max(0, from - 0.5)))) : VoxelGeometry.unit(sub(r.at(Math.min(r.length(), from + 0.5)), p0));
         double[] t1 = to < r.length() - 1e-9 ? VoxelGeometry.unit(sub(r.at(Math.min(r.length(), to + 0.5)), p1)) : VoxelGeometry.unit(sub(p1, r.at(Math.max(0, to - 0.5))));
+        return new double[][]{p0, p1, t0, t1};
+    }
+
+    /** The curvature vector of curve() (see there; ends from ends()) at parameter u: toward the centre of its bend,
+     *  1 / radius long. */
+    static double[] curvature(double[][] ends, double ha, double hb, double sag, double u) {
+        double[] p0 = ends[0], p1 = ends[1], t0 = ends[2], t1 = ends[3];
         double u2 = u * u;
         double d00 = 6 * u2 - 6 * u, d10 = 3 * u2 - 4 * u + 1, d01 = -6 * u2 + 6 * u, d11 = 3 * u2 - 2 * u;
         double e00 = 12 * u - 6, e10 = 6 * u - 4, e01 = -12 * u + 6, e11 = 6 * u - 2;
@@ -382,7 +392,7 @@ public final class CableHang {
         dd[1] -= sag * 16 * (2 - 12 * u + 12 * u2);
         double v2 = VoxelGeometry.dot(d, d);
         if (v2 < 1e-12) return new double[]{1e9, 0, 0};
-        return CableShape.scale(axpy(dd, d, -VoxelGeometry.dot(dd, d) / v2), 1 / v2);
+        return VoxelGeometry.scale(axpy(dd, d, -VoxelGeometry.dot(dd, d) / v2), 1 / v2);
     }
 
     /** Turn between kept points of the drawn curve (radians), and the most voxels between them. */
@@ -435,17 +445,18 @@ public final class CableHang {
         // (the curve's own curvature, at its ends and twice per link: a short handle bends it hard right where it leaves
         // or lands, which the turn between coarse points averaged away and the finely drawn curve then folded at)
         double side = width / 2 + (Math.round(width) % 2 == 1 ? 0.5 : 0);
+        double len = 0;
+        for (int i = 1; i <= n; i++) len += dist(c.get(i - 1), c.get(i));
+        if (len > (to - from) * (1 + SLACK) + 1e-6) return Double.MAX_VALUE;   // (a little more than the route laid)
+        double[][] ends = ends(r, from, to);
         for (int i = 0; i <= 2 * n; i++) {
             double u = (double) i / (2 * n);
-            double[] k = curvature(r, from, to, ha, hb, sag, u);
+            double[] k = curvature(ends, ha, hb, sag, u);
             double[] nr = r.normal(from + (to - from) * Math.min(1 - 1e-9, Math.max(1e-9, u)));
             double kn = VoxelGeometry.dot(k, nr), kk = VoxelGeometry.dot(k, k);
             double kb = Math.sqrt(Math.max(0, kk - kn * kn));
             if (kn * height > 1 || kb * side > 1) return Double.MAX_VALUE;
         }
-        double len = 0;
-        for (int i = 1; i <= n; i++) len += dist(c.get(i - 1), c.get(i));
-        if (len > (to - from) * (1 + SLACK) + 1e-6) return Double.MAX_VALUE;   // (a little more than the route laid)
         double e = 0;
         for (int i = 1; i <= n; i++) {
             double[] p = c.get(i - 1), q = c.get(i);

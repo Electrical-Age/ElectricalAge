@@ -3,6 +3,11 @@ package mods.eln.node.voxel;
 import java.util.ArrayList;
 import java.util.List;
 
+import static mods.eln.node.voxel.VoxelGeometry.add;
+import static mods.eln.node.voxel.VoxelGeometry.lerp;
+import static mods.eln.node.voxel.VoxelGeometry.scale;
+import static mods.eln.node.voxel.VoxelGeometry.sub;
+
 /**
  * Where a laid cable lies, as one shape for the whole route (Baughn 1580733081307062342: cable locations from common
  * code, verified in tests; the renderer too simple to have continuity errors). Chains of rings, each ring the cable's
@@ -181,18 +186,14 @@ public final class CableShape {
         return new Ring(s, lerp(a.c(), b.c(), u), lerp(a.n(), b.n(), u), lerp(a.b(), b.b(), u), SEAM);
     }
 
-    static double[] lerp(double[] a, double[] b, double u) {
-        return new double[]{a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u};
-    }
-
     /**
      * A slice as stored on its piece (CablePart.shape), local to block (bx, by, bz): {1 (version), chain count, per chain
      * its ring count and per ring kind, centre x3 (1/64 voxel from the block's corner), n x3, b x3 (1/4096); box count,
      * per box lo x3, hi x3 (1/64)}. Rounded once in world units, then the block's corner taken off (a whole number of
-     * units): the ring two pieces share is the same on both. Null if empty or a value won't fit the published shorts.
+     * units): the ring two pieces share is the same on both. An empty slice is stored too ({1, 0, 0}: the piece draws
+     * nothing, its share of the route drawn by a neighbour). Null if a value won't fit the published shorts.
      */
     public static int[] encode(Slice sl, long bx, long by, long bz) {
-        if (sl.isEmpty()) return null;
         long[] base = {bx * 16 * C_UNIT, by * 16 * C_UNIT, bz * 16 * C_UNIT};
         List<Integer> v = new ArrayList<>();
         v.add(1);
@@ -535,6 +536,13 @@ public final class CableShape {
                     }
                 }
         }
+        // (both sections in one plane: the cable rolls over an edge and goes on the same way; the runs either side
+        // would only touch along the edge, so the box is the cable's width along it, as the pieces' corner stub is)
+        for (int i = 0; i < 3; i++)
+            if (bx[1][i] - bx[0][i] < 1e-6) {
+                bx[0][i] = p[i] - width / 2;
+                bx[1][i] = p[i] + width / 2;
+            }
         return bx;
     }
 
@@ -685,15 +693,4 @@ public final class CableShape {
         return sub(g.o(), scale(g.n(), height / 2));
     }
 
-    static double[] add(double[] a, double[] b) {
-        return new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2]};
-    }
-
-    static double[] sub(double[] a, double[] b) {
-        return new double[]{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
-    }
-
-    static double[] scale(double[] a, double k) {
-        return new double[]{a[0] * k, a[1] * k, a[2] * k};
-    }
 }

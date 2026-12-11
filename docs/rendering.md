@@ -184,7 +184,8 @@ change, and the block entity renderer draws the rest. The draw code is untouched
 - Switches: client config `rendering.staticPartsInChunks` (`config/eln-client.toml`, default true; `ElnClientConfig`),
   applied at once. `-Deln.bake` or `ELN_BAKE` = `off`, `on` or `force` (leave settled parts out without asking
   whether the mesh shows them) wins over it. If writing a section's parts throws, it is logged once and the baking
-  switches itself off; reloading the config turns it on again.
+  switches itself off; reloading the config turns it on again. `rendering.cableShapes` (default true): voxel cables
+  drawn from their stored shape, or from their boxes (voxel-cables.md, Cable shape); chunks drawn afterwards follow it.
 - Measuring: `-Deln.bakeStats=true` or `ELN_BAKE_STATS=1` logs every 600 frames where the vertices went (in-chunk,
   const, moving, blended...), per render class, and why constant ones are still with the renderer (changed, waiting,
   waiting longer, no sprite, mesh not shown yet). At the workshop: 80-86% in the chunk.

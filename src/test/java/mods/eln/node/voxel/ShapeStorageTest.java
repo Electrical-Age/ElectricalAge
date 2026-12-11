@@ -1,0 +1,101 @@
+package mods.eln.node.voxel;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** How a piece keeps its slice of the route's shape (CablePart.shape, CableShape.encode): through saves and the stream,
+ *  read by an older reader, and drawn. */
+public class ShapeStorageTest {
+    /** A straight piece along x across block (2, 0, 3) at y 0: two rings 16 voxels apart, a 2 x 1 section. */
+    static CableShape.Slice straight() {
+        List<CableShape.Ring> c = new ArrayList<>();
+        c.add(new CableShape.Ring(0, new double[]{32, 0.5, 56}, new double[]{0, 1, 0}, new double[]{0, 0, -1}, CableShape.SEAM));
+        c.add(new CableShape.Ring(16, new double[]{48, 0.5, 56}, new double[]{0, 1, 0}, new double[]{0, 0, -1}, CableShape.SEAM));
+        return new CableShape.Slice(List.of(c), List.of());
+    }
+
+    @Test
+    void aSliceRoundTrips() throws Exception {
+        int[] a = CableShape.encode(straight(), 2, 0, 3);
+        assertNotNull(a);
+        CableShape.Slice d = CableShape.decode(a);
+        assertNotNull(d);
+        assertEquals(1, d.chains().size());
+        assertArrayEquals(new double[]{0, 0.5, 8}, d.chains().get(0).get(0).c(), 1e-12, "block-local");
+        assertArrayEquals(new double[]{16, 0.5, 8}, d.chains().get(0).get(1).c(), 1e-12);
+        CablePart c = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        c.shape = a;
+        var tag = new net.minecraft.nbt.CompoundTag();
+        c.write(tag);
+        assertArrayEquals(a, CablePart.read(tag).shape);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        c.serialize(new DataOutputStream(bo));
+        byte[] bytes = bo.toByteArray();
+        assertArrayEquals(a, CablePart.deserialize(new DataInputStream(new ByteArrayInputStream(bytes))).shape);
+        // (an older reader stops after the rests: the same bytes without the shape's slot read as before, no shape)
+        int slot = 2 + 2 * a.length;
+        byte[] old = java.util.Arrays.copyOf(bytes, bytes.length - slot);
+        CablePart o = CablePart.deserialize(new DataInputStream(new ByteArrayInputStream(old)));
+        assertNull(o.shape);
+        assertArrayEquals(c.points, o.points);
+    }
+
+    @Test
+    void anEmptySliceIsStoredAndDrawsNothing() {
+        int[] a = CableShape.encode(new CableShape.Slice(List.of(), List.of()), 0, 0, 0);
+        assertArrayEquals(new int[]{1, 0, 0}, a);
+        CablePart c = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        c.shape = a;
+        long cable = VoxelGeometry.model(List.of(c), null).solids.stream().filter(s -> s.name != null && s.name.startsWith("cable")).count();
+        assertEquals(0, cable, "its share of the route is drawn by a neighbour");
+    }
+
+    @Test
+    void whatDoesNotFitIsNotStored() {
+        // (a ring 600 voxels from its block: past the published shorts at 1/64 voxel)
+        List<CableShape.Ring> c = new ArrayList<>();
+        c.add(new CableShape.Ring(0, new double[]{600, 0, 0}, new double[]{0, 1, 0}, new double[]{0, 0, -1}, CableShape.SMOOTH));
+        c.add(new CableShape.Ring(1, new double[]{601, 0, 0}, new double[]{0, 1, 0}, new double[]{0, 0, -1}, CableShape.SMOOTH));
+        assertNull(CableShape.encode(new CableShape.Slice(List.of(c), List.of()), 0, 0, 0));
+        // and what is malformed isn't read
+        int[] a = CableShape.encode(straight(), 2, 0, 3);
+        assertNull(CableShape.decode(java.util.Arrays.copyOf(a, a.length - 1)), "truncated");
+        assertNull(CableShape.decode(java.util.Arrays.copyOf(a, a.length + 1)), "trailing");
+        int[] v2 = a.clone();
+        v2[0] = 2;
+        assertNull(CableShape.decode(v2), "a version this jar doesn't know");
+        var tag = new net.minecraft.nbt.CompoundTag();
+        CablePart p = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        p.write(tag);
+        tag.putIntArray("shape", new int[]{1, 5});
+        assertNull(CablePart.read(tag).shape, "a broken key is dropped: drawn as before");
+    }
+
+    /** The stripes run along a straight piece: its sides' v covers the sprite once over its 16 voxels, not one row. */
+    @Test
+    void aStraightPieceIsStriped() {
+        CablePart c = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        c.shape = CableShape.encode(straight(), 2, 0, 3);
+        double[] v = {Double.MAX_VALUE, -Double.MAX_VALUE};
+        VoxelGeometry.model(List.of(c), null).emit(f -> {
+            if (f.uv == null) return;
+            for (int i = 1; i < f.uv.length; i += 2) {
+                v[0] = Math.min(v[0], f.uv[i]);
+                v[1] = Math.max(v[1], f.uv[i]);
+            }
+        });
+        assertTrue(v[0] < 0.01 && v[1] > 0.99, "v from " + v[0] + " to " + v[1]);
+    }
+}

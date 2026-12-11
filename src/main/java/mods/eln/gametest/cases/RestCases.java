@@ -412,11 +412,15 @@ public final class RestCases {
                 String ends = "";
                 if (mid != null) for (VoxelPart q : mid.parts) if (q instanceof CablePart cp) ends += cp.face + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined + "; ";
                 check(chained == 5, "the climb is one swept bend of its 5 pieces: " + chained + " chained; " + ends);
+                // (that is the old drawing, client config cableShapes off; on, each piece is drawn from the route's shape)
+                int shaped = 0;
+                for (CablePart cp : chains.keySet()) if (cp.shape != null) shaped++;
+                check(shaped == 5, "the climb's 5 pieces carry their shape: " + shaped);
             }
             if (row.equals("lay_flush_edge_high") || row.equals("lay_flush_past_edge")) {
                 // no sag, no band at the face: the climb is drawn as bends in both blocks, the face's riser told where it turns
                 String seen = "";
-                int knees = 0, chained = 0;
+                int knees = 0, chained = 0, shaped = 0;
                 for (BlockPos b : new BlockPos[]{c.at(2, 1, 1), c.at(2, 1, 2)}) {
                     VoxelNode v = c.voxelByEntity(b);
                     if (v == null) {
@@ -432,8 +436,12 @@ public final class RestCases {
                                 else check(false, "no joint drawn on the climb: " + mk);
                             }
                         }
-                    chained += CableKnees.chains(v.parts).size();
+                    java.util.Map<CablePart, CableKnees.Chain> ch = CableKnees.chains(v.parts);
+                    chained += ch.size();
+                    for (CablePart cp : ch.keySet()) if (cp.shape != null) shaped++;
                 }
+                // (the chains are the old drawing, client config cableShapes off; on, each piece is drawn from its shape)
+                check(shaped == chained, "the climb's pieces carry their shape: " + shaped + " of " + chained);
                 int wantKnees = row.equals("lay_flush_edge_high") ? 1 : 0;
                 check(knees == wantKnees, "knee hints (the riser on the face): " + knees + ", want " + wantKnees);
                 check(chained == 5, "the climb is drawn as bends in both blocks, all 5 pieces: " + chained + " chained");

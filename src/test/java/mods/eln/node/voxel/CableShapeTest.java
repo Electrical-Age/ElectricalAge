@@ -18,6 +18,7 @@ import java.util.Set;
  */
 public class CableShapeTest {
     static final int SCENES = Integer.getInteger("cable.shape.scenes", 60);
+    static final boolean DEBUG = !System.getProperty("cable.shape.debug", "").isEmpty();
 
     @Test
     void shapesHoldTogether() throws Exception {
@@ -130,10 +131,10 @@ public class CableShapeTest {
                 double[] o = {e.getKey().get(0) * 16, e.getKey().get(1) * 16, e.getKey().get(2) * 16};
                 for (List<CableShape.Ring> ch : sl.chains()) {
                     List<CableShape.Ring> moved = new ArrayList<>();
-                    for (CableShape.Ring r : ch) moved.add(new CableShape.Ring(0, CableShape.add(r.c(), o), r.n(), r.b(), r.kind()));
+                    for (CableShape.Ring r : ch) moved.add(new CableShape.Ring(0, VoxelGeometry.add(r.c(), o), r.n(), r.b(), r.kind()));
                     subs.add(moved);
                 }
-                for (CableShape.Box b : sl.boxes()) boxes.add(new CableShape.Box(0, CableShape.add(b.lo(), o), CableShape.add(b.hi(), o), null, null));
+                for (CableShape.Box b : sl.boxes()) boxes.add(new CableShape.Box(0, VoxelGeometry.add(b.lo(), o), VoxelGeometry.add(b.hi(), o), null, null));
             }
         // (glue: a stretch whose first ring is no other's last starts a chain)
         List<List<CableShape.Ring>> glued = new ArrayList<>();
@@ -177,7 +178,7 @@ public class CableShapeTest {
                 boolean ok = true;
                 for (int k = 0; k < ch.size() && ok; k++) {
                     ok = near(ch.get(k), cand.get(k));
-                    if (!ok) for (int z = Math.max(0, k - 3); z <= Math.min(ch.size() - 1, k + 3); z++)
+                    if (!ok && DEBUG) for (int z = Math.max(0, k - 3); z <= Math.min(ch.size() - 1, k + 3); z++)
                         System.out.println("SHAPEDBG mismatch " + name + " " + z + " orig kind " + ch.get(z).kind() + " s " + ch.get(z).s() + " c " + p(ch.get(z).c()) + " b " + p(ch.get(z).b())
                             + " | stored kind " + cand.get(z).kind() + " c " + p(cand.get(z).c()) + " b " + p(cand.get(z).b()));
                     if (!ok) why = "ring " + k + " c " + p(ch.get(k).c()) + " n " + p(ch.get(k).n()) + " b " + p(ch.get(k).b()) + " stored c " + p(cand.get(k).c())
@@ -204,6 +205,7 @@ public class CableShapeTest {
             if (n != 1) found.add(name + ": a corner box at " + p(b.lo()) + " is stored " + n + " times");
         }
         if (boxes.size() != shape.boxes().size()) found.add(name + ": " + boxes.size() + " boxes stored for " + shape.boxes().size());
+        if (missing > 0) found.add(name + ": " + missing + " pieces cut from the route store no shape");
         return new CableShape.Shape(out, shape.boxes(), shape.width(), shape.height());
     }
 
@@ -224,6 +226,55 @@ public class CableShapeTest {
     static boolean close(double[] a, double[] b, double tol) {
         for (int k = 0; k < 3; k++) if (Math.abs(a[k] - b[k]) > tol) return false;
         return true;
+    }
+
+    /**
+     * Outer corners inside a block whose corner lies on a block boundary (OuterCornerBoundaryTest's cases: the cable rolls
+     * over the edge and goes on the same way, or leaves across it), widths 1..4: the shape holds together (a roll's corner
+     * box has volume, the runs meet it over their whole section), every piece stores its slice, and they come back as
+     * the shape.
+     */
+    @Test
+    void outerCornersOnABlockBoundary() {
+        List<String> found = new ArrayList<>();
+        long y = OuterCornerBoundaryTest.Y, z = OuterCornerBoundaryTest.Z;
+        int[][] sizes = {{1, 1}, {2, 1}, {3, 2}, {4, 2}};
+        for (int[] wh : sizes)
+            for (int sign : new int[]{1, -1})
+                for (int a = 0; a < 4; a++)
+                    for (int b = 0; b < 4; b++) {
+                        if (a / 2 == b / 2) continue;
+                        int ax = a / 2 == 0 ? 1 : 2;
+                        for (int leave = 0; leave < 3; leave++) {
+                            long[] nx = {32 + 16 * sign, y, z};
+                            if (leave > 0) {
+                                nx = new long[]{32, y, z};
+                                nx[ax] += leave == 1 ? 16 : -16;
+                            }
+                            List<CableRouter.Step> steps = List.of(new CableRouter.Step(32 - 16 * sign, y, z, a, false),
+                                new CableRouter.Step(32, y, z, a, false), new CableRouter.Step(32, y, z, b, true),
+                                new CableRouter.Step(nx[0], nx[1], nx[2], b, false));
+                            String name = (sign > 0 ? "+x" : "-x") + " leave " + leave + " " + wh[0] + "x" + wh[1] + " faces " + a + " -> " + b;
+                            CableShape.Shape shape = CableShape.of(steps, wh[0], wh[1], List.of());
+                            List<CableRouter.Piece> pieces = CableRouter.pieces(steps, wh[0], wh[1]);
+                            List<CableShape.Slice> slices = CableShape.slices(shape, pieces);
+                            RestPreviewTest.World w = new RestPreviewTest.World();
+                            List<CablePart> cps = new ArrayList<>();
+                            for (int i = 0; i < pieces.size(); i++) {
+                                CableRouter.Piece pc = pieces.get(i);
+                                CablePart c = pc.face() < 0 ? CablePart.knuckle(0, null, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(0, null, pc.face(), pc.points());
+                                c.shape = CableShape.encode(slices.get(i), pc.bx(), pc.by(), pc.bz());
+                                w.at(pc.bx(), pc.by(), pc.bz()).add(c);
+                                cps.add(c);
+                            }
+                            // (checked in air: the supports either side are the steps' own; w holds the pieces)
+                            RestPreviewTest.World air = new RestPreviewTest.World();
+                            for (String bad : check(shape, steps, List.of(), null, air, false)) found.add(name + ": " + bad);
+                            CableShape.Shape back = reassembled(shape, w, cps, found, name);
+                            if (back != null) for (String bad : check(back, steps, List.of(), null, air, false, true)) found.add(name + ": stored: " + bad);
+                        }
+                    }
+        org.junit.jupiter.api.Assertions.assertTrue(found.isEmpty(), found.size() + " findings:\n" + String.join("\n", found.subList(0, Math.min(20, found.size()))));
     }
 
     /** The laid pieces' boxes in world voxels {x0 y0 z0 x1 y1 z1}. */
@@ -282,13 +333,21 @@ public class CableShapeTest {
                 } else if ((len(r.n()) > CableShape.MAX_STRETCH + 1e-6 || len(r.b()) > CableShape.MAX_STRETCH + 1e-6) && frames++ < 2)
                     bad.add("mitre stretched past the cap at ring " + i);
                 if (r.kind() == CableShape.BUTT) {
-                    // (flush on a corner box: its centre on one of the box's faces)
-                    boolean on = false;
-                    for (CableShape.Box b : shape.boxes()) on |= onFace(b, r.c());
+                    // (flush on a corner box: its centre on one of the box's faces, and its whole section on that face, so
+                    // the two meet over an area, not along an edge)
+                    boolean on = false, held = false;
+                    for (CableShape.Box b : shape.boxes())
+                        if (onFace(b, r.c())) {
+                            on = true;
+                            boolean all = true;
+                            for (double[] q : shape.corners(r)) all &= within(b, q, give + 1e-6);
+                            held |= all;
+                        }
                     if (!on && butts++ < 2) bad.add("a chain ends on no corner box at " + p(r.c()));
+                    else if (!held && butts++ < 2) bad.add("a chain's end reaches past the face of its corner box at " + p(r.c()));
                 }
                 if (r.kind() == CableShape.SMOOTH && i > 0 && i + 1 < rs.size()) {
-                    double[] d0 = CableShape.sub(r.c(), rs.get(i - 1).c()), d1 = CableShape.sub(rs.get(i + 1).c(), r.c());
+                    double[] d0 = VoxelGeometry.sub(r.c(), rs.get(i - 1).c()), d1 = VoxelGeometry.sub(rs.get(i + 1).c(), r.c());
                     if (len(d0) > 1e-6 && len(d1) > 1e-6) {
                         double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, VoxelGeometry.dot(d0, d1) / len(d0) / len(d1)))));
                         if (ang > 35 && kinks++ < 3) bad.add(String.format("kink %.0f° at smooth ring %d at %s", ang, i, p(r.c())));
@@ -297,10 +356,10 @@ public class CableShapeTest {
             }
             for (int i = 0; i + 1 < rs.size(); i++) {
                 double[][] a = shape.corners(rs.get(i)), b = shape.corners(rs.get(i + 1));
-                double[] d = CableShape.sub(rs.get(i + 1).c(), rs.get(i).c());
+                double[] d = VoxelGeometry.sub(rs.get(i + 1).c(), rs.get(i).c());
                 if (len(d) > 1e-6)
                     for (int k = 0; k < 4; k++)
-                        if (VoxelGeometry.dot(CableShape.sub(b[k], a[k]), d) < -give * len(d) && folds++ < 3) {
+                        if (VoxelGeometry.dot(VoxelGeometry.sub(b[k], a[k]), d) < -give * len(d) && folds++ < 3) {
                             bad.add(String.format("folds back between rings %d and %d at %s", i, i + 1, p(rs.get(i).c())));
                             break;
                         }
@@ -317,12 +376,18 @@ public class CableShapeTest {
                             q[c] = ctr + (cor - ctr) * 0.9;
                         }
                         if (!hung) {
-                            if (!inside(boxes, q) && outside++ < 3) bad.add(String.format("outside the laid boxes between rings %d and %d at %s", i, i + 1, p(q)));
+                            if (boxes != null && !inside(boxes, q) && outside++ < 3) bad.add(String.format("outside the laid boxes between rings %d and %d at %s", i, i + 1, p(q)));
                         } else if (inBlocked(space, rests, q, rs.get(i).n()) && blocked++ < 3)
                             bad.add(String.format("hung span in a blocked voxel between rings %d and %d at %s", i, i + 1, p(q)));
                     }
             }
         }
+        for (CableShape.Box b : shape.boxes())
+            for (int c = 0; c < 3; c++)
+                if (b.hi()[c] - b.lo()[c] < 0.5) {
+                    bad.add("a corner box thinner than half a voxel at " + p(b.lo()) + " .. " + p(b.hi()));
+                    break;
+                }
         for (CableShape.Box b : shape.boxes())
             for (int k = 0; k < 9; k++) {
                 double[] q = new double[3];
@@ -338,6 +403,12 @@ public class CableShapeTest {
     }
 
     /** Is q on a face of box b (and within it)? */
+    /** Is q in box b, give allowed? */
+    static boolean within(CableShape.Box b, double[] q, double give) {
+        for (int c = 0; c < 3; c++) if (q[c] < b.lo()[c] - give || q[c] > b.hi()[c] + give) return false;
+        return true;
+    }
+
     static boolean onFace(CableShape.Box b, double[] q) {
         boolean within = true, face = false;
         for (int c = 0; c < 3; c++) {
@@ -353,7 +424,7 @@ public class CableShapeTest {
         boolean was = Rests.enabled;
         Rests.enabled = rests;
         try {
-            double[] nn = n == null ? new double[3] : CableShape.scale(n, 0.2 / len(n));
+            double[] nn = n == null ? new double[3] : VoxelGeometry.scale(n, 0.2 / len(n));
             long vx = (long) Math.floor(q[0] + nn[0]), vy = (long) Math.floor(q[1] + nn[1]), vz = (long) Math.floor(q[2] + nn[2]);
             return space.blocked(vx, vy, vz, vx + 1, vy + 1, vz + 1);
         } finally {

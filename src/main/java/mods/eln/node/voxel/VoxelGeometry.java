@@ -1174,56 +1174,92 @@ public final class VoxelGeometry {
      */
     static void shape(Model m, CablePart c, CableShape.Slice sl, int argb) {
         if (sl == null) return;
-        double w = c.tierInfo().width(), h = c.tierInfo().height(), half = w / 2, hh = h / 2;
         Identifier sprite = jacket(c);
-        double[][] sec = {{-half, -hh}, {half, -hh}, {half, hh}, {-half, hh}};
         int k = 0;
-        for (List<CableShape.Ring> rs : sl.chains()) {
-            int n = rs.size();
-            if (n < 2) continue;
-            double[] s = new double[n];
-            for (int i = 1; i < n; i++) s[i] = s[i - 1] + Math.sqrt(sq3(rs.get(i).c(), rs.get(i - 1).c()));
-            Mesh mesh = new Mesh(null);
-            List<float[]> uvs = new ArrayList<>();
-            for (int i = 0; i + 1 < n; i++) {
-                CableShape.Ring a = rs.get(i), b = rs.get(i + 1);
-                double[] mid = lerp3(a.c(), b.c(), 0.5);
-                for (int e = 0; e < 4; e++) {
-                    double[] c0 = sec[e], c1 = sec[(e + 1) % 4];
-                    double[][] q = {a.at(c0[0], c0[1]), b.at(c0[0], c0[1]), b.at(c1[0], c1[1]), a.at(c1[0], c1[1])};
-                    if (area(q) < 1e-9) continue;
-                    double[] cc = {c0[0], c0[0], c1[0], c1[0]}, yy = {c0[1], c0[1], c1[1], c1[1]}, ss = {s[i], s[i + 1], s[i + 1], s[i]};
-                    float[] uv = new float[8];
-                    for (int j = 0; j < 4; j++) {
-                        boolean side = e == 1 || e == 3;   // (the two sides: the strip runs down them)
-                        double u = side ? 0.25 + Math.signum(cc[j]) * (half / 32 + (hh - yy[j]) / 16) : 0.25 + cc[j] / 32;
-                        uv[2 * j] = (float) clamp01(u);
-                        uv[2 * j + 1] = (float) clamp01(ss[j] / 16 % 1);
-                    }
-                    addQuad(mesh, uvs, q, uv, mid);
-                }
-            }
-            for (int end = 0; end < 2; end++) {
-                CableShape.Ring r = rs.get(end == 0 ? 0 : n - 1);
-                double[][] q = {r.at(sec[0][0], sec[0][1]), r.at(sec[1][0], sec[1][1]), r.at(sec[2][0], sec[2][1]), r.at(sec[3][0], sec[3][1])};
-                if (area(q) < 1e-9) continue;
-                float[] uv = new float[8];
-                for (int j = 0; j < 4; j++) {
-                    uv[2 * j] = (float) clamp01(0.25 + sec[j][0] / 32);
-                    uv[2 * j + 1] = (float) clamp01(0.5 - (hh - sec[j][1]) / 16);
-                }
-                addQuad(mesh, uvs, q, uv, rs.get(end == 0 ? 1 : n - 2).c());
-            }
-            mesh.closed(true);
-            m.add(mesh).material(sprite);
-            mesh.named("cable shape " + k++).argb(argb).uv(f -> uvs.get(Math.min(f.index, uvs.size() - 1)));
-        }
+        for (List<CableShape.Ring> rs : sl.chains())
+            ringSweep(m, rs, c.tierInfo().width(), c.tierInfo().height(), sprite, argb, null, "cable shape " + k++);
         int i = 0;
         for (CableShape.Box b : sl.boxes()) boxD(m, b.lo(), b.hi(), sprite).named("cable shape box " + i++).argb(argb);
     }
 
-    static double[] lerp3(double[] a, double[] b, double u) {
-        return new double[]{a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u};
+    /**
+     * A tube through rings (CableShape.Ring: centre, half-extent directions n and b), width x height: four flat quads
+     * between each two rings, capped at both ends, one closed mesh. The stripes run along it: v from the arc length, a
+     * sprite every 16 voxels (each pair of rings cut where a sprite ends, so no quad wraps round it), or given per ring
+     * (vAt, 0..1: a knee chain, CableKnees).
+     */
+    static void ringSweep(Model m, List<CableShape.Ring> rings, double width, double height, Identifier sprite, int argb, double[] vAt, String name) {
+        int n0 = rings.size();
+        if (n0 < 2) return;
+        // (the arc at each ring; cut each pair where the arc crosses a multiple of 16)
+        List<CableShape.Ring> rs = new ArrayList<>();
+        List<Double> arc = new ArrayList<>(), vs = new ArrayList<>();
+        double s = 0;
+        for (int i = 0; i < n0; i++) {
+            CableShape.Ring r = rings.get(i);
+            if (i > 0) {
+                CableShape.Ring q = rings.get(i - 1);
+                double len = Math.sqrt(sq3(r.c(), q.c()));
+                if (vAt == null)
+                    for (double cut = Math.floor(s / 16) * 16 + 16; cut < s + len - 1e-9; cut += 16) {
+                        double u = (cut - s) / len;
+                        rs.add(new CableShape.Ring(0, lerp(q.c(), r.c(), u), lerp(q.n(), r.n(), u), lerp(q.b(), r.b(), u), CableShape.SEAM));
+                        arc.add(cut);
+                        vs.add(0.0);
+                    }
+                s += len;
+            }
+            rs.add(r);
+            arc.add(s);
+            vs.add(vAt != null ? vAt[i] : 0.0);
+        }
+        int n = rs.size();
+        double half = width / 2, hh = height / 2;
+        double[][] sec = {{-half, -hh}, {half, -hh}, {half, hh}, {-half, hh}};
+        Mesh mesh = new Mesh(null);
+        List<float[]> uvs = new ArrayList<>();
+        for (int i = 0; i + 1 < n; i++) {
+            CableShape.Ring a = rs.get(i), b = rs.get(i + 1);
+            double v0, v1;
+            if (vAt != null) {
+                v0 = vs.get(i);
+                v1 = vs.get(i + 1);
+            } else {
+                double band = Math.floor((arc.get(i) + arc.get(i + 1)) / 32) * 16;
+                v0 = (arc.get(i) - band) / 16;
+                v1 = (arc.get(i + 1) - band) / 16;
+            }
+            double[] mid = lerp(a.c(), b.c(), 0.5);
+            for (int e = 0; e < 4; e++) {
+                double[] c0 = sec[e], c1 = sec[(e + 1) % 4];
+                double[][] q = {a.at(c0[0], c0[1]), b.at(c0[0], c0[1]), b.at(c1[0], c1[1]), a.at(c1[0], c1[1])};
+                // (a knee's inner side, of radius 0: its faces there have no area)
+                if (area(q) < 1e-9) continue;
+                double[] cc = {c0[0], c0[0], c1[0], c1[0]}, yy = {c0[1], c0[1], c1[1], c1[1]}, vv = {v0, v1, v1, v0};
+                float[] uv = new float[8];
+                for (int j = 0; j < 4; j++) {
+                    boolean side = e == 1 || e == 3;   // (the two sides: the strip runs down them)
+                    double u = side ? 0.25 + Math.signum(cc[j]) * (half / 32 + (hh - yy[j]) / 16) : 0.25 + cc[j] / 32;
+                    uv[2 * j] = (float) clamp01(u);
+                    uv[2 * j + 1] = (float) clamp01(vv[j]);
+                }
+                addQuad(mesh, uvs, q, uv, mid);
+            }
+        }
+        for (int end = 0; end < 2; end++) {
+            CableShape.Ring r = rs.get(end == 0 ? 0 : n - 1);
+            double[][] q = {r.at(sec[0][0], sec[0][1]), r.at(sec[1][0], sec[1][1]), r.at(sec[2][0], sec[2][1]), r.at(sec[3][0], sec[3][1])};
+            if (area(q) < 1e-9) continue;
+            float[] uv = new float[8];
+            for (int j = 0; j < 4; j++) {
+                uv[2 * j] = (float) clamp01(0.25 + sec[j][0] / 32);
+                uv[2 * j + 1] = (float) clamp01(0.5 - (hh - sec[j][1]) / 16);
+            }
+            addQuad(mesh, uvs, q, uv, rs.get(end == 0 ? 1 : n - 2).c());
+        }
+        mesh.closed(true);
+        m.add(mesh).material(sprite);
+        mesh.named(name).argb(argb).uv(f -> uvs.get(Math.min(f.index, uvs.size() - 1)));
     }
 
     /** The jacket sprite of c: its tier's, with a dark rim painted along the edges of a cable as wide as c (Baughn
@@ -1269,75 +1305,32 @@ public final class VoxelGeometry {
         double[][] p = d.pts();
         int n = p.length;
         if (n < 2) return;
-        double[][] t = new double[n][], nn = new double[n][], bb = new double[n][];
-        double[] s = new double[n];
+        List<CableShape.Ring> rings = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             double[] a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)];
-            t[i] = d.tan() != null ? unit(d.tan()[i]) : unit(new double[]{b[0] - a[0], b[1] - a[1], b[2] - a[2]});
+            double[] t = d.tan() != null ? unit(d.tan()[i]) : unit(new double[]{b[0] - a[0], b[1] - a[1], b[2] - a[2]});
             double[] nr = d.nrm()[i];
-            double dot = nr[0] * t[i][0] + nr[1] * t[i][1] + nr[2] * t[i][2];
-            nn[i] = unit(new double[]{nr[0] - dot * t[i][0], nr[1] - dot * t[i][1], nr[2] - dot * t[i][2]});
-            bb[i] = cross(t[i], nn[i]);
+            double dot = nr[0] * t[0] + nr[1] * t[1] + nr[2] * t[2];
+            double[] nn = unit(new double[]{nr[0] - dot * t[0], nr[1] - dot * t[1], nr[2] - dot * t[2]});
+            double[] bb = cross(t, nn);
             if (vAt != null) {
                 double len = Math.sqrt(nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2]);
-                nn[i] = new double[]{nn[i][0] * len, nn[i][1] * len, nn[i][2] * len};
+                nn = new double[]{nn[0] * len, nn[1] * len, nn[2] * len};
             }
-            if (i > 0) s[i] = s[i - 1] + Math.sqrt(sq3(p[i], p[i - 1]));
+            // (an odd width's box reaches half a voxel further on its across axis's high side (CablePart.boxes): a hung
+            // span of the stored line is shifted so, or its ends stand off the boxes it hangs from (Baughn 2026-12-03); a
+            // knee chain's line, vAt given, is centred already)
+            double shift = 0;
+            if (vAt == null && Math.round(width) % 2 == 1) {
+                int ax = Math.abs(bb[0]) >= Math.abs(bb[1]) && Math.abs(bb[0]) >= Math.abs(bb[2]) ? 0 : Math.abs(bb[1]) >= Math.abs(bb[2]) ? 1 : 2;
+                shift = 0.5 * Math.signum(bb[ax]);
+            }
+            // (the line is the section's bottom: its centre is half the height up, its normal's length a mitre's stretch)
+            double[] c = new double[3];
+            for (int k = 0; k < 3; k++) c[k] = p[i][k] + bb[k] * shift + nn[k] * height / 2;
+            rings.add(new CableShape.Ring(0, c, nn, bb, CableShape.SMOOTH));
         }
-        double half = width / 2;
-        Mesh mesh = new Mesh(null);
-        List<float[]> uvs = new ArrayList<>();
-        // corners: (across c, height h) at node i
-        // (an odd width's box reaches half a voxel further on its across axis's high side (CablePart.boxes): a hung span
-        // of the stored line is shifted so, or its ends stand off the boxes it hangs from (Baughn 2026-12-03); a knee
-        // chain's line, vAt given, is centred already)
-        double[] shift = new double[n];
-        if (vAt == null && Math.round(width) % 2 == 1)
-            for (int i = 0; i < n; i++) {
-                int a = Math.abs(bb[i][0]) >= Math.abs(bb[i][1]) && Math.abs(bb[i][0]) >= Math.abs(bb[i][2]) ? 0 : Math.abs(bb[i][1]) >= Math.abs(bb[i][2]) ? 1 : 2;
-                shift[i] = 0.5 * Math.signum(bb[i][a]);
-            }
-        java.util.function.BiFunction<Integer, double[], double[]> at = (i, ch) -> new double[]{
-            p[i][0] + bb[i][0] * (ch[0] + shift[i]) + nn[i][0] * ch[1], p[i][1] + bb[i][1] * (ch[0] + shift[i]) + nn[i][1] * ch[1],
-            p[i][2] + bb[i][2] * (ch[0] + shift[i]) + nn[i][2] * ch[1]};
-        double[][] ring = {{-half, 0}, {half, 0}, {half, height}, {-half, height}};
-        for (int i = 0; i + 1 < n; i++) {
-            double[] mid = {(p[i][0] + p[i + 1][0]) / 2 + (nn[i][0] + nn[i + 1][0]) * height / 4, (p[i][1] + p[i + 1][1]) / 2 + (nn[i][1] + nn[i + 1][1]) * height / 4,
-                (p[i][2] + p[i + 1][2]) / 2 + (nn[i][2] + nn[i + 1][2]) * height / 4};
-            for (int e = 0; e < 4; e++) {
-                double[] c0 = ring[e], c1 = ring[(e + 1) % 4];
-                double[][] q = {at.apply(i, c0), at.apply(i + 1, c0), at.apply(i + 1, c1), at.apply(i, c1)};
-                double[] u = new double[4];
-                double[] cc = {c0[0], c0[0], c1[0], c1[0]}, hh = {c0[1], c0[1], c1[1], c1[1]}, ss = {s[i], s[i + 1], s[i + 1], s[i]};
-                for (int k = 0; k < 4; k++) {
-                    boolean side = e == 1 || e == 3;   // (the two sides: the strip runs down them)
-                    u[k] = side ? 0.25 + Math.signum(cc[k]) * (half / 32 + (height - hh[k]) / 16) : 0.25 + cc[k] / 32;
-                }
-                float[] uv = new float[8];
-                for (int k = 0; k < 4; k++) {
-                    uv[2 * k] = (float) clamp01(u[k]);
-                    uv[2 * k + 1] = (float) clamp01(vAt != null ? vAt[k == 0 || k == 3 ? i : i + 1] : ss[k] / 16 % 1);
-                }
-                // (a knee's inner side, of radius 0: its faces there have no area)
-                if (area(q) < 1e-9) continue;
-                addQuad(mesh, uvs, q, uv, mid);
-            }
-        }
-        for (int end = 0; end < 2; end++) {
-            int i = end == 0 ? 0 : n - 1;
-            double[][] q = {at.apply(i, ring[0]), at.apply(i, ring[1]), at.apply(i, ring[2]), at.apply(i, ring[3])};
-            float[] uv = new float[8];
-            for (int k = 0; k < 4; k++) {
-                uv[2 * k] = (float) clamp01(0.25 + ring[k][0] / 32);
-                uv[2 * k + 1] = (float) clamp01(0.5 - (height - ring[k][1]) / 16);
-            }
-            double[] inside = end == 0 ? p[Math.min(n - 1, 1)] : p[Math.max(0, n - 2)];
-            double[] c = {inside[0] + nn[i][0] * height / 2, inside[1] + nn[i][1] * height / 2, inside[2] + nn[i][2] * height / 2};
-            addQuad(mesh, uvs, q, uv, c);
-        }
-        mesh.closed(true);
-        m.add(mesh).material(sprite);
-        mesh.named("cable (hanging)").argb(argb).uv(f -> uvs.get(Math.min(f.index, uvs.size() - 1)));
+        ringSweep(m, rings, width, height, sprite, argb, vAt, "cable (hanging)");
     }
 
     /** Quad q's area (as two triangles). */
@@ -1373,6 +1366,23 @@ public final class VoxelGeometry {
 
     static double dot(double[] a, double[] b) {
         return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    static double[] add(double[] a, double[] b) {
+        return new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+    }
+
+    static double[] sub(double[] a, double[] b) {
+        return new double[]{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    }
+
+    static double[] scale(double[] a, double k) {
+        return new double[]{a[0] * k, a[1] * k, a[2] * k};
+    }
+
+    /** a + (b - a) u. */
+    static double[] lerp(double[] a, double[] b, double u) {
+        return new double[]{a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u};
     }
 
     static double[] cross(double[] a, double[] b) {

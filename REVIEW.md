@@ -42,6 +42,7 @@ here.
 | A route kit item (cable, pipe, track) | `node/voxel/KitItemBase` (one per slot, the length bar, the name with its length, no vanilla repair, `useOn` to the kit's `place`) | the bar/name/repair overrides or the server-click skeleton copied into a new kit item |
 | Do two voxel boxes overlap; is a point out of a box | `VoxelNode.overlaps(a, b)` (int boxes); `Router.out(q, lo, hi)` (lattice points) | another `overlap`/`intersects` or a six-way inline comparison |
 | A snapshot box round route points | `RouteView.Around.blockBox(points, pad, up)` (`Around.box` for the preview's) | floorDiv min/max per axis by hand (RouteBench passes its own `up`, so its box still differs from `Around.box` on purpose) |
+| Vector arithmetic on double[3] in voxel geometry | `VoxelGeometry.add/sub/scale/lerp/dot/cross` | a class's own copies (CableKnees' are the old drawing's, going with it) |
 | A unit vector in voxel geometry (cables, hung spans, knees) | `VoxelGeometry.unit(v)` (zero length: up), `unit(v, fallback)` where up would be wrong (a normal off a vertical tangent) | a local `unit`/`norm` with its own zero-length answer (CableHang's gave x, VoxelGeometry's up) |
 | Dot and cross products in voxel geometry | `VoxelGeometry.dot`, `VoxelGeometry.cross` | a local copy (CableHang had both, CableKnees `dot`) |
 | The axis of a face or direction (3D value) | `CablePart.normalAxis(face)`; in the routers `CableRouter.axis(dir)` (-1 maps to y there) | another switch or `dir < 2 ? 1 : …` table |

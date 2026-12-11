@@ -19,10 +19,10 @@ import java.util.Set;
  * routed and laid across them as the kit lays it, every block drawn by VoxelGeometry. Where the route runs straight
  * through a voxel boundary, the drawn cable is cut by planes either side of it: both cuts must hold cable (no gap),
  * and their centres and extents must change no more than the run's own slope says (no jog, no step in size).
- * Every third scene is hops: the route across several old cables side by side. Today's renderer still has findings
- * (hung spans that kink at block seams, hangs meeting boxes), so the test reports and does not fail; it turns strict
- * once cables are drawn from one shared shape. Bends are only checked as a whole (the drawn route in one piece).
- * Gradle: -PcableContinuity=FILE writes the report, -PcableContinuityStrict fails on any finding,
+ * Every third scene is hops: the route across several old cables side by side. Laid cables are drawn from their
+ * route's shape (CableShape), so any finding fails the test; the old drawing (from boxes, hung spans swept per piece)
+ * had them at hung spans and where hangs met boxes. Bends are only checked as a whole (the drawn route in one piece).
+ * Gradle: -PcableContinuity=FILE writes the report, -PcableContinuityReportOnly reports without failing,
  * -PcableContinuityScenes=N (default 60), -PcableContinuitySeeds=A,B only those scenes, -PcableContinuityPictures=DIR
  * draws the findings.
  */
@@ -96,14 +96,14 @@ public class CableContinuityTest {
         for (Finding f : found) rep.append(f).append('\n');
         String out = System.getProperty("cable.continuity");
         if (out != null) Files.writeString(Path.of(out), rep);
-        if (Boolean.getBoolean("cable.continuity.strict"))
+        if (!Boolean.getBoolean("cable.continuity.reportOnly"))
             org.junit.jupiter.api.Assertions.assertTrue(found.isEmpty(), rep.substring(0, Math.min(rep.length(), 4000)));
     }
 
     /** -Dcable.continuity.pictures=DIR: each finding's scene drawn close round it, from two sides (the first 24). */
     static void pictures(List<Finding> found) throws Exception {
         String dir = System.getProperty("cable.continuity.pictures");
-        if (dir == null) return;
+        if (dir == null || found.isEmpty()) return;
         List<String> rows = new ArrayList<>();
         List<List<org.erisia.cad.preview.Raster>> pics = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();

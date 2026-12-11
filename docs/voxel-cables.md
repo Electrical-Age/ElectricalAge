@@ -520,7 +520,9 @@ others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.bur
   `"parts"` (count), `"p<i>"` (one compound per part, `"kind"` + the part's keys).
 - `CablePart`: `"tier"` (descriptor name), `"face"`, `"pts"`, `"burnt"` (FailureCause name), `"conv"` (laid by the
   converter), `"paid"` (voxels returned on break), `"u"`, `"t"` (voltage, temperature: `CableNet.save()` copies them in
-  before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"j"` (joints: a list of int arrays, sorted; see Stored links), `"rest"` (what it rests on,
+  before a write or rebuild), `"hang"`/`"hang2"` (drawn hang), `"shape"` (its slice of the route's shape, what it is
+drawn as: Cable shape; an older jar ignores it, draws the piece from its boxes and `hang2`, and drops the key on its
+next save), `"j"` (joints: a list of int arrays, sorted; see Stored links), `"rest"` (what it rests on,
   7 ints a rest: Resting cables; absent: nothing, so older saves are as they were), `"restx"` (its rests across a block
   face, flush on a support in the next block, the layer one voxel outside 0..16; older jars ignore it).
 - Each part `"id"` (in its `p<i>` compound), the node `"nextPartId"`.
@@ -693,10 +695,16 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   bending (turn squared per voxel), tension per voxel of length (so a short slant wins over a vertical drop and a
   right angle; length may exceed the route's by 5 %, so a straight bridge can sag), and a cost per voxel peeled;
   candidates whose cable would touch a blocked voxel are out (none fits: drawn as routed). Coarse grid, then a local
-  search; ~5-10 ms a span. The cross-section's normals along the curve (`CableHang.frames`) are carried without
+  search. A candidate is also out where it bends tighter than the cable (toward its body, a radius under its
+  height; across, under half its width, an odd width's far side half a voxel more): the Hermite curve's own curvature,
+  at its ends and twice per link (`CableHang.curvature`; a short handle bends hard right at take-off). The curve leaves
+  and lands along its runs (`CableHang.ends`: at a corner, the run's own direction, not the two runs' mean), and is
+  stored finely where it bends (`CableHang.fine`: sampled 8 times as densely, thinned to a point per 8 degrees of turn or
+  1 voxel); its points map to route arcs by length along it (`Hang.arcs`, `indexAt`), not by index. The cross-section's normals along the curve (`CableHang.frames`) are carried without
   turning about it (a rotation-minimising frame), from the support at the end that has one when the other is in the
   air (a pin's lead), and with both ends on supports the turn between their faces is spread evenly (before, the route's
-  normals along the arc, which twisted where the route turned faces in mid-air: #754, #709). Each piece stores its share (`CablePart.hang2`: the arc range of its own polyline the curve
+  normals along the arc, which twisted where the route turned faces in mid-air: #754, #709); that turn is spread by
+  length along the curve. Each piece stores its share (`CablePart.hang2`: the arc range of its own polyline the curve
   replaces, the curve's points, normals and tangents; NBT `hang2`, its own stream slot after the old `hang` slot).
   `VoxelGeometry.cable` draws the boxes outside those ranges and `sweep` carries the cross-section along the curve with
   a turning frame. Cables laid by the 11-12 jar keep their `hang` (drawn through the same path).
@@ -1031,6 +1039,40 @@ first.
   shears, Toolbag replay, valve), `voxel_pick_jade_entry_per_part`; the sensor device's rays in
   `pipe_transmitter_lab_fixes`.
 
+## Cable shape (`CableShape`)
+
+Baughn (1580733081307062342): a laid cable's geometry comes from one common, tested function, and the renderer is too
+simple to have continuity errors. `CableShape.of(steps, width, height, hangs)` gives the whole route's shape at laying
+(pure Java, world voxels):
+- Chains of rings. A ring is a cross-section: arc `s` along the steps' line, centre `c`, half-extent directions `n` (the
+  body's normal) and `b` (across); corners `c + b x + n y`. Kinds: END (a route end), SMOOTH, MITRE (a corner's ring on
+  the bisector plane, `n`/`b` stretched, at most 4x), BUTT (a chain's end flush on a corner box), SEAM (cut between two
+  rings, below).
+- Straight runs lie as their boxes do (an odd width half a voxel to the high side of its across axis). A turn on a face
+  or a foot of a climb is mitred (least rotation from one run's frame to the next). A corner over an edge is a quarter
+  turn of radius height/2 about it (6 links) where both runs have room, else mitred. A corner no ring can make (runs
+  too short for its mitres, or the cable must also roll about its length) is an axis-aligned corner box: both runs'
+  sections at the corner, the cable's width along the edge when they lie in one plane; the chains end flush on its
+  faces.
+- Hung spans come from `CableHang`, their bottom line raised to the section's middle, an odd width's shift carried from
+  the run before to the run after; mitred onto the runs they leave and land on.
+
+Slicing (`CableShape.slices`): `CableRouter.pieces` gives each piece the route arcs it was cut from (`Piece.lo`/`hi`; a
+knuckle or a corner's stub has `lo == hi`). A piece takes each chain from arc `lo` to `hi`, with a SEAM ring where no ring
+is: measured from the ring that isn't a mitre, so a cut at a block face lies on the face, and computed the same by both
+neighbours. A knee's rings, all at its corner's arc, go to the knuckle or stub at that arc, else to the piece ending
+there; a box to the piece at its arc alone, else the first holding it. Every piece cut from the route stores its slice
+(`CablePart.shape`, NBT `shape`, its own stream slot after the rests), an empty one too (`{1, 0, 0}`: drawn by a
+neighbour). `CableShape.encode`: block-local, centres in 1/64 voxel, frames in 1/4096, rounded once in world units so a
+ring two pieces share is the same on both; null (drawn as before) if a value won't fit the stream's shorts.
+
+Drawing: `VoxelGeometry.shape` sweeps each chain (`ringSweep`: four flat quads between each two rings, capped at both
+ends, the stripes a sprite every 16 voxels of arc) and draws the corner boxes. A piece without a shape (laid by an
+older jar, cut by a device, converted) is drawn from its boxes and `hang2` as before, and so is every piece with the
+client config `rendering.cableShapes` off; knee chains with a shaped piece in them are dropped at draw time. Not yet on
+the shape: edits after laying (a device's cut drops the slice), older saves, the glow, the route preview (Baughn: it
+needn't follow the shape), the pick and hitbox (they stay on boxes).
+
 ## Rendering pointers
 
 `VoxelGeometry` (quads) -> `VoxelModel` (NeoForge dynamic block-state model, `{"type": "eln:voxel_node"}`,
@@ -1111,9 +1153,17 @@ previews `CableLookPreviewTest`.
   (`lineEndingAtGround`, `lineGroundedAtBothEnds`), `MnaPropertyTest.lineCollapseKeepsThePhysics`.
 - `CableContinuityTest`: random small worlds (blocks, ledges, old cables and pipes, every third one hops across several
   old cables), a route laid as the kit lays it, drawn by `VoxelGeometry`; every voxel boundary a straight run crosses is
-  cut either side (no gap, no jog, no step in size past the run's slope), and the drawn route is one piece. A report
-  for now (`-PcableContinuity=FILE`, `-PcableContinuityPictures=DIR`): today's hung spans kink at block seams. Ends are
-  even voxels, as clicks are (`RoutePreviewDriver` snaps them): the router finds no path from an odd one.
+  cut either side (no gap, no jog, no step in size past the run's slope), and the drawn route is one piece. Fails on any
+  finding (`-PcableContinuity=FILE` writes the report, `-PcableContinuityReportOnly` doesn't fail,
+  `-PcableContinuityPictures=DIR` draws the findings; the old drawing had them at hung spans). Ends are even voxels, as
+  clicks are (`RoutePreviewDriver` snaps them): the router finds no path from an odd one.
+- `CableShapeTest`: the same scenes' shapes (no fold, no kink at a smooth ring, frames square, mitres within their cap,
+  supported stretches inside the laid boxes, hung ones and corner boxes clear of blocks, corner boxes with volume and
+  the chains' whole sections on their faces, the route covered, deterministic; free spans the solver found no curve for
+  are counted), and the pieces' stored slices put back together: ring for ring the shape, every box once, sound as
+  stored. `outerCornersOnABlockBoundary` does the same for OuterCornerBoundaryTest's corners. `-PcableShape=FILE`,
+  `-PcableShapeScenes=N` (default 60), `-PcableShapeDebug=SEEDS` (`-i`: lines starting SHAPEDBG). `ShapeStorageTest`:
+  the slice through saves, the stream and an older reader, what isn't stored, the stripes.
 - GameTests `gametest/cases/CableCases.java` (currents vs six-node to 0.1%): "voxel cable straight / inner corners /
   outer corners / tee", their "converted ..." and "reverted ..." variants, "voxel cable burn chain" (exactly one of 6
   burns), "routed cable over a wall", "cable kits", "six-node device hosted in a voxel block", "break a device in a

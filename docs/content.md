@@ -336,7 +336,9 @@ Not "none": `src/main/java/mods/eln/ElnConfig.java` is a SYNCED `ModConfigSpec` 
 
 `src/main/java/mods/eln/client/ElnClientConfig.java` is the CLIENT spec (`config/eln-client.toml`), registered in the
 `ElnClient` constructor: `rendering.staticPartsInChunks` (true), whether the chunk draws the devices' unchanging
-parts ([rendering.md](rendering.md)); it applies as soon as the file changes.
+parts ([rendering.md](rendering.md)), and `rendering.cableShapes` (true), whether laid cables are drawn from their
+stored shape or, off, from their boxes as before (voxel-cables.md, Cable shape); they apply as soon as the file
+changes (cable shapes to chunks drawn afterwards).
 
 ## Decisions and removed content
 
