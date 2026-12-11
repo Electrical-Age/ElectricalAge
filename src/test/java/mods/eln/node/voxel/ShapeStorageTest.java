@@ -70,12 +70,65 @@ public class ShapeStorageTest {
         assertArrayEquals(new double[]{10, 0.5, 8}, rb.get(0).c(), 1e-12);
         assertEquals(CableShape.END, rb.get(0).kind());
         assertArrayEquals(new double[]{16, 0.5, 8}, rb.get(1).c(), 1e-12);
-        // (a trim drawing the far end back to 12; a piece with no shape keeps none)
+        // (trims drawing the far end back to 12, the near end on to 3)
         List<CableShape.Ring> rt = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{0, 0, 8, 12, 0, 8}))).chains().get(0);
         assertEquals(2, rt.size());
         assertArrayEquals(new double[]{12, 0.5, 8}, rt.get(1).c(), 1e-12);
+        assertEquals(CableShape.END, rt.get(1).kind());
+        List<CableShape.Ring> rn = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{3, 0, 8, 16, 0, 8}))).chains().get(0);
+        assertArrayEquals(new double[]{3, 0.5, 8}, rn.get(0).c(), 1e-12);
+        assertEquals(CableShape.END, rn.get(0).kind());
+        assertEquals(CableShape.SEAM, rn.get(1).kind());
+        // (a piece with no shape keeps none)
         c.shape = null;
         assertNull(c.shapeUnder(new CablePart(1, 0, new int[]{0, 0, 8, 6, 0, 8})));
+    }
+
+    /** A 1-wide hairpin on the floor: in 9 2 to 9 14, over to 8 14, back to 8 2. Its centre lies half a voxel to the
+     *  high side, so the return leg's rings are as near the first leg as their own. */
+    static CablePart hairpin() {
+        CablePart c = new CablePart(1, 0, new int[]{9, 0, 2, 9, 0, 14, 8, 0, 14, 8, 0, 2});
+        double[] up = {0, 1, 0};
+        List<CableShape.Ring> r = new ArrayList<>();
+        r.add(new CableShape.Ring(0, new double[]{9.5, 0.5, 2}, up, new double[]{-1, 0, 0}, CableShape.END));
+        r.add(new CableShape.Ring(0, new double[]{9.5, 0.5, 8}, up, new double[]{-1, 0, 0}, CableShape.SMOOTH));
+        r.add(new CableShape.Ring(0, new double[]{9.5, 0.5, 14.5}, up, new double[]{-1, 0, 1}, CableShape.MITRE));
+        r.add(new CableShape.Ring(0, new double[]{8.5, 0.5, 14.5}, up, new double[]{1, 0, 1}, CableShape.MITRE));
+        r.add(new CableShape.Ring(0, new double[]{8.5, 0.5, 8}, up, new double[]{1, 0, 0}, CableShape.SMOOTH));
+        r.add(new CableShape.Ring(0, new double[]{8.5, 0.5, 2}, up, new double[]{1, 0, 0}, CableShape.END));
+        c.shape = CableShape.encode(new CableShape.Slice(List.of(r), List.of()), 0, 0, 0);
+        return c;
+    }
+
+    @Test
+    void aCutHairpinKeepsEachLegToItsHalf() {
+        CablePart c = hairpin();
+        // (a device on the return leg over z 4..6: arcs 0..21 and 23..25)
+        CableShape.Slice a = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{9, 0, 2, 9, 0, 14, 8, 0, 14, 8, 0, 6})));
+        CableShape.Slice b = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{8, 0, 4, 8, 0, 2})));
+        assertNotNull(a);
+        assertNotNull(b, "the short half keeps its stretch");
+        List<CableShape.Ring> ra = a.chains().get(0), rb = b.chains().get(0);
+        assertEquals(6, ra.size(), "the first half: up, over, and back to the cut: " + ra.stream().map(x -> java.util.Arrays.toString(x.c())).toList());
+        assertEquals(6, ra.get(5).c()[2], 1e-9, "capped on the cut's plane");
+        assertEquals(CableShape.END, ra.get(5).kind());
+        assertEquals(2, rb.size());
+        assertEquals(4, rb.get(0).c()[2], 1e-9);
+        assertEquals(CableShape.END, rb.get(0).kind());
+        assertArrayEquals(new double[]{8.5, 0.5, 2}, rb.get(1).c(), 1e-9);
+    }
+
+    @Test
+    void aCutOnACornerOrInAHangFallsBackToBoxes() {
+        // (a trim ending the hairpin on its first corner would cap it with the mitre, askew: drawn from boxes instead)
+        CablePart c = hairpin();
+        assertNull(c.shapeUnder(new CablePart(1, 0, new int[]{9, 0, 2, 9, 0, 14})));
+        // (a cut where the piece hangs: the cable sags there, the device stands on its line)
+        CablePart s = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        s.shape = CableShape.encode(straight(), 2, 0, 3);
+        s.hang2 = new int[]{2 * 8, 14 * 8, 0};
+        assertNull(s.shapeUnder(new CablePart(1, 0, new int[]{0, 0, 8, 6, 0, 8})));
+        assertNotNull(s.shapeUnder(new CablePart(1, 0, new int[]{0, 0, 8, 1, 0, 8})), "a cut clear of the hang keeps it");
     }
 
     @Test

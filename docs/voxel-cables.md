@@ -1076,11 +1076,20 @@ older jar, converted) is drawn from its boxes and `hang2` as before, and so is e
 `rendering.cableShapes` off; knee chains with a shaped piece in them are dropped at draw time.
 
 Edits: a device's cut or trim (`DevicePlacer`) keeps each new piece's share of the old one's slice
-(`CablePart.shapeUnder`, `CableShape.clip`): rings are placed along the piece's line, and where a cut falls between two
-an END ring (capped) goes in on the cut's plane. Shears and dropped pieces remove whole pieces, so their neighbours'
-slices stand, except an empty one: a piece losing a joint to a removed piece drops an empty slice and is drawn from its
-boxes (`CableLinks.dropTargeting`), not left drawing nothing. Not yet on the shape: older saves, the glow, the route preview (Baughn
-1580752940841312399: route previews needn't follow the shape), the pick and hitbox (they stay on boxes).
+(`CablePart.shapeUnder`, `CableShape.clip`). The rings are placed along the piece's line in order (`arcsAlong`: a
+hairpin's return leg stays on its own leg). Where a cut falls between two rings, an END ring (capped) goes in on the
+cut's plane; a ring left at a cut end becomes END; a box goes with its centre. The new piece is drawn from its boxes
+instead if the cut lands on a mitre or a corner box's end (its cap would lie askew), in a hung span (the cable sags
+there, the device stands on the line), or nothing of the slice is left. Shears and dropped pieces remove whole pieces,
+so their neighbours' slices stand. A piece with an empty slice that loses a joint to a removed piece drops it and is
+drawn from its boxes (`CableLinks.dropTargeting`; it may then overlap a neighbour still drawing that stretch). A whole
+block broken doesn't go through it.
+
+Older saves and converted cables keep the old drawing for good (Baughn, option C, Discord 1580896417705238651):
+their shape can't be rebuilt reliably from the stored pieces (the router stretches pieces past corners and adds stubs,
+the joints there are one-way), and worlds don't survive a Minecraft upgrade, so the old drawing goes with the old
+saves (PORTING.md). Not on the shape: the glow, the route preview (Baughn 1580752940841312399: route previews needn't
+follow the shape), the pick and hitbox (they stay on boxes).
 
 ## Rendering pointers
 

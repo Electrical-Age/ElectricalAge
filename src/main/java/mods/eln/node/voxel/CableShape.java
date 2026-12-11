@@ -256,9 +256,10 @@ public final class CableShape {
     /**
      * A stored slice (encode, block-local) cut down to the stretch of its piece's polyline (points, voxels) from arc lo
      * to hi (voxels from its first point): what a piece keeps of its shape when a device cuts or trims it
-     * (DevicePlacer). Each ring is placed on the line at the nearest point (never going back); where the stretch ends
-     * between two rings an END ring is put in between them, and a ring left at a cut end becomes END (capped). A box
-     * goes with its centre. Null if shape is null or unreadable.
+     * (DevicePlacer). The rings are placed along the line in order (arcsAlong); where the stretch ends between two rings
+     * an END ring goes in between them on the cut's plane, and a ring left at a cut end becomes END (capped). A box goes
+     * with its centre. Null (the piece is drawn from its boxes) if shape is null or unreadable, if a cut falls on a mitre
+     * or a corner box's end (its cap would lie askew), if nothing is left, or if it won't fit (encode).
      */
     public static int[] clip(int[] shape, int[] points, double lo, double hi) {
         Slice sl = decode(shape);
@@ -269,8 +270,7 @@ public final class CableShape {
         List<List<Ring>> chains = new ArrayList<>();
         for (List<Ring> chain : sl.chains()) {
             int n = chain.size();
-            double[] a = new double[n];
-            for (int i = 0; i < n; i++) a[i] = Math.max(i > 0 ? a[i - 1] : 0, arcAt(points, chain.get(i).c()));
+            double[] a = arcsAlong(points, chain);
             List<Ring> out = new ArrayList<>();
             List<Double> at = new ArrayList<>();
             for (int i = 0; i < n; i++) {
@@ -292,9 +292,13 @@ public final class CableShape {
                 }
             }
             if (out.size() < 2) continue;
-            if (cutLo && Math.abs(at.get(0) - lo) < ARC_EPS) out.set(0, asEnd(out.get(0)));
             int e = out.size() - 1;
-            if (cutHi && Math.abs(at.get(e) - hi) < ARC_EPS) out.set(e, asEnd(out.get(e)));
+            for (int k : new int[]{0, e})
+                if ((k == 0 ? cutLo : cutHi) && Math.abs(at.get(k) - (k == 0 ? lo : hi)) < ARC_EPS) {
+                    int kind = out.get(k).kind();
+                    if (kind == MITRE || kind == BUTT) return null;
+                    out.set(k, asEnd(out.get(k)));
+                }
             chains.add(out);
         }
         List<Box> boxes = new ArrayList<>();
@@ -302,11 +306,44 @@ public final class CableShape {
             double s = arcAt(points, lerp(b.lo(), b.hi(), 0.5));
             if (s >= lo - ARC_EPS && s <= hi + ARC_EPS) boxes.add(b);
         }
-        return encode(new Slice(chains, boxes), 0, 0, 0);
+        return chains.isEmpty() && boxes.isEmpty() ? null : encode(new Slice(chains, boxes), 0, 0, 0);
+    }
+
+    /** Each ring's arc along the polyline (voxels from its first point): its nearest point on a segment no earlier than
+     *  the last ring's (the earliest of equals), never going back. In order, so a hairpin's return leg, as near to its
+     *  first leg as to its own, goes on its own. */
+    static double[] arcsAlong(int[] points, List<Ring> rings) {
+        int segs = points.length / 3 - 1, cur = 0;
+        double[] out = new double[rings.size()];
+        double[] start = new double[segs + 1];
+        for (int i = 0; i < segs; i++)
+            start[i + 1] = start[i] + Math.abs(points[3 * i + 3] - points[3 * i]) + Math.abs(points[3 * i + 4] - points[3 * i + 1]) + Math.abs(points[3 * i + 5] - points[3 * i + 2]);
+        for (int r = 0; r < rings.size(); r++) {
+            double[] p = rings.get(r).c();
+            double best = Double.MAX_VALUE, arc = 0;
+            int at = cur;
+            for (int i = cur; i < segs; i++) {
+                double[] q0 = {points[3 * i], points[3 * i + 1], points[3 * i + 2]};
+                double[] d = {points[3 * i + 3] - q0[0], points[3 * i + 4] - q0[1], points[3 * i + 5] - q0[2]};
+                double l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                double u = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p[0] - q0[0]) * d[0] + (p[1] - q0[1]) * d[1] + (p[2] - q0[2]) * d[2]) / l2));
+                double dx = q0[0] + d[0] * u - p[0], dy = q0[1] + d[1] * u - p[1], dz = q0[2] + d[2] * u - p[2];
+                double dd = dx * dx + dy * dy + dz * dz;
+                if (dd < best - 1e-9) {
+                    best = dd;
+                    arc = start[i] + u * Math.sqrt(l2);
+                    at = i;
+                }
+            }
+            cur = at;
+            out[r] = Math.max(r > 0 ? out[r - 1] : 0, arc);
+        }
+        return out;
     }
 
     /** The ring between a and b where their centres cross plane {axis, coordinate} (else u of the way), as an END (a
-     *  cut's cap: its centre on the cut's plane, though a mitre's centre lies off the piece's line). */
+     *  cut's cap: its centre on the cut's plane, though a mitre's centre lies off the piece's line). Not seam: decoded
+     *  rings carry no arc. */
     static Ring between(Ring a, Ring b, double u, double[] plane) {
         int ax = (int) plane[0];
         double d = b.c()[ax] - a.c()[ax];

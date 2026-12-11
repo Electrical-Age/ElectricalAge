@@ -286,14 +286,19 @@ public final class CablePart extends VoxelPart {
         return keep.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    /** This piece's shape cut to what piece keeps of it (a cut's or trim's: piece's line lies on this one's), or null
-     *  if this piece has none. */
+    /** This piece's shape cut to what piece keeps of it (a cut's or trim's: piece's line lies on this one's), or null:
+     *  this piece has none, or a cut end lies in a hung span (the cable sags there; the device stands on the line), or
+     *  CableShape.clip gives none. */
     int[] shapeUnder(CablePart piece) {
         if (shape == null || piece == null) return null;
         int[] q = piece.points;
-        double lo = CableShape.arcAt(points, new double[]{q[0], q[1], q[2]});
-        double hi = CableShape.arcAt(points, new double[]{q[q.length - 3], q[q.length - 2], q[q.length - 1]});
-        return CableShape.clip(shape, points, Math.min(lo, hi), Math.max(lo, hi));
+        double a = CableShape.arcAt(points, new double[]{q[0], q[1], q[2]});
+        double b = CableShape.arcAt(points, new double[]{q[q.length - 3], q[q.length - 2], q[q.length - 1]});
+        double lo = Math.min(a, b), hi = Math.max(a, b), len = length();
+        for (Drawn d : drawn())
+            for (double cut : new double[]{lo, hi})
+                if (cut > 1e-6 && cut < len - 1e-6 && cut > d.s0() + 1e-6 && cut < d.s1() - 1e-6) return null;
+        return CableShape.clip(shape, points, lo, hi);
     }
 
     /** Everything but its geometry and spec from c (a recoloured piece is the same piece: its id and links stay). */

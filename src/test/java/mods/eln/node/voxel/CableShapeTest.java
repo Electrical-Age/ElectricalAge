@@ -212,50 +212,72 @@ public class CableShapeTest {
 
     /**
      * A device cutting each straight stretch of 4 voxels or more out of c at its middle (two voxels, as DevicePlacer.cut):
-     * each half keeps its share of c's shape (CablePart.shapeUnder). Every ring of c's slice clear of the cut is kept by
-     * the half it lies in, unchanged; each half's other rings are its END rings at the cut, there. Findings, or nothing.
+     * each half keeps its share of c's shape (CablePart.shapeUnder), checked against the geometry, not the clip's own
+     * arcs. Each half has a shape (unless the cut lies in a hung span); its rings are c's rings, unchanged and each kept
+     * once, except its END caps at the cut, whose centres lie on the cut's plane; and every ring of c clear of the cut
+     * (more than a voxel along the stretch from its middle, or off the stretch) is kept. Findings, or nothing.
      */
     static List<String> cutKeepsShape(CablePart c, String name) {
         List<String> found = new ArrayList<>();
         CableShape.Slice whole = CableShape.decode(c.shape);
-        if (whole == null || c.isKnuckle()) return found;
+        if (whole == null || c.isKnuckle() || whole.chains().isEmpty()) return found;
         int[] p = c.points;
-        double run = 0;
+        double run = 0, reach = 2.5;   // (a centre lies at most half the thickest cable off its line)
         for (int k = 0; k + 5 < p.length; k += 3) {
             int a = p[k] != p[k + 3] ? 0 : p[k + 1] != p[k + 4] ? 1 : 2, d = Math.abs(p[k + 3 + a] - p[k + a]), dir = Integer.signum(p[k + 3 + a] - p[k + a]);
-            if (d >= 4) {
-                int m = p[k + a] + dir * (d / 2);
-                int[] first = java.util.Arrays.copyOf(p, k + 6), second = java.util.Arrays.copyOfRange(p, k, p.length);
-                first[k + 3 + a] = m - dir;
-                second[a] = m + dir;
-                double lo = run + d / 2 - 1, hi = run + d / 2 + 1;
-                int kept = 0, rings = 0;
-                for (int h = 0; h < 2; h++) {
-                    CablePart half = new CablePart(c.tier, c.spec, c.face, h == 0 ? first : second);
-                    CableShape.Slice sl = CableShape.decode(c.shapeUnder(half));
-                    if (sl == null) {
-                        found.add(name + ": a cut half's shape doesn't read");
-                        return found;
-                    }
-                    for (List<CableShape.Ring> ch : sl.chains())
-                        for (CableShape.Ring r : ch) {
-                            double s = CableShape.arcAt(p, r.c());
-                            if (r.kind() == CableShape.END && Math.abs(s - (h == 0 ? lo : hi)) < 0.05) continue;   // (the cut's cap)
-                            rings++;
-                            if (h == 0 ? s > lo + 0.02 : s < hi - 0.02) found.add(name + ": a cut half keeps a ring past the cut, at arc " + s
-                                + (DEBUG ? " pts " + java.util.Arrays.toString(p) + " lo " + lo + " hi " + hi + " half " + h + " ring " + r.kind() + " " + p(r.c()) + " whole " + whole.chains().stream().map(x -> x.stream().map(y -> y.kind() + p(y.c())).toList().toString()).toList() + " halfsl " + sl.chains().stream().map(x -> x.stream().map(y -> y.kind() + p(y.c())).toList().toString()).toList() : ""));
-                        }
-                }
-                for (List<CableShape.Ring> ch : whole.chains())
-                    for (CableShape.Ring r : ch) {
-                        double s = CableShape.arcAt(p, r.c());
-                        if (s < lo - 0.02 || s > hi + 0.02) kept++;
-                    }
-                if (rings < kept) found.add(name + ": the cut halves keep " + rings + " of the " + kept + " rings clear of the cut");
-            }
+            int m = p[k + a] + dir * (d / 2);
+            double cutArc = run + d / 2;
             run += d;
+            if (d < 4) continue;
+            boolean hung = false;
+            for (CablePart.Drawn dr : c.drawn()) hung |= dr.s0() < cutArc + 1 && dr.s1() > cutArc - 1;
+            if (hung) continue;
+            int[] first = java.util.Arrays.copyOf(p, k + 6), second = java.util.Arrays.copyOfRange(p, k, p.length);
+            first[k + 3 + a] = m - dir;
+            second[a] = m + dir;
+            List<CableShape.Ring> kept = new ArrayList<>();
+            int fallback = 0;
+            for (int h = 0; h < 2; h++) {
+                CableShape.Slice sl = CableShape.decode(c.shapeUnder(new CablePart(c.tier, c.spec, c.face, h == 0 ? first : second)));
+                double plane = h == 0 ? m - dir : m + dir;
+                if (sl == null) {   // (fine where c's rings don't cross the cut's plane: nothing of c's own lies there)
+                    boolean crosses = false;
+                    for (List<CableShape.Ring> wc : whole.chains())
+                        for (int i = 1; i < wc.size(); i++) {
+                            double u = wc.get(i - 1).c()[a] - plane, v = wc.get(i).c()[a] - plane;
+                            crosses |= u * v < -1e-9 && onStretch(wc.get(i - 1), p, k, a, reach) && onStretch(wc.get(i), p, k, a, reach);
+                        }
+                    if (crosses) found.add(name + ": a cut half has no shape, though c's rings cross the cut there");
+                    fallback++;
+                    continue;
+                }
+                for (List<CableShape.Ring> ch : sl.chains())
+                    for (CableShape.Ring r : ch) {
+                        if (r.kind() == CableShape.END && Math.abs(r.c()[a] - plane) < 0.02) continue;   // (the cut's cap)
+                        CableShape.Ring o = null;
+                        for (List<CableShape.Ring> wc : whole.chains()) for (CableShape.Ring w : wc) if (same(w, r) && w.kind() == r.kind()) o = w;
+                        if (o == null) found.add(name + ": a cut half has a ring c hasn't, or a cap off the cut's plane, at " + p(r.c()));
+                        else kept.add(o);
+                    }
+            }
+            for (CableShape.Ring o : kept) if (kept.stream().filter(x -> x == o).count() > 1) {
+                found.add(name + ": both cut halves keep a ring");
+                break;
+            }
+            for (List<CableShape.Ring> wc : whole.chains())
+                for (CableShape.Ring w : wc) {
+                    boolean clear = !onStretch(w, p, k, a, reach) || Math.abs(w.c()[a] - m) > 1 + 1e-6;
+                    if (clear && fallback == 0 && kept.stream().noneMatch(x -> x == w)) found.add(name + ": the cut halves lose a ring clear of the cut, at " + p(w.c()));
+                }
         }
         return found;
+    }
+
+    /** Ring w's centre lies by the stretch from point k along axis a (within reach of its line, between its ends). */
+    static boolean onStretch(CableShape.Ring w, int[] p, int k, int a, double reach) {
+        double off = 0;
+        for (int x = 0; x < 3; x++) if (x != a) off = Math.max(off, Math.abs(w.c()[x] - p[k + x]));
+        return off <= reach && w.c()[a] >= Math.min(p[k + a], p[k + 3 + a]) - 1e-6 && w.c()[a] <= Math.max(p[k + a], p[k + 3 + a]) + 1e-6;
     }
 
     static CableShape.Ring last(List<CableShape.Ring> c) {
