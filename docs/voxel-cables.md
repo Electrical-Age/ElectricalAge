@@ -1072,9 +1072,13 @@ ring two pieces share is the same on both; null (drawn as before) if a value won
 
 Drawing: `VoxelGeometry.shape` sweeps each chain (`ringSweep`: four flat quads between each two rings, capped at both
 ends, the stripes a sprite every 16 voxels of arc) and draws the corner boxes. A piece without a shape (laid by an
-older jar, cut by a device, converted) is drawn from its boxes and `hang2` as before, and so is every piece with the
-client config `rendering.cableShapes` off; knee chains with a shaped piece in them are dropped at draw time. Not yet on
-the shape: edits after laying (a device's cut drops the slice), older saves, the glow, the route preview (Baughn
+older jar, converted) is drawn from its boxes and `hang2` as before, and so is every piece with the client config
+`rendering.cableShapes` off; knee chains with a shaped piece in them are dropped at draw time.
+
+Edits: a device's cut or trim (`DevicePlacer`) keeps each new piece's share of the old one's slice
+(`CablePart.shapeUnder`, `CableShape.clip`): rings are placed along the piece's line, and where a cut falls between two
+an END ring (capped) goes in on the cut's plane. Shears and dropped pieces remove whole pieces, so their neighbours'
+slices stand. Not yet on the shape: older saves, the glow, the route preview (Baughn
 1580752940841312399: route previews needn't follow the shape), the pick and hitbox (they stay on boxes).
 
 ## Rendering pointers

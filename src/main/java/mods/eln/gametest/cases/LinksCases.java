@@ -1233,7 +1233,7 @@ public final class LinksCases {
      * follows the trimmed piece. A piece of the run burnt and repaired keeps the layer's joints, both ways.
      */
     static final class TrimBurnRepair implements TestCase {
-        String layErr, trimErr, danglingAfterTrim = "", trimmedJoints = "", burnt = "", repaired = "";
+        String layErr, trimErr, danglingAfterTrim = "", trimmedJoints = "", burnt = "", repaired = "", trimmedShape = "";
         int contsToTrimmed = -1, laidBeforeBurn = -1, laidWhileBurnt = -1, laidAfterRepair = -1;
 
         public String id() {
@@ -1262,6 +1262,7 @@ public final class LinksCases {
             VoxelNode before = c.voxelByEntity(c.at(2, 1, 1));
             contsToTrimmed = laidConts(before, 1, 0, 0);
             trimmedJoints = joints(end);
+            trimmedShape = shapes(end);
             // burn the middle block's piece, then repair it
             VoxelNode mid = c.voxelByEntity(c.at(1, 1, 1));
             laidBeforeBurn = laidConts(mid, 1, 0, 0) + laidConts(mid, -1, 0, 0);
@@ -1284,14 +1285,31 @@ public final class LinksCases {
             c.check("trim: a Voltage Probe went on its free end", trimErr == null, String.valueOf(trimErr));
             c.check("trim: no joint points at the replaced piece", danglingAfterTrim.isEmpty(), danglingAfterTrim);
             c.check("trim: the block before keeps the layer's joint to the trimmed piece", contsToTrimmed == 1, contsToTrimmed + "; end block: " + trimmedJoints);
+            c.check("trim: the trimmed piece keeps its shape, capped at the device", trimmedShape.equals("capped"), trimmedShape);
             c.check("burn: the middle piece held the layer's joints both ways", laidBeforeBurn == 2, String.valueOf(laidBeforeBurn));
             c.check("burn: burnt, it and its neighbours keep them", laidWhileBurnt == 4, laidWhileBurnt + ": " + burnt);
             c.check("burn: repaired, still", laidAfterRepair == 4, laidAfterRepair + ": " + repaired);
         }
     }
 
+    /** "capped" if every cable piece in v has a shape (CablePart.shape) with an END ring (a capped end); else what each
+     *  has. */
+    static String shapes(VoxelNode v) {
+        if (v == null) return "no node";
+        List<String> out = new ArrayList<>();
+        boolean ok = true;
+        for (var part : v.parts)
+            if (part instanceof CablePart cp) {
+                var sl = mods.eln.node.voxel.CableShape.decode(cp.shape);
+                long ends = sl == null ? 0 : sl.chains().stream().flatMap(List::stream).filter(r -> r.kind() == mods.eln.node.voxel.CableShape.END).count();
+                ok &= ends > 0;
+                out.add(sl == null ? "no shape" : sl.chains().size() + " chains, " + ends + " ends");
+            }
+        return ok && !out.isEmpty() ? "capped" : out.toString();
+    }
+
     static final class LaidCutBroken implements TestCase {
-        String layErr, laidBefore = "", cutErr, afterCut = "", afterBreak = "";
+        String layErr, laidBefore = "", cutErr, afterCut = "", afterBreak = "", cutShape = "";
         int contsBefore, contsAfterCut, leftToBroken = -1;
 
         public String id() {
@@ -1318,6 +1336,7 @@ public final class LinksCases {
                 cutErr = mid.placeAnywhere(stack, Direction.YN, 0.55, 0, 0.5, c.player());
             }
             afterCut = joints(mid);
+            cutShape = shapes(mid);
             contsAfterCut = laidConts(mid, 1, 0, 0) + laidConts(mid, -1, 0, 0);
             // break the last block's piece: the block before it keeps no joint to it
             VoxelNode last = c.voxelByEntity(c.at(4, 1, 1));
@@ -1337,6 +1356,7 @@ public final class LinksCases {
             c.check("links: the middle block's piece holds the layer's joints to both neighbours", contsBefore == 2, contsBefore + ": " + laidBefore);
             c.check("links: a relay went in line on it", cutErr == null, String.valueOf(cutErr));
             c.check("links: the cut's pieces took over the joints to both neighbours", contsAfterCut == 2, contsAfterCut + ": " + afterCut);
+            c.check("links: each cut piece keeps its shape, capped at the device", cutShape.equals("capped"), cutShape);
             c.check("links: no joint points at a broken piece", leftToBroken == 0, leftToBroken + ": " + afterBreak);
             List<VoxelNode> scope = new ArrayList<>();
             for (int x = 0; x < 5; x++) {

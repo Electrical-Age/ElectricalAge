@@ -253,6 +253,105 @@ public final class CableShape {
         }
     }
 
+    /**
+     * A stored slice (encode, block-local) cut down to the stretch of its piece's polyline (points, voxels) from arc lo
+     * to hi (voxels from its first point): what a piece keeps of its shape when a device cuts or trims it
+     * (DevicePlacer). Each ring is placed on the line at the nearest point (never going back); where the stretch ends
+     * between two rings an END ring is put in between them, and a ring left at a cut end becomes END (capped). A box
+     * goes with its centre. Null if shape is null or unreadable.
+     */
+    public static int[] clip(int[] shape, int[] points, double lo, double hi) {
+        Slice sl = decode(shape);
+        if (sl == null) return null;
+        double len = arcAt(points, new double[]{points[points.length - 3], points[points.length - 2], points[points.length - 1]});
+        boolean cutLo = lo > ARC_EPS, cutHi = hi < len - ARC_EPS;
+        double[] planeLo = planeAt(points, lo), planeHi = planeAt(points, hi);
+        List<List<Ring>> chains = new ArrayList<>();
+        for (List<Ring> chain : sl.chains()) {
+            int n = chain.size();
+            double[] a = new double[n];
+            for (int i = 0; i < n; i++) a[i] = Math.max(i > 0 ? a[i - 1] : 0, arcAt(points, chain.get(i).c()));
+            List<Ring> out = new ArrayList<>();
+            List<Double> at = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                Ring r = chain.get(i);
+                if (i > 0 && a[i] - a[i - 1] > ARC_EPS) {
+                    Ring p = chain.get(i - 1);
+                    if (a[i - 1] < lo - ARC_EPS && a[i] > lo + ARC_EPS) {
+                        out.add(between(p, r, (lo - a[i - 1]) / (a[i] - a[i - 1]), planeLo));
+                        at.add(lo);
+                    }
+                    if (a[i - 1] < hi - ARC_EPS && a[i] > hi + ARC_EPS) {
+                        out.add(between(p, r, (hi - a[i - 1]) / (a[i] - a[i - 1]), planeHi));
+                        at.add(hi);
+                    }
+                }
+                if (a[i] >= lo - ARC_EPS && a[i] <= hi + ARC_EPS) {
+                    out.add(r);
+                    at.add(a[i]);
+                }
+            }
+            if (out.size() < 2) continue;
+            if (cutLo && Math.abs(at.get(0) - lo) < ARC_EPS) out.set(0, asEnd(out.get(0)));
+            int e = out.size() - 1;
+            if (cutHi && Math.abs(at.get(e) - hi) < ARC_EPS) out.set(e, asEnd(out.get(e)));
+            chains.add(out);
+        }
+        List<Box> boxes = new ArrayList<>();
+        for (Box b : sl.boxes()) {
+            double s = arcAt(points, lerp(b.lo(), b.hi(), 0.5));
+            if (s >= lo - ARC_EPS && s <= hi + ARC_EPS) boxes.add(b);
+        }
+        return encode(new Slice(chains, boxes), 0, 0, 0);
+    }
+
+    /** The ring between a and b where their centres cross plane {axis, coordinate} (else u of the way), as an END (a
+     *  cut's cap: its centre on the cut's plane, though a mitre's centre lies off the piece's line). */
+    static Ring between(Ring a, Ring b, double u, double[] plane) {
+        int ax = (int) plane[0];
+        double d = b.c()[ax] - a.c()[ax];
+        if (Math.abs(d) > 1e-9) u = Math.max(0, Math.min(1, (plane[1] - a.c()[ax]) / d));
+        return new Ring(0, lerp(a.c(), b.c(), u), lerp(a.n(), b.n(), u), lerp(a.b(), b.b(), u), END);
+    }
+
+    static Ring asEnd(Ring r) {
+        return new Ring(r.s(), r.c(), r.n(), r.b(), END);
+    }
+
+    /** The plane across the polyline at arc s: {its segment's axis there, the coordinate}. */
+    static double[] planeAt(int[] points, double s) {
+        double run = 0;
+        int last = 0;
+        for (int i = 3; i < points.length; i += 3) {
+            int ax = points[i] != points[i - 3] ? 0 : points[i + 1] != points[i - 2] ? 1 : 2;
+            double l = Math.abs(points[i + ax] - points[i - 3 + ax]);
+            if (l == 0) continue;
+            last = ax;
+            if (s <= run + l + ARC_EPS)
+                return new double[]{ax, points[i - 3 + ax] + Math.signum(points[i + ax] - points[i - 3 + ax]) * (s - run)};
+            run += l;
+        }
+        return new double[]{last, points[points.length - 3 + last]};
+    }
+
+    /** The arc (voxels from the first point) of the point on the polyline (x y z per point) nearest to p. */
+    static double arcAt(int[] points, double[] p) {
+        double best = Double.MAX_VALUE, arc = 0, run = 0;
+        for (int i = 3; i < points.length; i += 3) {
+            double[] q0 = {points[i - 3], points[i - 2], points[i - 1]}, d = {points[i] - q0[0], points[i + 1] - q0[1], points[i + 2] - q0[2]};
+            double l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], l = Math.sqrt(l2);
+            double u = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p[0] - q0[0]) * d[0] + (p[1] - q0[1]) * d[1] + (p[2] - q0[2]) * d[2]) / l2));
+            double dx = q0[0] + d[0] * u - p[0], dy = q0[1] + d[1] * u - p[1], dz = q0[2] + d[2] * u - p[2];
+            double dd = dx * dx + dy * dy + dz * dz;
+            if (dd < best - 1e-9) {
+                best = dd;
+                arc = run + u * l;
+            }
+            run += l;
+        }
+        return arc;
+    }
+
     /** A straight segment of the surface line: from p0 to p1 on face attach, its arc range, and its frame. */
     record Seg(double[] p0, double[] p1, double s0, double s1, double[] t, double[] n, double[] b, double[] o, boolean convexBefore) {
         /** The centre line's point over surface arc s. */

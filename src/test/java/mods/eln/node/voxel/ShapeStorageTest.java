@@ -54,6 +54,31 @@ public class ShapeStorageTest {
     }
 
     @Test
+    void aCutPieceKeepsItsShareOfTheShape() {
+        // (a device taking voxels 6..10 out of the straight piece: each half keeps its rings and is capped at the cut)
+        CablePart c = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
+        c.shape = CableShape.encode(straight(), 2, 0, 3);
+        CableShape.Slice a = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{0, 0, 8, 6, 0, 8})));
+        CableShape.Slice b = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{10, 0, 8, 16, 0, 8})));
+        assertEquals(1, a.chains().size());
+        assertEquals(1, b.chains().size());
+        List<CableShape.Ring> ra = a.chains().get(0), rb = b.chains().get(0);
+        assertArrayEquals(new double[]{0, 0.5, 8}, ra.get(0).c(), 1e-12);
+        assertEquals(CableShape.SEAM, ra.get(0).kind(), "the end it keeps stays a seam");
+        assertArrayEquals(new double[]{6, 0.5, 8}, ra.get(1).c(), 1e-12);
+        assertEquals(CableShape.END, ra.get(1).kind(), "capped at the cut");
+        assertArrayEquals(new double[]{10, 0.5, 8}, rb.get(0).c(), 1e-12);
+        assertEquals(CableShape.END, rb.get(0).kind());
+        assertArrayEquals(new double[]{16, 0.5, 8}, rb.get(1).c(), 1e-12);
+        // (a trim drawing the far end back to 12; a piece with no shape keeps none)
+        List<CableShape.Ring> rt = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{0, 0, 8, 12, 0, 8}))).chains().get(0);
+        assertEquals(2, rt.size());
+        assertArrayEquals(new double[]{12, 0.5, 8}, rt.get(1).c(), 1e-12);
+        c.shape = null;
+        assertNull(c.shapeUnder(new CablePart(1, 0, new int[]{0, 0, 8, 6, 0, 8})));
+    }
+
+    @Test
     void anEmptySliceIsStoredAndDrawsNothing() {
         int[] a = CableShape.encode(new CableShape.Slice(List.of(), List.of()), 0, 0, 0);
         assertArrayEquals(new int[]{1, 0, 0}, a);

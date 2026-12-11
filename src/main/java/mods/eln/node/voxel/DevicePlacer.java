@@ -237,6 +237,7 @@ public final class DevicePlacer {
                 x.u = c.u;
                 x.t = c.t;
                 x.rests = c.restsUnder(x);   // (the rests under what each keeps)
+                x.shape = c.shapeUnder(x);
             }
         return new Cut(seg.part, pa, pb, returned, true);
     }
@@ -324,6 +325,7 @@ public final class DevicePlacer {
         t.u = c.u;
         t.t = c.t;
         t.rests = c.restsUnder(t);
+        t.shape = c.shapeUnder(t);
         int returned;
         if (c.paid < 0) returned = c.length() - t.length();
         else {

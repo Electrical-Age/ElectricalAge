@@ -94,6 +94,7 @@ public class CableShapeTest {
             CableShape.Shape back = reassembled(shape, (RestPreviewTest.World) l[0], cps, found, name);
             if (back != null)
                 for (String bad : check(back, steps, hangs, boxes((RestPreviewTest.World) l[0], cps), w, rests, true)) found.add(name + ": stored: " + bad);
+            for (CablePart c : cps) found.addAll(cutKeepsShape(c, name));
         }
         StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d rings, %d findings; %d of %d free spans hung%n",
             SCENES, routed, rings, found.size(), hung, spans));
@@ -207,6 +208,54 @@ public class CableShapeTest {
         if (boxes.size() != shape.boxes().size()) found.add(name + ": " + boxes.size() + " boxes stored for " + shape.boxes().size());
         if (missing > 0) found.add(name + ": " + missing + " pieces cut from the route store no shape");
         return new CableShape.Shape(out, shape.boxes(), shape.width(), shape.height());
+    }
+
+    /**
+     * A device cutting each straight stretch of 4 voxels or more out of c at its middle (two voxels, as DevicePlacer.cut):
+     * each half keeps its share of c's shape (CablePart.shapeUnder). Every ring of c's slice clear of the cut is kept by
+     * the half it lies in, unchanged; each half's other rings are its END rings at the cut, there. Findings, or nothing.
+     */
+    static List<String> cutKeepsShape(CablePart c, String name) {
+        List<String> found = new ArrayList<>();
+        CableShape.Slice whole = CableShape.decode(c.shape);
+        if (whole == null || c.isKnuckle()) return found;
+        int[] p = c.points;
+        double run = 0;
+        for (int k = 0; k + 5 < p.length; k += 3) {
+            int a = p[k] != p[k + 3] ? 0 : p[k + 1] != p[k + 4] ? 1 : 2, d = Math.abs(p[k + 3 + a] - p[k + a]), dir = Integer.signum(p[k + 3 + a] - p[k + a]);
+            if (d >= 4) {
+                int m = p[k + a] + dir * (d / 2);
+                int[] first = java.util.Arrays.copyOf(p, k + 6), second = java.util.Arrays.copyOfRange(p, k, p.length);
+                first[k + 3 + a] = m - dir;
+                second[a] = m + dir;
+                double lo = run + d / 2 - 1, hi = run + d / 2 + 1;
+                int kept = 0, rings = 0;
+                for (int h = 0; h < 2; h++) {
+                    CablePart half = new CablePart(c.tier, c.spec, c.face, h == 0 ? first : second);
+                    CableShape.Slice sl = CableShape.decode(c.shapeUnder(half));
+                    if (sl == null) {
+                        found.add(name + ": a cut half's shape doesn't read");
+                        return found;
+                    }
+                    for (List<CableShape.Ring> ch : sl.chains())
+                        for (CableShape.Ring r : ch) {
+                            double s = CableShape.arcAt(p, r.c());
+                            if (r.kind() == CableShape.END && Math.abs(s - (h == 0 ? lo : hi)) < 0.05) continue;   // (the cut's cap)
+                            rings++;
+                            if (h == 0 ? s > lo + 0.02 : s < hi - 0.02) found.add(name + ": a cut half keeps a ring past the cut, at arc " + s
+                                + (DEBUG ? " pts " + java.util.Arrays.toString(p) + " lo " + lo + " hi " + hi + " half " + h + " ring " + r.kind() + " " + p(r.c()) + " whole " + whole.chains().stream().map(x -> x.stream().map(y -> y.kind() + p(y.c())).toList().toString()).toList() + " halfsl " + sl.chains().stream().map(x -> x.stream().map(y -> y.kind() + p(y.c())).toList().toString()).toList() : ""));
+                        }
+                }
+                for (List<CableShape.Ring> ch : whole.chains())
+                    for (CableShape.Ring r : ch) {
+                        double s = CableShape.arcAt(p, r.c());
+                        if (s < lo - 0.02 || s > hi + 0.02) kept++;
+                    }
+                if (rings < kept) found.add(name + ": the cut halves keep " + rings + " of the " + kept + " rings clear of the cut");
+            }
+            run += d;
+        }
+        return found;
     }
 
     static CableShape.Ring last(List<CableShape.Ring> c) {
