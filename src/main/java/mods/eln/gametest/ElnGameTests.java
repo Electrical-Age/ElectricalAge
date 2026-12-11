@@ -427,6 +427,13 @@ public final class ElnGameTests {
         // (a climb's riser on a block face touches the run it crossed, across the face: resting contact, no link)
         "rest_lay_flush_edge_high", "rest_lay_flush_edge_low");
 
+    /** Cases where a laid route's body touches, away from its join point, a cable it joins there anyway: the rules
+     *  would record that contact too, frozen it isn't, and the network is the same (a second link between the same
+     *  conductors). */
+    static final java.util.Set<String> CONTACT_REDUNDANT = java.util.Set.of(
+        // (an MV route started on an LV cable short of its end passes over that end: a body touch, joined at the click)
+        "cable_route_mv_near_end");
+
     /** Cases whose contact on purpose is gone by the end (the support it touched taken away), so the networks agree
      *  again, but the rules found it while it lasted. */
     static final java.util.Set<String> CONTACT_THEN_GONE = java.util.Set.of("rest_break_support_across", "rest_break_whole_across");
@@ -443,7 +450,7 @@ public final class ElnGameTests {
         for (var e : mods.eln.node.voxel.Unwritten.events())
             if (e.dim() == dim && e.time() >= started && bounds.contains(e.x() + .5, e.y() + .5, e.z() + .5))
                 found.add((e.found() ? "found " : "dropped ") + e.x() + "," + e.y() + "," + e.z() + " " + e.what());
-        if (LINKS_BY_CONTACT.contains(id) || CONTACT_THEN_GONE.contains(id)) {
+        if (LINKS_BY_CONTACT.contains(id) || CONTACT_THEN_GONE.contains(id) || CONTACT_REDUNDANT.contains(id)) {
             ctx.check("links: contact the edits didn't write (intended here)", true, found.size() + " finding(s)");
             return;
         }
