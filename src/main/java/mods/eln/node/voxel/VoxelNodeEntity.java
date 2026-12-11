@@ -357,6 +357,11 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
         return clientHost;
     }
 
+    /** Client: the glow faces of shaped pieces by part index (VoxelGeometry.shapeGlow), for the parts with hash
+     *  glowFacesHash: a glow step changes far more often than the parts. */
+    private final java.util.Map<Integer, java.util.Optional<List<double[]>>> glowFaces = new java.util.HashMap<>();
+    private int glowFacesHash;
+
     /** Client: the glow polygons of hot thermal cables (Incandescence.drawCableGlow). */
     public volatile List<float[]> clientGlow = List.of();
 
@@ -417,11 +422,19 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
             byte[] steps = new byte[n];
             stream.readFully(steps);
             List<float[]> glow = new ArrayList<>(), shaped = new ArrayList<>();
+            if (hash != glowFacesHash) {   // (a shaped piece's glow faces depend on the parts only: kept while they stay)
+                glowFacesHash = hash;
+                glowFaces.clear();
+            }
             for (int i = 0; i < n; i++) {
                 int st = steps[i] & 255;
                 if (st == 0 || read[i] == null) continue;
                 float c = (float) mods.eln.misc.Incandescence.stepCelsius(st);
-                List<double[]> faces = read[i] instanceof CablePart cp ? VoxelGeometry.shapeGlow(cp, ps) : null;
+                List<double[]> faces = null;
+                if (read[i] instanceof CablePart cp) {
+                    int at = i;
+                    faces = glowFaces.computeIfAbsent(at, k -> java.util.Optional.ofNullable(VoxelGeometry.shapeGlow(cp, ps))).orElse(null);
+                }
                 if (faces != null)   // (drawn from its shape: it glows along it)
                     for (double[] q : faces) {
                         float[] f = new float[q.length + 1];

@@ -229,7 +229,7 @@ public final class Incandescence {
     }
 
     /**
-     * cableSurface's strips as glow polygons, a hair (0.1 voxel) proud of the cable: {celsius, nx, ny, nz, then x y z
+     * cableSurface's strips as glow polygons, a hair (0.1 voxel, as VoxelGeometry.GLOW_PROUD) proud of the cable: {celsius, nx, ny, nz, then x y z
      * per corner} in voxels (drawCableGlow).
      */
     public static java.util.List<float[]> stripPolygons(java.util.List<float[]> strips) {

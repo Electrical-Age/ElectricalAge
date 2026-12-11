@@ -1188,20 +1188,22 @@ public final class VoxelGeometry {
      * unjoined must look unjoined), cut there by CableShape.clip; as stored where it hangs, or where the cut would give
      * none. Null if c has no readable shape.
      */
-    static CableShape.Slice drawnSlice(CablePart c, List<VoxelPart> parts) {
+    public static CableShape.Slice drawnSlice(CablePart c, List<VoxelPart> parts) {
         int[] a = c.shape;
         if (CableShape.decode(a) == null) return null;
         double[][] shortTo = c.drawn().isEmpty() ? shortEnds(c, parts) : new double[2][];
         // (only a route's own end, capped: an end of a piece inside its lay is a seam, a mitre or a box's)
         CableShape.Slice sl = CableShape.decode(a);
+        // (an END ring at that end: placed along the line, at arc 0 or its length)
+        double len0 = c.length();
         for (int e = 0; e < 2; e++)
             if (shortTo[e] != null) {
-                int k = e == 0 ? 0 : c.points.length - 3;
-                double[] at = {c.points[k], c.points[k + 1], c.points[k + 2]};
                 boolean capped = false;
-                for (List<CableShape.Ring> ch : sl.chains())
-                    for (CableShape.Ring r : List.of(ch.get(0), ch.get(ch.size() - 1)))
-                        capped |= r.kind() == CableShape.END && Math.sqrt(sq3(r.c(), at)) <= c.tierInfo().width() + c.tierInfo().height();
+                for (List<CableShape.Ring> ch : sl.chains()) {
+                    double[] arcs = CableShape.arcsAlong(c.points, ch);
+                    int k = e == 0 ? 0 : ch.size() - 1;
+                    capped |= ch.get(k).kind() == CableShape.END && Math.abs(arcs[k] - (e == 0 ? 0 : len0)) < 0.5 + 1e-9;
+                }
                 if (!capped) shortTo[e] = null;
             }
         if (shortTo[0] != null || shortTo[1] != null) {

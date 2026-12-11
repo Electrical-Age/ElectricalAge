@@ -167,6 +167,10 @@ public class ShapeStorageTest {
                 // (each corner lies GLOW_PROUD outside the box x 0..16, y 0.5 +- h, z 8 +- w along the face's normal)
                 double x = q[i] - q[0] * VoxelGeometry.GLOW_PROUD, y = q[i + 1] - q[1] * VoxelGeometry.GLOW_PROUD, z = q[i + 2] - q[2] * VoxelGeometry.GLOW_PROUD;
                 assertTrue(x > -1e-6 && x < 16 + 1e-6 && Math.abs(y - 0.5) < h + 1e-6 && Math.abs(z - 8) < w + 1e-6, "on the cable: " + x + " " + y + " " + z);
+                // (and the glow itself outside it: the normal points out)
+                double[] centre = {8, 0.5, 8}, half = {8, h, w}, at = {q[i], q[i + 1], q[i + 2]};
+                for (int a = 0; a < 3; a++)
+                    if (Math.abs(q[a]) > 0.5) assertEquals(half[a] + VoxelGeometry.GLOW_PROUD, Math.abs(at[a] - centre[a]), 1e-6, "proud, outward");
             }
         c.shape = null;
         assertNull(VoxelGeometry.shapeGlow(c, List.of(c)), "drawn from its boxes: glows from them");
@@ -188,6 +192,33 @@ public class ShapeStorageTest {
                 assertEquals(CableShape.END, r.get(0).kind());
             }
         }
+    }
+
+    @Test
+    void shortEndsAtEitherEndAndOnTheFaceOnlyWhereTheRouteEnds() {
+        // (a branch the other way round: its far end, end 1, on the run: drawn short of the run's side, z 7)
+        CablePart main = CableLookPreviewTest.cable(1, null, 0, 0, 8, 16, 0, 8), br = CableLookPreviewTest.cable(1, null, 8, 0, 0, 8, 0, 8);
+        br.endsJoined = 1;
+        CableLookPreviewTest.Scene sc = new CableLookPreviewTest.Scene();
+        sc.blocks.add(new CableLookPreviewTest.Blk(0, 0, 0, List.of(main, br)));
+        CableLookPreviewTest.shaped(sc);
+        List<CableShape.Ring> r = VoxelGeometry.drawnSlice(br, List.of(main, br)).chains().get(0);
+        assertEquals(6, r.get(r.size() - 1).c()[2], 1e-9, "end 1: a voxel short of z 7");
+        // (a route's end on the block face, unjoined: half a voxel short of it)
+        CablePart free = CableLookPreviewTest.cable(1, null, 4, 0, 8, 16, 0, 8);
+        free.endsJoined = 1;
+        sc = new CableLookPreviewTest.Scene();
+        sc.blocks.add(new CableLookPreviewTest.Blk(0, 0, 0, List.of(free)));
+        CableLookPreviewTest.shaped(sc);
+        r = VoxelGeometry.drawnSlice(free, List.of(free)).chains().get(0);
+        assertEquals(15.5, r.get(r.size() - 1).c()[0], 1e-9, "on the face: half a voxel short");
+        // (the same end where the route goes on into the next block: a seam, drawn whole though no joint is recorded)
+        List<CableShape.Ring> c = new ArrayList<>();
+        c.add(new CableShape.Ring(0, new double[]{4, 0.5, 8}, new double[]{0, 1, 0}, new double[]{0, 0, -1}, CableShape.END));
+        c.add(new CableShape.Ring(0, new double[]{16, 0.5, 8}, new double[]{0, 1, 0}, new double[]{0, 0, -1}, CableShape.SEAM));
+        free.shape = CableShape.encode(new CableShape.Slice(List.of(c), List.of()), 0, 0, 0);
+        r = VoxelGeometry.drawnSlice(free, List.of(free)).chains().get(0);
+        assertEquals(16, r.get(r.size() - 1).c()[0], 1e-9, "a seam isn't a route's end");
     }
 
     @Test

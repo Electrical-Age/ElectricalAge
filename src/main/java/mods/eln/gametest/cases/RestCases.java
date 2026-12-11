@@ -412,6 +412,9 @@ public final class RestCases {
                 int shaped = 0;
                 for (CablePart cp : chains.keySet()) if (cp.shape != null) shaped++;
                 check(chains.size() == 5 && shaped == 5, "the climb's 5 pieces carry their shape: " + shaped + " of " + chains.size());
+                // (and draw it whole: the lay's own corners are joined, so no end inside the climb is drawn short)
+                for (CablePart cp : chains.keySet())
+                    check(drawnAsStored(cp, mid.parts), "the climb's piece draws its whole slice: " + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined);
             }
             if (row.equals("lay_flush_edge_high") || row.equals("lay_flush_past_edge")) {
                 // no sag, no band at the face: the climb is drawn as bends in both blocks, the face's riser told where it turns
@@ -427,6 +430,8 @@ public final class RestCases {
                         if (q instanceof CablePart cp && cp.tier == VHV && !(cp.points[1] == 0 && cp.points[4] == 0 && cp.points[0] == 0 && cp.points[3] == 16)) {
                             seen += b.toShortString() + " " + cp.face + java.util.Arrays.toString(cp.points) + (cp.hang2 != null ? " hung" : "") + " marks " + mods.eln.node.voxel.CableMarks.read(cp.marks) + "; ";
                             check(cp.hang2 == null, "no sag on the climb: " + java.util.Arrays.toString(cp.points));
+                            check(drawnAsStored(cp, v.parts), "the climb's piece draws its whole slice (no lay's own end drawn short): "
+                                + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined);
                             for (var mk : mods.eln.node.voxel.CableMarks.read(cp.marks))
                                 if (mk.kind() != mods.eln.node.voxel.CableMarks.KNEE) check(false, "no joint drawn on the climb: " + mk);
                         }
@@ -440,5 +445,20 @@ public final class RestCases {
             }
             c.check(id() + ": " + (fails.isEmpty() ? "all as expected" : fails.get(0)), fails.isEmpty(), String.join("; ", fails) + " " + note);
         }
+    }
+
+    /** Does cp draw its stored slice as it is (VoxelGeometry.drawnSlice: no end drawn short)? */
+    static boolean drawnAsStored(CablePart cp, List<VoxelPart> parts) {
+        var stored = mods.eln.node.voxel.CableShape.decode(cp.shape);
+        var drawn = mods.eln.node.voxel.VoxelGeometry.drawnSlice(cp, parts);
+        if (stored == null || drawn == null) return stored == drawn;
+        if (stored.chains().size() != drawn.chains().size()) return false;
+        for (int k = 0; k < stored.chains().size(); k++) {
+            var a = stored.chains().get(k);
+            var b = drawn.chains().get(k);
+            if (a.size() != b.size()) return false;
+            for (int i = 0; i < a.size(); i++) if (!java.util.Arrays.equals(a.get(i).c(), b.get(i).c())) return false;
+        }
+        return true;
     }
 }

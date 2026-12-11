@@ -285,7 +285,8 @@ the insulated thermal cables, but ... for charm"). The rheostat's drum is its ow
   halo per block; it renders a voxel block with glowing cables even without elements. A cable drawn from its shape
   (docs/voxel-cables.md, "Cable shape") glows along it instead: the faces of its sweep and corner boxes, 0.1 voxel out
   along their normals (`VoxelGeometry.shapeGlow`); its caps where it meets the next piece lie inside the cable, which
-  hides them. Both kinds reach `Incandescence.drawCableGlow` as glow polygons (`stripPolygons` for the boxes').
+  hides them (a capped free end glows, as it should). Faces are not merged, so where a corner box shares a plane with
+  the sweep the two add up. Both kinds reach `Incandescence.drawCableGlow` as glow polygons (`stripPolygons` for the boxes').
 - **Block light (server):** the device's own node block emits it (`Node.setLightValue`, as a lamp on its own block):
   `lightLevel` 1 at 525 C, 2 dull red (575), 8 orange (900), 14 at 1250, 15 at 1350. `Incandescence.Light` checks
   every 10 ticks, goes up at once and down only 25 K below the step (`HYSTERESIS`), takes each change from a per-level,

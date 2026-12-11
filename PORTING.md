@@ -13,10 +13,12 @@ Cables laid since the cable shape (docs/voxel-cables.md, "Cable shape") store th
 their shape from the stored pieces is lossy, and the old drawing goes with the old saves).
 
 Delete when the world is new:
-- `CableKnees` (the knee chains drawn across pieces) and its uses in `VoxelGeometry` and `CableMarks`, with the
-  published KNEE mark (`CableMarks`), which changes the mark stream.
-- In `VoxelGeometry`: `cable()` for unshaped pieces with `cornerFill`, `shortEnds`, the trimmed knee ends, and the
-  `hang2`/`hang` sweep (`c.drawn()`) for unshaped pieces.
+- `CableKnees` (the knee chains drawn across pieces), its draw-time uses in `VoxelGeometry` and its uses in
+  `CableMarks`, with the published KNEE mark, which changes the mark stream. Not `knee`/`end`/`eligible` while
+  `VoxelGeometry.joinedEndNear` uses them: `shortEnds` (the BONDED short ends) serves the shape drawing too
+  (`drawnSlice`). RestCases picks a climb's pieces with `CableKnees.chains`.
+- In `VoxelGeometry`: `cable()` for unshaped pieces with `cornerFill`, the trimmed knee ends, and the `hang2`/`hang`
+  sweep (`c.drawn()`) for unshaped pieces. `shortEnds` stays.
 - In `CablePart`: `hang` (the 11-12 format), its branch in `drawn()` and `arcOf`, which only that branch uses. `hang2`
   stays: `shapeUnder` reads it (through `drawn()`) to refuse a cut in a hung span.
 - The fallback to the old drawing for a piece that loses a shape (`CablePart.shapeUnder`/`CableShape.clip`
