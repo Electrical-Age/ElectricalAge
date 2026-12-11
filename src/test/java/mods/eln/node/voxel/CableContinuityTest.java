@@ -23,7 +23,8 @@ import java.util.Set;
  * (hung spans that kink at block seams, hangs meeting boxes), so the test reports and does not fail; it turns strict
  * once cables are drawn from one shared shape. Bends are only checked as a whole (the drawn route in one piece).
  * Gradle: -PcableContinuity=FILE writes the report, -PcableContinuityStrict fails on any finding,
- * -PcableContinuityScenes=N (default 60), -PcableContinuityPictures=DIR draws the findings.
+ * -PcableContinuityScenes=N (default 60), -PcableContinuitySeeds=A,B only those scenes, -PcableContinuityPictures=DIR
+ * draws the findings.
  */
 public class CableContinuityTest {
     static final int SCENES = Integer.getInteger("cable.continuity.scenes", 60);
@@ -48,7 +49,9 @@ public class CableContinuityTest {
         int routed = 0, cuts = 0, off = 0;
         long t0 = System.nanoTime();
         List<String> errors = new ArrayList<>();
+        String only = System.getProperty("cable.continuity.seeds");
         for (int seed = 0; seed < SCENES; seed++) {
+            if (only != null && !java.util.Arrays.asList(only.split(",")).contains(Integer.toString(seed))) continue;
             Object[] sc = scene(seed);
             RestPreviewTest.World w = (RestPreviewTest.World) sc[0];
             Object[] l = RestPreviewTest.laid(w, (int) sc[1], (long[]) sc[2], (long[]) sc[3], (boolean) sc[4], 1500);

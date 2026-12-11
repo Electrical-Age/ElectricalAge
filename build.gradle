@@ -216,6 +216,7 @@ test {
     if (project.hasProperty('cableContinuity')) systemProperty 'cable.continuity', file(project.property('cableContinuity')).absolutePath
     if (project.hasProperty('cableContinuityStrict')) systemProperty 'cable.continuity.strict', 'true'
     if (project.hasProperty('cableContinuityPictures')) systemProperty 'cable.continuity.pictures', file(project.property('cableContinuityPictures')).absolutePath
+    if (project.hasProperty('cableContinuitySeeds')) systemProperty 'cable.continuity.seeds', project.property('cableContinuitySeeds')
     if (project.hasProperty('cableContinuityScenes')) systemProperty 'cable.continuity.scenes', project.property('cableContinuityScenes')
     // which device models DeviceModelPreviewTest draws: -PcadPreviewModels=boiler,largeboiler or all (default: its own list)
     if (project.hasProperty('cadPreviewModels')) systemProperty 'cad.preview.models', project.property('cadPreviewModels')
