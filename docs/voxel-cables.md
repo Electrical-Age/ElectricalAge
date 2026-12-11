@@ -1073,7 +1073,9 @@ ring two pieces share is the same on both; null (drawn as before) if a value won
 Drawing: `VoxelGeometry.shape` sweeps each chain (`ringSweep`: four flat quads between each two rings, capped at both
 ends, the stripes a sprite every 16 voxels of arc) and draws the corner boxes. A piece without a shape (laid by an
 older jar, converted) is drawn from its boxes and `hang2` as before (PORTING.md); knee chains with a shaped piece in
-them are dropped at draw time. (The client config `rendering.cableShapes`, for the in-game A/B, went once step 3 was
+them are dropped at draw time. A route's capped end with no joint, on a block face or in another cable, is drawn
+short as the box drawing does it (`VoxelGeometry.drawnSlice`: `shortEnds`, cut by `CableShape.clip`; BONDED, Baughn
+2026-12-02: touching but unjoined must look unjoined). (The client config `rendering.cableShapes`, for the in-game A/B, went once step 3 was
 live: Baughn 1581004936068595773.)
 
 Edits: a device's cut or trim (`DevicePlacer`) keeps each new piece's share of the old one's slice

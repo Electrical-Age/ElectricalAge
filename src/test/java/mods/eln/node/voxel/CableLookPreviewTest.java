@@ -14,8 +14,8 @@ import java.util.List;
 /**
  * Pictures of the cable look (Baughn 2026-12-02, BONDED: touching but unjoined must look unjoined): each scene drawn by
  * VoxelGeometry twice, with the same parts and camera, once with the marks and joined ends a joined layout publishes
- * (CableMarks) and once as the same parts unjoined; near, far, every size and jacket colour. -PcadPreviews=DIR writes
- * cable-look-*.png there.
+ * (CableMarks) and once as the same parts unjoined; near, far, every size and jacket colour. Each piece is drawn from a
+ * shape of its own (shaped: as cables laid since the cable shape are). -PcadPreviews=DIR writes cable-look-*.png there.
  */
 public class CableLookPreviewTest {
     /** A block of the scene: its place (blocks) and its parts. */
@@ -111,7 +111,23 @@ public class CableLookPreviewTest {
 
     // --- pictures ---
 
+    /** Each cable piece of the scene drawn as a fresh lay draws it: from a shape of its own line (CableShape, as if laid
+     *  alone; its ends capped), so the pictures show what players see of cables laid since the cable shape. */
+    static Scene shaped(Scene s) {
+        for (Blk b : s.blocks)
+            for (VoxelPart p : b.parts)
+                if (p instanceof CablePart c && !c.isKnuckle() && c.shape == null) {
+                    List<CableRouter.Step> steps = new ArrayList<>();
+                    for (int i = 0; i < c.points.length; i += 3)
+                        steps.add(new CableRouter.Step(b.bx * 16L + c.points[i], b.by * 16L + c.points[i + 1], b.bz * 16L + c.points[i + 2], c.face, false));
+                    CableShape.Shape sh = CableShape.of(steps, c.tierInfo().width(), c.tierInfo().height(), List.of(), null);
+                    c.shape = CableShape.encode(new CableShape.Slice(sh.chains(), sh.boxes()), b.bx, b.by, b.bz);
+                }
+        return s;
+    }
+
     static List<Face> faces(Scene s) {
+        shaped(s);
         List<Face> out = new ArrayList<>();
         for (Blk b : s.blocks)
             for (VoxelGeometry.Quad q : VoxelGeometry.of(b.parts)) {
@@ -127,6 +143,7 @@ public class CableLookPreviewTest {
     }
 
     static int quads(Scene s) {
+        shaped(s);
         int n = 0;
         for (Blk b : s.blocks) n += VoxelGeometry.of(b.parts).size();
         return n;

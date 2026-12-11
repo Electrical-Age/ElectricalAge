@@ -389,7 +389,7 @@ public final class VoxelGeometry {
                 CableKnees.Chain chain = knees.get(c);
                 if (shaped(c)) {
                     // (its slice of the route's shape: rings swept, corner boxes; its boxes still trim the old-drawn)
-                    shape(m, c, CableShape.decode(c.shape), argb);
+                    shape(m, c, drawnSlice(c, parts), argb);
                     cableBoxes.addAll(c.boxes());
                 } else if (chain == null) cable(m, c, argb, cableBoxes, parts);
                 else {
@@ -1182,6 +1182,45 @@ public final class VoxelGeometry {
                 boxD(m, b.lo(), b.hi(), sprite).named("cable shape box " + i++).argb(argb);
     }
 
+    /**
+     * What c draws of its slice among parts: the stored slice, with an end that has no joint and lies on a block face
+     * or in another cable drawn short (shortEnds, as the box drawing does: BONDED, Baughn 2026-12-02, touching but
+     * unjoined must look unjoined), cut there by CableShape.clip; as stored where it hangs, or where the cut would give
+     * none. Null if c has no readable shape.
+     */
+    static CableShape.Slice drawnSlice(CablePart c, List<VoxelPart> parts) {
+        int[] a = c.shape;
+        if (CableShape.decode(a) == null) return null;
+        double[][] shortTo = c.drawn().isEmpty() ? shortEnds(c, parts) : new double[2][];
+        // (only a route's own end, capped: an end of a piece inside its lay is a seam, a mitre or a box's)
+        CableShape.Slice sl = CableShape.decode(a);
+        for (int e = 0; e < 2; e++)
+            if (shortTo[e] != null) {
+                int k = e == 0 ? 0 : c.points.length - 3;
+                double[] at = {c.points[k], c.points[k + 1], c.points[k + 2]};
+                boolean capped = false;
+                for (List<CableShape.Ring> ch : sl.chains())
+                    for (CableShape.Ring r : List.of(ch.get(0), ch.get(ch.size() - 1)))
+                        capped |= r.kind() == CableShape.END && Math.sqrt(sq3(r.c(), at)) <= c.tierInfo().width() + c.tierInfo().height();
+                if (!capped) shortTo[e] = null;
+            }
+        if (shortTo[0] != null || shortTo[1] != null) {
+            int[] q = c.points;
+            double len = c.length(), lo = 0, hi = len;
+            if (shortTo[0] != null) {
+                int along = q[0] != q[3] ? 0 : q[1] != q[4] ? 1 : 2;
+                lo = Math.abs(shortTo[0][1] - q[along]);
+            }
+            if (shortTo[1] != null) {
+                int k = q.length - 3, along = q[k] != q[k - 3] ? 0 : q[k + 1] != q[k - 2] ? 1 : 2;
+                hi = len - Math.abs(q[k + along] - shortTo[1][1]);
+            }
+            int[] cut = lo < hi ? CableShape.clip(a, q, lo, hi) : null;
+            if (cut != null) a = cut;
+        }
+        return CableShape.decode(a);
+    }
+
     /** How far a glow surface stands proud of the cable (voxels): over it, not z-fighting. */
     static final double GLOW_PROUD = 0.1;
 
@@ -1191,9 +1230,9 @@ public final class VoxelGeometry {
      * voxels; null if c isn't drawn from a shape. Its caps where it meets the next piece lie inside the cable, so the
      * cable hides them.
      */
-    public static List<double[]> shapeGlow(CablePart c) {
+    public static List<double[]> shapeGlow(CablePart c, List<VoxelPart> parts) {
         if (!shaped(c)) return null;
-        CableShape.Slice sl = CableShape.decode(c.shape);
+        CableShape.Slice sl = drawnSlice(c, parts);
         if (sl == null) return null;
         Model m = new Model();
         shape(m, c, sl, -1);

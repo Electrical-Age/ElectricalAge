@@ -421,7 +421,7 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
                 int st = steps[i] & 255;
                 if (st == 0 || read[i] == null) continue;
                 float c = (float) mods.eln.misc.Incandescence.stepCelsius(st);
-                List<double[]> faces = read[i] instanceof CablePart cp ? VoxelGeometry.shapeGlow(cp) : null;
+                List<double[]> faces = read[i] instanceof CablePart cp ? VoxelGeometry.shapeGlow(cp, ps) : null;
                 if (faces != null)   // (drawn from its shape: it glows along it)
                     for (double[] q : faces) {
                         float[] f = new float[q.length + 1];

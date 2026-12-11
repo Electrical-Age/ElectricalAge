@@ -158,7 +158,7 @@ public class ShapeStorageTest {
         // (the straight piece's sweep: four sides and two caps, each a hair proud of the cable, out along its normal)
         CablePart c = new CablePart(1, 0, new int[]{0, 0, 8, 16, 0, 8});
         c.shape = CableShape.encode(straight(), 2, 0, 3);
-        List<double[]> g = VoxelGeometry.shapeGlow(c);
+        List<double[]> g = VoxelGeometry.shapeGlow(c, List.of(c));
         assertNotNull(g);
         assertEquals(6, g.size());
         double w = c.tierInfo().width() / 2.0, h = c.tierInfo().height() / 2.0;
@@ -169,7 +169,25 @@ public class ShapeStorageTest {
                 assertTrue(x > -1e-6 && x < 16 + 1e-6 && Math.abs(y - 0.5) < h + 1e-6 && Math.abs(z - 8) < w + 1e-6, "on the cable: " + x + " " + y + " " + z);
             }
         c.shape = null;
-        assertNull(VoxelGeometry.shapeGlow(c), "drawn from its boxes: glows from them");
+        assertNull(VoxelGeometry.shapeGlow(c, List.of(c)), "drawn from its boxes: glows from them");
+    }
+
+    @Test
+    void aShapedEndTouchingACableUnjoinedIsDrawnShort() {
+        // (BONDED: a branch whose end lies on a run, not spliced, stops short of it, as the box drawing does; spliced,
+        // it reaches it)
+        for (boolean joined : new boolean[]{false, true}) {
+            var s = CableLookPreviewTest.shaped(CableLookPreviewTest.tee(1, null, joined));
+            var parts = s.blocks.get(0).parts();
+            CablePart br = (CablePart) parts.get(1);
+            List<CableShape.Ring> r = VoxelGeometry.drawnSlice(br, parts).chains().get(0);
+            double z = r.get(0).c()[2];
+            if (joined) assertEquals(8, z, 1e-9, "spliced: to the run's middle");
+            else {
+                assertEquals(10, z, 1e-9, "unjoined: a voxel short of the run's side (z 9)");
+                assertEquals(CableShape.END, r.get(0).kind());
+            }
+        }
     }
 
     @Test
