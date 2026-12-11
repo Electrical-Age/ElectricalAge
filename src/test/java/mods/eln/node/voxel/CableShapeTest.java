@@ -22,7 +22,8 @@ public class CableShapeTest {
     @Test
     void shapesHoldTogether() throws Exception {
         List<String> found = new ArrayList<>();
-        int routed = 0, rings = 0;
+        int routed = 0, rings = 0, spans = 0, hung = 0;
+        List<String> unhung = new ArrayList<>();
         for (int seed = 0; seed < SCENES; seed++) {
             Object[] sc = CableContinuityTest.scene(seed);
             RestPreviewTest.World w = (RestPreviewTest.World) sc[0];
@@ -41,6 +42,16 @@ public class CableShapeTest {
             List<CableHang.Hang> hangs;
             try {
                 hangs = CableHang.hangs(w, kind, steps);
+                // (free spans the solver found no curve for: drawn straight through the air)
+                CableHang.Route r = CableHang.route(w, kind, steps);
+                for (double[] sp : CableHang.spans(r)) {
+                    if (CableHang.shortDrop(r, sp)) continue;
+                    spans++;
+                    boolean got = false;
+                    for (CableHang.Hang h : hangs) got |= h.from() <= sp[0] + 1e-6 && h.to() >= sp[1] - 1e-6;
+                    if (got) hung++;
+                    else unhung.add("seed " + seed + " span " + sp[0] + ".." + sp[1]);
+                }
                 shape = CableShape.of(steps, kind, w);
             } finally {
                 Rests.enabled = was;
@@ -58,7 +69,9 @@ public class CableShapeTest {
             String name = "seed " + seed + " (" + sc[5] + ")";
             for (String bad : check(shape, steps, hangs, boxes((RestPreviewTest.World) l[0], cps), w, rests)) found.add(name + ": " + bad);
         }
-        StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d rings, %d findings%n", SCENES, routed, rings, found.size()));
+        StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d rings, %d findings; %d of %d free spans hung%n",
+            SCENES, routed, rings, found.size(), hung, spans));
+        for (String u : unhung) rep.append("(not hung: ").append(u).append(")\n");
         for (String f : found) rep.append(f).append('\n');
         String out = System.getProperty("cable.shape");
         if (out != null) Files.writeString(Path.of(out), rep);
