@@ -33,6 +33,11 @@ public final class CableShape {
     /** A ring's kind: a route end (capped), a sample along a smooth stretch (n and b unit), a mitre (n, b stretched),
      *  or a chain's end flush on a corner box (not capped). */
     public static final int END = 0, SMOOTH = 1, MITRE = 2, BUTT = 3;
+    /** A ring where a piece's slice was cut between two rings (slices): on the quads between them, so not capped and
+     *  not unit. */
+    public static final int SEAM = 4;
+    /** Stored units: centres in 1/64 voxel (a knee's rings on a thin cable are 1/16 voxel apart), frames in 1/4096. */
+    static final int C_UNIT = 64, F_UNIT = 4096;
     /** Rings round an edge's quarter turn (as CableKnees). */
     static final int LINKS = 6;
     /** The most a mitre stretches its ring (a hairpin pinches rather than spiking). */
@@ -64,6 +69,181 @@ public final class CableShape {
             List<Ring> out = new ArrayList<>();
             for (List<Ring> c : chains) out.addAll(c);
             return out;
+        }
+    }
+
+    /** A piece's part of a shape: its stretches of the chains, and the corner boxes it draws. */
+    public record Slice(List<List<Ring>> chains, List<Box> boxes) {
+        public boolean isEmpty() {
+            return chains.isEmpty() && boxes.isEmpty();
+        }
+    }
+
+    static final double ARC_EPS = 1e-6;
+
+    /**
+     * Each piece's slice of shape (pieces as CableRouter.pieces cuts them, with their route arcs; one slice per piece, in
+     * order). A piece over arcs lo..hi takes each chain from arc lo to arc hi, a SEAM ring put in where no ring is (the
+     * neighbour computes the same one: the seam is identical). Where several rings share an arc (a knee's, all at its
+     * corner) a piece ending there takes all of them and the one starting there the last, unless a piece lies at that
+     * arc alone (a knuckle, a corner's stub: lo == hi), which takes them and leaves the piece ending there the first.
+     * A box goes to the piece at its arc alone, else the first holding its arc, else the nearest. Stretches of fewer
+     * than two rings are left out.
+     */
+    public static List<Slice> slices(Shape shape, List<CableRouter.Piece> pieces) {
+        int np = pieces.size();
+        List<Slice> out = new ArrayList<>();
+        for (int i = 0; i < np; i++) out.add(new Slice(new ArrayList<>(), new ArrayList<>()));
+        for (List<Ring> chain : shape.chains())
+            for (int i = 0; i < np; i++) {
+                CableRouter.Piece pc = pieces.get(i);
+                if (Double.isNaN(pc.lo())) continue;
+                List<Ring> sub = pc.hi() - pc.lo() < ARC_EPS
+                    ? (pointOwner(pieces, pc.lo()) == i ? group(chain, pc.lo()) : List.of())
+                    : stretchOf(chain, pc.lo(), pc.hi(), pointOwner(pieces, pc.hi()) >= 0);
+                if (sub.size() >= 2) out.get(i).chains().add(sub);
+            }
+        for (Box b : shape.boxes()) {
+            int own = pointOwner(pieces, b.s());
+            if (own < 0) {
+                double best = Double.MAX_VALUE;
+                for (int i = 0; i < np; i++) {
+                    CableRouter.Piece pc = pieces.get(i);
+                    if (Double.isNaN(pc.lo())) continue;
+                    double d = Math.max(0, Math.max(pc.lo() - b.s(), b.s() - pc.hi()));
+                    if (d < best - ARC_EPS) {
+                        best = d;
+                        own = i;
+                    }
+                }
+            }
+            if (own >= 0) out.get(own).boxes().add(b);
+        }
+        return out;
+    }
+
+    /** The first piece lying at arc s alone (lo == hi == s), or -1. */
+    static int pointOwner(List<CableRouter.Piece> pieces, double s) {
+        for (int i = 0; i < pieces.size(); i++) {
+            CableRouter.Piece pc = pieces.get(i);
+            if (!Double.isNaN(pc.lo()) && pc.hi() - pc.lo() < ARC_EPS && Math.abs(pc.lo() - s) < ARC_EPS) return i;
+        }
+        return -1;
+    }
+
+    /** The chain's rings at arc s. */
+    static List<Ring> group(List<Ring> chain, double s) {
+        List<Ring> out = new ArrayList<>();
+        for (Ring r : chain) if (Math.abs(r.s() - s) < ARC_EPS) out.add(r);
+        return out;
+    }
+
+    /** The chain from arc lo to hi (lo < hi; see slices): from the last ring at lo, to the last ring at hi (the first if
+     *  a piece lies at hi alone), SEAM rings where none is. */
+    static List<Ring> stretchOf(List<Ring> chain, double lo, double hi, boolean pointAtHi) {
+        List<Ring> out = new ArrayList<>();
+        int n = chain.size();
+        double cs = chain.get(0).s(), ce = chain.get(n - 1).s();
+        if (hi < cs - ARC_EPS || lo > ce + ARC_EPS) return out;
+        // start: the last ring at lo, or a seam before the first ring past lo
+        int start = -1;
+        for (int i = 0; i < n; i++) if (Math.abs(chain.get(i).s() - lo) < ARC_EPS) start = i;
+        if (start < 0) {
+            int j = 0;
+            while (j < n && chain.get(j).s() < lo) j++;
+            if (j > 0 && j < n) out.add(seam(chain.get(j - 1), chain.get(j), lo));
+            start = j;
+        }
+        // end: the last (or first) ring at hi, or a seam after the last ring before hi
+        int end = -1;
+        for (int i = 0; i < n; i++)
+            if (Math.abs(chain.get(i).s() - hi) < ARC_EPS && (end < 0 || !pointAtHi)) end = i;
+        Ring tail = null;
+        if (end < 0) {
+            int j = n - 1;
+            while (j >= 0 && chain.get(j).s() > hi) j--;
+            if (j >= 0 && j < n - 1) tail = seam(chain.get(j), chain.get(j + 1), hi);
+            end = j;
+        }
+        for (int i = start; i <= end; i++) out.add(chain.get(i));
+        if (tail != null) out.add(tail);
+        return out;
+    }
+
+    /** The ring at arc s between rings a and b: on the quads joining them. */
+    static Ring seam(Ring a, Ring b, double s) {
+        double u = b.s() - a.s() < 1e-12 ? 0 : (s - a.s()) / (b.s() - a.s());
+        return new Ring(s, lerp(a.c(), b.c(), u), lerp(a.n(), b.n(), u), lerp(a.b(), b.b(), u), SEAM);
+    }
+
+    static double[] lerp(double[] a, double[] b, double u) {
+        return new double[]{a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u};
+    }
+
+    /**
+     * A slice as stored on its piece (CablePart.shape), local to block (bx, by, bz): {1 (version), chain count, per chain
+     * its ring count and per ring kind, centre x3 (1/64 voxel from the block's corner), n x3, b x3 (1/4096); box count,
+     * per box lo x3, hi x3 (1/64)}. Rounded once in world units, then the block's corner taken off (a whole number of
+     * units): the ring two pieces share is the same on both. Null if empty or a value won't fit the published shorts.
+     */
+    public static int[] encode(Slice sl, long bx, long by, long bz) {
+        if (sl.isEmpty()) return null;
+        long[] base = {bx * 16 * C_UNIT, by * 16 * C_UNIT, bz * 16 * C_UNIT};
+        List<Integer> v = new ArrayList<>();
+        v.add(1);
+        v.add(sl.chains().size());
+        for (List<Ring> c : sl.chains()) {
+            v.add(c.size());
+            for (Ring r : c) {
+                v.add(r.kind());
+                for (int k = 0; k < 3; k++) v.add((int) (Math.round(r.c()[k] * C_UNIT) - base[k]));
+                for (int k = 0; k < 3; k++) v.add((int) Math.round(r.n()[k] * F_UNIT));
+                for (int k = 0; k < 3; k++) v.add((int) Math.round(r.b()[k] * F_UNIT));
+            }
+        }
+        v.add(sl.boxes().size());
+        for (Box b : sl.boxes()) {
+            for (int k = 0; k < 3; k++) v.add((int) (Math.round(b.lo()[k] * C_UNIT) - base[k]));
+            for (int k = 0; k < 3; k++) v.add((int) (Math.round(b.hi()[k] * C_UNIT) - base[k]));
+        }
+        int[] out = new int[v.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = v.get(i);
+            if (out[i] < Short.MIN_VALUE || out[i] > Short.MAX_VALUE) return null;
+        }
+        return out;
+    }
+
+    /** A stored slice in the block's voxels (0..16 across the block), or null if malformed. Ring arcs are not stored
+     *  (0); a box's direction neither (null). */
+    public static Slice decode(int[] a) {
+        if (a == null || a.length < 2 || a[0] != 1) return null;
+        try {
+            int i = 1;
+            List<List<Ring>> chains = new ArrayList<>();
+            int nc = a[i++];
+            if (nc < 0) return null;
+            for (int c = 0; c < nc; c++) {
+                int nr = a[i++];
+                if (nr < 0) return null;
+                List<Ring> rs = new ArrayList<>();
+                for (int r = 0; r < nr; r++, i += 10) {
+                    double[] ce = {a[i + 1] / (double) C_UNIT, a[i + 2] / (double) C_UNIT, a[i + 3] / (double) C_UNIT};
+                    double[] n = {a[i + 4] / (double) F_UNIT, a[i + 5] / (double) F_UNIT, a[i + 6] / (double) F_UNIT};
+                    double[] b = {a[i + 7] / (double) F_UNIT, a[i + 8] / (double) F_UNIT, a[i + 9] / (double) F_UNIT};
+                    rs.add(new Ring(0, ce, n, b, a[i]));
+                }
+                chains.add(rs);
+            }
+            int nb = a[i++];
+            if (nb < 0) return null;
+            List<Box> boxes = new ArrayList<>();
+            for (int b = 0; b < nb; b++, i += 6)
+                boxes.add(new Box(0, new double[]{a[i] / (double) C_UNIT, a[i + 1] / (double) C_UNIT, a[i + 2] / (double) C_UNIT},
+                    new double[]{a[i + 3] / (double) C_UNIT, a[i + 4] / (double) C_UNIT, a[i + 5] / (double) C_UNIT}, null, null));
+            return i == a.length ? new Slice(chains, boxes) : null;
+        } catch (ArrayIndexOutOfBoundsException e) {
+            return null;
         }
     }
 

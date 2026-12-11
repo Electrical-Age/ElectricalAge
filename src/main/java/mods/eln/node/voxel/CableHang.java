@@ -548,7 +548,7 @@ public final class CableHang {
                 if (t > a + 1e-9 && t < b - 1e-9) {
                     cp.add(h.pts().get(i));
                     cn.add(h.nrm().get(i));
-                    ct.add(tan.get(i));
+                    ct.add(tan.get(i).clone());   // (a copy: reversed below, and the hang's own are shared)
                 }
             }
             cp.add(chainAt(h.pts(), fb));

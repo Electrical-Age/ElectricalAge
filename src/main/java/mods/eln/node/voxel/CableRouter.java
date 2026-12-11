@@ -186,8 +186,13 @@ public final class CableRouter {
         return c;
     }
 
-    /** A cable piece to lay: block, face (attach), local polyline; or a knuckle (face -1, one point). */
-    public record Piece(long bx, long by, long bz, int face, int[] points) {
+    /** A cable piece to lay: block, face (attach), local polyline; or a knuckle (face -1, one point). lo..hi: the route
+     *  arc (along the steps' line) it was cut from; a knuckle or a corner's stub has lo == hi, the corner's. NaN when
+     *  not cut from a route. */
+    public record Piece(long bx, long by, long bz, int face, int[] points, double lo, double hi) {
+        public Piece(long bx, long by, long bz, int face, int[] points) {
+            this(bx, by, bz, face, points, Double.NaN, Double.NaN);
+        }
     }
 
     /**
@@ -225,6 +230,13 @@ public final class CableRouter {
             }
             dense.add(b);
         }
+        // (the route arc at each dense step: the pieces' ranges, which CableShape slices by)
+        double[] arc = new double[dense.size()];
+        for (int i = 1; i < dense.size(); i++) {
+            Step a = dense.get(i - 1), b = dense.get(i);
+            arc[i] = arc[i - 1] + Math.abs(b.x - a.x) + Math.abs(b.y - a.y) + Math.abs(b.z - a.z);
+        }
+        double polyLo = 0;
         // group segments by (block, face)
         Map<List<Long>, List<long[]>> cur = new LinkedHashMap<>();
         List<Long> curKey = null;
@@ -235,12 +247,12 @@ public final class CableRouter {
                 && Math.floorMod(new long[]{b.x, b.y, b.z}[axis(a.attach)], 16) == 0)) {
                 // round a step inside a block (or across one block face): no knuckle, the faces just change, and the run
                 // that stays in its block past the corner reaches over it
-                gap = new Gap(new long[]{b.x, b.y, b.z}, a.attach, b.attach, height);
+                gap = new Gap(new long[]{b.x, b.y, b.z}, a.attach, b.attach, height, arc[i]);
                 boolean filled = gap.fillBefore(poly, curKey);
                 if (filled) gap = null;
                 else alongEdge(poly, curKey, a.attach, b.attach, width);
-                flush(out, curKey, poly);
-                if (!filled && boundaryCorner(out, afterGap, poly, a.attach, b.attach, width)) gap = null;
+                flush(out, curKey, poly, polyLo, arc[i]);
+                if (!filled && boundaryCorner(out, afterGap, poly, a.attach, b.attach, width, arc[i])) gap = null;
                 curKey = null;
                 poly = null;
                 continue;
@@ -250,19 +262,19 @@ public final class CableRouter {
                 int e = reverse(b.attach);
                 long[] c = cell(new long[]{a.x, a.y, a.z}, a.attach, reverse(e));
                 long[] w = {c[0] + DV[e][0], c[1] + DV[e][1], c[2] + DV[e][2]};
-                flush(out, curKey, poly);
+                flush(out, curKey, poly, polyLo, arc[i]);
                 curKey = null;
                 poly = null;
-                out.add(new Piece(w[0], w[1], w[2], -1, new int[]{(int) (b.x - w[0] * 16), (int) (b.y - w[1] * 16), (int) (b.z - w[2] * 16)}));
+                out.add(new Piece(w[0], w[1], w[2], -1, new int[]{(int) (b.x - w[0] * 16), (int) (b.y - w[1] * 16), (int) (b.z - w[2] * 16)}, arc[i], arc[i]));
                 continue;
             }
             if (a.attach != b.attach) {   // inner corner: same point, new face
                 // (a run along the corner's edge, which only a stretch through the air allows, reaches on as round an
                 // outer corner: a one-voxel cable dropping off a ceiling met its run along the floor at an edge only)
                 long[] on = alongEdge(poly, curKey, a.attach, b.attach, width);
-                flush(out, curKey, poly);
+                flush(out, curKey, poly, polyLo, arc[i]);
                 // (at a block boundary the run can't reach on: a short piece on its face in the next block does)
-                if (on != null) stub(out, poly.get(poly.size() - 1), on, a.attach);
+                if (on != null) stub(out, poly.get(poly.size() - 1), on, a.attach, arc[i]);
                 curKey = null;
                 poly = null;
                 inner = new int[]{a.attach, b.attach};
@@ -274,8 +286,9 @@ public final class CableRouter {
             long[] c = cell(mid, a.attach, -1);
             List<Long> key = List.of(c[0], c[1], c[2], (long) a.attach);
             if (!key.equals(curKey)) {
-                flush(out, curKey, poly);
+                flush(out, curKey, poly, polyLo, arc[i - 1]);
                 curKey = key;
+                polyLo = arc[i - 1];
                 poly = new ArrayList<>();
                 poly.add(new long[]{a.x, a.y, a.z});
             }
@@ -294,7 +307,7 @@ public final class CableRouter {
         }
         if (gap != null) gap.stub(out);
         out.addAll(afterGap);
-        flush(out, curKey, poly);
+        flush(out, curKey, poly, polyLo, arc[arc.length - 1]);
         return out;
     }
 
@@ -304,7 +317,7 @@ public final class CableRouter {
      * The run before reaches into it if it comes at the corner across the edge, the run after if it leaves across it,
      * within their blocks; else a short piece on the new face fills it.
      */
-    private record Gap(long[] c, int from, int to, int h) {
+    private record Gap(long[] c, int from, int to, int h, double s) {
         boolean fillBefore(List<long[]> poly, List<Long> key) {
             return poly != null && poly.size() >= 2 && dirOf(poly.get(poly.size() - 2), poly.get(poly.size() - 1)) == reverse(to)
                 && reach(poly, key, h, true);
@@ -324,7 +337,7 @@ public final class CableRouter {
                 local[a] = (int) (q[a] - cell[a] * 16);
                 local[3 + a] = (int) (c[a] - cell[a] * 16);
             }
-            out.add(new Piece(cell[0], cell[1], cell[2], to, local));
+            out.add(new Piece(cell[0], cell[1], cell[2], to, local, s, s));
         }
     }
 
@@ -356,7 +369,7 @@ public final class CableRouter {
      * </ul>
      * Returns true when the corner's own piece is not wanted. Checked for every case by OuterCornerBoundaryTest.
      */
-    private static boolean boundaryCorner(List<Piece> out, List<Piece> after, List<long[]> poly, int from, int to, int width) {
+    private static boolean boundaryCorner(List<Piece> out, List<Piece> after, List<long[]> poly, int from, int to, int width, double s) {
         if (width / 2 != 0 || poly == null || poly.size() < 2) return false;
         long[] end = poly.get(poly.size() - 1);
         int d = dirOf(poly.get(poly.size() - 2), end);
@@ -364,17 +377,17 @@ public final class CableRouter {
         long[] on = {end[0] + DV[d][0], end[1] + DV[d][1], end[2] + DV[d][2]};
         long[] back = {end[0] - DV[d][0], end[1] - DV[d][1], end[2] - DV[d][2]};
         boolean plus = d % 2 == 1, farFrom = from % 2 == 1, farTo = to % 2 == 1;
-        if (plus && farFrom) stub(out, end, on, from);
-        else if (plus && farTo) stub(out, back, end, to);
+        if (plus && farFrom) stub(out, end, on, from, s);
+        else if (plus && farTo) stub(out, back, end, to, s);
         else if (!plus && farFrom && !farTo) {
-            stub(out, end, on, from);
+            stub(out, end, on, from, s);
             return true;
-        } else if (!plus && farFrom) stub(after, back, end, to);
+        } else if (!plus && farFrom) stub(after, back, end, to, s);
         return false;
     }
 
-    /** A straight piece from p to q on a face, in the block it lies in. */
-    private static void stub(List<Piece> out, long[] p, long[] q, int face) {
+    /** A straight piece from p to q on a face, in the block it lies in (at a corner: route arc s). */
+    private static void stub(List<Piece> out, long[] p, long[] q, int face, double s) {
         long[] mid = {Math.floorDiv(p[0] + q[0], 2), Math.floorDiv(p[1] + q[1], 2), Math.floorDiv(p[2] + q[2], 2)};
         long[] cell = cell(mid, face, -1);
         int[] local = new int[6];
@@ -382,7 +395,7 @@ public final class CableRouter {
             local[a] = (int) (p[a] - cell[a] * 16);
             local[3 + a] = (int) (q[a] - cell[a] * 16);
         }
-        out.add(new Piece(cell[0], cell[1], cell[2], face, local));
+        out.add(new Piece(cell[0], cell[1], cell[2], face, local, s, s));
     }
 
     /** ... and a run that leaves an outer corner along the edge reaches back by the other half. */
@@ -427,7 +440,7 @@ public final class CableRouter {
         return true;
     }
 
-    private static void flush(List<Piece> out, List<Long> key, List<long[]> poly) {
+    private static void flush(List<Piece> out, List<Long> key, List<long[]> poly, double lo, double hi) {
         if (key == null || poly == null || poly.size() < 2) return;
         List<long[]> simple = new ArrayList<>();
         for (int i = 0; i < poly.size(); i++) {
@@ -442,6 +455,6 @@ public final class CableRouter {
         int[] local = new int[simple.size() * 3];
         for (int i = 0; i < simple.size(); i++)
             for (int a = 0; a < 3; a++) local[3 * i + a] = (int) (simple.get(i)[a] - key.get(a) * 16);
-        out.add(new Piece(key.get(0), key.get(1), key.get(2), key.get(3).intValue(), local));
+        out.add(new Piece(key.get(0), key.get(1), key.get(2), key.get(3).intValue(), local, lo, hi));
     }
 }

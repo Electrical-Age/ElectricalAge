@@ -127,6 +127,11 @@ public final class CablePart extends VoxelPart {
      */
     public int[] hang2;
 
+    /** This piece's slice of its route's shape (CableShape.encode: rings and corner boxes, block-local), set at laying:
+     *  what it is drawn as. Only drawn (boxes, connections and the saved line stay as routed). Null: drawn from its boxes
+     *  and hang2, as before. */
+    public int[] shape;
+
     /** One drawn span: the piece's arc range it replaces, and the cable's centre line, normals and tangents over it
      *  (tangents null: work them out from the points). */
     public record Drawn(double s0, double s1, double[][] pts, double[][] nrm, double[][] tan) {
@@ -289,6 +294,7 @@ public final class CablePart extends VoxelPart {
         paid = c.paid;
         hang = c.hang;
         hang2 = c.hang2;
+        shape = c.shape;
         byConverter = c.byConverter;
         u = c.u;
         t = c.t;
@@ -623,6 +629,7 @@ public final class CablePart extends VoxelPart {
         if (paid >= 0) tag.putInt("paid", paid);
         if (hang != null) tag.putIntArray("hang", hang);
         if (hang2 != null) tag.putIntArray("hang2", hang2);
+        if (shape != null) tag.putIntArray("shape", shape);
         writeJoints(tag, true);
         // (rests across a block face under their own key: an older jar ignores them, rather than breaking the piece on a
         // box outside its block)
@@ -670,6 +677,8 @@ public final class CablePart extends VoxelPart {
         if (hg != null && hg.length >= 3) p.hang = hg;
         int[] hg2 = tag.getIntArray("hang2").orElse(null);
         if (hg2 != null && hg2.length >= 3) p.hang2 = hg2;
+        int[] sh = tag.getIntArray("shape").orElse(null);
+        if (sh != null && CableShape.decode(sh) != null) p.shape = sh;
         tag.getList("j").ifPresent(l -> {
             for (int i = 0; i < l.size(); i++) l.getIntArray(i).filter(a -> a.length >= 2).ifPresent(a -> p.joints.add(a));
         });
@@ -709,6 +718,9 @@ public final class CablePart extends VoxelPart {
         int nr = Math.min(255, rests.length / REST);
         out.writeByte(nr);
         for (int i = 0; i < nr * REST; i++) out.writeByte(rests[i]);
+        // its shape (CableShape), a slot of its own after the rests
+        out.writeShort(shape == null ? 0 : shape.length);
+        if (shape != null) for (int v : shape) out.writeShort(v);
     }
 
     static CablePart deserialize(java.io.DataInputStream in) throws java.io.IOException {
@@ -745,6 +757,12 @@ public final class CablePart extends VoxelPart {
                 p.rests = new int[nr * REST];
                 for (int i = 0; i < p.rests.length; i++) p.rests[i] = in.readByte();
             }
+        }
+        int ns = in.available() >= 2 ? in.readShort() : 0;
+        if (ns > 0 && in.available() >= 2 * ns) {
+            int[] sh = new int[ns];
+            for (int i = 0; i < ns; i++) sh[i] = in.readShort();
+            if (CableShape.decode(sh) != null) p.shape = sh;
         }
         if ((b & 0x80) != 0) p.burnt = mods.eln.sim.process.destruct.FailureCause.OVERHEAT;
         return p;

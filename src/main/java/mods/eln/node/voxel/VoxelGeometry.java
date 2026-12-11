@@ -385,7 +385,11 @@ public final class VoxelGeometry {
                 // (the field bus: violet, as real Profibus cable is)
                 int argb = cableArgb(c);
                 CableKnees.Chain chain = knees.get(c);
-                if (chain == null) cable(m, c, argb, cableBoxes, parts);
+                if (shaped(c)) {
+                    // (its slice of the route's shape: rings swept, corner boxes; its boxes still trim the old-drawn)
+                    shape(m, c, CableShape.decode(c.shape), argb);
+                    cableBoxes.addAll(c.boxes());
+                } else if (chain == null) cable(m, c, argb, cableBoxes, parts);
                 else {
                     // (a knee chain: drawn once, by its first piece, as one swept bend; its boxes still trim later ones)
                     if (chain.pieces().get(0) == c) sweep(m, chain.drawn(), c.tierInfo().width(), c.tierInfo().height(), jacket(c), argb, chain.v());
@@ -1150,6 +1154,74 @@ public final class VoxelGeometry {
                 for (int ec = 0; ec < 2; ec++)
                     if (CableKnees.knee(CableKnees.end(o, e), CableKnees.end(c, ec), d) != null) return true;
         return false;
+    }
+
+    /** Whether cables with a stored shape are drawn along it (client config cableShapes; off: from their boxes). */
+    public static volatile boolean cableShapes = true;
+
+    /** Is c drawn from its stored shape? */
+    static boolean shaped(CablePart c) {
+        return cableShapes && c.shape != null;
+    }
+
+    /**
+     * A piece's slice of its route's shape (CableShape): each stretch of rings swept, four flat quads between each two
+     * rings, and capped at both ends (where it meets the next piece the caps are inside the cable, and a piece drawn
+     * the old way beside it still meets a closed end); its corner boxes as boxes. The stripes run along the sweep as
+     * on a hung span (sweep).
+     */
+    static void shape(Model m, CablePart c, CableShape.Slice sl, int argb) {
+        if (sl == null) return;
+        double w = c.tierInfo().width(), h = c.tierInfo().height(), half = w / 2, hh = h / 2;
+        Identifier sprite = jacket(c);
+        double[][] sec = {{-half, -hh}, {half, -hh}, {half, hh}, {-half, hh}};
+        int k = 0;
+        for (List<CableShape.Ring> rs : sl.chains()) {
+            int n = rs.size();
+            if (n < 2) continue;
+            double[] s = new double[n];
+            for (int i = 1; i < n; i++) s[i] = s[i - 1] + Math.sqrt(sq3(rs.get(i).c(), rs.get(i - 1).c()));
+            Mesh mesh = new Mesh(null);
+            List<float[]> uvs = new ArrayList<>();
+            for (int i = 0; i + 1 < n; i++) {
+                CableShape.Ring a = rs.get(i), b = rs.get(i + 1);
+                double[] mid = lerp3(a.c(), b.c(), 0.5);
+                for (int e = 0; e < 4; e++) {
+                    double[] c0 = sec[e], c1 = sec[(e + 1) % 4];
+                    double[][] q = {a.at(c0[0], c0[1]), b.at(c0[0], c0[1]), b.at(c1[0], c1[1]), a.at(c1[0], c1[1])};
+                    if (area(q) < 1e-9) continue;
+                    double[] cc = {c0[0], c0[0], c1[0], c1[0]}, yy = {c0[1], c0[1], c1[1], c1[1]}, ss = {s[i], s[i + 1], s[i + 1], s[i]};
+                    float[] uv = new float[8];
+                    for (int j = 0; j < 4; j++) {
+                        boolean side = e == 1 || e == 3;   // (the two sides: the strip runs down them)
+                        double u = side ? 0.25 + Math.signum(cc[j]) * (half / 32 + (hh - yy[j]) / 16) : 0.25 + cc[j] / 32;
+                        uv[2 * j] = (float) clamp01(u);
+                        uv[2 * j + 1] = (float) clamp01(ss[j] / 16 % 1);
+                    }
+                    addQuad(mesh, uvs, q, uv, mid);
+                }
+            }
+            for (int end = 0; end < 2; end++) {
+                CableShape.Ring r = rs.get(end == 0 ? 0 : n - 1);
+                double[][] q = {r.at(sec[0][0], sec[0][1]), r.at(sec[1][0], sec[1][1]), r.at(sec[2][0], sec[2][1]), r.at(sec[3][0], sec[3][1])};
+                if (area(q) < 1e-9) continue;
+                float[] uv = new float[8];
+                for (int j = 0; j < 4; j++) {
+                    uv[2 * j] = (float) clamp01(0.25 + sec[j][0] / 32);
+                    uv[2 * j + 1] = (float) clamp01(0.5 - (hh - sec[j][1]) / 16);
+                }
+                addQuad(mesh, uvs, q, uv, rs.get(end == 0 ? 1 : n - 2).c());
+            }
+            mesh.closed(true);
+            m.add(mesh).material(sprite);
+            mesh.named("cable shape " + k++).argb(argb).uv(f -> uvs.get(Math.min(f.index, uvs.size() - 1)));
+        }
+        int i = 0;
+        for (CableShape.Box b : sl.boxes()) boxD(m, b.lo(), b.hi(), sprite).named("cable shape box " + i++).argb(argb);
+    }
+
+    static double[] lerp3(double[] a, double[] b, double u) {
+        return new double[]{a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u};
     }
 
     /** The jacket sprite of c: its tier's, with a dark rim painted along the edges of a cable as wide as c (Baughn
