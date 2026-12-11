@@ -5,11 +5,11 @@ import java.util.List;
 
 /**
  * Where a laid cable lies, as one shape for the whole route (Baughn 1580733081307062342: cable locations from common
- * code, verified in tests; the renderer too simple to have continuity errors). A list of rings, each the cable's
+ * code, verified in tests; the renderer too simple to have continuity errors). Chains of rings, each ring the cable's
  * cross-section at one sample: its centre and two half-extent directions, n (the body's normal, away from the
  * support) and b (across). A ring's corners are {@code c + b x + n y}, x in [-width/2, width/2], y in [-height/2,
- * height/2]. Consecutive rings are joined by flat quads, so whatever the rings are the drawn cable is watertight; the
- * rings only decide where it lies and how thick it looks.
+ * height/2]. Consecutive rings of a chain are joined by flat quads, so whatever the rings are the drawn cable is
+ * watertight; the rings only decide where it lies and how thick it looks.
  *
  * <ul>
  * <li>Straight runs lie as their boxes do (CablePart.boxes): on the support, an odd width half a voxel to the high
@@ -19,6 +19,9 @@ import java.util.List;
  * keeps its square outer corner). A corner over an edge is a quarter turn of radius height/2 about the edge, its inner
  * side sharp, where both runs have room for it; else mitred too (Baughn 2026-12-03: the stripes curve round the
  * knee).</li>
+ * <li>A corner no ring can make, because the runs either side are too short for its mitre or the cable must also
+ * turn about its length (down a cable's side, then off along the floor), is a box over the corner, as the pieces'
+ * boxes are drawn; the chains either side end flush on its faces.</li>
  * <li>Free spans hang as CableHang finds them; where a span meets a run, the joint is a mitre from the same rule.</li>
  * </ul>
  * Pure Java: the world is behind CableRouter.Space. Positions in world voxels.
@@ -27,8 +30,9 @@ public final class CableShape {
     private CableShape() {
     }
 
-    /** A ring's kind: a route end, a sample along a smooth stretch (n and b unit), or a mitre (n, b stretched). */
-    public static final int END = 0, SMOOTH = 1, MITRE = 2;
+    /** A ring's kind: a route end (capped), a sample along a smooth stretch (n and b unit), a mitre (n, b stretched),
+     *  or a chain's end flush on a corner box (not capped). */
+    public static final int END = 0, SMOOTH = 1, MITRE = 2, BUTT = 3;
     /** Rings round an edge's quarter turn (as CableKnees). */
     static final int LINKS = 6;
     /** The most a mitre stretches its ring (a hairpin pinches rather than spiking). */
@@ -42,13 +46,24 @@ public final class CableShape {
         }
     }
 
-    /** A route's shape: its rings in route order, and the cross-section's size. */
-    public record Shape(List<Ring> rings, double width, double height) {
-        /** The four corners of ring i, in order round the section. */
-        public double[][] corners(int i) {
-            Ring r = rings.get(i);
+    /** A box over a corner: surface-line arc s, bounds lo..hi, and the run into it (its direction t and normal n, for
+     *  the stripes). */
+    public record Box(double s, double[] lo, double[] hi, double[] t, double[] n) {
+    }
+
+    /** A route's shape: its chains of rings and its corner boxes, in route order, and the cross-section's size. */
+    public record Shape(List<List<Ring>> chains, List<Box> boxes, double width, double height) {
+        /** The four corners of ring r, in order round the section. */
+        public double[][] corners(Ring r) {
             double w = width / 2, h = height / 2;
             return new double[][]{r.at(-w, -h), r.at(w, -h), r.at(w, h), r.at(-w, h)};
+        }
+
+        /** Every ring, chain after chain. */
+        public List<Ring> rings() {
+            List<Ring> out = new ArrayList<>();
+            for (List<Ring> c : chains) out.addAll(c);
+            return out;
         }
     }
 
@@ -58,6 +73,40 @@ public final class CableShape {
         double[] centre(double s) {
             double u = s - s0;
             return new double[]{p0[0] + o[0] + t[0] * u, p0[1] + o[1] + t[1] * u, p0[2] + o[2] + t[2] * u};
+        }
+
+        int axis() {
+            return Math.abs(t[0]) > 0.5 ? 0 : Math.abs(t[1]) > 0.5 ? 1 : 2;
+        }
+
+        /** The surface arc where the centre line reaches coordinate v on its axis. */
+        double sAt(double v) {
+            int a = axis();
+            return s0 + (v - p0[a]) * Math.signum(t[a]);
+        }
+    }
+
+    /** Collects the chains and boxes in route order. */
+    static final class Builder {
+        final List<List<Ring>> chains = new ArrayList<>();
+        final List<Box> boxes = new ArrayList<>();
+        List<Ring> cur;
+
+        void ring(Ring r) {
+            if (cur == null) {
+                cur = new ArrayList<>();
+                chains.add(cur);
+            }
+            cur.add(r);
+        }
+
+        /** The current chain's last ring, or null (none, or a box came last). */
+        Ring last() {
+            return cur == null || cur.isEmpty() ? null : cur.get(cur.size() - 1);
+        }
+
+        void cut() {
+            cur = null;
         }
     }
 
@@ -69,8 +118,8 @@ public final class CableShape {
     /** ... with its hung spans given. */
     static Shape of(List<CableRouter.Step> steps, double width, double height, List<CableHang.Hang> hangs) {
         List<Seg> segs = segments(steps, width, height);
-        List<Ring> out = new ArrayList<>();
-        if (segs.isEmpty()) return new Shape(out, width, height);
+        Builder out = new Builder();
+        if (segs.isEmpty()) return new Shape(out.chains, out.boxes, width, height);
         double total = segs.get(segs.size() - 1).s1();
         // the supported stretches between hung spans, each drawn straight; the spans hung between them
         double at = 0;
@@ -79,13 +128,14 @@ public final class CableShape {
             hang(out, segs, h, height);
             at = h.to();
         }
-        if (total > at + 1e-9 || out.isEmpty()) stretch(out, segs, at, total, width, height);
-        // (the route's own ends)
-        if (!out.isEmpty()) {
-            out.set(0, kindOf(out.get(0), END));
-            out.set(out.size() - 1, kindOf(out.get(out.size() - 1), END));
+        if (total > at + 1e-9 || out.chains.isEmpty() && out.boxes.isEmpty()) stretch(out, segs, at, total, width, height);
+        // (the route's own ends, where a chain is there)
+        if (!out.chains.isEmpty()) {
+            List<Ring> first = out.chains.get(0), last = out.chains.get(out.chains.size() - 1);
+            if (first.get(0).s() < 1e-9) first.set(0, kindOf(first.get(0), END));
+            if (last.get(last.size() - 1).s() > total - 1e-9) last.set(last.size() - 1, kindOf(last.get(last.size() - 1), END));
         }
-        return new Shape(out, width, height);
+        return new Shape(out.chains, out.boxes, width, height);
     }
 
     static Ring kindOf(Ring r, int kind) {
@@ -120,10 +170,10 @@ public final class CableShape {
     }
 
     /**
-     * The rings of the supported stretch over surface arc [from, to]: the segments in it (cut at from and to), their
-     * corners mitred or turned round the edge, a ring at each end.
+     * The supported stretch over surface arc [from, to]: the segments in it (cut at from and to), each corner turned
+     * round its edge, mitred, or boxed (see the class comment), a ring at each end.
      */
-    static void stretch(List<Ring> out, List<Seg> segs, double from, double to, double width, double height) {
+    static void stretch(Builder out, List<Seg> segs, double from, double to, double width, double height) {
         List<Seg> in = new ArrayList<>();
         for (Seg g : segs) {
             if (g.s1() < from - 1e-9 || g.s0() > to + 1e-9) continue;
@@ -134,67 +184,215 @@ public final class CableShape {
         }
         if (in.isEmpty()) return;
         int m = in.size();
-        // corner k joins in[k-1] and in[k]: the centre lines' meeting point, and how far each run gives up to its turn
+        // corner k joins in[k-1] and in[k]: where their centre lines meet, and whether a ring can make it at all
         double[][] vtx = new double[m][];
-        double[] radius = new double[m];
+        double[] radius = new double[m], ext = new double[m];
+        boolean[] boxed = new boolean[m];
         for (int k = 1; k < m; k++) {
             Seg a = in.get(k - 1), b = in.get(k);
             vtx[k] = meet(a, b);
-            radius[k] = b.convexBefore() && VoxelGeometry.dot(a.t(), b.t()) < 0.5 ? height / 2 : 0;
+            boxed[k] = vtx[k] == null || twisted(a, b);
+            radius[k] = !boxed[k] && b.convexBefore() && VoxelGeometry.dot(a.t(), b.t()) < 0.5 ? height / 2 : 0;
         }
-        // the centre line's ends on each segment: from the stretch's ends and the corners' meeting points
+        // the centre line's ends on each segment, from the stretch's ends and the corners' meeting points
         double[] lo = new double[m], hi = new double[m];
         for (int k = 0; k < m; k++) {
             Seg g = in.get(k);
-            lo[k] = k == 0 ? Math.max(g.s0(), from) - g.s0() : VoxelGeometry.dot(sub(vtx[k], g.centre(g.s0())), g.t());
-            hi[k] = k == m - 1 ? Math.min(g.s1(), to) - g.s0() : VoxelGeometry.dot(sub(vtx[k + 1], g.centre(g.s0())), g.t());
+            lo[k] = k == 0 || vtx[k] == null ? Math.max(g.s0(), from) - g.s0() : VoxelGeometry.dot(sub(vtx[k], g.centre(g.s0())), g.t());
+            hi[k] = k == m - 1 || vtx[k + 1] == null ? Math.min(g.s1(), to) - g.s0() : VoxelGeometry.dot(sub(vtx[k + 1], g.centre(g.s0())), g.t());
         }
-        // (a turn round an edge needs room on both runs: else mitred)
+        // how far each corner's rings reach along its runs: a turn its radius, a mitre its stretch; a run too short for
+        // both its corners turns an edge's turn into a mitre, then a mitre into a box
         boolean changed = true;
         while (changed) {
             changed = false;
-            for (int k = 0; k < m; k++) {
-                double need = (k > 0 ? radius[k] : 0) + (k + 1 < m ? radius[k + 1] : 0);
-                if (need > 0 && hi[k] - lo[k] < need - 1e-9) {
-                    if (k > 0 && radius[k] > 0) radius[k] = 0;
-                    else radius[k + 1] = 0;
+            for (int k = 1; k < m; k++) {
+                if (boxed[k]) continue;
+                Seg a = in.get(k - 1), b = in.get(k);
+                ext[k] = radius[k] > 0 ? radius[k] : reach(mitre(0, vtx[k], a.t(), a.n(), a.b(), b.t(), b.n(), b.b()), b.t(), width, height);
+            }
+            for (int k = 0; k < m && !changed; k++) {
+                double need = (k > 0 && !boxed[k] ? ext[k] : 0) + (k + 1 < m && !boxed[k + 1] ? ext[k + 1] : 0);
+                if (need <= 0 || hi[k] - lo[k] >= need - 1e-9) continue;
+                int c = k > 0 && !boxed[k] && (k + 1 >= m || boxed[k + 1] || ext[k] >= ext[k + 1]) ? k : k + 1;
+                if (radius[c] > 0) radius[c] = 0;
+                else boxed[c] = true;
+                changed = true;
+            }
+        }
+        // boxed corners next to each other share one box while the run between them is swallowed by it
+        List<int[]> clusters = new ArrayList<>();   // {first corner, last corner}
+        List<double[][]> cbox = new ArrayList<>();
+        for (int k = 1; k < m; k++) {
+            if (!boxed[k]) continue;
+            double[][] bx = cornerBox(in.get(k - 1), in.get(k), width, height);
+            if (!clusters.isEmpty() && clusters.get(clusters.size() - 1)[1] == k - 1) {
+                int[] cl = clusters.get(clusters.size() - 1);
+                cl[1] = k;
+                cbox.set(cbox.size() - 1, union(cbox.get(cbox.size() - 1), bx));
+            } else {
+                clusters.add(new int[]{k, k});
+                cbox.add(bx);
+            }
+        }
+        // (a run left with no length between two boxes, or between a box and a ring corner, joins the box)
+        changed = true;
+        while (changed) {
+            changed = false;
+            for (int q = 0; q < clusters.size() && !changed; q++) {
+                int[] cl = clusters.get(q);
+                double[][] bx = cbox.get(q);
+                Seg before = in.get(cl[0] - 1), after = in.get(cl[1]);
+                double entry = before.sAt(enter(before, bx));
+                double startBefore = cl[0] - 1 == 0 ? Math.max(before.s0(), from) : before.s0() + lo[cl[0] - 1];
+                if (cl[0] - 1 > 0 && entry < startBefore + ext(boxed, ext, cl[0] - 1) - 1e-9) {
+                    grow(clusters, cbox, q, cl[0] - 1, in, width, height, boxed, true);
+                    changed = true;
+                    continue;
+                }
+                double exit = after.sAt(leave(after, bx));
+                double endAfter = cl[1] == m - 1 ? Math.min(after.s1(), to) : after.s0() + hi[cl[1]];
+                if (cl[1] + 1 < m && exit > endAfter - ext(boxed, ext, cl[1] + 1) + 1e-9) {
+                    grow(clusters, cbox, q, cl[1] + 1, in, width, height, boxed, false);
                     changed = true;
                 }
             }
         }
+        int[] clusterOf = new int[m];
+        java.util.Arrays.fill(clusterOf, -1);
+        for (int c = 0; c < clusters.size(); c++) for (int k = clusters.get(c)[0]; k <= clusters.get(c)[1]; k++) clusterOf[k] = c;
         for (int k = 0; k < m; k++) {
             Seg g = in.get(k);
+            double start = Math.max(g.s0(), from), end = Math.min(g.s1(), to);
+            // where this run's chain starts: the stretch's start, a ring corner's rings (laid by the run before), or flush
+            // on the far face of the box over the corner before it
             if (k == 0) {
-                double s = Math.max(g.s0(), from);
-                out.add(new Ring(s, g.centre(s), g.n().clone(), g.b().clone(), out.isEmpty() ? END : MITRE));
-                if (out.size() > 1) joinHangToRun(out, g);
+                out.ring(new Ring(start, g.centre(start), g.n().clone(), g.b().clone(), out.last() == null ? END : MITRE));
+                joinHangToRun(out, g);
+            } else if (clusterOf[k] >= 0) {
+                int[] cl = clusters.get(clusterOf[k]);
+                if (k < cl[1]) continue;   // (between two corners of one box: swallowed)
+                double s = g.sAt(leave(g, cbox.get(clusterOf[k])));
+                if (k == m - 1 && s >= end - 1e-9) continue;   // (the box holds the stretch's end)
+                out.ring(new Ring(s, g.centre(s), g.n().clone(), g.b().clone(), BUTT));
             }
             if (k + 1 < m) {
                 Seg h = in.get(k + 1);
                 double sc = h.s0();   // (the corner's surface arc)
-                if (radius[k + 1] > 0) arc(out, g, h, vtx[k + 1], radius[k + 1], sc);
-                else out.add(mitre(sc, vtx[k + 1], g.t(), g.n(), g.b(), h.t(), h.n(), h.b()));
-            } else {
-                double s = Math.min(g.s1(), to);
-                out.add(new Ring(s, g.centre(s), g.n().clone(), g.b().clone(), SMOOTH));
-            }
+                if (clusterOf[k + 1] >= 0) {
+                    double[][] bx = cbox.get(clusterOf[k + 1]);
+                    double s = g.sAt(enter(g, bx));
+                    Ring last = out.last();
+                    if (last != null && out.cur.size() == 1 && last.s() >= s - 1e-9) {
+                        out.chains.remove(out.chains.size() - 1);   // (the box holds the stretch's start)
+                    } else if (last != null) out.ring(new Ring(s, g.centre(s), g.n().clone(), g.b().clone(), BUTT));
+                    out.cut();
+                    out.boxes.add(new Box(sc, bx[0], bx[1], g.t().clone(), g.n().clone()));
+                } else if (radius[k + 1] > 0) arc(out, g, h, vtx[k + 1], radius[k + 1], sc);
+                else out.ring(mitre(sc, vtx[k + 1], g.t(), g.n(), g.b(), h.t(), h.n(), h.b()));
+            } else out.ring(new Ring(end, g.centre(end), g.n().clone(), g.b().clone(), SMOOTH));
         }
     }
 
-    /** Where the centre lines of runs a and b (meeting at a's end) cross: a's end point moved along a to meet b's line. */
+    static double ext(boolean[] boxed, double[] ext, int k) {
+        return boxed[k] ? 0 : ext[k];
+    }
+
+    /** Merge corner k into cluster q (before it or after it), its box grown to hold k's. */
+    static void grow(List<int[]> clusters, List<double[][]> cbox, int q, int k, List<Seg> in, double width, double height, boolean[] boxed, boolean before) {
+        boxed[k] = true;
+        int[] cl = clusters.get(q);
+        double[][] bx = union(cbox.get(q), cornerBox(in.get(k - 1), in.get(k), width, height));
+        if (before) cl[0] = k;
+        else cl[1] = k;
+        // (a neighbouring cluster now touching this one merges into it)
+        if (before && q > 0 && clusters.get(q - 1)[1] >= k - 1) {
+            int[] prev = clusters.get(q - 1);
+            cl[0] = prev[0];
+            bx = union(bx, cbox.get(q - 1));
+            clusters.remove(q - 1);
+            cbox.remove(q - 1);
+            q--;
+        } else if (!before && q + 1 < clusters.size() && clusters.get(q + 1)[0] <= k + 1) {
+            int[] next = clusters.get(q + 1);
+            cl[1] = next[1];
+            bx = union(bx, cbox.get(q + 1));
+            clusters.remove(q + 1);
+            cbox.remove(q + 1);
+        }
+        cbox.set(q, bx);
+    }
+
+    /** The coordinate on g's axis where g, running on, enters box bx. */
+    static double enter(Seg g, double[][] bx) {
+        int a = g.axis();
+        return g.t()[a] > 0 ? bx[0][a] : bx[1][a];
+    }
+
+    /** The coordinate on g's axis where g, running on, leaves box bx. */
+    static double leave(Seg g, double[][] bx) {
+        int a = g.axis();
+        return g.t()[a] > 0 ? bx[1][a] : bx[0][a];
+    }
+
+    /** The box over the corner where run a meets run b: round both runs' sections at the corner's point. */
+    static double[][] cornerBox(Seg a, Seg b, double width, double height) {
+        double[] p = a.p1();
+        double[][] bx = {{Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE}, {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE}};
+        for (Seg g : new Seg[]{a, b}) {
+            double[] c = add(p, g.o());
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2) {
+                    double[] q = add(c, add(scale(g.b(), sx * width / 2), scale(g.n(), sy * height / 2)));
+                    for (int i = 0; i < 3; i++) {
+                        bx[0][i] = Math.min(bx[0][i], q[i]);
+                        bx[1][i] = Math.max(bx[1][i], q[i]);
+                    }
+                }
+        }
+        return bx;
+    }
+
+    static double[][] union(double[][] a, double[][] b) {
+        return new double[][]{{Math.min(a[0][0], b[0][0]), Math.min(a[0][1], b[0][1]), Math.min(a[0][2], b[0][2])},
+            {Math.max(a[1][0], b[1][0]), Math.max(a[1][1], b[1][1]), Math.max(a[1][2], b[1][2])}};
+    }
+
+    /** How far a mitre ring's corners reach along direction t from its centre. */
+    static double reach(Ring r, double[] t, double width, double height) {
+        double best = 0;
+        for (int sx = -1; sx <= 1; sx += 2)
+            for (int sy = -1; sy <= 1; sy += 2)
+                best = Math.max(best, Math.abs(VoxelGeometry.dot(sub(r.at(sx * width / 2, sy * height / 2), r.c()), t)));
+        return best;
+    }
+
+    /** Is the turn from run a to run b more than a bend: does b's frame differ from a's turned onto b's direction? */
+    static boolean twisted(Seg a, Seg b) {
+        double[] axis = VoxelGeometry.cross(a.t(), b.t());
+        double sin = Math.sqrt(VoxelGeometry.dot(axis, axis));
+        double[] rn = a.n();
+        if (sin > 1e-9) rn = CableHang.rotate(a.n(), scale(axis, 1 / sin), Math.atan2(sin, VoxelGeometry.dot(a.t(), b.t())));
+        else if (VoxelGeometry.dot(a.t(), b.t()) < 0) return true;   // (a hairpin)
+        return CableHang.dist(rn, b.n()) > 1e-6;
+    }
+
+    /** Where the centre lines of runs a and b (meeting at a's end) cross; null where they pass each other. */
     static double[] meet(Seg a, Seg b) {
         double[] p = a.p1();
         double[] ca = add(p, a.o()), cb = add(p, b.o());
         double tt = VoxelGeometry.dot(a.t(), b.t());
-        if (Math.abs(tt) > 1 - 1e-9) return ca;   // (straight on: no corner)
-        // ca + a.t u = cb + b.t v, the two directions square (axis-aligned runs)
+        if (Math.abs(tt) > 1 - 1e-9) return CableHang.dist(ca, cb) < 1e-6 ? ca : null;   // (straight on)
+        // ca + a.t u = cb + b.t v
         double[] d = sub(cb, ca);
-        double u = (VoxelGeometry.dot(d, a.t()) - tt * VoxelGeometry.dot(d, b.t())) / (1 - tt * tt);
-        return add(ca, scale(a.t(), u));
+        double da = VoxelGeometry.dot(d, a.t()), db = VoxelGeometry.dot(d, b.t());
+        double u = (da - tt * db) / (1 - tt * tt), v = (tt * da - db) / (1 - tt * tt);
+        double[] pa = add(ca, scale(a.t(), u)), pb = add(cb, scale(b.t(), v));
+        return CableHang.dist(pa, pb) < 1e-6 ? pa : null;
     }
 
     /** The quarter turn round an edge: rings from run g's direction to run h's, about the edge, centre-line radius r. */
-    static void arc(List<Ring> out, Seg g, Seg h, double[] v, double r, double s) {
+    static void arc(Builder out, Seg g, Seg h, double[] v, double r, double s) {
         double[] axis = VoxelGeometry.unit(VoxelGeometry.cross(g.t(), h.t()));
         double[] t1 = sub(v, scale(g.t(), r));
         double[] centre = sub(t1, scale(g.n(), r));
@@ -202,7 +400,7 @@ public final class CableShape {
         for (int j = 0; j <= LINKS; j++) {
             double a = ang * j / LINKS;
             double[] n = CableHang.rotate(g.n(), axis, a), t = CableHang.rotate(g.t(), axis, a);
-            out.add(new Ring(s, add(centre, scale(n, r)), n, VoxelGeometry.cross(t, n), SMOOTH));
+            out.ring(new Ring(s, add(centre, scale(n, r)), n, VoxelGeometry.cross(t, n), SMOOTH));
         }
     }
 
@@ -237,46 +435,52 @@ public final class CableShape {
 
     /** The rings of a hung span: its chain's line raised to the section's middle, the odd width's shift carried
      *  smoothly from the run before to the run after; mitred onto the run it leaves. */
-    static void hang(List<Ring> out, List<Seg> segs, CableHang.Hang h, double height) {
+    static void hang(Builder out, List<Seg> segs, CableHang.Hang h, double height) {
         List<double[]> pts = h.pts(), nrm = h.nrm(), tan = h.tan();
         int n = pts.size() - 1;
         if (n < 1) return;
         Seg before = segAt(segs, h.from(), true), after = segAt(segs, h.to(), false);
         double[] sh0 = shift(before != null ? before : after, height), sh1 = shift(after != null ? after : before, height);
         List<Ring> rings = new ArrayList<>();
+        double[] arcs = h.arcs();
         for (int i = 0; i <= n; i++) {
-            double u = (double) i / n;
+            double u = h.to() - h.from() > 1e-12 ? (arcs[i] - h.from()) / (h.to() - h.from()) : (double) i / n;
             double[] t = VoxelGeometry.unit(tan.get(i));
             double[] nr = CableHang.perp(nrm.get(i), t);
             double[] sh = add(scale(sh0, 1 - u), scale(sh1, u));
             sh = sub(sh, scale(t, VoxelGeometry.dot(sh, t)));
             double[] c = add(add(pts.get(i), scale(nr, height / 2)), sh);
-            rings.add(new Ring(h.from() + (h.to() - h.from()) * u, c, nr, VoxelGeometry.cross(t, nr), SMOOTH));
+            rings.add(new Ring(arcs[i], c, nr, VoxelGeometry.cross(t, nr), SMOOTH));
         }
         // (onto the run it leaves: the run's last ring becomes the joint, mitred between the run and the span)
-        if (!out.isEmpty() && before != null) {
-            Ring last = out.get(out.size() - 1), first = rings.get(0);
+        Ring last = out.last();
+        if (last != null && before != null) {
+            Ring first = rings.get(0);
             if (CableHang.dist(last.c(), first.c()) < 1e-6) {
                 double[] t2 = VoxelGeometry.unit(tan.get(0));
-                out.set(out.size() - 1, mitre(last.s(), last.c(), before.t(), before.n(), before.b(), t2, first.n(), first.b()));
+                out.cur.set(out.cur.size() - 1, mitre(last.s(), last.c(), before.t(), before.n(), before.b(), t2, first.n(), first.b()));
                 rings.remove(0);
             }
         }
-        out.addAll(rings);
+        for (Ring r : rings) out.ring(r);
     }
 
     /** After a hung span, the run's first ring: mitred between the span's last direction and the run's, when they meet
      *  at one point. */
-    static void joinHangToRun(List<Ring> out, Seg g) {
-        Ring run = out.get(out.size() - 1), prev = out.get(out.size() - 2);
+    static void joinHangToRun(Builder out, Seg g) {
+        List<Ring> c = out.cur;
+        if (c == null || c.size() < 2) return;
+        Ring run = c.get(c.size() - 1), prev = c.get(c.size() - 2);
         if (CableHang.dist(run.c(), prev.c()) > 1e-6) {
-            out.set(out.size() - 1, kindOf(run, SMOOTH));
+            c.set(c.size() - 1, kindOf(run, SMOOTH));
             return;
         }
-        double[] tIn = out.size() >= 3 ? VoxelGeometry.unit(sub(prev.c(), out.get(out.size() - 3).c())) : g.t();
+        // (the span's own direction at its end, from its ring's frame: the chord from the ring before tilts where the
+        // curve bends hard just before landing, and the mitre built on it folded the cable's inner side back)
         double[] nIn = VoxelGeometry.unit(prev.n()), bIn = VoxelGeometry.unit(prev.b());
-        out.remove(out.size() - 1);
-        out.set(out.size() - 1, mitre(prev.s(), prev.c(), tIn, nIn, bIn, g.t(), g.n(), g.b()));
+        double[] tIn = VoxelGeometry.unit(VoxelGeometry.cross(nIn, bIn));
+        c.remove(c.size() - 1);
+        c.set(c.size() - 1, mitre(prev.s(), prev.c(), tIn, nIn, bIn, g.t(), g.n(), g.b()));
     }
 
     /** The segment holding surface arc s: the one ending there (before) or starting there (after), else containing it. */

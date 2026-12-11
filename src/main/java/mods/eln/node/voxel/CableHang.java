@@ -71,6 +71,26 @@ public final class CableHang {
 
     /** A hung span: the chain covering route arc [from, to], its points and the normals carried along. */
     public record Hang(double from, double to, List<double[]> pts, List<double[]> nrm, List<double[]> tan) {
+        /** The route arc of each point: from at the first, to at the last, and between them in proportion to the
+         *  distance along the chain (its points needn't be evenly spaced: the drawn curve is finer where it bends). */
+        public double[] arcs() {
+            int n = pts.size() - 1;
+            double[] a = new double[n + 1];
+            for (int i = 1; i <= n; i++) a[i] = a[i - 1] + dist(pts.get(i - 1), pts.get(i));
+            double len = n > 0 ? a[n] : 0;
+            for (int i = 0; i <= n; i++) a[i] = len > 1e-12 ? from + (to - from) * a[i] / len : from + (n > 0 ? (to - from) * i / n : 0);
+            return a;
+        }
+
+        /** The fractional point index at route arc s (for chainAt), clamped to the chain. */
+        public double indexAt(double s) {
+            double[] a = arcs();
+            int n = a.length - 1;
+            if (n < 1 || s <= a[0]) return 0;
+            for (int i = 0; i < n; i++)
+                if (s <= a[i + 1]) return a[i + 1] - a[i] < 1e-12 ? i : i + (s - a[i]) / (a[i + 1] - a[i]);
+            return n;
+        }
     }
 
     /** The route of steps as a dense polyline (CableRouter.Step points, attach faces). */
@@ -234,7 +254,7 @@ public final class CableHang {
         }
         double from = a - bestP[0], to = b + bestP[1];
         List<double[]> tan = new ArrayList<>();
-        List<double[]> pts = curve(r, from, to, bestP[2], bestP[3], bestP[4], tan);
+        List<double[]> pts = fine(r, from, to, bestP[2], bestP[3], bestP[4], tan);
         // (an end in the air: the route's own end, on an unsupported segment; a pin's)
         boolean freeStart = from < 1e-9 && !r.supported()[0], freeEnd = to > r.length() - 1e-9 && !r.supported()[r.supported().length - 1];
         return new Hang(from, to, pts, frames(pts, tan, r.normal(from), r.normalAfter(to), freeStart, freeEnd), tan);
@@ -273,10 +293,13 @@ public final class CableHang {
             out.add(perp(c2 < 1e-12 ? rl : axpy(rl, v2, -2 / c2 * VoxelGeometry.dot(v2, rl)), tj));
         }
         if (!(freeStart || freeEnd)) {
-            // (the turn about the curve from the carried normal to the landing surface's, spread evenly)
+            // (the turn about the curve from the carried normal to the landing surface's, spread evenly along its length:
+            // the points bunch where it bends, and spread per point the roll bunched there too)
             double[] tn = t.get(n), want = perp(b, tn), got = out.get(n);
             double ang = Math.atan2(VoxelGeometry.dot(tn, VoxelGeometry.cross(got, want)), VoxelGeometry.dot(got, want));
-            for (int i = 1; i <= n; i++) out.set(i, rotate(out.get(i), t.get(i), ang * i / n));
+            double[] at = new double[n + 1];
+            for (int i = 1; i <= n; i++) at[i] = at[i - 1] + dist(p.get(i - 1), p.get(i));
+            for (int i = 1; i <= n; i++) out.set(i, rotate(out.get(i), t.get(i), ang * (at[n] > 1e-12 ? at[i] / at[n] : (double) i / n)));
         }
         if (back) java.util.Collections.reverse(out);
         return out;
@@ -312,11 +335,16 @@ public final class CableHang {
      *  and a wedge showed: Baughn, AdventurAgent). */
     static List<double[]> curve(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan) {
         double[] p0 = r.at(from), p1 = r.at(to);
+        return curve(r, from, to, ha, hb, sag, tan, (int) Math.max(4, Math.ceil(dist(p0, p1) + (ha + hb) / 3)));
+    }
+
+    /** ... with n links. */
+    static List<double[]> curve(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan, int n) {
+        double[] p0 = r.at(from), p1 = r.at(to);
         // (it leaves along the run it leaves and lands along the run it lands on: at a corner the direction across it
         // was the two runs' mean, and the span left the run at an angle and doubled back over it)
         double[] t0 = from > 1e-9 ? VoxelGeometry.unit(sub(p0, r.at(Math.max(0, from - 0.5)))) : VoxelGeometry.unit(sub(r.at(Math.min(r.length(), from + 0.5)), p0));
         double[] t1 = to < r.length() - 1e-9 ? VoxelGeometry.unit(sub(r.at(Math.min(r.length(), to + 0.5)), p1)) : VoxelGeometry.unit(sub(p1, r.at(Math.max(0, to - 0.5))));
-        int n = (int) Math.max(4, Math.ceil(dist(p0, p1) + (ha + hb) / 3));
         List<double[]> out = new ArrayList<>();
         for (int i = 0; i <= n; i++) {
             double u = (double) i / n, u2 = u * u, u3 = u2 * u;
@@ -336,6 +364,64 @@ public final class CableHang {
         return out;
     }
 
+    /** The curvature vector of curve() (see there) at parameter u: toward the centre of its bend, 1 / radius long. */
+    static double[] curvature(Route r, double from, double to, double ha, double hb, double sag, double u) {
+        double[] p0 = r.at(from), p1 = r.at(to);
+        double[] t0 = from > 1e-9 ? VoxelGeometry.unit(sub(p0, r.at(Math.max(0, from - 0.5)))) : VoxelGeometry.unit(sub(r.at(Math.min(r.length(), from + 0.5)), p0));
+        double[] t1 = to < r.length() - 1e-9 ? VoxelGeometry.unit(sub(r.at(Math.min(r.length(), to + 0.5)), p1)) : VoxelGeometry.unit(sub(p1, r.at(Math.max(0, to - 0.5))));
+        double u2 = u * u;
+        double d00 = 6 * u2 - 6 * u, d10 = 3 * u2 - 4 * u + 1, d01 = -6 * u2 + 6 * u, d11 = 3 * u2 - 2 * u;
+        double e00 = 12 * u - 6, e10 = 6 * u - 4, e01 = -12 * u + 6, e11 = 6 * u - 2;
+        double[] d = new double[3], dd = new double[3];
+        for (int c = 0; c < 3; c++) {
+            d[c] = d00 * p0[c] + d10 * ha * t0[c] + d01 * p1[c] + d11 * hb * t1[c];
+            dd[c] = e00 * p0[c] + e10 * ha * t0[c] + e01 * p1[c] + e11 * hb * t1[c];
+        }
+        // (the sag bump -16 sag u^2 (1-u)^2 on y)
+        d[1] -= sag * 16 * (2 * u * (1 - u) * (1 - u) - 2 * u2 * (1 - u));
+        dd[1] -= sag * 16 * (2 - 12 * u + 12 * u2);
+        double v2 = VoxelGeometry.dot(d, d);
+        if (v2 < 1e-12) return new double[]{1e9, 0, 0};
+        return CableShape.scale(axpy(dd, d, -VoxelGeometry.dot(dd, d) / v2), 1 / v2);
+    }
+
+    /** Turn between kept points of the drawn curve (radians), and the most voxels between them. */
+    static final double FINE_TURN = Math.toRadians(8), FINE_STEP = 1;
+
+    /**
+     * The curve as drawn: sampled eight times as finely as curve(), then thinned to a point where its direction has
+     * turned FINE_TURN since the last point kept, or FINE_STEP on (and its ends). A curve sampled evenly in its parameter
+     * turned within one link where it bent hard (near a landing), and the cable drawn along it folded there.
+     */
+    static List<double[]> fine(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan) {
+        List<double[]> t8 = new ArrayList<>();
+        List<double[]> p8 = curve8(r, from, to, ha, hb, sag, t8);
+        List<double[]> out = new ArrayList<>();
+        out.add(p8.get(0));
+        tan.add(t8.get(0));
+        double[] lastT = t8.get(0), lastP = p8.get(0);
+        for (int i = 1; i < p8.size(); i++) {
+            boolean end = i == p8.size() - 1;
+            double turn = Math.acos(Math.max(-1, Math.min(1, VoxelGeometry.dot(lastT, t8.get(i)))));
+            // (keep the point before the one that would turn or step too far: no link turns more than FINE_TURN)
+            double[] nextT = end ? null : t8.get(i + 1), nextP = end ? null : p8.get(i + 1);
+            boolean keep = end || Math.acos(Math.max(-1, Math.min(1, VoxelGeometry.dot(lastT, nextT)))) > FINE_TURN || dist(lastP, nextP) > FINE_STEP;
+            if (!keep && turn <= FINE_TURN) continue;
+            out.add(p8.get(i));
+            tan.add(t8.get(i));
+            lastT = t8.get(i);
+            lastP = p8.get(i);
+        }
+        return out;
+    }
+
+    /** curve() with eight times its points. */
+    static List<double[]> curve8(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan) {
+        double[] p0 = r.at(from), p1 = r.at(to);
+        int n = 8 * (int) Math.max(4, Math.ceil(dist(p0, p1) + (ha + hb) / 3));
+        return curve(r, from, to, ha, hb, sag, tan, n);
+    }
+
     /** The energy of a candidate over route arc [from0, to0] (see solve), or MAX_VALUE if it touches a blocked voxel,
      *  bends tighter than the cable's thickness (toward its body) or half its width, or is longer than the route it replaces. */
     static double score(CableRouter.Space space, java.util.Map<Long, Boolean> seen, Route r, double from, double to, double ha, double hb, double sag,
@@ -346,12 +432,13 @@ public final class CableHang {
         // no tighter than the cable is thick: the line is its bottom, so bent toward its body round less than its
         // thickness, or sideways round less than half its width (an odd width's far side half a voxel more), its inner
         // side folds through itself; bent away from the body its inner side is the line itself
+        // (the curve's own curvature, at its ends and twice per link: a short handle bends it hard right where it leaves
+        // or lands, which the turn between coarse points averaged away and the finely drawn curve then folded at)
         double side = width / 2 + (Math.round(width) % 2 == 1 ? 0.5 : 0);
-        for (int i = 0; i < n; i++) {
-            double ds = dist(c.get(i), c.get(i + 1));
-            if (ds < 1e-9) continue;
-            double[] k = CableShape.scale(sub(tan.get(i + 1), tan.get(i)), 1 / ds);
-            double[] nr = r.normal(from + (to - from) * (i + 0.5) / n);
+        for (int i = 0; i <= 2 * n; i++) {
+            double u = (double) i / (2 * n);
+            double[] k = curvature(r, from, to, ha, hb, sag, u);
+            double[] nr = r.normal(from + (to - from) * Math.min(1 - 1e-9, Math.max(1e-9, u)));
             double kn = VoxelGeometry.dot(k, nr), kk = VoxelGeometry.dot(k, k);
             double kb = Math.sqrt(Math.max(0, kk - kn * kn));
             if (kn * height > 1 || kb * side > 1) return Double.MAX_VALUE;
@@ -371,11 +458,17 @@ public final class CableHang {
             double turn = Math.acos(cos), ds = (dist(c.get(i), c.get(i - 1)) + dist(c.get(i + 1), c.get(i))) / 2;
             e += E_BEND * turn * turn / Math.max(ds, 0.1);
         }
-        // its cable stays clear of blocks: the body above the line, at its middle and near its top
+        // its cable stays clear of blocks: the body above the line, just above its bottom (not sunk into a floor it
+        // lands on) and near its top, at its middle and near
+        // both its sides (an odd width's far side half a voxel more: probed on both)
+        double across = Math.max(0, side - 0.25);
         for (int i = 1; i < n; i++) {
             double[] nr = r.normal(from + (to - from) * i / n), p = c.get(i);
-            for (double f : new double[]{0.25, Math.max(0.5, height - 0.25)})
-                if (blockedAt(space, seen, new double[]{p[0] + nr[0] * f, p[1] + nr[1] * f, p[2] + nr[2] * f})) return Double.MAX_VALUE;
+            double[] bt = VoxelGeometry.unit(VoxelGeometry.cross(tan.get(i), nr), new double[3]);
+            for (double f : new double[]{0.05, Math.max(0.5, height - 0.25)})
+                for (double g : across > 0 ? new double[]{0, -across, across} : new double[]{0})
+                    if (blockedAt(space, seen, new double[]{p[0] + nr[0] * f + bt[0] * g, p[1] + nr[1] * f + bt[1] * g, p[2] + nr[2] * f + bt[2] * g}))
+                        return Double.MAX_VALUE;
         }
         // the rest of [from0, to0] as routed: on its surfaces, at their height
         e += routed(r, from0, from, y0) + routed(r, to, to0, y0);
@@ -445,12 +538,13 @@ public final class CableHang {
             // (the direction along the curve from the whole chain: the pieces either side of a block's face then
             // carry the same cross-section there, with no crack between them; AdventurAgent saw hairlines)
             List<double[]> tan = h.tan();
-            double fa = (a - h.from()) / (h.to() - h.from()) * n, fb = (b - h.from()) / (h.to() - h.from()) * n;
+            double fa = h.indexAt(a), fb = h.indexAt(b);
+            double[] arcs = h.arcs();
             cp.add(chainAt(h.pts(), fa));
             cn.add(chainAt(h.nrm(), fa));
             ct.add(VoxelGeometry.unit(chainAt(tan, fa)));
             for (int i = 0; i <= n; i++) {
-                double t = h.from() + (h.to() - h.from()) * i / n;
+                double t = arcs[i];
                 if (t > a + 1e-9 && t < b - 1e-9) {
                     cp.add(h.pts().get(i));
                     cn.add(h.nrm().get(i));
