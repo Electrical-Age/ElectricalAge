@@ -119,6 +119,28 @@ public class ShapeStorageTest {
     }
 
     @Test
+    void aCutNearAMitreIsCappedSquare() {
+        // (a run along x turning onto z at 8: the ring there a mitre, stretched along x; a device over x 3..5 caps the
+        // first half on the plane x 3, square across the run, not slanted toward the mitre)
+        CablePart c = new CablePart(1, 0, new int[]{0, 0, 4, 8, 0, 4, 8, 0, 12});
+        double[] up = {0, 1, 0};
+        List<CableShape.Ring> r = new ArrayList<>();
+        r.add(new CableShape.Ring(0, new double[]{0, 0.5, 4}, up, new double[]{0, 0, 1}, CableShape.SEAM));
+        r.add(new CableShape.Ring(0, new double[]{8, 0.5, 4}, up, new double[]{-1, 0, 1}, CableShape.MITRE));
+        r.add(new CableShape.Ring(0, new double[]{8, 0.5, 12}, up, new double[]{-1, 0, 0}, CableShape.SEAM));
+        c.shape = CableShape.encode(new CableShape.Slice(List.of(r), List.of()), 0, 0, 0);
+        List<CableShape.Ring> a = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{0, 0, 4, 3, 0, 4}))).chains().get(0);
+        CableShape.Ring cap = a.get(a.size() - 1);
+        assertEquals(CableShape.END, cap.kind());
+        assertArrayEquals(new double[]{3, 0.5, 4}, cap.c(), 1e-9);
+        assertArrayEquals(new double[]{0, 0, 1}, cap.b(), 1e-3, "square across the run");
+        assertArrayEquals(up, cap.n(), 1e-3);
+        List<CableShape.Ring> b = CableShape.decode(c.shapeUnder(new CablePart(1, 0, new int[]{5, 0, 4, 8, 0, 4, 8, 0, 12}))).chains().get(0);
+        assertArrayEquals(new double[]{0, 0, 1}, b.get(0).b(), 1e-3);
+        assertEquals(CableShape.MITRE, b.get(1).kind(), "the corner it keeps stays a mitre");
+    }
+
+    @Test
     void aCutOnACornerOrInAHangFallsBackToBoxes() {
         // (a trim ending the hairpin on its first corner would cap it with the mitre, askew: drawn from boxes instead)
         CablePart c = hairpin();

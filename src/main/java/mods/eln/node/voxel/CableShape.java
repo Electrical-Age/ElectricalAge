@@ -7,6 +7,7 @@ import static mods.eln.node.voxel.VoxelGeometry.add;
 import static mods.eln.node.voxel.VoxelGeometry.lerp;
 import static mods.eln.node.voxel.VoxelGeometry.scale;
 import static mods.eln.node.voxel.VoxelGeometry.sub;
+import static mods.eln.node.voxel.VoxelGeometry.unit;
 
 /**
  * Where a laid cable lies, as one shape for the whole route (Baughn 1580733081307062342: cable locations from common
@@ -342,14 +343,19 @@ public final class CableShape {
     }
 
     /** The ring between a and b where their centres cross plane {axis, coordinate} (else u of the way), as an END (a
-     *  cut's cap: its centre on the cut's plane, though a mitre's centre lies off the piece's line). Not seam: decoded
-     *  rings carry no arc. */
+     *  cut's cap: its centre on the cut's plane, though a mitre's centre lies off the piece's line), square on the
+     *  plane: n and b lose their part along the axis (a mitre's stretch) and are unit again. Not seam: decoded rings
+     *  carry no arc. */
     static Ring between(Ring a, Ring b, double u, double[] plane) {
         int ax = (int) plane[0];
         double d = b.c()[ax] - a.c()[ax];
         if (Math.abs(d) > 1e-9) u = Math.max(0, Math.min(1, (plane[1] - a.c()[ax]) / d));
-        return new Ring(0, lerp(a.c(), b.c(), u), lerp(a.n(), b.n(), u), lerp(a.b(), b.b(), u), END);
+        double[] n = lerp(a.n(), b.n(), u), bn = lerp(a.b(), b.b(), u);
+        n[ax] = 0;
+        bn[ax] = 0;
+        return new Ring(0, lerp(a.c(), b.c(), u), unit(n), unit(bn), END);
     }
+
 
     static Ring asEnd(Ring r) {
         return new Ring(r.s(), r.c(), r.n(), r.b(), END);

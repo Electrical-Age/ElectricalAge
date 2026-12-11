@@ -253,7 +253,10 @@ public class CableShapeTest {
                 }
                 for (List<CableShape.Ring> ch : sl.chains())
                     for (CableShape.Ring r : ch) {
-                        if (r.kind() == CableShape.END && Math.abs(r.c()[a] - plane) < 0.02) continue;   // (the cut's cap)
+                        if (r.kind() == CableShape.END && Math.abs(r.c()[a] - plane) < 0.02) {   // (the cut's cap: square on the plane)
+                            if (Math.abs(r.n()[a]) > 0.01 || Math.abs(r.b()[a]) > 0.01) found.add(name + ": a cut's cap lies askew, at " + p(r.c()));
+                            continue;
+                        }
                         CableShape.Ring o = null;
                         for (List<CableShape.Ring> wc : whole.chains()) for (CableShape.Ring w : wc) if (same(w, r) && w.kind() == r.kind()) o = w;
                         if (o == null) found.add(name + ": a cut half has a ring c hasn't, or a cap off the cut's plane, at " + p(r.c()));
