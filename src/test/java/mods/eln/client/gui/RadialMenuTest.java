@@ -194,10 +194,13 @@ public class RadialMenuTest {
     @Test
     void theCentreTextFitsTheDisc() {
         // the longest the Toolbag (a cable's size and blocks, a pipe's blocks and size, a sizeless cable) and the chisel
-        // write; 9999 blocks: a full bag of one kind is under that
-        for (String t : List.of("0.75 mm²\n9999 bl", "9999 bl at\n1.25", "Thermal\n9999 bl", "8,\ntunnel", "1.5 mm²\n20 bl", "0 bl at\n1.25", "-")) {
+        // write. Lengths read to two places (KitItem.blocksNumber). Cables: 15 kits of 64 blocks, under 960. Pipes: a bag of
+        // a light metal's stock at size 0.5 reaches 153600 blocks ("153599.94 bl at"), the widest, drawn smaller (0.75,
+        // above the 0.5 floor), as are other long pipe readings
+        for (String t : List.of("0.75 mm²\n9999 bl", "9999 bl at\n1.25", "Thermal\n9999 bl", "8,\ntunnel", "1.5 mm²\n20 bl", "0 bl at\n1.25", "-",
+                "0.75 mm²\n959.75 bl", "1023.75 bl at\n1.25", "153599.94 bl at\n0.5")) {
             var c = RadialMenu.fitCentre(t, MC, 0.5);
-            assertTrue(c.scale() > 0.8, t + ": " + c);
+            assertTrue(c.scale() > (t.contains(" bl at") && t.indexOf('.') < t.indexOf(" bl") ? 0.7 : 0.8), t + ": " + c);
             for (var line : RadialMenu.placeCentre(c)) {   // (every corner of what is drawn inside the disc)
                 int w = MC.applyAsInt(line.text());
                 double left = line.x() - (w / 2) * line.scale(), right = left + w * line.scale(), bottom = line.y() + RadialMenu.LINE * line.scale();

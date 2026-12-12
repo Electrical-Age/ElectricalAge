@@ -406,7 +406,7 @@ public final class RoutePlacer {
                     KitPreview.note(player, unrouted(r));
                 } else {
                     long n = plan.waypoints.stream().filter(w -> w.attach() == TrackPlacer.STOP).count();
-                    player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Stop %1$ (%2$ blocks)", n, String.format("%.1f", r.length() / 16.0))));
+                    player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Stop %1$ (%2$)", n, KitItem.blocksText(r.length()))));
                     show(player, level, k, r);
                 }
                 return true;
@@ -456,7 +456,7 @@ public final class RoutePlacer {
                         return true;
                     }
                     plan.waypoints.add(at);
-                    player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$ blocks)", plan.waypoints.size(), String.format("%.1f", r.length() / 16.0))));
+                    player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$)", plan.waypoints.size(), KitItem.blocksText(r.length()))));
                     show(player, level, k, r);
                     return true;
                 }
@@ -469,7 +469,7 @@ public final class RoutePlacer {
                 plan.waypoints.remove(plan.waypoints.size() - 1);
                 KitPreview.note(player, unrouted(r) + hint);
             } else {
-                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$ blocks)", plan.waypoints.size(), String.format("%.1f", r.length() / 16.0))));
+                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$)", plan.waypoints.size(), KitItem.blocksText(r.length()))));
                 show(player, level, k, r);
             }
             return true;
@@ -501,7 +501,7 @@ public final class RoutePlacer {
             int len = r.length();
             boolean creative = player.isCreative();
             if (!creative && kit.length() < len) {
-                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ blocks (kit has %2$)", String.format("%.1f", len / 16.0), String.format("%.1f", kit.length() / 16.0))));
+                player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ (kit has %2$)", KitItem.blocksText(len), KitItem.blocksText(kit.length()))));
                 show(player, level, k, r);
                 return true;
             }
@@ -514,7 +514,7 @@ public final class RoutePlacer {
             end(id);
             KitPreview.laidAt(player, pos);   // (the preview aimed there next says no "Not a place" over the line below)
             if (!creative) kit.take(len);
-            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ blocks of %2$", String.format("%.1f", len / 16.0), k.noun)));
+            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ of %2$", KitItem.blocksText(len), k.noun)));
             return true;
         } finally {
             if (putBack) plan.waypoints.add(end);

@@ -61,8 +61,7 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
             if (s.isActive()) g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.SLOT, leftPos + s.x - 1, topPos + s.y - 1, 18, 18);
         // the charge: a bar under the battery slot
         int x = leftPos + BikeTrunkMenu.BATTERY_X - 1, y = topPos + BikeTrunkMenu.SLOT_Y + 18;
-        g.fill(x, y, x + 18, y + 3, 0xFF202020);
-        g.fill(x + 1, y + 1, x + 1 + Math.round(16 * menu.charge()), y + 2, 0xFF40C040);
+        EaGauge.chargeBar(g, x, y, 18, 3, menu.charge(), false);
         // the tabs
         for (int k = 1; k < ElectricBike.TRUNK_SLOTS; k++) {
             if (!hasTab(k)) continue;

@@ -21,8 +21,7 @@ public final class ToolbagHud {
         if (k == null) return;
         var sup = ToolbagItem.supply(bag);   // (a pipe kind: the voxels of its size its metal's stock makes)
         int voxels = sup == null ? 0 : sup.length();
-        String blocks = voxels % 16 == 0 ? String.valueOf(voxels / 16) : String.format("%.1f", voxels / 16.0);
-        String text = k.label() + " (" + blocks + " " + mods.eln.i18n.I18N.tr("bl") + ")";
+        String text = k.label() + " (" + mods.eln.node.voxel.KitItem.blocksShort(voxels) + ")";
         int w = mc.font.width(text);
         g.text(mc.font, text, (g.guiWidth() - w) / 2, g.guiHeight() - 68 - 4 - 24, 0xC0D0D0D0, true);
     }

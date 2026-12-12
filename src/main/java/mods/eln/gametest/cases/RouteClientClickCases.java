@@ -276,13 +276,13 @@ public final class RouteClientClickCases {
                 BlockPos fa = c.at(1, 0, 1), fb = c.at(6, 0, 1);
                 c.kitClick(p, kit, fa, up, ClickCase.hitTop(fa), false);
                 KitPreview.Answer a = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, ClickCase.hitTop(fb));
-                rows.add(new String[]{"the client's preview to a waypoint", a == null ? "none" : a.ok() + " " + a.message() + " " + (a.raw() != null), "true Cable: 5.0 blocks"});
+                rows.add(new String[]{"the client's preview to a waypoint", a == null ? "none" : a.ok() + " " + a.message() + " " + (a.raw() != null), "true Cable: 5 blocks"});
                 if (a != null && a.raw() != null) send(p, a);
                 c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
                 rows.add(new String[]{"its route taken with the click: a waypoint", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
                 int before = kit.length();
                 KitPreview.Answer b = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, ClickCase.hitTop(fb));
-                rows.add(new String[]{"the preview there again: the open end", b == null ? "none" : b.ok() + " " + b.message(), "true Cable: 5.0 blocks \u2014 open end"});
+                rows.add(new String[]{"the preview there again: the open end", b == null ? "none" : b.ok() + " " + b.message(), "true Cable: 5 blocks \u2014 open end"});
                 if (b != null && b.raw() != null) send(p, b);
                 c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
                 rows.add(new String[]{"laid, charged what the preview said", "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()),

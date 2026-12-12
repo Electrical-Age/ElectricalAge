@@ -186,9 +186,9 @@ final class ToolbagRadial {
         refill[0].run();
         return new Spec(Component.translatable(kit ? "gui.eln.pipe_kit.radial" : "gui.eln.toolbag.radial"), List.of(ringA, ringB, ringC),
             () -> cur[0] == null ? Component.literal("-") : cur[0].pipe()
-                ? Component.literal(String.format("%.0f %s\n%s", kinds.getOrDefault(cur[0].stock(), 0) / cur[0].pipeSpec().stockPerVoxel() / 16.0, mods.eln.i18n.I18N.tr("bl at"), cur[0].size()))
-                : Component.literal(String.format("%s\n%.0f %s", cur[0].mm2() < 0 ? cur[0].first()
-                : cur[0].size(), kinds.getOrDefault(cur[0], 0) / 16.0, mods.eln.i18n.I18N.tr("bl"))),
+                ? Component.literal(mods.eln.node.voxel.KitItem.blocksNumber(kinds.getOrDefault(cur[0].stock(), 0) / cur[0].pipeSpec().stockPerVoxel()) + " " + mods.eln.i18n.I18N.tr("bl at") + "\n" + cur[0].size())
+                : Component.literal((cur[0].mm2() < 0 ? cur[0].first() : cur[0].size()) + "\n"
+                + mods.eln.node.voxel.KitItem.blocksShort(kinds.getOrDefault(cur[0], 0))),
             () -> {
                 if (act[0] || cur[0] == null) return;
                 ElnNet.sendToServer(ToolbagItem.choicePacket(ToolbagItem.CHOOSE, new int[]{cur[0].pipe() ? 1 : 0, cur[0].tier(), cur[0].mm2(), cur[0].colour()}));

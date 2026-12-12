@@ -166,7 +166,7 @@ public final class ToolbagShears {
             len += length(pc.part());
         }
         KitPreview.send(p, false, boxes);
-        p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Cut: %1$ blocks", String.format("%.1f", len / 16.0))));
+        p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Cut: %1$", KitItem.blocksText(len))));
     }
 
     static int length(VoxelPart part) {
@@ -220,8 +220,8 @@ public final class ToolbagShears {
             dropped += k.getItem() instanceof PipeKitItem ? KitSupply.PipeStock.voxels(d, PipeKitItem.specOf(k)) : d;
         }
         p.sendOverlayMessage(Component.literal(dropped > 0
-            ? mods.eln.i18n.I18N.tr("Cut %1$ blocks (%2$ dropped — bag full)", String.format("%.1f", len / 16.0), String.format("%.1f", dropped / 16.0))
-            : mods.eln.i18n.I18N.tr("Cut %1$ blocks", String.format("%.1f", len / 16.0))));
+            ? mods.eln.i18n.I18N.tr("Cut %1$ (%2$ dropped — bag full)", KitItem.blocksText(len), KitItem.blocksText(dropped))
+            : mods.eln.i18n.I18N.tr("Cut %1$", KitItem.blocksText(len))));
     }
 
     /** Kit k into the bag: its kits of that kind topped up, then empty kit slots; the rest dropped at p. Voxels dropped. */

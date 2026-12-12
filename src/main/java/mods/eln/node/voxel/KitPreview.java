@@ -275,7 +275,7 @@ public final class KitPreview {
             if (a == null) a = KitPreview.answer(k, view, tier, spec, start, startJoin, wps, to, endJoin, have);
             // (a waypoint still on the old run the route starts on: nothing laid yet, but the click takes it)
             if (!a.ok && RoutePlacer.INSIDE.equals(a.message) && !c.finish() && c.join() == null && !again)
-                return new Answer(true, new ArrayList<>(List.of(marker(to))), mods.eln.i18n.I18N.tr("%1$: 0.0 blocks", k.title()) + suffix(false, false, false));
+                return new Answer(true, new ArrayList<>(List.of(marker(to))), mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(0)) + suffix(false, false, false));
             if (!a.ok) return a;
             List<int[]> bs = a.boxes;
             if (k.portCube && c.port()) {
@@ -439,9 +439,9 @@ public final class KitPreview {
         if (alone != null) return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Can't lay: %1$", alone), null, LAY);
         int len = r.length();
         if (have < len)
-            return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ blocks of %2$ (kit has %3$)",
-                String.format("%.1f", len / 16.0), k.noun, String.format("%.1f", have / 16.0)), r.raw(), KIT);
-        return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$ blocks", k.title(), String.format("%.1f", len / 16.0)), r.raw());
+            return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ of %2$ (kit has %3$)",
+                KitItem.blocksText(len), k.noun, KitItem.blocksText(have)), r.raw(), KIT);
+        return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(len)), r.raw());
     }
 
     /** Cable routes being laid are previewed by the client (G4: ClientRoutePreview), not here; off: as before. The

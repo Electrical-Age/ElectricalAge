@@ -91,10 +91,22 @@ public interface KitItem extends Pourable {
         return Component.translatable(descriptionId).append(" (" + blocksText(voxels) + after + ")");
     }
 
-    /** Voxels as blocks: "1 block", "7.5 blocks", "2.25 blocks". */
+    /** Voxels as blocks: "1 block", "7.5 blocks", "2.25 blocks". Every kit length a player reads goes through
+     *  blocksNumber (this, blocksShort, the messages), so the same length reads the same everywhere.
+     *  Messages take blocksText whole ("Laid %1$ of %2$"), so one block reads "1 block" there too. */
     static String blocksText(int v) {
-        return v % 16 == 0 ? (v / 16) + (v == 16 ? " block" : " blocks")
-            : v % 8 == 0 ? String.format("%.1f blocks", v / 16.0) : String.format("%.2f blocks", v / 16.0);
+        return v == 16 ? mods.eln.i18n.I18N.tr("1 block") : mods.eln.i18n.I18N.tr("%1$ blocks", blocksNumber(v));
+    }
+
+    /** Voxels as a number of blocks: whole and half blocks exactly, else to two places ("1", "7.5", "2.25"; 1 voxel "0.06"). */
+    static String blocksNumber(int v) {
+        return v % 16 == 0 ? String.valueOf(v / 16)
+            : v % 8 == 0 ? String.format(java.util.Locale.ROOT, "%.1f", v / 16.0) : String.format(java.util.Locale.ROOT, "%.2f", v / 16.0);
+    }
+
+    /** The short form for the HUD and the radial: "2.25 bl". */
+    static String blocksShort(int v) {
+        return blocksNumber(v) + " " + mods.eln.i18n.I18N.tr("bl");
     }
 
     /** The bar: how full the kit is. */
