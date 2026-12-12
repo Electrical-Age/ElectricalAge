@@ -461,14 +461,6 @@ public final class LinksCases {
             return 6;
         }
 
-        static void reload(TestContext c, BlockPos p) {
-            try {
-                mods.eln.gametest.Reload.node(c.level(), p);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("reload: " + e);
-            }
-        }
-
         public void build(TestContext c) {
             BlockPos a = c.at(1, 1, 1), b = c.at(2, 1, 1);
             boolean was = VoxelNode.linksFrozen;
@@ -483,7 +475,7 @@ public final class LinksCases {
                         mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(b);
                         HostedMachineCases.machine(c, 2, net.minecraft.core.Direction.EAST);
                         mods.eln.api.ElnApi.machines().of(HostedMachineCases.entity(c, b));   // (hosted at once)
-                        reload(c, a);
+                        c.reload(a);
                         linkedFrozen = HostedMachineCases.linked(c.voxelByEntity(a), c.nodeAt(b));
                         mods.eln.node.NodeBase.simulationVeto = veto;
                         c.nodeAt(b).connect();   // (the thaw)
@@ -502,7 +494,7 @@ public final class LinksCases {
                         vb.reconnect();
                         if (row.equals("lay_beside_frozen")) CableCases.voxel(c, a, run);
                         else CableCases.voxel(c, a, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, 0, 2, 6, 0, 2})));
-                        reload(c, a);
+                        c.reload(a);
                         linkedFrozen = HostedMachineCases.linked(c.voxelByEntity(a), vb);
                         mods.eln.node.NodeBase.simulationVeto = veto;
                         vb.connect();
@@ -512,7 +504,7 @@ public final class LinksCases {
                         mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(a) || n.coordonate.pos().equals(b);
                         c.voxelByEntity(b).reconnect();
                         CableCases.voxel(c, a, run);
-                        reload(c, a);
+                        c.reload(a);
                         VoxelNode va = c.voxelByEntity(a), vb = c.voxelByEntity(b);
                         linkedFrozen = va.isAdded() || vb.isAdded();
                         mods.eln.node.NodeBase.simulationVeto = veto;

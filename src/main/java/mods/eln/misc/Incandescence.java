@@ -229,14 +229,14 @@ public final class Incandescence {
     }
 
     /**
-     * cableSurface's strips as glow polygons, a hair (0.1 voxel, as VoxelGeometry.GLOW_PROUD) proud of the cable: {celsius, nx, ny, nz, then x y z
+     * cableSurface's strips as glow polygons, a hair (VoxelGeometry.GLOW_PROUD) proud of the cable: {celsius, nx, ny, nz, then x y z
      * per corner} in voxels (drawCableGlow).
      */
     public static java.util.List<float[]> stripPolygons(java.util.List<float[]> strips) {
         java.util.List<float[]> out = new java.util.ArrayList<>();
         for (float[] f : strips) {
             int a = (int) f[1], u = (a + 1) % 3, v = (a + 2) % 3;
-            float plane = f[3] + (f[2] == 1 ? 0.1f : -0.1f);
+            float proud = (float) mods.eln.node.voxel.VoxelGeometry.GLOW_PROUD, plane = f[3] + (f[2] == 1 ? proud : -proud);
             float[][] corners = {{f[4], f[5]}, {f[6], f[5]}, {f[6], f[7]}, {f[4], f[7]}};
             float[] q = new float[16];
             q[0] = f[0];

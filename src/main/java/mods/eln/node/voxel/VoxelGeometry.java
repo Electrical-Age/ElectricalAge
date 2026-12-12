@@ -1,5 +1,6 @@
 package mods.eln.node.voxel;
 
+import mods.eln.misc.Utils;
 import net.minecraft.resources.Identifier;
 import org.erisia.cad.Box;
 import org.erisia.cad.Face;
@@ -862,7 +863,7 @@ public final class VoxelGeometry {
             // at zero clockwise (seen from the dial) to half past four at full scale; a positive turn about +across is
             // anticlockwise seen from there
             Solid needle = l.box(m, -0.15, 0.15, mid - 0.15, mid + 0.9 * (r - 0.25), t + 0.1, t + 0.18).named("gauge needle").material(PLAIN).rgb(0.75f, 0.1f, 0.08f);
-            double f = Math.max(0, Math.min(1, ps.shown));
+            double f = Utils.limit(ps.shown, 0, 1);
             double[] hv = new double[3], up = {0, 1, 0};
             hv[l.ha] = l.sg;
             int e1 = (l.wa + 1) % 3, e2 = (l.wa + 2) % 3;   // (right-handed about +across)
@@ -901,7 +902,7 @@ public final class VoxelGeometry {
 
     /** A sensor's reading colour (as the old dial's): green at zero, through amber, to red at full scale (share 0..1). */
     static int readingRgb(double share) {
-        float f = (float) Math.max(0, Math.min(1, share));
+        float f = (float) Utils.limit(share, 0, 1);
         return rgb(0.2f + 0.7f * f, 0.75f - 0.55f * f, 0.15f);
     }
 
@@ -1023,8 +1024,8 @@ public final class VoxelGeometry {
                     } else if (fa == w) u = 0.25 + Math.signum(v[w] - cw) * (half / 32 + depth / 16);
                     else u = 0.25 + (v[w] - cw) / 32;
                     if (fa == along && !knuckle) vv = 0.5 - depth / 16;
-                    out[2 * j] = (float) clamp01(u);
-                    out[2 * j + 1] = (float) clamp01(vv);
+                    out[2 * j] = (float) Utils.limit(u, 0, 1);
+                    out[2 * j + 1] = (float) Utils.limit(vv, 0, 1);
                 }
                 return out;
             };
@@ -1224,7 +1225,7 @@ public final class VoxelGeometry {
     }
 
     /** How far a glow surface stands proud of the cable (voxels): over it, not z-fighting. */
-    static final double GLOW_PROUD = 0.1;
+    public static final double GLOW_PROUD = 0.1;
 
     /**
      * The glow surface of c drawn from its shape (Incandescence.drawCableGlow): every face of its sweep and corner boxes
@@ -1313,8 +1314,8 @@ public final class VoxelGeometry {
                 for (int j = 0; j < 4; j++) {
                     boolean side = e == 1 || e == 3;   // (the two sides: the strip runs down them)
                     double u = side ? 0.25 + Math.signum(cc[j]) * (half / 32 + (hh - yy[j]) / 16) : 0.25 + cc[j] / 32;
-                    uv[2 * j] = (float) clamp01(u);
-                    uv[2 * j + 1] = (float) clamp01(vv[j]);
+                    uv[2 * j] = (float) Utils.limit(u, 0, 1);
+                    uv[2 * j + 1] = (float) Utils.limit(vv[j], 0, 1);
                 }
                 addQuad(mesh, uvs, q, uv, mid);
             }
@@ -1325,8 +1326,8 @@ public final class VoxelGeometry {
             if (area(q) < 1e-9) continue;
             float[] uv = new float[8];
             for (int j = 0; j < 4; j++) {
-                uv[2 * j] = (float) clamp01(0.25 + sec[j][0] / 32);
-                uv[2 * j + 1] = (float) clamp01(0.5 - (hh - sec[j][1]) / 16);
+                uv[2 * j] = (float) Utils.limit(0.25 + sec[j][0] / 32, 0, 1);
+                uv[2 * j + 1] = (float) Utils.limit(0.5 - (hh - sec[j][1]) / 16, 0, 1);
             }
             addQuad(mesh, uvs, q, uv, rs.get(end == 0 ? 1 : n - 2).c());
         }
@@ -1475,6 +1476,16 @@ public final class VoxelGeometry {
         return l < 1e-12 ? fallback.clone() : new double[]{v[0] / l, v[1] / l, v[2] / l};
     }
 
+    /** The distance between points a and b. */
+    static double dist(double[] a, double[] b) {
+        return Math.sqrt(sq3(a, b));
+    }
+
+    /** a + k b. */
+    static double[] axpy(double[] a, double[] b, double k) {
+        return new double[]{a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]};
+    }
+
     static double sq3(double[] a, double[] b) {
         return (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]);
     }
@@ -1544,10 +1555,6 @@ public final class VoxelGeometry {
 
     // --- the voxel target: solids, texture coordinates, quads ---
 
-    static double clamp01(double v) {
-        return Math.max(0, Math.min(1, v));
-    }
-
     static int[] others(int axis) {
         return axis == 0 ? new int[]{1, 2} : axis == 1 ? new int[]{0, 2} : new int[]{0, 1};
     }
@@ -1604,10 +1611,10 @@ public final class VoxelGeometry {
             if (f.kind == Frustum.SIDE) {
                 int k1 = (f.index + 1) % S;
                 uv[2 * i] = (float) ((f.index + (f.vid[i] % S == k1 && f.vid[i] < 2 * S ? 1 : 0)) / (double) S);
-                uv[2 * i + 1] = (float) clamp01(f.xyz[3 * i + t.axis] / 16);
+                uv[2 * i + 1] = (float) Utils.limit(f.xyz[3 * i + t.axis] / 16, 0, 1);
             } else {
-                uv[2 * i] = (float) clamp01(f.xyz[3 * i + o[0]] / 16);
-                uv[2 * i + 1] = (float) clamp01(f.xyz[3 * i + o[1]] / 16);
+                uv[2 * i] = (float) Utils.limit(f.xyz[3 * i + o[0]] / 16, 0, 1);
+                uv[2 * i + 1] = (float) Utils.limit(f.xyz[3 * i + o[1]] / 16, 0, 1);
             }
         }
         return uv;

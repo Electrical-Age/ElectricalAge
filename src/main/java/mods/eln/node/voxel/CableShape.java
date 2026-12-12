@@ -1,5 +1,6 @@
 package mods.eln.node.voxel;
 
+import mods.eln.misc.Utils;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -180,10 +181,10 @@ public final class CableShape {
      *  mitre's centre lies up to height/2 short of its corner's arc, the others' over theirs (so a cut at a block's face
      *  lies on the face); between two mitres, or two others, in proportion. */
     static Ring seam(Ring a, Ring b, double s) {
-        double len = CableHang.dist(a.c(), b.c());
+        double len = VoxelGeometry.dist(a.c(), b.c());
         double u = b.s() - a.s() < 1e-12 ? 0 : (s - a.s()) / (b.s() - a.s());
         if (len > 1e-9 && (a.kind() == MITRE) != (b.kind() == MITRE))
-            u = Math.max(0, Math.min(1, a.kind() != MITRE ? (s - a.s()) / len : 1 - (b.s() - s) / len));
+            u = Utils.limit(a.kind() != MITRE ? (s - a.s()) / len : 1 - (b.s() - s) / len, 0, 1);
         return new Ring(s, lerp(a.c(), b.c(), u), lerp(a.n(), b.n(), u), lerp(a.b(), b.b(), u), SEAM);
     }
 
@@ -327,7 +328,7 @@ public final class CableShape {
                 double[] q0 = {points[3 * i], points[3 * i + 1], points[3 * i + 2]};
                 double[] d = {points[3 * i + 3] - q0[0], points[3 * i + 4] - q0[1], points[3 * i + 5] - q0[2]};
                 double l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-                double u = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p[0] - q0[0]) * d[0] + (p[1] - q0[1]) * d[1] + (p[2] - q0[2]) * d[2]) / l2));
+                double u = l2 < 1e-12 ? 0 : Utils.limit(((p[0] - q0[0]) * d[0] + (p[1] - q0[1]) * d[1] + (p[2] - q0[2]) * d[2]) / l2, 0, 1);
                 double dx = q0[0] + d[0] * u - p[0], dy = q0[1] + d[1] * u - p[1], dz = q0[2] + d[2] * u - p[2];
                 double dd = dx * dx + dy * dy + dz * dz;
                 if (dd < best - 1e-9) {
@@ -349,7 +350,7 @@ public final class CableShape {
     static Ring between(Ring a, Ring b, double u, double[] plane) {
         int ax = (int) plane[0];
         double d = b.c()[ax] - a.c()[ax];
-        if (Math.abs(d) > 1e-9) u = Math.max(0, Math.min(1, (plane[1] - a.c()[ax]) / d));
+        if (Math.abs(d) > 1e-9) u = Utils.limit((plane[1] - a.c()[ax]) / d, 0, 1);
         double[] n = lerp(a.n(), b.n(), u), bn = lerp(a.b(), b.b(), u);
         n[ax] = 0;
         bn[ax] = 0;
@@ -382,7 +383,7 @@ public final class CableShape {
         for (int i = 3; i < points.length; i += 3) {
             double[] q0 = {points[i - 3], points[i - 2], points[i - 1]}, d = {points[i] - q0[0], points[i + 1] - q0[1], points[i + 2] - q0[2]};
             double l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], l = Math.sqrt(l2);
-            double u = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p[0] - q0[0]) * d[0] + (p[1] - q0[1]) * d[1] + (p[2] - q0[2]) * d[2]) / l2));
+            double u = l2 < 1e-12 ? 0 : Utils.limit(((p[0] - q0[0]) * d[0] + (p[1] - q0[1]) * d[1] + (p[2] - q0[2]) * d[2]) / l2, 0, 1);
             double dx = q0[0] + d[0] * u - p[0], dy = q0[1] + d[1] * u - p[1], dz = q0[2] + d[2] * u - p[2];
             double dd = dx * dx + dy * dy + dz * dz;
             if (dd < best - 1e-9) {
@@ -488,7 +489,7 @@ public final class CableShape {
                 continue;
             }
             double[] p0 = {a.x(), a.y(), a.z()}, p1 = {b.x(), b.y(), b.z()};
-            double len = CableHang.dist(p0, p1);
+            double len = VoxelGeometry.dist(p0, p1);
             double[] t = {CableRouter.DV[d][0], CableRouter.DV[d][1], CableRouter.DV[d][2]};
             double[] n = CableHang.away(b.attach());
             double[] bb = VoxelGeometry.cross(t, n);
@@ -735,7 +736,7 @@ public final class CableShape {
         double[] rn = a.n();
         if (sin > 1e-9) rn = CableHang.rotate(a.n(), scale(axis, 1 / sin), Math.atan2(sin, VoxelGeometry.dot(a.t(), b.t())));
         else if (VoxelGeometry.dot(a.t(), b.t()) < 0) return true;   // (a hairpin)
-        return CableHang.dist(rn, b.n()) > 1e-6;
+        return VoxelGeometry.dist(rn, b.n()) > 1e-6;
     }
 
     /** Where the centre lines of runs a and b (meeting at a's end) cross; null where they pass each other. */
@@ -743,13 +744,13 @@ public final class CableShape {
         double[] p = a.p1();
         double[] ca = add(p, a.o()), cb = add(p, b.o());
         double tt = VoxelGeometry.dot(a.t(), b.t());
-        if (Math.abs(tt) > 1 - 1e-9) return CableHang.dist(ca, cb) < 1e-6 ? ca : null;   // (straight on)
+        if (Math.abs(tt) > 1 - 1e-9) return VoxelGeometry.dist(ca, cb) < 1e-6 ? ca : null;   // (straight on)
         // ca + a.t u = cb + b.t v
         double[] d = sub(cb, ca);
         double da = VoxelGeometry.dot(d, a.t()), db = VoxelGeometry.dot(d, b.t());
         double u = (da - tt * db) / (1 - tt * tt), v = (tt * da - db) / (1 - tt * tt);
         double[] pa = add(ca, scale(a.t(), u)), pb = add(cb, scale(b.t(), v));
-        return CableHang.dist(pa, pb) < 1e-6 ? pa : null;
+        return VoxelGeometry.dist(pa, pb) < 1e-6 ? pa : null;
     }
 
     /** The quarter turn round an edge: rings from run g's direction to run h's, about the edge, centre-line radius r. */
@@ -757,7 +758,7 @@ public final class CableShape {
         double[] axis = VoxelGeometry.unit(VoxelGeometry.cross(g.t(), h.t()));
         double[] t1 = sub(v, scale(g.t(), r));
         double[] centre = sub(t1, scale(g.n(), r));
-        double ang = Math.acos(Math.max(-1, Math.min(1, VoxelGeometry.dot(g.t(), h.t()))));
+        double ang = Math.acos(Utils.limit(VoxelGeometry.dot(g.t(), h.t()), -1, 1));
         for (int j = 0; j <= LINKS; j++) {
             double a = ang * j / LINKS;
             double[] n = CableHang.rotate(g.n(), axis, a), t = CableHang.rotate(g.t(), axis, a);
@@ -817,7 +818,7 @@ public final class CableShape {
         Ring last = out.last();
         if (last != null && before != null) {
             Ring first = rings.get(0);
-            if (CableHang.dist(last.c(), first.c()) < 1e-6) {
+            if (VoxelGeometry.dist(last.c(), first.c()) < 1e-6) {
                 double[] t2 = VoxelGeometry.unit(tan.get(0));
                 out.cur.set(out.cur.size() - 1, mitre(last.s(), last.c(), before.t(), before.n(), before.b(), t2, first.n(), first.b()));
                 rings.remove(0);
@@ -832,7 +833,7 @@ public final class CableShape {
         List<Ring> c = out.cur;
         if (c == null || c.size() < 2) return;
         Ring run = c.get(c.size() - 1), prev = c.get(c.size() - 2);
-        if (CableHang.dist(run.c(), prev.c()) > 1e-6) {
+        if (VoxelGeometry.dist(run.c(), prev.c()) > 1e-6) {
             c.set(c.size() - 1, kindOf(run, SMOOTH));
             return;
         }

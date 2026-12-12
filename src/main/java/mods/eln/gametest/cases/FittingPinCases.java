@@ -119,11 +119,7 @@ public final class FittingPinCases {
 
     /** The voxel block at p saved and loaded again as a world load does (Reload); the loaded node. */
     static VoxelNode reload(TestContext c, BlockPos p) {
-        try {
-            Reload.node(c.level(), p);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("reload: " + e);
-        }
+        c.reload(p);
         return c.voxelByEntity(p);
     }
 

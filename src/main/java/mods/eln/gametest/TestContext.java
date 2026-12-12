@@ -59,6 +59,15 @@ public interface TestContext {
             && e.getNode() instanceof mods.eln.node.voxel.VoxelNode v ? v : null;
     }
 
+    /** The node at p saved and loaded again as a world load does ({@link Reload#node}); a reflection failure throws. */
+    default Reload reload(BlockPos p) {
+        try {
+            return Reload.node(level(), p);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("reload: " + e);
+        }
+    }
+
     /**
      * A click with a kit (cable, pipe or track: RoutePlacer picks the kind's spec from the kit) as player p, standing
      * over the point clicked (a click must be within reach: CablePlacer.reachable), then put back where it was. Sneak:

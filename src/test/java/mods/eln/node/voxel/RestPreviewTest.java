@@ -386,7 +386,7 @@ public class RestPreviewTest {
             for (int i = 0; i < pts.length; i++) {
                 p.add(pts[i]);
                 n.add(new double[]{0, 1, 0});
-                if (i > 0) s[i] = s[i - 1] + CableHang.dist(pts[i - 1], pts[i]);
+                if (i > 0) s[i] = s[i - 1] + VoxelGeometry.dist(pts[i - 1], pts[i]);
             }
             return new CableHang.Route(p, n, s, new boolean[pts.length - 1], new boolean[pts.length - 1]);
         };

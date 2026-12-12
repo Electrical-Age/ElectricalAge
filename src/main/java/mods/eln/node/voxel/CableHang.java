@@ -1,5 +1,6 @@
 package mods.eln.node.voxel;
 
+import mods.eln.misc.Utils;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -78,7 +79,7 @@ public final class CableHang {
         public double[] arcs() {
             int n = pts.size() - 1;
             double[] a = new double[n + 1];
-            for (int i = 1; i <= n; i++) a[i] = a[i - 1] + dist(pts.get(i - 1), pts.get(i));
+            for (int i = 1; i <= n; i++) a[i] = a[i - 1] + VoxelGeometry.dist(pts.get(i - 1), pts.get(i));
             double len = n > 0 ? a[n] : 0;
             for (int i = 0; i <= n; i++) a[i] = len > 1e-12 ? from + (to - from) * a[i] / len : from + (n > 0 ? (to - from) * i / n : 0);
             return a;
@@ -128,7 +129,7 @@ public final class CableHang {
             }
         }
         double[] s = new double[pts.size()];
-        for (int i = 1; i < s.length; i++) s[i] = s[i - 1] + dist(pts.get(i - 1), pts.get(i));
+        for (int i = 1; i < s.length; i++) s[i] = s[i - 1] + VoxelGeometry.dist(pts.get(i - 1), pts.get(i));
         boolean[] sp = new boolean[sup.size()];
         boolean[] rs = new boolean[rest.size()];
         for (int i = 0; i < sp.length; i++) sp[i] = sup.get(i);
@@ -140,11 +141,6 @@ public final class CableHang {
     static double[] away(int attach) {
         int[] v = CableRouter.DV[CableRouter.reverse(attach)];
         return new double[]{v[0], v[1], v[2]};
-    }
-
-    static double dist(double[] a, double[] b) {
-        double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     /** The free spans of a route: arc ranges [from, to] from the last supported point before a stretch of unsupported
@@ -227,7 +223,7 @@ public final class CableHang {
         double[] bestP = null;
         for (double pa = 0; pa <= maxA + 1e-9; pa += 2)
             for (double pb = 0; pb <= maxB + 1e-9; pb += 2) {
-                double chord = dist(r.at(a - pa), r.at(b + pb));
+                double chord = VoxelGeometry.dist(r.at(a - pa), r.at(b + pb));
                 for (double ha : HANDLES)
                     for (double hb : HANDLES)
                         for (double sag : SAGS) {
@@ -290,11 +286,11 @@ public final class CableHang {
             double[] r = out.get(i), ti = t.get(i), tj = t.get(i + 1);
             double[] v1 = sub(p.get(i + 1), p.get(i));
             double c1 = VoxelGeometry.dot(v1, v1);
-            double[] rl = c1 < 1e-12 ? r : axpy(r, v1, -2 / c1 * VoxelGeometry.dot(v1, r));
-            double[] tl = c1 < 1e-12 ? ti : axpy(ti, v1, -2 / c1 * VoxelGeometry.dot(v1, ti));
+            double[] rl = c1 < 1e-12 ? r : VoxelGeometry.axpy(r, v1, -2 / c1 * VoxelGeometry.dot(v1, r));
+            double[] tl = c1 < 1e-12 ? ti : VoxelGeometry.axpy(ti, v1, -2 / c1 * VoxelGeometry.dot(v1, ti));
             double[] v2 = sub(tj, tl);
             double c2 = VoxelGeometry.dot(v2, v2);
-            out.add(perp(c2 < 1e-12 ? rl : axpy(rl, v2, -2 / c2 * VoxelGeometry.dot(v2, rl)), tj));
+            out.add(perp(c2 < 1e-12 ? rl : VoxelGeometry.axpy(rl, v2, -2 / c2 * VoxelGeometry.dot(v2, rl)), tj));
         }
         if (!(freeStart || freeEnd)) {
             // (the turn about the curve from the carried normal to the landing surface's, spread evenly along its length:
@@ -302,7 +298,7 @@ public final class CableHang {
             double[] tn = t.get(n), want = perp(b, tn), got = out.get(n);
             double ang = Math.atan2(VoxelGeometry.dot(tn, VoxelGeometry.cross(got, want)), VoxelGeometry.dot(got, want));
             double[] at = new double[n + 1];
-            for (int i = 1; i <= n; i++) at[i] = at[i - 1] + dist(p.get(i - 1), p.get(i));
+            for (int i = 1; i <= n; i++) at[i] = at[i - 1] + VoxelGeometry.dist(p.get(i - 1), p.get(i));
             for (int i = 1; i <= n; i++) out.set(i, rotate(out.get(i), t.get(i), ang * (at[n] > 1e-12 ? at[i] / at[n] : (double) i / n)));
         }
         if (back) java.util.Collections.reverse(out);
@@ -311,14 +307,9 @@ public final class CableHang {
 
     /** v made perpendicular to unit t and unit length (fallback: any perpendicular). */
     static double[] perp(double[] v, double[] t) {
-        double[] q = axpy(v, t, -VoxelGeometry.dot(v, t));
+        double[] q = VoxelGeometry.axpy(v, t, -VoxelGeometry.dot(v, t));
         if (VoxelGeometry.dot(q, q) < 1e-12) q = VoxelGeometry.cross(t, Math.abs(t[0]) < 0.9 ? new double[]{1, 0, 0} : new double[]{0, 0, 1});
         return VoxelGeometry.unit(q);
-    }
-
-    /** a + k b. */
-    static double[] axpy(double[] a, double[] b, double k) {
-        return new double[]{a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]};
     }
 
     /** v rotated by ang about unit axis k (Rodrigues). */
@@ -339,7 +330,7 @@ public final class CableHang {
      *  and a wedge showed: Baughn, AdventurAgent). */
     static List<double[]> curve(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan) {
         double[] p0 = r.at(from), p1 = r.at(to);
-        return curve(r, from, to, ha, hb, sag, tan, (int) Math.max(4, Math.ceil(dist(p0, p1) + (ha + hb) / 3)));
+        return curve(r, from, to, ha, hb, sag, tan, (int) Math.max(4, Math.ceil(VoxelGeometry.dist(p0, p1) + (ha + hb) / 3)));
     }
 
     /** ... with n links. */
@@ -394,7 +385,7 @@ public final class CableHang {
         dd[1] -= sag * 16 * (2 - 12 * u + 12 * u2);
         double v2 = VoxelGeometry.dot(d, d);
         if (v2 < 1e-12) return new double[]{1e9, 0, 0};
-        return VoxelGeometry.scale(axpy(dd, d, -VoxelGeometry.dot(dd, d) / v2), 1 / v2);
+        return VoxelGeometry.scale(VoxelGeometry.axpy(dd, d, -VoxelGeometry.dot(dd, d) / v2), 1 / v2);
     }
 
     /** Turn between kept points of the drawn curve (radians), and the most voxels between them. */
@@ -414,10 +405,10 @@ public final class CableHang {
         double[] lastT = t8.get(0), lastP = p8.get(0);
         for (int i = 1; i < p8.size(); i++) {
             boolean end = i == p8.size() - 1;
-            double turn = Math.acos(Math.max(-1, Math.min(1, VoxelGeometry.dot(lastT, t8.get(i)))));
+            double turn = Math.acos(Utils.limit(VoxelGeometry.dot(lastT, t8.get(i)), -1, 1));
             // (keep the point before the one that would turn or step too far: no link turns more than FINE_TURN)
             double[] nextT = end ? null : t8.get(i + 1), nextP = end ? null : p8.get(i + 1);
-            boolean keep = end || Math.acos(Math.max(-1, Math.min(1, VoxelGeometry.dot(lastT, nextT)))) > FINE_TURN || dist(lastP, nextP) > FINE_STEP;
+            boolean keep = end || Math.acos(Utils.limit(VoxelGeometry.dot(lastT, nextT), -1, 1)) > FINE_TURN || VoxelGeometry.dist(lastP, nextP) > FINE_STEP;
             if (!keep && turn <= FINE_TURN) continue;
             out.add(p8.get(i));
             tan.add(t8.get(i));
@@ -430,7 +421,7 @@ public final class CableHang {
     /** curve() with eight times its points. */
     static List<double[]> curve8(Route r, double from, double to, double ha, double hb, double sag, List<double[]> tan) {
         double[] p0 = r.at(from), p1 = r.at(to);
-        int n = 8 * (int) Math.max(4, Math.ceil(dist(p0, p1) + (ha + hb) / 3));
+        int n = 8 * (int) Math.max(4, Math.ceil(VoxelGeometry.dist(p0, p1) + (ha + hb) / 3));
         return curve(r, from, to, ha, hb, sag, tan, n);
     }
 
@@ -448,7 +439,7 @@ public final class CableHang {
         // or lands, which the turn between coarse points averaged away and the finely drawn curve then folded at)
         double side = width / 2 + (Math.round(width) % 2 == 1 ? 0.5 : 0);
         double len = 0;
-        for (int i = 1; i <= n; i++) len += dist(c.get(i - 1), c.get(i));
+        for (int i = 1; i <= n; i++) len += VoxelGeometry.dist(c.get(i - 1), c.get(i));
         if (len > (to - from) * (1 + SLACK) + 1e-6) return Double.MAX_VALUE;   // (a little more than the route laid)
         double[][] ends = ends(r, from, to);
         for (int i = 0; i <= 2 * n; i++) {
@@ -462,13 +453,13 @@ public final class CableHang {
         double e = 0;
         for (int i = 1; i <= n; i++) {
             double[] p = c.get(i - 1), q = c.get(i);
-            double ds = dist(p, q);
+            double ds = VoxelGeometry.dist(p, q);
             e += (E_GRAVITY * ((p[1] + q[1]) / 2 - y0) + E_TENSION) * ds;
         }
         for (int i = 1; i < n; i++) {
             double[] d0 = VoxelGeometry.unit(sub(c.get(i), c.get(i - 1))), d1 = VoxelGeometry.unit(sub(c.get(i + 1), c.get(i)));
-            double cos = Math.max(-1, Math.min(1, d0[0] * d1[0] + d0[1] * d1[1] + d0[2] * d1[2]));
-            double turn = Math.acos(cos), ds = (dist(c.get(i), c.get(i - 1)) + dist(c.get(i + 1), c.get(i))) / 2;
+            double cos = Utils.limit(d0[0] * d1[0] + d0[1] * d1[1] + d0[2] * d1[2], -1, 1);
+            double turn = Math.acos(cos), ds = (VoxelGeometry.dist(c.get(i), c.get(i - 1)) + VoxelGeometry.dist(c.get(i + 1), c.get(i))) / 2;
             e += E_BEND * turn * turn / Math.max(ds, 0.1);
         }
         // its cable stays clear of blocks: the body above the line, just above its bottom (not sunk into a floor it
@@ -495,7 +486,7 @@ public final class CableHang {
         int n = (int) Math.max(1, Math.ceil(b - a));
         for (int i = 0; i < n; i++) {
             double[] p = r.at(a + (b - a) * i / n), q = r.at(a + (b - a) * (i + 1) / n);
-            double ds = dist(p, q);
+            double ds = VoxelGeometry.dist(p, q);
             e += (E_GRAVITY * ((p[1] + q[1]) / 2 - y0) + E_TENSION) * ds;
         }
         return e;
@@ -597,10 +588,10 @@ public final class CableHang {
             double f = 0;
             if (len > 1e-9) {
                 f = ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1]) + (q[2] - a[2]) * (b[2] - a[2])) / (len * len);
-                f = Math.max(0, Math.min(1, f));
+                f = Utils.limit(f, 0, 1);
             }
             double[] p = {a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f};
-            double d = dist(p, q);
+            double d = VoxelGeometry.dist(p, q);
             if (d < bd - 1e-9) {
                 bd = d;
                 best = r.s()[i - 1] + len * f;
@@ -614,7 +605,7 @@ public final class CableHang {
     /** The chain's point at fractional node index f (linear between nodes). */
     static double[] chainAt(List<double[]> chain, double f) {
         int i = (int) Math.max(0, Math.min(chain.size() - 2, Math.floor(f)));
-        double t = Math.max(0, Math.min(1, f - i));
+        double t = Utils.limit(f - i, 0, 1);
         double[] a = chain.get(i), b = chain.get(i + 1);
         return new double[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
     }
