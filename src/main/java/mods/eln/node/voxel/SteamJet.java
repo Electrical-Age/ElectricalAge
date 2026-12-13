@@ -103,6 +103,7 @@ public final class SteamJet {
      * Returns the heat flux (W).
      */
     public static double tick(ServerLevel level, Vec3 origin, Direction dir, FluidEdge edge, double maxLength) {
+        feed(edge, level.getGameTime());
         double q = heatFlux(edge);
         if (q < 50) {
             // (a cold leak: no scalding jet, but a flammable spray can still catch from a flame a block from the leak)
@@ -157,14 +158,39 @@ public final class SteamJet {
     static final int FIRE_EVERY = 10;
     /** How far from the jet a flame catches a flammable spray over its flash point (blocks). */
     static final int SOURCE_REACH = 2;
+    /** The least flow of what can catch (kg/s, averaged over FIRE_S) that catches from a flame or keeps a leak alight; the
+     *  Heat Furnace's relief uses it too (FuelHeatFurnace.GAS_FIRE_KG_S): a pot breathing in the sun stays under it
+     *  (Baughn 2026-12-12). */
+    public static final double FIRE_KG_S = 5e-5, FIRE_S = 2.0;
+
+    /**
+     * Average what can catch in edge's flow (flammable species at or over their flash point at the leak's temperature)
+     * over FIRE_S, at game tick now: every tick a jet runs, so a burst between fire checks counts; ticks it didn't run
+     * (a valve shut, a pot breathing in) count as nothing flowing, so an old stream doesn't light a later trickle.
+     */
+    public static void feed(FluidEdge edge, long now) {
+        if (edge == null) return;
+        if (edge.burnTick > 0 && now - edge.burnTick > 1) edge.burnKgS *= Math.pow(1 - 0.05 / FIRE_S, now - edge.burnTick - 1);
+        edge.burnTick = now;
+        double burns = 0;
+        if (edge.fSpecies != null) {
+            var reg = mods.eln.sim.fluid.SpeciesRegistry.get();
+            double T = edge.a.T();
+            for (int i = 2; i < edge.fSpecies.length; i++)
+                if (reg.byId(i).flammable() && T >= reg.byId(i).flashPoint) burns += Math.abs(edge.fSpecies[i]);
+        }
+        edge.burnKgS += (burns - edge.burnKgS) * Math.min(1, 0.05 / FIRE_S);
+    }
 
     /**
      * Fire from a hot flammable leak (Baughn 2026-11-03): a jet of a species that burns (Species.flammable, a tenth of
      * it or more) catches by itself at or over its autoignition temperature, and over its flash point if a flame (fire,
      * lava, a torch, a lit campfire, furnace or candle) is within SOURCE_REACH of its path; under its flash point it only sprays. Caught,
      * fire goes where it can along the jet (as an oil fire, on any sturdy floor) and sets alight what stands in it.
+     * Caught from a flame only while what burns flows at FIRE_KG_S or more (feed): a trickle (a pot breathing in the
+     * sun) neither catches from a torch nor keeps its own fire alight. Over its autoignition any leak catches.
      */
-    static void burn(ServerLevel level, Vec3 origin, Vec3 step, double len, FluidEdge edge) {
+    public static void burn(ServerLevel level, Vec3 origin, Vec3 step, double len, FluidEdge edge) {
         if (edge.fSpecies == null) return;
         double total = Math.abs(edge.fLiquid) + Math.abs(edge.fVapour) + Math.abs(edge.fAir);
         for (int i = 2; i < edge.fSpecies.length; i++) total += Math.abs(edge.fSpecies[i]);
@@ -178,7 +204,7 @@ public final class SteamJet {
             if (T >= sp.autoignition) self = true;
             else if (T >= sp.flashPoint) flash = true;
         }
-        if (!self && !(flash && flameNear(level, origin, step, len))) return;
+        if (!self && !(flash && edge.burnKgS > FIRE_KG_S && flameNear(level, origin, step, len))) return;
         int n = Math.max(1, (int) Math.ceil(len));
         for (int i = 0; i <= n; i++) mods.eln.sim.process.destruct.Failure.ignite(level, BlockPos.containing(origin.add(step.scale(len * i / n))), true);
         AABB box = new AABB(origin, origin.add(step.scale(len))).inflate(0.35);
@@ -186,7 +212,7 @@ public final class SteamJet {
     }
 
     /** Is there a flame within SOURCE_REACH of the jet's path: fire, lava, a torch, a lit campfire, furnace or candle. */
-    static boolean flameNear(ServerLevel level, Vec3 origin, Vec3 step, double len) {
+    public static boolean flameNear(ServerLevel level, Vec3 origin, Vec3 step, double len) {
         int n = Math.max(1, (int) Math.ceil(len));
         for (int i = 0; i <= n; i++) {
             BlockPos c = BlockPos.containing(origin.add(step.scale(len * i / n)));

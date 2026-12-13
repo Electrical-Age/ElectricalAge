@@ -1040,8 +1040,13 @@ public final class FluidWorld implements IProcess {
             FluidNode vn = repr.apply(v.node);   // (a burst pipe vents its whole run)
             FluidNetwork net = netOf.get(vn);
             FluidNode atm = air.computeIfAbsent(net, k -> k.add(FluidNode.atmosphere(vn.z + vn.height)));
+            FluidEdge was = v.edge;
             v.edge = v.inward ? net.connect(atm, 0, vn, drawOn(vn, v.node, v.draw), v.k).kind(FluidEdge.Kind.CHECK)
                 : net.connect(vn, drawOn(vn, v.node, v.draw), atm, 0, v.k);
+            if (was != null) {   // (what it let out lately carries over a rebuild of the network, while the vent itself stays; a new vent starts at 0)
+                v.edge.burnKgS = was.burnKgS;
+                v.edge.burnTick = was.burnTick;
+            }
             v.edge.open = v.open;
             if (v.setPa > 0 && !v.inward) {
                 // (a relief vent: the core's relief regulator; gas only, it carries its node's gas alone, a flare's tip)

@@ -93,6 +93,10 @@ public final class FluidEdge {
      */
     public double flow, fLiquid, fVapour, fAir, fEnthalpy;
     public double[] fSpecies;
+    /** What can catch in the flow out of a leak or vent, averaged over seconds (kg/s), and the game tick it was last
+     *  averaged at (SteamJet.feed; not saved). */
+    public double burnKgS;
+    public long burnTick;
     // the solve's coefficient and upstream properties (per step)
     double g, rho, head, sA, sB, xl;
     /** How each end's port pressure answers a kg more liquid in its node (Pa/kg: the weight over the port; FluidNetwork.headResponse). */

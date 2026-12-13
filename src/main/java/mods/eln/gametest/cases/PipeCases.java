@@ -54,6 +54,7 @@ public final class PipeCases {
         cases.add(new LeakFire(0));
         cases.add(new LeakFire(1));
         cases.add(new LeakFire(2));
+        cases.add(new VentFireNeedsAFlow());
         cases.add(new JadeViscosity());
         cases.add(new ValveByPlayer());
         cases.add(new KitPickupMerges());
@@ -1969,6 +1970,98 @@ public final class PipeCases {
             for (BlockPos p : BlockPos.betweenClosed(ctx.at(0, 0, 0), ctx.at(3, 3, 2)))
                 if (ctx.level().getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock)
                     ctx.level().setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
+    }
+
+    /**
+     * A vent's fire needs a flow (Baughn 2026-12-12, option A: an unheated still pot of crude by a torch caught as it
+     * was filled and burned on for good). Gasoline vapour at 50 C straight up off a stone block, a torch diagonally a
+     * block down from the jet's base (as at lashtear's pot). Fed tick by tick as SteamJet.tick feeds it:
+     * breathing (1e-6 kg/s, a minute) doesn't catch; a real flow (1e-3 kg/s, a second) does; back to breathing for 20 s
+     * with the torch gone, a fire beside it doesn't relight the spot put out; and a real flow, then ten seconds of nothing
+     * (a valve reseated), then a breath doesn't catch from the torch on the old flow's average.
+     */
+    static final class VentFireNeedsAFlow implements TestCase {
+        long now = 1;
+
+        public String id() {
+            return "vent_fire_needs_a_flow";
+        }
+
+        public int width() {
+            return 5;
+        }
+
+        public int ticks() {
+            return 5;
+        }
+
+        public void build(TestContext ctx) {
+        }
+
+        /** kgPerS of gasoline out of e for seconds, fed every tick. */
+        void flow(mods.eln.sim.fluid.FluidEdge e, double kgPerS, double seconds) {
+            e.fSpecies[e.fSpecies.length - 1] = kgPerS;
+            for (int i = 0; i < seconds * 20; i++) mods.eln.node.voxel.SteamJet.feed(e, now++);
+        }
+
+        static java.util.List<BlockPos> fires(TestContext ctx) {
+            java.util.List<BlockPos> out = new java.util.ArrayList<>();
+            for (BlockPos p : BlockPos.betweenClosed(ctx.at(0, 0, 0), ctx.at(4, 3, 2)))
+                if (ctx.level().getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) out.add(p.immutable());
+            return out;
+        }
+
+        static void put(TestContext ctx, BlockPos p, net.minecraft.world.level.block.Block b) {
+            ctx.level().setBlock(p, b.defaultBlockState(), 3);
+        }
+
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            var reg = mods.eln.sim.fluid.SpeciesRegistry.get();
+            var a = new mods.eln.sim.fluid.FluidNode(1, 0, 1, true).fill(0, 1.013e5, 323.15);
+            a.energy = a.energyAt(323.15);
+            a.update();
+            var e = new mods.eln.sim.fluid.FluidEdge(a, 0, new mods.eln.sim.fluid.FluidNode(1, 0, 1, true), 0, 1e-12);
+            e.fSpecies = new double[reg.id("eln:gasoline") + 1];
+            BlockPos stone = ctx.at(2, 1, 1), torch = ctx.at(3, 1, 2);
+            put(ctx, stone, net.minecraft.world.level.block.Blocks.STONE);
+            put(ctx, torch, net.minecraft.world.level.block.Blocks.TORCH);
+            var top = new net.minecraft.world.phys.Vec3(stone.getX() + 0.5, stone.getY() + 1.0, stone.getZ() + 0.5);
+            var up = new net.minecraft.world.phys.Vec3(0, 1, 0);
+            ctx.line(String.format("vent fire: the vent at %.1f C", a.T() - 273.15));
+            flow(e, 1e-6, 60);
+            mods.eln.node.voxel.SteamJet.burn(level, top, up, 1, e);
+            ctx.check("vent fire: gasoline vapour breathing out by a torch doesn't catch", fires(ctx).isEmpty(), fires(ctx).size() + " fire blocks");
+            flow(e, 1e-3, 1);
+            mods.eln.node.voxel.SteamJet.burn(level, top, up, 1, e);
+            var caught = fires(ctx);
+            ctx.check("vent fire: a real flow of it by a torch catches", !caught.isEmpty(), caught.size() + " fire blocks");
+            // the torch gone, its fire put out where it caught, but a fire of its own still burning beside it (on a
+            // stone a block over): back to breathing, the trickle doesn't relight the spot from it
+            put(ctx, torch, net.minecraft.world.level.block.Blocks.AIR);
+            BlockPos out = caught.isEmpty() ? null : caught.get(0);
+            if (out != null) put(ctx, out, net.minecraft.world.level.block.Blocks.AIR);
+            put(ctx, ctx.at(1, 1, 1), net.minecraft.world.level.block.Blocks.STONE);
+            put(ctx, ctx.at(1, 2, 1), net.minecraft.world.level.block.Blocks.FIRE);
+            boolean flame = mods.eln.node.voxel.SteamJet.flameNear(level, top, up, 1);
+            flow(e, 1e-6, 20);
+            mods.eln.node.voxel.SteamJet.burn(level, top, up, 1, e);
+            boolean relit = out != null && level.getBlockState(out).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock;
+            ctx.check("vent fire: back to breathing, its own fire beside it doesn't relight it", out != null && flame && !relit,
+                out + " relit " + relit + ", a flame in reach " + flame);
+            // a real flow, then ten seconds unfed (a valve reseated), then one breath by the torch
+            for (BlockPos p : fires(ctx)) put(ctx, p, net.minecraft.world.level.block.Blocks.AIR);
+            put(ctx, ctx.at(1, 1, 1), net.minecraft.world.level.block.Blocks.AIR);
+            put(ctx, torch, net.minecraft.world.level.block.Blocks.TORCH);
+            flow(e, 1e-3, 1);
+            now += 200;
+            flow(e, 1e-6, 0.05);
+            mods.eln.node.voxel.SteamJet.burn(level, top, up, 1, e);
+            ctx.check("vent fire: an old flow's average doesn't light a later trickle", fires(ctx).isEmpty(),
+                fires(ctx).size() + " fire blocks; average " + e.burnKgS + " kg/s");
+            for (BlockPos p : fires(ctx)) put(ctx, p, net.minecraft.world.level.block.Blocks.AIR);
+            put(ctx, torch, net.minecraft.world.level.block.Blocks.AIR);
         }
     }
 

@@ -194,10 +194,11 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         const val BURST_PA = 6e5
         /**
          * Fuel gas escaping its vents past what the flame took, over this (kg/s, averaged over GAS_FIRE_S) with the fire
-         * lit, sets fire around it: a puff doesn't, a stream does.
+         * lit, sets fire around it: a puff doesn't, a stream does. The same limit as a leak's or vent's catching from a
+         * flame (SteamJet.FIRE_KG_S, FIRE_S).
          */
-        const val GAS_FIRE_KG_S = 5e-5
-        const val GAS_FIRE_S = 2.0
+        const val GAS_FIRE_KG_S = mods.eln.node.voxel.SteamJet.FIRE_KG_S
+        const val GAS_FIRE_S = mods.eln.node.voxel.SteamJet.FIRE_S
         /** Heat to boil off a kg of water that reached the burner (J/kg: warming and evaporating). */
         const val WATER_BOIL_J_PER_KG = 2.6e6
         /** The burner's thermal mass per W of its rating (J/K/W) and how far it runs over the furnace at its rating (K). */
