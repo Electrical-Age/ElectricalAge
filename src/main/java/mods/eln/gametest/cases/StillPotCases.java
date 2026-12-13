@@ -38,7 +38,8 @@ public final class StillPotCases {
         cases.add(new OverfiredBatch());
         cases.add(new SpargeLayers());
         cases.add(new ValvesShutMidBoil());
-        cases.add(new ShutInRelief());
+        cases.add(new ShutInRelief(false));
+        cases.add(new ShutInRelief(true));
         cases.add(new BurstLeavesWreck());
         cases.add(new ResidueDrains());
         cases.add(new SecondPass());
@@ -1027,10 +1028,15 @@ public final class StillPotCases {
      * breather held a copper pot at 13 bar): at tick 600 under 5 kW the gasoline receiver's valve shuts, the offtake's
      * breather goes, the coil's dissipators lose power and the coil stands full of condensate (so what boils off has
      * nowhere to go), and the burner goes up to 10 kW. The pot's own safety valve holds it near RELIEF_PA, venting to the air (counted by species), Jade
-     * says so, nothing bursts, the network doesn't stall.
+     * says so, nothing bursts, the network doesn't stall. Piped (Baughn 2026-12-13): its relief port piped up into an iron
+     * tank with a breather (a vented receiver), the valve holds it the same, and what it lets out goes into the tank, none
+     * out of the pot to the air.
      */
     static final class ShutInRelief extends StillBox {
+        final boolean piped;
         Still s;
+        TankElement catcher;
+        double caught0;
         IProcess heat;
         mods.eln.sim.mna.component.VoltageSource openB;
         int tick;
@@ -1038,8 +1044,12 @@ public final class StillPotCases {
         double[] vented0 = new double[0];
         String jade = "";
 
+        ShutInRelief(boolean piped) {
+            this.piped = piped;
+        }
+
         public String id() {
-            return "still_pot_shut_in_relieves";
+            return piped ? "still_pot_shut_in_relieves_into_its_pipe" : "still_pot_shut_in_relieves";
         }
 
         public int ticks() {
@@ -1054,12 +1064,19 @@ public final class StillPotCases {
             charge(s.pot, 400, 450, sp("crude_oil"), kg);
             openB = s.hold(s.valveB.signal, Eln.SVU);
             s.hold(s.valveA.signal, 0);
+            if (piped) {
+                // the relief flange (top of the pot's front right top block) piped straight up into an iron tank's bottom
+                PipeCases.lay(ctx, o.offset(0, 2, 1), 1, 8, 0, 8, 8, 16, 8);
+                catcher = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, o.offset(0, 3, 1), Direction.XN);
+                s.note(PlumbingCases.Breather.stub(ctx, o.offset(0, 4, 1)));   // (a relief discharges to a vented receiver: a sealed one pressures up)
+            }
             Eln.simulator.addSlowProcess(heat = dt -> {
                 tick++;
                 s.pot.thermal.moveEnergyTo((tick > 600 ? 10000 : 5000) * dt);
                 if (tick == 600) {
                     openB.setU(0);
                     vented0 = s.pot.ventedKg.clone();   // (a hot charge flashes a little out of it at first)
+                    if (catcher != null) caught0 = oilKg(catcher.vessel);
                     var off = ctx.voxelByEntity(o.offset(2, 1, 0));
                     for (int i = off.parts.size() - 1; i >= 0; i--) if (off.parts.get(i) instanceof mods.eln.node.voxel.SafetyValvePart) off.removePart(i, false);
                     ctx.setVolts(s.power, 0);
@@ -1085,10 +1102,23 @@ public final class StillPotCases {
             ctx.check("still shut in: everything fits", s.err.isEmpty(), s.err);
             ctx.check("still shut in: its safety valve holds it near the setting (never 10 % over it)", maxPotPa < 1.1 * StillPotElement.RELIEF_PA && maxPotPa > 0.97 * StillPotElement.RELIEF_PA,
                 String.format("%.3f bar", maxPotPa / 1e5));
-            ctx.check("still shut in: it vents oil vapour to the air, booked by species (after the shut-in)", vented > 0, String.format("%.4f kg", vented));
+            if (piped) {
+                double caught = oilKg(catcher.vessel) - caught0;
+                ctx.line(String.format("still shut in, piped: %.1f g of oil into the tank; relief piped %s", caught * 1000, s.pot.reliefPiped()));
+                ctx.check("still shut in, piped: its relief port reads as piped", s.pot.reliefPiped(), "");
+                ctx.check("still shut in, piped: nothing vents from the pot to the air (no vent to the air)", s.pot.fluidVents().isEmpty() && vented < 1e-6,
+                    s.pot.fluidVents().size() + " vent(s), " + String.format("%.6f kg", vented));
+                ctx.check("still shut in, piped: what it lets out goes into the tank", caught > 0, String.format("%.4f kg", caught));
+            } else
+                ctx.check("still shut in: it vents oil vapour to the air, booked by species (after the shut-in)", vented > 0, String.format("%.4f kg", vented));
             ctx.check("still shut in: Jade says it relieves", jade.contains(mods.eln.i18n.I18N.tr("Relieving")), jade);
             ctx.check("still shut in: the pot is still there (no burst)", s.pot.node != null && !s.pot.node.isDestructing(), "");
         }
+    }
+
+    /** The oil species (not water or air) in a node (kg). */
+    static double oilKg(FluidNode n) {
+        return n.mass() - n.mWater - n.mAir;
     }
 
     /**

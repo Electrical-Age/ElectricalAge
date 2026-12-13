@@ -30,7 +30,9 @@ import static mods.eln.cad.models.OilKit.signalPlate;
  * <li>fill and steam: flanges low on the left and right flanks of the rear lower blocks (x 24, y 4), their stubs into
  * the kettle;</li>
  * <li>the temperature signal: a signal plate at the floor of the front of the origin block (z 8);</li>
- * <li>its safety valve on the crown, front right of the swan neck's collar (StillPotElement.RELIEF_PA).</li>
+ * <li>its safety valve on the crown, front right of the swan neck's collar (StillPotElement.RELIEF_PA), its outlet
+ * over to a small flange on top of the front right top block (x 8, z 24; top at y 32): the relief port, piped to a
+ * flare or a tank or open to the air (Baughn 2026-12-13).</li>
  * </ul>
  * No hitbox: its eight blocks are whole blocks (the node and its ghosts).
  */
@@ -43,6 +45,8 @@ public final class StillPot {
     static final int N = 20;
     /** The vapour flange (x, z) and the front flanges (y, z). */
     static final double VX = 24, VZ = 8;
+    /** The relief flange (x, z): the centre of the front right top block's top. */
+    static final double RX = 8, RZ = 24;
 
     /** The dome's radius at height y. */
     static double domeR(double y) {
@@ -106,6 +110,12 @@ public final class StillPot {
         m.add(prism('y', sx, sz, 0.9, TOP + 0.4, TOP + 1.6, "brass", 10));
         m.add(prism('y', sx, sz, 0.55, TOP + 1.6, TOP + 2.5, "darksteel", 8));
         m.add(box(sx - 0.2, TOP + 2.2, sz - 2.0, sx + 0.2, TOP + 2.5, sz - 0.55, "darksteel"));
+        // its outlet: out of the valve's body, back and over to the relief flange on top of the front right top block
+        double oy = TOP + 1.0;
+        for (Frustum f : Sweep.along(new double[]{sx, oy, sz, sx, oy, RZ, RX, oy, RZ, RX, 30.6, RZ}, 0.5, 0.3)) m.add(f.material("copper"));
+        m.add(prism('y', RX, RZ, 1.4, 30.0, 31.0, "steel", 10, true, false));
+        m.add(prism('y', RX, RZ, 2.0, 31.0, 32.0, "steel", 10));
+        m.addAll(boltRing('y', RX, RZ, 1.7, 30.8, 31.0, 4, "brass", 0.2, 0));
         // the neck's stay down to the dome
         double stayX = (CX + VX) / 2, stayZ = (CZ + VZ) / 2;
         m.add(prism('y', stayX, stayZ, 0.4, TOP - 1.0, ny - 1.4, "darksteel", 8, false, false));

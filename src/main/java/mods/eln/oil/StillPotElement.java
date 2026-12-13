@@ -114,7 +114,8 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
     /** Its tooltip lines. */
     static List<String> tooltip() {
         return List.of(I18N.tr("Batch crude-oil still (2×2×2 multiblock; 32 B capacity)."),
-            I18N.tr("Relieves at 0.5 bar gauge; bursts over 2 bar."));
+            I18N.tr("Relieves at 0.5 bar gauge; bursts over 2 bar."),
+            I18N.tr("Relief port on top: pipe it to a flare or a tank, or it vents to the air."));
     }
 
     public final NbtThermalLoad thermal = new NbtThermalLoad("thermal");
@@ -126,9 +127,14 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
      * is (unpiped, a stub is a still volume of its own that sleeps: no node in the pot's network).
      */
     public FluidNode vessel, feed, sparge;
-    private FluidDevice.Link feedCheck, spargeCheck;
+    /**
+     * The relief port's stub (Baughn 2026-12-13: pipe the relief to a flare or a tank): piped, the safety valve is a relief
+     * regulator from the pot into it (reliefLink) and lets nothing out to the air; unpiped, it vents to the air (relief).
+     */
+    public FluidNode reliefStub;
+    private FluidDevice.Link feedCheck, spargeCheck, reliefLink;
     private List<FluidPort> ports = List.of();
-    private double[] loaded, loadedFeed, loadedSparge;
+    private double[] loaded, loadedFeed, loadedSparge, loadedRelief;
     private final mods.eln.fluid.NodeFluidView view = new mods.eln.fluid.NodeFluidView(new mods.eln.fluid.NodeFluidView.Spec().intake().liquidShare(CHARGE_B / POT_B));
     /** The smoothed vapour velocity out of the pot (m/s) and its Souders-Brown factor (m/s); not saved. */
     double uSmooth;
@@ -213,10 +219,20 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
 
     @Override
     public List<Vent> fluidVents() {
-        return relief == null ? List.of() : List.of(relief);
+        return relief == null || reliefPiped() ? List.of() : List.of(relief);
     }
 
-    /** Its safety valve: a relief regulator to the air at RELIEF_PA off its top. */
+    /** Is its relief port piped (then the safety valve lets out into the pipe, not the air)? */
+    public boolean reliefPiped() {
+        return ports.size() > 4 && piped(ports.get(4));
+    }
+
+    /** Its safety valve's edge this step: into the relief pipe while piped, else to the air (null before the network). */
+    FluidEdge reliefEdge() {
+        return reliefPiped() ? (reliefLink == null ? null : reliefLink.edge) : (relief == null ? null : relief.edge);
+    }
+
+    /** Its safety valve, unpiped: a relief regulator to the air at RELIEF_PA off its relief flange. */
     Vent relief;
     /**
      * What its safety valve has let out to the air since loaded (kg by species id), as a pipe safety valve books it
@@ -232,6 +248,7 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
         List<Link> out = new ArrayList<>(2);
         if (piped(ports.get(2))) out.add(feedCheck);
         if (piped(ports.get(3))) out.add(spargeCheck);
+        if (reliefPiped()) out.add(reliefLink);
         return out;
     }
 
@@ -245,7 +262,8 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
     List<FluidEdge> vapourEdges() {
         List<FluidEdge> out = new ArrayList<>(2);
         for (FluidEdge e : FluidWorld.edgesOf(vessel))
-            if ((e.a == vessel ? e.portA : e.portB) > 1 - VAPOUR_SPAN && (relief == null || e != relief.edge)) out.add(e);
+            if ((e.a == vessel ? e.portA : e.portB) > 1 - VAPOUR_SPAN && (relief == null || e != relief.edge)
+                && (reliefLink == null || e != reliefLink.edge)) out.add(e);
         return out;
     }
 
@@ -333,11 +351,15 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
             if (meterSpecies.length < ve.fSpecies.length) meterSpecies = java.util.Arrays.copyOf(meterSpecies, ve.fSpecies.length);
             for (int i = 0; i < ve.fSpecies.length; i++) meterSpecies[i] += Math.max(0, sign * ve.fSpecies[i]) * dt;
         }
-        // the safety valve: what it lets out, by species (its edge runs from the pot to the air)
-        FluidEdge re = relief == null ? null : relief.edge;
-        if (re != null && re.flow > 0 && re.fSpecies != null) {
-            if (ventedKg.length < re.fSpecies.length) ventedKg = java.util.Arrays.copyOf(ventedKg, re.fSpecies.length);
-            for (int i = 0; i < re.fSpecies.length; i++) ventedKg[i] += Math.max(0, re.fSpecies[i]) * dt;
+        // the safety valve: what it lets out (its edge runs from the pot to the air, or into the relief pipe); booked by
+        // species only when it goes to the air
+        boolean piped = reliefPiped();
+        FluidEdge re = reliefEdge();
+        if (re != null && re.flow > 0) {
+            if (!piped && re.fSpecies != null) {
+                if (ventedKg.length < re.fSpecies.length) ventedKg = java.util.Arrays.copyOf(ventedKg, re.fSpecies.length);
+                for (int i = 0; i < re.fSpecies.length; i++) ventedKg[i] += Math.max(0, re.fSpecies[i]) * dt;
+            }
             meterRelief += re.flow * dt;
         }
         meterTime += dt;
@@ -352,7 +374,7 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
             meterVapour = meterEntrain = meterTime = 0;
         }
         view.show(vessel);
-        relieving(re);
+        relieving(piped ? null : re);
         // past its rating it bursts, as a tank does: the contents' expansion energy (once its safety valve is in the network:
         // a pot filled brimful before the network is built isn't relieving yet)
         if (vessel.P() > BURST_PA && re != null) {
@@ -361,13 +383,13 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
         }
     }
 
-    /** While it relieves: the pipe safety valve's jet and whistle (SteamJet), straight up off its crown. */
+    /** While it relieves to the air: the pipe safety valve's jet and whistle (SteamJet), straight up off its relief flange. */
     void relieving(FluidEdge re) {
         if (re == null || re.flow <= 0 || !(node.coordonate.world() instanceof net.minecraft.server.level.ServerLevel sl)) return;
-        // (its crown: the middle of the pot's top, from the corner cells' centres)
-        long a = at(0, 1, 0), b = at(1, 1, 1);
-        var top = new net.minecraft.world.phys.Vec3((net.minecraft.core.BlockPos.getX(a) + net.minecraft.core.BlockPos.getX(b)) / 2.0 + 0.5, net.minecraft.core.BlockPos.getY(a) + 1.0,
-            (net.minecraft.core.BlockPos.getZ(a) + net.minecraft.core.BlockPos.getZ(b)) / 2.0 + 0.5);
+        // (its relief flange: the middle of the front right top block's top)
+        long a = at(0, 1, 1);
+        var top = new net.minecraft.world.phys.Vec3(net.minecraft.core.BlockPos.getX(a) + 0.5, net.minecraft.core.BlockPos.getY(a) + 1.0,
+            net.minecraft.core.BlockPos.getZ(a) + 0.5);
         double q = mods.eln.node.voxel.SteamJet.tick(sl, top, net.minecraft.core.Direction.UP, re, 1.0);
         if (q > 200 && mods.eln.node.voxel.SteamJet.gasShare(re) > 0.5 && sl.getGameTime() % 4 == 0)
             sl.playSound(null, net.minecraft.core.BlockPos.containing(top), mods.eln.sound.ElnSounds.event("eln:valve_whistle"), net.minecraft.sounds.SoundSource.BLOCKS,
@@ -439,7 +461,11 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
         double stubZ = c.y + TankElement.LOW / 16.0 - 0.05;
         feed = restored(new FluidNode(STUB_VOLUME, stubZ, 0.1, false), loadedFeed, amb);
         sparge = restored(new FluidNode(STUB_VOLUME, stubZ, 0.1, false), loadedSparge, amb);
-        loaded = loadedFeed = loadedSparge = null;
+        // (the relief stub, on top of the pot: the flange's short riser, lumped into the pipe on it)
+        reliefStub = restored(new FluidNode(STUB_VOLUME, c.y + 1.9, 0.1, false), loadedRelief, amb);
+        reliefStub.lumpable = true;
+        reliefStub.resistance = 1 / PORT_K;
+        loaded = loadedFeed = loadedSparge = loadedRelief = null;
         for (FluidNode stub : new FluidNode[]{feed, sparge}) {
             stub.lumpable = true;   // (it merges into the pipe on its flange, as the boiler's feed stub)
             stub.resistance = 1 / PORT_K;
@@ -449,12 +475,16 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
         relief = new Vent(vessel, 1.0, RELIEF_K);
         relief.setPa = RELIEF_PA;
         relief.open = 1;
+        reliefLink = new Link(vessel, 1.0, reliefStub, 0, RELIEF_K).kind(FluidEdge.Kind.REGULATOR);
+        reliefLink.relief = true;
+        reliefLink.setPa = RELIEF_PA;
         int left = front.left().toEnumFacing().get3DDataValue(), right = front.right().toEnumFacing().get3DDataValue();
         int f = front.toEnumFacing().get3DDataValue();
         ports = List.of(new FluidPort(vessel, at(1, 1, 0), 1, 1.0, PORT_K, FluidPort.CENTRE, VAPOUR_SPAN),
             new FluidPort(vessel, at(0, 0, 1), f, 0, PORT_K, TankElement.sideSpot(f, TankElement.LOW)),
             new FluidPort(feed, at(1, 0, 0), left, 0.5, PORT_K, TankElement.sideSpot(left, TankElement.LOW)),
-            new FluidPort(sparge, at(1, 0, 1), right, 0.5, PORT_K, TankElement.sideSpot(right, TankElement.LOW)));
+            new FluidPort(sparge, at(1, 0, 1), right, 0.5, PORT_K, TankElement.sideSpot(right, TankElement.LOW)),
+            new FluidPort(reliefStub, at(0, 1, 1), 1, 0.5, PORT_K));
         view.show(vessel);
         cells.make(this);
         connect();
@@ -490,6 +520,7 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
         mods.eln.fluid.FluidSaves.put(nbt, "vessel", vessel);
         mods.eln.fluid.FluidSaves.put(nbt, "feed", feed);
         mods.eln.fluid.FluidSaves.put(nbt, "sparge", sparge);
+        mods.eln.fluid.FluidSaves.put(nbt, "relief", reliefStub);
     }
 
     @Override
@@ -498,6 +529,7 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
         if (nbt.contains("vesselW")) loaded = mods.eln.fluid.FluidSaves.array(nbt, "vessel");
         if (nbt.contains("feedW")) loadedFeed = mods.eln.fluid.FluidSaves.array(nbt, "feed");
         if (nbt.contains("spargeW")) loadedSparge = mods.eln.fluid.FluidSaves.array(nbt, "sparge");
+        if (nbt.contains("reliefW")) loadedRelief = mods.eln.fluid.FluidSaves.array(nbt, "relief");
     }
 
     // ---- what the player reads
