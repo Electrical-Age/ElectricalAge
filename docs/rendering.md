@@ -95,6 +95,9 @@ GlSubmit.submit(frame, pose, collector, light)      per batch: collector.submitC
 - Battery-charge bars on the HUD (the worn belt's, `client/BeltHud`; the bike's, `client/BikeHud`) are one drawer,
   `client/gui/EaGauge.chargeBar`: rim, dark inside, fill by charge from the left or the bottom, green over half, amber
   over a fifth, red below; each HUD keeps its own place and size.
+- Port names (`client/PortHud`, GUI layer `eln:port_label` above the crosshair): what the port the player points at is
+  for, just under the crosshair, always on (Baughn 2026-12-13). The server resolves it (`node/voxel/PortAt`, every other
+  tick on a new aim, once a second on the same one) and sends `Eln.packetPortLabel` only when it changes ("" clears).
 - Tutorial sign HUD: `sixnode/tutorialsign/TutorialSignHud.java`, GUI layer `eln:tutorial_sign` (registered above all): nearest sign within one block shows its text top-left.
 - Jade: `compat/jade/ElnJadePlugin.java` (`@WailaPlugin`, compileOnly dep): server data provider on `NodeBlockEntity`, lines from the device's `getWaila`; details while sneaking or with config `probe.details`. TheOneProbe: not ported (no 26.x build).
 

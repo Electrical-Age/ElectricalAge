@@ -28,6 +28,11 @@ public interface SignalFitting {
     /** Does it carry a signal (a control or pressure valve, a pipe sensor; not a handwheel valve)? */
     boolean hasSignal();
 
+    /** What its pin is for, as the player reads it pointing at it (PortAt; translated). */
+    default String portLabel() {
+        return mods.eln.node.PortLabels.SIGNAL;
+    }
+
     /** Has it its pin (false: an old fitting on the nearest-cable rule)? Only fittings with a signal have one. */
     boolean pinned();
 

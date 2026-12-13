@@ -86,6 +86,13 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
         return java.util.List.of();
     }
 
+    /** What its port on side toward lrdu is for, as the player reads it pointing at it (node.voxel.PortAt; translated),
+     *  or null for the kind its mask and load say (PortLabels.generic). leftward: a face pin's (FacePins), else 0; a
+     *  shaft's port is asked with lrdu null. */
+    public String portLabel(mods.eln.misc.Direction side, mods.eln.misc.LRDU lrdu, int leftward) {
+        return null;
+    }
+
     /** Its field bus port on side, or null (TransparentNode links it to a voxel bus cable on that face). */
     public mods.eln.bus.BusPort busPortOn(mods.eln.misc.Direction side) {
         return null;

@@ -42,6 +42,7 @@ public final class ClientPacketHandler {
                     case Eln.packetToolbagRadial -> ToolbagRadial.open(stream);
                     case Eln.packetRoutePlan -> RouteClient.readPlan(stream);
                     case Eln.packetRouteAim -> RouteClient.readAim(stream);
+                    case Eln.packetPortLabel -> PortHud.read(stream);
                     default -> {
                     }
                 }

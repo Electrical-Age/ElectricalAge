@@ -144,6 +144,8 @@ public class Eln {
     public static final byte packetRouteAim = 31;
     /** 26.x, client -> server: the route the client found for its next click (node.voxel.RouteSync.receiveClick). */
     public static final byte packetRouteClick = 32;
+    /** 26.x, server -> client: what the port the player points at is for ("" for none; node.voxel.PortAt, client.PortHud). */
+    public static final byte packetPortLabel = 33;
 
     // Voltage / power levels: real-world values (Baughn 2026-11-06: 48 V, 230 V, 400 V and 11 kV replace 1.12's 50, 200,
     // 800 and 3200 V; signals are 0-5 V instead of 0-50 V). Cable resistances follow from U and P, so power limits stay.
@@ -334,6 +336,7 @@ public class Eln {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class, mods.eln.node.voxel.ChiselItem::forget);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.node.voxel.KitPreview::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.node.voxel.DevicePreview::tick);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.node.voxel.PortAt::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post.class, mods.eln.handbook.Handbook::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,
             e -> {
@@ -341,6 +344,7 @@ public class Eln {
                 mods.eln.node.voxel.DevicePreview.forget(e.getEntity().getUUID());
                 mods.eln.node.voxel.ToolbagItem.forget(e.getEntity().getUUID());
                 mods.eln.node.voxel.ToolbagShears.forget(e.getEntity().getUUID());
+                mods.eln.node.voxel.PortAt.forget(e.getEntity().getUUID());
             });
         // cable and pipe routes being laid: forgotten on logout and death (Baughn: they never timed out)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent.class,

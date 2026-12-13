@@ -34,6 +34,15 @@ public final class PortBridge {
     /** OUT: what it pushes is live (crude with its natural gas: the oil pump's sealed line from the well). */
     public boolean live;
 
+    /** What its port is for, as the player reads it pointing at it (node.voxel.PortAt; null: not named, PortLabelCases fails). */
+    String label;
+
+    /** Name its port (translated: I18N.tr at the call, "Crude outlet"). */
+    public PortBridge label(String label) {
+        this.label = label;
+        return this;
+    }
+
     public PortBridge(String key, Mode mode, double ratePerS, double headPa) {
         this.key = key;
         this.mode = mode;
@@ -54,7 +63,7 @@ public final class PortBridge {
 
     /** Its port on face (MC 3D value) at spot at, of the block at pos (BlockPos.asLong). */
     public FluidDevice.FluidPort port(long pos, int face, int at) {
-        return new FluidDevice.FluidPort(stub, pos, face, 0.5, PORT_K, at);
+        return new FluidDevice.FluidPort(stub, pos, face, 0.5, PORT_K, at).labelled(label);
     }
 
     /**

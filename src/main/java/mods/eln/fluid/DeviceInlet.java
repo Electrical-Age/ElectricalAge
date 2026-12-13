@@ -60,6 +60,15 @@ public final class DeviceInlet {
      * key: the stub's save key (the old PortBridge's, whose stub it is; the vessel is saved as keyVessel);
      * ratedMb: the old tank's size, which is the vessel's filling level; feeds: the fluids the device takes.
      */
+    /** What its port is for, as the player reads it pointing at it (node.voxel.PortAt; null: not named, PortLabelCases fails). */
+    String label;
+
+    /** Name its port (translated: I18N.tr at the call, "Fuel inlet"). */
+    public DeviceInlet label(String label) {
+        this.label = label;
+        return this;
+    }
+
     public DeviceInlet(String key, double ratedMb, Fluid... feeds) {
         this.key = key;
         this.vesselM3 = ratedMb / Vessels.FILL_LEVEL * NodeFluidView.M3_PER_MB;
@@ -142,7 +151,7 @@ public final class DeviceInlet {
     }
 
     public FluidDevice.FluidPort port(long pos, int face, int at) {
-        return new FluidDevice.FluidPort(stub, pos, face, 0.5, PORT_K, at);
+        return new FluidDevice.FluidPort(stub, pos, face, 0.5, PORT_K, at).labelled(label);
     }
 
     public List<FluidDevice.Link> links() {

@@ -47,6 +47,7 @@ here.
 | Dot and cross products in voxel geometry | `VoxelGeometry.dot`, `VoxelGeometry.cross` | a local copy (CableHang had both, CableKnees `dot`) |
 | The axis of a face or direction (3D value) | `CablePart.normalAxis(face)`; in the routers `CableRouter.axis(dir)` (-1 maps to y there) | another switch or `dir < 2 ? 1 : …` table |
 | A saved or computed value that may be NaN/infinite | `misc/Utils.finiteOr(v, fallback)` | `if (isNaN(x)) x = 0; if (x == POSITIVE_INFINITY) …` |
+| What a port is for (the HUD line when pointing at it) | a flange: `FluidPort.labelled` / the helpers' `.label(…)` (`DeviceInlet`, `DeviceOutlet`, `PortBridge`, `Flue`); a terminal: the element's `portLabel` (six-node `(lrdu, offset)`, transparent `(side, lrdu, leftward)`); the kind alone: `node/PortLabels`; finding the aimed port: `node/voxel/PortAt` (on the kit placers' picks) | another port-name table, a per-device hover handler or a Jade line naming ports; a new flange without a label (`PortLabelCases` fails) |
 | A client packet to the server | `ElnNet.sendToServer(byte[])` (or the stream form) | a ByteArrayOutputStream filled only to be sent |
 | Kit recipes | `node/voxel/KitRecipes` | a per-kit recipe skeleton |
 | Merging kits and overhead cable (any place two of a kind meet; `Pourable`) | `KitItem.pour`, `tidy`, `pourIntoSlots`, `closing`, `clickedKit`, `onPickup` | a top-up loop with `setLength`, a per-item pickup or click merge |
@@ -85,6 +86,9 @@ here.
   transparent power capacitor). Parameterise the descriptor instead of copying the class.
 
 ## Known duplication not yet folded (don't add to it)
+
+GameTests that place devices into voxel blocks set and restore `CableConverter.convertOnLoad` by hand
+(`CableCases`, `VoxelDeviceCases` four times); new ones use `TestContext.inVoxelBlocks`. Fold those onto it.
 
 The Tank draws and publishes its layered glass itself (`TankDescriptor.drawGlass`, `TankElement.layerSignature` and
 its wire code): the same layers as `oil/SightGlass`, which the Still Pot and Column base use. Fold the tank onto

@@ -506,6 +506,12 @@ public abstract class SixNodeElement implements GhostObserver, IPlayer, INodeEle
         return null;
     }
 
+    /** What its terminal toward lrdu is for, as the player reads it pointing at it (node.voxel.PortAt; translated), or
+     *  null for the kind its mask and load say (PortLabels.generic). offset: an edge pin's (edgePins), else 0. */
+    public String portLabel(mods.eln.misc.LRDU lrdu, int offset) {
+        return null;
+    }
+
     /** A terminal on an edge (edgePins): the edge, where along it, the mask and the load it connects. */
     public record EdgePin(mods.eln.misc.LRDU lrdu, int offset, int mask, mods.eln.sim.ElectricalLoad load) {
     }

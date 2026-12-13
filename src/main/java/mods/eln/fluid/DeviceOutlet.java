@@ -70,6 +70,15 @@ public final class DeviceOutlet {
      * mbPerS and headPa: the old push's rate (mB/s of crude) and the pressure it pushed against; open: a basin that
      * breathes, else sealed with a gas line; live: crude made is live.
      */
+    /** What its port is for, as the player reads it pointing at it (node.voxel.PortAt; null: not named, PortLabelCases fails). */
+    String label;
+
+    /** Name its port (translated: I18N.tr at the call, "Butadiene outlet"). */
+    public DeviceOutlet label(String label) {
+        this.label = label;
+        return this;
+    }
+
     public DeviceOutlet(String outletKey, double vesselMb, double mbPerS, double headPa, boolean open, boolean live) {
         this.outletKey = outletKey;
         this.vesselM3 = vesselMb * EaUnits.KG_PER_MB_WATER / Water.RHO_L;
@@ -185,7 +194,7 @@ public final class DeviceOutlet {
     }
 
     public FluidDevice.FluidPort port(long pos, int face, int at) {
-        return new FluidDevice.FluidPort(outlet, pos, face, 0.5, PORT_K, at);
+        return new FluidDevice.FluidPort(outlet, pos, face, 0.5, PORT_K, at).labelled(label);
     }
 
     public List<FluidDevice.Link> links() {

@@ -70,6 +70,15 @@ public final class Flue {
     /** A chamber's meters (kg, since loaded): air its flame burnt, smoke it made. */
     public double airBurntKg, smokeKg;
 
+    /** What its port is for, as the player reads it pointing at it (node.voxel.PortAt). */
+    String label = mods.eln.i18n.I18N.tr("Flue");
+
+    /** Name its port (translated: I18N.tr at the call, "Flue", its default). */
+    public Flue label(String label) {
+        this.label = label;
+        return this;
+    }
+
     public Flue(String key) {
         this(key, false);
     }
@@ -119,7 +128,7 @@ public final class Flue {
      * as wide as its stack (the pipe on it sets the back-pressure), drawing from its bottom (condensed steam goes too).
      */
     public FluidDevice.FluidPort port(long pos) {
-        return chamber ? new FluidDevice.FluidPort(node, pos, 1, 0.0, STACK_K) : new FluidDevice.FluidPort(node, pos, 1, 1.0, PortBridge.PORT_K);
+        return (chamber ? new FluidDevice.FluidPort(node, pos, 1, 0.0, STACK_K) : new FluidDevice.FluidPort(node, pos, 1, 1.0, PortBridge.PORT_K)).labelled(label);
     }
 
     public boolean piped() {

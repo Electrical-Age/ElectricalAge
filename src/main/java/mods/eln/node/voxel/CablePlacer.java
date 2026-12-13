@@ -693,11 +693,10 @@ public final class CablePlacer {
             // a quarter block either side of the middle (AdventurAgent: a bus kit always ended at the middle pin)
             if (n instanceof mods.eln.node.FacePins fp) {
                 double best = Double.MAX_VALUE;
-                int lw = w == 0 ? -face.getStepZ() : w == 2 ? face.getStepX() : 0;   // (left, seen facing the face from outside)
                 for (var pin : fp.facePins(side)) {
                     if (side.applyLRDU(pin.lrdu()).toEnumFacing().get3DDataValue() != edge) continue;
                     if (!DevicePlacer.fits(pin.mask(), tier)) continue;
-                    int at = 8 + pin.leftward() * lw;
+                    int at = facePinAt(face, w, pin.leftward());
                     double d = Math.abs(at - h[w] * 16);
                     if (d < best) {
                         best = d;
@@ -710,6 +709,13 @@ public final class CablePlacer {
         CableRouter.End snapped = snapToPort(level, pos, face, hx, hy, hz, start, join, tier);
         if (snapped != null) return snapped;
         return surface(pos, face, hx, hy, hz);
+    }
+
+    /** Where along axis w (block voxels) a face pin leftward of the middle of its edge sits on face (left as seen facing
+     *  the face from outside). */
+    static int facePinAt(Direction face, int w, int leftward) {
+        int lw = w == 0 ? -face.getStepZ() : w == 2 ? face.getStepX() : 0;
+        return 8 + leftward * lw;
     }
 
     /** A branch from a cable in the block at pos (parts: the block's), clicked (met) on clicked: the point nearest the

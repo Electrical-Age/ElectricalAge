@@ -225,10 +225,20 @@ public interface FluidDevice {
      * (0..16 along the face's two other axes in x, y, z order, packed u * 17 + v; the face centre is CENTRE): two ports
      * couple only at the same spot. span: how tall the opening is, as a share of the node's height, centred on draw (0: a
      * point, as a device's flange on its vessel; a pipe's open end on a side face is as tall as its bore: it passes
-     * liquid as far as it is wet, Baughn 2026-11-03).
+     * liquid as far as it is wet, Baughn 2026-11-03). label: what it is for, as the player reads it when pointing at it
+     * ("Fuel inlet"; node.voxel.PortAt; null: a plain pipe end, or not named).
      */
-    record FluidPort(FluidNode node, long pos, int face, double draw, double k, int at, double span) {
+    record FluidPort(FluidNode node, long pos, int face, double draw, double k, int at, double span, String label) {
         public static final int CENTRE = 8 * 17 + 8;
+
+        public FluidPort(FluidNode node, long pos, int face, double draw, double k, int at, double span) {
+            this(node, pos, face, draw, k, at, span, null);
+        }
+
+        /** The same port named label (translated: I18N.tr at the call). */
+        public FluidPort labelled(String label) {
+            return new FluidPort(node, pos, face, draw, k, at, span, label);
+        }
 
         public FluidPort(FluidNode node, long pos, int face, double draw, double k) {
             this(node, pos, face, draw, k, CENTRE);
