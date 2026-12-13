@@ -168,7 +168,7 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
         double kgPerS = desc.nominalMbPerS * EaUnits.KG_PER_MB_WATER;
         pumpEdge = new FluidDevice.Link(sump, 0, outlet, 0, PORT_K).pump(kgPerS, dp);
         pumpEdge.speed = 0;
-        ports = List.of(new FluidPort(outlet, c.pos().asLong(), 1, 0.0, PORT_K));   // the flange on top
+        ports = List.of(new FluidPort(outlet, c.pos().asLong(), 1, 0.0, PORT_K).labelled(I18N.tr("Water outlet")));   // the flange on top
         connect();
     }
 

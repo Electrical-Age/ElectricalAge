@@ -67,6 +67,15 @@ public class ElectricalAntennaRxElement extends TransparentNodeElement {
         return null;
     }
 
+    /** Power out, and a signal the transmitter relays to its own output. */
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        if (lrdu == null || front.getInverse() != side.applyLRDU(lrdu)) return null;
+        if (side == front.applyLRDU(rot.left())) return mods.eln.i18n.I18N.tr("Power output");
+        if (side == front.applyLRDU(rot.right())) return mods.eln.i18n.I18N.tr("Sent back to transmitter (signal input)");
+        return null;
+    }
+
     @Override
     public ThermalLoad getThermalLoad(Direction side, LRDU lrdu) {
         return null;

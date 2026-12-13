@@ -105,6 +105,9 @@ public class TankStationEntity extends BlockEntity implements FluidDevice, mods.
         ports = c == null ? List.of() : portsOn(c.vessel().node());
     }
 
+    /** Its flanges' name (the HUD line). */
+    static final String FLANGE_LABEL = mods.eln.i18n.I18N.tr("Fill and drain");
+
     /** Its two flanges on n: across the track, at a tank's low side port's spot, drawing at the tank's bottom. */
     private List<FluidPort> portsOn(FluidNode n) {
         BlockState s = getBlockState();
@@ -113,7 +116,7 @@ public class TankStationEntity extends BlockEntity implements FluidDevice, mods.
         boolean alongX = shape == RailShape.EAST_WEST || shape == RailShape.ASCENDING_EAST || shape == RailShape.ASCENDING_WEST;
         List<FluidPort> out = new ArrayList<>();
         for (int f : alongX ? new int[]{2, 3} : new int[]{4, 5})
-            out.add(new FluidPort(n, worldPosition.asLong(), f, 0.0, TankElement.PORT_K, TankElement.sideSpot(f, TankElement.LOW)));
+            out.add(new FluidPort(n, worldPosition.asLong(), f, 0.0, TankElement.PORT_K, TankElement.sideSpot(f, TankElement.LOW)).labelled(FLANGE_LABEL));
         return out;
     }
 

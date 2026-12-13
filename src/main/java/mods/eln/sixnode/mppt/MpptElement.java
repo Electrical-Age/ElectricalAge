@@ -163,6 +163,15 @@ public class MpptElement extends SixNodeElement {
     }
 
     @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (lrdu == front) return I18N.tr("Panel positive (+)");
+        if (lrdu == front.right()) return I18N.tr("Panel negative (−)");
+        if (lrdu == front.inverse()) return I18N.tr("Battery positive (+)");
+        if (lrdu == front.left()) return I18N.tr("Battery negative (−)");
+        return null;
+    }
+
+    @Override
     public int getConnectionMask(LRDU lrdu) {
         return getElectricalLoad(lrdu) != null ? NodeBase.maskElectricalPower : 0;
     }

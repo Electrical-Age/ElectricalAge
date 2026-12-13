@@ -124,6 +124,15 @@ public class ThermalSensorElement extends SixNodeElement {
     }
 
     @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (front == lrdu) return I18N.tr("Reading (signal output)");
+        if (!descriptor.temperatureOnly ? front.left() == lrdu || front.right() == lrdu : front.inverse() == lrdu) {
+            return I18N.tr("Measured line");
+        }
+        return null;
+    }
+
+    @Override
     public int getConnectionMask(LRDU lrdu) {
         if (!descriptor.temperatureOnly) {
             if (front.left() == lrdu) return NodeBase.maskThermal;

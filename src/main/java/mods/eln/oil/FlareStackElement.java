@@ -84,11 +84,14 @@ public class FlareStackElement extends TransparentNodeElement implements FluidDe
         return node.coordonate.dimention;
     }
 
+    /** Its flange's name (the HUD line). */
+    static final String INLET_LABEL = I18N.tr("Flare inlet");
+
     @Override
     public List<FluidPort> fluidPorts() {
         if (vessel == null) return List.of();
         int face = front.toEnumFacing().get3DDataValue();
-        return List.of(new FluidPort(vessel, node.coordonate.pos().asLong(), face, FLANGE_Y / VESSEL_H, PORT_K, TankElement.sideSpot(face, 8)));
+        return List.of(new FluidPort(vessel, node.coordonate.pos().asLong(), face, FLANGE_Y / VESSEL_H, PORT_K, TankElement.sideSpot(face, 8)).labelled(INLET_LABEL));
     }
 
     @Override

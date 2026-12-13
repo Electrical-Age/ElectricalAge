@@ -42,9 +42,9 @@ public class ColumnBaseElement extends TransparentNodeElement implements mods.el
     public final ColumnBaseTanks tanks = new ColumnBaseTanks();
     /** On EA pipes: crude in on its right flange, residue out of its left one (mods.eln.cad.models.Column's nozzles). */
     final mods.eln.fluid.PortBridge crudeIn = new mods.eln.fluid.PortBridge("crudeIn", mods.eln.fluid.PortBridge.Mode.IN,
-        ColumnDescriptor.PIPE_MB_PER_S, 0);
+        ColumnDescriptor.PIPE_MB_PER_S, 0).label(I18N.tr("Crude inlet"));
     final mods.eln.fluid.PortBridge residueOut = new mods.eln.fluid.PortBridge("residueOut", mods.eln.fluid.PortBridge.Mode.OUT,
-        ColumnDescriptor.PIPE_MB_PER_S, ColumnDescriptor.PIPE_HEAD_PA);
+        ColumnDescriptor.PIPE_MB_PER_S, ColumnDescriptor.PIPE_HEAD_PA).label(I18N.tr("Residue outlet"));
 
     @Override
     public Object fluidLevel() {

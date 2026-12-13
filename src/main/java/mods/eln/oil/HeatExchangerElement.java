@@ -72,6 +72,8 @@ public class HeatExchangerElement extends TransparentNodeElement implements Flui
 
     /** Slices a side. */
     public static final int SLICES = 8;
+    /** Its ports' names (the HUD line): A at an end face's centre, B up high (which end is in follows the flow). */
+    static final String A_LABEL = I18N.tr("Stream A"), B_LABEL = I18N.tr("Stream B");
     /**
      * The least a slice holds (m^3: an iron pipe block's). At 1 B a side a lone block's eight slices were 8.8 mL; liquid
      * full, their dP/dm (2.4e14 Pa/kg) put the fluid core's Newton at its precision floor and it crawled at 257 sub-steps.
@@ -368,8 +370,8 @@ public class HeatExchangerElement extends TransparentNodeElement implements Flui
                 if (o != null && group.members.contains(o)) continue;   // (not an end)
             }
             int f = d.toEnumFacing().get3DDataValue(), end = d == front ? h.sliceA.length - 1 : 0;   // (the slices run back to front)
-            out.add(new FluidPort(h.sliceA[end], at, f, (j * 16 + 8) / (16.0 * hh), k));
-            out.add(new FluidPort(h.sliceB[end], at, f, (j * 16 + TankElement.HIGH) / (16.0 * hh), k, TankElement.sideSpot(f, TankElement.HIGH)));
+            out.add(new FluidPort(h.sliceA[end], at, f, (j * 16 + 8) / (16.0 * hh), k).labelled(A_LABEL));
+            out.add(new FluidPort(h.sliceB[end], at, f, (j * 16 + TankElement.HIGH) / (16.0 * hh), k, TankElement.sideSpot(f, TankElement.HIGH)).labelled(B_LABEL));
         }
         ports = out;
     }

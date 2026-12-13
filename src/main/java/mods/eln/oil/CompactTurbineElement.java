@@ -179,6 +179,13 @@ public class CompactTurbineElement extends TransparentNodeElement implements Flu
     }
 
     @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        if (lrdu != LRDU.Down) return null;
+        if (side == front || side == front.back()) return I18N.tr("Power output");
+        return side == front.left() ? I18N.tr("Heat input") : null;
+    }
+
+    @Override
     public ThermalLoad getThermalLoad(Direction side, LRDU lrdu) {
         return side == front.left() ? boiler : null;
     }
@@ -214,7 +221,7 @@ public class CompactTurbineElement extends TransparentNodeElement implements Flu
         well = new FluidNode(WELL_VOLUME, c.y + 0.5, 0.25, false);
         restore(well, loadedWell);
         makeup = new FluidDevice.Link(inlet, 0, well, 1.0, PORT_K).kind(mods.eln.sim.fluid.FluidEdge.Kind.CHECK);
-        ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.0, PORT_K));   // the flange on top
+        ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.0, PORT_K).labelled(I18N.tr("Water inlet")));   // the flange on top
         tank.show(water);
         connect();
     }

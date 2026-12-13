@@ -225,7 +225,7 @@ public class SteamOvenElement extends TransparentNodeElement implements FluidDev
             inlet.update();
         } else inlet.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
         show();
-        ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.5, SteamGeneratorElement.PORT_K));   // the inlet on top
+        ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.5, SteamGeneratorElement.PORT_K).labelled(I18N.tr("Steam inlet")));   // the inlet on top
         connect();
     }
 

@@ -141,8 +141,8 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
         long at = node.coordonate.pos().asLong();
         // (low on its flanks, LINE_Y voxels up: a pump wants its suction flooded, so it sits under what it draws from)
         int in = front.left().toEnumFacing().get3DDataValue(), out = front.right().toEnumFacing().get3DDataValue();
-        ports = List.of(new FluidPort(inlet, at, in, 0.5, PORT_K, mods.eln.oil.TankElement.sideSpot(in, LINE_Y)),   // in: its left flank
-            new FluidPort(outlet, at, out, 0.5, PORT_K, mods.eln.oil.TankElement.sideSpot(out, LINE_Y)));           // out: its right
+        ports = List.of(new FluidPort(inlet, at, in, 0.5, PORT_K, mods.eln.oil.TankElement.sideSpot(in, LINE_Y)).labelled(I18N.tr("Suction")),   // in: its left flank
+            new FluidPort(outlet, at, out, 0.5, PORT_K, mods.eln.oil.TankElement.sideSpot(out, LINE_Y)).labelled(I18N.tr("Discharge")));           // out: its right
     }
 
     @Override
@@ -193,6 +193,11 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
     public ElectricalLoad getElectricalLoad(Direction side, LRDU lrdu) {
         if (lrdu != LRDU.Down) return null;
         return side == front ? load : side == front.back() ? speed : null;
+    }
+
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return lrdu == LRDU.Down && side == front.back() ? I18N.tr("Speed (signal input)") : null;
     }
 
     @Override

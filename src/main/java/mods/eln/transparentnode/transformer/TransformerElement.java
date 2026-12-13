@@ -145,6 +145,14 @@ public class TransformerElement extends TransparentNodeElement {
     }
 
     @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        if (lrdu != LRDU.Down) return null;
+        if (side == front.left()) return I18N.tr("Primary");
+        if (side == front.right()) return I18N.tr("Secondary");
+        return null;
+    }
+
+    @Override
     public ThermalLoad getThermalLoad(Direction side, LRDU lrdu) {
         return null;
     }

@@ -84,6 +84,13 @@ public class DiodeElement extends SixNodeElement {
     }
 
     @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (front == lrdu) return I18N.tr("Anode");
+        if (front.inverse() == lrdu) return I18N.tr("Cathode");
+        return null;
+    }
+
+    @Override
     public int getConnectionMask(LRDU lrdu) {
         if (front == lrdu) return descriptor.cable.getNodeMask();
         if (front.inverse() == lrdu) return descriptor.cable.getNodeMask();

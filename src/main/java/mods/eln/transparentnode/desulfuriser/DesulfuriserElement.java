@@ -47,9 +47,9 @@ public class DesulfuriserElement extends TransparentNodeElement implements mods.
         super(node, descriptor);
         this.descriptor = (DesulfuriserDescriptor) descriptor;
         Fluid[] cuts = {Oil.Cut.GASOLINE.source.get(), Oil.Cut.DIESEL.source.get(), Oil.Cut.HEAVYOIL.source.get(), Oil.CRUDE.get()};
-        inlet = new DeviceInlet("cutIn", DesulfuriserDescriptor.TANK_MB, cuts);
+        inlet = new DeviceInlet("cutIn", DesulfuriserDescriptor.TANK_MB, cuts).label(I18N.tr("Sour oil inlet"));
         outlet = new DeviceOutlet("cutOut", DesulfuriserDescriptor.TANK_MB / 0.95, DesulfuriserDescriptor.PORT_MB_PER_S, DesulfuriserDescriptor.OUT_HEAD_PA, true, false)
-            .takes(cuts).keys("cutOutVessel", "cutOutTank");
+            .takes(cuts).keys("cutOutVessel", "cutOutTank").label(I18N.tr("Treated oil outlet"));
         machine = Machines.forElement(this, this.descriptor.spec());
         slowProcessList.add(this::tick);
         slowProcessList.add(new NodePeriodicPublishProcess(node, 2, 1));

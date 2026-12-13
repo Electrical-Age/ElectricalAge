@@ -185,6 +185,11 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
     }
 
     @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return side == front && lrdu == LRDU.Down ? I18N.tr("Temperature (signal output)") : null;
+    }
+
+    @Override
     public ThermalLoad getThermalLoad(Direction side, LRDU lrdu) {
         return null;   // (its one heat face is on a ghost cell)
     }
@@ -480,11 +485,11 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
         reliefLink.setPa = RELIEF_PA;
         int left = front.left().toEnumFacing().get3DDataValue(), right = front.right().toEnumFacing().get3DDataValue();
         int f = front.toEnumFacing().get3DDataValue();
-        ports = List.of(new FluidPort(vessel, at(1, 1, 0), 1, 1.0, PORT_K, FluidPort.CENTRE, VAPOUR_SPAN),
-            new FluidPort(vessel, at(0, 0, 1), f, 0, PORT_K, TankElement.sideSpot(f, TankElement.LOW)),
-            new FluidPort(feed, at(1, 0, 0), left, 0.5, PORT_K, TankElement.sideSpot(left, TankElement.LOW)),
-            new FluidPort(sparge, at(1, 0, 1), right, 0.5, PORT_K, TankElement.sideSpot(right, TankElement.LOW)),
-            new FluidPort(reliefStub, at(0, 1, 1), 1, 0.5, PORT_K));
+        ports = List.of(new FluidPort(vessel, at(1, 1, 0), 1, 1.0, PORT_K, FluidPort.CENTRE, VAPOUR_SPAN).labelled(I18N.tr("Vapour outlet")),
+            new FluidPort(vessel, at(0, 0, 1), f, 0, PORT_K, TankElement.sideSpot(f, TankElement.LOW)).labelled(I18N.tr("Bottoms drain")),
+            new FluidPort(feed, at(1, 0, 0), left, 0.5, PORT_K, TankElement.sideSpot(left, TankElement.LOW)).labelled(I18N.tr("Fill inlet")),
+            new FluidPort(sparge, at(1, 0, 1), right, 0.5, PORT_K, TankElement.sideSpot(right, TankElement.LOW)).labelled(I18N.tr("Steam sparge")),
+            new FluidPort(reliefStub, at(0, 1, 1), 1, 0.5, PORT_K).labelled(I18N.tr("Relief")));
         view.show(vessel);
         cells.make(this);
         connect();

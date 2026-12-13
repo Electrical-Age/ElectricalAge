@@ -93,6 +93,16 @@ public class ElectricalAntennaTxElement extends TransparentNodeElement {
         return null;
     }
 
+    /** Power in, the command that switches transmitting, and the receiver's signal relayed back (1 with no receiver). */
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        if (lrdu == null || front.getInverse() != side.applyLRDU(lrdu)) return null;
+        if (side == front.applyLRDU(rot)) return mods.eln.i18n.I18N.tr("Power input");
+        if (side == front.applyLRDU(rot.left())) return mods.eln.i18n.I18N.tr("Receiver's signal (signal output)");
+        if (side == front.applyLRDU(rot.right())) return mods.eln.i18n.I18N.tr("Transmit (signal input)");
+        return null;
+    }
+
     @Override
     public ThermalLoad getThermalLoad(Direction side, LRDU lrdu) {
         return null;

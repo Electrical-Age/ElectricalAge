@@ -400,6 +400,13 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
     }
 
     @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        if (lrdu != LRDU.Down) return null;
+        if (side == front.left()) return I18N.tr("Throttle (signal input)");
+        return side == front || side == front.back() ? I18N.tr("Power output") : null;
+    }
+
+    @Override
     public ThermalLoad getThermalLoad(Direction side, LRDU lrdu) {
         return null;
     }
@@ -444,7 +451,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         condenser = findCondenser();
         nozzle = null;
         aimNozzle();
-        ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.5, PORT_K));   // the inlet on top
+        ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.5, PORT_K).labelled(I18N.tr("Steam inlet")));   // the inlet on top
         connect();
     }
 

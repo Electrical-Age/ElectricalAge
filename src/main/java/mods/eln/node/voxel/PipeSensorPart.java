@@ -108,6 +108,15 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     }
 
     @Override
+    public String portLabel() {
+        return sensing == PRESSURE ? PRESSURE_OUT : sensing == TEMPERATURE ? TEMPERATURE_OUT : QUALITY_OUT;
+    }
+
+    static final String PRESSURE_OUT = mods.eln.i18n.I18N.tr("Pressure reading (signal output)");
+    static final String TEMPERATURE_OUT = mods.eln.i18n.I18N.tr("Temperature reading (signal output)");
+    static final String QUALITY_OUT = mods.eln.i18n.I18N.tr("Steam wetness reading (signal output)");
+
+    @Override
     public boolean pinned() {
         return pin;
     }

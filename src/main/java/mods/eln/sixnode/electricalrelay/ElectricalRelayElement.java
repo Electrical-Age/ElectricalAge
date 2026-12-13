@@ -107,6 +107,14 @@ public class ElectricalRelayElement extends SixNodeElement {
     }
 
     @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (front.left() == lrdu) return I18N.tr("Contact A");
+        if (front.right() == lrdu) return I18N.tr("Contact B");
+        if (front == lrdu) return I18N.tr("Coil (signal input)");
+        return null;
+    }
+
+    @Override
     public int getConnectionMask(LRDU lrdu) {
         if (front.left() == lrdu) return descriptor.cable.getNodeMask();
         if (front.right() == lrdu) return descriptor.cable.getNodeMask();

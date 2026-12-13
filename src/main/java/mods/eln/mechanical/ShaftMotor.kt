@@ -147,6 +147,9 @@ class ShaftMotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor)
         }
     }
 
+    override fun portLabel(side: Direction, lrdu: LRDU?, leftward: Int): String? =
+        if (lrdu == LRDU.Down && side == front.back()) mods.eln.i18n.I18N.tr("Speed setpoint (signal input)") else null
+
     override fun getThermalLoad(side: Direction?, lrdu: LRDU?) = null
 
     override fun getConnectionMask(side: Direction?, lrdu: LRDU?): Int {

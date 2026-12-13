@@ -85,6 +85,12 @@ public class ElectricalTimeoutElement extends SixNodeElement {
     }
 
     @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (front == lrdu) return mods.eln.i18n.I18N.tr("Trigger (signal input)");
+        return null;
+    }
+
+    @Override
     public int getConnectionMask(LRDU lrdu) {
         if (front == lrdu) return NodeBase.maskElectricalInputGate;
         if (front.inverse() == lrdu) return NodeBase.maskElectricalOutputGate;

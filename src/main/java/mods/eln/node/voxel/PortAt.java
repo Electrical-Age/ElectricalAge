@@ -72,7 +72,8 @@ public final class PortAt {
             try {
                 label = label(p.level(), bh.getBlockPos(), bh.getDirection(), l, VoxelNode.eyeOf(p));
             } catch (RuntimeException x) {
-                if (FAILED.add(x.getClass().getName() + ": " + x.getMessage()))
+                var top = x.getStackTrace();
+                if (FAILED.add(x.getClass().getName() + " at " + (top.length > 0 ? top[0] : "?")))
                     mods.eln.Eln.LOG.warn("[eln] port label lookup failed at {}", bh.getBlockPos(), x);
             }
         } else AIM.remove(p.getUUID());

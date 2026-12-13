@@ -27,7 +27,8 @@ import java.util.Map;
 public class CarbonBlackBurnerElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice {
     /** Its fuel vessel, filled by the line on its IN flange: residue, heavy oil or crude. */
     public final DeviceInlet inlet = new DeviceInlet("fuelIn", CarbonBlackBurnerDescriptor.TANK_MB,
-        mods.eln.oil.Oil.Cut.RESIDUE.source.get(), mods.eln.oil.Oil.Cut.HEAVYOIL.source.get(), mods.eln.oil.Oil.CRUDE.get());
+        mods.eln.oil.Oil.Cut.RESIDUE.source.get(), mods.eln.oil.Oil.Cut.HEAVYOIL.source.get(), mods.eln.oil.Oil.CRUDE.get())
+        .label(I18N.tr("Fuel inlet"));
     /** Fuel burnt toward the next Carbon Black (mB), and those made but not yet taken. */
     double soot;
     int carbon;

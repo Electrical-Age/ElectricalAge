@@ -242,6 +242,9 @@ class GeneratorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) 
         }
     }
 
+    override fun portLabel(side: Direction, lrdu: LRDU?, leftward: Int): String? =
+        if (lrdu == LRDU.Down && (side == front || side == front.back())) mods.eln.i18n.I18N.tr("Power output") else null
+
     override fun getThermalLoad(side: Direction?, lrdu: LRDU?) = thermal
 
     override fun getConnectionMask(side: Direction?, lrdu: LRDU?): Int {

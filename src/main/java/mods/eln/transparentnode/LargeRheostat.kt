@@ -140,6 +140,9 @@ class LargeRheostatElement(node: TransparentNode, desc_: TransparentNodeDescript
         }
     }
 
+    override fun portLabel(side: Direction, lrdu: LRDU?, leftward: Int): String? =
+        if (lrdu == LRDU.Down && side == front) I18N.tr("Resistance (signal input)") else null
+
     override fun getThermalLoad(side: Direction, lrdu: LRDU): ThermalLoad? {
         if (lrdu != LRDU.Down) return null
         // This one's insulated, since its max heat is 1000C.

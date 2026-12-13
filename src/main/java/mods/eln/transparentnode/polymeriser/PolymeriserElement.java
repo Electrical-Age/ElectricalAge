@@ -34,7 +34,8 @@ public class PolymeriserElement extends TransparentNodeElement implements mods.e
     public final ElementMachine machine;
     final PolymeriserInventory inventory = new PolymeriserInventory(this);
     /** Its feed vessel, sealed (butadiene boils in it at 2.4 bar), filled by the line on the blue flange. */
-    public final DeviceInlet inlet = new DeviceInlet("butadieneIn", TANK_MB, mods.eln.oil.Butadiene.SOURCE.get()).sealed();
+    public final DeviceInlet inlet = new DeviceInlet("butadieneIn", TANK_MB, mods.eln.oil.Butadiene.SOURCE.get()).sealed()
+        .label(I18N.tr("Butadiene inlet"));
     /** Butadiene drawn out of the vessel toward the next Raw Rubber (mB as liquid, up to MB_PER_RUBBER). */
     double charge;
     /** Energy toward the next Raw Rubber (J), Raw Rubber the current Soul Dust still initiates, made in all. */

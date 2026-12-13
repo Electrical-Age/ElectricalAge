@@ -103,6 +103,14 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
     }
 
     @Override
+    public String portLabel() {
+        return mode == PRESSURE ? PRESSURE_SET : OPENING;
+    }
+
+    static final String OPENING = mods.eln.i18n.I18N.tr("Valve opening (signal input)");
+    static final String PRESSURE_SET = mods.eln.i18n.I18N.tr("Pressure setpoint (signal input)");
+
+    @Override
     public boolean pinned() {
         return pin;
     }

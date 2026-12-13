@@ -180,10 +180,11 @@ public class CondenserCoilElement extends TransparentNodeElement implements Flui
         loaded = null;
         int f = front.toEnumFacing().get3DDataValue();
         long lower = c.pos().asLong(), upper = GhostCells.at(this, 0, 1, 0).pos().asLong();
-        ports = List.of(new FluidPort(coil, upper, 1, 1.0, PORT_K),
-            new FluidPort(coil, upper, f, HIGH_DRAW, PORT_K, TankElement.sideSpot(f, HIGH)),
-            new FluidPort(coil, lower, 0, 0, PORT_K),
-            new FluidPort(coil, lower, f, LOW_DRAW, PORT_K, TankElement.sideSpot(f, LOW)));
+        String condensate = I18N.tr("Condensate outlet");
+        ports = List.of(new FluidPort(coil, upper, 1, 1.0, PORT_K).labelled(I18N.tr("Vapour inlet")),
+            new FluidPort(coil, upper, f, HIGH_DRAW, PORT_K, TankElement.sideSpot(f, HIGH)).labelled(I18N.tr("Gas outlet")),
+            new FluidPort(coil, lower, 0, 0, PORT_K).labelled(condensate),
+            new FluidPort(coil, lower, f, LOW_DRAW, PORT_K, TankElement.sideSpot(f, LOW)).labelled(condensate));
         cells.make(this, List.of(new int[]{0, 1, 0}));
         connect();
     }

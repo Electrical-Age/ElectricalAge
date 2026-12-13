@@ -75,7 +75,7 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
      * 2026-11-10: a purge valve on the line lets it off). Its save key for the outlet is the old PortBridge's.
      */
     public final mods.eln.fluid.DeviceOutlet discharge = new mods.eln.fluid.DeviceOutlet("discharge", OilPumpDescriptor.TANK_MB,
-        DISCHARGE_MB_PER_S, OilPumpDescriptor.DISCHARGE_HEAD_PA, false, true);
+        DISCHARGE_MB_PER_S, OilPumpDescriptor.DISCHARGE_HEAD_PA, false, true).label(I18N.tr("Crude outlet"));
 
     /** What it has pumped (mB) since it was made: the tests weigh it against the lake. */
     public long producedMb;

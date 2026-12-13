@@ -120,6 +120,18 @@ public class BusModuleElement extends SixNodeElement {
         return groupOf(lrdu) >= 0 ? NodeBase.maskElectricalGate : 0;
     }
 
+    /** Terminal n with its channel and way, as Jade lists them; the bus edge is the generic "Field bus". */
+    @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        for (int i = 0; i < TERMINALS; i++) {
+            if (edgeOf(i) != lrdu || PIN_OFFSETS[i % 3] != offset) continue;
+            if (channels[i] == BusChannel.UNUSED) return tr("Terminal %1$, unused (signal)", i + 1);
+            return out[i] ? tr("Terminal %1$, %2$ (signal output)", i + 1, BusChannel.label(channels[i]))
+                : tr("Terminal %1$, %2$ (signal input)", i + 1, BusChannel.label(channels[i]));
+        }
+        return null;
+    }
+
     @Override
     public BusPort busPort(LRDU lrdu) {
         return lrdu == busEdge() ? port : null;

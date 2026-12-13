@@ -21,7 +21,7 @@ import java.util.Map;
 public class OilSeparatorElement extends ElectricalMachineElement implements mods.eln.sim.fluid.FluidDevice {
     /** Its basin and outlet: a pump of OUTLET_MB_PER_S free flow and OUTLET_HEAD_PA shut-off; the old PortBridge's key. */
     public final mods.eln.fluid.DeviceOutlet outlet = new mods.eln.fluid.DeviceOutlet("outlet", OilSeparatorDescriptor.TANK_MB,
-        OilSeparatorDescriptor.OUTLET_MB_PER_S, OilSeparatorDescriptor.OUTLET_HEAD_PA, true, false);
+        OilSeparatorDescriptor.OUTLET_MB_PER_S, OilSeparatorDescriptor.OUTLET_HEAD_PA, true, false).label(I18N.tr("Crude outlet"));
 
     public OilSeparatorElement(TransparentNode node, TransparentNodeDescriptor descriptor) {
         super(node, descriptor);

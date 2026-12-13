@@ -261,6 +261,15 @@ public class ElectricalMathElement extends SixNodeElement {
         return null;
     }
 
+    /** Its inputs by the names its expression uses (A right, B back, C left); the output is the generic one. */
+    @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (lrdu == front.right()) return mods.eln.i18n.I18N.tr("Input A (signal input)");
+        if (lrdu == front.inverse()) return mods.eln.i18n.I18N.tr("Input B (signal input)");
+        if (lrdu == front.left()) return mods.eln.i18n.I18N.tr("Input C (signal input)");
+        return null;
+    }
+
     @Override
     public int getConnectionMask(LRDU lrdu) {
         if (lrdu == front) return Node.maskElectricalOutputGate;

@@ -227,6 +227,25 @@ public class ElectricalDataLoggerElement extends SixNodeElement {
         return null;
     }
 
+    /** The three-channel logger's inputs by channel, A to C as Jade names them; a one-channel logger's is generic. */
+    @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (inputs.length == 1) return null;
+        int c = -1;
+        if (inVoxelBlock()) {
+            if (lrdu == pinEdge()) {
+                for (int i = 0; i < inputs.length; i++) if (PIN_OFFSETS[i % PIN_OFFSETS.length] == offset) c = i;
+            }
+        } else if (lrdu == pinEdge()) {
+            c = 0;
+        } else if (lrdu == turn(front.left())) {
+            c = 1;
+        } else if (lrdu == turn(front.right()) && inputs.length > 2) {
+            c = 2;
+        }
+        return c < 0 ? null : I18N.tr("Channel %1$ (signal input)", (char) ('A' + c));
+    }
+
     @Override
     public int getConnectionMask(LRDU lrdu) {
         if (inVoxelBlock() && lrdu == busEdge()) return NodeBase.maskRs485;

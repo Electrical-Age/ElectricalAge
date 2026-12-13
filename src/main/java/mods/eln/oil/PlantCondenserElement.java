@@ -149,6 +149,11 @@ public class PlantCondenserElement extends TransparentNodeElement implements Flu
         if (motor != null && motorShare > 0) motor.takeShaftPower(pumpW, dt);
     }
 
+    /** Its ports' names (the HUD line). */
+    static final String EXHAUST_LABEL = I18N.tr("Exhaust steam inlet"), CONDENSATE_LABEL = I18N.tr("Condensate outlet"),
+        MAKEUP_LABEL = I18N.tr("Makeup water inlet"), COOLING_IN_LABEL = I18N.tr("Cooling water inlet"),
+        COOLING_OUT_LABEL = I18N.tr("Cooling water outlet");
+
     @Override
     public void remakePorts() {
         long at = node.coordonate.pos().asLong();
@@ -156,13 +161,13 @@ public class PlantCondenserElement extends TransparentNodeElement implements Flu
             fr = front.toEnumFacing().get3DDataValue(), left = front.left().toEnumFacing().get3DDataValue();
         // (exhaust in at the face centres: an LP turbine's exhaust port meets one directly, set against it; low-pressure
         // steam is too thin for a long pipe: a run of alloy pipe between them lost most of the LP's drop)
-        ports = List.of(new FluidPort(v.vessel, at, 1, 1.0, EXHAUST_K),       // exhaust in: top
-            new FluidPort(v.vessel, at, back, 1.0, EXHAUST_K),                  // exhaust in: back
-            new FluidPort(v.vessel, at, right, 1.0, EXHAUST_K),                 // exhaust in: right
-            new FluidPort(v.outlet, at, fr, 0.0, CondenserVessel.PORT_K, TankElement.sideSpot(fr, TankElement.LOW)),   // condensate out: front, low
-            new FluidPort(v.inlet, at, left, 1.0, CondenserVessel.PORT_K, TankElement.sideSpot(left, TankElement.HIGH)),   // makeup in: left, high
-            new FluidPort(tubes, at, left, 0.0, CondenserVessel.PORT_K, TankElement.sideSpot(left, TankElement.LOW)),     // cooling water in: left, low
-            new FluidPort(tubes, at, right, 0.0, CondenserVessel.PORT_K, TankElement.sideSpot(right, TankElement.LOW)));  // cooling water out: right, low
+        ports = List.of(new FluidPort(v.vessel, at, 1, 1.0, EXHAUST_K).labelled(EXHAUST_LABEL),       // exhaust in: top
+            new FluidPort(v.vessel, at, back, 1.0, EXHAUST_K).labelled(EXHAUST_LABEL),                  // exhaust in: back
+            new FluidPort(v.vessel, at, right, 1.0, EXHAUST_K).labelled(EXHAUST_LABEL),                 // exhaust in: right
+            new FluidPort(v.outlet, at, fr, 0.0, CondenserVessel.PORT_K, TankElement.sideSpot(fr, TankElement.LOW)).labelled(CONDENSATE_LABEL),   // condensate out: front, low
+            new FluidPort(v.inlet, at, left, 1.0, CondenserVessel.PORT_K, TankElement.sideSpot(left, TankElement.HIGH)).labelled(MAKEUP_LABEL),   // makeup in: left, high
+            new FluidPort(tubes, at, left, 0.0, CondenserVessel.PORT_K, TankElement.sideSpot(left, TankElement.LOW)).labelled(COOLING_IN_LABEL),     // cooling water in: left, low
+            new FluidPort(tubes, at, right, 0.0, CondenserVessel.PORT_K, TankElement.sideSpot(right, TankElement.LOW)).labelled(COOLING_OUT_LABEL));  // cooling water out: right, low
     }
 
     @Override

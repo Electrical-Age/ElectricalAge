@@ -22,9 +22,10 @@ import java.util.Map;
  * (DeviceOutlet). With no EA pipe on the OUT flange, it pushes into whatever takes fluid on its back.
  */
 public class CompressorPortsElement extends ElectricalMachineElement implements mods.eln.sim.fluid.FluidDevice {
-    public final DeviceInlet inlet = new DeviceInlet("latexIn", CompressorPortsDescriptor.TANK_MB, Latex.SOURCE.get());
+    public final DeviceInlet inlet = new DeviceInlet("latexIn", CompressorPortsDescriptor.TANK_MB, Latex.SOURCE.get()).label(I18N.tr("Latex inlet"));
     public final DeviceOutlet outlet = new DeviceOutlet("latexOut", CompressorPortsDescriptor.TANK_MB / 0.95, CompressorPortsDescriptor.PORT_MB_PER_S,
-        CompressorPortsDescriptor.OUT_HEAD_PA, true, false).only(Latex.SOURCE.get()).keys("latexOutVessel", "latexOutTank");
+        CompressorPortsDescriptor.OUT_HEAD_PA, true, false).only(Latex.SOURCE.get()).keys("latexOutVessel", "latexOutTank")
+        .label(I18N.tr("Latex outlet"));
     /** Latex a pressing has used that is still in the IN vessel (mB): it comes out before the next fluid step, between
      *  the view's sync and show. */
     double owed;

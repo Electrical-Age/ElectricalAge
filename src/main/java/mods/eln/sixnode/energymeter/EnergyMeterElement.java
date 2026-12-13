@@ -116,6 +116,14 @@ public class EnergyMeterElement extends SixNodeElement {
         return null;
     }
 
+    /** It counts power from front to back as positive (slowProcess: aLoad above bLoad). */
+    @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (front == lrdu) return I18N.tr("Side A (counts A to B)");
+        if (front.inverse() == lrdu) return I18N.tr("Side B");
+        return null;
+    }
+
     @Override
     public int getConnectionMask(LRDU lrdu) {
         if (front == lrdu) return NodeBase.maskElectricalAll;

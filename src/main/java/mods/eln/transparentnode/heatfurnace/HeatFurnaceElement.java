@@ -98,6 +98,14 @@ public class HeatFurnaceElement extends TransparentNodeElement implements mods.e
     }
 
     @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        if (lrdu != LRDU.Down) return null;
+        if (side == front.left() || side == front.right()) return I18N.tr("Burn rate (signal input)");
+        if (side == front.getInverse()) return I18N.tr("Heat output");
+        return null;
+    }
+
+    @Override
     public ThermalLoad getThermalLoad(Direction side, LRDU lrdu) {
         if (side == front.getInverse() && lrdu == LRDU.Down) return thermalLoad;
         return null;

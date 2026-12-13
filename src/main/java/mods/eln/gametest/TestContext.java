@@ -142,6 +142,18 @@ public interface TestContext {
     /** Put a stone block at the absolute position p (support for a device outside the floor). */
     void floor(BlockPos p);
 
+    /** what, with devices placed into voxel blocks as on a server with voxel cables (ElnConfig [cables] convertOnLoad),
+     *  the setting restored after. */
+    default <T> T inVoxelBlocks(java.util.function.Supplier<T> what) {
+        boolean conv = mods.eln.node.voxel.CableConverter.convertOnLoad;
+        mods.eln.node.voxel.CableConverter.convertOnLoad = true;
+        try {
+            return what.get();
+        } finally {
+            mods.eln.node.voxel.CableConverter.convertOnLoad = conv;
+        }
+    }
+
     /** Place a six-node device (1.12 id) at p on its floor face (as a player clicking the block below). */
     default mods.eln.node.six.SixNodeElement placeSix(int damage, BlockPos p) {
         return placeSix(damage, p, mods.eln.misc.Direction.YN);

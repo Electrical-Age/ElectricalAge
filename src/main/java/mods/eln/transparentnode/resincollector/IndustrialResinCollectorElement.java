@@ -40,7 +40,7 @@ public class IndustrialResinCollectorElement extends TransparentNodeElement impl
     public final ElementMachine machine;
     /** Its basin and outlet, under the old PortBridge's key. TANK_MB is the basin's rated fill (95 %), so a full old tank loads with air over it. */
     public final DeviceOutlet outlet = new DeviceOutlet("latexOut", IndustrialResinCollectorDescriptor.TANK_MB / 0.95,
-        IndustrialResinCollectorDescriptor.OUT_MB_PER_S, IndustrialResinCollectorDescriptor.OUT_HEAD_PA, true, false);
+        IndustrialResinCollectorDescriptor.OUT_MB_PER_S, IndustrialResinCollectorDescriptor.OUT_HEAD_PA, true, false).label(I18N.tr("Latex outlet"));
     /** The tree, looked at now and then: resin a second it would give a hand collector (0: not a tree). */
     double handRate;
     double sinceLook = 1e9;

@@ -18,7 +18,8 @@ import java.util.Map;
 /** A column segment: one cut's tank, filled by the base below; pipes and buckets take from it. */
 public class ColumnSegmentElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice {
     /** On EA pipes: its cut out of the draw-off nozzle on its front (mods.eln.cad.models.Column); natural gas as a gas. */
-    final mods.eln.fluid.PortBridge drawOff = new mods.eln.fluid.PortBridge("drawOff", mods.eln.fluid.PortBridge.Mode.OUT, ColumnDescriptor.PIPE_MB_PER_S, ColumnDescriptor.PIPE_HEAD_PA);
+    final mods.eln.fluid.PortBridge drawOff = new mods.eln.fluid.PortBridge("drawOff", mods.eln.fluid.PortBridge.Mode.OUT, ColumnDescriptor.PIPE_MB_PER_S, ColumnDescriptor.PIPE_HEAD_PA)
+        .label(I18N.tr("Draw-off"));
 
     @Override
     public Object fluidLevel() {

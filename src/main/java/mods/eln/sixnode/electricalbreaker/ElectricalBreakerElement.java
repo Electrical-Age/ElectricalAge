@@ -134,6 +134,13 @@ public class ElectricalBreakerElement extends SixNodeElement {
         return null;
     }
 
+    /** Either end: the breaker is the same both ways. */
+    @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (front == lrdu || front.inverse() == lrdu) return I18N.tr("Terminal");
+        return null;
+    }
+
     @Override
     public int getConnectionMask(LRDU lrdu) {
         if (front == lrdu) return NodeBase.maskElectricalAll;

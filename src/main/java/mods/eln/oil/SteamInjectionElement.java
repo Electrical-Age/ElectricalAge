@@ -102,7 +102,7 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
     public void connectJob() {
         super.connectJob();
         if (inlet != null) {
-            ports = List.of(new FluidPort(inlet, node.coordonate.pos().asLong(), 1, 1.0, PORT_K));   // steam in: its top
+            ports = List.of(new FluidPort(inlet, node.coordonate.pos().asLong(), 1, 1.0, PORT_K).labelled(I18N.tr("Steam inlet")));   // steam in: its top
             FluidWorld.add(this);
         }
     }

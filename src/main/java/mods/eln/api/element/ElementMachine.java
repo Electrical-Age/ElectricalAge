@@ -47,6 +47,15 @@ public interface ElementMachine extends Machine {
     /** The pins on side's edges that have side pins or the bus pin (FacePins); the element returns them from facePins. */
     java.util.List<mods.eln.node.FacePins.FacePin> facePins(Direction side);
 
+    /**
+     * What its signal pin on side toward lrdu is for, as the player reads it pointing at it: the spec's signal name and
+     * its kind ("Enable (signal input)"), or null elsewhere; the element returns it from portLabel. leftward: a face
+     * pin's (facePins), else 0.
+     */
+    default String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return null;
+    }
+
     /** The power terminal, for the element's meters. */
     ElectricalLoad powerLoad();
 

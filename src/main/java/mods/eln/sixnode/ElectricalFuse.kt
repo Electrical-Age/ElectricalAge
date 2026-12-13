@@ -196,6 +196,12 @@ class ElectricalFuseHolderElement(sixNode: SixNode, side: Direction, descriptor:
 
     override fun getThermalLoad(lrdu: LRDU?): ThermalLoad? = null
 
+    /** Either end: the fuse is the same both ways. */
+    override fun portLabel(lrdu: LRDU?, offset: Int): String? = when (lrdu) {
+        front, front.inverse() -> I18N.tr("Terminal")
+        else -> null
+    }
+
     override fun getConnectionMask(lrdu: LRDU?): Int = when (lrdu) {
         front -> NodeBase.maskElectricalAll
         front.inverse() -> NodeBase.maskElectricalAll

@@ -76,7 +76,8 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
      * Fuel in on its small top flange (mods.eln.cad.models.ShaftGas), into its fuel vessel: gasoline, diesel and heavy
      * oil as liquids, natural gas as gas. Sealed, so a gas line's pressure stands in it.
      */
-    public final mods.eln.fluid.DeviceInlet fuelIn = new mods.eln.fluid.DeviceInlet("fuelIn", TANK_MB, fuels()).sealed();
+    public final mods.eln.fluid.DeviceInlet fuelIn = new mods.eln.fluid.DeviceInlet("fuelIn", TANK_MB, fuels()).sealed()
+        .label(mods.eln.i18n.I18N.tr("Fuel inlet"));
     /**
      * Fuel heat taken out of the vessel and not yet burnt (J), and what the flame asked for since the last fluid step
      * (J): the flame burns out of the bank, and the vessel refills it between fluid steps.
@@ -336,7 +337,7 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
     @Override
     public void remakePorts() {
         var exhaustPort = new FluidPort(exhaust, node.coordonate.pos().asLong(), front.back().toEnumFacing().get3DDataValue(), 0.5,
-            mods.eln.node.voxel.PipePart.LARGE_END_K);   // (its exhaust: a large pipe's flange)
+            mods.eln.node.voxel.PipePart.LARGE_END_K).labelled(mods.eln.i18n.I18N.tr("Exhaust"));   // (its exhaust: a large pipe's flange)
         ports = fuelIn.stub == null ? List.of(exhaustPort)
             : List.of(exhaustPort, fuelIn.port(node.coordonate.pos().asLong(), 1, FluidPort.CENTRE));
     }
@@ -385,6 +386,11 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
     @Override
     public ElectricalLoad getElectricalLoad(Direction side, LRDU lrdu) {
         return lrdu == LRDU.Down && side == front ? control : null;
+    }
+
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return lrdu == LRDU.Down && side == front ? I18N.tr("Fuel valve (signal input)") : null;
     }
 
     @Override

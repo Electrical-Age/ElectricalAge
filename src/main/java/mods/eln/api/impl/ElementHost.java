@@ -390,6 +390,31 @@ public final class ElementHost implements ElementMachine {
         return pins;
     }
 
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        RelativeFace f = relativeFace(side).orElse(null);
+        if (f == null) return null;
+        MachineSpec spec = core.spec();
+        for (MachineSpec.SignalIn s : spec.signalsIn())
+            if (s.face() == f && pinAt(s.position(), lrdu, leftward))
+                return mods.eln.i18n.I18N.tr("%1$ (signal input)", spoken(s.name()));
+        for (MachineSpec.SignalOut s : spec.signalsOut())
+            if (s.face() == f && pinAt(s.position(), lrdu, leftward))
+                return mods.eln.i18n.I18N.tr("%1$ (signal output)", spoken(s.name()));
+        return null;
+    }
+
+    /** A terminal at lrdu, leftward along it (a face pin's, else 0), is a signal's at position. */
+    private static boolean pinAt(CablePosition position, LRDU lrdu, int leftward) {
+        return position == CablePosition.ANY || lrdu != null && Faces.lrdu(position) == lrdu && Faces.leftward(position) == leftward;
+    }
+
+    /** A spec's signal name as text: "in_position" reads "In position" (the name is the machine's own, not translated). */
+    private static String spoken(String name) {
+        String s = name.replace('_', ' ');
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
     private int inputIndex(String name) {
         List<MachineSpec.SignalIn> in = core.spec().signalsIn();
         for (int i = 0; i < in.size(); i++) if (in.get(i).name().equals(name)) return i;

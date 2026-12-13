@@ -131,6 +131,12 @@ public class ModbusRtuElement extends SixNodeElement implements IModbusSlave {
         return null;
     }
 
+    /** Its channel toward lrdu (ioGate, register block idx), numbered from 1. */
+    @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        return I18N.tr("Channel %1$ (signal)", lrdu.toInt() + 1);
+    }
+
     @Override
     public int getConnectionMask(LRDU lrdu) {
         return NodeBase.maskElectricalGate;

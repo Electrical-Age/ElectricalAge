@@ -54,13 +54,13 @@ public class LargeBoilerElement extends BoilerElement implements GhostCells.Host
 
     @Override
     protected FluidPort feedPort() {
-        return new FluidPort(feed, at(0, 0, 1).pos().asLong(), front.toEnumFacing().get3DDataValue(), 0.5, PORT_K);
+        return new FluidPort(feed, at(0, 0, 1).pos().asLong(), front.toEnumFacing().get3DDataValue(), 0.5, PORT_K).labelled(FEED_LABEL);
     }
 
     @Override
     protected List<FluidPort> steamPorts() {
-        return List.of(new FluidPort(vessel, at(1, 1, 0).pos().asLong(), 1, 1.0, PORT_K),
-            new FluidPort(vessel, at(1, 1, 1).pos().asLong(), 1, 1.0, PORT_K));
+        return List.of(new FluidPort(vessel, at(1, 1, 0).pos().asLong(), 1, 1.0, PORT_K).labelled(STEAM_LABEL),
+            new FluidPort(vessel, at(1, 1, 1).pos().asLong(), 1, 1.0, PORT_K).labelled(STEAM_LABEL));
     }
 
 

@@ -136,6 +136,19 @@ public class ElectricalSensorElement extends SixNodeElement {
         return null;
     }
 
+    /** A and B as its screen's current direction (A => B) names them. */
+    @Override
+    public String portLabel(LRDU lrdu, int offset) {
+        if (front == lrdu) return I18N.tr("Reading (signal output)");
+        if (!descriptor.voltageOnly) {
+            if (front.left() == lrdu) return I18N.tr("Measured line A");
+            if (front.right() == lrdu) return I18N.tr("Measured line B");
+        } else {
+            if (front.inverse() == lrdu) return I18N.tr("Measured line");
+        }
+        return null;
+    }
+
     @Override
     public int getConnectionMask(LRDU lrdu) {
         boolean cable = true; // built in (1.12: a cable in the slot)

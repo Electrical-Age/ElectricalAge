@@ -32,13 +32,15 @@ public class SteamCrackerElement extends TransparentNodeElement implements mods.
     final SteamCrackerDescriptor descriptor;
     public final ElementMachine machine;
     /** Its feed vessels: gasoline (it breathes; water drains) and steam (sealed; the condensate drains). */
-    public final DeviceInlet gasolineIn = new DeviceInlet("gasolineIn", GASOLINE_TANK_MB, Oil.Cut.GASOLINE.source.get());
-    public final DeviceInlet steamIn = new DeviceInlet("steamIn", STEAM_TANK_MB, Oil.STEAM.get()).sealed(STEAM_VESSEL_M3);
+    public final DeviceInlet gasolineIn = new DeviceInlet("gasolineIn", GASOLINE_TANK_MB, Oil.Cut.GASOLINE.source.get())
+        .label(I18N.tr("Gasoline inlet"));
+    public final DeviceInlet steamIn = new DeviceInlet("steamIn", STEAM_TANK_MB, Oil.STEAM.get()).sealed(STEAM_VESSEL_M3)
+        .label(I18N.tr("Steam inlet"));
     /** Its product vessels, both sealed: butadiene leaves by a pump that keeps a sump, natural gas under its own pressure. */
     public final DeviceOutlet butadieneOut = new DeviceOutlet("butadieneOut", BUTADIENE_TANK_MB / 0.95, LIQUID_PORT_MB_PER_S, OUT_HEAD_PA, false, false)
-        .only(Butadiene.SOURCE.get()).sump().keys("butadieneOutVessel", "butadieneTank");
+        .only(Butadiene.SOURCE.get()).sump().keys("butadieneOutVessel", "butadieneTank").label(I18N.tr("Butadiene outlet"));
     public final DeviceOutlet gasOut = new DeviceOutlet("gasOut", GAS_TANK_MB, LIQUID_PORT_MB_PER_S, OUT_HEAD_PA, false, false)
-        .only(Oil.Cut.NATURALGAS.source.get()).gasOnly(GAS_VESSEL_M3).keys("gasOutVessel", "gasTank");
+        .only(Oil.Cut.NATURALGAS.source.get()).gasOnly(GAS_VESSEL_M3).keys("gasOutVessel", "gasTank").label(I18N.tr("Gas outlet"));
     /** Gasoline the power has paid for and not yet cracked (mB), and steam drawn out of its vessel for it (mB). */
     double carry, steamCharge;
     /** Gasoline cracked in all (mB). */

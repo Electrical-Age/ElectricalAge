@@ -140,6 +140,11 @@ public class CondenserElement extends TransparentNodeElement implements FluidDev
         return lrdu == LRDU.Down && side == front.left() ? makeupSignal : null;
     }
 
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return lrdu == LRDU.Down && side == front.left() ? I18N.tr("Makeup water (signal input)") : null;
+    }
+
     /** Thermal cables on its sides (not its front, the condensate flange; not its left, the signal; not the turbine's side). */
     @Override
     public ThermalLoad getThermalLoad(Direction side, LRDU lrdu) {
@@ -176,8 +181,8 @@ public class CondenserElement extends TransparentNodeElement implements FluidDev
     @Override
     public void remakePorts() {
         long at = node.coordonate.pos().asLong();
-        ports = List.of(new FluidPort(outlet, at, front.toEnumFacing().get3DDataValue(), 0.0, PORT_K),   // condensate out, front
-            new FluidPort(inlet, at, 1, 1.0, PORT_K));                                                      // makeup in, top (float valve)
+        ports = List.of(new FluidPort(outlet, at, front.toEnumFacing().get3DDataValue(), 0.0, PORT_K).labelled(I18N.tr("Condensate outlet")),   // condensate out, front
+            new FluidPort(inlet, at, 1, 1.0, PORT_K).labelled(I18N.tr("Makeup water inlet")));                                                      // makeup in, top (float valve)
     }
 
     /** The wrench turns it (AdventurAgent 2026-10-31: placed facing the player, nothing could turn it to a turbine). */

@@ -105,7 +105,7 @@ public class AirBlowerElement extends TransparentNodeElement implements FluidDev
         long at = node.coordonate.pos().asLong();
         int out = front.right().toEnumFacing().get3DDataValue();
         // (its outlet on its right flank at the pipes' low line, as the Inline Pump's and the furnace's fuel flange)
-        ports = List.of(new FluidPort(outlet, at, out, 0.5, InlinePumpElement.PORT_K, TankElement.sideSpot(out, InlinePumpElement.LINE_Y)));
+        ports = List.of(new FluidPort(outlet, at, out, 0.5, InlinePumpElement.PORT_K, TankElement.sideSpot(out, InlinePumpElement.LINE_Y)).labelled(I18N.tr("Air outlet")));
     }
 
     @Override
@@ -148,6 +148,11 @@ public class AirBlowerElement extends TransparentNodeElement implements FluidDev
     public ElectricalLoad getElectricalLoad(Direction side, LRDU lrdu) {
         if (lrdu != LRDU.Down) return null;
         return side == front ? load : side == front.back() ? speed : null;
+    }
+
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return lrdu == LRDU.Down && side == front.back() ? I18N.tr("Speed (signal input)") : null;
     }
 
     @Override

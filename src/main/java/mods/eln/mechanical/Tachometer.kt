@@ -61,6 +61,9 @@ open class TachometerElement(node: TransparentNode, desc_: TransparentNodeDescri
 
     override fun getElectricalLoad(side: Direction?, lrdu: LRDU?): ElectricalLoad? = outputGate
 
+    override fun portLabel(side: Direction, lrdu: LRDU?, leftward: Int): String? =
+        if (lrdu != null && (side == front || side == front.inverse)) I18N.tr("Speed (signal output)") else null
+
     override fun getThermalLoad(side: Direction?, lrdu: LRDU?): ThermalLoad? = null
 
     override fun getConnectionMask(side: Direction?, lrdu: LRDU?): Int = if (side == front || side == front.inverse) {

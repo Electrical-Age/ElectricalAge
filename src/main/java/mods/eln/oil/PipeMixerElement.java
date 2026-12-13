@@ -95,9 +95,9 @@ public class PipeMixerElement extends TransparentNodeElement implements FluidDev
         long at = node.coordonate.pos().asLong();
         int fa = front.left().toEnumFacing().get3DDataValue(), fb = front.right().toEnumFacing().get3DDataValue(),
             fo = front.back().toEnumFacing().get3DDataValue();
-        ports = List.of(new FluidPort(a, at, fa, 0.5, PORT_K, TankElement.sideSpot(fa, LINE_Y)),
-            new FluidPort(b, at, fb, 0.5, PORT_K, TankElement.sideSpot(fb, LINE_Y)),
-            new FluidPort(out, at, fo, 0.5, PORT_K, TankElement.sideSpot(fo, LINE_Y)));
+        ports = List.of(new FluidPort(a, at, fa, 0.5, PORT_K, TankElement.sideSpot(fa, LINE_Y)).labelled(I18N.tr("Inlet A")),
+            new FluidPort(b, at, fb, 0.5, PORT_K, TankElement.sideSpot(fb, LINE_Y)).labelled(I18N.tr("Inlet B")),
+            new FluidPort(out, at, fo, 0.5, PORT_K, TankElement.sideSpot(fo, LINE_Y)).labelled(I18N.tr("Mixed outlet")));
     }
 
     @Override
@@ -142,6 +142,11 @@ public class PipeMixerElement extends TransparentNodeElement implements FluidDev
     @Override
     public ElectricalLoad getElectricalLoad(Direction side, LRDU lrdu) {
         return lrdu == LRDU.Down && side == front ? signal : null;
+    }
+
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return lrdu == LRDU.Down && side == front ? I18N.tr("Inlet A share (signal input)") : null;
     }
 
     @Override

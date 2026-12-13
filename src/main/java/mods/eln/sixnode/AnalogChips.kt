@@ -150,6 +150,14 @@ open class AnalogChipElement(node: SixNode, side: Direction, sixNodeDescriptor: 
         else -> null
     }
 
+    /** Its inputs by the function's names (inputLabel); the output is the generic "Signal output". */
+    override fun portLabel(lrdu: LRDU?, offset: Int): String? = when (lrdu) {
+        front.inverse() -> function.inputLabel(0)
+        front.left() -> function.inputLabel(1)
+        front.right() -> function.inputLabel(2)
+        else -> null
+    }
+
     override fun getConnectionMask(lrdu: LRDU?): Int = when (lrdu) {
         front -> Node.maskElectricalOutputGate
         front.inverse() -> if (inputPins[0] != null) Node.maskElectricalInputGate else 0
@@ -227,6 +235,11 @@ abstract class AnalogFunction : INBTTReady {
 
     abstract fun process(inputs: Array<Double?>, deltaTime: Double): Double
 
+    /** What input i (0 opposite the output, 1 left, 2 right) is for, as a player pointing at it reads it; null for a
+     *  chip's only input (the generic "Signal input"). By default A, B, C, as Jade's red, green, blue. */
+    open fun inputLabel(i: Int): String? =
+        if (inputCount < 2 || i >= inputCount) null else I18N.tr("Input %1$ (signal input)", "ABC"[i])
+
     open fun getWaila(inputs: Array<Double?>, output: Double): MutableMap<String, String> =
         mods.eln.compat.jade.ProbeLines.of()
             .headline("Inputs", (1..inputCount).map { "${inputColors[it - 1]}${Utils.plotVolt("", inputs[it - 1] ?: 0.0)}" }.joinToString(" "))
@@ -242,6 +255,12 @@ class OpAmp : AnalogFunction() {
 
     override fun process(inputs: Array<Double?>, deltaTime: Double): Double =
         10000 * ((inputs[0] ?: 0.0) - (inputs[1] ?: 0.0))
+
+    override fun inputLabel(i: Int): String? = when (i) {
+        0 -> I18N.tr("Non-inverting (+) (signal input)")
+        1 -> I18N.tr("Inverting (−) (signal input)")
+        else -> null
+    }
 }
 
 class PIDRegulator : AnalogFunction() {
@@ -253,6 +272,13 @@ class PIDRegulator : AnalogFunction() {
     internal var Ki = 0.0
     internal var Kd = 0.0
     private val pid = Equation.Pid()
+
+    // (Equation.Pid: its error is the target, input 0, less the hit, input 1)
+    override fun inputLabel(i: Int): String? = when (i) {
+        0 -> I18N.tr("Setpoint (signal input)")
+        1 -> I18N.tr("Measured value (signal input)")
+        else -> null
+    }
 
     override fun process(inputs: Array<Double?>, deltaTime: Double): Double {
         pid.setOperator(arrayOf(
@@ -351,6 +377,8 @@ open class VoltageControlledSawtoothOscillator : AnalogFunction() {
     override val hasState = true
     override val inputCount = 1
     override val infos = I18N.tr("Voltage-controlled sawtooth oscillator (0.04–2 Hz).")
+
+    override fun inputLabel(i: Int): String? = if (i == 0) I18N.tr("Frequency (signal input)") else null
 
     private var out = 0.0
 
@@ -466,6 +494,12 @@ class VoltageControlledAmplifier : AnalogFunction() {
 
     private fun gain(inputs: Array<Double?>) = (inputs[1] ?: (Eln.SVU / 10)) / (Eln.SVU / 10)
 
+    override fun inputLabel(i: Int): String? = when (i) {
+        0 -> I18N.tr("Input (signal input)")
+        1 -> I18N.tr("Gain (signal input)")
+        else -> null
+    }
+
     override fun getWaila(inputs: Array<Double?>, output: Double): MutableMap<String, String> {
         val info = super.getWaila(inputs, output)
         info["Gain"] = Utils.plotValue(gain(inputs))
@@ -568,6 +602,12 @@ class SampleAndHold : AnalogFunction() {
     override val infos = I18N.tr("Samples input voltage on a rising clock edge and holds it.")
     private var clock = false
     private var value = 0.0
+
+    override fun inputLabel(i: Int): String? = when (i) {
+        0 -> I18N.tr("Input (signal input)")
+        1 -> I18N.tr("Clock (signal input)")
+        else -> null
+    }
 
     override fun process(inputs: Array<Double?>, deltaTime: Double): Double {
         val clock = inputs[1] ?: 0.0 > 0.5

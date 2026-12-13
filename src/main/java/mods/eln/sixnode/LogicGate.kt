@@ -151,6 +151,14 @@ open class LogicGateElement(node: SixNode, side: Direction, sixNodeDescriptor: S
         else -> null
     }
 
+    /** Its inputs by the function's names (inputLabel); the output is the generic "Signal output". */
+    override fun portLabel(lrdu: LRDU?, offset: Int): String? = when (lrdu) {
+        front.inverse() -> function.inputLabel(0)
+        front.left() -> function.inputLabel(1)
+        front.right() -> function.inputLabel(2)
+        else -> null
+    }
+
     override fun getConnectionMask(lrdu: LRDU?): Int = when (lrdu) {
         front -> Node.maskElectricalOutputGate;
         front.inverse() -> if (inputPins[0] != null) Node.maskElectricalInputGate else 0
@@ -231,6 +239,11 @@ abstract class LogicFunction : INBTTReady {
 
     open fun process(inputs: Array<Double?>): Boolean = process(inputs.toDigital())
     open fun process(inputs: List<Boolean?>): Boolean = false
+
+    /** What input i (0 opposite the output, 1 left, 2 right) is for, as a player pointing at it reads it; null for a
+     *  gate's only input (the generic "Signal input"). By default A, B, C, as the PAL's table and Jade's colours. */
+    open fun inputLabel(i: Int): String? =
+        if (inputCount < 2 || i >= inputCount) null else tr("Input %1$ (signal input)", "ABC"[i])
 
     open fun getWaila(inputs: Array<Double?>, output: Double): MutableMap<String, String> =
         mods.eln.compat.jade.ProbeLines.of()
@@ -322,6 +335,8 @@ class Oscillator : LogicFunction() {
     override val hasState = true
     override val inputCount = 1
     override val infos = tr("Square-wave oscillator; input voltage sets frequency.")
+
+    override fun inputLabel(i: Int): String? = if (i == 0) tr("Frequency (signal input)") else null
     private var ramp = 0.0
     private var state = false
 
@@ -389,11 +404,24 @@ class DFlipFlop : TriggeredLogicFunction(1) {
     override val infos = tr("Latches input D on a rising clock edge.")
 
     override fun onRisingEdge(inputs: List<Boolean?>, state: Boolean): Boolean = inputs[0] ?: false
+
+    override fun inputLabel(i: Int): String? = when (i) {
+        0 -> tr("Data (signal input)")
+        1 -> tr("Clock (signal input)")
+        else -> null
+    }
 }
 
 class JKFlipFlop : TriggeredLogicFunction(0) {
     override val inputCount = 3
     override val infos = tr("JK flip-flop on rising clock edge: J sets, K resets, both toggle.")
+
+    override fun inputLabel(i: Int): String? = when (i) {
+        0 -> tr("Clock (signal input)")
+        1 -> tr("J, set (signal input)")
+        2 -> tr("K, reset (signal input)")
+        else -> null
+    }
 
     override fun onRisingEdge(inputs: List<Boolean?>, state: Boolean): Boolean =
         when (Pair(inputs[1] ?: true, inputs[2] ?: true)) {

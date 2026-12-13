@@ -69,6 +69,12 @@ public class VariableTransformerElement extends TransformerElement {
     }
 
     @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        if (lrdu == LRDU.Down && side == front) return I18N.tr("Ratio (signal input)");
+        return super.portLabel(side, lrdu, leftward);
+    }
+
+    @Override
     public int getConnectionMask(Direction side, LRDU lrdu) {
         if (lrdu == LRDU.Down && side == front) return NodeBase.maskElectricalInputGate;
         if (lrdu == LRDU.Down && side == front.back()) return 0;

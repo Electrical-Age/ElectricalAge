@@ -149,6 +149,9 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         const val AIR_Z = 8
         /** Its flange's conductance (as the oil devices' ports) and its breather's on top (small: a vent, not an opening). */
         const val PORT_K = 6e-11
+        /** Its ports' names (the HUD line; fluidPorts builds them on every call). */
+        val FUEL_LABEL: String = I18N.tr("Fuel inlet")
+        val AIR_LABEL: String = I18N.tr("Air inlet")
         /** The breather's vacuum breaker (air in as the fuel goes down). */
         const val BREATHER_K = 1e-11
         /**
@@ -289,9 +292,9 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         val pos = node!!.coordonate.pos().asLong()
         val back = front.back()
         // (the fuel comes in at the tank's top)
-        return listOf(mods.eln.sim.fluid.FluidDevice.FluidPort(v, pos, 1, 1.0, PORT_K, mods.eln.fluid.PortBridge.topSpot(front, FUEL_X, FUEL_Z)),
+        return listOf(mods.eln.sim.fluid.FluidDevice.FluidPort(v, pos, 1, 1.0, PORT_K, mods.eln.fluid.PortBridge.topSpot(front, FUEL_X, FUEL_Z)).labelled(FUEL_LABEL),
             mods.eln.sim.fluid.FluidDevice.FluidPort(w, pos, back.toEnumFacing().get3DDataValue(), 0.5, PORT_K,
-                mods.eln.fluid.PortBridge.endSpot(front, back, AIR_Y, AIR_Z)),
+                mods.eln.fluid.PortBridge.endSpot(front, back, AIR_Y, AIR_Z)).labelled(AIR_LABEL),
             flue.port(pos))
     }
 
@@ -686,6 +689,13 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
     // the control signal on either side, not the front or back (Baughn)
     override fun getElectricalLoad(side: Direction?, lrdu: LRDU?) = when {
         (side == front.left() || side == front.right()) && lrdu == LRDU.Down -> controlLoad
+        else -> null
+    }
+
+    override fun portLabel(side: Direction, lrdu: LRDU?, leftward: Int): String? = when {
+        lrdu != LRDU.Down -> null
+        side == front.left() || side == front.right() -> I18N.tr("Burn rate (signal input)")
+        side == front.inverse -> I18N.tr("Heat output")
         else -> null
     }
 

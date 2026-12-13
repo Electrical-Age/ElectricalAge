@@ -857,6 +857,11 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
     }
 
     @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return machine.portLabel(side, lrdu, leftward);
+    }
+
+    @Override
     public byte networkUnserialize(java.io.DataInputStream stream) {
         byte id = super.networkUnserialize(stream);
         if (id == setAddressId || id == setPanelBaseId) {

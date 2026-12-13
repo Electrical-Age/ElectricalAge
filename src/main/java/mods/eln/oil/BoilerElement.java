@@ -44,6 +44,8 @@ public class BoilerElement extends TransparentNodeElement implements FluidDevice
     public final BoilerTanks tanks;
     public static final double VOLUME = 0.008, SHELL_C = 700, SHELL_TO_WATER_K_PER_W = 0.005;
     public static final double BURST_PA = 350e5, PORT_K = 6e-11;
+    /** Its ports' names (the HUD line; feedPort is built on every fluidPorts call). */
+    static final String FEED_LABEL = I18N.tr("Feed water inlet"), STEAM_LABEL = I18N.tr("Steam outlet");
     /** The vessel (built in initialize, where the block's height is known). */
     public FluidNode vessel;
     /** The feedwater inlet (Baughn: a water input flange): the pipe stub behind the right flank's flange, into the
@@ -135,14 +137,14 @@ public class BoilerElement extends TransparentNodeElement implements FluidDevice
 
     /** The feedwater flange's port on the feed stub: the Boiler's is on its right flank. */
     protected FluidPort feedPort() {
-        return new FluidPort(feed, node.coordonate.pos().asLong(), front.right().toEnumFacing().get3DDataValue(), 0.5, PORT_K);
+        return new FluidPort(feed, node.coordonate.pos().asLong(), front.right().toEnumFacing().get3DDataValue(), 0.5, PORT_K).labelled(FEED_LABEL);
     }
 
     /** The steam ports on the vessel: the Boiler's dome flange underneath and its top port. */
     protected List<FluidPort> steamPorts() {
         long pos = node.coordonate.pos().asLong();
-        return List.of(new FluidPort(vessel, pos, 0, 0.97, PORT_K),    // the dome pipe's flange, underneath
-            new FluidPort(vessel, pos, 1, 1.0, PORT_K));                  // the top port
+        return List.of(new FluidPort(vessel, pos, 0, 0.97, PORT_K).labelled(STEAM_LABEL),    // the dome pipe's flange, underneath
+            new FluidPort(vessel, pos, 1, 1.0, PORT_K).labelled(STEAM_LABEL));                  // the top port
     }
 
     @Override
@@ -248,6 +250,11 @@ public class BoilerElement extends TransparentNodeElement implements FluidDevice
     @Override
     public ElectricalLoad getElectricalLoad(Direction side, LRDU lrdu) {
         return side == front && lrdu == LRDU.Down ? phaseOut : null;
+    }
+
+    @Override
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return side == front && lrdu == LRDU.Down ? I18N.tr("Water level (signal output)") : null;
     }
 
     @Override

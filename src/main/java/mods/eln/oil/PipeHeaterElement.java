@@ -84,8 +84,9 @@ public class PipeHeaterElement extends ElectricHeaterElement implements FluidDev
         long at = node.coordonate.pos().asLong();
         // (the Inline Pump's line: through its flanks, LINE_Y voxels up, so the two sit in one run)
         int a = front.left().toEnumFacing().get3DDataValue(), b = front.right().toEnumFacing().get3DDataValue();
-        ports = List.of(new FluidPort(fluid, at, a, 0.5, InlinePumpElement.PORT_K, TankElement.sideSpot(a, InlinePumpElement.LINE_Y)),
-            new FluidPort(fluid, at, b, 0.5, InlinePumpElement.PORT_K, TankElement.sideSpot(b, InlinePumpElement.LINE_Y)));
+        String line = I18N.tr("Heated line");   // (either way through it: both flanks alike)
+        ports = List.of(new FluidPort(fluid, at, a, 0.5, InlinePumpElement.PORT_K, TankElement.sideSpot(a, InlinePumpElement.LINE_Y)).labelled(line),
+            new FluidPort(fluid, at, b, 0.5, InlinePumpElement.PORT_K, TankElement.sideSpot(b, InlinePumpElement.LINE_Y)).labelled(line));
     }
 
     @Override
