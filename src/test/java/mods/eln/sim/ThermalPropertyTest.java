@@ -1,5 +1,6 @@
 package mods.eln.sim;
 
+import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.IntRange;
@@ -132,8 +133,10 @@ public class ThermalPropertyTest {
 
     /**
      * Devices only check each load on its own (Simulator.checkThermalLoad: C at least 3 dt (Rs || Rp)), but a load
-     * may have up to six connections. Loads at that minimum C, in a 3D grid, in a closed network: no load may leave
-     * the initial temperature range (explicit Euler overshooting would).
+     * may have up to six connections. Loads at that minimum C, in a 3D grid, in a closed network: the C-weighted
+     * variance of the temperatures never grows, tick by tick, and the spread ends lower. (Each connection adds a term
+     * of dt C^-1 L with eigenvalue 1/3, so dt lambda_max <= connections / 3 <= 2: the step's multipliers stay in
+     * [-1, 1]. The max-min spread is not bounded that way and may overshoot for a while: 14 % in #760.)
      */
     @Property(tries = 100)
     void loadsAtTheirMinimalCapacityStayBounded(@ForAll @IntRange(min = 2, max = 4) int side, @ForAll long seed) {
@@ -160,18 +163,31 @@ public class ThermalPropertyTest {
         Net net = new Net(loads, cons);
         String desc = net.toString();
         install(h, net);
-        // EA's minimal C (3 dt / Rs) keeps one load's own step under 1/3; with six low-Rs neighbours the summed step
-        // reaches about 2, where explicit Euler no longer keeps the maximum principle (a percent of overshoot was seen),
-        // but it must not ring up or diverge: the spread stays near its start and ends lower.
-        double spread0 = spread(loads), worst = spread0;
+        double spread0 = spread(loads), v = cVariance(loads);
         for (int t = 0; t < 400; t++) {
             h.tick();
             for (ThermalLoad l : loads)
                 assertTrue(Double.isFinite(l.Tc), "tick " + t + ": " + l.Tc + " in " + desc);
-            worst = Math.max(worst, spread(loads));
+            double w = cVariance(loads);
+            assertTrue(w <= v * (1 + 1e-9) + 1e-9, "tick " + t + ": C-weighted variance grew from " + v + " to " + w + " in " + desc);
+            v = w;
         }
-        assertTrue(worst <= spread0 * 1.05 + 1e-6, "spread grew from " + spread0 + " to " + worst + " in " + desc);
         assertTrue(spread(loads) <= spread0 + 1e-6, "spread ended at " + spread(loads) + " from " + spread0 + " in " + desc);
+    }
+
+    /** The case of #760: its spread peaked at 1.14 times its start (side 4, seed -890). */
+    @Example
+    void minimalCapacityCaseOf760() {
+        loadsAtTheirMinimalCapacityStayBounded(4, -890);
+    }
+
+    /** Sum of C (Tc - mean)^2, the mean weighted by C: what explicit Euler with multipliers in [-1, 1] never grows. */
+    static double cVariance(List<ThermalLoad> loads) {
+        double cs = 0, ct = 0;
+        for (ThermalLoad l : loads) { cs += l.C; ct += l.C * l.Tc; }
+        double m = ct / cs, v = 0;
+        for (ThermalLoad l : loads) v += l.C * (l.Tc - m) * (l.Tc - m);
+        return v;
     }
 
     static double spread(List<ThermalLoad> loads) {
