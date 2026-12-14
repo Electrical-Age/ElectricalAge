@@ -171,6 +171,51 @@ public class MnaPropertyTest {
     }
 
     /**
+     * solve(pin) keeps its right-hand side between the probes of a pre-step (#789), patched by VoltageSource.setU:
+     * after any sequence of source changes (repeated ones too), Thevenin probes and steps, on nets with capacitors and
+     * inductors, a kept read is bit for bit what a right-hand side rebuilt from every simProcessI gives.
+     */
+    @Property(tries = 300)
+    void keptRightHandSideMatchesARebuiltOne(@ForAll @IntRange(min = 1, max = 12) int n, @ForAll long seed,
+                                             @ForAll @IntRange(min = 1, max = 40) int ops, @ForAll boolean loads) {
+        Random rnd = new Random(seed);
+        Built b = new Built(RandomNet.random(rnd, n, 0.1, 1e5, rnd.nextInt(4)), 1, loads, rnd);
+        for (int k = rnd.nextInt(3); k > 0; k--) {
+            var c = new mods.eln.sim.mna.component.Capacitor(b.nodes[rnd.nextInt(n)], rnd.nextBoolean() ? null : b.nodes[rnd.nextInt(n)]);
+            c.setC(RandomNet.logUniform(rnd, 1e-4, 1));
+            b.root.addComponent(c);
+        }
+        for (int k = rnd.nextInt(3); k > 0; k--) {
+            var l = new mods.eln.sim.mna.component.Inductor("l" + k, b.nodes[rnd.nextInt(n)], rnd.nextBoolean() ? null : b.nodes[rnd.nextInt(n)]);
+            l.setL(RandomNet.logUniform(rnd, 1e-3, 1));
+            b.root.addComponent(l);
+        }
+        b.root.step();
+        b.root.step();
+        List<VoltageSource> live = new ArrayList<>();
+        for (VoltageSource v : b.src) if (v != null) live.add(v);
+        if (live.isEmpty()) return;
+        for (int k = 0; k < ops; k++) {
+            VoltageSource v = live.get(rnd.nextInt(live.size()));
+            switch (rnd.nextInt(4)) {
+                case 0 -> v.setU(rnd.nextDouble() * 400 - 200);
+                case 1 -> {
+                    if (v.getSubSystem() != null) v.getSubSystem().getTh(v.aPin, v);
+                }
+                case 2 -> b.root.step();
+                default -> {
+                }
+            }
+            VoltageSource probe = live.get(rnd.nextInt(live.size()));
+            var sub = probe.getSubSystem();
+            if (sub == null) continue;
+            double kept = sub.solve(probe.getCurrentState());
+            double rebuilt = sub.solveRebuiltAside(probe.getCurrentState());
+            assertEquals(rebuilt, kept, 0.0, "op " + k + " in " + b.net);
+        }
+    }
+
+    /**
      * A net that failed once (2026-10-25): dead-end nodes hanging off 22..82 kohm next to 0.11 ohm came out ~2e-6
      * relative off (the explicit QR inverse lost digits); fixed by solving the step with LU factors in SubSystem. Built 40 times, as
      * the matrix order follows hash order.

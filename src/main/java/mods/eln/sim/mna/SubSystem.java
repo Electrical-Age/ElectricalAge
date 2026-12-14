@@ -98,6 +98,20 @@ public class SubSystem {
     double[] invDiag; // 1 / U's diagonal
     double[] Idata;
 
+    /**
+     * solve(pin)'s right-hand side, kept between the Thevenin probes of one pre-step (#789: 274 pre-step processes ran
+     * every simProcessI of their SubSystem for each probe, 50 times a tick: 4 ms a tick on Incognito). Valid while
+     * iVersion == matrixVersion; RootSystem.step drops it before the pre-step and stepCalc (which reuses Idata) after.
+     * Within the pre-step only sources change: VoltageSource.setU writes its own row (sourceSet), the sole contributor
+     * there; anything else goes through the matrix. iNz: its nonzero rows, ascending
+     * (the dot product skips only zero terms, so it sums the same terms in the same order as a full one).
+     */
+    private int iVersion = -1;
+    private boolean iTracking;
+    private boolean[] iMark;
+    private int[] iNz = new int[8];
+    private int iNzCount;
+
     double[] XtempData;
 
     /** Diode switches of this SubSystem (ResistorSwitch.isDiode), collected by generateMatrix. */
@@ -383,7 +397,67 @@ public class SubSystem {
         if (s == null) return;
         // Right-hand-side injections superpose (KCL). 1.7.10 assigned here (`= v`), so of two components
         // injecting into one node only the last counted. Idata is zeroed before every stepCalc/solve.
-        Idata[s.getId()] += v;
+        int id = s.getId();
+        Idata[id] += v;
+        if (iTracking && !iMark[id]) {
+            iMark[id] = true;
+            if (iNzCount == iNz.length) iNz = java.util.Arrays.copyOf(iNz, iNzCount * 2);
+            iNz[iNzCount++] = id;
+        }
+    }
+
+    /** solve's right-hand side, from every simProcessI, unless the kept one is still valid. */
+    private void ensureI() {
+        if (iVersion == matrixVersion && iMark != null && iMark.length == stateCount) return;
+        java.util.Arrays.fill(Idata, 0, stateCount, 0);
+        if (iMark == null || iMark.length != stateCount) iMark = new boolean[stateCount];
+        else java.util.Arrays.fill(iMark, false);
+        iNzCount = 0;
+        iTracking = true;
+        try {
+            for (ISubSystemProcessI p : processI) p.simProcessI(this);
+        } finally {
+            iTracking = false;
+        }
+        java.util.Arrays.sort(iNz, 0, iNzCount);
+        iVersion = matrixVersion;
+    }
+
+    /** Forget the kept right-hand side (the next solve rebuilds it from every simProcessI): RootSystem.step, tests. */
+    void dropKeptI() {
+        iVersion = -1;
+    }
+
+    /** Tests: solve(pin) from a right-hand side rebuilt aside (the kept one, if any, stays as it is). */
+    double solveRebuiltAside(State pin) {
+        double[] keptI = Idata.clone();
+        boolean[] keptMark = iMark == null ? null : iMark.clone();
+        int[] keptNz = iNz.clone();
+        int keptCount = iNzCount, keptVersion = iVersion;
+        iVersion = -1;
+        double v = solve(pin);
+        if (Idata.length != keptI.length) return v;   // (the matrix was rebuilt: nothing kept to restore)
+        System.arraycopy(keptI, 0, Idata, 0, keptI.length);
+        iMark = keptMark;
+        iNz = keptNz;
+        iNzCount = keptCount;
+        iVersion = keptVersion;
+        return v;
+    }
+
+    /** A voltage source's new U, into the kept right-hand side (its current state's row is its own). */
+    public void sourceSet(State currentState, double u) {
+        if (iVersion != matrixVersion || iMark == null) return;
+        int id = currentState.getId();
+        if (id < 0 || id >= iMark.length) {
+            iVersion = -1;
+            return;
+        }
+        if (!iMark[id]) {   // (every source in processI marks its row when the side is built: not one of them)
+            iVersion = -1;
+            return;
+        }
+        Idata[id] = u;
     }
 
 	/*
@@ -403,6 +477,7 @@ public class SubSystem {
     }
 
     public void stepCalc() {
+        iVersion = -1;   // (Idata is the step's now, then the states move)
         Profiler profiler = new Profiler();
         //	profiler.add("generateMatrix");
         ensureMatrix();
@@ -535,17 +610,14 @@ public class SubSystem {
         ensureMatrix();
 
         if (!singularMatrix) {
-            for (int y = 0; y < stateCount; y++) {
-                Idata[y] = 0;
-            }
-            for (ISubSystemProcessI p : processI) {
-                p.simProcessI(this);
-            }
-
+            ensureI();
             int idx2 = pin.getId();
             double stack = 0;
             double[] row = AInvdata[idx2];
-            for (int idx = 0; idx < stateCount; idx++) {
+            int[] nz = iNz;
+            int nn = iNzCount;
+            for (int k = 0; k < nn; k++) {
+                int idx = nz[k];
                 stack += row[idx] * Idata[idx];
             }
             // (the low-rank correction: row p of W M^-1 D U^T A0^-1, times I)
@@ -553,7 +625,10 @@ public class SubSystem {
                 double zi = 0, wp = cols[j].w[idx2];
                 if (wp == 0) continue;
                 double[] zr = z[j];
-                for (int idx = 0; idx < stateCount; idx++) zi += zr[idx] * Idata[idx];
+                for (int k = 0; k < nn; k++) {
+                    int idx = nz[k];
+                    zi += zr[idx] * Idata[idx];
+                }
                 stack -= wp * zi;
             }
             return stack;

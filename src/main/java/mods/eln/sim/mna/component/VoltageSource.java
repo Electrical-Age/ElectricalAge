@@ -26,6 +26,7 @@ public class VoltageSource extends Bipole implements ISubSystemProcessI, INBTTRe
 
     public VoltageSource setU(double u) {
         this.u = u;
+        if (subSystem != null) subSystem.sourceSet(getCurrentState(), u);
         return this;
     }
 

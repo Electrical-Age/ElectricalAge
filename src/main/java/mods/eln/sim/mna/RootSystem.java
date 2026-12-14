@@ -252,6 +252,8 @@ public class RootSystem {
         steps++;
         long t = System.nanoTime(), t1;
         generate();
+        // (a right-hand side kept by solve lives only within this pre-step: states and gate outputs moved since)
+        for (SubSystem s : systems) s.dropKeptI();
         stageNs[0] += (t1 = System.nanoTime()) - t;
         t = t1;
         for (int idx = 0; idx < interSystemOverSampling; idx++) {
