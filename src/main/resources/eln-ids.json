@@ -1915,7 +1915,7 @@
  },
  "eln:transparent_node@4224": {
   "descriptor": "TurretDescriptor",
-  "display": "400V Defence Turret",
+  "display": "1kV Defence Turret",
   "kind": "transparent_node",
   "name": "800v_defence_turret"
  },

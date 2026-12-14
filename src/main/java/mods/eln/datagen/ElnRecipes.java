@@ -2171,7 +2171,7 @@ public final class ElnRecipes extends ElnRecipesBase {
 
 
     public static void recipeTurret() {
-        addRecipe(findItemStack("400V Defence Turret", 1),
+        addRecipe(findItemStack("1kV Defence Turret", 1),
             " R ",
             "CMC",
             " c ",

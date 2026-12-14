@@ -55,7 +55,7 @@ public class TurretDescriptor extends TransparentNodeDescriptor {
             gunAimAnimationSpeed = 100;
             minimalVoltage = 600;
             minimalVoltageHysteresisFactor = 0.1;
-            maximalVoltage = 1050;
+            maximalVoltage = 1300;   // (1.12: 1050; now where the 1 kV cable trips, Baughn 2026-12-14)
             basePower = 25;
             chargePower = 1000;
             entityDetectionInterval = 0.25;

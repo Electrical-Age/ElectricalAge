@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:400v_defence_turret"
+        "recipes": "eln:1kv_defence_turret"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "eln:400v_defence_turret"
+      "eln:1kv_defence_turret"
     ]
   }
 }

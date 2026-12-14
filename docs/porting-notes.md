@@ -859,6 +859,10 @@ Stored links; persistence.md (`lf`, `ld`).
   colours: its spec's colour is fixed and a brush refuses it), and its splice sleeves are brass, so a joint is told from a cable merely lying past (Baughn:
   a try-out for cables lying on each other). Its voxel tier finds its mask and render through a hidden six-node "1kV
   Cable" descriptor (six_node@2068), as the other power tiers do.
+- The defence turret is a 1 kV device (Baughn 2026-12-14). It switches on from 660 V and off below 540 V, as in 1.12,
+  which the 400 V tier's cable (trips at 520 V) never reached, so it is named "1kV Defence Turret" and takes the 1 kV
+  tier's cable resistance. It is damaged above 1300 V, where that cable trips (1.12: 1050 V, 5 % over nominal).
+  Registry name `800v_defence_turret` unchanged; recipe id `1kv_defence_turret`.
 - MPPT charge controllers (new, Baughn 2026-11-25, board #79): a wall-mounted six-node buck converter between panels
   and a battery, four terminals (panel + top, panel - left, battery + bottom, battery - right of its front), as EA's
   panels and batteries float. `BuckConverterProcess` couples the two ports each pre-step iteration (output = ratio x

@@ -2,7 +2,7 @@ package mods.eln.transparentnode.turret;
 
 
 import mods.eln.network.ClientValues;
-import mods.eln.registry.ElnDeviceRegistry;
+import mods.eln.node.voxel.CablePart;
 import mods.eln.Eln;
 import mods.eln.generic.GenericItemUsingDamageDescriptor;
 import mods.eln.i18n.I18N;
@@ -64,7 +64,7 @@ public class TurretElement extends TransparentNodeElement {
         simulation = new TurretMechanicsSimulation((TurretDescriptor) descriptor);
         slowProcessList.add(simulation);
 
-        ElnDeviceRegistry.highVoltageCableDescriptor.applyTo(load);
+        CablePart.TIERS[CablePart.KV].descriptor().applyTo(load);   // (on from 660 V, damaged above 1.3 kV: the 1 kV tier, Baughn 2026-12-14)
         electricalLoadList.add(load);
         electricalComponentList.add(powerResistor);
 

@@ -335,7 +335,7 @@ public class Wp10bContent implements ElnContent {
     public static void registerTurret(int id) {
         {
             int subId = 0;
-            String name = TR_NAME(Type.NONE, "400V Defence Turret");
+            String name = TR_NAME(Type.NONE, "1kV Defence Turret");
 
             TurretDescriptor desc = new TurretDescriptor(name, "Turret");
 
