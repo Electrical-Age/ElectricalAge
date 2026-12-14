@@ -309,6 +309,7 @@ public class Eln {
             mods.eln.fluid.FluidWorld.reset();
             mods.eln.node.voxel.RoutePlacer.forgetAll();
             mods.eln.sim.MonsterPopFreeProcess.clear();
+            mods.eln.sim.Ambient.forgetAll();
             for (ElnContent c : CONTENT) c.serverStopped();
             serverEventListener.clear();
             nodeManager.clear();

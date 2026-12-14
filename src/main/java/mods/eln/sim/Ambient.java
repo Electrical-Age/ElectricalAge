@@ -39,6 +39,21 @@ public final class Ambient {
         new java.util.concurrent.ConcurrentHashMap<>();
     static final int CACHE_MAX = 1 << 16;
 
+    /**
+     * Ambient in loaded chunks, by level and position, kept for REFRESH_TICKS of game time: a biome and heightmap lookup
+     * costs a few microseconds, and the fluid world asks for every voxel block and furnace before and after every step
+     * (1.3 % of Incognito's server thread, 2026-12-14). A biome or terrain changed by a player shows within REFRESH_TICKS;
+     * a device that joins the simulation within that time stamps the kept value (stamps never followed later changes
+     * anyway). Server levels only; Ambient.fixedC bypasses it. (Utils.ColumnCache keeps one value per 16-block column for
+     * a source that can change any tick; this varies per block and only through the world, so it is its own map.)
+     */
+    private static final java.util.concurrent.ConcurrentHashMap<Level, java.util.concurrent.ConcurrentHashMap<Long, Kept>> LOADED =
+        new java.util.concurrent.ConcurrentHashMap<>();
+    public static final long REFRESH_TICKS = 100;
+
+    private record Kept(double c, long until) {
+    }
+
     /** Ambient at pos, in C. */
     public static double celsius(Level level, BlockPos pos) {
         Double fixed = fixedC;
@@ -53,12 +68,30 @@ public final class Ambient {
             m.put(k, v);
             return v;
         }
-        return compute(level, pos);
+        if (!(level instanceof net.minecraft.server.level.ServerLevel)) return compute(level, pos);
+        var m = LOADED.computeIfAbsent(level, l -> new java.util.concurrent.ConcurrentHashMap<>());
+        long k = pos.asLong(), now = level.getGameTime();
+        Kept kept = m.get(k);
+        if (kept != null && now < kept.until && now >= kept.until - REFRESH_TICKS) return kept.c;
+        double v = compute(level, pos);
+        if (m.size() >= CACHE_MAX) {
+            m.values().removeIf(e -> e.until <= now);
+            if (m.size() >= CACHE_MAX) m.clear();
+        }
+        m.put(k, new Kept(v, now + REFRESH_TICKS));
+        return v;
+    }
+
+    /** Forget every level's cached ambients (the server stopped: a singleplayer world switch keeps no old level). */
+    public static void forgetAll() {
+        UNLOADED.clear();
+        LOADED.clear();
     }
 
     /** Forget a level's cached ambients (it unloaded). */
     public static void forget(Level level) {
         UNLOADED.remove(level);
+        LOADED.remove(level);
     }
 
     private static double compute(Level level, BlockPos pos) {

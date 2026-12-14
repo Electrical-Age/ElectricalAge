@@ -124,7 +124,10 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   absolute); each load relaxes through `Rp` to its `ambient` (same scale), which `Ambient` (biome x 25 C, cooler above
   y 80, blended into a depth curve underground, 90 C in the Nether; config `ambient`) stamps when the device joins the
   simulation (`TransparentNodeElement`/`SixNodeElement.connectJob`, `CableNet.addToSimulation`). GameTests hold it at
-  20 C (`Ambient.fixedC`; `AmbientCases`). `Rs` per connection half (flow `dT/(Rs1+Rs2)`), `C` J/K.
+  20 C (`Ambient.fixedC`; `AmbientCases`). On the server, `Ambient.celsius` keeps a loaded position's value for
+  `REFRESH_TICKS` (100 ticks; the fluid world asks for every device each step) and an unloaded one's (from the world
+  generator) until the level unloads, the server stops or a level holds 65536 positions. A device joining within
+  the window stamps the kept value. `Rs` per connection half (flow `dT/(Rs1+Rs2)`), `C` J/K.
 - Fast loads step 20x per tick at 1/400 s; slow loads (`setAsSlow()`: six-node and voxel cables, poles, downlinks, resistor, diode) once at 0.05 s.
 - `addThermalConnection` between a fast and a slow load only prints `addThermalConnection ERROR` and drops it.
 - `checkThermalLoad(Rs, Rp, C)` throws if `C < getMinimalThermalC = 3 * thermalPeriod / (Rs || Rp)` (so at least

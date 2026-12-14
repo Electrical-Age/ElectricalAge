@@ -14,6 +14,7 @@ public final class AmbientCases {
         cases.add(new TestWorld());
         cases.add(new Curve());
         cases.add(new DesertAndSnow());
+        cases.add(new Refresh());
     }
 
     /** The GameTests hold the ambient at 20 C (their world's biomes vary), so every other case keeps its numbers. */
@@ -141,6 +142,47 @@ public final class AmbientCases {
                 String.format("%.2f K, expected %.2f", h.Tc, 30 * f));
             ctx.check("ambient: the snowy one cools towards 0 C", Math.abs(c.Tc + 20 * f) < 0.05 * 20 * f + 0.2,
                 String.format("%.2f K, expected %.2f", c.Tc, -20 * f));
+        }
+    }
+
+    /**
+     * Ambient keeps a loaded position's value for Ambient.REFRESH_TICKS (the fluid world asks every step): a biome
+     * changed under a position reads the old value at once and the new one after the refresh.
+     */
+    static final class Refresh implements TestCase {
+        double before, cached;
+
+        public String id() {
+            return "ambient_refresh";
+        }
+
+        public int ticks() {
+            return (int) mods.eln.sim.Ambient.REFRESH_TICKS + 20;
+        }
+
+        public void build(TestContext ctx) {
+            var p = ctx.at(1, 1, 1);
+            DesertAndSnow.fillBiome(ctx, p.offset(-2, -2, -2), p.offset(2, 2, 2), net.minecraft.world.level.biome.Biomes.DESERT);
+            mods.eln.sim.Ambient.fixedC = null;
+            try {
+                before = mods.eln.sim.Ambient.celsius(ctx.level(), p);
+                DesertAndSnow.fillBiome(ctx, p.offset(-2, -2, -2), p.offset(2, 2, 2), net.minecraft.world.level.biome.Biomes.SNOWY_PLAINS);
+                cached = mods.eln.sim.Ambient.celsius(ctx.level(), p);
+            } finally {
+                mods.eln.sim.Ambient.fixedC = 20.0;
+            }
+        }
+
+        public void measure(TestContext ctx) {
+            double after;
+            mods.eln.sim.Ambient.fixedC = null;
+            try {
+                after = mods.eln.sim.Ambient.celsius(ctx.level(), ctx.at(1, 1, 1));
+            } finally {
+                mods.eln.sim.Ambient.fixedC = 20.0;
+            }
+            ctx.check("ambient: kept until the refresh", cached == before, before + " then " + cached + " C");
+            ctx.check("ambient: desert, then snowy plains after the refresh", before > 40 && after < 10, before + " -> " + after + " C");
         }
     }
 }
