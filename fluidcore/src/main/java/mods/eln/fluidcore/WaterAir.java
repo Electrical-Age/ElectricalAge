@@ -242,17 +242,39 @@ public final class WaterAir {
 
     /** The vapour pressure over liquid at T under pressure p: Gibbs equality, with the Poynting term. */
     public static double pSat(double T, double p) {
-        double gl = uLiquidThermal(T) + P0 * V0 - T * sLiquid(T) + gElastic(p);
-        Vap vp = vap(T);
+        return pSat(T, p, vap(T), glThermal(T));
+    }
+
+    /** The liquid's Gibbs energy at T less its pressure part (pSat's, computed once per T by split). */
+    static double glThermal(double T) {
+        return uLiquidThermal(T) + P0 * V0 - T * sLiquid(T);
+    }
+
+    /** pSat with T's vapour curve and glThermal(T) given (a split asks at one T three times). */
+    static double pSat(double T, double p, Vap vp, double glT) {
+        return P0 * Math.exp(lnPSatRatio(T, p, vp, glT, Double.NaN));
+    }
+
+    /**
+     * ln(pSat / P0); from {@code from} (the root at a nearby pressure: split's earlier pass) when it is below the top,
+     * else from left of the root.
+     */
+    static double lnPSatRatio(double T, double p, Vap vp, double glT, double from) {
+        double gl = glT + gElastic(p);
         double c = gl - vp.g0(), rt = R_V * T, bp = vp.b() * P0;
         // R T x + B P0 e^x = c in x = ln(ps / P0), B < 0: concave, rising to its top at e^x = R T / (-B P0), where the
         // vapour's volume R T / p + B reaches zero. With no root there (hot: the vapour can't match the liquid's Gibbs
         // energy at any density) every drop evaporates: the top is returned, where split() finds room for any vapour.
-        // Otherwise Newton from left of the root (where f < 0) climbs to it without overshooting.
+        // Otherwise Newton from left of the root (where f < 0) climbs to it without overshooting; from a nearby root
+        // on the rising side, the first step lands left of this one (the tangent lies above a concave curve), then climbs.
         double xTop = Math.log(rt / -bp);
-        if (rt * xTop - rt - c <= 0) return P0 * Math.exp(xTop);
-        double x = Math.min(c / rt, xTop - 1);
-        while (rt * x + bp * Math.exp(x) - c >= 0) x -= 1;
+        if (rt * xTop - rt - c <= 0) return xTop;
+        double x;
+        if (from < xTop) x = from;
+        else {
+            x = Math.min(c / rt, xTop - 1);
+            while (rt * x + bp * Math.exp(x) - c >= 0) x -= 1;
+        }
         for (int i = 0; i < 60; i++) {
             double e = Math.exp(x), f = rt * x + bp * e - c, d = rt + bp * e;
             if (!(d > 0)) break;
@@ -260,7 +282,7 @@ public final class WaterAir {
             x += dx;
             if (Math.abs(dx) < 1e-15 * Math.max(1, Math.abs(x))) break;
         }
-        return P0 * Math.exp(x);
+        return x;
     }
 
     /** softplus of z over width w (w > 0): smooth max(0, z), within w ln 2 of it. */
@@ -286,11 +308,15 @@ public final class WaterAir {
      */
     public static Split split(double mw, double ma, double V, double T, double vg) {
         double mac = ma + AIR_CUSHION * V;
-        double pa = mac * R_A * T / vg, b = vap(T).b();
+        Vap vp = vap(T);
+        double glT = glThermal(T);
+        double pa = mac * R_A * T / vg, b = vp.b();
         double p = pa, pv = 0;
         double ml = 0, mv = mw;
+        double lx = Double.NaN;
         for (int i = 0; i < 3; i++) {
-            double ps = pSat(T, p);
+            lx = lnPSatRatio(T, p, vp, glT, lx);
+            double ps = P0 * Math.exp(lx);
             double den = R_V * T / ps + b;
             double mvs = den > 0 ? vg / den : Double.POSITIVE_INFINITY;
             ml = softplus(mw - mvs, EPS_L * Math.max(mw, 1e-12));

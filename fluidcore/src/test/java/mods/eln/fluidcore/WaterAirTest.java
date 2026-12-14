@@ -218,4 +218,34 @@ class WaterAirTest {
         }
         assertTrue(checked > 2000, "checked " + checked);
     }
+
+    /**
+     * split computes T's vapour curve and liquid Gibbs energy once, and starts each pass's pSat from the last root (#789):
+     * the split that asks pSat(T, p) cold each time, to rounding.
+     */
+    @Test
+    void splitMatchesTheOnePsatAtATimeSplit() {
+        Random rnd = new Random(789);
+        for (int k = 0; k < 20000; k++) {
+            double V = Math.exp(rnd.nextDouble() * 12 - 9), mw = rnd.nextDouble() < 0.1 ? 0 : V * Math.exp(rnd.nextDouble() * 14 - 11);
+            double ma = rnd.nextDouble() < 0.2 ? 0 : V * Math.exp(rnd.nextDouble() * 10 - 8);
+            double T = WaterAir.T_MIN + rnd.nextDouble() * (WaterAir.T_MAX - WaterAir.T_MIN), vg = V * Math.exp(-rnd.nextDouble() * 20);
+            WaterAir.Split s = WaterAir.split(mw, ma, V, T, vg);
+            // (split as it was: pSat(T, p) on each pass)
+            double mac = ma + WaterAir.AIR_CUSHION * V, pa = mac * WaterAir.R_A * T / vg, b = WaterAir.vap(T).b();
+            double p = pa, pv = 0, ml = 0, mv = mw;
+            for (int i = 0; i < 3; i++) {
+                double ps = WaterAir.pSat(T, p), den = WaterAir.R_V * T / ps + b;
+                double mvs = den > 0 ? vg / den : Double.POSITIVE_INFINITY;
+                ml = WaterAir.softplus(mw - mvs, WaterAir.EPS_L * Math.max(mw, 1e-12));
+                mv = mw - ml;
+                pv = mv * WaterAir.R_V * T / (vg - mv * b);
+                p = pv + pa;
+            }
+            String at = "mw " + mw + " ma " + ma + " V " + V + " T " + T + " vg " + vg;
+            assertEquals(ml, s.ml(), 1e-12 * mw, at);
+            assertEquals(p, s.p(), 1e-11 * Math.abs(p), at);
+            assertEquals(pv, s.pv(), 1e-11 * Math.abs(pv), at);
+        }
+    }
 }
