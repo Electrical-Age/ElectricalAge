@@ -518,6 +518,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return true;
     }
 
+    /** /elnlab thermalscan: names its conductors' thermal loads ("cable NAME xPIECES at POS"). */
+    public void nameThermalLoads(java.util.Map<mods.eln.sim.ThermalLoad, String> out) {
+        for (CableNet.Conductor k : cables.conductors)
+            if (k.thermal != null) out.put(k.thermal, "cable " + k.name() + " x" + k.parts.size() + " at " + coordonate);
+    }
+
     /** What this node put into the simulation and the fluid world (GameTests: none of it may stay after the node goes):
      *  its conductors' loads and processes, its pipes' fluid nodes, its node connections. */
     public List<Object> simObjectsForTests() {

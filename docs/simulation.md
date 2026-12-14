@@ -131,6 +131,10 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   fast period even for slow loads; slow cable constants are stable anyway (`AuditFixesTest.slowCableJunctionIsStable`).
 - Heat input: `movePowerTo(W)` counts for one step of the load (call once per its step); `moveEnergyTo(J)` is folded
   in as J/dt at the load's next step, correct from any rate. `ThermalLoad.ambientSink()` = an infinite reservoir per device, at its ambient (`sinkAt`).
+- Stability: a step is stable while `dt * lambda_max(C^-1 L) <= 2` (per connection, not per load: the minimal C keeps
+  one connection's share at 1/3, so up to six connections). `/elnlab thermalscan` (`sim/ThermalScan`) writes to the
+  server log, per list, the degree histogram, loads whose own step `dt sum g / C` passes 1 with their neighbours, and
+  `dt * lambda_max` of their networks (#760, Incognito 2026-12-14: no fast load over 0.92; slow networks up to 1.82).
 
 ## Failures (`src/main/java/mods/eln/sim/process/destruct/`)
 
@@ -293,7 +297,7 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
 | 5973f322 | A line-ready run grounded at both ends is not collapsed | `sim/mna/TopologyTest.lineGroundedAtBothEnds` |
 | 94782ece | A removed `Monopole` leaves its pin (`breakConnection`) | `sim/mna/DcCircuitTest.removedMonopoleLeavesTheCircuit`, `MnaPropertyTest.monopoleIsAConductanceToGround` |
 | 948ac491 | Solver = independent dense MNA + KCL; Line/InterSystem/topology changes keep physics; thermal conservation | `sim/mna/MnaPropertyTest` (6 properties, `RandomNet`), `sim/ThermalPropertyTest` (3) |
-| 494ca0d4, 25827ba3 | Closed 3D grid at minimal C (Rp infinite) stays finite, spread never above 1.05x start, ends no higher (overshoot of ~1% is allowed, not "never overshoots") | `sim/ThermalPropertyTest.loadsAtTheirMinimalCapacityStayBounded` |
+| 494ca0d4, 25827ba3, #760 | Closed 3D grid at minimal C (Rp infinite) stays finite, its C-weighted temperature variance never grows tick by tick (provable: dt lambda_max <= connections/3 <= 2), the spread ends no higher. The max-min spread may overshoot for a while (14 % seen), so it is not checked per tick | `sim/ThermalPropertyTest.loadsAtTheirMinimalCapacityStayBounded` |
 | b052e0a0 | One failure per network per tick | GameTest only: `src/main/java/mods/eln/gametest/cases/BurnChainCases.java` ("burn chain overheat" asserts one of 6 cables burns; "burn chain overvoltage" reports). No JUnit test covers `FaultNetwork`. |
 
 ## Unit tests covering the sim (`src/test/java/mods/eln/sim/`)

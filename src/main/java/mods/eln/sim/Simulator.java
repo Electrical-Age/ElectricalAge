@@ -19,6 +19,9 @@ public class Simulator /* ,IPacketHandler */ {
 
     public RootSystem mna;
 
+    /** The slow thermal list's step, s (electrical cables' and some devices' loads: setAsSlow), once per tick. */
+    public static final double THERMAL_SLOW_PERIOD = 0.05;
+
     private ArrayList<IProcess> slowProcessList;
     private List<IProcess> slowPreProcessList;
 
@@ -442,7 +445,7 @@ public class Simulator /* ,IPacketHandler */ {
 
         {
             stackStart = System.nanoTime();
-            thermalStep(0.05, thermalSlowConnectionList, thermalSlowProcessList, thermalSlowLoadList);
+            thermalStep(THERMAL_SLOW_PERIOD, thermalSlowConnectionList, thermalSlowProcessList, thermalSlowLoadList);
             thermalSlowNsStack += System.nanoTime() - stackStart;
         }
 
@@ -552,6 +555,14 @@ public class Simulator /* ,IPacketHandler */ {
 
     public boolean isRegistred(ElectricalLoad load) {
         return mna.isRegistred(load);
+    }
+
+    /** /elnlab thermalscan: both thermal lists' stability report (ThermalScan), loads named by namer. */
+    public java.util.List<String> thermalScan(java.util.function.Function<ThermalLoad, String> namer) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        ThermalScan.scan(out, "fast", thermalPeriod, thermalFastLoadList, thermalFastConnectionList, namer);
+        ThermalScan.scan(out, "slow", THERMAL_SLOW_PERIOD, thermalSlowLoadList, thermalSlowConnectionList, namer);
+        return out;
     }
 
     void thermalStep(double dt, Iterable<ThermalConnection> connectionList, Iterable<IProcess> processList, Iterable<ThermalLoad> loadList) {

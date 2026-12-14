@@ -31,7 +31,7 @@ import java.util.Map;
  */
 final class CableNet {
     /** The simulator's slow thermal step, s (Simulator.tick: electrical cables' thermal loads). */
-    static final double SLOW_STEP = 0.05;
+    static final double SLOW_STEP = mods.eln.sim.Simulator.THERMAL_SLOW_PERIOD;
 
     /** A knuckle's resistance, as a share of its tier's per-element Rs (a corner adds almost nothing). */
     static final double KNUCKLE_SHARE = 1e-3;
