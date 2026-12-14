@@ -53,6 +53,13 @@ public class ThermalLoad {
 
     boolean isSlow;
 
+    /**
+     * Simulator.thermalStep's scratch: stepBound and stepGersh, this step's two stability bounds gathered over its
+     * connections (zeroed by addThermalLoad); in a split step, stepSource (W, held over the substeps) and stepPc (the
+     * average Pc).
+     */
+    double stepBound, stepGersh, stepSource, stepPc;
+
     public ThermalLoad() {
         setHighImpedance();
         Tc = 0;

@@ -50,7 +50,8 @@ public final class CableCases {
         cases.add(new SmallDevicesAnywhereCase());
         cases.add(new BreakMixedCase());
         cases.add(new ThermalCase());
-        cases.add(new ShortPieceCase());
+        cases.add(new ShortPieceCase(0));
+        cases.add(new ShortPieceCase(3));
         cases.add(new MimicCase());
         cases.add(new StairsCase());
         cases.add(new ChiselCase());
@@ -1622,14 +1623,25 @@ public final class CableCases {
      * voxel block, a 2-voxel LV cable from its east pin to the block's edge, a Power Resistor, then ground. The piece's
      * thermal load is joined to the resistor's; its C Rs (a sixteenth of a block's) made the slow explicit step swing and
      * grow, and it burnt in half a second (a relay's pin cable beside a resistor, Baughn's voxel devices).
+     * With stiff > 0, that many stiff slow bodies (Rs 1e-4, a great C, at ambient) are joined to the piece as well
+     * (#760): its C Rs of one slow step covers only two connections, and with four the piece rang up and burnt within
+     * a few ticks until the thermal step split itself into substeps (Simulator.thermalStep).
      */
     static final class ShortPieceCase implements TestCase {
+        final int stiff;
+        final List<mods.eln.sim.ThermalLoad> bodies = new java.util.ArrayList<>();
+        final List<mods.eln.sim.ThermalConnection> links = new java.util.ArrayList<>();
         ResistorElement r;
         mods.eln.node.voxel.VoxelNode v;
         String err = "";
 
+        ShortPieceCase(int stiff) {
+            this.stiff = stiff;
+        }
+
         public String name() {
-            return "a short cable piece beside a resistor stays cool";
+            return stiff == 0 ? "a short cable piece beside a resistor stays cool"
+                : "a short cable piece at a junction of " + stiff + " stiff thermal loads stays cool";
         }
 
         public int width() {
@@ -1656,9 +1668,30 @@ public final class CableCases {
             voxel(c, c.at(1, 1, 1), List.of(new CablePart(LV, DOWN, new int[]{east[1], 0, east[3], 16, 0, east[3]})));
             r = Wp9aCases.resistor(c, Wp9aCases.POWER_RESISTOR, 2, 1, 48);
             c.placeSix(Wp9aCases.GROUND, c.at(3, 1, 1));
+            bodies.clear();
+            links.clear();
+            if (stiff == 0) return;
+            Object[] k = v.cableAt(east[1], 0, east[3]);
+            if (k == null || k[1] == null) {
+                err = "no thermal load on the piece";
+                return;
+            }
+            var t = (mods.eln.sim.ThermalLoad) k[1];
+            for (int i = 0; i < stiff; i++) {
+                var body = new mods.eln.sim.ThermalLoad(t.ambient, 1e9, 1e-4, 1e6);
+                body.ambient = t.ambient;
+                body.setAsSlow();
+                var link = new mods.eln.sim.ThermalConnection(body, t);
+                mods.eln.Eln.simulator.addThermalLoad(body);
+                mods.eln.Eln.simulator.addThermalConnection(link);
+                bodies.add(body);
+                links.add(link);
+            }
         }
 
         public void measure(TestContext c) {
+            for (var l : links) mods.eln.Eln.simulator.removeThermalConnection(l);
+            for (var b : bodies) mods.eln.Eln.simulator.removeThermalLoad(b);
             c.check("short piece: built", err.isEmpty(), err);
             var states = v.cableStates();
             double t = states.isEmpty() ? Double.NaN : states.get(0)[2];

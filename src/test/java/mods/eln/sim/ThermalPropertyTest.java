@@ -132,7 +132,7 @@ public class ThermalPropertyTest {
     }
 
     /**
-     * Devices only check each load on its own (Simulator.checkThermalLoad: C at least 3 dt (Rs || Rp)), but a load
+     * Devices only check each load on its own (Simulator.checkThermalLoad: C Rs at least 3 dt), but a load
      * may have up to six connections. Loads at that minimum C, in a 3D grid, in a closed network: the C-weighted
      * variance of the temperatures never grows, tick by tick, and the spread ends lower. (Each connection adds a term
      * of dt C^-1 L with eigenvalue 1/3, so dt lambda_max <= connections / 3 <= 2: the step's multipliers stay in
@@ -173,6 +173,75 @@ public class ThermalPropertyTest {
             v = w;
         }
         assertTrue(spread(loads) <= spread0 + 1e-6, "spread ended at " + spread(loads) + " from " + spread0 + " in " + desc);
+    }
+
+    /**
+     * The slow list (0.05 s) at its weakest (#760): a short voxel cable piece, raised by CableNet only to C Rs = one
+     * slow step, at a junction of one to six slow loads, each either another such piece or a device load at the
+     * smallest C checkThermalLoad allows (C Rs = 3 fast steps). Closed: the C-weighted variance never grows.
+     */
+    @Property(tries = 300)
+    void slowJunctionsStayStable(@ForAll @IntRange(min = 1, max = 6) int degree, @ForAll long seed) {
+        Random rnd = new Random(seed);
+        SimHarness h = new SimHarness();
+        double slow = Simulator.THERMAL_SLOW_PERIOD;
+        List<ThermalLoad> loads = new ArrayList<>();
+        List<ThermalConnection> cons = new ArrayList<>();
+        double rs0 = logUniform(rnd, 0.01, 1);
+        loads.add(slowLoad(rnd, rs0, slow / rs0));
+        for (int i = 0; i < degree; i++) {
+            double rs = logUniform(rnd, 1e-4, 10);
+            ThermalLoad l = rnd.nextBoolean() ? slowLoad(rnd, rs, slow / rs) : slowLoad(rnd, rs, h.sim.getMinimalThermalC(rs, Double.POSITIVE_INFINITY));
+            loads.add(l);
+            cons.add(new ThermalConnection(loads.get(0), l));
+        }
+        Net net = new Net(loads, cons);
+        String desc = net.toString();
+        install(h, net);
+        double v = cVariance(loads);
+        for (int t = 0; t < 200; t++) {
+            h.tick();
+            double w = cVariance(loads);
+            assertTrue(w <= v * (1 + 1e-9) + 1e-9, "tick " + t + ": C-weighted variance grew from " + v + " to " + w + " in " + desc);
+            v = w;
+        }
+    }
+
+    /** The same junctions, heated (movePowerTo on the hub, moveEnergyTo on a neighbour): their heat is exactly what went in, even when the step is split. */
+    @Property(tries = 200)
+    void heatedSlowJunctionsBalanceEnergy(@ForAll @IntRange(min = 1, max = 6) int degree, @ForAll long seed) {
+        Random rnd = new Random(seed);
+        SimHarness h = new SimHarness();
+        double slow = Simulator.THERMAL_SLOW_PERIOD;
+        List<ThermalLoad> loads = new ArrayList<>();
+        List<ThermalConnection> cons = new ArrayList<>();
+        double rs0 = logUniform(rnd, 0.01, 1);
+        loads.add(slowLoad(rnd, rs0, slow / rs0));
+        for (int i = 0; i < degree; i++) {
+            double rs = logUniform(rnd, 1e-4, 10);
+            loads.add(slowLoad(rnd, rs, h.sim.getMinimalThermalC(rs, Double.POSITIVE_INFINITY)));
+            cons.add(new ThermalConnection(loads.get(0), loads.get(i + 1)));
+        }
+        Net net = new Net(loads, cons);
+        String desc = net.toString();
+        install(h, net);
+        double p = logUniform(rnd, 1, 1e3), joules = logUniform(rnd, 0.01, 10);
+        double[] in = {0};
+        h.sim.addThermalSlowProcess(dt -> {
+            loads.get(0).movePowerTo(p);
+            loads.get(1).moveEnergyTo(joules);
+            in[0] += p * dt + joules;
+        });
+        double e0 = net.heat();
+        for (int t = 0; t < 100; t++) h.tick();
+        double scale = net.absHeat() + Math.abs(e0) + in[0];
+        assertEquals(e0 + in[0], net.heat(), 1e-10 * scale + 1e-9, "energy balance: " + desc);
+    }
+
+    static ThermalLoad slowLoad(Random rnd, double rs, double c) {
+        ThermalLoad l = new ThermalLoad(rnd.nextDouble() * 1000, Double.POSITIVE_INFINITY, rs, c);
+        l.setAsSlow();
+        return l;
     }
 
     /** The case of #760: its spread peaked at 1.14 times its start (side 4, seed -890). */

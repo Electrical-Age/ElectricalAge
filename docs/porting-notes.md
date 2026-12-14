@@ -1020,6 +1020,9 @@ In the port:
 - Power sockets could never be connected in survival (1.12 container had no slot).
 - `while(true)` hang traps in `SixNode` connection/disconnection and the thermal cable check now log and continue;
   disconnecting a node outside the simulation still drops its links.
+- The thermal steps (explicit Euler, as in 1.12) could ring up where a load's C, checked for the load alone, met
+  several stiff neighbours: a short voxel cable piece at a junction burnt for no reason. A step now splits into
+  substeps when its stability bound asks for it (#760, `docs/simulation.md` "Substeps"); otherwise nothing changes.
 - Six-node breaking takes one element and drops it (`SixNodeBreakCases`).
 - A transparent device that loses its floor, ceiling or wall is broken like a block and drops with its contents; it
   used to vanish through the failure path (`TransparentSupportCases`).

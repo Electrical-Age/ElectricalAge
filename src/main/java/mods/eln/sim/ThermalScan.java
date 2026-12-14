@@ -13,7 +13,8 @@ import java.util.function.Function;
  * A stability report on one thermal list (/elnlab thermalscan, #760). The thermal step is explicit Euler, stable while
  * dt * lambda_max(C^-1 L) <= 2. Per list: the degree histogram, each load's own step k = dt sum_j g_ij / C (loads with
  * k over 1 are listed with their neighbours), and dt * lambda_max (power iteration on C^-1/2 L C^-1/2) of every network
- * holding such a load. Positions come from the namer; the report is for the server log.
+ * holding such a load (with the loss through Rp). Simulator.thermalStep splits a step by its own, cheaper bound;
+ * Simulator.thermalScan adds the substeps it takes now. Positions come from the namer; the report is for the server log.
  */
 final class ThermalScan {
     private ThermalScan() {
@@ -120,7 +121,7 @@ final class ThermalScan {
             for (int i = 0; i < m; i++) {
                 int u = members.get(i);
                 double cu = loads.get(u).C;
-                w[i] += g[u] / cu * v[i];
+                w[i] += (g[u] + 1 / loads.get(u).Rp) / cu * v[i];
                 for (double[] e : adj.get(u)) w[i] -= e[1] / Math.sqrt(cu * loads.get((int) e[0]).C) * v[local.get((int) e[0])];
             }
             double norm = 0;

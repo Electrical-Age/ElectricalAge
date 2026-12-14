@@ -112,6 +112,7 @@ public class Simulator /* ,IPacketHandler */ {
     }
 
     public void init() {
+        warnedSubstepCap = false;
         nodeCount = 0;
 
         mna = new RootSystem(electricalPeriod, electricalInterSystemOverSampling);
@@ -179,10 +180,13 @@ public class Simulator /* ,IPacketHandler */ {
     public void addThermalConnection(ThermalConnection connection) {
         if (connection != null) {
             if (connection.L1.isSlow() == connection.L2.isSlow()) {
-                if (connection.L1.isSlow())
+                if (connection.L1.isSlow()) {
                     thermalSlowConnectionList.add(connection);
-                else
+                    slowJoined = true;
+                } else {
                     thermalFastConnectionList.add(connection);
+                    fastJoined = true;
+                }
 
             } else {
                 Utils.println("***** addThermalConnection ERROR ****");
@@ -211,10 +215,14 @@ public class Simulator /* ,IPacketHandler */ {
 
     public void addThermalLoad(ThermalLoad load) {
         if (load != null) {
-            if (load.isSlow())
+            load.stepBound = load.stepGersh = 0;   // (gathered while it was off the list, by a connection left behind)
+            if (load.isSlow()) {
                 thermalSlowLoadList.add(load);
-            else
+                slowJoined = true;
+            } else {
                 thermalFastLoadList.add(load);
+                fastJoined = true;
+            }
         }
     }
 
@@ -434,7 +442,12 @@ public class Simulator /* ,IPacketHandler */ {
                 stackStart = System.nanoTime();
                 // / Utils.print("*");
 
-                thermalStep(thermalPeriod, thermalFastConnectionList, thermalFastProcessList, thermalFastLoadList);
+                if (fastJoined) {
+                    fastJoined = false;
+                    fastSubsteps = substepsNow("fast", thermalPeriod, thermalFastConnectionList, thermalFastLoadList);
+                }
+                int n = thermalStep("fast", thermalPeriod, fastSubsteps, thermalFastConnectionList, thermalFastProcessList, thermalFastLoadList);
+                if (!fastJoined) fastSubsteps = n;
 
                 thermalFastNsStack += System.nanoTime() - stackStart;
             }
@@ -445,7 +458,12 @@ public class Simulator /* ,IPacketHandler */ {
 
         {
             stackStart = System.nanoTime();
-            thermalStep(THERMAL_SLOW_PERIOD, thermalSlowConnectionList, thermalSlowProcessList, thermalSlowLoadList);
+            if (slowJoined) {
+                slowJoined = false;
+                slowSubsteps = substepsNow("slow", THERMAL_SLOW_PERIOD, thermalSlowConnectionList, thermalSlowLoadList);
+            }
+            int n = thermalStep("slow", THERMAL_SLOW_PERIOD, slowSubsteps, thermalSlowConnectionList, thermalSlowProcessList, thermalSlowLoadList);
+            if (!slowJoined) slowSubsteps = n;
             thermalSlowNsStack += System.nanoTime() - stackStart;
         }
 
@@ -562,25 +580,48 @@ public class Simulator /* ,IPacketHandler */ {
         java.util.List<String> out = new java.util.ArrayList<>();
         ThermalScan.scan(out, "fast", thermalPeriod, thermalFastLoadList, thermalFastConnectionList, namer);
         ThermalScan.scan(out, "slow", THERMAL_SLOW_PERIOD, thermalSlowLoadList, thermalSlowConnectionList, namer);
+        out.add("substeps per step now: fast " + (fastJoined ? "pending" : fastSubsteps) + ", slow " + (slowJoined ? "pending" : slowSubsteps));
         return out;
     }
 
-    void thermalStep(double dt, Iterable<ThermalConnection> connectionList, Iterable<IProcess> processList, Iterable<ThermalLoad> loadList) {
+    /** At most this many substeps per thermal step (a load with a near-zero C would otherwise stall the tick). */
+    static final int MAX_THERMAL_SUBSTEPS = 32;
+
+    /** Substeps the next fast and slow thermal steps take (thermalStep's result; usually 1). */
+    int fastSubsteps = 1, slowSubsteps = 1;
+    /** A load or connection joined the list since its last step: the next step gathers the bound first. */
+    private boolean fastJoined = true, slowJoined = true;
+    private boolean warnedSubstepCap;
+
+    /**
+     * One explicit Euler step of dt for a thermal list, as n equal substeps; returns the n the next step needs (#760).
+     * Euler is stable while dt lambda_max(C^-1 L) <= 2. Each load's C is sized for the load alone, so a short voxel
+     * cable piece at a junction, or a device load sized for the fast step in the slow list, can pass it. The bound
+     * used is the smaller of two valid ones, per edge (max over loads of sum_j g_ij (1/C_i + 1/C_j) + 1/(Rp_i C_i):
+     * tight for a light load among stiff ones, connections/3 at EA's minimal C) and Gershgorin (2 sum_j g_ij / C_i +
+     * 1/(Rp_i C_i): tight for a stiff load among light ones). It is gathered in the step's own loops for the next step,
+     * and by a pass of its own (substepsNow) when a load or connection joined the list, so a new junction never takes an
+     * unstable step; a C, Rs or Rp changed in place is followed one step late. Heat conducted by processes (ThermalResistor) is not in it.
+     */
+    int thermalStep(String list, double dt, int n, Iterable<ThermalConnection> connectionList, Iterable<IProcess> processList, Iterable<ThermalLoad> loadList) {
+        if (n > 1) return thermalStepSplit(list, dt, n, connectionList, processList, loadList);
         // Compute heat transferred over each thermal connection:
         for (ThermalConnection c : connectionList) {
-            double i;
-            i = (c.L2.Tc - c.L1.Tc) / ((c.L2.Rs + c.L1.Rs));
+            double rs = c.L2.Rs + c.L1.Rs;
+            double i = (c.L2.Tc - c.L1.Tc) / rs;   // (as before #760, bit for bit)
             c.L1.PcTemp += i;
             c.L2.PcTemp -= i;
 
             c.L1.PrsTemp += Math.abs(i);
             c.L2.PrsTemp += Math.abs(i);
+            gather(c, 1 / rs);
         }
         if (processList != null) {
             for (IProcess process : processList) {
                 process.process(dt);
             }
         }
+        double[] r = new double[2];
         for (ThermalLoad load : loadList) {
             if (load.EnergyTemp != 0) { // moveEnergyTo: joules since the last step of this load -> watts over dt
                 load.PcTemp += load.EnergyTemp / dt;
@@ -597,6 +638,98 @@ public class Simulator /* ,IPacketHandler */ {
             load.PcTemp = 0;
             load.PrsTemp = 0;
             load.PspTemp = 0;
+            boundOf(load, r);
         }
+        return substepsFor(list, dt, r);
+    }
+
+    /** The substeps a step needs now, by a pass of its own (after a load or connection joined the list). */
+    private int substepsNow(String list, double dt, Iterable<ThermalConnection> connectionList, Iterable<ThermalLoad> loadList) {
+        for (ThermalConnection c : connectionList) gather(c, 1 / (c.L2.Rs + c.L1.Rs));
+        double[] r = new double[2];
+        for (ThermalLoad load : loadList) boundOf(load, r);
+        return substepsFor(list, dt, r);
+    }
+
+    /** A connection of conductance g adds to both ends' bounds: g (1/C_i + 1/C_j) (per edge) and g / C_i (Gershgorin). */
+    private static void gather(ThermalConnection c, double g) {
+        double a = g / c.L1.C, b = g / c.L2.C;
+        c.L1.stepBound += a + b;
+        c.L2.stepBound += a + b;
+        c.L1.stepGersh += a;
+        c.L2.stepGersh += b;
+    }
+
+    /** Raises r {per edge, Gershgorin} to this load's bounds (reset for the next step); a NaN never hides the others. */
+    private static void boundOf(ThermalLoad load, double[] r) {
+        double loss = 1 / (load.Rp * load.C);
+        double e = load.stepBound + loss, g = 2 * load.stepGersh + loss;
+        load.stepBound = load.stepGersh = 0;
+        if (e > r[0]) r[0] = e;
+        if (g > r[1]) r[1] = g;
+    }
+
+    /** Both bounds hold; the smaller decides (per edge is tight for a light load among stiff ones, Gershgorin for a stiff one among light ones). */
+    private int substepsFor(String list, double dt, double[] r) {
+        double k = dt * Math.min(r[0], r[1]);
+        if (!(k > 2)) return 1;
+        int n = (int) Math.min(MAX_THERMAL_SUBSTEPS, Math.ceil(k / 2));
+        if (k > 2 * MAX_THERMAL_SUBSTEPS && !warnedSubstepCap) {
+            warnedSubstepCap = true;
+            mods.eln.Eln.LOG.warn("thermal step (" + list + "): dt * lambda bound " + k + " needs more than " + MAX_THERMAL_SUBSTEPS
+                + " substeps; capped (a load with a tiny C or Rp?)");
+        }
+        return n;
+    }
+
+    /**
+     * thermalStep as n explicit substeps: the processes run once (their power, and moveEnergyTo's, held over the step,
+     * as in a single step); connections and the loss through Rp are recomputed each substep. Pc and Prs are the
+     * step's averages. One stiff junction splits its whole list: every load in it then steps more finely.
+     */
+    private int thermalStepSplit(String list, double dt, int n, Iterable<ThermalConnection> connectionList, Iterable<IProcess> processList, Iterable<ThermalLoad> loadList) {
+        if (processList != null) {
+            for (IProcess process : processList) {
+                process.process(dt);
+            }
+        }
+        for (ThermalLoad load : loadList) {
+            if (load.EnergyTemp != 0) {
+                load.PcTemp += load.EnergyTemp / dt;
+                load.PspTemp += Math.abs(load.EnergyTemp) / dt;
+                load.EnergyTemp = 0;
+            }
+            load.stepSource = load.PcTemp;
+            load.stepPc = 0;
+        }
+        double h = dt / n;
+        double[] r = new double[2];
+        for (int k = 0; k < n; k++) {
+            for (ThermalConnection c : connectionList) {
+                double g = 1 / (c.L2.Rs + c.L1.Rs);
+                double i = (c.L2.Tc - c.L1.Tc) * g;
+                c.L1.PcTemp += i;
+                c.L2.PcTemp -= i;
+                c.L1.PrsTemp += Math.abs(i) / n;
+                c.L2.PrsTemp += Math.abs(i) / n;
+                if (k == 0) gather(c, g);
+            }
+            for (ThermalLoad load : loadList) {
+                load.PcTemp -= (load.Tc - load.ambient) / load.Rp;
+                load.Tc += load.PcTemp * h / load.C;
+                load.stepPc += load.PcTemp / n;
+                load.PcTemp = load.stepSource;
+            }
+        }
+        for (ThermalLoad load : loadList) {
+            load.Pc = load.stepPc;
+            load.Prs = load.PrsTemp;
+            load.Psp = load.PspTemp;
+            load.PcTemp = 0;
+            load.PrsTemp = 0;
+            load.PspTemp = 0;
+            boundOf(load, r);
+        }
+        return substepsFor(list, dt, r);
     }
 }

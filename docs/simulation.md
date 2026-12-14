@@ -127,14 +127,26 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   20 C (`Ambient.fixedC`; `AmbientCases`). `Rs` per connection half (flow `dT/(Rs1+Rs2)`), `C` J/K.
 - Fast loads step 20x per tick at 1/400 s; slow loads (`setAsSlow()`: six-node and voxel cables, poles, downlinks, resistor, diode) once at 0.05 s.
 - `addThermalConnection` between a fast and a slow load only prints `addThermalConnection ERROR` and drops it.
-- `checkThermalLoad(Rs, Rp, C)` throws if `C < getMinimalThermalC = 3 * thermalPeriod * (Rs || Rp)`. It uses the
-  fast period even for slow loads; slow cable constants are stable anyway (`AuditFixesTest.slowCableJunctionIsStable`).
+- `checkThermalLoad(Rs, Rp, C)` throws if `C < getMinimalThermalC = 3 * thermalPeriod / (Rs || Rp)` (so at least
+  C Rs >= 3 dt). It uses the fast period even for slow loads, and sizes each load alone: a junction can still pass
+  the limit (#760), which the substeps below catch.
+- Stability and substeps (#760): explicit Euler is stable while `dt * lambda_max(C^-1 L) <= 2` (per connection, not
+  per load: the minimal C keeps one connection's share at 1/3, so up to six connections). `thermalStep` gathers, in
+  its own loops, two valid bounds and takes the smaller: per edge, `max_i sum_j g_ij (1/C_i + 1/C_j) + 1/(Rp_i C_i)`
+  (tight for a light load among stiff ones; connections/3 at the minimal C), and Gershgorin, `2 sum_j g_ij / C_i +
+  1/(Rp_i C_i)` (tight for a stiff load among light ones). It returns how many equal substeps the next step needs
+  (usually 1, at most 32, a one-time log line past that); after a load or connection joins, the next step gathers it
+  first by a pass of its own (`substepsNow`); a C, Rs or Rp changed in place counts one step late. A split step
+  (`thermalStepSplit`) runs the processes once, holds their heat (and `moveEnergyTo`'s) over the step, and recomputes
+  connections and Rp loss per substep; `Pc`/`Prs` are the step's averages. The whole list splits, so one stiff
+  junction makes every load in it step more finely (more accurately; also across GameTests running together). Heat
+  conducted by processes (`ThermalResistor`) is not in the bound. Guards: `ThermalPropertyTest.slowJunctionsStayStable`,
+  `heatedSlowJunctionsBalanceEnergy`; GameTest "a short cable piece at a junction of 3 stiff thermal loads stays cool".
+- `/elnlab thermalscan` (`sim/ThermalScan`) writes to the server log, per list, the degree histogram, loads whose own
+  step `dt sum g / C` passes 1 with their neighbours, `dt * lambda_max` of their networks, and the substeps now
+  (#760, Incognito 2026-12-14: no fast load over 0.92; slow networks up to 1.82).
 - Heat input: `movePowerTo(W)` counts for one step of the load (call once per its step); `moveEnergyTo(J)` is folded
   in as J/dt at the load's next step, correct from any rate. `ThermalLoad.ambientSink()` = an infinite reservoir per device, at its ambient (`sinkAt`).
-- Stability: a step is stable while `dt * lambda_max(C^-1 L) <= 2` (per connection, not per load: the minimal C keeps
-  one connection's share at 1/3, so up to six connections). `/elnlab thermalscan` (`sim/ThermalScan`) writes to the
-  server log, per list, the degree histogram, loads whose own step `dt sum g / C` passes 1 with their neighbours, and
-  `dt * lambda_max` of their networks (#760, Incognito 2026-12-14: no fast load over 0.92; slow networks up to 1.82).
 
 ## Failures (`src/main/java/mods/eln/sim/process/destruct/`)
 
@@ -296,8 +308,9 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
 | e0a454db | A `Line` ending at ground flushes ground as 0 V and is never an inter-system link | `sim/mna/TopologyTest.lineEndingAtGround`, `groundedLinesOnALargeChain`; also `MnaPropertyTest.lineCollapseKeepsThePhysics` |
 | 5973f322 | A line-ready run grounded at both ends is not collapsed | `sim/mna/TopologyTest.lineGroundedAtBothEnds` |
 | 94782ece | A removed `Monopole` leaves its pin (`breakConnection`) | `sim/mna/DcCircuitTest.removedMonopoleLeavesTheCircuit`, `MnaPropertyTest.monopoleIsAConductanceToGround` |
-| 948ac491 | Solver = independent dense MNA + KCL; Line/InterSystem/topology changes keep physics; thermal conservation | `sim/mna/MnaPropertyTest` (6 properties, `RandomNet`), `sim/ThermalPropertyTest` (3) |
+| 948ac491 | Solver = independent dense MNA + KCL; Line/InterSystem/topology changes keep physics; thermal conservation | `sim/mna/MnaPropertyTest` (6 properties, `RandomNet`), `sim/ThermalPropertyTest` (5) |
 | 494ca0d4, 25827ba3, #760 | Closed 3D grid at minimal C (Rp infinite) stays finite, its C-weighted temperature variance never grows tick by tick (provable: dt lambda_max <= connections/3 <= 2), the spread ends no higher. The max-min spread may overshoot for a while (14 % seen), so it is not checked per tick | `sim/ThermalPropertyTest.loadsAtTheirMinimalCapacityStayBounded` |
+| #760 | Slow junctions of 1-6 loads at their smallest allowed C (short cable pieces, fast-sized devices) keep their C-weighted variance; heated ones balance energy exactly through split steps | `sim/ThermalPropertyTest.slowJunctionsStayStable`, `heatedSlowJunctionsBalanceEnergy` |
 | b052e0a0 | One failure per network per tick | GameTest only: `src/main/java/mods/eln/gametest/cases/BurnChainCases.java` ("burn chain overheat" asserts one of 6 cables burns; "burn chain overvoltage" reports). No JUnit test covers `FaultNetwork`. |
 
 ## Unit tests covering the sim (`src/test/java/mods/eln/sim/`)

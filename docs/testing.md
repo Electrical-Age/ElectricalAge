@@ -31,7 +31,7 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
 | `sim/mna/MnaPropertyTest` (jqwik) | Random DC nets (`RandomNet`, own dense solver) vs `RootSystem`: KCL, add/remove transitions, Lines, InterSystem, Monopole, PowerSourceBipole. Helpers `mna/component/TestConductance`, `TestCurrentSource`. |
 | `sim/mna/LowRankTest` (jqwik) | `SubSystem.lowRank`: moderate resistor changes as low-rank updates vs a twin that rebuilds (states, driving point, getTh; an abstracted connection hunting in a split network, no rebuild on either side), a hunting load rebuilding nothing, refusals, the small factor. |
 | `sim/ThermalTest`, `ThermalUnitsTest` | Explicit-Euler thermal network; `movePowerTo` (W, one step) vs `moveEnergyTo` (J). |
-| `sim/ThermalPropertyTest` (jqwik) | Closed nets conserve heat and stay within extremes; open nets balance energy. |
+| `sim/ThermalPropertyTest` (jqwik) | Closed nets conserve heat and stay within extremes; open nets balance energy; minimal-C grids and slow junctions never grow their C-weighted variance (substeps, #760); split steps balance energy. |
 | `sim/SimulatorTimingTest` | Electrical/fast-thermal interleave per 50 ms tick (1 electrical + 20 fast thermal steps). `SimHarness` = Eln defaults. |
 | `sim/ElectricalDevicesTest` | Diode and transformer as their elements build them. |
 | `sim/AuditFixesTest` | Regression tests for the 1.7.10 sim bugs fixed in the WP16 audit. |
