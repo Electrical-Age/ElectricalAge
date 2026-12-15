@@ -101,8 +101,11 @@ public final class GroundRadarWorld implements GroundScan.World {
             }
     }
 
-    /** A block as the radar sees it: densities in g/cm3, attenuation per block (wet ground fades the signal most). */
-    static GroundScan.Material of(BlockState s) {
+    /**
+     * A block as the radar sees it: densities in g/cm3, attenuation per block (wet ground fades the signal most). Public
+     * for GroundRadarCases.
+     */
+    public static GroundScan.Material of(BlockState s) {
         GroundScan.Material m = MATERIALS.get(s);
         if (m == null) {
             m = classify(s);
@@ -149,7 +152,9 @@ public final class GroundRadarWorld implements GroundScan.World {
         if (s.is(Blocks.DEEPSLATE) || s.is(Blocks.COBBLED_DEEPSLATE) || s.is(Blocks.REINFORCED_DEEPSLATE))
             return new GroundScan.Material(2.9, 0.0025, GroundScan.Material.SOLID);
         if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER)) return new GroundScan.Material(2.7, 0.0025, GroundScan.Material.SOLID);
-        if (s.is(BlockTags.SAND) || s.is(Blocks.GRAVEL) || s.is(BlockTags.DIRT)) return new GroundScan.Material(1.7, 0.006, GroundScan.Material.SOLID);
+        // (soil: 26.3's #dirt is only dirt, coarse and rooted dirt; grass, podzol, mycelium and moss read as rock without
+        // the substrate tag; Baughn 2026-12-15: they aren't rock, keep them at 1.7)
+        if (s.is(BlockTags.SAND) || s.is(Blocks.GRAVEL) || s.is(BlockTags.SUBSTRATE_OVERWORLD)) return new GroundScan.Material(1.7, 0.006, GroundScan.Material.SOLID);
         if (s.is(BlockTags.ICE)) return new GroundScan.Material(0.9, 0.001, GroundScan.Material.SOLID);
         if (s.is(BlockTags.LOGS) || s.is(BlockTags.PLANKS)) return new GroundScan.Material(0.6, 0.01, GroundScan.Material.SOLID);
         if (s.is(Blocks.OBSIDIAN) || s.is(Blocks.CRYING_OBSIDIAN)) return new GroundScan.Material(2.6, 0.0025, GroundScan.Material.SOLID);

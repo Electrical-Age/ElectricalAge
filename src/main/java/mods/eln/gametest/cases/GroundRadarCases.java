@@ -6,10 +6,12 @@ import mods.eln.gametest.TestContext;
 import mods.eln.item.electricalinterface.IItemEnergyBattery;
 import mods.eln.misc.Utils;
 import mods.eln.transparentnode.groundradar.GroundRadarElement;
+import mods.eln.transparentnode.groundradar.GroundRadarWorld;
 import mods.eln.transparentnode.groundradar.GroundScan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
@@ -28,6 +30,7 @@ public final class GroundRadarCases {
         cases.add(new OverTheBus());
         cases.add(new MinerView());
         cases.add(new GogglesUpgrade());
+        cases.add(new Soils());
     }
 
     /** A full Portable Condensator Pack (15 kJ, drawn at 4.5 kW): a scan at 0.9 J a cell done in seconds. */
@@ -365,6 +368,31 @@ public final class GroundRadarCases {
             double e = node != null && node.element instanceof GroundRadarElement g ? energy(g.getInventory().getItem(0)) : -1;
             double e2 = node != null && node.element instanceof GroundRadarElement g ? energy(g.getInventory().getItem(1)) : -1;
             c.check("radar goggles: placed, it holds both the radar's batteries", Math.abs(e - 23456) < 1 && Math.abs(e2 - 5000) < 1, e + " " + e2);
+        }
+    }
+
+    /**
+     * Soil reads as soil (1.7 g/cm3), not rock: grass, podzol, mycelium and moss too, which 26.3 took out of #dirt; mud
+     * (in the same substrate tag) stays wet ground, stone stays rock.
+     */
+    static final class Soils implements TestCase {
+        public String id() {
+            return "ground_radar_soils";
+        }
+
+        public void build(TestContext c) {
+        }
+
+        public void measure(TestContext c) {
+            for (Block b : new Block[]{Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT, Blocks.GRASS_BLOCK, Blocks.PODZOL,
+                Blocks.MYCELIUM, Blocks.MOSS_BLOCK}) {
+                double d = GroundRadarWorld.of(b.defaultBlockState()).density();
+                c.check(id() + ": " + b.getDescriptionId() + " reads as soil", d == 1.7, d + " g/cm3");
+            }
+            double mud = GroundRadarWorld.of(Blocks.MUD.defaultBlockState()).density();
+            c.check(id() + ": mud still reads as wet ground", mud == 1.8, mud + " g/cm3");
+            double stone = GroundRadarWorld.of(Blocks.STONE.defaultBlockState()).density();
+            c.check(id() + ": stone still reads as rock", stone == 2.7, stone + " g/cm3");
         }
     }
 }
