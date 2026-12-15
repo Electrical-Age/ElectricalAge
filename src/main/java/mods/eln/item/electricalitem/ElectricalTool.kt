@@ -10,7 +10,6 @@ import mods.eln.misc.Utils
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.item.ItemStack
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.level.Level
@@ -98,6 +97,4 @@ open class ElectricalTool(name: String, private var strengthOn: Float, private v
 
 
     override fun electricalItemUpdate(stack: ItemStack, time: Double) {}
-
-    val blocksEffectiveAgainst = arrayOf(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.SAND, Blocks.GRAVEL, Blocks.SNOW, Blocks.SNOW_BLOCK, Blocks.CLAY, Blocks.FARMLAND, Blocks.SOUL_SAND, Blocks.MYCELIUM)
 }

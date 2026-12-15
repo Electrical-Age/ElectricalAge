@@ -603,6 +603,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 - The Portable Electrical Mining Drill's 3x3 mode digs the 3 x 3 square one block deep across the face dug from, as
   other mods' mining hammers (Lashtear 2026-12-02, Baughn's OK): 1.12 dug a world-aligned 3 x 2 x 3 box (two layers
   when digging down). The face is the last one clicked on that block (`DrillFaces`), else the look axis (`DrillCases`).
+- The Mining Drill digs at full strength whatever is pickaxe- or shovel-mineable (tags) or glass (Baughn 2026-12-15).
+  The port's block list had lost podzol, coarse dirt and red sand (1.12 metadata of dirt and sand), so the drill dug them
+  slowly and its 3x3 left them standing; the tag also brings mud, soul soil, paths, concrete powder and tar sand
+  (`DrillCases`, the soil cubes).
 - Exploding machines (pressure vessels, big batteries, capacitor banks, overspeed) leave a wreck instead of vanishing
   (Baughn 2026-12-02; `Wreck`, `WreckCases`): 1.12's explosion removed the block and dropped nothing. The blast is as
   before; the wreck says what destroyed it on a right-click and gives iron/copper nuggets when broken; config

@@ -44,15 +44,16 @@ class ElectricalPickaxe(name: String, strengthOn: Float, strengthOff: Float,
     }
 
     override fun getStrVsBlock(stack: ItemStack, block: Block?): Float {
-        var value = when {
+        return when {
             // 1.12 materials IRON, GLASS, ANVIL, ROCK -> 26.x: pickaxe-mineable blocks and glass
-            block != null && block.defaultBlockState().let { it.`is`(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE) || it.`is`(net.neoforged.neoforge.common.Tags.Blocks.GLASS_BLOCKS) } -> getStrength(stack)
+            // and shovel-mineable ones (its 1.12 list of dirt, grass, sand... missed podzol, coarse and rooted dirt, mud,
+            // red sand, soul soil and paths, so it dug those at hand speed and its 3x3 left them standing; Baughn 2026-12-15)
+            block != null && block.defaultBlockState().let {
+                it.`is`(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE) || it.`is`(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL)
+                    || it.`is`(net.neoforged.neoforge.common.Tags.Blocks.GLASS_BLOCKS)
+            } -> getStrength(stack)
             else -> super.getStrVsBlock(stack, block)
         }
-        if (blocksEffectiveAgainst.any { it == block }) {
-            value = getStrength(stack)
-        }
-        return value
     }
 
     override fun onItemRightClick(s: ItemStack, w: Level, p: Player?): ItemStack {
