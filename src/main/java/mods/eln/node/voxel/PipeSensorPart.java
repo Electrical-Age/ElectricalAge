@@ -57,6 +57,14 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     /** Server: the signal out (in the simulation while the block is). */
     public mods.eln.sim.nbt.NbtElectricalGateOutput out;
     public mods.eln.sim.nbt.NbtElectricalGateOutputProcess outProcess;
+    /**
+     * Server: the device's flange it reads, when it stands on a stub off one (VoxelNode.flangeUnder; null: the run), and
+     * the fluid steps until that is looked up again. Pressure and temperature only: a steam quality sensor reads its run,
+     * as a flange high on a vessel draws its gas, which the vessel's whole liquid share would misstate.
+     */
+    public mods.eln.sim.fluid.FluidDevice.FluidPort flange;
+    public int flangeAge;
+    public static final int FLANGE_RECHECK = 20;
     /** The last reading (bar or C), and its share of full scale as last published (the dial's colour). */
     public double reading, shown;
 
@@ -175,13 +183,27 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     /** What a kind of sensor reads of a run: absolute pressure (bar), temperature (C) or wetness (% of its water that is
      *  liquid; 0 with no water). */
     public static double reading(int sensing, mods.eln.sim.fluid.FluidNode n) {
-        return sensing == PRESSURE ? n.P() / 1e5 : sensing == TEMPERATURE ? n.T() - mods.eln.sim.fluid.Water.T0
+        return reading(sensing, n, Double.NaN);
+    }
+
+    /**
+     * As reading(sensing, n), at the height f (share of the node's height) of a device's flange it reads: the pressure
+     * there, with the liquid over it (FluidNode.pressureAt); NaN: the node's own (gas) pressure, as on a run.
+     */
+    public static double reading(int sensing, mods.eln.sim.fluid.FluidNode n, double f) {
+        if (sensing == PRESSURE) return (Double.isNaN(f) ? n.P() : n.pressureAt(f)) / 1e5;
+        return sensing == TEMPERATURE ? n.T() - mods.eln.sim.fluid.Water.T0
             : n.mWater > 1e-12 ? 100 * Math.max(0, Math.min(1, n.mLiquid() / n.mWater)) : 0;
     }
 
-    /** Read the run under it (reading(sensing, n)); sets the output. */
+    /** Read the run under it; sets the output. */
     public void read(mods.eln.sim.fluid.FluidNode n) {
-        reading = reading(sensing, n);
+        read(n, Double.NaN);
+    }
+
+    /** Read node n (the run under it, or the device's port it stands on at height f; NaN: the run); sets the output. */
+    public void read(mods.eln.sim.fluid.FluidNode n, double f) {
+        reading = reading(sensing, n, f);
         if (outProcess != null) outProcess.setOutputNormalized(reading / scale);
     }
 

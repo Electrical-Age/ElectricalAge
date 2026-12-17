@@ -48,7 +48,26 @@ public class PipeSensorItem extends Item implements PipeTool {
 
     /** A sensor of a kind fitted by a click (this item's, and the retired devices' own items', SixNodeItem.useOn). */
     public static InteractionResult fitByClick(UseOnContext ctx, Vec3 eye, int sensing) {
-        return ValveItem.useOnPipe(ctx, eye, (n, e, hit) -> n.addSensorAimed(e, hit, sensing), null, err -> mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", err));
+        return ValveItem.useOnPipe(ctx, eye, (n, e, hit) -> n.addSensorAimed(e, hit, sensing),
+            (level, pos, face, hit, player) -> onFlange(level, pos, face, hit, eye, player, sensing), err -> mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", err));
+    }
+
+    /**
+     * A sensor clicked on a device's flange (Baughn 2026-12-17: "short stub" when placed directly on a flange): a stub of
+     * pipe out of the flange nearest the click (FlangeStub; a tank's own kind of pipe, else the first carried that holds
+     * the pressure there), the sensor fitted halfway along it. On the stub it reads the device's port behind it, not the
+     * stub (VoxelNode.flangeUnder). Null if done, else why not.
+     */
+    static String onFlange(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction face,
+                           Vec3 hit, Vec3 eye, net.minecraft.world.entity.player.Player player, int sensing) {
+        var p = PipePlacer.portNear(level, pos, face, hit);
+        if (p == null) return mods.eln.i18n.I18N.tr("must fit on a pipe, or on a device's flange");
+        int[] tiers = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level))
+            instanceof mods.eln.node.transparent.TransparentNode t && t.element instanceof mods.eln.oil.TankElement tank
+            ? new int[]{tank.descriptor().pipeTier()} : FlangeStub.ANY_TIER;
+        int[] s = FlangeStub.points(pos, p);
+        return FlangeStub.lay(level, pos, p, tiers, player, FlangeStub.Words.flange(), null,
+            (n, stub) -> n.addSensorOn(stub, (s[0] + s[3]) / 2, (s[1] + s[4]) / 2, (s[2] + s[5]) / 2, sensing, eye));
     }
 
     /** The device descriptor of a kind of sensor. */
@@ -149,6 +168,7 @@ public class PipeSensorItem extends Item implements PipeTool {
         list.add(mods.eln.i18n.I18N.tr(sensing == PipeSensorPart.PRESSURE ? "Reads pipe pressure (0–5 V signal)."
             : sensing == PipeSensorPart.TEMPERATURE ? "Reads pipe temperature (0–5 V signal)." : "Reads steam quality (0–5 V signal)."));
         mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Fits on a straight pipe; lay a signal cable to the pin on its dial."),
+            mods.eln.i18n.I18N.tr("Or click a device's flange to fit it on a stub there (takes half a block of pipe from a kit); it then reads the device."),
             mods.eln.i18n.I18N.tr("Right-click it to set its full scale."));
         return list;
     }

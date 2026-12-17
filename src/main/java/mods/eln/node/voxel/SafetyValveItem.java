@@ -26,7 +26,7 @@ public class SafetyValveItem extends Item implements PipeTool {
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
-        return ValveItem.useOnPipe(ctx, VoxelNode.eyeOf(ctx.getPlayer()), (n, eye, hit) -> n.addSafetyValveAimed(eye, hit, mode), (level, pos, face, player) ->
+        return ValveItem.useOnPipe(ctx, VoxelNode.eyeOf(ctx.getPlayer()), (n, eye, hit) -> n.addSafetyValveAimed(eye, hit, mode), (level, pos, face, hit, player) ->
                 mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level))
                     instanceof mods.eln.node.transparent.TransparentNode t && t.element instanceof mods.eln.oil.TankElement tank
                     // (only its top: a click meant for a thin pipe running past a tank that lands on the tank builds nothing)
@@ -40,7 +40,7 @@ public class SafetyValveItem extends Item implements PipeTool {
     }
 
     /** The stub a valve clicked on a tank stands on: this far up out of its top port (voxels; half a block of pipe). */
-    public static final int STUB = 8;
+    public static final int STUB = FlangeStub.LENGTH;
 
     /** GameTests: the valve refuses once the stub is placed (the take-back, which no arrangement of parts reaches:
      *  stub and valve are checked together first). */
@@ -62,38 +62,13 @@ public class SafetyValveItem extends Item implements PipeTool {
         mods.eln.sim.fluid.FluidDevice.FluidPort top = null;
         for (var p : mods.eln.fluid.FluidPlacement.portsAt(level, pos)) if (p.face() == 1) top = p;
         if (top == null) return mods.eln.i18n.I18N.tr("this tank has no top port (click one in the top row)");
-        if (!mods.eln.fluid.FluidPlacement.partners(level, top).isEmpty()) return portTaken();
-        var above = pos.above();
-        if (level.isOutsideBuildHeight(above)) return mods.eln.i18n.I18N.tr("no room over the tank");
-        var state = level.getBlockState(above);
-        VoxelNode old = level.getBlockEntity(above) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? n : null;
-        if (old == null && !Mimic.allowed(state) && !(state.isAir() || state.canBeReplaced()))
-            return mods.eln.i18n.I18N.tr("the %1$ over the tank is in the way", state.getBlock().getName().getString());
-        if (old != null && old.safetyValveTaken() != null) return old.safetyValveTaken();
-        int tier = tank.descriptor().pipeTier();
         int x = top.at() / 17, z = top.at() % 17;
-        PipePart stub = new PipePart(tier, new int[]{x, 0, z, x, STUB, z});
-        var vessel = tank.vessel;
-        if (vessel != null && vessel.P() > stub.workingPa(vessel.T()))
-            return mods.eln.i18n.I18N.tr("the tank is at %1$ bar, over the %2$ pipe's %3$ bar", String.format("%.1f", vessel.P() / 1e5), PipePart.TIER_NAME[tier],
-                String.format("%.0f", stub.workingPa(vessel.T()) / 1e5));
-        boolean free = player != null && player.isCreative();
-        KitSupply kit = free ? null : KitSupply.pipeCarried(player, stub.spec, STUB);
-        if (!free && kit == null) return mods.eln.i18n.I18N.tr("needs half a block of %1$ pipe from a pipe kit in your inventory", PipePart.TIER_NAME[tier]);
-        double setPa = mode == SafetyValvePart.SAFETY ? Math.min(stub.reliefPa(), tank.descriptor().workingPa()) : Double.NaN;
-        // (both checked before either is placed: the pipe and the valve's body over its end)
-        String err = Laying.check(level, java.util.List.of(above, above),
-            java.util.List.of(stub, new SafetyValvePart(x, STUB, z, 1, stub.bore(), mods.eln.sim.fluid.Water.P_ATM, mode, true)));
-        if (err == null) err = PipeKitItem.place(level, above, stub, player);
-        if (err != null) return err;
-        err = failValveForTests ? "refused for a test"
-            : level.getBlockEntity(above) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? n.addSafetyValveOnEnd(stub, x, STUB, z, mode, setPa) : "no node here";
-        if (err != null) {
-            Laying.takeBack(level, above, stub);
-            return err;
-        }
-        if (kit != null) kit.take(STUB);
-        return null;
+        double setPa = mode == SafetyValvePart.SAFETY ? Math.min(PipePart.RELIEF_PA[tank.descriptor().pipeTier()], tank.descriptor().workingPa()) : Double.NaN;
+        var words = new FlangeStub.Words(mods.eln.i18n.I18N.tr("the tank"), mods.eln.i18n.I18N.tr("over the tank"), VoxelNode::safetyValveTaken);
+        // (the valve's body over the stub's end, checked with the stub before either is placed)
+        return FlangeStub.lay(level, pos, top, new int[]{tank.descriptor().pipeTier()}, player, words,
+            stub -> new SafetyValvePart(x, STUB, z, 1, stub.bore(), mods.eln.sim.fluid.Water.P_ATM, mode, true),
+            (n, stub) -> failValveForTests ? "refused for a test" : n.addSafetyValveOnEnd(stub, x, STUB, z, mode, setPa));
     }
 
     /** PipePlacer.PORT_TAKEN's words as they read after "Can't fit … valve: " (one wording for a port that has its pipe). */

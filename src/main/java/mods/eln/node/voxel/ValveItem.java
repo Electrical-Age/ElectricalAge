@@ -31,10 +31,10 @@ public class ValveItem extends Item implements PipeTool {
         String fit(VoxelNode n, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit);
     }
 
-    /** ... on another block (a tank's top for a safety valve); null if done, else why not. */
+    /** ... on another block (a tank's top for a safety valve, a device's flange for a sensor: FlangeStub); null if done, else why not. */
     interface Elsewhere {
         String fit(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction face,
-                   net.minecraft.world.entity.player.Player player);
+                   net.minecraft.world.phys.Vec3 hit, net.minecraft.world.entity.player.Player player);
     }
 
     /**
@@ -57,7 +57,7 @@ public class ValveItem extends Item implements PipeTool {
         }
         String err;
         if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) err = onPipe.fit(n, eye, hit);
-        else err = elsewhere != null ? elsewhere.fit(level, pos, ctx.getClickedFace(), player) : mods.eln.i18n.I18N.tr("must fit on a pipe");
+        else err = elsewhere != null ? elsewhere.fit(level, pos, ctx.getClickedFace(), hit, player) : mods.eln.i18n.I18N.tr("must fit on a pipe");
         if (err != null) {
             if (player != null) player.sendOverlayMessage(Component.literal(frame.apply(err)));
             return InteractionResult.FAIL;

@@ -847,6 +847,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         vents = null;
         valveLinks = null;
         junctionLinks = null;
+        // (a sensor's flange looked up again on the next step: a pipe joined to its stub ends the stub)
+        for (VoxelPart p : parts) if (p instanceof PipeSensorPart sp) sp.flangeAge = 0;
         if (isAdded()) {
             if (hasFluid()) FluidWorld.add(this);
             FluidWorld.changed(this);
@@ -1762,6 +1764,32 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return addSensor(partAt(hx, hy, hz), hx, hy, hz, sensing, false, null);
     }
 
+    /** A pipe sensor fitted on that pipe part (a stub just laid on a flange, PipeSensorItem.onFlange), nearest (x, y, z). */
+    String addSensorOn(PipePart pipe, int x, int y, int z, int sensing, net.minecraft.world.phys.Vec3 eye) {
+        return addSensor(parts.indexOf(pipe), x, y, z, sensing, true, eye);
+    }
+
+    /**
+     * The device flange a pipe sensor on this pipe part reads instead of the run (Baughn 2026-12-17: a sensor on a flange
+     * reads it, as the stub a flange's sensor stands on holds no flow, so the run there would go stale): when the part
+     * is a stub off a device's flange, that flange's port, else null. A stub: one end on a face of the block, coupled
+     * there to a port of a device (not another voxel block), the other a dead end inside it (no junction, no other pipe
+     * ending there), so no flow passes.
+     */
+    public mods.eln.sim.fluid.FluidDevice.FluidPort flangeUnder(PipePart pipe) {
+        var level = coordonate.world();
+        if (level == null || pipe.fluid == null) return null;
+        var ends = pipe.ports(coordonate.pos().asLong());
+        if (ends.size() != 1) return null;
+        for (int[] e : pipe.innerEnds())
+            if (junctionAt(e[0], e[1], e[2]) != null || armsAt(e[0], e[1], e[2]).size() != 1) return null;
+        var end = ends.get(0);
+        var there = coordonate.pos().relative(net.minecraft.core.Direction.from3DDataValue(end.face()));
+        if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(there, level)) instanceof VoxelNode) return null;
+        var partners = mods.eln.fluid.FluidPlacement.partners(level, end);
+        return partners.size() == 1 ? partners.get(0) : null;
+    }
+
     /** A pipe sensor fitted by a click (PipeSensorItem): on the pipe the line of sight from eye through hit (in the world)
      *  is on, at the lattice point nearest where it met the pipe (VoxelPick.Met; eye null: by the point hit). */
     public String addSensorAimed(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit, int sensing) {
@@ -2534,7 +2562,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (p instanceof PipeSensorPart s && s.outProcess != null) {
                 PipePart under = pipeAt(s.x, s.y, s.z);
                 if (under == null) continue;
-                s.read(mods.eln.fluid.FluidWorld.nodeFor(under.fluid));
+                // (the flange it may stand on, looked up once a second: a world lookup per sensor per step would cost)
+                if (--s.flangeAge <= 0) {
+                    s.flange = s.sensing == PipeSensorPart.QUALITY ? null : flangeUnder(under);
+                    s.flangeAge = PipeSensorPart.FLANGE_RECHECK;
+                }
+                var flange = s.flange;
+                if (flange != null && flange.node() != null) s.read(mods.eln.fluid.FluidWorld.nodeFor(flange.node()), flange.draw());
+                else s.read(mods.eln.fluid.FluidWorld.nodeFor(under.fluid), Double.NaN);
                 if (Math.abs(s.share() - s.shown) > 0.05) {
                     s.shown = s.share();
                     setNeedPublish(true);   // (the dial's colour)

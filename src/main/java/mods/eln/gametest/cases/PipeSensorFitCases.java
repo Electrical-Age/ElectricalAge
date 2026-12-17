@@ -79,7 +79,7 @@ public final class PipeSensorFitCases {
      * floor), the stack one smaller. Through the item's click with no eye (by the point) a second a quarter block along;
      * in creative a third, the stack unchanged. A click on the floor below a pipe it looks at fits one on that pipe
      * (ValveItem.lookedAt). One beside a valve and a safety valve on one pipe. Refused off a pipe, looking at nothing
-     * ("must fit on a pipe") and on a valve ("a valve is already there"), in the "Can't fit sensor" frame. Broken by a
+     * ("must fit on a pipe, or on a device's flange") and on a valve ("a valve is already there"), in the "Can't fit sensor" frame. Broken by a
      * player it drops its item, once; the block broken whole drops one for each sensor left.
      */
     static final class FitsOnPipe extends FittingPinCases.Scene {
@@ -173,7 +173,7 @@ public final class PipeSensorFitCases {
             c.check(id() + ": the click with no eye fits a second, the stack one smaller", afterPoint == 3, "" + afterPoint);
             c.check(id() + ": in creative a third, the stack unchanged", count == 3 && afterCreative == 3, count + " " + afterCreative);
             String frame = mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", "");
-            c.check(id() + ": refused off a pipe", offPipe.equals(frame + mods.eln.i18n.I18N.tr("must fit on a pipe")), offPipe);
+            c.check(id() + ": refused off a pipe", offPipe.equals(frame + mods.eln.i18n.I18N.tr("must fit on a pipe, or on a device's flange")), offPipe);
             c.check(id() + ": refused on a valve", onValve.equals(frame + mods.eln.i18n.I18N.tr("a valve is already there")), onValve);
             c.check(id() + ": fits beside a valve and a safety valve on one pipe", beside.startsWith("1 sensor(s) beside"), beside);
             c.check(id() + ": a click on the floor under a pipe looked at fits it on the pipe", lookedAtSensors == 1, "" + lookedAtSensors);
@@ -379,7 +379,8 @@ public final class PipeSensorFitCases {
 
     /**
      * The retired devices' own items (eln:pipe_pressure_transmitter and its kin, in old inventories) fit a sensor on a
-     * pipe as the pipe sensor items do, and place nothing on a face: refused there, "Can't fit sensor: must fit on a pipe".
+     * pipe as the pipe sensor items do (and on a device's flange, on a stub, FlangeSensorCases), and place no device on a
+     * face: refused on the floor, "Can't fit sensor: must fit on a pipe, or on a device's flange".
      */
     static final class OldDeviceItem extends FittingPinCases.Scene {
         String err = "", onFloor = "";
@@ -408,7 +409,7 @@ public final class PipeSensorFitCases {
         public void measure(TestContext c) {
             c.line(id() + ": " + fitted + " sensor(s) on the pipe; on the floor \"" + onFloor + "\", a block placed there " + faceBlock);
             c.check(id() + ": the old item fits a sensor on the pipe", fitted == 1, "" + fitted);
-            c.check(id() + ": and places nothing on a face", !faceBlock && onFloor.equals(mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", mods.eln.i18n.I18N.tr("must fit on a pipe"))),
+            c.check(id() + ": and places nothing on a face", !faceBlock && onFloor.equals(mods.eln.i18n.I18N.tr("Can't fit sensor: %1$", mods.eln.i18n.I18N.tr("must fit on a pipe, or on a device's flange"))),
                 faceBlock + " " + onFloor);
         }
     }

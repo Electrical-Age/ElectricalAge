@@ -111,6 +111,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.FittingPinCases.addTo(l);
         mods.eln.gametest.cases.FittingFacingCases.addTo(l);
         mods.eln.gametest.cases.PipeSensorFitCases.addTo(l);
+        mods.eln.gametest.cases.FlangeSensorCases.addTo(l);
         mods.eln.gametest.cases.ToolbagCases.addTo(l);
         mods.eln.gametest.cases.JunctionCases.addTo(l);
         mods.eln.gametest.cases.VoxelPickCases.addTo(l);

@@ -1,0 +1,158 @@
+package mods.eln.gametest.cases;
+
+import mods.eln.gametest.TestCase;
+import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.PipePart;
+import mods.eln.node.voxel.PipeSensorPart;
+import mods.eln.node.voxel.VoxelNode;
+import mods.eln.oil.TankElement;
+import mods.eln.sim.fluid.EaUnits;
+import mods.eln.sim.fluid.SpeciesRegistry;
+import mods.eln.sim.fluid.FluidDevice;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+
+/**
+ * Pipe sensors on a device's flange (Baughn 2026-12-17: "short stub" when placed directly on a flange): a pressure
+ * sensor clicked on an Iron Tank's low back flange, a temperature sensor on its high one, a pressure sensor on its low
+ * north flange (a face whose stub runs toward negative z), and a temperature sensor on a Florentine Flask's oil outlet (a
+ * device with no pipe kind of its own: the first carried that holds). Each lays a stub of iron pipe from the kit carried
+ * (8 voxels each) out of the flange into the block in front, fits halfway along it, and reads the device at that flange:
+ * the pressure there with the liquid over it, the device's temperature. Without a kit it is refused and nothing is
+ * placed; on a flange already piped it says so.
+ */
+public final class FlangeSensorCases {
+    private FlangeSensorCases() {
+    }
+
+    public static void addTo(List<TestCase> cases) {
+        cases.add(new OnATanksFlange());
+    }
+
+    static final class OnATanksFlange implements TestCase {
+        TankElement tank;
+        mods.eln.oil.FlorentineFlaskElement flask;
+        BlockPos tp, fp;
+        final List<String[]> checks = new java.util.ArrayList<>();
+        String noKit, low, high, again, north, oil;
+        int keptAfterNoKit;
+        mods.eln.gametest.ListeningPlayer player;
+
+        public String id() {
+            return "pipe_sensor_on_a_tanks_flange";
+        }
+
+        public int ticks() {
+            return 60;
+        }
+
+        /** The device at d's port on face f, lowest (or highest) on it. */
+        static FluidDevice.FluidPort port(net.minecraft.world.level.Level level, BlockPos d, Direction f, boolean highest) {
+            FluidDevice.FluidPort best = null;
+            for (var q : mods.eln.fluid.FluidPlacement.portsAt(level, d))
+                if (q.face() == f.get3DDataValue() && (best == null || (highest ? q.draw() > best.draw() : q.draw() < best.draw()))) best = q;
+            return best;
+        }
+
+        /** A sensor of a kind clicked on port q of the device at d, at its flange; null if it fits, else why not. */
+        String click(TestContext ctx, int sensing, BlockPos d, FluidDevice.FluidPort q) {
+            if (q == null) return "no such port";
+            var item = sensing == PipeSensorPart.PRESSURE ? mods.eln.registry.ElnRegistry.PIPE_PRESSURE_SENSOR.get() : mods.eln.registry.ElnRegistry.PIPE_TEMPERATURE_SENSOR.get();
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item));
+            player.actionBar.clear();
+            Direction f = Direction.from3DDataValue(q.face());
+            int[] pts = mods.eln.node.voxel.FlangeStub.points(d, q);
+            BlockPos front = d.relative(f);
+            var hit = Vec3.atLowerCornerOf(front).add(pts[0] / 16.0, pts[1] / 16.0, pts[2] / 16.0);
+            var r = ctx.useOn(player, d, f, hit);
+            return r.consumesAction() ? null : r + ": " + player.lastActionBar();
+        }
+
+        public void build(TestContext ctx) {
+            var level = ctx.level();
+            tp = ctx.at(2, 1, 2);
+            // (facing west: its side flanges on the north, south and east faces, east its back)
+            tank = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, tp, mods.eln.misc.Direction.XN);
+            var v = tank.vessel;
+            double T = 330;
+            EaUnits.add(v, SpeciesRegistry.WATER, 0.3 * v.volume * 958, T, false);
+            EaUnits.add(v, StillPotCases.sp("gasoline"), 0.3 * v.volume * 740, T, false);
+            fp = ctx.at(6, 1, 1);
+            flask = FlorentineFlaskCases.flask(ctx, fp);
+            player = ctx.listener();
+            noKit = click(ctx, PipeSensorPart.PRESSURE, tp, port(level, tp, Direction.EAST, false));
+            keptAfterNoKit = ctx.nodeAt(tp.east()) == null ? 0 : 1;
+            player.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));
+            low = click(ctx, PipeSensorPart.PRESSURE, tp, port(level, tp, Direction.EAST, false));
+            again = click(ctx, PipeSensorPart.PRESSURE, tp, port(level, tp, Direction.EAST, false));
+            high = click(ctx, PipeSensorPart.TEMPERATURE, tp, port(level, tp, Direction.EAST, true));
+            north = click(ctx, PipeSensorPart.PRESSURE, tp, port(level, tp, Direction.NORTH, false));
+            oil = click(ctx, PipeSensorPart.TEMPERATURE, fp, FlorentineFlaskCases.port(flask, "Oil outlet"));
+        }
+
+        void check(String what, boolean ok, String detail) {
+            checks.add(new String[]{what, ok ? "y" : "", detail});
+        }
+
+        /** The sensors in the block at b, each on a half-block iron stub that flangeUnder finds (else a check fails). */
+        List<PipeSensorPart> onStubs(TestContext ctx, BlockPos b, String where, int want) {
+            VoxelNode n = ctx.voxelByEntity(b);
+            List<PipeSensorPart> out = new java.util.ArrayList<>();
+            int pipes = 0, flanged = 0;
+            if (n != null)
+                for (var part : n.parts) {
+                    if (part instanceof PipePart pp && pp.tier == 0 && pp.length() == mods.eln.node.voxel.FlangeStub.LENGTH) {
+                        pipes++;
+                        if (n.flangeUnder(pp) != null) flanged++;
+                    }
+                    if (part instanceof PipeSensorPart s) out.add(s);
+                }
+            check(where + ": " + want + " iron stub(s) of half a block off the flange, a sensor on each",
+                pipes == want && flanged == want && out.size() == want, n == null ? "no voxel block" : pipes + " stubs, " + flanged + " on a flange, " + n.parts);
+            return out;
+        }
+
+        /** Sensor s reads the device's port q (its node, at its flange). */
+        void reads(String what, PipeSensorPart s, FluidDevice.FluidPort q, boolean head) {
+            if (s == null || q == null) {
+                check(what, false, "sensor " + s + ", port " + q);
+                return;
+            }
+            var node = mods.eln.fluid.FluidWorld.nodeFor(q.node());
+            double want = PipeSensorPart.reading(s.sensing, node, q.draw());
+            boolean ok = Math.abs(s.reading - want) < 0.01 * Math.max(1, Math.abs(want));
+            if (head) ok &= want > node.P() / 1e5;
+            check(what, ok, String.format("%.4f, the flange %.4f, the node's gas %.4f bar", s.reading, want, node.P() / 1e5));
+        }
+
+        static PipeSensorPart of(List<PipeSensorPart> l, int sensing) {
+            for (var s : l) if (s.sensing == sensing) return s;
+            return null;
+        }
+
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            check("without a pipe kit it is refused, saying what it needs, and nothing is placed",
+                noKit != null && noKit.contains("needs half a block of iron pipe from a pipe kit in your inventory") && keptAfterNoKit == 0, "" + noKit);
+            check("with one, clicked on the low flange it lays a stub and fits", low == null, "" + low);
+            check("on that flange again: already piped", again != null && again.contains("already connected"), "" + again);
+            check("clicked on the high flange it lays a second stub and fits", high == null, "" + high);
+            check("clicked on the north flange it fits", north == null, "" + north);
+            check("clicked on the flask's oil outlet it fits", oil == null, "" + oil);
+            var back = onStubs(ctx, tp.east(), "behind the tank", 2);
+            var side = onStubs(ctx, tp.north(), "north of the tank", 1);
+            var flasks = onStubs(ctx, fp.relative(Direction.from3DDataValue(FlorentineFlaskCases.port(flask, "Oil outlet").face())), "by the flask", 1);
+            reads("the pressure sensor reads the tank at its low back flange, the liquid's head over it", of(back, PipeSensorPart.PRESSURE),
+                port(level, tp, Direction.EAST, false), true);
+            reads("the temperature sensor reads the tank's temperature", of(back, PipeSensorPart.TEMPERATURE), port(level, tp, Direction.EAST, true), false);
+            reads("the north sensor reads the tank at its low north flange", of(side, PipeSensorPart.PRESSURE), port(level, tp, Direction.NORTH, false), true);
+            reads("the flask's sensor reads the flask's body", of(flasks, PipeSensorPart.TEMPERATURE), FlorentineFlaskCases.port(flask, "Oil outlet"), false);
+            int left = mods.eln.node.voxel.PipeKitItem.voxelsOf(player.getInventory().getItem(9));
+            check("the kit gave 8 voxels a stub, 4 stubs", left == 100 - 4 * mods.eln.node.voxel.FlangeStub.LENGTH, left + " voxels left of 100");
+            for (String[] c : checks) ctx.check("sensor on a flange: " + c[0], !c[1].isEmpty(), c[2]);
+        }
+    }
+}
