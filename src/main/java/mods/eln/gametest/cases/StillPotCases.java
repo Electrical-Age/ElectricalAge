@@ -68,11 +68,22 @@ public final class StillPotCases {
         final StillPotElement pot;
         final mods.eln.oil.CondenserCoilElement coil;
         final TankElement recvA, recvB;
+        /** With a Florentine Flask under the coil's front low outlet instead of receiver A (FlorentineFlaskCases). */
+        mods.eln.oil.FlorentineFlaskElement flask;
         mods.eln.node.voxel.ValvePart valveA, valveB;
         final List<mods.eln.sim.mna.component.Component> parts = new java.util.ArrayList<>();
         String err = "";
 
         Still(TestContext ctx, BlockPos o, boolean two) {
+            this(ctx, o, two, false);
+        }
+
+        /**
+         * flask: the coil's floor drain stays shut and its front low outlet runs down into a Florentine Flask at o+(2,-1,0)
+         * (FlorentineFlaskCases.receivers lays its outlets); no receivers here (recvA, recvB null; two must be false).
+         */
+        Still(TestContext ctx, BlockPos o, boolean two, boolean flask) {
+            if (two && flask) throw new IllegalArgumentException("a still with a flask has one receiver line");
             // the pot stands a block up, on stone, so its vapour flange (y +2) is level with the coil's top: the vapour
             // line never rises above the coil's inlet (a line that does is one lumped run whose lowest point is the pot's
             // flange: liquid in it can't reach the coil, the vapour bubbles through it, and the network crawls)
@@ -82,7 +93,8 @@ public final class StillPotCases {
             if (pot == null) throw new IllegalStateException("the Still Pot could not be placed");
             // the coil's floor drain, under it, to receiver A's low north flange (a tank's high flanges draw at their top
             // edge, for gas: liquid piped in there stands in the pipe)
-            PipeCases.lay(ctx, o.offset(3, -1, 0), 1, 8, 16, 8, 8, 4, 8, 8, 4, 16);
+            if (!flask) PipeCases.lay(ctx, o.offset(3, -1, 0), 1, 8, 16, 8, 8, 4, 8, 8, 4, 16);
+            else ctx.level().setBlockAndUpdate(o.offset(3, -1, 0), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());   // (the coil stands on it)
             // (each control valve close to the coil: a valve draws half way up the pipe run before it, so a long run there
             // fills half full of condensate before anything passes)
             if (two) valveA = valve(ctx, o.offset(3, -1, 0), 8, 12, 8);
@@ -92,8 +104,14 @@ public final class StillPotCases {
             PipeCases.lay(ctx, o.offset(1, 2, 0), 1, 8, 0, 8, 8, 8, 8, 16, 8, 8);
             PipeCases.lay(ctx, o.offset(2, 2, 0), 1, 0, 8, 8, 16, 8, 8);
             PipeCases.lay(ctx, o.offset(3, 2, 0), 1, 0, 8, 8, 8, 8, 8, 8, 0, 8);
-            recvA = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, o.offset(3, -1, 1), Direction.XN);
-            note(PlumbingCases.Breather.stub(ctx, o.offset(3, 0, 1)));
+            if (flask) {
+                recvA = null;
+                PipeCases.lay(ctx, o.offset(2, 0, 0), 1, 16, 4, 8, 8, 4, 8, 8, 0, 8);
+                this.flask = FlorentineFlaskCases.flask(ctx, o.offset(2, -1, 0));
+            } else {
+                recvA = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, o.offset(3, -1, 1), Direction.XN);
+                note(PlumbingCases.Breather.stub(ctx, o.offset(3, 0, 1)));
+            }
             if (two) {
                 PipeCases.lay(ctx, o.offset(2, 0, 0), 1, 16, 4, 8, 8, 4, 8, 8, 0, 8);
                 PipeCases.lay(ctx, o.offset(2, -1, 0), 1, 8, 16, 8, 8, 4, 8, 8, 4, 0);
@@ -134,7 +152,7 @@ public final class StillPotCases {
             names.put(mods.eln.fluid.FluidWorld.nodeFor(pot.feed), "pot fill stub (lumped)");
             names.put(mods.eln.fluid.FluidWorld.nodeFor(pot.sparge), "pot steam stub (lumped)");
             names.put(coil.coil, "coil");
-            names.put(recvA.vessel, "receiver tank A");
+            if (recvA != null) names.put(recvA.vessel, "receiver tank A");
             if (recvB != null) names.put(recvB.vessel, "receiver tank B");
             String[][] blocks = {{"1,2,0", "vapour line"}, {"3,-1,0", "coil drain to A (pipe, valve)"}, {"2,0,0", "coil front outlet to B (pipe, valve)"},
                 {"2,-1,0", "pipe to B"}, {"2,1,0", "gas offtake leg (pipe, breather)"}, {"3,0,1", "A's breather stub (pipe)"}, {"2,0,-1", "B's breather stub (pipe)"}};

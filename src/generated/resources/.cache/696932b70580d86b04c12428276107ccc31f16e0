@@ -1,4 +1,4 @@
-// 26.3	2026-12-07T23:49:46.371142421	eln-global/EA models
+// 26.3	2026-12-17T13:47:41.034745783	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -54,6 +54,7 @@ f129897addd25f967e19a97a4f915b341261ab7a assets/eln/blockstates/cinnabar_ore.jso
 6bc7e6a58ad413187dd45ddf01e46dea6fdcd3ff assets/eln/blockstates/energy_converter_eln_to_other_mvublock.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/experimental_transporter.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/flare_stack.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/florentine_flask.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/flywheel.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/fractionating_column_base.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/fractionating_column_segment.json
@@ -289,6 +290,7 @@ ddc607965cfb890c82537469702f0e1b834bcfe4 assets/eln/items/flare_stack.json
 2a95d3003f54ea1bc6db84d8c4c2ec039bc769c1 assets/eln/items/flat_lamp_socket.json
 185c238d2687fe5deaf088963754726037d77a1b assets/eln/items/floor_sensor.json
 4b5159dbc141ca384069092204f293d46057480f assets/eln/items/floppy_disk.json
+3bf4a1581a5f9d86b5dc71291a532b4524e0d7af assets/eln/items/florentine_flask.json
 eaeabb81f8f3ce34a04ca742e056c6aa8c581081 assets/eln/items/fluorescent_lamp_socket.json
 063a7a8b175e5e59b2f7890dc4a59d0b3cd0552d assets/eln/items/flywheel.json
 9f20a5510e2d394a6d6d49ee411ed09a1a09f041 assets/eln/items/fractionating_column_base.json
@@ -781,6 +783,7 @@ feb389f761dc6ea894ab26bc00ddd80bc82b5c33 assets/eln/models/item/flat_lamp_socket
 4420d06926897673b1b2082bd20eb1adabea9aa9 assets/eln/models/item/floor_sensor.json
 462b2106f09f9a19680bab3d114e5164f39d20c2 assets/eln/models/item/floor_sensor_3d.json
 4b820d2b12a13e0462e62e9413c50c871e599a47 assets/eln/models/item/floppy_disk.json
+e9d328a883865fc7e1fea49b51ba7c225cc86027 assets/eln/models/item/florentine_flask.json
 5a5152b14a7f8f8e42ec32d2978e429bf2170496 assets/eln/models/item/fluorescent_lamp_socket.json
 6ac53b24ea215ee00901e1ff5fe39148ff4e4a32 assets/eln/models/item/fluorescent_lamp_socket_3d.json
 63c0c6cc448a474bd2d053f47794a8a6d5c27988 assets/eln/models/item/flywheel.json

@@ -259,8 +259,7 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
 
     /** Is something coupled to this port (a pipe, a device)? */
     boolean piped(FluidPort p) {
-        var level = node.coordonate.world();
-        return level != null && !mods.eln.fluid.FluidPlacement.partners(level, p).isEmpty();
+        return mods.eln.fluid.FluidPlacement.coupled(node.coordonate.world(), p);
     }
 
     /** The vapour port's edges this step (out of the pot through the opening at its top). */

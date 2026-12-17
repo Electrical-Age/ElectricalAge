@@ -2494,6 +2494,14 @@ public final class ElnRecipes extends ElnRecipesBase {
             'c', findItemStack("Copper Thermal Cable"),
             'P', findItemStack("Iron Plate"));
 
+        // the Florentine Flask: a glass body on an iron foot
+        addRecipe(findItemStack("Florentine Flask", 1),
+            " G ",
+            "G G",
+            "PPP",
+            'G', stack(Items.GLASS),
+            'P', findItemStack("Iron Plate"));
+
         addRecipe(findItemStack("48V Compressor", 1),
             "IRI",
             "FMF",

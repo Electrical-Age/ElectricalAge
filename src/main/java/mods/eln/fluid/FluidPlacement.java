@@ -63,6 +63,11 @@ public final class FluidPlacement {
         return n;
     }
 
+    /** Is this one port coupled to something (a pipe, a device)? False with no level. */
+    public static boolean coupled(net.minecraft.world.level.Level level, FluidDevice.FluidPort p) {
+        return level != null && !partners(level, p).isEmpty();
+    }
+
     /**
      * The ports in the world that p couples to (FluidWorld.couples): of the block in front of its face, whatever node is
      * there. Placement asks this, whether or not the nodes are in the fluid world now (a Stasis-frozen one isn't).

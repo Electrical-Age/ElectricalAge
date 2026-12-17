@@ -189,6 +189,20 @@ breather's `pipe_breather_valve_*`. No vacuum-trap test: the receivers' breather
 pot can't pull its receivers into a vacuum (the pot's Jade warns if one is left unvented). Cost: the sensible batch's network has 12 active nodes (pot, coil, the two receivers and eight pipe runs)
 and takes ~3.2 ms a step (4.8 iterations, 9.6 solves), flash-bound at ~0.3 ms a node.
 
+The Florentine Flask (`oil/FlorentineFlaskElement`, model `cadmodels/FlorentineFlask`; Baughn 2026-12-17): a 1 B glass
+decanter for a still's condensate (steam sparging fills it with water). Condensate in on top; oil overflows the weir
+(0.9 of the body) out of the right flank, high; water is drawn off the floor through an interface float valve (shut
+under 0.4, full open at 0.55) out of the left flank, low, so the interface holds near 0.4 for any oil lighter than
+water, with no setting and nothing to prime. It splits only liquids that don't mix (crude stays crude). Its model is a
+glass flask with a Florentine water leg in a steel-framed glass shell (Baughn), the layers live inside it
+(SightGlass); screen and Jade: layers, float, rates, and a warning when the water outlet is unpiped (the float then
+has nowhere to drain) or water reaches the oil outlet. The wrench turns it. It replaced a passive J-leg design that
+let the interface ride up at a still's rate and whose small leg node stalled the still's network. GameTests
+`florentine_flask_body`, `florentine_flask_splits_*` (gasoline, diesel, heavy oil, gasoline alone; fed 22 mB/s:
+nothing over 0.01 % across; water outlet unpiped: it warns and the water leaves with the oil),
+`florentine_flask_sparged_still` (a sparged gasoline still through the coil: 0.7 % water in the gasoline, the steam
+that leaves with the oil outlet's gas condensing in its receiver; none of the gasoline in the water).
+
 The 230V Pipe Heater (`oil/PipeHeaterElement`, Baughn 2026-11-26, model `cadmodels/PipeHeater`): an Electric Heater whose
 coils heat a pipe line, for oil too viscous to flow cold. Laid out as the Inline Pump: the line through its flanks at the
 pump's height (4 px), placed along the player's view, power on its front; 4 kW. One node of ~2 B (two alloy pipe blocks'

@@ -2189,6 +2189,12 @@
   "kind": "transparent_node",
   "name": "condenser_coil"
  },
+ "eln:transparent_node@5340": {
+  "descriptor": "FlorentineFlaskDescriptor",
+  "display": "Florentine Flask",
+  "kind": "transparent_node",
+  "name": "florentine_flask"
+ },
  "eln:transparent_node@5376": {
   "descriptor": "EnergyConverterElnToOtherDescriptor",
   "display": "48V Electrical Age to other energy exporter",

@@ -229,3 +229,48 @@ def condenser_coil():
     cv.rect(12, 5, 2, 4, PAD[3])                                       # the heat plate on its flank
     cv.vline(13, 5, 8, PAD[1])
     return cv
+
+
+# ------------------------------------------------------------------------------- florentine flask
+FLASK_GLASS = (h('#4a5a62'), h('#7f949c'), h('#b8cad0'), h('#e4f0f2'))
+FLASK_WATER = (h('#1e3f7a'), h('#2f5fae'), h('#4a80d0'))
+FLASK_OIL = (h('#8a5a12'), h('#c08624'), h('#e6b44a'))
+
+
+def florentine_flask():
+    """Florentine Flask (cadmodels FlorentineFlask): a glass flask in a steel-framed glass shell, blue
+    water under an amber oil layer, its water leg up the left side and over, the inlet flange on the
+    top plate, the oil flange high on the right and the water flange low on the left."""
+    cv = Canvas(16)
+    for y in range(2, 13):                                             # the shell's panes, faint
+        for x in range(2, 14):
+            cv.set(x, y, FLASK_GLASS[3] if (x + y) % 5 else FLASK_GLASS[2])
+    cv.hline(1, 14, 1, IRON_D[1])                                      # the top plate
+    cv.hline(1, 14, 13, IRON_D[1])                                     # the base plate
+    cv.hline(1, 14, 14, IRON_D[2])
+    cv.vline(1, 2, 12, STEEL[2])                                       # the corner posts
+    cv.vline(14, 2, 12, STEEL[1])
+    cv.hline(2, 13, 7, STEEL[3])                                       # the band
+    for y in range(4, 13):                                             # the flask: glass edge, its liquids
+        cv.set(5, y, FLASK_GLASS[1])
+        cv.set(11, y, FLASK_GLASS[0])
+        for x in range(6, 11):
+            if y >= 9:
+                c = FLASK_WATER[2] if x == 6 else FLASK_WATER[1] if x < 9 else FLASK_WATER[0]
+            elif y >= 5:
+                c = FLASK_OIL[2] if x == 6 else FLASK_OIL[1] if x < 9 else FLASK_OIL[0]
+            else:
+                c = FLASK_GLASS[2]
+            cv.set(x, y, c)
+    cv.hline(6, 10, 8, FLASK_OIL[2])                                   # the interface's lit line
+    cv.hline(6, 10, 3, FLASK_GLASS[1])                                 # the shoulder
+    cv.vline(8, 2, 2, FLASK_GLASS[1])                                  # the neck
+    cv.hline(6, 10, 0, STEEL[3])                                       # the inlet flange
+    cv.vline(3, 6, 12, FLASK_WATER[1])                                 # the water leg up the left
+    cv.set(4, 12, FLASK_WATER[1])
+    cv.set(4, 6, FLASK_WATER[1])
+    cv.vline(0, 9, 11, STEEL[3])                                       # the water flange
+    cv.hline(1, 2, 10, FLASK_WATER[1])
+    cv.hline(12, 13, 4, FLASK_OIL[1])                                  # the oil arm, out right
+    cv.vline(15, 3, 5, STEEL[2])                                       # its flange
+    return cv

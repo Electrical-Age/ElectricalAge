@@ -67,6 +67,7 @@ final class ClientScreens {
         layout("mechanical.SteamTurbineDescriptor", "shaft_steam_turbine");
         layout("transparentnode.FuelHeatFurnaceDescriptor", "fuel_heat_furnace");
         layout("oil.ElectricHeaterDescriptor", "electric_heater");
+        layout("oil.FlorentineFlaskDescriptor", "florentine_flask");
         mods.eln.client.gui.ElnLayouts.register(mods.eln.sixnode.lampsocket.LampSocketDescriptor.class,
             d -> mods.eln.sixnode.lampsocket.LampSocketScreen.fixedLayout(d) ? "lamp_socket_fixed" : "lamp_socket");
         mods.eln.client.gui.ElnLayouts.register(mods.eln.sixnode.electricalsensor.ElectricalSensorDescriptor.class,
@@ -77,6 +78,7 @@ final class ClientScreens {
             mods.eln.transparentnode.electricalfurnace.ElectricalFurnaceScreen::new);
         ElnScreens.register(mods.eln.transparentnode.smelter.SmelterDescriptor.class, mods.eln.transparentnode.smelter.SmelterScreen::new);
         ElnScreens.register(mods.eln.oil.SteamOvenDescriptor.class, mods.eln.oil.SteamOvenScreen::new);
+        ElnScreens.register(mods.eln.oil.FlorentineFlaskDescriptor.class, mods.eln.oil.FlorentineFlaskScreen::new);
         ElnScreens.register(mods.eln.anvil.ElectricalAnvilDescriptor.class, mods.eln.anvil.ElectricalAnvilScreen::new);
         ElnScreens.register(mods.eln.transparentnode.wiredrawing.WireDrawingDescriptor.class, mods.eln.transparentnode.wiredrawing.WireDrawingScreen::new);
         ElnScreens.register(mods.eln.transparentnode.pipebender.PipeBenderDescriptor.class, mods.eln.transparentnode.pipebender.PipeBenderScreen::new);

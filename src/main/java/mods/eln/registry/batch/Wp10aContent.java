@@ -147,6 +147,7 @@ public class Wp10aContent implements ElnContent {
         transparentNodeItem.addDescriptor(20 + (id << 6), new mods.eln.oil.StillPotDescriptor(TR_NAME(Type.NONE, "Still Pot"), "stillpot"));
         // its condenser (Baughn 2026-11-24: "Condenser Coil"): a 1x1x2 drum cooled through thermal faces
         transparentNodeItem.addDescriptor(24 + (id << 6), new mods.eln.oil.CondenserCoilDescriptor(TR_NAME(Type.NONE, "Condenser Coil"), "condensercoil"));
+        transparentNodeItem.addDescriptor(28 + (id << 6), new mods.eln.oil.FlorentineFlaskDescriptor(TR_NAME(Type.NONE, "Florentine Flask"), "florentineflask"));
     }
 
     /** 26.x oil & steam: electric heaters and the boiler (placeholder models). */

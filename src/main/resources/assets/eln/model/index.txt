@@ -23,6 +23,7 @@ computer/computer.obj
 condenser200v/condenser200v.obj
 condenser50v/condenser50v.obj
 condensercoil/condensercoil.obj
+florentineflask/florentineflask.obj
 dataloggercrtfloor/dataloggercrtfloor.obj
 daylightsensor/daylightsensor.obj
 desulfuriser/desulfuriser.obj
