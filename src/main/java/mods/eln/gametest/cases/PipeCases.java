@@ -1428,7 +1428,8 @@ public final class PipeCases {
     /** A pipe adapter's stub is half a block of iron pipe from a kit the player carries, and none without one (Baughn
      *  2026-12-17: the stub was free, and dropped as pipe when mined: pipe from nothing, adapter after adapter). */
     static final class AdapterCostsPipe implements TestCase {
-        String bare, paid, said;
+        net.minecraft.world.InteractionResult bare;
+        String paid, said;
         int kitLeft = -1, adaptersLeft = -1;
         boolean bareBlock;
         BlockPos at;
@@ -1452,7 +1453,7 @@ public final class PipeCases {
                 ctx.level().setBlock(ctx.at(1, 1, 1), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
                 at = ctx.at(2, 1, 1);
                 var adapters = new ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get(), 2);
-                bare = use(ctx, p, adapters, ctx.at(1, 1, 1)).toString();
+                bare = use(ctx, p, adapters, ctx.at(1, 1, 1));
                 bareBlock = ctx.voxelByEntity(at) != null;
                 p.getInventory().setItem(9, PipeKitItem.kitVoxels(0, 16));
                 paid = use(ctx, p, adapters, ctx.at(1, 1, 1)).toString();
@@ -1470,12 +1471,28 @@ public final class PipeCases {
         }
 
         public void measure(TestContext ctx) {
-            ctx.check("adapter: refused with no pipe kit carried, nothing placed", !bareBlock && bare.contains("Fail"), bare + ", block " + bareBlock);
+            ctx.check("adapter: refused with no pipe kit carried, nothing placed", !bareBlock && bare == net.minecraft.world.InteractionResult.FAIL, bare + ", block " + bareBlock);
             var n = ctx.voxelByEntity(at);
             boolean stub = false;
             if (n != null) for (var q : n.parts) if (q instanceof PipePart) stub = true;
             ctx.check("adapter: placed from a carried kit, which gives its half block (16 -> 8 voxels)", stub && kitLeft == 8 && adaptersLeft == 1,
                 paid + " (" + said + "), stub " + stub + ", kit " + kitLeft + ", adapters " + adaptersLeft);
+            if (n == null) return;
+            // (the reported loop: the stub mined, then the adapter: what comes back is what was paid, no more)
+            ctx.drops(at, 3);
+            var p = ctx.listener();
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            for (int k = 0; k < 2 && !n.parts.isEmpty(); k++) {
+                int i = 0;
+                for (int j = 0; j < n.parts.size(); j++) if (n.parts.get(j) instanceof PipePart) i = j;
+                n.playerAskToBreakPart(p, i);
+            }
+            int pipe = 0, adapter = 0;
+            for (var d : ctx.drops(at, 3)) {
+                if (d.getItem() instanceof PipeKitItem) pipe += PipeKitItem.voxelsOf(d);
+                if (d.is(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get())) adapter += d.getCount();
+            }
+            ctx.check("adapter: mined stub and adapter give back what was paid (8 voxels, 1 adapter)", pipe == 8 && adapter == 1, pipe + " voxels, " + adapter + " adapter(s)");
         }
     }
 
