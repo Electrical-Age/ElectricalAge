@@ -28,6 +28,24 @@ public interface SignalFitting {
     /** Does it carry a signal (a control or pressure valve, a pipe sensor; not a handwheel valve)? */
     boolean hasSignal();
 
+    /**
+     * Is its pin a field bus pin (a fluid bus sensor's): it takes a Field Bus cable, not a signal cable (both sides: the
+     * placer and the drawing go by it)?
+     */
+    default boolean busPin() {
+        return false;
+    }
+
+    /** Its bus pin's port (server; null: a signal pin, or the client). */
+    default mods.eln.bus.BusPort busPort() {
+        return null;
+    }
+
+    /** The connection mask of the cables its pin takes (NodeBase.compareConnectionMask): a bus cable's or a signal cable's. */
+    default int pinMask() {
+        return busPin() ? mods.eln.node.NodeBase.maskRs485 : mods.eln.node.NodeBase.maskElectricalGate;
+    }
+
     /** What its pin is for, as the player reads it pointing at it (PortAt; translated). */
     default String portLabel() {
         return mods.eln.node.PortLabels.SIGNAL;

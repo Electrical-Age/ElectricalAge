@@ -789,7 +789,8 @@ public final class CablePlacer {
 
     /**
      * The end at a fitting with a signal (SignalFitting, plan #653): its pin's tip, left straight out along the head or
-     * reached arriving along it, for a signal kit (any: tier -1); null for another kit. An old pinless fitting: where its
+     * reached arriving along it, for a kit its pin takes (a signal kit; a bus pin's, a field bus kit; any: tier -1); null
+     * for another kit. An old pinless fitting: where its
      * pin will be (it gets it when a route laid there lays: lay), or the floor under it, as the old rule's cable
      * was laid, if it has no room for a pin or the kit isn't a signal kit.
      */
@@ -805,7 +806,8 @@ public final class CablePlacer {
      */
     static CableRouter.End fittingEnd(VoxelNode v, BlockPos pos, int idx, boolean start, int tier, long[][] join) {
         SignalFitting f = (SignalFitting) v.parts.get(idx);
-        boolean signal = DevicePlacer.fits(VoxelNode.maskElectricalGate, tier);
+        // (a kit its pin takes: a signal kit, or for a bus pin a field bus kit; an old pinless fitting is a signal one)
+        boolean signal = DevicePlacer.fits(f.pinMask(), tier);
         if (signal && f.pinned()) {
             Object[] w = v.pinCable(f);
             if (w != null) {

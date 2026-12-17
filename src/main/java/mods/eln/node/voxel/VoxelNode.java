@@ -382,6 +382,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         changed();
         // a fitting's signal load (and a sensor's output process) leaves the simulation with it: the reconnect above let
         // go of its links, and disconnectJob only takes the loads of the parts still here
+        var goneBus = fittingBus(p);
+        if (goneBus != null) mods.eln.bus.BusNet.detach(List.of(goneBus));
         ElectricalLoad gone = fittingLoad(p);
         if (gone != null && isAdded()) {
             if (p instanceof PipeSensorPart sp) Eln.simulator.removeElectricalComponent(sp.outProcess);
@@ -1613,7 +1615,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return none;
     }
 
-    /** The signal cable piece joined at a fitting's pin (taking its contact, here or, for a tip on the face, in the next
+    /** The signal (or, a bus pin, bus) cable piece joined at a fitting's pin (taking its contact, here or, for a tip on the face, in the next
      *  block): {its block, the piece}, or null. */
     Object[] pinCable(SignalFitting f) {
         int[][] pin = f.pin();
@@ -1626,7 +1628,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             b = v;
             contact = shifted(contact, dir, 1);
         }
-        for (Taking t : cableTaking(b, contact, maskElectricalGate)) if (fittingCable(t.k())) return new Object[]{b, t.at()};
+        for (Taking t : cableTaking(b, contact, f.pinMask())) if (fittingTakes(f, t.k())) return new Object[]{b, t.at()};
         return null;
     }
 
@@ -1649,7 +1651,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return far;
     }
 
-    /** Is a signal cable joined at a fitting's pin (taking its contact, here or, for a tip on the face, in the next block)? */
+    /** Is a cable of its pin's kind joined at a fitting's pin (taking its contact, here or, for a tip on the face, in the next block)? */
     boolean pinWired(SignalFitting f) {
         int[][] pin = f.pin();
         if (pin == null) return false;
@@ -1661,7 +1663,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             b = v;
             contact = shifted(contact, dir, 1);
         }
-        for (Taking t : cableTaking(b, contact, maskElectricalGate)) if (fittingCable(t.k())) return true;
+        for (Taking t : cableTaking(b, contact, f.pinMask())) if (fittingTakes(f, t.k())) return true;
         return false;
     }
 
@@ -3249,7 +3251,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /** Valves' and pipe sensors' signals in the simulation, linked to the signal cables their TERM_FITTING joints name
-     *  (connectFittings records them; the same conductors, fittingCable(k)). */
+     *  (connectFittings records them; the same conductors, fittingCable(k)); a bus pin's port to the bus cables'. */
     private void fittingsFromJoints() {
         for (VoxelPart p : parts) {
             if (p instanceof ValvePart v && v.signal != null) Eln.simulator.addElectricalLoad(v.signal);
@@ -3260,10 +3262,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         }
         java.util.Set<List<Object>> done = new java.util.HashSet<>();
         forConfirmed((k, j) -> {
-            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length >= 8 || !fittingCable(k)) return;   // (across a face: acrossFromJoints)
+            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length >= 8) return;   // (across a face: acrossFromJoints)
             Object[] t = terminal(j);
-            if (t == null || t[0] == null || !done.add(List.of(t[0], k))) return;
-            link((ElectricalLoad) t[0], k.load, null, null);
+            if (!fittingTakes(t, k) || !done.add(List.of(t[0] != null ? t[0] : t[2], k))) return;
+            linkFitting(t, k, null, null);
         });
     }
 
@@ -3305,14 +3307,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // fittings' pins across the face: my pieces' joints toward one in v, v's toward one here (as connectFittingsAcross)
         java.util.Set<List<Object>> fitDone = new java.util.HashSet<>();
         forConfirmed((k, j) -> {
-            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length < 8 || j[5] != dx || j[6] != dy || j[7] != dz || !fittingCable(k)) return;
+            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length < 8 || j[5] != dx || j[6] != dy || j[7] != dz) return;
             Object[] t = terminal(j);
-            if (t != null && t[0] != null && fitDone.add(List.of(t[0], k))) across(dir, v, (ElectricalLoad) t[0], k.load, null, null);
+            if (fittingTakes(t, k) && fitDone.add(List.of(t[0] != null ? t[0] : t[2], k))) linkFitting(t, k, dir, v);
         });
         v.forConfirmed((k, j) -> {
-            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length < 8 || j[5] != -dx || j[6] != -dy || j[7] != -dz || !fittingCable(k)) return;
+            if (CableLinks.kind(j) != CableLinks.TERM_FITTING || j.length < 8 || j[5] != -dx || j[6] != -dy || j[7] != -dz) return;
             Object[] t = v.terminal(j);
-            if (t != null && t[0] != null && fitDone.add(List.of(t[0], k))) across(dir, v, (ElectricalLoad) t[0], k.load, null, null);
+            if (fittingTakes(t, k) && fitDone.add(List.of(t[0] != null ? t[0] : t[2], k))) linkFitting(t, k, dir, v);
         });
     }
 
@@ -3465,9 +3467,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return out;
     }
 
-    /** Every bus port in this block: its bus conductors' and its devices' (a disconnect detaches them all). */
+    /** Every bus port in this block: its bus conductors', its fittings' bus pins' and its devices' (a disconnect detaches them all). */
     public List<mods.eln.bus.BusPort> busPorts() {
         List<mods.eln.bus.BusPort> out = cables.busPorts();
+        for (VoxelPart p : parts) {
+            var port = fittingBus(p);
+            if (port != null) out.add(port);
+        }
         for (var e : sideElementList)
             if (e != null) for (LRDU l : LRDU.values()) {
                 var p = e.busPort(l);
@@ -3684,15 +3690,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     private void connectFittings() {
         for (VoxelPart p : parts) {
-            ElectricalLoad load = fittingLoad(p);
-            if (load == null) continue;
+            if (fittingLoad(p) == null && fittingBus(p) == null) continue;
             SignalFitting f = (SignalFitting) p;
             int[][] pin = f.pin();
             List<Taking> to = new ArrayList<>();
             if (pin != null) {
                 if (!SignalFitting.across(pin))   // (a tip on the face: connectFittingsAcross)
-                    for (Taking t : cableTaking(this, pin[2], maskElectricalGate)) if (fittingCable(t.k())) to.add(t);
-            } else {
+                    for (Taking t : cableTaking(this, pin[2], f.pinMask())) if (fittingTakes(f, t.k())) to.add(t);
+            } else if (!f.busPin()) {
                 // (an old pinless fitting: no rule picks a cable for it any more, Baughn 2026-12-02: "no way to make them
                 // sensible", they are listed for replacing, /elnlab oldfittings. A link it has as a stored joint stays.)
                 for (CableNet.Conductor k : cables.live())
@@ -3712,6 +3717,33 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return p instanceof ValvePart v ? v.signal : p instanceof PipeSensorPart sp ? sp.out : null;
     }
 
+    /** A fitting's bus pin's port (SignalFitting.busPort); null for other parts (and on the client). */
+    static mods.eln.bus.BusPort fittingBus(VoxelPart p) {
+        return p instanceof SignalFitting f ? f.busPort() : null;
+    }
+
+    /** Does fitting f's pin take conductor k: a bus pin a bus cable, else a working signal cable (fittingCable)? */
+    static boolean fittingTakes(SignalFitting f, CableNet.Conductor k) {
+        return f.busPin() ? k.port != null : fittingCable(k);
+    }
+
+    /** Does what a TERM_FITTING joint's terminal offers ({load, thermal, bus port}) take conductor k? */
+    static boolean fittingTakes(Object[] t, CableNet.Conductor k) {
+        return t != null && (t[0] != null && fittingCable(k) || t[2] != null && k.port != null);
+    }
+
+    /** Link a fitting's terminal t ({signal load, -, bus port}) to conductor k: the load by link (or across, given),
+     *  the port by a bus link. */
+    private void linkFitting(Object[] t, CableNet.Conductor k, Direction across, VoxelNode v) {
+        if (t[2] != null && k.port != null) {
+            mods.eln.bus.BusNet.link((mods.eln.bus.BusPort) t[2], k.port);
+            return;
+        }
+        if (t[0] == null || !fittingCable(k)) return;
+        if (across == null) link((ElectricalLoad) t[0], k.load, null, null);
+        else across(across, v, (ElectricalLoad) t[0], k.load, null, null);
+    }
+
     /**
      * Fittings' pins whose tip is on the face toward the voxel block v (a large pipe's fitting at the block's middle,
      * SignalFitting): the signal cables there taking the pin's contact are joined to it across the face, mine against
@@ -3728,12 +3760,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int face = dir.toEnumFacing().get3DDataValue();
         var back = dir.getInverse().toEnumFacing();   // (from b's block to a's)
         for (VoxelPart p : a.parts) {
-            ElectricalLoad load = fittingLoad(p);
-            if (load == null || !(p instanceof SignalFitting f) || f.head() != face) continue;
+            if (fittingLoad(p) == null && fittingBus(p) == null || !(p instanceof SignalFitting f) || f.head() != face) continue;
             int[][] pin = f.pin();
             if (pin == null || !SignalFitting.across(pin)) continue;
-            for (Taking t : cableTaking(b, shifted(pin[2], dir, 1), maskElectricalGate)) {
-                if (!fittingCable(t.k())) continue;
+            for (Taking t : cableTaking(b, shifted(pin[2], dir, 1), f.pinMask())) {
+                if (!fittingTakes(f, t.k())) continue;
                 for (CablePart at : t.all())
                     CableLinks.add(at, CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z(), back.getStepX(), back.getStepY(), back.getStepZ()));
             }
@@ -4178,7 +4209,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         CableNet.Conductor k = cables.of.get(c);
         if (k == null) return false;
         int kind = CableLinks.kind(j);
-        if (kind == CableLinks.TERM_FITTING) return fittingCable(k) && terminal(j) != null;
+        if (kind == CableLinks.TERM_FITTING) return fittingTakes(terminal(j), k);
         if (kind == CableLinks.TERM_NEIGHBOUR && j.length > 4 && j[4] != CableLinks.TERM_EDGE) {
             Direction d = Direction.fromInt(j[2]);
             mods.eln.node.NodeBase other = getNeighbor(d);
@@ -4252,10 +4283,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             case CableLinks.TERM_FITTING -> {
                 VoxelNode n = j.length >= 8 ? at(j[5], j[6], j[7]) : this;   // (a fitting in the neighbour: its pin's tip on the face)
                 if (n == null) return null;
-                for (VoxelPart p : n.parts) {
-                    if (p instanceof ValvePart v && v.x == j[2] && v.y == j[3] && v.z == j[4] && v.signal != null) return new Object[]{v.signal, null, null};
-                    if (p instanceof PipeSensorPart s && s.x == j[2] && s.y == j[3] && s.z == j[4] && s.out != null) return new Object[]{s.out, null, null};
-                }
+                for (VoxelPart p : n.parts)
+                    if (p instanceof SignalFitting f && f.x() == j[2] && f.y() == j[3] && f.z() == j[4]) {
+                        ElectricalLoad load = fittingLoad(p);
+                        var port = fittingBus(p);
+                        if (load != null || port != null) return new Object[]{load, null, port};
+                    }
                 return null;
             }
             default -> {
@@ -4342,9 +4375,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // they are taken once the disconnect has let go of their links)
         List<VoxelPart> fittings = new ArrayList<>();
         for (VoxelPart p : parts) if (fittingLoad(p) != null) fittings.add(p);
+        List<mods.eln.bus.BusPort> fittingPorts = new ArrayList<>();
+        for (VoxelPart p : parts) if (fittingBus(p) != null) fittingPorts.add(fittingBus(p));
         boolean added = isAdded();
         parts.clear();
         super.onBreakBlock();
+        mods.eln.bus.BusNet.detach(fittingPorts);
         // (a whole block gone, broken or blown up, takes no removePart: what rests on it across a face falls now)
         if (added) wakeRestsAcross();
         if (added)
