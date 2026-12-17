@@ -247,10 +247,7 @@ public final class FluidViewCases {
         public void build(TestContext ctx) {
             at = ctx.at(2, 1, 1);
             ctx.level().setBlock(ctx.at(1, 1, 1), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-            var item = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get());
-            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ctx.at(1, 1, 1)),
-                net.minecraft.core.Direction.EAST, ctx.at(1, 1, 1), false);
-            item.useOn(new net.minecraft.world.item.context.UseOnContext(ctx.level(), null, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
+            PipeCases.placeAdapter(ctx, ctx.at(1, 1, 1), net.minecraft.core.Direction.EAST);
         }
 
         public void measure(TestContext ctx) {

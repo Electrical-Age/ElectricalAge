@@ -50,6 +50,7 @@ public final class PipeCases {
         cases.add(new Valve());
         cases.add(new Adapter());
         cases.add(new AdapterOil());
+        cases.add(new AdapterCostsPipe());
         cases.add(new SealedRunDrains());
         cases.add(new LeakFire(0));
         cases.add(new LeakFire(1));
@@ -82,6 +83,21 @@ public final class PipeCases {
     static void warm(TestContext ctx, BlockPos p, double T) {
         VoxelNode n = ctx.voxelByEntity(p);
         if (n != null) for (var part : n.parts) if (part instanceof PipePart pipe) pipe.wallTemp = T;
+    }
+
+    /** A pipe adapter used by a creative player on that face of the block at clicked (its stub's pipe is free in
+     *  creative only: AdapterCostsPipe); the result. */
+    static net.minecraft.world.InteractionResult placeAdapter(TestContext ctx, BlockPos clicked, net.minecraft.core.Direction face) {
+        var p = ctx.player();
+        var mode = p.gameMode();
+        p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        try {
+            var item = new ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get());
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(clicked), face, clicked, false);
+            return item.useOn(new net.minecraft.world.item.context.UseOnContext(ctx.level(), p, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
+        } finally {
+            p.setGameMode(mode);
+        }
     }
 
     static void lay(TestContext ctx, BlockPos p, int tier, int... pts) {
@@ -1409,6 +1425,60 @@ public final class PipeCases {
         }
     }
 
+    /** A pipe adapter's stub is half a block of iron pipe from a kit the player carries, and none without one (Baughn
+     *  2026-12-17: the stub was free, and dropped as pipe when mined: pipe from nothing, adapter after adapter). */
+    static final class AdapterCostsPipe implements TestCase {
+        String bare, paid, said;
+        int kitLeft = -1, adaptersLeft = -1;
+        boolean bareBlock;
+        BlockPos at;
+
+        public String id() {
+            return "pipe_adapter_costs_pipe";
+        }
+
+        public int width() {
+            return 4;
+        }
+
+        public int ticks() {
+            return 2;
+        }
+
+        public void build(TestContext ctx) {
+            var p = ctx.listener();
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            {
+                ctx.level().setBlock(ctx.at(1, 1, 1), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                at = ctx.at(2, 1, 1);
+                var adapters = new ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get(), 2);
+                bare = use(ctx, p, adapters, ctx.at(1, 1, 1)).toString();
+                bareBlock = ctx.voxelByEntity(at) != null;
+                p.getInventory().setItem(9, PipeKitItem.kitVoxels(0, 16));
+                paid = use(ctx, p, adapters, ctx.at(1, 1, 1)).toString();
+                adaptersLeft = adapters.getCount();
+                for (int i = 0; i < p.getInventory().getContainerSize(); i++)
+                    if (p.getInventory().getItem(i).getItem() instanceof PipeKitItem) kitLeft = PipeKitItem.voxelsOf(p.getInventory().getItem(i));
+                if (kitLeft < 0) kitLeft = 0;
+                said = p.lastActionBar();
+            }
+        }
+
+        static net.minecraft.world.InteractionResult use(TestContext ctx, net.minecraft.world.entity.player.Player p, ItemStack item, BlockPos clicked) {
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(clicked), net.minecraft.core.Direction.EAST, clicked, false);
+            return item.useOn(new net.minecraft.world.item.context.UseOnContext(ctx.level(), p, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
+        }
+
+        public void measure(TestContext ctx) {
+            ctx.check("adapter: refused with no pipe kit carried, nothing placed", !bareBlock && bare.contains("Fail"), bare + ", block " + bareBlock);
+            var n = ctx.voxelByEntity(at);
+            boolean stub = false;
+            if (n != null) for (var q : n.parts) if (q instanceof PipePart) stub = true;
+            ctx.check("adapter: placed from a carried kit, which gives its half block (16 -> 8 voxels)", stub && kitLeft == 8 && adaptersLeft == 1,
+                paid + " (" + said + "), stub " + stub + ", kit " + kitLeft + ", adapters " + adaptersLeft);
+        }
+    }
+
     /** A pipe adapter: water put in through the fluid capability on its face goes into the run behind it, and comes
      *  back out the same way. */
     static final class Adapter implements TestCase {
@@ -1431,10 +1501,7 @@ public final class PipeCases {
         public void build(TestContext ctx) {
             at = ctx.at(2, 1, 1);
             ctx.level().setBlock(ctx.at(1, 1, 1), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-            var item = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get());
-            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ctx.at(1, 1, 1)),
-                net.minecraft.core.Direction.EAST, ctx.at(1, 1, 1), false);
-            item.useOn(new net.minecraft.world.item.context.UseOnContext(ctx.level(), null, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
+            placeAdapter(ctx, ctx.at(1, 1, 1), net.minecraft.core.Direction.EAST);
             var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
             if (cap == null) return;
             try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
@@ -1500,10 +1567,7 @@ public final class PipeCases {
         public void build(TestContext ctx) {
             at = ctx.at(2, 1, 1);
             ctx.level().setBlock(ctx.at(1, 1, 1), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-            var item = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get());
-            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ctx.at(1, 1, 1)),
-                net.minecraft.core.Direction.EAST, ctx.at(1, 1, 1), false);
-            item.useOn(new net.minecraft.world.item.context.UseOnContext(ctx.level(), null, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
+            placeAdapter(ctx, ctx.at(1, 1, 1), net.minecraft.core.Direction.EAST);
             var cap = ctx.level().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, at, net.minecraft.core.Direction.WEST);
             if (cap == null) return;
             try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {

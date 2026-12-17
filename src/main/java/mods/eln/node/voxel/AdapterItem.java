@@ -7,7 +7,8 @@ import net.minecraft.world.item.context.UseOnContext;
 
 /**
  * A pipe adapter: right-click the face of another mod's pipe or tank (or any block): it goes in the block in front,
- * its flange against that face, with a stub of pipe (iron) to the block's middle, where routes can join it.
+ * its flange against that face, with a stub of pipe (iron, half a block from a pipe kit the player carries) to the block's
+ * middle, where routes can join it.
  */
 public class AdapterItem extends Item implements PipeTool {
     public AdapterItem(Properties p) {
@@ -22,16 +23,25 @@ public class AdapterItem extends Item implements PipeTool {
         var pos = ctx.getClickedPos().relative(face);
         int toward = face.getOpposite().get3DDataValue();   // (the flange faces the block clicked)
         var player = ctx.getPlayer();
-        String err = PipeKitItem.place(level, pos, new PipePart(0, AdapterPart.stub(toward)), player);
+        // (the stub is real pipe, and drops as pipe when broken: it is taken from a kit the player carries, as a valve's
+        // stub on a tank is (SafetyValveItem.onTank). Baughn 2026-12-17: a free stub, mined and the adapter broken and
+        // placed again, made pipe from nothing)
+        PipePart stub = new PipePart(0, AdapterPart.stub(toward));
+        boolean free = player != null && player.isCreative();
+        KitSupply kit = free ? null : KitSupply.pipeCarried(player, stub.spec, stub.length());
+        String err = !free && kit == null
+            ? mods.eln.i18n.I18N.tr("needs half a block of %1$ pipe from a pipe kit in your inventory", PipePart.TIER_NAME[0])
+            : PipeKitItem.place(level, pos, stub, player);
         if (err == null && level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
             err = n.addPart(new AdapterPart(toward));
-            if (err != null) n.removePart(n.parts.size() - 1, false);
+            if (err != null) Laying.takeBack(level, pos, stub);
         }
         if (err != null) {
             if (player != null) player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Can't fit adapter: %1$", err)));
             return InteractionResult.FAIL;
         }
-        if (player == null || !player.isCreative()) ctx.getItemInHand().shrink(1);
+        if (kit != null) kit.take(stub.length());
+        if (!free) ctx.getItemInHand().shrink(1);
         return InteractionResult.SUCCESS;
     }
 

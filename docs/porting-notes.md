@@ -1160,6 +1160,10 @@ In the port:
   viscosity over the liquid's, so thick oil and cold residue barely swap; a boiler's steam meter counts the steam going
   up, not that less the condensate coming back.
 
+- A pipe adapter's stub was free: placing one laid half a block of iron pipe that dropped as a pipe kit when mined, so
+  placing and breaking adapters made pipe from nothing (Baughn 2026-12-17). The stub now comes from an iron pipe kit
+  the player carries (in creative it is free), as a valve's stub on a tank does (`pipe_adapter_costs_pipe`).
+
 ## Deferred
 
 - Sound redesign: synthesize machine sound client-side from device state; one-shot sounds are still server packets.
