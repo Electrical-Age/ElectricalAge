@@ -1,7 +1,7 @@
 {
  "column": [
   {"text": "title", "sample": "200 V Electrical Age to other energy exporter"},
-  {"text": "limit", "sample": "Input power is limited to 99.9 kW"},
+  {"text": "limit", "sample": "Max input power: 99.9 kW"},
   {"slider": "limit", "sample": "    ", "fill": true}
  ],
  "gap": 4

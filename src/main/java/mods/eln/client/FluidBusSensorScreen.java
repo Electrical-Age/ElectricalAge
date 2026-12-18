@@ -80,7 +80,7 @@ public class FluidBusSensorScreen extends ElnScreen {
                 } catch (NumberFormatException e) {
                     // (not a number: the server's value stays, and shows again; so does one the server refuses, 0 or less)
                 }
-            }, tr("Full scale: the reading, in its unit, that sets the channel to 1"));
+            }, tr("Full scale: the reading, in its unit, that sends 1.0 on the channel"));
             refreshers.add(() -> f.visible = row(i) != null && row(i).what != Row.OFF);
             busChannel("s" + i, "c" + i, () -> row(i) == null ? mods.eln.bus.BusChannel.UNUSED : row(i).channel,
                 c -> send(i, VoxelNode.ROW_CHANNEL, c), tr("Row %1$ bus channel", i + 1));

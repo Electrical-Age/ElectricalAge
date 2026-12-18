@@ -1892,7 +1892,7 @@ public final class CableCases {
             c.check("chisel: the wall block is carved stone holding cable", wall.startsWith("Stone, carved 512, parts "), wall);
             c.check("chisel: right-click puts material back", !back.startsWith(back.substring(back.indexOf("-> ") + 3) + " "), back);
             c.check("chisel: carved and put back whole: stone again", whole.equals("carved true, after putting back: Stone"), whole);
-            c.check("chisel: on a chest it says why not", refused.startsWith("can't carve Chest: "), refused);
+            c.check("chisel: on a chest it says why not", refused.startsWith("Can't carve Chest: "), refused);
         }
     }
 

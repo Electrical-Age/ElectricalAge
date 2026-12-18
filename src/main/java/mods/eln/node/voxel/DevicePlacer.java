@@ -41,8 +41,8 @@ public final class DevicePlacer {
     }
 
     /** Said when nothing near a cable fits. */
-    static final String HINT = "; aim along a cable of its kind to put it in line, at a cable's end, or just beside a cable"
-        + " with a pin toward it, or place the device first and lay cable to its pins";
+    static final String HINT = "; aim along a matching cable, at its end, or beside it with a pin toward it; or place it"
+        + " first and lay cable to its pins";
 
     /** A straight piece of a cable on the device's face, near the click. */
     private record Seg(int part, CablePart c, int k, int axis, int s0, int s1, int[] line, double dist) {}

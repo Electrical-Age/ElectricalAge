@@ -34,8 +34,8 @@ final class Laying {
             VoxelPart part = parts.get(i);
             BlockPos bp = at.get(i);
             if (!level.isLoaded(bp)) return "not loaded at " + bp.toShortString();   // (never a chunk loaded to check)
-            if (part instanceof PipePart pp && !pp.valid()) return "bad piece at " + bp.toShortString();
-            if (part instanceof CablePart cp && !cp.valid()) return "bad piece at " + bp.toShortString();
+            if (part instanceof PipePart pp && !pp.valid()) return "a piece of the route doesn't fit its block at " + bp.toShortString();
+            if (part instanceof CablePart cp && !cp.valid()) return "a piece of the route doesn't fit its block at " + bp.toShortString();
             BlockState s = level.getBlockState(bp);
             VoxelNode existing = s.getBlock() instanceof VoxelNodeBlock && level.getBlockEntity(bp) instanceof VoxelNodeEntity ve
                 && ve.getNode() instanceof VoxelNode n ? n : null;
@@ -112,7 +112,7 @@ final class Laying {
     static String checkAlone(List<BlockPos> at, List<VoxelPart> parts) {
         for (int i = 0; i < parts.size(); i++) {
             VoxelPart part = parts.get(i);
-            if (part instanceof PipePart pp && !pp.valid() || part instanceof CablePart cp && !cp.valid()) return "bad piece at " + at.get(i).toShortString();
+            if (part instanceof PipePart pp && !pp.valid() || part instanceof CablePart cp && !cp.valid()) return "a piece of the route doesn't fit its block at " + at.get(i).toShortString();
             String self = crossing(at, parts, i);
             if (self != null) return self;
         }

@@ -268,7 +268,7 @@ public class FlorentineFlaskElement extends TransparentNodeElement implements Fl
     public static String warningText(int w) {
         return switch (w) {
             case WARN_UNPIPED -> I18N.tr("The water outlet is not piped");
-            case WARN_WATER_OUT -> I18N.tr("Water at the oil outlet: check the water outlet's line");
+            case WARN_WATER_OUT -> I18N.tr("Water is reaching the oil outlet: check the water outlet's pipe");
             default -> null;
         };
     }

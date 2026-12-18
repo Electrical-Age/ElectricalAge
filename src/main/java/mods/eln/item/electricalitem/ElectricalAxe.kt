@@ -28,7 +28,7 @@ class ElectricalAxe(name: String, strengthOn: Float, strengthOff: Float,
 
     override fun addInformation(itemStack: ItemStack?, entityPlayer: Player?, list: MutableList<Any?>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
-        list.add(tr("Cuts down trees. Right-click to make it act like a regular axe."))
+        list.add(tr("Fells whole trees. Right-click to turn tree felling off or on."))
     }
 
     override fun getStrVsBlock(stack: ItemStack, block: Block?): Float {

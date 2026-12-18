@@ -50,7 +50,7 @@ abstract public class GridElement extends TransparentNodeElement {
         if (mods.eln.node.voxel.CableItems.descriptor(stack) != null) {
             // (on the route note's line: the kit's preview owns the action bar while it is held)
             if (entityPlayer instanceof net.minecraft.server.level.ServerPlayer sp)
-                mods.eln.node.voxel.KitPreview.note(sp, "Lines between poles take Overhead Cable, made on a wire drawing machine, not cable kits");
+                mods.eln.node.voxel.KitPreview.note(sp, "Poles take Overhead Cable (from a Wire Drawing Machine), not cable kits");
             return true;
         }
         // TODO: Scissors. Break the connection without breaking the pole.

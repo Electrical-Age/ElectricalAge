@@ -142,7 +142,7 @@ public final class FlangeSensorCases {
         public void measure(TestContext ctx) {
             var level = ctx.level();
             check("without a pipe kit it is refused, saying what it needs, and nothing is placed",
-                noKit != null && noKit.contains("needs a short stub of iron pipe from a pipe kit in your inventory") && keptAfterNoKit == 0, "" + noKit);
+                noKit != null && noKit.contains("needs a short stub of iron pipe in a pipe kit or Toolbag you carry") && keptAfterNoKit == 0, "" + noKit);
             check("with one, clicked on the low flange it lays a stub and fits", low == null, "" + low);
             check("on that flange again: already piped", again != null && again.contains("already connected"), "" + again);
             check("clicked on the high flange it lays a second stub and fits", high == null, "" + high);

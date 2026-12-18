@@ -899,7 +899,7 @@ public final class PlumbingCases {
                     p.getInventory().setItem(9, net.minecraft.world.item.ItemStack.EMPTY);
                     String none = top(ctx, p, tp, mode);
                     check("without a pipe kit it is refused, saying what it needs, and nothing is placed",
-                        none != null && none.contains("needs half a block of iron pipe from a pipe kit in your inventory") && bare(ctx, tp)
+                        none != null && none.contains("needs 0.5 blocks of iron pipe in a pipe kit or Toolbag you carry") && bare(ctx, tp)
                             && p.getMainHandItem().getCount() == 3, "" + none);
                     p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));
                     String err = top(ctx, p, tp, mode);
@@ -959,7 +959,7 @@ public final class PlumbingCases {
                     p.containerMenu = mods.eln.node.voxel.ToolbagMenu.forTests(p.getInventory(), bag, 9);
                     err = top(ctx, p, d, BREATHER);
                     p.containerMenu = p.inventoryMenu;
-                    check("not from a Toolbag whose menu is open", err != null && err.contains("needs half a block of iron pipe") && bare(ctx, d) && carried(p, 0) == 42,
+                    check("not from a Toolbag whose menu is open", err != null && err.contains("needs 0.5 blocks of iron pipe") && bare(ctx, d) && carried(p, 0) == 42,
                         err + "; iron " + carried(p, 0));
                     err = top(ctx, p, d, BREATHER);
                     check("its menu shut, it gives the pipe", err == null && built(ctx, d, 0, BREATHER) && carried(p, 0) == 34, err + "; iron " + carried(p, 0));
@@ -972,7 +972,7 @@ public final class PlumbingCases {
                     p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));
                     String err = top(ctx, p, b, SAFETY);
                     check("an Alloy Tank with only iron pipe carried is refused, naming alloy", err != null
-                        && err.contains("needs half a block of alloy pipe from a pipe kit in your inventory") && bare(ctx, b) && carried(p, 0) == 100, "" + err);
+                        && err.contains("needs 0.5 blocks of alloy pipe in a pipe kit or Toolbag you carry") && bare(ctx, b) && carried(p, 0) == 100, "" + err);
                     p.getInventory().setItem(10, mods.eln.node.voxel.PipeKitItem.kitVoxels(1, 100));
                     err = top(ctx, p, a, SAFETY);
                     var sv = valve(ctx.voxelByEntity(a.above()));

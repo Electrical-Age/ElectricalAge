@@ -37,10 +37,10 @@ public final class Mimic {
     /** Why the chisel can't carve this block (for the player), or null if it can. */
     public static String whyNotCarvable(BlockState s) {
         if (carvable(s)) return null;
-        if (s.isAir()) return "nothing to carve there";
+        if (s.isAir()) return mods.eln.i18n.I18N.tr("Nothing to carve here");
         String name = s.getBlock().getName().getString();
-        if (s.hasBlockEntity()) return "can't carve " + name + ": it holds or does something (only plain blocks)";
-        return "can't carve " + name + ": only plain blocks (stone, planks, bricks, logs), stairs, slabs, fences, walls, bars and carpets";
+        if (s.hasBlockEntity()) return mods.eln.i18n.I18N.tr("Can't carve %1$: it holds or does something", name);
+        return mods.eln.i18n.I18N.tr("Can't carve %1$: only plain blocks, stairs, slabs, fences, walls, bars and carpets", name);
     }
 
     /** The voxels of boxes (0..16) as a set (VoxelNode.voxel indexing). */

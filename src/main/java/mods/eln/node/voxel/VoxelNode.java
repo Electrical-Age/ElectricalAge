@@ -291,7 +291,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Could the part go in (null), else why not. */
     public String canAdd(VoxelPart p) {
-        if (p instanceof PipePart pipe && !pipe.valid()) return "not a straight-pieced pipe inside the block";
+        if (p instanceof PipePart pipe && !pipe.valid()) return "a pipe piece doesn't fit its block";
         if (p instanceof CablePart c && !c.valid()) return "not a cable lying on a face of the block";
         if (p instanceof AdapterPart a) {   // (its flange sits on its own stub's end)
             BitSet others = new BitSet(4096), want = new BitSet(4096);
@@ -2238,7 +2238,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (Pin p : mine) boxes.add(p.box);
         BitSet want = new BitSet(4096);
         for (int[] b : boxes) {
-            for (int k = 0; k < 6; k++) if (b[k] < 0 || b[k] > 16) return "It doesn't fit on the face there";
+            for (int k = 0; k < 6; k++) if (b[k] < 0 || b[k] > 16) return "Too near the block's edge to fit there";
             fill(want, b);
         }
         if (want.intersects(used)) return "No room for it there";
@@ -2255,14 +2255,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             for (Pin q : theirs) if (near(body, List.of(q.box))) return tooClose(o);
         }
         for (VoxelPart part : parts) {
-            if (near(body, part.boxes())) return part instanceof CablePart ? "Too close to the cable: leave a voxel of air, or touch it with a pin"
-                : "Too close to that: leave a voxel of air";
+            if (near(body, part.boxes())) return part instanceof CablePart ? "Too close to the cable: leave a 1-pixel gap, or touch it with a pin"
+                : "Too close to another part: leave a 1-pixel gap";
             for (Pin p : mine) {
                 if (!near(p.box, part.boxes())) continue;
                 boolean touched = false;
                 if (part instanceof CablePart c) for (int[] b : c.boxes()) touched |= overlaps(b, p.contact);
-                if (!touched) return part instanceof CablePart ? "Too close to the cable: leave a voxel of air, or touch it with a pin"
-                    : "Too close to that: leave a voxel of air";
+                if (!touched) return part instanceof CablePart ? "Too close to the cable: leave a 1-pixel gap, or touch it with a pin"
+                    : "Too close to another part: leave a 1-pixel gap";
                 if (!compareConnectionMask(p.mask, ((CablePart) part).tierInfo().mask()))
                     return "That cable doesn't fit its pin";   // (it would look connected and not be)
             }
@@ -2476,7 +2476,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * moves to where it leaves the old pipe, checked when routed, so the preview and the click agree).
      */
     static String joinError(List<VoxelPart> parts, BitSet used, PipePart part, int x, int y, int z) {
-        if (!part.valid()) return "not a straight-pieced pipe inside the block";
+        if (!part.valid()) return "a pipe piece doesn't fit its block";
         boolean any = false;
         for (VoxelPart p : parts) any |= p instanceof PipePart pp && pp.passes(x, y, z);
         if (!any) return "no pipe there to join";
@@ -4740,9 +4740,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                         else if (details) out.detail(mods.eln.i18n.I18N.tr("Devices"), sb.toString());
                     }
                     if (b.droppedTotal() > 0) {
-                        out.headlineFirst(mods.eln.i18n.I18N.tr("Packets"), b.delivered() + " this tick, " + b.droppedTotal() + " dropped");
+                        out.headlineFirst(mods.eln.i18n.I18N.tr("Packets"), b.delivered() + " per tick, " + b.droppedTotal() + " dropped so far");
                     } else if (b.delivered() > 0 && details) {
-                        out.detail(mods.eln.i18n.I18N.tr("Packets"), b.delivered() + " this tick");
+                        out.detail(mods.eln.i18n.I18N.tr("Packets"), b.delivered() + " per tick");
                     }
                     int shownCh = 0;
                     for (int c = 0; c < mods.eln.bus.BusChannel.COUNT; c++) {

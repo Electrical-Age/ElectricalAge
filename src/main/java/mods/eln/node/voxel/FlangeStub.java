@@ -117,7 +117,7 @@ public final class FlangeStub {
             if (!free && k == null) {
                 // (the smallest pipe that would hold it, not carried: say so, over a smaller pipe's pressure refusal; a
                 // bigger one carried is still tried)
-                if (!needs) why = I18N.tr("needs %1$ of %2$ pipe from a pipe kit in your inventory", words.pipeNeed(), metal);
+                if (!needs) why = I18N.tr("needs %1$ of %2$ pipe in a pipe kit or Toolbag you carry", words.pipeNeed(), metal);
                 needs = true;
                 continue;
             }
@@ -131,7 +131,7 @@ public final class FlangeStub {
             : Laying.check(level, java.util.List.of(at, at), java.util.List.of(stub, withIt));
         if (err == null) err = PipeKitItem.place(level, at, stub, player);
         if (err != null) return err;
-        err = level.getBlockEntity(at) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? fitting.fit(n, stub) : "no node here";
+        err = level.getBlockEntity(at) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? fitting.fit(n, stub) : "the Pipes and Cables block here isn't ready; try again";
         if (err != null) {
             Laying.takeBack(level, at, stub);
             return err;

@@ -30,7 +30,7 @@ public class AdapterItem extends Item implements PipeTool {
         boolean free = player != null && player.isCreative();
         KitSupply kit = free ? null : KitSupply.pipeCarried(player, stub.spec, stub.length());
         String err = !free && kit == null
-            ? mods.eln.i18n.I18N.tr("needs half a block of %1$ pipe from a pipe kit in your inventory", PipePart.TIER_NAME[0])
+            ? mods.eln.i18n.I18N.tr("needs 0.5 blocks of %1$ pipe in a pipe kit or Toolbag you carry", PipePart.TIER_NAME[0])
             : PipeKitItem.place(level, pos, stub, player);
         if (err == null && level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
             err = n.addPart(new AdapterPart(toward));

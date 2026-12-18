@@ -123,7 +123,7 @@ public final class TrackPlacer {
         }
         TrackPath path = new TrackPath(p, radii);
         if (path.length() > MAX_LENGTH + 1e-9)
-            throw new IllegalArgumentException(tr("too long (%1$ blocks; a drive owns at most %2$)", String.format("%.1f", path.length()),
+            throw new IllegalArgumentException(tr("too long (%1$ blocks; a drive's track is at most %2$)", String.format("%.1f", path.length()),
                 String.format("%.0f", MAX_LENGTH)));
         if (path.length() < mods.eln.robotics.servo.LinearServoDriveDescriptor.MIN_TRAVEL - 1e-9)
             throw new IllegalArgumentException(tr("too short (at least %1$ blocks)", mods.eln.robotics.servo.LinearServoDriveDescriptor.MIN_TRAVEL));
@@ -147,7 +147,7 @@ public final class TrackPlacer {
                 LinearServoDriveElement d = LinearServoDriveElement.at(level, pos);
                 // (the preview says nothing off a drive: it overwrote "Laid ... of track"; a click says where to start)
                 if (d == null) return RoutePlacer.Click.none(click ? tr("Start a track at a Linear Servo Drive") : null);
-                if (d.hasRail()) return RoutePlacer.Click.none(mods.eln.i18n.I18N.tr("This drive runs on its rail: take the rail off its top to lay track"));
+                if (d.hasRail()) return RoutePlacer.Click.none(mods.eln.i18n.I18N.tr("This drive runs a Servo Rail: remove the rail from its top to lay track"));
                 return new RoutePlacer.Click(end(d.trackStart(), CORNER), null, false, false, null);
             }
             BlockPos b = pos.relative(face);   // (the floor of the block in front of the face clicked)
@@ -198,7 +198,7 @@ public final class TrackPlacer {
         String lay(Level level, int tier, KitSpec spec, RoutePlacer.Routed<Track> r, long[] startJoin, long[] endJoin, Player player) {
             Vec3 s = r.path().points().get(0);
             LinearServoDriveElement d = LinearServoDriveElement.atTrackStart(level, s);
-            if (d == null) return tr("its drive is gone");
+            if (d == null) return tr("the Linear Servo Drive at its start is gone");
             return d.setTrack(r.path().points(), r.path().stops());
         }
 

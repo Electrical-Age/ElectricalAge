@@ -18,7 +18,7 @@ class ElectricalPickaxe(name: String, strengthOn: Float, strengthOff: Float,
                         energyStorage: Double, energyPerBlock: Double, chargePower: Double) : ElectricalTool(name, strengthOn, strengthOff, energyStorage, energyPerBlock, chargePower) {
     override fun addInformation(itemStack: ItemStack?, entityPlayer: Player?, list: MutableList<Any?>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
-        list.add(tr("Opens holes. Right-click to open smaller holes."))
+        list.add(tr("Mines a 3x3 square. Right-click to switch between 3x3 and 1x1."))
     }
 
     /** The model (board #44: the hand drill, made with the model library): parts main and bit (it turns about x). */

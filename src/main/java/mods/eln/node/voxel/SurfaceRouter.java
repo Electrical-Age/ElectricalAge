@@ -75,19 +75,19 @@ final class SurfaceRouter {
         "doesn't leave the pin along its line",           // 1
         "doubles back",                                   // 2
         "bends in the air",                               // 3
-        "leaves the search box",                          // 4
+        "goes out of the area searched for a route",     // 4
         "runs along a block edge",                        // 5
         "too long in the air",                            // 6
         "something is in the way",                        // 7
         "two corners at one point",                       // 8
         "no wall there to turn up",                       // 9
-        "a wall there (an inner corner, not this)",       // 10
+        "a wall there: it must turn up it",               // 10
         "can't lift off here",                            // 11
         "the support goes on there",                      // 12
         "no support to turn round",                       // 13
         "the corner is in the way",                       // 14
         "too thick to lie on that face there",            // 15
-        "round the support's edge: an outer corner",      // 16
+        "the support ends there: it must turn round it",  // 16
     };
 
     // --- routing ---

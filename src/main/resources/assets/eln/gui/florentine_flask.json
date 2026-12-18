@@ -4,7 +4,7 @@
   {"text": "float", "sample": "Float valve 100 % open"},
   {"text": "in", "sample": "In: 999 g/s"},
   {"text": "out", "sample": "Oil out: 999 g/s   Water out: 999 g/s"},
-  {"text": "warning", "sample": "Water at the oil outlet: check the water outlet's line"}
+  {"text": "warning", "sample": "Water is reaching the oil outlet: check the water outlet's pipe"}
  ],
  "gap": 4
 }

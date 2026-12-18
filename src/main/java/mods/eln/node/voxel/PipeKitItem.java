@@ -210,7 +210,7 @@ public class PipeKitItem extends KitItemBase {
         BlockState old = level.getBlockState(pos);
         VoxelNodeBlock block = ElnRegistry.VOXEL_NODE_BLOCK.get();
         if (old.getBlock() instanceof VoxelNodeBlock) {
-            if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode node)) return "no node here";
+            if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode node)) return "the Pipes and Cables block here isn't ready; try again";
             return node.addPart(part);
         }
         boolean mimic = Mimic.allowed(old);   // (a stair, fence, slab...: the voxel block takes its place and imitates it)
