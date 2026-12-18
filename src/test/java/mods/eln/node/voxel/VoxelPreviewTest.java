@@ -232,6 +232,38 @@ public class VoxelPreviewTest {
     }
 
     /**
+     * The fluid bus sensor's analyzer (VoxelGeometry.analyzer): from three sides on iron pipe, its lamps lit for a
+     * pressure, a temperature, a fraction and a quantity; then on each pipe tier, and reversed.
+     */
+    @Test
+    void fluidBusAnalyzer() throws Exception {
+        String dir = System.getProperty("cad.previews");
+        Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
+        List<Raster> row = new ArrayList<>();
+        for (double[] v : new double[][]{{35, 20}, {120, 25}, {80, 60}})
+            row.add(pic(faces(VoxelGeometry.of(analyzerOn(0, false))), new double[]{3, 4, 4, 13, 14, 12}, v[0], v[1], false, true));
+        Raster.writeRow(Path.of(dir, "fluid-bus-analyzer.png"), row);
+        row = new ArrayList<>();
+        for (int t = 0; t < PipePart.GRID.length; t++)
+            row.add(pic(faces(VoxelGeometry.of(analyzerOn(t, false))), new double[]{1, 2, 2, 15, 16, 14}, 35, 20, false, true));
+        row.add(pic(faces(VoxelGeometry.of(analyzerOn(0, true))), new double[]{3, 4, 4, 13, 14, 12}, 35, 20, false, true));
+        Raster.writeRow(Path.of(dir, "fluid-bus-analyzer-tiers.png"), row);
+    }
+
+    static List<VoxelPart> analyzerOn(int tier, boolean flip) {
+        PipeSensorPart g = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[tier], PipeSensorPart.BUS, 1);
+        g.pin = true;
+        g.flip = flip;
+        g.rows[0].shown = 0.1;
+        g.rows[1].shown = 0.75;
+        g.rows[2].what = PipeSensorPart.Row.FRACTION;
+        g.rows[2].shown = 0.6;
+        g.rows[3].what = PipeSensorPart.Row.QUANTITY;
+        g.rows[3].shown = 1;
+        return List.of(new PipePart(tier, new int[]{1, 8, 8, 15, 8, 8}), g);
+    }
+
+    /**
      * The temperature and steam quality sensors' reading bands (Baughn 2026-11-29): on a half block of iron pipe, the
      * head down, the reading at zero, half and full scale (green to red); one row per kind.
      */
@@ -239,8 +271,8 @@ public class VoxelPreviewTest {
     void sensorBands() throws Exception {
         String dir = System.getProperty("cad.previews");
         Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
-        String[] kind = {"", "temperature", "quality", "bus"};
-        for (int k : new int[]{PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY, PipeSensorPart.BUS}) {
+        String[] kind = {"", "temperature", "quality"};
+        for (int k : new int[]{PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY}) {
             List<Raster> row = new ArrayList<>();
             for (double f : new double[]{0, 0.5, 1}) {
                 PipeSensorPart g = new PipeSensorPart(8, 8, 8, 0, 2, k, 1);

@@ -5,7 +5,8 @@
                         bore showing at the end and a flange
   pipe_quality_sensor   pipe_pressure_sensor's frame (round head on the pipe plate) with a sight glass and a
                         water droplet instead of the white dial
-  pipe_bus_sensor       pipe_quality_sensor's frame, the head in the field bus's violet with gold contacts
+  pipe_bus_sensor       the analyzer: a sleeve with gold collars on the pipe, a bevelled violet housing with a
+                        screen of lamps on top
   pipe_pressure_valve   pipe_valve's body and pipe stubs, with a spring bonnet (coils between two posts) under a
                         green adjusting cap instead of the handwheel bar
 
@@ -123,27 +124,29 @@ def pipe_quality_sensor():
 
 
 def pipe_bus_sensor():
-    """pipe_quality_sensor's frame (round head on the pipe plate), the head in the field bus's violet with three
-    gold contacts across it, as the bus cable's (readings on several channels)."""
-    pal = {'a': '#28282c', 'V': '#8a5cb4', 'L': '#b892d8', 'D': '#5e3a80', 'y': '#e2b53c', 'Y': '#a87e1e',
-           'g': '#3c3c40', 'H': '#96969b', 'i': '#6e6e73'}
+    """The analyzer from the side: a dark sleeve on the pipe between two gold collars, probe bosses along it, and on top
+    a bevelled violet housing (light top and left, dark bottom and right) with a dark screen of lamps (three lit, the
+    rest dark), as the block draws it (VoxelGeometry.analyzer)."""
+    pal = {'a': '#28282c', 'L': '#b892d8', 'V': '#8a5cb4', 'D': '#5e3a80', 'k': '#14281a', 'G': '#4ccf4c',
+           'O': '#e08a2a', 'R': '#d83a2a', 'm': '#2a4a30', 'y': '#e2b53c', 'Y': '#a87e1e', 's': '#55565c',
+           'S': '#3a3b40', 'P': '#9a9ba0', 'g': '#3c3c40', 'i': '#6e6e73'}
     rows = [
         "................",
-        "......aaaa......",
-        "....aaLLVVaa....",
-        "...aLLVVVVVVa...",
+        "...aaaaaaaaaa...",
+        "..aLLLLLLLLLLa..",
         "..aLVVVVVVVVDa..",
-        "..aLyyVyyVyyDa..",
-        "..aVYYVYYVYYDa..",
-        "..aVVVVVVVVVDa..",
-        "..aVVVVVVVVDDa..",
-        "...aVVVVVVDDa...",
-        "....aaDVDDaa....",
-        "......aaaa......",
-        "..gggggHHggggg..",
-        "..giiiiiiiiiig..",
-        "..giiiiiiiiiig..",
-        "..gggggggggggg..",
+        "..aLVkkkkkkkDa..",
+        "..aLVkGkOkRkDa..",
+        "..aLVkkkkkkkDa..",
+        "..aLVkGkmkmkDa..",
+        "..aLVkkkkkkkDa..",
+        "..aDDDDDDDDDDa..",
+        "...yssssssssy...",
+        "gggyssssssssyggg",
+        "iiiYPsPssPsPYiii",
+        "gggYssssssssYggg",
+        "...YSSSSSSSSY...",
+        "................",
     ]
     return grid(rows, pal)
 

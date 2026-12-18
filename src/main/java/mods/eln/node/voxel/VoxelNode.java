@@ -1836,7 +1836,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             var s = new PipeSensorPart(best[0], best[1], best[2], d, pipe.bore(), sensing, scale);
             int[] b = s.boxes().get(0);
             if (b[3] - b[0] < 3 || b[4] - b[1] < 3 || b[5] - b[2] < 3) continue;   // (cut off by the block's edge)
-            if (fits(s)) {
+            if (free(s.taken(), aroundFitting(s))) {   // (the pipe under it aside: the fluid bus sensor's sleeve is round it)
                 parts.add(s);
                 markUsed();
                 changed();
@@ -2629,10 +2629,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 var flange = s.flange;
                 if (flange != null && flange.node() != null) s.read(mods.eln.fluid.FluidWorld.nodeFor(flange.node()), flange.draw());
                 else s.read(mods.eln.fluid.FluidWorld.nodeFor(under.fluid), Double.NaN);
-                if (Math.abs(s.share() - s.shown) > 0.05) {
+                if (Math.abs(s.share() - s.shown) > PipeSensorPart.LAMP_STEP) {
                     s.shown = s.share();
                     setNeedPublish(true);   // (the dial's colour)
                 }
+                for (var r : s.rows)   // (the fluid bus sensor's lamps, one a row)
+                    if (Math.abs(r.level() - r.shown) > PipeSensorPart.LAMP_STEP) {
+                        r.shown = r.level();
+                        setNeedPublish(true);
+                    }
             }
         // safety valves open by the pressure under them
         if (vents != null)

@@ -116,6 +116,8 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         public int what = OFF, channel = mods.eln.bus.BusChannel.UNUSED;
         public String species = mods.eln.sim.fluid.SpeciesRegistry.WATER_KEY;
         public double scale = 100, value;
+        /** Its lamp's level as drawn (the sleeve's screen): steps by LAMP_STEP, as each change re-meshes the section. */
+        public double shown;
 
         /** Does what it reads name a species? */
         public boolean bySpecies() {
@@ -461,7 +463,20 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         return s[0];
     }
 
-    /** The stem and dial: a stack 4 voxels across, 3 out from the pipe, towards the outlet; then its pin, if it has one. */
+    /** A lamp's (and the band's) step: a level is re-shown only once it has moved this far. */
+    public static final double LAMP_STEP = 0.05;
+
+    /** The fluid bus sensor's half-width round its point: a valve body's (ValvePart), 2 at least. Its sleeve's ring and
+     *  its housing are that wide along and across the pipe. */
+    public int half() {
+        return Math.max(2, bore / 2 + 1);
+    }
+
+    /**
+     * The stem and dial: a stack 4 voxels across, 3 out from the pipe, towards the outlet (the fluid bus sensor's housing:
+     * half() each way); the fluid bus sensor's sleeve: a cube half() each way round its point, inside the block (the
+     * other sides of the pipe, so nothing else is fitted on the sleeve; Baughn 2026-12-18); then its pin, if it has one.
+     */
     @Override
     public List<int[]> boxes() {
         List<int[]> out = new ArrayList<>();
@@ -471,17 +486,18 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
 
     @Override
     public List<int[]> boxesToward(int dir, boolean withPin) {
-        int h = bore / 2;
+        int h = bore / 2, w = sensing == BUS ? half() : 2;
         int[] b = switch (dir) {
-            case 0 -> new int[]{x - 2, y - h - 3, z - 2, x + 2, y - h, z + 2};
-            case 1 -> new int[]{x - 2, y + h, z - 2, x + 2, y + h + 3, z + 2};
-            case 2 -> new int[]{x - 2, y - 2, z - h - 3, x + 2, y + 2, z - h};
-            case 3 -> new int[]{x - 2, y - 2, z + h, x + 2, y + 2, z + h + 3};
-            case 4 -> new int[]{x - h - 3, y - 2, z - 2, x - h, y + 2, z + 2};
-            default -> new int[]{x + h, y - 2, z - 2, x + h + 3, y + 2, z + 2};
+            case 0 -> new int[]{x - w, y - h - 3, z - w, x + w, y - h, z + w};
+            case 1 -> new int[]{x - w, y + h, z - w, x + w, y + h + 3, z + w};
+            case 2 -> new int[]{x - w, y - w, z - h - 3, x + w, y + w, z - h};
+            case 3 -> new int[]{x - w, y - w, z + h, x + w, y + w, z + h + 3};
+            case 4 -> new int[]{x - h - 3, y - w, z - w, x - h, y + w, z + w};
+            default -> new int[]{x + h, y - w, z - w, x + h + 3, y + w, z + w};
         };
         List<int[]> out = new ArrayList<>();
         out.add(b);
+        if (sensing == BUS) out.add(ValvePart.clamp(new int[]{x - w, y - w, z - w, x + w, y + w, z + w}));
         if (withPin) out.add(pinToward(dir)[1]);
         return out;
     }
@@ -526,7 +542,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
         o.writeByte(outlet | (flip ? 0x08 : 0) | sensing << 4 | (pin ? 0x40 : 0));
         o.writeByte(bore);
         o.writeFloat((float) scale);
-        // (BUS: its band's colour as shown, which steps by 5 %; the live share would re-mesh its section at every publish)
+        // (BUS: its first row's level as shown, stepped as its lamps are; the live share would re-mesh its section at every publish)
         o.writeByte((int) Math.round((sensing == BUS ? shown : share()) * 255));
         // (BUS: its rows' settings; their readings go in the block's publish after the parts, VoxelNode.publishReadings,
         // as the parts' bytes are hashed and a change re-meshes the section)
@@ -536,6 +552,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
                 o.writeByte(r.channel);
                 o.writeUTF(r.species);
                 o.writeFloat((float) r.scale);
+                o.writeByte((int) Math.round(r.shown * 255));
             }
     }
 
@@ -553,6 +570,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
             r.channel = in.readByte();
             r.species = in.readUTF();
             r.scale = in.readFloat();
+            r.shown = (in.readByte() & 0xff) / 255.0;
         }
         p.bus = null;
         return p;

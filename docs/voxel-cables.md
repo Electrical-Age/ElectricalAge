@@ -274,8 +274,15 @@ from the joints (below); the rules above only record them:
 Baughn 2026-12-17 (todo #800): "pressure (overall), temperature (overall), fraction by species and quantity by species,
 selectable in the UI", each on a bus channel. `eln:pipe_bus_sensor` (recipe: a pipe pressure sensor, a pipe
 temperature sensor and a Field Bus Cable) is a fourth kind of pipe sensor (`PipeSensorPart.BUS`), so it fits, turns,
-reverses, drops and goes on a device's flange stub as the others do (below). Its look: the steam quality sensor's can,
-in the bus's violet, with two gold rings beside its band (told apart by shape too), and a violet pin (`PinBox.BUS_RGB`).
+reverses, drops and goes on a device's flange stub as the others do (below). Its look (Baughn 2026-12-18: it holds six
+sensors, so it looks like a device that does; after the Stationeers pipe analyzer): an analyzer
+(`VoxelGeometry.analyzer`), a steel sleeve clamped round the pipe with a gold collar near each end and three probe
+bosses down each side, under a violet housing with bevelled edges in a lighter trim (`VoxelGeometry.chamfered`) and a
+dark screen facing across with a lamp for each row in its reading colour (dark when off), and a violet pin
+(`PinBox.BUS_RGB`).
+- Room: its boxes add a cube round its point (`PipeSensorPart.half`: a valve body's half-width, 2 at least), so nothing
+  else is fitted on its sleeve (the other sensors take only their side of the pipe), and its housing is that wide.
+  Its lamps step by `LAMP_STEP` (5 %, `Row.shown`, in its bytes), so a reading's change re-meshes the section only then.
 - Its pin is a field bus pin (`SignalFitting.busPin`): it takes Field Bus cables, not signal cables, and its port
   (`busPort`) joins theirs by a bus link (`VoxelNode.fittingTakes`, `linkFitting`; the cable placer's end at the pin
   for a bus kit only, `CablePlacer.fittingEnd`). `busPorts` lists it, so a disconnect detaches it; a removed sensor's
@@ -535,7 +542,7 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   the temperature sensor a thermowell (hex boss, thin well, round copper head with a band round it), the steam quality
   sensor a sampling probe (thin tube, square calorimeter can lying across, a band round one end); told apart by shape.
   Their bands show the published reading as the old dial did, green at zero to red at full scale (`readingRgb`;
-  Baughn 2026-11-29), so every kind shows it (the fluid bus sensor, its first row's). The control valve's actuator
+  Baughn 2026-11-29), so every kind shows it (the fluid bus sensor on a lamp for each row). The control valve's actuator
   is a diaphragm "pancake" (two shallow cones) on a two-post yoke, coloured by its opening; the handwheels as before.
   The pin is a stub in the signal colour of device pins (`PinBox.SIGNAL_RGB`), 1 voxel across (`PIN_HALF`; Baughn
   2026-11-29: thinner), centred in its 2 x 2 box, which with the pick (grown by `PIN_AIM`) and the kit's marker keeps its

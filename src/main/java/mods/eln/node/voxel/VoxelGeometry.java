@@ -817,6 +817,18 @@ public final class VoxelGeometry {
             return m.add(f).material(PIPE[0]).uv(TUBE_UV).culled();
         }
 
+        /** A box from (p0, h0, w0) to (p1, h1, w1) as a chamfered box (VoxelGeometry.chamfered): its faces, then its
+         *  bevels. */
+        Solid[] chamfered(Model m, double p0, double p1, double h0, double h1, double w0, double w1, double b) {
+            double[] lo = new double[3], hi = new double[3];
+            for (int a = 0; a < 3; a++) {
+                double u = world(a, p0, h0, w0), v = world(a, p1, h1, w1);
+                lo[a] = Math.min(u, v);
+                hi[a] = Math.max(u, v);
+            }
+            return VoxelGeometry.chamfered(m, lo, hi, b);
+        }
+
         Solid cylinder(Model m, char along, double p, double h, double w, double r, double a0, double a1) {
             return frustum(m, along, p, h, w, r, r, a0, a1, 12);
         }
@@ -824,8 +836,8 @@ public final class VoxelGeometry {
 
     /**
      * The pipe sensors (Baughn 2026-10-27; own models, plan #653 step 3), told apart by shape alone (colourblind-safe),
-     * each inside its box (PipeSensorPart.boxes: 4 across, 3 out from the pipe's grid width), standing on the pipe from
-     * its axis:
+     * each inside its boxes (PipeSensorPart.boxes: 4 across, 3 out from the pipe's grid width; the fluid bus sensor's
+     * wider, with a cube round the pipe), standing on the pipe from its axis:
      * <ul>
      * <li>pressure: a bourdon gauge: a steel siphon stem, an eight-sided steel case facing across the pipe and the head, a
      * white dial with a needle swept by the reading's share of full scale (shown: published on a 5 % change, as the old
@@ -833,10 +845,9 @@ public final class VoxelGeometry {
      * <li>temperature: a thermowell: a hex boss on the pipe, a thin well, a round copper head with a band round it;</li>
      * <li>steam quality: a sampling probe: a thin sample tube up to a small square calorimeter can lying across, a band
      * round one end;</li>
-     * <li>fluid bus (Baughn 2026-12-17): the steam quality sensor's probe, its can in the bus's violet, and two gold rings
-     * round the can's other end beside its band; its pin the bus pins' violet.</li>
+     * <li>fluid bus: an analyzer, a sleeve round the pipe under a housing with a lamp for each row (analyzer);</li>
      * </ul>
-     * The temperature, quality and fluid bus sensors' bands show the reading (the bus sensor's: its first row) as the old
+     * The temperature and quality sensors' bands show the reading as the old
      * dial did, green at zero to red at full scale (Baughn 2026-11-29), so every kind shows it. A reversed sensor (PipeSensorPart.flip) is built in its
      * frame turned half round about the head: the dial faces the other way, the band at the can's other end.
      * Sized to the pipe as drawn (the old dial's step, fittingScale), its pin from the top of the head's box.
@@ -889,28 +900,137 @@ public final class VoxelGeometry {
             double hm = (h0 + top) / 2, bw = Math.min(0.4, (top - h0) / 4);
             Solid band = l.cylinder(m, 'h', 0, 0, 0, r + 0.1, hm - bw, hm + bw).named("thermowell band").material(PLAIN).argb(readingRgb(ps.shown));
             m.abut(well, stem).abut(well, head).within(head, hit).within(band, hit).ratio("thermowell head radius / pipe radius", r / rp, 0.4, 3);
+        } else if (ps.sensing == PipeSensorPart.BUS) {
+            analyzer(m, ps, l, rp, top);
+            return;
         } else {
             // (a square can lying across, its top a tenth under the box's far side, where the pin stands on it; the reading
             // band round it off the pin's side, a tenth proud of it all round)
             double r = Math.min(0.9, (top - rp - 0.6) / 2), mid = top - 0.1 - r, len = Math.min(1.8, 1.2 + s);
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
-            // (the fluid bus sensor: the same can, in the bus's violet, Baughn 2026-12-17)
-            head = l.box(m, -r, r, mid - r, mid + r, -len, len).named(ps.sensing == PipeSensorPart.BUS ? "bus sensor can" : "calorimeter can");
-            if (ps.sensing == PipeSensorPart.BUS) head.rgb(0.5f, 0.34f, 0.62f);
-            else head.rgb(0.7f, 0.7f, 0.72f);
+            head = l.box(m, -r, r, mid - r, mid + r, -len, len).named("calorimeter can").rgb(0.7f, 0.7f, 0.72f);
             Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").material(PLAIN).argb(readingRgb(ps.shown));
             m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / rp, 0.3, 2.5);
-            // (the fluid bus sensor: two gold rings at the can's other end, as the bus cable's contacts; with its reading
-            // band, three: told apart from the steam quality sensor's one band by shape, not only by its violet)
-            if (ps.sensing == PipeSensorPart.BUS)
-                for (double at : new double[]{-1.1, -0.6}) {
-                    Solid ring = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, at - 0.15, at + 0.15).named("bus sensor ring").material(PLAIN).rgb(0.85f, 0.68f, 0.24f);
-                    m.within(ring, hit);
-                }
             if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, mid + r, 0)), head);
         }
         m.attach(stem, pipe, rp).disjoint(head, pipe);
         if (ps.pin() != null && ps.sensing == PipeSensorPart.TEMPERATURE) m.abut(pin(m, ps, l.world(l.ha, 0, top, 0)), head);
+    }
+
+    /**
+     * The fluid bus sensor as an analyzer (Baughn 2026-12-18: it holds six sensors, so it should look like a device that
+     * does; after the Stationeers pipe analyzer): an eight-sided steel sleeve clamped round the pipe with a gold collar
+     * near each end (the bus contacts' gold), three probe bosses down each side (the six sensors), and on top a violet
+     * housing, its edges bevelled in a lighter trim, with a dark screen facing across (the gauge dial's way; reversed with
+     * the sensor) holding a lamp for each row in its reading colour (dark when off; Row.shown, stepped), the first row's
+     * top left seen from in front on every sensor. The sleeve's radius fits the pipe's grid width where it can; its
+     * length and the housing's grow with the pipe as a valve body does (PipeSensorPart.half). All inside its boxes; its
+     * pin from the housing's top.
+     */
+    static void analyzer(Model m, PipeSensorPart ps, Local l, double rp, double top) {
+        int half = ps.half();
+        double k8 = Math.cos(Math.PI / 8);
+        // (a ghost over its housing's and sleeve's boxes, for the checker's within)
+        int[] hb = ps.boxes().get(0), rb = ps.boxes().get(1);
+        Solid hit = box(m, new int[]{Math.min(hb[0], rb[0]), Math.min(hb[1], rb[1]), Math.min(hb[2], rb[2]),
+            Math.max(hb[3], rb[3]), Math.max(hb[4], rb[4]), Math.max(hb[5], rb[5])}, null).named("sensor hitbox").ghost();
+        double rs = Math.max(rp + 0.3, Math.min(rp + 0.55, ps.bore / 2.0)), len = half - 0.1;
+        Solid sleeve = l.frustum(m, 'p', 0, 0, 0, rs / k8, rs / k8, -len, len, 8).named("analyzer sleeve").rgb(0.36f, 0.37f, 0.40f);
+        m.within(sleeve, hit);
+        for (double e : new double[]{-1, 1}) {
+            double at = e * (len - 0.3);   // (past the housing's ends, short of the sleeve's: faces closer than Checker.EPS z-fight)
+            m.within(l.frustum(m, 'p', 0, 0, 0, (rs + 0.2) / k8, (rs + 0.2) / k8, at - 0.15, at + 0.15, 8).named("analyzer collar").material(PLAIN).rgb(0.85f, 0.68f, 0.24f), hit);
+        }
+        for (double side : new double[]{-1, 1})
+            for (double pp : new double[]{-0.5 * len, 0, 0.5 * len}) {
+                Solid probe = l.box(m, pp - 0.3, pp + 0.3, -0.3, 0.3, side < 0 ? -rs - 0.4 : rs, side < 0 ? -rs : rs + 0.4).named("analyzer probe").rgb(0.62f, 0.63f, 0.66f);
+                m.abut(probe, sleeve).within(probe, hit);
+            }
+        // (the housing: its edges bevelled, the bevels in a lighter trim; Baughn 1583457697167319215)
+        double h0 = rs - 0.2, h1 = Math.min(top - 0.1, rs + 1.9), hw = Math.min(half - 0.1, Math.max(1.35, 0.6 * rp)), hl = len - 0.6, b = 0.22;
+        float[] body = {0.5f, 0.34f, 0.62f}, trim = {0.66f, 0.55f, 0.74f};
+        Solid[] housing = l.chamfered(m, -hl, hl, h0, h1, -hw, hw, b);
+        Solid head = housing[0].named("analyzer housing").rgb(body[0], body[1], body[2]);
+        housing[1].named("analyzer trim").rgb(trim[0], trim[1], trim[2]);
+        double s0 = h0 + 0.35, s1 = h1 - 0.3;
+        Solid screen = l.box(m, -hl + 0.3, hl - 0.3, s0, s1, hw, hw + 0.08).named("analyzer screen").material(PLAIN).rgb(0.08f, 0.16f, 0.1f);
+        // (the lamps: two rows of three, the first row's top left as seen from the screen's side)
+        double lw = Math.min(0.25, (hl - 0.3) / 3.4), lh = Math.min(0.18, (s1 - s0) / 5.5), sp = 2 * (hl - 0.3) / 3;
+        // (the frame's handedness: (p, h, w) in the world is right- or left-handed by the axes' order and the head's way;
+        // a half turn (reversed) keeps it, so the lamps read in one order on every sensor)
+        int hand = ((l.ha - l.pa + 3) % 3 == 1 ? 1 : -1) * l.sg;
+        for (int i = 0; i < PipeSensorPart.ROWS; i++) {
+            var r = i < ps.rows.length ? ps.rows[i] : null;
+            int argb = r == null || r.what == PipeSensorPart.Row.OFF ? rgb(0.12f, 0.2f, 0.14f) : readingRgb(r.shown);
+            double pc = hand * sp * (i % 3 - 1), hc = (s0 + s1) / 2 + (i < 3 ? 1 : -1) * (s1 - s0) / 4;
+            Solid lamp = l.box(m, pc - lw, pc + lw, hc - lh, hc + lh, hw + 0.08, hw + 0.14).named("analyzer lamp").material(PLAIN).argb(argb);
+            m.abut(lamp, screen);
+        }
+        m.abut(screen, head).attach(head, sleeve, 0.25).within(head, hit).within(housing[1], hit).within(screen, hit);
+        if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, h1, 0)), head);
+    }
+
+    /**
+     * A box from lo to hi with every edge bevelled by b, as two surfaces that close it together: its six faces (each
+     * short of the box's by b at every edge), and the bevels (a strip along each edge and a triangle at each corner), so
+     * the bevels may be drawn apart (a trim). Each polygon wound counter-clockwise seen from outside, and a quad (the
+     * corners' triangles too: VoxelGeometry.quad).
+     */
+    static Solid[] chamfered(Model m, double[] lo, double[] hi, double b) {
+        org.erisia.cad.Mesh faces = new org.erisia.cad.Mesh(null), bevels = new org.erisia.cad.Mesh(null);
+        double[] c = new double[3];
+        for (int a = 0; a < 3; a++) c[a] = (lo[a] + hi[a]) / 2;
+        for (int a = 0; a < 3; a++) {
+            int i = (a + 1) % 3, j = (a + 2) % 3;
+            for (int sa = 0; sa < 2; sa++) {   // (a face)
+                double[][] q = new double[4][3];
+                for (int k = 0; k < 4; k++) {
+                    q[k][a] = sa == 0 ? lo[a] : hi[a];
+                    q[k][i] = (k == 1 || k == 2) ? hi[i] - b : lo[i] + b;
+                    q[k][j] = k >= 2 ? hi[j] - b : lo[j] + b;
+                }
+                faces.poly(outward(q, c));
+            }
+            for (int si = 0; si < 2; si++)   // (the bevel along the edge parallel to a, at side si of i and sj of j)
+                for (int sj = 0; sj < 2; sj++) {
+                    double ci = si == 0 ? lo[i] : hi[i], di = si == 0 ? -b : b, cj = sj == 0 ? lo[j] : hi[j], dj = sj == 0 ? -b : b;
+                    double[][] q = new double[4][3];
+                    double[] along = {lo[a] + b, hi[a] - b, hi[a] - b, lo[a] + b};
+                    for (int k = 0; k < 4; k++) {
+                        q[k][a] = along[k];
+                        q[k][i] = k < 2 ? ci : ci - di;
+                        q[k][j] = k < 2 ? cj - dj : cj;
+                    }
+                    bevels.poly(outward(q, c));
+                }
+        }
+        for (int corner = 0; corner < 8; corner++) {   // (a corner's triangle)
+            double[] k = new double[3], d = new double[3];
+            for (int a = 0; a < 3; a++) {
+                boolean up = (corner >> a & 1) != 0;
+                k[a] = up ? hi[a] : lo[a];
+                d[a] = up ? b : -b;
+            }
+            double[][] q = new double[3][];
+            for (int a = 0; a < 3; a++) {
+                q[a] = new double[3];
+                for (int e = 0; e < 3; e++) q[a][e] = e == a ? k[e] : k[e] - d[e];
+            }
+            // (as a quad with its last corner twice: a block model's faces are quads)
+            double[][] t = outward(q, c);
+            bevels.poly(t[0], t[1], t[2], t[2]);
+        }
+        return new Solid[]{m.add(faces).material(PLAIN).uv(FLAT_UV), m.add(bevels).material(PLAIN).uv(FLAT_UV)};
+    }
+
+    /** The polygon's corners turned to wind counter-clockwise seen from outside a convex solid about c. */
+    static double[][] outward(double[][] q, double[] c) {
+        double[] o = new double[3];
+        for (double[] p : q) for (int a = 0; a < 3; a++) o[a] += p[a] / q.length;
+        if (dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), sub(o, c)) >= 0) return q;
+        double[][] r = new double[q.length][];
+        for (int k = 0; k < q.length; k++) r[k] = q[q.length - 1 - k];
+        return r;
     }
 
     /** A sensor's reading colour (as the old dial's): green at zero, through amber, to red at full scale (share 0..1). */
@@ -1601,6 +1721,18 @@ public final class VoxelGeometry {
     static Solid tube(Model m, int axis, double c1, double c2, double r, double a0, double a1, Identifier sprite) {
         return m.add(Frustum.cylinder(axis, c1, c2, r, a0, a1)).material(sprite).uv(TUBE_UV).culled();
     }
+
+    /** Planar UVs for any polygon: on the two axes its normal is least along, 16 voxels a sprite. */
+    static final UvMap FLAT_UV = f -> {
+        int n = f.xyz.length / 3, fa = Math.abs(f.nx) >= Math.abs(f.ny) && Math.abs(f.nx) >= Math.abs(f.nz) ? 0 : Math.abs(f.ny) >= Math.abs(f.nz) ? 1 : 2;
+        float[] uv = new float[2 * n];
+        for (int i = 0; i < n; i++) {
+            double u = fa != 0 ? f.xyz[3 * i] : f.xyz[3 * i + 2], v = fa == 1 ? f.xyz[3 * i + 2] : f.xyz[3 * i + 1];
+            uv[2 * i] = (float) (u / 16);
+            uv[2 * i + 1] = (float) (1 - v / 16);
+        }
+        return uv;
+    };
 
     /** Planar UVs on a box face's two other axes, at vanilla's density (16 voxels a sprite), v down. */
     static final UvMap BOX_UV = f -> {

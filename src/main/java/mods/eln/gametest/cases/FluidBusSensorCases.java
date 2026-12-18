@@ -31,6 +31,51 @@ public final class FluidBusSensorCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new OnATank());
+        cases.add(new SleeveRoom());
+    }
+
+    /**
+     * Its sleeve is round the pipe (Baughn 2026-12-18), so it takes the pipe's other sides too: a fluid bus sensor fitted
+     * mid-block on a straight large alloy pipe (half() 4) has the cube round its point among its boxes; a pressure
+     * sensor at the next fitting point, 4 along, is refused (on the pipe's underside it would have fitted, but for the
+     * sleeve), and so is a valve there.
+     */
+    static final class SleeveRoom implements TestCase {
+        String err = "", second, valve;
+        PipeSensorPart bus, other;
+        int[] cube;
+
+        public String id() {
+            return "fluid_bus_sensor_sleeve_room";
+        }
+
+        public void build(TestContext c) {
+            BlockPos p = c.at(2, 2, 2);
+            String e = mods.eln.node.voxel.PipeKitItem.place(c.level(), p, new mods.eln.node.voxel.PipePart(2, new int[]{0, 8, 8, 16, 8, 8}), null);
+            VoxelNode n = c.voxelByEntity(p);
+            if (e == null && n == null) e = "no voxel block";
+            if (e == null) e = n.addSensorNearForTests(0.5, 0.5, 0.5, PipeSensorPart.BUS);
+            if (e != null) {
+                err = e;
+                return;
+            }
+            bus = (PipeSensorPart) n.parts.stream().filter(q -> q instanceof PipeSensorPart).findFirst().orElseThrow();
+            int h = bus.half();
+            cube = new int[]{bus.x - h, bus.y - h, bus.z - h, bus.x + h, bus.y + h, bus.z + h};
+            second = n.addSensorNearForTests(2 / 16.0, 0.5, 0.5, PipeSensorPart.PRESSURE);   // (on the pipe past its cube: the nearest point is 4)
+            other = (PipeSensorPart) n.parts.stream().filter(q -> q instanceof PipeSensorPart s && s != bus).findFirst().orElse(null);
+            valve = n.addValve(4, 8, 8);
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": fitted", err.isEmpty(), err);
+            if (!err.isEmpty()) return;
+            c.check(id() + ": its boxes hold the cube round its point", bus.boxes().stream().anyMatch(b -> java.util.Arrays.equals(b, cube)),
+                bus.boxes().stream().map(java.util.Arrays::toString).toList().toString());
+            c.check(id() + ": a pressure sensor at the next point is refused", second != null && other == null,
+                second + " " + (other == null ? "" : other.x + " " + other.outlet + " " + other.boxes().stream().map(java.util.Arrays::toString).toList()));
+            c.check(id() + ": a valve there is refused", valve != null, valve == null ? "fitted" : valve);
+        }
     }
 
     static final class OnATank implements TestCase {
