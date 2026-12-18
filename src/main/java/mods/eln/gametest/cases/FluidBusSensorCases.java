@@ -120,9 +120,9 @@ public final class FluidBusSensorCases {
 
         PipeSensorPart sensorAt(VoxelNode n, FluidDevice.FluidPort q) {
             if (n == null || q == null) return null;
-            int[] pts = mods.eln.node.voxel.FlangeStub.points(tp, q);
+            int[] pt = mods.eln.node.voxel.FlangeStub.sensorPoint(tp, q);
             for (var p : n.parts)
-                if (p instanceof PipeSensorPart s && s.y == (pts[1] + pts[4]) / 2) return s;
+                if (p instanceof PipeSensorPart s && s.x == pt[0] && s.y == pt[1] && s.z == pt[2]) return s;
             return null;
         }
 

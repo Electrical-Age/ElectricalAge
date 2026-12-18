@@ -739,8 +739,9 @@ public final class VoxelGeometry {
         else cap.rgb(sv.purge ? 0.2f : 0.75f, sv.purge ? 0.4f : 0.15f, sv.purge ? 0.8f : 0.12f);
         Solid hit = box(m, sv.boxes().get(0), null).named("safety valve hitbox").ghost();
         Solid pipe = pipeUnder(m, pipeAxis(parts, sv.x, sv.y, sv.z, ax), c, rp);
+        double ref = Math.max(rp, 0.5);   // (thin 0.5-bore sensor stubs keep readable fittings without scaling down below 1.0-pipe proportions)
         m.attach(body, pipe, rp).abut(body, cap).within(cap, hit).disjoint(cap, pipe)
-            .ratio("safety valve cap radius / pipe radius", 2 * s / rp, 0.5, 2).ratio("safety valve body radius / pipe radius", 1.4 * s / rp, 0.4, 1.5);
+            .ratio("safety valve cap radius / pipe radius", 2 * s / ref, 0.5, 2).ratio("safety valve body radius / pipe radius", 1.4 * s / ref, 0.4, 1.5);
     }
 
     /**
@@ -761,8 +762,9 @@ public final class VoxelGeometry {
         else cap.rgb(sv.purge ? 0.2f : 0.75f, sv.purge ? 0.4f : 0.15f, sv.purge ? 0.8f : 0.12f);
         Solid hit = box(m, sv.boxes().get(0), null).named("safety valve hitbox").ghost();
         boolean bodyNarrower = 1.4 * s <= rp;
+        double ref = Math.max(rp, 0.5);
         m.abut(bodyNarrower ? body : collar, bodyNarrower ? collar : body).abut(body, cap).within(cap, hit).within(body, hit).disjoint(cap, collar)
-            .ratio("safety valve cap radius / pipe radius", 2 * s / rp, 0.5, 2).ratio("safety valve body radius / pipe radius", 1.4 * s / rp, 0.4, 1.5);
+            .ratio("safety valve cap radius / pipe radius", 2 * s / ref, 0.5, 2).ratio("safety valve body radius / pipe radius", 1.4 * s / ref, 0.4, 1.5);
     }
 
     /**
@@ -853,7 +855,7 @@ public final class VoxelGeometry {
      * Sized to the pipe as drawn (the old dial's step, fittingScale), its pin from the top of the head's box.
      */
     static void sensor(Model m, PipeSensorPart ps, List<VoxelPart> parts) {
-        double rp = pipeRadius(parts, ps.x, ps.y, ps.z, ps.bore), s = fittingScale(rp);
+        double rp = pipeRadius(parts, ps.x, ps.y, ps.z, ps.bore), s = fittingScale(rp), ref = Math.max(rp, 0.5);
         int ax = outletAxis(ps.outlet);
         double[] c = {ps.x, ps.y, ps.z};
         int pa = pipeAxis(parts, ps.x, ps.y, ps.z, ax);
@@ -888,7 +890,7 @@ public final class VoxelGeometry {
             org.erisia.cad.Frame turn = l.wa == 0 ? org.erisia.cad.Frame.rotX(ang) : l.wa == 1 ? org.erisia.cad.Frame.rotY(ang) : org.erisia.cad.Frame.rotZ(ang);
             needle.at(org.erisia.cad.Frame.translation(at[0], at[1], at[2]).then(turn).then(org.erisia.cad.Frame.translation(-at[0], -at[1], -at[2])));
             m.abut(stem, head).abut(face, head).abut(needle, face).within(head, hit).within(face, hit)
-                .ratio("gauge radius / pipe radius", r / rp, 0.4, 3.5);
+                .ratio("gauge radius / pipe radius", r / ref, 0.4, 3.5);
             // (its pin comes out of the case's top, from just over the dial: the case's top flat is narrower than the pin)
             if (ps.pin() != null) m.attach(pin(m, ps, l.world(l.ha, 0, mid + r - 0.2, 0)), head, 0.21);
         } else if (ps.sensing == PipeSensorPart.TEMPERATURE) {
@@ -899,7 +901,7 @@ public final class VoxelGeometry {
             // (the reading band round the head's middle, a tenth proud of it, as the calorimeter's)
             double hm = (h0 + top) / 2, bw = Math.min(0.4, (top - h0) / 4);
             Solid band = l.cylinder(m, 'h', 0, 0, 0, r + 0.1, hm - bw, hm + bw).named("thermowell band").material(PLAIN).argb(readingRgb(ps.shown));
-            m.abut(well, stem).abut(well, head).within(head, hit).within(band, hit).ratio("thermowell head radius / pipe radius", r / rp, 0.4, 3);
+            m.abut(well, stem).abut(well, head).within(head, hit).within(band, hit).ratio("thermowell head radius / pipe radius", r / ref, 0.4, 3);
         } else if (ps.sensing == PipeSensorPart.BUS) {
             analyzer(m, ps, l, rp, top);
             return;
@@ -910,7 +912,7 @@ public final class VoxelGeometry {
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
             head = l.box(m, -r, r, mid - r, mid + r, -len, len).named("calorimeter can").rgb(0.7f, 0.7f, 0.72f);
             Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").material(PLAIN).argb(readingRgb(ps.shown));
-            m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / rp, 0.3, 2.5);
+            m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / ref, 0.3, 2.5);
             if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, mid + r, 0)), head);
         }
         m.attach(stem, pipe, rp).disjoint(head, pipe);

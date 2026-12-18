@@ -19,8 +19,25 @@ public final class FlangeStub {
     private FlangeStub() {
     }
 
-    /** The stub's length (voxels; half a block of pipe). */
+    /** The stub's length (voxels; half a block of pipe, used for safety/purge/breather valves on tanks). */
     public static final int LENGTH = 8;
+
+    /** Shorter stub length (voxels) for pipe sensors fitted directly on a device's flange (sensor sits at 4 px out). */
+    public static final int SENSOR_LENGTH = 6;
+
+    /** Thin pipe size (0.5, drawn diameter 0.5 px) used for pipe sensors on device flanges so the stub does not oversize the sensor. */
+    public static final double SENSOR_SIZE = PipeSpec.SIZES[0];
+
+    /** Iron then alloy thin sensor-stub specs (for non-tank devices with no pipe kind of their own). */
+    public static final PipeSpec[] SENSOR_SPECS = {
+        new PipeSpec(SENSOR_SIZE, false, false),
+        new PipeSpec(SENSOR_SIZE, true, false)
+    };
+
+    /** Thin sensor-stub spec matching a tank's metal (iron for tier 0, alloy for tier >= 1). */
+    public static PipeSpec[] sensorSpecsForTier(int tier) {
+        return new PipeSpec[]{new PipeSpec(SENSOR_SIZE, tier > 0, false)};
+    }
 
     /** What is fitted on the stub once it is laid: null if fitted, else why not. */
     public interface Fitting {
@@ -32,6 +49,11 @@ public final class FlangeStub {
      * flange's spot on the face it meets, LENGTH voxels straight in.
      */
     public static int[] points(BlockPos device, FluidDevice.FluidPort p) {
+        return points(device, p, LENGTH);
+    }
+
+    /** The stub's points, length voxels straight in from the flange's spot on the face it meets. */
+    public static int[] points(BlockPos device, FluidDevice.FluidPort p, int length) {
         Direction f = Direction.from3DDataValue(p.face());
         BlockPos at = device.relative(f);
         // (the flange's spot as a routing end, in world voxels, PipePlacer.endOf; made local to the block in front)
@@ -39,8 +61,14 @@ public final class FlangeStub {
         int[] a = {(int) (e.x() - at.getX() * 16L), (int) (e.y() - at.getY() * 16L), (int) (e.z() - at.getZ() * 16L)};
         int axis = f.getAxis().ordinal();   // (x 0, y 1, z 2)
         int[] b = a.clone();
-        b[axis] = f.getAxisDirection() == Direction.AxisDirection.POSITIVE ? LENGTH : 16 - LENGTH;
+        b[axis] = f.getAxisDirection() == Direction.AxisDirection.POSITIVE ? length : 16 - length;
         return new int[]{a[0], a[1], a[2], b[0], b[1], b[2]};
+    }
+
+    /** The lattice point (4 voxels out along the flange's axis) where a sensor sits on a SENSOR_LENGTH stub. */
+    public static int[] sensorPoint(BlockPos device, FluidDevice.FluidPort p) {
+        int[] pt = points(device, p, 4);
+        return new int[]{pt[3], pt[4], pt[5]};
     }
 
     /**
@@ -51,6 +79,14 @@ public final class FlangeStub {
      */
     public static String lay(Level level, BlockPos device, FluidDevice.FluidPort p, int[] tiers, Player player, Words words,
                              java.util.function.Function<PipePart, VoxelPart> extra, Fitting fitting) {
+        PipeSpec[] specs = new PipeSpec[tiers.length];
+        for (int i = 0; i < tiers.length; i++) specs[i] = PipeSpec.ofTier(tiers[i]);
+        return lay(level, device, p, specs, LENGTH, player, words, extra, fitting);
+    }
+
+    /** Lay a stub of length voxels using the first spec carried whose working pressure holds the flange's now, and fit on it. */
+    public static String lay(Level level, BlockPos device, FluidDevice.FluidPort p, PipeSpec[] specs, int length, Player player, Words words,
+                             java.util.function.Function<PipePart, VoxelPart> extra, Fitting fitting) {
         if (!mods.eln.fluid.FluidPlacement.partners(level, p).isEmpty()) return SafetyValveItem.portTaken();
         Direction f = Direction.from3DDataValue(p.face());
         BlockPos at = device.relative(f);
@@ -60,27 +96,28 @@ public final class FlangeStub {
         if (old == null && !Mimic.allowed(state) && !(state.isAir() || state.canBeReplaced()))
             return I18N.tr("the %1$ %2$ is in the way", state.getBlock().getName().getString(), words.where());
         if (old != null && words.taken() != null && words.taken().apply(old) != null) return words.taken().apply(old);
-        int[] pts = points(device, p);
+        int[] pts = points(device, p, length);
         var node = p.node() == null ? null : mods.eln.fluid.FluidWorld.nodeFor(p.node());
         boolean free = player != null && player.isCreative();
         PipePart stub = null;
         KitSupply kit = null;
         String why = null;
         boolean needs = false;
-        for (int tier : tiers) {
-            PipePart s = new PipePart(tier, pts);
+        for (PipeSpec spec : specs) {
+            PipePart s = new PipePart(spec, pts);
+            String metal = PipePart.TIER_NAME[s.tier];
             // (the pressure at the flange, with the liquid over it)
             double pa = node == null ? 0 : node.pressureAt(p.draw());
             if (node != null && pa > s.workingPa(node.T())) {
-                if (why == null) why = I18N.tr("%1$ is at %2$ bar, over the %3$ pipe's %4$ bar", words.what(), String.format("%.1f", pa / 1e5), PipePart.TIER_NAME[tier],
+                if (why == null) why = I18N.tr("%1$ is at %2$ bar, over the %3$ pipe's %4$ bar", words.what(), String.format("%.1f", pa / 1e5), metal,
                     String.format("%.0f", s.workingPa(node.T()) / 1e5));
                 continue;
             }
-            KitSupply k = free ? null : KitSupply.pipeCarried(player, s.spec, LENGTH);
+            KitSupply k = free ? null : KitSupply.pipeCarried(player, s.spec, length);
             if (!free && k == null) {
                 // (the smallest pipe that would hold it, not carried: say so, over a smaller pipe's pressure refusal; a
                 // bigger one carried is still tried)
-                if (!needs) why = I18N.tr("needs half a block of %1$ pipe from a pipe kit in your inventory", PipePart.TIER_NAME[tier]);
+                if (!needs) why = I18N.tr("needs %1$ of %2$ pipe from a pipe kit in your inventory", words.pipeNeed(), metal);
                 needs = true;
                 continue;
             }
@@ -99,18 +136,19 @@ public final class FlangeStub {
             Laying.takeBack(level, at, stub);
             return err;
         }
-        if (kit != null) kit.take(LENGTH);
+        if (kit != null) kit.take(length);
         return null;
     }
 
     /**
-     * How the refusals name things: what the flange belongs to ("the tank"), where the stub goes ("over the tank"), and
-     * what in the block there already rules a fitting out (null: nothing; a function giving why, or null).
+     * How the refusals name things: what the flange belongs to ("the tank"), where the stub goes ("over the tank"),
+     * how much pipe the refusal asks for ("half a block", "a short stub"), and what in the block there already rules a
+     * fitting out (null: nothing; a function giving why, or null).
      */
-    public record Words(String what, String where, java.util.function.Function<VoxelNode, String> taken) {
-        /** A flange of any device. */
+    public record Words(String what, String where, String pipeNeed, java.util.function.Function<VoxelNode, String> taken) {
+        /** A flange of any device (pipe sensors: short stub). */
         public static Words flange() {
-            return new Words(I18N.tr("the flange"), I18N.tr("in front of the flange"), null);
+            return new Words(I18N.tr("the flange"), I18N.tr("in front of the flange"), I18N.tr("a short stub"), null);
         }
     }
 

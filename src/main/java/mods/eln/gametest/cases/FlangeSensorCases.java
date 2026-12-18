@@ -19,8 +19,9 @@ import java.util.List;
  * Pipe sensors on a device's flange (Baughn 2026-12-17: "short stub" when placed directly on a flange): a pressure
  * sensor clicked on an Iron Tank's low back flange, a temperature sensor on its high one, a pressure sensor on its low
  * north flange (a face whose stub runs toward negative z), and a temperature sensor on a Florentine Flask's oil outlet (a
- * device with no pipe kind of its own: the first carried that holds). Each lays a stub of iron pipe from the kit carried
- * (8 voxels each) out of the flange into the block in front, fits halfway along it, and reads the device at that flange:
+ * device with no pipe kind of its own: the first carried that holds). Each lays a short thin stub of iron pipe from the
+ * kit carried (6 voxels, 0.5 bore each) out of the flange into the block in front, fits 4 voxels out along it, and reads
+ * the device at that flange:
  * the pressure there with the liquid over it, the device's temperature. Without a kit it is refused and nothing is
  * placed; on a flange already piped it says so.
  */
@@ -101,20 +102,21 @@ public final class FlangeSensorCases {
             checks.add(new String[]{what, ok ? "y" : "", detail});
         }
 
-        /** The sensors in the block at b, each on a half-block iron stub that flangeUnder finds (else a check fails). */
+        /** The sensors in the block at b, each on a short thin iron stub that flangeUnder finds (else a check fails). */
         List<PipeSensorPart> onStubs(TestContext ctx, BlockPos b, String where, int want) {
             VoxelNode n = ctx.voxelByEntity(b);
             List<PipeSensorPart> out = new java.util.ArrayList<>();
             int pipes = 0, flanged = 0;
             if (n != null)
                 for (var part : n.parts) {
-                    if (part instanceof PipePart pp && pp.tier == 0 && pp.length() == mods.eln.node.voxel.FlangeStub.LENGTH) {
+                    if (part instanceof PipePart pp && !pp.spec.alloy() && pp.spec.size() == mods.eln.node.voxel.FlangeStub.SENSOR_SIZE
+                        && pp.length() == mods.eln.node.voxel.FlangeStub.SENSOR_LENGTH) {
                         pipes++;
                         if (n.flangeUnder(pp) != null) flanged++;
                     }
                     if (part instanceof PipeSensorPart s) out.add(s);
                 }
-            check(where + ": " + want + " iron stub(s) of half a block off the flange, a sensor on each",
+            check(where + ": " + want + " short thin iron stub(s) off the flange, a sensor on each",
                 pipes == want && flanged == want && out.size() == want, n == null ? "no voxel block" : pipes + " stubs, " + flanged + " on a flange, " + n.parts);
             return out;
         }
@@ -140,7 +142,7 @@ public final class FlangeSensorCases {
         public void measure(TestContext ctx) {
             var level = ctx.level();
             check("without a pipe kit it is refused, saying what it needs, and nothing is placed",
-                noKit != null && noKit.contains("needs half a block of iron pipe from a pipe kit in your inventory") && keptAfterNoKit == 0, "" + noKit);
+                noKit != null && noKit.contains("needs a short stub of iron pipe from a pipe kit in your inventory") && keptAfterNoKit == 0, "" + noKit);
             check("with one, clicked on the low flange it lays a stub and fits", low == null, "" + low);
             check("on that flange again: already piped", again != null && again.contains("already connected"), "" + again);
             check("clicked on the high flange it lays a second stub and fits", high == null, "" + high);
@@ -154,8 +156,10 @@ public final class FlangeSensorCases {
             reads("the temperature sensor reads the tank's temperature", of(back, PipeSensorPart.TEMPERATURE), port(level, tp, Direction.EAST, true), false);
             reads("the north sensor reads the tank at its low north flange", of(side, PipeSensorPart.PRESSURE), port(level, tp, Direction.NORTH, false), true);
             reads("the flask's sensor reads the flask's body", of(flasks, PipeSensorPart.TEMPERATURE), FlorentineFlaskCases.port(flask, "Oil outlet"), false);
-            int left = mods.eln.node.voxel.PipeKitItem.voxelsOf(player.getInventory().getItem(9));
-            check("the kit gave 8 voxels a stub, 4 stubs", left == 100 - 4 * mods.eln.node.voxel.FlangeStub.LENGTH, left + " voxels left of 100");
+            int leftStock = mods.eln.node.voxel.PipeKitItem.length(player.getInventory().getItem(9));
+            int wantStock = 100 * mods.eln.node.voxel.PipeSpec.IRON.stockPerVoxel()
+                - 4 * mods.eln.node.voxel.FlangeStub.SENSOR_LENGTH * new mods.eln.node.voxel.PipeSpec(mods.eln.node.voxel.FlangeStub.SENSOR_SIZE, false, false).stockPerVoxel();
+            check("the kit gave 4 thin 6-voxel stubs", leftStock == wantStock, leftStock + " stock left of " + (100 * mods.eln.node.voxel.PipeSpec.IRON.stockPerVoxel()));
             for (String[] c : checks) ctx.check("sensor on a flange: " + c[0], !c[1].isEmpty(), c[2]);
         }
     }

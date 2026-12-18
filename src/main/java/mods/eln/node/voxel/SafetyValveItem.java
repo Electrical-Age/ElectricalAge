@@ -64,7 +64,7 @@ public class SafetyValveItem extends Item implements PipeTool {
         if (top == null) return mods.eln.i18n.I18N.tr("this tank has no top port (click one in the top row)");
         int x = top.at() / 17, z = top.at() % 17;
         double setPa = mode == SafetyValvePart.SAFETY ? Math.min(PipePart.RELIEF_PA[tank.descriptor().pipeTier()], tank.descriptor().workingPa()) : Double.NaN;
-        var words = new FlangeStub.Words(mods.eln.i18n.I18N.tr("the tank"), mods.eln.i18n.I18N.tr("over the tank"), VoxelNode::safetyValveTaken);
+        var words = new FlangeStub.Words(mods.eln.i18n.I18N.tr("the tank"), mods.eln.i18n.I18N.tr("over the tank"), mods.eln.i18n.I18N.tr("half a block"), VoxelNode::safetyValveTaken);
         // (the valve's body over the stub's end, checked with the stub before either is placed)
         return FlangeStub.lay(level, pos, top, new int[]{tank.descriptor().pipeTier()}, player, words,
             stub -> new SafetyValvePart(x, STUB, z, 1, stub.bore(), mods.eln.sim.fluid.Water.P_ATM, mode, true),

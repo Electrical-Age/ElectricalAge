@@ -197,12 +197,12 @@ public class TankPortPreviewTest {
             ))), 16, 0, 0));
 
             // Scene 3: Tank with flange-stub Pressure Sensor (low) & Fluid Bus Sensor (high)
-            PipeSpec stubSpec = PipeSpec.ofTier(alloy ? 1 : 0);
+            PipeSpec stubSpec = new PipeSpec(FlangeStub.SENSOR_SIZE, alloy, false);
             List<Face> s3 = new ArrayList<>();
             s3.addAll(objParts(obj.faces(), "shell", "glass", "level"));
             s3.addAll(eastPort(obj.faces(), origins, lone, false, stubSpec));
             s3.addAll(eastPort(obj.faces(), origins, lone, true, stubSpec));
-            int len = FlangeStub.LENGTH;
+            int len = FlangeStub.SENSOR_LENGTH;
             PipePart stubLow = pipeOnTank(stubSpec, 1, 0, 4, 8, len, 4, 8);
             PipePart stubHigh = pipeOnTank(stubSpec, 1, 0, 12, 8, len, 12, 8);
             PipeSensorPart pSensor = new PipeSensorPart(4, 4, 8, 1, stubLow.bore(), PipeSensorPart.PRESSURE, 25);

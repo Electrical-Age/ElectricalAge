@@ -325,22 +325,22 @@ the retired device reads at the same run (`PipeSensorPart.reading`, shared). Tes
 (`pipe_sensor_fits_on_pipe_<kind>`, `pipe_sensors_several_in_one_block`, `pipe_sensor_reads_as_the_device_<kind>`),
 `fitting_pin_kit_*_new_sensor_*`.
 
-- On a device's flange (Baughn 2026-12-17: "short stub" when placed directly on a flange): a sensor clicked on a
-  device that isn't a voxel block (`PipeSensorItem.onFlange`) takes the flange nearest the click (`PipePlacer.portNear`)
-  and lays a stub of pipe half a block long out of it into the block in front (`FlangeStub`, shared with the safety
-  valves on a tank's top), then fits halfway along it. The pipe is a tank's own kind, else the first carried that holds
-  the pressure at the flange now. Refusals as the valves' on a tank, naming "the flange": "port already connected", "the
-  <block> in front of the flange is in the way", "the flange is at … bar, over the iron pipe's … bar", "needs half a
-  block of iron pipe from a pipe kit in your inventory" (a pipe that would hold it but isn't carried is named over a
-  smaller pipe's pressure refusal). A pressure or temperature sensor on a stub off a device's flange (one end on the
-  block's face, coupled there to a device's port, not a voxel block's; the other a dead end, no junction or other pipe
-  there) reads the device's port instead of the run (`VoxelNode.flangeUnder`, looked up once a second): the stub holds
-  no flow, so the run would go stale. Pressure is then the device's at the flange's height with the liquid over it
-  (`FluidNode.pressureAt`), temperature the device's node. A wetness sensor keeps its run (a high flange draws gas; the
-  vessel's whole liquid share would misstate it). Jade, the multimeter and the thermometer on the stub still read its
-  run. Ports
-  that front a small stub node of their own (a boiler's feed, a still pot's fill) read that stub. Test:
-  `FlangeSensorCases` (`pipe_sensor_on_a_tanks_flange`).
+- On a device's flange (Baughn 2026-12-17: "short stub" when placed directly on a flange; Baughn 2026-12-18: thin stub
+  proportioned to the sensor): a sensor clicked on a device that isn't a voxel block (`PipeSensorItem.onFlange`) takes
+  the flange nearest the click (`PipePlacer.portNear`) and lays a short 0.5-bore stub (`FlangeStub.SENSOR_LENGTH = 6`
+  voxels, `SENSOR_SIZE = 0.5`, shared with the safety valves' 8-voxel stubs on a tank's top), then fits 4 voxels out
+  along the flange's axis (`FlangeStub.sensorPoint`). The stub is a tank's own metal (iron or alloy), else the first of
+  iron or alloy (`FlangeStub.SENSOR_SPECS`) carried that holds the pressure at the flange now. Refusals as the valves'
+  on a tank, naming "the flange": "port already connected", "the <block> in front of the flange is in the way", "the
+  flange is at … bar, over the iron pipe's … bar", "needs a short stub of iron pipe from a pipe kit in your inventory"
+  (a pipe that would hold it but isn't carried is named over a smaller pipe's pressure refusal). A pressure or
+  temperature sensor on a stub off a device's flange (one end on the block's face, coupled there to a device's port, not
+  a voxel block's; the other a dead end, no junction or other pipe there) reads the device's port instead of the run
+  (`VoxelNode.flangeUnder`, looked up once a second): the stub holds no flow, so the run would go stale. Pressure is
+  then the device's at the flange's height with the liquid over it (`FluidNode.pressureAt`), temperature the device's
+  node. A wetness sensor keeps its run (a high flange draws gas; the vessel's whole liquid share would misstate it).
+  Jade, the multimeter and the thermometer on the stub still read its run. Ports that front a small stub node of their
+  own (a boiler's feed, a still pot's fill) read that stub. Test: `FlangeSensorCases` (`pipe_sensor_on_a_tanks_flange`).
 - The retired devices' own items (`eln:pipe_{pressure,temperature,quality}_transmitter`, kept registered, in old
   inventories) fit a sensor on a pipe in the same click (`PipeSensorItem.fitByClick`, from `SixNodeItem.useOn`), and show
   no device preview: no new device goes on a face (`pipe_sensor_old_device_item_fits_on_pipe`). Clicked on a device that
