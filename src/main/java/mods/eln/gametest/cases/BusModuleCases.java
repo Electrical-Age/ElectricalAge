@@ -112,7 +112,7 @@ public final class BusModuleCases {
             Wp9cCases.within(c, "bus module: the signal wire past B reads it [V]", u, 0.6 * mods.eln.Eln.SVU, 0.02 * mods.eln.Eln.SVU);
             var w = a.getWaila();
             c.check("bus module: Jade shows the terminal, its channel's number and name, direction and volts",
-                w.containsKey("Terminal 5") && w.get("Terminal 5").startsWith("3 light_blue, in"), w.toString());
+                w.containsKey("Terminal 5") && w.get("Terminal 5").startsWith("3 Light Blue, in"), w.toString());
             c.check("bus module: Jade has no line for an unused terminal", !w.containsKey("Terminal 1"), w.toString());
             c.check("bus module: Jade shows the bus", w.containsKey("Bus") && !w.get("Bus").equals("no bus"), w.toString());
         }

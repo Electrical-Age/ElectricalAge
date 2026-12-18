@@ -218,7 +218,7 @@ public class LampSocketElement extends SixNodeElement {
     @Override
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
-        info.headline(I18N.tr("Bulb"), lampDescriptor != null ? lampDescriptor.name : I18N.tr("None"));
+        info.headline(I18N.tr("Bulb"), lampDescriptor != null ? lampDescriptor.newItemStack().getHoverName().getString() : I18N.tr("None"));
         info.headline(I18N.tr("Power"), Utils.plotPower("", lampResistor.getI() * lampResistor.getU()));
         if (poweredByLampSupply) {
             info.headline(I18N.tr("Channel"), channel);

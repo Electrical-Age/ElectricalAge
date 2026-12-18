@@ -16,7 +16,7 @@ class BusChannelTest {
             assertEquals(d.getTextureDiffuseColor() & 0xFFFFFF, BusChannel.rgb(c), "channel " + c + "'s swatch");
             assertEquals(c, BusChannel.byName(d.getName()));
         }
-        assertEquals("3 light_blue", BusChannel.label(3));
+        assertEquals("3 Light Blue", BusChannel.label(3));
         assertEquals(BusChannel.UNUSED, BusChannel.byName("teal"));
         assertEquals("", BusChannel.label(BusChannel.UNUSED));
     }

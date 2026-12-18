@@ -56,7 +56,8 @@ public final class ElnScreens {
     public static ElnScreen create(ElnNodeMenu menu, Inventory inventory, Component title) {
         Object d = descriptor(menu);
         Object render = render(menu);
-        Component name = d instanceof mods.eln.generic.GenericItemBlockUsingDamageDescriptor gd ? Component.literal(gd.name) : title;
+        // (its item's name as players see it, not the descriptor's, which keys saves: ElnLang.SHOWN)
+        Component name = d instanceof mods.eln.generic.GenericItemBlockUsingDamageDescriptor gd ? gd.newItemStack().getHoverName() : title;
         if (d != null && render != null) {
             for (Class<?> c = d.getClass(); c != null; c = c.getSuperclass()) {
                 Factory f = BY_DESCRIPTOR.get(c);

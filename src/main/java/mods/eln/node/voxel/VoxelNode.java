@@ -1910,7 +1910,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     public String nameOf(Aimed a) {
         int el = a.element(), pi = a.part();
-        if (el >= 0 && sideElementList[el] != null) return sideElementList[el].sixNodeElementDescriptor.name;
+        if (el >= 0 && sideElementList[el] != null) return sideElementList[el].sixNodeElementDescriptor.newItemStack().getHoverName().getString();
         if (pi < 0) return null;
         VoxelPart part = parts.get(pi);
         if (part instanceof CablePart c) return CablePart.TIERS[c.tier].name() + (c.spec != null ? " (" + c.spec.label(c.tier) + ")" : "");
@@ -2274,7 +2274,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     private static String tooClose(mods.eln.node.six.SixNodeElement o) {
-        return mods.eln.i18n.I18N.tr("Too close to %1$", o.sixNodeElementDescriptor.name);
+        return mods.eln.i18n.I18N.tr("Too close to %1$", o.sixNodeElementDescriptor.newItemStack().getHoverName().getString());
     }
 
     /** Could an element go on face f (EA Direction int): free face, and its plate clear of the parts? */

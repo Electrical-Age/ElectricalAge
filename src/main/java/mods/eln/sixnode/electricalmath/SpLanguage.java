@@ -150,7 +150,7 @@ public final class SpLanguage implements LanguageAdapter {
                     int ch = mods.eln.bus.BusChannel.byName(w.substring(Program.BUS.length()));
                     if (ch == mods.eln.bus.BusChannel.UNUSED)
                         return List.of("Not a bus channel", "The 16 channels are the dye colours: " + mods.eln.bus.BusChannel.choices());
-                    List<String> out = new ArrayList<>(List.of("Bus channel " + mods.eln.bus.BusChannel.label(ch),
+                    List<String> out = new ArrayList<>(List.of("Bus channel " + ch + " (bus." + mods.eln.bus.BusChannel.name(ch) + ")",
                         "A field bus channel, 0 to 1 for 0 to 5 V. Read, it is the bus's level as the tick began; a line bus." + w.substring(Program.BUS.length()) + " = ... writes it."));
                     String[] lines = text.split("\n", -1);
                     for (Statement st : statements(text))

@@ -105,7 +105,7 @@ public class SpLanguageTest {
         assertTrue(SpLanguage.INSTANCE.validate(text).isEmpty(), SpLanguage.INSTANCE.validate(text).toString());
         assertEquals(Set.of(), SpLanguage.INSTANCE.rulesAbove(text));
         assertEquals(Set.of(2), SpLanguage.INSTANCE.rulesAbove("bus.red = A\nx = bus.red\nx"));
-        assertEquals("Bus channel 3 light_blue", SpLanguage.INSTANCE.hover(text, 0, 8).get(0), "its number and name");
+        assertEquals("Bus channel 3 (bus.light_blue)", SpLanguage.INSTANCE.hover(text, 0, 8).get(0), "its number and name");
         assertTrue(SpLanguage.INSTANCE.hover(text, 2, 6).get(2).contains("rs(low, B)"), "where it is written");
         // anything but the 16 dye names is an error naming them
         var bad = SpLanguage.INSTANCE.validate("bus.teal + 1");

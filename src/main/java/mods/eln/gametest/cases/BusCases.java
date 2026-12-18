@@ -103,7 +103,7 @@ public final class BusCases {
             BusNet.link(dev, b.busPorts().get(0));
             BusNet.refresh();
             w = b.getWaila(true);
-            c.check("bus: Jade lists a channel in use by number and name", w.containsKey("  3 light_blue") && w.get("  3 light_blue").contains("V"), w.toString());
+            c.check("bus: Jade lists a channel in use by number and name", w.containsKey("  3 Light Blue") && w.get("  3 Light Blue").contains("V"), w.toString());
             c.check("bus: and only the channels in use", w.keySet().stream().filter(k -> k.startsWith("  ")).count() == 1, w.toString());
             // devices by address (RS485): two ports at 30 and one at 17, the duplicate flagged
             BusPort d30 = new BusPort(), d17 = new BusPort();

@@ -317,7 +317,7 @@ public final class BusSpCases {
                 v.size() > 0 && Math.abs(v.mean(1, 0) - 0.4) < 2e-3 && Math.abs(v.mean(0, 0)) < 2e-3 && Math.abs(v.mean(2, 0)) < 2e-3,
                 v.size() > 0 ? v.mean(0, 0) + " " + v.mean(1, 0) + " " + v.mean(2, 0) : "no points");
             var w = logger.getWaila();
-            c.check("bus logger: Jade shows B's channel by number and name", w.getOrDefault("Bus B", "").startsWith("3 light_blue"), w.toString());
+            c.check("bus logger: Jade shows B's channel by number and name", w.getOrDefault("Bus B", "").startsWith("3 Light Blue"), w.toString());
             logger.setBus(0, 16);
             c.check("bus logger: 16 is no channel, A records its wire", logger.busChannel(0) == UNUSED, "" + logger.busChannel(0));
             Reload r;
