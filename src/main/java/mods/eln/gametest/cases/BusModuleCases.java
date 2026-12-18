@@ -259,7 +259,7 @@ public final class BusModuleCases {
             c.check("bus module tuned: the screen tunes terminal 3 to 11 blue", m.channel(2) == BLUE && m.port.claims() == 1 << BLUE,
                 m.channel(2) + " " + m.port.claims());
             c.check("bus module tuned: its bus has the channel in use", m.port.bus() != null && m.port.bus().inUse(BLUE), "" + m.port.bus());
-            c.check("bus module tuned: Jade says it by number and name", m.getWaila().getOrDefault("Terminal 3", "").startsWith("11 blue, in"), m.getWaila().toString());
+            c.check("bus module tuned: Jade says it by number and name", m.getWaila().getOrDefault("Terminal 3", "").startsWith("11 Blue, in"), m.getWaila().toString());
             send(c, 2, 16);
             c.check("bus module tuned: 16 is no channel, unused", m.channel(2) == UNUSED && m.port.claims() == 0, "" + m.channel(2));
             send(c, 4, ORANGE);

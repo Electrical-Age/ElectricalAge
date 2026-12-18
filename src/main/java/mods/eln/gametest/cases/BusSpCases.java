@@ -148,7 +148,7 @@ public final class BusSpCases {
             var sigEnd = mods.eln.node.voxel.CablePlacer.deviceEnd(node, at, sp.side.getInt(), new double[]{0.05, 0, pz / 16.0}, false, SIGNAL);
             c.check("bus sp: a signal kit there ends at the output", sigEnd != null && sigEnd.z() == at.getZ() * 16L + 8, String.valueOf(sigEnd));
             var w = sp.getWaila();
-            c.check("bus sp: Jade shows its bus channels by number and name", "1 orange, 4 yellow".equals(w.get("Bus channels")), w.toString());
+            c.check("bus sp: Jade shows its bus channels by number and name", "1 Orange, 4 Yellow".equals(w.get("Bus channels")), w.toString());
         }
     }
 

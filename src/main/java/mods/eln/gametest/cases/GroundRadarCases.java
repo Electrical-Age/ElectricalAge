@@ -127,10 +127,10 @@ public final class GroundRadarCases {
 
         public void measure(TestContext c) {
             c.check("ground radar: no scan without batteries", !started && r.lastPicture() == null, "");
-            c.check("ground radar: ... and Jade says why", String.valueOf(r.getWaila()).contains("flat"), String.valueOf(r.getWaila()));
+            c.check("ground radar: ... and Jade says why", String.valueOf(r.getWaila()).contains("No batteries"), String.valueOf(r.getWaila()));
             r.getInventory().setItem(0, battery(1000));
             r.getInventory().setChanged();   // (as a slot click does)
-            c.check("ground radar: batteries put in clear the complaint", !String.valueOf(r.getWaila()).contains("flat"), String.valueOf(r.getWaila()));
+            c.check("ground radar: batteries put in clear the complaint", !String.valueOf(r.getWaila()).contains("No batteries"), String.valueOf(r.getWaila()));
         }
     }
 
