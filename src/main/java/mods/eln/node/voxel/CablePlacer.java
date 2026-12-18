@@ -839,7 +839,7 @@ public final class CablePlacer {
     }
 
     /** A kit clicked on a fitting whose pin's cable runs on elsewhere (route from that cable instead). */
-    static final String PIN_TAKEN = mods.eln.i18n.I18N.tr("Its pin already has a cable");
+    static final String PIN_TAKEN = mods.eln.i18n.I18N.tr("Pin already connected");
 
     /** What a signal kit's laid route did to an old fitting at its ends (lay): the player is told. */
     public static final String REWIRED = mods.eln.i18n.I18N.tr("Rewired to its pin: the old cable no longer drives it");
@@ -1175,7 +1175,7 @@ public final class CablePlacer {
         for (Object[] r : run) len += ((CablePart) r[1]).isKnuckle() ? 0 : ((CablePart) r[1]).length();
         boolean creative = player.isCreative();
         if (!creative && kit.length() < len) {
-            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ to mend (kit has %2$)", KitItem.blocksText(len), KitItem.blocksText(kit.length()))));
+            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ to mend (you have %2$)", KitItem.blocksText(len), KitItem.blocksText(kit.length()))));
             return true;
         }
         for (Object[] r : run) ((VoxelNode) r[0]).repairCable((CablePart) r[1]);

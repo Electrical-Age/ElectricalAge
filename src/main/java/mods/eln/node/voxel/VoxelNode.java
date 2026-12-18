@@ -1390,7 +1390,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** ... its head toward the player at eye where it has room (Facing; eye null: ValvePart.defaultHead, or headFor's
      *  own order for one with a signal). */
     String addValve(int x, int y, int z, int mode, net.minecraft.world.phys.Vec3 eye) {
-        for (VoxelPart p : parts) if (p instanceof ValvePart) return "there is a valve here already";
+        for (VoxelPart p : parts) if (p instanceof ValvePart) return mods.eln.i18n.I18N.tr("this block already has a valve");
         for (VoxelPart p : parts)
             if (p instanceof SafetyValvePart sv && sv.x == x && sv.y == y && sv.z == z || p instanceof PipeSensorPart ps && ps.x == x && ps.y == y && ps.z == z)
                 return fittingThere(p);
@@ -1443,7 +1443,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             changed();
             return null;
         }
-        return "the pipe doesn't run straight there";
+        return mods.eln.i18n.I18N.tr("no pipe runs there");
     }
 
     /** The voxels taken by everything in the block (parts, devices, the imitated block) but the parts in skip. */

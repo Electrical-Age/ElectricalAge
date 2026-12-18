@@ -175,7 +175,7 @@ public class GroundRadarScreen extends ElnScreen {
 
     String depthText() {
         GroundScan p = render.picture;
-        if (p == null) return tr("No picture yet");
+        if (p == null) return tr("No scan data yet");
         layer = Math.max(0, Math.min(p.layers.length - 1, layer));
         GroundScan.Layer l = p.layers[layer];
         int y = p.cy - 1 - l.depth();

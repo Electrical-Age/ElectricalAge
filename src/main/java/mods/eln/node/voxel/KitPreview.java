@@ -439,7 +439,7 @@ public final class KitPreview {
         if (alone != null) return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Can't lay: %1$", alone), null, LAY);
         int len = r.length();
         if (have < len)
-            return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ of %2$ (kit has %3$)",
+            return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ of %2$ (you have %3$)",
                 KitItem.blocksText(len), k.noun, KitItem.blocksText(have)), r.raw(), KIT);
         return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(len)), r.raw());
     }
