@@ -120,7 +120,7 @@ public class AutoMinerDescriptor extends TransparentNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Automated shaft miner: extracts ores in a %1$-block radius below %1$ blocks depth.", mods.eln.Eln.autominerRange));
+        list.add(tr("Automated shaft miner: digs a shaft down, mining the ores within %1$ blocks of it.", mods.eln.Eln.autominerRange));
         if (!Utils.nameShowsVoltage(name, nominalVoltage))
             list.add(tr("Nominal voltage: %1$V", Utils.plotValue(nominalVoltage)));
     }

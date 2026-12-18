@@ -96,7 +96,7 @@ public class TurretDescriptor extends TransparentNodeDescriptor {
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Automated defence laser with configurable target filters."));
-        list.add(tr("Standby: %1$W | Charge: %2$W–%3$kW", Utils.plotValue(getProperties().basePower), 100, 10));
+        list.add(tr("Standby: %1$ | Charge: %2$ to %3$", mods.eln.api.Meters.watts(getProperties().basePower), mods.eln.api.Meters.watts(100), mods.eln.api.Meters.watts(5000)));   // (the screen's slider and the element clamp it there)
     }
 
     // 26.x port: handleRenderType() removed (client rendering; redone in P3)

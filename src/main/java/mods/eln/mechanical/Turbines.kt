@@ -36,7 +36,7 @@ class SteamTurbineDescriptor(baseName: String, obj: Obj3D, val spec: SteamTurbin
         val p = spec.nominalPa / 1e5
         if (spec.wetBraking) {
             list.add(Utils.plotPower("Low-pressure shaft steam turbine: up to ", spec.nominalP).trim() + String.format(" at %.1f bar.", p))
-            list.add(String.format("Casing bursts over %.0f bar. Dry steam only.", spec.burstPa / 1e5))
+            list.add(String.format("Casing bursts over %.0f bar.", spec.burstPa / 1e5))
             mods.eln.client.ItemTooltips.detail(list,
                 "Requires vacuum exhaust (Plant Steam Condenser); wet steam brakes and damages blades.",
                 Utils.plotRads("Governor: rated ", ShaftSteamTurbineElement.RATED_RADS).trim() + " (shuts at +5%, trips over +10%).",

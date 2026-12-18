@@ -330,7 +330,7 @@ public class GroundRadarElement extends TransparentNodeElement {
         if (!(node.coordonate.world() instanceof ServerLevel level)) return false;
         double need = scanEnergy();
         if (charge() < need) {
-            fault = capacity() <= 0 ? I18N.tr("The batteries are flat")
+            fault = capacity() <= 0 ? I18N.tr("No batteries")   // (none in it: flat ones still have a capacity)
                 : I18N.tr("This scan needs %1$", mods.eln.api.Meters.joules(need));
             needPublish();
             return false;

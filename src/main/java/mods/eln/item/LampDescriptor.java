@@ -128,7 +128,9 @@ public class LampDescriptor extends GenericItemUsingDamageDescriptorUpgrade impl
                 cond = tr("Bad");
             list.add(tr("Condition: %1$", cond));
         }
-        list.add(tr("Range: %1$ blocks | Power: %2$W | Life: %3$h", (int) (nominalLight * 15), Utils.plotValue(nominalP), serverNominalLife));
+        // (the server's life, when a config sync sent one; else this jar's: 0 read "Life: 0.0h")
+        double life = serverNominalLife > 0 ? serverNominalLife : nominalLife;
+        list.add(tr("Range: %1$ blocks | Power: %2$ | Life: %3$ h", (int) (nominalLight * 15), mods.eln.api.Meters.watts(nominalP), String.format("%.0f", life)));
         String tech = type == Type.eco ? tr("Eco") : type.toString();
         mods.eln.client.ItemTooltips.detail(list,
             tr("Type: %1$ | Resistance: %2$\u2126", tech, Utils.plotValue(getR())));

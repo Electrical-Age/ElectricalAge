@@ -41,7 +41,7 @@ public interface KitSupply {
         return Character.toUpperCase(c.charAt(0)) + c.substring(1) + ".";
     }
 
-    /** How to give up instead: "sneak-click to cancel" (the Toolbag: "sneak-click for Undo"). */
+    /** How to give up instead: "sneak-click to cancel" (the Toolbag: "sneak-click for Cancel", its radial). */
     default String cancelClause() {
         return "sneak-click to cancel";
     }

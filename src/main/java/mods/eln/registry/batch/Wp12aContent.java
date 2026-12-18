@@ -383,7 +383,7 @@ public class Wp12aContent implements ElnContent {
             name = TR_NAME(Type.NONE, "Ferrite Ingot");
             element = new GenericItemUsingDamageDescriptorWithComment(name,// iconId,
                 // name,
-                new String[]{"useless", "Really useless"});
+                new String[]{});
             sharedItem.addElement(completId, element);
             // GameRegistryCompat.registerCustomItemStack(name,
             // element.newItemStack(1));
@@ -415,7 +415,7 @@ public class Wp12aContent implements ElnContent {
             name = TR_NAME(Type.NONE, "Mercury");
             element = new GenericItemUsingDamageDescriptorWithComment(name,// iconId,
                 // name,
-                new String[]{"useless", "miaou"});
+                new String[]{});
             sharedItem.addElement(completId, element);
             // GameRegistryCompat.registerCustomItemStack(name,
             // element.newItemStack(1));

@@ -115,10 +115,10 @@ public class ElnLang extends LanguageProvider {
         add("key.eln.wrench", "Wrench / Tool Menu");
         add("key.eln.headlamp", "Toggle Headlamp / Flashlight");
         add("key.eln.radar_band", "Radar Goggles: Next Band");
-        add("key.eln.radar_low_down", "Radar Goggles: Min Depth -");
-        add("key.eln.radar_low_up", "Radar Goggles: Min Depth +");
-        add("key.eln.radar_high_down", "Radar Goggles: Max Depth -");
-        add("key.eln.radar_high_up", "Radar Goggles: Max Depth +");
+        add("key.eln.radar_low_down", "Radar Goggles: Min Density -");
+        add("key.eln.radar_low_up", "Radar Goggles: Min Density +");
+        add("key.eln.radar_high_down", "Radar Goggles: Max Density -");
+        add("key.eln.radar_high_up", "Radar Goggles: Max Density +");
         add("eln.headlamp.none", "No headlamp or flashlight");
         add("eln.headlamp.tip.wear", "Wear in helmet or head slot");
         add("eln.headlamp.tip.key", "Press %s to toggle");
@@ -324,6 +324,7 @@ public class ElnLang extends LanguageProvider {
         Map.entry("Lead Fuse for high voltage cables", "Lead Fuse for High Voltage Cables"),
         Map.entry("Lead Fuse for very high voltage cables", "Lead Fuse for Very High Voltage Cables"),
         Map.entry("Gray Brush", "Grey Brush"),
+        Map.entry("Removed from mod Copper Thermal Cable", "Copper Thermal Cable (removed)"),
         Map.entry("Single-use Battery", "Single-Use Battery"));
 
     static String shown(String name) {

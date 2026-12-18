@@ -162,15 +162,15 @@ final class ClientScreens {
         info(mods.eln.sixnode.resistor.ResistorDescriptor.class, (d, inv) -> java.util.List.of(
             tr("Resistance: %1$\u2126", Utils.plotValue(((mods.eln.sixnode.resistor.ResistorDescriptor) d).getRsValue(inv)))));
         info(mods.eln.transparentnode.LargeRheostatDescriptor.class, (d, inv) -> java.util.List.of(
-            tr("Nom. Resistance: %1$", Utils.plotValue(((mods.eln.transparentnode.LargeRheostatDescriptor) d).getRsValue(inv), "Ohm"))));
+            tr("Nominal resistance: %1$", mods.eln.api.Meters.ohms(((mods.eln.transparentnode.LargeRheostatDescriptor) d).getRsValue(inv)))));
         info(mods.eln.sixnode.powercapacitorsix.PowerCapacitorSixDescriptor.class, (d, inv) -> {
             var c = (mods.eln.sixnode.powercapacitorsix.PowerCapacitorSixDescriptor) d;
-            return java.util.List.of(tr("Capacity: %1$F", Utils.plotValue(c.getCValue(inv))),
+            return java.util.List.of(tr("Capacitance: %1$F", Utils.plotValue(c.getCValue(inv))),
                 tr("Nominal voltage: %1$V", Utils.plotValue(c.getUNominalValue(inv))));
         });
         info(mods.eln.transparentnode.powercapacitor.PowerCapacitorDescriptor.class, (d, inv) -> {
             var c = (mods.eln.transparentnode.powercapacitor.PowerCapacitorDescriptor) d;
-            return java.util.List.of(tr("Capacity: %1$F", Utils.plotValue(c.getCValue(inv))),
+            return java.util.List.of(tr("Capacitance: %1$F", Utils.plotValue(c.getCValue(inv))),
                 tr("Nominal voltage: %1$V", Utils.plotValue(c.getUNominalValue(inv))));
         });
         info(mods.eln.sixnode.powerinductorsix.PowerInductorSixDescriptor.class, (d, inv) -> java.util.List.of(

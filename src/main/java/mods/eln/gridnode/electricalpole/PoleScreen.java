@@ -27,7 +27,7 @@ public class PoleScreen extends ElnScreen {
         ElectricalPoleRender r = render;
         text("gearl", () -> tr("Transformer, anchor"));
         text("lampsl", () -> tr("Lights: N E S W"));
-        text("line", () -> tr("Line: %1$ kits, %2$, %3$", CableSpec.voltsLabel(r.lineTier), mods.eln.api.Meters.volts(Math.abs(r.lineU)),
+        text("line", () -> tr("Line (%1$): %2$, %3$", CableSpec.voltsLabel(r.lineTier), mods.eln.api.Meters.volts(Math.abs(r.lineU)),
             mods.eln.api.Meters.watts(Math.abs(r.lineP))));
         text("xfmr", () -> r.transformerTier == 0 ? tr("Transformer: None")
             : tr("Transformer: line to %1$", CableSpec.voltsLabel(r.transformerTier)));
