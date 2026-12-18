@@ -263,13 +263,13 @@ final class GogglesView {
     static String bandLine(RadarBand b) {
         return switch (b.kind()) {
             case RadarBand.EVERYTHING -> tr("Band: everything");
-            case RadarBand.CAVES -> tr("Band: caves (%1$ to %2$ g/cm3)", fmt(b.lo()), fmt(b.hi()));
+            case RadarBand.CAVES -> tr("Band: caves (%1$ to %2$ g/cm³)", fmt(b.lo()), fmt(b.hi()));
             case RadarBand.WATER -> tr("Band: water");
             case RadarBand.OIL -> tr("Band: oil");
-            case RadarBand.SOIL -> tr("Band: soil (%1$ to %2$ g/cm3)", fmt(b.lo()), fmt(b.hi()));
-            case RadarBand.ROCK -> tr("Band: rock (%1$ to %2$ g/cm3)", fmt(b.lo()), fmt(b.hi()));
-            case RadarBand.ORES -> tr("Band: ores (%1$ to %2$ g/cm3)", fmt(b.lo()), fmt(b.hi()));
-            default -> tr("Band %1$ to %2$ g/cm3: %3$ to %4$", fmt(b.lo()), fmt(b.hi()), material(b.lo()), material(b.hi()));
+            case RadarBand.SOIL -> tr("Band: soil (%1$ to %2$ g/cm³)", fmt(b.lo()), fmt(b.hi()));
+            case RadarBand.ROCK -> tr("Band: rock (%1$ to %2$ g/cm³)", fmt(b.lo()), fmt(b.hi()));
+            case RadarBand.ORES -> tr("Band: ores (%1$ to %2$ g/cm³)", fmt(b.lo()), fmt(b.hi()));
+            default -> tr("Band %1$ to %2$ g/cm³: %3$ to %4$", fmt(b.lo()), fmt(b.hi()), material(b.lo()), material(b.hi()));
         };
     }
 

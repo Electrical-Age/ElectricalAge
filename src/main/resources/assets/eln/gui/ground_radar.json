@@ -59,7 +59,7 @@
    "row": [
     {
      "text": "addrl",
-     "sample": "Bus address"
+     "sample": "RS485 address"
     },
     {
      "field": "addr",

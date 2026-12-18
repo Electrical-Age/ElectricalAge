@@ -45,7 +45,7 @@ public class LampSocketScreen extends ElnScreen {
 
     String status() {
         if (!render.poweredByLampSupply) return "";
-        if (render.isConnectedToLampSupply) return tr("connected to %1$", render.channel);
+        if (render.isConnectedToLampSupply) return tr("Connected to %1$", render.channel);
         return tr("%1$ is not in range!", render.channel);
     }
 

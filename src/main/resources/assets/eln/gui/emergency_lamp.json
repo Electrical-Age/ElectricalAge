@@ -20,7 +20,7 @@
   {
    "text": "status",
    "sample": [
-    "connected to aaaaaaaaaaaaaaaaaaaa",
+    "Connected to aaaaaaaaaaaaaaaaaaaa",
     "aaaaaaaaaaaaaaaaaaaa is not in range!"
    ]
   },

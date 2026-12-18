@@ -41,8 +41,8 @@ public class HeatFurnaceScreen extends ElnScreen {
             // (in °C, as Jade shows them: the simulation's temperatures are above the 20 °C reference; Baughn saw the GUI
             // and Jade disagree by that much)
             // (AdventurAgent found it inactive under internal control: it needs a regulator in its slot; say so)
-            v -> Component.literal(tr("Set point: %1$", Utils.plotCelsius(v)) + "  (" + (!regulator() && !render.controleExternal
-                ? tr("needs a regulator") : tr("Actual: %1$", Utils.plotCelsius(render.temperature))) + ")"),
+            v -> Component.literal(tr("Set point: %1$", Utils.plotCelsius(v)) + " (" + (!regulator() && !render.controleExternal
+                ? tr("needs a regulator") : tr("now %1$", Utils.plotCelsius(render.temperature))) + ")"),
             v -> render.clientSetTemperatureTarget((float) v));
         render.gainSyncNew = render.temperatureTargetSyncNew = false;
         update();

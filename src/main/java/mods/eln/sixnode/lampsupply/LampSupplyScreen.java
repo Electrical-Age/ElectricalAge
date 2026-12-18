@@ -47,7 +47,7 @@ public class LampSupplyScreen extends ElnScreen {
     protected void init() {
         super.init();
         enabling.clear();
-        text("cols", () -> tr("power / wireless channel"));
+        text("cols", () -> tr("Power / wireless channel"));
         // (the element's own sum: a kit counts its length in blocks; Baughn saw a 37-block kit read as 1)
         text("range", () -> tr("Range: %1$ blocks", LampSupplyElement.range(render.descriptor, deviceItem(0))));
         for (int ch = 0; ch < render.descriptor.channelCount; ch++) {

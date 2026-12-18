@@ -52,7 +52,7 @@ public class GroundRadarScreen extends ElnScreen {
             v -> render.setRange((int) Math.round(v)));
         slider("detail", 1, GroundRadarDescriptor.MAX_DETAIL, 1, render.detail,
             v -> Component.literal(tr("Detail: %1$x", (int) Math.round(v))), v -> render.setDetail((int) Math.round(v)));
-        text("addrl", () -> tr("Bus address"));
+        text("addrl", () -> tr("RS485 address"));
         field("addr", () -> render.address == 0 ? "" : String.valueOf(render.address), v -> {
             float f = mods.eln.client.gui.EaField.parse(v);
             render.clientSendFloat(GroundRadarElement.ADDRESS_ID, Float.isNaN(f) ? 0 : Math.round(f));

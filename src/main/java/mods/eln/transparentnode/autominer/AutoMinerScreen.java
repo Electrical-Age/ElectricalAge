@@ -22,7 +22,7 @@ public class AutoMinerScreen extends ElnScreen {
     @Override
     protected void init() {
         super.init();
-        silk = button("silk", () -> tr("Silk Touch") + " " + (render.silkTouch ? tr("On") : tr("Off")),
+        silk = button("silk", () -> tr("Silk Touch") + ": " + (render.silkTouch ? tr("On") : tr("Off")),
             () -> render.clientSendId(AutoMinerElement.toggleSilkTouch), tr("Halves speed, triples power draw"));
         String[] t = tr("Output chest missing\nor full!").split("\n");
         text("chest1", () -> chestFull() ? t[0] : "", () -> ERROR_TEXT_BRIGHT);

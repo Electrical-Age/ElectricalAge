@@ -40,8 +40,8 @@ public class FuelHeatFurnaceScreen extends ElnScreen {
                 + tr("Power: %1$", mods.eln.api.Meters.watts(render.getHeatPower())) + ")"),
             v -> render.clientSendFloat(E.getSetManualControlValueEvent(), (float) v));
         temp = slider("temp", 0, 900, 10, render.getSetTemperature().getValue(),
-            v -> Component.literal(tr("Set point: %1$", Utils.plotCelsius(v)) + "  ("
-                + tr("Actual: %1$", Utils.plotCelsius(render.getActualTemperature())) + ")"),
+            v -> Component.literal(tr("Set point: %1$", Utils.plotCelsius(v)) + " ("
+                + tr("now %1$", Utils.plotCelsius(render.getActualTemperature())) + ")"),
             v -> render.clientSendFloat(E.getSetTemperatureEvent(), (float) v));
         update();
     }

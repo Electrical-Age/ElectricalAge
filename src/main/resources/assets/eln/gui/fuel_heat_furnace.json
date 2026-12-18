@@ -40,7 +40,7 @@
   },
   {
    "text": "temp",
-   "sample": "Set point: 1.00 k°C  (Actual: 1.00 k°C)"
+   "sample": "Set point: 1.00 k°C (now 1.00 k°C)"
   },
   {
    "slider": "temp",

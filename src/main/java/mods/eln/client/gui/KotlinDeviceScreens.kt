@@ -130,7 +130,7 @@ class EmergencyLampScreen(menu: ElnNodeMenu, inventory: Inventory, title: Compon
         text("status", {
             when {
                 render.poweredByCable -> ""
-                render.isConnectedToLampSupply -> tr("connected to %1$", render.channel)
+                render.isConnectedToLampSupply -> tr("Connected to %1$", render.channel)
                 else -> tr("%1$ is not in range!", render.channel)
             }
         }, { if (render.isConnectedToLampSupply) 0xFF00AA00.toInt() else 0xFFAA0000.toInt() })

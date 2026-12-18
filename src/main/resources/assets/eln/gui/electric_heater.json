@@ -18,7 +18,7 @@
   },
   {
    "text": "target",
-   "sample": "Set point 1.00 k°C  (now 1.00 k°C, 9.99 kW)"
+   "sample": "Set point: 1.00 k°C (now 1.00 k°C, 9.99 kW)"
   },
   {
    "slider": "target",

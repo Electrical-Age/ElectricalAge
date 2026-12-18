@@ -31,7 +31,7 @@ public class ElectricalFurnaceScreen extends ElnScreen {
         super.init();
         progress("process", () -> render.processState);
         target = slider("target", 0, 800, 10, render.temperatureTargetSyncValue < -1000 ? 0 : render.temperatureTargetSyncValue,
-            v -> Component.literal(tr("Target %1$  (now %2$)", Utils.plotCelsius(v), Utils.plotCelsius(render.temperature))),
+            v -> Component.literal(tr("Set point: %1$ (now %2$)", Utils.plotCelsius(v), Utils.plotCelsius(render.temperature))),
             v -> render.clientSetTemperatureTarget((float) v));
         gauge("supply", this::supplyFraction, this::supplyText, 1.0, 1.2);
         var power = button("heater", () -> render.getPowerOn() ? tr("Heater: on") : tr("Heater: off"),
