@@ -294,7 +294,7 @@ public class DesulfuriserElement extends TransparentNodeElement implements mods.
         info.headline(I18N.tr("State"), state);
         info.headline(I18N.tr("In"), mods.eln.sim.fluid.EaUnits.tank(inMb(), DesulfuriserDescriptor.TANK_MB));
         info.headline(I18N.tr("Out"), mods.eln.sim.fluid.EaUnits.tank(outMb(), DesulfuriserDescriptor.TANK_MB));
-        info.detail(I18N.tr("Sulfur Dust"), String.valueOf(sulfur));
+        info.detail(I18N.tr("Sulphur Dust"), String.valueOf(sulfur));
         info.detail(I18N.tr("Power"), Utils.plotPower("", machine.watts()));
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", machine.volts()));
         return info;

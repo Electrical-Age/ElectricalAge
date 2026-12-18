@@ -75,7 +75,7 @@ public class DesulfuriserDescriptor extends TransparentNodeDescriptor implements
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Extracts Sulfur Dust from piped refinery cuts."));
+        list.add(tr("Extracts Sulphur Dust from piped refinery cuts."));
         list.add(tr("Power: %1$.", mods.eln.misc.Utils.plotPower("", nominalP).trim()));
     }
 }

@@ -150,7 +150,7 @@ public class ElnLang extends LanguageProvider {
         // information pages (compat.JeiPages.infos): what no recipe makes
         add("jei.eln.info.lead_ore", "Lead ore lies deep, mostly in deepslate: from y -64 to 0, most of it around -32. Mine it for raw lead.");
         add("jei.eln.info.tungsten_ore", "Tungsten ore lies in stone from y 0 to 31. Mine it for raw tungsten.");
-        add("jei.eln.info.sulfur_dust", "Macerate sulfur blocks or spikes from the Sulfur Caves, or extract from oil in a Desulfuriser. Vulcanises raw rubber.");
+        add("jei.eln.info.sulfur_dust", "Macerate sulphur blocks or spikes from the Sulphur Caves, or extract from oil in a Desulphuriser. Vulcanises raw rubber.");
         add("jei.eln.info.soul_dust", "Macerate soul sand or soul soil. Activator in Rubber Compound.");
         add("jei.eln.info.rubber", "Smelt Tree Resin to Raw Rubber. Vulcanising Rubber Compound in an Electrical Furnace (130–200 °C) doubles yield; above 230 °C it chars.");
         add("jei.eln.info.rubber_sapling", "Grows wild in small jungle groves. Yields three times as much resin or latex when tapped.");
@@ -324,6 +324,10 @@ public class ElnLang extends LanguageProvider {
         Map.entry("Lead Fuse for high voltage cables", "Lead Fuse for High Voltage Cables"),
         Map.entry("Lead Fuse for very high voltage cables", "Lead Fuse for Very High Voltage Cables"),
         Map.entry("Gray Brush", "Grey Brush"),
+        // (Baughn 2026-12-18: the names players see; the old ones still key saves and recipes)
+        Map.entry("Silver Brush", "Light Grey Brush"),
+        Map.entry("Lamp Socket A", "Wall Lamp Socket"),
+        Map.entry("Lamp Socket B Projector", "Projector Lamp Socket"),
         Map.entry("Removed from mod Copper Thermal Cable", "Copper Thermal Cable (removed)"),
         Map.entry("Single-use Battery", "Single-Use Battery"));
 
@@ -335,7 +339,9 @@ public class ElnLang extends LanguageProvider {
         String s = SHOWN.getOrDefault(name, name)
             .replace("DC-DC Converter", "Transformer (DC-DC)")
             .replace("Heating Corp", "Heating Element")
-            .replace("Magnetizer", "Magnetiser");
+            .replace("Magnetizer", "Magnetiser")
+            .replace("Economic Light Bulb", "Energy-Saving Light Bulb")   // (Baughn 2026-12-18)
+            .replace("ulfur", "ulphur");   // (Desulphuriser, Sulphur Dust: Baughn 2026-12-18; ids and tags keep sulfur)
         return NUMBER_UNIT.matcher(s).replaceAll(m -> m.group(1) != null ? m.group(1) + " " + m.group(2) : m.group(3) + " %");
     }
 

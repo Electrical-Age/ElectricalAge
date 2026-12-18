@@ -766,6 +766,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   `Meters.of`), tooltips, Jade, screens, and item names ("230 V Compressor", "10 A Diode", "On/Off Regulator (1 %)":
   `ElnLang.shown`). Descriptor names, which key saves, recipes and eln-ids.json, keep their old spelling
   ("230V Compressor"). Angles stay unspaced ("45°"), as SI writes them.
+- Names players read that differ from 1.12's (Baughn 2026-12-18; `ElnLang.shown`, the descriptor names keep keying
+  saves and recipes): "Energy-Saving Light Bulb" (1.12 "Economic"), "Light Grey Brush" ("Silver Brush"), "Wall Lamp
+  Socket" and "Projector Lamp Socket" ("Lamp Socket A", "Lamp Socket B Projector"), and sulphur in UK spelling
+  ("Desulphuriser", "Sulphur Dust"; ids and the `c:dusts/sulfur` tag keep sulfur).
 - Device refusals on the action bar (todo #554, Baughn 2026-11-21): placement refusals, the pole spans' and pole gear's
   messages, a burnt device's repair hint, mode toggles (electrical tools, flashlight), the brush
   being dry and the resin pot's reading go to the action bar instead of the chat, as most devices' messages already
