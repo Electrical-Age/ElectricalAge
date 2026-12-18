@@ -8,18 +8,18 @@ import java.util.List;
 import static mods.eln.cad.models.Mc.box;
 import static mods.eln.cad.models.Mc.prism;
 import static mods.eln.cad.models.Mc.tube;
-import static mods.eln.cad.models.OilKit.boltRing;
 
 /**
  * Pipe tanks (Iron Tank / Alloy Tank; Baughn 2026-10-29, the shaft redo): an upright riveted vessel on a skid with a
- * sight glass on its front. Ports (an iron pipe's flange): the top centre (vapour), and on each side face a low one
- * (liquid, 4 px up) and a high one (vapour, 12 px up); the bottom port is a plain opening under the skid.
+ * sight glass on its front. Ports: the top centre (vapour), and on each side face a low one (liquid, 4 px up) and a
+ * high one (vapour, 12 px up); the bottom port is a plain opening under the skid.
  * <p>
  * Parts: shell; glass (the sight glass), level, liquid and vapour: the water, any other liquid (white, tinted as
- * drawn) and the steam in its window, 2..14 px, which
- * TankRender scales to the fill; disc_* (a flange, drawn only where a pipe meets the port: Baughn 2026-11-03, a lone
- * tank with all seven looked silly) and nozzle_* (a stub of large pipe, 1 px long, which TankRender stretches from the
- * flange in past the shell). A box of tanks (TankGroup) is drawn as one: the shell scaled to the box, the sight glass
+ * drawn) and the steam in its window, 2..14 px, which TankRender scales to the fill; pipe_iron, pipe_alloy and collar:
+ * unit-radius, 1 px long cylinders (placed on the back edge x 15..16 at disjoint heights with their origins written to
+ * the model's .txt, so the model checks cleanly and TankRender translates and scales them to each coupled port's
+ * connected pipe diameter, running the pipe straight into the shell with a compact bolted collar seated on the shell
+ * surface; Baughn 2026-12-18). A box of tanks (TankGroup) is drawn as one: the shell scaled to the box, the sight glass
  * only to its height. Front XN (x = 0).
  */
 public final class Tank {
@@ -27,12 +27,13 @@ public final class Tank {
     }
 
 
-    record Tier(String name, String paint, String shell, String band) {
+    record Tier(String name, String paint, String shell, String band, String collar) {
     }
 
-    static final List<Tier> TIERS = List.of(new Tier("iron", "paint_tankiron", "darksteel", "castiron"),
-        new Tier("alloy", "paint_tankalloy", "steel", "paint"));
+    static final List<Tier> TIERS = List.of(new Tier("iron", "paint_tankiron", "darksteel", "castiron", "steel"),
+        new Tier("alloy", "paint_tankalloy", "steel", "paint", "darksteel"));
     static final double C = 8.0, R = 5.5;
+    static final double PORT_X0 = 15.0, PIPE_IRON_Y = 4.0, COLLAR_Y = 8.0, PIPE_ALLOY_Y = 12.0;
 
     static List<Mesh> shellPart(Tier t) {
         List<Mesh> m = new ArrayList<>();
@@ -44,33 +45,27 @@ public final class Tank {
         return m;
     }
 
-    /** A flange disc alone on the x = 0 face at height y (a port with a pipe on it: TankRender turns it to the face). */
-    static List<Mesh> discPart(double y) {
-        List<Mesh> m = new ArrayList<>();
-        m.add(prism('x', y, C, 3.75, 0.0, 0.75, "steel", 14, true, true));
-        m.addAll(boltRing('x', y, C, 3.3, 0.75, 1.0, 6, "brass", 0.25, 0));
-        return m;
-    }
-
-    static List<Mesh> topDiscPart() {
-        List<Mesh> m = new ArrayList<>();
-        m.add(prism('y', C, C, 3.75, 15.25, 16.0, "steel", 14));
-        m.addAll(boltRing('y', C, C, 3.3, 15.0, 15.25, 6, "brass", 0.25, 0));
-        return m;
+    /**
+     * Unit continuation pipe (radius 1 px, length 1 px along +x from PORT_X0): TankRender translates and scales it to
+     * run from the block boundary into the shell at the connected pipe's radius and metal. Open on the outer seam
+     * (x = PORT_X0), closed at the inner end inside the shell.
+     */
+    static List<Mesh> pipePart(double y, String mat) {
+        return List.of(prism('x', y, C, 1.0, PORT_X0, PORT_X0 + 1.0, mat, 12, false, true));
     }
 
     /**
-     * A port's nozzle on the x = 0 face at height y: a large pipe's bore, 1 px long from x = 0 (TankRender stretches it
-     * from behind the flange disc in past the shell's surface: a merged box's shell sits well inside its faces). Its
-     * inner end is closed (Baughn 2026-11-03: a nozzle ending short of the curved shell showed its open end).
+     * Unit flange collar (radius 1 px, length 1 px along +x from PORT_X0): TankRender scales it to ~1.3x the connected
+     * pipe's diameter and seats it where the pipe penetrates the tank shell, with six brass screws on its outer face.
      */
-    static List<Mesh> nozzlePart(double y, Tier t) {
-        return List.of(prism('x', y, C, 3.0, 0.0, 1.0, t.shell, 12, false, true));
-    }
-
-    /** The top port's nozzle, 1 px long down from y = 16 (stretched down into the shell's top), closed below. */
-    static List<Mesh> nozzleTopPart(Tier t) {
-        return List.of(prism('y', C, C, 3.0, 15.0, 16.0, t.shell, 12, true, false));
+    static List<Mesh> collarPart(Tier t) {
+        List<Mesh> m = new ArrayList<>();
+        m.add(prism('x', COLLAR_Y, C, 1.0, PORT_X0 + 0.14, PORT_X0 + 1.0, t.collar, 12, true, true));
+        for (int k = 0; k < 6; k++) {
+            double a = Math.PI / 6 + 2 * Math.PI * k / 6;   // (aligned with 12-gon flats, centred cleanly inside the rim)
+            m.add(prism('x', COLLAR_Y + 0.87 * Math.cos(a), C + 0.87 * Math.sin(a), 0.08, PORT_X0, PORT_X0 + 0.14, "brass", 6, true, false));
+        }
+        return m;
     }
 
     /** The sight glass's window: GLASS_W px wide, y 2..14 (TankRender scales its contents about these ends). */
@@ -116,12 +111,12 @@ public final class Tank {
             n.part("level", levelPart());
             n.part("vapour", vapourPart());
             n.part("liquid", liquidPart());
-            n.part("disc_low", discPart(4.0));
-            n.part("disc_high", discPart(12.0));
-            n.part("disc_top", topDiscPart());
-            n.part("nozzle_low", nozzlePart(4.0, t));
-            n.part("nozzle_high", nozzlePart(12.0, t));
-            n.part("nozzle_top", nozzleTopPart(t));
+            n.part("pipe_iron", pipePart(PIPE_IRON_Y, "pipe_iron"));
+            n.part("pipe_alloy", pipePart(PIPE_ALLOY_Y, "pipe_alloy"));
+            n.part("collar", collarPart(t));
+            n.origin("pipe_iron", PORT_X0, PIPE_IRON_Y, C)
+                .origin("pipe_alloy", PORT_X0, PIPE_ALLOY_Y, C)
+                .origin("collar", PORT_X0, COLLAR_Y, C);
             out.add(n);
         }
         return out;

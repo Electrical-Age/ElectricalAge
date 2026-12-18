@@ -78,6 +78,9 @@ public final class Palette {
         // the device models' own materials (ported from their scripts' atlases, board #44)
         // (Tank)
         put("paint_tankalloy", 150, 112, 52, 8, null);
+        // (Tank port continuation pipes: average colour of textures/block/pipe_{iron,alloy}.png)
+        put("pipe_iron", 112, 112, 118, 6, null);
+        put("pipe_alloy", 83, 95, 111, 6, null);
         // (Tank: its sight glass's contents, a plain colour each, as they are scaled to the level)
         put("gaugewater", 52, 104, 176, 6, null);
         put("gaugesteam", 214, 220, 226, 8, null);

@@ -191,4 +191,24 @@ public class VoxelGeometryCadTest {
         var far = VoxelGeometry.model(List.of(new PipePart(0, new int[]{0, 8, 8, 6, 8, 8, 6, 12, 8, 16, 12, 8})), null);
         assertEquals(2, far.solids.stream().filter(x -> "pipe fitting".equals(x.name)).count());
     }
+
+    @Test
+    void pipeTankEndsSuppressFlangeAndRoundTrip() throws java.io.IOException {
+        for (int mask = 0; mask < 4; mask++) {
+            PipePart p = new PipePart(PipeSpec.IRON, new int[]{0, 4, 8, 16, 4, 8});
+            p.tankEnds = mask;
+            p.burst = (mask & 1) != 0;
+            var bos = new java.io.ByteArrayOutputStream();
+            p.serialize(new java.io.DataOutputStream(bos));
+            PipePart q = PipePart.deserialize(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bos.toByteArray())));
+            assertEquals(mask, q.tankEnds, "tankEnds mask " + mask);
+            assertEquals(p.burst, q.burst, "burst preserved with tankEnds " + mask);
+            assertEquals(p.spec, q.spec, "spec preserved with tankEnds " + mask);
+
+            var m = VoxelGeometry.model(List.of(q), null);
+            assertTrue(Checker.check(m).isEmpty(), "mask " + mask + ": " + Checker.check(m));
+            long flanges = m.solids.stream().filter(x -> "pipe flange".equals(x.name)).count();
+            assertEquals(2 - Integer.bitCount(mask), flanges, "flange count for mask " + mask);
+        }
+    }
 }

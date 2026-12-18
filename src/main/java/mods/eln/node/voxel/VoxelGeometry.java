@@ -1047,10 +1047,22 @@ public final class VoxelGeometry {
         double[] pts = new double[p.length];
         for (int i = 0; i < p.length; i++) pts[i] = p[i];
         // run into the bend a little so the tubes meet without a gap
-        for (Frustum piece : Sweep.along(pts, r, 0.7)) {
+        List<Frustum> pieces = Sweep.along(pts, r, 0.7);
+        for (int pi = 0; pi < pieces.size(); pi++) {
+            Frustum piece = pieces.get(pi);
             m.add(piece).named("pipe").material(sprite).argb(argb).uv(TUBE_UV).culled();
             int f0 = piece.axis == 1 ? 0 : piece.axis == 2 ? 2 : 4;
-            piece.open(piece.a0 == 0 && adapters[f0], piece.a1 == 16 && adapters[f0 + 1]);
+            boolean open0 = piece.a0 == 0 && adapters[f0], open1 = piece.a1 == 16 && adapters[f0 + 1];
+            if (pi == 0 && (pipe.tankEnds & 1) != 0) {
+                if (p[piece.axis] == 0) open0 = true;
+                if (p[piece.axis] == 16) open1 = true;
+            }
+            if (pi == pieces.size() - 1 && (pipe.tankEnds & 2) != 0) {
+                int last = 3 * (n - 1);
+                if (p[last + piece.axis] == 0) open0 = true;
+                if (p[last + piece.axis] == 16) open1 = true;
+            }
+            piece.open(open0, open1);
         }
         // a fitting ring at each bend: {axis, c1, c2, from, to} (along the incoming piece, round the corner). Two bends
         // close together (a large pipe's S or U, a few voxels apart) share one sleeve along the piece between them: two
@@ -1084,7 +1096,7 @@ public final class VoxelGeometry {
             int i = end == 0 ? 0 : n - 1;
             int x = p[3 * i], y = p[3 * i + 1], z = p[3 * i + 2];
             int face = PipePart.faceOf(x, y, z);
-            if (face < 0 || adapters[face]) continue;
+            if (face < 0 || adapters[face] || (pipe.tankEnds & (1 << end)) != 0) continue;
             int axis = face <= 1 ? 1 : face <= 3 ? 2 : 0;
             int[] c = {x, y, z};
             int[] o = others(axis);

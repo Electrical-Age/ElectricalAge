@@ -136,10 +136,12 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   to float precision), so a broken block takes its share and saved state survives; the box draws as one tank from its
   lowest corner (shell, sight glass and water scaled; no flanges). Plant condenser: cooling-water tubes in low on its
   left, out low on its right, UA 4 kW/K. `tank_box_*`, `plant_condenser_cooling_water_full_hp`.
-- Tank flanges (Baughn 2026-11-03): a tank, lone or a box, draws a flange only on a port a pipe or device meets (a lone
-  tank drew all seven); the ports themselves are unchanged (kits still end at them) and Jade lists where they are and
-  how many are piped. Each flange's nozzle runs in past the shell all round its bore and is closed at its end (it was
-  cut at the shell's centre line, so the curving shell left gaps at its sides one could look into).
+- Tank ports (Baughn 2026-11-03, revised 2026-12-18): a tank, lone or a box, draws a port only where a pipe or device
+  meets it (a lone tank drew all seven); the ports themselves are unchanged (kits still end at them) and Jade lists
+  where they are and how many are piped. Each coupled port continues the connected pipe's own diameter and metal
+  straight into the shell (corner ports on a box turn toward the shell with a cuff) and seats a compact bolted collar
+  (~30 % wider than the pipe) on the shell surface; the tank publishes each coupled port's pipe diameter and metal, and
+  the connecting pipe skips its block-boundary flange (`PipePart.tankEnds`, set server-side via `FluidPlacement.partners`).
   `tank_flanges_where_piped`.
 - Tanks keep their contents when broken (Baughn 2026-11-25; also todo #592, the portable tank for mixed fluids: one
   item, not two): a broken tank drops as its item carrying what it held (any mix, a partial fill, a gas; component

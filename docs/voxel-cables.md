@@ -353,6 +353,9 @@ the retired device reads at the same run (`PipeSensorPart.reading`, shared). Tes
 - A mined pipe takes what is fitted on it (`removePart`): its sensors, safety, purge and breather valves (side or end),
   each dropping its item, and a valve between two halves when either half goes (it can't work on one; its cut isn't
   mended). A whole block broken drops everything once, as before (`pipe_mined_takes_its_fittings_*`).
+- Pipe ends meeting a drawn tank port (`TankElement.drawsPort`) skip their block-boundary flange and end cap: `VoxelNode`
+  marks `PipePart.tankEnds` (2 bits in the pipe's published flags byte, not saved) via `FluidPlacement.partners`, and
+  `TankRender` draws the pipe continuing into the tank shell with a compact bolted collar seated on the shell.
 
 ## Pipe sensor devices (retired)
 

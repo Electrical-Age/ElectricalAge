@@ -212,6 +212,18 @@ public class TankDescriptor extends TransparentNodeDescriptor {
         return new int[]{r.front.ordinal(), r.sx, r.sy, r.sz, r.ox, r.oy, r.oz};
     }
 
+    /** A lone tank's hitbox: its shell and sight glass only (not the conditional port parts scaled by TankRender). */
+    @Override
+    public List<List<double[]>> hitboxParts() {
+        return hitboxOf(obj, "shell", "glass");
+    }
+
+    /** The .txt origin (block units, centred model frame) of a named part, or null if absent. */
+    float[] partOrigin(String name) {
+        var p = obj == null ? null : obj.getPart(name);
+        return p == null ? null : p.origin();
+    }
+
     /** The hitbox (front XN, i.e. already in world axes) of block b of a box: see shapeAt. */
     mods.eln.node.transparent.ModelHitbox boxHitbox(int[] b) {
         if (obj == null) return null;

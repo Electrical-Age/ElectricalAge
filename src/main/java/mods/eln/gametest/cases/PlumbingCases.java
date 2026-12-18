@@ -1709,7 +1709,10 @@ public final class PlumbingCases {
             a = tank(ctx, IRON_TANK, ctx.at(1, 1, 6), Direction.XN);
             b = tank(ctx, ALLOY_TANK, ctx.at(2, 1, 1), Direction.XN);   // (its back, +x, faces the pipe)
             c = tank(ctx, ALLOY_TANK, ctx.at(4, 1, 1), Direction.XP);   // (its back, -x, faces the pipe)
-            PipeCases.lay(ctx, ctx.at(3, 1, 1), 1, 0, 4, 8, 16, 4, 8);
+            // non-default 0.5 iron pipe on alloy tanks: the alloy-tank fallback (0.75 alloy) would fail both radius and metal checks
+            PipeCases.lay(ctx, ctx.at(3, 1, 1), new mods.eln.node.voxel.PipeSpec(0.5, false, false), 0, 4, 8, 16, 4, 8);
+            // 2.0 alloy pipe on B's top port (radius 1.0 px, distinct from the alloy tank fallback 0.75 px)
+            PipeCases.lay(ctx, ctx.at(2, 2, 1), new mods.eln.node.voxel.PipeSpec(2.0, true, false), 8, 0, 8, 8, 8, 8);
         }
 
         static mods.eln.oil.TankRender render(TankElement t) {
@@ -1732,59 +1735,96 @@ public final class PlumbingCases {
             var rb = render(b);
             var rc = render(c);
             ctx.check("tank flanges: a lone tank with no pipe draws none", a.coupled == 0 && ra.coupled == 0, Integer.toHexString(ra.coupled));
-            ctx.check("tank flanges: B draws one, its east low port (the pipe's)", rb.coupled == 1 << 10, Integer.toHexString(rb.coupled));
+            ctx.check("tank flanges: B draws its east low and top ports", rb.coupled == ((1 << 10) | (1 << 12)), Integer.toHexString(rb.coupled));
             ctx.check("tank flanges: C draws one, its west low port (the pipe's)", rc.coupled == 1 << 8, Integer.toHexString(rc.coupled));
+            ctx.check("tank flanges: B publishes connected 0.5 iron pipe (0.25 px, not alloy fallback)",
+                Math.abs(rb.portRadius(10) - 0.25f) < 1e-4 && !rb.portAlloy(10),
+                String.format("r=%.3f alloy=%b", rb.portRadius(10), rb.portAlloy(10)));
+            ctx.check("tank flanges: C publishes connected 0.5 iron pipe (0.25 px, not alloy fallback)",
+                Math.abs(rc.portRadius(8) - 0.25f) < 1e-4 && !rc.portAlloy(8),
+                String.format("r=%.3f alloy=%b", rc.portRadius(8), rc.portAlloy(8)));
+            ctx.check("tank flanges: B publishes connected 2.0 alloy pipe on its top port (1.0 px)",
+                Math.abs(rb.portRadius(12) - 1.0f) < 1e-4 && rb.portAlloy(12),
+                String.format("r=%.3f alloy=%b", rb.portRadius(12), rb.portAlloy(12)));
+            var sideNode = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(ctx.at(3, 1, 1), ctx.level()));
+            var topNode = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(ctx.at(2, 2, 1), ctx.level()));
+            var sidePipe = sideNode == null ? null : sideNode.parts.stream().filter(p -> p instanceof mods.eln.node.voxel.PipePart).map(p -> (mods.eln.node.voxel.PipePart) p).findFirst().orElse(null);
+            var topPipe = topNode == null ? null : topNode.parts.stream().filter(p -> p instanceof mods.eln.node.voxel.PipePart).map(p -> (mods.eln.node.voxel.PipePart) p).findFirst().orElse(null);
+            ctx.check("tank flanges: server marks pipe ends meeting drawn tank ports",
+                sidePipe != null && sidePipe.tankEnds == 3 && topPipe != null && topPipe.tankEnds == 1,
+                String.format("side=%s top=%s", sidePipe == null ? "null" : sidePipe.tankEnds, topPipe == null ? "null" : topPipe.tankEnds));
+            // breaking tank C clears its end of tankEnds so that pipe end gets its flange back
+            ctx.level().removeBlock(c.node.coordonate.pos(), false);
+            if (sideNode != null) sideNode.refreshTankEnds();
+            ctx.check("tank flanges: breaking tank C clears its tankEnds bit so the pipe flange comes back",
+                sidePipe != null && sidePipe.tankEnds == 1,
+                String.format("side=%s", sidePipe == null ? "null" : sidePipe.tankEnds));
+            // swap B's top pipe in place for a 1.0 iron pipe while coupling stays unchanged: must republish new spec
+            if (topNode != null) topNode.removePart(0, false);
+            PipeCases.lay(ctx, ctx.at(2, 2, 1), mods.eln.node.voxel.PipeSpec.IRON, 8, 0, 8, 8, 8, 8);
+            boolean republished = b.refreshCoupled();
+            var rb2 = render(b);
+            ctx.check("tank flanges: swapping the top pipe in place republishes its new size and metal",
+                republished && rb2.coupled == rb.coupled && Math.abs(rb2.portRadius(12) - 0.5f) < 1e-4 && !rb2.portAlloy(12),
+                String.format("republished=%b coupled=%x r=%.3f alloy=%b", republished, rb2.coupled, rb2.portRadius(12), rb2.portAlloy(12)));
             ctx.check("tank flanges: the ports still work (kits end at them): seven on a lone tank", b.fluidPorts().size() == 8 && a.getWaila().containsKey(mods.eln.i18n.I18N.tr("Pipes")),
                 b.fluidPorts().size() + " ports");
-            // every side nozzle of a box up to 3 x 3 x 3, on every outer face of its blocks: its bore's end inside the shell
+            // every side port of a box up to 3 x 3 x 3, on every outer face and pipe radius: pipe and collar reach inside the shell
             var r = rb;
             String bad = "";
             int checked = 0, turned = 0;
-            for (int sx = 1; sx <= 3; sx++)
-                for (int sz = 1; sz <= 3; sz++)
-                    for (int ox = 0; ox < sx; ox++)
-                        for (int oz = 0; oz < sz; oz++)
-                            for (int face = 2; face <= 5; face++) {
-                                boolean alongX = face >= 4, high = face == 3 || face == 5;
-                                int o = alongX ? ox : oz, n = alongX ? sx : sz;
-                                if (o != (high ? n - 1 : 0)) continue;   // (an outer face only)
-                                r.sx = sx;
-                                r.sz = sz;
-                                r.ox = ox;
-                                r.oz = oz;
-                                int nAcross = alongX ? sz : sx, oAcross = alongX ? oz : ox;
-                                double across = oAcross * 16 + 8, half = mods.eln.oil.TankRender.SHELL_R * Math.cos(Math.PI / 14) * nAcross;
-                                if (Math.abs(across - nAcross * 8.0) + mods.eln.oil.TankRender.NOZZLE_R > 0.95 * half) {
-                                    // beside the shell (Baughn 2026-11-09, a corner flange): it turns toward the shell, and its bore's end is in it
-                                    float[] nz = r.sideNozzle(face);
-                                    double th = Math.toRadians(nz[1]), sign = face == 2 || face == 5 ? -1 : 1;
-                                    double du = high ? -Math.cos(th) : Math.cos(th), dv = sign * -Math.sin(th);
-                                    double l = nz[0] - mods.eln.oil.TankRender.DISC, pu = (high ? (o + 1) * 16 - mods.eln.oil.TankRender.DISC : o * 16 + mods.eln.oil.TankRender.DISC);
-                                    double eu = pu + du * l, ev = across + dv * l;
-                                    boolean ok = nz[1] != 0 && l < 24;
-                                    for (int k = -1; k <= 1; k += 2) {
-                                        double wu = eu - k * dv * mods.eln.oil.TankRender.NOZZLE_R, wv = ev + k * du * mods.eln.oil.TankRender.NOZZLE_R;
-                                        ok &= alongX ? inShell(wu, wv, sx, sz) : inShell(wv, wu, sx, sz);
+            for (double rad : new double[]{0.25, 0.5, 0.75, mods.eln.oil.TankRender.NOZZLE_R})
+                for (int sx = 1; sx <= 3; sx++)
+                    for (int sz = 1; sz <= 3; sz++)
+                        for (int ox = 0; ox < sx; ox++)
+                            for (int oz = 0; oz < sz; oz++)
+                                for (int face = 2; face <= 5; face++) {
+                                    boolean alongX = face >= 4, high = face == 3 || face == 5;
+                                    int o = alongX ? ox : oz, n = alongX ? sx : sz;
+                                    if (o != (high ? n - 1 : 0)) continue;   // (an outer face only)
+                                    r.sx = sx;
+                                    r.sz = sz;
+                                    r.ox = ox;
+                                    r.oz = oz;
+                                    int nAcross = alongX ? sz : sx, oAcross = alongX ? oz : ox;
+                                    double across = oAcross * 16 + 8;
+                                    float[] sp = r.sidePort(face, rad);
+                                    double rf = mods.eln.oil.TankRender.flangeRadius(rad);
+                                    boolean ok = sp[2] > sp[1] && sp[0] > sp[2];
+                                    if (sp[3] != 0) {
+                                        // beside the shell (Baughn 2026-11-09, a corner port): turns toward the shell, pipe end is in it
+                                        double th = Math.toRadians(sp[3]), sign = face == 2 || face == 5 ? -1 : 1;
+                                        double du = high ? -Math.cos(th) : Math.cos(th), dv = sign * -Math.sin(th);
+                                        double faceAt = high ? (o + 1) * 16 : o * 16;
+                                        double eu = faceAt + du * sp[0], ev = across + dv * sp[0];
+                                        ok &= sp[0] < 24;
+                                        for (int k = -1; k <= 1; k += 2) {
+                                            double wu = eu - k * dv * rad, wv = ev + k * du * rad;
+                                            ok &= alongX ? inShell(wu, wv, sx, sz) : inShell(wv, wu, sx, sz);
+                                        }
+                                        if (!ok) bad += String.format(" r=%.2f %dx%d (%d,%d) face %d turned %.0f len %.1f;", rad, sx, sz, ox, oz, face, sp[3], sp[0]);
+                                        turned++;
+                                        continue;
                                     }
-                                    if (!ok) bad += String.format(" %dx%d (%d,%d) face %d turned %.0f len %.1f;", sx, sz, ox, oz, face, nz[1], nz[0]);
-                                    turned++;
-                                    continue;
-                                }
-                                double faceAt = high ? (o + 1) * 16 : o * 16, end = high ? faceAt - r.nozzle(face) : faceAt + r.nozzle(face);
-                                for (int k = 0; k < 24; k++) {
-                                    double w = across + mods.eln.oil.TankRender.NOZZLE_R * Math.cos(2 * Math.PI * k / 24);
-                                    boolean in = alongX ? inShell(end, w, sx, sz) : inShell(w, end, sx, sz);
-                                    if (!in) {
-                                        bad += String.format(" %dx%d (%d,%d) face %d;", sx, sz, ox, oz, face);
-                                        break;
+                                    double faceAt = high ? (o + 1) * 16 : o * 16, end = high ? faceAt - sp[0] : faceAt + sp[0];
+                                    double colEnd = high ? faceAt - sp[2] : faceAt + sp[2];
+                                    for (int k = 0; k < 24; k++) {
+                                        double w = across + rad * Math.cos(2 * Math.PI * k / 24);
+                                        double wc = across + rf * Math.cos(2 * Math.PI * k / 24);
+                                        ok &= (alongX ? inShell(end, w, sx, sz) : inShell(w, end, sx, sz));
+                                        ok &= (alongX ? inShell(colEnd, wc, sx, sz) : inShell(wc, colEnd, sx, sz));
+                                        if (!ok) {
+                                            bad += String.format(" r=%.2f %dx%d (%d,%d) face %d;", rad, sx, sz, ox, oz, face);
+                                            break;
+                                        }
                                     }
+                                    checked++;
                                 }
-                                checked++;
-                            }
-            ctx.check("tank flanges: every side nozzle reaches inside the shell all round its bore", bad.isEmpty() && checked > 20 && turned > 10, checked + " straight, " + turned + " turned;" + bad);
+            ctx.check("tank flanges: every side port and collar reaches inside the shell all round its bore", bad.isEmpty() && checked > 80 && turned > 20, checked + " straight, " + turned + " turned;" + bad);
             r.sx = r.sz = 1;
             r.ox = r.oz = 0;
-            ctx.check("tank flanges: a lone tank's top nozzle reaches below its flat top (15 px)", 16 - r.topNozzle() < 15, String.format("%.2f px", 16 - r.topNozzle()));
+            float[] tp = r.topPort(0.5);
+            ctx.check("tank flanges: a lone tank's top port reaches below its flat top (15 px)", 16 - tp[0] < 15 && tp[2] > tp[1], String.format("%.2f px, collar %.2f..%.2f", 16 - tp[0], tp[1], tp[2]));
         }
     }
 

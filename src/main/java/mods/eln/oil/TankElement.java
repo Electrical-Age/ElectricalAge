@@ -76,6 +76,17 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
      * values 2..5), bit 12 the top, bit 13 the underside. Published when it changes.
      */
     public int coupled;
+    /**
+     * Connected pipe spec per coupled port (indexed by port bit 4..12: side low/high, top): 0 if uncoupled, else
+     * (alloy ? 0x80 : 0) | clamp(round(drawn * 16), 1, 127). Published whenever a port couples or its pipe changes.
+     */
+    public int[] portSpec = new int[13];
+    private int portCheck;
+
+    /** Whether TankRender draws a port continuation and collar for tank port q (all ports except the underside). */
+    public static boolean drawsPort(FluidPort q) {
+        return q != null && q.face() != 0;
+    }
 
     public TankElement(TransparentNode node, TransparentNodeDescriptor d) {
         super(node, d);
@@ -97,12 +108,24 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
                 TankGroup.regroup(seeds, null);
                 if (group != null) mods.eln.Eln.LOG.info("Electrical Age: tank box at {} re-formed late ({} tanks)", node.coordonate, group.members.size());
             }
-            int c = coupledPorts();
-            if (c != coupled) {
-                coupled = c;
-                needPublish();
+            if (portCheck-- <= 0) {
+                portCheck = 9;
+                refreshCoupled();
             }
         });
+    }
+
+    /** Recompute coupled port bitmask and connected pipe specs, publishing on any change. Returns true if republished. */
+    public boolean refreshCoupled() {
+        int[] specs = new int[13];
+        int c = coupledPorts(specs);
+        if (c != coupled || !java.util.Arrays.equals(specs, portSpec)) {
+            coupled = c;
+            portSpec = specs;
+            needPublish();
+            return true;
+        }
+        return false;
     }
 
     private int boxCheck;
@@ -203,16 +226,43 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     }
 
     /** Which of its ports couple to a port of whatever is beside it (a pipe's end, a device's flange; FluidPlacement.partners): see `coupled`. */
-    int coupledPorts() {
+    int coupledPorts(int[] specs) {
         int mask = 0;
         var level = node.coordonate.world();
         for (FluidPort p : ports) {
-            if (mods.eln.fluid.FluidPlacement.partners(level, p).isEmpty()) continue;
-            if (p.face() == 0) mask |= 1 << 13;   // (its underside port: counted, not drawn)
-            else if (p.face() == 1) mask |= 1 << 12;
-            else if (p.face() >= 2) mask |= 1 << (2 * p.face() + (p.at() == sideSpot(p.face(), HIGH) ? 1 : 0));
+            var partners = mods.eln.fluid.FluidPlacement.partners(level, p);
+            if (partners.isEmpty()) continue;
+            int bit;
+            if (p.face() == 0) bit = 13;   // (its underside port: counted, not drawn)
+            else if (p.face() == 1) bit = 12;
+            else if (p.face() >= 2) bit = 2 * p.face() + (p.at() == sideSpot(p.face(), HIGH) ? 1 : 0);
+            else continue;
+            mask |= 1 << bit;
+            if (specs != null && bit < specs.length) specs[bit] = encodePortPipe(level, p);
         }
         return mask;
+    }
+
+    /** Connected pipe's drawn width and metal for port p (matched by FluidWorld.couples on the neighbour's pipes; default: tank's tier). */
+    private int encodePortPipe(net.minecraft.world.level.Level level, FluidPort p) {
+        var spec = mods.eln.node.voxel.PipeSpec.ofTier(desc.pipeTier());
+        if (level != null) {
+            long facing = mods.eln.fluid.FluidWorld.facing(p);
+            var there = net.minecraft.core.BlockPos.of(facing);
+            var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(there, level));
+            if (n instanceof mods.eln.node.voxel.VoxelNode v) {
+                outer:
+                for (var part : v.parts)
+                    if (part instanceof mods.eln.node.voxel.PipePart pipe)
+                        for (FluidPort qp : pipe.ports(facing))
+                            if (mods.eln.fluid.FluidWorld.couples(p, qp)) {
+                                spec = pipe.spec;
+                                break outer;
+                            }
+            }
+        }
+        int w = Math.max(1, Math.min(127, (int) Math.round(spec.drawn() * 16)));
+        return (spec.alloy() ? 0x80 : 0) | w;
     }
 
     /** The tanks of its tier on its six sides (for regrouping). */
@@ -236,6 +286,8 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
             seeds.add(this);
             TankGroup.regroup(seeds, null);
             showWater();
+            portCheck = 0;
+            refreshCoupled();
         }
     }
 
@@ -432,6 +484,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
             stream.writeByte(box == null ? 0 : c.x - box[0]);
             stream.writeByte(box == null ? 0 : c.y - box[1]);
             stream.writeByte(box == null ? 0 : c.z - box[2]);
+            for (int b = 4; b <= 12; b++) if ((coupled & (1 << b)) != 0) stream.writeByte(portSpec[b]);
         } catch (java.io.IOException e) {
             e.printStackTrace();
         }

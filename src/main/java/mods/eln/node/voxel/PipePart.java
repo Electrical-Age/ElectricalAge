@@ -88,6 +88,8 @@ public final class PipePart extends VoxelPart {
     public boolean burst;
     /** Where a burst's jet points (Direction 3D value), -1 if not burst. */
     public int burstDir = -1;
+    /** Ends (bit 0: start, bit 1: finish) coupled to a drawn tank port: VoxelGeometry skips their block-boundary flange and cap. Not saved. */
+    public int tankEnds;
 
     public PipePart(int tier, int[] points) {
         this(PipeSpec.ofTier(tier), points);
@@ -241,6 +243,17 @@ public final class PipePart extends VoxelPart {
         return out;
     }
 
+    /** Which end of this polyline (0 start, 1 finish) port belongs to, or -1. */
+    int endFor(FluidDevice.FluidPort port) {
+        if (points.length < 6) return -1;
+        for (int end = 0; end < 2; end++) {
+            int i = end == 0 ? 0 : points.length - 3;
+            int f = faceOf(points[i], points[i + 1], points[i + 2]);
+            if (f == port.face() && spot(f, points[i], points[i + 1], points[i + 2]) == port.at()) return end;
+        }
+        return -1;
+    }
+
     /** The face a point on the boundary opens on (net.minecraft.core.Direction 3D data value), or -1 inside. */
     static int faceOf(int x, int y, int z) {
         if (y == 0) return 0;
@@ -322,7 +335,7 @@ public final class PipePart extends VoxelPart {
 
     @Override
     public void serialize(java.io.DataOutputStream out) throws java.io.IOException {
-        spec.write(out, burst ? 0x80 : 0);
+        spec.write(out, (burst ? 0x80 : 0) | ((tankEnds & 3) << 2));
         out.writeByte(points.length / 3);
         for (int v : points) out.writeByte(v);
     }
@@ -335,6 +348,7 @@ public final class PipePart extends VoxelPart {
         for (int i = 0; i < pts.length; i++) pts[i] = in.readByte();
         PipePart p = new PipePart(spec, pts);
         p.burst = (b & 0x80) != 0;
+        p.tankEnds = (b >> 2) & 3;
         return p;
     }
 

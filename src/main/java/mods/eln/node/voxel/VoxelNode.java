@@ -857,8 +857,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         junctionLinks = null;
         // (a sensor's flange looked up again on the next step: a pipe joined to its stub ends the stub)
         for (VoxelPart p : parts) if (p instanceof PipeSensorPart sp) sp.flangeAge = 0;
+        tankEndsAge = 0;
         if (isAdded()) {
-            if (hasFluid()) FluidWorld.add(this);
+            if (hasFluid()) {
+                FluidWorld.add(this);
+                refreshTankEnds();
+            }
             FluidWorld.changed(this);
             // cables: rebuild the conductors and their links (reconnect keeps their state through the pieces)
             // (and fittings with a signal: a pin on the face takes a cable in the next block, which must be joined or let
@@ -2616,6 +2620,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     setNeedPublish(true);   // (the drawing turns with it)
                 }
             }
+        // pipe ends entering a tank directly skip their block-boundary flange (rechecked once a second)
+        if (--tankEndsAge <= 0) {
+            tankEndsAge = PipeSensorPart.FLANGE_RECHECK;
+            refreshTankEnds();
+        }
         // pipe sensors read the run under them (Baughn 2026-10-27)
         for (VoxelPart p : parts)
             if (p instanceof PipeSensorPart s && (s.outProcess != null || s.bus != null)) {
@@ -2741,14 +2750,54 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             CableLinks.endPass(outer);
         }
         // only blocks with pipes in the fluid world (it steps every device every tick)
-        if (hasFluid()) FluidWorld.add(this);
-        else FluidWorld.remove(this);
+        if (hasFluid()) {
+            FluidWorld.add(this);
+            tankEndsAge = 0;
+            refreshTankEnds();
+        } else FluidWorld.remove(this);
         linksRecorded = true;
         if (linksFrozen) linksFrozenBlock = true;
         // what its joints draw (CableMarks); the rules' record may have edited the voxel neighbours' joints too
         CableLinks.changed(this);
         if (rulesRecorded)
             for (Direction d : Direction.values()) if (getNeighbor(d) instanceof VoxelNode v && v.isAdded()) CableLinks.changed(v);
+    }
+
+    private int tankEndsAge;
+
+    /** Update each pipe's tankEnds mask via FluidPlacement.partners and republish if any end changed. */
+    public void refreshTankEnds() {
+        var level = coordonate.world();
+        if (level == null) return;
+        long pos = coordonate.pos().asLong();
+        boolean diff = false;
+        for (VoxelPart p : parts)
+            if (p instanceof PipePart pipe) {
+                int mask = tankEndsOf(level, pos, pipe);
+                if (mask != pipe.tankEnds) {
+                    pipe.tankEnds = mask;
+                    diff = true;
+                }
+            }
+        if (diff) setNeedPublish(true);
+    }
+
+    /** Ends of pipe (bit 0 start, bit 1 finish) that couple to a drawn tank port (FluidPlacement.partners). */
+    static int tankEndsOf(net.minecraft.world.level.Level level, long pos, PipePart pipe) {
+        if (level == null || pipe.fluid == null || pipe.points.length < 6) return 0;
+        int mask = 0;
+        for (var port : pipe.ports(pos)) {
+            var there = net.minecraft.core.BlockPos.of(mods.eln.fluid.FluidWorld.facing(port));
+            if (!(mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(there, level))
+                    instanceof mods.eln.node.transparent.TransparentNode tn
+                && tn.element instanceof mods.eln.oil.TankElement)) continue;
+            var partners = mods.eln.fluid.FluidPlacement.partners(level, port);
+            if (!partners.isEmpty() && mods.eln.oil.TankElement.drawsPort(partners.get(0))) {
+                int end = pipe.endFor(port);
+                if (end >= 0) mask |= 1 << end;
+            }
+        }
+        return mask;
     }
 
     /** The connect under way ran the rules' record (which may edit the voxel neighbours' joints). */

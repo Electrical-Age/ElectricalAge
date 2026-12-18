@@ -101,7 +101,11 @@ public final class PipeCases {
     }
 
     static void lay(TestContext ctx, BlockPos p, int tier, int... pts) {
-        String err = PipeKitItem.place(ctx.level(), p, new PipePart(tier, pts), null);
+        lay(ctx, p, mods.eln.node.voxel.PipeSpec.ofTier(tier), pts);
+    }
+
+    static void lay(TestContext ctx, BlockPos p, mods.eln.node.voxel.PipeSpec spec, int... pts) {
+        String err = PipeKitItem.place(ctx.level(), p, new PipePart(spec, pts), null);
         if (err != null) throw new IllegalStateException("pipe at " + p + ": " + err);
     }
 

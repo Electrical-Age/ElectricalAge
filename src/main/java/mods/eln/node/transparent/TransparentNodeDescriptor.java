@@ -275,12 +275,27 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
         // (the parts it holds when it holds any: a legacy model also has other variants' parts, a battery all six)
         for (var p : parts.isEmpty() ? whole : parts) {
             if (mods.eln.misc.Obj3D.isLightPlane(p.name())) continue;
-            List<double[]> t = new ArrayList<>();
-            p.triangles(t);
-            for (double[] tri : t) for (int i = 0; i < 9; i++) tri[i] += 0.5;
-            if (!t.isEmpty()) out.add(t);
+            addPartTriangles(p, out);
         }
         return out;
+    }
+
+    /** Triangles of named parts of obj, shifted from centred (-0.5..0.5) to block-corner (0..1) frame. */
+    protected static List<List<double[]>> hitboxOf(mods.eln.misc.Obj3D obj, String... names) {
+        List<List<double[]>> out = new ArrayList<>();
+        if (obj == null) return out;
+        for (String name : names) {
+            var p = obj.getPart(name);
+            if (p != null) addPartTriangles(p, out);
+        }
+        return out;
+    }
+
+    private static void addPartTriangles(mods.eln.misc.Obj3D.Obj3DPart p, List<List<double[]>> out) {
+        List<double[]> t = new ArrayList<>();
+        p.triangles(t);
+        for (double[] tri : t) for (int i = 0; i < 9; i++) tri[i] += 0.5;
+        if (!t.isEmpty()) out.add(t);
     }
 
     public void addCollisionBoxesToList(AABB par5AxisAlignedBB, List list, Level world, int x, int y, int z) {
