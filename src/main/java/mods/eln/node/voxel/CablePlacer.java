@@ -798,6 +798,11 @@ public final class CablePlacer {
         return fittingEnd(v, pos, idx, start, tier, new long[1][]);
     }
 
+    /** GameTests: fittingEnd for a kit of tier (null: that kit has no end at the fitting's pin). */
+    public static CableRouter.End fittingEndForTests(VoxelNode v, BlockPos pos, int idx, int tier) {
+        return fittingEnd(v, pos, idx, true, tier);
+    }
+
     /**
      * ... join (out) the junction point when its pin already has a cable whose far end is free (a stub left when the
      * block the rest of it lay in went: setblock, an explosion, a break): the end is then that end, the new cable

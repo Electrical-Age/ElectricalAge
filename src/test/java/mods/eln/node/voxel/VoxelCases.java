@@ -79,7 +79,7 @@ final class VoxelCases {
                     String where = " on " + AXIS[a] + " outlet " + outlet + " at " + pos;
                     SafetyValvePart sv = new SafetyValvePart(c[0], c[1], c[2], outlet, bore, 10e5);
                     if (whole(sv.boxes().get(0), 4)) out.add(new Case(t + " safety valve" + where, List.of(pipe, sv)));
-                    for (int s : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY}) {
+                    for (int s : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY, PipeSensorPart.BUS}) {
                         PipeSensorPart ps = new PipeSensorPart(c[0], c[1], c[2], outlet, bore, s, 1);
                         ps.shown = 0.5;
                         if (whole(ps.boxes().get(0), 3)) out.add(new Case(t + " sensor " + s + where, List.of(pipe, ps)));

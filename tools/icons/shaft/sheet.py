@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from models import DEVICES, REPO
 
-ITEMS = list(DEVICES) + ["turbine_blade_set", "pipe_kit_large_alloy", "pipe_quality_sensor", "pipe_pressure_valve"]
+ITEMS = list(DEVICES) + ["turbine_blade_set", "pipe_kit_large_alloy", "pipe_quality_sensor", "pipe_bus_sensor", "pipe_pressure_valve"]
 TEX = os.path.join(REPO, "src/main/resources/assets/eln/textures/item")
 OUT = sys.argv[1] if len(sys.argv) > 1 else "/var/lib/mclab/agent/notes/ea/shaft/p5-previews/icons_sheet.png"
 

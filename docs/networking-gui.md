@@ -104,6 +104,14 @@ clamped again on load (`ClientValues.load`). A handler that throws anyway is cau
 Rules:
 - `stillValid`: the node is not destructing, is still the node at `pos`, still has the element the menu was opened on
   (a six-node face broken while the block stays closes it), and the player is within 8 blocks.
+- A voxel block's part opens the same menu as kind `PART` (Baughn 2026-12-17: the fluid bus sensor's rows, which need
+  the element screens' widgets): `NodeMenus.openPart`. Its descriptor id is the part's id (`stillValid`: that part is
+  still in the block), its spec `NodeMenus.PART_SPEC` (no slots, a publish every 5 ticks for the readings), and its
+  "descriptor" a marker (`PipeSensorPart.BusMenu`) by which its layout and screen are registered. The open data adds
+  the part's point (the client finds its published copy there: `FluidBusSensorScreen.Part`) and `partData` (the
+  species list, which the client has no other way to know). Its edits are `VoxelNode.PART_ROW_PACKET`s, taken only
+  from a player with that part's menu open and checked field by field (`VoxelNode.rowPacket`). The one-slider part
+  screens (`ThrottleValveScreen`, `PART_PACKET`) stay as they were.
 - Shift-click (`ElnNodeMenu.quickMoveStack`): device slot -> a worn slot, else player inventory (from the end); worn
   slot -> device slots, else player inventory; player slot -> device slots (first accepting), then worn slots, else
   main inventory <-> hotbar. Returns `EMPTY` unless something moved, because 26.x repeats the move while the result

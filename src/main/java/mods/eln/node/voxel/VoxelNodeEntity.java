@@ -462,6 +462,25 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
                 partsChanged = true;
                 clientParts = List.copyOf(ps);
             }
+            readReadings(stream, read);
+        }
+    }
+
+    /**
+     * The fluid bus sensors' readings (VoxelNode.publishReadings), onto the parts kept: by part index, the read parts
+     * counted to the kept list's place (an unknown kind is left out of both).
+     */
+    void readReadings(DataInputStream stream, VoxelPart[] read) throws IOException {
+        int n = stream.readShort();
+        for (int k = 0; k < n; k++) {
+            int i = stream.readShort();
+            float[] v = new float[PipeSensorPart.ROWS];
+            for (int j = 0; j < v.length; j++) v[j] = stream.readFloat();
+            if (i < 0 || i >= read.length || read[i] == null) continue;
+            int at = 0;
+            for (int q = 0; q < i; q++) if (read[q] != null) at++;
+            if (at < clientParts.size() && clientParts.get(at) instanceof PipeSensorPart s)
+                for (int j = 0; j < s.rows.length && j < v.length; j++) s.rows[j].value = v[j];
         }
     }
 

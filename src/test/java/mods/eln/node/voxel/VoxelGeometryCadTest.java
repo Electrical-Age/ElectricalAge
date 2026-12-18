@@ -143,12 +143,13 @@ public class VoxelGeometryCadTest {
         PipeSensorPart a = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.QUALITY, 1), b = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.QUALITY, 1);
         a.pin = b.pin = true;
         b.flip = true;
-        for (int k : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.QUALITY}) {
+        for (int k : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.QUALITY, PipeSensorPart.BUS}) {
             PipeSensorPart u = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], k, 1), r = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], k, 1);
             u.pin = r.pin = true;
             r.flip = true;
-            double[] pu = VoxelGeometry.model(List.of(pipe, u), null).bounds(s -> s.name.equals("signal pin")),
-                pr = VoxelGeometry.model(List.of(pipe, r), null).bounds(s -> s.name.equals("signal pin"));
+            // (the bus sensor's pin is the "bus pin")
+            double[] pu = VoxelGeometry.model(List.of(pipe, u), null).bounds(s -> s.name.endsWith(" pin")),
+                pr = VoxelGeometry.model(List.of(pipe, r), null).bounds(s -> s.name.endsWith(" pin"));
             assertTrue(pu != null && java.util.Arrays.equals(pu, pr), k + ": the drawn pin as unreversed: " + java.util.Arrays.toString(pu) + " / " + java.util.Arrays.toString(pr));
         }
         // the calorimeter's band at the can's other end
@@ -161,7 +162,7 @@ public class VoxelGeometryCadTest {
     void aSensorsPublishedByteKeepsItsReversal() throws java.io.IOException {
         // the outlet byte carries outlet, reversal (0x08), kind and pin together: each comes back as it went
         for (int outlet = 0; outlet < 6; outlet++)
-            for (int k : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY})
+            for (int k : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY, PipeSensorPart.BUS})
                 for (boolean pin : new boolean[]{false, true})
                     for (boolean flip : new boolean[]{false, true}) {
                         PipeSensorPart s = new PipeSensorPart(4, 8, 12, outlet, 4, k, 25);

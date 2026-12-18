@@ -32,6 +32,18 @@ public final class FlangeSensorCases {
         cases.add(new OnATanksFlange());
     }
 
+    /** A sensor item clicked by p on port q of the device at d, at its flange; null if it fits, else why not. */
+    static String clickFlange(TestContext ctx, mods.eln.gametest.ListeningPlayer p, net.minecraft.world.item.Item item, BlockPos d, FluidDevice.FluidPort q) {
+        if (q == null) return "no such port";
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item));
+        p.actionBar.clear();
+        Direction f = Direction.from3DDataValue(q.face());
+        int[] pts = mods.eln.node.voxel.FlangeStub.points(d, q);
+        var hit = Vec3.atLowerCornerOf(d.relative(f)).add(pts[0] / 16.0, pts[1] / 16.0, pts[2] / 16.0);
+        var r = ctx.useOn(p, d, f, hit);
+        return r.consumesAction() ? null : r + ": " + p.lastActionBar();
+    }
+
     static final class OnATanksFlange implements TestCase {
         TankElement tank;
         mods.eln.oil.FlorentineFlaskElement flask;
@@ -59,16 +71,8 @@ public final class FlangeSensorCases {
 
         /** A sensor of a kind clicked on port q of the device at d, at its flange; null if it fits, else why not. */
         String click(TestContext ctx, int sensing, BlockPos d, FluidDevice.FluidPort q) {
-            if (q == null) return "no such port";
             var item = sensing == PipeSensorPart.PRESSURE ? mods.eln.registry.ElnRegistry.PIPE_PRESSURE_SENSOR.get() : mods.eln.registry.ElnRegistry.PIPE_TEMPERATURE_SENSOR.get();
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item));
-            player.actionBar.clear();
-            Direction f = Direction.from3DDataValue(q.face());
-            int[] pts = mods.eln.node.voxel.FlangeStub.points(d, q);
-            BlockPos front = d.relative(f);
-            var hit = Vec3.atLowerCornerOf(front).add(pts[0] / 16.0, pts[1] / 16.0, pts[2] / 16.0);
-            var r = ctx.useOn(player, d, f, hit);
-            return r.consumesAction() ? null : r + ": " + player.lastActionBar();
+            return clickFlange(ctx, player, item, d, q);
         }
 
         public void build(TestContext ctx) {

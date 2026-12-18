@@ -5,6 +5,7 @@
                         bore showing at the end and a flange
   pipe_quality_sensor   pipe_pressure_sensor's frame (round head on the pipe plate) with a sight glass and a
                         water droplet instead of the white dial
+  pipe_bus_sensor       pipe_quality_sensor's frame, the head in the field bus's violet with gold contacts
   pipe_pressure_valve   pipe_valve's body and pipe stubs, with a spring bonnet (coils between two posts) under a
                         green adjusting cap instead of the handwheel bar
 
@@ -121,6 +122,32 @@ def pipe_quality_sensor():
     return grid(rows, pal)
 
 
+def pipe_bus_sensor():
+    """pipe_quality_sensor's frame (round head on the pipe plate), the head in the field bus's violet with three
+    gold contacts across it, as the bus cable's (readings on several channels)."""
+    pal = {'a': '#28282c', 'V': '#8a5cb4', 'L': '#b892d8', 'D': '#5e3a80', 'y': '#e2b53c', 'Y': '#a87e1e',
+           'g': '#3c3c40', 'H': '#96969b', 'i': '#6e6e73'}
+    rows = [
+        "................",
+        "......aaaa......",
+        "....aaLLVVaa....",
+        "...aLLVVVVVVa...",
+        "..aLVVVVVVVVDa..",
+        "..aLyyVyyVyyDa..",
+        "..aVYYVYYVYYDa..",
+        "..aVVVVVVVVVDa..",
+        "..aVVVVVVVVDDa..",
+        "...aVVVVVVDDa...",
+        "....aaDVDDaa....",
+        "......aaaa......",
+        "..gggggHHggggg..",
+        "..giiiiiiiiiig..",
+        "..giiiiiiiiiig..",
+        "..gggggggggggg..",
+    ]
+    return grid(rows, pal)
+
+
 def pipe_pressure_valve():
     """pipe_valve's body and pipe stubs; on top a spring bonnet (light coils between two dark posts) and a green
     adjusting cap with its screw."""
@@ -151,6 +178,7 @@ DRAW = {
     "turbine_blade_set": turbine_blade_set,
     "pipe_kit_large_alloy": pipe_kit_large_alloy,
     "pipe_quality_sensor": pipe_quality_sensor,
+    "pipe_bus_sensor": pipe_bus_sensor,
     "pipe_pressure_valve": pipe_pressure_valve,
 }
 

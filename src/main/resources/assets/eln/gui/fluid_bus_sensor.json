@@ -1,0 +1,243 @@
+{
+ "column": [
+  {
+   "text": "title",
+   "sample": "Fluid Bus Sensor"
+  },
+  {
+   "row": [
+    {
+     "button": "w0",
+     "sample": [
+      "Temperature ▾",
+      "Quantity ▾"
+     ]
+    },
+    {
+     "button": "p0",
+     "sample": [
+      "Heavy Oil ▾",
+      "Natural Gas ▾"
+     ]
+    },
+    {
+     "field": "f0",
+     "chars": 5
+    },
+    {
+     "canvas": "s0",
+     "width": 12,
+     "height": 12
+    },
+    {
+     "button": "c0",
+     "sample": [
+      "Unused",
+      "10 light_gray"
+     ]
+    },
+    {
+     "text": "v0",
+     "sample": "100.00 bar"
+    }
+   ],
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "button": "w1",
+     "sample": [
+      "Temperature ▾",
+      "Quantity ▾"
+     ]
+    },
+    {
+     "button": "p1",
+     "sample": [
+      "Heavy Oil ▾",
+      "Natural Gas ▾"
+     ]
+    },
+    {
+     "field": "f1",
+     "chars": 5
+    },
+    {
+     "canvas": "s1",
+     "width": 12,
+     "height": 12
+    },
+    {
+     "button": "c1",
+     "sample": [
+      "Unused",
+      "10 light_gray"
+     ]
+    },
+    {
+     "text": "v1",
+     "sample": "100.00 bar"
+    }
+   ],
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "button": "w2",
+     "sample": [
+      "Temperature ▾",
+      "Quantity ▾"
+     ]
+    },
+    {
+     "button": "p2",
+     "sample": [
+      "Heavy Oil ▾",
+      "Natural Gas ▾"
+     ]
+    },
+    {
+     "field": "f2",
+     "chars": 5
+    },
+    {
+     "canvas": "s2",
+     "width": 12,
+     "height": 12
+    },
+    {
+     "button": "c2",
+     "sample": [
+      "Unused",
+      "10 light_gray"
+     ]
+    },
+    {
+     "text": "v2",
+     "sample": "100.00 bar"
+    }
+   ],
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "button": "w3",
+     "sample": [
+      "Temperature ▾",
+      "Quantity ▾"
+     ]
+    },
+    {
+     "button": "p3",
+     "sample": [
+      "Heavy Oil ▾",
+      "Natural Gas ▾"
+     ]
+    },
+    {
+     "field": "f3",
+     "chars": 5
+    },
+    {
+     "canvas": "s3",
+     "width": 12,
+     "height": 12
+    },
+    {
+     "button": "c3",
+     "sample": [
+      "Unused",
+      "10 light_gray"
+     ]
+    },
+    {
+     "text": "v3",
+     "sample": "100.00 bar"
+    }
+   ],
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "button": "w4",
+     "sample": [
+      "Temperature ▾",
+      "Quantity ▾"
+     ]
+    },
+    {
+     "button": "p4",
+     "sample": [
+      "Heavy Oil ▾",
+      "Natural Gas ▾"
+     ]
+    },
+    {
+     "field": "f4",
+     "chars": 5
+    },
+    {
+     "canvas": "s4",
+     "width": 12,
+     "height": 12
+    },
+    {
+     "button": "c4",
+     "sample": [
+      "Unused",
+      "10 light_gray"
+     ]
+    },
+    {
+     "text": "v4",
+     "sample": "100.00 bar"
+    }
+   ],
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "button": "w5",
+     "sample": [
+      "Temperature ▾",
+      "Quantity ▾"
+     ]
+    },
+    {
+     "button": "p5",
+     "sample": [
+      "Heavy Oil ▾",
+      "Natural Gas ▾"
+     ]
+    },
+    {
+     "field": "f5",
+     "chars": 5
+    },
+    {
+     "canvas": "s5",
+     "width": 12,
+     "height": 12
+    },
+    {
+     "button": "c5",
+     "sample": [
+      "Unused",
+      "10 light_gray"
+     ]
+    },
+    {
+     "text": "v5",
+     "sample": "100.00 bar"
+    }
+   ],
+   "fill": true
+  }
+ ],
+ "gap": 2
+}

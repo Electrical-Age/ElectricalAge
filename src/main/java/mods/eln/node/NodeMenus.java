@@ -30,12 +30,17 @@ public final class NodeMenus {
         return switch (kind) {
             case ElnNodeMenu.SIX -> Eln.sixNodeItem.getDescriptor(descriptorId);
             case ElnNodeMenu.TRANSPARENT -> Eln.transparentNodeItem.getDescriptor(descriptorId);
+            case ElnNodeMenu.PART -> mods.eln.node.voxel.PipeSensorPart.BusMenu.INSTANCE;
             default -> null;
         };
     }
 
+    /** A part's screen (PART): no slots, published to the player every 5 ticks while open (its readings). */
+    public static final MenuSpec PART_SPEC = new MenuSpec(java.util.List.of(), false, 4, 8, 0, 176, 40, java.util.List.of(), false);
+
     /** The menu spec for open data (both sides: no node needed). */
     public static MenuSpec spec(byte kind, int descriptorId) {
+        if (kind == ElnNodeMenu.PART) return PART_SPEC;
         Object d = switch (kind) {
             case ElnNodeMenu.SIX -> Eln.sixNodeItem.getDescriptor(descriptorId);
             case ElnNodeMenu.TRANSPARENT -> Eln.transparentNodeItem.getDescriptor(descriptorId);
@@ -75,6 +80,30 @@ public final class NodeMenus {
         if (inventory == null || inventory.getContainerSize() < spec.inventorySize())
             inventory = new SimpleContainer(Math.max(1, spec.inventorySize())); // a spec slot past the element inventory: 1.12 would crash
         return new ElnNodeMenu(containerId, player.getInventory(), inventory, spec, node, node.coordonate.pos(), slot, kind, id);
+    }
+
+    /** The thing behind a menu: its element (element(node, slot)), or for a part's menu (PART) the part with that id. */
+    public static @Nullable Object element(NodeBase node, int slot, byte kind, int descriptorId) {
+        if (kind == ElnNodeMenu.PART) return node instanceof mods.eln.node.voxel.VoxelNode v ? v.partById(descriptorId) : null;
+        return element(node, slot);
+    }
+
+    /**
+     * Open a fluid bus sensor's screen (its rows) on the player's client: a PART menu with the part's id, its point, and
+     * the species it may read (the client has no species registry of its own).
+     */
+    public static void openPart(mods.eln.node.voxel.VoxelNode node, ServerPlayer player, mods.eln.node.voxel.PipeSensorPart part) {
+        java.util.function.IntFunction<ElnNodeMenu> make = id -> {
+            var m = new ElnNodeMenu(id, player.getInventory(), new SimpleContainer(1), PART_SPEC, node, node.coordonate.pos(), 0,
+                ElnNodeMenu.PART, part.id);
+            m.partAt = new int[]{part.x, part.y, part.z};
+            m.partData = mods.eln.node.voxel.PipeSensorPart.speciesList();
+            return m;
+        };
+        ElnNodeMenu probe = make.apply(0);
+        if (openedHook != null) openedHook.accept(player, probe);
+        player.openMenu(new SimpleMenuProvider((id, inv, p) -> make.apply(id), Component.literal(mods.eln.i18n.I18N.tr("Fluid Bus Sensor"))),
+            probe::writeOpenData);
     }
 
     /** The element behind a node's menu at slot (a six-node's element there, a transparent node's element), or null. */

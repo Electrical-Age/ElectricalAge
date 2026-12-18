@@ -112,6 +112,11 @@ public final class SpeciesRegistry {
         return out;
     }
 
+    /** Is the species of that key only known from a save (placeholder data until its JSON arrives)? */
+    public synchronized boolean isPlaceholder(String key) {
+        return placeholders.contains(key);
+    }
+
     /** The id for a key, or -1. */
     public synchronized int id(String key) {
         Integer i = idOf.get(key);

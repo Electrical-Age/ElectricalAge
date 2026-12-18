@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "eln:pipe_pressure_sensor",
+    "eln:pipe_temperature_sensor",
+    "eln:field_bus_cable"
+  ],
+  "result": {
+    "id": "eln:pipe_bus_sensor"
+  }
+}

@@ -672,8 +672,9 @@ public final class VoxelGeometry {
             hi[i] = tip[i] + PIN_HALF;
         }
         span(ax, from, tip[ax], lo, hi);
-        float[] rgb = mods.eln.node.six.PinBox.SIGNAL_RGB;
-        return boxD(m, lo, hi, PLAIN).named("signal pin").rgb(rgb[0], rgb[1], rgb[2]);
+        // (a bus pin in the device bus pins' violet)
+        float[] rgb = f.busPin() ? mods.eln.node.six.PinBox.BUS_RGB : mods.eln.node.six.PinBox.SIGNAL_RGB;
+        return boxD(m, lo, hi, PLAIN).named(f.busPin() ? "bus pin" : "signal pin").rgb(rgb[0], rgb[1], rgb[2]);
     }
 
     /** The drawn radius of the pipe a fitting sits on (the one through its point), or the narrowest of its grid width. */
@@ -831,10 +832,12 @@ public final class VoxelGeometry {
      * dial's colour), twelve o'clock up;</li>
      * <li>temperature: a thermowell: a hex boss on the pipe, a thin well, a round copper head with a band round it;</li>
      * <li>steam quality: a sampling probe: a thin sample tube up to a small square calorimeter can lying across, a band
-     * round one end.</li>
+     * round one end;</li>
+     * <li>fluid bus (Baughn 2026-12-17): the steam quality sensor's probe, its can in the bus's violet, and two gold rings
+     * round the can's other end beside its band; its pin the bus pins' violet.</li>
      * </ul>
-     * The temperature and quality sensors' bands show the reading as the old dial did, green at zero to red at full
-     * scale (Baughn 2026-11-29), so all three kinds show it. A reversed sensor (PipeSensorPart.flip) is built in its
+     * The temperature, quality and fluid bus sensors' bands show the reading (the bus sensor's: its first row) as the old
+     * dial did, green at zero to red at full scale (Baughn 2026-11-29), so every kind shows it. A reversed sensor (PipeSensorPart.flip) is built in its
      * frame turned half round about the head: the dial faces the other way, the band at the can's other end.
      * Sized to the pipe as drawn (the old dial's step, fittingScale), its pin from the top of the head's box.
      */
@@ -891,9 +894,19 @@ public final class VoxelGeometry {
             // band round it off the pin's side, a tenth proud of it all round)
             double r = Math.min(0.9, (top - rp - 0.6) / 2), mid = top - 0.1 - r, len = Math.min(1.8, 1.2 + s);
             stem = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
-            head = l.box(m, -r, r, mid - r, mid + r, -len, len).named("calorimeter can").rgb(0.7f, 0.7f, 0.72f);
+            // (the fluid bus sensor: the same can, in the bus's violet, Baughn 2026-12-17)
+            head = l.box(m, -r, r, mid - r, mid + r, -len, len).named(ps.sensing == PipeSensorPart.BUS ? "bus sensor can" : "calorimeter can");
+            if (ps.sensing == PipeSensorPart.BUS) head.rgb(0.5f, 0.34f, 0.62f);
+            else head.rgb(0.7f, 0.7f, 0.72f);
             Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").material(PLAIN).argb(readingRgb(ps.shown));
             m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / rp, 0.3, 2.5);
+            // (the fluid bus sensor: two gold rings at the can's other end, as the bus cable's contacts; with its reading
+            // band, three: told apart from the steam quality sensor's one band by shape, not only by its violet)
+            if (ps.sensing == PipeSensorPart.BUS)
+                for (double at : new double[]{-1.1, -0.6}) {
+                    Solid ring = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, at - 0.15, at + 0.15).named("bus sensor ring").material(PLAIN).rgb(0.85f, 0.68f, 0.24f);
+                    m.within(ring, hit);
+                }
             if (ps.pin() != null) m.abut(pin(m, ps, l.world(l.ha, 0, mid + r, 0)), head);
         }
         m.attach(stem, pipe, rp).disjoint(head, pipe);

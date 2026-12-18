@@ -35,6 +35,7 @@ public final class ElnScreens {
         return switch (menu.kind) {
             case ElnNodeMenu.SIX -> Eln.sixNodeItem.getDescriptor(menu.descriptorId);
             case ElnNodeMenu.TRANSPARENT -> Eln.transparentNodeItem.getDescriptor(menu.descriptorId);
+            case ElnNodeMenu.PART -> mods.eln.node.NodeMenus.descriptor(menu.kind, menu.descriptorId);
             default -> null;
         };
     }
@@ -43,6 +44,8 @@ public final class ElnScreens {
     static Object render(ElnNodeMenu menu) {
         var level = Minecraft.getInstance().level;
         if (level == null) return null;
+        // (a part's screen: the part is found by its point each time, FluidBusSensorScreen.Part)
+        if (menu.kind == ElnNodeMenu.PART) return new mods.eln.client.FluidBusSensorScreen.Part(menu.pos, menu.partAt);
         BlockEntity be = level.getBlockEntity(menu.pos);
         if (be instanceof SixNodeEntity six) return six.elementRenderList[menu.slot];
         if (be instanceof TransparentNodeEntity t) return t.elementRender;

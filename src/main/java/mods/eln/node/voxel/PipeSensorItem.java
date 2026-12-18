@@ -165,6 +165,14 @@ public class PipeSensorItem extends Item implements PipeTool {
     /** Its tooltip lines (client ItemTooltips). */
     public java.util.List<String> tooltip() {
         var list = new java.util.ArrayList<String>();
+        if (sensing == PipeSensorPart.BUS) {
+            list.add(mods.eln.i18n.I18N.tr("Puts up to six fluid readings on a field bus."));
+            mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Reads pressure, temperature, or a fluid's share or amount, each on its own channel."),
+                mods.eln.i18n.I18N.tr("Fits on a straight pipe; lay a field bus cable to its pin."),
+                mods.eln.i18n.I18N.tr("Or click a device's flange to fit it on a stub there (takes half a block of pipe from a kit); it then reads the device."),
+                mods.eln.i18n.I18N.tr("Right-click to choose readings and channels."));
+            return list;
+        }
         list.add(mods.eln.i18n.I18N.tr(sensing == PipeSensorPart.PRESSURE ? "Reads pipe pressure (0–5 V signal)."
             : sensing == PipeSensorPart.TEMPERATURE ? "Reads pipe temperature (0–5 V signal)." : "Reads steam quality (0–5 V signal)."));
         mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Fits on a straight pipe; lay a signal cable to the pin on its dial."),

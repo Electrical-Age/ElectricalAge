@@ -448,6 +448,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return out;
     }
 
+    /** GameTests: the item a part drops. */
+    public static ItemStack partItemForTests(VoxelPart p) {
+        return partItem(p);
+    }
+
     /** The item a part was made from (what it drops), or empty: a burst pipe, a burnt cable. */
     static ItemStack partItem(VoxelPart p) {
         if (p instanceof PipePart pipe) return pipe.burst ? ItemStack.EMPTY : PipeKitItem.forPipe(pipe.spec, pipe.length());
@@ -489,6 +494,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     static ItemStack sensorItem(PipeSensorPart s) {
         return new ItemStack(s.sensing == PipeSensorPart.PRESSURE ? mods.eln.registry.ElnRegistry.PIPE_PRESSURE_SENSOR.get()
             : s.sensing == PipeSensorPart.TEMPERATURE ? mods.eln.registry.ElnRegistry.PIPE_TEMPERATURE_SENSOR.get()
+            : s.sensing == PipeSensorPart.BUS ? mods.eln.registry.ElnRegistry.PIPE_BUS_SENSOR.get()
             : mods.eln.registry.ElnRegistry.PIPE_QUALITY_SENSOR.get());
     }
 
@@ -858,7 +864,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             // (and fittings with a signal: a pin on the face takes a cable in the next block, which must be joined or let
             // go when the fitting comes, turns or goes, cables here or not)
             boolean cable = false;
-            for (VoxelPart p : parts) if (p instanceof CablePart || fittingLoad(p) != null) cable = true;
+            for (VoxelPart p : parts) if (p instanceof CablePart || fittingLoad(p) != null || fittingBus(p) != null) cable = true;
             if (cable || cablesBuilt || fittingsBuilt) reconnect();
         }
         setNeedPublish(true);
@@ -1652,7 +1658,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /** Is a cable of its pin's kind joined at a fitting's pin (taking its contact, here or, for a tip on the face, in the next block)? */
-    boolean pinWired(SignalFitting f) {
+    public boolean pinWired(SignalFitting f) {
         int[][] pin = f.pin();
         if (pin == null) return false;
         VoxelNode b = this;
@@ -1958,6 +1964,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 if (player instanceof net.minecraft.server.level.ServerPlayer sp) openPartScreen(sp, i, sv.purge ? SCREEN_PURGE : SCREEN_SAFETY, sv.setPa / 1e5);
                 return true;
             }
+            if (i >= 0 && parts.get(i) instanceof PipeSensorPart s && s.sensing == PipeSensorPart.BUS) {
+                if (player instanceof net.minecraft.server.level.ServerPlayer sp) mods.eln.node.NodeMenus.openPart(this, sp, s);
+                return true;
+            }
             if (i >= 0 && parts.get(i) instanceof PipeSensorPart s) {
                 s.scale = s.nextScale();
                 player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
@@ -1992,6 +2002,48 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** A GUI packet's slot byte for a part of this block (ValvePart.THROTTLE's slider), not an element. */
     public static final byte PART_PACKET = -2;
+
+    /**
+     * A fluid bus sensor's screen's change to one of its rows (ElnNodeMenu.PART): the part's id (int), the row (byte),
+     * the field (ROW_WHAT, ROW_CHANNEL: a byte; ROW_SCALE: a float; ROW_SPECIES: a key, UTF).
+     */
+    public static final byte PART_ROW_PACKET = -3;
+    public static final byte ROW_WHAT = 0, ROW_CHANNEL = 1, ROW_SCALE = 2, ROW_SPECIES = 3;
+
+    /** A row change from player's screen (PART_ROW_PACKET), if that player has this part's screen open; checked. */
+    void rowPacket(java.io.DataInputStream in, net.minecraft.server.level.ServerPlayer player) throws java.io.IOException {
+        int id = in.readInt(), row = in.readByte(), field = in.readByte();
+        if (!(player.containerMenu instanceof mods.eln.gui.ElnNodeMenu m) || m.kind != mods.eln.gui.ElnNodeMenu.PART
+            || m.getNode() != this || m.descriptorId != id) return;
+        if (!(partById(id) instanceof PipeSensorPart s) || s.sensing != PipeSensorPart.BUS || row < 0 || row >= s.rows.length) return;
+        var r = s.rows[row];
+        switch (field) {
+            case ROW_WHAT -> {
+                int w = in.readByte();
+                if (w < 0 || w >= PipeSensorPart.Row.KINDS || w == r.what) return;
+                r.what = w;
+                r.scale = PipeSensorPart.Row.defaultScale(w);
+                r.value = 0;
+            }
+            case ROW_CHANNEL -> r.channel = mods.eln.bus.BusChannel.orUnused(in.readByte());
+            case ROW_SCALE -> {
+                float v = in.readFloat();
+                if (!(v > 0) || !Float.isFinite(v) || v >= 1e6) return;   // (refused: the screen shows the old one again)
+                r.scale = v;
+            }
+            case ROW_SPECIES -> {
+                String key = in.readUTF();
+                if (key.length() > 128 || !PipeSensorPart.readable(key)) return;
+                r.species = key;
+            }
+            default -> {
+                return;
+            }
+        }
+        if (s.bus != null) s.bus.claim(s.claims());
+        markUsed();
+        setNeedPublish(true);
+    }
 
     /** The part screens (client ThrottleValveScreen): a throttle valve's opening, a safety valve's set pressure (a purge valve's:
      *  SCREEN_PURGE, the same slider under its own words). */
@@ -2030,8 +2082,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     @Override
     public void networkUnserialize(java.io.DataInputStream stream, net.minecraft.server.level.ServerPlayer player) {
         try {
-            stream.mark(64);
-            if (stream.readByte() == PART_PACKET) {
+            stream.mark(256);
+            byte head = stream.readByte();
+            if (head == PART_ROW_PACKET) {
+                rowPacket(stream, player);
+                return;
+            }
+            if (head == PART_PACKET) {
                 int i = stream.readByte();
                 float f = stream.readFloat();
                 if (i >= 0 && i < parts.size() && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.THROTTLE && Float.isFinite(f)) {
@@ -2561,7 +2618,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
         // pipe sensors read the run under them (Baughn 2026-10-27)
         for (VoxelPart p : parts)
-            if (p instanceof PipeSensorPart s && s.outProcess != null) {
+            if (p instanceof PipeSensorPart s && (s.outProcess != null || s.bus != null)) {
                 PipePart under = pipeAt(s.x, s.y, s.z);
                 if (under == null) continue;
                 // (the flange it may stand on, looked up once a second: a world lookup per sensor per step would cost)
@@ -2760,7 +2817,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         pinsChanged();
         fittingsFromJoints();
         cablesBuilt = !cables.conductors.isEmpty();
-        fittingsBuilt = parts.stream().anyMatch(q -> fittingLoad(q) != null);
+        fittingsBuilt = parts.stream().anyMatch(q -> fittingLoad(q) != null || fittingBus(q) != null);
         for (Direction dir : Direction.values()) {
             mods.eln.node.NodeBase other = getNeighbor(dir);
             if (other == null || !other.isAdded()) continue;
@@ -4549,7 +4606,23 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             // the thermal cables' glow, one step byte per part (Incandescence; not in the parts' bytes: no re-mesh)
             stream.write(cables.glowSteps(parts));
             writeRouteSlots(stream);
+            publishReadings(stream);
         }
+    }
+
+    /**
+     * The fluid bus sensors' readings (each row's value), after the parts: not in their bytes, which the client hashes to
+     * decide on a re-mesh (VoxelNodeEntity.readReadings). A count, then per sensor its part index and ROWS floats.
+     */
+    public void publishReadings(DataOutputStream stream) throws IOException {
+        int n = 0;
+        for (VoxelPart p : parts) if (p instanceof PipeSensorPart s && s.sensing == PipeSensorPart.BUS) n++;
+        stream.writeShort(n);
+        for (int i = 0; i < parts.size(); i++)
+            if (parts.get(i) instanceof PipeSensorPart s && s.sensing == PipeSensorPart.BUS) {
+                stream.writeShort(i);
+                for (var row : s.rows) stream.writeFloat((float) row.value);
+            }
     }
 
     /** Each part's glow step as published (0: dark), for tests. */
@@ -4711,6 +4784,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** A pipe sensor's Jade line: its reading of full scale, its output volts, and its pin: wired or not (an old one's
      *  wiring has a line of its own). */
     String sensorLine(PipeSensorPart s) {
+        if (s.sensing == PipeSensorPart.BUS) {
+            // (its rows in use: reading and channel)
+            List<String> rs = new ArrayList<>();
+            for (var r : s.rows) if (r.what != PipeSensorPart.Row.OFF) rs.add(PipeSensorPart.rowText(r, null));
+            String line = rs.isEmpty() ? mods.eln.i18n.I18N.tr("no readings set") : String.join(", ", rs);
+            return line + ", " + (pinWired(s) ? mods.eln.i18n.I18N.tr("on a bus") : mods.eln.i18n.I18N.tr("pin not wired"));
+        }
         String line = String.format(s.sensing == PipeSensorPart.PRESSURE ? "%.2f %s of %.0f: %.1f V" : "%.0f %s of %.0f: %.1f V",
             s.reading, s.unit(), s.scale, s.share() * mods.eln.Eln.SVU);
         if (s.pin) line += ", " + (pinWired(s) ? mods.eln.i18n.I18N.tr("on its pin") : mods.eln.i18n.I18N.tr("pin not wired"));

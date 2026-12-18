@@ -1,4 +1,4 @@
-// 26.3	2026-12-17T13:47:41.034745783	eln-global/EA models
+// 26.3	2026-12-18T00:09:38.708660248	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -392,6 +392,7 @@ fc7072eabfb82943749e3a2f64a672ea69f015d6 assets/eln/items/pink_brush.json
 9ab8e2ef3b0dc6e72e4b1d4db84f178b55a39509 assets/eln/items/pipe_bender_230v.json
 411ac5a71ea3c9929d74d932729ccbadad638acc assets/eln/items/pipe_bender_48v.json
 c40677d77db5821ac49a950028abef57c47e56ad assets/eln/items/pipe_breather_valve.json
+7582bd2d661f27d4d6535f142c31647bcea9a070 assets/eln/items/pipe_bus_sensor.json
 eabbe6806f655e756f9e1a5051cd7d097dade7af assets/eln/items/pipe_control_valve.json
 c37d42d320e747a50897587a392f8eac6ad1a86d assets/eln/items/pipe_kit_alloy.json
 0e52b8c4201a35ab6ea10911cbff7726f1dc6d51 assets/eln/items/pipe_kit_iron.json
@@ -932,6 +933,7 @@ ed17386abf1e7b55e0167a95e65e07395740cece assets/eln/models/item/pipe_adapter.jso
 21b5c3aa4679ef87f3f1965d90203ddacec7fd6d assets/eln/models/item/pipe_bender_48v.json
 048048453b03cc398c423607815e8be4973d56a2 assets/eln/models/item/pipe_bender_48v_3d.json
 b63b51837ec93b574c300e0331dd28263a1eea4a assets/eln/models/item/pipe_breather_valve.json
+93945b75401fbc58c2e731008770a8bdab58fc0d assets/eln/models/item/pipe_bus_sensor.json
 a2f6b25ea172857c6a5851ca0009d2f8ba6f7dc2 assets/eln/models/item/pipe_control_valve.json
 2ae6590e9e266b8fca106dc1fe2fd75e4e862731 assets/eln/models/item/pipe_kit_alloy.json
 cb6f096c14fa8c9e8b2459dee3fc41fed9f3a4f1 assets/eln/models/item/pipe_kit_iron.json

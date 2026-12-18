@@ -269,6 +269,39 @@ from the joints (below); the rules above only record them:
   that device's face (`placeFace`).
 - `CableConverter.revert` refuses a block holding such devices.
 
+## Fluid bus sensor
+
+Baughn 2026-12-17 (todo #800): "pressure (overall), temperature (overall), fraction by species and quantity by species,
+selectable in the UI", each on a bus channel. `eln:pipe_bus_sensor` (recipe: a pipe pressure sensor, a pipe
+temperature sensor and a Field Bus Cable) is a fourth kind of pipe sensor (`PipeSensorPart.BUS`), so it fits, turns,
+reverses, drops and goes on a device's flange stub as the others do (below). Its look: the steam quality sensor's can,
+in the bus's violet, with two gold rings beside its band (told apart by shape too), and a violet pin (`PinBox.BUS_RGB`).
+- Its pin is a field bus pin (`SignalFitting.busPin`): it takes Field Bus cables, not signal cables, and its port
+  (`busPort`) joins theirs by a bus link (`VoxelNode.fittingTakes`, `linkFitting`; the cable placer's end at the pin
+  for a bus kit only, `CablePlacer.fittingEnd`). `busPorts` lists it, so a disconnect detaches it; a removed sensor's
+  or a broken block's ports are detached too. The joint format is unchanged: the fitting decides what its pin takes.
+- Up to six rows (`PipeSensorPart.Row`): what (off, pressure in bar absolute, temperature in °C, a fluid's fraction in
+  %, a fluid's quantity in B), the fluid (saved by key; an unknown key keeps its row and reads 0), a full scale (the
+  reading at a bus level of 1; the screen's 0 or less is refused) and a channel. New: pressure and temperature, no
+  channels. Each fluid step it writes each row's share of full scale to its channel (a channel not written in a tick is
+  let go: `BusPort.write`; two rows on one channel: the first wins) and claims the channels its rows use.
+- What it reads is what the other sensors read: the run, or on a stub off a device's flange the device at the flange.
+  Fraction is by volume of what is there (`PipeSensorPart.fraction`): at a flange, the liquid layer at the flange's
+  height (`layerAt`, the layers' `layerTop`; the fluid core finds a port's pressure its own way, so near an interface
+  the two may differ a little), or the gas over the liquid; in a run, all its liquid if liquid fills 5 % of it
+  (`RUN_LIQUID`), else its gas. Baughn 2026-12-17: by volume. A liquid's volume is its mass over its liquid density, a gas's its moles. Quantity is the fluid's buckets in the
+  node read, both phases, as liquid (`FluidSpecies.kgPerMb`; a gas at its own density): the vessel at a flange, the run
+  on a pipe.
+- An empty-hand click opens its screen (`FluidBusSensorScreen`, a `PART` menu: docs/networking-gui.md): per row a
+  drop-down for what, one for the fluid (no mixture aliases, as crude oil, which a node never holds), the full scale,
+  the channel and the reading now. Jade lists its rows' readings and channels and whether its pin is on a bus. Its
+  readings are published after the parts (`VoxelNode.publishReadings`), not in its bytes, which the client hashes to
+  decide on a re-mesh.
+- Test: `FluidBusSensorCases` (`fluid_bus_sensor_on_a_tank`: rows set by the screen's packets, bad ones refused, the
+  readings at a low flange in water and a high one in gasoline, the gas, a run, a Field Bus kit to its pin, the bus
+  levels, the rows in a save, the client's copy and the readings' publish, Jade, its item, and mined: off the bus, its
+  screen closed); the model loops of the CAD tests take it too.
+
 ## Pipe sensors on pipes
 
 Plan #653, step 2 (Baughn 2026-11-28: sensors back on the pipe; 2026-11-29: several to a block, Q6). The three pipe
@@ -502,7 +535,7 @@ The head points out across the pipe (`ValvePart.head`, `PipeSensorPart.outlet`) 
   the temperature sensor a thermowell (hex boss, thin well, round copper head with a band round it), the steam quality
   sensor a sampling probe (thin tube, square calorimeter can lying across, a band round one end); told apart by shape.
   Their bands show the published reading as the old dial did, green at zero to red at full scale (`readingRgb`;
-  Baughn 2026-11-29), so all three kinds show it. The control valve's actuator
+  Baughn 2026-11-29), so every kind shows it (the fluid bus sensor, its first row's). The control valve's actuator
   is a diaphragm "pancake" (two shallow cones) on a two-post yoke, coloured by its opening; the handwheels as before.
   The pin is a stub in the signal colour of device pins (`PinBox.SIGNAL_RGB`), 1 voxel across (`PIN_HALF`; Baughn
   2026-11-29: thinner), centred in its 2 x 2 box, which with the pick (grown by `PIN_AIM`) and the kit's marker keeps its

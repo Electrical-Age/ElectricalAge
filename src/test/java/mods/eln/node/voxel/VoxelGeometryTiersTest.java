@@ -38,7 +38,7 @@ public class VoxelGeometryTiersTest {
             for (int mode : new int[]{ValvePart.ON_OFF, ValvePart.CONTROL, ValvePart.THROTTLE})
                 parts.add(new ValvePart(8, 8, 8, 0, bore, mode));
             for (int outlet = 0; outlet < 6; outlet++) parts.add(new SafetyValvePart(8, 8, 8, outlet, bore, 10e5));
-            for (int sensing : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY})
+            for (int sensing : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY, PipeSensorPart.BUS})
                 parts.add(new PipeSensorPart(8, 8, 8, 3, bore, sensing, 1));
             for (int face = 0; face < 6; face++) parts.add(new AdapterPart(face));
             for (VoxelPart p : parts) {

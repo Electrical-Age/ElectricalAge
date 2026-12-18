@@ -159,7 +159,7 @@ public abstract class SixNodeElementRender {
         GL11.glColor3f(BUS_RGB[0], BUS_RGB[1], BUS_RGB[2]);
     }
 
-    static final float[] BUS_RGB = {0.62f, 0.38f, 0.80f}, COPPER_RGB = {0.96f, 0.64f, 0.36f};   // (bright: untextured, it shades dark)
+    static final float[] BUS_RGB = PinBox.BUS_RGB, COPPER_RGB = {0.96f, 0.64f, 0.36f};   // (bright: untextured, it shades dark)
 
     /**
      * A terminal as a low copper pad with a coloured cap, the cap a step narrower all round (a chamfer): the pad's colour

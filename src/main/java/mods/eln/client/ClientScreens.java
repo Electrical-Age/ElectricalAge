@@ -68,6 +68,8 @@ final class ClientScreens {
         layout("transparentnode.FuelHeatFurnaceDescriptor", "fuel_heat_furnace");
         layout("oil.ElectricHeaterDescriptor", "electric_heater");
         layout("oil.FlorentineFlaskDescriptor", "florentine_flask");
+        mods.eln.client.gui.ElnLayouts.register(mods.eln.node.voxel.PipeSensorPart.BusMenu.class, "fluid_bus_sensor");
+        ElnScreens.register(mods.eln.node.voxel.PipeSensorPart.BusMenu.class, FluidBusSensorScreen::new);
         mods.eln.client.gui.ElnLayouts.register(mods.eln.sixnode.lampsocket.LampSocketDescriptor.class,
             d -> mods.eln.sixnode.lampsocket.LampSocketScreen.fixedLayout(d) ? "lamp_socket_fixed" : "lamp_socket");
         mods.eln.client.gui.ElnLayouts.register(mods.eln.sixnode.electricalsensor.ElectricalSensorDescriptor.class,

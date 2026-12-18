@@ -207,6 +207,9 @@ public final class ElnRegistry {
     /** Baughn 2026-10-29 (shaft redo): a run's wetness, and the pressure valve (relief / reducing). */
     public static final net.neoforged.neoforge.registries.DeferredItem<mods.eln.node.voxel.PipeSensorItem> PIPE_QUALITY_SENSOR =
         ITEMS.registerItem("pipe_quality_sensor", p -> new mods.eln.node.voxel.PipeSensorItem(p, mods.eln.node.voxel.PipeSensorPart.QUALITY));
+    /** Baughn 2026-12-17: the fluid bus sensor, readings on field bus channels (PipeSensorPart.BUS). */
+    public static final net.neoforged.neoforge.registries.DeferredItem<mods.eln.node.voxel.PipeSensorItem> PIPE_BUS_SENSOR =
+        ITEMS.registerItem("pipe_bus_sensor", p -> new mods.eln.node.voxel.PipeSensorItem(p, mods.eln.node.voxel.PipeSensorPart.BUS));
     public static final net.neoforged.neoforge.registries.DeferredItem<mods.eln.node.voxel.ValveItem> PIPE_PRESSURE_VALVE =
         ITEMS.registerItem("pipe_pressure_valve", p -> new mods.eln.node.voxel.ValveItem(p, mods.eln.node.voxel.ValvePart.PRESSURE));
     /** Baughn 2026-10-27: the battery belt (moved from Stasis Delvers, which keeps an alias for its old id). */
@@ -417,6 +420,7 @@ public final class ElnRegistry {
         ALL_ITEMS.add(PIPE_PRESSURE_SENSOR);
         ALL_ITEMS.add(PIPE_TEMPERATURE_SENSOR);
         ALL_ITEMS.add(PIPE_QUALITY_SENSOR);
+        ALL_ITEMS.add(PIPE_BUS_SENSOR);
         ALL_ITEMS.add(PIPE_PRESSURE_VALVE);
         ALL_ITEMS.add(BATTERY_BELT);
         ALL_ITEMS.add(HEADLAMP);

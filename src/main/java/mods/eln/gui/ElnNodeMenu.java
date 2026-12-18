@@ -25,9 +25,17 @@ import java.util.List;
  * descriptor's {@link MenuSpec}, then the player inventory (27 + 9) as 1.12 BasicContainer. GUI controls keep using EA
  * packets. The open-data buffer carries pos, slot (six-node: SixNodeElement.slot; transparent: side), node kind and descriptor id: the client rebuilds the same slots
  * from the descriptor (it has no nodes).
+ * <p>
+ * A part of a voxel block (PART: a fluid bus sensor's rows, Baughn 2026-12-17) opens the same menu, so its screen has the
+ * element screens' widgets (rows, drop-downs, the bus channel swatch); the one-slider part screens (ThrottleValveScreen)
+ * stay as they are. Its descriptor id is the part's id, and the open data carries the part's point and its {@link #partData}.
  */
 public class ElnNodeMenu extends AbstractContainerMenu implements INodeContainer {
-    public static final byte SIX = 0, TRANSPARENT = 1;
+    public static final byte SIX = 0, TRANSPARENT = 1, PART = 2;
+    /** PART: the part's point in its block (block voxels), by which the client finds it, and what its screen needs that
+     *  the client has no other way to know (a fluid bus sensor: the species, {key, name}); empty otherwise. */
+    public int[] partAt = new int[3];
+    public List<String[]> partData = List.of();
 
     public final BlockPos pos;
     /** Six-node: the element's slot (0..5: centred on that face); transparent node: the side clicked. */
@@ -59,7 +67,7 @@ public class ElnNodeMenu extends AbstractContainerMenu implements INodeContainer
         this.spec = spec;
         this.deviceInventory = deviceInventory;
         this.node = node;
-        this.element = node == null ? null : NodeMenus.element(node, slot);
+        this.element = node == null ? null : NodeMenus.element(node, slot, kind, descriptorId);
         for (SlotSpec s : spec.slots()) addSlot(new ElnSlot(deviceInventory, s, playerInventory.player.level()));
         deviceSlots = spec.slots().size();
         if (spec.playerInventory()) {
@@ -191,9 +199,19 @@ public class ElnNodeMenu extends AbstractContainerMenu implements INodeContainer
         int n = buf.readVarInt();
         List<String> wear = new java.util.ArrayList<>();
         for (int i = 0; i < n; i++) wear.add(buf.readUtf(256));
+        int[] at = new int[3];
+        List<String[]> data = new java.util.ArrayList<>();
+        if (kind == PART) {
+            for (int i = 0; i < 3; i++) at[i] = buf.readByte();
+            int m = buf.readVarInt();
+            for (int i = 0; i < m && i < 4096; i++) data.add(new String[]{buf.readUtf(256), buf.readUtf(256)});
+        }
         MenuSpec spec = clientLayout.apply(NodeMenus.spec(kind, id), NodeMenus.descriptor(kind, id));
-        return new ElnNodeMenu(containerId, playerInventory, new SimpleContainer(Math.max(1, spec.inventorySize())), spec, null,
+        var menu = new ElnNodeMenu(containerId, playerInventory, new SimpleContainer(Math.max(1, spec.inventorySize())), spec, null,
             pos, slot, kind, id, wear);
+        menu.partAt = at;
+        menu.partData = data;
+        return menu;
     }
 
     public void writeOpenData(RegistryFriendlyByteBuf buf) {
@@ -203,6 +221,14 @@ public class ElnNodeMenu extends AbstractContainerMenu implements INodeContainer
         buf.writeInt(descriptorId);
         buf.writeVarInt(wearKeys.size());
         for (String k : wearKeys) buf.writeUtf(k, 256);
+        if (kind == PART) {
+            for (int i = 0; i < 3; i++) buf.writeByte(partAt[i]);
+            buf.writeVarInt(partData.size());
+            for (String[] d : partData) {
+                buf.writeUtf(d[0], 256);
+                buf.writeUtf(d[1], 256);
+            }
+        }
     }
 
     /** The players with this node's screen open (on the server). */
@@ -230,9 +256,10 @@ public class ElnNodeMenu extends AbstractContainerMenu implements INodeContainer
     @Override
     public boolean stillValid(Player player) {
         if (node != null) {
-            if (node.isDestructing() || mods.eln.node.NodeMenus.burnt(node, slot)) return false;
-            // (the device on that face went and the block stayed: its inventory is no one's, its items have dropped)
-            if (NodeMenus.element(node, slot) != element) return false;
+            if (node.isDestructing() || kind != PART && mods.eln.node.NodeMenus.burnt(node, slot)) return false;
+            // (the device on that face went and the block stayed: its inventory is no one's, its items have dropped;
+            // a part's screen: the part went)
+            if (NodeMenus.element(node, slot, kind, descriptorId) != element) return false;
             NodeBase now = NodeManager.instance.getNodeFromCoordonate(new Coordonate(pos, player.level()));
             if (now != node) return false;
         }

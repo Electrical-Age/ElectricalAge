@@ -239,8 +239,8 @@ public class VoxelPreviewTest {
     void sensorBands() throws Exception {
         String dir = System.getProperty("cad.previews");
         Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
-        String[] kind = {"", "temperature", "quality"};
-        for (int k : new int[]{PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY}) {
+        String[] kind = {"", "temperature", "quality", "bus"};
+        for (int k : new int[]{PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY, PipeSensorPart.BUS}) {
             List<Raster> row = new ArrayList<>();
             for (double f : new double[]{0, 0.5, 1}) {
                 PipeSensorPart g = new PipeSensorPart(8, 8, 8, 0, 2, k, 1);
