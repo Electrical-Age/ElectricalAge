@@ -1175,7 +1175,7 @@ public final class CablePlacer {
         for (Object[] r : run) len += ((CablePart) r[1]).isKnuckle() ? 0 : ((CablePart) r[1]).length();
         boolean creative = player.isCreative();
         if (!creative && kit.length() < len) {
-            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ to mend (you have %2$)", KitItem.blocksText(len), KitItem.blocksText(kit.length()))));
+            player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Need %1$ to mend (%2$ has %3$)", KitItem.blocksText(len), kit.holder(), KitItem.blocksText(kit.length()))));
             return true;
         }
         for (Object[] r : run) ((VoxelNode) r[0]).repairCable((CablePart) r[1]);

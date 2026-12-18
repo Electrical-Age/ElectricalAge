@@ -97,6 +97,6 @@ public class SafetyValveItem extends Item implements PipeTool {
 
     /** The tooltip's line on where it fits, the same for the three. */
     private static String onTankLine() {
-        return mods.eln.i18n.I18N.tr("Fits on a pipe, or click a tank's top to fit it on a pipe stub over its top port (0.5 blocks of pipe from a kit or Toolbag).");
+        return mods.eln.i18n.I18N.tr("Fits on a pipe, or click a tank's top to fit it on a pipe stub over its top port (half a block of pipe from a kit or Toolbag).");
     }
 }

@@ -242,7 +242,7 @@ public final class KitPreview {
 
     /** A route preview to work out on the preview thread: the plan's route to the aim (to), over a snapshot round it. */
     record Job(RoutePlacer.Spec<?> k, RouteView view, RouteView snap, int tier, KitSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
-               CableRouter.End to, long[] endJoin, int have, RoutePlacer.Click c, boolean again, String refused, UUID player, RoutePlacer.Plan plan,
+               CableRouter.End to, long[] endJoin, int have, String holder, RoutePlacer.Click c, boolean again, String refused, UUID player, RoutePlacer.Plan plan,
                int revision, java.util.function.BooleanSupplier cancel) {
         /**
          * The answer: the click's refusal if it would be refused (RoutePlacer.startRefusal), else the route; one that
@@ -270,9 +270,9 @@ public final class KitPreview {
                 RoutePlacer.Routed<List<CableRouter.Step>> r = CablePlacer.route(view, tier, cs, start, startJoin, wps, to, null, PREVIEW_BUDGET_MS,
                     (s, base, joins) -> PlacementPreview.search(player, plan, revision, s, base, joins.isEmpty() ? null : joins, cache, tier, cs, start, wps, to,
                         PREVIEW_BUDGET_MS, cancel));
-                a = answerOf(CablePlacer.ROUTE, r, tier, spec, to, have);
+                a = answerOf(CablePlacer.ROUTE, r, tier, spec, to, have, holder);
             }
-            if (a == null) a = KitPreview.answer(k, view, tier, spec, start, startJoin, wps, to, endJoin, have);
+            if (a == null) a = KitPreview.answer(k, view, tier, spec, start, startJoin, wps, to, endJoin, have, holder);
             // (a waypoint still on the old run the route starts on: nothing laid yet, but the click takes it)
             if (!a.ok && RoutePlacer.INSIDE.equals(a.message) && !c.finish() && c.join() == null && !again)
                 return new Answer(true, new ArrayList<>(List.of(marker(to))), mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(0)) + suffix(false, false, false));
@@ -321,7 +321,7 @@ public final class KitPreview {
             if (cache != null) view = RouteView.cached(snap, cache);
         }
         int have = creative ? Integer.MAX_VALUE : kit.length();
-        return new Job(plan.kind, view, snap, plan.tier, plan.spec, plan.start, plan.startJoin, List.copyOf(wps), to, c.join(), have, c, again, refused,
+        return new Job(plan.kind, view, snap, plan.tier, plan.spec, plan.start, plan.startJoin, List.copyOf(wps), to, c.join(), have, kit.holder(), c, again, refused,
             cache == null ? null : key, plan, revision, cancel);
     }
 
@@ -427,11 +427,17 @@ public final class KitPreview {
     /** The kind's route to end over a view of the world (the preview thread): its outline and length, or why not. */
     static <P> Answer answer(RoutePlacer.Spec<P> k, RouteView view, int tier, KitSpec spec, CableRouter.End start, long[] startJoin,
                              List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, int have) {
-        return answerOf(k, k.route(view, tier, spec, start, startJoin, wps, end, endJoin, PREVIEW_BUDGET_MS), tier, spec, end, have);
+        return answer(k, view, tier, spec, start, startJoin, wps, end, endJoin, have, "this kit");
+    }
+
+    /** ... with have held by holder (KitSupply.holder: "this kit", "the Toolbag"). */
+    static <P> Answer answer(RoutePlacer.Spec<P> k, RouteView view, int tier, KitSpec spec, CableRouter.End start, long[] startJoin,
+                             List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, int have, String holder) {
+        return answerOf(k, k.route(view, tier, spec, start, startJoin, wps, end, endJoin, PREVIEW_BUDGET_MS), tier, spec, end, have, holder);
     }
 
     /** A routed preview's outline and line: why not, or the length (and whether the kit has it). */
-    static <P> Answer answerOf(RoutePlacer.Spec<P> k, RoutePlacer.Routed<P> r, int tier, KitSpec spec, CableRouter.End end, int have) {
+    static <P> Answer answerOf(RoutePlacer.Spec<P> k, RoutePlacer.Routed<P> r, int tier, KitSpec spec, CableRouter.End end, int have, String holder) {
         if (r.error() != null) return new Answer(false, new ArrayList<>(List.of(marker(end))), RoutePlacer.unrouted(r));
         List<int[]> boxes = k.boxes(r, tier, spec);
         // (what the lay would refuse of the route by itself: shown as the click would say it, never as a route to take)
@@ -439,8 +445,8 @@ public final class KitPreview {
         if (alone != null) return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Can't lay: %1$", alone), null, LAY);
         int len = r.length();
         if (have < len)
-            return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ of %2$ (you have %3$)",
-                KitItem.blocksText(len), k.noun, KitItem.blocksText(have)), r.raw(), KIT);
+            return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ of %2$ (%3$ has %4$)",
+                KitItem.blocksText(len), k.noun, holder, KitItem.blocksText(have)), r.raw(), KIT);
         return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(len)), r.raw());
     }
 

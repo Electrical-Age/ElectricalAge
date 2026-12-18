@@ -343,9 +343,9 @@ public class ElnLang extends LanguageProvider {
             .replace("Heating Corp", "Heating Element")
             .replace("Magnetizer", "Magnetiser")
             .replace("Economic Light Bulb", "Energy-Saving Light Bulb")   // (Baughn 2026-12-18)
-            .replace("ulfur", "ulphur")
+            .replace("ulfur", "ulphur")   // (Desulphuriser, Sulphur Dust: Baughn 2026-12-18; ids and tags keep sulfur)
             .replace(" Oriented Battery", "-Oriented Battery")
-            .replace("Flip Flop", "Flip-Flop");   // (Desulphuriser, Sulphur Dust: Baughn 2026-12-18; ids and tags keep sulfur)
+            .replace("Flip Flop", "Flip-Flop");
         return NUMBER_UNIT.matcher(s).replaceAll(m -> m.group(1) != null ? m.group(1) + " " + m.group(2) : m.group(3) + " %");
     }
 

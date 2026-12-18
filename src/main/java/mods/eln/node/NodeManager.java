@@ -41,6 +41,12 @@ public class NodeManager {
         return false;
     }
 
+    /** What to tell a player whose click meets a block holding nodes this version could not load (kept at c), or null
+     *  if none are kept there. */
+    public String orphanNote(Coordonate c) {
+        return hasOrphanAt(c) ? mods.eln.i18n.I18N.tr("This block holds devices this version of Electrical Age cannot load; their data is kept. Break the block to discard them.") : null;
+    }
+
     /**
      * Forgets the orphans at c, each with a WARN naming why: its block went for real (not a chunk unload), or a new
      * node took the place. Returns how many went.

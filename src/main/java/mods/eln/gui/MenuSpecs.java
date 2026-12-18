@@ -257,7 +257,7 @@ public final class MenuSpecs {
             descriptor(mods.eln.transparentnode.FuelHeatFurnaceContainer.Companion.getFuelBurnerSlot(), 26, 58, 1,
                 FuelBurnerDescriptor.class, MEDIUM, tr("Fuel burner slot")),
             regulator(mods.eln.transparentnode.FuelHeatFurnaceContainer.Companion.getRegulatorSlot(), 8, 58, 1,
-                new RegulatorType[]{RegulatorType.Analog}, MEDIUM, tr("Analog regulator slot"))).publishing(1));
+                new RegulatorType[]{RegulatorType.Analog}, MEDIUM, tr("Analogue regulator slot"))).publishing(1));
         put(mods.eln.oil.ElectricHeaterDescriptor.class, d -> MenuSpec.of(
             regulator(mods.eln.oil.ElectricHeaterElement.REGULATOR_SLOT, 8, 24, 1,
                 new RegulatorType[]{RegulatorType.OnOff, RegulatorType.Analog}, MEDIUM, tr("Regulator slot"))).publishing(1));

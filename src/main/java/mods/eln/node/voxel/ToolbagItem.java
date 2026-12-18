@@ -249,6 +249,11 @@ public class ToolbagItem extends Item implements PipeTool {
             }
 
             @Override
+            public String holder() {
+                return "the Toolbag";
+            }
+
+            @Override
             public String undoSentence() {
                 return "Sneak-click for Undo.";
             }

@@ -292,7 +292,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Could the part go in (null), else why not. */
     public String canAdd(VoxelPart p) {
         if (p instanceof PipePart pipe && !pipe.valid()) return "a pipe piece doesn't fit its block";
-        if (p instanceof CablePart c && !c.valid()) return "not a cable lying on a face of the block";
+        if (p instanceof CablePart c && !c.valid()) return "a cable piece doesn't fit its block";
         if (p instanceof AdapterPart a) {   // (its flange sits on its own stub's end)
             BitSet others = new BitSet(4096), want = new BitSet(4096);
             PipePart stub = stubOf(a);
@@ -318,7 +318,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * (block-local voxels) on or beside it. canAdd let any touching cable of any tier overlap anywhere.
      */
     public String canAddRouted(CablePart c, List<int[]> joins) {
-        if (!c.valid()) return "not a cable lying on a face of the block";
+        if (!c.valid()) return "a cable piece doesn't fit its block";
         java.util.Set<VoxelPart> skip = new java.util.HashSet<>();
         for (VoxelPart q : parts)
             if (q instanceof CablePart o && (o.touches(c) || c.touches(o)))

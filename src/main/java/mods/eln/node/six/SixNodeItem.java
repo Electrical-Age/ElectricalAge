@@ -155,8 +155,9 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             SixNode sixNode = e == null ? null : (SixNode) e.getNode();
             if (sixNode == null) {
                 // a block whose node this version could not load (kept as saved data): leave it, as for a kept face
-                if (NodeManager.instance.hasOrphanAt(new Coordonate(pos, world))) {
-                    if (player != null) Utils.sendMessage(player, mods.eln.i18n.I18N.tr("This block holds devices this version of Electrical Age cannot load; their data is kept. Break the block to discard them."));
+                String kept = NodeManager.instance.orphanNote(new Coordonate(pos, world));
+                if (kept != null) {
+                    if (player != null) Utils.sendMessage(player, kept);
                     return false;
                 }
                 world.removeBlock(pos, false);

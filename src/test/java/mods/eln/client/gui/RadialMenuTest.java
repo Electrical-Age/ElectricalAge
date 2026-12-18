@@ -193,14 +193,16 @@ public class RadialMenuTest {
     /** The centre text inside the centre disc (it ran past it: "1.5 mm² 20 bl"), at the natural break when split. */
     @Test
     void theCentreTextFitsTheDisc() {
-        // the longest the Toolbag (a cable's size and blocks, a pipe's blocks and size, a sizeless cable) and the chisel
+        // the longest the Toolbag (a cable's size and blocks, a pipe's size and blocks, a sizeless cable) and the chisel
         // write. Lengths read to two places (KitItem.blocksNumber). Cables: 15 kits of 64 blocks, under 960. Pipes: a bag of
-        // a light metal's stock at size 0.5 reaches 153600 blocks ("153599.94 bl at"), the widest, drawn smaller (0.75,
-        // above the 0.5 floor), as are other long pipe readings
-        for (String t : List.of("0.75 mm²\n9999 bl", "9999 bl at\n1.25", "Thermal\n9999 bl", "8,\ntunnel", "1.5 mm²\n20 bl", "0 bl at\n1.25", "-",
-                "0.75 mm²\n959.75 bl", "1023.75 bl at\n1.25", "153599.94 bl at\n0.5")) {
+        // a light metal's stock at size 0.5 reaches 153600 blocks ("153599.94 bl"), the widest, drawn smaller (0.61:
+        // the size above it no longer shares its line; above the 0.5 floor), as are other long pipe readings
+        for (String t : List.of("0.75 mm²\n9999 bl", "1.25\n9999 bl", "Thermal\n9999 bl", "8,\ntunnel", "1.5 mm²\n20 bl", "1.25\n0 bl", "-",
+                "0.75 mm²\n959.75 bl", "1.25\n1023.75 bl", "0.5\n153599.94 bl")) {
             var c = RadialMenu.fitCentre(t, MC, 0.5);
-            assertTrue(c.scale() > (t.contains(" bl at") && t.indexOf('.') < t.indexOf(" bl") ? 0.7 : 0.8), t + ": " + c);
+            String[] ls = t.split("\n");
+            boolean longPipe = ls.length == 2 && !ls[0].contains("mm²") && ls[1].endsWith(" bl") && ls[1].contains(".");
+            assertTrue(c.scale() > (longPipe ? 0.6 : 0.8), t + ": " + c);
             for (var line : RadialMenu.placeCentre(c)) {   // (every corner of what is drawn inside the disc)
                 int w = MC.applyAsInt(line.text());
                 double left = line.x() - (w / 2) * line.scale(), right = left + w * line.scale(), bottom = line.y() + RadialMenu.LINE * line.scale();
@@ -210,7 +212,7 @@ public class RadialMenuTest {
             }
         }
         assertEquals(new RadialMenu.Label(List.of("1.5 mm²", "20 bl"), 1, 0), RadialMenu.fitCentre("1.5 mm²\n20 bl", MC, 0.5));
-        assertEquals(new RadialMenu.Label(List.of("0 bl at", "1.25"), 1, 0), RadialMenu.fitCentre("0 bl at\n1.25", MC, 0.5));
+        assertEquals(new RadialMenu.Label(List.of("1.25", "0 bl"), 1, 0), RadialMenu.fitCentre("1.25\n0 bl", MC, 0.5));
         assertEquals(List.of("9999 bl", "at 1.25"), RadialMenu.fitCentre("9999 bl at\n1.25", MC, 0.5).lines(), "a better space than the mark");
         assertEquals(List.of("8,", "tunnel"), RadialMenu.fitCentre("8,\ntunnel", MC, 0.5).lines());
         assertEquals(new RadialMenu.Label(List.of("-"), 1, 0), RadialMenu.fitCentre("-", MC, 0.5));

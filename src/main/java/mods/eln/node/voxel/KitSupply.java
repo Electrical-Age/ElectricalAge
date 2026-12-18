@@ -46,6 +46,12 @@ public interface KitSupply {
         return "sneak-click to cancel";
     }
 
+    /** What holds its length, for "Need 3 blocks (this kit has 2 blocks)": one kit stack, not the inventory (the
+     *  Toolbag: "the Toolbag", its own kits). */
+    default String holder() {
+        return "this kit";
+    }
+
     /** One kit. */
     static KitSupply of(ItemStack kit) {
         return of(kit, null);

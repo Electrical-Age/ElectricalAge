@@ -214,7 +214,7 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
 
     /** Lay a track from it (TrackPlacer): replaces any track it had; the car goes back to the start. Null if laid, else why not. */
     public @org.jspecify.annotations.Nullable String setTrack(List<Vec3> points, boolean[] stops) {
-        if (hasRail()) return mods.eln.i18n.I18N.tr("it runs on its rail");
+        if (hasRail()) return mods.eln.i18n.I18N.tr("this drive runs a Servo Rail (remove it from its top)");
         if (points.isEmpty() || points.get(0).distanceToSqr(origin()) > 1e-6) return mods.eln.i18n.I18N.tr("the track doesn't start at its car");
         trackPoints = List.copyOf(points);
         trackStops = stops.clone();
