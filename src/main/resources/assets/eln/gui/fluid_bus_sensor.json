@@ -5,6 +5,10 @@
    "sample": "Fluid Bus Sensor"
   },
   {
+   "text": "head",
+   "sample": "Full scale"
+  },
+  {
    "row": [
     {
      "button": "w0",

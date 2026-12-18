@@ -294,9 +294,9 @@ in the bus's violet, with two gold rings beside its band (told apart by shape to
   on a pipe.
 - An empty-hand click opens its screen (`FluidBusSensorScreen`, a `PART` menu: docs/networking-gui.md): per row a
   drop-down for what, one for the fluid (no mixture aliases, as crude oil, which a node never holds), the full scale,
-  the channel and the reading now. Jade lists its rows' readings and channels and whether its pin is on a bus. Its
-  readings are published after the parts (`VoxelNode.publishReadings`), not in its bytes, which the client hashes to
-  decide on a re-mesh.
+  the channel and the reading now, under column headings (`ElnScreen.heading`). Jade lists its rows' readings and
+  channels and whether its pin is on a bus. Its readings are published after the parts (`VoxelNode.publishReadings`),
+  not in its bytes, which the client hashes to decide on a re-mesh.
 - Test: `FluidBusSensorCases` (`fluid_bus_sensor_on_a_tank`: rows set by the screen's packets, bad ones refused, the
   readings at a low flange in water and a high one in gasoline, the gas, a run, a Field Bus kit to its pin, the bus
   levels, the rows in a save, the client's copy and the readings' publish, Jade, its item, and mined: off the bus, its

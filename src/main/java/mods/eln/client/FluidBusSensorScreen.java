@@ -61,6 +61,12 @@ public class FluidBusSensorScreen extends ElnScreen {
     @Override
     protected void init() {
         super.init();
+        // the column headings (Baughn 2026-12-18: the full scale needs one), each over its column's first control
+        heading("head", "button", "w0", tr("Reads"));
+        heading("head", "button", "p0", tr("Fluid"));
+        heading("head", "field", "f0", tr("Full scale"));
+        heading("head", "button", "c0", tr("Channel"));
+        heading("head", "text", "v0", tr("Now"));
         for (int t = 0; t < PipeSensorPart.ROWS; t++) {
             final int i = t;
             dropdown("w" + i, WHAT, () -> row(i) == null ? 0 : row(i).what, w -> send(i, VoxelNode.ROW_WHAT, w),
@@ -74,7 +80,7 @@ public class FluidBusSensorScreen extends ElnScreen {
                 } catch (NumberFormatException e) {
                     // (not a number: the server's value stays, and shows again; so does one the server refuses, 0 or less)
                 }
-            }, tr("Full scale: reading that sets the channel to 1"));
+            }, tr("Full scale: the reading, in its unit, that sets the channel to 1"));
             refreshers.add(() -> f.visible = row(i) != null && row(i).what != Row.OFF);
             busChannel("s" + i, "c" + i, () -> row(i) == null ? mods.eln.bus.BusChannel.UNUSED : row(i).channel,
                 c -> send(i, VoxelNode.ROW_CHANNEL, c), tr("Row %1$ bus channel", i + 1));

@@ -197,6 +197,16 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
         text(id, s, () -> LABEL);
     }
 
+    /**
+     * A column heading: a fixed label on text line lineId, at the left edge of the control kind/id below it. Drawn
+     * outside the layout tree, so the layout's overlap check never sees it: each heading must fit over its column.
+     */
+    protected void heading(String lineId, String kind, String id, String label) {
+        var line = rect("text", lineId);
+        var r = rect(kind, id);
+        drawers.add(() -> drawing.text(font, label, leftPos + r.x(), topPos + line.y(), LABEL, false));
+    }
+
     protected void text(String id, java.util.function.Supplier<String> s, java.util.function.IntSupplier color) {
         var r = rect("text", id);
         drawers.add(() -> drawing.text(font, s.get(), leftPos + r.x(), topPos + r.y(), color.getAsInt(), false));
