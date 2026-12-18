@@ -1913,7 +1913,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (el >= 0 && sideElementList[el] != null) return sideElementList[el].sixNodeElementDescriptor.newItemStack().getHoverName().getString();
         if (pi < 0) return null;
         VoxelPart part = parts.get(pi);
-        if (part instanceof CablePart c) return CablePart.TIERS[c.tier].name() + (c.spec != null ? " (" + c.spec.label(c.tier) + ")" : "");
+        if (part instanceof CablePart c) return CablePart.TIERS[c.tier].shown() + (c.spec != null ? " (" + c.spec.label(c.tier) + ")" : "");
         if (part instanceof PipePart pp) return pp.spec.title() + " Pipe";
         ItemStack item = partItem(part);
         return item.isEmpty() ? null : item.getHoverName().getString();

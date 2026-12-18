@@ -65,6 +65,10 @@ What is in the jars:
 
 Changes by version:
 
+- **1.4.0** (spaced units): `Meters.of(value, unit)` formats any unit with EA's prefixes. Every `Meters` method now
+  puts a space between number and unit ("230 V", "1.50 kW", "85.0 °C"), as all of EA's text does (Baughn: spaced
+  units everywhere). Strings from `Meters` are for players; don't parse them. No outside users yet, so the format
+  changes within 1.x.
 - **1.3.0** (links freeze): EA's voxel cables link to what they touch only when something is laid or placed, and keep
   those links as data. For a machine or circuit this means: hosted at a position for the first time, it is wired to the
   cables already ending at its faces; loaded again, or swapped in place with its data, it keeps its links; broken, it

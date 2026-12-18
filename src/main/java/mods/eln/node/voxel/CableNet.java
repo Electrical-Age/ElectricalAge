@@ -85,8 +85,8 @@ final class CableNet {
         }
 
         String name() {
-            if (spec != null) return d.name + " (" + spec.label(tier) + ")";
-            return d != null ? d.name : td != null ? td.name : CablePart.TIERS[tier].name();
+            String shown = td != null ? td.name : CablePart.TIERS[tier].shown();
+            return spec != null ? shown + " (" + spec.label(tier) + ")" : shown;
         }
 
         double share() {

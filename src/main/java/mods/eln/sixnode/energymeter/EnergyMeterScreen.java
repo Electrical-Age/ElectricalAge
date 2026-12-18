@@ -62,7 +62,7 @@ public class EnergyMeterScreen extends ElnScreen {
         tunit = button("tunit", () -> render.timeUnit >= 0 && render.timeUnit < 2 ? TIME_UNITS[render.timeUnit] : "??",
             () -> render.clientSend(EnergyMeterElement.clientTimeUnitId), tr("Time wheel unit"));
         locked.add(button("resettime", () -> tr("Reset time"), () -> render.clientSend(EnergyMeterElement.clientTimeCounterId)));
-        text("energy", () -> tr("Energy: %1$", mods.eln.api.Meters.joules(render.energyStack)));
+        text("energy", () -> tr("Energy: %1$ J", (long) render.energyStack));
         text("time", () -> tr("Time: %1$", Utils.plotTime(render.timerCouter)));
         text("power", () -> Utils.plotPower(tr("Power:"), render.power).trim());
         update();

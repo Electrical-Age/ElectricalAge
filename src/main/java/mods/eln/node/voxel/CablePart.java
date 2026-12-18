@@ -39,6 +39,12 @@ public final class CablePart extends VoxelPart {
             return kind == Kind.BUS;
         }
 
+        /** The tier's name as players read it: its item's ("1 kV Cable"), else name (a key, never spaced). */
+        public String shown() {
+            ElectricalCableDescriptor d = descriptor();
+            return d != null ? d.newItemStack().getHoverName().getString() : name;
+        }
+
         /** An electrical tier's descriptor (null for the thermal cable). */
         public ElectricalCableDescriptor descriptor() {
             return sixDescriptor() instanceof ElectricalCableDescriptor d ? d : null;

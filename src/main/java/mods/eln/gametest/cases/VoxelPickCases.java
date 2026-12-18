@@ -856,6 +856,10 @@ public final class VoxelPickCases {
                 && d.getStringOr("elnTitle", "").equals("Low Voltage Relay") && !d.getListOrEmpty("elnProbe").isEmpty(), "" + d);
             var none = VoxelProbe.choose(sent, VoxelPick.NONE, v.parts);
             c.check("jade entries: aimed at none of them, the block's lines as a whole", none != null && !none.contains("id") && !none.contains("slot"), "" + none);
+            String named = "";
+            for (var l : none == null ? new net.minecraft.nbt.ListTag() : none.getListOrEmpty("elnProbe"))
+                if (l.asString().orElse("").contains("Low Voltage Cable (2.5 mm²")) named = l.asString().orElse("");
+            c.check("jade entries: the block's lines name each cable by its item and spec", !named.isEmpty(), "" + none);
             // the one under the asker's crosshair goes first, and nothing is sent twice
             int[] b1 = v.parts.get(1).boxes().get(0);
             Vec3 over = world(at, new double[]{2, 40, (b1[2] + b1[5]) / 2.0}), on = world(at, new double[]{2, b1[4] + 2, (b1[2] + b1[5]) / 2.0});
