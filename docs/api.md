@@ -418,8 +418,9 @@ With Jade installed, a machine at your block shows EA's lines without any code o
 buffer (and temperature, with a heat model), read on the server. If your mod shows its own, turn EA's off in the spec
 with `.jadeLines(false)`.
 
-`Meters` formats readings as EA's meters, Jade lines and tooltips do: three significant digits with an SI prefix.
-It has `volts`, `amps`, `watts`, `joules`, `ohms`, `kelvin` and `celsius`.
+`Meters` formats readings as EA's meters, Jade lines and tooltips do: three significant digits, a space and
+the unit with its SI prefix ("1.50 kW"). It has `volts`, `amps`, `watts`, `joules`, `ohms`, `kelvin` and `celsius`, and
+`of(value, unit)` for any other unit.
 
 ```java src/test/java/mods/eln/api/docs/Mill.java#tooltip
 /** Tooltip lines for any machine's view (MachineView: read-only, also on the client). */

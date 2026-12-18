@@ -90,8 +90,8 @@ public class ElectricalAntennaRxDescriptor extends TransparentNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        String rating = (Utils.nameShowsVoltage(name, electricalNominalVoltage) ? "" : Utils.plotValue(electricalNominalVoltage) + "V, ")
-            + Utils.plotValue(electricalNominalPower) + "W";
+        String rating = (Utils.nameShowsVoltage(name, electricalNominalVoltage) ? "" : mods.eln.api.Meters.volts(electricalNominalVoltage) + ", ")
+            + mods.eln.api.Meters.watts(electricalNominalPower);
         list.add(tr("Wireless power receiver (%1$).", rating));
     }
 }

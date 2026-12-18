@@ -41,7 +41,7 @@ public class ElnLang extends LanguageProvider {
         // (it docks Tank Minecarts and, with trainmod, pressure tank cars: the text names neither alone)
         add("item.eln.tank_loading_station.tip1", "Rail station that couples a stopped tank cart or car to side pipes.");
         add("item.eln.tank_loading_station.tip2", "Unpowered it holds a minecart; redstone releases it. Trains brake themselves.");
-        add("item.eln.tank_loading_station.tip3", "Comparator: 0 nothing docked, 1 empty, up to 15 at 90% liquid.");
+        add("item.eln.tank_loading_station.tip3", "Comparator: 0 nothing docked, 1 empty, up to 15 at 90 % liquid.");
         add("item.eln.terrain_bike.tooltip", "Still not a motorcycle");
         // the pressure tank cars (Baughn 2026-12-07; trainmod railcars, compat/trainmod): literal keys, so the file is the
         // same whether trainmod is loaded or not
@@ -123,7 +123,7 @@ public class ElnLang extends LanguageProvider {
         add("eln.headlamp.tip.wear", "Wear in helmet or head slot");
         add("eln.headlamp.tip.key", "Press %s to toggle");
         add("eln.headlamp.tip.power", "Power: %s W");
-        add("eln.headlamp.tip.energy", "Stored energy: %s J (%s%%)");
+        add("eln.headlamp.tip.energy", "Stored energy: %s J (%s %%)");
         add("eln.headlamp.state.on", "State: On");
         add("eln.headlamp.state.off", "State: Off");
         add("item.eln.chisel.shape.cube", "cube");
@@ -161,12 +161,12 @@ public class ElnLang extends LanguageProvider {
         add("jei.eln.info.data_logger_print", "Printed from a Data Logger GUI when paper is inserted.");
         add("jei.eln.info.creative", "Creative only: no recipe makes it.");
         add("jei.eln.wire_drawing", "Wire Drawing");
-        add("jei.eln.wire_drawing.either", "48V or 230V machine, %s kJ");
-        add("jei.eln.wire_drawing.big", "230V machine only, %s kJ");
+        add("jei.eln.wire_drawing.either", "48 V or 230 V machine, %s kJ");
+        add("jei.eln.wire_drawing.big", "230 V machine only, %s kJ");
         add("jei.eln.wire_drawing.how", "Set gauge, voltage and colour in the machine GUI.");
         add("jei.eln.pipe_bending", "Pipe Bending");
-        add("jei.eln.pipe_bending.either", "48V or 230V bender, %s kJ");
-        add("jei.eln.pipe_bending.big", "230V bender only, %s kJ");
+        add("jei.eln.pipe_bending.either", "48 V or 230 V bender, %s kJ");
+        add("jei.eln.pipe_bending.big", "230 V bender only, %s kJ");
         add("jei.eln.pipe_bending.how", "Set size, wall and length in the machine GUI.");
         add("jei.eln.machine.macerator", "Macerator");
         add("jei.eln.machine.compressor", "Compressor");
@@ -279,7 +279,7 @@ public class ElnLang extends LanguageProvider {
         add("jei.eln.info.steam_cracker", "Cracks gasoline with steam into butadiene and natural gas (400 V, 4 kW). Both outlets must be piped; stalls if either backs up.");
         add("jei.eln.info.industrial_resin_collector", "Powered latex tap (230 V): ten times faster than a Tree Resin Collector, and three times faster on a Rubber Fig.");
         add("jei.eln.info.carbon_black", "Made in a Carbon Black Burner from heavy oil, residue, or crude; a little comes off a coked Fuel Heat Furnace burner, a fouled Fuel Generator or a fouled gas turbine cleaned with wool. Black dye and rubber filler (vulcanises Rubber Compound to 11 Rubber).");
-        add("jei.eln.info.latex", "Tapped by an Industrial Resin Collector or pressed from dandelions in a 230V Compressor. Press 250 mB into Raw Rubber in a 230V Compressor.");
+        add("jei.eln.info.latex", "Tapped by an Industrial Resin Collector or pressed from dandelions in a 230 V Compressor. Press 250 mB into Raw Rubber in a 230 V Compressor.");
         for (var c : mods.eln.oil.Oil.Cut.values()) {
             add("fluid.eln." + c.id, c.display);
             add("fluid_type.eln." + c.id, c.display);
@@ -327,11 +327,16 @@ public class ElnLang extends LanguageProvider {
         Map.entry("Removed from mod Copper Thermal Cable", "Copper Thermal Cable (removed)"),
         Map.entry("Single-use Battery", "Single-Use Battery"));
 
+    /** A space between a number and its unit in what players see ("230 V Compressor", "10 A Diode", "(1 %)"; Baughn
+     *  2026-12-18: spaced units everywhere); the descriptor's own name ("230V Compressor") keys saves, so it stays. */
+    static final java.util.regex.Pattern NUMBER_UNIT = java.util.regex.Pattern.compile("(\\d)(kV|V|kW|W|A|H)\\b|(\\d)%");
+
     static String shown(String name) {
-        return SHOWN.getOrDefault(name, name)
+        String s = SHOWN.getOrDefault(name, name)
             .replace("DC-DC Converter", "Transformer (DC-DC)")
             .replace("Heating Corp", "Heating Element")
             .replace("Magnetizer", "Magnetiser");
+        return NUMBER_UNIT.matcher(s).replaceAll(m -> m.group(1) != null ? m.group(1) + " " + m.group(2) : m.group(3) + " %");
     }
 
     static String descriptorName(Object d) {

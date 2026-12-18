@@ -2,7 +2,7 @@
  "column": [
   {
    "text": "title",
-   "sample": "200V Steam Turbine"
+   "sample": "200 V Steam Turbine"
   },
   {
    "button": "external",
@@ -14,7 +14,7 @@
   },
   {
    "text": "throttle",
-   "sample": "Throttle: 100%"
+   "sample": "Throttle: 100 %"
   },
   {
    "slider": "throttle",
@@ -32,7 +32,7 @@
   },
   {
    "text": "valve",
-   "sample": "Steam valve may open: 100%"
+   "sample": "Steam valve may open: 100 %"
   },
   {
    "row": [

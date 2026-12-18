@@ -24,6 +24,6 @@ class FuelBurnerDescriptor(name: String, val producedHeatPower: Double, val type
 
     override fun addInformation(itemStack: ItemStack?, entityPlayer: Player?, list: MutableList<Any?>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
-        list.add(I18N.tr("Fuel Heat Furnace burner (%1\$W).", Utils.plotValue(producedHeatPower)))
+        list.add(I18N.tr("Fuel Heat Furnace burner (%1\$).", Utils.plotValue(producedHeatPower, "W")))
     }
 }

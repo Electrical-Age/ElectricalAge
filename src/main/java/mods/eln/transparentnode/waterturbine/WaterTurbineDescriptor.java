@@ -107,8 +107,8 @@ public class WaterTurbineDescriptor extends TransparentNodeDescriptor {
 
         super.addInformation(itemStack, entityPlayer, list, par4);
 
-        list.add(tr("Generates electricity from flowing water (%1$V, %2$W).",
-            Utils.plotValue(cable.electricalNominalVoltage), Utils.plotValue(nominalPower)));
+        list.add(tr("Generates electricity from flowing water (%1$, %2$).",
+            Utils.plotValue(cable.electricalNominalVoltage, "V"), Utils.plotValue(nominalPower, "W")));
     }
 
 

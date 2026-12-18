@@ -82,7 +82,7 @@ public class RadialMenuTest {
         assertEquals(RadialMenu.COL_TEXT, RadialMenu.textColour(undo, true, true));
         assertEquals(RadialMenu.COL_TEXT_DIM, RadialMenu.textColour(undo, false, true));
         assertEquals(RadialMenu.COL_TEXT_DIM, RadialMenu.textColour(undo, true, false), "the chisel's, as before");
-        assertEquals(RadialMenu.COL_TEXT, RadialMenu.textColour(seg("48V", RadialMenu.tint(38, 50, 1)), true, true));
+        assertEquals(RadialMenu.COL_TEXT, RadialMenu.textColour(seg("48 V", RadialMenu.tint(38, 50, 1)), true, true));
     }
 
     /** A menu with tints is 85 % opaque everywhere, its grey segments (the Toolbag's Undo, Cancel) and centre too, so
@@ -90,7 +90,7 @@ public class RadialMenuTest {
     @Test
     void everyFillOfATintedMenuIsAsOpaque() {
         int t = RadialMenu.tint(40, 2, 5);
-        var tinted = List.of(List.of(seg("48V", t), seg("Undo", RadialMenu.NO_TINT), seg("Cancel", RadialMenu.NO_TINT)), ring(MM2, t), ring(DYES, t));
+        var tinted = List.of(List.of(seg("48 V", t), seg("Undo", RadialMenu.NO_TINT), seg("Cancel", RadialMenu.NO_TINT)), ring(MM2, t), ring(DYES, t));
         int[] counts = RadialMenu.counts(tinted);
         int[][][] sh = RadialMenu.shadesOf(tinted);
         for (int k = 0; k < 3; k++)
@@ -171,8 +171,8 @@ public class RadialMenuTest {
     @Test
     void sizesAndColoursFit() {
         int t = RadialMenu.tint(40, 2, 5);
-        assertLabelsClear(List.of(ring(List.of("230V"), t), ring(MM2, t), ring(DYES, t)), 0.5);
-        assertLabelsClear(List.of(ring(List.of("230V"), t), ring(MM2, t), ring(DYES, t)), 1 / 3.0);
+        assertLabelsClear(List.of(ring(List.of("230 V"), t), ring(MM2, t), ring(DYES, t)), 0.5);
+        assertLabelsClear(List.of(ring(List.of("230 V"), t), ring(MM2, t), ring(DYES, t)), 1 / 3.0);
     }
 
     @Test

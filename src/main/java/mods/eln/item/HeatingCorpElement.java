@@ -56,7 +56,7 @@ public class HeatingCorpElement extends GenericItemUsingDamageDescriptorUpgrade 
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Electrical Furnace heating element: %1$W (%2$\u2126).",
-            Utils.plotValue(electricalNominalP), Utils.plotValue(electricalR)));
+        list.add(tr("Electrical Furnace heating element: %1$ (%2$).",
+            Utils.plotValue(electricalNominalP, "W"), Utils.plotValue(electricalR, "\u2126")));
     }
 }

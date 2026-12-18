@@ -10,11 +10,11 @@
      "column": [
       {
        "text": "line0",
-       "sample": "Capacity: 999.9mF"
+       "sample": "Capacity: 999.9 mF"
       },
       {
        "text": "line1",
-       "sample": "Nominal voltage: 99.99kV"
+       "sample": "Nominal voltage: 99.99 kV"
       }
      ],
      "gap": 2

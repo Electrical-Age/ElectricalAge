@@ -243,7 +243,7 @@ public final class CondenserVessel {
         if (curve.share(backPa) < 0.05) return String.format(mods.eln.i18n.I18N.tr("%.1f bar (stalled — head too high)"), bar);
         if (speed < 0.01) return String.format(mods.eln.i18n.I18N.tr("%.1f bar (idle)"), bar);
         if (flowShare() < 0.05 * speed) return String.format(mods.eln.i18n.I18N.tr("%.1f bar (low hotwell)"), bar);
-        return String.format(mods.eln.i18n.I18N.tr("%.1f bar (%.0f%% flow)"), bar, flowShare() * 100);
+        return String.format(mods.eln.i18n.I18N.tr("%.1f bar (%.0f %% flow)"), bar, flowShare() * 100);
     }
 
     /** After a fluid step: the meters; returns the condensate pumped this step (kg). */

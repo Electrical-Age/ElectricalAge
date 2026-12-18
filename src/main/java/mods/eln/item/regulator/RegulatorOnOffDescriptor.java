@@ -22,7 +22,7 @@ public class RegulatorOnOffDescriptor extends IRegulatorDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("On/off temperature or pressure regulator (%1$% hysteresis).", Math.round(hysteresis * 100)));
+        list.add(tr("On/off temperature or pressure regulator (%1$ % hysteresis).", Math.round(hysteresis * 100)));
     }
 
     @Override

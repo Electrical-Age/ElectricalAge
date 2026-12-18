@@ -39,7 +39,7 @@
        "row": [
         {
          "text": "hl",
-         "sample": "100%"
+         "sample": "100 %"
         },
         {
          "field": "high",
@@ -51,7 +51,7 @@
        "row": [
         {
          "text": "ll",
-         "sample": "0%"
+         "sample": "0 %"
         },
         {
          "field": "low",

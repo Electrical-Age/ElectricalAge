@@ -112,12 +112,12 @@ public class ThermalDissipatorActiveDescriptor extends TransparentNodeDescriptor
 
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Fan-assisted thermal radiator."));
-        list.add(tr("Cooling: %1$W passive + %2$W fan at %3$ (max %4$).",
-            Utils.plotValue(nominalP), Utils.plotValue(nominalElectricalCoolingPower),
+        list.add(tr("Cooling: %1$ passive + %2$ fan at %3$ (max %4$).",
+            Utils.plotValue(nominalP, "W"), Utils.plotValue(nominalElectricalCoolingPower, "W"),
             Utils.plotCelsius(nominalT), Utils.plotCelsius(warmLimit)));
         mods.eln.client.ItemTooltips.detail(list,
             Utils.nameShowsVoltage(name, nominalElectricalU)
-                ? tr("Fan draw: %1$W.", Utils.plotValue(electricalNominalP))
-                : tr("Fan: %1$V, %2$W.", Utils.plotValue(nominalElectricalU), Utils.plotValue(electricalNominalP)));
+                ? tr("Fan draw: %1$.", Utils.plotValue(electricalNominalP, "W"))
+                : tr("Fan: %1$, %2$.", Utils.plotValue(nominalElectricalU, "V"), Utils.plotValue(electricalNominalP, "W")));
     }
 }

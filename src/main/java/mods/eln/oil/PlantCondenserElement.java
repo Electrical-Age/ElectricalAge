@@ -264,14 +264,14 @@ public class PlantCondenserElement extends TransparentNodeElement implements Flu
         info.headline(I18N.tr("State"), status());
         var n = v.vessel;
         if (n != null) {
-            info.headline(I18N.tr("Water level"), String.format("%.0f%% (%s)%s", v.floodShare() / PlantCondenserDescriptor.FLOOD * 100,
+            info.headline(I18N.tr("Water level"), String.format("%.0f %% (%s)%s", v.floodShare() / PlantCondenserDescriptor.FLOOD * 100,
                 EaUnits.volume(n.mLiquid() / EaUnits.KG_PER_MB_WATER), v.floodShare() > PlantCondenserDescriptor.FLOOD ? " — " + I18N.tr("FLOODING") : ""));
             info.headline(I18N.tr("Pressure"), EaUnits.pressureLine(n));
             info.detail(I18N.tr("Contents"), EaUnits.composition(n));
         }
         info.detail(I18N.tr("Thermal power"), Utils.plotPower("", v.heatW).trim() + " " + I18N.tr("shell") + ", " + Utils.plotPower("", tubesW).trim() + " " + I18N.tr("cooling"));
         info.detail(I18N.tr("Motor"), motor == null ? I18N.tr("None")
-            : String.format("%.0f%%, %.0f mB/s, %s", motorShare * 100, v.pumped, mods.eln.api.Meters.watts(pumpW)));
+            : String.format("%.0f %%, %.0f mB/s, %s", motorShare * 100, v.pumped, mods.eln.api.Meters.watts(pumpW)));
         if (v.pump != null) info.detail(I18N.tr("Pump outlet"), v.outletStatus());
         return info;
     }

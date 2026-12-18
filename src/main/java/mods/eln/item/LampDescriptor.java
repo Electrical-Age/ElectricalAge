@@ -133,7 +133,7 @@ public class LampDescriptor extends GenericItemUsingDamageDescriptorUpgrade impl
         list.add(tr("Range: %1$ blocks | Power: %2$ | Life: %3$ h", (int) (nominalLight * 15), mods.eln.api.Meters.watts(nominalP), String.format("%.0f", life)));
         String tech = type == Type.eco ? tr("Eco") : type.toString();
         mods.eln.client.ItemTooltips.detail(list,
-            tr("Type: %1$ | Resistance: %2$\u2126", tech, Utils.plotValue(getR())));
+            tr("Type: %1$ | Resistance: %2$", tech, Utils.plotValue(getR(), "\u2126")));
     }
 
     @Override

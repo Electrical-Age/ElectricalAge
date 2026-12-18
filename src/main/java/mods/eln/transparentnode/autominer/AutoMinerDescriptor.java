@@ -122,7 +122,7 @@ public class AutoMinerDescriptor extends TransparentNodeDescriptor {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Automated shaft miner: digs a shaft down, mining the ores within %1$ blocks of it.", mods.eln.Eln.autominerRange));
         if (!Utils.nameShowsVoltage(name, nominalVoltage))
-            list.add(tr("Nominal voltage: %1$V", Utils.plotValue(nominalVoltage)));
+            list.add(tr("Nominal voltage: %1$", Utils.plotValue(nominalVoltage, "V")));
     }
     void draw(boolean lampState, float[] buttonsState, boolean[] ledsAState, boolean[] ledsPState) {
         GL11.glRotatef(-90, 0, 1, 0);

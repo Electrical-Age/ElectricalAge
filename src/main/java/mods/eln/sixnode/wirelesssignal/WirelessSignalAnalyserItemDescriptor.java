@@ -55,7 +55,7 @@ public class WirelessSignalAnalyserItemDescriptor extends GenericItemUsingDamage
                 double temp = txStrength.get(oneTx);
                 if (temp < strength) strength = temp;
             }
-            Utils.sendMessage(player, tr("%1$: %2$% (strength %3$)",
+            Utils.sendMessage(player, tr("%1$: %2$ % (strength %3$)",
                 entrySet.getKey(),
                 String.format("%.0f", aggregator.aggregate(set) * 100),
                 String.format("%.1f", strength)));

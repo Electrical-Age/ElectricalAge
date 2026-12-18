@@ -34,10 +34,10 @@ public class PlotValueTest {
         Locale old = Locale.getDefault();
         Locale.setDefault(Locale.ROOT);
         try {
-            assertEquals("20.0°C", Utils.plotCelsius(0));
-            assertEquals("85.0°C", Utils.plotCelsius(65));
-            assertEquals("1.00k°C", Utils.plotCelsius(980));
-            assertEquals("T: 85.0°C ", Utils.plotCelsius("T:", 65));
+            assertEquals("20.0 °C", Utils.plotCelsius(0));
+            assertEquals("85.0 °C", Utils.plotCelsius(65));
+            assertEquals("1.00 k°C", Utils.plotCelsius(980));
+            assertEquals("T: 85.0 °C ", Utils.plotCelsius("T:", 65));
         } finally {
             Locale.setDefault(old);
         }
@@ -49,12 +49,12 @@ public class PlotValueTest {
         Locale old = Locale.getDefault();
         Locale.setDefault(Locale.ROOT);
         try {
-            assertEquals("50%", Utils.plotPercent(0.5));
-            assertEquals("0%", Utils.plotPercent(0.004));
-            assertEquals("99%", Utils.plotPercent(0.996));   // (rounded down: only full reads 100%)
-            assertEquals("100%", Utils.plotPercent(1.0));
-            assertEquals("120%", Utils.plotPercent(1.2));
-            assertEquals("Eff: 50%   ", Utils.plotPercent("Eff:", 0.5));
+            assertEquals("50 %", Utils.plotPercent(0.5));
+            assertEquals("0 %", Utils.plotPercent(0.004));
+            assertEquals("99 %", Utils.plotPercent(0.996));   // (rounded down: only full reads 100%)
+            assertEquals("100 %", Utils.plotPercent(1.0));
+            assertEquals("120 %", Utils.plotPercent(1.2));
+            assertEquals("Eff: 50 %   ", Utils.plotPercent("Eff:", 0.5));
         } finally {
             Locale.setDefault(old);
         }

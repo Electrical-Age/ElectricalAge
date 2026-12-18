@@ -82,7 +82,7 @@
   },
   {
    "text": "energy",
-   "sample": "Energy counter: 99999999999J"
+   "sample": "Energy counter: 99999999999 J"
   },
   {
    "text": "time",
@@ -92,7 +92,7 @@
    "row": [
     {
      "text": "power",
-     "sample": "Power: 999.9kW"
+     "sample": "Power: 999.9 kW"
     },
     {
      "space": 0,

@@ -41,7 +41,7 @@ class ScannerDescriptor(name: String, obj: Obj3D) : SixNodeDescriptor(name, Scan
 
     override fun addInformation(itemStack: ItemStack?, entityPlayer: Player?, list: MutableList<String>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
-        list.add(tr("Outputs a 0–%1\$V signal from the block ahead.", mods.eln.Eln.SVU.toInt()))
+        list.add(tr("Outputs a 0–%1\$ V signal from the block ahead.", mods.eln.Eln.SVU.toInt()))
         mods.eln.client.ItemTooltips.detail(list,
             tr("Reads tanks, inventories, or comparator output."),
             mods.eln.client.ItemTooltips.HINT_PREFIX + tr("Right-click to switch inventory mode."))

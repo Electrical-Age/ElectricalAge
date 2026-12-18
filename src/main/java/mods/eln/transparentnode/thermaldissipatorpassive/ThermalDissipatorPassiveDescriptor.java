@@ -60,8 +60,8 @@ public class ThermalDissipatorPassiveDescriptor extends TransparentNodeDescripto
 
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Radiates heat from thermal connections."));
-        list.add(tr("Cooling: %1$W at %2$ (max %3$).",
-            Utils.plotValue(nominalP), Utils.plotCelsius(nominalT), Utils.plotCelsius(warmLimit)));
+        list.add(tr("Cooling: %1$ at %2$ (max %3$).",
+            Utils.plotValue(nominalP, "W"), Utils.plotCelsius(nominalT), Utils.plotCelsius(warmLimit)));
     }
 
 

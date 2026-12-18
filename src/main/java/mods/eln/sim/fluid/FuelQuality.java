@@ -158,9 +158,9 @@ public final class FuelQuality {
      */
     public static String describe(Rating r, double limit) {
         if (r.choked(limit)) return String.format(mods.eln.i18n.I18N.tr("chokes engine; coking %.3f, limit %.2f"), r.coking, limit);
-        StringBuilder s = new StringBuilder(String.format("%.0f%% in range", (1 - r.off()) * 100));
-        if (r.light > 0.0005) s.append(String.format(", %.0f%% too light", r.light * 100));
-        if (r.heavy > 0.0005) s.append(String.format(", %.0f%% too heavy", r.heavy * 100));
-        return s.append(String.format(": %.0f%% power", r.power() * 100)).toString();
+        StringBuilder s = new StringBuilder(String.format("%.0f %% in range", (1 - r.off()) * 100));
+        if (r.light > 0.0005) s.append(String.format(", %.0f %% too light", r.light * 100));
+        if (r.heavy > 0.0005) s.append(String.format(", %.0f %% too heavy", r.heavy * 100));
+        return s.append(String.format(": %.0f %% power", r.power() * 100)).toString();
     }
 }

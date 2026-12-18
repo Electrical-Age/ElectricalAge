@@ -2479,7 +2479,7 @@ public final class OilCases {
                     String.format("%.1f of %.1f g", pumped * 1000, steam * 1000));
                 ctx.check(id + ": the level holds (no rise, within the pump's level band)", fill <= fill0 + 0.01 && fill < mods.eln.oil.CondenserVessel.LEVEL_FULL,
                     String.format("%.1f%% -> %.1f%%", fill0 * 100, fill * 100));
-                ctx.check(id + ": Jade: the pump's back-pressure and its share of rated flow", jade.matches("\\d+\\.\\d bar \\(\\d+% flow\\)"), jade);
+                ctx.check(id + ": Jade: the pump's back-pressure and its share of rated flow", jade.matches("\\d+\\.\\d bar \\(\\d+ % flow\\)"), jade);
             } else {
                 ctx.check(id + ": past its shut-off the pump returns next to nothing (under 10 %)", pumped < 0.1 * steam,
                     String.format("%.1f of %.1f g", pumped * 1000, steam * 1000));
@@ -3267,8 +3267,8 @@ public final class OilCases {
             ctx.check("condenser: its left flank takes the signal", off.signalled() && on.signalled(), "");
             ctx.check("condenser: makeup signal at 0 V: none comes in", off.vessel.mWater <= off0 + 1e-6, String.format("%.4f -> %.4f kg", off0, off.vessel.mWater));
             ctx.check("condenser: at SVU the float valve lets it in", on.vessel.mWater > on0 + 0.001, String.format("%.4f -> %.4f kg", on0, on.vessel.mWater));
-            ctx.check("condenser: Jade: shut by its signal", jOff.startsWith("Shut (signal") && jOff.contains("signal 0%"), jOff);
-            ctx.check("condenser: Jade: the signal lets it", jOn.contains("signal 100%") && !jOn.startsWith("Shut (signal"), jOn);
+            ctx.check("condenser: Jade: shut by its signal", jOff.startsWith("Shut (signal") && jOff.contains("signal 0 %"), jOff);
+            ctx.check("condenser: Jade: the signal lets it", jOn.contains("signal 100 %") && !jOn.startsWith("Shut (signal"), jOn);
         }
     }
 

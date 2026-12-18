@@ -160,23 +160,23 @@ final class ClientScreens {
         reg(mods.eln.mechanical.TachometerDescriptor.class, mods.eln.client.gui.TachometerScreen::new);
         // value lines from the slots (1.12 drew them over the panel)
         info(mods.eln.sixnode.resistor.ResistorDescriptor.class, (d, inv) -> java.util.List.of(
-            tr("Resistance: %1$\u2126", Utils.plotValue(((mods.eln.sixnode.resistor.ResistorDescriptor) d).getRsValue(inv)))));
+            tr("Resistance: %1$", Utils.plotValue(((mods.eln.sixnode.resistor.ResistorDescriptor) d).getRsValue(inv), "\u2126"))));
         info(mods.eln.transparentnode.LargeRheostatDescriptor.class, (d, inv) -> java.util.List.of(
             tr("Nominal resistance: %1$", mods.eln.api.Meters.ohms(((mods.eln.transparentnode.LargeRheostatDescriptor) d).getRsValue(inv)))));
         info(mods.eln.sixnode.powercapacitorsix.PowerCapacitorSixDescriptor.class, (d, inv) -> {
             var c = (mods.eln.sixnode.powercapacitorsix.PowerCapacitorSixDescriptor) d;
-            return java.util.List.of(tr("Capacitance: %1$F", Utils.plotValue(c.getCValue(inv))),
-                tr("Nominal voltage: %1$V", Utils.plotValue(c.getUNominalValue(inv))));
+            return java.util.List.of(tr("Capacitance: %1$", Utils.plotValue(c.getCValue(inv), "F")),
+                tr("Nominal voltage: %1$", Utils.plotValue(c.getUNominalValue(inv), "V")));
         });
         info(mods.eln.transparentnode.powercapacitor.PowerCapacitorDescriptor.class, (d, inv) -> {
             var c = (mods.eln.transparentnode.powercapacitor.PowerCapacitorDescriptor) d;
-            return java.util.List.of(tr("Capacitance: %1$F", Utils.plotValue(c.getCValue(inv))),
-                tr("Nominal voltage: %1$V", Utils.plotValue(c.getUNominalValue(inv))));
+            return java.util.List.of(tr("Capacitance: %1$", Utils.plotValue(c.getCValue(inv), "F")),
+                tr("Nominal voltage: %1$", Utils.plotValue(c.getUNominalValue(inv), "V")));
         });
         info(mods.eln.sixnode.powerinductorsix.PowerInductorSixDescriptor.class, (d, inv) -> java.util.List.of(
-            tr("Inductance: %1$H", Utils.plotValue(((mods.eln.sixnode.powerinductorsix.PowerInductorSixDescriptor) d).getlValue(inv)))));
+            tr("Inductance: %1$", Utils.plotValue(((mods.eln.sixnode.powerinductorsix.PowerInductorSixDescriptor) d).getlValue(inv), "H"))));
         info(mods.eln.transparentnode.powerinductor.PowerInductorDescriptor.class, (d, inv) -> java.util.List.of(
-            tr("Inductance: %1$H", Utils.plotValue(((mods.eln.transparentnode.powerinductor.PowerInductorDescriptor) d).getlValue(inv)))));
+            tr("Inductance: %1$", Utils.plotValue(((mods.eln.transparentnode.powerinductor.PowerInductorDescriptor) d).getlValue(inv), "H"))));
     }
 
     static void info(Class<?> descriptor, java.util.function.BiFunction<Object, net.minecraft.world.Container, java.util.List<String>> lines) {

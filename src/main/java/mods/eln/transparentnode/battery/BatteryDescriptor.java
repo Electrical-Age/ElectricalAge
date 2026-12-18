@@ -204,7 +204,7 @@ public class BatteryDescriptor extends TransparentNodeDescriptor {
             + Utils.plotEnergy(electricalStdDischargeTime * electricalStdP).trim();
         list.add(tr("Nominal: %1$", specs));
         mods.eln.client.ItemTooltips.detail(list,
-            tr("Internal resistance: %1$\u2126", Utils.plotValue(electricalRs * 2)));
+            tr("Internal resistance: %1$", Utils.plotValue(electricalRs * 2, "\u2126")));
     }
 
     @Override

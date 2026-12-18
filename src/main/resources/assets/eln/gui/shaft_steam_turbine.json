@@ -22,7 +22,7 @@
   },
   {
    "text": "throttle",
-   "sample": "Throttle: 100%"
+   "sample": "Throttle: 100 %"
   },
   {
    "slider": "throttle",
@@ -40,7 +40,7 @@
   },
   {
    "text": "valve",
-   "sample": "Steam valve may open: 100%"
+   "sample": "Steam valve may open: 100 %"
   },
   {
    "row": [

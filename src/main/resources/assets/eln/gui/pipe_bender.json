@@ -2,7 +2,7 @@
  "column": [
   {
    "text": "title",
-   "sample": "230V Pipe Bender"
+   "sample": "230 V Pipe Bender"
   },
   {
    "row": [
@@ -98,7 +98,7 @@
   },
   {
    "text": "cost",
-   "sample": "Takes 9999.9 alloy plates, 999.9kJ"
+   "sample": "Takes 9999.9 alloy plates, 999.9 kJ"
   },
   {
    "text": "buffer",

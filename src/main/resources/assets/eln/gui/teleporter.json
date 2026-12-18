@@ -62,7 +62,7 @@
   },
   {
    "text": "charge",
-   "sample": "Power consumption: 20.0kW"
+   "sample": "Power consumption: 20.0 kW"
   },
   {
    "slider": "charge",

@@ -244,8 +244,8 @@ public class SolarPanelElement extends TransparentNodeElement {
             .headline(I18N.tr("Power"), Meters.watts(Math.max(0, pv.getP())) + " @ " + Meters.volts(pv.getU()))
             .headline(I18N.tr("Best"), mpp[1] > 0 ? Meters.watts(mpp[1]) + " @ " + Meters.volts(mpp[0]) : I18N.tr("No light"))
             .headline(I18N.tr("Panel temperature"), Meters.celsius(panelCelsius()))
-            .detail(I18N.tr("Sun angle"), Utils.plotValue(((slowProcess.getSolarAlpha()) * (180 / Math.PI)) - 90, "\u00B0"))
-            .detail(I18N.tr("Panel angle"), Utils.plotValue((panelAlpha * (180 / Math.PI)) - 90, "\u00B0"));
+            .detail(I18N.tr("Sun angle"), Utils.plotValue(((slowProcess.getSolarAlpha()) * (180 / Math.PI)) - 90) + "\u00B0")
+            .detail(I18N.tr("Panel angle"), Utils.plotValue((panelAlpha * (180 / Math.PI)) - 90) + "\u00B0");
     }
 
 }

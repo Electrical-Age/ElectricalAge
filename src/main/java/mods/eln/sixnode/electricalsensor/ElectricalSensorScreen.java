@@ -24,12 +24,12 @@ public class ElectricalSensorScreen extends ElnScreen {
         super.init();
         enabling.clear();
         boolean v = render.descriptor.voltageOnly;
-        text("hl", () -> "100%");
-        text("ll", () -> "0%");
+        text("hl", () -> "100 %");
+        text("ll", () -> "0 %");
         high = field("high", () -> num(render.highValue), s -> validate(),
-            v ? tr("Voltage at 100% (5 V) output") : tr("Value at 100% (5 V) output"));
+            v ? tr("Voltage at 100 % (5 V) output") : tr("Value at 100 % (5 V) output"));
         low = field("low", () -> num(render.lowValue), s -> validate(),
-            v ? tr("Voltage at 0% output") : tr("Value at 0% output"));
+            v ? tr("Voltage at 0 % output") : tr("Value at 0 % output"));
         button("validate", () -> tr("Apply"), this::validate);
         if (!v) {
             type("voltage", tr("Voltage"), ElectricalSensorElement.voltageType);

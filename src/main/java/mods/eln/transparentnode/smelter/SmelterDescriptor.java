@@ -69,7 +69,7 @@ public class SmelterDescriptor extends TransparentNodeDescriptor {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Smelts using external heat and 48V control power."));
+        list.add(tr("Smelts using external heat and 48 V control power."));
         mods.eln.client.ItemTooltips.detail(list,
             tr("Hoppers feed the top and empty the bottom."));
     }

@@ -24,7 +24,7 @@ public class ElectricalDrillDescriptor extends GenericItemUsingDamageDescriptorU
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Auto Miner drill head: %1$W (%2$s, %3$J per block).",
-            Utils.plotValue(nominalPower), Utils.plotValue(operationTime), Utils.plotValue(OperationEnergy)));
+        list.add(tr("Auto Miner drill head: %1$ (%2$, %3$ per block).",
+            Utils.plotValue(nominalPower, "W"), Utils.plotValue(operationTime, "s"), Utils.plotValue(OperationEnergy, "J")));
     }
 }

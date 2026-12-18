@@ -2,7 +2,7 @@
  "column": [
   {
    "text": "title",
-   "sample": "1kV Defence Turret"
+   "sample": "1 kV Defence Turret"
   },
   {
    "row": [
@@ -22,7 +22,7 @@
   },
   {
    "text": "charge",
-   "sample": "Recharge power: 5.00kW"
+   "sample": "Recharge power: 5.00 kW"
   },
   {
    "slider": "charge",

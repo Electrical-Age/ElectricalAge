@@ -62,7 +62,7 @@ public class ElectricalSourceDescriptor extends SixNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Creative unlimited voltage source (%1$\u2126).", Utils.plotValue(ElnDeviceRegistry.lowVoltageCableDescriptor.electricalRs)));
+        list.add(tr("Creative unlimited voltage source (%1$).", Utils.plotValue(ElnDeviceRegistry.lowVoltageCableDescriptor.electricalRs, "\u2126")));
     }
 
     // 26.x port: handleRenderType() removed (client rendering; redone in P3)

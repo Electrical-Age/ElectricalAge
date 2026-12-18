@@ -132,11 +132,11 @@ public class ElectricalCableDescriptor extends SixNodeDescriptor {
         if (signalWire) {
             list.add(tr("Carries 0–%1$ control signals (not power).", Utils.plotVolt(Eln.SVU).trim()));
         } else {
-            list.add(tr("%1$V, %2$A (%3$W), %4$\u2126/block",
-                Utils.plotValue(electricalNominalVoltage),
-                Utils.plotValue(electricalNominalPower / electricalNominalVoltage),
-                Utils.plotValue(electricalNominalPower),
-                Utils.plotValue(electricalNominalRs * 2)));
+            list.add(tr("%1$, %2$ (%3$), %4$/block",
+                Utils.plotValue(electricalNominalVoltage, "V"),
+                Utils.plotValue(electricalNominalPower / electricalNominalVoltage, "A"),
+                Utils.plotValue(electricalNominalPower, "W"),
+                Utils.plotValue(electricalNominalRs * 2, "\u2126")));
         }
     }
 

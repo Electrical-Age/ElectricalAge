@@ -183,10 +183,10 @@ class TachometerScreen(menu: ElnNodeMenu, inventory: Inventory, title: Component
 
     override fun init() {
         super.init()
-        text("hl") { "100%" }
-        text("ll") { "0%" }
-        high = field("high", { num(render.maxRads.toDouble()) }, { validate() }, tr("Speed at 100% output"))
-        low = field("low", { num(render.minRads.toDouble()) }, { validate() }, tr("Speed at 0% output"))
+        text("hl") { "100 %" }
+        text("ll") { "0 %" }
+        high = field("high", { num(render.maxRads.toDouble()) }, { validate() }, tr("Speed at 100 % output"))
+        low = field("low", { num(render.minRads.toDouble()) }, { validate() }, tr("Speed at 0 % output"))
         button("validate", { tr("Apply") }, { validate() })
     }
 

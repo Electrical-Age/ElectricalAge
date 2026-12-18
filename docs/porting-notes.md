@@ -752,13 +752,18 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   (`SixNodeElement.wrenchStep`), and the Modbus RTU still turns only on a floor or ceiling, as in 1.12.
   `wrench_turn_*`.
 - One way to write a quantity (todo #553, Baughn 2026-11-21): screens, Jade, tooltips and item names format volts,
-  watts, joules and temperatures as the meters do (Meters: "230V", "1.50kW", "85.0°C", no space before the unit) and
-  percent as a whole number, rounded down (`Utils.plotPercent`, "50%"; only full reads "100%"; 1.12's meters showed "50.0%"). A power tier reads "48V",
-  "230V", "400V", "11kV" (`CableSpec.voltsLabel`) in cable kit and winding names, the toolbag ring and the wire
+  watts, joules and temperatures as the meters do (Meters: "230 V", "1.50 kW", "85.0 °C") and
+  percent as a whole number, rounded down (`Utils.plotPercent`, "50 %"; only full reads "100 %"; 1.12's meters showed "50.0%"). A power tier reads "48 V",
+  "230 V", "400 V", "11 kV" (`CableSpec.voltsLabel`) in cable kit and winding names, the toolbag ring and the wire
   drawing and pole screens; the pole screen's line voltage lost its two decimals. Power sliders (teleporter, turret,
-  energy converter, heat furnace) read "5.00kW", not "5000W". Tank lines in Jade switch to buckets at a bucket of
+  energy converter, heat furnace) read "5.00 kW", not "5000 W". Tank lines in Jade switch to buckets at a bucket of
   capacity (`EaUnits.tank`, "700 mB / 4.0 B", the fill rounded down so a tank short of full doesn't read full). Temperatures over
-  999 °C read "1.00k°C", as the meters already did.
+  999 °C read "1.00 k°C", as the meters already did.
+- A space between a number and its unit everywhere players read one (Baughn 2026-12-18; 1.12 and this port until then
+  wrote "230V", "1.50kW", "50%"): readings ("1.50 kW", "-3.20 mA", "85.0 °C", "50 %"; the SI prefix goes with the unit,
+  `Meters.of`), tooltips, Jade, screens, and item names ("230 V Compressor", "10 A Diode", "On/Off Regulator (1 %)":
+  `ElnLang.shown`). Descriptor names, which key saves, recipes and eln-ids.json, keep their old spelling
+  ("230V Compressor"). Angles stay unspaced ("45°"), as SI writes them.
 - Device refusals on the action bar (todo #554, Baughn 2026-11-21): placement refusals, the pole spans' and pole gear's
   messages, a burnt device's repair hint, mode toggles (electrical tools, flashlight), the brush
   being dry and the resin pot's reading go to the action bar instead of the chat, as most devices' messages already

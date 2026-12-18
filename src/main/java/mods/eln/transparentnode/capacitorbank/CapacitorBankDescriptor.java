@@ -60,7 +60,7 @@ public class CapacitorBankDescriptor extends TransparentNodeDescriptor implement
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("High-power burst storage: %1$F, rated %2$V (%3$ at 400V).",
+        list.add(tr("High-power burst storage: %1$ F, rated %2$ V (%3$ at 400 V).",
             String.format("%.2f", farads), String.format("%.0f", ratedVolts), Utils.plotEnergy(energyAt(mods.eln.Eln.HVU)).trim()));
         mods.eln.client.ItemTooltips.detail(list,
             tr("High inrush when empty; leaks most of its charge within an hour."));

@@ -229,7 +229,7 @@ public class CondenserElement extends TransparentNodeElement implements FluidDev
         if (turbine == null) info.headline(I18N.tr("Turbine"), I18N.tr("Not connected"));
         if (vessel != null) {
             info.headline(I18N.tr("Pressure"), EaUnits.pressureLine(vessel));
-            info.headline(I18N.tr("Water level"), String.format("%.0f%% (%s)", floodShare() / CondenserDescriptor.FLOOD * 100,
+            info.headline(I18N.tr("Water level"), String.format("%.0f %% (%s)", floodShare() / CondenserDescriptor.FLOOD * 100,
                 EaUnits.volume(vessel.mLiquid() / EaUnits.KG_PER_MB_WATER)));
         }
         if (turbine != null) info.headline(I18N.tr("Thermal power"), Utils.plotPower("", Math.max(0, heatW)));
@@ -238,15 +238,15 @@ public class CondenserElement extends TransparentNodeElement implements FluidDev
         var makeup = v.makeup;
         if (makeup != null) {
             String state = makeup.open >= 0.99 ? I18N.tr("Open") : v.floatOpen <= 1e-6 ? I18N.tr("Shut (full)")
-                : v.makeupGate <= 0.01 ? I18N.tr("Shut") : String.format(makeup.open < 0.01 ? "%.2f%% open" : "%.0f%% open", makeup.open * 100);
+                : v.makeupGate <= 0.01 ? I18N.tr("Shut") : String.format(makeup.open < 0.01 ? "%.2f %% open" : "%.0f %% open", makeup.open * 100);
             String held = !signalled() ? " (" + I18N.tr("float") + ")"
-                : String.format(" (" + I18N.tr("signal %.0f%%") + ")", Math.max(0, Math.min(1, v.makeupGate)) * 100);
+                : String.format(" (" + I18N.tr("signal %.0f %%") + ")", Math.max(0, Math.min(1, v.makeupGate)) * 100);
             info.detail(I18N.tr("Makeup valve"), state + held);
         }
         double open = v.speed;
         info.detail(I18N.tr("Condensate pump"), turbine == null ? I18N.tr("Stopped (no turbine)")
             : open <= 0.01 ? I18N.tr("Stopped (turbine idle)")
-            : String.format("%.0f%%, %.0f mB/s", Math.min(1, open) * 100, pumped));
+            : String.format("%.0f %%, %.0f mB/s", Math.min(1, open) * 100, pumped));
         if (v.pump != null) info.detail(I18N.tr("Pump outlet"), v.outletStatus());
         return info;
     }

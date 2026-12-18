@@ -132,8 +132,8 @@ public class WindTurbineDescriptor extends TransparentNodeDescriptor {
         super.addInformation(itemStack, entityPlayer, list, par4);
 
         list.add(Utils.nameShowsVoltage(name, maxVoltage)
-            ? tr("Generates electricity from wind (%1$W).", Utils.plotValue(nominalPower))
-            : tr("Generates electricity from wind (%1$V, %2$W).", Utils.plotValue(maxVoltage), Utils.plotValue(nominalPower)));
+            ? tr("Generates electricity from wind (%1$).", Utils.plotValue(nominalPower, "W"))
+            : tr("Generates electricity from wind (%1$, %2$).", Utils.plotValue(maxVoltage, "V"), Utils.plotValue(nominalPower, "W")));
         mods.eln.client.ItemTooltips.detail(list,
             tr("Clearance needed: %1$ front, %2$ up/down, %3$ sides (blocks).", rayX, rayY, rayZ));
     }

@@ -217,8 +217,9 @@ public class Utils {
         return mods.eln.api.Meters.number(value);
     }
 
+    /** Meters.of: "1.50 kW" (the SI prefix after the space, with the unit); trailing padding in unit is kept. */
     public static String plotValue(double value, String unit) {
-        return plotValue(value) + unit;
+        return mods.eln.api.Meters.of(value, unit);
     }
 
     public static String plotVolt(double value) {
@@ -243,7 +244,7 @@ public class Utils {
 
     /**
      * A temperature on the simulation's Tc scale (kelvin above PhysicalConstant.Tamb) in degrees Celsius, as
-     * Meters.celsius shows it: "85.0°C". Screens use this; meter lines the padded form below. An absolute temperature
+     * Meters.celsius shows it: "85.0 °C". Screens use this; meter lines the padded form below. An absolute temperature
      * in °C goes to Meters.celsius, a difference to Meters.kelvin.
      */
     public static String plotCelsius(double relative) {
@@ -257,11 +258,11 @@ public class Utils {
     }
 
     /**
-     * A share (1 is 100 %) as a whole percentage, "50%", rounded down so that only a full battery or tank reads "100%"
+     * A share (1 is 100 %) as a whole percentage, "50 %", rounded down so that only a full battery or tank reads "100 %"
      * (the form most of EA's text had already; 1.12's meters showed "50.0%").
      */
     public static String plotPercent(double value) {
-        return (long) Math.floor(value * 100.0 + 1e-9) + "%";
+        return (long) Math.floor(value * 100.0 + 1e-9) + " %";
     }
 
     public static String plotPercent(String header, double value) {
@@ -995,6 +996,6 @@ public class Utils {
     /** Does the device's name already say its voltage ("48V Steam Turbine")? Then a "Voltage" tooltip line repeats it (Baughn:
      *  pointless). */
     public static boolean nameShowsVoltage(String name, double u) {
-        return name != null && java.util.regex.Pattern.compile("(^|\\D)" + Math.round(u) + "V\\b").matcher(name).find();
+        return name != null && java.util.regex.Pattern.compile("(^|\\D)" + Math.round(u) + " ?V\\b").matcher(name).find();
     }
 }

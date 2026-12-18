@@ -87,7 +87,7 @@ public final class EaUnits {
         return mods.eln.i18n.I18N.tr("Rated %1$", rating(workPa, burstPa));
     }
 
-    /** A node's pressure, what it is of and its temperature, Jade's Pressure line: "2.00 bar of steam, 120°C". */
+    /** A node's pressure, what it is of and its temperature, Jade's Pressure line: "2.00 bar of steam, 120 °C". */
     public static String pressureLine(FluidNode n) {
         return pressureOf(n) + ", " + mods.eln.api.Meters.celsius(n.T() - Water.T0);
     }

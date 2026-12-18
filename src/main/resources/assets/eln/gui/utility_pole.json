@@ -53,15 +53,15 @@
   },
   {
    "text": "line",
-   "sample": "Line: 11kV kits, 10.9kV, 999kW"
+   "sample": "Line: 11 kV kits, 10.9 kV, 999 kW"
   },
   {
    "text": "xfmr",
-   "sample": "Transformer: to 400 V, 205 A, 99% load"
+   "sample": "Transformer: to 400 V, 205 A, 99 % load"
   },
   {
    "text": "lights",
-   "sample": "Streetlights: 4, lit (400W)"
+   "sample": "Streetlights: 4, lit (400 W)"
   },
   {
    "text": "anchor",

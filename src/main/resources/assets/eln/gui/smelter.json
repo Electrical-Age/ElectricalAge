@@ -33,11 +33,11 @@
   },
   {
    "text": "temperature",
-   "sample": "Temperature 1.00k°C"
+   "sample": "Temperature 1.00 k°C"
   },
   {
    "text": "power",
-   "sample": "Controls: no power (50V on a side)"
+   "sample": "Controls: no power (50 V on a side)"
   },
   {
    "text": "inventory",

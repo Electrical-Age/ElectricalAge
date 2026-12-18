@@ -196,13 +196,13 @@ public final class SpecCases {
                 && CableSpec.power(kv), "");
             StringBuilder order = new StringBuilder();
             for (int t : CableSpec.POWER_TIERS) order.append(CableSpec.voltsLabel(t)).append(' ');
-            ctx.check("1 kV: voltage order 48V 230V 400V 1kV 11kV", order.toString().equals("48V 230V 400V 1kV 11kV ")
+            ctx.check("1 kV: voltage order 48 V 230 V 400 V 1 kV 11 kV", order.toString().equals("48 V 230 V 400 V 1 kV 11 kV ")
                 && CableSpec.rank(kv) == 3 && CableSpec.stepTier(3, 1, 4) == kv && CableSpec.stepTier(kv, 1, 4) == 4, order.toString());
             var d = CableSpec.preset(kv).descriptor(kv);
             ctx.check("1 kV: its preset cable is 1 kV, trips at 1.3 kV, has a render", d.electricalNominalVoltage == 1000
                 && Math.abs(d.dielectricVoltage - 1300) < 1e-6 && d.render != null, d.electricalNominalVoltage + " V, " + d.dielectricVoltage + " V");
             ctx.check("1 kV: a power cable's mask (not the thermal wire's)", CablePart.TIERS[kv].mask() == CablePart.TIERS[1].mask(), "");
-            ctx.check("1 kV: label", CableSpec.preset(kv).label(kv).equals("1.5 mm², 1kV"), CableSpec.preset(kv).label(kv));
+            ctx.check("1 kV: label", CableSpec.preset(kv).label(kv).equals("1.5 mm², 1 kV"), CableSpec.preset(kv).label(kv));
             var machines = new ArrayList<mods.eln.transparentnode.wiredrawing.WireDrawingDescriptor>();
             for (var e : mods.eln.Eln.transparentNodeItem.all().values())
                 if (e instanceof mods.eln.transparentnode.wiredrawing.WireDrawingDescriptor w) machines.add(w);

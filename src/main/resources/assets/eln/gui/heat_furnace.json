@@ -27,7 +27,7 @@
   },
   {
    "text": "gain",
-   "sample": "Control gauge at 100%  (Power: 9.99kW)"
+   "sample": "Control gauge at 100 %  (Power: 9.99 kW)"
   },
   {
    "slider": "gain",
@@ -36,15 +36,15 @@
   },
   {
    "text": "fire",
-   "sample": "Fire: burning at 100%  falling"
+   "sample": "Fire: burning at 100 %  falling"
   },
   {
    "text": "bed",
-   "sample": "Bed 100% hot, air 100% open"
+   "sample": "Bed 100 % hot, air 100 % open"
   },
   {
    "text": "heat",
-   "sample": "Set point: 1.00k°C  (needs a regulator)"
+   "sample": "Set point: 1.00 k°C  (needs a regulator)"
   },
   {
    "slider": "heat",

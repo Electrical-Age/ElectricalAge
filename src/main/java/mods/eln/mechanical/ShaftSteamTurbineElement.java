@@ -552,12 +552,12 @@ public class ShaftSteamTurbineElement extends SimpleShaftElement implements Flui
         info.detail(I18N.tr("Steam used"), String.format("%.1f g/s", steamKgPerS * 1000));
         info.detail(I18N.tr("Exhaust"), exhaustPiped ? String.format("%.2f bar, %s", exhaustPa() / 1e5, I18N.tr("piped")) : I18N.tr("Venting"));
         if (inlet != null) info.detail(I18N.tr("Work per kg"), String.format("%.0f kJ/kg", jPerKg() / 1000));
-        if (wetShare() > 0.01) info.detail(I18N.tr("Wet steam"), String.format("%.0f%%%s", wetShare() * 100,
+        if (wetShare() > 0.01) info.detail(I18N.tr("Wet steam"), String.format("%.0f %%%s", wetShare() * 100,
             brakeW > 0 ? ", " + I18N.tr("braking") + " " + mods.eln.api.Meters.watts(brakeW) : ""));
         info.detail(I18N.tr("Steam valve"), tripped ? I18N.tr("Tripped (overspeed)") : Utils.plotPercent(Math.min(gate, controls.limit)));
         info.detail(I18N.tr("Governor"), controls.isManual() ? I18N.tr("Off (manual)") : I18N.tr("Auto (trips >880 rad/s)"));
-        info.detail(I18N.tr("Control"), controls.controlExternal ? String.format(I18N.tr("External (%.0f%%)"), controls.limit * 100)
-            : controls.hasRegulator() ? String.format(I18N.tr("Regulator (%.1f bar)"), controls.targetBar) : String.format(I18N.tr("Throttle (%.0f%%)"), controls.throttle * 100));
+        info.detail(I18N.tr("Control"), controls.controlExternal ? String.format(I18N.tr("External (%.0f %%)"), controls.limit * 100)
+            : controls.hasRegulator() ? String.format(I18N.tr("Regulator (%.1f bar)"), controls.targetBar) : String.format(I18N.tr("Throttle (%.0f %%)"), controls.throttle * 100));
         return info;
     }
 }

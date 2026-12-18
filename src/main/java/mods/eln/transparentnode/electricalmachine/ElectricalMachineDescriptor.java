@@ -83,7 +83,7 @@ public class ElectricalMachineDescriptor extends TransparentNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Nominal power: %1$W", Utils.plotValue(nominalP)));
+        list.add(tr("Nominal power: %1$", Utils.plotValue(nominalP, "W")));
     }
 
     public void applyTo(ThermalLoad load) {

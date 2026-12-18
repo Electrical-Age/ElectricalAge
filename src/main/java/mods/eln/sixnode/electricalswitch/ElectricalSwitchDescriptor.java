@@ -196,8 +196,8 @@ public class ElectricalSwitchDescriptor extends SixNodeDescriptor {
         if (signalSwitch) {
             list.add(tr("Opens or closes a signal circuit."));
         } else {
-            list.add(tr("Switches a power circuit on or off (%1$V, %2$W).",
-                Utils.plotValue(nominalVoltage), Utils.plotValue(nominalPower)));
+            list.add(tr("Switches a power circuit on or off (%1$, %2$).",
+                Utils.plotValue(nominalVoltage, "V"), Utils.plotValue(nominalPower, "W")));
         }
     }
 

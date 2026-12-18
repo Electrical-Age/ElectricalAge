@@ -17,6 +17,6 @@ public class OverVoltageProtectionDescriptor extends GenericItemUsingDamageDescr
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Battery upgrade: protects against over-voltage and stops discharge below 10% (resumes above 15%)."));
+        list.add(tr("Battery upgrade: protects against over-voltage and stops discharge below 10 % (resumes above 15 %)."));
     }
 }

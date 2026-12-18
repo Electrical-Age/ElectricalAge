@@ -2,7 +2,7 @@
  "column": [
   {
    "text": "title",
-   "sample": "50V Egg Incubator"
+   "sample": "50 V Egg Incubator"
   },
   {
    "row": [
@@ -11,7 +11,7 @@
     },
     {
      "gauge": "voltage",
-     "sample": "99.9V",
+     "sample": "99.9 V",
      "fill": true
     }
    ],

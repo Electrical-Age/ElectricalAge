@@ -294,7 +294,7 @@ public class ElementHostTest {
         assertEquals(List.of("Voltage", "Power", "State", "Buffer"),
             List.copyOf(mods.eln.api.impl.MachineLines.hosted(m.view()).keySet()));
         assertEquals("unpowered", mods.eln.api.impl.MachineLines.hosted(m.view()).get("State"));
-        assertEquals("0J / 10.0J", mods.eln.api.impl.MachineLines.hosted(m.view()).get("Buffer"));
+        assertEquals("0 J / 10.0 J", mods.eln.api.impl.MachineLines.hosted(m.view()).get("Buffer"));
         Element h = new Element();
         ElementHost hot = h.machine(MachineSpec.consumer(50).ratedWatts(100).heatCapacityJPerK(10).heatLossWPerK(1).overheatRiseKelvin(40).build());
         assertTrue(mods.eln.api.impl.MachineLines.hosted(hot.view()).containsKey("Temperature"));

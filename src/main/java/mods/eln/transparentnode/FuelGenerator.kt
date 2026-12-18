@@ -296,7 +296,7 @@ class FuelGeneratorElement(transparentNode: TransparentNode, descriptor_: Transp
             else -> I18N.tr("Off")
         }
         info.headline(I18N.tr("State"), state)
-        if (foul > 0.25) info.headline(I18N.tr("Fouling"), String.format(I18N.tr("%.0f%% fouled (%.0f%% power)"), foul * 100, (1 - foul) * 100))
+        if (foul > 0.25) info.headline(I18N.tr("Fouling"), String.format(I18N.tr("%.0f %% fouled (%.0f %% power)"), foul * 100, (1 - foul) * 100))
         val v = inlet.vessel
         info.headline(I18N.tr("Fuel"), if (v != null) mods.eln.sim.fluid.EaUnits.tank(inlet.feedMb(), TANK_MB.toDouble()) else Utils.plotPercent(tankLevel))
         info.headline(I18N.tr("Power"), Utils.plotPower("", powerSource.effectiveP))
@@ -309,10 +309,10 @@ class FuelGeneratorElement(transparentNode: TransparentNode, descriptor_: Transp
             // (choked: no fouling clause, it burns none)
             info.detail(I18N.tr("Fuel quality"), if (q.choked(mods.eln.sim.fluid.FuelQuality.PISTON_CHOKE)) mods.eln.sim.fluid.FuelQuality.describe(q, mods.eln.sim.fluid.FuelQuality.PISTON_CHOKE) + "; " + visc
             else String.format("%s; %s; %s", mods.eln.sim.fluid.FuelQuality.describe(q, mods.eln.sim.fluid.FuelQuality.PISTON_CHOKE),
-                if (perHour > 0) String.format(I18N.tr("fouls ~%.0f%%/h"), perHour * 100)
+                if (perHour > 0) String.format(I18N.tr("fouls ~%.0f %%/h"), perHour * 100)
                 else I18N.tr("burns clean"), visc))
         }
-        if (foul > 0.01 && foul <= 0.25) info.detail(I18N.tr("Fouling"), String.format(I18N.tr("%.0f%% fouled (%.0f%% power)"), foul * 100, (1 - foul) * 100))
+        if (foul > 0.01 && foul <= 0.25) info.detail(I18N.tr("Fouling"), String.format(I18N.tr("%.0f %% fouled (%.0f %% power)"), foul * 100, (1 - foul) * 100))
         return info
     }
 

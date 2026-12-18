@@ -318,7 +318,7 @@ public class DataLogs {
         double a = Math.abs(v);
         String n = a == 0 ? "0" : a >= 1e5 || a < 1e-3 ? String.format(java.util.Locale.ROOT, "%.2e", v)
             : new java.math.BigDecimal(v).round(new java.math.MathContext(3)).stripTrailingZeros().toPlainString();
-        return unit.isEmpty() ? n : unit.equals("%") || unit.startsWith("\u00B0") ? n + unit : n + " " + unit;
+        return unit.isEmpty() ? n : n + " " + unit;   // ("50 %", "20 °C": spaced like every unit, Baughn 2026-12-18)
     }
 
     public List<LogChannel> channelList() {

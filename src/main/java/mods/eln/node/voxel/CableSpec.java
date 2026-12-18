@@ -137,7 +137,7 @@ public record CableSpec(int mm2, int colour) implements KitSpec {
         return twisted(tier) ? "red and black twist" : net.minecraft.world.item.DyeColor.byId(colour).getName().replace('_', ' ');
     }
 
-    /** "2.5 mm², 48V". */
+    /** "2.5 mm², 48 V". */
     public String label(int tier) {
         return mm2Number(MM2[mm2]) + " mm², " + voltsLabel(tier);
     }
@@ -147,11 +147,11 @@ public record CableSpec(int mm2, int colour) implements KitSpec {
         return m == Math.floor(m) ? String.valueOf((int) m) : String.valueOf(m);
     }
 
-    /** A power tier's voltage for players, as the device names write it: "48V", "230V", "400V", "11kV". A tier is a name,
+    /** A power tier's voltage for players, as the device names show it: "48 V", "230 V", "400 V", "11 kV". A tier is a name,
      *  not a reading (readings go through Meters.volts). */
     public static String voltsLabel(int tier) {
         double v = volts(tier);
-        return v >= 1000 ? Math.round(v / 1000) + "kV" : Math.round(v) + "V";
+        return v >= 1000 ? Math.round(v / 1000) + " kV" : Math.round(v) + " V";
     }
 
     private static final java.util.Map<Integer, ElectricalCableDescriptor> DESCRIPTORS = new java.util.concurrent.ConcurrentHashMap<>();

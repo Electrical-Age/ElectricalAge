@@ -46,7 +46,7 @@ class LogAxesTest {
         assertEquals("0123456789", LogChannel.sanitize("0123456789XYZ"));
         assertEquals("\u00B0C", LogChannel.oldUnit(DataLogs.celsiusType));
         assertEquals("12.5 rpm", DataLogs.format(12.5, "rpm"));
-        assertEquals("50%", DataLogs.format(50, "%"));
-        assertEquals("1.20kW", DataLogs.format(1200, "W"));
+        assertEquals("50 %", DataLogs.format(50, "%"));
+        assertEquals("1.20 kW", DataLogs.format(1200, "W"));
     }
 }

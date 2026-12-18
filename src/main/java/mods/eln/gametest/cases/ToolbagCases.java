@@ -852,7 +852,7 @@ public final class ToolbagCases {
                         boolean signalQuiet = !mods.eln.node.voxel.RoutePlacer.active(uuid) && !ToolbagItem.pendingForTests(uuid);
                         got = String.format("terminal, pipe kits only: \"%s\", nothing started %b; dial, a 48 V kit only: \"%s\", nothing started %b", power, powerQuiet,
                             signal, signalQuiet);
-                        ok = powerQuiet && signalQuiet && "No 48V cable kit in toolbag".equals(power) && "No Signal cable kit in toolbag".equals(signal);
+                        ok = powerQuiet && signalQuiet && "No 48 V cable kit in toolbag".equals(power) && "No Signal cable kit in toolbag".equals(signal);
                     }
                 }
             } catch (Exception ex) {
@@ -870,7 +870,7 @@ public final class ToolbagCases {
                 case "sensor_after_pipe" -> "after a cancelled pipe route, the sensor's dial starts a signal route";
                 case "tank_port" -> "a tank's port offers the radial of both pipe metals only; the choice starts there";
                 case "ghost_port" -> "a multiblock's port on a ghost cell offers the pipe radial; the choice starts there";
-                case "power_terminal" -> "a 230V terminal offers only 230V cable on the radial; its signal flank takes signal at once";
+                case "power_terminal" -> "a 230 V terminal offers only 230 V cable on the radial; its signal flank takes signal at once";
                 case "pipe_size_kept" -> "the radial's pipe size and wall outlive a signal pick: preselected at a tank's port";
                 case "taken_port" -> "a port already piped says so, in the preview and on the click, and opens no radial";
                 case "transmitter" -> "a pipe sensor device: near its pin signal at once, over its port the pipe radial";

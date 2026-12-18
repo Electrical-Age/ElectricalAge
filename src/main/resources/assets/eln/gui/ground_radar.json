@@ -90,7 +90,7 @@
     },
     {
      "text": "status",
-     "sample": "Scan 7.0 kJ, ~35 s. Batteries 100%, scanned 59 min ago"
+     "sample": "Scan 7.0 kJ, ~35 s. Batteries 100 %, scanned 59 min ago"
     }
    ],
    "fill": true

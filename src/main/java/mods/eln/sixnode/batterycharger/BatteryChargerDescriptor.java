@@ -118,7 +118,7 @@ public class BatteryChargerDescriptor extends SixNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Recharges electrical tools, lamps and portable batteries (%1$W).", Utils.plotValue(nominalPower)));
+        list.add(tr("Recharges electrical tools, lamps and portable batteries (%1$).", Utils.plotValue(nominalPower, "W")));
     }
 
     @Override

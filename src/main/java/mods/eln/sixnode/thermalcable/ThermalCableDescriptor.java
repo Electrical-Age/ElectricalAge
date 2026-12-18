@@ -125,6 +125,6 @@ public class ThermalCableDescriptor extends SixNodeDescriptor {
         super.addInformation(itemStack, entityPlayer, list, par4);
 
         list.add(tr("Max temp: %1$", Utils.plotCelsius(thermalWarmLimit)));
-        list.add(tr("Conduction: %1$K/W | Loss: %2$K/W", Utils.plotValue(thermalRs * 2), Utils.plotValue(thermalRp)));
+        list.add(tr("Conduction: %1$ | Loss: %2$", Utils.plotValue(thermalRs * 2, "K/W"), Utils.plotValue(thermalRp, "K/W")));
     }
 }

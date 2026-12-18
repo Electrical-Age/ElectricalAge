@@ -52,8 +52,8 @@ public class ElectricalWeatherSensorDescriptor extends SixNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Outputs a signal for weather: Clear 0V, Rain %1$V, Storm %2$V.",
-            Utils.plotValue(Eln.SVU / 2), Utils.plotValue(Eln.SVU)));
+        list.add(tr("Outputs a signal for weather: Clear 0 V, Rain %1$, Storm %2$.",
+            Utils.plotValue(Eln.SVU / 2, "V"), Utils.plotValue(Eln.SVU, "V")));
     }
 
     // 26.x port: handleRenderType() removed (client rendering; redone in P3)

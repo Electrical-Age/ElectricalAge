@@ -35,6 +35,6 @@ public class SignalInductorDescriptor extends SixNodeDescriptor {
     @Override
     public void addInformation(net.minecraft.world.item.ItemStack itemStack, net.minecraft.world.entity.player.Player entityPlayer, java.util.List<String> list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(mods.eln.i18n.I18N.tr("Inline signal inductor (%1$ H).", mods.eln.misc.Utils.plotValue(henri)));
+        list.add(mods.eln.i18n.I18N.tr("Inline signal inductor (%1$).", mods.eln.misc.Utils.plotValue(henri, "H")));
     }
 }

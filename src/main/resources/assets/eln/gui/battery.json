@@ -10,15 +10,15 @@
      "column": [
       {
        "text": "l1",
-       "sample": "Life: 100%"
+       "sample": "Life: 100 %"
       },
       {
        "text": "l2",
-       "sample": "Energy: 999.9kJ/999.9kJ"
+       "sample": "Energy: 999.9 kJ/999.9 kJ"
       },
       {
        "text": "l3",
-       "sample": "Power out: 9.99kW/9.99kW"
+       "sample": "Power out: 9.99 kW/9.99 kW"
       },
       {
        "text": "l4",
@@ -26,7 +26,7 @@
       },
       {
        "gauge": "energy",
-       "sample": "100%",
+       "sample": "100 %",
        "fill": true
       }
      ],

@@ -175,7 +175,7 @@ public class BatteryBeltItem extends Item implements IItemEnergyBattery {
         for (ItemStack s : contents(stack)) if (!s.isEmpty()) n++;
         double share = batteryShare(stack);
         out.accept(Component.literal(String.format("Pockets: %d/%d%s", n, SLOTS,
-            Double.isNaN(share) ? "" : String.format(" | Batteries: %.0f%%", share * 100))).withStyle(net.minecraft.ChatFormatting.GRAY));
+            Double.isNaN(share) ? "" : String.format(" | Batteries: %.0f %%", share * 100))).withStyle(net.minecraft.ChatFormatting.GRAY));
         out.accept(Component.literal("Powers equipped tools from your belt; recharges in a Battery Charger.").withStyle(net.minecraft.ChatFormatting.GRAY));
         out.accept(mods.eln.client.ItemTooltips.hintLine("Right-click: open | Sneak + right-click: equip"));
     }

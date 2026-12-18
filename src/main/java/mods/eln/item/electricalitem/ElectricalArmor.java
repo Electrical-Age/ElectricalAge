@@ -146,11 +146,11 @@ public class ElectricalArmor extends Item implements IItemEnergyBattery {
                                 java.util.function.Consumer<net.minecraft.network.chat.Component> out, net.minecraft.world.item.TooltipFlag flag) {
         super.appendHoverText(stack, ctx, display, out, flag);
         double e = getEnergy(stack);
-        out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Stored energy: %1$J (%2$%)",
-            mods.eln.misc.Utils.plotValue(e), (int) (e / energyStorage * 100))).withStyle(net.minecraft.ChatFormatting.GRAY));
+        out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Stored energy: %1$ (%2$ %)",
+            mods.eln.misc.Utils.plotValue(e, "J"), (int) (e / energyStorage * 100))).withStyle(net.minecraft.ChatFormatting.GRAY));
         // (nero: show its armour stats; it has no armour points, the stored energy absorbs a share of the damage)
-        out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Absorbs %1$% damage (max %2$% charged; %3$J/dmg)",
-            Math.round(absorbRatio(stack) * 100), Math.round(ratioMax * 100), mods.eln.misc.Utils.plotValue(energyPerDamage)))
+        out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Absorbs %1$ % damage (max %2$ % charged; %3$/dmg)",
+            Math.round(absorbRatio(stack) * 100), Math.round(ratioMax * 100), mods.eln.misc.Utils.plotValue(energyPerDamage, "J")))
             .withStyle(net.minecraft.ChatFormatting.BLUE));
     }
 

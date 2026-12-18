@@ -2,7 +2,7 @@
  "column": [
   {
    "text": "title",
-   "sample": "230V Wire Drawing Machine"
+   "sample": "230 V Wire Drawing Machine"
   },
   {
    "row": [
@@ -100,7 +100,7 @@
     },
     {
      "text": "ins",
-     "sample": "11kV"
+     "sample": "11 kV"
     },
     {
      "button": "insup",

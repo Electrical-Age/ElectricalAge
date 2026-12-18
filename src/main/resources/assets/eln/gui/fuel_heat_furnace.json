@@ -27,7 +27,7 @@
   },
   {
    "text": "manual",
-   "sample": "Control value at 100%  (Heat Power: 99.99kW)"
+   "sample": "Control value at 100 %  (Heat Power: 99.99 kW)"
   },
   {
    "slider": "manual",
@@ -36,11 +36,11 @@
   },
   {
    "text": "fire",
-   "sample": "Fire: burning at 100%  falling"
+   "sample": "Fire: burning at 100 %  falling"
   },
   {
    "text": "temp",
-   "sample": "Set point: 1.00k°C  (Actual: 1.00k°C)"
+   "sample": "Set point: 1.00 k°C  (Actual: 1.00 k°C)"
   },
   {
    "slider": "temp",

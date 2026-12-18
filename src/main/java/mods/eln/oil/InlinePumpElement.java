@@ -265,7 +265,7 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         info.headline(I18N.tr("Pumping"), String.format("%.0f mB/s", kgPerS / EaUnits.KG_PER_MB_WATER));
-        info.headline(I18N.tr("Speed"), String.format("%.0f%%%s", share * 100, gasBound ? (steamBound ? " (" + I18N.tr("steam") + ")" : " (" + I18N.tr("air") + ")")
+        info.headline(I18N.tr("Speed"), String.format("%.0f %%%s", share * 100, gasBound ? (steamBound ? " (" + I18N.tr("steam") + ")" : " (" + I18N.tr("air") + ")")
             : cavitating ? " — " + I18N.tr("CAVITATING") : ""));
         if (pump != null && inlet != null && outlet != null)
             info.headline(I18N.tr("Head"), String.format("+%.1f bar (max %.1f bar)",

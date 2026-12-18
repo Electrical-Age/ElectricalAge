@@ -98,10 +98,10 @@ class ElectricalLampItem(name: String, private var lightMin: Int, private var ra
 
         if (itemStack != null && !itemStack.isEmpty) {
             list.add(tr("State: %1$", if (getLightState(itemStack) != 0) tr("On") else tr("Off")))
-            list.add(tr("Stored energy: %1\$J (%2$%)", Utils.plotValue(getEnergy(itemStack)),
+            list.add(tr("Stored energy: %1\$ (%2$ %)", Utils.plotValue(getEnergy(itemStack), "J"),
                 (getEnergy(itemStack) / energyStorage * 100).toInt()))
         }
-        list.add(tr("Power: %1\$W", Utils.plotValue(dischargeMin)))
+        list.add(tr("Power: %1\$", Utils.plotValue(dischargeMin, "W")))
     }
 
     override fun getEnergy(stack: ItemStack): Double {

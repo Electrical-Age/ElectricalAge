@@ -141,7 +141,7 @@ public class ThrottleValveScreen extends Screen {
         super.extractRenderState(g, mouseX, mouseY, partial);
         g.centeredText(font, title, width / 2, height / 2 - 30, 0xFFFFFFFF);
         if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_SAFETY) {
-            g.centeredText(font, Component.literal(mods.eln.i18n.I18N.tr("Opens above set point (+10% full)")), width / 2, height / 2 + 16, 0xFFA0A0A0);
+            g.centeredText(font, Component.literal(mods.eln.i18n.I18N.tr("Opens above set point (+10 % full)")), width / 2, height / 2 + 16, 0xFFA0A0A0);
         } else if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_PURGE) {
             g.centeredText(font, Component.literal(mods.eln.i18n.I18N.tr("Liquid shuts it")), width / 2, height / 2 + 16, 0xFFA0A0A0);
         } else if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_PRESSURE) {

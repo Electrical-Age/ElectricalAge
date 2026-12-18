@@ -68,7 +68,7 @@ public class EnergyConverterElnToOtherDescriptor extends TransparentNodeDescript
     @Override
     public void addInformation(net.minecraft.world.item.ItemStack itemStack, net.minecraft.world.entity.player.Player entityPlayer, java.util.List<String> list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(mods.eln.i18n.I18N.tr("Exports Electrical Age power as FE (up to %1$W).", mods.eln.misc.Utils.plotValue(eln.maxP)));
+        list.add(mods.eln.i18n.I18N.tr("Exports Electrical Age power as FE (up to %1$).", mods.eln.misc.Utils.plotValue(eln.maxP, "W")));
     }
 
     public static class ElnDescriptor {

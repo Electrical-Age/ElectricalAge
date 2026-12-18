@@ -79,7 +79,7 @@ public class TransformerScreen extends ElnScreen {
         if (r.switchedOn) return tr("Primary %1$, secondary %2$", volts(up), volts(us));
         if (up >= LIVE && us >= LIVE) {
             double off = (double) r.secondaryTurns / r.primaryTurns / (us / up) - 1;
-            return tr("Both sides live (%1$, %2$): ratio %3$% off", volts(up), volts(us), String.format("%+.1f", off * 100));
+            return tr("Both sides live (%1$, %2$): ratio %3$ % off", volts(up), volts(us), String.format("%+.1f", off * 100));
         }
         if (up >= LIVE) return tr("Off: %1$ primary -> %2$ secondary", volts(up), volts(up * k));
         if (us >= LIVE) return tr("Off: %1$ secondary -> %2$ primary", volts(us), volts(us / k));

@@ -39,7 +39,7 @@
   },
   {
    "text": "status",
-   "sample": "Supply too weak (9999V): paused 9.99kW"
+   "sample": "Supply too weak (9999 V): paused 9.99 kW"
   },
   {
    "text": "credit",
