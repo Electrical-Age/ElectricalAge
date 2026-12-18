@@ -6,7 +6,6 @@ import mods.eln.gui.ElnNodeMenu;
 import mods.eln.node.voxel.CableSpec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.DyeColor;
 
 import static mods.eln.i18n.I18N.tr;
 
@@ -104,7 +103,7 @@ public class WireDrawingScreen extends ElnScreen {
             tr("Max %1$", CableSpec.voltsLabel(r.desc.maxTier)))));
         text("coll", shown(colour, () -> tr("Colour")));
         when(colour, locked(button("coldn", () -> "<", () -> set(r.mode, r.mm2, r.tier, r.colour - 1, r.amount))));
-        text("col", shown(colour, () -> DyeColor.byId(r.colour).getName().replace('_', ' ')));
+        text("col", shown(colour, () -> mods.eln.bus.BusChannel.dyeName(r.colour)));
         when(colour, locked(button("colup", () -> ">", () -> set(r.mode, r.mm2, r.tier, r.colour + 1, r.amount), tr("Cosmetic only"))));
         text("amountl", shown(amount, () -> switch (r.mode) {
             case WireDrawingElement.KIT, WireDrawingElement.OVERHEAD -> tr("Length");

@@ -34,6 +34,6 @@ public class TutorialSignScreen extends ElnScreen {
             } catch (IOException e) {
                 e.printStackTrace();
             }
-        }, tr("Set beacon name"));
+        }, tr("Set the sign's text key"));
     }
 }

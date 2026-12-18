@@ -43,6 +43,11 @@ public final class BusChannel {
         return valid(c) ? c + " " + SHOWN[c] : "";
     }
 
+    /** A dye's name in running text, UK spelling as the channel labels: "light grey" (DyeColor's is light_gray). */
+    public static String dyeName(int c) {
+        return valid(c) ? SHOWN[c].toLowerCase(java.util.Locale.ROOT) : "";
+    }
+
     /** Its swatch colour, 0xRRGGBB. */
     public static int rgb(int c) {
         return valid(c) ? RGB[c] : 0;

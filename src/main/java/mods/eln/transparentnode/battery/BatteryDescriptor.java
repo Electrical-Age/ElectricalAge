@@ -209,7 +209,7 @@ public class BatteryDescriptor extends TransparentNodeDescriptor {
 
     @Override
     public String getName(ItemStack stack) {
-        return super.getName(stack) + Utils.plotPercent(tr(" charged at "), getChargeInTag(stack));
+        return super.getName(stack) + " (" + Utils.plotPercent(getChargeInTag(stack)) + ")";
     }
 
     double getChargeInTag(ItemStack stack) {

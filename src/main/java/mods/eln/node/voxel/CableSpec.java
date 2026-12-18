@@ -134,7 +134,7 @@ public record CableSpec(int mm2, int colour) implements KitSpec {
 
     /** The jacket as players read it: the dye's name, or "red and black twist". */
     public static String jacketName(int tier, int colour) {
-        return twisted(tier) ? "red and black twist" : net.minecraft.world.item.DyeColor.byId(colour).getName().replace('_', ' ');
+        return twisted(tier) ? "red and black twist" : mods.eln.bus.BusChannel.dyeName(colour);
     }
 
     /** "2.5 mm², 48 V". */

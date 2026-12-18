@@ -54,7 +54,7 @@ public class ElnLang extends LanguageProvider {
         add("message.eln.electric_bike.no_battery", "No battery: pedalling only");
         add("message.eln.electric_bike.flat_battery", "Battery flat: pedalling only");
         // subtitles: every event in assets/eln/sounds.json has one (todo #649; SoundSubtitlesTest)
-        add("subtitles.eln.turbine_overspeed", "Turbine over speed");
+        add("subtitles.eln.turbine_overspeed", "Turbine overspeeds");
         add("subtitles.eln.pipe_burst", "Pipe bursts");
         add("subtitles.eln.valve_whistle", "Relief valve whistles");
         add("subtitles.eln.smallalarm_critical", "Alarm sounds");
@@ -89,7 +89,7 @@ public class ElnLang extends LanguageProvider {
         add("subtitles.eln.electric_hum", "Electric machine hums");
         add("subtitles.eln.rotor_tone", "Rotor whirs");   // (and rotor_air: one line for both layers)
         add("subtitles.eln.arc_weld", "Arc welder crackles");
-        add("subtitles.eln.overspeed_whistle", "Turbine over speed");   // (one wording with turbine_overspeed: AdventurAgent)
+        add("subtitles.eln.overspeed_whistle", "Turbine overspeeds");   // (one wording with turbine_overspeed: AdventurAgent)
         add("subtitles.eln.drill", "Drill spins");
         add("subtitles.eln.gas_turbine_roar", "Gas turbine roars");
         add("subtitles.eln.steam_knock", "Turbine knocks on wet steam");
@@ -103,7 +103,7 @@ public class ElnLang extends LanguageProvider {
         add("subtitles.eln.leak_gas", "Gas jets from a leak");
         add("subtitles.eln.leak_liquid", "Liquid sprays from a leak");
         add("subtitles.eln.burn_out", "Device burns out");
-        add("subtitles.eln.arc_flash", "Arc flash");
+        add("subtitles.eln.arc_flash", "Arc flashes");
         add("subtitles.eln.repaired", "Device repaired");
         add("subtitles.eln.bike_jump", "Bike jumps");
         add("subtitles.eln.bike_kickstand", "Bike kickstand clicks");
@@ -139,7 +139,7 @@ public class ElnLang extends LanguageProvider {
         add("jei.eln.anneal", "Heat Treatment");
         add("item.eln.oil_survey_map", "Oil Survey Map");
         add("item.eln.oil_survey_map.lore", "Oil under X %s, Z %s");
-        add("item.eln.winding.wire", "%s turns of %s, %s A, %s");   // (the last: the wire's colour, a vanilla color.minecraft.* name)
+        add("item.eln.winding.wire", "%s turns of %s, %s A, %s");   // (the last: its jacket, CableSpec.jacketName)
         add("jei.eln.oil_rubber", "Oil to Rubber");
         add("jei.eln.oil.energy", "%s kJ —");
         add("jei.eln.oil.desulfuriser", "230 V, 1 kW. Cut passes through unchanged.");
@@ -295,7 +295,7 @@ public class ElnLang extends LanguageProvider {
         Map.entry("Gas Turbine", "400V Gas Turbine"),
         Map.entry("Generator", "400V Generator"),
         Map.entry("Analogic Regulator", "Analogue Regulator"),
-        Map.entry("Analog Watch", "Analog Clock"),   // (wall devices, and en_US: Lashtear 2026-11-28)
+        Map.entry("Analog Watch", "Analogue Clock"),   // (wall devices: Lashtear 2026-11-28; UK spelling as the Analogue Regulator)
         Map.entry("Digital Watch", "Digital Clock"),
         Map.entry("On/OFF Regulator 1 Percent", "On/Off Regulator (1%)"),
         Map.entry("On/OFF Regulator 10 Percent", "On/Off Regulator (10%)"),
@@ -328,6 +328,8 @@ public class ElnLang extends LanguageProvider {
         Map.entry("Silver Brush", "Light Grey Brush"),
         Map.entry("Lamp Socket A", "Wall Lamp Socket"),
         Map.entry("Lamp Socket B Projector", "Projector Lamp Socket"),
+        Map.entry("OpAmp", "Op-Amp"),
+        Map.entry("AllMeter", "All-Meter"),
         Map.entry("Removed from mod Copper Thermal Cable", "Copper Thermal Cable (removed)"),
         Map.entry("Single-use Battery", "Single-Use Battery"));
 
@@ -341,7 +343,9 @@ public class ElnLang extends LanguageProvider {
             .replace("Heating Corp", "Heating Element")
             .replace("Magnetizer", "Magnetiser")
             .replace("Economic Light Bulb", "Energy-Saving Light Bulb")   // (Baughn 2026-12-18)
-            .replace("ulfur", "ulphur");   // (Desulphuriser, Sulphur Dust: Baughn 2026-12-18; ids and tags keep sulfur)
+            .replace("ulfur", "ulphur")
+            .replace(" Oriented Battery", "-Oriented Battery")
+            .replace("Flip Flop", "Flip-Flop");   // (Desulphuriser, Sulphur Dust: Baughn 2026-12-18; ids and tags keep sulfur)
         return NUMBER_UNIT.matcher(s).replaceAll(m -> m.group(1) != null ? m.group(1) + " " + m.group(2) : m.group(3) + " %");
     }
 

@@ -164,7 +164,7 @@ public class RadialMenuTest {
 
     static final List<String> MM2 = List.of("0.5 mm²", "0.75 mm²", "1 mm²", "1.5 mm²", "2.5 mm²", "4 mm²", "6 mm²", "10 mm²", "16 mm²", "25 mm²", "35 mm²",
         "50 mm²", "70 mm²", "95 mm²");
-    static final List<String> DYES = List.of("white", "orange", "magenta", "light blue", "yellow", "lime", "pink", "gray", "light gray", "cyan", "purple",
+    static final List<String> DYES = List.of("white", "orange", "magenta", "light blue", "yellow", "lime", "pink", "grey", "light grey", "cyan", "purple",
         "blue", "brown", "green", "red", "black");
 
     /** Every size and every dye name on their rings, tinted (so rimmed), clear of the rim and seams. */

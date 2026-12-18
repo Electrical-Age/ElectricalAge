@@ -126,7 +126,7 @@ public class ToolbagItem extends Item implements PipeTool {
         /** Its colour's name, or "". */
         public String colourName() {
             if (pipe) return colour < 0 ? "" : colour == 1 ? "light wall" : "standard wall";
-            return colour < 0 ? "" : net.minecraft.world.item.DyeColor.byId(colour).getName().replace('_', ' ');
+            return colour < 0 ? "" : mods.eln.bus.BusChannel.dyeName(colour);
         }
 
         /** Its family as the player names it: its first-ring name, power cables of any voltage together ("Signal

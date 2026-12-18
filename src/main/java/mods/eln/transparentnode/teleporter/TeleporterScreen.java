@@ -46,7 +46,7 @@ public class TeleporterScreen extends ElnScreen {
         cz = point ? t.z() : render.floorZ;
         text("namel", () -> tr("Name"));
         field("name", () -> render.name == null ? "" : render.name, v -> render.clientSendString(TeleporterElement.setNameId, v),
-            tr("Teleporter name"));
+            tr("Transporter name"));
         text("targetl", () -> tr("Destination"));
         list = list("targets", this::rows, this::chosen, this::choose);
         list.reveal(chosen());
@@ -143,7 +143,7 @@ public class TeleporterScreen extends ElnScreen {
         return switch (render.lastEvent) {
             case TeleporterElement.eventNoTargetFind -> tr("No destination: choose one in the list");
             case TeleporterElement.eventSameTarget -> render.target.kind() == Target.KIND_COORDS ? tr("That is here: change X, Y or Z")
-                : tr("That is this teleporter");
+                : tr("That is this transporter");
             case TeleporterElement.eventTargetBusy -> tr("The destination is busy");
             case TeleporterElement.eventTargetNoPower -> tr("The destination has no power");
             case TeleporterElement.eventInstablePowerSupply -> tr("Power failed: the trip went astray");

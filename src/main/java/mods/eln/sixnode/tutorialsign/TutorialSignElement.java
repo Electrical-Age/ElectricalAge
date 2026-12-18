@@ -93,7 +93,7 @@ public class TutorialSignElement extends SixNodeElement {
             }
         }
         String text = baliseMap.get(balise);
-        if (text == null) return tr("No text associated to this beacon");
+        if (text == null) return tr("No text has this key");
         return text;
     }
 

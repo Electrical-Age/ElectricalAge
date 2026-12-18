@@ -78,8 +78,7 @@ public class WindingItem extends Item {
                                 java.util.function.Consumer<Component> out, net.minecraft.world.item.TooltipFlag flag) {
         CableSpec spec = spec(stack);
         out.accept(Component.translatable("item.eln.winding.wire", turns(stack), spec.label(tier(stack)), String.format("%.0f", spec.amps()),
-            CableSpec.twisted(tier(stack)) ? Component.literal(CableSpec.jacketName(tier(stack), spec.colour()))
-                : Component.translatable("color.minecraft." + net.minecraft.world.item.DyeColor.byId(spec.colour()).getName()))
+            Component.literal(CableSpec.jacketName(tier(stack), spec.colour())))
             .withStyle(net.minecraft.ChatFormatting.GRAY));
         mods.eln.client.ItemTooltips.addDetails(out,
             Component.literal(mods.eln.i18n.I18N.tr("Fits a Transformer (DC-DC) winding slot")).withStyle(net.minecraft.ChatFormatting.GRAY),
