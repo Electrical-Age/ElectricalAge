@@ -211,4 +211,22 @@ public class VoxelGeometryCadTest {
             assertEquals(2 - Integer.bitCount(mask), flanges, "flange count for mask " + mask);
         }
     }
+
+    @Test
+    void thinFlangeStubsPassChecker() {
+        List<String> bad = new ArrayList<>();
+        for (PipeSpec spec : FlangeStub.SENSOR_SPECS)
+            for (int kind : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.TEMPERATURE, PipeSensorPart.QUALITY, PipeSensorPart.BUS})
+                for (int tankEnds : new int[]{0, 1}) {
+                    PipePart stub = new PipePart(spec, new int[]{0, 4, 8, FlangeStub.SENSOR_LENGTH, 4, 8});
+                    stub.tankEnds = tankEnds;
+                    PipeSensorPart s = new PipeSensorPart(4, 4, 8, 1, stub.bore(), kind, 25);
+                    s.pin = true;
+                    s.shown = 0.5;
+                    var m = VoxelGeometry.model(List.of(stub, s), null);
+                    for (Checker.Issue is : Checker.check(m))
+                        bad.add(spec + " kind=" + kind + " tankEnds=" + tankEnds + ": " + is);
+                }
+        assertTrue(bad.isEmpty(), String.join("\n", bad));
+    }
 }

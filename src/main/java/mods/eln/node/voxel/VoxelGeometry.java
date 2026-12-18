@@ -909,7 +909,7 @@ public final class VoxelGeometry {
             // (a square can lying across, its top a tenth under the box's far side, where the pin stands on it; the reading
             // band round it off the pin's side, a tenth proud of it all round)
             double r = Math.min(0.9, (top - rp - 0.6) / 2), mid = top - 0.1 - r, len = Math.min(1.8, 1.2 + s);
-            stem = l.cylinder(m, 'h', 0, 0, 0, 0.25 * s + 0.1, 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
+            stem = l.cylinder(m, 'h', 0, 0, 0, Math.min(0.25 * s + 0.1, rp * 0.72), 0, mid - r).named("sample tube").rgb(0.62f, 0.63f, 0.66f);
             head = l.box(m, -r, r, mid - r, mid + r, -len, len).named("calorimeter can").rgb(0.7f, 0.7f, 0.72f);
             Solid band = l.box(m, -r - 0.1, r + 0.1, mid - r - 0.1, mid + r + 0.1, 0.9, 1.5).named("calorimeter band").material(PLAIN).argb(readingRgb(ps.shown));
             m.abut(stem, head).within(head, hit).within(band, hit).ratio("calorimeter size / pipe radius", r / ref, 0.3, 2.5);
@@ -936,7 +936,7 @@ public final class VoxelGeometry {
         int[] hb = ps.boxes().get(0), rb = ps.boxes().get(1);
         Solid hit = box(m, new int[]{Math.min(hb[0], rb[0]), Math.min(hb[1], rb[1]), Math.min(hb[2], rb[2]),
             Math.max(hb[3], rb[3]), Math.max(hb[4], rb[4]), Math.max(hb[5], rb[5])}, null).named("sensor hitbox").ghost();
-        double rs = Math.max(rp + 0.3, Math.min(rp + 0.55, ps.bore / 2.0)), len = half - 0.1;
+        double rs = Math.max(Math.max(0.95, rp + 0.3), Math.min(rp + 0.55, ps.bore / 2.0)), len = half - 0.1;
         Solid sleeve = l.frustum(m, 'p', 0, 0, 0, rs / k8, rs / k8, -len, len, 8).named("analyzer sleeve").rgb(0.36f, 0.37f, 0.40f);
         m.within(sleeve, hit);
         for (double e : new double[]{-1, 1}) {
@@ -948,8 +948,8 @@ public final class VoxelGeometry {
                 Solid probe = l.box(m, pp - 0.3, pp + 0.3, -0.3, 0.3, side < 0 ? -rs - 0.4 : rs, side < 0 ? -rs : rs + 0.4).named("analyzer probe").rgb(0.62f, 0.63f, 0.66f);
                 m.abut(probe, sleeve).within(probe, hit);
             }
-        // (the housing: its edges bevelled, the bevels in a lighter trim; Baughn 1583457697167319215)
-        double h0 = rs - 0.2, h1 = Math.min(top - 0.1, rs + 1.9), hw = Math.min(half - 0.1, Math.max(1.35, 0.6 * rp)), hl = len - 0.6, b = 0.22;
+        // (the housing: its edges bevelled, the bevels in a lighter trim; Baughn 1583457697167319215; raised to fill its head box on thin pipes)
+        double h0 = rs - 0.2, h1 = Math.min(top - 0.1, rs + 2.6), hw = Math.min(half - 0.1, Math.max(1.3, 0.6 * rp)), hl = len - 0.6, b = 0.22;
         float[] body = {0.5f, 0.34f, 0.62f}, trim = {0.66f, 0.55f, 0.74f};
         Solid[] housing = l.chamfered(m, -hl, hl, h0, h1, -hw, hw, b);
         Solid head = housing[0].named("analyzer housing").rgb(body[0], body[1], body[2]);
@@ -957,7 +957,7 @@ public final class VoxelGeometry {
         double s0 = h0 + 0.35, s1 = h1 - 0.3;
         Solid screen = l.box(m, -hl + 0.3, hl - 0.3, s0, s1, hw, hw + 0.08).named("analyzer screen").material(PLAIN).rgb(0.08f, 0.16f, 0.1f);
         // (the lamps: two rows of three, the first row's top left as seen from the screen's side)
-        double lw = Math.min(0.25, (hl - 0.3) / 3.4), lh = Math.min(0.18, (s1 - s0) / 5.5), sp = 2 * (hl - 0.3) / 3;
+        double lw = Math.min(0.25, (hl - 0.3) / 3.4), lh = Math.min(0.24, (s1 - s0) / 5.2), sp = 2 * (hl - 0.3) / 3;
         // (the frame's handedness: (p, h, w) in the world is right- or left-handed by the axes' order and the head's way;
         // a half turn (reversed) keeps it, so the lamps read in one order on every sensor)
         int hand = ((l.ha - l.pa + 3) % 3 == 1 ? 1 : -1) * l.sg;
