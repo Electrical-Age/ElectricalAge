@@ -135,7 +135,9 @@ public final class SparseLU {
             diag[k] = d;
         }
         factored = true;
-        return solveOnly(b);
+        double[] x = solveOnly(b);
+        if (x == null) factored = false;
+        return x;
     }
 
     /** Forward and back substitution with the last numeric factorisation (Network's chord predictor); null if none or non-finite. */

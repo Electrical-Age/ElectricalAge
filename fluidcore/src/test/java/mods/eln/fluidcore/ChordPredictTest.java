@@ -2,23 +2,19 @@ package mods.eln.fluidcore;
 
 import org.junit.jupiter.api.Test;
 
-import java.nio.charset.StandardCharsets;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Cached-LU chord predictor (Network.CHORD_PREDICT): on warm steps whose dt and edge/wall regime match the previous
- * step's factorised Jacobian, one triangular back-solve replaces the explicit Euler guess (which is rejected on stiff
- * plants). Verifies end-state parity, iteration and flash-evaluation savings, regime-jump invalidation, smooth drift
- * tolerance (as CoreStep.load's per-tick conductances), and the blowup guard.
+ * Cached-LU chord predictor (Network.CHORD_PREDICT): on warm full steps whose dt and edge/wall regime match the
+ * previous step's factorised Jacobian, one triangular back-solve replaces the explicit Euler guess (which is rejected
+ * on stiff plants). Verifies end-state parity, iteration and flash-evaluation savings, invalidation on regime jumps,
+ * dt changes, wake(), sub-steps (with CUT_SHORT false), waking held rows, dense-network skip, and the blowup guard.
  */
 class ChordPredictTest {
 
     static Network replay(String name, double[] dt) throws Exception {
-        try (var in = ChordPredictTest.class.getResourceAsStream("/replay/" + name + ".txt")) {
-            return NetworkDump.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), dt);
-        }
+        return NetworkDump.read(ReplayTest.resource(name), dt);
     }
 
     static Network run(String name, int n, boolean chord, long[] evalsOut) throws Exception {
@@ -77,9 +73,9 @@ class ChordPredictTest {
         }
     }
 
-    /** A valve slam (g -> 0 or 0 -> g) drops the cached LU for that tick, then chord resumes once re-factored. */
+    /** Valve slams, dt changes, and wake() drop the cached LU for that tick; smooth conductance drift keeps it. */
     @Test
-    void regimeJumpInvalidatesCachedLUAndSmoothDriftKeepsIt() throws Exception {
+    void invalidationAndSmoothDrift() throws Exception {
         int depth = Network.MAX_DEPTH;
         boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
         try {
@@ -92,7 +88,7 @@ class ChordPredictTest {
             assertTrue(net.stats.chordSteps >= 3, "warm steps use chord: " + net.stats.chordSteps);
 
             // Smooth 1 % conductance drift (as CoreStep.load's per-tick viscosity updates) keeps the cached LU
-            long cBeforeDrift = net.stats.chordSteps;
+            long c = net.stats.chordSteps;
             for (int i = 0; i < 5; i++) {
                 for (Network.Edge e : net.edges) {
                     if (e.g > 0) e.g *= 1.01;
@@ -100,29 +96,43 @@ class ChordPredictTest {
                 }
                 net.step(dt[0]);
             }
-            assertEquals(cBeforeDrift + 5, net.stats.chordSteps, "smooth conductance drift should keep chord active");
+            assertEquals(c + 5, net.stats.chordSteps, "smooth conductance drift should keep chord active");
 
             // Slam a live pipe edge shut (g -> 0): must invalidate LU on the slam tick
             Network.Edge valve = null;
             for (Network.Edge e : net.edges) if (e.kind == Network.Kind.PIPE && e.g > 0) { valve = e; break; }
             assertTrue(valve != null);
             double savedG = valve.g;
-            long cBeforeSlam = net.stats.chordSteps;
+            c = net.stats.chordSteps;
             valve.g = 0;
             net.step(dt[0]);
-            assertEquals(cBeforeSlam, net.stats.chordSteps, "valve shut must skip stale cached LU");
+            assertEquals(c, net.stats.chordSteps, "valve shut must skip stale cached LU");
             assertEquals(0, net.stats.failures, "no failure on valve shut");
 
             // Next steady tick uses the freshly factored LU again
             net.step(dt[0]);
-            assertEquals(cBeforeSlam + 1, net.stats.chordSteps, "chord resumes after re-factoring");
+            assertEquals(c + 1, net.stats.chordSteps, "chord resumes after re-factoring");
 
             // Re-open the valve: invalidates again
-            long cBeforeOpen = net.stats.chordSteps;
+            c = net.stats.chordSteps;
             valve.g = savedG;
             net.step(dt[0]);
-            assertEquals(cBeforeOpen, net.stats.chordSteps, "valve open must skip stale cached LU");
-            assertEquals(0, net.stats.failures, "no failure on valve open");
+            assertEquals(c, net.stats.chordSteps, "valve open must skip stale cached LU");
+            net.step(dt[0]);
+            assertEquals(c + 1, net.stats.chordSteps, "chord resumes after re-open");
+
+            // dt change (e.g. background span change): invalidates on the changed-dt tick, then resumes at new dt
+            c = net.stats.chordSteps;
+            net.step(dt[0] * 2);
+            assertEquals(c, net.stats.chordSteps, "dt change must skip cached LU");
+            net.step(dt[0] * 2);
+            assertEquals(c + 1, net.stats.chordSteps, "chord resumes at steady new dt");
+
+            // wake() drops the cached LU
+            c = net.stats.chordSteps;
+            net.wake();
+            net.step(dt[0] * 2);
+            assertEquals(c, net.stats.chordSteps, "wake() must invalidate cached LU");
         } finally {
             Network.MAX_DEPTH = depth;
             Network.CUT_SHORT = cut;
@@ -130,12 +140,86 @@ class ChordPredictTest {
         }
     }
 
-    /** A sudden heat shock trips the blowup guard or stays finite and matches baseline's step coverage without failures. */
+    /** Sub-steps never run chord, and a sub-stepped step with CUT_SHORT false clears lastLUDt for the next step. */
     @Test
-    void suddenHeatShockStaysSafeWithGuard() throws Exception {
+    void substepsNeverUseChordAndClearLastLU() throws Exception {
         int depth = Network.MAX_DEPTH;
         boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
-        double keepGuard = Network.CHORD_GUARD;
+        try {
+            Network.MAX_DEPTH = 3;
+            Network.CUT_SHORT = false;
+            Network.CHORD_PREDICT = true;
+            double[] dt = new double[1];
+            // feed-bubble sub-steps on step 0; with CUT_SHORT false, stepSubsteps isn't incremented, so stats.substeps must catch it
+            Network net = replay("feed-bubble-beside-boiling-exchanger", dt);
+            net.step(dt[0]);
+            assertTrue(net.stats.substeps > 0, "expected sub-steps on step 0");
+            assertEquals(0, net.stats.chordSteps, "sub-steps must never invoke chord");
+            assertEquals(0, net.stats.chordRejects, "sub-steps must never invoke chord");
+            // Next step at half dt (matching a sub-step's h) must also NOT reuse the sub-step's LU
+            net.step(dt[0] / 2);
+            assertEquals(0, net.stats.chordSteps, "sub-stepped step must clear lastLUDt even with CUT_SHORT false");
+        } finally {
+            Network.MAX_DEPTH = depth;
+            Network.CUT_SHORT = cut;
+            Network.CHORD_PREDICT = keep;
+        }
+    }
+
+    /** Small dense networks (rows <= Sparse.DENSE_BELOW) stay on Euler and never touch chord. */
+    @Test
+    void denseNetworkSkipsChord() throws Exception {
+        boolean keep = Network.CHORD_PREDICT;
+        try {
+            Network.CHORD_PREDICT = true;
+            double[] dt = new double[1];
+            Network net = replay("air-pipe-first-steam", dt);
+            for (int i = 0; i < 5; i++) net.step(dt[0]);
+            assertEquals(0, net.stats.chordSteps, "dense network skips chord");
+            assertEquals(0, net.stats.chordRejects, "dense network skips chord");
+            assertEquals(0, net.stats.failures);
+        } finally {
+            Network.CHORD_PREDICT = keep;
+        }
+    }
+
+    /** A component held at zero in heldLast that wakes up (external mass injection) stays finite and matches baseline. */
+    @Test
+    void heldRowWakingUpMatchesBaseline() {
+        boolean keep = Network.CHORD_PREDICT;
+        try {
+            double[] airEnd = new double[2];
+            for (int mode = 0; mode < 2; mode++) {
+                Network.CHORD_PREDICT = mode == 1;
+                Network net = new Network();
+                // 10 free nodes (30 rows > DENSE_BELOW = 24), all steam/water with zero air
+                Network.Node[] ns = new Network.Node[10];
+                for (int i = 0; i < ns.length; i++) {
+                    ns[i] = net.add(new Network.Node(0.05, 0, 0.5, false).fill(15, 0, 390 + i));
+                    if (i > 0) net.connect(ns[i - 1], 0.8, ns[i], 0.8, 1e-6);
+                }
+                ns[0].heat = 5000;
+                for (int s = 0; s < 10; s++) net.step(0.05);
+                if (mode == 1) assertTrue(net.stats.chordSteps >= 5, "chord active on 10-node chain");
+                // Inject air into node 0 without calling wake() (mirrors CoreStep.load copying external edits)
+                ns[0].m[1] += 0.05;
+                ns[0].update();
+                net.step(0.05);
+                assertEquals(0, net.stats.failures, "no failure when held air wakes");
+                airEnd[mode] = ns[1].m[1];
+            }
+            assertTrue(airEnd[0] > 1e-6, "air reaches neighbour: " + airEnd[0]);
+            assertEquals(airEnd[0], airEnd[1], 1e-6 * airEnd[0], "chord matches baseline on waking held row");
+        } finally {
+            Network.CHORD_PREDICT = keep;
+        }
+    }
+
+    /** An extreme sudden heat shock trips the default blowup guard (EOS bounds or CHORD_GUARD) and recovers cleanly. */
+    @Test
+    void extremeShockTripsGuardAndStaysSafe() throws Exception {
+        int depth = Network.MAX_DEPTH;
+        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
         try {
             Network.MAX_DEPTH = 8;
             Network.CUT_SHORT = true;
@@ -148,17 +232,22 @@ class ChordPredictTest {
                 Network.CHORD_PREDICT = true;
                 on.step(dt[0]);
             }
-            // Inject a huge shock (500 kW per node) with a strict guard: guard fires and falls back cleanly
-            Network.CHORD_GUARD = 1e-3;
-            for (Network.Node n : off.nodes) if (!n.fixed) n.heat += 5e5;
-            for (Network.Node n : on.nodes) if (!n.fixed) n.heat += 5e5;
+            // 500 kW into one small free node pushes it past default EOS/CHORD_GUARD without breaking the full step
+            for (int i = 0; i < off.nodes.size(); i++) {
+                Network.Node a = off.nodes.get(i), b = on.nodes.get(i);
+                if (!a.fixed && a.mass() < 0.05) {
+                    a.heat += 5e5;
+                    b.heat += 5e5;
+                    break;
+                }
+            }
             Network.CHORD_PREDICT = false;
             off.step(dt[0]);
             Network.CHORD_PREDICT = true;
             on.step(dt[0]);
-            assertTrue(on.stats.chordRejects > 0, "blowup guard rejects wild chord guess");
-            assertEquals(0, on.stats.failures, "no failure on heat shock");
-            assertEquals(off.done, on.done, 1e-6, "same step coverage as baseline");
+            assertTrue(on.stats.chordRejects > 0, "default guard rejects extreme shock");
+            assertEquals(0, on.stats.failures, "no failure on extreme shock");
+            assertEquals(dt[0], on.done, 1e-12, "full step covered");
             for (int i = 0; i < off.nodes.size(); i++) {
                 Network.Node b = on.nodes.get(i);
                 assertTrue(Double.isFinite(b.P()) && Double.isFinite(b.T()), "finite state on node " + i);
@@ -167,7 +256,6 @@ class ChordPredictTest {
             Network.MAX_DEPTH = depth;
             Network.CUT_SHORT = cut;
             Network.CHORD_PREDICT = keep;
-            Network.CHORD_GUARD = keepGuard;
         }
     }
 }

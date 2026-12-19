@@ -964,6 +964,7 @@ public final class Network {
         if (regimeChanged(free)) lastLUDt = Double.NaN;
         progressed = false;
         stepSubsteps = 0;
+        long sub0 = stats.substeps;
         stepDt = dt;
         long started = System.nanoTime();
         long max = budget >= 0 ? budget : MAX_STEP_NANOS;
@@ -993,7 +994,7 @@ public final class Network {
         } finally {
             hard[0] = Long.MAX_VALUE;
         }
-        if (aborted || stepSubsteps > 0 || done < dt * (1 - 1e-12)) lastLUDt = Double.NaN;
+        if (aborted || stats.substeps > sub0 || done < dt * (1 - 1e-12)) lastLUDt = Double.NaN;
         for (Edge e : edges) {
             e.flow = flow(e);
             e.work = e.workJ / dt;
@@ -1669,6 +1670,8 @@ public final class Network {
     private final java.util.Map<Long, SparseLU> luCache = new java.util.HashMap<>();
     /** Step length dt the numeric factors in luCache.get(0L) belong to (NaN: stale / not usable by chordPredict). */
     private double lastLUDt = Double.NaN;
+    /** Rows factored as unit rows in the cached LU (both held and stepped rows): chordPredict zeroes minus[row] on them. */
+    private boolean[] luUnitRows;
     /** Snapshot of the edges' and walls' structural regime from the last step, to drop lastLUDt on jumps/flips. */
     private double[] lastRegime;
     /** Use the previous step's cached sparse LU for a cheap chord predictor on warm steps (false: Euler always, probe knob). */
@@ -1687,26 +1690,43 @@ public final class Network {
 
     /**
      * Checks whether any edge or wall changed regime since the last step (a valve/pump opening or shutting, a >2x jump
-     * in conductance/throttle/rate, a >10 % jump in setpoint/boost/bubble-band, or an exchange flip) and refreshes
-     * lastRegime. Smooth per-tick viscosity or speed drift stays below these thresholds so the cached LU remains useful.
+     * in conductance/density/throttle/rate/exchange, a >10 % jump in setpoint/boost/band/drop/head/gates, or a discrete
+     * mode/exchange flip) and refreshes lastRegime. Smooth per-tick viscosity or speed drift stays below these
+     * thresholds so the cached LU remains useful.
      */
     private boolean regimeChanged(List<Node> free) {
-        int stride = 11, need = edges.size() * stride + free.size();
+        int stride = 26, need = edges.size() * stride + free.size();
         boolean changed = lastRegime == null || lastRegime.length != need;
         if (changed) lastRegime = new double[need];
         int p = 0;
         for (Edge e : edges) {
             changed |= jump(lastRegime, p++, e.kind.ordinal(), 0);
+            changed |= jump(lastRegime, p++, e.phase.ordinal(), 0);
+            changed |= jump(lastRegime, p++, e.exchangeOn ? 1 : 0, 0);
+            changed |= jump(lastRegime, p++, e.gas ? 1 : 0, 0);
+            changed |= jump(lastRegime, p++, e.anyPhase ? 1 : 0, 0);
+            changed |= jump(lastRegime, p++, e.gasOnly ? 1 : 0, 0);
+            changed |= jump(lastRegime, p++, e.relief ? 1 : 0, 0);
             changed |= jump(lastRegime, p++, e.g, 0.5);
             changed |= jump(lastRegime, p++, e.gB(), 0.5);
-            changed |= jump(lastRegime, p++, e.boost, 0.1);
             changed |= jump(lastRegime, p++, e.conductance, 0.5);
-            changed |= jump(lastRegime, p++, e.exchangeOn ? 1 : 0, 0);
-            changed |= jump(lastRegime, p++, e.S(), 0.1);
+            changed |= jump(lastRegime, p++, e.exchange, 0.5);
+            // (rhoA scales the Jacobian slope on PUMP (prime/qMax) and TURBINE (sqrt(rhoA)); on pipes it is only a head offset)
+            changed |= jump(lastRegime, p++, (e.kind == Kind.PUMP || e.kind == Kind.TURBINE) ? e.rhoA : 0, 0.5);
+            changed |= jump(lastRegime, p++, e.gasOnly ? e.gasShare : 1, 0.5);
+            changed |= jump(lastRegime, p++, e.qMax, 0.5);
             changed |= jump(lastRegime, p++, e.speed, 0.5);
+            changed |= jump(lastRegime, p++, e.nozzle, 0.5);
             changed |= jump(lastRegime, p++, e.open, 0.5);
-            changed |= jump(lastRegime, p++, e.setPa, 0.1);
             changed |= jump(lastRegime, p++, e.rate, 0.5);
+            changed |= jump(lastRegime, p++, e.boost, 0.1);
+            changed |= jump(lastRegime, p++, e.S(), 0.1);
+            changed |= jump(lastRegime, p++, e.h0, 0.1);
+            changed |= jump(lastRegime, p++, e.eta, 0.1);
+            changed |= jump(lastRegime, p++, e.drop, 0.1);
+            changed |= jump(lastRegime, p++, e.setPa, 0.1);
+            changed |= jump(lastRegime, p++, e.minPa, 0.1);
+            changed |= jump(lastRegime, p++, e.maxPa, 0.1);
         }
         for (Node n : free) changed |= jump(lastRegime, p++, n.wallUA, 0.5);
         return changed;
@@ -1950,43 +1970,56 @@ public final class Network {
      * falls back to the explicit Euler predictor Y* = Y0 + dt F(Y0) (kept only if it lowers the scaled L-inf residual;
      * needed for an empty riser fed by a pump, where starting at Y0 linearised the riser as air).
      */
+    /**
+     * Fraction-to-the-boundary with a floor and Appleyard's pressure chop (shared by predict() and newton()):
+     * dampens small-mass components in place (d) and returns the whole-step scale alpha <= 1.
+     */
+    private double stepLimit(List<Node> free, double[] y, double[] d) {
+        int C = C(), S = C - 1;
+        // fraction to the boundary with a floor: a component holding more than 1e-4 of its node's contents
+        // limits the whole step to 99 % of the way to zero (keeping Newton's direction); one with less is damped on
+        // its own (shrinking the whole step for 3 mg of water in a tank stalled a pump's first step into an empty
+        // riser; damping every component on its own broke the direction elsewhere and the scenarios crawled)
+        double alpha = 1;
+        for (int i = 0; i < free.size(); i++)
+            for (int k = 0; k < S; k++) {
+                double m = y[C * i + k], dm = d[C * i + k];
+                if (!(dm < 0 && m + dm < 0)) continue;
+                double floor = FLOOR * Math.max(1e-9, massOf(y, C * i, S));
+                if (m > floor) alpha = Math.min(alpha, 0.99 * m / -dm);
+                else d[C * i + k] = -0.99 * Math.max(0, m);
+            }
+        // pressure chop (Appleyard's, from reservoir simulation): no node's pressure may move by more than itself (or a
+        // bar) in one iteration by the linear model. Filling a nearly full tank from a 50 bar vessel, the first step
+        // poured in a thousand times the tank, Newton swung between empty and over-full, and its best iterate emptied
+        // the tank; chopped, the pressure climbs the knee a doubling at a time
+        if (CHOP > 0)
+            for (int i = 0; i < free.size(); i++) {
+                Node n = free.get(i);
+                double[] dP = n.fluid.portPSlope(1);
+                double change = 0;
+                for (int j = 0; j < C; j++) change += dP[j] * d[C * i + j];
+                double room = CHOP * Math.max(n.P(), 1e5);
+                if (Math.abs(change) * alpha > room) alpha = room / Math.abs(change);
+            }
+        return alpha;
+    }
+
     private double[] predict(List<Node> free, java.util.Map<Node, Integer> idx, double[] y0, double dt) {
         int C = C(), S = C - 1;
         double[] r = residual(free, idx, y0, dt);   // (at Y = Y0: R = -dt F(Y0))
-        if (CHORD_PREDICT && Math.abs(lastLUDt - dt) <= 1e-12 * dt) {
+        if (CHORD_PREDICT && Math.abs(dt - stepDt) <= 1e-12 * stepDt && Math.abs(lastLUDt - dt) <= 1e-12 * dt) {
             SparseLU lu = luCache.get(0L);
             if (lu != null && lu.factored && lu.n == y0.length) {
                 double[] minus = new double[r.length];
                 for (int i = 0; i < r.length; i++) minus[i] = -r[i];
-                // (match HOLD_AHEAD: rows the cached LU turned into unit rows stay at zero instead of stepping by -r)
-                if (heldLast != null && heldLast.length == r.length)
-                    for (int i = 0; i < free.size(); i++)
-                        for (int k = 0; k < S; k++) {
-                            int row = C * i + k;
-                            if (!heldLast[row]) continue;
-                            double tiny = 1e-12 * Math.max(1e-3, massOf(y0, C * i, S));
-                            if (y0[row] <= tiny && r[row] >= 0) minus[row] = 0;
-                        }
+                // (every row in luUnitRows was factored as a unit row in lu: hold d[row] = 0 unconditionally here so a
+                // waking, externally-filled, or stepped species doesn't take an undamped -r explicit step before Newton)
+                if (luUnitRows != null && luUnitRows.length == r.length)
+                    for (int row = 0; row < r.length; row++) if (luUnitRows[row]) minus[row] = 0;
                 double[] d = lu.solveOnly(minus);
                 if (d != null) {
-                    double alpha = 1;
-                    for (int i = 0; i < free.size(); i++)
-                        for (int k = 0; k < S; k++) {
-                            double m = y0[C * i + k], dm = d[C * i + k];
-                            if (!(dm < 0 && m + dm < 0)) continue;
-                            double floor = FLOOR * Math.max(1e-9, massOf(y0, C * i, S));
-                            if (m > floor) alpha = Math.min(alpha, 0.99 * m / -dm);
-                            else d[C * i + k] = -0.99 * Math.max(0, m);
-                        }
-                    if (CHOP > 0)
-                        for (int i = 0; i < free.size(); i++) {
-                            Node nd = free.get(i);
-                            double[] dP = nd.fluid.portPSlope(1);
-                            double change = 0;
-                            for (int j = 0; j < C; j++) change += dP[j] * d[C * i + j];
-                            double room = CHOP * Math.max(nd.P(), 1e5);
-                            if (Math.abs(change) * alpha > room) alpha = room / Math.abs(change);
-                        }
+                    double alpha = stepLimit(free, y0, d);
                     boolean[] wasPinned = new boolean[free.size()];
                     for (int i = 0; i < free.size(); i++) {
                         double t0 = free.get(i).T();
@@ -2043,6 +2076,7 @@ public final class Network {
         for (int i = 0; i < free.size(); i++) idx0.put(free.get(i), i);
         double[] rInit = predict(free, idx0, y0, dt);
         boolean ok = newton(free, idx0, y0, dt, rInit);
+        if (!ok) lastLUDt = Double.NaN;
         double[] pIt = null, yIt = null; double[][] slopes = null;
         if (TRACE != null) { pIt = new double[free.size()]; slopes = new double[free.size()][]; yIt = pack(free); for (int i = 0; i < pIt.length; i++) { pIt[i] = free.get(i).P(); slopes[i] = free.get(i).fluid.portPSlope(1).clone(); } }
         finish(free, idx0, y0, dt);
@@ -2141,7 +2175,8 @@ public final class Network {
                 }
             }
             boolean[] heldNow = new boolean[rows];
-            if (keptCols != null) for (int row = 0; row < rows; row++) heldNow[row] = keptCols[row] != null;
+            boolean[] unitNow = new boolean[rows];
+            if (keptCols != null) for (int row = 0; row < rows; row++) heldNow[row] = unitNow[row] = keptCols[row] != null;
             if (DEBUG != null) {
                 double[][] Jd = jacobian(free, idx, dt).dense();
                 double worst = 0;
@@ -2178,6 +2213,7 @@ public final class Network {
                                 if (d[row] == target) continue;
                                 J.unitRow(row);
                                 minus[row] = target;
+                                unitNow[row] = true;
                                 held = true;
                                 if (DEBUG != null) {
                                     DEBUG.append(String.format("  row %d stepped: Newton's d %.4g, r %.4g, J_kk %.4g, target %.4g; row:", row, d[row], r[row], jkk, target));
@@ -2192,6 +2228,7 @@ public final class Network {
                             J.unitRow(C * i + k);
                             minus[C * i + k] = 0;
                             heldNow[C * i + k] = true;
+                            unitNow[C * i + k] = true;
                             held = true;
                             if (DEBUG != null) DEBUG.append("  held row ").append(C * i + k).append('\n');
                         }
@@ -2201,32 +2238,8 @@ public final class Network {
                 d = J.solve(minus, luCache);
             }
             heldLast = heldNow;
-            // fraction to the boundary with a floor: a component holding more than 1e-4 of its node's contents
-            // limits the whole step to 99 % of the way to zero (keeping Newton's direction); one with less is damped on
-            // its own (shrinking the whole step for 3 mg of water in a tank stalled a pump's first step into an empty
-            // riser; damping every component on its own broke the direction elsewhere and the scenarios crawled)
-            double alpha = 1;
-            for (int i = 0; i < free.size(); i++)
-                for (int k = 0; k < S; k++) {
-                    double m = y[C * i + k], dm = d[C * i + k];
-                    if (!(dm < 0 && m + dm < 0)) continue;
-                    double floor = FLOOR * Math.max(1e-9, massOf(y, C * i, S));
-                    if (m > floor) alpha = Math.min(alpha, 0.99 * m / -dm);
-                    else d[C * i + k] = -0.99 * Math.max(0, m);
-                }
-            // pressure chop (Appleyard's, from reservoir simulation): no node's pressure may move by more than itself (or a
-            // bar) in one iteration by the linear model. Filling a nearly full tank from a 50 bar vessel, the first step
-            // poured in a thousand times the tank, Newton swung between empty and over-full, and its best iterate emptied
-            // the tank; chopped, the pressure climbs the knee a doubling at a time
-            if (CHOP > 0)
-                for (int i = 0; i < free.size(); i++) {
-                    Node n = free.get(i);
-                    double[] dP = n.fluid.portPSlope(1);
-                    double change = 0;
-                    for (int j = 0; j < C; j++) change += dP[j] * d[C * i + j];
-                    double room = CHOP * Math.max(n.P(), 1e5);
-                    if (Math.abs(change) * alpha > room) alpha = room / Math.abs(change);
-                }
+            luUnitRows = unitNow;
+            double alpha = stepLimit(free, y, d);
             if (DEBUG != null) {
                 DEBUG.append(String.format("it %d nr %.3e alpha0 %.3e%n  y %s%n  r*s %s%n  d %s%n", it, nr, alpha, java.util.Arrays.toString(y),
                     java.util.Arrays.toString(scaled(r, s)), java.util.Arrays.toString(d)));
