@@ -731,12 +731,23 @@ public final class CableShape {
 
     /** Is the turn from run a to run b more than a bend: does b's frame differ from a's turned onto b's direction? */
     static boolean twisted(Seg a, Seg b) {
-        double[] axis = VoxelGeometry.cross(a.t(), b.t());
-        double sin = Math.sqrt(VoxelGeometry.dot(axis, axis));
-        double[] rn = a.n();
-        if (sin > 1e-9) rn = CableHang.rotate(a.n(), scale(axis, 1 / sin), Math.atan2(sin, VoxelGeometry.dot(a.t(), b.t())));
-        else if (VoxelGeometry.dot(a.t(), b.t()) < 0) return true;   // (a hairpin)
-        return VoxelGeometry.dist(rn, b.n()) > 1e-6;
+        double[][] rn = turned(a.t(), b.t(), a.n());
+        if (rn == null) return true;   // (a hairpin)
+        return VoxelGeometry.dist(rn[0], b.n()) > 1e-6;
+    }
+
+    /** vs turned by the least rotation taking direction t1 to t2: vs themselves on a straight run, null on a hairpin. */
+    static double[][] turned(double[] t1, double[] t2, double[]... vs) {
+        double[] axis = VoxelGeometry.cross(t1, t2);
+        double sin = Math.sqrt(VoxelGeometry.dot(axis, axis)), cos = VoxelGeometry.dot(t1, t2);
+        if (sin > 1e-9) {
+            double ang = Math.atan2(sin, cos);
+            double[] k = scale(axis, 1 / sin);
+            double[][] out = new double[vs.length][];
+            for (int i = 0; i < vs.length; i++) out[i] = CableHang.rotate(vs[i], k, ang);
+            return out;
+        }
+        return cos < 0 ? null : vs;
     }
 
     /** Where the centre lines of runs a and b (meeting at a's end) cross; null where they pass each other. */
@@ -770,19 +781,9 @@ public final class CableShape {
      *  stretched so the ring meets both runs. Only the bend counts: the in-frame turned by the least rotation taking t1
      *  to t2 stands in for the out-frame (any twist between them is the next stretch's). */
     static Ring mitre(double s, double[] c, double[] t1, double[] n1, double[] b1, double[] t2, double[] n2, double[] b2) {
-        double[] axis = VoxelGeometry.cross(t1, t2);
-        double sin = Math.sqrt(VoxelGeometry.dot(axis, axis)), cos = VoxelGeometry.dot(t1, t2);
-        double[] rn = n1, rb = b1;
-        if (sin > 1e-9) {
-            double ang = Math.atan2(sin, cos);
-            double[] k = scale(axis, 1 / sin);
-            rn = CableHang.rotate(n1, k, ang);
-            rb = CableHang.rotate(b1, k, ang);
-        } else if (cos < 0) {
-            rn = n2;
-            rb = b2;
-        }
-        return new Ring(s, c.clone(), stretch(n1, rn), stretch(b1, rb), MITRE);
+        double[][] r = turned(t1, t2, n1, b1);
+        if (r == null) r = new double[][]{n2, b2};   // (a hairpin: the out-frame)
+        return new Ring(s, c.clone(), stretch(n1, r[0]), stretch(b1, r[1]), MITRE);
     }
 
     /** (v1 + v2) / (1 + v1.v2), capped at MAX_STRETCH long. */
