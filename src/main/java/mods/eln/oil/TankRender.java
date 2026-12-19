@@ -33,8 +33,8 @@ public class TankRender extends TransparentNodeElementRender {
     public static final float SHELL_R = 5.5f, SHELL_TOP = 15f;
     /** The shell's flat top's radius and its rim's height (px), max pipe radius (XL), how far ports sink into the shell (px). */
     public static final double TOP_FLAT_R = 4.0, TOP_RIM = 14.5, NOZZLE_R = 3.0, SINK = 0.5;
-    /** The 14-sided shell's flats lie this much inside its radius. */
-    static final double FLATS = Math.cos(Math.PI / 14);
+    /** The 14-sided shell's flats lie this much inside its radius (PlumbingCases' shell test too). */
+    public static final double FLATS = Math.cos(Math.PI / 14);
 
     /** One scaled unit-part cylinder drawn for a coupled port (shared with TankPortPreviewTest). */
     public record PortPiece(String part, float yPx, float startPx, float lenPx, float rPx, float turnDeg, float pivotPx) {

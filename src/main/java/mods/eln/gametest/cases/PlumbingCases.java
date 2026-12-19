@@ -1725,7 +1725,7 @@ public final class PlumbingCases {
 
         /** Whether (u, v) (px, box coordinates across the box's floor) is inside the shell of a box sx x sz (its flats' ellipse). */
         static boolean inShell(double u, double v, int sx, int sz) {
-            double r = mods.eln.oil.TankRender.SHELL_R * Math.cos(Math.PI / 14);
+            double r = mods.eln.oil.TankRender.SHELL_R * mods.eln.oil.TankRender.FLATS;
             double du = (u - sx * 8.0) / (r * sx), dv = (v - sz * 8.0) / (r * sz);
             return du * du + dv * dv < 1;
         }
