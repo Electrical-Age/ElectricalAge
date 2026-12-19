@@ -150,38 +150,24 @@ public final class GuiPacketFuzzCases {
         Map.entry("TurretElement", e -> range(e, "chargePower", 100, 5000)),
         Map.entry("WirelessSignalRxElement", e -> range(e, "selectedAggregator", 0, 2)),
         Map.entry("LampSupplyElement", e -> {
-            for (Object entry : (List<?>) get(e, "entries")) {
+            for (Object entry : (List<?>) TestContext.field(e, "entries")) {
                 String r = range(entry, "aggregator", 0, 2);
                 if (r != null) return r;
             }
             return null;
         }),
-        Map.entry("EnergyMeterElement", e -> get(e, "mod") == null ? "mod is null" : null),
+        Map.entry("EnergyMeterElement", e -> TestContext.field(e, "mod") == null ? "mod is null" : null),
         Map.entry("SolarPanelElement", e -> {
-            Object d = get(e, "descriptor");
-            return range(e, "panelAlpha", ((Number) get(d, "alphaMin")).doubleValue() - 1e-6, ((Number) get(d, "alphaMax")).doubleValue() + 1e-6);
+            Object d = TestContext.field(e, "descriptor");
+            return range(e, "panelAlpha", ((Number) TestContext.field(d, "alphaMin")).doubleValue() - 1e-6, ((Number) TestContext.field(d, "alphaMax")).doubleValue() + 1e-6);
         }),
         Map.entry("ModbusRtuElement", e -> {
-            int n = ((Map<?, ?>) get(e, "wirelessTxStatusList")).size() + ((Map<?, ?>) get(e, "wirelessRxStatusList")).size();
+            int n = ((Map<?, ?>) TestContext.field(e, "wirelessTxStatusList")).size() + ((Map<?, ?>) TestContext.field(e, "wirelessRxStatusList")).size();
             return n > 2 * mods.eln.sixnode.modbusrtu.ModbusRtuElement.MAX_ENTRIES ? n + " Tx/Rx entries" : null;
         }));
 
-    static Object get(Object o, String name) {
-        for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass()) {
-            try {
-                var f = k.getDeclaredField(name);
-                f.setAccessible(true);
-                return f.get(o);
-            } catch (NoSuchFieldException ignored) {
-            } catch (IllegalAccessException ex) {
-                throw new RuntimeException(ex);
-            }
-        }
-        throw new IllegalStateException("no field " + name + " in " + o.getClass().getSimpleName());
-    }
-
     static String range(Object o, String name, double min, double max) {
-        double v = ((Number) get(o, name)).doubleValue();
+        double v = ((Number) TestContext.field(o, name)).doubleValue();
         return v >= min && v <= max ? null : name + " = " + v + ", not in " + min + ".." + max;
     }
 
@@ -236,7 +222,7 @@ public final class GuiPacketFuzzCases {
     }
 
     static double mid(Object o, String min, String max) {
-        return (((Number) get(o, min)).doubleValue() + ((Number) get(o, max)).doubleValue()) / 2;
+        return (((Number) TestContext.field(o, min)).doubleValue() + ((Number) TestContext.field(o, max)).doubleValue()) / 2;
     }
 
     /**
@@ -262,8 +248,8 @@ public final class GuiPacketFuzzCases {
             o.writeByte(0);
             o.writeByte(1);
         }, "selectedAggregator0", 1))),
-        Map.entry("SolarPanelElement", List.of(new Valid(0, null, "panelAlpha", e -> (double) (float) mid(get(e, "descriptor"), "alphaMin", "alphaMax")))),
-        Map.entry("LampSocketElement", List.of(new Valid(2, null, "alphaZ", e -> (double) (float) mid(get(e, "socketDescriptor"), "alphaZMin", "alphaZMax")))),
+        Map.entry("SolarPanelElement", List.of(new Valid(0, null, "panelAlpha", e -> (double) (float) mid(TestContext.field(e, "descriptor"), "alphaMin", "alphaMax")))),
+        Map.entry("LampSocketElement", List.of(new Valid(2, null, "alphaZ", e -> (double) (float) mid(TestContext.field(e, "socketDescriptor"), "alphaZMin", "alphaZMax")))),
         Map.entry("PIDRegulatorElement", List.of(new Valid(1, floats(10), "Kp", 10), new Valid(2, floats(2), "Ki", 2), new Valid(3, floats(1), "Kd", 1))),
         Map.entry("AmplifierElement", List.of(new Valid(1, floats(-2.5f), "gain", -2.5))),
         Map.entry("SummingUnitElement", List.of(new Valid(1, floats(2.5f), "gain0", 2.5))),

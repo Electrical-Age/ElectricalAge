@@ -63,12 +63,6 @@ final class GuiPacketCase implements TestCase {
         return bos.toByteArray();
     }
 
-    static Object field(Object o, String name) throws ReflectiveOperationException {
-        var f = o.getClass().getDeclaredField(name);
-        f.setAccessible(true);
-        return f.get(o);
-    }
-
     public void measure(TestContext ctx) {
         FakePlayer fp = ctx.player();
         try {
@@ -79,7 +73,7 @@ final class GuiPacketCase implements TestCase {
                 o.writeByte(mods.eln.sixnode.electricalsource.ElectricalSourceElement.setVoltageId);
                 o.writeFloat(50f);
             }), fp);
-            var vs = (mods.eln.sim.mna.component.VoltageSource) field(se, "voltageSource");
+            var vs = (mods.eln.sim.mna.component.VoltageSource) TestContext.field(se, "voltageSource");
             ctx.checkValue("source: voltage set by packet", vs.getU(), 50);
 
             var fe = furnace.element;
@@ -88,12 +82,12 @@ final class GuiPacketCase implements TestCase {
                 o.writeByte(mods.eln.transparentnode.electricalfurnace.ElectricalFurnaceElement.unserializeTemperatureTarget);
                 o.writeFloat(400f);
             }), fp);
-            var reg = (mods.eln.sim.RegulatorProcess) field(fe, "thermalRegulator");
+            var reg = (mods.eln.sim.RegulatorProcess) TestContext.field(fe, "thermalRegulator");
             ctx.checkValue("furnace: target set by packet", reg.getTarget(), 400);
-            boolean autoBefore = (boolean) field(fe, "autoShutDown");
+            boolean autoBefore = (boolean) TestContext.field(fe, "autoShutDown");
             ServerPacketHandler.handle(packet(furnace, false, null, fid,
                 o -> o.writeByte(mods.eln.transparentnode.electricalfurnace.ElectricalFurnaceElement.unserializeAutoShutDownId)), fp);
-            ctx.check("furnace: auto shutdown toggled by packet", (boolean) field(fe, "autoShutDown") != autoBefore, "");
+            ctx.check("furnace: auto shutdown toggled by packet", (boolean) TestContext.field(fe, "autoShutDown") != autoBefore, "");
 
             fp.setPos(sourceAt.getX() + 40, sourceAt.getY(), sourceAt.getZ());
             ServerPacketHandler.handle(packet(source, true, Direction.YN, sid, o -> {
@@ -104,7 +98,7 @@ final class GuiPacketCase implements TestCase {
             // the wrench key (packetPlayerKey): a held key makes a switch open its screen instead of toggling
             fp.setPos(sourceAt.getX() + 0.5, sourceAt.getY() + 1, sourceAt.getZ() + 2);
             var ws = ctx.placeSix(LabCommands.sixId("Wireless Switch"), ctx.at(2, 1, 2), Direction.YN);
-            boolean before = (boolean) field(ws, "state");
+            boolean before = (boolean) TestContext.field(ws, "state");
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             DataOutputStream out = new DataOutputStream(bos);
             out.writeByte(Eln.packetPlayerKey);
@@ -113,19 +107,19 @@ final class GuiPacketCase implements TestCase {
             ServerPacketHandler.handle(bos.toByteArray(), fp);
             ctx.check("wrench key: the player counts as using a wrench", mods.eln.misc.Utils.isPlayerUsingWrench(fp), "");
             boolean consumed = ws.onBlockActivated(fp, Direction.YN, 0.5f, 0.1f, 0.5f);
-            ctx.check("wrench key: the wireless switch doesn't toggle", !consumed && (boolean) field(ws, "state") == before, "consumed " + consumed);
+            ctx.check("wrench key: the wireless switch doesn't toggle", !consumed && (boolean) TestContext.field(ws, "state") == before, "consumed " + consumed);
             mods.eln.server.PlayerKeys.set(fp, mods.eln.server.PlayerKeys.WRENCH, false);
             // hub: the grid toggle (HubScreen click)
             ctx.floor(ctx.at(3, 0, 2));
             var hubNode = ctx.placeSix(LabCommands.sixId("Hub"), ctx.at(3, 1, 2), Direction.YN).sixNode;
             var hub = hubNode.getElement(Direction.YN);
-            boolean[] grid = (boolean[]) field(hub, "connectionGrid");
+            boolean[] grid = (boolean[]) TestContext.field(hub, "connectionGrid");
             boolean g0 = grid[0];
             ServerPacketHandler.handle(packet(hubNode, true, Direction.YN, (short) hub.sixNodeElementDescriptor.parentItemDamage, o -> {
                 o.writeByte(mods.eln.sixnode.hub.HubElement.clientConnectionGridToggle);
                 o.writeByte(0);
             }), fp);
-            ctx.check("hub: link 0 toggled by packet", ((boolean[]) field(hub, "connectionGrid"))[0] != g0, "");
+            ctx.check("hub: link 0 toggled by packet", ((boolean[]) TestContext.field(hub, "connectionGrid"))[0] != g0, "");
         } catch (Exception e) {
             ctx.check("gui packets", false, e.toString());
         }

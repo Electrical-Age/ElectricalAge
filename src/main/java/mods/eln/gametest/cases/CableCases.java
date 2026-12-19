@@ -2228,19 +2228,8 @@ public final class CableCases {
 
         static boolean linked(mods.eln.node.voxel.VoxelNode a, mods.eln.node.voxel.VoxelNode b) {
             if (a == null || b == null) return false;
-            for (var nc : a.nodeConnectionList) {
-                try {
-                    var f1 = nc.getClass().getDeclaredField("N1");
-                    var f2 = nc.getClass().getDeclaredField("N2");
-                    var fe = nc.getClass().getDeclaredField("EC");
-                    f1.setAccessible(true);
-                    f2.setAccessible(true);
-                    fe.setAccessible(true);
-                    if ((f1.get(nc) == b || f2.get(nc) == b) && fe.get(nc) != null) return true;
-                } catch (ReflectiveOperationException e) {
-                    return false;
-                }
-            }
+            for (var nc : a.nodeConnectionList)
+                if ((TestContext.field(nc, "N1") == b || TestContext.field(nc, "N2") == b) && TestContext.field(nc, "EC") != null) return true;
             return false;
         }
 

@@ -69,7 +69,7 @@ public final class WrenchTurnCases {
         }
 
         public void measure(TestContext ctx) {
-            Object was = GuiPacketFuzzCases.get(element, field), expected = next.apply(was);
+            Object was = TestContext.field(element, field), expected = next.apply(was);
             var player = ctx.player();
             mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, true);
             boolean used;
@@ -80,7 +80,7 @@ public final class WrenchTurnCases {
             } finally {
                 mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, false);
             }
-            Object now = GuiPacketFuzzCases.get(element, field);
+            Object now = TestContext.field(element, field);
             ctx.check(id + ": the wrench click is used", used, element.getClass().getSimpleName());
             ctx.check(id + ": " + field + " " + was + " to " + expected, expected.equals(now), "now " + now);
         }
