@@ -87,7 +87,7 @@ public final class FlangeStub {
     /** Lay a stub of length voxels using the first spec carried whose working pressure holds the flange's now, and fit on it. */
     public static String lay(Level level, BlockPos device, FluidDevice.FluidPort p, PipeSpec[] specs, int length, Player player, Words words,
                              java.util.function.Function<PipePart, VoxelPart> extra, Fitting fitting) {
-        if (!mods.eln.fluid.FluidPlacement.partners(level, p).isEmpty()) return SafetyValveItem.portTaken();
+        if (mods.eln.fluid.FluidPlacement.coupled(level, p)) return SafetyValveItem.portTaken();
         Direction f = Direction.from3DDataValue(p.face());
         BlockPos at = device.relative(f);
         if (level.isOutsideBuildHeight(at)) return I18N.tr("no room %1$", words.where());

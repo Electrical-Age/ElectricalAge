@@ -858,7 +858,7 @@ public final class PlumbingCases {
 
         static boolean topFree(TestContext ctx, BlockPos tank) {
             for (var q : mods.eln.fluid.FluidPlacement.portsAt(ctx.level(), tank))
-                if (q.face() == 1) return mods.eln.fluid.FluidPlacement.partners(ctx.level(), q).isEmpty();
+                if (q.face() == 1) return !mods.eln.fluid.FluidPlacement.coupled(ctx.level(), q);
             return false;
         }
 

@@ -33,7 +33,7 @@ public final class PipePlacer {
             FluidDevice.FluidPort fp = portNear(level, pos, face, hit);
             // (a port coupled already, to a pipe's end or another device's flange, is one a new pipe couldn't join:
             // AdventurAgent saw a second route to a tank's piped port "give up" instead of saying so)
-            if (fp != null && !mods.eln.fluid.FluidPlacement.partners(level, fp).isEmpty()) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
+            if (fp != null && mods.eln.fluid.FluidPlacement.coupled(level, fp)) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
             PipeRouter.End port = fp == null ? null : endOf(pos, fp);
             boolean device = false;
             if (port == null) device = (port = devicePort(level, pos, hit, eye)) != null;
