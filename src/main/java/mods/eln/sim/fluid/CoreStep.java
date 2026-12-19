@@ -31,6 +31,10 @@ public final class CoreStep {
     private boolean dumped;
     /** Its steps in a row whose result wasn't finite (each put back): from the second on, a stall (Jade's alarm). */
     int nonFiniteRun;
+    /** Sampled asynchronous spike recorder (off unless -Deln.fluidSpikeMaxMb > 0; tests may swap in a temp-dir instance). */
+    static SpikeCapture spikeCapture = SpikeCapture.SHARED;
+    private final SpikeCapture.Limiter spikeLimiter = new SpikeCapture.Limiter();
+    private final long topoHash;
 
     static {
         // (a sub-step failing at 1/256 of the tick ends the network's step at its last converged sub-step, the rest of the
@@ -135,6 +139,7 @@ public final class CoreStep {
                 else if (e.oneWay()) ce[k].kind = Network.Kind.CHECK;
             }
         }
+        topoHash = SpikeCapture.topologyHash(net);
     }
 
     /**
@@ -277,17 +282,8 @@ public final class CoreStep {
         }
         dumped = true;
         int n = ++dumps;
-        double[][] m1 = new double[cn.length][];
-        double[] u1 = new double[cn.length];
-        for (int i = 0; i < cn.length; i++) {
-            m1[i] = cn[i].m.clone();
-            u1[i] = cn[i].U;
-        }
-        restore(m0, u0);
-        for (int i = 0; i < cn.length; i++) cn[i].heat = h0[i];
-        String text = mods.eln.fluidcore.NetworkDump.write(net, dt);
-        if (sane) restore(m1, u1);
-        else discard(m0, u0);
+        String text = mods.eln.fluidcore.NetworkDump.write(net, dt, m0, u0, h0);
+        if (!sane) discard(m0, u0);
         try {
             java.nio.file.Path dir = java.nio.file.Path.of("fluidcore-fail");
             java.nio.file.Files.createDirectories(dir);
@@ -331,16 +327,7 @@ public final class CoreStep {
         if (dumped || dumps >= 30) return;
         dumped = true;
         int n = ++dumps;
-        double[][] m1 = new double[cn.length][];
-        double[] u1 = new double[cn.length];
-        for (int i = 0; i < cn.length; i++) {
-            m1[i] = cn[i].m.clone();
-            u1[i] = cn[i].U;
-        }
-        restore(m0, u0);
-        for (int i = 0; i < cn.length; i++) cn[i].heat = h0[i];
-        String text = mods.eln.fluidcore.NetworkDump.write(net, dt);
-        restore(m1, u1);
+        String text = mods.eln.fluidcore.NetworkDump.write(net, dt, m0, u0, h0);
         try {
             java.nio.file.Path dir = java.nio.file.Path.of("fluidcore-fail");
             java.nio.file.Files.createDirectories(dir);
@@ -401,7 +388,7 @@ public final class CoreStep {
         double tick, dt;
         double[] xl, u0, h0, heat0;
         double[][] m0;
-        long failures, sub0, cut0, crawls0;
+        long failures, sub0, cut0, crawls0, iter0, chord0, chordRej0;
         volatile long took;
         boolean background;
         int slow, span;
@@ -748,6 +735,9 @@ public final class CoreStep {
         p.sub0 = net.stats.substeps;
         p.cut0 = net.stats.cut;
         p.crawls0 = net.stats.crawls;
+        p.iter0 = net.stats.iterations;
+        p.chord0 = net.stats.chordSteps;
+        p.chordRej0 = net.stats.chordRejects;
         p.loadNanos = System.nanoTime() - t0;
     }
 
@@ -886,7 +876,12 @@ public final class CoreStep {
         owed = Math.min(owed, OWED_MAX);
         mods.eln.fluid.FluidWorld.recordProgress(nodes, stall, dropped);
         // (written out with the step length asked for: a replay at the tick's length isn't the step that failed)
-        if (net.stats.failures > failures || !finite) failed(dt, m0, u0, h0);
+        boolean stepFailed = net.stats.failures > failures || !finite;
+        spikeCapture.maybeRecord(spikeLimiter, topoHash, net, dt, m0, u0, h0,
+            stepFailed, net.stats.substeps - sub0, net.stats.cut > cut0, net.stats.iterations - p.iter0, p.took,
+            net.stats.chordSteps - p.chord0, net.stats.chordRejects - p.chordRej0,
+            p.background, p.span, slept);
+        if (stepFailed) failed(dt, m0, u0, h0);
         if (!finite) {
             // (put back: its devices' heat goes to the next step, and its wall heat and work, maybe NaN, to nobody)
             for (int i = 0; i < cn.length; i++) {

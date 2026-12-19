@@ -21,19 +21,35 @@ public final class NetworkDump {
     }
 
     public static String write(Network net, double dt) {
+        return write(net, dt, null, null, null);
+    }
+
+    /**
+     * Same replayable dump, taking each node's masses, energy and heat from m0/u0/h0 (in net.nodes order) when
+     * non-null instead of reading the nodes' current state. Lets CoreStep dump a step's start state after the step
+     * without restoring and re-flashing every node on the server thread.
+     */
+    public static String write(Network net, double dt, double[][] m0, double[] u0, double[] h0) {
+        int nNodes = net.nodes.size();
+        if (m0 != null && m0.length != nNodes || u0 != null && u0.length != nNodes || h0 != null && h0.length != nNodes)
+            throw new IllegalArgumentException("snapshot array length must match net.nodes.size() (" + nNodes + ")");
         StringBuilder s = new StringBuilder();
         s.append("dt ").append(h(dt)).append('\n');
         Species[] sp = net.nodes.isEmpty() ? null : net.nodes.get(0).species;
         if (sp == null) s.append("species wa\n");
         else for (Species x : sp)
-            s.append(String.format(Locale.ROOT, "species %s %s %s %s %s %s %s %s %s%n", x.key, x.group, x.kind, h(x.rho), h(x.cpL), h(x.cpV),
+            s.append(String.format(Locale.ROOT, "species %s %s %s %s %s %s %s %s %s\n", x.key, x.group, x.kind, h(x.rho), h(x.cpL), h(x.cpV),
                 h(x.molarMass), h(x.tb), h(x.lb)));
         java.util.Map<Network.Node, Integer> idx = new java.util.IdentityHashMap<>();
-        for (Network.Node n : net.nodes) {
-            idx.put(n, idx.size());
+        for (int i = 0; i < nNodes; i++) {
+            Network.Node n = net.nodes.get(i);
+            idx.put(n, i);
+            double u = u0 != null ? u0[i] : n.U;
+            double heat = h0 != null ? h0[i] : n.heat;
+            double[] ms = m0 != null ? m0[i] : n.m;
             s.append("node ").append(h(n.V)).append(' ').append(h(n.z)).append(' ').append(h(n.H)).append(' ').append(n.fixed)
-                .append(' ').append(h(n.U)).append(' ').append(h(n.heat));
-            for (double m : n.m) s.append(' ').append(h(m));
+                .append(' ').append(h(u)).append(' ').append(h(heat));
+            for (double m : ms) s.append(' ').append(h(m));
             if (n.wallUA != 0) s.append(" w ").append(h(n.wallUA)).append(' ').append(h(n.wallT));
             s.append('\n');
         }
@@ -52,7 +68,7 @@ public final class NetworkDump {
         return s.toString();
     }
 
-    /** The network a dump holds; its step length goes into dt[0]. */
+    /** The network a single dump holds (split multi-record .nd.gz files on "# end" first); its step length goes into dt[0]. */
     public static Network read(String text, double[] dt) {
         Network net = new Network();
         List<Species> sp = new ArrayList<>();

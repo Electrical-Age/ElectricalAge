@@ -193,13 +193,16 @@ public final class FluidWorld implements IProcess {
         }
         double wt = Math.max(1, INSTANCE.wallTicks) * 1e6;
         // (preparing: also applying and loading the background networks' steps; applying: also the stall and budget marks)
+        String spike = mods.eln.sim.fluid.SpikeCapture.SHARED.enabled()
+            ? String.format("; spike capture: %d written, %d dropped", mods.eln.sim.fluid.SpikeCapture.SHARED.written(), mods.eln.sim.fluid.SpikeCapture.SHARED.dropped())
+            : "";
         out.add(String.format("%d networks; the server thread spends %.3f ms/tick on them since the server started (preparing %.3f, solving %.3f, applying %.3f; last %d ticks: %.3f, "
                 + "worst %.3f), solving on %d threads "
-                + "(%.0f%% of ticks; else alone); their own time since they were built %.3f ms/tick in all; %.3f ms/tick on the background workers (%d networks there now)",
+                + "(%.0f%% of ticks; else alone); their own time since they were built %.3f ms/tick in all; %.3f ms/tick on the background workers (%d networks there now)%s",
             ns.size(), INSTANCE.wallNanos / wt, INSTANCE.beginNanos / wt, INSTANCE.solveNanos / wt,
             (INSTANCE.wallNanos - INSTANCE.beginNanos - INSTANCE.solveNanos) / wt, counted, counted == 0 ? 0 : sum / 1e6 / counted, max / 1e6,
             mods.eln.sim.fluid.CoreStep.threads(), INSTANCE.wallTicks == 0 ? 0 : 100.0 * INSTANCE.pooledTicks / INSTANCE.wallTicks,
-            steps == 0 ? 0 : total / 1e6 / steps, workers / 1e6, bg));
+            steps == 0 ? 0 : total / 1e6 / steps, workers / 1e6, bg, spike));
         for (FluidNetwork n : ns) {
             String where = "?";
             outer:
