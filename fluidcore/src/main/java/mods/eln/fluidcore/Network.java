@@ -1251,7 +1251,11 @@ public final class Network {
     public int span = 1;
     /** Set from another thread: its step under way ends at its next iteration (nobody waits for its result any more). */
     public volatile boolean cancelled;
-    private long deadline = Long.MAX_VALUE;
+    /** Wall-clock deadline for the current step (ns; Long.MAX_VALUE: none); package-private for budget tests. */
+    long deadline = Long.MAX_VALUE;
+    /** Tests only: invoked right before the failed-chord retry gate with firstNs, and right before the retry Newton. */
+    java.util.function.LongConsumer testBeforeRetryGate;
+    Runnable testBeforeRetryNewton;
     /**
      * 1.5 x MAX_STEP_NANOS after the step began, per thread (FluidPool steps networks on several): checkClock, called
      * from the EOS, the Jacobian and the linear solves, throws past it, and the step is dropped. The budget alone is
@@ -2078,21 +2082,26 @@ public final class Network {
         for (int i = 0; i < free.size(); i++) idx0.put(free.get(i), i);
         long ch0 = stats.chordSteps;
         double[] rInit = predict(free, idx0, y0, dt);
+        boolean hadChord = stats.chordSteps > ch0;
+        List<Double> prevFail = hadChord && !stats.lastFail.isEmpty() ? new ArrayList<>(stats.lastFail) : null;
+        double[] prevRows = prevFail != null ? stats.lastRows : null;
         long t0 = System.nanoTime();
         boolean ok = newton(free, idx0, y0, dt, rInit);
         long firstNs = System.nanoTime() - t0;
-        if (!ok && stats.chordSteps > ch0 && !cancelled && !overBudget
+        if (!ok && hadChord && testBeforeRetryGate != null) testBeforeRetryGate.accept(firstNs);
+        if (!ok && hadChord && !cancelled && !overBudget
                 && (deadline == Long.MAX_VALUE || deadline - System.nanoTime() > firstNs)) {
             // (a chord guess can pass CHORD_GUARD yet land Newton outside its basin on a valve or phase knee; retrying
             // once from Y0 prevents chord from forcing adaptive sub-steps on a step that Y0 solves in one full step.
-            // Require at least firstNs left before the soft deadline and enforce outOfTime() during the retry so a
-            // heavy network never blows past the soft budget into the 1.5x hard abort; clear lastLUDt afterwards for a
-            // one-tick cooldown so a network sitting on a knee doesn't pay two Newtons every tick)
+            // The firstNs gate checks there is room to start the retry (not a guarantee it finishes), so retrying keeps
+            // outOfTime() live to stop at the soft deadline rather than hitting the 1.5x hard abort; clear lastLUDt
+            // afterwards for a one-tick cooldown so a network sitting on a knee doesn't pay two Newtons every tick)
             stats.chordRetries++;
             lastLUDt = Double.NaN;
             set(free, y0);
             retrying = true;
             try {
+                if (testBeforeRetryNewton != null) testBeforeRetryNewton.run();
                 ok = newton(free, idx0, y0, dt, null);
             } finally {
                 retrying = false;
@@ -2100,7 +2109,8 @@ public final class Network {
             lastLUDt = Double.NaN;
             if (ok) {
                 stats.lastFail.clear();
-                stats.lastRows = new double[0];
+                if (prevFail != null) stats.lastFail.addAll(prevFail);
+                stats.lastRows = prevRows != null ? prevRows : new double[0];
             }
         }
         if (!ok) lastLUDt = Double.NaN;

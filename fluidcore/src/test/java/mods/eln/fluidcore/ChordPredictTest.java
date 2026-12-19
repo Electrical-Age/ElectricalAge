@@ -331,7 +331,7 @@ class ChordPredictTest {
         }
     }
 
-    /** When remaining step budget is less than the failed chord Newton's cost, solve() skips the retry instead of risking a hard abort. */
+    /** When remaining soft budget is below firstNs (even while still > 0), solve() skips the retry instead of starting one. */
     @Test
     void failedChordSkipsRetryWhenBudgetLow() {
         int depth = Network.MAX_DEPTH, maxIt = Network.MAX_ITERS;
@@ -342,14 +342,57 @@ class ChordPredictTest {
             Network.CUT_SHORT = true;
             Network on = buildShutValveShock(true);
 
-            // 10 us soft budget is below a single 10-node solve, so the remaining-budget gate skips any Y0 retry
-            on.budget = 10_000L;
+            // Large budget keeps the 1.5x hard stop far out of reach; hook moves soft deadline to 0 < remaining < firstNs
+            on.budget = 10_000_000_000L;
+            boolean[] gateReached = {false};
+            on.testBeforeRetryGate = firstNs -> {
+                gateReached[0] = firstNs > 10;
+                on.deadline = System.nanoTime() + Math.max(1L, firstNs / 2);
+            };
             Network.MAX_ITERS = 1;
             Network.CHORD_PREDICT = true;
             Network.CHORD_GUARD = 1e12;
-            long ret0 = on.stats.chordRetries;
+            long ch0 = on.stats.chordSteps, ret0 = on.stats.chordRetries;
             on.step(0.05);
-            assertEquals(ret0, on.stats.chordRetries, "low budget must not start a Y0 retry");
+            assertTrue(gateReached[0], "must reach the retry gate with measurable firstNs (no pre-gate hard abort)");
+            assertEquals(ch0 + 1, on.stats.chordSteps, "chord ran before hitting the gate");
+            assertEquals(ret0, on.stats.chordRetries, "remaining budget below firstNs must skip Y0 retry");
+        } finally {
+            Network.MAX_DEPTH = depth;
+            Network.MAX_ITERS = maxIt;
+            Network.CUT_SHORT = cut;
+            Network.CHORD_PREDICT = keep;
+            Network.CHORD_GUARD = guard;
+        }
+    }
+
+    /** During a chord retry, outOfTime() enforces the soft deadline even though stepSubsteps == 0. */
+    @Test
+    void retryingEnforcesSoftDeadline() {
+        int depth = Network.MAX_DEPTH, maxIt = Network.MAX_ITERS;
+        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
+        double guard = Network.CHORD_GUARD;
+        try {
+            Network.MAX_DEPTH = 8;
+            Network.CUT_SHORT = true;
+            Network on = buildShutValveShock(true);
+
+            // Large budget passes the gate; hook expires soft deadline right as retrying Newton begins
+            on.budget = 10_000_000_000L;
+            boolean[] retryEntered = {false};
+            on.testBeforeRetryNewton = () -> {
+                retryEntered[0] = true;
+                on.deadline = System.nanoTime() - 1L;
+            };
+            Network.MAX_ITERS = 1;
+            Network.CHORD_PREDICT = true;
+            Network.CHORD_GUARD = 1e12;
+            long it0 = on.stats.iterations, ret0 = on.stats.chordRetries;
+            on.step(0.05);
+            assertTrue(retryEntered[0], "retry hook ran");
+            assertEquals(ret0 + 1, on.stats.chordRetries, "retry was entered");
+            assertTrue(on.overBudget, "retrying flag must make outOfTime() honour expired soft deadline");
+            assertEquals(it0 + 1, on.stats.iterations, "expired soft deadline must stop retry before iterating");
         } finally {
             Network.MAX_DEPTH = depth;
             Network.MAX_ITERS = maxIt;
