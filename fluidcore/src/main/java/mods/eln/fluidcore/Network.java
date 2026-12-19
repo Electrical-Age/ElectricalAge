@@ -897,7 +897,7 @@ public final class Network {
         public long crawls;
         /** Solves given up early as crawling far from the answer (BAIL_ITS), and so sub-stepped. */
         public long bails;
-        /** Warm steps whose initial guess came from the cached sparse LU (CHORD_PREDICT), and those its guard rejected. */
+        /** Warm steps whose initial guess came from the cached sparse LU (CHORD_PREDICT), and those rejected by the guard or retried from Y0. */
         public long chordSteps, chordRejects;
         /** The last failed solve's residual norms by iteration (tests). */
         public final List<Double> lastFail = new ArrayList<>();
@@ -2074,8 +2074,17 @@ public final class Network {
     private boolean solve(List<Node> free, double[] y0, double dt) {
         java.util.Map<Node, Integer> idx0 = new java.util.IdentityHashMap<>();
         for (int i = 0; i < free.size(); i++) idx0.put(free.get(i), i);
+        long ch0 = stats.chordSteps;
         double[] rInit = predict(free, idx0, y0, dt);
         boolean ok = newton(free, idx0, y0, dt, rInit);
+        if (!ok && stats.chordSteps > ch0 && !cancelled && !overBudget && (deadline == Long.MAX_VALUE || deadline - System.nanoTime() > 0)) {
+            // (a chord guess can pass CHORD_GUARD yet land Newton outside its basin on a valve or phase knee; retrying
+            // once from Y0 prevents chord from forcing adaptive sub-steps on a step that Y0 solves in one full step)
+            stats.chordRejects++;
+            lastLUDt = Double.NaN;
+            set(free, y0);
+            ok = newton(free, idx0, y0, dt, null);
+        }
         if (!ok) lastLUDt = Double.NaN;
         double[] pIt = null, yIt = null; double[][] slopes = null;
         if (TRACE != null) { pIt = new double[free.size()]; slopes = new double[free.size()][]; yIt = pack(free); for (int i = 0; i < pIt.length; i++) { pIt[i] = free.get(i).P(); slopes[i] = free.get(i).fluid.portPSlope(1).clone(); } }

@@ -258,4 +258,67 @@ class ChordPredictTest {
             Network.CHORD_PREDICT = keep;
         }
     }
+
+    /** If an accepted chord guess fails Newton, solve() retries once from Y0 instead of dropping into sub-steps. */
+    @Test
+    void failedChordRetriesFromY0WithoutSubstepping() {
+        int depth = Network.MAX_DEPTH, maxIt = Network.MAX_ITERS;
+        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
+        double guard = Network.CHORD_GUARD;
+        try {
+            Network.MAX_DEPTH = 8;
+            Network.CUT_SHORT = true;
+            // Two identical 10-node WaterAir chains (30 rows > DENSE_BELOW = 24) with a CHECK valve between node 0 and 1.
+            // Warm up with the check valve open (node 0 high pressure -> luCache has full open-valve coupling), then
+            // reverse the pressure so the check valve closes: stale LU predicts a large wrong jump across the shut valve.
+            Network[] pair = new Network[2];
+            for (int k = 0; k < 2; k++) {
+                Network net = new Network();
+                Network.Node[] ns = new Network.Node[10];
+                for (int i = 0; i < ns.length; i++) {
+                    ns[i] = net.add(new Network.Node(0.05, 0, 1.0, false).fill(15.0, i == 0 ? 0.5 : 0.05, i == 0 ? 450 : 320));
+                    if (i == 1) net.connect(ns[0], 0.5, ns[1], 0.5, 1e-4).kind = Network.Kind.CHECK;
+                    else if (i > 1) net.connect(ns[i - 1], 0.5, ns[i], 0.5, 1e-4);
+                }
+                Network.CHORD_PREDICT = k == 1;
+                for (int s = 0; s < 5; s++) net.step(0.05);
+                // Cool node 0 below node 1 so the check valve shuts while nodes 1..9 sit near equilibrium, then heat
+                // node 0: Y0 solves in a few iterations (valve stays shut), while the stale open-valve LU spills node
+                // 0's residual across the shut valve into nodes 1..9 so newton(Y_chord) exceeds MAX_ITERS.
+                ns[0].fill(0.5, 0.01, 295);
+                ns[0].heat = 8e5;
+                for (int i = 1; i < ns.length; i++) ns[i].fill(25.0, 0.4, 420);
+                pair[k] = net;
+            }
+            Network off = pair[0], on = pair[1];
+            Network.CHORD_PREDICT = false;
+            off.step(0.05);
+            assertEquals(0, off.stats.substeps, "baseline Y0 solves in one full step");
+            assertEquals(0, off.stats.failures);
+
+            // Cap MAX_ITERS = 1: newton(Y0) converges in 1 step, while stale-LU chord needs 2+ and MUST fire Y0 retry
+            Network.MAX_ITERS = 1;
+            Network.CHORD_PREDICT = true;
+            Network.CHORD_GUARD = 1e12;
+            long ch0 = on.stats.chordSteps, rej0 = on.stats.chordRejects;
+            on.step(0.05);
+            assertEquals(0, on.stats.failures, "no failure after Y0 fallback");
+            assertEquals(0, on.stats.substeps, "failed chord must retry from Y0 instead of sub-stepping");
+            assertEquals(ch0 + 1, on.stats.chordSteps, "chord must run on shock tick");
+            assertEquals(rej0 + 1, on.stats.chordRejects, "failed chord Newton must trigger Y0 fallback");
+            for (int i = 0; i < off.nodes.size(); i++) {
+                Network.Node a = off.nodes.get(i), b = on.nodes.get(i);
+                double mScale = Math.max(1e-6 * a.V, a.mass());
+                assertEquals(a.U, b.U, 1e-6 * Math.max(mScale * 1e5, Math.abs(a.U)), "node " + i + " energy matches Y0");
+                for (int k = 0; k < a.m.length; k++)
+                    assertEquals(a.m[k], b.m[k], 1e-6 * mScale, "node " + i + " mass " + k + " matches Y0");
+            }
+        } finally {
+            Network.MAX_DEPTH = depth;
+            Network.MAX_ITERS = maxIt;
+            Network.CUT_SHORT = cut;
+            Network.CHORD_PREDICT = keep;
+            Network.CHORD_GUARD = guard;
+        }
+    }
 }
