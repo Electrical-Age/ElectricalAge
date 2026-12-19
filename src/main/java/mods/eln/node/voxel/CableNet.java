@@ -85,7 +85,7 @@ final class CableNet {
         }
 
         String name() {
-            String shown = td != null ? td.name : CablePart.TIERS[tier].shown();
+            String shown = CablePart.TIERS[tier].shown();   // (the thermal cable's: its name, td.name)
             return spec != null ? shown + " (" + spec.label(tier) + ")" : shown;
         }
 
