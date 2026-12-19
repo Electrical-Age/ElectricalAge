@@ -336,7 +336,7 @@ class ReplayTest {
     @Test
     void aStillsFullCondensateLineSolvesWithoutTheBracket() throws Exception {
         int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT, count = MixFluid.COUNT;
+        boolean cut = Network.CUT_SHORT, count = MixFluid.COUNT, keepChord = Network.CHORD_PREDICT;
         try {
             Network.MAX_DEPTH = 8;
             Network.CUT_SHORT = true;
@@ -357,12 +357,15 @@ class ReplayTest {
             System.out.printf("still condensate line: %.2f brackets a step, %.1f iterations a step%n", brackets, net.stats.iterations / (double) steps);
             org.junit.jupiter.api.Assertions.assertTrue(brackets <= 0.3, "brackets a step: " + brackets);
             assertEquals(0, net.stats.failures);
-            // (the old polish on the same steps: it does fall to the bracket here, and the new one ends where it does)
+            // (the old polish on the same steps, with the old Euler predictor: it does fall to the bracket here, and the
+            // new one ends where it does. With CHORD_PREDICT on, even the old polish drops to 0.25 brackets/step.)
             MixFluid.SHRINK_STEP = false;
             MixFluid.STEP_FLOOR = false;
+            Network.CHORD_PREDICT = false;
             Network old = NetworkDump.read(text, dt);
             long b1 = MixFluid.BRACKETS;
             for (int i = 0; i < steps; i++) old.step(dt[0]);
+            Network.CHORD_PREDICT = keepChord;
             double oldBrackets = (MixFluid.BRACKETS - b1) / (double) steps;
             double worstT = 0, worstP = 0;
             for (int i = 0; i < net.nodes.size(); i++) {
@@ -378,6 +381,7 @@ class ReplayTest {
         } finally {
             Network.MAX_DEPTH = depth;
             Network.CUT_SHORT = cut;
+            Network.CHORD_PREDICT = keepChord;
             MixFluid.COUNT = count;
             MixFluid.SHRINK_STEP = true;
             MixFluid.STEP_FLOOR = true;

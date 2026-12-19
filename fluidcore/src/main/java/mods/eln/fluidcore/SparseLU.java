@@ -21,6 +21,8 @@ public final class SparseLU {
     final double[][] lv, uv;
     final double[] diag;
     final double[] work;
+    /** Whether lv/uv/diag hold a complete numeric factorisation that solveOnly() may reuse. */
+    boolean factored;
 
     /** Builds the symbolic factorisation of a pattern: pattern[r] = the columns of row r (original indices). */
     public SparseLU(int[][] pattern) {
@@ -97,6 +99,7 @@ public final class SparseLU {
 
     /** Factors A (it must fit the pattern) and solves A x = b; null if a pivot is too small. */
     public double[] solve(Sparse a, double[] b) {
+        factored = false;
         // numeric factorisation, row by row (up-looking Doolittle in permuted order)
         for (int k = 0; k < n; k++) {
             Network.checkClockNow();
@@ -131,7 +134,13 @@ public final class SparseLU {
             }
             diag[k] = d;
         }
-        // forward and back substitution
+        factored = true;
+        return solveOnly(b);
+    }
+
+    /** Forward and back substitution with the last numeric factorisation (Network's chord predictor); null if none or non-finite. */
+    double[] solveOnly(double[] b) {
+        if (!factored || b.length != n) return null;
         double[] y = new double[n];
         for (int k = 0; k < n; k++) {
             double s = b[perm[k]];

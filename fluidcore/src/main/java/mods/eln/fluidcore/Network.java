@@ -897,6 +897,8 @@ public final class Network {
         public long crawls;
         /** Solves given up early as crawling far from the answer (BAIL_ITS), and so sub-stepped. */
         public long bails;
+        /** Warm steps whose initial guess came from the cached sparse LU (CHORD_PREDICT), and those its guard rejected. */
+        public long chordSteps, chordRejects;
         /** The last failed solve's residual norms by iteration (tests). */
         public final List<Double> lastFail = new ArrayList<>();
         /** The last failed solve's scaled residual by row (tests). */
@@ -959,6 +961,7 @@ public final class Network {
                 else stats.exchangeSkips++;
             }
         }
+        if (regimeChanged(free)) lastLUDt = Double.NaN;
         progressed = false;
         stepSubsteps = 0;
         stepDt = dt;
@@ -990,6 +993,7 @@ public final class Network {
         } finally {
             hard[0] = Long.MAX_VALUE;
         }
+        if (aborted || stepSubsteps > 0 || done < dt * (1 - 1e-12)) lastLUDt = Double.NaN;
         for (Edge e : edges) {
             e.flow = flow(e);
             e.work = e.workJ / dt;
@@ -1024,6 +1028,7 @@ public final class Network {
     public void wake() {
         asleep = false;
         quiet = 0;
+        lastLUDt = Double.NaN;
     }
 
     private boolean isQuiet(List<Node> free, double[] y0, double[] y1) {
@@ -1662,6 +1667,14 @@ public final class Network {
     }
 
     private final java.util.Map<Long, SparseLU> luCache = new java.util.HashMap<>();
+    /** Step length dt the numeric factors in luCache.get(0L) belong to (NaN: stale / not usable by chordPredict). */
+    private double lastLUDt = Double.NaN;
+    /** Snapshot of the edges' and walls' structural regime from the last step, to drop lastLUDt on jumps/flips. */
+    private double[] lastRegime;
+    /** Use the previous step's cached sparse LU for a cheap chord predictor on warm steps (false: Euler always, probe knob). */
+    public static boolean CHORD_PREDICT = true;
+    /** Blowup guard for the chord predictor: reject if scaled 2-norm exceeds CHORD_GUARD times the start's. */
+    public static double CHORD_GUARD = 100;
     /** The rows held at zero in the last iteration (newton), kept over steps: the next iteration's holds ahead. A hint
      *  only (each use is tested again), and not in a dump: a replay starts without it, and may differ in the last digits. */
     private boolean[] heldLast;
@@ -1671,6 +1684,42 @@ public final class Network {
      *  that the solve holds and the test releases, every time, would cost three solves an iteration, not one). */
     private int[] distrust;
     static final int DISTRUST = 16;
+
+    /**
+     * Checks whether any edge or wall changed regime since the last step (a valve/pump opening or shutting, a >2x jump
+     * in conductance/throttle/rate, a >10 % jump in setpoint/boost/bubble-band, or an exchange flip) and refreshes
+     * lastRegime. Smooth per-tick viscosity or speed drift stays below these thresholds so the cached LU remains useful.
+     */
+    private boolean regimeChanged(List<Node> free) {
+        int stride = 11, need = edges.size() * stride + free.size();
+        boolean changed = lastRegime == null || lastRegime.length != need;
+        if (changed) lastRegime = new double[need];
+        int p = 0;
+        for (Edge e : edges) {
+            changed |= jump(lastRegime, p++, e.kind.ordinal(), 0);
+            changed |= jump(lastRegime, p++, e.g, 0.5);
+            changed |= jump(lastRegime, p++, e.gB(), 0.5);
+            changed |= jump(lastRegime, p++, e.boost, 0.1);
+            changed |= jump(lastRegime, p++, e.conductance, 0.5);
+            changed |= jump(lastRegime, p++, e.exchangeOn ? 1 : 0, 0);
+            changed |= jump(lastRegime, p++, e.S(), 0.1);
+            changed |= jump(lastRegime, p++, e.speed, 0.5);
+            changed |= jump(lastRegime, p++, e.open, 0.5);
+            changed |= jump(lastRegime, p++, e.setPa, 0.1);
+            changed |= jump(lastRegime, p++, e.rate, 0.5);
+        }
+        for (Node n : free) changed |= jump(lastRegime, p++, n.wallUA, 0.5);
+        return changed;
+    }
+
+    /** Updates a[i] to cur and returns true if it switched between 0 and non-zero, or moved by more than relTol of max(|prev|, |cur|). */
+    private static boolean jump(double[] a, int i, double cur, double relTol) {
+        double prev = a[i];
+        a[i] = cur;
+        if (Double.doubleToLongBits(prev) == Double.doubleToLongBits(cur)) return false;
+        if (prev == 0 || cur == 0 || !Double.isFinite(prev) || !Double.isFinite(cur)) return true;
+        return Math.abs(cur - prev) > relTol * Math.max(Math.abs(prev), Math.abs(cur));
+    }
 
     /** Row scales: a node's masses by its contents, its energy by its contents times a typical specific energy. */
     private double[] scales(List<Node> free, double[] y0) {
@@ -1702,6 +1751,17 @@ public final class Network {
         double x = 0;
         for (int i = 0; i < r.length; i++) x = Math.max(x, Math.abs(r[i] * s[i]));
         return x;
+    }
+
+    /** Scaled Euclidean 2-norm (chordPredict's blowup guard); returns NaN if any entry is non-finite. */
+    private static double norm2(double[] r, double[] s) {
+        double sum = 0;
+        for (int i = 0; i < r.length; i++) {
+            double v = r[i] * s[i];
+            if (!Double.isFinite(v)) return Double.NaN;
+            sum += v * v;
+        }
+        return Math.sqrt(sum);
     }
 
     /**
@@ -1881,14 +1941,80 @@ public final class Network {
     }
 
     /**
-     * Newton's starting point: an explicit predictor, Y* = Y0 + dt F(Y0), each node's change scaled down as far as keeps
-     * its masses non-negative (to 90 % of the way). Started from Y0, an empty riser a pump fed was linearised as a node of
-     * air (its pressure answering heat as air's does), so Newton refused the water while admitting its energy and
-     * deadlocked whatever the step; from the predicted state the riser holds water and Newton converges.
+     * Newton's starting point (returns the residual at the state it leaves the nodes in, or null to compute it fresh).
+     * <p>
+     * On warm steps whose cached sparse LU matches this step's dt and regime (CHORD_PREDICT), takes one cheap triangular
+     * back-solve against the previous step's factorised Jacobian with the current step's residual, clamped by the same
+     * boundary and pressure-chop limits as Newton and checked by a loose blowup guard (finite states inside EOS bounds,
+     * scaled 2-norm <= CHORD_GUARD x start's). On cold starts, sub-steps, small dense networks or after a regime jump,
+     * falls back to the explicit Euler predictor Y* = Y0 + dt F(Y0) (kept only if it lowers the scaled L-inf residual;
+     * needed for an empty riser fed by a pump, where starting at Y0 linearised the riser as air).
      */
-    private void predict(List<Node> free, java.util.Map<Node, Integer> idx, double[] y0, double dt) {
+    private double[] predict(List<Node> free, java.util.Map<Node, Integer> idx, double[] y0, double dt) {
         int C = C(), S = C - 1;
         double[] r = residual(free, idx, y0, dt);   // (at Y = Y0: R = -dt F(Y0))
+        if (CHORD_PREDICT && Math.abs(lastLUDt - dt) <= 1e-12 * dt) {
+            SparseLU lu = luCache.get(0L);
+            if (lu != null && lu.factored && lu.n == y0.length) {
+                double[] minus = new double[r.length];
+                for (int i = 0; i < r.length; i++) minus[i] = -r[i];
+                // (match HOLD_AHEAD: rows the cached LU turned into unit rows stay at zero instead of stepping by -r)
+                if (heldLast != null && heldLast.length == r.length)
+                    for (int i = 0; i < free.size(); i++)
+                        for (int k = 0; k < S; k++) {
+                            int row = C * i + k;
+                            if (!heldLast[row]) continue;
+                            double tiny = 1e-12 * Math.max(1e-3, massOf(y0, C * i, S));
+                            if (y0[row] <= tiny && r[row] >= 0) minus[row] = 0;
+                        }
+                double[] d = lu.solveOnly(minus);
+                if (d != null) {
+                    double alpha = 1;
+                    for (int i = 0; i < free.size(); i++)
+                        for (int k = 0; k < S; k++) {
+                            double m = y0[C * i + k], dm = d[C * i + k];
+                            if (!(dm < 0 && m + dm < 0)) continue;
+                            double floor = FLOOR * Math.max(1e-9, massOf(y0, C * i, S));
+                            if (m > floor) alpha = Math.min(alpha, 0.99 * m / -dm);
+                            else d[C * i + k] = -0.99 * Math.max(0, m);
+                        }
+                    if (CHOP > 0)
+                        for (int i = 0; i < free.size(); i++) {
+                            Node nd = free.get(i);
+                            double[] dP = nd.fluid.portPSlope(1);
+                            double change = 0;
+                            for (int j = 0; j < C; j++) change += dP[j] * d[C * i + j];
+                            double room = CHOP * Math.max(nd.P(), 1e5);
+                            if (Math.abs(change) * alpha > room) alpha = room / Math.abs(change);
+                        }
+                    boolean[] wasPinned = new boolean[free.size()];
+                    for (int i = 0; i < free.size(); i++) {
+                        double t0 = free.get(i).T();
+                        wasPinned[i] = t0 <= WaterAir.T_MIN + 1e-6 || t0 >= WaterAir.T_MAX - 1e-6;
+                    }
+                    double[] y = y0.clone();
+                    for (int i = 0; i < y.length; i++) y[i] += alpha * d[i];
+                    set(free, y);
+                    boolean sane = true;
+                    for (int i = 0; i < free.size() && sane; i++) {
+                        Node nd = free.get(i);
+                        double t = nd.T(), p = nd.P();
+                        if (!Double.isFinite(p) || !Double.isFinite(t)) sane = false;
+                        else if (!wasPinned[i] && (t <= WaterAir.T_MIN + 1e-6 || t >= WaterAir.T_MAX - 1e-6)) sane = false;
+                    }
+                    double[] s = scales(free, y0);
+                    double[] r1 = sane ? residual(free, idx, y0, dt) : null;
+                    double n0 = norm2(r, s), n1 = r1 != null ? norm2(r1, s) : Double.NaN;
+                    if (sane && Double.isFinite(n1) && (n1 <= CHORD_GUARD * n0 || n1 < TOL)) {
+                        stats.chordSteps++;
+                        return r1;
+                    }
+                    stats.chordRejects++;
+                    set(free, y0);
+                    return null;
+                }
+            }
+        }
         double[] y = y0.clone();
         for (int i = 0; i < free.size(); i++) {
             double f = 1;
@@ -1903,15 +2029,20 @@ public final class Network {
         // 10 bar opening into a pipe of air at 1 bar, the explicit flow is 100 times what the small node can hold, and the
         // predicted state was thousands of bar, where Newton's linear solve was singular)
         double[] s = scales(free, y0);
-        if (norm(residual(free, idx, y0, dt), s) > norm(r, s)) set(free, y0);
+        double[] r1 = residual(free, idx, y0, dt);
+        if (norm(r1, s) > norm(r, s)) {
+            set(free, y0);
+            return null;
+        }
+        return r1;
     }
 
     /** Newton from the nodes' current states (y0 = the step's start); true if it converged (the nodes then hold Y'). */
     private boolean solve(List<Node> free, double[] y0, double dt) {
         java.util.Map<Node, Integer> idx0 = new java.util.IdentityHashMap<>();
         for (int i = 0; i < free.size(); i++) idx0.put(free.get(i), i);
-        predict(free, idx0, y0, dt);
-        boolean ok = newton(free, y0, dt);
+        double[] rInit = predict(free, idx0, y0, dt);
+        boolean ok = newton(free, idx0, y0, dt, rInit);
         double[] pIt = null, yIt = null; double[][] slopes = null;
         if (TRACE != null) { pIt = new double[free.size()]; slopes = new double[free.size()][]; yIt = pack(free); for (int i = 0; i < pIt.length; i++) { pIt[i] = free.get(i).P(); slopes[i] = free.get(i).fluid.portPSlope(1).clone(); } }
         finish(free, idx0, y0, dt);
@@ -1926,15 +2057,13 @@ public final class Network {
         return ok;
     }
 
-    private boolean newton(List<Node> free, double[] y0, double dt) {
+    private boolean newton(List<Node> free, java.util.Map<Node, Integer> idx, double[] y0, double dt, double[] rInit) {
         int C = C(), S = C - 1;
-        java.util.Map<Node, Integer> idx = new java.util.IdentityHashMap<>();
-        for (int i = 0; i < free.size(); i++) idx.put(free.get(i), i);
         double[] s = scales(free, y0);
         // (the line search's merit stays on s, so the iterates are today's; the stop tests read the norm on t)
         double[] t = stopScales(free, idx, y0, dt, s);
         double[] y = pack(free);
-        double[] r = residual(free, idx, y0, dt);
+        double[] r = rInit != null ? rInit : residual(free, idx, y0, dt);
         double nr = norm(r, s), ns = t == s ? nr : norm(r, t);
         stats.norms.clear();
         stats.norms.add(ns);
@@ -1985,6 +2114,7 @@ public final class Network {
                     }
             stats.solves++;
             double[] d = J.solve(minus, luCache);
+            lastLUDt = rows > Sparse.DENSE_BELOW ? dt : Double.NaN;
             if (keptCols != null) {
                 boolean wrong = false;
                 for (int row = 0; row < rows; row++) {
