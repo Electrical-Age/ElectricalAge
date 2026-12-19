@@ -501,15 +501,9 @@ public final class CableCases {
             snapOk = snapped != null && snapped.dir() >= 0 && snapped.x() == b.x() && snapped.z() == b.z();
             // and a click in the middle of the floor cell beside a six-node source (in-world, hosted in a VoxelNode)
             // snaps to the source's port, the same end as clicking the source
-            boolean conv = mods.eln.node.voxel.CableConverter.convertOnLoad;
             c.floor(c.at(0, 0, 6));
             c.floor(c.at(1, 0, 6));
-            mods.eln.node.voxel.CableConverter.convertOnLoad = true;
-            try {
-                c.source(SOURCE, c.at(0, 1, 6), 50);
-            } finally {
-                mods.eln.node.voxel.CableConverter.convertOnLoad = conv;
-            }
+            c.inVoxelBlocks(() -> c.source(SOURCE, c.at(0, 1, 6), 50));
             var hitV = net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(0, 1, 6)).add(0.65, 0.1, 0.5);   // (on its model, east of its middle)
             var viaSource = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(0, 1, 6), net.minecraft.core.Direction.UP, hitV, true, new long[1][]);
             var midV = net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(1, 0, 6)).add(0.5, 1.0, 0.5);

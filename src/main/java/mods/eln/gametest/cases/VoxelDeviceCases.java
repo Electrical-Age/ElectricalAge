@@ -619,9 +619,7 @@ public final class VoxelDeviceCases {
             floorSocket = String.valueOf(vf.placeAnywhere(desc("48V Power Socket").newItemStack(), Direction.YN, 0.3, 0, 0.5, c.player()));
             floorWind = String.valueOf(vf.placeAnywhere(desc("Electrical Anemometer Sensor").newItemStack(), Direction.YN, 0.3, 0, 0.5, c.player()));
             // a click on the floor in the open, as a player with voxel cables on: refused, no empty block left, item kept
-            boolean conv = mods.eln.node.voxel.CableConverter.convertOnLoad;
-            mods.eln.node.voxel.CableConverter.convertOnLoad = true;
-            try {
+            c.inVoxelBlocks(() -> {
                 var wd = desc("Electrical Anemometer Sensor");
                 BlockPos air = c.at(12, 1, 1);
                 boolean placed = ((mods.eln.node.six.SixNodeItem) wd.parentItem).placeAt(wd.newItemStack(), c.player(), c.level(), air, Direction.YN,
@@ -630,9 +628,8 @@ public final class VoxelDeviceCases {
                 openFloor = "placed " + placed + ", block " + c.level().getBlockState(air).getBlock().getName().getString()
                     + ", node " + (left == null ? "none" : left.getClass().getSimpleName());
                 openFloorOk = !placed && c.level().getBlockState(air).isAir() && left == null;
-            } finally {
-                mods.eln.node.voxel.CableConverter.convertOnLoad = conv;
-            }
+                return null;
+            });
             // a socket on a north wall (y 2), its pin down; a source on the wall of the block below
             for (int y = 1; y <= 2; y++) c.floor(c.at(1, y, 3));
             var below = (mods.eln.sixnode.electricalsource.ElectricalSourceElement) c.placeSix(Wp9aCases.SOURCE, c.at(1, 1, 4), Direction.ZN);
@@ -1149,25 +1146,25 @@ public final class VoxelDeviceCases {
                 block(c, c.at(x, 1, 1));
                 CableCases.voxel(c, c.at(x, 1, 1), List.of(new CablePart(LV, FLOOR, new int[]{0, 0, 8, 16, 0, 8})));
             }
-            boolean conv = mods.eln.node.voxel.CableConverter.convertOnLoad;
-            mods.eln.node.voxel.CableConverter.convertOnLoad = true;
             var player = c.player();
             try {
-                String[] names = {"Energy Meter", "Advanced Energy Meter", "48V Battery Charger"};
-                for (int i = 0; i < 3; i++) {
-                    BlockPos p = c.at(1 + 2 * i, 1, 1);
-                    var d = desc(names[i]);
-                    var stack = d.newItemStack();
-                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
-                    var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(0.55, 1 / 16.0, 0.5),
-                        net.minecraft.core.Direction.UP, p, false);
-                    var res = d.parentItem.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
-                    var v = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, c.level()));
-                    dev[i] = TapCase.placed(v);
-                    placed += names[i] + ": " + res + "; ";
-                }
+                c.inVoxelBlocks(() -> {
+                    String[] names = {"Energy Meter", "Advanced Energy Meter", "48V Battery Charger"};
+                    for (int i = 0; i < 3; i++) {
+                        BlockPos p = c.at(1 + 2 * i, 1, 1);
+                        var d = desc(names[i]);
+                        var stack = d.newItemStack();
+                        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(0.55, 1 / 16.0, 0.5),
+                            net.minecraft.core.Direction.UP, p, false);
+                        var res = d.parentItem.useOn(new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+                        var v = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, c.level()));
+                        dev[i] = TapCase.placed(v);
+                        placed += names[i] + ": " + res + "; ";
+                    }
+                    return null;
+                });
             } finally {
-                mods.eln.node.voxel.CableConverter.convertOnLoad = conv;
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
             r = resistor(c, c.at(6, 1, 1), Direction.XN, 48);
@@ -1371,41 +1368,41 @@ public final class VoxelDeviceCases {
 
         public void build(TestContext c) {
             for (int x = 0; x < 5; x++) for (int z = 0; z < 3; z++) c.floor(c.at(x, 0, z));
-            boolean conv = mods.eln.node.voxel.CableConverter.convertOnLoad;
-            mods.eln.node.voxel.CableConverter.convertOnLoad = true;
             var pl = (net.minecraft.server.level.ServerPlayer) c.player();
             var d = desc("Voltage Probe");
             // (the FakePlayer is shared: its pose is put back after)
             double px = pl.getX(), py = pl.getY(), pz = pl.getZ();
             float yaw = pl.getYRot(), pitch = pl.getXRot();
             try {
-                pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, d.newItemStack());
-                BlockPos p = c.at(1, 1, 1);
-                // straight down at a point off the middle of the floor there
-                pl.snapTo(p.getX() + 0.75, p.getY() + 0.5, p.getZ() + 0.5, 30, 90);
-                facing = d.getFrontFromPlace(Direction.YN, pl);
-                shown0 = mods.eln.node.voxel.DevicePreview.previewFrontForTests(pl);
-                mods.eln.server.PlayerKeys.set(pl, mods.eln.server.PlayerKeys.WRENCH, true);
-                mods.eln.server.PlayerKeys.set(pl, mods.eln.server.PlayerKeys.WRENCH, false);
-                shown1 = mods.eln.node.voxel.DevicePreview.previewFrontForTests(pl);
-                var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(0.75, 0, 0.5),
-                    net.minecraft.core.Direction.UP, p.below(), false);
-                var res = d.parentItem.useOn(new net.minecraft.world.item.context.UseOnContext(pl, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
-                var v = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, c.level()));
-                var e = v == null ? null : TapCase.placed(v);
-                placed = e == null ? null : e.front;
-                log = "use " + res;
-                // in the middle of a free floor (a probe: off centre there too, #515), the same turn
-                BlockPos q = c.at(3, 1, 1);
-                pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, d.newItemStack());
-                var hq = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atLowerCornerOf(q).add(0.5, 0, 0.5),
-                    net.minecraft.core.Direction.UP, q.below(), false);
-                d.parentItem.useOn(new net.minecraft.world.item.context.UseOnContext(pl, net.minecraft.world.InteractionHand.MAIN_HAND, hq));
-                var w = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(q, c.level()));
-                var mid = w == null ? null : w.getElement(Direction.YN) != null ? w.getElement(Direction.YN) : TapCase.placed(w);
-                middle = mid == null ? null : mid.front;
+                c.inVoxelBlocks(() -> {
+                    pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, d.newItemStack());
+                    BlockPos p = c.at(1, 1, 1);
+                    // straight down at a point off the middle of the floor there
+                    pl.snapTo(p.getX() + 0.75, p.getY() + 0.5, p.getZ() + 0.5, 30, 90);
+                    facing = d.getFrontFromPlace(Direction.YN, pl);
+                    shown0 = mods.eln.node.voxel.DevicePreview.previewFrontForTests(pl);
+                    mods.eln.server.PlayerKeys.set(pl, mods.eln.server.PlayerKeys.WRENCH, true);
+                    mods.eln.server.PlayerKeys.set(pl, mods.eln.server.PlayerKeys.WRENCH, false);
+                    shown1 = mods.eln.node.voxel.DevicePreview.previewFrontForTests(pl);
+                    var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(0.75, 0, 0.5),
+                        net.minecraft.core.Direction.UP, p.below(), false);
+                    var res = d.parentItem.useOn(new net.minecraft.world.item.context.UseOnContext(pl, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+                    var v = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, c.level()));
+                    var e = v == null ? null : TapCase.placed(v);
+                    placed = e == null ? null : e.front;
+                    log = "use " + res;
+                    // in the middle of a free floor (a probe: off centre there too, #515), the same turn
+                    BlockPos q = c.at(3, 1, 1);
+                    pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, d.newItemStack());
+                    var hq = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atLowerCornerOf(q).add(0.5, 0, 0.5),
+                        net.minecraft.core.Direction.UP, q.below(), false);
+                    d.parentItem.useOn(new net.minecraft.world.item.context.UseOnContext(pl, net.minecraft.world.InteractionHand.MAIN_HAND, hq));
+                    var w = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(q, c.level()));
+                    var mid = w == null ? null : w.getElement(Direction.YN) != null ? w.getElement(Direction.YN) : TapCase.placed(w);
+                    middle = mid == null ? null : mid.front;
+                    return null;
+                });
             } finally {
-                mods.eln.node.voxel.CableConverter.convertOnLoad = conv;
                 pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
                 mods.eln.node.voxel.DevicePreview.forget(pl.getUUID());
                 pl.snapTo(px, py, pz, yaw, pitch);
@@ -1451,18 +1448,18 @@ public final class VoxelDeviceCases {
 
         public void build(TestContext c) {
             for (int x = 0; x < 8; x++) for (int z = 0; z < 10; z++) c.floor(c.at(x, 0, z));
-            boolean conv = mods.eln.node.voxel.CableConverter.convertOnLoad;
-            mods.eln.node.voxel.CableConverter.convertOnLoad = true;
             var pl = c.player();
             var d = desc("Voltage Probe");
             BlockPos p = c.at(1, 1, 4);
             try {
-                pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, d.newItemStack());
-                var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(0.5, 0, 0.5),
-                    net.minecraft.core.Direction.UP, p.below(), false);
-                d.parentItem.useOn(new net.minecraft.world.item.context.UseOnContext(pl, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+                c.inVoxelBlocks(() -> {
+                    pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, d.newItemStack());
+                    var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(0.5, 0, 0.5),
+                        net.minecraft.core.Direction.UP, p.below(), false);
+                    d.parentItem.useOn(new net.minecraft.world.item.context.UseOnContext(pl, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+                    return null;
+                });
             } finally {
-                mods.eln.node.voxel.CableConverter.convertOnLoad = conv;
                 pl.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
             var v = (VoxelNode) mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, c.level()));
@@ -1683,14 +1680,11 @@ public final class VoxelDeviceCases {
                 block(c, c.at(x, 1, z));
                 CableCases.voxel(c, c.at(x, 1, z), List.of(new CablePart(tier, FLOOR, new int[]{0, 0, 8, 16, 0, 8})));
             }
-            boolean conv = mods.eln.node.voxel.CableConverter.convertOnLoad;
-            mods.eln.node.voxel.CableConverter.convertOnLoad = true;
             SixNodeElement[] e = new SixNodeElement[devices.length];
-            try {
+            c.inVoxelBlocks(() -> {
                 for (int i = 0; i < devices.length; i++) e[i] = use(c, devices[i], c.at(1 + i, 1, z));
-            } finally {
-                mods.eln.node.voxel.CableConverter.convertOnLoad = conv;
-            }
+                return null;
+            });
             return e;
         }
 
