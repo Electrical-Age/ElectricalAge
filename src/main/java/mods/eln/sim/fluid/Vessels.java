@@ -1,5 +1,7 @@
 package mods.eln.sim.fluid;
 
+import mods.eln.misc.Utils;
+
 /**
  * How a machine runs the small vessels behind its flanges, on the fluid core: an inlet's filling valve, an outlet
  * pump's sump, and a draw of gas from a sealed vessel.
@@ -33,7 +35,7 @@ public final class Vessels {
     /** The speed (0..1) of a pump that draws at vessel's floor: it keeps a sump. */
     public static double sumpSpeed(FluidNode vessel) {
         double share = vessel.liquidVolume() / vessel.volume;
-        return Math.max(0, Math.min(1, (share - SUMP_LOW) / (SUMP_FULL - SUMP_LOW)));
+        return Utils.limit((share - SUMP_LOW) / (SUMP_FULL - SUMP_LOW), 0, 1);
     }
 
     /**

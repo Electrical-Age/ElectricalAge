@@ -1,5 +1,6 @@
 package mods.eln.fluid;
 
+import mods.eln.misc.Utils;
 import mods.eln.sim.IProcess;
 import mods.eln.sim.fluid.FluidDevice;
 import mods.eln.sim.fluid.FluidEdge;
@@ -1126,7 +1127,7 @@ public final class FluidWorld implements IProcess {
     private static double drawOn(FluidNode rep, FluidNode n, double draw) {
         if (rep == n) return draw;
         double z = n.z + draw * n.height;
-        return Math.max(0, Math.min(1, (z - rep.z) / rep.height));
+        return Utils.limit((z - rep.z) / rep.height, 0, 1);
     }
 
     /** An opening's height as a share of its run's lump, from its share of its own piece. */

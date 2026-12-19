@@ -1,5 +1,6 @@
 package mods.eln.sim.fluid;
 
+import mods.eln.misc.Utils;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -202,8 +203,8 @@ public final class FluidNetwork {
         double x;
         if (span > BAND) {
             double lo = Math.max(0, port - span / 2), hi = Math.min(1, port + span / 2);
-            x = hi > lo ? Math.max(0, Math.min(1, (top - lo) / (hi - lo))) : (top >= port ? 1 : 0);
-        } else x = Math.max(0, Math.min(1, (top - Math.min(port, 1 - BAND)) / BAND));
+            x = hi > lo ? Utils.limit((top - lo) / (hi - lo), 0, 1) : (top >= port ? 1 : 0);
+        } else x = Utils.limit((top - Math.min(port, 1 - BAND)) / BAND, 0, 1);
         return x * x * (3 - 2 * x);
     }
 

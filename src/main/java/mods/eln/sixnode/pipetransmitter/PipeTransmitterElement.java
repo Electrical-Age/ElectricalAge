@@ -101,7 +101,7 @@ public class PipeTransmitterElement extends SixNodeElement {
 
     /** Share of full scale (0..1). */
     public double share() {
-        return Math.max(0, Math.min(1, reading / scale));
+        return PipeSensorPart.share(reading, scale);
     }
 
     @Override

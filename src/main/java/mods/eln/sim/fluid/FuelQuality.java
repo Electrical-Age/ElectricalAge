@@ -1,5 +1,7 @@
 package mods.eln.sim.fluid;
 
+import mods.eln.misc.Utils;
+
 /**
  * Fuel quality (refinery milestone M1, Baughn 2026-11-15): what an engine or burner makes of the liquid layer it burns.
  * One mechanism for the furnace burner's coking and the engines' derating and fouling:
@@ -94,7 +96,7 @@ public final class FuelQuality {
     }
 
     public static double powerFactor(double off) {
-        return Math.max(0, Math.min(1, 1 - DERATE_PER_SHARE * off));
+        return Utils.limit(1 - DERATE_PER_SHARE * off, 0, 1);
     }
 
     /** Rate the liquid layer species id is in, for the window lo..hi (K, normal boiling points). */

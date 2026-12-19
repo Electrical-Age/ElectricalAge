@@ -354,7 +354,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     public static double reading(int sensing, mods.eln.sim.fluid.FluidNode n, double f) {
         if (sensing == PRESSURE) return (Double.isNaN(f) ? n.P() : n.pressureAt(f)) / 1e5;
         return sensing == TEMPERATURE ? n.T() - mods.eln.sim.fluid.Water.T0
-            : n.mWater > 1e-12 ? 100 * Math.max(0, Math.min(1, n.mLiquid() / n.mWater)) : 0;
+            : n.mWater > 1e-12 ? 100 * mods.eln.misc.Utils.limit(n.mLiquid() / n.mWater, 0, 1) : 0;
     }
 
     /** Read the run under it; sets the output. */
@@ -448,7 +448,12 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     /** Share of full scale (0..1). */
     public double share() {
         if (sensing == BUS) return rows.length > 0 ? rows[0].level() : 0;
-        return Math.max(0, Math.min(1, reading / scale));
+        return share(reading, scale);
+    }
+
+    /** A reading's share of full scale (0..1); the Pipe Transmitter's too. */
+    public static double share(double reading, double scale) {
+        return mods.eln.misc.Utils.limit(reading / scale, 0, 1);
     }
 
     /** The next full scale up (wrapping). */

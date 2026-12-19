@@ -1,5 +1,6 @@
 package mods.eln.sim.fluid;
 
+import mods.eln.misc.Utils;
 import java.util.List;
 
 /**
@@ -274,7 +275,7 @@ public interface FluidDevice {
 
         /** A breather's gas-out opening (0..1) at dp over the air's pressure (Pa). */
         public static double breatheOut(double dp) {
-            return Math.max(0, Math.min(1, (dp - BREATHE_PA) / BREATHE_PA));
+            return Utils.limit((dp - BREATHE_PA) / BREATHE_PA, 0, 1);
         }
 
         /** A breather's air-in opening (0..1) at dp over the air's pressure (Pa). */
