@@ -26,9 +26,6 @@ public final class CableKnees {
     private CableKnees() {
     }
 
-    /** Arc links a knee (a quarter turn). */
-    static final int LINKS = 6;
-
     /** A chain: its pieces (in order) and the sweep's centre line (bottom line, body normal and tangent per node). */
     public record Chain(List<CablePart> pieces, CablePart.Drawn drawn, double[] v) {
     }
@@ -333,15 +330,15 @@ public final class CableKnees {
             double[] s = sub(p, scale(t0, r)), cc = add(s, scale(t1, r));
             double v0 = s[axis(t0)] / 16, v1 = (p[axis(t1)] + r * t1[axis(t1)]) / 16;
             // (two knees a riser's length apart meet: the first one's last node is this one's first)
-            for (int i = pts.isEmpty() || dist(add(pts.get(pts.size() - 1), scale(nrm.get(nrm.size() - 1), r)), sub(p, scale(t0, r))) > 1e-6 ? 0 : 1; i <= LINKS; i++) {
-                double phi = Math.PI / 2 * i / LINKS, cs = Math.cos(phi), sn = Math.sin(phi);
+            for (int i = pts.isEmpty() || dist(add(pts.get(pts.size() - 1), scale(nrm.get(nrm.size() - 1), r)), sub(p, scale(t0, r))) > 1e-6 ? 0 : 1; i <= CableShape.LINKS; i++) {
+                double phi = Math.PI / 2 * i / CableShape.LINKS, cs = Math.cos(phi), sn = Math.sin(phi);
                 double[] c = add(cc, add(scale(t1, -r * cs), scale(t0, r * sn)));
                 double[] t = add(scale(t1, sn), scale(t0, cs));
                 double[] nn = scale(sub(scale(t1, cs), scale(t0, sn)), sigma);
                 pts.add(sub(c, scale(nn, r)));
                 nrm.add(nn);
                 tan.add(t);
-                vs.add(v0 + (v1 - v0) * i / LINKS);
+                vs.add(v0 + (v1 - v0) * i / CableShape.LINKS);
             }
         }
         // (a box's u grows along its across axis; the sweep's along t x nn: run the other way where that points back)

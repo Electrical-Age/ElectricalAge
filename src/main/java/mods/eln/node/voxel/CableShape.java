@@ -45,7 +45,7 @@ public final class CableShape {
     public static final int SEAM = 4;
     /** Stored units: centres in 1/64 voxel (a knee's rings on a thin cable are 1/16 voxel apart), frames in 1/4096. */
     static final int C_UNIT = 64, F_UNIT = 4096;
-    /** Rings round an edge's quarter turn (as CableKnees). */
+    /** Rings round an edge's quarter turn (CableKnees' knees too). */
     static final int LINKS = 6;
     /** The most a mitre stretches its ring (a hairpin pinches rather than spiking). */
     static final double MAX_STRETCH = 4;
