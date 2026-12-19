@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.waterturbine;
 
+import mods.eln.api.Meters;
 import mods.eln.misc.*;
 import mods.eln.misc.Obj3D.Obj3DPart;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
@@ -108,7 +109,7 @@ public class WaterTurbineDescriptor extends TransparentNodeDescriptor {
         super.addInformation(itemStack, entityPlayer, list, par4);
 
         list.add(tr("Generates electricity from flowing water (%1$, %2$).",
-            Utils.plotValue(cable.electricalNominalVoltage, "V"), Utils.plotValue(nominalPower, "W")));
+            Meters.volts(cable.electricalNominalVoltage), Meters.watts(nominalPower)));
     }
 
 

@@ -1,7 +1,7 @@
 package mods.eln.item.electricalitem
 
+import mods.eln.api.Meters
 import mods.eln.item.electricalinterface.IItemEnergyBattery
-import mods.eln.misc.Utils
 import mods.eln.wiki.Data
 import net.minecraft.world.entity.player.Player
 import net.minecraft.server.level.ServerPlayer
@@ -98,10 +98,10 @@ class ElectricalLampItem(name: String, private var lightMin: Int, private var ra
 
         if (itemStack != null && !itemStack.isEmpty) {
             list.add(tr("State: %1$", if (getLightState(itemStack) != 0) tr("On") else tr("Off")))
-            list.add(tr("Stored energy: %1\$ (%2$ %)", Utils.plotValue(getEnergy(itemStack), "J"),
+            list.add(tr("Stored energy: %1\$ (%2$ %)", Meters.joules(getEnergy(itemStack)),
                 (getEnergy(itemStack) / energyStorage * 100).toInt()))
         }
-        list.add(tr("Power: %1\$", Utils.plotValue(dischargeMin, "W")))
+        list.add(tr("Power: %1\$", Meters.watts(dischargeMin)))
     }
 
     override fun getEnergy(stack: ItemStack): Double {

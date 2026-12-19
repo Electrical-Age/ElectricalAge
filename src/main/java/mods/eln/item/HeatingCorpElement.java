@@ -1,6 +1,6 @@
 package mods.eln.item;
 
-import mods.eln.misc.Utils;
+import mods.eln.api.Meters;
 import mods.eln.misc.VoltageLevelColor;
 import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.RegulatorThermalLoadToElectricalResistor;
@@ -57,6 +57,6 @@ public class HeatingCorpElement extends GenericItemUsingDamageDescriptorUpgrade 
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Electrical Furnace heating element: %1$ (%2$).",
-            Utils.plotValue(electricalNominalP, "W"), Utils.plotValue(electricalR, "\u2126")));
+            Meters.watts(electricalNominalP), Meters.ohms(electricalR)));
     }
 }

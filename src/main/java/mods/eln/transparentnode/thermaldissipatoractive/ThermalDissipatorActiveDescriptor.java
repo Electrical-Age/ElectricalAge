@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.thermaldissipatoractive;
 
+import mods.eln.api.Meters;
 import mods.eln.Eln;
 import mods.eln.misc.Obj3D;
 import mods.eln.misc.Obj3D.Obj3DPart;
@@ -113,11 +114,11 @@ public class ThermalDissipatorActiveDescriptor extends TransparentNodeDescriptor
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Fan-assisted thermal radiator."));
         list.add(tr("Cooling: %1$ passive + %2$ fan at %3$ (max %4$).",
-            Utils.plotValue(nominalP, "W"), Utils.plotValue(nominalElectricalCoolingPower, "W"),
+            Meters.watts(nominalP), Meters.watts(nominalElectricalCoolingPower),
             Utils.plotCelsius(nominalT), Utils.plotCelsius(warmLimit)));
         mods.eln.client.ItemTooltips.detail(list,
             Utils.nameShowsVoltage(name, nominalElectricalU)
-                ? tr("Fan draw: %1$.", Utils.plotValue(electricalNominalP, "W"))
-                : tr("Fan: %1$, %2$.", Utils.plotValue(nominalElectricalU, "V"), Utils.plotValue(electricalNominalP, "W")));
+                ? tr("Fan draw: %1$.", Meters.watts(electricalNominalP))
+                : tr("Fan: %1$, %2$.", Meters.volts(nominalElectricalU), Meters.watts(electricalNominalP)));
     }
 }

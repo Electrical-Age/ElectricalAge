@@ -1,5 +1,6 @@
 package mods.eln.signalinductor;
 
+import mods.eln.api.Meters;
 import mods.eln.node.six.SixNodeDescriptor;
 import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.mna.component.Inductor;
@@ -35,6 +36,6 @@ public class SignalInductorDescriptor extends SixNodeDescriptor {
     @Override
     public void addInformation(net.minecraft.world.item.ItemStack itemStack, net.minecraft.world.entity.player.Player entityPlayer, java.util.List<String> list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(mods.eln.i18n.I18N.tr("Inline signal inductor (%1$).", mods.eln.misc.Utils.plotValue(henri, "H")));
+        list.add(mods.eln.i18n.I18N.tr("Inline signal inductor (%1$).", Meters.of(henri, "H")));
     }
 }

@@ -1,5 +1,6 @@
 package mods.eln.item;
 
+import mods.eln.api.Meters;
 import mods.eln.Eln;
 import mods.eln.misc.IConfigSharing;
 import mods.eln.misc.Utils;
@@ -133,7 +134,7 @@ public class LampDescriptor extends GenericItemUsingDamageDescriptorUpgrade impl
         list.add(tr("Range: %1$ blocks | Power: %2$ | Life: %3$ h", (int) (nominalLight * 15), mods.eln.api.Meters.watts(nominalP), String.format("%.0f", life / 3600)));
         String tech = type == Type.eco ? tr("Energy-saving") : type.toString();
         mods.eln.client.ItemTooltips.detail(list,
-            tr("Type: %1$ | Resistance: %2$", tech, Utils.plotValue(getR(), "\u2126")));
+            tr("Type: %1$ | Resistance: %2$", tech, Meters.ohms(getR())));
     }
 
     @Override

@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.thermaldissipatorpassive;
 
+import mods.eln.api.Meters;
 import mods.eln.Eln;
 import mods.eln.misc.Obj3D;
 import mods.eln.misc.Obj3D.Obj3DPart;
@@ -61,7 +62,7 @@ public class ThermalDissipatorPassiveDescriptor extends TransparentNodeDescripto
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Radiates heat from thermal connections."));
         list.add(tr("Cooling: %1$ at %2$ (max %3$).",
-            Utils.plotValue(nominalP, "W"), Utils.plotCelsius(nominalT), Utils.plotCelsius(warmLimit)));
+            Meters.watts(nominalP), Utils.plotCelsius(nominalT), Utils.plotCelsius(warmLimit)));
     }
 
 

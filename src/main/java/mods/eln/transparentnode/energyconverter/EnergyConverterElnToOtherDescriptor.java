@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.energyconverter;
 
+import mods.eln.api.Meters;
 import mods.eln.node.transparent.TransparentNode.FrontType;
 import mods.eln.node.transparent.TransparentNodeBlock;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
@@ -68,7 +69,7 @@ public class EnergyConverterElnToOtherDescriptor extends TransparentNodeDescript
     @Override
     public void addInformation(net.minecraft.world.item.ItemStack itemStack, net.minecraft.world.entity.player.Player entityPlayer, java.util.List<String> list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(mods.eln.i18n.I18N.tr("Exports Electrical Age power as FE (up to %1$).", mods.eln.misc.Utils.plotValue(eln.maxP, "W")));
+        list.add(mods.eln.i18n.I18N.tr("Exports Electrical Age power as FE (up to %1$).", Meters.watts(eln.maxP)));
     }
 
     public static class ElnDescriptor {

@@ -1,5 +1,6 @@
 package mods.eln.item.electricalitem;
 
+import mods.eln.api.Meters;
 import mods.eln.generic.ItemNbt;
 import mods.eln.item.electricalinterface.IItemEnergyBattery;
 import net.minecraft.nbt.CompoundTag;
@@ -147,10 +148,10 @@ public class ElectricalArmor extends Item implements IItemEnergyBattery {
         super.appendHoverText(stack, ctx, display, out, flag);
         double e = getEnergy(stack);
         out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Stored energy: %1$ (%2$ %)",
-            mods.eln.misc.Utils.plotValue(e, "J"), (int) (e / energyStorage * 100))).withStyle(net.minecraft.ChatFormatting.GRAY));
+            Meters.joules(e), (int) (e / energyStorage * 100))).withStyle(net.minecraft.ChatFormatting.GRAY));
         // (nero: show its armour stats; it has no armour points, the stored energy absorbs a share of the damage)
         out.accept(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Absorbs %1$ % damage (max %2$ % charged; %3$/dmg)",
-            Math.round(absorbRatio(stack) * 100), Math.round(ratioMax * 100), mods.eln.misc.Utils.plotValue(energyPerDamage, "J")))
+            Math.round(absorbRatio(stack) * 100), Math.round(ratioMax * 100), Meters.joules(energyPerDamage)))
             .withStyle(net.minecraft.ChatFormatting.BLUE));
     }
 

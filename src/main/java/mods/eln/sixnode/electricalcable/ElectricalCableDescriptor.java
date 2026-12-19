@@ -1,5 +1,6 @@
 package mods.eln.sixnode.electricalcable;
 
+import mods.eln.api.Meters;
 import mods.eln.Eln;
 import mods.eln.cable.CableRenderDescriptor;
 import mods.eln.generic.GenericItemBlockUsingDamageDescriptor;
@@ -133,10 +134,10 @@ public class ElectricalCableDescriptor extends SixNodeDescriptor {
             list.add(tr("Carries 0–%1$ control signals (not power).", Utils.plotVolt(Eln.SVU).trim()));
         } else {
             list.add(tr("%1$, %2$ (%3$), %4$/block",
-                Utils.plotValue(electricalNominalVoltage, "V"),
-                Utils.plotValue(electricalNominalPower / electricalNominalVoltage, "A"),
-                Utils.plotValue(electricalNominalPower, "W"),
-                Utils.plotValue(electricalNominalRs * 2, "\u2126")));
+                Meters.volts(electricalNominalVoltage),
+                Meters.amps(electricalNominalPower / electricalNominalVoltage),
+                Meters.watts(electricalNominalPower),
+                Meters.ohms(electricalNominalRs * 2)));
         }
     }
 

@@ -1,9 +1,9 @@
 package mods.eln.item.electricalitem
 
+import mods.eln.api.Meters
 import mods.eln.generic.GenericItemUsingDamageDescriptor
 import mods.eln.i18n.I18N.tr
 import mods.eln.item.electricalinterface.IItemEnergyBattery
-import mods.eln.misc.Utils
 import mods.eln.wiki.Data
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
@@ -27,10 +27,10 @@ class BatteryItem(name: String, private var energyStorage: Double, internal var 
     override fun addInformation(itemStack: ItemStack?, entityPlayer: Player?, list: MutableList<Any?>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
         if (itemStack != null && !itemStack.isEmpty) {
-            list.add(tr("Stored energy: %1\$ (%2$ %)", Utils.plotValue(getEnergy(itemStack), "J"),
+            list.add(tr("Stored energy: %1\$ (%2$ %)", Meters.joules(getEnergy(itemStack)),
                     (getEnergy(itemStack) / energyStorage * 100).toInt()))
         }
-        list.add(tr("Charge: %1\$ | Discharge: %2\$", Utils.plotValue(chargePower, "W"), Utils.plotValue(dischargePower, "W")))
+        list.add(tr("Charge: %1\$ | Discharge: %2\$", Meters.watts(chargePower), Meters.watts(dischargePower)))
     }
 
     override fun getEnergy(stack: ItemStack): Double {

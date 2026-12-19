@@ -1,5 +1,6 @@
 package mods.eln.powerprimitives;
 
+import mods.eln.api.Meters;
 import mods.eln.Eln;
 import mods.eln.i18n.I18N;
 import mods.eln.item.DielectricItem;
@@ -166,7 +167,7 @@ public final class PowerCapacitorCore {
     /** The Jade lines: capacity and charge, and the voltage and current in easy mode. */
     public Map<String, String> waila() {
         return mods.eln.compat.jade.ProbeLines.of()
-            .headline(I18N.tr("Capacity"), Utils.plotValue(capacitor.getC(), "F"))
+            .headline(I18N.tr("Capacity"), Meters.of(capacitor.getC(), "F"))
             .headline(I18N.tr("Charge"), Utils.plotEnergy("", capacitor.getE()))
             .detail(I18N.tr("Voltage drop"), Utils.plotVolt("", Math.abs(capacitor.getU())))
             .detail(I18N.tr("Current"), Utils.plotAmpere("", Math.abs(capacitor.getCurrent())));

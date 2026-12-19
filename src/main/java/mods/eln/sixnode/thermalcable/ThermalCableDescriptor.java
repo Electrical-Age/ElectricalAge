@@ -1,5 +1,6 @@
 package mods.eln.sixnode.thermalcable;
 
+import mods.eln.api.Meters;
 import mods.eln.Eln;
 import mods.eln.cable.CableRenderDescriptor;
 import mods.eln.misc.Utils;
@@ -125,6 +126,6 @@ public class ThermalCableDescriptor extends SixNodeDescriptor {
         super.addInformation(itemStack, entityPlayer, list, par4);
 
         list.add(tr("Max temp: %1$", Utils.plotCelsius(thermalWarmLimit)));
-        list.add(tr("Conduction: %1$ | Loss: %2$", Utils.plotValue(thermalRs * 2, "K/W"), Utils.plotValue(thermalRp, "K/W")));
+        list.add(tr("Conduction: %1$ | Loss: %2$", Meters.of(thermalRs * 2, "K/W"), Meters.of(thermalRp, "K/W")));
     }
 }

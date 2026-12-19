@@ -1,5 +1,6 @@
 package mods.eln.sixnode.electricalswitch;
 
+import mods.eln.api.Meters;
 import mods.eln.misc.UtilsClient;
 
 import mods.eln.gl.GL11;
@@ -197,7 +198,7 @@ public class ElectricalSwitchDescriptor extends SixNodeDescriptor {
             list.add(tr("Opens or closes a signal circuit."));
         } else {
             list.add(tr("Switches a power circuit on or off (%1$, %2$).",
-                Utils.plotValue(nominalVoltage, "V"), Utils.plotValue(nominalPower, "W")));
+                Meters.volts(nominalVoltage), Meters.watts(nominalPower)));
         }
     }
 

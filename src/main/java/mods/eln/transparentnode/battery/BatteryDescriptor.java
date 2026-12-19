@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.battery;
 
+import mods.eln.api.Meters;
 import mods.eln.generic.GenericItemBlockUsingDamageDescriptor;
 
 import mods.eln.Eln;
@@ -204,7 +205,7 @@ public class BatteryDescriptor extends TransparentNodeDescriptor {
             + Utils.plotEnergy(electricalStdDischargeTime * electricalStdP).trim();
         list.add(tr("Nominal: %1$", specs));
         mods.eln.client.ItemTooltips.detail(list,
-            tr("Internal resistance: %1$", Utils.plotValue(electricalRs * 2, "\u2126")));
+            tr("Internal resistance: %1$", Meters.ohms(electricalRs * 2)));
     }
 
     @Override

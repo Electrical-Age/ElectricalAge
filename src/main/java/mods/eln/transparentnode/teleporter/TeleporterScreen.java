@@ -94,7 +94,7 @@ public class TeleporterScreen extends ElnScreen {
     }
 
     String note(double distance) {
-        return mods.eln.misc.Utils.plotValue(distance, "m") + "  " + Meters.joules(TeleporterElement.tripEnergy(render.loadEnergy, distance));
+        return Meters.of(distance, "m") + "  " + Meters.joules(TeleporterElement.tripEnergy(render.loadEnergy, distance));
     }
 
     /** The row of the current target: its teleporter's, or the last for coordinates; -1 for none. */

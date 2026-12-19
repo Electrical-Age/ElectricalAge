@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.battery;
 
+import mods.eln.api.Meters;
 import mods.eln.client.gui.EaField;
 import mods.eln.client.gui.EaSlider;
 import mods.eln.client.gui.ElnScreen;
@@ -24,9 +25,9 @@ public class BatteryScreen extends ElnScreen {
         super.init();
         gauge("energy", this::fill, () -> Component.literal(Utils.plotPercent(fill())), 2, 2);
         text("l1", () -> render.descriptor.lifeEnable ? tr("Life:") + " " + Utils.plotPercent(render.life) : "");
-        text("l2", () -> tr("Energy:") + " " + Utils.plotValue(render.energy, "J/") + Utils.plotValue(full(), "J"));
+        text("l2", () -> tr("Energy:") + " " + Meters.of(render.energy, "J/") + Meters.joules(full()));
         text("l3", () -> (render.power >= 0 ? tr("Power out:") : tr("Power in:")) + " "
-            + Utils.plotValue(Math.abs(render.power), "W/") + Utils.plotValue(render.descriptor.electricalStdP, "W"));
+            + Meters.of(Math.abs(render.power), "W/") + Meters.watts(render.descriptor.electricalStdP));
         text("l4", this::state);
     }
 

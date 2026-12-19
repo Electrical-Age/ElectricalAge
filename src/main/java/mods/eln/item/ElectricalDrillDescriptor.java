@@ -1,6 +1,6 @@
 package mods.eln.item;
 
-import mods.eln.misc.Utils;
+import mods.eln.api.Meters;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,6 +25,6 @@ public class ElectricalDrillDescriptor extends GenericItemUsingDamageDescriptorU
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Auto Miner drill head: %1$ (%2$, %3$ per block).",
-            Utils.plotValue(nominalPower, "W"), Utils.plotValue(operationTime, "s"), Utils.plotValue(OperationEnergy, "J")));
+            Meters.watts(nominalPower), Meters.of(operationTime, "s"), Meters.joules(OperationEnergy)));
     }
 }

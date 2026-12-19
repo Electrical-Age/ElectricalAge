@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.autominer;
 
+import mods.eln.api.Meters;
 import mods.eln.i18n.I18N;
 import mods.eln.item.ElectricalDrillDescriptor;
 import mods.eln.item.MiningPipeDescriptor;
@@ -267,7 +268,7 @@ public class AutoMinerElement extends TransparentNodeElement {
         };
         return mods.eln.compat.jade.ProbeLines.of()
             .headline(I18N.tr("State"), state)
-            .headline(I18N.tr("Depth"), Utils.plotValue(slowProcess.pipeLength, "m"))
+            .headline(I18N.tr("Depth"), Meters.of(slowProcess.pipeLength, "m"))
             .headline(I18N.tr("Power"), Utils.plotVolt("", inPowerLoad.getU()).trim())
             .detail(I18N.tr("Silk touch"), slowProcess.silkTouch ? I18N.tr("Yes") : I18N.tr("No"));
     }

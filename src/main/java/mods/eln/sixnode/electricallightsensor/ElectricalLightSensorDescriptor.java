@@ -1,5 +1,6 @@
 package mods.eln.sixnode.electricallightsensor;
 
+import mods.eln.api.Meters;
 import mods.eln.gl.GL11;
 
 import mods.eln.Eln;
@@ -50,7 +51,7 @@ public class ElectricalLightSensorDescriptor extends SixNodeDescriptor {
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         if (dayLightOnly) {
-            list.add(tr("Outputs a daylight signal (0 V at night, %1$ at noon).", Utils.plotValue(Eln.SVU, "V")));
+            list.add(tr("Outputs a daylight signal (0 V at night, %1$ at noon).", Meters.volts(Eln.SVU)));
         } else {
             list.add(tr("Outputs a 0–5 V signal proportional to light level."));
         }

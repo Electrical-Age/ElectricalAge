@@ -1,6 +1,7 @@
 package mods.eln.transparentnode.teleporter;
 
 
+import mods.eln.api.Meters;
 import mods.eln.i18n.I18N;
 import mods.eln.misc.Coordonate;
 import mods.eln.misc.Direction;
@@ -820,7 +821,7 @@ public class TeleporterElement extends TransparentNodeElement implements ITelepo
             default -> info.headline(I18N.tr("Destination"), I18N.tr("none"));
         }
         double d = distanceTo(target);
-        if (d >= 0) info.headline(I18N.tr("Distance"), Utils.plotValue(d, "m"));
+        if (d >= 0) info.headline(I18N.tr("Distance"), Meters.of(d, "m"));
         info.headline(I18N.tr("Required energy"), Utils.plotEnergy("", energyTarget));
         info.detail(I18N.tr("Charge power"), Utils.plotPower("", powerCharge));
         return info;

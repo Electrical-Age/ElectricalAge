@@ -1,5 +1,6 @@
 package mods.eln.sixnode.resistor;
 
+import mods.eln.api.Meters;
 import mods.eln.Eln;
 import mods.eln.i18n.I18N;
 import mods.eln.misc.Direction;
@@ -159,7 +160,7 @@ public class ResistorElement extends SixNodeElement {
     @Override
     public Map<String, String> getWaila() {
         return mods.eln.compat.jade.ProbeLines.of()
-            .headline(I18N.tr("Resistance"), Utils.plotValue(r.getR(), "\u2126"))
+            .headline(I18N.tr("Resistance"), Meters.ohms(r.getR()))
             .headline(I18N.tr("Voltage drop"), Utils.plotVolt("", Math.abs(r.getU())))
             .detail(I18N.tr("Current"), Utils.plotAmpere("", Math.abs(r.getI())));
     }

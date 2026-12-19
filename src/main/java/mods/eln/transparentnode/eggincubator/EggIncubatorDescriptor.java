@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.eggincubator;
 
+import mods.eln.api.Meters;
 import mods.eln.misc.UtilsClient;
 
 import mods.eln.gl.GL11;
@@ -114,7 +115,7 @@ public class EggIncubatorDescriptor extends TransparentNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, net.minecraft.world.entity.player.Player entityPlayer, List<String> list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(mods.eln.i18n.I18N.tr("Incubates chicken eggs (%1$).", mods.eln.misc.Utils.plotValue(nominalPower, "W")));
+        list.add(mods.eln.i18n.I18N.tr("Incubates chicken eggs (%1$).", Meters.watts(nominalPower)));
     }
 
     @Override

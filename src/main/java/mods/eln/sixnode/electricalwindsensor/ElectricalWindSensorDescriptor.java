@@ -1,5 +1,6 @@
 package mods.eln.sixnode.electricalwindsensor;
 
+import mods.eln.api.Meters;
 import mods.eln.gl.GL11;
 
 import mods.eln.misc.UtilsClient;
@@ -63,7 +64,7 @@ public class ElectricalWindSensorDescriptor extends SixNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Outputs a 0–5 V signal proportional to wind speed (max %1$).", Utils.plotValue(windMax, "m/s")));
+        list.add(tr("Outputs a 0–5 V signal proportional to wind speed (max %1$).", Meters.of(windMax, "m/s")));
     }
 
     // 26.x port: handleRenderType() removed (client rendering; redone in P3)

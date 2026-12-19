@@ -1,5 +1,6 @@
 package mods.eln.signalinductor;
 
+import mods.eln.api.Meters;
 import mods.eln.misc.Direction;
 import mods.eln.misc.LRDU;
 import mods.eln.misc.Utils;
@@ -55,7 +56,7 @@ public class SignalInductorElement extends SixNodeElement {
     @Override
     public java.util.Map<String, String> getWaila() {
         return mods.eln.compat.jade.ProbeLines.of()
-            .headline(mods.eln.i18n.I18N.tr("Inductance"), Utils.plotValue(inductor.getL(), "H"))
+            .headline(mods.eln.i18n.I18N.tr("Inductance"), Meters.of(inductor.getL(), "H"))
             .headline(mods.eln.i18n.I18N.tr("Current"), Utils.plotAmpere("", Math.abs(inductor.getCurrent())))
             .detail(mods.eln.i18n.I18N.tr("Voltage drop"), Utils.plotVolt("", Math.abs(inductor.getU())));
     }

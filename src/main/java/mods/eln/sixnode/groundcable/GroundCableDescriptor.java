@@ -1,6 +1,7 @@
 package mods.eln.sixnode.groundcable;
 
 
+import mods.eln.api.Meters;
 import mods.eln.registry.ElnDeviceRegistry;
 import mods.eln.Eln;
 import mods.eln.misc.*;
@@ -43,7 +44,7 @@ public class GroundCableDescriptor extends SixNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        list.add(tr("Ties a circuit node to 0 V ground (%1$).", Utils.plotValue(ElnDeviceRegistry.getSmallRs(), "\u2126")));
+        list.add(tr("Ties a circuit node to 0 V ground (%1$).", Meters.ohms(ElnDeviceRegistry.getSmallRs())));
     }
 
     @Override

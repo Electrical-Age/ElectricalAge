@@ -1,5 +1,6 @@
 package mods.eln.sixnode.electricaldatalogger;
 
+import mods.eln.api.Meters;
 import mods.eln.gl.GL11;
 import mods.eln.misc.Utils;
 import mods.eln.misc.UtilsClient;
@@ -314,7 +315,7 @@ public class DataLogs {
 
     /** A value in a unit: three significant digits, an SI prefix for SI units. */
     public static String format(double v, String unit) {
-        if (SI.contains(unit)) return Utils.plotValue(v, unit);
+        if (SI.contains(unit)) return Meters.of(v, unit);
         double a = Math.abs(v);
         String n = a == 0 ? "0" : a >= 1e5 || a < 1e-3 ? String.format(java.util.Locale.ROOT, "%.2e", v)
             : new java.math.BigDecimal(v).round(new java.math.MathContext(3)).stripTrailingZeros().toPlainString();

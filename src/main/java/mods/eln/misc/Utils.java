@@ -1,5 +1,6 @@
 package mods.eln.misc;
 
+import mods.eln.api.Meters;
 import mods.eln.gl.GL11;
 
 import mods.eln.Eln;
@@ -217,13 +218,8 @@ public class Utils {
         return mods.eln.api.Meters.number(value);
     }
 
-    /** Meters.of: "1.50 kW" (the SI prefix after the space, with the unit); trailing padding in unit is kept. */
-    public static String plotValue(double value, String unit) {
-        return mods.eln.api.Meters.of(value, unit);
-    }
-
     public static String plotVolt(double value) {
-        return plotValue(value, "V  ");
+        return Meters.of(value, "V  ");
     }
 
     public static String plotVolt(String header, double value) {
@@ -233,7 +229,7 @@ public class Utils {
     }
 
     public static String plotAmpere(double value) {
-        return plotValue(value, "A  ");
+        return Meters.of(value, "A  ");
     }
 
     public static String plotAmpere(String header, double value) {
@@ -272,7 +268,7 @@ public class Utils {
     }
 
     public static String plotEnergy(double value) {
-        return plotValue(value, "J  ");
+        return Meters.of(value, "J  ");
     }
 
     public static String plotEnergy(String header, double value) {
@@ -284,7 +280,7 @@ public class Utils {
     public static String plotRads(String header, double value) {
         if (!header.equals(""))
             header += " ";
-        return header + plotValue(value, "rad/s ");
+        return header + Meters.of(value, "rad/s ");
     }
 
     public static String plotER(double E, double R) {
@@ -292,7 +288,7 @@ public class Utils {
     }
 
     public static String plotPower(double value) {
-        return plotValue(value, "W  ");
+        return Meters.of(value, "W  ");
     }
 
     public static String plotPower(String header, double value) {
@@ -302,7 +298,7 @@ public class Utils {
     }
 
     public static String plotOhm(double value) {
-        return plotValue(value, "\u2126 ");
+        return Meters.of(value, "\u2126 ");
     }
 
     public static String plotOhm(String header, double value) {
@@ -346,7 +342,7 @@ public class Utils {
     public static String plotBuckets(String header, double buckets) {
         if (!header.equals(""))
             header += " ";
-        return header + plotValue(buckets, "B ");
+        return header + Meters.of(buckets, "B ");
     }
 
     public static String plotSignal(double U, double I) {

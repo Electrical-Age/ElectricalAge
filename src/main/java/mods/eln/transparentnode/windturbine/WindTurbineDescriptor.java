@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.windturbine;
 
+import mods.eln.api.Meters;
 import mods.eln.misc.UtilsClient;
 
 import mods.eln.gl.GL11;
@@ -132,8 +133,8 @@ public class WindTurbineDescriptor extends TransparentNodeDescriptor {
         super.addInformation(itemStack, entityPlayer, list, par4);
 
         list.add(Utils.nameShowsVoltage(name, maxVoltage)
-            ? tr("Generates electricity from wind (%1$).", Utils.plotValue(nominalPower, "W"))
-            : tr("Generates electricity from wind (%1$, %2$).", Utils.plotValue(maxVoltage, "V"), Utils.plotValue(nominalPower, "W")));
+            ? tr("Generates electricity from wind (%1$).", Meters.watts(nominalPower))
+            : tr("Generates electricity from wind (%1$, %2$).", Meters.volts(maxVoltage), Meters.watts(nominalPower)));
         mods.eln.client.ItemTooltips.detail(list,
             tr("Clearance needed: %1$ front, %2$ up/down, %3$ sides (blocks).", rayX, rayY, rayZ));
     }

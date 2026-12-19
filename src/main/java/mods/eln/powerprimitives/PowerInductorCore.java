@@ -1,5 +1,6 @@
 package mods.eln.powerprimitives;
 
+import mods.eln.api.Meters;
 import mods.eln.Eln;
 import mods.eln.i18n.I18N;
 import mods.eln.item.FerromagneticCoreDescriptor;
@@ -106,7 +107,7 @@ public final class PowerInductorCore {
     /** The Jade lines: inductance and stored energy, and the voltage and current in easy mode. */
     public Map<String, String> waila() {
         return mods.eln.compat.jade.ProbeLines.of()
-            .headline(I18N.tr("Inductance"), Utils.plotValue(inductor.getL(), "H"))
+            .headline(I18N.tr("Inductance"), Meters.of(inductor.getL(), "H"))
             .headline(I18N.tr("Charge"), Utils.plotEnergy("", inductor.getE()))
             .detail(I18N.tr("Voltage drop"), Utils.plotVolt("", Math.abs(inductor.getU())))
             .detail(I18N.tr("Current"), Utils.plotAmpere("", Math.abs(inductor.getCurrent())));

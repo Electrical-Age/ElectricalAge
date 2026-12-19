@@ -33,7 +33,7 @@ public class MetersTest {
             assertEquals("2.00 µH", Meters.of(2e-6, "H"));
             assertEquals("0 Pa", Meters.of(0, "Pa"));
             assertEquals("1.50k", Meters.of(1500, ""));
-            assertEquals("230 V  ", Utils.plotValue(230, "V  "));
+            assertEquals("230 V  ", Meters.of(230, "V  "));
             // number() is the one copy of EA's meter format (Utils.plotValue calls it): pinned at every band
             double[] in = {0, 5e-7, 2e-6, 4.5e-5, 4.5e-4, 0.0045, 0.045, 0.45, 4.5, 45, 450, 4500, 45000, 450000, 4.5e6, 4.5e7, 4.5e8, -0.0032};
             String[] out = {"0", "0", "2.00µ", "45.0µ", "450µ", "4.50m", "45.0m", "450m", "4.50", "45.0", "450", "4.50k",

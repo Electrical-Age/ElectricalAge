@@ -1,6 +1,7 @@
 package mods.eln.item.electricalitem
 
 
+import mods.eln.api.Meters
 import mods.eln.registry.ElnDeviceRegistry
 import mods.eln.Eln
 import mods.eln.generic.GenericItemUsingDamageDescriptor
@@ -59,7 +60,7 @@ open class ElectricalTool(name: String, private var strengthOn: Float, private v
         super.addInformation(itemStack, entityPlayer, list, par4)
 
         if (itemStack != null && !itemStack.isEmpty)
-            list.add(tr("Stored energy: %1\$ (%2$ %)", Utils.plotValue(getEnergy(itemStack), "J"),
+            list.add(tr("Stored energy: %1\$ (%2$ %)", Meters.joules(getEnergy(itemStack)),
                 (getEnergy(itemStack) / energyStorage * 100).toInt()))
     }
 
