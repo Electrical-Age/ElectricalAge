@@ -54,7 +54,7 @@ public final class BreakToolCases {
         /** Progress per tick with item in hand, the player's eyes at eye, looking at target. */
         static float progress(TestContext ctx, BlockPos pos, Vec3 eye, Vec3 target, ItemStack item) {
             var level = ctx.level();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = ctx.player();
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             player.snapTo(eye.x, eye.y - player.getEyeHeight(), eye.z, 0, 0);
             player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target);

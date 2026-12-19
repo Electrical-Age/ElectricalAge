@@ -1023,7 +1023,7 @@ public final class CableCases {
     /** A six-node device in a voxel block (phase 2): created there as a placement into a voxel block does. */
     static mods.eln.node.six.SixNodeElement host(TestContext c, int damage, BlockPos p, mods.eln.misc.Direction side) {
         var level = c.level();
-        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var player = c.player();
         var d = mods.eln.Eln.sixNodeItem.getDescriptor(damage);
         mods.eln.node.voxel.VoxelNode v;
         if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, level)) instanceof mods.eln.node.voxel.VoxelNode old) v = old;
@@ -1063,7 +1063,7 @@ public final class CableCases {
 
         static mods.eln.node.voxel.VoxelNode block(TestContext c, BlockPos p) {
             var level = c.level();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             var v = new mods.eln.node.voxel.VoxelNode();
             v.onBlockPlacedBy(new mods.eln.misc.Coordonate(p, level), mods.eln.misc.Direction.YN, player,
                 mods.eln.Eln.sixNodeItem.getDescriptor(Wp9cCases.NOT).newItemStack());
@@ -1073,7 +1073,7 @@ public final class CableCases {
 
         public void build(TestContext c) {
             var level = c.level();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             var yn = mods.eln.misc.Direction.YN;
             var xp = mods.eln.misc.Direction.XP;
             for (int x = 0; x < 9; x++) c.floor(c.at(x, 0, 1));
@@ -1238,7 +1238,7 @@ public final class CableCases {
 
         public void build(TestContext c) {
             var level = c.level();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             var yn = mods.eln.misc.Direction.YN;
             for (int x = 0; x < 8; x++) c.floor(c.at(x, 0, 1));
             var src = (mods.eln.sixnode.electricalsource.ElectricalSourceElement) host(c, Wp9aCases.SIGNAL_SOURCE, c.at(1, 1, 1), yn);
@@ -1281,7 +1281,7 @@ public final class CableCases {
 
         public void build(TestContext c) {
             var level = c.level();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             BlockPos p = c.at(1, 1, 1);
             c.floor(c.at(1, 0, 1));
             var yn = mods.eln.misc.Direction.YN;
@@ -1493,7 +1493,7 @@ public final class CableCases {
             voxel(c, p, CablePart.arms(LV, NORTH, WEST, EAST));
             host(c, Wp9aCases.SWITCH_LV, p, mods.eln.misc.Direction.YN);
             var level = c.level();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             player.setPos(p.getX() + 0.5, p.getY() + 1.4 - player.getEyeHeight(), p.getZ() + 0.5);   // (eyes 1.4 above the floor, looking down)
             player.setXRot(90);
             player.setYRot(0);
@@ -1847,7 +1847,7 @@ public final class CableCases {
             BlockPos w = c.at(3, 1, 1);
             c.floor(w);
             c.floor(w.above());
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CHISEL.get()));
             for (int k = 0; k < 4; k++)
                 for (int zz : new int[]{4, 8}) {
@@ -1914,7 +1914,7 @@ public final class CableCases {
         public void build(TestContext c) {
             var level = c.level();
             var west = net.minecraft.core.Direction.WEST;
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             var stack = new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CHISEL.get());
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
             BlockPos f = c.at(2, 1, 1), t = c.at(4, 1, 1), s = c.at(6, 1, 1);
@@ -2239,7 +2239,7 @@ public final class CableCases {
             c.floor(low.west());
             c.floor(up);
             c.floor(up.east());
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CHISEL.get()));
             // the shaft: x 0..4, z 8..12 through the whole block, four 4-cubes
             for (int yy = 0; yy < 16; yy += 4) {

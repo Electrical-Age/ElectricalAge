@@ -43,7 +43,7 @@ public final class SixNodeBreakCases {
             ctx.placeSix(cable, p, Direction.YN);
             ctx.placeSix(cable, p, Direction.XN);
             var level = ctx.level();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = ctx.player();
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             var state = level.getBlockState(p);
             boolean destroyed = state.onDestroyedByPlayer(level, p, player, ItemStack.EMPTY, true, level.getFluidState(p));
@@ -141,7 +141,7 @@ public final class SixNodeBreakCases {
             var six = charger.sixNode;
             var battery = new ItemStack(mods.eln.Eln.itemsByName.get("Portable Battery"));
             charger.getInventory().setItem(0, battery.copy());
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = ctx.player();
             player.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 2.5);
             var menu = mods.eln.node.NodeMenus.menu(1, player, six, Direction.YN);
             validBefore = menu != null && menu.stillValid(player) && !menu.deviceInventory.isEmpty();
@@ -208,7 +208,7 @@ public final class SixNodeBreakCases {
                 || !n.isSideKept(Direction.YN.getInt()))
                 throw new IllegalStateException("the voxel tag with a kept face did not load at " + p);
             level.setBlock(p, mods.eln.registry.ElnRegistry.VOXEL_NODE_BLOCK.get().defaultBlockState(), 3);
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = ctx.player();
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             destroyed = level.getBlockState(p).onDestroyedByPlayer(level, p, player, ItemStack.EMPTY, true, level.getFluidState(p));
             air = level.getBlockState(p).isAir();
@@ -259,7 +259,7 @@ public final class SixNodeBreakCases {
             level.setBlock(p, mods.eln.node.six.SixNodeBlock.get().defaultBlockState(), 3);
             boolean kept = nm.hasOrphanAt(at);
             ItemStack cable = mods.eln.Eln.sixNodeItem.getDescriptor(Ids.six("Low Voltage Cable")).newItemStack();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = ctx.player();
             boolean placed = ((mods.eln.node.six.SixNodeItem) cable.getItem()).placeAt(cable, player, level, p, Direction.XN);
             boolean blockStays = level.getBlockState(p).is(mods.eln.node.six.SixNodeBlock.get());
             boolean keptAfter = nm.hasOrphanAt(at);

@@ -502,7 +502,7 @@ public final class HpPlantCases {
             // furnaces beside its upper blocks (no thermal faces there): on a furnace (left flank), and floating at its back (no floor)
             var fd = Eln.transparentNodeItem.getDescriptor(Wp10bCases.FUEL_HEAT_FURNACE);
             var fItem = (mods.eln.node.transparent.TransparentNodeItem) fd.parentItem;
-            var fp = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(lv);
+            var fp = ctx.player();
             lowerPlaced = fItem.placeAt(fd.newItemStack(), fp, lv, o.offset(0, 0, -1), Direction.YN) != null;
             stackWhy = fd.checkCanPlace(new mods.eln.misc.Coordonate(o.offset(0, 1, -1), lv), Direction.ZN);
             stackPlaced = fItem.placeAt(fd.newItemStack(), fp, lv, o.offset(0, 1, -1), Direction.YN) != null;

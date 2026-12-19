@@ -18,7 +18,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 import java.util.List;
 
@@ -631,7 +630,7 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
             ServerLevel w = ctx.level();
             ctx.check("the bike stands parked when placed", bike.mode() == ElectricBike.Mode.PARKED, "" + bike.mode());
             ItemStack bat = battery(0.5);
-            var menu = new mods.eln.bike.BikeTrunkMenu(1, FakePlayerFactory.getMinecraft(w).getInventory());
+            var menu = new mods.eln.bike.BikeTrunkMenu(1, ctx.player().getInventory());
             ctx.check("the battery slot takes a portable battery, not dirt; the others take anything",
                 ElectricBike.accepts(bat) && !ElectricBike.accepts(new ItemStack(Items.DIRT))
                     && !menu.slots.get(0).mayPlace(new ItemStack(Items.DIRT)) && menu.slots.get(1).mayPlace(new ItemStack(Items.DIRT)), "");

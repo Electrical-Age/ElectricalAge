@@ -53,7 +53,7 @@ public final class RouteClientViewCases {
 
         public void build(TestContext c) {
             var level = c.level();
-            var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var player = c.player();
             // cables, and a NOT chip on the north wall's face slot
             BlockPos a = c.at(1, 1, 1);
             CableCases.host(c, Wp9cCases.NOT, a, Direction.ZN);
