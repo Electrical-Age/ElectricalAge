@@ -33,6 +33,11 @@ public final class RouteClientClickCases {
 
     static final int LV = CablePart.tierOf("Low Voltage Cable"), SIGNAL = CablePart.tierOf("Signal Cable");
 
+    /** Throw when a placing step returned an error (RouteClientViewCases uses it too). */
+    static void req(String err) {
+        if (err != null) throw new IllegalStateException(err);
+    }
+
     public static void addTo(List<TestCase> cases) {
         cases.add(new ClickCase());
         cases.add(new PreviewCase());
@@ -498,10 +503,6 @@ public final class RouteClientClickCases {
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.forget(p.getUUID());
             }
-        }
-
-        static void req(String err) {
-            if (err != null) throw new IllegalStateException(err);
         }
 
         public void measure(TestContext c) {
