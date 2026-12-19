@@ -895,10 +895,10 @@ public final class Network {
         public long overBudget;
         /** Solves accepted out of iterations while crawling at the precision floor (under STALL_OK; Network.solve). */
         public long crawls;
-        /** Solves given up early as crawling far from the answer (BAIL_ITS), and so sub-stepped. */
+        /** Solves given up early as crawling far from the answer (BAIL_ITS), and so retried or sub-stepped. */
         public long bails;
-        /** Warm steps whose initial guess came from the cached sparse LU (CHORD_PREDICT), and those rejected by the guard or retried from Y0. */
-        public long chordSteps, chordRejects;
+        /** Warm steps whose initial guess came from the cached sparse LU (CHORD_PREDICT), those its guard rejected, and those retried from Y0 after Newton failed. */
+        public long chordSteps, chordRejects, chordRetries;
         /** The last failed solve's residual norms by iteration (tests). */
         public final List<Double> lastFail = new ArrayList<>();
         /** The last failed solve's scaled residual by row (tests). */
@@ -1283,11 +1283,13 @@ public final class Network {
     }
     /** This step ran out of MAX_STEP_NANOS. */
     public boolean overBudget;
+    /** True while retrying Newton from Y0 after a failed chord solve, so the soft deadline stays live. */
+    private boolean retrying;
 
     private boolean outOfTime() {
-        // (only a step that has had to sub-step, a stiff one: a big healthy network converging at once, 117 nodes at
-        // 12-35 ms on Incognito, is left to finish)
-        if (!cancelled && (stepSubsteps == 0 || deadline == Long.MAX_VALUE || System.nanoTime() < deadline)) return false;
+        // (only a step that has had to sub-step or retry a failed chord solve: a big healthy network converging at
+        // once, 117 nodes at 12-35 ms on Incognito, is left to finish)
+        if (!cancelled && (stepSubsteps == 0 && !retrying || deadline == Long.MAX_VALUE || deadline - System.nanoTime() > 0)) return false;
         if (!overBudget) stats.overBudget++;
         overBudget = true;
         return true;
@@ -2076,14 +2078,30 @@ public final class Network {
         for (int i = 0; i < free.size(); i++) idx0.put(free.get(i), i);
         long ch0 = stats.chordSteps;
         double[] rInit = predict(free, idx0, y0, dt);
+        long t0 = System.nanoTime();
         boolean ok = newton(free, idx0, y0, dt, rInit);
-        if (!ok && stats.chordSteps > ch0 && !cancelled && !overBudget && (deadline == Long.MAX_VALUE || deadline - System.nanoTime() > 0)) {
+        long firstNs = System.nanoTime() - t0;
+        if (!ok && stats.chordSteps > ch0 && !cancelled && !overBudget
+                && (deadline == Long.MAX_VALUE || deadline - System.nanoTime() > firstNs)) {
             // (a chord guess can pass CHORD_GUARD yet land Newton outside its basin on a valve or phase knee; retrying
-            // once from Y0 prevents chord from forcing adaptive sub-steps on a step that Y0 solves in one full step)
-            stats.chordRejects++;
+            // once from Y0 prevents chord from forcing adaptive sub-steps on a step that Y0 solves in one full step.
+            // Require at least firstNs left before the soft deadline and enforce outOfTime() during the retry so a
+            // heavy network never blows past the soft budget into the 1.5x hard abort; clear lastLUDt afterwards for a
+            // one-tick cooldown so a network sitting on a knee doesn't pay two Newtons every tick)
+            stats.chordRetries++;
             lastLUDt = Double.NaN;
             set(free, y0);
-            ok = newton(free, idx0, y0, dt, null);
+            retrying = true;
+            try {
+                ok = newton(free, idx0, y0, dt, null);
+            } finally {
+                retrying = false;
+            }
+            lastLUDt = Double.NaN;
+            if (ok) {
+                stats.lastFail.clear();
+                stats.lastRows = new double[0];
+            }
         }
         if (!ok) lastLUDt = Double.NaN;
         double[] pIt = null, yIt = null; double[][] slopes = null;
