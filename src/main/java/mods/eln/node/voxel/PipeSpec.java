@@ -109,6 +109,21 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         return size;
     }
 
+    /** Proportional flange collar radius (px) for a pipe of radius r: ~30 % wider than the pipe (at least +0.15 px lip, capped at XL's 3.75 px). */
+    public static double flangeRadius(double r) {
+        return Math.min(3.75, Math.max(1.3 * r, r + 0.15));
+    }
+
+    /** Proportional flange collar length (px) at a block face for a pipe of radius r (0.45 px on 0.5-bore up to 1.0 px on XL). */
+    public static double flangeLength(double r) {
+        return Math.min(1.0, Math.max(0.45, 0.3 * r + 0.35));
+    }
+
+    /** Bend fitting ring radial margin (px) for a pipe of radius r: always strictly smaller than the pipe's flange lip, reaching 0.35 px on 4.0/XL. */
+    public static double bendPad(double r) {
+        return Math.min(0.35, Math.max(0.10, 0.22 * r));
+    }
+
     public double volumePerBlock() {
         return 0.00003 * size * size;
     }

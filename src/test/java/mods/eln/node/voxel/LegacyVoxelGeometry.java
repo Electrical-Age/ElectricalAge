@@ -43,6 +43,11 @@ final class LegacyVoxelGeometry {
 
     /** ... with lugs where floor cables end at a terminal plate (lugs: conductor height px per horizontal face, or null). */
     public static List<Quad> of(List<VoxelPart> parts, float[] lugs) {
+        return of(parts, lugs, false);
+    }
+
+    /** Same as {@link #of(List, float[])}, optionally omitting flanges and bend rings on pipes narrower than XL (changed by proportional flanges). */
+    static List<Quad> of(List<VoxelPart> parts, float[] lugs, boolean skipNarrowPipeCollars) {
         Builder b = new Builder();
         for (VoxelPart part : parts) {
             if (part instanceof ValvePart v) {
@@ -148,7 +153,7 @@ final class LegacyVoxelGeometry {
                 b.sprite = PIPE[pipe.tier];
                 if (pipe.burst) b.color(0.55f, 0.35f, 0.25f);   // (burst: scorched)
                 else b.color(1, 1, 1);
-                pipe(b, pipe);
+                pipe(b, pipe, skipNarrowPipeCollars && pipe.drawn() < PipeSpec.XL);
             } else if (part instanceof CablePart c) {
                 b.sprite = cableSprite(c.tier);
                 // (black insulation, Baughn; burnt: scorched brown)
@@ -164,7 +169,7 @@ final class LegacyVoxelGeometry {
     }
 
     /** A pipe: a round tube along each straight piece, a fitting ring at each bend, a flange where it meets a face. */
-    static void pipe(Builder b, PipePart pipe) {
+    static void pipe(Builder b, PipePart pipe, boolean skipCollars) {
         double r = pipe.drawn() / 2.0;
         int[] p = pipe.points;
         int n = p.length / 3;
@@ -179,6 +184,7 @@ final class LegacyVoxelGeometry {
             int[] o = others(axis);
             b.tube(axis, a[o[0]], a[o[1]], r, lo, hi);
         }
+        if (skipCollars) return;
         for (int i = 1; i < n - 1; i++) {
             int[] c = {p[3 * i], p[3 * i + 1], p[3 * i + 2]};
             int axis = p[3 * i - 3] != c[0] ? 0 : p[3 * i - 2] != c[1] ? 1 : 2;

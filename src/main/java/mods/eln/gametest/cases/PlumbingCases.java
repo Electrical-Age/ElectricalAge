@@ -1789,7 +1789,7 @@ public final class PlumbingCases {
                                     int nAcross = alongX ? sz : sx, oAcross = alongX ? oz : ox;
                                     double across = oAcross * 16 + 8;
                                     float[] sp = r.sidePort(face, rad);
-                                    double rf = mods.eln.oil.TankRender.flangeRadius(rad);
+                                    double rf = mods.eln.node.voxel.PipeSpec.flangeRadius(rad);
                                     boolean ok = sp[2] > sp[1] && sp[0] > sp[2];
                                     if (sp[3] != 0) {
                                         // beside the shell (Baughn 2026-11-09, a corner port): turns toward the shell, pipe end is in it

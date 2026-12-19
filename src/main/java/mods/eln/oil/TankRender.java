@@ -58,12 +58,7 @@ public class TankRender extends TransparentNodeElementRender {
         return desc != null && desc.pipeTier() == 1;
     }
 
-    /** Compact flange collar radius (px) for a pipe of radius r: ~30 % wider than the pipe (at least +0.15 px lip, capped at 3.75 px). */
-    public static double flangeRadius(double r) {
-        return Math.min(3.75, Math.max(1.3 * r, r + 0.15));
-    }
-
-    /** How far the flange collar stands proud outside the tank shell surface (px). */
+    /** How far a tank's bolted flange collar stands proud outside the curved shell (px; wider minimum than PipeSpec.flangeLength so the 0.14-unit brass screws clear the 14-gon shell). */
     public static double collarProud(double r) {
         return Math.min(0.95, Math.max(0.55, 0.35 * r + 0.35));
     }
@@ -78,10 +73,10 @@ public class TankRender extends TransparentNodeElementRender {
             out.add(new PortPiece(pipePart, yPx, 0f, pivot + 0.4f, r, 0f, 0f));
             out.add(new PortPiece("collar", yPx, 0f, Math.min(sp[1], pivot * 2 + 0.5f), r + 0.25f, 0f, 0f));
             out.add(new PortPiece(pipePart, yPx, pivot, sp[0] - pivot, r, sp[3], pivot));
-            if (sp[2] - sp[1] > 0.05f) out.add(new PortPiece("collar", yPx, sp[1], sp[2] - sp[1], (float) flangeRadius(r), sp[3], pivot));
+            if (sp[2] - sp[1] > 0.05f) out.add(new PortPiece("collar", yPx, sp[1], sp[2] - sp[1], (float) mods.eln.node.voxel.PipeSpec.flangeRadius(r), sp[3], pivot));
         } else {
             out.add(new PortPiece(pipePart, yPx, 0f, sp[0], r, 0f, 0f));
-            if (sp[2] - sp[1] > 0.05f) out.add(new PortPiece("collar", yPx, sp[1], sp[2] - sp[1], (float) flangeRadius(r), 0f, 0f));
+            if (sp[2] - sp[1] > 0.05f) out.add(new PortPiece("collar", yPx, sp[1], sp[2] - sp[1], (float) mods.eln.node.voxel.PipeSpec.flangeRadius(r), 0f, 0f));
         }
         return out;
     }
@@ -91,7 +86,7 @@ public class TankRender extends TransparentNodeElementRender {
         float[] tp = topPort(r);
         List<PortPiece> out = new ArrayList<>(2);
         out.add(new PortPiece(alloy ? "pipe_alloy" : "pipe_iron", 0f, 0f, tp[0], r, 0f, 0f));
-        if (tp[2] - tp[1] > 0.05f) out.add(new PortPiece("collar", 0f, tp[1], tp[2] - tp[1], (float) flangeRadius(r), 0f, 0f));
+        if (tp[2] - tp[1] > 0.05f) out.add(new PortPiece("collar", 0f, tp[1], tp[2] - tp[1], (float) mods.eln.node.voxel.PipeSpec.flangeRadius(r), 0f, 0f));
         return out;
     }
 
@@ -180,7 +175,7 @@ public class TankRender extends TransparentNodeElementRender {
      * toward the nearest point on the shell ellipse (Baughn 2026-11-09).
      */
     public float[] sidePort(int face, double r) {
-        double rf = flangeRadius(r);
+        double rf = mods.eln.node.voxel.PipeSpec.flangeRadius(r);
         boolean alongX = face == 4 || face == 5;
         int o = alongX ? ox : oz, n = alongX ? sx : sz, oAcross = alongX ? oz : ox, nAcross = alongX ? sz : sx;
         double au = SHELL_R * FLATS * n, av = SHELL_R * FLATS * nAcross;
@@ -233,7 +228,7 @@ public class TankRender extends TransparentNodeElementRender {
 
     /** Top port geometry for a connected pipe of radius r: {pipeLen, collarStart, collarEnd} measured down from y = 16. */
     public float[] topPort(double r) {
-        double rf = flangeRadius(r);
+        double rf = mods.eln.node.voxel.PipeSpec.flangeRadius(r);
         double shellCenter = Math.max(0, topNozzle(0) - SINK);
         float collarEnd = topNozzle(rf);
         float pipeLen = Math.max(topNozzle(r), collarEnd + 0.1f);

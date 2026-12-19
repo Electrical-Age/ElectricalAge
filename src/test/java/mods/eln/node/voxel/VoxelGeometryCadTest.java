@@ -80,14 +80,27 @@ public class VoxelGeometryCadTest {
         int compared = 0;
         for (VoxelCases.Case c : VoxelCases.all()) {
             if (changed(c)) continue;
+            // flanges and bend rings on pipes narrower than XL were resized proportionally: omit only those solids on both sides so every iron/alloy tube, valve, and junction stays compared
+            boolean narrowPipe = c.parts().stream().anyMatch(p -> p instanceof PipePart pp && pp.drawn() < PipeSpec.XL);
             List<String> was = new ArrayList<>(), now = new ArrayList<>();
-            for (var q : LegacyVoxelGeometry.of(c.parts())) was.add(key(q.sprite().toString(), q.argb(), q.xyz(), q.uv(), q.face()));
-            for (var q : VoxelGeometry.of(c.parts())) now.add(key(q.sprite().toString(), q.argb(), q.xyz(), q.uv(), q.face()));
+            for (var q : LegacyVoxelGeometry.of(c.parts(), null, narrowPipe)) was.add(key(q.sprite().toString(), q.argb(), q.xyz(), q.uv(), q.face()));
+            if (narrowPipe) {
+                var m = VoxelGeometry.model(c.parts(), null);
+                m.solids.removeIf(s -> s.body instanceof PipePart pp && pp.drawn() < PipeSpec.XL
+                    && ("pipe flange".equals(s.name) || "pipe fitting".equals(s.name)));
+                m.emit(f -> {
+                    var q = VoxelGeometry.quad(f);
+                    now.add(key(q.sprite().toString(), q.argb(), q.xyz(), q.uv(), q.face()));
+                });
+            } else {
+                for (var q : VoxelGeometry.of(c.parts())) now.add(key(q.sprite().toString(), q.argb(), q.xyz(), q.uv(), q.face()));
+            }
             was.sort(null);
             now.sort(null);
             assertEquals(was, now, c.name());
             compared++;
         }
+        assertTrue(compared >= 100, "expected >= 100 unchanged cases compared, got " + compared);
         // lugs too
         CablePart cable = new CablePart(0, 0, new int[]{0, 0, 8, 16, 0, 8});
         // (drawn where its ends' joints are a machine's terminals: CableMarks)
@@ -228,5 +241,59 @@ public class VoxelGeometryCadTest {
                         bad.add(spec + " kind=" + kind + " tankEnds=" + tankEnds + ": " + is);
                 }
         assertTrue(bad.isEmpty(), String.join("\n", bad));
+    }
+
+    @Test
+    void pipeFlangesScaleProportionallyAcrossAllSizes() {
+        List<String> bad = new ArrayList<>();
+        double[] sizes = new double[PipeSpec.SIZES.length + 1];
+        System.arraycopy(PipeSpec.SIZES, 0, sizes, 0, PipeSpec.SIZES.length);
+        sizes[PipeSpec.SIZES.length] = PipeSpec.XL;
+        double flat = Math.cos(Math.PI / VoxelGeometry.SIDES);
+        int[] c = {8, 8, 8};
+        for (double sz : sizes) {
+            PipeSpec spec = new PipeSpec(sz, sz > 1.5, false);
+            double r = sz / 2.0;
+            // all VoxelCases.routes shapes (straight, capped, bends, S, off-centre) + close-bend S + bend-near-face
+            List<int[]> shapes = new ArrayList<>();
+            for (int a = 0; a < 3; a++) {
+                shapes.add(VoxelCases.cat(VoxelCases.at(c, a, 0), VoxelCases.at(c, a, 16)));
+                shapes.add(VoxelCases.cat(VoxelCases.at(c, a, 0), c));
+                for (int b = 0; b < 3; b++)
+                    if (b != a) shapes.add(VoxelCases.cat(VoxelCases.at(c, a, 0), c, VoxelCases.at(c, b, 16)));
+                int o = (a + 1) % 3;
+                int[] p0 = VoxelCases.at(c, a, 0), p1 = VoxelCases.at(c, a, 6), p2 = VoxelCases.at(p1, o, 12), p3 = VoxelCases.at(p2, a, 16);
+                shapes.add(VoxelCases.cat(p0, p1, p2, p3));
+                int[] off = VoxelCases.at(VoxelCases.at(c, o, 4), (a + 2) % 3, 12);
+                shapes.add(VoxelCases.cat(VoxelCases.at(off, a, 0), VoxelCases.at(off, a, 16)));
+            }
+            // close bends 2 voxels apart (tests proportional ring merge threshold)
+            shapes.add(new int[]{0, 8, 8, 6, 8, 8, 6, 10, 8, 16, 10, 8});
+            // bend near block face on grid-2 pipes (verifies flange and bend ring stay disjoint)
+            if (spec.grid() <= 2) shapes.add(new int[]{0, 8, 8, 2, 8, 8, 2, 16, 8});
+            for (int[] pts : shapes) {
+                var m = VoxelGeometry.model(List.of(new PipePart(spec, pts)), null);
+                for (Checker.Issue is : Checker.check(m))
+                    bad.add(spec + " " + java.util.Arrays.toString(pts) + ": " + is);
+            }
+            // exact flange radius and length on capped x-axis pipe (single flange at x = 0..fl)
+            var capped = VoxelGeometry.model(List.of(new PipePart(spec, new int[]{0, 8, 8, 8, 8, 8})), null);
+            double[] fb = capped.bounds(s -> "pipe flange".equals(s.name));
+            assertEquals(PipeSpec.flangeRadius(r) * flat, (fb[4] - fb[1]) / 2.0, 1e-4, spec + " flange radius");
+            assertEquals(PipeSpec.flangeLength(r), fb[3] - fb[0], 1e-4, spec + " flange length");
+            // exact bend ring radius and reach on 90-degree bend
+            var bent = VoxelGeometry.model(List.of(new PipePart(spec, new int[]{0, 8, 8, 8, 8, 8, 8, 16, 8})), null);
+            double[] rb = bent.bounds(s -> "pipe fitting".equals(s.name));
+            double br = (rb[5] - rb[2]) / 2.0;
+            assertTrue(br > r * flat && br < PipeSpec.flangeRadius(r) * flat,
+                spec + " bend ring " + br + " must lie between r and flange");
+            assertEquals(r + PipeSpec.bendPad(r) * (0.3 / 0.35), (rb[3] - rb[0]) / 2.0, 1e-4, spec + " bend ring reach");
+        }
+        // close-bend merge threshold scales with size: gap 2 merges on 2.0 (2 < 2*(1+0.22)), stays separate on 0.5 (2 > 2*(0.25+0.10))
+        var merged2 = VoxelGeometry.model(List.of(new PipePart(new PipeSpec(2.0, true, false), new int[]{0, 8, 8, 6, 8, 8, 6, 10, 8, 16, 10, 8})), null);
+        assertEquals(1, merged2.solids.stream().filter(x -> "pipe fitting".equals(x.name)).count(), "2.0 close bends share one sleeve");
+        var split05 = VoxelGeometry.model(List.of(new PipePart(new PipeSpec(0.5, false, false), new int[]{0, 8, 8, 6, 8, 8, 6, 10, 8, 16, 10, 8})), null);
+        assertEquals(2, split05.solids.stream().filter(x -> "pipe fitting".equals(x.name)).count(), "0.5 bends 2 px apart keep separate rings");
+        assertTrue(bad.isEmpty(), bad.size() + " issues, e.g.\n" + String.join("\n", bad.subList(0, Math.min(12, bad.size()))));
     }
 }

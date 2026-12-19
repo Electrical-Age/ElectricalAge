@@ -511,7 +511,7 @@ public final class VoxelGeometry {
                     if (sideLo) lo[w] += g;
                     if (sideHi) hi[w] -= g;
                 }
-                // (a pipe ending on the block face draws its flange there, a voxel deep)
+                // (a pipe ending on the block face draws its flange there, up to a voxel deep on XL)
                 double faceLo = 0.08, faceHi = 0.08;
                 for (int[] pb : piped)
                     if (VoxelNode.overlaps(pb, beyond)) {
@@ -1070,20 +1070,21 @@ public final class VoxelGeometry {
         // close together (a large pipe's S or U, a few voxels apart) share one sleeve along the piece between them: two
         // rings there crossed at right angles, and each one's end poked out through the other's side (AdventurAgent
         // 2026-10-30: a wedge on the S's knuckle; earlier their sides z-fought)
+        // proportional ring reach (0.3 / 0.35 keeps XL's legacy r + 0.30 reach when pad hits its 0.35 cap)
+        double pad = PipeSpec.bendPad(r), reach = r + pad * (0.3 / 0.35);
         List<double[]> rings = new ArrayList<>();
         int last = -1;
         for (int i = 1; i < n - 1; i++) {
             int[] c = {p[3 * i], p[3 * i + 1], p[3 * i + 2]};
             int axis = p[3 * i - 3] != c[0] ? 0 : p[3 * i - 2] != c[1] ? 1 : 2;
             int[] o = others(axis);
-            double[] ring = {axis, c[o[0]], c[o[1]], c[axis] - r - 0.3, c[axis] + r + 0.3};
+            double[] ring = {axis, c[o[0]], c[o[1]], c[axis] - reach, c[axis] + reach};
             if (last == i - 1 && !rings.isEmpty()) {
                 // the previous bend is this piece's start: near enough that the rings would meet?
-                double[] prev = rings.get(rings.size() - 1);
                 int[] q = {p[3 * i - 3], p[3 * i - 2], p[3 * i - 1]};
                 double gap = Math.abs(c[axis] - q[axis]);
-                if (gap < 2 * (r + 0.35)) {
-                    rings.set(rings.size() - 1, new double[]{axis, c[o[0]], c[o[1]], Math.min(c[axis], q[axis]) - r - 0.3, Math.max(c[axis], q[axis]) + r + 0.3});
+                if (gap < 2 * (r + pad)) {
+                    rings.set(rings.size() - 1, new double[]{axis, c[o[0]], c[o[1]], Math.min(c[axis], q[axis]) - reach, Math.max(c[axis], q[axis]) + reach});
                     last = -1;   // (merged: a third bend starts afresh)
                     continue;
                 }
@@ -1092,8 +1093,9 @@ public final class VoxelGeometry {
             last = i;
         }
         for (double[] g : rings)
-            m.add(new Frustum((int) g[0], g[1], g[2], r + 0.35, r + 0.35, g[3], g[4], SIDES, 0.5))
+            m.add(new Frustum((int) g[0], g[1], g[2], r + pad, r + pad, g[3], g[4], SIDES, 0.5))
                 .named("pipe fitting").material(sprite).argb(argb).uv(TUBE_UV).culled();
+        double rf = PipeSpec.flangeRadius(r), fl = PipeSpec.flangeLength(r);
         for (int end = 0; end < 2; end++) {
             int i = end == 0 ? 0 : n - 1;
             int x = p[3 * i], y = p[3 * i + 1], z = p[3 * i + 2];
@@ -1103,7 +1105,7 @@ public final class VoxelGeometry {
             int[] c = {x, y, z};
             int[] o = others(axis);
             double at = c[axis];
-            tube(m, axis, c[o[0]], c[o[1]], r + 0.75, at == 0 ? 0 : 15, at == 0 ? 1 : 16, sprite).named("pipe flange").argb(argb);
+            tube(m, axis, c[o[0]], c[o[1]], rf, at == 0 ? 0 : 16 - fl, at == 0 ? fl : 16, sprite).named("pipe flange").argb(argb);
         }
     }
 

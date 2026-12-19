@@ -356,6 +356,10 @@ the retired device reads at the same run (`PipeSensorPart.reading`, shared). Tes
 - Pipe ends meeting a drawn tank port (`TankElement.drawsPort`) skip their block-boundary flange and end cap: `VoxelNode`
   marks `PipePart.tankEnds` (2 bits in the pipe's published flags byte, not saved) via `FluidPlacement.partners`, and
   `TankRender` draws the pipe continuing into the tank shell with a compact bolted collar seated on the shell.
+- Pipe end flanges and bend rings scale proportionally with pipe diameter (`PipeSpec.flangeRadius` ~30 % wider than the
+  pipe, shared with `TankRender`, `flangeLength` 0.45–1.0 px, and `bendPad` strictly narrower than the flange; XL stays
+  at 3.75 px / 1.0 px / +0.35 px). On fluid devices, the compact pipe flange meets the device's own port flange without
+  covering its bolt rings or IN/OUT labels.
 
 ## Pipe sensor devices (retired)
 
