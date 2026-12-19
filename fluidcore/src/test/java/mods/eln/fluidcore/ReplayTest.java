@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Replays networks the game wrote out when one of their steps failed (NetworkDump; the game's fluidcore-fail/): the
@@ -382,6 +383,88 @@ class ReplayTest {
             MixFluid.STEP_FLOOR = true;
         }
     }
+
+    /**
+     * A player's boiler feed (2026-12-19, Incognito's SOLVER FAILED dump): a 0.19 L pipe piece 93 % full of 39 C water
+     * with a 7 mg air bubble at 0.58 bar, joined above and below its water line to a boiling heat exchanger's inlet piece.
+     * The top port's flow rests near zero, and 0.1 % of the bubble's air moves its pressure 50 Pa, so the flow there
+     * flipped between carrying steam and air across many 10 Pa bands: ~257 sub-steps, and the step cut short at 5 %.
+     * The pipes at the bubble take a bubble band (Network.bubbleBand); 40 such steps then run in ~4 sub-steps each, uncut,
+     * and SPLIT_DP stays 10 Pa everywhere else (Baughn: rather than a wider SPLIT_DP everywhere).
+     */
+    @Test
+    void feedBubbleBesideABoilingExchanger() throws Exception {
+        int depth = Network.MAX_DEPTH;
+        boolean cut = Network.CUT_SHORT;
+        double share = Network.BUBBLE_SHARE;
+        try {
+            Network.MAX_DEPTH = 8;
+            Network.CUT_SHORT = true;
+            String text = resource("feed-bubble-beside-boiling-exchanger");
+            double[] dt = new double[1];
+            Network.BUBBLE_SHARE = 0;
+            Network before = NetworkDump.read(text, dt);
+            before.step(dt[0]);
+            Network.BUBBLE_SHARE = share;
+            Network net = NetworkDump.read(text, dt);
+            int steps = 40;
+            for (int i = 0; i < steps; i++) {
+                net.step(dt[0]);
+                assertEquals(dt[0], net.done, 1e-12, "step " + i + " covered");
+            }
+            System.out.printf("feed bubble: without the band %d sub-steps, %.3f of %.1f s; with it %d sub-steps, %d iterations, %d banded edge-steps over %d steps%n",
+                before.stats.substeps, before.done, dt[0], net.stats.substeps, net.stats.iterations, net.stats.bubbleBands, steps);
+            assertTrue(before.done < dt[0] / 2 || before.stats.substeps > 100, "the dump still stalls without the band");
+            assertEquals(0, net.stats.failures, "failed sub-steps");
+            assertEquals(0, net.stats.cut, "steps cut short");
+            assertTrue(net.stats.substeps <= 250, "sub-steps: " + net.stats.substeps);
+            assertTrue(net.stats.bubbleBands >= steps && net.stats.bubbleBands <= 2 * steps, "the pipes at the bubble: " + net.stats.bubbleBands);
+        } finally {
+            Network.MAX_DEPTH = depth;
+            Network.CUT_SHORT = cut;
+            Network.BUBBLE_SHARE = share;
+        }
+    }
+
+    /** The bubble band leaves the other plants' dumps as they solved: 40 steps each, with and without it. */
+    @Test
+    void bubbleBandLeavesOtherPlantsAlone() throws Exception {
+        int depth = Network.MAX_DEPTH;
+        boolean cut = Network.CUT_SHORT;
+        double share = Network.BUBBLE_SHARE;
+        try {
+            Network.MAX_DEPTH = 8;
+            Network.CUT_SHORT = true;
+            for (String name : new String[]{"plant193", "plant69", "fill-near-full-from-50-bar", "baughn-workshop-hx", "baughn-workshop-stuck", "flue-chimney-dry-hotwell",
+                "turbine-plant-vacuum-pocket-behind-a-wall", "baughn-boiler-riser"}) {
+                String text = resource(name);
+                long[][] r = new long[2][];
+                for (int on = 0; on < 2; on++) {
+                    Network.BUBBLE_SHARE = on == 0 ? 0 : share;
+                    double[] dt = new double[1];
+                    Network net = NetworkDump.read(text, dt);
+                    for (int i = 0; i < 40; i++) net.step(dt[0]);
+                    r[on] = new long[]{net.stats.iterations, net.stats.substeps, net.stats.failures, net.stats.bubbleBands};
+                }
+                System.out.printf("%s: without the band %d iterations, %d sub-steps; with it %d, %d (%d banded edge-steps)%n", name, r[0][0], r[0][1],
+                    r[1][0], r[1][1], r[1][3]);
+                assertEquals(r[0][2], r[1][2], name + ": failed sub-steps");
+                assertTrue(r[1][1] <= r[0][1] + 1, name + ": sub-steps " + r[1][1] + " against " + r[0][1]);
+                assertTrue(r[1][0] <= r[0][0] * 11 / 10 + 4, name + ": iterations " + r[1][0] + " against " + r[0][0]);
+            }
+        } finally {
+            Network.MAX_DEPTH = depth;
+            Network.CUT_SHORT = cut;
+            Network.BUBBLE_SHARE = share;
+        }
+    }
+
+    static String resource(String name) throws Exception {
+        try (var in = ReplayTest.class.getResourceAsStream("/replay/" + name + ".txt")) {
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
     /**
      * Baughn's Large Boiler and its steam riser (2026-12-08, /elnlab fluiddump at the boiler): a 9-block alloy riser (0.61
      * L) up from the boiler's top port to an HP turbine's top inlet, 21 bar, the riser 62 % full of its walls' condensate.

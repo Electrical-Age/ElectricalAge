@@ -280,9 +280,14 @@ public final class Network {
             this.dz = Math.abs(d) > 1e-9 ? d : 0;
         }
 
-        /** Level, the same conductance both ways and the network's band: the plain pipe's streams (every test before heads). */
+        /** Level, the same conductance both ways and the network's band (no own band, no bubble band): the plain pipe's streams (every test before heads). */
         boolean plain() {
-            return dz == 0 && (Double.isNaN(gBack) || gBack == g) && Double.isNaN(band) && !gasOnly;
+            return dz == 0 && (Double.isNaN(gBack) || gBack == g) && Double.isNaN(band) && Double.isNaN(stepBand) && !gasOnly;
+        }
+
+        /** The band its streams use: its own, else this step's bubble band, else SPLIT_DP. */
+        double S() {
+            return !Double.isNaN(band) ? band : !Double.isNaN(stepBand) ? stepBand : SPLIT_DP;
         }
 
         /**
@@ -291,6 +296,9 @@ public final class Network {
          * back to one node at 10 Pa, so its joints take a narrower band.
          */
         public double band = Double.NaN;
+
+        /** This step's band next to a stiff bubble (bubbleBand; NaN: none), set once at the step's start. Not an input. */
+        double stepBand = Double.NaN;
 
         double gB() {
             return Double.isNaN(gBack) ? g : gBack;
@@ -442,6 +450,80 @@ public final class Network {
      */
     public static double SPLIT_DP = 10;
 
+    /**
+     * A pipe's band next to a stiff bubble: a node mostly full of liquid with a little permanent gas, which a pipe can
+     * move so much of in a step (gain g dt p / gas mass) that a tiny share of the gas moves its pressure many SPLIT_DP. At
+     * a port where the flow rests near zero, that swing flips the flow and what it carries, and Newton sub-stepped a
+     * boiler's feed line 257 times in a 0.8 s step at 10 Pa (a 7 mg air bubble at 0.58 bar beside a boiling heat
+     * exchanger: 0.1 % of its air moved it 50 Pa). Each end asks for BUBBLE_SHARE of its gas's partial pressure (capped
+     * at BUBBLE_MAX), weighted in smoothly by its gain (from BUBBLE_GAIN, over a decade) and its void (BUBBLE_VOID_MIN
+     * to BUBBLE_VOID), and only as far as the two ports draw different shares of permanent gas (BUBBLE_SWAP): a flip
+     * between alike draws moves nothing. Frozen for the step, as rhoA is: no new nonlinearity in Newton. Every other
+     * pipe and every device keeps SPLIT_DP. NaN: none, or too little to matter (BUBBLE_FLOOR).
+     */
+    static double bubbleBand(Edge e, double dt) {
+        if (e.kind != Kind.PIPE || e.gasOnly || !Double.isNaN(e.band) || SPLIT_DP <= 0 || BUBBLE_SHARE <= 0) return Double.NaN;
+        double g = Math.max(e.g, e.gB());
+        double[] a = bubbleWeight(e.a, g, dt), b = bubbleWeight(e.b, g, dt);
+        if (a[0] <= 0 && b[0] <= 0) return Double.NaN;
+        double swap = Math.min(1, Math.abs(permanentShare(e.a, e.fa) - permanentShare(e.b, e.fb)) / BUBBLE_SWAP);
+        double extra = swap * Math.max(a[0] * Math.max(0, Math.min(BUBBLE_MAX, BUBBLE_SHARE * a[1]) - SPLIT_DP),
+            b[0] * Math.max(0, Math.min(BUBBLE_MAX, BUBBLE_SHARE * b[1]) - SPLIT_DP));
+        return extra < BUBBLE_FLOOR * SPLIT_DP ? Double.NaN : SPLIT_DP + extra;
+    }
+
+    /** Is n's species i a permanent gas (Species.Kind.GAS; water and air: the air)? */
+    static boolean permanent(Node n, int i) {
+        return n.species == null ? i == 1 : !n.species[i].liquidCapable();
+    }
+
+    /** The permanent gases' share of what a kg drawn from n's port at f carries. */
+    static double permanentShare(Node n, double f) {
+        double[] d = n.fluid.draw(f);
+        double x = 0;
+        for (int i = 0; i < n.m.length; i++) if (permanent(n, i)) x += d[i];
+        return x;
+    }
+
+    /**
+     * How much of a bubble band node n asks for (0..1) through a pipe of conductance g over dt (bubbleBand), and its
+     * permanent gas's partial pressure: {weight, Pa}. Only permanent gas counts: a vapour condenses or boils off as its
+     * pressure moves, so a steam pocket isn't stiff in its mass (a band there slowed the workshop's heat exchanger,
+     * ReplayTest). Under BUBBLE_VOID_MIN a node is full of liquid and its gas's partial pressure is the liquid's; the
+     * weight ramps in from there over as much again.
+     */
+    static double[] bubbleWeight(Node n, double g, double dt) {
+        if (n.fixed) return new double[2];
+        double gas = 0, p = 0;
+        for (int i = 0; i < n.m.length; i++)
+            if (permanent(n, i)) {
+                gas += n.vapourMass(i);
+                p += n.partialP(i);
+            }
+        double voidShare = 1 - n.level();
+        if (gas <= 0 || p <= 0 || voidShare <= BUBBLE_VOID_MIN || voidShare >= BUBBLE_VOID) return new double[2];
+        double gain = g * dt * p / gas;
+        double wg = Math.min(1, Math.max(0, Math.log10(gain / BUBBLE_GAIN)));
+        double wv = Math.min(1, Math.min((voidShare - BUBBLE_VOID_MIN) / BUBBLE_VOID_MIN, 2 * (BUBBLE_VOID - voidShare) / BUBBLE_VOID));
+        return new double[]{wg * wv, p};
+    }
+
+    /**
+     * bubbleBand: its share of the gas's pressure (0: off), cap (Pa), gain from which it ramps in, void under which it
+     * applies. The cap is measured, not derived: 30 Pa clears the feed bubble (ReplayTest), and wider bands cost other
+     * plants' bubbles (plant69's 2.7 bar air pocket +31 % iterations at 50 Pa; plant193's 16 bar one 5 sub-steps at 400 Pa).
+     */
+    public static double BUBBLE_SHARE = 5e-4, BUBBLE_MAX = 30, BUBBLE_GAIN = 1e4, BUBBLE_VOID = 0.25;
+    /** The least void that is a bubble (bubbleWeight). */
+    public static double BUBBLE_VOID_MIN = 1e-3;
+    /**
+     * The difference in the two ports' permanent-gas share over which the bubble band ramps in from 0. No dead zone: the
+     * feed bubble's lower pipe crossed one, its band came and went between steps, and the stall came back every 5th step.
+     */
+    public static double BUBBLE_SWAP = 0.5;
+    /** A band wider than SPLIT_DP by less than this share of it is none: the edge stays a plain pipe. */
+    public static double BUBBLE_FLOOR = 0.01;
+
     /** The two streams {q+ from a, q- from b} and their slopes in dp. */
     static double[] streams(Edge e) {
         double[] q = streams0(e);
@@ -485,7 +567,7 @@ public final class Network {
         double ha = e.dz == 0 ? 0 : G * e.dz * (Double.isNaN(e.rhoA) ? rhoDraw(e.a, e.fa) : e.rhoA);
         double hb = e.dz == 0 ? 0 : G * e.dz * (Double.isNaN(e.rhoB) ? rhoDraw(e.b, e.fb) : e.rhoB);
         double ga = e.g, gb = e.gB();
-        double S = Double.isNaN(e.band) ? SPLIT_DP : e.band;
+        double S = e.S();
         if (S <= 0) {
             double up = dp + ha, down = -(dp + hb);
             double qp = up > 0 ? ga * up : 0, qm = e.kind == Kind.CHECK || down <= 0 ? 0 : gb * down;
@@ -805,6 +887,8 @@ public final class Network {
         public long wakes;
         /** Exchange edges' steps run, and left out as dry (Network.exchangeLive), one per edge a step. */
         public long exchangeSteps, exchangeSkips;
+        /** Pipes' steps run with a bubble band (bubbleBand), one per edge a step. */
+        public long bubbleBands;
         /** Steps ended early (CUT_SHORT): their remaining time dropped; and of those, steps that moved nothing at all. */
         public long cut, stuck;
         /** Steps that ran out of MAX_STEP_NANOS. */
@@ -868,6 +952,8 @@ public final class Network {
             // (once a step, never mid-step: an exchange switching between iterations would stall Newton. Liquid that
             // reaches a dry port during the step starts it at the next)
             e.exchangeOn = exchangeLive(e);
+            e.stepBand = bubbleBand(e, dt);
+            if (!Double.isNaN(e.stepBand)) stats.bubbleBands++;
             if (e.exchange > 0) {
                 if (e.exchangeOn) stats.exchangeSteps++;
                 else stats.exchangeSkips++;
