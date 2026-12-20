@@ -1,5 +1,7 @@
 package mods.eln.quad;
 
+import mods.eln.misc.Utils;
+
 /**
  * The quadcopter's flying rules, apart from Minecraft (unit-tested; Quadcopter applies them each tick on the side that
  * moves it). Baughn 2026-12-20: "effectively creative flight" with quadcopter behaviour, flown like a DJI drone in three
@@ -52,7 +54,7 @@ public final class QuadPhysics {
      * at most CLIMB (Baughn: a fouled engine sputters and loses power, so it may not hold its height).
      */
     public static double climbMax(double p) {
-        return CLIMB * Math.max(-1, Math.min(1, 2 * p - 1));
+        return CLIMB * Utils.limit(2 * p - 1, -1, 1);
     }
 
     /**
@@ -60,13 +62,13 @@ public final class QuadPhysics {
      * nothing; fwd, right, up are the new velocity.
      */
     public void step(double inFwd, double inRight, double inUp, Mode mode, double p) {
-        p = Math.max(0, Math.min(1, p));
+        p = Utils.limit(Utils.finiteOr(p, 0), 0, 1);
         double vmax = vmax(mode, p), acc = (mode == Mode.SPORT ? ACCEL_SPORT : ACCEL_NORMAL) * Math.max(p, 0.25);
         double tf, tr, tu;
         if (mode == Mode.CRUISE) {
-            holdFwd = clamp(holdFwd + inFwd * CRUISE_STEP * DT, vmax);
-            holdRight = clamp(holdRight + inRight * CRUISE_STEP * DT, vmax);
-            holdUp = clamp(holdUp + inUp * CRUISE_STEP * DT, CLIMB);
+            holdFwd = Utils.limit(holdFwd + inFwd * CRUISE_STEP * DT, -vmax, vmax);
+            holdRight = Utils.limit(holdRight + inRight * CRUISE_STEP * DT, -vmax, vmax);
+            holdUp = Utils.limit(holdUp + inUp * CRUISE_STEP * DT, -CLIMB, CLIMB);
             tf = holdFwd;
             tr = holdRight;
             tu = holdUp;
@@ -97,7 +99,7 @@ public final class QuadPhysics {
         }
         fwd += df;
         right += dr;
-        up += Math.max(-step, Math.min(step, tu - up));
+        up += Utils.limit(tu - up, -step, step);
         accFwd = (fwd - f0) / DT;
         accRight = (right - r0) / DT;
     }
@@ -117,24 +119,13 @@ public final class QuadPhysics {
     }
 
     static double tilt(double a) {
-        return Math.max(-MAX_TILT, Math.min(MAX_TILT, Math.toDegrees(Math.atan(a / G))));
+        return Utils.limit(Math.toDegrees(Math.atan(a / G)), -MAX_TILT, MAX_TILT);
     }
 
     /** The heading after a tick, turning from yaw toward look at TURN degrees per second (degrees, Minecraft's yaw). */
     public static float turn(float yaw, float look) {
-        float d = wrap(look - yaw), max = (float) (TURN * DT);
-        return yaw + Math.max(-max, Math.min(max, d));
-    }
-
-    static float wrap(float d) {
-        d %= 360;
-        if (d >= 180) d -= 360;
-        if (d < -180) d += 360;
-        return d;
-    }
-
-    static double clamp(double v, double max) {
-        return Math.max(-max, Math.min(max, v));
+        float d = net.minecraft.util.Mth.wrapDegrees(look - yaw), max = (float) (TURN * DT);
+        return yaw + Utils.limit(d, -max, max);
     }
 
     /**

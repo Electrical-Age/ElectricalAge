@@ -30,7 +30,7 @@ public class QuadModel extends EntityModel<QuadRenderState> {
     private final java.util.List<java.util.Map.Entry<ModelPart, Integer>> parts = new java.util.ArrayList<>();
     private final ModelPart copter, chainL, chainR, seat;
     private final ModelPart[] rotors = new ModelPart[4];
-    private final float copterY;
+    private final float copterX, copterY, copterZ;
 
     public QuadModel(ModelPart root) {
         super(root);
@@ -46,7 +46,9 @@ public class QuadModel extends EntityModel<QuadRenderState> {
         chainR = byName.get("chain_r");
         seat = byName.get("seat");
         for (int i = 0; i < 4; i++) rotors[i] = byName.get("rotor" + i);
+        copterX = copter.x;
         copterY = copter.y;
+        copterZ = copter.z;
     }
 
     /** The layer from QuadShape's solids, as vanilla cubes. */
@@ -72,10 +74,15 @@ public class QuadModel extends EntityModel<QuadRenderState> {
         for (var e : parts) e.getKey().skipDraw = e.getValue() != s.group;
         // the frame: down on its skids with the engine off, tilted with the flight (nose down: +x; right side down:
         // the model's right is -x, so -z)
-        copter.y = copterY + (1 - s.rise) * QuadShape.DROP;
         float pitch = s.pitch * Mth.DEG_TO_RAD, roll = -s.roll * Mth.DEG_TO_RAD;
         copter.xRot = pitch;
         copter.zRot = roll;
+        // it tilts about the swing bar, not the hub, so the swing (and its rider, who doesn't tilt) stays put: the hub
+        // moves by the bar's offset less that offset turned (the part turns as Rz Rx; the bar is h px below the hub)
+        float h = -QuadShape.BAR, cx = Mth.cos(pitch), sx = Mth.sin(pitch), cz = Mth.cos(roll), sz = Mth.sin(roll);
+        copter.x = copterX + h * cx * sz;
+        copter.y = copterY + (1 - s.rise) * QuadShape.DROP + h - h * cx * cz;
+        copter.z = copterZ - h * sx;
         // the chains hang plumb (undoing the frame's tilt), swung forward (-z) when the seat lies on the ground;
         // the seat stays level
         float sw = (float) QuadShape.swing(s.rise);

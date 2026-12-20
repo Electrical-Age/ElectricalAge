@@ -81,4 +81,36 @@ class QuadShapeTest {
         assertEquals(0, seat[2], 1e-6, "and the seat lies on it");
         assertTrue(seat[6] < -8, "in front of the skids, clear of the bar");
     }
+
+    @Test
+    void aGuardRimClickedFromTheSidePaintsTheGuard() {
+        // from all round, 3 blocks out and level with the guards or a block over them, at the rim of the nearest guard
+        // where it faces the player, running (rise 1) or off (rise 0)
+        StringBuilder bad = new StringBuilder();
+        for (double rise : new double[]{1, 0})
+            for (int k = 0; k < 16; k++) {
+                double a = k * Math.PI / 8, y = (QuadShape.HUB_Y + 4.3 - (1 - rise) * QuadShape.DROP) / 16;
+                for (double up : new double[]{0, 1}) {
+                    double[] eye = {3 * Math.sin(a), y + up, 3 * Math.cos(a)};
+                    // the nearest guard's centre, and its rim toward the eye
+                    double bestD = Double.MAX_VALUE, gx = 0, gz = 0;
+                    for (int i = 0; i < 4; i++) {
+                        double ga = Math.PI / 4 + i * Math.PI / 2, x = QuadShape.ARM / 16 * Math.sin(ga), z = QuadShape.ARM / 16 * Math.cos(ga);
+                        double dd = Math.hypot(eye[0] - x, eye[2] - z);
+                        if (dd < bestD) {
+                            bestD = dd;
+                            gx = x;
+                            gz = z;
+                        }
+                    }
+                    double rr = (QuadShape.RING + 0.5) / 16, h = Math.hypot(eye[0] - gx, eye[2] - gz);
+                    double[] at = {gx + (eye[0] - gx) / h * rr, y, gz + (eye[2] - gz) / h * rr}, r = {at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]};
+                    double n = Math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+                    for (int i = 0; i < 3; i++) r[i] /= n;
+                    int g = QuadShape.pick(eye, r, rise);
+                    if (g != 1) bad.append(String.format(" [rise %.0f, %d/16 turn, up %.0f: %d]", rise, k, up, g));
+                }
+            }
+        assertTrue(bad.isEmpty(), "guard rims that don't pick the guards:" + bad);
+    }
 }

@@ -134,7 +134,7 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
         return data.get(1);
     }
 
-    /** The vehicle's own word i (RiddenVehicle.panel); -1 in word 0: no controls. */
+    /** The vehicle's own word i (RiddenVehicle.panel); 0 in word 0: no controls. */
     public int vehiclePanel(int i) {
         return data.get(4 + i);
     }

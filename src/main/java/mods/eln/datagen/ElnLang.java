@@ -70,7 +70,7 @@ public class ElnLang extends LanguageProvider {
         add("hud.eln.quadcopter.mode.normal", "Normal");
         add("hud.eln.quadcopter.mode.sport", "Sport");
         add("hud.eln.quadcopter.mode.cruise", "Cruise");
-        add("hud.eln.quadcopter.falling", "ENGINE OFF: FALLING");
+        add("hud.eln.quadcopter.hold", "Holds %s km/h, %s m/s");
         add("hud.eln.quadcopter.fouled", "Engine fouled: losing power");
         add("message.eln.quadcopter.no_fuel", "No fuel");
         add("message.eln.quadcopter.choked", "Engine choked (heavy fuel)");

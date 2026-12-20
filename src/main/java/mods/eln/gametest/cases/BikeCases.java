@@ -582,22 +582,9 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
         }
     }
 
-    /** A rider: a plain mock player, as vanilla's GameTestHelper.makeMockPlayer (NeoForge's fake players can't ride). */
+    /** A rider: TestContext.mockPlayer beside the bike. */
     static net.minecraft.world.entity.player.Player rider(TestContext ctx, String name, ElectricBike near) {
-        var p = new net.minecraft.world.entity.player.Player(ctx.level(), new com.mojang.authlib.GameProfile(
-            java.util.UUID.nameUUIDFromBytes(("eln-bike-" + name).getBytes()), "bike_" + name)) {
-            @Override
-            public net.minecraft.world.level.GameType gameMode() {
-                return net.minecraft.world.level.GameType.SURVIVAL;
-            }
-
-            @Override
-            public boolean isClientAuthoritative() {
-                return false;
-            }
-        };
-        p.snapTo(near.getX() + 1, near.getY(), near.getZ(), 0, 0);
-        return p;
+        return ctx.mockPlayer("bike", name, near, 1);
     }
 
     static ItemStack battery(double fraction) {

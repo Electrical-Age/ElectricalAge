@@ -84,6 +84,27 @@ public interface TestContext {
         }
     }
 
+    /**
+     * A survival player named prefix_name, 1 block east of near: a plain mock player, as vanilla's
+     * GameTestHelper.makeMockPlayer (NeoForge's fake players can't ride vehicles).
+     */
+    default net.minecraft.world.entity.player.Player mockPlayer(String prefix, String name, net.minecraft.world.entity.Entity near, double east) {
+        var p = new net.minecraft.world.entity.player.Player(level(), new com.mojang.authlib.GameProfile(
+            java.util.UUID.nameUUIDFromBytes(("eln-" + prefix + "-" + name).getBytes()), prefix + "_" + name)) {
+            @Override
+            public net.minecraft.world.level.GameType gameMode() {
+                return net.minecraft.world.level.GameType.SURVIVAL;
+            }
+
+            @Override
+            public boolean isClientAuthoritative() {
+                return false;
+            }
+        };
+        p.snapTo(near.getX() + east, near.getY(), near.getZ(), 0, 0);
+        return p;
+    }
+
     /** The entity as it saves now (its tag as a chunk save writes it, without the id). */
     default net.minecraft.nbt.CompoundTag saved(net.minecraft.world.entity.Entity e) {
         var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level().registryAccess());

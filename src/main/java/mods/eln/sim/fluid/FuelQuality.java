@@ -38,6 +38,18 @@ public final class FuelQuality {
             new net.minecraft.world.item.ItemStack(mods.eln.registry.ElnRegistry.CARBON_BLACK.get(), carbon), net.minecraft.util.Prediction.SERVER_ONLY);
     }
     /**
+     * Wool in hand cleans a fouled (or coked) engine or burner: true if held is wool and there is more than a trace
+     * (0.01) to clean. The wool is used (not in creative) and what came off gives carbon black; the caller then sets
+     * its fouling to 0. One rule for every engine and burner (Baughn 2026-11-03, 2026-12-05).
+     */
+    public static boolean cleanWithWool(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack held, double foul) {
+        if (player == null || held == null || foul <= 0.01 || !held.is(net.minecraft.tags.ItemTags.WOOL)) return false;
+        carbonFromCleaning(player, foul);
+        if (!player.isCreative()) held.shrink(1);
+        return true;
+    }
+
+    /**
      * The coking index at which a device neither fouls nor clears. The furnace burner's: a plausible refinery's fuel
      * (Baughn 2026-11-11). An engine's is stricter (Baughn 2026-11-15: hard for a pot still without compromises, easy in
      * the endgame): diesel with over 7 % heavy oil or 1 % residue in it fouls an engine; a pot still's one-pass diesel

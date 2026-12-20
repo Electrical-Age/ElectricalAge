@@ -736,10 +736,8 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
      */
     override fun onBlockActivated(entityPlayer: Player?, side: Direction?, vx: Float, vy: Float, vz: Float): Boolean {
         val held = entityPlayer?.mainHandItem ?: return false
-        if (coke <= 0.01 || !held.`is`(net.minecraft.tags.ItemTags.WOOL)) return false
-        mods.eln.sim.fluid.FuelQuality.carbonFromCleaning(entityPlayer, coke)
+        if (!mods.eln.sim.fluid.FuelQuality.cleanWithWool(entityPlayer, held, coke)) return false
         coke = 0.0
-        if (!entityPlayer.isCreative) held.shrink(1)
         needPublish()
         return true
     }

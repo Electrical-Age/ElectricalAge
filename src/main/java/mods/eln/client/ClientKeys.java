@@ -34,7 +34,7 @@ public final class ClientKeys {
     /** The goggles' next named band (Baughn 1575645294446518445), beside the edge keys. */
     public static final KeyMapping RADAR_BAND = new KeyMapping("key.eln.radar_band", InputConstants.KEY_BACKSLASH, CATEGORY);
     /** The quadcopter's flight mode, while riding one (G: free in the pack). */
-    static final KeyMapping FLIGHT_MODE = new KeyMapping("key.eln.flight_mode", InputConstants.KEY_G, CATEGORY);
+    static final KeyMapping FLIGHT_MODE = new KeyMapping("key.eln.flight_mode", InputConstants.KEY_J, CATEGORY);   // (G is Curios', GuideME's and others' in the pack)
     static boolean wrenchDown;
 
     static void register(RegisterKeyMappingsEvent e) {

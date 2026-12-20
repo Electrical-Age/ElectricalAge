@@ -33,7 +33,9 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
     protected void init() {
         super.init();
         leftPos = Math.max(0, (width - (PANEL_LEFT + PANEL_W)) / 2);
-        if (controls()) {
+        refresh.clear();
+        laidOutWithControls = controls();
+        if (laidOutWithControls) {
             leftPos = Math.max(leftPos, CTRL_W + CTRL_GAP);
             int x = -CTRL_W - CTRL_GAP + 6, w = CTRL_W - 12, y = 40;
             engineButton(x, y, w, "start", Quadcopter.ACTION_START, st -> st == Quadcopter.State.OFF);
@@ -41,13 +43,18 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
         }
     }
 
-    /** Whether the vehicle has controls of its own: today only the quadcopter's engine. */
+    /**
+     * Whether the vehicle has controls of its own: today only the quadcopter's engine. (The menu's data comes after the
+     * screen opens: containerTick lays the screen out again when this changes.)
+     */
     boolean controls() {
-        return menu.vehiclePanel(0) >= 0;
+        return menu.vehiclePanel(0) > 0;
     }
 
+    boolean laidOutWithControls;
+
     Quadcopter.State engine() {
-        return Quadcopter.State.values()[Math.floorMod(menu.vehiclePanel(0), Quadcopter.State.values().length)];
+        return Quadcopter.State.values()[Math.floorMod(menu.vehiclePanel(0) - 1, Quadcopter.State.values().length)];
     }
 
     float foul() {
@@ -69,6 +76,7 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (controls() != laidOutWithControls) rebuildWidgets();
         refresh.forEach(Runnable::run);
     }
 
@@ -99,7 +107,7 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
         boolean open = menu.openTab() != 0 && menu.panelSize() > 0;
         if (open)
             g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos + PANEL_LEFT, topPos + PANEL_TOP, PANEL_W, 14 + panelRows() * 18 + 8);
-        if (controls()) g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos - CTRL_W - CTRL_GAP, topPos, CTRL_W, CTRL_H);
+        if (laidOutWithControls) g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos - CTRL_W - CTRL_GAP, topPos, CTRL_W, CTRL_H);
         for (var s : menu.slots)
             if (s.isActive()) g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.SLOT, leftPos + s.x - 1, topPos + s.y - 1, 18, 18);
         // the gauge: a bar under the power slot
@@ -124,7 +132,7 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
         g.text(font, title, titleLabelX, titleLabelY, ElnScreen.LABEL, false);
         g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, ElnScreen.LABEL, false);
         g.text(font, Component.literal(mods.eln.misc.Utils.plotPercent(menu.gauge())), VehicleTrunkMenu.BATTERY_X + 20, VehicleTrunkMenu.SLOT_Y + 5, ElnScreen.LABEL, false);
-        if (controls()) {
+        if (laidOutWithControls) {
             int x = -CTRL_W - CTRL_GAP + 6;
             g.text(font, Component.translatable("gui.eln.quadcopter.engine"), x, 6, ElnScreen.LABEL, false);
             g.text(font, Component.translatable("gui.eln.quadcopter.state." + engine().name().toLowerCase(java.util.Locale.ROOT)), x, 18, ElnScreen.LABEL, false);

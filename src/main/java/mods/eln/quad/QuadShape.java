@@ -156,6 +156,27 @@ public final class QuadShape {
         return out.toArray(new double[0][]);
     }
 
+    /** Margin round each dyed part for picking (blocks), as the bike's. */
+    static final double PICK_MARGIN = 0.03;
+
+    /**
+     * The dye group a look ray meets first (o, r: in the copter's frame, blocks, as x, y, z here; r a unit vector), within
+     * a player's reach, or -1: against the dyed parts' boxes as they stand at this rise.
+     */
+    public static int pick(double[] o, double[] r, double rise) {
+        int best = -1;
+        double bestT = Double.MAX_VALUE, m = PICK_MARGIN;
+        for (double[] b : pickBoxes(rise)) {
+            double t = mods.eln.bike.BikeColors.hit(o, r, new double[]{b[1] / 16 - m, b[2] / 16 - m, b[3] / 16 - m},
+                new double[]{b[4] / 16 + m, b[5] / 16 + m, b[6] / 16 + m});
+            if (t >= 0 && t <= mods.eln.bike.BikeColors.REACH && t < bestT) {
+                bestT = t;
+                best = (int) b[0];
+            }
+        }
+        return best;
+    }
+
     /** The dye group a part's solids are in (the part's name): 0 frame, 1 guards, 2 seat, -1 unpainted. */
     public static int group(String part) {
         if (part.equals("frame") || part.startsWith("arm")) return 0;

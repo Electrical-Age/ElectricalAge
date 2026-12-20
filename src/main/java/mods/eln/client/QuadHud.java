@@ -13,7 +13,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * seated), in HUD green while you ride one: a heading tape at the top; left of the crosshair the ground speed, right of
  * it the height above the ground and the climb rate; left of the hotbar an attitude ball (sky and ground, rolled and
  * pitched with the frame); right of the hotbar the fuel with about how long it lasts, the flight mode and its key, and
- * warnings (a fouled engine, falling). Drawn with fills and text, so it stays crisp at any GUI scale.
+ * a warning when the engine is fouled. (No warning for running dry: it stops, and the rider falls off the swing.) Drawn with fills and text, so it stays crisp at any GUI scale.
  */
 public final class QuadHud {
     private QuadHud() {
@@ -54,8 +54,8 @@ public final class QuadHud {
         attitude(g, cx - 91 - 29 - 6 - R, h - R - 4, Mth.lerp(a, q.pitchO, q.pitch), Mth.lerp(a, q.rollO, q.roll));
 
         // right of the hotbar: fuel and time left, mode, warnings
-        int x = cx + 91 + 8, y = h - 38;
-        float fuel = q.gauge();
+        int x = cx + 91 + 8, y = h - 44;
+        float fuel = q.fuelFill();
         g.fill(x, y, x + 50, y + 5, SHADE);
         g.fill(x, y, x + Math.round(50 * fuel), y + 5, fuel < 0.1f ? RED : GREEN);
         long s = Math.round(q.secondsLeft(shownSpeed));
@@ -63,10 +63,13 @@ public final class QuadHud {
         Component key = ClientKeys.FLIGHT_MODE.getTranslatedKeyMessage();
         g.text(font, Component.translatable("hud.eln.quadcopter.mode." + q.mode().name().toLowerCase(java.util.Locale.ROOT)).append(" [").append(key).append("]"),
             x, y + 18, GREEN, true);
+        if (q.mode() == mods.eln.quad.QuadPhysics.Mode.CRUISE) {   // (AdventurAgent: Cruise didn't show what it holds)
+            double[] hold = q.cruiseHold();
+            g.text(font, Component.translatable("hud.eln.quadcopter.hold", Math.round(Math.hypot(hold[0], hold[1]) * 3.6),
+                String.format(java.util.Locale.ROOT, "%+.1f", hold[2])), x, y + 28, GREEN, true);
+        }
         boolean blink = (mc.player.tickCount / 8) % 2 == 0;
-        if (q.state() == Quadcopter.State.FALLING) {
-            if (blink) center(g, font, cx, cy + 20, Component.translatable("hud.eln.quadcopter.falling"), RED);
-        } else if (q.fouling() > Quadcopter.SPUTTER_FOUL && blink) {
+        if (q.fouling() > Quadcopter.SPUTTER_FOUL && blink) {
             center(g, font, cx, 20, Component.translatable("hud.eln.quadcopter.fouled"), AMBER);
         }
     }
@@ -99,11 +102,11 @@ public final class QuadHud {
         boxed(g, font, cx - font.width(s) / 2, y + 21, s, GREEN);
     }
 
-    /** An attitude ball: sky over ground, the horizon rolled by roll and moved down by pitch (nose down: more sky). */
+    /** An attitude ball: sky over ground, the horizon rolled by roll and moved up by pitch (nose down: more ground, as a real one). */
     static void attitude(GuiGraphicsExtractor g, int cx, int cy, float pitch, float roll) {
         float rr = roll * Mth.DEG_TO_RAD, sn = Mth.sin(rr), cs = Mth.cos(rr);
         // (QuadPhysics tilts at most 25 degrees: the horizon then sits 0.7 R off the middle)
-        float off = pitch / 25f * 0.7f * R;
+        float off = -pitch / 25f * 0.7f * R;
         BikeHud.disc(g, cx, cy, R + 1, 0xFF9AA4AE);
         for (int dy = -R; dy <= R; dy++) {
             int dx = (int) Math.floor(Math.sqrt(R * R - dy * dy + 0.5));

@@ -64,7 +64,7 @@ GameTest `bike_recipe` crafts it.
 - **Deep water**: water more than 0.5 deep at the bike (over the hubs) throws the rider off and it goes down (server).
   Shallower water just slows it to 30%.
 - **Fallen**: lies on its side; nobody can get on; a right-click stands it up (PARKED).
-- **Trunk**: `SimpleContainer(4)`: slot 0 the battery (what `ElectricBike.accepts`: EA's portable batteries, packs,
+- **Trunk**: `SimpleContainer(4)`: slot 0 the battery (what `ElectricBike.acceptsBattery`: EA's portable batteries, packs,
   condensators, a battery belt), 1-3 anything. Shift-right-click opens it, or the inventory key while riding
   (`HasCustomInventoryScreen`). `VehicleTrunkMenu` sends the charge (per mille) as menu data. Saved as `Items`; `mode` is
   saved (RIDDEN loads as PARKED).
@@ -103,7 +103,7 @@ GameTest `bike_recipe` crafts it.
 
 ## The terrain bike (Baughn 2026-10-29, Discord 1565187553659854970)
 
-- `eln:terrain_bike` (entity and item): the same `ElectricBike` class and `ElectricBikeItem`, told apart by
+- `eln:terrain_bike` (entity and item): the same `ElectricBike` class and `VehicleItem`, told apart by
   `BikeType` (from the entity type): step height 1.0 (a whole block rides; a 2-block wall stops it, and at speed throws
   you), a 2.5-block jump, a 150 W motor at the same 9.5 b/s top speed; everything else is shared. Config: `terrain*`.
 - Its model (`BikeModel.LAYER_TERRAIN`, the same geometry, so the rider's pose and the dye targets hold): fat

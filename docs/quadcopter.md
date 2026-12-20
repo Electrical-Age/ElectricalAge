@@ -1,0 +1,82 @@
+# The quadcopter
+
+Baughn's brief (2026-12-20): a player-carrying quadcopter, "effectively creative flight, with quadcopter-style
+behaviour". You ride it sitting on a children's swing that hangs underneath, and it runs on gasoline. Its tooltip is
+"Not a helicopter".
+
+Code:
+- `src/main/java/mods/eln/quad/`: `Quadcopter`, the entity; `QuadPhysics`, the flight rules; `QuadShape`, the checked
+  cad model; `QuadTexture`.
+- Client: `client/entity/Quad*`, `client/QuadHud`, and the engine panel in `client/gui/VehicleTrunkScreen`.
+
+The owner, trunk, paint and item are shared with the bikes, in `vehicle/` (see [bike.md](bike.md)).
+
+## Rules
+
+| Rule | Value |
+|---|---|
+| Fuel | Up to 1.5 buckets of a light liquid fuel (gasoline, naphtha), poured from a bucket in hand or through the trunk's fuel slot. The energy comes from the species' heating value. Hovering in Normal, a bucket of gasoline lasts `MINUTES_PER_BUCKET` (45 min). Flying burns up to 1.5x that at full speed, and Sport burns 2x. Without a rider it burns as in Normal. |
+| Fuel quality | Rated as the Fuel Generator's engine rates it (`FuelQuality`, the GENERATOR window). Too heavy a fuel chokes it, so it won't start, or stalls. Coking fuel fouls it. Above 0.1 fouling it sputters (misses) and loses power, and at half power or less it can't lift off. Wool on the stopped copter cleans it (`FuelQuality.cleanWithWool`, as on every engine and burner). |
+| Take-off | Engine off, it sits on its skids in a 2.4 x 1 box, with the swing collapsed. Start (on the trunk screen's engine panel) spins it up over 3 s while the frame rises to the top of a 3-block box and the swing hangs. It refuses to start with no fuel, choked fuel, too little power, or no room for the tall box. Once it is running, right-click to sit on the swing. |
+| Controls | DJI style. W/S/A/D set the target velocity in the heading frame; jump climbs, sprint descends; the copter turns toward where you look at up to 120°/s. Modes, cycled with J: **Normal** (proportional, 12 b/s, accel 8 b/s²), **Sport** (proportional, 18 b/s, accel 14), **Cruise** (the keys nudge a held velocity by 6 b/s² and it keeps it). Climb 5 b/s at full power. The picture tilts with acceleration, up to 25°. |
+| Running dry, stalling | It just stops: the rider comes off and both fall (Baughn: "that's their own fault"). On the ground it is OFF. |
+| Hopping off | On the ground it waits, running. In the air it sinks at 2 b/s and stops when it lands. |
+| Crash | Running into a wall faster than 6 b/s throws the rider off (`BikeCrash`, sent by the rider's client). |
+| Authority | The rider's client moves it, as with the boat. |
+
+## States (`Quadcopter.State`, synced)
+
+OFF, STARTING, WAITING (running, riderless), FLYING, LANDING (riderless, sinking), FALLING (engine stopped in the air).
+Only WAITING takes a passenger. A forced mount (`/ride`) on a copter in any other state leaves its state alone.
+
+## Saved keys
+
+These are in addition to `vehicle/`'s `Items`, `colors` and `owner`.
+
+| Key | What |
+|---|---|
+| `state` | int, the State ordinal. Saved running: OFF if it was WAITING on the ground, otherwise FALLING. |
+| `mode` | int, the Mode ordinal |
+| `foul` | double, 0..1 (non-finite values load as 0) |
+| `tank` | list of `{species: key, mb: double}` |
+
+## Trunk menu and network
+
+- The trunk screen gets the vehicle's own controls through `RiddenVehicle.panel(i)`. The menu syncs it as data
+  slots 4 and 5. Word 0 is the state ordinal + 1 (0 means no controls, as for the bike); word 1 is the fouling
+  in thousandths.
+- Menu buttons: 10 is Start, 11 is Stop (`VehicleTrunkMenu.FIRST_ACTION` and up go to `RiddenVehicle.menuAction`,
+  which the server checks).
+- Key `key.eln.flight_mode` (J; G is taken by Curios, GuideME and others in the pack) sends `PlayerKeys.FLIGHT_MODE`.
+- Synced entity data: state, mode, fuel fill, hover endurance (s; the client has no species data), fouling, engine
+  power.
+
+## Model and picture
+
+`QuadShape` (cad, passes the checker; `QuadShapeTest`) is in px, y up:
+- The frame part pivots at the hub. Four arms with motors, rotors and octagonal guards; engine and tank; skids; a
+  bar holding two chains of two links, with the seat on their ends.
+- Dye groups (`QuadShape.group`): 0 frame, 1 guards, 2 seat. Defaults are EA blue, orange and red
+  (`QuadRenderer.DEFAULT_TINT`).
+- Dyes pick a group with the look ray against `QuadShape.pickBoxes(rise)`.
+
+The rendered model (`QuadModel`):
+- The frame drops `DROP` px onto its skids with the engine off.
+- In flight it tilts by pitch and roll, while the chains hang plumb.
+- As the frame comes down, the seat lands and slides forward on taut chains (`QuadShape.swing`).
+
+The rider (`RiderPose`) sits with legs forward and hands up on the chains.
+
+`QuadHud` shows:
+- a heading tape;
+- ground speed, height above ground and climb;
+- an attitude ball;
+- fuel and time left, the mode and its key;
+- a warning when the engine is fouled.
+
+Texture: `./gradlew quadTexture` (`QuadTextureTest` checks it). Icon: `tools/quad/icon.py`. Sound: `quadcopter_engine`
+(the Fuel Generator's loop, `QuadSound`), `quadcopter_start`, `quadcopter_stall`.
+
+Recipe: four iron plates, an iron ingot, a 48V Fuel Generator (the engine), two chains and an oak slab (the swing).
+
+GameTests: `quad_*` in `gametest/cases/QuadCases`.

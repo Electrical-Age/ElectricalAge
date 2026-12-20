@@ -207,10 +207,8 @@ class FuelGeneratorElement(transparentNode: TransparentNode, descriptor_: Transp
             val bucket = player?.mainHandItem ?: ItemStack.EMPTY
             // (wool on a fouled generator cleans it, and the wool is used; what came off gives carbon black: as the gas
             // turbine and the furnace burner, Baughn 2026-12-05)
-            if (foul > 0.01 && bucket.`is`(net.minecraft.tags.ItemTags.WOOL)) {
-                mods.eln.sim.fluid.FuelQuality.carbonFromCleaning(player!!, foul)
+            if (mods.eln.sim.fluid.FuelQuality.cleanWithWool(player, bucket, foul)) {
                 foul = 0.0
-                if (!player!!.isCreative) bucket.shrink(1)
                 needPublish()
                 return true
             }

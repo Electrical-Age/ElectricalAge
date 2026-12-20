@@ -49,21 +49,9 @@ public final class QuadCases {
         return new ItemStack(mods.eln.fluid.FluidSpecies.fluid(id, false).getBucket());
     }
 
+    /** A player beside the copter (TestContext.mockPlayer). */
     static net.minecraft.world.entity.player.Player player(TestContext ctx, String name, Quadcopter near) {
-        var p = new net.minecraft.world.entity.player.Player(ctx.level(), new com.mojang.authlib.GameProfile(
-            java.util.UUID.nameUUIDFromBytes(("eln-quad-" + name).getBytes()), "quad_" + name)) {
-            @Override
-            public net.minecraft.world.level.GameType gameMode() {
-                return net.minecraft.world.level.GameType.SURVIVAL;
-            }
-
-            @Override
-            public boolean isClientAuthoritative() {
-                return false;
-            }
-        };
-        p.snapTo(near.getX() + 2, near.getY(), near.getZ(), 0, 0);
-        return p;
+        return ctx.mockPlayer("quad", name, near, 2);
     }
 
     /** Bucket in hand pours (empty bucket back); the slot pours too; the 1.5-bucket tank takes one more only with room. Start: spins up, tall box, waits. */
@@ -347,13 +335,17 @@ public final class QuadCases {
                 q.start(null);
                 for (int t = 0; t < Quadcopter.SPIN_UP; t++) q.serverTick();
                 q.setPos(q.getX(), q.getY() + 3, q.getZ());
-                var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess());
-                q.saveWithoutId(out);
+                q.setFoul(0.2);
+                var tag = ctx.saved(q);
                 copy = ElnRegistry.QUADCOPTER_ENTITY.get().create(ctx.level(), EntitySpawnReason.LOAD);
-                copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING,
-                    ctx.level().registryAccess(), out.buildResult()));
+                ctx.load(copy, tag);
                 ctx.check("the tank survives", Math.abs(copy.fuelMb() - q.fuelMb()) < 1e-6, copy.fuelMb() + " " + q.fuelMb());
                 ctx.check("the mode survives", copy.mode() == QuadPhysics.Mode.CRUISE, "" + copy.mode());
+                ctx.check("the fouling survives", Math.abs(copy.fouling() - 0.2) < 1e-4, "" + copy.fouling());
+                var bad = ctx.saved(q);
+                bad.putDouble("foul", Double.NaN);
+                ctx.load(copy, bad);
+                ctx.check("a NaN fouling loads as clean", copy.fouling() == 0, "" + copy.fouling());
                 ctx.check("saved hovering in the air, it comes back falling", copy.state() == State.FALLING, "" + copy.state());
             } finally {
                 q.discard();

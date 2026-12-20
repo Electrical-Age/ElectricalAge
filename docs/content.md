@@ -233,6 +233,9 @@ past the limit with nothing to heat).
 The electric bike (`bike/ElectricBike`, `ElnRegistry.ELECTRIC_BIKE_ENTITY`, item `ELECTRIC_BIKE`; Baughn 2026-10-28):
 see [bike.md](bike.md).
 
+The quadcopter (`quad/Quadcopter`, `ElnRegistry.QUADCOPTER_ENTITY`, item `QUADCOPTER`; Baughn 2026-12-20): see
+[quadcopter.md](quadcopter.md).
+
 The electrical anvil (`anvil/ElectricalAnvil*`, transparent node `eln:transparent_node@5440`, `electrical_anvil`; Baughn
 2026-10-28): see [anvil.md](anvil.md). Its companion, the capacitor bank (`transparentnode/capacitorbank`,
 `eln:transparent_node@5444`, `capacitor_bank`) and its Capacitor Cell (`eln:capacitor_cell`), is in the same file.
