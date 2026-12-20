@@ -43,7 +43,7 @@ brass bolts, a paint band in the device's colour, gauges).
 | shaftsteamhp | HP Steam Turbine | steam in: top centre, small (alloy) flange; exhaust: back centre, large flange; signal floor terminal on the front; shaft left/right; `valve` = governor valve on top by the inlet |
 | shaftsteamlp | LP Steam Turbine | bigger casing (near full block); steam in: top centre, large flange; exhaust: back centre, large flange (to the condenser); signal terminal front; shaft left/right; `valve` |
 | shaftgas | Gas Turbine | hot exhaust: back centre, large flange (heat-tinted); fuel: a small flange on top (any side takes fuel); air intake on the front, above the signal terminal (grille, the `rotor` fan behind it); starter coupling = the shaft; `valve` = fuel valve |
-| shaftmotor | 200V Shaft Motor | power floor terminal on the front, signal terminal on the back; shaft out of both sides |
+| shaftmotor | 230V Shaft Motor | power floor terminal on the front, signal terminal on the back; shaft out of both sides |
 | shaftgen4kw / shaftgen8kw | Generator / 8kW Generator | power floor terminals front and back; shaft left/right; the 4 kW visibly smaller |
 | shaftjoint | Joint | a bearing pedestal and the shaft |
 | shafthub | Joint Hub | couplings on all four sides; a bevel gearbox; `rotor` along z, `rotor_x` along x |

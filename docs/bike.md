@@ -13,7 +13,7 @@ vehicle shares (owner pickup in claims, the trunk and its menu, paint per group,
 | Top speed | on battery 0.475 b/t (9.5 b/s, an average horse); pedalling (no battery or a flat one) 0.33 b/t (6.6 b/s; sprinting is 5.6) |
 | Backing up | S held past a standstill: 1 b/s backwards |
 | Steering | the bike turns toward where the rider looks, at most 12° a tick |
-| Steps | step height 0.6: slabs, stairs, snow layers ride; a full block doesn't |
+| Steps | step height 0.63: slabs, stairs, snow layers ride; a full block doesn't |
 | Crash | running into anything (a full-block step or a wall) faster than 3 b/s throws the rider off and the bike over |
 | Jump | the horse's charge bar; full charge 0.43 b/t up, peak 1.31 blocks (one block with room, never 1.5) |
 | Fall gravity | a living entity's: 0.08 b/t², drag 0.98 |
@@ -35,10 +35,10 @@ them into the statics of `BikePhysics` and `ElectricBike`; the defaults are the 
 | `tipOverChancePerSecond` | 0.1 | `ElectricBike.TIP_CHANCE` |
 | `crashSpeed` | 3 b/s | `CRASH_SPEED` (/20) |
 | `jumpHeight` | 1.31 blocks | `JUMP_VY` = `velocityForPeak(jumpHeight)` (0.43 b/t) |
-| `stepHeight` | 0.6 blocks | `STEP_HEIGHT` (1 or more climbs full blocks) |
+| `stepHeight` | 0.63 blocks | `STEP_HEIGHT` (1 or more climbs full blocks) |
 | `turnRate` | 12 °/tick | `TURN_PER_TICK`: the steering at a standstill |
 | `lampWatts` | 20 W | `LAMP_WATTS`: the front lamp's draw (both bikes) |
-| `terrainStepHeight` | 1.0 blocks | `BikeType.terrainStep` |
+| `terrainStepHeight` | 1.13 blocks | `BikeType.terrainStep` |
 | `terrainJumpHeight` | 2.5 blocks | `BikeType.terrainJumpVy` = `velocityForPeak` |
 | `terrainMotorWatts` | 150 W | `BikeType.terrainWatts` (same top speed) |
 | `turnRateAtTopSpeed` | 5 °/tick | `TURN_AT_TOP`: at the powered top speed and above, linear in between (Baughn: steering slows with speed) |
@@ -67,7 +67,7 @@ GameTest `bike_recipe` crafts it.
 - **Trunk**: `SimpleContainer(4)`: slot 0 the battery (what `ElectricBike.acceptsBattery`: EA's portable batteries, packs,
   condensators, a battery belt), 1-3 anything. Shift-right-click opens it, or the inventory key while riding
   (`HasCustomInventoryScreen`). `VehicleTrunkMenu` sends the charge (per mille) as menu data. Saved as `Items`; `mode` is
-  saved (RIDDEN loads as PARKED).
+  saved (RIDDEN loads as PARKED), plus optional `owner` (UUID).
 - Broken up (hit, like a boat) it drops `eln:electric_bike` and spills its trunk (`remove` with a destroying reason,
   creative too).
 - **Container items in the trunk** (Baughn 2026-10-28, Discord 1565048425525944382): an item in slots 1-3 with NeoForge's
@@ -104,7 +104,7 @@ GameTest `bike_recipe` crafts it.
 ## The terrain bike (Baughn 2026-10-29, Discord 1565187553659854970)
 
 - `eln:terrain_bike` (entity and item): the same `ElectricBike` class and `VehicleItem`, told apart by
-  `BikeType` (from the entity type): step height 1.0 (a whole block rides; a 2-block wall stops it, and at speed throws
+  `BikeType` (from the entity type): step height 1.13 (a whole block rides; a 2-block wall stops it, and at speed throws
   you), a 2.5-block jump, a 150 W motor at the same 9.5 b/s top speed; everything else is shared. Config: `terrain*`.
 - Its model (`BikeModel.LAYER_TERRAIN`, the same geometry, so the rider's pose and the dye targets hold): fat
   knobbly tyres (wider, deeper, 16 knobs), a suspension fork (bare stanchions into fat lower legs, the dyeable part),

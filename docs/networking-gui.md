@@ -9,19 +9,25 @@ device menus (`eln:node`), screens and the JSON layout engine. Node internals: a
 |---|---|---|
 | `src/main/java/mods/eln/network/ElnNet.java` | both | One payload `ElnNet.Data(byte[])`, id `eln:data`, `playBidirectional`, version `"1+<build commit>"` (`BuildInfo`: the commit baked into the jar by build.gradle, so a client built from another commit is refused at login; Baughn 2026-10-25). The bytes are the 1.12 packet unchanged: first byte = EA packet id, then whatever a `DataOutputStream` wrote. |
 | `src/main/java/mods/eln/bike/BikeCrash.java` | both | `eln:bike_crash`, client -> server on the same channel: the rider's client says it crashed the bike it rides (`docs/bike.md`). |
+| `src/main/java/mods/eln/bike/BikeLamp.java` | both | `eln:bike_lamp`, client -> server on the same channel: the rider toggles the bike's front lamp (`docs/bike.md`). |
 | `src/main/java/mods/eln/robotics/servo/SegmentPayload.java` | both | `eln:servo_segment`, server -> client (`playToClient` in `ElnNet`): an elevator car's motion, (entity id, origin of position 0, axis, rail side, segment from/v0/to/vmax/accel, ticks already elapsed). Sent with `PacketDistributor.sendToPlayersTrackingEntity` when a move starts or changes (call, sag retarget, stop, fault: a zero-velocity segment where it stopped), and in the car's pairing bundle (`ElevatorCar.sendPairingData`, after its spawn packet) so a player who starts tracking it sees the move. The client counts on from `elapsed` by its own clock (`robotics/client/CarCarry`); the car has no vanilla position sync (no update interval, its interpolation handler swallows position packets). Handler: `SegmentPayload.clientHandler`, set by `robotics/client/RoboticsClient`. |
 | `src/main/java/mods/eln/robotics/servo/TrackPayload.java` | both | `eln:servo_track`, server -> client: the laid track a car runs on (entity id, points in voxels: x y z stop per point; none: the drive's rail). With the car's pairing data before its SegmentPayload, and to everyone tracking it when the drive's track changes. At most 128 points read (`MAX_POINTS`). |
-| `src/main/java/mods/eln/network/ServerPacketHandler.java` | server | Sets `ElnNet.serverHandler`; hops to the server thread, then `handle()`. |
+| `src/main/java/mods/eln/robotics/computer/ScreenEventPayload.java` | both | `eln:screen_event`, client -> server on a separate `HandlerThread.NETWORK` registrar (`ElnNet`): computer screen input events. |
+| `src/main/java/mods/eln/network/ServerPacketHandler.java` | server | Sets `ElnNet.serverHandler`; runs inline when already on the server thread (or hops via `server.execute` if off-thread), then `handle()`. |
 | `src/main/java/mods/eln/client/ClientPacketHandler.java` | client | `packetRx`, set as `ElnNet.clientHandler` by `client/ElnClient`; runs on the client thread. |
 
-Packet ids are constants in `src/main/java/mods/eln/Eln.java` (`packetPlayerKey` 14 ... `packetChiselBrush` 24).
+Packet ids are constants in `src/main/java/mods/eln/Eln.java` (`packetPlayerKey` 14 ... `packetPortLabel` 33).
 Handled today:
 - client -> server: `packetPlayerKey` (to `server/PlayerKeys`), `packetPublishForNode` (GUI actions),
   `packetChiselBrush` (size byte, shape byte: `ChiselItem.brushPacket`, sent by `client/ChiselRadial`; the server's
   `ChiselItem.applyBrush` sets it on the player's main-hand stack only if that is a chisel and `ChiselBrush.valid`;
-  anything else is ignored, the packet never names a stack).
+  anything else is ignored, the packet never names a stack), `packetToolbagChoice` (29, `ToolbagItem.choice`),
+  `packetRouteClick` (32, `RouteSync.receiveClick`).
 - server -> client: `packetNodeSingleSerialized` (publish), `packetForClientNode` (node packet), `packetPlaySound`,
-  `packetKitPreview` (`node/voxel/KitPreview` -> `client/render/KitOutline`). Other ids are defined but unused.
+  `packetKitPreview` (`node/voxel/KitPreview` -> `client/render/KitOutline`), `packetDevicePreview` (25,
+  `client/render/DevicePreviewRender`), `packetValveScreen` (26, `client/ThrottleValveScreen`), `packetRouteNote` (27,
+  `RouteNoteHud`), `packetToolbagRadial` (28, `ToolbagRadial`), `packetRoutePlan` (30, `RouteClient.readPlan`),
+  `packetRouteAim` (31, `RouteClient.readAim`), `packetPortLabel` (33, `PortHud`). Other ids are defined but unused.
 
 Send helpers: `ElnNet.sendToPlayer`, `ElnNet.sendToTracking(level, x, z, bos)` (players tracking the chunk),
 `ElnNet.sendToServer` (client only). `Utils.sendPacketToClient` and `NodeBase.sendPacketToAllClient(bos, range)`
@@ -99,7 +105,7 @@ clamped again on load (`ClientValues.load`). A handler that throws anyway is cau
 | `src/main/java/mods/eln/node/NodeMenus.java` | server (`open`, `menu`), both (`spec`, `descriptor`) | `NodeBase.onBlockActivated` -> `hasGui(side)` -> `NodeMenus.open`. Pads a too-small element inventory with a `SimpleContainer`. `openedHook` for GameTests. |
 | `src/main/java/mods/eln/gui/MenuSpecs.java` | both | Descriptor class -> `MenuSpec` (walks superclasses); no entry = `MenuSpec.SCREEN_ONLY`. The 1.12 container constructors as data. |
 | `src/main/java/mods/eln/gui/MenuSpec.java`, `SlotSpec.java`, `ElnSlot.java` | both | Slots, player-inventory position, panel size, `refreshRateDivider` (-1: no periodic publish). `SlotSpec` kinds: `any`, `descriptor`, `six`, `filter`, `battery`, `lamp`, `regulator`. `ElnSlot` = `mayPlace` from the filter, `getMaxStackSize` = spec limit. |
-| `*Container` classes (23, e.g. `src/main/java/mods/eln/sixnode/hub/HubContainer.java`) | both | Only slot-id constants now; the elements index their inventories with them. |
+| `*Container` classes (20, e.g. `src/main/java/mods/eln/sixnode/hub/HubContainer.java`) | both | Only slot-id constants now; the elements index their inventories with them. |
 
 Rules:
 - `stillValid`: the node is not destructing, is still the node at `pos`, still has the element the menu was opened on
@@ -126,9 +132,10 @@ Rules:
 
 ## Screens (client)
 
-- `client/ElnClient` registers `ElnScreens::create` for `NODE_MENU` and `XRayScannerScreen::new` for `XRAY_MENU`, calls
-  `ClientScreens.registerAll()`, and sets `ElnNodeMenu.clientLayout = ElnLayouts::apply`. That is how the client menu
-  takes its slot positions and panel size from the layout; the server keeps `MenuSpec`'s positions.
+- `client/ElnClient` registers `ElnScreens::create` for `NODE_MENU`, `XRayScannerScreen::new` for `XRAY_MENU`,
+  `BeltScreen::new` for `BELT_MENU`, `ToolbagScreen::new` for `TOOLBAG_MENU`, and `VehicleTrunkScreen::new` for
+  `VEHICLE_TRUNK_MENU`, calls `ClientScreens.registerAll()`, and sets `ElnNodeMenu.clientLayout = ElnLayouts::apply`. That
+  is how the client menu takes its slot positions and panel size from the layout; the server keeps `MenuSpec`'s positions.
 - `src/main/java/mods/eln/client/gui/ElnScreens.java`: factory by descriptor class (superclass walk). It needs the
   element render at `menu.pos`/`slot`, otherwise it falls back to the generic `ElnScreen` (slots only).
 - `src/main/java/mods/eln/client/ClientScreens.java`: every layout name and screen factory. Analog chips share
@@ -162,7 +169,7 @@ Rules:
 Layout engine: `src/main/java/mods/eln/gui/layout/Layout.java` (pure Java, no client classes). Rows and columns of
 self-sizing leaves (`slot`, `text`, `button`, `slider`, `field`, `gauge`, `progress`, `inventory`, `canvas`, `space`),
 so nothing is placed by hand. The grammar is in its Javadoc. It returns `Result` with `problems()` (overlaps etc.).
-JSON: `src/main/resources/assets/eln/gui/*.json` (53 files). `client/gui/ElnLayouts` reads them fresh from the resource
+JSON: `src/main/resources/assets/eln/gui/*.json` (65 files). `client/gui/ElnLayouts` reads them fresh from the resource
 manager every time a screen opens (resource packs can override them) and measures with the client font. Slot leaves
 are named by slot index. A slot wider than 18 gets the big skin.
 
@@ -232,5 +239,5 @@ needs the stack in that slot to still be a scanner. Screen: `client/gui/XRayScan
 
 - The old "ElnNet sends without a hasChannel check" problem is fixed (3a4dd2ce): `sendToPlayer` and `sendToTracking`
   skip players without the channel (vanilla clients, mock players). `sendToServer` has no such check.
-- Packets carry no version beyond the payload version `"1"`. Publish and GUI formats are positional: change writer and
+- Packets carry no version beyond the payload version `"1+<build commit>"` (`BuildInfo.channelVersion("1")`, `ElnNet.java`). Publish and GUI formats are positional: change writer and
   reader together, and keep `PublishRenderCase` green.

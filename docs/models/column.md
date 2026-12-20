@@ -5,8 +5,9 @@
 
 
 What: models for the Fractionating Column Base, Column Segment and Flare Stack (`mods.eln.oil.Column*`, `FlareStack*`),
-replacing the placeholders. Model names (OBJ file = directory name): `columnbase`, `columnsegment`, `flarestack`; one
-part `main` each, one material `atlas`. The descriptors draw all parts, so `main` is enough.
+replacing the placeholders. Model names (OBJ file = directory name): `columnbase`, `columnsegment`, `flarestack`;
+one material `atlas`. `columnsegment` and `flarestack` have one part `main`; `columnbase` has `main` plus `level`
+(scaled by its render for the gauge liquid).
 
 Shared look: lagged steel shell (aluminium cladding), signal-red paint bands, dark-steel straps and nuts, brass/copper
 accents. Every column cylinder uses the same 12-gon (radius 5 px, flat faces towards +-x and +-z), so base and segments

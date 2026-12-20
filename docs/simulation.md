@@ -7,7 +7,7 @@ Fluids, logic-chip equations and voxel cables get pointers only.
 ## Driver and timesteps
 
 - `src/main/java/mods/eln/Eln.java`: `simulator = new Simulator(0.05, 1 / electricalFrequency, electricalInterSystemOverSampling, 1 / thermalFrequency)`.
-  Defaults (static fields, no 26.x config yet): electrical 20 Hz (dt 0.05 s), inter-system oversampling 50, thermal 400 Hz (dt 1/400 s).
+  Defaults (static fields in `Eln.java`; `ElnConfig` is registered for other balancing/sim knobs): electrical 20 Hz (dt 0.05 s), inter-system oversampling 50, thermal 400 Hz (dt 1/400 s).
 - `ServerAboutToStartEvent` -> `simulator.init()` (fresh `RootSystem`, lists cleared), then adds `WindProcess` and
   `FluidWorld.reset()` as slow processes. `ServerStoppedEvent` -> `simulator.stop()`.
 - `ServerTickEvent.Pre` -> `simulator.tick()` (1.12 ran it in phase START). Registered before `NodeServer`'s Pre
@@ -16,14 +16,15 @@ Fluids, logic-chip equations and voxel cables get pointers only.
 
 ## One tick (`src/main/java/mods/eln/sim/Simulator.java`, `tick()`)
 
-1. `slowPreProcessList`, dt 1/20.
-2. Interleaved loop over `callPeriod` (0.05 s), scheduled by `electricalTimeout`/`thermalTimeout`:
+1. `BusNet.tick()` (when `tickFieldBuses` is true, the default): last tick's field-bus writes become this tick's values.
+2. `slowPreProcessList`, dt 1/20.
+3. Interleaved loop over `callPeriod` (0.05 s), scheduled by `electricalTimeout`/`thermalTimeout`:
    - electrical step: `mna.step()` then every `electricalProcessList` entry with `electricalPeriod`;
    - fast thermal step: `thermalStep(thermalPeriod, fast connections, thermalFastProcessList, fast loads)`.
    At defaults: 1 electrical step and 20 fast thermal steps per tick.
-3. One slow thermal step, `thermalStep(0.05, ...slow lists)`.
-4. `slowProcessList`, dt 0.05 (iterates a copy: processes may add/remove themselves).
-5. Queued failures (see Failures). Only here may the simulation be changed safely.
+4. One slow thermal step, `thermalStep(0.05, ...slow lists)`.
+5. `slowProcessList`, dt 0.05 (iterates a copy: processes may add/remove themselves).
+6. Queued failures (see Failures). Only here may the simulation be changed safely.
 
 Guard: `SimulatorTimingTest.simulatedTimeTracksGameTime`, `SimulatorTimingTest.stepsPerTickAreRegular`
 (`src/test/java/mods/eln/sim/`). Gametest `SimTickCase` checks the sim on the real server tick.
@@ -123,7 +124,7 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   500 to 700 (`MnaPropertyTest.slowSettlersReachTheDcAnswer`). `RootSystem` walks its pending states and components
   in insertion order (LinkedHashSet), so the split, and the simulation, is the same from run to run (it used
   HashSets of identity-hashed objects: the split, and how fast it settled, varied with the JVM).
-- `MnaConst`: `highImpedance` 1e9, `ultraImpedance` 1e16, `noImpedance` 1e-9.
+- `MnaConst`: `highImpedance` 1e9, `ultraImpedance` 1e12, `noImpedance` 1e-9.
 
 ## Thermal network (`ThermalLoad`, `ThermalConnection`, `Simulator.thermalStep`)
 
@@ -161,7 +162,7 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
 ## Failures (`src/main/java/mods/eln/sim/process/destruct/`)
 
 - `ValueWatchdog` subclasses (`ThermalLoadWatchDog`, `VoltageStateWatchDog`, `BipoleVoltageWatchdog`,
-  `ResistorPowerWatchdog`, `ShaftSpeedWatchdog` in `Mechanical.kt`) burn a budget by overflow x seconds (default 2;
+  `ResistorPowerWatchdog`, `ShaftSpeedWatchdog` in `Mechanical.kt`) burn a budget by overflow x seconds x per-instance `rand = Utils.rand(0.5, 1.5)` (default budget 2;
   `ThermalLoadWatchDog`'s is its limit's own number of K s, over the reference, ~550 K s at 850 K, and `setBudget(K s)` sets another, as
   the Still Pot's shell does); one-tick "joker".
   All are put on `slowProcessList` in content code.
@@ -200,7 +201,7 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
 
 ## Other simulators (pointers)
 
-- Fluids: `src/main/java/mods/eln/sim/fluid/` (`FluidNetwork` implicit pressure solve, `Flash`, `Water`, `EaUnits`,
+- Fluids: `src/main/java/mods/eln/sim/fluid/` (`FluidNetwork` delegates all stepping to `CoreStep` / `fluidcore.Network`, `Flash`, `Water`, `EaUnits`,
   `Species`, `SpeciesRegistry`), stepped by `src/main/java/mods/eln/fluid/FluidWorld.java` as a slow process; devices
   join with their node's connectJob (the Tank Loading Station, a block entity, while a cart is docked). Tests: `FluidCoreTest`, `FluidPropertyTest`, `MultiFluidTest`,
   `MultiFluidPropertyTest`. See content.md for pipes/oil.
@@ -276,18 +277,9 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   to species in `fluid/FluidSpecies` (with kg per mB); `EaUnits.add/drainLiquid/drainVapour/vapourAvailable` move a
   species in and out; `FluidNode.energyAt(T)` is a node's whole contents' energy (heat exchange). Tanks' sight glasses
   draw each liquid layer in its species' colour.
-  Per step (20 Hz): heat in; one compressibility per phase per node (the stiffer of a small and a 2% flash step); an
-  implicit pressure solve, which also solves for the liquid each node with a port under its liquid gains, so the
-  weight of that liquid on its low ports is taken at the step's end (`FluidNetwork.headResponse`; at the step's start,
-  two tanks coupled low and high sloshed their oil through the low ports every step: Baughn 2026-11-09,
-  `MultiFluidTest.tanksCoupledLowAndHighEvenTheirLevelsWithoutSloshing`, `tank_box_settles_after_break`), repeated
-  if a check valve runs backwards or a flow runs against the side its packet was taken from (a check valve enters every solve open, carrying its upstream side's packet; the solve shuts the worst
-  back-flowing one per pass and opens a shut one again if its drive turns forward, so a feed valve on the edge of
-  opening neither stays shut for a whole step on its starting drive nor shuts the pump feeding the same pipe:
-  `BoilerFeedTest`, Baughn 2026-11-04); limiters bound nodes by their neighbours' solved pressures and cap liquid level moves; each node gives at
-  most half of each phase it holds, net of inflow, and the rest of its outflow is its inflow passed through, with the
-  mix and enthalpy from an implicit upwind solve (so pipe volume doesn't limit throughput or stability); then the
-  transfer and a flash per node. Pumps are one-way edges from a sump with a head (`FluidEdge.boost`); a curved pump
+  All stepping (20 Hz) is delegated by `FluidNetwork` to `CoreStep` / `fluidcore.Network` (see
+  `fluidcore/spec/README.md`). `CoreStep` copies node masses/energy and edge parameters into the core, runs
+  `fluidcore.Network.step`, and copies updated states and edge flows back. Pumps are one-way edges from a sump with a head (`FluidEdge.boost`); a curved pump
   (the condensers' `CondensatePump`) is set each step to the chord from where it runs now on its curve to its shut-off
   point (boost H0, open the chord's slope). Steeper than the curve over that stretch, it neither overshoots the settled
   point nor pumps past the shut-off. A chord from free flow overshot every step near the shut-off against a tight feed,

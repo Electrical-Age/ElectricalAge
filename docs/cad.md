@@ -8,8 +8,9 @@ towergen) for geometry that is checked by tests.
   `Sweep.along` (a round section along a polyline). Each has a material, a colour, a texture mapping (`UvMap`) and
   optionally a `Part` (a movable piece with a pivot and a rotation, for entity models). Solids may overlap (the
   house style); nothing is cut.
-- **Emitters** turn a `Model` into a target's convention: `VoxelGeometry` (block-local 0..16, quads with sprites and
-  cull faces), `EntityLayout` (vanilla `ModelPart` cubes: y down, ground at 24, with vanilla's box unwrap).
+- **Emitters** turn a `Model` into a target's convention: `EntityLayout` (`org.erisia.cad.entity`, vanilla `ModelPart`
+  cubes: y down, ground at 24, with vanilla's box unwrap). In `eln` itself, `mods.eln.node.voxel.VoxelGeometry` emits
+  block-local 0..16 quads with sprites and cull faces.
 - **Checker** (`Checker.check`), run by unit tests, never by the game, and it never moves anything:
   - degenerate: a solid thinner than 0.05 px, a face of no area;
   - z-fight: two faces of different solids facing the same way within 0.05 px of one plane, overlapping by area, that
@@ -53,7 +54,7 @@ orientation x route shape), `BikeShape`/`BikeModel`/`BikeTexture` (both bikes; `
 ## Device models (src/cadmodels)
 
 The EA device models (the oil chain, the shaft machines, the steam turbines, the column, the anvil, the capacitor
-bank, the converters: 39 models) are Java classes in `src/cadmodels/java/mods/eln/cad/models`, ported from the
+bank, the converters, etc.: over 50 models, listed in `Models`) are Java classes in `src/cadmodels/java/mods/eln/cad/models`, ported from the
 Python code-CAD (tools/models, retired 2026-10-30) with their z-fights and loose pieces fixed. `Catalog` lists them
 (`Models`); `./gradlew generateCadModels` (run by processResources, cached on the models' and the library's code)
 runs the checker over them, fails the build on any issue, and writes them into `build/generated/cad`: nothing of it is

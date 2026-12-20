@@ -575,7 +575,7 @@ Conductor watchdogs (`ThermalLoadWatchDog`, `VoltageStateWatchDog`, both in one 
 -> `Simulator` keeps one failure per connected network per tick (`sim/process/destruct/FaultNetwork.java`; relieves the
 others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.burn`: disconnect, mark every piece
 `burnt`, reconnect (burnt conductors drop out of `live()`, i.e. an open circuit). Burnt pieces render brown
-(`VoxelGeometry`) and drop nothing when broken. `Conductor.repair()` exists but nothing calls it (no in-game repair).
+(`VoxelGeometry`) and drop nothing when broken. `Conductor.repair()` is called by `VoxelNode.repairCable` (repairing a burnt cable with a kit, Baughn 2026-11-11).
 
 ## Persistence (`VoxelNode.writeToNBT` / `readFromNBT`)
 
@@ -1260,7 +1260,7 @@ previews `CableLookPreviewTest`.
   + right-click puts back and keeps the brush, the brush packet: held chisel only, invalid ignored), "fence joins an imitated fence", "a short cable piece beside a resistor stays cool", "converted wall device round two corners"
   (every order), "converted cable under water", lamp round two corners (six-node / converted / reverted).
 - `gametest/cases/VoxelDeviceCases.java`: the devices placed anywhere since a0d38750: sizes and pins of each (logged), a
-  click in the middle of a free face still uses the face's slot, lopsided bodies turn with the front; relays switch a
+  click in the middle of a free face puts each off centre too, leaving the face's slot empty (#515), lopsided bodies turn with the front; relays switch a
   resistor's current, probes read through their pins, a thermal probe reads a hot Copper Thermal Cable, temperature probes
   by their slot, wireless link, timer, LED vuMeter and switch, ground and hub currents, sockets and anemometer walls only;
   devices put in line on an LV run (relays switch, a probe reads, the cable kept) and tapping a cable beside them.

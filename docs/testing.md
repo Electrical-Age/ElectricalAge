@@ -192,20 +192,20 @@ machine, floor ghost, a mob carried, the cabin's walls; structure `floor_11x12x9
 ### Golden data (`golden/1.12/*.json`, see `golden/README.md`)
 
 - `GoldenCase` (`golden_descriptors`): every descriptor's primitive fields vs `inventory.json`. Lists: `IGNORED`
-  (render/1.12-only fields), `RECREATED` (X-Ray Scanner: only listed fields compared), `COMMENTED` (plain items now with a tooltip: their 1.12 class's WithComment subclass), `CHANGED` (per item and field, with
+  (render/1.12-only fields), `RECREATED` (X-Ray Scanner, 200V Compressor: only listed fields compared; Steam Turbine, Gas Turbine: none compared), `COMMENTED` (plain items now with a tooltip: their 1.12 class's WithComment subclass), `CHANGED` (per item and field, with
   reason), `NEW_IN_26` (registry keys with no 1.12 twin), `NEW_IN_26_NAMES`.
 - `GoldenRecipesCase` (`golden_recipes`): datagen recipes vs `recipes.json` (minecraft:/eln: ingredients only). Lists:
-  `DEFERRED`, `CHANGED`, `REMOVED`, `ORES_TO_CHUNKS`, `NOW_VANILLA`.
+  `DEFERRED`, `CHANGED`, `REMOVED`, `SMELT_CHANGED`, `MACHINE_CHANGED`, `ORES_TO_CHUNKS`, `NOW_VANILLA`.
 - `GoldenSlotsCase` (`golden_slots`): every menu's slots (index, limit, accepted probes) vs `slots.json`. Lists:
   `KNOWN_MISSING` (reported as INFO), `REMOVED`, `removedCableSlots(descriptor)`, `GUI_REMOVED`.
 - A deliberate difference goes into one of these lists with a reason, and into `golden/README.md`.
 
 ### Tools that are not tests
 
-- `LabCommands` (`/elnlab`, op level 2, registered unconditionally): `gallery`, `burn`, `cables`, `machines`,
-  `devicevolts`, `voxelcables convert|dry|revert`, `oil`, `netdump`, `remove`, `reconnect`, `inspect`, `mnastats`
+- `LabCommands` (`/elnlab`, op level 2, registered unconditionally): `gallery`, `voxelgallery`, `burn`, `wreck`, `cables`, `machines`,
+  `devicevolts`, `voxelcables convert|dry|revert`, `oil`, `netdump`, `remove`, `reconnect`, `inspect`, `fluidstats`, `thermalscan`, `mnastats`
   (`RootSystem.costReport`: SubSystems by size, pre-step processes by kind, and since the last call the stage times and matrix
-  rebuilds a step, with the SubSystems that rebuilt most; server log).
+  rebuilds a step, with the SubSystems that rebuilt most; server log), plus debug/demo helpers (`links`, `oldfittings`, `servorig`, `servogo`, `debugkit`, `routereplay`, `routetime`, `spacecheck`, `voxeldump`, `fluiddump`, `fluidscan`, `fluidtrace`, `nodes`, etc.).
 - `NetDump` (`/elnlab netdump [pos [r]]`): the solved network (after Line collapse) to `eln-netdump/<stamp>.json` and
   `.falstad.txt` in the server directory.
 - `bench/CableBench`: ~20k cable blocks; per-tick sim cost in steady, churn, fault and teardown phases, written as JSON.

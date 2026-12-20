@@ -76,19 +76,19 @@ Baughn 2026-10-28: a workshop-sized store for the anvil's bursts. Six capacitor 
 - No GUI; Jade shows voltage, stored energy, capacitance. Config `[capacitorBank]`: `capacitanceFarads`, `ratingVolts`,
   `leakTauSeconds` (and `powerCapacitorLeakTauSeconds`, the six-node Power Capacitor's).
 - **Recipe:** Capacitor Cell (`eln:capacitor_cell`): `dpd` / `dRd` / `dpd` (6 Dielectric, 2 copper plate, a redstone block);
-  bank: `CCC` / `CCC` / `pHp` (6 cells, 2 iron plate, High Voltage Cable): 36 Dielectrics. The compressor now makes 4
+  bank: `CCC` / `CCC` / `pHp` (6 cells, 2 iron plate, Copper Cable): 36 Dielectrics. The compressor now makes 4
   Dielectrics a sand (was 1), so that's 9 sand.
 
 ### Storage economy (from the code; Baughn: batteries stay the bulk store)
 
 | Store | Voltage | Energy | Usable for the anvil (400 -> 360 V) | Power | Self-discharge | Cost |
 |---|---|---|---|---|---|---|
-| Capacitor Bank | up to 500 V | 115 kJ at 400 V | 21.9 kJ | any, either way (empty, its inrush burns a stiff line's cable) | RC 30 min (~128 W at 400 V) | 36 Dielectric (9 sand), 54 redstone, 12 copper plate, 2 iron plate, HV cable |
+| Capacitor Bank | up to 500 V | 115 kJ at 400 V | 21.9 kJ | any, either way (empty, its inrush burns a stiff line's cable) | RC 30 min (~128 W at 400 V) | 36 Dielectric (9 sand), 54 redstone, 12 copper plate, 2 iron plate, Copper Cable |
 | Power Capacitor (six-node), 13 redstone, 16 Dielectric | its rating (figures from the 800 V days, not rechecked) | 12.5 kJ | 2.4 kJ | any | RC 30 min (was 33 h in 1.12; Baughn 2026-10-28) | 13 redstone, 16 Dielectric (4 sand), 2 iron cable, iron plate, 3 iron |
-| Cost Oriented Battery | 50 V | 60 kJ | - (needs a converter) | 250 W (300 max) | none (wears with use: half-life 2 MC days of nominal current) | 6 lead, 2 LV cable |
-| Capacity Oriented Battery | 12.5 V | 240 kJ | - | 125 W | none (wears) | 14 lead, 2 LV cable |
-| Voltage Oriented Battery | 200 V | 60 kJ | - | 250 W | none (wears) | 6 lead, 8 iron, 2 LV cable |
-| Current Oriented Battery | 50 V | 10 kJ | - | 1 kW | none (wears) | 6 lead, 8 copper, 2 LV cable |
+| Cost Oriented Battery | 48 V | 60 kJ | - (needs a converter) | 250 W (300 max) | none (wears with use: half-life 2 MC days x `batteryLifeFactor` 25 = ~50 MC days of nominal current) | 6 lead, 2 Copper Cable |
+| Capacity Oriented Battery | 12 V | 240 kJ | - | 125 W | none (wears) | 14 lead, 2 Copper Cable |
+| Voltage Oriented Battery | 230 V | 60 kJ | - | 250 W | none (wears) | 6 lead, 8 iron, 2 Copper Cable |
+| Current Oriented Battery | 48 V | 10 kJ | - | 1 kW | none (wears) | 6 lead, 8 copper, 2 Copper Cable |
 
 A charged bank keeps 2% after an hour: no use for storing a night's power; a battery keeps it all.
 
@@ -102,7 +102,7 @@ A charged bank keeps 2% after an hour: no use for storing a night's power; a bat
 - Jade: state, power while welding, credit.
 
 ## Recipe
-`HAH` / `pMp` / `i i`: High Voltage Cable, an anvil / iron plates, Advanced Machine Block / iron ingot legs.
+`HAH` / `pMp` / `i i`: Copper Cable, an anvil / iron plates, Advanced Machine Block / iron ingot legs.
 New in 26.x (`GoldenCase.NEW_IN_26`, `GoldenSlotsCase.NEW_SPECS`).
 
 ## Tests

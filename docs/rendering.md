@@ -24,22 +24,22 @@ GlSubmit.submit(frame, pose, collector, light)      per batch: collector.submitC
 | Class | Side | Role |
 |---|---|---|
 | `src/main/java/mods/eln/gl/GL11.java` | both (server-safe) | the GL 1.1 subset EA uses: matrices, colour, normals, UVs, glBegin/glEnd (all polygon modes -> quads; lines -> LINES batches), enable/disable TEXTURE_2D/LIGHTING/BLEND/CULL_FACE, blend funcs, display lists, push/pop attrib, `bindTexture(Identifier)`, lightmap override = full-bright |
-| `src/main/java/mods/eln/gl/GlFrame.java` | client, render thread only | recorder; `Key`, `Blend {NONE, ALPHA, ADDITIVE, MULTIPLY, LINES}`, `Text`, `Extra`; display lists compiled once into list-space quads and transformed on call; batch pool reset per frame by `beginRenderFrame()` |
+| `src/main/java/mods/eln/gl/GlFrame.java` | client, render thread only | recorder; `Key`, `Blend {NONE, ALPHA, ADDITIVE, ASH, LINES}`, `Text`, `Extra`; display lists compiled once into list-space quads and transformed on call; batch pool reset per frame by `beginRenderFrame()` |
 | `src/main/java/mods/eln/client/render/GlSubmit.java` | client | frame -> custom geometry; extras submitted from a copy (an EA item drawn inside a frame reopens the shared frame) |
-| `src/main/java/mods/eln/client/render/ElnPipelines.java` | client | 16 entity pipelines `eln:pipeline/node_{cull,nocull}_{lit,unlit}_{opaque,alpha,additive,multiply}`: alpha cutout 0.1, unlit = `NO_CARDINAL_LIGHTING`, additive halos without depth write, multiply = soot; RenderTypes memoised per pipeline+texture; blended types get OIT pipelines; registered via `RegisterRenderPipelinesEvent` |
+| `src/main/java/mods/eln/client/render/ElnPipelines.java` | client | 16 entity pipelines `eln:pipeline/node_{cull,nocull}_{lit,unlit}_{opaque,alpha,additive,ash}`: alpha cutout 0.1, unlit = `NO_CARDINAL_LIGHTING`, additive halos without depth write, ash = burnt overlay (alpha blending without depth writes); RenderTypes memoised per pipeline+texture; blended types get OIT pipelines; registered via `RegisterRenderPipelinesEvent` |
 | `src/main/java/mods/eln/client/render/ElnRenderErrors.java` | client | a throwing render is logged once per kind+message, not every frame |
 | `src/main/java/mods/eln/misc/UtilsClient.java` | both (server-safe) | 1.12 drawing helpers on the shim; client lookups (player, light, pause) through `UtilsClient.hooks`, set by `ElnClient.ClientHooks` |
 | `src/main/java/mods/eln/client/FrameTime.java` | client | `RenderFrameEvent.Pre`: `GlFrame.beginRenderFrame()`, `clientRefresh(deltaT)` on every `NodeBlockEntity.clientList` entry (deltaT capped 0.1 s, 0 when paused), `LoopedSoundPlayer.update` |
 
 ## Block-entity renderers and render objects
 
-- BERs registered in `ElnClient` (`EntityRenderersEvent.RegisterRenderers`): `SixNodeRender` for `SIX_NODE_ENTITY` and `VOXEL_NODE_ENTITY` (hosted elements only; `shouldRender` false without elements), `TransparentNodeRender` for `TRANSPARENT_NODE_ENTITY`, `ReplicatorRenderer` for the entity.
+- BERs and entity renderers registered in `ElnClient` (`EntityRenderersEvent.RegisterRenderers`): `SixNodeRender` for `SIX_NODE_ENTITY` and `VOXEL_NODE_ENTITY` (hosted elements only; `shouldRender` false without elements), `TransparentNodeRender` for `TRANSPARENT_NODE_ENTITY`, `ReplicatorRenderer` for the replicator, `BikeRenderer` for `ELECTRIC_BIKE_ENTITY` and `TERRAIN_BIKE_ENTITY`, `QuadRenderer` for `QUADCOPTER_ENTITY`, and `MinecartRenderer` for `IRON_TANK_MINECART_ENTITY` and `ALLOY_TANK_MINECART_ENTITY`.
 - `SixNodeRender` rotates per face (`Direction.glRotateXnRef`, then `-0.5` x) and calls each `SixNodeElementRender.draw()`.
 - Render objects: `node/six/SixNodeElementRender.java`, `node/transparent/TransparentNodeElementRender.java`. Created on the client when the publish/description packet names a new element id, through `node/ElnRenders.java` factories; the factories are registered in `client/ClientRenders.java` (by descriptor class, closest superclass wins, or `sixByElement` for shared descriptor classes). A descriptor without a factory draws nothing.
 - Render classes are server-safe (the BE holds them and the BE class loads on the server); no client imports in them.
 - Extract/submit caveat: `submit` reads the render objects live (not a snapshot). Fine while extract and submit share the render thread in one frame; if submit moves threads, render state must snapshot what `draw()` reads.
 - `node/voxel` parts are not drawn per frame: `client/render/VoxelModel.java` bakes them into the chunk mesh (blockstate model type `eln:voxel_node`). See voxel-cables.md.
-- The FE exporter blocks are the only device with a static baked block model: `assets/eln/models/block/energy_converter_{lvu,mvu,hvu}.json` (`neoforge:obj`); its render object only carries GUI values.
+- The FE exporter blocks use CAD-generated baked block models (`build/generated/cad/assets/eln/models/block/energy_converter_{lvu,mvu,hvu}.json`, `neoforge:obj`, `Converter::models`); their render object only carries GUI values. `Headlamp`, `ServoParts`, and `TankCartParts` also generate `BlockModel`s (`docs/cad.md`).
 - Outlines: `client/render/KitOutline.java` (cable kit preview from the server's `KitPreview`), `client/render/ChiselOutline.java` (the chisel's brush box, size and shape, computed on the client from `ChiselItem.brushBox` / `ChiselBrush.box`, the same geometry as carving), both on `ExtractBlockOutlineRenderStateEvent`.
 
 ## OBJ models
@@ -70,7 +70,7 @@ GlSubmit.submit(frame, pose, collector, light)      per batch: collector.submitC
 ## Burnt devices
 
 - Publish header bit `HEADER_BURNT` (in `SixNodeElement` / `TransparentNodeElement`) -> render field `burnt`.
-- BER draws the device, then draws it again with `frame.soot = true`: everything recorded goes to `Blend.MULTIPLY` in the soot colour (`GlFrame.SOOT`); additive/faint-alpha parts are skipped so glow doesn't darken air.
+- BER draws the device, then draws it again with `frame.soot = true`: opaque geometry is re-emitted with `Blend.ASH` using `textures/misc/ash.png` (`ASH_COLOR`, or the element's own texture tinted with `CHAR_COLOR` when cutout-masked); all blended parts are skipped (`if (soot && blend) return;`).
 - `SixNodeElementRender.drawBurnt()` returning true replaces both passes (electrical cables draw their own burnt-through look).
 - `NodeBlockEntity.burntSmoke()`: occasional smoke particle; the entity skips the render's `refresh` while burnt (no
   animation, no working particles), and `LoopedSoundPlayer` plays no loop of a burnt render.
@@ -132,7 +132,7 @@ change, and the block entity renderer draws the rest. The draw code is untouched
   made of geometry and vertex colour over a few greyscale sprites, not painted into a texture at run time. A coil's
   sides are one quad a turn of a layer (64 at most), each the whole "one turn" sprite; its ends use one of ten "N
   rings" sprites; the wire's colour is the call's colour (`WindingTexture.tint`). Three sets of sprites: normal,
-  bright wire (a channel over 212) and dark wire (black). The files are `assets/eln/sprites/winding/*.png`, written by
+  bright wire (a channel over 212) and dark wire (every channel under 70). The files are `assets/eln/sprites/winding/*.png`, written by
   `tools/winding_sprites.py`; `CoilBakeTest` checks them against `WindingTexture` and that a settled coil leaves the
   renderer no vertices.
 - Exactly once: a quad is on screen from the renderer or from the chunk, never both or neither. The mesh a section
@@ -180,7 +180,7 @@ change, and the block entity renderer draws the rest. The draw code is untouched
 - Light: not part of a call. The snapshot reads each device's packed light as `BlockEntityRenderState` does, and the
   game meshes a section again when light in it changes. The colour carries the entity shader's shading (two lights
   of 0.6 over 0.4 ambient, the normal a signed byte per axis), since the chunk shader has none.
-- Textures: `ModelSprites` (a `SpriteSource` named in `atlases/blocks.json`) stitches `assets/eln/model` and
+- Textures: `ModelSprites` (a `SpriteSource` named in `assets/minecraft/atlases/blocks.json`) stitches `assets/eln/model` and
   `assets/eln/sprites` (not `sprites/gui`) into the block atlas, padded to multiples of 16 pixels, alpha made 0 or
   255 at the renderers' cutoff. Always, whether or not the chunk draws parts: 211 textures made no difference to
   the atlas' size on the Stasis Delvers pack (4096x2048).
@@ -262,7 +262,7 @@ the client's JFR showed nothing. Compare either with `tools/bench/render-bench-c
 
 ## Hot things glow: Incandescence (Baughn 2026-10-28)
 
-`misc/Incandescence` is the one rule for every device that heats up on the outside: the Large Rheostat (its `main`
+`misc/Incandescence` is the one rule for every device that heats up on the outside: the Large Rheostat (its `coil`
 part), the electric heater (its coils, a separate model part `element` since `mods.eln.cad.models.ElectricHeater` splits
 them out), the power resistor (its core), six-node thermal cables and voxel thermal cables ("not truly realistic for
 the insulated thermal cables, but ... for charm"). The rheostat's drum is its own model part (`coil`, split out of

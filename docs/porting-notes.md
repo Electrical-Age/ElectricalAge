@@ -16,7 +16,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 | Rendering | No raw GL: 1.12 draw code runs on a GL11 facade that records into `GlFrame`, submitted through 26.x pipelines; also renders the same under Vulkan (see rendering.md) | `gl/GL11.java`, `gl/GlFrame.java`, `client/render/GlSubmit.java` |
 | GUIs | One menu type (`eln:node`, `gui/ElnNodeMenu` + `gui/MenuSpecs`), vanilla-style screens on a layout engine with JSON layouts in `assets/eln/gui/*.json` (see networking-gui.md) | `gui/layout/Layout.java`, `client/gui/ElnScreen.java` |
 | Data | Recipes, lang (`en_us` only), item tags (1.12 ore dictionary -> `c:` tags, `misc/OreDictTags`), models by datagen into `src/generated/resources` (committed); machine recipes built at runtime, tag-aware; ore and oil worldgen as data | `datagen/ElnDataGen.java`, `registry/ElnMachineRecipes.java` |
-| Config | `ElnConfig` (`eln-synced.toml`, SYNCED): `balancing`, `fire`, `cables`, `probe`. Every other balancing value is still a 1.12 default in `Eln` statics | `ElnConfig.java` |
+| Config | `ElnConfig` (`eln-synced.toml`, SYNCED): `balancing`, `fire`, `ambient`, `cables`, `failure`, `bike`, `anvil`, `capacitorBank`, `oilLakes`, `probe`, `introspect`. Every other balancing value is still a 1.12 default in `Eln` statics | `ElnConfig.java` |
 | WAILA/TOP | Jade plugin (compile-only dependency); no TheOneProbe | `compat/jade/ElnJadePlugin.java` |
 
 ## Baughn's decisions
@@ -443,12 +443,13 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 - Tank sight glass (Baughn 2026-11-03: "a viewglass"): a 3 px window in brass on the tank's front (was a 1.5 px slit
   in a texture half pale), the water in blue to its level and, when the vessel's gas is mostly steam, steam above it
   (else the dark of an empty glass: air). A box draws one glass on its front, the box's height but its own width.
-  Tanks hold only water, steam and air (the fluid core's species), so there is no other liquid to colour. The render
+  Tanks originally held only water, steam and air; EA pipes and tanks now carry multi-fluid oil/hydrocarbon species as well (`docs/content.md`). The render
   reads the fill and a steam flag (published when either changes). `tank_sight_glass`.
 - Oil outlets (Baughn 2026-11-03: "the oil separator lacks a pipe output"): the tar sand separator pushes its crude out
   of the outlet pipe drawn on its back, and the oil pump out of its discharge flange (its right), up to 200 mB/s into
-  whatever block there takes fluid (`fluid/FluidExport`). EA pipes still don't carry oil (the fluid core is water,
-  steam and air), so the outlet feeds other mods' pipes or the next device directly. `oil_separator_outlet`,
+  whatever block there takes fluid (`fluid/FluidExport`). At that milestone EA pipes did not yet carry oil, so the outlet
+  fed other mods' pipes or the next device directly; EA pipes now carry oil/hydrocarbon species through `PortBridge`
+  flanges, with `FluidExport` remaining the fallback when no EA pipe is attached. `oil_separator_outlet`,
   `oil_pump_discharge`.
 - Tar sand separator basin (Baughn 2026-11-03): the trough is drawn open, its oil rising from the floor to the froth
   line as its crude tank fills (the fill is published after the machine's own data). `oil_separator_basin`.
@@ -577,11 +578,11 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   fitted pipe sensor's output are a real pin on the fitting's head (the actuator, dome or dial), pointing out along it;
   the head turns about the pipe and carries the pin (Q1: P2). It links as a device's pin does, to every signal cable
   taking the voxel past its tip (Q4); a cable elsewhere in the block no longer drives it (it was the nearest signal
-  cable in the block, before that every one). A new valve points its head at a surface a cable can come from, down
-  first, then the sides, then up (Q2); the wrench turns it, and a handwheel valve's head (Q9). A cable reaches the pin
-  along its line only, so a pin counts as a support for a cable's air limit (Q3 (c)): an air stretch to or from a pin
-  may be 40 voxels, no point more than 20 from the floor, wall or pin (fittings' pins and off-centre devices' pins in
-  mid-air; never floor to floor, and not a machine's face connector; costs as before up to 20). Valves and sensors in
+  cable in the block, before that every one). A new valve points its head toward the player first (`Facing.tier`), then by
+  cable reach, using down only as the tie-breaker (`VoxelNode.headFor`; Q2 originally tried down first); the wrench turns
+  it, and a handwheel valve's head (Q9). A cable reaches the pin along its line only. The air limit originally allowed
+  40-voxel spans to or from a pin (no point more than 20 from a support, Q3 (c)); since 2026-11-30 (`RouteKind.cableAir`)
+  it is a flat 32-voxel (2-block) limit off the last support everywhere, treating a pin as an ordinary end. Valves and sensors in
   existing worlds stay pinless on the nearest-cable rule (plan option B) until a wrench turn or a laid signal route to
   them gives them a pin (Q5), which the player is told. Behaviour change for those old fittings (2026-11-30): each keeps
   the cable the old rule first gave it (noted, saved as `wire`) and no longer jumps to a nearer cable laid later; to
@@ -655,7 +656,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
     asker, and sends `fault` (its code) to everyone when a fault starts. Its address (17..255, NBT `addr`) is set in
     its screen (an empty hand). Every planned stop is on a whole block. The Station Marker stays registered (worlds
     that hold one load cleanly) but has no recipe, isn't in the tab, and a click says it's no longer used; the old
-    `proportional` NBT key is ignored. The car's panel says how the elevator is driven (it has no buttons yet).
+    `proportional` NBT key is ignored. The car's panel accepts Addressable Buttons and Addressable Lights (see above).
   - Connections: 200 V on the back. Every pin is on a flank's floor edge (Baughn 2026-11-05: a ceiling pin can't be
     wired with the rail on top; several pins per edge, as the displays): seen facing the flank, the left flank has the
     setpoint in the middle, in-position on its left and position (share of the travel) on its right; the right flank
@@ -950,15 +951,15 @@ Stored links; persistence.md (`lf`, `ld`).
 - Stone heat furnace remodelled as a coal oven (Baughn 2026-11-03, model `mods.eln.cad.models.HeatFurnace`, id
   `stonefurnace`): a firebrick oven with a cast-iron firebox door whose glass window shows the fire, as high as its
   burn level and from dull red to orange-yellow with its power (against all four chambers' 3 kW), an ash door, and a
-  flue to an iron pipe's flange at the top face's centre (drawn only; no port yet). The 1.12 drawer that opened when a
+  flue to an iron pipe's flange at the top face's centre (now a real fluid port, `HeatFurnaceElement.flue`). The 1.12 drawer that opened when a
   player came near, and the fuel item drawn in it, are gone. Test `wp10b heat furnace model`.
 
 - Fuel heat furnace remodelled as a small oil-fired heater (Baughn 2026-11-03, model `mods.eln.cad.models.FuelHeater`,
   id `fuelheater`, parts renamed lower case): a painted housing with a cast-iron front plate, the installed burner gun
   (big, medium or small) on a mounting flange, the power and heat lamps above it, a sight port whose flame shows as
   high as the fire and from dull orange to bright yellow-white with the power (against the big burner), an iron pipe's
-  flange for the fuel low on the front (centre y 4, z 8) and a flue to one at the top face's centre (both drawn only;
-  no ports yet). Test `wp10b fuel heat furnace model`.
+  flange for the fuel (originally low on the front, now on top beside the flue), a combustion air port on the back, and
+  a flue flange at the top face's centre (all real fluid ports in `FuelHeatFurnace.kt`). Test `wp10b fuel heat furnace model`.
 
 - New: the Steam Oven (`oil/SteamOven*`, Baughn 2026-10-23): steam into a port on top (as the turbine's), a 10 W fan
   on 50 V; cooks food only, at up to 280 W (twice the electrical oven's best food speed), condensing 280 W / 25% of the
@@ -1184,13 +1185,12 @@ In the port:
 - Other languages: only the generated `en_us`; 1.12's 40+ `.lang` files to convert.
 - Config: the rest of the 1.12 balancing values.
 - In-game wiki guide (`wiki/Data.java` only collects descriptor groups), ore regeneration.
-- Servo layer: curved tracks with round cabins (Baughn 2026-11-26, after the straight paths), larger platforms, bus
-  I/O on the drive, the drive's own screen. Other players and mobs riding a car are drawn by vanilla's interpolation,
+- Servo layer: larger platforms (curved tracks with round cabins, drive bus I/O, and `LinearServoDriveScreen` are now
+  implemented). Other players and mobs riding a car are drawn by vanilla's interpolation,
   so they may trail the car by a tick or two; only the local player is carried in step with it.
 
 ## Open questions
 
-- Breaker: optional cable slot (empty = voltage trip only) instead of the required one?
 - Should open, unloaded cables still burn from overvoltage (`BurnChainCases`' 1000 V case burns two)?
 - Voxel cable conversion on load (`[cables] convertOnLoad`) is off until approved.
 - `LampSupplyElement` (`sixnode/lampsupply`): `setWirelessName` registers the wireless name as a power channel
@@ -1418,8 +1418,10 @@ on 1.7.10) onto 26.x.
   `tank_high_flange_takes_liquid`.
 - **Valves and their pipes, valves and their cables (Lashtear 2026-11-28).** Taking a valve out joins the two pipes it
   stood between into one again (`VoxelNode.mergePipesAt`; fitting a valve on a cut an older world still has mends it
-  first). A control valve or fitted sensor links to one signal cable, the nearest to the line from it to the floor
-  (`VoxelNode.fittingCable`), not to every signal cable in the block, which shorted cables passing through together.
+  first). At that milestone a control valve or fitted sensor linked to one signal cable, the nearest to the line from it
+  to the floor (`VoxelNode.fittingCable`), not to every signal cable in the block, which shorted cables passing through
+  together; fitting pins (plan #653, 2026-11-28/29) superseded that for pinned fittings, leaving `fittingCable` as the
+  fallback for old pinless fittings.
   GameTest `pipe_valve_refit_and_one_cable`.
 - **Kits are crafted one unit a slot, and merge wherever they meet (Lashtear, Baughn 2026-11-28).** The kit recipes
   (`KitRecipes.use`) counted whole stacks and took all but the grid's one-per-slot in an `ItemCraftedEvent` listener that

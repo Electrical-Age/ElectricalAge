@@ -48,7 +48,7 @@ of a mass by a factor from 0 to 1 and applies the moves.
 | S3 | **The predicted state** has no mass lower than at the step's start, or than 0. | `Step.predict_mass` | `Network.predict` |
 | S4 | **Every state Newton tries** has no mass lower than the state it stepped from, or than 0 (at any length the line search can pick). With S3: within one solve, the fluid's equations of state are never asked about a mass below min(its value when the solve started, 0). A solve starts from the step's start or from an earlier call's result, so with S2 that is never below min(the step's start, -(SLACK - 1) x what the cell had available in a call). | `Step.trial_mass` | the "fraction to the boundary with a floor" loop in `Network.newton` |
 | S5 | **Sub-steps sized as they go** (the game) never cover more than the step's time and never go back, whatever converged; where every solve converges, two halves cover it. The calls made are a sequence as in S1 and S2, which hold of it. | `Step.adaptive_bounds`, `Step.adaptive_all` | `Network.adaptive` |
-| S6 | **No time is lost unseen.** A tick's time plus what earlier steps left undone = what the step covered + what is owed after + what was dropped over the cap; the game asks for at most two ticks' time in one. | `Step.owed_books` | `CoreStep.step` |
+| S6 | **No time is lost unseen.** A tick's time plus what earlier steps left undone = what the step covered + what is owed after + what was dropped over the cap; the game asks for at most two ticks' time in one on the server thread (background steps cap at `MAX_SPAN = 20` ticks). | `Step.owed_books` | `CoreStep.begin`, `CoreStep.complete` |
 
 What an edge carries (over the real numbers; `g` an edge's conductance, `dp` the pressure difference across it, `S`
 the band `SPLIT_DP`):
@@ -80,7 +80,7 @@ Two things they make plain:
 
 - **The air cushion is never drawn.** Every node's gas holds a fixed cushion of air (1e-6 kg/m^3) that is not part
   of its contents, and the gas's shares leave it out. So an edge drawing gas moves a little less mass than the
-  flow `Edge.flow` reports (g dp): by 2e-8 of it from air at 1 bar, by all of it from a node with no gas of its
+  flow `Edge.flow` reports (g dp): by about 8e-7 of it from air at 1 bar (`AIR_CUSHION` 1e-6 kg/m^3 against ~1.2 kg/m^3), by all of it from a node with no gas of its
   own (F2). Conservation is not touched; the reported flow is the pressure flow, not the mass moved.
 - **In a step that converged, the limiter withholds nothing that matters**: under 1e-13 kg from any cell over
   200 random networks x 1000 steps (most of it 1e-34 to 1e-22 kg, where a cell is asked for its last trace). T3

@@ -31,7 +31,7 @@ mods must address a multiblock's master block), simple nodes (gone; the exporter
 - The exporter also pushes: `PushProcess` once per simulator tick, into `Capabilities.Energy.BLOCK` of the block behind,
   in a root `Transaction`; skipped if the target chunk is not loaded (`getChunkNow`), since EA simulates unloaded chunks
   and a lookup would load them.
-- Ratio: `Eln.ElnToTeConversionRatio` (config `balancing.ElnToThermalExpansionConversionRatio`, FE per J).
+- Ratio: `Eln.ElnToTeConversionRatio` (static `1.0 / 3.0 * 4` FE per J in `Eln.java:35`).
 - Old saves: simple-node exporters (`tag:"ElnToOther"`) are rewritten by
   `transparentnode/energyconverter/ExporterSaveUpgrade.java` via `NodeManager.registerTagUpgrade` (see persistence.md).
 - Items: `item/electricalitem/ItemEnergyCapability.java`. Insert up to one tick (0.05 s) of `getChargePower`, extract
@@ -43,14 +43,16 @@ mods must address a multiblock's master block), simple nodes (gone; the exporter
 
 - Transparent devices override `TransparentNodeElement.getFluidHandler()` (returns `Object`): one tank via
   `fluid/ElementFluidHandler.java` (whitelist via `setFilter`, applies while empty) or a multi-tank
-  `ResourceHandler<FluidResource>` (e.g. the boiler: water in, steam out). Overrides: `mechanical/Turbines.kt`,
-  `transparentnode/FuelHeatFurnace.kt`, `transparentnode/electricalmachine/OilSeparatorElement.java`,
+  `ResourceHandler<FluidResource>` (e.g. the boiler: water in, steam out). Overrides: `mechanical/ShaftSteamTurbineElement.java`,
+  `mechanical/GasTurbineElement.java`, `transparentnode/FuelHeatFurnace.kt`, `transparentnode/FuelGenerator.kt`,
+  `transparentnode/steamcracker/SteamCrackerElement.java`,
+  `transparentnode/electricalmachine/OilSeparatorElement.java`,
   `transparentnode/electricalmachine/CompressorPortsElement.java` (its OUT vessel),
   `transparentnode/desulfuriser/DesulfuriserElement.java` (its OUT vessel),
   `transparentnode/resincollector/IndustrialResinCollectorElement.java`,
   `transparentnode/carbonblack/CarbonBlackBurnerElement.java` (its fuel vessel), and in `oil/`:
-  `BoilerElement`, `SteamGeneratorElement`, `OilPumpElement`, `FlareStackElement`, `ColumnBaseElement`,
-  `ColumnSegmentElement`.
+  `BoilerElement`, `SteamGeneratorElement`, `CompactTurbineElement`, `SteamOvenElement`, `TankElement`,
+  `StillPotElement`, `OilPumpElement`, `FlareStackElement`, `ColumnBaseElement`, `ColumnSegmentElement`.
 - Buckets: `TransparentNode.onBlockActivated` -> `fluid/FluidBuckets.use` on the same handler.
 - Node-backed devices: one view, `fluid/NodeFluidView` (Baughn 2026-11-04: "make it structurally impossible" after an
   overfilled boiler showed "8000 / 8000"). It has no capacity of its own: slots show the node's real contents, uncapped
@@ -88,6 +90,12 @@ inventories (`compat/ISidedInventoryCompat.java` maps `getSlotsForFace` / `canPl
 | Electrical furnace (`transparentnode/electricalfurnace/ElectricalFurnaceInventory.java`) | input, insert only | output, extract only | it has a smelting result |
 | Heat furnace (`transparentnode/heatfurnace/HeatFurnaceInventory.java`) | fuel slot | fuel slot | fuel (`Utils.getItemEnergie > 0`); never extract |
 | Egg incubator (`transparentnode/eggincubator/EggIncubatorInventory.java`) | egg slot | egg slot | `Items.EGG`; never extract |
+| Polymeriser (`transparentnode/polymeriser/PolymeriserInventory.java`) | soul dust input | sides: soul dust input; bottom: raw rubber output | `ElnRegistry.SOUL_DUST` (non-bottom) |
+| Smelter (`transparentnode/smelter/SmelterInventory.java`) | input, insert only | sides: input, insert only; bottom: output, extract only | it has a smelting result (non-bottom) |
+| Wire drawing (`transparentnode/wiredrawing/WireDrawingInventory.java`) | copper, rubber, core, output | same (all faces) | copper/rubber/core in own slots; extract output |
+| Pipe bender (`transparentnode/pipebender/PipeBenderInventory.java`) | plates, output | same (all faces) | `bender.takes(stack)`; extract output |
+| Steam oven (`oil/SteamOvenInventory.java`) | input, insert only | sides: input, insert only; bottom: output, extract only | charrable + has smelting result (non-bottom) |
+| Electrical anvil (`anvil/ElectricalAnvilInventory.java`) | material slot | material slot | `materialMayGo(stack)`; never extract |
 
 Everything else uses `node/transparent/TransparentNodeElementInventory.java` (no slots on any face), so capacitors,
 inductors, transformers, batteries, turret, etc. stay closed and pipes can't pull cores or upgrades. The wrapper defers

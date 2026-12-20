@@ -12,13 +12,15 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 | Ghost blocks (multiblock parts) | same file, key `ghost` | `ghost/GhostManager` |
 | Save-wide config (`heatFurnaceFuel`, `electricalLampAging`, `batteryAging`, `infinitPortableBattery`, `reGenOre`, `cableRsFactor_lastUsed`) | same file, key `config`, dim 0 only | `server/SaveConfig` |
 | Wind (`windHit`, `windTarget`, `windVariation`, `windTargetFiltred`) | same file, key `wind`, dim 0 only | `misc/WindProcess` |
-| Oil reservoirs | vanilla SavedData `eln:oil_reservoirs` (codec keys `next_id`, `reservoirs`, `keys`) | `oil/ReservoirData` |
+| Oil & water reservoirs | vanilla SavedData `eln:reservoirs` (codec keys `next_id`, `reservoirs`, `keys`); `eln:oil_reservoirs` (`oil/OilReservoirs.OLD_TYPE`) is migration-only | `reservoir/ReservoirData` |
+| Oil recovery | vanilla SavedData `eln:oil_recovery` (codec keys `boost`, `seep_time`) | `oil/OilRecovery` |
 | Oil ponds done | vanilla SavedData `eln:oil_ponds` (codec key `lakes`: the oil lakes whose pond was placed or skipped) | `oil/OilPonds` |
 | Tutorial sign texts | `<world>/EA/tutorialSign.txt`, read only (the `.xml` reader is commented out) | `sixnode/tutorialsign/TutorialSignElement` via `Utils.readMapFile` |
 | Block entities | nothing persistent | `node/NodeBlockEntity` |
 | Tank Minecart contents | the entity's own data, key `tank` (in the chunk) | `oil/TankCart` |
 | Pressure tank car contents | trainmod's railcar state (`TrainmodRailcar` in the entity's data and on its dropped item's `minecraft:custom_data`), key `tank` | `compat/trainmod/PressureTankCar` |
 | Machines at other mods' block entities (Machine API) | that block entity's NeoForge data attachment `eln:machine`, in the chunk | `api/impl/MachineData` |
+| Low-level circuit host placement (Machine API) | that block entity's NeoForge data attachment `eln:hosted` (key `at`, `BlockPos.asLong()`), in the chunk | `api/impl/HostFaces.HostedAt` |
 
 - `<dim>` = `misc/Dimensions.id(level)`: overworld 0, nether -1, end 1, others the hash of the dimension id.
 - Block entities (`NodeBlockEntity`, `SixNodeEntity`, `TransparentNodeEntity`, `VoxelNodeEntity`) have no
@@ -244,7 +246,8 @@ ids that old worlds depend on. All of it is server side; clients get state only 
   `api.machine.drive<i>highImpedance` / `U`, a producer's `api.machine.emfUc` / `U` / `Istate`. Taken back at the
   first tick (after the element's own ratings); absent keys: a fresh machine.
 - Machines at other mods' block entities (`ElnApi.machines()`): no node is saved (`MachineNode` is unsaved). The
-  block entity's attachment `eln:machine` (under NeoForge's `neoforge:attachments`) holds a compound `state` with the
+  block entity's attachment `eln:machine` (under NeoForge's `neoforge:attachments`) holds `hostedAt` (where it was last
+  hosted, `BlockPos.asLong()`) and a compound `state` with the
   machine keys above (`api.machine.bufferJ`, `celsius`, `trip`, `tripTicks`, `running`, `lastTrip*`, `burnt`; not the parts'
   `...Uc`, which live in the node). It is written from the live machine whenever the chunk saves
   (`MachineData.SERIALIZER`; the node marks the chunk unsaved when the state moved, without `setChanged`, which would
@@ -259,7 +262,9 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 - Linear Servo Drive (`robotics/servo/LinearServoDriveElement`): `clock` (long, the drive's own tick count; segments
   start on it, and it stops while its chunks are unloaded), the current segment `segStart` (long), `segFrom`, `segV0`,
   `segTo`, `segVmax`, `segAccel` (blocks and ticks), `target`, `fault` (byte: 0 none, 1 obstructed, 2 overheat, 3 no
-  rail, 4 overvoltage), `proportional`, `carMost`/`carLeast` (the car's UUID), `track` (int array, absent without
+  rail, 4 overvoltage), `axis` (byte, absent: up), `speedLimit` (double, only if > 0), `addr` (int, only if != 0),
+  `panelBase` (int, only if != 0), `panel` (int array), `panelLit` (int, only if != 0; the removed `proportional` key
+  is ignored on load), `carMost`/`carLeast` (the car's UUID), `track` (int array, absent without
   one: a laid track's points in voxels, x y z and a stop flag (0/1) per point, exactly as TrackPlacer.lay made them, so
   TrackPlacer.build rebuilds the same path; track B 2026-11-27); its power, heat and signals are a
   Machine API machine (the `api.machine.*` keys above: buffer, temperature, a trip, running; parts `powerUc`,

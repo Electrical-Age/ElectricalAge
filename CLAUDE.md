@@ -3,7 +3,7 @@
 Electrical Age (mod id `eln`) simulates electrical, thermal and mechanical networks in Minecraft. It uses a
 circuit (MNA) solver, a thermal network and a fluid sim. This branch ports the 1.12 version (upstream branch
 `ports/1.12`) to Minecraft 26.3 on NeoForge 26.3 (beta, pinned in `gradle.properties`), with Java 25 and Kotlin.
-`README.md` and `CONTRIBUTING.md` still describe older versions. For this port, use this file and `docs/`.
+`CONTRIBUTING.md` still describes older versions. For this port, use this file and `docs/`.
 
 ## Build and test
 
@@ -15,7 +15,7 @@ JDKs: Gradle and the mod use JDK 25, and NeoForge's data and game-test runs also
 |---|---|
 | Build the jar (`build/libs/eln-26.3-0.1.0-port.jar`) | `./gradlew build` |
 | Unit and property tests (JUnit 5 + vintage, jqwik) | `./gradlew test` |
-| The API jars for other mods (`build/libs/eln-api-*.jar`, `eln-api-testkit-*.jar`, sources, javadoc; also in `build`) and their leak check | `./gradlew apiJar apiTestkitJar compileApiConsumerTest` |
+| The API jars for other mods (`build/libs/eln-api-*.jar`, `eln-api-testkit-*.jar`) and their leak check; sources/javadoc jars come from `assemble` (or `*SourcesJar`/`*JavadocJar`), and `publishAllPublicationsToBuildRepoRepository` populates `build/repo` | `./gradlew apiJar apiTestkitJar compileApiConsumerTest` |
 | All GameTests headless (exit code = number of failed tests) | `./gradlew runGameTestServer` |
 | Cable benchmark instead of the tests | `./gradlew runGameTestServer -PelnBench=result.json [-PelnBenchLabel=name]` |
 | Datagen: lang, tags, recipes, item models into `src/generated/resources` | `./gradlew runClientData` |

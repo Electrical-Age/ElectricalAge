@@ -77,8 +77,8 @@ The 26.x oil chain. Fluids in `oil/Oil.java`: crude oil (bucket), reservoir oil 
 a view of a `Reservoir`'s pooled volume), steam, and the fractions in `Oil.Cut` (natural gas, gasoline, diesel, heavy
 oil, residue). `oil/OilWorldgen.java` registers the oil lake structure and its piece (`OilLakeStructure`,
 `OilLakePiece`; data `worldgen/structure/oil_lake.json`, `structure_set/oil_lakes.json`), tar sand (placed by the
-lakes) and well casing. Lake records are the saved data `eln:oil_reservoirs` (`ReservoirData`; codec fields
-`next_id`, `reservoirs`, `keys`), kept in step with the blocks by `Reservoirs`. Devices (oil pumps: 48V 500 W, 230V
+lakes) and well casing. Lake records are the saved data `eln:reservoirs` (`reservoir/ReservoirData`; codec fields
+`next_id`, `reservoirs`, `keys`; `eln:oil_reservoirs` in `oil/OilReservoirs.OLD_TYPE` is migration-only), kept in step with the blocks by `Reservoirs`. Devices (oil pumps: 48V 500 W, 230V
 1 kW, 400V 4 kW (Baughn 2026-12-07; `transparent_node@5204` `400v_oil_pump`, each within its own tier's cable), boiler,
 fractionating column, flare stack, electric heater, steam generator) are registered in `registry/batch/Wp10aContent`.
 Over half the lakes (a fixed roll on the lake's key) a small surface pond, its own reservoir `oil-pond:<lake>`, rimmed
@@ -222,7 +222,7 @@ past the limit with nothing to heat).
   the loader's javadoc: kind curve/none/gas, group, density, heat capacities, molar mass, boiling point, latent heat,
   critical temperature, liquid viscosity at two temperatures, colour, the NeoForge fluids it is). Water and air are
   built in. EA ships crude_oil, gasoline, diesel, heavy_oil (hydrocarbons, one group), residue (never boils, denser
-  than water), natural_gas, latex (the rubber chain: its own group, never boils; mods.eln.oil.Latex, not a column cut) and butadiene (the Steam Cracker's product: a hydrocarbon boiling at 268.7 K, ~2.3 bar at 20 °C, so liquid in pipes; liquid eln:butadiene and vapour eln:butadiene_gas, no bucket; mods.eln.oil.Butadiene). A modpack can add species or retune these; a file that fails its checks (the vapour's
+  than water), natural_gas, flue_gas (combustion exhaust gas), latex (the rubber chain: its own group, never boils; mods.eln.oil.Latex, not a column cut) and butadiene (the Steam Cracker's product: a hydrocarbon boiling at 268.7 K, ~2.3 bar at 20 °C, so liquid in pipes; liquid eln:butadiene and vapour eln:butadiene_gas, no bucket; mods.eln.oil.Butadiene). A modpack can add species or retune these; a file that fails its checks (the vapour's
   energy must stay above the liquid's below the critical point) is skipped with a log line. Optional `flammable`
   {flash_point, autoignition} (K): a leak's jet (`node/voxel/SteamJet.burn`) of a species that burns catches by itself
   at its autoignition temperature, over its flash point from a flame within 2 blocks (fire, lava, a torch, a lit
@@ -271,8 +271,8 @@ waits. One kit a Start; Stop keeps the progress; changing the pipe or the length
 The servo layer (`robotics`, Baughn 2026-11-02: the servo layer first, 200 V only): the Linear Servo Drive (transparent
 node `eln:transparent_node@5504`, `linear_servo_drive`), `eln:servo_rail` and `eln:station_marker` (plain blocks with
 checked models, `ServoParts`), and the elevator car entity `eln:elevator_car` (not saved, not summonable). Recipes: the
-drive is an Electrical Motor in a Machine Block with a Medium Voltage Cable, two Signal Cables and four iron plates; 8
-rails from 6 iron ingots and 3 iron plates (standing up the drive's top for an elevator, or lying along a flank for a level run); a marker from an iron plate, a stone button and a Signal Cable. Behaviour:
+drive is an Electrical Motor in a Machine Block with a Copper Cable, two Signal Cables and four iron plates; 8
+rails from 6 iron ingots and 3 iron plates (standing up the drive's top for an elevator, or lying along a flank for a level run); the Station Marker stays registered for old worlds but has no recipe and is hidden from the tab. Behaviour:
 porting-notes.md ("New in 26.x: the servo layer").
 The Track Kit (`eln:track_kit`, `node/voxel/TrackKitItem`, track B 2026-11-27): a length of servo track, 1 block per
 Servo Rail (a shapeless recipe makes a 1-block kit from one rail; more rails click into it like plates into a pipe kit).
@@ -317,15 +317,15 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
   `ElnModels` (item definitions, item models, blockstates, block models). Recipes go through the registry-entries
   event above.
 - The only datagen run is `clientData` in `build.gradle` (`gradlew runClientData`); there is no `data` run. Output:
-  `src/generated/resources/`, committed and added as a resources dir. It holds 325 recipes and 325 recipe-unlock
+  `src/generated/resources/`, committed and added as a resources dir. It holds 398 recipes and 398 recipe-unlock
   advancements, `assets/eln/lang/en_us.json` (the only lang file), and item, model and blockstate JSON.
 - The guide advancements (Baughn's hints, 2026-10-20): `src/main/resources/data/eln/advancement/guide/*.json`, written
   by `tools/advancements/make_guide.py` (which also prints their lang lines for `ElnLang`). Rubber is the root; heat
   furnace, boiler and steam turbine come early (the only early power). All `inventory_changed` triggers, toasts only.
   Test: `guide_advancements_load`.
 - Tags: `ElnItemTags` puts EA items into the tags of their 1.12 ore names (`OreDictTags.EA_ENTRIES`), and each
-  `c:group/x` into `c:group`: 34 `c:` item tag files. Tungsten is EA-private (1.12 `dictionary.tungsten` = false):
-  `eln:ores|ingots|dusts/tungsten` (its dust is in `c:dusts/tungsten` too, which EA's recipes take). EA's Sulfur Dust is in `c:dusts/sulfur`.
+  `c:group/x` into `c:group`: 38 `c:` item tag files. Tungsten ore, ingot and dust are in both
+  `eln:{ores,ingots,dusts}/tungsten` and `c:{ores,ingots,dusts}/tungsten`. EA's Sulfur Dust is in `c:dusts/sulfur`.
   EA's crafting recipes take dusts by their `c:dusts/x` tags, never as EA's items, so any mod's tagged dust works
   (Baughn 2026-12-03; test `recipes_take_dusts_by_tag`); machine recipes match the same tags (`ElnMachineRecipes.tagsOf`).
   Hand-written in `src/main/resources/data/`: `c:raw_materials/{lead,tungsten}`
@@ -351,8 +351,8 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
 ## Config
 
 Not "none": `src/main/java/mods/eln/ElnConfig.java` is a SYNCED `ModConfigSpec` (`config/eln-synced.toml`):
-`balancing.batteryLifeFactor` (25), `fire.*` lags and kindle times, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md),
-`probe.details`, `bike.*` (the electric bike's tunables, [bike.md](bike.md)), `anvil.*` and `capacitorBank.*` (the electrical anvil's and the capacitor bank's, [anvil.md](anvil.md)). It is registered in the `Eln` constructor and copied into statics on load and reload. Every other
+`balancing.batteryLifeFactor` (25), `balancing.heatFurnaceFuelFactor` (2.5), `balancing.autominerRange` (24), `fire.*` lags and kindle times, `ambient.*`, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md), `failure.wrecksRepairable` (false),
+`probe.details`, `introspect.remote` (false), `bike.*` (the electric bike's tunables, [bike.md](bike.md)), `anvil.*` and `capacitorBank.*` (the electrical anvil's and the capacitor bank's, [anvil.md](anvil.md)), `oilLakes.*`. It is registered in the `Eln` constructor and copied into statics on load and reload. Every other
 1.12 config value is a plain static with its 1.12 default in `Eln.java` (power factors, lamp lives, ranges,
 `xRayScannerRange` 7.5...).
 
