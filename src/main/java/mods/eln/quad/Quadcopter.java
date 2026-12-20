@@ -123,6 +123,11 @@ public class Quadcopter extends RiddenVehicle {
     /** Its acceleration in its heading frame (forward, right; b/s²), measured (turns included) and smoothed. */
     double measuredFwd, measuredRight;
     static final double ACC_SMOOTH = 0.2;
+    /**
+     * Where the rider's seat point is over the board's top (blocks): with the swing pose's legs (RiderPose) their thighs
+     * then clear the board (AdventurAgent, Baughn: the board cut through the rider's thighs).
+     */
+    public static final double SIT = 1.0 / 16;
     /** The swing bar's height over the box's bottom (blocks), as it flies. */
     public static final double BAR_Y = (QuadShape.HUB_Y + QuadShape.BAR) / 16;
     double lastAlong;
@@ -456,8 +461,10 @@ public class Quadcopter extends RiddenVehicle {
 
     /** Where the seat's top is (blocks from the copter's position, world axes), the swing at these angles. */
     public Vec3 seatAt(double back, double left) {
-        if (!state().tall()) return new Vec3(0, SEAT_Y, 0);
+        if (!state().tall()) return new Vec3(0, SEAT_Y + SIT, 0);
+        // (SIT up along the chains from the board: the rider sits on it, not in it)
         double[] s = QuadSwing.seat(back, left);
+        for (int i = 0; i < 3; i++) s[i] *= (QuadSwing.L - SIT) / QuadSwing.L;
         float yr = getYRot() * Mth.DEG_TO_RAD;
         double fx = -Mth.sin(yr), fz = Mth.cos(yr);
         // forward (fx, fz), right (-fz, fx)

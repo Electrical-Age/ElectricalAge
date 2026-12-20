@@ -85,14 +85,15 @@ public class QuadModel extends EntityModel<QuadRenderState> {
         copter.z = copterZ - h * sx;
         // the chains: from plumb (undoing the frame's tilt), swung forward (-z) when the seat lies on the ground, and
         // out as the swing swings (QuadSwing: back is +z; left is the model's +x, which a negative zRot swings toward);
-        // the seat stays level
+        // the board turns with them, as a swing's does, and so with its rider, who leans along the chains (lying on
+        // the ground it lies flat)
         float sw = (float) QuadShape.swing(s.rise);
         for (ModelPart c : new ModelPart[]{chainL, chainR}) {
             c.xRot = -pitch - sw + s.swingBack;
             c.zRot = -roll - s.swingLeft;
         }
-        seat.xRot = sw - s.swingBack;
-        seat.zRot = s.swingLeft;
+        seat.xRot = sw;
+        seat.zRot = 0;
         // the rotors: neighbours turn opposite ways, as a quadcopter's do
         for (int i = 0; i < 4; i++) rotors[i].yRot = i % 2 == 0 ? s.rotor : -s.rotor;
     }

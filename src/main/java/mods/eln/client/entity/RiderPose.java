@@ -83,10 +83,11 @@ public final class RiderPose {
     }
 
     /**
-     * On the quadcopter's swing: the legs hang forward and down off the seat, and the hands hold the chains overhead
+     * On the quadcopter's swing: the legs reach forward off the seat (nearly level, as vanilla's sitting legs: lower,
+     * they went through the board), and the hands hold the chains overhead
      * (they hang 5.5 px either side of the middle, where the shoulders are 5 px out: the arms go up and out a little).
      */
-    static final float SWING_LEGS = -1.0f, SWING_ARMS = Mth.PI - 0.05f, SWING_OUT = 0.05f;
+    static final float SWING_LEGS = -1.4f, SWING_ARMS = Mth.PI - 0.05f, SWING_OUT = 0.05f;
 
     static void swing(HumanoidModel<?> m) {
         m.rightLeg.xRot = SWING_LEGS;
