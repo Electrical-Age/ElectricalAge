@@ -173,6 +173,20 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
 
     // ---------------------------------------------------------------- riding
 
+    /** The rider's client says they ran into something fast (BikeCrash): what this vehicle does then (server). */
+    protected void crashed() {
+    }
+
+    /** BikeCrash from a client: only the vehicle's rider can throw themself off. */
+    public static void onCrash(ServerPlayer player, int entityId) {
+        if (player.level().getEntity(entityId) instanceof RiddenVehicle v && v.getControllingPassenger() == player) v.crashed();
+    }
+
+    /** A trunk menu button past the tabs (id >= VehicleTrunkMenu.FIRST_ACTION): the vehicle's own (server). */
+    protected boolean menuAction(Player player, int id) {
+        return false;
+    }
+
     @Override
     public @Nullable LivingEntity getControllingPassenger() {
         return getFirstPassenger() instanceof Player p ? p : null;

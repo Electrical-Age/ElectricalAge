@@ -318,9 +318,10 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
         playSound(ElnSounds.event("eln:bike_crash_chain"), 0.8f, 0.9f);
     }
 
-    /** BikeCrash from a client: only its rider can throw itself off. */
-    public static void onCrash(ServerPlayer player, int entityId) {
-        if (player.level().getEntity(entityId) instanceof ElectricBike b && b.getControllingPassenger() == player) b.fall();
+    /** Its rider ran into something fast (BikeCrash): it goes over. */
+    @Override
+    protected void crashed() {
+        fall();
     }
 
     // ---------------------------------------------------------------- paint

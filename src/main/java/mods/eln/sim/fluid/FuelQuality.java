@@ -104,12 +104,26 @@ public final class FuelQuality {
         double total = id < 0 ? 0 : EaUnits.layerLiquid(n, id);
         if (total <= 0) return Rating.CLEAN;
         int layer = n.layerOf(id);
+        double[] liquid = new double[n.speciesBound()];
+        for (int j = 2; j < liquid.length; j++) if (n.liquid(j) > 0 && n.layerOf(j) == layer) liquid[j] = n.liquid(j);
+        return rate(liquid, total, lo, hi);
+    }
+
+    /** Rate a mix of liquids, by species id (any amounts: only their shares count), for the window lo..hi (K). */
+    public static Rating rate(double[] liquid, double lo, double hi) {
+        double total = 0;
+        for (int j = 2; j < liquid.length; j++) total += Math.max(0, liquid[j]);
+        return total <= 0 ? Rating.CLEAN : rate(liquid, total, lo, hi);
+    }
+
+    /** The shares of liquid[j] (j from 2) in total, rated for the window lo..hi. */
+    static Rating rate(double[] liquid, double total, double lo, double hi) {
         SpeciesRegistry reg = SpeciesRegistry.get();
         double light = 0, heavy = 0, coking = 0;
-        for (int j = 2; j < n.speciesBound(); j++) {
-            if (n.liquid(j) <= 0 || n.layerOf(j) != layer) continue;
+        for (int j = 2; j < liquid.length; j++) {
+            if (liquid[j] <= 0) continue;
             Species sp = reg.byId(j);
-            double share = n.liquid(j) / total;
+            double share = liquid[j] / total;
             coking += share * sp.coking;
             if (sp.kind != Species.Kind.CURVE || sp.tb > hi) heavy += share;   // (no boiling point: it never boils, residue)
             else if (sp.tb < lo) light += share;

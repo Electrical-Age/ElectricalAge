@@ -559,6 +559,26 @@
             }
         ]
     },
+    "quadcopter_start": {
+        "category": "neutral",
+        "subtitle": "subtitles.eln.quadcopter_start",
+        "sounds": [
+            {
+                "name": "minecraft:entity.minecart.riding",
+                "type": "event"
+            }
+        ]
+    },
+    "quadcopter_stall": {
+        "category": "neutral",
+        "subtitle": "subtitles.eln.quadcopter_stall",
+        "sounds": [
+            {
+                "name": "minecraft:block.fire.extinguish",
+                "type": "event"
+            }
+        ]
+    },
     "bike_crash": {
         "category": "neutral",
         "subtitle": "subtitles.eln.bike_crash",

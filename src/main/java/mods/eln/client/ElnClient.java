@@ -72,6 +72,7 @@ public final class ElnClient {
             e.registerEntityRenderer(ElnRegistry.REPLICATOR.get(), mods.eln.client.entity.ReplicatorRenderer::new);
             e.registerEntityRenderer(ElnRegistry.ELECTRIC_BIKE_ENTITY.get(), mods.eln.client.entity.BikeRenderer::new);
             e.registerEntityRenderer(ElnRegistry.TERRAIN_BIKE_ENTITY.get(), ctx -> new mods.eln.client.entity.BikeRenderer(ctx, true));
+            e.registerEntityRenderer(ElnRegistry.QUADCOPTER_ENTITY.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
             // the Tank Minecarts: vanilla's minecart, their tank as its display block (TankCartLoadBlock), as a chest minecart's chest
             e.registerEntityRenderer(ElnRegistry.IRON_TANK_MINECART_ENTITY.get(),
                 ctx -> new net.minecraft.client.renderer.entity.MinecartRenderer(ctx, net.minecraft.client.model.geom.ModelLayers.CHEST_MINECART));
@@ -125,6 +126,13 @@ public final class ElnClient {
         });
         mods.eln.bike.ElectricBike.clientSound = mods.eln.client.entity.BikeSound::tick;
         mods.eln.bike.ElectricBike.clientCrash = b -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.bike.BikeCrash(b.getId()));
+        mods.eln.quad.Quadcopter.clientCrash = q -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.bike.BikeCrash(q.getId()));
+        // the quadcopter's rider: W/S forward, A/D sideways, jump up, the sprint key down (shift gets off, as on any mount)
+        mods.eln.quad.Quadcopter.clientInput = () -> {
+            var mc = Minecraft.getInstance();
+            if (mc.player == null) return new double[3];
+            return new double[]{mc.player.zza, -mc.player.xxa, (mc.options.keyJump.isDown() ? 1 : 0) - (mc.options.keySprint.isDown() ? 1 : 0)};
+        };
         mods.eln.introspect.client.ClientIntrospect.register(); // the client half of device reports (agent tools)
         if (mods.eln.handbook.Handbook.guideAvailable())
             modBus.addListener(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent.class, HandbookGuide::onAddReloadListeners);

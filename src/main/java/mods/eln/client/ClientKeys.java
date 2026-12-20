@@ -33,6 +33,8 @@ public final class ClientKeys {
         RADAR_HIGH_UP = new KeyMapping("key.eln.radar_high_up", InputConstants.KEY_APOSTROPHE, CATEGORY);
     /** The goggles' next named band (Baughn 1575645294446518445), beside the edge keys. */
     public static final KeyMapping RADAR_BAND = new KeyMapping("key.eln.radar_band", InputConstants.KEY_BACKSLASH, CATEGORY);
+    /** The quadcopter's flight mode, while riding one (G: free in the pack). */
+    static final KeyMapping FLIGHT_MODE = new KeyMapping("key.eln.flight_mode", InputConstants.KEY_G, CATEGORY);
     static boolean wrenchDown;
 
     static void register(RegisterKeyMappingsEvent e) {
@@ -44,6 +46,7 @@ public final class ClientKeys {
         e.register(RADAR_HIGH_DOWN);
         e.register(RADAR_HIGH_UP);
         e.register(RADAR_BAND);
+        e.register(FLIGHT_MODE);
     }
 
     static void send(int key, boolean down) {
@@ -62,6 +65,9 @@ public final class ClientKeys {
         var mc = Minecraft.getInstance();
         if (mc.getConnection() == null) return;
         while (HEADLAMP.consumeClick()) if (mc.gui.screen() == null) send(mods.eln.server.PlayerKeys.HEADLAMP, true);
+        while (FLIGHT_MODE.consumeClick())
+            if (mc.gui.screen() == null && mc.player != null && mc.player.getVehicle() instanceof mods.eln.quad.Quadcopter)
+                send(mods.eln.server.PlayerKeys.FLIGHT_MODE, true);
         boolean clicked = false;
         while (WRENCH.consumeClick()) clicked = true;
         boolean down = WRENCH.isDown();

@@ -254,16 +254,29 @@ public final class ElnRegistry {
             .<mods.eln.bike.ElectricBike>of(mods.eln.bike.ElectricBike::new, net.minecraft.world.entity.MobCategory.MISC)
             .noLootTable().sized(0.8f, 1.0f).clientTrackingRange(10)
             .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, "electric_bike"))));
-    public static final DeferredItem<mods.eln.bike.ElectricBikeItem> ELECTRIC_BIKE =
-        registerListed("electric_bike", mods.eln.bike.ElectricBikeItem::new, p -> p.stacksTo(1));
+    public static final DeferredItem<mods.eln.vehicle.VehicleItem> ELECTRIC_BIKE =
+        registerListed("electric_bike", p -> new mods.eln.vehicle.VehicleItem(p, () -> mods.eln.bike.BikeType.ELECTRIC.entityType(),
+            mods.eln.bike.BikeType.ELECTRIC.tooltipKey()), p -> p.stacksTo(1));
     /** The terrain bike (Baughn 2026-10-29): the same entity class, another type (BikeType.TERRAIN). */
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<mods.eln.bike.ElectricBike>> TERRAIN_BIKE_ENTITY =
         ENTITY_TYPES.register("terrain_bike", () -> net.minecraft.world.entity.EntityType.Builder
             .<mods.eln.bike.ElectricBike>of(mods.eln.bike.ElectricBike::new, net.minecraft.world.entity.MobCategory.MISC)
             .noLootTable().sized(0.8f, 1.0f).clientTrackingRange(10)
             .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, "terrain_bike"))));
-    public static final DeferredItem<mods.eln.bike.ElectricBikeItem> TERRAIN_BIKE =
-        registerListed("terrain_bike", p -> new mods.eln.bike.ElectricBikeItem(p, mods.eln.bike.BikeType.TERRAIN), p -> p.stacksTo(1));
+    public static final DeferredItem<mods.eln.vehicle.VehicleItem> TERRAIN_BIKE =
+        registerListed("terrain_bike", p -> new mods.eln.vehicle.VehicleItem(p, () -> mods.eln.bike.BikeType.TERRAIN.entityType(),
+            mods.eln.bike.BikeType.TERRAIN.tooltipKey()), p -> p.stacksTo(1));
+    /**
+     * The quadcopter (Baughn 2026-12-20): 2.4 wide; 1 tall on its skids, 3 tall running (the frame up, the swing and its
+     * rider under it: Quadcopter.getDefaultDimensions).
+     */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<mods.eln.quad.Quadcopter>> QUADCOPTER_ENTITY =
+        ENTITY_TYPES.register("quadcopter", () -> net.minecraft.world.entity.EntityType.Builder
+            .<mods.eln.quad.Quadcopter>of(mods.eln.quad.Quadcopter::new, net.minecraft.world.entity.MobCategory.MISC)
+            .noLootTable().sized(mods.eln.quad.Quadcopter.WIDTH, mods.eln.quad.Quadcopter.LOW).clientTrackingRange(10)
+            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, "quadcopter"))));
+    public static final DeferredItem<mods.eln.vehicle.VehicleItem> QUADCOPTER =
+        registerListed("quadcopter", p -> new mods.eln.vehicle.VehicleItem(p, QUADCOPTER_ENTITY, "item.eln.quadcopter.tooltip"), p -> p.stacksTo(1));
 
     /**
      * The Tank Minecarts (Baughn 2026-11-25, todo #611): one entity class (TankCart), a type per tank tier, a minecart's

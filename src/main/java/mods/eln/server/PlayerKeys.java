@@ -18,11 +18,17 @@ public final class PlayerKeys {
     public static final int WRENCH = 1;
     /** The lights key (Baughn 2026-10-30): a press steps the worn headlamp and the flashlights in hand. */
     public static final int HEADLAMP = 2;
+    /** The quadcopter's flight mode key (Baughn 2026-12-20: DJI's Normal, Sport, Cruise): a press steps to the next. */
+    public static final int FLIGHT_MODE = 3;
     static final Set<UUID> WRENCH_DOWN = ConcurrentHashMap.newKeySet();
 
     public static void set(Player p, int key, boolean down) {
         if (key == HEADLAMP) {
             if (down) mods.eln.item.headlamp.HeadlampItem.toggle(p);
+            return;
+        }
+        if (key == FLIGHT_MODE) {
+            if (down && p instanceof net.minecraft.server.level.ServerPlayer sp) mods.eln.quad.Quadcopter.onModeKey(sp);
             return;
         }
         if (key != WRENCH) return;

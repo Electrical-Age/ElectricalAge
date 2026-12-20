@@ -29,6 +29,8 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
     public static final int BATTERY_X = 26, ITEMS_X = 80, SLOT_Y = 20, INV_Y = 51;
     /** The panel: at most this many of an item's slots (a shulker box's 27), 9 to a row, right of the trunk. */
     public static final int PANEL = 27, PANEL_X = 188, PANEL_Y = 14;   // (its window's top level with the trunk's: Baughn)
+    /** Menu buttons from here on are the vehicle's own (RiddenVehicle.menuAction); 1-3 are the trunk's tabs. */
+    public static final int FIRST_ACTION = 10;
     /** Slot index ranges: the trunk, the player's inventory, the panel. */
     public static final int INV_START = RiddenVehicle.TRUNK_SLOTS, INV_END = INV_START + 36, PANEL_START = INV_END, PANEL_END = PANEL_START + PANEL;
     final Container trunk;
@@ -111,7 +113,8 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
      * What the client predicts the power slot takes: any vehicle's power items (it doesn't know which vehicle this is;
      * the server, which does, decides).
      */
-    static final java.util.List<java.util.function.Predicate<ItemStack>> POWER_ITEMS = java.util.List.of(mods.eln.bike.ElectricBike::acceptsBattery);
+    static final java.util.List<java.util.function.Predicate<ItemStack>> POWER_ITEMS = java.util.List.of(mods.eln.bike.ElectricBike::acceptsBattery,
+        mods.eln.quad.Quadcopter::acceptsFuel);
 
     /** Whether the power slot takes s: the vehicle's rule on the server, any vehicle's on the client. */
     boolean acceptsPower(ItemStack s) {
@@ -168,6 +171,7 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
     /** A tab clicked (1-3): open that slot's item, or close it if it's open. */
     @Override
     public boolean clickMenuButton(Player p, int id) {
+        if (id >= FIRST_ACTION) return vehicle != null && vehicle.menuAction(p, id);
         if (id < 1 || id >= RiddenVehicle.TRUNK_SLOTS) return false;
         open = open == id ? 0 : id;
         if (vehicle != null && handler() == null) open = 0;
