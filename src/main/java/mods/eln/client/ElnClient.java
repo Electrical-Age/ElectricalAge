@@ -129,6 +129,7 @@ public final class ElnClient {
         });
         mods.eln.bike.ElectricBike.clientSound = mods.eln.client.entity.BikeSound::tick;
         mods.eln.bike.ElectricBike.clientCrash = b -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.bike.BikeCrash(b.getId()));
+        mods.eln.quad.Quadcopter.clientSound = mods.eln.client.entity.QuadSound::tick;
         mods.eln.quad.Quadcopter.clientCrash = q -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.bike.BikeCrash(q.getId()));
         // the quadcopter's rider: W/S forward, A/D sideways, jump up, the sprint key down (shift gets off, as on any mount)
         mods.eln.quad.Quadcopter.clientInput = () -> {

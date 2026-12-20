@@ -2367,6 +2367,17 @@ public final class ElnRecipes extends ElnRecipesBase {
             'I', stack(Items.IRON_INGOT),
             'm', findItemStack("Electrical Motor"),
             'R', "itemRubber");
+        // the quadcopter (Baughn 2026-12-20): four iron-plate rotors round an iron hub, a Fuel Generator for its gasoline
+        // engine, and a swing: a slab on two chains
+        addRecipe(stack(mods.eln.registry.ElnRegistry.QUADCOPTER.get()),
+            "PIP",
+            "PFP",
+            "cSc",
+            'P', "plateIron",
+            'I', stack(Items.IRON_INGOT),
+            'F', findItemStack("48V Fuel Generator"),
+            'c', stack(Items.IRON_CHAIN),
+            'S', stack(Items.OAK_SLAB));
         // the servo layer (Baughn 2026-11-02: 200 V only): the Linear Servo Drive is an electrical motor in a machine block,
         // fed by a 200 V cable, with its signal wiring; rails are iron posts (station markers: no longer made, 2026-11-05)
         addRecipe(findItemStack("Linear Servo Drive", 1),

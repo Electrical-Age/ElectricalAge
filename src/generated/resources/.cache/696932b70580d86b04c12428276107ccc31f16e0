@@ -1,4 +1,4 @@
-// 26.3	2026-12-20T14:42:37.579693283	eln-global/EA models
+// 26.3	2026-12-20T15:21:39.819657348	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -974,7 +974,7 @@ c584a778d4d7dd7e8ab18175e81630ed884060c3 assets/eln/models/item/portable_electri
 4fafcb0c1d0860c264fd81adea6645e0f828f815 assets/eln/models/item/power_resistor.json
 ab73c04b31e34c1972906b95e3757e8d30d947d1 assets/eln/models/item/power_resistor_3d.json
 abf755dac3070db29b726f36643ea6abf1b54a77 assets/eln/models/item/purple_brush.json
-b414eedcad041b5dcf4dfc0ab2f9a951b1afc523 assets/eln/models/item/quadcopter.json
+c7d03563b1327cfb2436eb6de15ed599f64c0571 assets/eln/models/item/quadcopter.json
 5e82048625ebc087cd9dc0ce84fde3e1fd214052 assets/eln/models/item/radar_goggles.json
 5c08a990f48ce47bd5e661b77c4e56a3bed0a6dc assets/eln/models/item/ram_chip.json
 9ff7a48979d0ffbb4cf0c12db3760518b492c528 assets/eln/models/item/raw_lead.json

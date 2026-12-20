@@ -79,6 +79,7 @@ public class ElnLang extends LanguageProvider {
         add("key.eln.flight_mode", "Quadcopter Flight Mode");
         add("subtitles.eln.quadcopter_start", "Quadcopter starts");
         add("subtitles.eln.quadcopter_stall", "Quadcopter engine stops");
+        add("subtitles.eln.quadcopter_engine", "Quadcopter buzzes");
         add("message.eln.electric_bike.no_battery", "No battery: pedalling only");
         add("message.eln.electric_bike.flat_battery", "Battery flat: pedalling only");
         // subtitles: every event in assets/eln/sounds.json has one (todo #649; SoundSubtitlesTest)

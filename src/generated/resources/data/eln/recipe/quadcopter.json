@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "eln:50v_fuel_generator",
+    "I": "minecraft:iron_ingot",
+    "P": "#eln:high_quality_plates/iron",
+    "S": "minecraft:oak_slab",
+    "c": "minecraft:iron_chain"
+  },
+  "pattern": [
+    "PIP",
+    "PFP",
+    "cSc"
+  ],
+  "result": {
+    "id": "eln:quadcopter"
+  }
+}

@@ -770,6 +770,7 @@
   "subtitles.eln.pipe_burst": "Pipe bursts",
   "subtitles.eln.plate_machine": "Plate machine runs",
   "subtitles.eln.pump_cavitation": "Pump cavitates",
+  "subtitles.eln.quadcopter_engine": "Quadcopter buzzes",
   "subtitles.eln.quadcopter_stall": "Quadcopter engine stops",
   "subtitles.eln.quadcopter_start": "Quadcopter starts",
   "subtitles.eln.repaired": "Device repaired",
