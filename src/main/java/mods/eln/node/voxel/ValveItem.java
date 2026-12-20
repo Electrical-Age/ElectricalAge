@@ -31,7 +31,7 @@ public class ValveItem extends Item implements PipeTool {
         String fit(VoxelNode n, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit);
     }
 
-    /** ... on another block (a tank's top for a safety valve, a device's flange for a sensor: FlangeStub); null if done, else why not. */
+    /** ... on another block (a device's flange, for a safety valve or a sensor: FlangeStub); null if done, else why not. */
     interface Elsewhere {
         String fit(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction face,
                    net.minecraft.world.phys.Vec3 hit, net.minecraft.world.entity.player.Player player);

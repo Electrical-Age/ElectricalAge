@@ -8,9 +8,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
- * A short stub of pipe stood on a device's free flange, with a fitting on it: the safety valves' on a tank's top
- * (Baughn 2026-11-28, after Lashtear: no face over a tank to fit one on) and the pipe sensors' on any flange (Baughn
- * 2026-12-17: "short stub" when placed directly on a flange). The stub is LENGTH voxels of pipe out of the flange into
+ * A short stub of pipe stood on a device's free flange, with a fitting on it: the safety valves' (Baughn 2026-11-28,
+ * after Lashtear: no face over a tank to fit one on; on any flange since 2026-12-20, Baughn: "one flange rule, nothing
+ * existing breaks") and the pipe sensors' (Baughn 2026-12-17: "short stub" when placed directly on a flange). The stub is LENGTH voxels of pipe out of the flange into
  * the block in front of it. It is taken from a pipe kit the player carries, in the inventory or a Toolbag there (free
  * only in creative), and comes back when the stub is broken, as any pipe. All or nothing: the stub is taken back if the
  * fitting won't go on it.
@@ -19,7 +19,7 @@ public final class FlangeStub {
     private FlangeStub() {
     }
 
-    /** The stub's length (voxels; half a block of pipe, used for safety/purge/breather valves on tanks). */
+    /** The stub's length (voxels; half a block of pipe, used for safety/purge/breather valves on a flange). */
     public static final int LENGTH = 8;
 
     /** Shorter stub length (voxels) for pipe sensors fitted directly on a device's flange (sensor sits at 4 px out). */
@@ -154,4 +154,17 @@ public final class FlangeStub {
 
     /** Every pipe tier, smallest first (a device with no pipe of its own: the first one carried that holds its pressure). */
     public static final int[] ANY_TIER = {0, 1, 2};
+
+    /** The tank at pos (oil/TankElement), or null: the one device with a pipe kind of its own. */
+    public static mods.eln.oil.TankElement tankAt(Level level, BlockPos pos) {
+        return mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level))
+            instanceof mods.eln.node.transparent.TransparentNode t && t.element instanceof mods.eln.oil.TankElement tank ? tank : null;
+    }
+
+    /** The pipe tier a stub on the device at pos is laid in: a tank's own (TankDescriptor.pipeTier: iron pipe on an Alloy
+     *  Tank at its pressure would burst), else -1 (no pipe of its own: the first carried that holds, ANY_TIER). */
+    public static int tierFor(Level level, BlockPos pos) {
+        var tank = tankAt(level, pos);
+        return tank == null ? -1 : tank.descriptor().pipeTier();
+    }
 }

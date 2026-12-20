@@ -16,7 +16,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * Pipe sensors on a device's flange (Baughn 2026-12-17: "short stub" when placed directly on a flange): a pressure
+ * Pipe sensors on a device's flange (Baughn 2026-12-17: "short stub" when placed directly on a flange), and a safety valve
+ * on one (ValveOnADevicesFlange): a pressure
  * sensor clicked on an Iron Tank's low back flange, a temperature sensor on its high one, a pressure sensor on its low
  * north flange (a face whose stub runs toward negative z), and a temperature sensor on a Florentine Flask's oil outlet (a
  * device with no pipe kind of its own: the first carried that holds). Each lays a short thin stub of iron pipe from the
@@ -31,6 +32,7 @@ public final class FlangeSensorCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new OnATanksFlange());
+        cases.add(new ValveOnADevicesFlange());
     }
 
     /** A sensor item clicked by p on port q of the device at d, at its flange; null if it fits, else why not. */
@@ -161,6 +163,85 @@ public final class FlangeSensorCases {
                 - 4 * mods.eln.node.voxel.FlangeStub.SENSOR_LENGTH * new mods.eln.node.voxel.PipeSpec(mods.eln.node.voxel.FlangeStub.SENSOR_SIZE, false, false).stockPerVoxel();
             check("the kit gave 4 thin 6-voxel stubs", leftStock == wantStock, leftStock + " stock left of " + (100 * mods.eln.node.voxel.PipeSpec.IRON.stockPerVoxel()));
             for (String[] c : checks) ctx.check("sensor on a flange: " + c[0], !c[1].isEmpty(), c[2]);
+        }
+    }
+
+    /**
+     * A safety valve clicked on a device's flange that is no tank's (Baughn 2026-12-20: "one flange rule, nothing
+     * existing breaks"; it used to say "must fit on a pipe, or on a tank's top"): a lone heat exchanger's stream A
+     * flange on its back (west) face. Without a kit it is refused and nothing is placed; with one it lays half a block of
+     * iron pipe of the normal size out of the flange (8 voxels, the kit 8 shorter), the valve on the stub's side 4 voxels
+     * out, its outlet across the stub, set as one fitted on iron pipe (10 bar); the port is coupled, and a second valve
+     * is refused. Set to 2 bar with stream A's gas at 3 bar, it lets the exchanger down to its setting.
+     */
+    static final class ValveOnADevicesFlange implements TestCase {
+        BlockPos hp;
+        FluidDevice.FluidPort a, aFront;
+        String noKit, fitted, again;
+        int keptAfterNoKit, kitAfter;
+        double set0, p0;
+        mods.eln.gametest.ListeningPlayer player;
+        final List<String[]> checks = new java.util.ArrayList<>();
+
+        public String id() {
+            return "safety_valve_on_a_devices_flange";
+        }
+
+        public int ticks() {
+            return 300;
+        }
+
+        void check(String what, boolean ok, String detail) {
+            checks.add(new String[]{what, ok ? "y" : "", detail});
+        }
+
+        public void build(TestContext ctx) {
+            var level = ctx.level();
+            hp = ctx.at(3, 1, 2);
+            HeatExchangerCases.lone(ctx, hp);   // (front east: stream A in at its west face)
+            a = OnATanksFlange.port(level, hp, Direction.WEST, false);
+            aFront = OnATanksFlange.port(level, hp, Direction.EAST, false);
+            var item = mods.eln.registry.ElnRegistry.PIPE_SAFETY_VALVE.get();
+            player = ctx.listener();
+            noKit = clickFlange(ctx, player, item, hp, a);
+            keptAfterNoKit = ctx.nodeAt(hp.west()) == null ? 0 : 1;
+            player.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));
+            fitted = clickFlange(ctx, player, item, hp, a);
+            kitAfter = mods.eln.node.voxel.PipeKitItem.voxelsOf(player.getInventory().getItem(9));
+            again = clickFlange(ctx, player, item, hp, a);
+            var sv = PlumbingCases.ValveOnTank.valve(ctx.voxelByEntity(hp.west()));
+            if (sv == null || a == null || aFront == null) return;
+            set0 = sv.setPa;
+            sv.setPa = 2e5;
+            // (stream A's two slices, its back and front ends, full of gas at 3 bar)
+            for (var q : List.of(a, aFront)) PlumbingCases.fill(q.node(), 0, 3e5, 300);
+            p0 = a.node().P();
+        }
+
+        public void measure(TestContext ctx) {
+            var level = ctx.level();
+            check("without a pipe kit it is refused, saying what it needs, and nothing is placed",
+                noKit != null && noKit.contains("needs half a block of iron pipe in a pipe kit or Toolbag you carry") && keptAfterNoKit == 0, "" + noKit);
+            check("with one, clicked on the exchanger's flange it fits", fitted == null, "" + fitted);
+            VoxelNode n = ctx.voxelByEntity(hp.west());
+            var sv = PlumbingCases.ValveOnTank.valve(n);
+            PipePart stub = PlumbingCases.ValveOnTank.pipe(n);
+            int[] want = a == null ? null : mods.eln.node.voxel.FlangeStub.points(hp, a);
+            int[] at = a == null ? null : mods.eln.node.voxel.FlangeStub.sensorPoint(hp, a);
+            check("the block in front holds half a block of iron pipe of the normal size out of the flange, and the valve",
+                n != null && n.parts.size() == 2 && stub != null && stub.spec.equals(mods.eln.node.voxel.PipeSpec.IRON) && java.util.Arrays.equals(stub.points, want) && sv != null,
+                n == null ? "no voxel block" : n.parts + (stub == null ? "" : " " + java.util.Arrays.toString(stub.points) + " want " + java.util.Arrays.toString(want)));
+            check("the kit gave the stub's 8 voxels", kitAfter == 100 - mods.eln.node.voxel.FlangeStub.LENGTH, kitAfter + " voxels left");
+            check("the valve sits on the stub's side 4 voxels out, its outlet across it, set as on iron pipe (10 bar)", sv != null && at != null && !sv.end
+                && sv.x == at[0] && sv.y == at[1] && sv.z == at[2] && sv.outlet != 4 && sv.outlet != 5 && set0 == 10e5,
+                sv == null ? "-" : sv.x + "," + sv.y + "," + sv.z + " outlet " + sv.outlet + ", " + set0 + " Pa");
+            check("the exchanger's port is coupled to the stub", a != null && mods.eln.fluid.FluidPlacement.coupled(level, a), "" + a);
+            check("a second valve there is refused: the port has its pipe", again != null && again.contains("port already connected"), "" + again);
+            double pa = a == null ? Double.NaN : a.node().P();
+            ctx.line(String.format("safety valve on a device's flange: stream A %.3f bar, from %.3f", pa / 1e5, p0 / 1e5));
+            check("stream A at 3 bar comes down to the valve's 2 bar (1.9 to 2.2 bar)", p0 > 2.9e5 && pa > 1.9e5 && pa < 2.2e5,
+                String.format("%.3f bar, from %.3f", pa / 1e5, p0 / 1e5));
+            for (String[] c : checks) ctx.check("valve on a device's flange: " + c[0], !c[1].isEmpty(), c[2]);
         }
     }
 }

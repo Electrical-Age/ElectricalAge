@@ -62,9 +62,8 @@ public class PipeSensorItem extends Item implements PipeTool {
                            Vec3 hit, Vec3 eye, net.minecraft.world.entity.player.Player player, int sensing) {
         var p = PipePlacer.portNear(level, pos, face, hit);
         if (p == null) return mods.eln.i18n.I18N.tr("must fit on a pipe, or on a device's flange");
-        PipeSpec[] specs = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level))
-            instanceof mods.eln.node.transparent.TransparentNode t && t.element instanceof mods.eln.oil.TankElement tank
-            ? FlangeStub.sensorSpecsForTier(tank.descriptor().pipeTier()) : FlangeStub.SENSOR_SPECS;
+        int tier = FlangeStub.tierFor(level, pos);
+        PipeSpec[] specs = tier < 0 ? FlangeStub.SENSOR_SPECS : FlangeStub.sensorSpecsForTier(tier);
         int[] pt = FlangeStub.sensorPoint(pos, p);
         return FlangeStub.lay(level, pos, p, specs, FlangeStub.SENSOR_LENGTH, player, FlangeStub.Words.flange(), null,
             (n, stub) -> n.addSensorOn(stub, pt[0], pt[1], pt[2], sensing, eye));

@@ -52,7 +52,7 @@ public class TankDescriptor extends TransparentNodeDescriptor {
     /**
      * The pipe that suits it (PipePart tier): the lowest of iron and alloy whose working pressure covers the tank's, so
      * iron for the Iron Tank and alloy for the Alloy Tank. What a valve clicked on the tank builds its stub of
-     * (SafetyValveItem.onTank): iron pipe on an Alloy Tank at its pressure would burst.
+     * (FlangeStub.tierFor, for valves and sensors on its flanges): iron pipe on an Alloy Tank at its pressure would burst.
      */
     public int pipeTier() {
         return workingPa <= mods.eln.node.voxel.PipePart.WORKING_PA[0] ? 0 : 1;

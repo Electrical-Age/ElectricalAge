@@ -24,7 +24,7 @@ public class AdapterItem extends Item implements PipeTool {
         int toward = face.getOpposite().get3DDataValue();   // (the flange faces the block clicked)
         var player = ctx.getPlayer();
         // (the stub is real pipe, and drops as pipe when broken: it is taken from a kit the player carries, as a valve's
-        // stub on a tank is (SafetyValveItem.onTank). Baughn 2026-12-17: a free stub, mined and the adapter broken and
+        // stub on a flange is (FlangeStub.lay). Baughn 2026-12-17: a free stub, mined and the adapter broken and
         // placed again, made pipe from nothing)
         PipePart stub = new PipePart(0, AdapterPart.stub(toward));
         boolean free = player != null && player.isCreative();

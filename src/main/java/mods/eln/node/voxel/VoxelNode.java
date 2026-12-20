@@ -1265,13 +1265,23 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** ... of any mode (SafetyValvePart.SAFETY, PURGE, BREATHER; a breather has no set pressure: the air's). */
     public String addSafetyValveNear(double hx, double hy, double hz, int mode) {
-        return addSafetyValveNear(partAt(hx, hy, hz), hx, hy, hz, mode, null);
+        return addSafetyValveNear(partAt(hx, hy, hz), hx, hy, hz, mode, Double.NaN, null);
     }
 
     /** A safety valve fitted by a click: as addValveAimed; its outlet toward the player if it can (Facing). */
     public String addSafetyValveAimed(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit, int mode) {
         VoxelPick.Met m = met(eye, hit);
-        return addSafetyValveNear(m.what().part(), m.x(), m.y(), m.z(), mode, eye);
+        return addSafetyValveNear(m.what().part(), m.x(), m.y(), m.z(), mode, Double.NaN, eye);
+    }
+
+    /**
+     * A safety, purge or breather valve on the side of a stub off a device's side or lower flange (FlangeStub; Baughn
+     * 2026-12-20: valves fit on any flange, as sensors do), at its lattice point (x, y, z), its outlet toward the eye if
+     * it can (Facing), as one clicked on a pipe there. setPa: its first setting (NaN: firstSetPa). Null if fitted, else
+     * why not.
+     */
+    String addSafetyValveOnSide(PipePart stub, int x, int y, int z, int mode, double setPa, net.minecraft.world.phys.Vec3 eye) {
+        return addSafetyValveNear(parts.indexOf(stub), x / 16.0, y / 16.0, z / 16.0, mode, setPa, eye);
     }
 
     /** Has a safety valve's body room, clear of taken: not cut by the block's edge to under 4 voxels across. */
@@ -1327,7 +1337,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return null;
     }
 
-    private String addSafetyValveNear(int idx, double hx, double hy, double hz, int mode, net.minecraft.world.phys.Vec3 eye) {
+    private String addSafetyValveNear(int idx, double hx, double hy, double hz, int mode, double setPa, net.minecraft.world.phys.Vec3 eye) {
         if (idx >= 0 && fittingThere(parts.get(idx)) != null) return fittingThere(parts.get(idx));
         String taken = safetyValveTaken();
         if (taken != null) return taken;
@@ -1337,7 +1347,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // (the click is nearest the pipe's own end inside the block, the run's only arm there: the valve goes on the end;
         // where two pipes meet it is no end, a purge valve clicked there said "the pipe ends there")
         if (endsAt(pipe, best[0], best[1], best[2]) && armsAt(best[0], best[1], best[2]).size() == 1)
-            return addSafetyValveOnEnd(pipe, best[0], best[1], best[2], mode, Double.NaN);
+            return addSafetyValveOnEnd(pipe, best[0], best[1], best[2], mode, setPa);
         if (best[3] < 0) best = fittingPoint(pipe, hx, hy, hz, true);
         if (best == null) return noStraightPoint();
         int axis = best[3];
@@ -1350,7 +1360,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 break;
             }
         if (outlet < 0) return "no room around the pipe there";
-        var v = new SafetyValvePart(best[0], best[1], best[2], outlet, pipe.bore(), firstSetPa(pipe, mode), mode);
+        var v = new SafetyValvePart(best[0], best[1], best[2], outlet, pipe.bore(), Double.isNaN(setPa) ? firstSetPa(pipe, mode) : setPa, mode);
         parts.add(v);
         markUsed();
         changed();

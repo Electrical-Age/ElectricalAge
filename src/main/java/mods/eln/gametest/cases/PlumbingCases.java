@@ -756,7 +756,7 @@ public final class PlumbingCases {
      * the tank's kind of pipe up out of its free top port, from a kit the player carries, and the valve on its end,
      * outlet up. Through the item, as a player holding it.
      * <ul>
-     * <li>BREATHER, PURGE, SAFETY: a click on the tank's side builds nothing and says to click its top; without a kit
+     * <li>BREATHER, PURGE, SAFETY: a click on the tank's front (no flange there) builds nothing; without a kit
      * it is refused and nothing is placed; with one, the block above holds the stub and the valve on its end, the kit
      * is 8 voxels shorter and one valve of the three held is gone, Jade names the valve on all that is drawn of it and
      * the pipe under it, a second valve is refused (the port has its pipe); broken, valve then stub, both come back and
@@ -894,8 +894,8 @@ public final class PlumbingCases {
                     p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item(mode), 3));
                     p.getInventory().setItem(9, mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 100));   // (not the hand's slot)
                     String side = click(ctx, p, tp, net.minecraft.core.Direction.WEST, net.minecraft.world.phys.Vec3.atLowerCornerOf(tp).add(0, 0.5, 0.5), mode);
-                    check("clicked on the tank's side it builds nothing, and says to click its top",
-                        side != null && side.contains("valve: click the tank's top to fit it on a stub") && bare(ctx, tp) && carried(p, 0) == 100, "" + side);
+                    check("clicked on the tank's front, where it has no flange, it builds nothing, and says where it fits",
+                        side != null && side.contains("valve: must fit on a pipe, or on a device's flange") && bare(ctx, tp) && carried(p, 0) == 100, "" + side);
                     p.getInventory().setItem(9, net.minecraft.world.item.ItemStack.EMPTY);
                     String none = top(ctx, p, tp, mode);
                     check("without a pipe kit it is refused, saying what it needs, and nothing is placed",
@@ -1012,7 +1012,7 @@ public final class PlumbingCases {
                     err = top(ctx, p, b, mode);
                     check("a block over the tank, named", err != null && err.contains("the Stone over the tank is in the way") && level.getBlockState(b.above()) == stone, "" + err);
                     err = click(ctx, p, b.above(), net.minecraft.core.Direction.WEST, net.minecraft.world.phys.Vec3.atLowerCornerOf(b.above()).add(0, 0.5, 0.5), mode);
-                    check("a block that is neither pipe nor tank", err != null && err.contains("must fit on a pipe, or on a tank's top"), "" + err);
+                    check("a block that is neither pipe nor tank", err != null && err.contains("must fit on a pipe, or on a device's flange"), "" + err);
                     // a valve in the block above already (a purge valve on a pipe along x, clear of the port)
                     BlockPos c = ctx.at(6, 1, 1);
                     tank(ctx, IRON_TANK, c, Direction.XN);

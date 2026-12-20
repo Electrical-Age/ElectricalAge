@@ -328,7 +328,7 @@ the retired device reads at the same run (`PipeSensorPart.reading`, shared). Tes
 - On a device's flange (Baughn 2026-12-17: "short stub" when placed directly on a flange; Baughn 2026-12-18: thin stub
   proportioned to the sensor): a sensor clicked on a device that isn't a voxel block (`PipeSensorItem.onFlange`) takes
   the flange nearest the click (`PipePlacer.portNear`) and lays a short 0.5-bore stub (`FlangeStub.SENSOR_LENGTH = 6`
-  voxels, `SENSOR_SIZE = 0.5`, shared with the safety valves' 8-voxel stubs on a tank's top), then fits 4 voxels out
+  voxels, `SENSOR_SIZE = 0.5`, shared with the safety valves' 8-voxel stubs on a flange), then fits 4 voxels out
   along the flange's axis (`FlangeStub.sensorPoint`). The stub is a tank's own metal (iron or alloy), else the first of
   iron or alloy (`FlangeStub.SENSOR_SPECS`) carried that holds the pressure at the flange now. Refusals as the valves'
   on a tank, naming "the flange": "port already connected", "the <block> in front of the flange is in the way", "the
@@ -424,23 +424,29 @@ One part, `SafetyValvePart` (modes SAFETY, PURGE, BREATHER), one item class, `Sa
   iron it reaches 2.5 voxels over the cap, and the half voxel of body between the drawn pipe's skin and the pipe's box
   picks as the pipe. Left as it is: shrinking it by tier changes the placing rule, the saved valves' used voxels and
   the pick cases.) No route joins at a capped end (`fittingAt`).
-- On a tank (`SafetyValveItem.onTank`, through `FlangeStub.lay`; Baughn 2026-11-28 "C4: A", after Lashtear 2026-11-28: a breather fitted only
+- On a device's flange (`SafetyValveItem.onFlange`, through `FlangeStub.lay`; Baughn 2026-11-28 "C4: A", after Lashtear 2026-11-28: a breather fitted only
   on a pipe, and a stub over a tank's top port could not be laid without scaffolding, a pipe route ending only at a
-  port, on a pipe or at a face clicked): the item clicked on the TOP of a tank (`oil/TankElement`, so a Still Pot's
-  receivers and a box's top row; a tank lower in a box says it has no top port) stands a pipe `STUB` (8 voxels, half a
-  block) on the tank's top port in the block above, and the valve on its end. On another face of a tank it builds
-  nothing ("click the tank's top to fit it on a stub": a click meant for a thin pipe running past the tank lands
-  there). The pipe is the tank's kind (`TankDescriptor.pipeTier`: iron for the Iron Tank, alloy for the Alloy Tank, in
+  port, on a pipe or at a face clicked; any device's flange since Baughn 2026-12-20, "one flange rule, nothing
+  existing breaks", as the sensors): the item clicked on a device takes the flange nearest the click
+  (`PipePlacer.portNear`, as a sensor) and lays a pipe `STUB` (8 voxels, half a block, the normal size) out of it into
+  the block in front. On a top flange (a tank's top: `oil/TankElement`, so a Still Pot's receivers and a box's top row;
+  a tank lower in a box clicked on its top says it has no top port) the valve stands on the stub's end; on a side or
+  lower flange it sits on the stub's side 4 voxels out (`FlangeStub.sensorPoint`, `VoxelNode.addSafetyValveOnSide`),
+  its outlet toward the player if it has room, else across (the stub is taken back if no way has). The pipe is the
+  device's kind (`FlangeStub.tierFor`): a tank's own, else the first of iron, alloy and large alloy
+  (`FlangeStub.ANY_TIER`) carried that holds the flange's pressure. A tank's is its kind (`TankDescriptor.pipeTier`: iron for the Iron Tank, alloy for the Alloy Tank, in
   creative too; an iron stub on an Alloy Tank at its pressure would burst) and comes from a kit of it the player
   carries (`KitSupply.pipeCarried`: a kit in the inventory or a Toolbag's kits there holding 8 voxels, not a Toolbag
   whose menu is open; none: "needs half a block of alloy pipe from a pipe kit in your inventory"; creative: free). A
-  safety valve is set to the lower of the pipe's default and the tank's rating (10 bar, 100 bar). Stub and valve are
-  checked together (`Laying.check`) before either is placed, and the stub is taken back if the valve still fails.
+  safety valve is set to the lower of the pipe's default and the tank's rating (10 bar, 100 bar); on another device to
+  the pipe's default. Stub and a valve on its end are checked together (`Laying.check`) before either is placed, and
+  the stub is taken back if the valve still fails (a valve on its side is fitted once the stub stands, its outlet
+  chosen then). `FlangeSensorCases` (`safety_valve_on_a_devices_flange`): one on a heat exchanger's flange.
   Refused, in the valve's "Can't fit …" frame on the action bar: "port already connected" (`PipePlacer.PORT_TAKEN`'s
   words: a pipe or a device's flange there), "the <block> over the tank is in the way", "no room over the tank" (the
-  build limit), "block already has a … valve", "something is in the way at x, y, z", "the tank is at 22.0 bar, over the
-  iron pipe's 20 bar" (its pressure now over the stub's working pressure). On a block that is neither: "must fit on a
-  pipe, or on a tank's top". Broken, the valve drops as its item and the stub as a kit of 8 voxels, as any fitting and
+  build limit; on another flange "in front of the flange"), "block already has a … valve", "something is in the way at x, y, z", "the tank is at 22.0 bar, over the
+  iron pipe's 20 bar" (its pressure now over the stub's working pressure). On a block with no flange there: "must fit on a
+  pipe, or on a device's flange" (the sensors' words). Broken, the valve drops as its item and the stub as a kit of 8 voxels, as any fitting and
   pipe. `PipeKitItem.place` refuses a position outside the world's height before it makes a node, and takes its node back out, the part first and without drops, when the world refuses the block (another mod):
   before, the node stayed without a block and kept the port beside it coupled.
 - GameTests (`PlumbingCases`): `valve_on_tank_<breather|purge|safety>` (through the item, `TestContext.useOn`: a side
