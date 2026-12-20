@@ -10,5 +10,5 @@ plugins {
 rootProject.name = 'eln'
 // the checked model library (cad/, pure Java; its sources are compiled into the mod)
 include 'cad'
-// the fluid core (fluidcore/, pure Java; the standalone solver of board #61, not yet in the mod)
+// the fluid core (fluidcore/, pure Java with its own tests and Lean spec; the mod's only fluid solver since 2026-11-11, compiled into the mod: build.gradle)
 include 'fluidcore'
