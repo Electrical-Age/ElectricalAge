@@ -23,6 +23,10 @@ final class MixFluid implements NodeFluid {
     final boolean fixed;
     /** The groups of liquid-capable species: their members' indices. */
     final int[][] groups;
+    /** Fast path for water + ideal gases (or pure ideal gases): zero D allocations. */
+    final boolean waterGasOnly;
+    final int waterIdx;
+    WaterGasFast.State wg;
 
     double[] m;
     double U;
@@ -54,8 +58,15 @@ final class MixFluid implements NodeFluid {
         }
         groups = new int[gs.size()][];
         for (int g = 0; g < groups.length; g++) groups[g] = gs.get(g).stream().mapToInt(Integer::intValue).toArray();
+        waterGasOnly = WaterGasFast.eligible(sp, groups);
+        waterIdx = waterGasOnly && groups.length == 1 ? groups[0][0] : -1;
         m = new double[S];
         none = D.c(0, NG);
+    }
+
+    /** True when the zero-D water+ideal-gases fast path applies (requires 1 / EPS_L > 30 so softInv(n, EPS_L * n) == n). */
+    private boolean useWaterGasFast() {
+        return WATER_GAS_FAST && waterGasOnly && WaterAir.EPS_L < 0.03;
     }
 
     /** The liquid of every volatile in a group that holds nothing (emptyGroup): zero, no slopes. One object (a D is
@@ -618,6 +629,7 @@ final class MixFluid implements NodeFluid {
     }
 
     public double energyAt(double[] mv, double T) {
+        if (useWaterGasFast()) return WaterGasFast.energyAt(sp, waterIdx, V, mv, T);
         return core(T, gasVolume(mv, T), mv).E.v;
     }
 
@@ -726,6 +738,8 @@ final class MixFluid implements NodeFluid {
     public static boolean SKIP_SAME = true;
     /** The polish starts from the slopes' first-order guess (false: from the last state; probe knob). */
     public static boolean PREDICT = true;
+    /** Scalar zero-D fast path for water + ideal gases (and pure ideal gases); probe knob for A/B tests. */
+    public static boolean WATER_GAS_FAST = true;
 
     private boolean newton() {
         double t = T, x = Math.log(vg), tolE = energyTol(), tPrev = t, xPrev = x;
@@ -796,20 +810,23 @@ final class MixFluid implements NodeFluid {
         // split's reciprocals; the node's own masses, and so conservation, are untouched)
         // (the same contents as its last update: the same state, as solving again from it would end where it starts; a
         // fifth of the updates in Baughn's workshop network, a line search's nodes that its step didn't move)
-        boolean same = Unew == U && st != null && dTheta != null;
+        boolean useFast = useWaterGasFast();
+        boolean hasPrev = useFast ? wg != null : (st != null && dTheta != null);
+        boolean same = Unew == U && hasPrev;
         for (int i = 0; i < S && same; i++) same = (Math.abs(mNew[i]) < 1e-100 ? 0 : mNew[i]) == m[i];
         if (same && SKIP_SAME) {
             if (COUNT) SAME++;
             return;
         }
+        double[][] prevTheta = useFast ? (wg != null && wg.hasDerivs ? wg.dTheta : null) : dTheta;
         // (the polish starts from the last state moved along its own slopes, d(T, Vg) / d(masses, U): a first-order
         // guess, so most polishes take one Newton step where they took two)
-        if (PREDICT && st != null && dTheta != null && !pinned && vg > 0) {
-            double dT = dTheta[0][S] * (Unew - U), dV = dTheta[1][S] * (Unew - U);
+        if (PREDICT && hasPrev && prevTheta != null && !pinned && vg > 0) {
+            double dT = prevTheta[0][S] * (Unew - U), dV = prevTheta[1][S] * (Unew - U);
             for (int i = 0; i < S; i++) {
                 double dm = (Math.abs(mNew[i]) < 1e-100 ? 0 : mNew[i]) - m[i];
-                dT += dTheta[0][i] * dm;
-                dV += dTheta[1][i] * dm;
+                dT += prevTheta[0][i] * dm;
+                dV += prevTheta[1][i] * dm;
             }
             if (Double.isFinite(dT) && Double.isFinite(dV)) {
                 T += Math.max(-30, Math.min(30, dT));
@@ -818,6 +835,24 @@ final class MixFluid implements NodeFluid {
         }
         for (int i = 0; i < S; i++) m[i] = Math.abs(mNew[i]) < 1e-100 ? 0 : mNew[i];
         U = Unew;
+        if (useFast) {
+            wg = WaterGasFast.solve(sp, waterIdx, V, m, U, T, vg, energyTol());
+            T = wg.T;
+            vg = wg.vg;
+            pinned = wg.pinned;
+            st = null;
+            if (!wg.noWater) {
+                WaterGasFast.ensureDerivs(wg, sp, waterIdx, V, m, fixed);
+                dTheta = wg.dTheta;
+            } else {
+                dTheta = null;
+            }
+            if (DEBUG_NAN && !(Double.isFinite(wg.p) && Double.isFinite(T))) {
+                throw new IllegalStateException("NaN state: m " + java.util.Arrays.toString(m) + " U " + U + " T " + T + " vg " + vg);
+            }
+            return;
+        }
+        wg = null;
         solve();
         if (DEBUG_NAN && !(Double.isFinite(st.p.v) && Double.isFinite(T))) throw new IllegalStateException("NaN state: m " + java.util.Arrays.toString(m) + " U " + U + " T " + T + " vg " + vg);
         // d(T, Vg)/d(masses, U) = -J^-1 dR/d(masses, U)
@@ -849,15 +884,22 @@ final class MixFluid implements NodeFluid {
     public double[] tSlope() {
         double[] s = new double[S + 1];
         if (fixed) return s;
+        if (wg != null) {
+            WaterGasFast.ensureDerivs(wg, sp, waterIdx, V, m, false);
+            System.arraycopy(wg.dTheta[0], 0, s, 0, S + 1);
+            if (DEBUG_NAN) for (double x : s) if (!Double.isFinite(x)) throw new IllegalStateException("NaN tSlope " + java.util.Arrays.toString(s));
+            return s;
+        }
         for (int k = 0; k <= S; k++) s[k] = dTheta[0][k];
         return s;
     }
 
     public double P() {
-        return st.p.v;
+        return wg != null ? wg.p : st.p.v;
     }
 
     public double level() {
+        if (wg != null) return wg.level;
         return groups.length == 0 || st.dry ? 0 : st.top[groups.length - 1].v;
     }
 
@@ -906,10 +948,12 @@ final class MixFluid implements NodeFluid {
     }
 
     public double portP(double f) {
+        if (wg != null) return WaterGasFast.portP(wg, H, f);
         return portPD(f).v;
     }
 
     public double[] portPSlope(double f) {
+        if (wg != null) return WaterGasFast.portPSlope(wg, sp, waterIdx, V, H, m, fixed, f);
         return slope(portPD(f));
     }
 
@@ -961,6 +1005,7 @@ final class MixFluid implements NodeFluid {
     }
 
     public double[] draw(double f) {
+        if (wg != null) return WaterGasFast.draw(wg, waterIdx, f);
         D[] d = drawD(f);
         double[] o = new double[S + 1];
         for (int i = 0; i <= S; i++) o[i] = d[i].v;
@@ -968,6 +1013,7 @@ final class MixFluid implements NodeFluid {
     }
 
     public double[][] drawSlope(double f) {
+        if (wg != null) return WaterGasFast.drawSlope(wg, sp, waterIdx, V, m, fixed, f);
         D[] d = drawD(f);
         double[][] o = new double[S + 1][];
         for (int i = 0; i <= S; i++) o[i] = slope(d[i]);
@@ -975,6 +1021,7 @@ final class MixFluid implements NodeFluid {
     }
 
     public double liquidWindow(double f) {
+        if (wg != null) return waterIdx < 0 ? 0 : WaterGasFast.liquidWindow(wg, f);
         D[] xs = windows(f);
         return xs.length == 0 ? 0 : xs[xs.length - 1].v;
     }
@@ -1003,6 +1050,7 @@ final class MixFluid implements NodeFluid {
      * parts, and the exchange then sent down more liquid volume than the gas volume it brought up.)
      */
     public double rhoLiquid(double f) {
+        if (wg != null) return waterIdx < 0 ? 0 : 1 / wg.v;
         double[] w = layerWeights(f);
         double v = 0;
         Eval e = layered();
@@ -1011,10 +1059,12 @@ final class MixFluid implements NodeFluid {
     }
 
     public double rhoGas() {
+        if (wg != null) return wg.gasMass / vg;
         return st.gasMass.v / vg;
     }
 
     public double[] liquidDraw(double f) {
+        if (wg != null) return WaterGasFast.liquidDraw(wg, waterIdx);
         double[] w = layerWeights(f);
         double[] o = new double[S + 1];
         Eval e = layered();
@@ -1027,6 +1077,7 @@ final class MixFluid implements NodeFluid {
     }
 
     public double[] gasDraw() {
+        if (wg != null) return WaterGasFast.gasDraw(wg);
         double[] o = new double[S + 1];
         for (int i = 0; i < S; i++) o[i] = st.yG[i].v;
         o[S] = st.hG.v;
@@ -1034,6 +1085,7 @@ final class MixFluid implements NodeFluid {
     }
 
     public double[][] gasDrawSlope() {
+        if (wg != null) return WaterGasFast.gasDrawSlope(wg, sp, waterIdx, V, m, fixed);
         double[][] o = new double[S + 1][];
         for (int i = 0; i < S; i++) o[i] = slope(st.yG[i]);
         o[S] = slope(st.hG);
@@ -1041,19 +1093,22 @@ final class MixFluid implements NodeFluid {
     }
 
     public double liquidMass(int i) {
+        if (wg != null) return i == waterIdx ? wg.ml : 0;
         return st.ml[i] == null ? 0 : st.ml[i].v;
     }
 
     public double vapourMass(int i) {
+        if (wg != null) return i == waterIdx ? wg.mv : m[i];
         return st.mv[i] == null ? 0 : st.mv[i].v;
     }
 
     public double partialP(int i) {
+        if (wg != null) return i == waterIdx ? wg.pv : m[i] * sp[i].r * T / vg;
         return st.pv[i] == null ? 0 : st.pv[i].v;
     }
 
     public Object saveState() {
-        return new Object[]{T, vg, st, dTheta, m.clone(), U};
+        return new Object[]{T, vg, st, dTheta, m.clone(), U, wg, pinned};
     }
 
     public void restoreState(Object s) {
@@ -1065,5 +1120,7 @@ final class MixFluid implements NodeFluid {
         // (the contents too: update() keeps its state when handed the contents it holds, so they must be the state's)
         System.arraycopy((double[]) a[4], 0, m, 0, m.length);
         U = (Double) a[5];
+        wg = (WaterGasFast.State) a[6];
+        pinned = (Boolean) a[7];
     }
 }

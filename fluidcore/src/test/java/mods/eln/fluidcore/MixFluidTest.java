@@ -200,4 +200,168 @@ class MixFluidTest {
             }
         }
     }
+
+    private static void assertFastMatchesGeneral(MixFluid ref, MixFluid fast, double[] m, String tag) {
+        int S = ref.S;
+        assertEquals(ref.T(), fast.T(), 1e-6 * Math.max(1, ref.T()), "T " + tag);
+        assertEquals(ref.P(), fast.P(), 1e-6 * Math.max(1, Math.abs(ref.P())), "P " + tag);
+        assertEquals(ref.level(), fast.level(), 1e-7, "level " + tag);
+        assertEquals(ref.rhoGas(), fast.rhoGas(), 1e-6 * Math.max(1e-12, ref.rhoGas()), "rhoGas " + tag);
+        for (int i = 0; i < S; i++) {
+            assertEquals(ref.liquidMass(i), fast.liquidMass(i), 1e-6 * Math.abs(ref.liquidMass(i)) + 1e-14 * Math.abs(m[i]) + 1e-15, "ml " + i + " " + tag);
+            assertEquals(ref.vapourMass(i), fast.vapourMass(i), 1e-6 * Math.abs(ref.vapourMass(i)) + 1e-14 * Math.abs(m[i]) + 1e-15, "mv " + i + " " + tag);
+            assertEquals(ref.partialP(i), fast.partialP(i), 1e-6 * Math.max(1, Math.abs(ref.partialP(i))), "pv " + i + " " + tag);
+        }
+        double[] tsR = ref.tSlope(), tsF = fast.tSlope();
+        for (int j = 0; j <= S; j++) assertEquals(tsR[j], tsF[j], 1e-4 * Math.abs(tsR[j]) + 1e-8, "tSlope[" + j + "] " + tag);
+        double[] gdR = ref.gasDraw(), gdF = fast.gasDraw();
+        double[][] gdsR = ref.gasDrawSlope(), gdsF = fast.gasDrawSlope();
+        for (int c = 0; c <= S; c++) {
+            assertEquals(gdR[c], gdF[c], 1e-6 * Math.max(1, Math.abs(gdR[c])), "gasDraw " + c + " " + tag);
+            for (int j = 0; j <= S; j++) assertEquals(gdsR[c][j], gdsF[c][j], 1e-4 * Math.abs(gdsR[c][j]) + 1e-6, "gasDrawSlope " + c + "," + j + " " + tag);
+        }
+        for (double f : new double[]{0, 0.3, 1}) {
+            assertEquals(ref.portP(f), fast.portP(f), 1e-6 * Math.max(1, Math.abs(ref.portP(f))), "portP " + tag);
+            assertEquals(ref.liquidWindow(f), fast.liquidWindow(f), 1e-6, "liqWin " + tag);
+            assertEquals(ref.rhoLiquid(f), fast.rhoLiquid(f), 1e-6 * Math.max(1, ref.rhoLiquid(f)), "rhoLiq " + tag);
+            double[] psR = ref.portPSlope(f), psF = fast.portPSlope(f);
+            double[] drR = ref.draw(f), drF = fast.draw(f);
+            double[][] drsR = ref.drawSlope(f), drsF = fast.drawSlope(f);
+            double[] ldR = ref.liquidDraw(f), ldF = fast.liquidDraw(f);
+            for (int c = 0; c <= S; c++) {
+                assertEquals(psR[c], psF[c], 1e-4 * Math.abs(psR[c]) + 1e-5, "portPSlope " + c + " " + tag);
+                assertEquals(drR[c], drF[c], 1e-6 * Math.max(1, Math.abs(drR[c])), "draw " + c + " " + tag);
+                assertEquals(ldR[c], ldF[c], 1e-6 * Math.max(1, Math.abs(ldR[c])), "liqDraw " + c + " " + tag);
+                for (int j = 0; j <= S; j++) assertEquals(drsR[c][j], drsF[c][j], 1e-4 * Math.abs(drsR[c][j]) + 1e-6, "drawSlope " + c + "," + j + " " + tag);
+            }
+        }
+    }
+
+    /** 7. Water + ideal gases fast path matches general MixFluid on every value and slope (dry, wet, compressed, supercritical, pinned). */
+    @Test
+    void waterGasFastPathMatchesGeneralMixFluid() {
+        Species flue = Species.gas("eln:flue_gas", 1048, 0.0295);
+        Species[][] speciesSets = {
+            {Species.WATER, Species.AIR, flue},
+            {Species.WATER, Species.AIR, NATURAL_GAS, flue},
+            {Species.AIR, flue}
+        };
+        boolean keep = MixFluid.WATER_GAS_FAST, keepNan = MixFluid.DEBUG_NAN;
+        MixFluid.DEBUG_NAN = true;
+        Random r = new Random(77);
+        try {
+            for (Species[] sp : speciesSets) {
+                int S = sp.length;
+                for (int k = 0; k < 200; k++) {
+                    double V = Math.pow(10, -4 + 3 * r.nextDouble());
+                    double[] m = new double[S];
+                    for (int i = 0; i < S; i++) {
+                        if (sp[i].kind == Species.Kind.WATER) {
+                            double u = r.nextDouble();
+                            if (u < 0.30) m[i] = 0;
+                            else if (u < 0.35) m[i] = 1e-35;
+                            else if (u < 0.55) m[i] = (0.98 + 0.04 * r.nextDouble()) * V / WaterAir.V0;
+                            else m[i] = r.nextDouble() * V / WaterAir.V0;
+                        } else {
+                            m[i] = r.nextDouble() < 0.2 ? 0 : (0.1 + 15 * r.nextDouble()) * V;
+                        }
+                    }
+                    double T = k % 25 == 0 ? 700 + 300 * r.nextDouble() : 280 + 280 * r.nextDouble();
+                    MixFluid.WATER_GAS_FAST = false;
+                    MixFluid ref = new MixFluid(sp, V, 1, false);
+                    double U = ref.energyAt(m, T);
+                    if (k % 40 == 1) U = -1e9;       // pinned T_MIN
+                    else if (k % 40 == 2) U = 1e12;  // pinned T_MAX
+                    ref.update(m, U);
+
+                    MixFluid.WATER_GAS_FAST = true;
+                    MixFluid fast = new MixFluid(sp, V, 1, false);
+                    double Ufast = fast.energyAt(m, T);
+                    assertEquals(U, k % 40 == 1 || k % 40 == 2 ? U : Ufast, 1e-7 * Math.max(1, Math.abs(U)), "energyAt " + k);
+                    fast.update(m, U);
+
+                    assertFastMatchesGeneral(ref, fast, m, "cold S=" + S + " k=" + k + " T=" + ref.T() + " m=" + java.util.Arrays.toString(m));
+                }
+            }
+        } finally {
+            MixFluid.WATER_GAS_FAST = keep;
+            MixFluid.DEBUG_NAN = keepNan;
+        }
+    }
+
+    /** 8. Warm live-node sequence: PREDICT, SKIP_SAME, dry<->wet transitions, trace water and tiny negative masses. */
+    @Test
+    void waterGasFastPathWarmSequenceMatchesGeneralMixFluid() {
+        Species flue = Species.gas("eln:flue_gas", 1048, 0.0295);
+        Species[] sp = {Species.WATER, Species.AIR, flue};
+        double V = 1e-3;
+        boolean keep = MixFluid.WATER_GAS_FAST, keepNan = MixFluid.DEBUG_NAN;
+        MixFluid.DEBUG_NAN = true;
+        try {
+            MixFluid.WATER_GAS_FAST = false;
+            MixFluid ref = new MixFluid(sp, V, 1, false);
+            MixFluid.WATER_GAS_FAST = true;
+            MixFluid fast = new MixFluid(sp, V, 1, false);
+
+            double[][] seq = {
+                {0.0, 1e-3, 2e-3, 450},                   // dry flue gas
+                {0.0, 1e-3, 2e-3, 450},                   // identical -> SKIP_SAME
+                {-1e-105, 1e-3, 2e-3, 460},               // sub-denormal negative water -> clamped to 0
+                {-1e-15, 1e-3, 2e-3, 460},                // tiny negative water -> dry emptyGroup
+                {1e-35, 1e-3, 2e-3, 460},                 // below NO_MOLES trace water
+                {1e-32, 1e-3, 2e-3, 460},                 // right below NO_MOLES * M_w
+                {1e-25, 1e-3, 2e-3, 460},                 // tiny above NO_MOLES vapour trace
+                {1e-15, 1e-3, 2e-3, 420},                 // small vapour trace
+                {1e-9, 1e-3, 2e-3, 380},                  // larger vapour trace
+                {1e-5, 1e-3, 2e-3, 360},                  // wet transition
+                {0.2, 1e-3, 1e-3, 380},                   // two-phase
+                {0.2002, 1.001e-3, 0.999e-3, 380.05},     // small drifting step -> PREDICT
+                {0.2005, 1.002e-3, 0.998e-3, 380.12},     // second small drift -> PREDICT
+                {0.2003, 1.001e-3, 0.999e-3, 380.08},     // tiny reverse drift -> PREDICT
+                {0.25, 1e-3, 1e-3, 385},                  // larger ramp -> PREDICT
+                {0.25, 1e-3, 1e-3, 385},                  // identical -> SKIP_SAME on wet
+                {0.99 * V / WaterAir.V0, 1e-3, 0, 340},   // near-full shrinking bubble
+                {1.005 * V / WaterAir.V0, 1e-3, 0, 340},  // compressed liquid
+                {1.0052 * V / WaterAir.V0, 1e-3, 0, 340.1}, // small drift in compressed liquid -> PREDICT
+                {0.1, 1e-3, 1e-3, 750},                   // supercritical steam
+                {0.0, 1e-3, 2e-3, 520},                   // back to dry
+                {0.15, 1e-3, 0, 350},                     // dry -> wet again
+            };
+            for (int step = 0; step < seq.length; step++) {
+                double[] m = {seq[step][0], seq[step][1], seq[step][2]};
+                double T = seq[step][3];
+                MixFluid.WATER_GAS_FAST = false;
+                double U = ref.energyAt(m, T);
+                ref.update(m, U);
+                MixFluid.WATER_GAS_FAST = true;
+                fast.update(m, U);
+                assertFastMatchesGeneral(ref, fast, m, "warm step " + step + " T=" + T + " m=" + java.util.Arrays.toString(m));
+            }
+        } finally {
+            MixFluid.WATER_GAS_FAST = keep;
+            MixFluid.DEBUG_NAN = keepNan;
+        }
+    }
+
+    @Test
+    void waterGasFastPathSaveRestorePreservesStateAndSkipSame() {
+        Species[] sp = {Species.WATER, Species.AIR, Species.gas("eln:flue_gas", 1048, 0.0295)};
+        MixFluid f = new MixFluid(sp, 1e-3, 1, false);
+        double[] m0 = {0.3, 1e-3, 0};
+        double U0 = f.energyAt(m0, 350);
+        f.update(m0, U0);
+        double t0 = f.T(), p0 = f.P();
+        Object saved = f.saveState();
+        double[] m1 = {0, 1e-3, 2e-3};
+        double U1 = f.energyAt(m1, 500);
+        f.update(m1, U1);
+        assertEquals(500, f.T(), 1e-6);
+        assertEquals(0, f.level(), 1e-12);
+        f.restoreState(saved);
+        assertEquals(t0, f.T(), 1e-12);
+        assertEquals(p0, f.P(), 1e-9);
+        assertTrue(f.level() > 0.2);
+        f.update(m1, U1);
+        assertEquals(500, f.T(), 1e-6);
+    }
 }
