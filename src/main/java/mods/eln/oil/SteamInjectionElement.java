@@ -77,7 +77,7 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
         // (steam raises the seepage, which is lerped by the lake's fill: of no use only in a full lake; Baughn 2026-11-11)
         if (r.amount() >= r.capacity()) why = "Lake full";
         else if (rec.boost(r) >= OilRecovery.BOOST_CAP_MB - 1) why = "At max steam boost";
-        else if (over <= 0) why = I18N.tr("Needs %1$ (%2$ blocks deep)", EaUnits.barReading(neededPa(depth)), depth);
+        else if (over <= 0) why = I18N.tr("Needs %1$ (%2$ deep)", EaUnits.barReading(neededPa(depth)), mods.eln.node.voxel.KitItem.blockCount(depth));
         else {
             double kg = Math.min(Math.min(MAX_KG_S, INJECT_KG_PER_S_PA * over) * dt, EaUnits.steamAvailable(inlet));
             kg = rec.inject(level, r, kg);

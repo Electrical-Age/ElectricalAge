@@ -445,7 +445,10 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   carried that holds the flange's pressure (`FlangeStub.tierFor`). On a top flange the valve stands on the stub's end
   as on a tank's top before (unchanged there); on a side or lower flange it sits on the stub's side 4 voxels out, its
   outlet toward the player if it has room. A block with no flange there says "must fit on a pipe, or on a device's
-  flange". No save change. `safety_valve_on_a_devices_flange`.
+  flange". A safety valve on a tank starts at the tank's rating if that is lower; on any other device it starts at
+  the stub pipe's default (iron 10 bar), as devices have no common rating to read, so set its slider under the
+  device's own relief or burst pressure (a Fuel Heat Furnace bursts at 6 bar). No save change.
+  `safety_valve_on_a_devices_flange`.
 - Tanks need no floor (Baughn 2026-11-10): a tank, lone or a box, stays when the block under it goes, so a pipe can
   run to its underside port (it used to break). `tank_stands_without_a_floor`.
 - Tank sight glass (Baughn 2026-11-03: "a viewglass"): a 3 px window in brass on the tank's front (was a 1.5 px slit
