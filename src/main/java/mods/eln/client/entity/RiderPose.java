@@ -14,12 +14,17 @@ import net.minecraft.util.context.ContextKey;
  * at its pedal, and when the pedal is nearer than a leg's length the hip rises by the difference so the foot still
  * meets it (within 2 px; at the bottom of the stroke the hip drops up to 1.5 px). Geometry from BikeModel and ElectricBike.SEAT_Y, in model pixels (y down, front toward -z), relative to
  * the hips.
+ * <p>
+ * On the quadcopter (Baughn 2026-12-20: a swing set, like children would play with) the player sits on the swing's
+ * seat holding its chains.
  */
 public final class RiderPose {
     private RiderPose() {
     }
 
     public static final ContextKey<Float> CRANK = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "bike_crank"));
+    /** Set on a player sitting on a quadcopter's swing. */
+    public static final ContextKey<Boolean> SWING = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "quad_swing"));
 
     /** The bottom bracket below and ahead of the hips; crank length to the pedal; the grips from the shoulders. */
     static final float BB_DOWN = 10.8f, BB_AHEAD = 2.5f, CRANK_LEN = 3.5f, LEG = 12;
@@ -37,9 +42,35 @@ public final class RiderPose {
         } else {
             state.setRenderData(CRANK, null);
         }
+        state.setRenderData(SWING, avatar.getVehicle() instanceof mods.eln.quad.Quadcopter ? Boolean.TRUE : null);
+    }
+
+    /**
+     * On the quadcopter's swing: the legs hang forward and down off the seat, and the hands hold the chains overhead
+     * (they hang 5.5 px either side of the middle, where the shoulders are 5 px out: the arms go up and out a little).
+     */
+    static final float SWING_LEGS = -1.0f, SWING_ARMS = Mth.PI - 0.05f, SWING_OUT = 0.05f;
+
+    static void swing(HumanoidModel<?> m) {
+        m.rightLeg.xRot = SWING_LEGS;
+        m.leftLeg.xRot = SWING_LEGS;
+        m.rightLeg.yRot = 0.1f;
+        m.leftLeg.yRot = -0.1f;
+        m.rightLeg.zRot = 0;
+        m.leftLeg.zRot = 0;
+        m.rightArm.xRot = SWING_ARMS;
+        m.leftArm.xRot = SWING_ARMS;
+        m.rightArm.yRot = 0;
+        m.leftArm.yRot = 0;
+        m.rightArm.zRot = -SWING_OUT;
+        m.leftArm.zRot = SWING_OUT;
     }
 
     public static void apply(HumanoidModel<?> m, HumanoidRenderState state) {
+        if (state.getRenderData(SWING) != null) {
+            swing(m);
+            return;
+        }
         Float crank = state.getRenderData(CRANK);
         if (crank == null) return;
         // the bike's left crank (model -x) is under the rider's right leg (also -x); the other is half a turn on

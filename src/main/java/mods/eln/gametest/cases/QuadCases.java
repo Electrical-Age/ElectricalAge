@@ -33,6 +33,7 @@ public final class QuadCases {
         cases.add(new Dry());
         cases.add(new Landing());
         cases.add(new Save());
+        cases.add(new WoolCleans());
     }
 
     static Quadcopter spawn(TestContext ctx, BlockPos p) {
@@ -357,6 +358,54 @@ public final class QuadCases {
             } finally {
                 q.discard();
                 if (copy != null) copy.discard();
+            }
+        }
+    }
+    /** Wool on a fouled, stopped copter cleans it (the wool used, carbon black back), as on the Fuel Generator; not while it runs. */
+    static final class WoolCleans implements TestCase {
+        public String id() {
+            return "quad_wool_cleans";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        Quadcopter q;
+
+        public void build(TestContext ctx) {
+            q = spawn(ctx, ctx.at(2, 1, 2));
+        }
+
+        public void measure(TestContext ctx) {
+            var p = player(ctx, "wool", q);
+            try {
+                q.pour(bucket("eln:gasoline"));
+                q.setFoul(0.35);
+                ctx.check("fouled, it still starts", q.start(p), "" + q.cantStart());
+                p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE), 2));
+                q.interact(p, InteractionHand.MAIN_HAND, Vec3.ZERO);
+                ctx.check("running, wool doesn't clean it", Math.abs(q.fouling() - 0.35) < 1e-4 && p.getMainHandItem().getCount() == 2,
+                    q.fouling() + " " + p.getMainHandItem());
+                q.stop();
+                q.interact(p, InteractionHand.MAIN_HAND, Vec3.ZERO);
+                ctx.check("stopped, wool cleans it", q.fouling() == 0 && p.getMainHandItem().getCount() == 1, q.fouling() + " " + p.getMainHandItem());
+                ctx.check("and the soot comes back as carbon black", p.getInventory().countItem(ElnRegistry.CARBON_BLACK.get()) == 3,
+                    "" + p.getInventory().countItem(ElnRegistry.CARBON_BLACK.get()));
+            } finally {
+                q.discard();
             }
         }
     }

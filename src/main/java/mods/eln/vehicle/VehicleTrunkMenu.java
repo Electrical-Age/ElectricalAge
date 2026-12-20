@@ -43,7 +43,7 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
 
     /** Client side (MenuType factory). */
     public VehicleTrunkMenu(int id, Inventory inv) {
-        this(id, inv, null, new SimpleContainer(RiddenVehicle.TRUNK_SLOTS), new SimpleContainerData(4));
+        this(id, inv, null, new SimpleContainer(RiddenVehicle.TRUNK_SLOTS), new SimpleContainerData(4 + RiddenVehicle.PANEL_WORDS));
     }
 
     public VehicleTrunkMenu(int id, Inventory inv, RiddenVehicle vehicle) {
@@ -64,6 +64,7 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
                         var h = handler();
                         yield h == null ? 0 : Math.min(PANEL, h.size());
                     }
+                    case 4, 5 -> vehicle.panel(i - 4);
                     default -> {   // which trunk slots get a tab: the server's handlers, as the contents may live server-side
                         int mask = 0;
                         for (int k = 1; k < RiddenVehicle.TRUNK_SLOTS; k++) if (handler(k) != null) mask |= 1 << k;
@@ -76,7 +77,7 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
             }
 
             public int getCount() {
-                return 4;
+                return 4 + RiddenVehicle.PANEL_WORDS;
             }
         };
         addSlot(new Slot(trunk, RiddenVehicle.POWER_SLOT, BATTERY_X, SLOT_Y) {
@@ -131,6 +132,11 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
     /** The open tab (trunk slot 1-3, 0 none) and how many of the panel's slots it uses, as the server last sent them. */
     public int openTab() {
         return data.get(1);
+    }
+
+    /** The vehicle's own word i (RiddenVehicle.panel); -1 in word 0: no controls. */
+    public int vehiclePanel(int i) {
+        return data.get(4 + i);
     }
 
     public int panelSize() {

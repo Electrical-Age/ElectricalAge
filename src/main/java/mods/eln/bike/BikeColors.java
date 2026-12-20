@@ -84,7 +84,7 @@ public final class BikeColors {
     }
 
     /** Slab test: the distance along r where the ray from o enters the box [lo, hi], or -1 if it misses. */
-    static double hit(double[] o, double[] r, double[] lo, double[] hi) {
+    public static double hit(double[] o, double[] r, double[] lo, double[] hi) {
         double t0 = 0, t1 = 16;
         for (int i = 0; i < 3; i++) {
             if (Math.abs(r[i]) < 1e-9) {

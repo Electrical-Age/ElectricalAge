@@ -61,4 +61,24 @@ class QuadShapeTest {
             assertEquals(tinted, grp >= 0, s + ": a dyed region in a dyed part, and only there");
         }
     }
+
+    @Test
+    void theSwingCollapsesInFrontOfTheSkids() {
+        assertEquals(0, QuadShape.swing(1), 1e-9, "flying, the chains hang plumb");
+        for (double rise : new double[]{1, 0.5, 0}) {
+            double[] seat = null;
+            for (double[] b : QuadShape.pickBoxes(rise)) if (b[0] == 2) seat = b;
+            assertTrue(seat[2] >= -1e-6, "the seat never goes into the ground (rise " + rise + ")");
+            if (rise == 1) assertEquals(QuadShape.SEAT_TOP, seat[5], 1e-6, "hanging, it is where the rider sits");
+        }
+        double[] seat = null;
+        double skidsLo = Double.MAX_VALUE;
+        for (double[] b : QuadShape.pickBoxes(0)) {
+            if (b[0] == 2) seat = b;
+            if (b[0] == 0) skidsLo = Math.min(skidsLo, b[2]);
+        }
+        assertEquals(0, skidsLo, 1e-6, "engine off, the skids stand on the ground");
+        assertEquals(0, seat[2], 1e-6, "and the seat lies on it");
+        assertTrue(seat[6] < -8, "in front of the skids, clear of the bar");
+    }
 }

@@ -182,6 +182,14 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
         if (player.level().getEntity(entityId) instanceof RiddenVehicle v && v.getControllingPassenger() == player) v.crashed();
     }
 
+    /** How many words of its own a vehicle shows on its trunk screen (VehicleTrunkMenu syncs them). */
+    public static final int PANEL_WORDS = 2;
+
+    /** Word i of the vehicle's own controls on its trunk screen (server); -1 in word 0: it has none (the bike). */
+    protected int panel(int i) {
+        return -1;
+    }
+
     /** A trunk menu button past the tabs (id >= VehicleTrunkMenu.FIRST_ACTION): the vehicle's own (server). */
     protected boolean menuAction(Player player, int id) {
         return false;

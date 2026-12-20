@@ -93,8 +93,8 @@ public class Quadcopter extends RiddenVehicle {
     /** The swing's seat top, up from the box's bottom (blocks): QuadShape's. */
     public static final double SEAT_Y = QuadShape.SEAT_TOP / 16;
 
-    /** Menu actions (VehicleTrunkMenu.FIRST_ACTION on): start, stop, clean. */
-    public static final int ACTION_START = 10, ACTION_STOP = 11, ACTION_CLEAN = 12;
+    /** Menu actions (VehicleTrunkMenu.FIRST_ACTION on): start, stop. */
+    public static final int ACTION_START = 10, ACTION_STOP = 11;
 
     /** The tank: mB by species key (a key, not an id: ids can move between data reloads). */
     final java.util.LinkedHashMap<String, Double> tank = new java.util.LinkedHashMap<>();
@@ -212,6 +212,21 @@ public class Quadcopter extends RiddenVehicle {
     /** The hover draw (W of fuel heat): a bucket of gasoline lasts MINUTES_PER_BUCKET hovering in Normal. */
     public static double hoverWatts() {
         return 1000 * joulesPerMb(GASOLINE) / (MINUTES_PER_BUCKET * 60);
+    }
+
+    /**
+     * About how long the fuel lasts at this ground speed (s; client or server): the synced fuel share as gasoline, at
+     * the draw of the mode now. (Other light fuels carry about as much heat per mB.)
+     */
+    public double secondsLeft(double speed) {
+        double w = QuadPhysics.fuelWatts(mode(), speed, hoverWatts());
+        return w > 0 ? entityData.get(DATA_FUEL) * TANK_MB * joulesPerMb(GASOLINE) / w : 0;
+    }
+
+    /** Set the fouling (GameTests). */
+    public void setFoul(double f) {
+        foul = f;
+        syncFuel();
     }
 
     /** mB in the tank. */
@@ -488,6 +503,17 @@ public class Quadcopter extends RiddenVehicle {
             return InteractionResult.SUCCESS;
         }
         State st = state();
+        // wool on a fouled engine cleans it, and the wool is used; what came off gives carbon black (as the Fuel
+        // Generator's); only with the engine stopped
+        if (foul > 0.01 && !st.running() && held.is(net.minecraft.tags.ItemTags.WOOL)) {
+            if (!level().isClientSide()) {
+                FuelQuality.carbonFromCleaning(player, foul);
+                foul = 0;
+                syncFuel();
+                if (!player.getAbilities().instabuild) held.shrink(1);
+            }
+            return InteractionResult.SUCCESS;
+        }
         if (player.isSecondaryUseActive() || !(st == State.WAITING)) {
             openCustomInventoryScreen(player);   // (the flight panel: fuel, start and stop, the trunk)
             return InteractionResult.SUCCESS;
@@ -507,17 +533,16 @@ public class Quadcopter extends RiddenVehicle {
                 if (state() == State.WAITING || state() == State.STARTING) stop();
                 return true;
             }
-            case ACTION_CLEAN -> {
-                if (foul <= 0) return false;
-                FuelQuality.carbonFromCleaning(player, foul);
-                foul = 0;
-                syncFuel();
-                return true;
-            }
             default -> {
                 return false;
             }
         }
+    }
+
+    /** The flight panel on the trunk screen: the state, and the fouling in thousandths. */
+    @Override
+    protected int panel(int i) {
+        return i == 0 ? state().ordinal() : (int) Math.round(Math.min(1, foul) * 1000);
     }
 
     @Override
@@ -568,8 +593,27 @@ public class Quadcopter extends RiddenVehicle {
     /** No paint groups yet: the model comes with them. */
     @Override
     protected int paintGroupAt(Player player) {
-        return -1;
+        // the look ray in the copter's frame (blocks: side, up, back as QuadShape's x, y, z), against the dyed parts' boxes
+        // as they stand now (down on the skids with the engine off); the nearest hit wins
+        float yr = getYRot() * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yr), fz = Mth.cos(yr);
+        Vec3 d = player.getEyePosition().subtract(position()), dir = player.getViewVector(1);
+        double[] o = {d.x * fz - d.z * fx, d.y, -(d.x * fx + d.z * fz)};
+        double[] r = {dir.x * fz - dir.z * fx, dir.y, -(dir.x * fx + dir.z * fz)};
+        int best = -1;
+        double bestT = Double.MAX_VALUE, m = PICK_MARGIN;
+        for (double[] b : QuadShape.pickBoxes(state().tall() ? 1 : 0)) {
+            double t = mods.eln.bike.BikeColors.hit(o, r, new double[]{b[1] / 16 - m, b[2] / 16 - m, b[3] / 16 - m}, new double[]{b[4] / 16 + m, b[5] / 16 + m, b[6] / 16 + m});
+            if (t >= 0 && t <= mods.eln.bike.BikeColors.REACH && t < bestT) {
+                bestT = t;
+                best = (int) b[0];
+            }
+        }
+        return best;
     }
+
+    /** Margin round each dyed part for picking (blocks), as the bike's. */
+    static final double PICK_MARGIN = 0.03;
 
     // ---------------------------------------------------------------- saving
 

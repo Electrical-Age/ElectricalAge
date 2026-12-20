@@ -111,6 +111,51 @@ public final class QuadShape {
         return b.m;
     }
 
+    /**
+     * How far the chains swing forward from plumb (radians) when the frame has risen this far (0 down, 1 up): none
+     * while the seat hangs clear of the ground; as the frame comes down the seat rests on the ground and slides forward
+     * on the taut chains (Baughn: the swing collapses when the engine is off).
+     */
+    public static double swing(double rise) {
+        double bar = HUB_Y + BAR - (1 - rise) * DROP;
+        // (the seat's top, where the chains end, is 1 px up when it lies on the ground)
+        double c = (bar - 1) / (2 * LINK);
+        // (the bar ends up half a pixel lower than the seat's top: the chains then point a little up)
+        return c >= 1 ? 0 : Math.acos(Math.max(-1, c));
+    }
+
+    /**
+     * The dyed parts' bounds for picking a group with a dye, as {group, x0, y0, z0, x1, y1, z1} (px, y up, the front
+     * toward -z) with the frame risen this far: one box per solid (a turned solid's box round it), the seat where the
+     * swing puts it.
+     */
+    public static double[][] pickBoxes(double rise) {
+        java.util.List<double[]> out = new java.util.ArrayList<>();
+        double drop = (1 - rise) * DROP, sw = swing(rise);
+        for (Solid s : model().solids) {
+            int g = group(s.part.name);
+            if (g < 0 || !(s instanceof Box b)) continue;
+            double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE}, hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+            var w = s.part.world();
+            for (int c = 0; c < 8; c++) {
+                double[] p = {(c & 1) == 0 ? b.lo[0] : b.hi[0], (c & 2) == 0 ? b.lo[1] : b.hi[1], (c & 4) == 0 ? b.lo[2] : b.hi[2]};
+                w.apply(p, 0);
+                for (int i = 0; i < 3; i++) {
+                    lo[i] = Math.min(lo[i], p[i]);
+                    hi[i] = Math.max(hi[i], p[i]);
+                }
+            }
+            // the frame and guards come down with the copter; the seat swings forward and up (its top where the chains end)
+            double dy = -drop, dz = 0;
+            if (g == 2) {
+                dy = HUB_Y + BAR - drop - 2 * LINK * Math.cos(sw) - SEAT_TOP;
+                dz = -2 * LINK * Math.sin(sw);
+            }
+            out.add(new double[]{g, lo[0], lo[1] + dy, lo[2] + dz, hi[0], hi[1] + dy, hi[2] + dz});
+        }
+        return out.toArray(new double[0][]);
+    }
+
     /** The dye group a part's solids are in (the part's name): 0 frame, 1 guards, 2 seat, -1 unpainted. */
     public static int group(String part) {
         if (part.equals("frame") || part.startsWith("arm")) return 0;

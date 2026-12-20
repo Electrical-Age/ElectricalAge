@@ -1,0 +1,90 @@
+package mods.eln.client.entity;
+
+import mods.eln.quad.QuadShape;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import org.erisia.cad.entity.EntityLayout;
+
+/**
+ * The quadcopter (Baughn 2026-12-20): an X frame with four guarded rotors, and a children's swing on two chains under
+ * it. Its solids are QuadShape's (the checked model library); the texture (textures/entity/quadcopter.png, painted by
+ * QuadTexture) is regions of one material each. Model space in pixels: y down, the ground at 24, the front toward -z.
+ * <p>
+ * With the engine off the frame sits on its skids and the swing lies collapsed in front of it; as the frame rises the
+ * chains swing back under it until they hang (Baughn: the swing collapses when the engine is off). The frame tilts
+ * with the flight; the chains hang plumb.
+ */
+public class QuadModel extends EntityModel<QuadRenderState> {
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(Identifier.fromNamespaceAndPath("eln", "quadcopter"), "main");
+
+    /** Every part (nested ones too) by name, and the dye group of each (QuadShape.group). */
+    static final java.util.List<String[]> NAMES = new java.util.ArrayList<>();
+    private final java.util.List<java.util.Map.Entry<ModelPart, Integer>> parts = new java.util.ArrayList<>();
+    private final ModelPart copter, chainL, chainR, seat;
+    private final ModelPart[] rotors = new ModelPart[4];
+    private final float copterY;
+
+    public QuadModel(ModelPart root) {
+        super(root);
+        if (NAMES.isEmpty()) createLayer();
+        java.util.Map<String, ModelPart> byName = new java.util.HashMap<>();
+        for (String[] n : NAMES) {
+            ModelPart p = (n[1] == null ? root : byName.get(n[1])).getChild(n[0]);
+            byName.put(n[0], p);
+            parts.add(java.util.Map.entry(p, QuadShape.group(n[0])));
+        }
+        copter = byName.get("copter");
+        chainL = byName.get("chain_l");
+        chainR = byName.get("chain_r");
+        seat = byName.get("seat");
+        for (int i = 0; i < 4; i++) rotors[i] = byName.get("rotor" + i);
+        copterY = copter.y;
+    }
+
+    /** The layer from QuadShape's solids, as vanilla cubes. */
+    public static LayerDefinition createLayer() {
+        NAMES.clear();
+        MeshDefinition mesh = new MeshDefinition();
+        java.util.Map<String, PartDefinition> made = new java.util.HashMap<>();
+        for (EntityLayout.EPart p : EntityLayout.layout(QuadShape.model(), QuadShape.GROUND)) {
+            CubeListBuilder cubes = CubeListBuilder.create();
+            for (EntityLayout.EBox b : p.boxes()) cubes.texOffs(b.u(), b.v()).addBox(b.x(), b.y(), b.z(), b.w(), b.h(), b.d());
+            PartPose pose = PartPose.offsetAndRotation(p.ox(), p.oy(), p.oz(), p.rx(), p.ry(), p.rz());
+            PartDefinition parent = p.parent() == null ? mesh.getRoot() : made.get(p.parent());
+            made.put(p.name(), parent.addOrReplaceChild(p.name(), cubes, pose));
+            NAMES.add(new String[]{p.name(), p.parent()});
+        }
+        return LayerDefinition.create(mesh, QuadShape.TEX_W, QuadShape.TEX_H);
+    }
+
+    @Override
+    public void setupAnim(QuadRenderState s) {
+        super.setupAnim(s);
+        // one dye group per draw (QuadRenderer draws each with its colour); parent parts still place their children
+        for (var e : parts) e.getKey().skipDraw = e.getValue() != s.group;
+        // the frame: down on its skids with the engine off, tilted with the flight (nose down: +x; right side down:
+        // the model's right is -x, so -z)
+        copter.y = copterY + (1 - s.rise) * QuadShape.DROP;
+        float pitch = s.pitch * Mth.DEG_TO_RAD, roll = -s.roll * Mth.DEG_TO_RAD;
+        copter.xRot = pitch;
+        copter.zRot = roll;
+        // the chains hang plumb (undoing the frame's tilt), swung forward (-z) when the seat lies on the ground;
+        // the seat stays level
+        float sw = (float) QuadShape.swing(s.rise);
+        for (ModelPart c : new ModelPart[]{chainL, chainR}) {
+            c.xRot = -pitch - sw;
+            c.zRot = -roll;
+        }
+        seat.xRot = sw;
+        // the rotors: neighbours turn opposite ways, as a quadcopter's do
+        for (int i = 0; i < 4; i++) rotors[i].yRot = i % 2 == 0 ? s.rotor : -s.rotor;
+    }
+}
