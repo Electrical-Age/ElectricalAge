@@ -126,6 +126,11 @@ public class Quadcopter extends RiddenVehicle {
     double measuredFwd, measuredRight;
     /** Its velocity in its heading frame (forward, right; b/s), measured, for the drag in its tilt. */
     double measuredVFwd, measuredVRight;
+    /** Its velocity in the world (x, z, up; b/s), averaged over a few ticks: what it carries on with when its rider gets off. */
+    double keptVx, keptVz, keptVu;
+    /** Where it was at the last swing tick (NaN: start from xo). */
+    double swingX = Double.NaN, swingY, swingZ;
+    static final double KEPT_SMOOTH = 0.3;
     static final double ACC_SMOOTH = 0.2;
     /**
      * Where the rider's seat point is over the board's top (blocks): with the swing pose's legs (RiderPose) their thighs
@@ -437,13 +442,23 @@ public class Quadcopter extends RiddenVehicle {
         swingLeftO = (float) swing.left;
         if (!state().tall()) {
             swing.reset();
-            lastVx = Double.NaN;
-            measuredFwd = measuredRight = measuredVFwd = measuredVRight = 0;
+            lastVx = swingX = Double.NaN;
+            measuredFwd = measuredRight = measuredVFwd = measuredVRight = keptVx = keptVz = keptVu = 0;
             return;
         }
         float yr = getYRot() * Mth.DEG_TO_RAD;
         double fx = -Mth.sin(yr), fz = Mth.cos(yr), dt = QuadPhysics.DT;
-        double vx = (getX() - xo) / dt, vz = (getZ() - zo) / dt, vu = (getY() - yo) / dt;
+        // (from where it was at the last swing tick, not xo: on the server a ridden copter moves by the rider's packets
+        // between ticks, after xo has caught up, so xo would read it as standing still)
+        if (Double.isNaN(swingX)) {
+            swingX = xo;
+            swingY = yo;
+            swingZ = zo;
+        }
+        double vx = (getX() - swingX) / dt, vz = (getZ() - swingZ) / dt, vu = (getY() - swingY) / dt;
+        swingX = getX();
+        swingY = getY();
+        swingZ = getZ();
         // (a teleport or the first tick: no acceleration from it)
         if (Double.isNaN(lastVx) || Math.abs(vx - lastVx) + Math.abs(vz - lastVz) > 40) {
             lastVx = vx;
@@ -457,6 +472,11 @@ public class Quadcopter extends RiddenVehicle {
         double ax = (vx - lastVx) / dt, az = (vz - lastVz) / dt;
         measuredFwd += ACC_SMOOTH * (ax * fx + az * fz - measuredFwd);
         measuredRight += ACC_SMOOTH * (-ax * fz + az * fx - measuredRight);
+        if (Math.hypot(vx, vz) < 3 * QuadPhysics.VMAX_SPORT) {   // (not a teleport)
+            keptVx += KEPT_SMOOTH * (vx - keptVx);
+            keptVz += KEPT_SMOOTH * (vz - keptVz);
+            keptVu += KEPT_SMOOTH * (vu - keptVu);
+        }
         measuredVFwd = vx * fx + vz * fz;
         measuredVRight = -vx * fz + vz * fx;
         swing.step(measuredVFwd, measuredVRight, measuredFwd, measuredRight, (vu - lastVu) / dt, dt);
@@ -681,11 +701,13 @@ public class Quadcopter extends RiddenVehicle {
             setState(State.WAITING);
             return;
         }
-        // (one tick's measure: a bunched move or a teleport can read anything, so within what it can fly)
-        double v = QuadPhysics.VMAX_SPORT;
-        physics.fwd = Utils.limit(measuredVFwd, -v, v);
-        physics.right = Utils.limit(measuredVRight, -v, v);
-        physics.up = Double.isNaN(lastVx) ? 0 : Utils.limit(lastVu, -QuadPhysics.CLIMB, QuadPhysics.CLIMB);
+        // (averaged over a few ticks, since the rider's moves arrive bunched, and within what it can fly: a teleport can
+        // read anything)
+        float yr = getYRot() * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yr), fz = Mth.cos(yr), v = QuadPhysics.VMAX_SPORT;
+        physics.fwd = Utils.limit(keptVx * fx + keptVz * fz, -v, v);
+        physics.right = Utils.limit(-keptVx * fz + keptVz * fx, -v, v);
+        physics.up = Utils.limit(keptVu, -QuadPhysics.CLIMB, QuadPhysics.CLIMB);
         physics.tiltFwd = Math.tan(Math.toRadians(QuadPhysics.tilt(measuredFwd, physics.fwd)));
         physics.tiltRight = Math.tan(Math.toRadians(QuadPhysics.tilt(measuredRight, physics.right)));
         setState(State.LANDING);

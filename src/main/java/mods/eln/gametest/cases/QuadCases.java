@@ -32,6 +32,7 @@ public final class QuadCases {
         cases.add(new BurnRate());
         cases.add(new Dry());
         cases.add(new Landing());
+        cases.add(new HopOff());
         cases.add(new Save());
         cases.add(new WoolCleans());
         cases.add(new SwingTrails());
@@ -301,6 +302,66 @@ public final class QuadCases {
                 ctx.check("it sinks about 2 b/s", Math.abs(y0 - q.getY() - Quadcopter.LAND_SPEED) < 0.5, (y0 - q.getY()) + "");
                 for (int t = 0; t < 100 && q.state() != State.OFF; t++) q.tick();
                 ctx.check("down: it stops", q.state() == State.OFF && q.onGround(), q.state() + " " + q.onGround());
+            } finally {
+                p.stopRiding();
+                q.discard();
+            }
+        }
+    }
+
+    /**
+     * Its rider hops off at speed: it carries on and slows to a stop in the air, as a real one would, rather than
+     * stopping dead (AdventurAgent). The rider's moves reach the server between ticks, as here.
+     */
+    static final class HopOff implements TestCase {
+        public String id() {
+            return "quad_hop_off_carries_on";
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        Quadcopter q;
+
+        public void build(TestContext ctx) {
+            q = spawn(ctx, ctx.at(12, 1, 2));
+        }
+
+        public void measure(TestContext ctx) {
+            var p = player(ctx, "hop", q);
+            try {
+                q.pour(bucket("eln:gasoline"));
+                q.start(p);
+                for (int t = 0; t < Quadcopter.SPIN_UP; t++) q.serverTick();
+                p.startRiding(q);
+                q.setPos(q.getX(), q.getY() + 3, q.getZ());
+                q.setYRot(0);
+                for (int t = 0; t < 8; t++) {   // 12 b/s toward +z, moved between ticks
+                    q.setPos(q.getX(), q.getY(), q.getZ() + 0.6);
+                    q.tick();
+                }
+                p.stopRiding();
+                double z0 = q.getZ();
+                for (int t = 0; t < 10; t++) q.tick();
+                double moved = q.getZ() - z0;
+                ctx.check("it carries on after the rider is off", moved > 3 && moved < 6, moved + " blocks in 0.5 s");
+                for (int t = 0; t < 60; t++) q.tick();
+                double z1 = q.getZ();
+                q.tick();
+                ctx.check("then stops", Math.abs(q.getZ() - z1) < 0.02, (q.getZ() - z1) + " b/tick");
             } finally {
                 p.stopRiding();
                 q.discard();
