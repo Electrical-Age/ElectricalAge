@@ -2484,7 +2484,7 @@ public final class OilCases {
                 ctx.check(id + ": past its shut-off the pump returns next to nothing (under 10 %)", pumped < 0.1 * steam,
                     String.format("%.1f of %.1f g", pumped * 1000, steam * 1000));
                 ctx.check(id + ": and the vessel fills", fill > fill0 + 0.005, String.format("%.1f%% -> %.1f%%", fill0 * 100, fill * 100));
-                ctx.check(id + ": Jade: shut off, needs a pipe pump", jade.startsWith("21") && jade.endsWith("(stalled — head too high)"), jade);
+                ctx.check(id + ": Jade: shut off, needs a pipe pump", Math.abs(Double.parseDouble(jade.split(" ")[0]) - 21) < 0.5 && jade.endsWith("(stalled — head too high)"), jade);
             }
         }
     }

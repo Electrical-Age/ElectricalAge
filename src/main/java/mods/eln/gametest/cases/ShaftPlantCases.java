@@ -402,7 +402,7 @@ public final class ShaftPlantCases {
                 ctx.check(id + ": Jade: the pump's back-pressure and its share of rated flow", jade.matches("\\d+\\.\\d{2} bar \\(\\d+ % flow\\)"), jade);
             } else {
                 ctx.check(id + ": past its shut-off it returns nothing (under 1 g/s)", rate < 0.001, String.format("%.2f g/s", rate * 1000));
-                ctx.check(id + ": Jade: shut off, needs a pipe pump", jade.startsWith("41") && jade.endsWith("(stalled — head too high)"), jade);
+                ctx.check(id + ": Jade: shut off, needs a pipe pump", Math.abs(Double.parseDouble(jade.split(" ")[0]) - 41) < 0.5 && jade.endsWith("(stalled — head too high)"), jade);
             }
         }
     }
