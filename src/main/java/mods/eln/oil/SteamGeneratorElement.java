@@ -521,7 +521,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         }
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", load.getU()));
         info.detail(I18N.tr("Steam used"), EaUnits.steamGrams(steamRate) + "/s");
-        if (condenser != null) info.detail(I18N.tr("Exhaust"), String.format(I18N.tr("Condenser (%.2f bar)"), condenser.vessel.P() / 1e5));
+        if (condenser != null) info.detail(I18N.tr("Exhaust"), I18N.tr("Condenser (%1$)", EaUnits.barReading(condenser.vessel.P())));
         if (inlet != null) info.detail(I18N.tr("Pressure efficiency"), Utils.plotPercent(pressureEfficiency()));
         info.detail(I18N.tr("Steam valve"), Utils.plotPercent(Math.min(gate, limit)));
         info.detail(I18N.tr("Control"), controls.controlExternal ? I18N.tr("External (%1$)", Utils.plotPercent(limit))

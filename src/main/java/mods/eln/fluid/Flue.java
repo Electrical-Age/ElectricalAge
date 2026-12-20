@@ -221,8 +221,8 @@ public final class Flue {
     public String jade() {
         if (node == null) return null;
         if (!piped()) return mods.eln.i18n.I18N.tr("Open stack");
-        double p = FluidWorld.nodeFor(node).P() / 1e5;
-        return choked ? String.format(mods.eln.i18n.I18N.tr("Piped, choked, %.2f bar"), p) : String.format(mods.eln.i18n.I18N.tr("Piped, %.2f bar"), p);
+        String p = mods.eln.sim.fluid.EaUnits.barReading(FluidWorld.nodeFor(node).P());
+        return choked ? mods.eln.i18n.I18N.tr("Piped, choked, %1$", p) : mods.eln.i18n.I18N.tr("Piped, %1$", p);
     }
 
     public void write(CompoundTag nbt) {

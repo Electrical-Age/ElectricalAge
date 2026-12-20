@@ -114,9 +114,9 @@ public class ThrottleValveScreen extends Screen {
     }
 
     Component label(double v) {
-        if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_PURGE) return Component.literal(mods.eln.i18n.I18N.tr("Vents gas above: %1$ bar", String.format("%.1f", toBar(v))));
-        if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_SAFETY) return Component.literal(mods.eln.i18n.I18N.tr("Lifts at: %1$ bar", String.format("%.1f", toBar(v))));
-        if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_PRESSURE) return Component.literal(mods.eln.i18n.I18N.tr("Set point: %1$ bar", String.format("%.2f", toBarP(v))));
+        if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_PURGE) return Component.literal(mods.eln.i18n.I18N.tr("Vents gas above: %1$", mods.eln.sim.fluid.EaUnits.barReading(toBar(v) * 1e5)));
+        if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_SAFETY) return Component.literal(mods.eln.i18n.I18N.tr("Lifts at: %1$", mods.eln.sim.fluid.EaUnits.barReading(toBar(v) * 1e5)));
+        if (kind == mods.eln.node.voxel.VoxelNode.SCREEN_PRESSURE) return Component.literal(mods.eln.i18n.I18N.tr("Set point: %1$", mods.eln.sim.fluid.EaUnits.barReading(toBarP(v) * 1e5)));
         return Component.literal(mods.eln.i18n.I18N.tr("Open: %1$", mods.eln.misc.Utils.plotPercent(v)));
     }
 

@@ -65,8 +65,8 @@ public class OilPumpDescriptor extends TransparentNodeDescriptor implements mods
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Pumps crude oil or water up well casing (~%.0f B/h at %.0f W).",
-            nominalP / energyPerMb(false, 40) * 3.6, nominalP));
-        list.add("Place on well casing reaching an oil lake or water.");
+        list.add(mods.eln.i18n.I18N.tr("Pumps crude oil or water up well casing (~%1$ B/h at %2$).",
+            String.format("%.0f", nominalP / energyPerMb(false, 40) * 3.6), mods.eln.api.Meters.watts(nominalP)));
+        list.add(mods.eln.i18n.I18N.tr("Place on well casing reaching an oil lake or water."));
     }
 }

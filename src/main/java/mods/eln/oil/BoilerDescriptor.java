@@ -125,13 +125,13 @@ public class BoilerDescriptor extends TransparentNodeDescriptor {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(height > 1 ? "Large steam boiler (2×2×2 multiblock)." : "Boils water into steam using external heat.");
-        list.add(String.format("Capacity: %d B | Max heat: %.0f kW at 20 bar (%.0f kW at 10 bar).",
-            waterMb / 1000, heatLimitW(20e5) / 1000, heatLimitW(10e5) / 1000));
-        list.add(String.format("Bursts over %.0f bar.", burstPa / 1e5));
+        list.add(mods.eln.i18n.I18N.tr(height > 1 ? "Large steam boiler (2×2×2 multiblock)." : "Boils water into steam using external heat."));
+        list.add(mods.eln.i18n.I18N.tr("Capacity: %1$ B | Max heat: %2$ at %3$ (%4$ at %5$).",
+            waterMb / 1000, mods.eln.api.Meters.watts(heatLimitW(20e5)), mods.eln.sim.fluid.EaUnits.bar(20e5), mods.eln.api.Meters.watts(heatLimitW(10e5)), mods.eln.sim.fluid.EaUnits.bar(10e5)));
+        list.add(mods.eln.i18n.I18N.tr("Bursts over %1$.", mods.eln.sim.fluid.EaUnits.bar(burstPa)));
         mods.eln.client.ItemTooltips.detail(list,
-            height > 1 ? "Expands right, back, and up from placement. Gauge-glass level output: 0–5 V."
-                : "Gauge-glass level signal: 0–5 V.",
-            "Boiling temperature rises with pressure.");
+            mods.eln.i18n.I18N.tr(height > 1 ? "Expands right, back, and up from placement. Gauge-glass level output: 0–5 V."
+                : "Gauge-glass level signal: 0–5 V."),
+            mods.eln.i18n.I18N.tr("Boiling temperature rises with pressure."));
     }
 }

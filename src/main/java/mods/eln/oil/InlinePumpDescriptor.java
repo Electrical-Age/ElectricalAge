@@ -67,10 +67,10 @@ public class InlinePumpDescriptor extends TransparentNodeDescriptor {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Inline booster pump: up to %.0f mB/s, %.0f bar head (%.0f W).",
-            RATED_KG_PER_S / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER, HEAD_PA / 1e5, NOMINAL_P));
-        list.add("Liquid only — cavitates on steam or boiling water.");
+        list.add(mods.eln.i18n.I18N.tr("Inline booster pump: up to %1$ mB/s, %2$ head (%3$).",
+            String.format("%.0f", RATED_KG_PER_S / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER), mods.eln.sim.fluid.EaUnits.bar(HEAD_PA), mods.eln.api.Meters.watts(NOMINAL_P)));
+        list.add(mods.eln.i18n.I18N.tr("Liquid only — cavitates on steam or boiling water."));
         mods.eln.client.ItemTooltips.detail(list,
-            "Places along your view (inlet behind you, outlet ahead). 0–5 V speed signal.");
+            mods.eln.i18n.I18N.tr("Places along your view (inlet behind you, outlet ahead). 0–5 V speed signal."));
     }
 }

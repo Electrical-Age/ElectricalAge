@@ -230,7 +230,7 @@ public class CondenserCoilElement extends TransparentNodeElement implements Flui
         info.headline(I18N.tr("Condensing"), EaUnits.grams(liquidRate * 1000) + "/s");
         info.detail(I18N.tr("Gas out"), EaUnits.grams(gasRate * 1000) + "/s");
         info.detail(I18N.tr("Shell"), mods.eln.api.Meters.celsius(thermal.Tc + PhysicalConstant.Tref - Water.T0));
-        info.detail(I18N.tr("Pressure"), String.format("%.2f bar", coil.P() / 1e5));
+        info.detail(I18N.tr("Pressure"), EaUnits.barReading(coil.P()));
         info.detail(I18N.tr("Contents"), EaUnits.composition(coil));
         return info;
     }

@@ -61,7 +61,7 @@ public class ElectricHeaterDescriptor extends TransparentNodeDescriptor {
 
     /** Its own tooltip lines, after the common ones. */
     protected void addLines(List<String> list) {
-        list.add(String.format("Converts electricity into heat (%.0f W).", nominalP));
-        mods.eln.client.ItemTooltips.detail(list, "Accepts a Regulator for temperature control.");
+        list.add(mods.eln.i18n.I18N.tr("Converts electricity into heat (%1$).", mods.eln.api.Meters.watts(nominalP)));
+        mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Accepts a Regulator for temperature control."));
     }
 }

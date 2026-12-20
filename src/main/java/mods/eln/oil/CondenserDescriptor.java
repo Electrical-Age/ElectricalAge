@@ -68,8 +68,8 @@ public class CondenserDescriptor extends TransparentNodeDescriptor {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Condenses %.0f W turbine exhaust into water and pulls vacuum (rejects %.1f kW).", turbineP, nominalHeat / 1000));
-        list.add(String.format("Condensate pump: %.0f bar rated (%.0f bar shut-off).", pump.ratedPa / 1e5, pump.shutoffPa / 1e5));
-        mods.eln.client.ItemTooltips.detail(list, "Place against a turbine's exhaust side. Thermal cables increase cooling.");
+        list.add(mods.eln.i18n.I18N.tr("Condenses %1$ turbine exhaust into water and pulls vacuum (rejects %2$).", mods.eln.api.Meters.watts(turbineP), mods.eln.api.Meters.watts(nominalHeat)));
+        list.add(mods.eln.i18n.I18N.tr("Condensate pump: %1$ rated (%2$ shut-off).", mods.eln.sim.fluid.EaUnits.bar(pump.ratedPa), mods.eln.sim.fluid.EaUnits.bar(pump.shutoffPa)));
+        mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Place against a turbine's exhaust side. Thermal cables increase cooling."));
     }
 }

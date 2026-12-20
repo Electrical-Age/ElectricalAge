@@ -47,9 +47,9 @@ public class PlantCondenserDescriptor extends TransparentNodeDescriptor {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Large vacuum condenser for LP turbines (rejects %.0f kW).", nominalHeat / 1000));
-        list.add(String.format("Requires adjacent Shaft Motor. Pump: %.0f bar rated (%.0f bar shut-off).",
-            pump.ratedPa / 1e5, pump.shutoffPa / 1e5));
-        mods.eln.client.ItemTooltips.detail(list, "Thermal cables or cooling water increase heat rejection.");
+        list.add(mods.eln.i18n.I18N.tr("Large vacuum condenser for LP turbines (rejects %1$).", mods.eln.api.Meters.watts(nominalHeat)));
+        list.add(mods.eln.i18n.I18N.tr("Requires adjacent Shaft Motor. Pump: %1$ rated (%2$ shut-off).",
+            mods.eln.sim.fluid.EaUnits.bar(pump.ratedPa), mods.eln.sim.fluid.EaUnits.bar(pump.shutoffPa)));
+        mods.eln.client.ItemTooltips.detail(list, mods.eln.i18n.I18N.tr("Thermal cables or cooling water increase heat rejection."));
     }
 }

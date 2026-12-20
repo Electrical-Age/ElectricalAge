@@ -502,8 +502,8 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
         if (foul > 0.25) info.headline(I18N.tr("Fouling"), String.format(I18N.tr("%.0f %% fouled (%.0f %% power)"), foul * 100, (1 - foul) * 100));
         info.headline(I18N.tr("Speed"), Utils.plotRads("", rads));
         info.headline(I18N.tr("Shaft power"), Utils.plotPower("", shaftW));
-        info.detail(I18N.tr("Fuel"), fuelIn.vessel == null ? I18N.tr("Empty") : String.format("%s, %.2f bar, %s", EaUnits.composition(fuelIn.vessel),
-            fuelIn.vessel.P() / 1e5, Utils.plotPower("", fuelW)));
+        info.detail(I18N.tr("Fuel"), fuelIn.vessel == null ? I18N.tr("Empty") : EaUnits.composition(fuelIn.vessel) + ", "
+            + EaUnits.barReading(fuelIn.vessel.P()) + ", " + mods.eln.api.Meters.watts(fuelW));
         if (fuelIn.vessel != null && fuelIn.feedId() >= 0) {
             var q = FuelQuality.rate(fuelIn.vessel, fuelIn.feedId(), FuelQuality.TURBINE_LO, FuelQuality.TURBINE_HI);
             double rate = FuelQuality.foulRate(q.coking(), FuelQuality.ENGINE_BALANCE);

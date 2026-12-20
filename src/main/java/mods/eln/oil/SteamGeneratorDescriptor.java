@@ -89,11 +89,11 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Steam turbine: up to %.0f W at %.0f bar (%s/s).", nominalP, NOMINAL_PA / 1e5,
+        list.add(mods.eln.i18n.I18N.tr("Steam turbine: up to %1$ at %2$ (%3$/s).", mods.eln.api.Meters.watts(nominalP), mods.eln.sim.fluid.EaUnits.bar(NOMINAL_PA),
             mods.eln.sim.fluid.EaUnits.steamGrams(nominalSteam())));
-        list.add(String.format("Casing bursts over %.0f bar.", BURST_PA / 1e5));
-        list.add("Might want a boiler with that.");   // (Baughn: the heat turbine gave way to steam, with no hint)
+        list.add(mods.eln.i18n.I18N.tr("Casing bursts over %1$.", mods.eln.sim.fluid.EaUnits.bar(BURST_PA)));
+        list.add(mods.eln.i18n.I18N.tr("Might want a boiler with that."));   // (Baughn: the heat turbine gave way to steam, with no hint)
         mods.eln.client.ItemTooltips.detail(list,
-            "Screen: throttle or inlet pressure regulator. Left signal: external control.");
+            mods.eln.i18n.I18N.tr("Screen: throttle or inlet pressure regulator. Left signal: external control."));
     }
 }

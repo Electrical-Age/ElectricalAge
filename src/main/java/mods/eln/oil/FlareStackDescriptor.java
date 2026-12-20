@@ -31,6 +31,6 @@ public class FlareStackDescriptor extends TransparentNodeDescriptor {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Vents and burns piped gas, and liquids up to %.0f mB/s.", BURN_RATE));
+        list.add(mods.eln.i18n.I18N.tr("Vents and burns piped gas, and liquids up to %1$ mB/s.", String.format("%.0f", BURN_RATE)));
     }
 }

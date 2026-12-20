@@ -320,9 +320,9 @@ public class SteamCrackerElement extends TransparentNodeElement implements mods.
         else state = I18N.tr(status);
         info.headline(I18N.tr("State"), state);
         info.headline(I18N.tr("Gasoline"), mods.eln.sim.fluid.EaUnits.tank(gasolineMb(), GASOLINE_TANK_MB));
-        info.headline(I18N.tr("Steam"), mods.eln.sim.fluid.EaUnits.steamGrams(steamMb()) + String.format(", %.1f bar", steamIn.vessel == null ? 0 : steamIn.vessel.P() / 1e5));
+        info.headline(I18N.tr("Steam"), mods.eln.sim.fluid.EaUnits.steamGrams(steamMb()) + ", " + mods.eln.sim.fluid.EaUnits.barReading(steamIn.vessel == null ? 0 : steamIn.vessel.P()));
         info.detail(I18N.tr("Butadiene"), mods.eln.sim.fluid.EaUnits.tank(butadieneMb(), BUTADIENE_TANK_MB));
-        info.detail(I18N.tr("Natural gas"), mods.eln.sim.fluid.EaUnits.volume(gasMb()) + String.format(", %.1f bar", gasOut.vessel == null ? 0 : gasOut.vessel.P() / 1e5));
+        info.detail(I18N.tr("Natural gas"), mods.eln.sim.fluid.EaUnits.volume(gasMb()) + ", " + mods.eln.sim.fluid.EaUnits.barReading(gasOut.vessel == null ? 0 : gasOut.vessel.P()));
         info.detail(I18N.tr("Power"), Utils.plotPower("", machine.watts()));
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", machine.volts()));
         return info;

@@ -117,7 +117,7 @@ public class TankDescriptor extends TransparentNodeDescriptor {
     public static void putProbe(mods.eln.compat.jade.ProbeLines info, mods.eln.sim.fluid.FluidNode v, double workingPa, double burstPa) {
         double fill = Math.min(1, v.liquidVolume() / v.volume);
         String warn = v.P() > 0.85 * burstPa ? " — " + mods.eln.i18n.I18N.tr("near bursting")
-            : v.P() > workingPa ? " (" + String.format(mods.eln.i18n.I18N.tr("over %.0f bar rating"), workingPa / 1e5) + ")" : "";
+            : v.P() > workingPa ? " (" + mods.eln.i18n.I18N.tr("over %1$ rating", mods.eln.sim.fluid.EaUnits.bar(workingPa)) + ")" : "";
         info.headline(mods.eln.i18n.I18N.tr("Pressure"), mods.eln.sim.fluid.EaUnits.pressureLine(v) + warn);
         info.headline(mods.eln.i18n.I18N.tr("Contents"), mods.eln.sim.fluid.EaUnits.composition(v, mods.eln.sim.fluid.EaUnits.TRACE_MB));
         info.headline(mods.eln.i18n.I18N.tr("Liquid"), mods.eln.sim.fluid.EaUnits.volume(v.liquidVolume() * mods.eln.sim.fluid.Water.RHO_L

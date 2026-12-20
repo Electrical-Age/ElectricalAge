@@ -46,10 +46,10 @@ public class HeatExchangerDescriptor extends TransparentNodeDescriptor {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Transfers heat between two isolated pipe streams (%.0f W/K per 2×2 slice).", 4 * ua));
-        list.add(String.format("Multiblock: up to 2×2×8 (%.0f B per side per block).",
-            sideVolume * mods.eln.sim.fluid.Water.RHO_L / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER / 1000));
+        list.add(mods.eln.i18n.I18N.tr("Transfers heat between two isolated pipe streams (%1$ per 2×2 slice).", mods.eln.api.Meters.of(4 * ua, "W/K")));
+        list.add(mods.eln.i18n.I18N.tr("Multiblock: up to 2×2×8 (%1$ B per side per block).",
+            String.format("%.0f", sideVolume * mods.eln.sim.fluid.Water.RHO_L / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER / 1000)));
         mods.eln.client.ItemTooltips.detail(list,
-            "Both streams must flow; either side may boil or condense.");
+            mods.eln.i18n.I18N.tr("Both streams must flow; either side may boil or condense."));
     }
 }

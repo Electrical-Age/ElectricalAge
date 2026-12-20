@@ -209,7 +209,7 @@ public class AirBlowerElement extends TransparentNodeElement implements FluidDev
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         info.headline(I18N.tr("Speed"), Utils.plotPercent(share));
-        if (outlet != null) info.headline(I18N.tr("Outlet"), String.format("%.2f bar gauge", (FluidWorld.nodeFor(outlet).P() - Water.P_ATM) / 1e5));
+        if (outlet != null) info.headline(I18N.tr("Outlet"), I18N.tr("%1$ gauge", mods.eln.sim.fluid.EaUnits.barReading(FluidWorld.nodeFor(outlet).P() - Water.P_ATM)));
         info.headline(I18N.tr("Air"), String.format("%.1f g/s", kgPerS * 1000));
         info.detail(I18N.tr("Power"), Utils.plotPower("", resistor.getP()));
         return info;

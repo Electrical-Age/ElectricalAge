@@ -81,7 +81,8 @@ public class SubmersiblePumpDescriptor extends TransparentNodeDescriptor impleme
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
-        list.add(String.format("Submerged water pump: up to %.0f mB/s, %.0f bar head (%.0f W).", nominalMbPerS, shutoffPa / 1e5, nominalP));
+        list.add(tr("Submerged water pump: up to %1$ mB/s, %2$ head (%3$).", String.format("%.0f", nominalMbPerS), EaUnits.bar(shutoffPa),
+            mods.eln.api.Meters.watts(nominalP)));
         mods.eln.client.ItemTooltips.detail(list, tr("Submerge in water. 0–5 V front signal sets speed."));
     }
 }

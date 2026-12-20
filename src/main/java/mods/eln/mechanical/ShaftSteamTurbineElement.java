@@ -528,7 +528,7 @@ public class ShaftSteamTurbineElement extends SimpleShaftElement implements Flui
         if (tripped) return I18N.tr("Tripped: overspeed");
         if (brakeW > 0) return I18N.tr("Braking (wet steam)");
         if (spec.wetBraking && exhaustPiped && exhaustPa() > 3 * spec.ratedExhaustPa)
-            return String.format(I18N.tr("Low vacuum (%.2f bar)"), exhaustPa() / 1e5);
+            return I18N.tr("Low vacuum (%1$)", EaUnits.barReading(exhaustPa()));
         if (spec.wetBraking && !exhaustPiped)
             return I18N.tr("Venting to air");
         if (inlet == null || steamKgPerS < 1e-4) return controls.limit <= 0.001 ? I18N.tr("Valve shut") : I18N.tr("No steam");
@@ -550,7 +550,7 @@ public class ShaftSteamTurbineElement extends SimpleShaftElement implements Flui
             else info.detail(I18N.tr("Inlet pressure"), pStr);
         }
         info.detail(I18N.tr("Steam used"), String.format("%.1f g/s", steamKgPerS * 1000));
-        info.detail(I18N.tr("Exhaust"), exhaustPiped ? String.format("%.2f bar, %s", exhaustPa() / 1e5, I18N.tr("piped")) : I18N.tr("Venting"));
+        info.detail(I18N.tr("Exhaust"), exhaustPiped ? EaUnits.barReading(exhaustPa()) + ", " + I18N.tr("piped") : I18N.tr("Venting"));
         if (inlet != null) info.detail(I18N.tr("Work per kg"), String.format("%.0f kJ/kg", jPerKg() / 1000));
         if (wetShare() > 0.01) info.detail(I18N.tr("Wet steam"), Utils.plotPercent(wetShare())
             + (brakeW > 0 ? ", " + I18N.tr("braking") + " " + mods.eln.api.Meters.watts(brakeW) : ""));
