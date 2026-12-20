@@ -45,6 +45,7 @@ public final class HpPlantCases {
         // (air mains on the air ports, todo #504: with the natural draught beside the damper, the burners reach FORCED_MAX
         // under these mains; before, as tank pressure, they fired 2.36 x (16.68 kW a furnace) and 2.77 x (19.52 kW))
         cases.add(new FurnacePlant("hp_plant_furnace_fired_forced_air", 20, 1.36e5, 11000, 17670, 8690, 3.7, false));
+        // (higher mains than the row above, the same expected numbers: the burners have saturated at FORCED_MAX)
         cases.add(new FurnacePlant("hp_plant_boiler_limit_under", 20, 1.77e5, 13000, 17670, 8690, 3.7, false));
         // (todo #504: past DAMPER_DP the burners fire no more than FORCED_MAX x: two Big burners on a Boiler can no longer
         // fire it past its limit, which tripped it at 3.2 x; the boiler now holds)
