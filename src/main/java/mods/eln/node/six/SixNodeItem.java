@@ -103,7 +103,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                 if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(error));
                 return false;
             }
-            if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, NO_SUPPORT);
+            if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
             GhostGroup ghostgroup = descriptor.getGhostGroup(direction, LRDU.Up);
             if (ghostgroup != null) ghostgroup.plot(coord, coord, descriptor.getGhostGroupUuid());
 
@@ -133,7 +133,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             if (!(world.getBlockEntity(pos) instanceof mods.eln.node.voxel.VoxelNodeEntity ve) || !(ve.getNode() instanceof mods.eln.node.voxel.VoxelNode v))
                 return refuse(player, "That block isn't ready yet: try again");
             if (anywhere) {
-                if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, NO_SUPPORT);
+                if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
                 String err = v.placeAnywhere(stack, direction, at[0], at[1], at[2], player);
                 if (err != null && player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(err));
                 return err == null;
@@ -143,7 +143,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                 if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("No room on that face")));
                 return false;
             }
-            if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, NO_SUPPORT);
+            if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
             String error = descriptor.checkCanPlace(new Coordonate(pos, world), direction, LRDU.Up);
             if (error != null) {
                 if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(error));
@@ -168,12 +168,10 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                 return true;
             }
             if (sixNode.isSideKept(direction.getInt())) return sixNode.createSubBlock(stack, direction, player);   // (refuses, and says why)
-            return refuse(player, sixNode.getSideEnable(direction) ? mods.eln.i18n.I18N.tr("Face already occupied") : NO_SUPPORT);
+            return refuse(player, sixNode.getSideEnable(direction) ? mods.eln.i18n.I18N.tr("Face already occupied") : mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
         }
-        return refuse(player, mods.eln.i18n.I18N.tr("Something is in the way"));
+        return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.IN_THE_WAY));
     }
-
-    static final String NO_SUPPORT = mods.eln.i18n.I18N.tr("Needs a solid block behind that face");
 
     /** Every refusal says why, on the action bar (AdventurAgent: a click that did nothing and said nothing). */
     static boolean refuse(Player player, String why) {

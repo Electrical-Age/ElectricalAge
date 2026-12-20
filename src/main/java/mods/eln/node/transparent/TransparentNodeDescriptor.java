@@ -139,7 +139,7 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
             return tr("Can't place on this side");
 
         GhostGroup ghostGroup = getGhostGroup(front);
-        if (ghostGroup != null && ghostGroup.canBePloted(coord) == false) return tr("Not enough space for this block");
+        if (ghostGroup != null && ghostGroup.canBePloted(coord) == false) return tr(mods.eln.node.six.SixNodeDescriptor.NO_SPACE);
         return null;
     }
 

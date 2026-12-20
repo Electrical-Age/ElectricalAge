@@ -364,6 +364,12 @@ public final class KitPreview {
         return previewForTests(p, ToolbagItem.supply(bag, fit.kind()), pos, face, hit);
     }
 
+    /** Why a kit can't lay or mend a run: it is short. "Need 12 blocks of cable (this kit has 5 blocks)", the one
+     *  wording for the preview, the lay and the mend. */
+    static String shortage(int need, String noun, String holder, int have) {
+        return mods.eln.i18n.I18N.tr("Need %1$ of %2$ (%3$ has %4$)", KitItem.blocksText(need), noun, holder, KitItem.blocksText(have));
+    }
+
     /**
      * Why a route click failed, on its own line above the action bar for a few seconds (Baughn 2026-11-18, #521: the
      * preview's next line, the route's length, replaced it on the action bar at once; client.RouteNoteHud).
@@ -445,8 +451,7 @@ public final class KitPreview {
         if (alone != null) return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Can't lay: %1$", alone), null, LAY);
         int len = r.length();
         if (have < len)
-            return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Need %1$ of %2$ (%3$ has %4$)",
-                KitItem.blocksText(len), k.noun, holder, KitItem.blocksText(have)), r.raw(), KIT);
+            return new Answer(false, boxes, shortage(len, k.noun, holder, have), r.raw(), KIT);
         return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(len)), r.raw());
     }
 

@@ -97,11 +97,11 @@ public class PipeSensorItem extends Item implements PipeTool {
             face = n.placeFace(clicked, aimed);
             v = n;
         } else if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) v = n;
-        if (!mods.eln.node.six.SixNodeBlock.get().getIfOtherBlockIsSolid(level, pos, face)) return mods.eln.i18n.I18N.tr("Needs a solid face behind it");
+        if (!mods.eln.node.six.SixNodeBlock.get().getIfOtherBlockIsSolid(level, pos, face)) return mods.eln.i18n.I18N.tr(mods.eln.node.six.SixNodeDescriptor.NO_SUPPORT);
         boolean fresh = v == null;
         if (fresh) {
             var old = level.getBlockState(pos);
-            if (!(old.isAir() || old.canBeReplaced())) return mods.eln.i18n.I18N.tr("Something is in the way");
+            if (!(old.isAir() || old.canBeReplaced())) return mods.eln.i18n.I18N.tr(mods.eln.node.six.SixNodeDescriptor.IN_THE_WAY);
             v = new VoxelNode();
             v.onBlockPlacedBy(new Coordonate(pos, level), face, player, ItemStack.EMPTY);
         }

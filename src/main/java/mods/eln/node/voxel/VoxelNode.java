@@ -27,6 +27,9 @@ import java.util.List;
  */
 public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice {
     public static final String UUID = "v";
+    /** Why a part doesn't fit, as a reason inside a sentence ("Can't fit valve: %1$"); a refusal on its own says
+     *  SixNodeDescriptor.IN_THE_WAY. */
+    static final String IN_THE_WAY = "something is in the way";
 
     public final List<VoxelPart> parts = new ArrayList<>();
     private final BitSet used = new BitSet(4096);
@@ -299,15 +302,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             for (VoxelPart q : parts) if (q != stub) for (int[] b : q.taken()) fill(others, b);
             for (int[] b : a.boxes()) fill(want, b);
             if (stub == null) return "no pipe ends there";
-            if (want.intersects(others)) return "something is in the way";
+            if (want.intersects(others)) return IN_THE_WAY;
         } else if (p instanceof CablePart c) {   // (cables joined to it may overlap it where they meet)
             BitSet others = new BitSet(4096), want = new BitSet(4096);
             for (VoxelPart q : parts)
                 if (!(q instanceof CablePart o && o.touches(c))) for (int[] b : q.taken()) fill(others, b);
                 else for (int[] b : ((CablePart) q).pads()) fill(others, b);   // (a joined cable's pads stay its own)
             for (int[] b : c.taken()) fill(want, b);
-            if (want.intersects(others)) return "something is in the way";
-        } else if (!fits(p)) return "something is in the way";
+            if (want.intersects(others)) return IN_THE_WAY;
+        } else if (!fits(p)) return IN_THE_WAY;
         return null;
     }
 
@@ -329,7 +332,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         fillUsed(used, skip);
         for (VoxelPart q : skip) if (q instanceof CablePart o) for (int[] b : o.pads()) fill(used, b);
         for (int[] b : c.taken()) fill(want, b);
-        return want.intersects(used) ? "something is in the way" : null;
+        return want.intersects(used) ? IN_THE_WAY : null;
     }
 
     /** Add a part (a pipe laid here): null if done, else why not. */
@@ -1426,7 +1429,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     }
             }
             for (int[] b : fitted.boxes()) fill(want, b);
-            if (want.intersects(others)) return mods.eln.i18n.I18N.tr("something is in the way");
+            if (want.intersects(others)) return mods.eln.i18n.I18N.tr(IN_THE_WAY);
             PipePart[] halves = pipe.splitAt(x, y, z);
             if (halves == null) return mods.eln.i18n.I18N.tr("the pipe ends here");
             mods.eln.sim.fluid.FluidNode saved = pipe.fluid;
@@ -1589,7 +1592,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             changed();
             return CablePlacer.REWIRED;
         }
-        return mods.eln.i18n.I18N.tr("No other orientation fits: %1$", mods.eln.i18n.I18N.tr("something is in the way"));
+        return mods.eln.i18n.I18N.tr("No other orientation fits: %1$", mods.eln.i18n.I18N.tr(IN_THE_WAY));
     }
 
     /** A sensor reversed or put back (PipeSensorPart.flip): only published (as a full-scale step), its boxes, pin and
@@ -1607,7 +1610,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * player: null (turned), or why not.
      */
     String wrenchTurn(SafetyValvePart sv) {
-        String none = mods.eln.i18n.I18N.tr("No other orientation fits: %1$", mods.eln.i18n.I18N.tr("something is in the way"));
+        String none = mods.eln.i18n.I18N.tr("No other orientation fits: %1$", mods.eln.i18n.I18N.tr(IN_THE_WAY));
         if (sv.end) return none;
         int[] ring = SignalFitting.round(VoxelGeometry.pipeAxis(parts, sv.x, sv.y, sv.z, CableRouter.axis(sv.outlet)));
         int at = -1;
@@ -2507,7 +2510,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         BitSet wantNear = (BitSet) want.clone();
         wantNear.and(cube);
         want.andNot(cube);
-        if (want.intersects(used) || wantNear.intersects(others)) return "something is in the way";
+        if (want.intersects(used) || wantNear.intersects(others)) return IN_THE_WAY;
         return null;
     }
 

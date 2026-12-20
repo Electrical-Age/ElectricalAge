@@ -10,6 +10,13 @@ import net.minecraft.resources.Identifier;
 import static mods.eln.i18n.I18N.tr;
 
 public class SixNodeDescriptor extends GenericItemBlockUsingDamageDescriptor {
+    /** Placement refusals, one wording each for six-node, transparent and voxel placing (keys: tr() them where shown). */
+    public static final String NO_SPACE = "Not enough space for this block";
+    /** ... the face clicked has no solid block behind it (SixNodeBlock.getIfOtherBlockIsSolid). */
+    public static final String NO_SUPPORT = "Needs a solid block behind that face";
+    /** ... the block to place into holds something that isn't replaceable. */
+    public static final String IN_THE_WAY = "Something is in the way";
+
     public Class ElementClass, RenderClass;
     public VoltageLevelColor voltageLevelColor = VoltageLevelColor.None;
 
@@ -102,7 +109,7 @@ public class SixNodeDescriptor extends GenericItemBlockUsingDamageDescriptor {
         }
         GhostGroup ghostGroup = getGhostGroup(direction, front);
         if (ghostGroup != null && !ghostGroup.canBePloted(coord))
-            return tr("Not enough space for this block");
+            return tr(NO_SPACE);
         return null;
     }
 
