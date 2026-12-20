@@ -22,4 +22,4 @@ down to the floor, with copper studs and a tier stripe. Export face: framed red 
 - Registered in `Wp11Content.registerEnergyConverter()` (`EnergyConverterElnToOtherDescriptor`, 48 V / 230 V / 400 V).
 - Assets: generated at build time by `generateCadModels` (`Converter`) into `build/generated/cad`.
 - Datagen (`ElnModels.java`): emits per-tier `front=N` blockstate variants pointing at `eln:block/energy_converter_<tier>` and item models inheriting `eln:block/energy_converter_<tier>`.
-- Block properties (`ElnRegistry.java`): uses `.noOcclusion()` so neighbours keep their touching faces.
+- Block properties (`EnergyConverterElnToOtherDescriptor`): `.noOcclusion()`, so neighbours keep their touching faces.
