@@ -22,10 +22,10 @@ public final class QuadShape {
     public static final float GROUND = 24;
 
     /** Texture regions (u, v) and sizes; FRAME, GUARD and SEAT are neutral, tinted per dye group. */
-    public static final int[] FRAME = {0, 0}, METAL = {0, 17}, TANK = {36, 17}, ENGINE = {0, 29}, SEAT = {24, 29}, BLACK = {24, 35},
+    public static final int[] FRAME = {0, 0}, METAL = {0, 41}, TANK = {36, 17}, ENGINE = {0, 29}, SEAT = {24, 29}, BLACK = {24, 35},
         GUARD = {24, 38};
     public static final int[][] REGIONS = {FRAME, METAL, TANK, ENGINE, SEAT, BLACK, GUARD};
-    public static final int[][] REGION_SIZE = {{60, 17}, {36, 12}, {24, 9}, {24, 12}, {34, 6}, {30, 3}, {18, 3}};
+    public static final int[][] REGION_SIZE = {{60, 17}, {36, 14}, {24, 9}, {24, 12}, {34, 6}, {30, 3}, {18, 3}};
     public static final String[] REGION_NAME = {"frame", "metal", "tank", "engine", "seat", "black", "guard"};
     public static final int TEX_W = 64, TEX_H = 64;
 
@@ -34,7 +34,7 @@ public final class QuadShape {
     /** Arms: from the hub's middle to the rotor (px); the guard ring's radius. */
     public static final float ARM = 16, RING = 7.5f;
     /** The swing bar, down from the hub (its middle); the chains' two links (px each); their x either side. */
-    public static final float BAR = -10.5f, LINK = 10.75f, CHAIN_X = 5.5f;
+    public static final float BAR = -10.5f, LINK = 12.25f, CHAIN_X = 5.5f;
     /** How far the frame comes down with the engine off (px): the skids' bottom on the ground. */
     public static final float DROP = HUB_Y - 11;
     /** The seat's top as it hangs (px from the box's bottom): where the rider sits. */
