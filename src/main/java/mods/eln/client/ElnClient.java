@@ -189,7 +189,7 @@ public final class ElnClient {
                 e.register(ElnRegistry.XRAY_MENU.get(), mods.eln.client.gui.XRayScannerScreen::new);
                 e.register(ElnRegistry.BELT_MENU.get(), mods.eln.client.gui.BeltScreen::new);
                 e.register(ElnRegistry.TOOLBAG_MENU.get(), mods.eln.client.gui.ToolbagScreen::new);
-                e.register(ElnRegistry.BIKE_TRUNK_MENU.get(), mods.eln.client.gui.BikeTrunkScreen::new);
+                e.register(ElnRegistry.VEHICLE_TRUNK_MENU.get(), mods.eln.client.gui.VehicleTrunkScreen::new);
             });
         XRayScan.install();
         ItemTooltips.isShiftDown = () -> net.minecraft.client.Minecraft.getInstance().hasShiftDown();

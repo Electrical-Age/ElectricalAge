@@ -52,8 +52,8 @@ public final class ElnRegistry {
     public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<mods.eln.item.xray.XRayScannerMenu>> XRAY_MENU =
         MENUS.register("xray_scanner", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(mods.eln.item.xray.XRayScannerMenu::fromNetwork));
     /** The electric bike's trunk (Baughn 2026-10-28). */
-    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<mods.eln.bike.BikeTrunkMenu>> BIKE_TRUNK_MENU =
-        MENUS.register("electric_bike", () -> new net.minecraft.world.inventory.MenuType<>(mods.eln.bike.BikeTrunkMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<mods.eln.vehicle.VehicleTrunkMenu>> VEHICLE_TRUNK_MENU =
+        MENUS.register("electric_bike", () -> new net.minecraft.world.inventory.MenuType<>(mods.eln.vehicle.VehicleTrunkMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
     public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> DATA_COMPONENTS =
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, Eln.MODID);
     /** A broken tank's contents (oil/TankContents; Baughn 2026-11-25): saved with the stack and synced to clients. */

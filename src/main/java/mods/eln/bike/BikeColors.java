@@ -1,10 +1,7 @@
 package mods.eln.bike;
 
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -18,10 +15,9 @@ public final class BikeColors {
 
     public static final int FRAME = 0, FORK = 1, TRUNK = 2, SADDLE = 3, GROUPS = 4;
     /** Not dyed: draw the group's default. */
-    public static final int DEFAULT = -1;
+    public static final int DEFAULT = mods.eln.vehicle.RiddenVehicle.DEFAULT_COLOR;
     /** The electric bike's defaults, as tints over the model's neutral (226 grey) texture: its colours before dyes. */
     public static final int[] DEFAULTS = BikeType.ELECTRIC.defaults;
-    static final String KEY = "eln_bike_colors";
 
     /** The tint to draw group g with, given its stored colour. */
     public static int tint(int g, int stored) {
@@ -105,20 +101,11 @@ public final class BikeColors {
 
     /** An item's colours (all DEFAULT if it has none). */
     public static int[] of(ItemStack s) {
-        CustomData d = s.get(DataComponents.CUSTOM_DATA);
-        int[] c = d == null ? new int[0] : d.copyTag().getIntArray(KEY).orElse(new int[0]);
-        int[] out = new int[GROUPS];
-        for (int g = 0; g < GROUPS; g++) out[g] = g < c.length ? c[g] : DEFAULT;
-        return out;
+        return mods.eln.vehicle.RiddenVehicle.paintOf(s);
     }
 
     /** Store colours on an item (nothing if all are default, so plain bikes stack and compare as plain). */
     public static void put(ItemStack s, int[] c) {
-        boolean plain = true;
-        for (int v : c) plain &= v == DEFAULT;
-        if (plain) return;
-        CompoundTag t = s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        t.putIntArray(KEY, c.clone());
-        s.set(DataComponents.CUSTOM_DATA, CustomData.of(t));
+        mods.eln.vehicle.RiddenVehicle.putPaint(s, c);
     }
 }

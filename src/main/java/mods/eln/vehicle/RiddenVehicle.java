@@ -1,0 +1,216 @@
+package mods.eln.vehicle;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.HasCustomInventoryScreen;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.VehicleEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What EA's ridden vehicles share (the electric bike first; Baughn's "not a motorcycle" series): one rider who controls
+ * it, a trunk (slot 0 the vehicle's own: a battery or fuel; 1-3 anything, with tabs for container items:
+ * VehicleTrunkMenu), paint per part group, an owner who may pick it up in anyone's claim, and the item it drops with its
+ * paint. Saved under the bike's keys ("Items", "colors", "owner"), so bikes load unchanged.
+ */
+public abstract class RiddenVehicle extends VehicleEntity implements HasCustomInventoryScreen {
+    /** Trunk slots: slot 0 the power slot (accepts()), 1-3 anything. */
+    public static final int TRUNK_SLOTS = 4, POWER_SLOT = 0;
+    /** Paint groups a vehicle may have (each subclass uses the first few). */
+    public static final int PAINT_GROUPS = 4;
+    /** Not dyed: draw the group's default. */
+    public static final int DEFAULT_COLOR = -1;
+    /** Where an item keeps its paint (the bike's key, kept for items picked up before vehicles shared it). */
+    static final String PAINT_KEY = "eln_bike_colors";
+
+    @SuppressWarnings("unchecked")
+    static final EntityDataAccessor<Integer>[] DATA_COLOR = new EntityDataAccessor[]{
+        SynchedEntityData.defineId(RiddenVehicle.class, EntityDataSerializers.INT), SynchedEntityData.defineId(RiddenVehicle.class, EntityDataSerializers.INT),
+        SynchedEntityData.defineId(RiddenVehicle.class, EntityDataSerializers.INT), SynchedEntityData.defineId(RiddenVehicle.class, EntityDataSerializers.INT)};
+
+    public final SimpleContainer trunk = new SimpleContainer(TRUNK_SLOTS);
+    /** Who placed it (null for vehicles placed before owners were kept): they may pick it up inside anyone's claim. */
+    java.util.@Nullable UUID owner;
+
+    protected RiddenVehicle(EntityType<? extends RiddenVehicle> type, Level level) {
+        super(type, level);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder data) {
+        super.defineSynchedData(data);
+        for (var c : DATA_COLOR) data.define(c, DEFAULT_COLOR);
+    }
+
+    // ---------------------------------------------------------------- what each vehicle says
+
+    /** Whether the power slot (0) takes this item: a battery for the bike, fuel for an engine. */
+    public abstract boolean accepts(ItemStack s);
+
+    /** The power slot's gauge for the trunk screen, 0..1. */
+    public abstract float gauge();
+
+    /** The paint group a player's look ray meets first, or -1 (none, or no paint). */
+    protected abstract int paintGroupAt(Player player);
+
+    /** The trunk screen's title. */
+    protected abstract Component trunkTitle();
+
+    // ---------------------------------------------------------------- owner
+
+    public java.util.@Nullable UUID owner() {
+        return owner;
+    }
+
+    public void setOwner(java.util.@Nullable UUID u) {
+        owner = u;
+    }
+
+    /**
+     * A vehicle's owner may hit (pick up) it inside anyone's claim; everyone else stays bound by the claim (Baughn, via
+     * ErisiAgent 1573487725284167681: a bike that fell into someone's claim was stuck). Open Parties and Claims cancels
+     * the attack on the server; this runs after it and lets the owner's through.
+     */
+    public static void ownerMayAttack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent e) {
+        if (e.isCanceled() && e.getTarget() instanceof RiddenVehicle v && v.owner != null && v.owner.equals(e.getEntity().getUUID()))
+            e.setCanceled(false);
+    }
+
+    // ---------------------------------------------------------------- paint
+
+    public int color(int group) {
+        return entityData.get(DATA_COLOR[group]);
+    }
+
+    public int[] colors() {
+        int[] c = new int[PAINT_GROUPS];
+        for (int g = 0; g < c.length; g++) c[g] = color(g);
+        return c;
+    }
+
+    public void setColors(int[] c) {
+        for (int g = 0; g < PAINT_GROUPS && g < c.length; g++) entityData.set(DATA_COLOR[g], c[g]);
+    }
+
+    /** An item's paint (all DEFAULT_COLOR if it has none). */
+    public static int[] paintOf(ItemStack s) {
+        CustomData d = s.get(DataComponents.CUSTOM_DATA);
+        int[] c = d == null ? new int[0] : d.copyTag().getIntArray(PAINT_KEY).orElse(new int[0]);
+        int[] out = new int[PAINT_GROUPS];
+        for (int g = 0; g < PAINT_GROUPS; g++) out[g] = g < c.length ? c[g] : DEFAULT_COLOR;
+        return out;
+    }
+
+    /** Store paint on an item (nothing if all is default, so plain vehicles stack and compare as plain). */
+    public static void putPaint(ItemStack s, int[] c) {
+        boolean plain = true;
+        for (int v : c) plain &= v == DEFAULT_COLOR;
+        if (plain) return;
+        CompoundTag t = s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        t.putIntArray(PAINT_KEY, c.clone());
+        s.set(DataComponents.CUSTOM_DATA, CustomData.of(t));
+    }
+
+    /** The vehicle as an item: its paint goes with it. */
+    public ItemStack asItem() {
+        ItemStack s = new ItemStack(getDropItem());
+        putPaint(s, colors());
+        return s;
+    }
+
+    @Override
+    public ItemStack getPickResult() {
+        return asItem();
+    }
+
+    /** Broken up: drop the item with its paint (VehicleEntity drops a plain one). */
+    @Override
+    public void destroy(ServerLevel level, Item dropItem) {
+        kill(level);
+        if (level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.ENTITY_DROPS)) {
+            ItemStack s = asItem();
+            s.set(DataComponents.CUSTOM_NAME, getCustomName());
+            spawnAtLocation(level, s);
+        }
+    }
+
+    /** A dye on the part the player looks at: that group takes its colour (one dye, unless creative). */
+    protected InteractionResult dye(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        net.minecraft.world.item.DyeColor dye = held.get(DataComponents.DYE);
+        if (dye == null) return InteractionResult.PASS;
+        // with a dye in hand a click only ever paints: no part hit, or that colour already, is nothing (no mounting)
+        int g = paintGroupAt(player);
+        int c = dye.getTextureDiffuseColor() & 0xFFFFFF;
+        if (g < 0 || color(g) == c) return InteractionResult.FAIL;
+        if (!level().isClientSide()) {
+            entityData.set(DATA_COLOR[g], c);
+            if (!player.getAbilities().instabuild) held.shrink(1);
+            playSound(SoundEvents.DYE_USE, 1, 1);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    // ---------------------------------------------------------------- riding
+
+    @Override
+    public @Nullable LivingEntity getControllingPassenger() {
+        return getFirstPassenger() instanceof Player p ? p : null;
+    }
+
+    @Override
+    public boolean isPickable() {
+        return !isRemoved();
+    }
+
+    // ---------------------------------------------------------------- the trunk
+
+    @Override
+    public void openCustomInventoryScreen(Player player) {
+        if (player instanceof ServerPlayer sp && isAlive())
+            sp.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new VehicleTrunkMenu(id, inv, this), trunkTitle()));
+    }
+
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        // broken up (or punched away in creative), it spills its trunk, as a chest boat does
+        if (!level().isClientSide() && reason.shouldDestroy()) Containers.dropContents(level(), this, trunk);
+        super.remove(reason);
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput out) {
+        net.minecraft.world.ContainerHelper.saveAllItems(out, trunk.getItems());
+        out.putIntArray("colors", colors());
+        if (owner != null) out.store("owner", net.minecraft.core.UUIDUtil.CODEC, owner);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput in) {
+        net.minecraft.world.ContainerHelper.loadAllItems(in, trunk.getItems());
+        in.getIntArray("colors").ifPresent(this::setColors);
+        owner = in.read("owner", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
+    }
+}

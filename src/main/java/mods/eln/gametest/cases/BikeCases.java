@@ -199,11 +199,11 @@ public final class BikeCases {
         public void measure(TestContext ctx) {
             var p = rider(ctx, "insides", bike);
             try {
-                var m = new mods.eln.bike.BikeTrunkMenu(1, p.getInventory(), bike);
-                int P = mods.eln.bike.BikeTrunkMenu.PANEL_START;
+                var m = new mods.eln.vehicle.VehicleTrunkMenu(1, p.getInventory(), bike);
+                int P = mods.eln.vehicle.VehicleTrunkMenu.PANEL_START;
                 bike.trunk.setItem(1, new ItemStack(Items.SHULKER_BOX));
-                ctx.check("a shulker box opens; dirt doesn't", mods.eln.bike.BikeTrunkMenu.opens(bike.trunk.getItem(1))
-                    && !mods.eln.bike.BikeTrunkMenu.opens(new ItemStack(Items.DIRT)), "");
+                ctx.check("a shulker box opens; dirt doesn't", mods.eln.vehicle.VehicleTrunkMenu.opens(bike.trunk.getItem(1))
+                    && !mods.eln.vehicle.VehicleTrunkMenu.opens(new ItemStack(Items.DIRT)), "");
                 bike.trunk.setItem(3, new ItemStack(Items.DIRT));
                 ctx.check("the server marks a tab for the box's slot, none for dirt or an empty slot (the client draws tabs from that)",
                     m.hasTab(1) && !m.hasTab(2) && !m.hasTab(3), "");
@@ -220,7 +220,7 @@ public final class BikeCases {
                 ctx.check("shift-click out of the box: all 10 in the inventory, none left in it",
                     p.getInventory().countItem(Items.DIAMOND) == 10 && shulker(bike, 1).get(5).isEmpty(), count(p, bike, Items.DIAMOND) + " in all");
                 int invSlot = -1;
-                for (int i = mods.eln.bike.BikeTrunkMenu.INV_START; i < mods.eln.bike.BikeTrunkMenu.INV_END; i++)
+                for (int i = mods.eln.vehicle.VehicleTrunkMenu.INV_START; i < mods.eln.vehicle.VehicleTrunkMenu.INV_END; i++)
                     if (m.slots.get(i).getItem().is(Items.DIAMOND)) invSlot = i;
                 if (invSlot >= 0) m.quickMoveStack(p, invSlot);
                 ctx.check("shift-click back in: the box has them, still 10 in all",
@@ -253,9 +253,9 @@ public final class BikeCases {
                 p.getInventory().clearContent();
                 p.getInventory().add(new ItemStack(Items.DIRT, 64));
                 p.getInventory().add(new ItemStack(Items.ENDER_PEARL, 4));
-                for (int i = mods.eln.bike.BikeTrunkMenu.INV_START; i < mods.eln.bike.BikeTrunkMenu.INV_END; i++)
+                for (int i = mods.eln.vehicle.VehicleTrunkMenu.INV_START; i < mods.eln.vehicle.VehicleTrunkMenu.INV_END; i++)
                     if (m.slots.get(i).getItem().is(Items.DIRT)) m.quickMoveStack(p, i);
-                for (int i = mods.eln.bike.BikeTrunkMenu.INV_START; i < mods.eln.bike.BikeTrunkMenu.INV_END; i++)
+                for (int i = mods.eln.vehicle.VehicleTrunkMenu.INV_START; i < mods.eln.vehicle.VehicleTrunkMenu.INV_END; i++)
                     if (m.slots.get(i).getItem().is(Items.ENDER_PEARL)) m.quickMoveStack(p, i);
                 var bc = bike.trunk.getItem(2).get(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS);
                 int pearlsIn = 0;
@@ -630,9 +630,9 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
             ServerLevel w = ctx.level();
             ctx.check("the bike stands parked when placed", bike.mode() == ElectricBike.Mode.PARKED, "" + bike.mode());
             ItemStack bat = battery(0.5);
-            var menu = new mods.eln.bike.BikeTrunkMenu(1, ctx.player().getInventory());
+            var menu = new mods.eln.vehicle.VehicleTrunkMenu(1, ctx.player().getInventory());
             ctx.check("the battery slot takes a portable battery, not dirt; the others take anything",
-                ElectricBike.accepts(bat) && !ElectricBike.accepts(new ItemStack(Items.DIRT))
+                ElectricBike.acceptsBattery(bat) && !ElectricBike.acceptsBattery(new ItemStack(Items.DIRT))
                     && !menu.slots.get(0).mayPlace(new ItemStack(Items.DIRT)) && menu.slots.get(1).mayPlace(new ItemStack(Items.DIRT)), "");
             bike.trunk.setItem(ElectricBike.BATTERY_SLOT, bat);
             bike.trunk.setItem(2, new ItemStack(Items.DIRT, 7));
@@ -642,7 +642,7 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
             bike.saveWithoutId(out);
             ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(w, EntitySpawnReason.LOAD);
             copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, w.registryAccess(), out.buildResult()));
-            ctx.check("the trunk survives a save", copy.trunk.getItem(2).getCount() == 7 && ElectricBike.accepts(copy.trunk.getItem(0))
+            ctx.check("the trunk survives a save", copy.trunk.getItem(2).getCount() == 7 && ElectricBike.acceptsBattery(copy.trunk.getItem(0))
                 && Math.abs(copy.charge() - 0.5f) < 1e-3, copy.trunk.getItem(2) + " " + copy.trunk.getItem(0));
             // broken up: the bike and what was in it on the ground
             bike.hurtServer(w, w.damageSources().generic(), 100);
@@ -650,7 +650,7 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
             List<ItemEntity> drops = w.getEntitiesOfClass(ItemEntity.class, box);
             boolean item = drops.stream().anyMatch(e -> e.getItem().is(ElnRegistry.ELECTRIC_BIKE.get()));
             boolean dirt = drops.stream().anyMatch(e -> e.getItem().is(Items.DIRT) && e.getItem().getCount() == 7);
-            boolean b = drops.stream().anyMatch(e -> ElectricBike.accepts(e.getItem()));
+            boolean b = drops.stream().anyMatch(e -> ElectricBike.acceptsBattery(e.getItem()));
             ctx.check("broken up, it drops itself and its trunk", bike.isRemoved() && item && dirt && b,
                 "removed " + bike.isRemoved() + ", drops " + drops.stream().map(e -> e.getItem().toString()).toList());
             drops.forEach(net.minecraft.world.entity.Entity::discard);

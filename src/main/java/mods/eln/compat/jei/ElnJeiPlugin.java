@@ -90,10 +90,10 @@ public class ElnJeiPlugin implements IModPlugin {
     /** The bike trunk's panel lies right of the trunk's rectangle: JEI keeps its ingredient list off it (AdventurAgent). */
     @Override
     public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
-        registration.addGuiContainerHandler(mods.eln.client.gui.BikeTrunkScreen.class,
-            new mezz.jei.api.gui.handlers.IGuiContainerHandler<mods.eln.client.gui.BikeTrunkScreen>() {
+        registration.addGuiContainerHandler(mods.eln.client.gui.VehicleTrunkScreen.class,
+            new mezz.jei.api.gui.handlers.IGuiContainerHandler<mods.eln.client.gui.VehicleTrunkScreen>() {
                 @Override
-                public List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(mods.eln.client.gui.BikeTrunkScreen screen) {
+                public List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(mods.eln.client.gui.VehicleTrunkScreen screen) {
                     return screen.extraAreas();
                 }
             });

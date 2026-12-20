@@ -1,7 +1,9 @@
 # The electric bike
 
 Baughn's brief (2026-10-28): a ridden electric bike, "Not a motorcycle" (its tooltip). Code in
-`src/main/java/mods/eln/bike/`, client in `client/entity/Bike*` and `client/gui/BikeTrunkScreen`.
+`src/main/java/mods/eln/bike/`, client in `client/entity/Bike*` and `client/gui/VehicleTrunkScreen`. What every ridden
+vehicle shares (owner pickup in claims, the trunk and its menu, paint per group, the item with its paint, the saved keys
+`Items`, `colors`, `owner`) is in `vehicle/`: `RiddenVehicle`, `VehicleTrunkMenu`, `InsideSlot`, `BagStorage`.
 
 ## Rules (`bike/BikePhysics`, unit-tested in `BikePhysicsTest`)
 
@@ -64,14 +66,14 @@ GameTest `bike_recipe` crafts it.
 - **Fallen**: lies on its side; nobody can get on; a right-click stands it up (PARKED).
 - **Trunk**: `SimpleContainer(4)`: slot 0 the battery (what `ElectricBike.accepts`: EA's portable batteries, packs,
   condensators, a battery belt), 1-3 anything. Shift-right-click opens it, or the inventory key while riding
-  (`HasCustomInventoryScreen`). `BikeTrunkMenu` sends the charge (per mille) as menu data. Saved as `Items`; `mode` is
+  (`HasCustomInventoryScreen`). `VehicleTrunkMenu` sends the charge (per mille) as menu data. Saved as `Items`; `mode` is
   saved (RIDDEN loads as PARKED).
 - Broken up (hit, like a boat) it drops `eln:electric_bike` and spills its trunk (`remove` with a destroying reason,
   creative too).
 - **Container items in the trunk** (Baughn 2026-10-28, Discord 1565048425525944382): an item in slots 1-3 with NeoForge's
   item capability (`Capabilities.Item.ITEM`: shulker boxes, bundles, other mods' bags that register it), one item, not a
   stack, gets a tab under its slot; clicked (menu button 1-3), its insides open in a panel right of the trunk, clicked
-  again it closes. `BikeTrunkMenu` has a fixed panel of 27 slots (`PANEL`; a bigger handler shows its first 27; menu data:
+  again it closes. `VehicleTrunkMenu` has a fixed panel of 27 slots (`PANEL`; a bigger handler shows its first 27; menu data:
   charge, open tab, the handler's size, so the client hides the rest). On the server each panel slot is an `InsideSlot`:
   - every access finds the handler again: `ItemAccess.forHandlerIndexStrict(VanillaContainerWrapper.of(trunk), tab)`, so
     edits replace the trunk slot's stack and nothing outlives the item: taken out or swapped, the panel reads empty and
@@ -88,12 +90,12 @@ GameTest `bike_recipe` crafts it.
   open handler's size), since a bag's contents may live only there; an item whose handler has no slots gets no tab.
   Sophisticated Backpacks (checked in its jar, 3.26.13): its `Capabilities.Item.ITEM` provider ignores the ItemAccess,
   builds a `BackpackWrapper` from the stack, and returns an empty handler until the backpack has a contents id, which it
-  gets the first time it's opened. `bike/BagStorage` does that for a backpack in the trunk (server, each menu tick, by
+  gets the first time it's opened. `vehicle/BagStorage` does that for a backpack in the trunk (server, each menu tick, by
   reflection, no compile dependency: `BackpackWrapper.fromStack(stack).getInventoryHandler()`), so a fresh one opens too;
   its contents then live in the backpack's world storage, and the panel shows its first 27 slots.
-  JEI: `compat/jei/ElnJeiPlugin.registerGuiHandlers` gives JEI the open panel's rectangle (`BikeTrunkScreen.extraAreas`),
+  JEI: `compat/jei/ElnJeiPlugin.registerGuiHandlers` gives JEI the open panel's rectangle (`VehicleTrunkScreen.extraAreas`),
   so its ingredient list keeps clear of it.
-  On the client the panel is a plain mirror the server fills; `BikeTrunkScreen` draws the tabs and the panel, and a click
+  On the client the panel is a plain mirror the server fills; `VehicleTrunkScreen` draws the tabs and the panel, and a click
   on the panel isn't "outside" (which would drop the held stack). Sophisticated Backpacks registers `Capabilities.Item.ITEM`
   for its backpacks; see above.
 - **Energy** (server): the speed it moved this tick (from the client's moves) gives the motor's draw, taken from the
@@ -172,7 +174,7 @@ GameTest `bike_recipe` crafts it.
 - The charge comes from the synced `charge` (0..1, `NO_BATTERY` = -1 when the slot holds no battery), sent by the server
   when it moves by half a percent, reaches 0 or 1, or the battery comes or goes (`syncCharge`). Getting on with no
   battery, or a flat one, also says so once over the hotbar ("No battery: pedalling only ...").
-- `BikeTrunkScreen` (its container panel's top level with the trunk window's, Baughn): EA's panel, the battery slot with a charge bar and %, three slots, the inventory.
+- `VehicleTrunkScreen` (its container panel's top level with the trunk window's, Baughn): EA's panel, the battery slot with a charge bar and %, three slots, the inventory.
 
 ## Tests
 

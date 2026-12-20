@@ -9,19 +9,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
@@ -29,14 +24,12 @@ import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.DismountHelper;
-import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The electric bike (Baughn 2026-10-28: "Not a motorcycle"). Ridden like a horse, but the rider's client moves it
@@ -45,7 +38,7 @@ import org.jspecify.annotations.Nullable;
  * into a full block or a wall fast and you're thrown (the client says so with BikeCrash). A trunk on the back holds a
  * battery and three things; shift-right-click (or the inventory key while riding) opens it.
  */
-public class ElectricBike extends VehicleEntity implements PlayerRideableJumping, HasCustomInventoryScreen {
+public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements PlayerRideableJumping {
     public enum Mode { RIDDEN, PARKED, FALLEN }
 
     static final EntityDataAccessor<Byte> DATA_MODE = SynchedEntityData.defineId(ElectricBike.class, EntityDataSerializers.BYTE);
@@ -54,15 +47,10 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     static final EntityDataAccessor<Float> DATA_CHARGE = SynchedEntityData.defineId(ElectricBike.class, EntityDataSerializers.FLOAT);
     /** The front lamp is on (Baughn 2026-10-29: it lights the way like EA's flashlight). */
     static final EntityDataAccessor<Boolean> DATA_LAMP = SynchedEntityData.defineId(ElectricBike.class, EntityDataSerializers.BOOLEAN);
-    /** The paint, one per BikeColors group (BikeColors.DEFAULT: the group's default). */
-    @SuppressWarnings("unchecked")
-    static final EntityDataAccessor<Integer>[] DATA_COLOR = new EntityDataAccessor[]{
-        SynchedEntityData.defineId(ElectricBike.class, EntityDataSerializers.INT), SynchedEntityData.defineId(ElectricBike.class, EntityDataSerializers.INT),
-        SynchedEntityData.defineId(ElectricBike.class, EntityDataSerializers.INT), SynchedEntityData.defineId(ElectricBike.class, EntityDataSerializers.INT)};
     public static final float NO_BATTERY = -1;
 
     /** The trunk: slot 0 the battery, 1-3 anything (Baughn). */
-    public static final int TRUNK_SLOTS = 4, BATTERY_SLOT = 0;
+    public static final int BATTERY_SLOT = POWER_SLOT;
     /** Stopped this long with a rider (ticks), then each second a TIP_CHANCE it goes over (Baughn: 5 s, 10%/s). */
     public static volatile int STILL_TICKS = 100;
     public static volatile float TIP_CHANCE = 0.1f;
@@ -71,28 +59,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     /** The wheels' radius in blocks, for turning them with the distance rolled. */
     public static final float WHEEL_RADIUS = 0.34f;
 
-    public final SimpleContainer trunk = new SimpleContainer(TRUNK_SLOTS);
     final BikePhysics physics = new BikePhysics();
-    /** Who placed it (null for bikes placed before owners were kept): they may pick it up inside anyone's claim. */
-    java.util.UUID owner;
-
-    public java.util.UUID owner() {
-        return owner;
-    }
-
-    public void setOwner(java.util.UUID u) {
-        owner = u;
-    }
-
-    /**
-     * A bike's owner may hit (pick up) their bike inside anyone's claim; everyone else stays bound by the claim
-     * (Baughn, via ErisiAgent 1573487725284167681: a bike that fell into someone's claim was stuck). Open Parties and
-     * Claims cancels the attack on the server; this runs after it and lets the owner's through.
-     */
-    public static void ownerMayAttack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent e) {
-        if (e.isCanceled() && e.getTarget() instanceof ElectricBike b && b.owner != null && b.owner.equals(e.getEntity().getUUID()))
-            e.setCanceled(false);
-    }
     /** Client, controlling: the next jump's scale (0 none). */
     float pendingJump;
     int jumpCooldown;
@@ -139,7 +106,6 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         data.define(DATA_MODE, (byte) Mode.PARKED.ordinal());
         data.define(DATA_POWERED, false);
         data.define(DATA_CHARGE, NO_BATTERY);
-        for (var c : DATA_COLOR) data.define(c, BikeColors.DEFAULT);
         data.define(DATA_LAMP, false);
     }
 
@@ -163,7 +129,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
 
     /** Server: send the charge when it moved by half a percent, or crossed empty or the battery came or went. */
     public void syncCharge() {
-        float now = accepts(trunk.getItem(BATTERY_SLOT)) ? charge() : NO_BATTERY, was = syncedCharge();
+        float now = acceptsBattery(trunk.getItem(BATTERY_SLOT)) ? charge() : NO_BATTERY, was = syncedCharge();
         if (now != was && (Math.abs(now - was) >= 0.005f || now <= 0 || was <= 0 || now >= 1)) entityData.set(DATA_CHARGE, now);
     }
 
@@ -172,10 +138,6 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         return bikeType.item();
     }
 
-    @Override
-    public ItemStack getPickResult() {
-        return asItem();
-    }
 
     @Override
     public float maxUpStep() {
@@ -190,11 +152,6 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     @Override
     protected InterpolationHandler createInterpolationHandler() {
         return net.minecraft.world.entity.LinearInterpolationHandler.create(this, 3);
-    }
-
-    @Override
-    public boolean isPickable() {
-        return !isRemoved();
     }
 
     /** It stands where it was left: nobody pushes it about (Baughn: on its block until moved). */
@@ -337,7 +294,7 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     /** The motor's draw from the trunk's battery (server), by the speed it went this tick; POWERED for both sides. */
     void drawPower() {
         ItemStack s = trunk.getItem(BATTERY_SLOT);
-        IItemEnergyBattery b = accepts(s) ? BatteryBeltItem.battery(s) : null;
+        IItemEnergyBattery b = acceptsBattery(s) ? BatteryBeltItem.battery(s) : null;
         boolean has = b != null && b.getEnergy(s) > 1 && b.getDischagePower(s) > 0;
         boolean moving = mode() == Mode.RIDDEN && serverSpeed > STOPPED;
         if (has && (moving || lampOn())) {
@@ -368,36 +325,9 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
 
     // ---------------------------------------------------------------- paint
 
-    public int color(int group) {
-        return entityData.get(DATA_COLOR[group]);
-    }
-
-    public int[] colors() {
-        int[] c = new int[BikeColors.GROUPS];
-        for (int g = 0; g < c.length; g++) c[g] = color(g);
-        return c;
-    }
-
-    public void setColors(int[] c) {
-        for (int g = 0; g < BikeColors.GROUPS && g < c.length; g++) entityData.set(DATA_COLOR[g], c[g]);
-    }
-
-    /** The bike as an item: its paint goes with it. */
-    public ItemStack asItem() {
-        ItemStack s = new ItemStack(getDropItem());
-        BikeColors.put(s, colors());
-        return s;
-    }
-
-    /** Broken up: drop the item with its paint (VehicleEntity drops a plain one). */
     @Override
-    public void destroy(ServerLevel level, Item dropItem) {
-        kill(level);
-        if (level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.ENTITY_DROPS)) {
-            ItemStack s = asItem();
-            s.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, getCustomName());
-            spawnAtLocation(level, s);
-        }
+    protected int paintGroupAt(Player player) {
+        return BikeColors.pick(player.getEyePosition(), player.getViewVector(1), position(), getYRot());
     }
 
     /** Picks are generous so the fork and the trunk, outside the 0.8-wide box, can be clicked (dyed, ridden). */
@@ -406,22 +336,6 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
         return 0.45f;
     }
 
-    /** A dye on the part the player looks at: that group takes its colour (one dye, unless creative). */
-    InteractionResult dye(Player player, InteractionHand hand) {
-        ItemStack held = player.getItemInHand(hand);
-        net.minecraft.world.item.DyeColor dye = held.get(net.minecraft.core.component.DataComponents.DYE);
-        if (dye == null) return InteractionResult.PASS;
-        // with a dye in hand a click only ever paints: no part hit, or that colour already, is nothing (no mounting)
-        int g = BikeColors.pick(player.getEyePosition(), player.getViewVector(1), position(), getYRot());
-        int c = dye.getTextureDiffuseColor() & 0xFFFFFF;
-        if (g < 0 || color(g) == c) return InteractionResult.FAIL;
-        if (!level().isClientSide()) {
-            entityData.set(DATA_COLOR[g], c);
-            if (!player.getAbilities().instabuild) held.shrink(1);
-            playSound(SoundEvents.DYE_USE, 1, 1);
-        }
-        return InteractionResult.SUCCESS;
-    }
 
     // ---------------------------------------------------------------- riding
 
@@ -472,11 +386,6 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
             setMode(Mode.PARKED);
             playSound(ElnSounds.event("eln:bike_kickstand"), 0.6f, 1.3f);   // (the kickstand goes down)
         }
-    }
-
-    @Override
-    public @Nullable LivingEntity getControllingPassenger() {
-        return getFirstPassenger() instanceof Player p ? p : null;
     }
 
     /** On the seat: above the frame, a little behind the middle. */
@@ -547,49 +456,46 @@ public class ElectricBike extends VehicleEntity implements PlayerRideableJumping
     // ---------------------------------------------------------------- the trunk
 
     /** The battery slot takes EA's item batteries (portable batteries, packs, condensators, a battery belt). */
-    public static boolean accepts(ItemStack s) {
+    @Override
+    public boolean accepts(ItemStack s) {
+        return acceptsBattery(s);
+    }
+
+    public static boolean acceptsBattery(ItemStack s) {
         return BatteryBeltItem.accepts(s) || s.getItem() instanceof BatteryBeltItem;
     }
 
     @Override
-    public void openCustomInventoryScreen(Player player) {
-        if (player instanceof ServerPlayer sp && isAlive())
-            sp.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new BikeTrunkMenu(id, inv, this),
-                Component.translatable("container.eln.electric_bike")));
+    protected Component trunkTitle() {
+        return Component.translatable("container.eln.electric_bike");
+    }
+
+    @Override
+    public float gauge() {
+        return charge();
     }
 
     /** The battery's charge, 0..1 (0 without one). */
     public float charge() {
         ItemStack s = trunk.getItem(BATTERY_SLOT);
-        IItemEnergyBattery b = accepts(s) ? BatteryBeltItem.battery(s) : null;
+        IItemEnergyBattery b = acceptsBattery(s) ? BatteryBeltItem.battery(s) : null;
         if (b == null || b.getEnergyMax(s) <= 0) return 0;
         return (float) Math.max(0, Math.min(1, b.getEnergy(s) / b.getEnergyMax(s)));
-    }
-
-    @Override
-    public void remove(Entity.RemovalReason reason) {
-        // broken up (or punched away in creative), it spills its trunk, as a chest boat does
-        if (!level().isClientSide() && reason.shouldDestroy()) Containers.dropContents(level(), this, trunk);
-        super.remove(reason);
     }
 
     // ---------------------------------------------------------------- saving
 
     @Override
     protected void addAdditionalSaveData(ValueOutput out) {
+        super.addAdditionalSaveData(out);
         out.putInt("mode", mode() == Mode.RIDDEN ? Mode.PARKED.ordinal() : mode().ordinal());
-        net.minecraft.world.ContainerHelper.saveAllItems(out, trunk.getItems());
-        out.putIntArray("colors", colors());
         out.putBoolean("lamp", lampOn());
-        if (owner != null) out.store("owner", net.minecraft.core.UUIDUtil.CODEC, owner);
     }
 
     @Override
     protected void readAdditionalSaveData(ValueInput in) {
+        super.readAdditionalSaveData(in);
         setMode(Mode.values()[Math.floorMod(in.getIntOr("mode", Mode.PARKED.ordinal()), Mode.values().length)]);
-        net.minecraft.world.ContainerHelper.loadAllItems(in, trunk.getItems());
-        in.getIntArray("colors").ifPresent(this::setColors);
         entityData.set(DATA_LAMP, in.getBooleanOr("lamp", false));
-        owner = in.read("owner", net.minecraft.core.UUIDUtil.CODEC).orElse(null);
     }
 }

@@ -1,7 +1,7 @@
 package mods.eln.client.gui;
 
-import mods.eln.bike.BikeTrunkMenu;
-import mods.eln.bike.ElectricBike;
+import mods.eln.vehicle.VehicleTrunkMenu;
+import mods.eln.vehicle.RiddenVehicle;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -10,17 +10,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * The bike's trunk (BikeTrunkMenu): EA's panel, the battery slot with its charge beside it, three slots, the inventory.
+ * A vehicle's trunk (VehicleTrunkMenu): EA's panel, the power slot with its gauge beside it, three slots, the inventory.
  * Under each of the three that holds a container item (a shulker box, a bundle) a tab; clicked, that item's insides
  * open in a panel right of the trunk (clicked again, it closes).
  */
-public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
-    static final int TAB_W = 16, TAB_H = 6, TAB_Y = BikeTrunkMenu.SLOT_Y + 18, PANEL_LEFT = BikeTrunkMenu.PANEL_X - 8,
-        PANEL_TOP = BikeTrunkMenu.PANEL_Y - 14, PANEL_W = 9 * 18 + 16;
+public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu> {
+    static final int TAB_W = 16, TAB_H = 6, TAB_Y = VehicleTrunkMenu.SLOT_Y + 18, PANEL_LEFT = VehicleTrunkMenu.PANEL_X - 8,
+        PANEL_TOP = VehicleTrunkMenu.PANEL_Y - 14, PANEL_W = 9 * 18 + 16;
 
-    public BikeTrunkScreen(BikeTrunkMenu menu, Inventory inv, Component title) {
+    public VehicleTrunkScreen(VehicleTrunkMenu menu, Inventory inv, Component title) {
         super(menu, inv, title, 176, 133);
-        inventoryLabelY = BikeTrunkMenu.INV_Y - 11;
+        inventoryLabelY = VehicleTrunkMenu.INV_Y - 11;
     }
 
     /** Room for the panel: the trunk sits left of centre so trunk and panel together are centred. */
@@ -31,7 +31,7 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
     }
 
     int tabX(int k) {
-        return leftPos + BikeTrunkMenu.ITEMS_X + (k - 1) * 18;
+        return leftPos + VehicleTrunkMenu.ITEMS_X + (k - 1) * 18;
     }
 
     boolean hasTab(int k) {
@@ -59,11 +59,11 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
             g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos + PANEL_LEFT, topPos + PANEL_TOP, PANEL_W, 14 + panelRows() * 18 + 8);
         for (var s : menu.slots)
             if (s.isActive()) g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.SLOT, leftPos + s.x - 1, topPos + s.y - 1, 18, 18);
-        // the charge: a bar under the battery slot
-        int x = leftPos + BikeTrunkMenu.BATTERY_X - 1, y = topPos + BikeTrunkMenu.SLOT_Y + 18;
-        EaGauge.chargeBar(g, x, y, 18, 3, menu.charge(), false);
+        // the gauge: a bar under the power slot
+        int x = leftPos + VehicleTrunkMenu.BATTERY_X - 1, y = topPos + VehicleTrunkMenu.SLOT_Y + 18;
+        EaGauge.chargeBar(g, x, y, 18, 3, menu.gauge(), false);
         // the tabs
-        for (int k = 1; k < ElectricBike.TRUNK_SLOTS; k++) {
+        for (int k = 1; k < RiddenVehicle.TRUNK_SLOTS; k++) {
             if (!hasTab(k)) continue;
             boolean sel = menu.openTab() == k;
             int tx = tabX(k), ty = topPos + TAB_Y;
@@ -80,7 +80,7 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
     protected void extractLabels(GuiGraphicsExtractor g, int xm, int ym) {
         g.text(font, title, titleLabelX, titleLabelY, ElnScreen.LABEL, false);
         g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, ElnScreen.LABEL, false);
-        g.text(font, Component.literal(mods.eln.misc.Utils.plotPercent(menu.charge())), BikeTrunkMenu.BATTERY_X + 20, BikeTrunkMenu.SLOT_Y + 5, ElnScreen.LABEL, false);
+        g.text(font, Component.literal(mods.eln.misc.Utils.plotPercent(menu.gauge())), VehicleTrunkMenu.BATTERY_X + 20, VehicleTrunkMenu.SLOT_Y + 5, ElnScreen.LABEL, false);
         int k = menu.openTab();
         if (k != 0 && menu.panelSize() > 0)
             g.text(font, menu.slots.get(k).getItem().getHoverName(), PANEL_LEFT + 8, PANEL_TOP + 4, ElnScreen.LABEL, false);
@@ -89,7 +89,7 @@ public class BikeTrunkScreen extends AbstractContainerScreen<BikeTrunkMenu> {
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
         if (e.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)
-            for (int k = 1; k < ElectricBike.TRUNK_SLOTS; k++) {
+            for (int k = 1; k < RiddenVehicle.TRUNK_SLOTS; k++) {
                 int tx = tabX(k), ty = topPos + TAB_Y;
                 if (hasTab(k) && e.x() >= tx && e.x() < tx + TAB_W && e.y() >= ty && e.y() < ty + TAB_H) {
                     if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, k);

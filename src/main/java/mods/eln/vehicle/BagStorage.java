@@ -1,4 +1,4 @@
-package mods.eln.bike;
+package mods.eln.vehicle;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.Container;
@@ -25,7 +25,7 @@ final class BagStorage {
     static void prepare(Container trunk, int k) {
         ItemStack s = trunk.getItem(k);
         if (unavailable || s.getCount() != 1 || !BuiltInRegistries.ITEM.getKey(s.getItem()).getNamespace().equals(BACKPACKS)) return;
-        if (BikeTrunkMenu.opens(s)) return;   // (it has slots already)
+        if (VehicleTrunkMenu.opens(s)) return;   // (it has slots already)
         try {
             if (fromStack == null) {
                 Class<?> c = Class.forName("net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper");

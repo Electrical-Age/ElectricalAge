@@ -1,4 +1,4 @@
-package mods.eln.bike;
+package mods.eln.vehicle;
 
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 /**
- * Server: one slot of the open container item's insides in the trunk menu (BikeTrunkMenu). Every access finds the item's
+ * Server: one slot of the open container item's insides in the trunk menu (VehicleTrunkMenu). Every access finds the item's
  * handler again through the trunk slot, so nothing is cached that could outlive the item: taken out (or swapped) while
  * the panel is open, the slot reads empty and refuses everything. Changes go through the handler's insert and extract
  * in a transaction, so its own rules hold (a bundle's weight; and vanilla's: no shulker box inside another item); what it won't take goes
@@ -20,13 +20,13 @@ import java.util.Optional;
  * the trunk still holds the same stack object it was read from: another player's change in between makes them void.
  */
 public class InsideSlot extends Slot {
-    final BikeTrunkMenu menu;
+    final VehicleTrunkMenu menu;
     final int index;
     /** The copy getItem last handed out, and the trunk's stack it was read from (for setChanged). */
     @Nullable ItemStack lastReturned;
     @Nullable ItemStack lastSource;
 
-    InsideSlot(BikeTrunkMenu menu, int index, int x, int y) {
+    InsideSlot(VehicleTrunkMenu menu, int index, int x, int y) {
         super(new SimpleContainer(0), index, x, y);
         this.menu = menu;
         this.index = index;

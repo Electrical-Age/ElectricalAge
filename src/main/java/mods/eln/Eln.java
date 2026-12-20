@@ -327,7 +327,7 @@ public class Eln {
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close.class, mods.eln.node.voxel.KitItem::onClose);
         // (after Open Parties and Claims' cancel, and seeing it: a bike's owner may pick it up in any claim)
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true,
-            net.neoforged.neoforge.event.entity.player.AttackEntityEvent.class, mods.eln.bike.ElectricBike::ownerMayAttack);
+            net.neoforged.neoforge.event.entity.player.AttackEntityEvent.class, mods.eln.vehicle.RiddenVehicle::ownerMayAttack);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.class, mods.eln.node.voxel.ChiselItem::onLeftClick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, false,
             net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.class, mods.eln.item.electricalitem.DrillFaces::onLeftClick);
