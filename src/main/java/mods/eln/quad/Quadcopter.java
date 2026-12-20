@@ -480,8 +480,6 @@ public class Quadcopter extends RiddenVehicle {
     /** On the side that moves it: the rider's client when ridden, else the server. */
     void drive() {
         State st = state();
-        float yr = getYRot() * Mth.DEG_TO_RAD;
-        double fx = -Mth.sin(yr), fz = Mth.cos(yr);   // forward; right is (-fz, fx)
         if (st == State.FLYING && level().isClientSide() && getControllingPassenger() instanceof Player p) {
             double[] in = clientInput.get();
             physics.step(in[0], in[1], in[2], mode(), power());
@@ -504,6 +502,9 @@ public class Quadcopter extends RiddenVehicle {
             return;
         }
         double dt = QuadPhysics.DT;
+        // (the heading after this tick's turn: turnBy has put the velocity in its frame)
+        float yr = getYRot() * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yr), fz = Mth.cos(yr);   // forward; right is (-fz, fx)
         Vec3 want = new Vec3((fx * physics.fwd - fz * physics.right) * dt, physics.up * dt, (fz * physics.fwd + fx * physics.right) * dt);
         double x0 = getX(), z0 = getZ();
         move(MoverType.SELF, want);
@@ -548,9 +549,10 @@ public class Quadcopter extends RiddenVehicle {
         }
         // (over about a second, each tick's move capped: the rider's moves arrive bunched, and the burn grows faster
         // than the speed, so a raw tick's speed, a teleport or a lag spike would burn minutes of fuel at once)
-        double cap = QuadPhysics.VMAX_SPORT * 1.2;
+        // (the cap is a few ticks' worth, so bunched moves still average out to the speed flown)
+        double cap = QuadPhysics.VMAX_SPORT * 3, climbCap = QuadPhysics.CLIMB * 3;
         double v = Math.min(cap, Math.hypot(getX() - lastX, getZ() - lastZ) / QuadPhysics.DT);
-        double vc = Utils.limit((getY() - lastY) / QuadPhysics.DT, -QuadPhysics.CLIMB, QuadPhysics.CLIMB);
+        double vc = Utils.limit((getY() - lastY) / QuadPhysics.DT, -climbCap, climbCap);
         serverSpeed += FUEL_SMOOTH * (v - serverSpeed);
         serverClimb += FUEL_SMOOTH * (vc - serverClimb);
         lastX = getX();
@@ -675,12 +677,18 @@ public class Quadcopter extends RiddenVehicle {
      */
     void takeOver() {
         physics.reset();
-        physics.fwd = measuredVFwd;
-        physics.right = measuredVRight;
-        physics.up = Double.isNaN(lastVx) ? 0 : lastVu;
-        physics.tiltFwd = Math.tan(Math.toRadians(QuadPhysics.tilt(measuredFwd, measuredVFwd)));
-        physics.tiltRight = Math.tan(Math.toRadians(QuadPhysics.tilt(measuredRight, measuredVRight)));
-        setState(grounded() ? State.WAITING : State.LANDING);
+        if (grounded()) {
+            setState(State.WAITING);
+            return;
+        }
+        // (one tick's measure: a bunched move or a teleport can read anything, so within what it can fly)
+        double v = QuadPhysics.VMAX_SPORT;
+        physics.fwd = Utils.limit(measuredVFwd, -v, v);
+        physics.right = Utils.limit(measuredVRight, -v, v);
+        physics.up = Double.isNaN(lastVx) ? 0 : Utils.limit(lastVu, -QuadPhysics.CLIMB, QuadPhysics.CLIMB);
+        physics.tiltFwd = Math.tan(Math.toRadians(QuadPhysics.tilt(measuredFwd, physics.fwd)));
+        physics.tiltRight = Math.tan(Math.toRadians(QuadPhysics.tilt(measuredRight, physics.right)));
+        setState(State.LANDING);
     }
 
     /** On the swing's seat: under the bar, where the swing has swung (collapsed, over the middle). */

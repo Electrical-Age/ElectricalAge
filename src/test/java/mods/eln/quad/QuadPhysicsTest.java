@@ -164,7 +164,7 @@ class QuadPhysicsTest {
         run(plain, 200, 1, 0, 0, Mode.NORMAL, 1);
         run(q, 10, 0, 0, -1, Mode.NORMAL, 1);
         run(plain, 10, 0, 0, 0, Mode.NORMAL, 1);
-        assertTrue(12 - q.fwd > 0.6 * (12 - plain.fwd), "diving while braking: " + q.fwd + " vs " + plain.fwd);
+        assertTrue(12 - q.fwd > 0.7 * (12 - plain.fwd), "diving while braking: " + q.fwd + " vs " + plain.fwd);
     }
 
     @Test
