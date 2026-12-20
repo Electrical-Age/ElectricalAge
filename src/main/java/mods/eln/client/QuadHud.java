@@ -105,8 +105,8 @@ public final class QuadHud {
     /** An attitude ball: sky over ground, the horizon rolled by roll and moved up by pitch (nose down: more ground, as a real one). */
     static void attitude(GuiGraphicsExtractor g, int cx, int cy, float pitch, float roll) {
         float rr = roll * Mth.DEG_TO_RAD, sn = Mth.sin(rr), cs = Mth.cos(rr);
-        // (QuadPhysics tilts at most 25 degrees: the horizon then sits 0.7 R off the middle)
-        float off = -pitch / 25f * 0.7f * R;
+        // (QuadPhysics tilts at most 45 degrees, in Sport: the horizon then sits 0.8 R off the middle)
+        float off = Mth.clamp(-pitch / 45f * 0.8f * R, -R, R);
         BikeHud.disc(g, cx, cy, R + 1, 0xFF9AA4AE);
         for (int dy = -R; dy <= R; dy++) {
             int dx = (int) Math.floor(Math.sqrt(R * R - dy * dy + 0.5));

@@ -112,7 +112,7 @@ public class Quadcopter extends RiddenVehicle {
     /** Server: ticks into the spin-up; ticks of the current miss (sputter). */
     int spin, miss;
     /** Server: the position last tick, for the speed it flew (b/s). */
-    double lastX = Double.NaN, lastY, lastZ, serverSpeed;
+    double lastX = Double.NaN, lastY, lastZ, serverSpeed, serverClimb;
     /** Client: the rotors' turn and the frame's rise (0 down, 1 up), now and last tick; the tilt, smoothed. */
     public float rotor, rotorO, rise, riseO, pitch, pitchO, roll, rollO;
     /** The swing (every side runs it from the copter's motion: QuadSwing); its angles last tick, for drawing between ticks. */
@@ -122,6 +122,8 @@ public class Quadcopter extends RiddenVehicle {
     double lastVx = Double.NaN, lastVz, lastVu;
     /** Its acceleration in its heading frame (forward, right; b/s²), measured (turns included) and smoothed. */
     double measuredFwd, measuredRight;
+    /** Its velocity in its heading frame (forward, right; b/s), measured, for the drag in its tilt. */
+    double measuredVFwd, measuredVRight;
     static final double ACC_SMOOTH = 0.2;
     /**
      * Where the rider's seat point is over the board's top (blocks): with the swing pose's legs (RiderPose) their thighs
@@ -239,9 +241,9 @@ public class Quadcopter extends RiddenVehicle {
         return 1000 * joulesPerMb(GASOLINE) / (MINUTES_PER_BUCKET * 60);
     }
 
-    /** How long the fuel lasts at this ground speed in the mode now (s; client or server): the synced hover endurance, scaled by the draw. */
+    /** How long the fuel lasts in level flight at this ground speed (s; client or server): the synced hover endurance, scaled by the draw. */
     public double secondsLeft(double speed) {
-        return entityData.get(DATA_ENDURANCE) / QuadPhysics.fuelWatts(mode(), speed, 1);
+        return entityData.get(DATA_ENDURANCE) / QuadPhysics.fuelWatts(speed, 0, 1);
     }
 
     /** How long the tank lasts hovering (s, server). */
@@ -434,7 +436,7 @@ public class Quadcopter extends RiddenVehicle {
         if (!state().tall()) {
             swing.reset();
             lastVx = Double.NaN;
-            measuredFwd = measuredRight = 0;
+            measuredFwd = measuredRight = measuredVFwd = measuredVRight = 0;
             return;
         }
         float yr = getYRot() * Mth.DEG_TO_RAD;
@@ -453,7 +455,9 @@ public class Quadcopter extends RiddenVehicle {
         double ax = (vx - lastVx) / dt, az = (vz - lastVz) / dt;
         measuredFwd += ACC_SMOOTH * (ax * fx + az * fz - measuredFwd);
         measuredRight += ACC_SMOOTH * (-ax * fz + az * fx - measuredRight);
-        swing.step(vx * fx + vz * fz, -vx * fz + vz * fx, measuredFwd, measuredRight, (vu - lastVu) / dt, dt);
+        measuredVFwd = vx * fx + vz * fz;
+        measuredVRight = -vx * fz + vz * fx;
+        swing.step(measuredVFwd, measuredVRight, measuredFwd, measuredRight, (vu - lastVu) / dt, dt);
         lastVx = vx;
         lastVz = vz;
         lastVu = vu;
@@ -483,8 +487,7 @@ public class Quadcopter extends RiddenVehicle {
         } else if (st == State.WAITING || st == State.STARTING) {
             physics.step(0, 0, 0, Mode.NORMAL, 1);
         } else if (st == State.LANDING) {
-            physics.step(0, 0, 0, Mode.NORMAL, 1);
-            physics.up = -LAND_SPEED;
+            physics.step(0, 0, -LAND_SPEED / QuadPhysics.CLIMB, Mode.NORMAL, 1);
         } else if (st == State.FLYING) {
             return;   // (the server takes the rider's moves)
         } else {
@@ -520,9 +523,15 @@ public class Quadcopter extends RiddenVehicle {
         float spinRate = st.running() ? (st == State.STARTING ? 0.6f : 1.6f) * (0.4f + 0.6f * power()) : 0;
         rotor += spinRate;
         rise = Mth.approach(rise, st.tall() ? 1 : 0, st == State.STARTING ? 1f / SPIN_UP : 0.1f);
-        // the tilt from how it actually moved (as everyone sees it fly, a turn banking it), smoothed
-        pitch = Mth.lerp(0.2f, pitch, (float) QuadPhysics.tilt(measuredFwd));
-        roll = Mth.lerp(0.2f, roll, (float) QuadPhysics.tilt(measuredRight));
+        if (st == State.FLYING && isLocalInstanceAuthoritative()) {
+            // the rider's client flies it: the frame's own tilt (it tips, then goes)
+            pitch = (float) physics.pitch();
+            roll = (float) physics.roll();
+        } else {
+            // anyone else: the tilt that moves it as it moved (drag included, a turn banking it), smoothed
+            pitch = Mth.lerp(0.2f, pitch, (float) QuadPhysics.tilt(measuredFwd, measuredVFwd));
+            roll = Mth.lerp(0.2f, roll, (float) QuadPhysics.tilt(measuredRight, measuredVRight));
+        }
         clientSound.accept(this);
     }
 
@@ -534,6 +543,7 @@ public class Quadcopter extends RiddenVehicle {
             lastZ = getZ();
         }
         serverSpeed = Math.hypot(getX() - lastX, getZ() - lastZ) / QuadPhysics.DT;
+        serverClimb = (getY() - lastY) / QuadPhysics.DT;
         lastX = getX();
         lastY = getY();
         lastZ = getZ();
@@ -548,9 +558,11 @@ public class Quadcopter extends RiddenVehicle {
                 stall();
             } else {
                 double p = enginePower();
-                double load = st == State.FLYING ? 0.5 + 0.5 * Math.min(1, serverSpeed / QuadPhysics.VMAX_NORMAL) : 0.5;
-                // (riderless it flies as in Normal: a copter left in Sport doesn't burn double while it waits)
-                burn(QuadPhysics.fuelWatts(st == State.FLYING ? mode() : Mode.NORMAL, serverSpeed, hoverWatts()) * QuadPhysics.DT);
+                // the rotors' power as it flies (QuadPhysics.powerRatio); the engine's load is half of it, at most all
+                double climb = st == State.FLYING ? Utils.limit(serverClimb, -QuadPhysics.CLIMB, QuadPhysics.CLIMB) : 0;
+                double ratio = QuadPhysics.fuelWatts(serverSpeed, climb, 1);
+                double load = Math.min(1, 0.5 * ratio);
+                burn(ratio * hoverWatts() * QuadPhysics.DT);
                 foul = FuelQuality.foulEngine(foul, rating().coking(), load, QuadPhysics.DT);
                 if (Math.abs(p - power()) > 0.01) entityData.set(DATA_POWER, (float) p);
                 if (fuelJoules() <= 0) stall();

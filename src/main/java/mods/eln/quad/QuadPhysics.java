@@ -3,12 +3,18 @@ package mods.eln.quad;
 import mods.eln.misc.Utils;
 
 /**
- * The quadcopter's flying rules, apart from Minecraft (unit-tested; Quadcopter applies them each tick on the side that
- * moves it). Baughn 2026-12-20: "effectively creative flight" with quadcopter behaviour, flown like a DJI drone in three
- * modes: Normal (proportional: the keys set the velocity, let go and it brakes to a hover where it is), Sport (the same,
- * faster) and Cruise (the keys move the speeds it holds; let go and it keeps them). Speeds are in blocks per second,
- * in the heading's frame (forward, right, up); the copter accelerates toward its target at a limited rate, and that
- * acceleration is what tilts it.
+ * The quadcopter's flight, apart from Minecraft (unit-tested; Quadcopter applies it each tick on the side that moves
+ * it). Baughn 2026-12-20: "effectively creative flight" with quadcopter behaviour, flown like a DJI drone in three modes:
+ * Normal (the keys set the velocity, let go and it brakes to a hover where it is), Sport (the same, faster) and Cruise
+ * (the keys move the speeds it holds; let go and it keeps them).
+ * <p>
+ * Baughn (later, 2026-12-20): a one-per-player entity can use real quadcopter math. So it moves as one does: the rotors
+ * push along the frame's up axis, and nothing else pushes it. To move it tilts, the tilt following the command with a
+ * lag (TILT_LAG); horizontal thrust minus air drag (k v|v|) accelerates it, and the drag sets Sport's top speed. Thrust
+ * is one budget, up to TW times its weight at full power: holding height comes first, tilting gets the rest, so a weak
+ * engine loses its dash and climb before its hover, and below half power it sinks. The keys still command a velocity
+ * (a velocity controller picks the tilt and thrust), so it flies as before. Speeds are blocks (metres) per second, in
+ * the heading's frame (forward, right, up).
  */
 public final class QuadPhysics {
     public enum Mode {
@@ -19,56 +25,67 @@ public final class QuadPhysics {
         }
     }
 
-    /** Top horizontal speeds (b/s): Normal and Cruise 12, Sport 18 (Baughn: faster than the bike, below elytras). */
-    public static volatile double VMAX_NORMAL = 12, VMAX_SPORT = 18;
-    /** Top climb and sink speed (b/s). */
-    public static volatile double CLIMB = 5;
-    /** Acceleration toward the target (b/s^2): Normal, Sport. */
-    public static volatile double ACCEL_NORMAL = 8, ACCEL_SPORT = 14;
+    public static final double G = 9.81, DT = 0.05;
+    /** Top horizontal speeds (b/s): Normal and Cruise 12 (the controller's limit), Sport 18 (where drag balances the most tilt). */
+    public static final double VMAX_NORMAL = 12, VMAX_SPORT = 18;
+    /** The most tilt it uses (degrees): Normal and Cruise, Sport (DJI's modes differ by this). */
+    public static final double TILT_NORMAL = 30, TILT_SPORT = 45;
+    /** Air drag (per block): k v|v| b/s^2, so Sport's full tilt holds 18 b/s (g tan 45 = k 18^2). */
+    public static final double DRAG = G * Math.tan(Math.toRadians(TILT_SPORT)) / (VMAX_SPORT * VMAX_SPORT);
+    /** Thrust at full power over its weight (a drone's usual 2: half power just hovers). */
+    public static final double TW = 2;
+    /** Top climb and sink speed the controller asks for (b/s). */
+    public static final double CLIMB = 5;
     /** Cruise: how fast a held key moves the held speed (b/s per s). */
     public static final double CRUISE_STEP = 6;
     /** Heading: how fast it swings round to where the rider looks (degrees per second). */
-    public static volatile double TURN = 120;
-    /** Tilt for the picture: atan(accel / g), at most this (degrees). */
-    public static final double MAX_TILT = 25, G = 9.8;
-    public static final double DT = 0.05;
+    public static final double TURN = 120;
+    /** The tilt's lag behind the command (s): a frame and motors this size. */
+    public static final double TILT_LAG = 0.15;
+    /** The velocity controller's gains (1/s): horizontal, vertical. */
+    public static final double KV = 2.5, KU = 4;
 
     /** Velocity now (b/s, heading frame: forward, right, up). */
     public double fwd, right, up;
     /** Cruise: the speeds it holds (b/s, heading frame). */
     public double holdFwd, holdRight, holdUp;
-    /** The last tick's acceleration (b/s^2, heading frame), for the tilt. */
-    public double accFwd, accRight;
+    /** The frame's tilt now, as the up axis' lean (tangent of the angle; forward = nose down, right = right side down). */
+    public double tiltFwd, tiltRight;
 
     public void reset() {
-        fwd = right = up = holdFwd = holdRight = holdUp = accFwd = accRight = 0;
+        fwd = right = up = holdFwd = holdRight = holdUp = tiltFwd = tiltRight = 0;
     }
 
-    /** Top horizontal speed in a mode, at power p (0..1). */
-    public static double vmax(Mode m, double p) {
-        return (m == Mode.SPORT ? VMAX_SPORT : VMAX_NORMAL) * p;
+    /** The air drag's deceleration at speed v (b/s^2, signed with v). */
+    public static double drag(double v) {
+        return DRAG * v * Math.abs(v);
+    }
+
+    /** Top horizontal speed the controller asks for in a mode. */
+    public static double vmax(Mode m) {
+        return m == Mode.SPORT ? VMAX_SPORT : VMAX_NORMAL;
+    }
+
+    static double maxTilt(Mode m) {
+        return Math.tan(Math.toRadians(m == Mode.SPORT ? TILT_SPORT : TILT_NORMAL));
     }
 
     /**
-     * The most it can climb at power p (b/s): full climb at full power, nothing at half (it hovers), sinking below that,
-     * at most CLIMB (Baughn: a fouled engine sputters and loses power, so it may not hold its height).
-     */
-    public static double climbMax(double p) {
-        return CLIMB * Utils.limit(2 * p - 1, -1, 1);
-    }
-
-    /**
-     * One tick of flight: keys (forward -1..1, right -1..1, up -1..1), the mode, and the engine's power 0..1. Returns
-     * nothing; fwd, right, up are the new velocity.
+     * One tick of flight: keys (forward -1..1, right -1..1, up -1..1), the mode, and the engine's power 0..1 (fouling and
+     * sputter lower it). fwd, right, up are the new velocity; tiltFwd, tiltRight the frame's tilt.
      */
     public void step(double inFwd, double inRight, double inUp, Mode mode, double p) {
         p = Utils.limit(Utils.finiteOr(p, 0), 0, 1);
-        double vmax = vmax(mode, p), acc = (mode == Mode.SPORT ? ACCEL_SPORT : ACCEL_NORMAL) * Math.max(p, 0.25);
-        double tf, tr, tu;
+        double vmax = vmax(mode), tf, tr, tu;
         if (mode == Mode.CRUISE) {
             holdFwd = Utils.limit(holdFwd + inFwd * CRUISE_STEP * DT, -vmax, vmax);
             holdRight = Utils.limit(holdRight + inRight * CRUISE_STEP * DT, -vmax, vmax);
             holdUp = Utils.limit(holdUp + inUp * CRUISE_STEP * DT, -CLIMB, CLIMB);
+            double h = Math.hypot(holdFwd, holdRight);
+            if (h > vmax) {
+                holdFwd *= vmax / h;
+                holdRight *= vmax / h;
+            }
             tf = holdFwd;
             tr = holdRight;
             tu = holdUp;
@@ -76,32 +93,35 @@ public final class QuadPhysics {
             holdFwd = fwd;
             holdRight = right;
             holdUp = 0;
-            // proportional: the keys' deflection is the speed (diagonals no faster than straight)
+            // the keys' deflection is the speed (diagonals no faster than straight)
             double n = Math.hypot(inFwd, inRight);
             double k = n > 1 ? 1 / n : 1;
             tf = inFwd * k * vmax;
             tr = inRight * k * vmax;
             tu = inUp * CLIMB;
         }
-        // what the engine can give: horizontal speed capped by power, climb by climbMax (below half power it sinks)
-        double h = Math.hypot(tf, tr);
-        if (h > vmax && h > 0) {
-            tf *= vmax / h;
-            tr *= vmax / h;
+        // the controller: the acceleration it wants (drag fed forward); vertical first, then the tilt for the rest
+        double af = KV * (tf - fwd) + drag(fwd), ar = KV * (tr - right) + drag(right);
+        double tMax = TW * G * p;
+        double av = Utils.limit(G + KU * (tu - up) + drag(up), 0, tMax);
+        // (the tilt is horizontal over vertical thrust; with little vertical thrust it is reckoned on half a weight)
+        double vref = Math.max(av, 0.5 * G);
+        double ahMax = Math.min(Math.sqrt(Math.max(0, tMax * tMax - av * av)), maxTilt(mode) * vref);
+        double ah = Math.hypot(af, ar);
+        if (ah > ahMax) {
+            af *= ahMax / ah;
+            ar *= ahMax / ah;
         }
-        tu = Math.min(tu, climbMax(p));
-        double f0 = fwd, r0 = right;
-        // toward the target at the acceleration limit (one limit for the horizontal vector, so it brakes in a line)
-        double df = tf - fwd, dr = tr - right, d = Math.hypot(df, dr), step = acc * DT;
-        if (d > step) {
-            df *= step / d;
-            dr *= step / d;
-        }
-        fwd += df;
-        right += dr;
-        up += Utils.limit(tu - up, -step, step);
-        accFwd = (fwd - f0) / DT;
-        accRight = (right - r0) / DT;
+        // the frame tilts toward that with a lag
+        double lag = 1 - Math.exp(-DT / TILT_LAG);
+        tiltFwd += (af / vref - tiltFwd) * lag;
+        tiltRight += (ar / vref - tiltRight) * lag;
+        // thrust along the frame's up axis: as much as the vertical wants at this tilt, within the budget
+        double lean = Math.sqrt(1 + tiltFwd * tiltFwd + tiltRight * tiltRight);
+        double vert = Math.min(av * lean, tMax) / lean;
+        fwd += (vert * tiltFwd - drag(fwd)) * DT;
+        right += (vert * tiltRight - drag(right)) * DT;
+        up += (vert - G - drag(up)) * DT;
     }
 
     /** Engine off or dry: it keeps no speed of its own (Minecraft's gravity and drag take over). */
@@ -109,17 +129,21 @@ public final class QuadPhysics {
         reset();
     }
 
-    /** The pitch (nose down positive) and roll (right side down positive) for the picture, degrees. */
+    /** The frame's pitch (nose down positive) and roll (right side down positive), degrees. */
     public double pitch() {
-        return tilt(accFwd);
+        return Math.toDegrees(Math.atan(tiltFwd));
     }
 
     public double roll() {
-        return tilt(accRight);
+        return Math.toDegrees(Math.atan(tiltRight));
     }
 
-    public static double tilt(double a) {
-        return Utils.limit(Math.toDegrees(Math.atan(a / G)), -MAX_TILT, MAX_TILT);
+    /**
+     * The tilt that gives this acceleration at this speed in level flight (degrees; a heading-frame axis): for anyone
+     * who sees it fly, from how it moved. Drag included, so at top speed it stays tilted.
+     */
+    public static double tilt(double accel, double speed) {
+        return Utils.limit(Math.toDegrees(Math.atan((accel + drag(speed)) / G)), -60, 60);
     }
 
     /** The heading after a tick, turning from yaw toward look at TURN degrees per second (degrees, Minecraft's yaw). */
@@ -128,12 +152,44 @@ public final class QuadPhysics {
         return yaw + Utils.limit(d, -max, max);
     }
 
+    // ---------------------------------------------------------------- the rotors' power (fuel)
+
+    /** Induced velocity in a hover at its weight (b/s; sets the disk loading), and the blades' drag as a share of it. */
+    static final double VH = 10, PROFILE = 0.25;
+    /** Blade tip speed (b/s), for the blades' drag rising with forward speed. */
+    static final double TIP = 150;
+
     /**
-     * The fuel's draw (W of fuel heat): hovering at hoverWatts, Normal and Cruise up to 1.5x at full speed, Sport twice
-     * Normal (Baughn: ~45 min of Normal flight on a bucket of gasoline; Sport burns more).
+     * The rotors' power over the power to hover (momentum theory). Induced power is the thrust times the air it pushes
+     * through the disks: less in forward flight, which brings fresh air (Glauert), more in a climb. Then the blades'
+     * own drag, and pushing the frame through the air. Level at speed v (b/s), climbing at vc (b/s, negative sinking),
+     * thrust n times the weight. Sinking saves power down to a floor (a real rotor's vortex ring isn't modelled).
      */
-    public static double fuelWatts(Mode mode, double speed, double hoverWatts) {
-        double f = 1 + 0.5 * Math.min(1, speed / VMAX_NORMAL);
-        return hoverWatts * (mode == Mode.SPORT ? 2 * f : f);
+    public static double powerRatio(double v, double vc, double n) {
+        v = Math.abs(Utils.finiteOr(v, 0));
+        vc = Utils.finiteOr(vc, 0);
+        n = Utils.finiteOr(n, 1);
+        double vi = VH;
+        for (int i = 0; i < 40; i++) {
+            double next = n * VH * VH / Math.max(1e-3, Math.hypot(v, vc + vi));
+            vi = 0.5 * (vi + Math.min(next, 4 * VH));
+        }
+        double induced = n * Math.max(0.2 * VH, vi + vc) / VH;
+        double profile = PROFILE * (1 + 4.65 * (v / TIP) * (v / TIP));
+        double parasitic = DRAG * v * v * v / (G * VH);
+        return (induced + profile + parasitic) / (1 + PROFILE);
+    }
+
+    /** Thrust over weight in steady level flight at speed v: weight and drag. */
+    public static double levelThrust(double v) {
+        return Math.hypot(1, drag(v) / G);
+    }
+
+    /**
+     * The fuel's draw (W of fuel heat) at ground speed v and climb vc (b/s): hoverWatts times the rotors' power ratio
+     * (Baughn: ~45 min hovering on a bucket of gasoline). Sport burns more only by flying faster.
+     */
+    public static double fuelWatts(double v, double vc, double hoverWatts) {
+        return hoverWatts * powerRatio(v, vc, levelThrust(v));
     }
 }

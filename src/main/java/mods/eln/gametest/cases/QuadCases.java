@@ -191,7 +191,8 @@ public final class QuadCases {
                 for (int t = 0; t < 200; t++) q.serverTick();
                 double used = j0 - q.fuelJoules();
                 ctx.check("10 s of hover burns 10 s of hover watts", Math.abs(used - 10 * Quadcopter.hoverWatts()) < 1e-6 * bucketJ, used + " J");
-                ctx.check("Sport at top speed: 3x", Math.abs(QuadPhysics.fuelWatts(QuadPhysics.Mode.SPORT, 18, 1) - 3) < 1e-9, "");
+                double sport = QuadPhysics.fuelWatts(18, 0, 1);
+                ctx.check("Sport's top speed burns 2-3x a hover", sport > 2 && sport < 3, sport + "x");
             } finally {
                 q.discard();
             }
@@ -288,6 +289,7 @@ public final class QuadCases {
                 q.setPos(q.getX(), q.getY() + 4, q.getZ());
                 p.stopRiding();
                 ctx.check("rider off in the air: it lands", q.state() == State.LANDING, "" + q.state());
+                for (int t = 0; t < 20; t++) q.tick();   // (it eases into the sink)
                 double y0 = q.getY();
                 for (int t = 0; t < 20; t++) q.tick();
                 ctx.check("it sinks about 2 b/s", Math.abs(y0 - q.getY() - Quadcopter.LAND_SPEED) < 0.5, (y0 - q.getY()) + "");
