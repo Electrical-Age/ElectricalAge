@@ -94,8 +94,13 @@ public interface KitItem extends Pourable {
     /** Voxels as blocks: "1 block", "7.5 blocks", "2.25 blocks". Every kit length a player reads goes through
      *  blocksNumber (this, blocksShort, the messages), so the same length reads the same everywhere.
      *  Messages take blocksText whole ("Laid %1$ of %2$"), so one block reads "1 block" there too. */
-    static String blocksText(int v) {
+    public static String blocksText(int v) {
         return v == 16 ? mods.eln.i18n.I18N.tr("1 block") : mods.eln.i18n.I18N.tr("%1$ blocks", blocksNumber(v));
+    }
+
+    /** A whole number of blocks for a message: "1 block", "12 blocks" (the integer twin of blocksText). */
+    public static String blockCount(int n) {
+        return n == 1 ? mods.eln.i18n.I18N.tr("1 block") : mods.eln.i18n.I18N.tr("%1$ blocks", n);
     }
 
     /** Voxels as a number of blocks: whole and half blocks exactly, else to two places ("1", "7.5", "2.25"; 1 voxel "0.06"). */

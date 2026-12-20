@@ -70,8 +70,7 @@ public class OverheadCableItem extends Item implements mods.eln.node.voxel.Poura
 
     @Override
     public Component getName(ItemStack stack) {
-        int b = blocks(stack);
-        return Component.translatable(getDescriptionId()).append(" (" + b + (b == 1 ? " block)" : " blocks)"));
+        return Component.translatable(getDescriptionId()).append(" (" + mods.eln.node.voxel.KitItem.blockCount(blocks(stack)) + ")");
     }
 
     @Override

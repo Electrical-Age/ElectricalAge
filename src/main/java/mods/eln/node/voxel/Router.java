@@ -188,9 +188,9 @@ public final class Router {
     /** Why a search ran out of its budget (expansions or time), for the kit's note line (wording Neon's). */
     static final String GAVE_UP = "too far or tangled";
 
-    /** Voxels as blocks for a message, without rounding 20 voxels up to "1.3" (AdventurAgent): 1.25. */
-    static String blocks(int voxels) {
-        return java.math.BigDecimal.valueOf(voxels / 16.0).stripTrailingZeros().toPlainString();
+    /** A note's air allowance: "max gap 1.25 blocks" (KitItem.blocksText, so it reads as every other kit length). */
+    static String maxGap(int voxels) {
+        return "max gap " + KitItem.blocksText(voxels);
     }
 
     /** A surface search state: the point, the face it lies against, the last move (-1 just after a corner), and the

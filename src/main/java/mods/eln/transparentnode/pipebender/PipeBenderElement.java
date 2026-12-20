@@ -296,7 +296,7 @@ public class PipeBenderElement extends TransparentNodeElement {
 
     /** "Pipe kit: 16 blocks of 1.25 light iron". */
     public static String jobText(PipeSpec spec, int blocks) {
-        return I18N.tr("Pipe kit: %1$ blocks of %2$", blocks, spec.name());
+        return I18N.tr("Pipe kit: %1$ of %2$", mods.eln.node.voxel.KitItem.blockCount(blocks), spec.name());
     }
 
     public static String statusText(byte status) {

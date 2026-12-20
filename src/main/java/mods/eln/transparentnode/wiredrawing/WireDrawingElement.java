@@ -341,10 +341,10 @@ public class WireDrawingElement extends TransparentNodeElement {
     /** "Cable kit: 16 blocks of 2.5 mm², 48 V, brown", "Winding: 120 turns of ..." or "Bare wire: 16 Copper Cable". */
     public static String jobText(int mode, int mm2, int tier, int colour, int amount) {
         if (mode == BARE) return I18N.tr("Bare wire: %1$ Copper Cable", amount);
-        if (mode == OVERHEAD) return I18N.tr("Overhead cable: %1$ blocks of %2$ mm²", amount, CableSpec.mm2Number(CableSpec.MM2[mm2]));
+        if (mode == OVERHEAD) return I18N.tr("Overhead cable: %1$ of %2$ mm²", mods.eln.node.voxel.KitItem.blockCount(amount), CableSpec.mm2Number(CableSpec.MM2[mm2]));
         if (mode == POLE) return I18N.tr("Pole transformer: line to %1$, %2$ mm²", CableSpec.voltsLabel(tier), CableSpec.mm2Number(CableSpec.MM2[mm2]));
         String what = new CableSpec(mm2, colour).label(tier) + ", " + CableSpec.jacketName(tier, colour);
-        return mode == KIT ? I18N.tr("Cable kit: %1$ blocks of %2$", amount, what) : I18N.tr("Winding: %1$ turns of %2$", amount, what);
+        return mode == KIT ? I18N.tr("Cable kit: %1$ of %2$", mods.eln.node.voxel.KitItem.blockCount(amount), what) : I18N.tr("Winding: %1$ turns of %2$", amount, what);
     }
 
     public static String statusText(byte status) {

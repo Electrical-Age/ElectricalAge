@@ -179,7 +179,7 @@ final class SurfaceRouter {
                 if (out.size() >= 2) lastDir = CableRouter.dirOf(out.get(out.size() - 2), out.get(out.size() - 1));
             }
         } catch (PipeRouter.GaveUp e) {
-            return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; max gap " + Router.blocks(kind.airLimit()) + " blocks" : Router.GAVE_UP);
+            return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; " + Router.maxGap(kind.airLimit()) : Router.GAVE_UP);
         } finally {
             Router.LAST_EXPANSIONS.set(expansions);
             LAST_COST.set(w.cost);
@@ -191,7 +191,7 @@ final class SurfaceRouter {
     /** Why a route can't be: no path (on leg n of several; 1: the only one), and how far the air reaches. */
     static String noPath(RouteKind kind, int leg) {
         boolean one = leg <= 1;
-        return (one ? "no path" : "no path on leg " + leg) + (kind.airLimit() > 0 ? "; max gap " + Router.blocks(kind.airLimit()) + " blocks" : "");
+        return (one ? "no path" : "no path on leg " + leg) + (kind.airLimit() > 0 ? "; " + Router.maxGap(kind.airLimit()) : "");
     }
 
     /** The air walk's memory (air states walked from, per leg) is forgotten past this many entries (~32 bytes each). */
@@ -580,7 +580,7 @@ final class SurfaceRouter {
                 // (out of states at the cap: the caller's own search; out of time or cancelled: as a search says)
                 why = "cap";
                 if (leg.expansions >= PLACEMENT_CAP) return null;
-                return new CableRouter.Result(null, Router.GAVE_UP + "; max gap " + Router.blocks(kind.airLimit()) + " blocks");
+                return new CableRouter.Result(null, Router.GAVE_UP + "; " + Router.maxGap(kind.airLimit()));
             } finally {
                 leg.recordAir = false;
                 leg.bestAirTrail = null;

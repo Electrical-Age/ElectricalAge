@@ -74,7 +74,7 @@ final class LegacySurfaceRouter {
                     boolean pin = leg + 2 == stops.size() && b.pin() && b.dir() >= 0 && Router.approachCost(space, kind, new long[]{b.x(), b.y(), b.z()}, b.dir()) != null
                         || leg == 0 && a.pin() && a.dir() >= 0 && Router.approachCost(space, kind, new long[]{a.x(), a.y(), a.z()}, CableRouter.reverse(a.dir())) != null;
                     String why = (one ? "no path" : "no path on leg " + (leg + 1))
-                        + (kind.airLimit() > 0 ? "; max gap " + Router.blocks((pin ? 2 : 1) * kind.airLimit()) + (one ? " blocks" : "") : "");
+                        + (kind.airLimit() > 0 ? "; " + Router.maxGap((pin ? 2 : 1) * kind.airLimit()) : "");
                     return new CableRouter.Result(null, why);
                 }
                 if (!out.isEmpty()) p.remove(0);
@@ -87,7 +87,7 @@ final class LegacySurfaceRouter {
         } catch (PipeRouter.GaveUp e) {
             // (to or from a pin in mid-air: its reach)
             boolean pin = end.pin() && inAir(space, kind, end, false) || start.pin() && inAir(space, kind, start, true);
-            return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; max gap " + Router.blocks((pin ? 2 : 1) * kind.airLimit()) : Router.GAVE_UP);
+            return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; " + Router.maxGap((pin ? 2 : 1) * kind.airLimit()) : Router.GAVE_UP);
         }
         return new CableRouter.Result(CableRouter.simplify(out), null);
     }

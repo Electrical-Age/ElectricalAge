@@ -75,9 +75,9 @@ abstract public class GridElement extends TransparentNodeElement {
             final int cableLength = (int) Math.ceil(distance);
             final int range = Math.min(connectRange, other.connectRange);
             if (OverheadCableItem.blocks(stack) < cableLength) {
-                entityPlayer.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Need %1$ blocks of cable", cableLength)));
+                entityPlayer.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Need %1$ of cable", mods.eln.node.voxel.KitItem.blockCount(cableLength))));
             } else if (distance > range) {
-                entityPlayer.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Too far: %1$ blocks, a span reaches %2$. Add a pole between.", cableLength, range)));
+                entityPlayer.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Too far: %1$, a span reaches %2$. Add a pole between.", mods.eln.node.voxel.KitItem.blockCount(cableLength), range)));
             } else if (!this.canConnect(other)) {
                 entityPlayer.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("Can't connect these poles")));
             } else if (!this.lineOfSight(other, side, p.getRight())) {
