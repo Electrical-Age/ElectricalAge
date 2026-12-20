@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RowScaleTest {
     static final double DT = 0.05;
 
-    record Run(Network net, Network.Node[] a, double massIn, double massOut, double energyIn, double energyOut, double m0, double u0) {
+    record Run(Network net, Network.Node[] a, double massIn, double massOut, double massNet, double energyIn, double energyOut, double m0, double u0) {
         double mass() {
             double m = 0;
             for (Network.Node n : a) m += n.m[0] + n.m[1];
@@ -68,20 +68,22 @@ class RowScaleTest {
                 m0 += x.m[0] + x.m[1];
                 u0 += x.U;
             }
-            double mIn = 0, mOut = 0, eIn = 0, eOut = 0;
+            double mIn = 0, mOut = 0, mNet = 0, eIn = 0, eOut = 0;
             for (int s = 0; s < steps; s++) {
                 // (kept awake, so the variants' iteration counts compare step for step: with WaterAir.energyTol's tighter floor
                 // for light nodes (the slices hold 0.06 g), today's rows settle and slept after ~110 steps,
                 // skipping solves, and the iteration comparison was no longer like for like)
                 net.wake();
                 net.step(DT);
-                mIn += src.moved[0] + src.moved[1];
+                double stepIn = src.moved[0] + src.moved[1], stepOut = out.moved[0] + out.moved[1];
+                mIn += stepIn;
+                mOut += stepOut;
+                mNet += stepIn - stepOut;
                 eIn += src.moved[2];
-                mOut += out.moved[0] + out.moved[1];
                 eOut += out.moved[2];
                 for (Network.Edge e : c) eOut += e.moved[2];
             }
-            return new Run(net, a, mIn, mOut, eIn, eOut, m0, u0);
+            return new Run(net, a, mIn, mOut, mNet, eIn, eOut, m0, u0);
         } finally {
             Network.THROUGHPUT = keep;
             Network.MAX_ITERS = keepIters;
@@ -111,7 +113,10 @@ class RowScaleTest {
         assertEquals(0, on.net().stats.failures, "failures");
         // the books: the slices' masses and energy change by exactly what crossed their boundary
         for (Run r : new Run[]{off, on}) {
-            assertEquals(r.m0() + r.massIn() - r.massOut(), r.mass(), 1e-15, "mass conserved");
+            // (mIn and mOut each sum to ~0.38 kg over 400 steps, where 1 ULP is 5.5e-17 kg and independent summation
+            // drift is ~1e-15; per-step net mass avoids that cancellation and verifies conservation to 1e-16)
+            assertEquals(r.m0() + r.massNet(), r.mass(), 1e-16, "mass conserved (net)");
+            assertEquals(r.m0() + r.massIn() - r.massOut(), r.mass(), 1e-14 * Math.max(0.1, r.massIn()), "mass conserved");
             assertEquals(r.u0() + r.energyIn() - r.energyOut(), r.energy(), 1e-12 * Math.abs(r.energyIn()), "energy conserved");
         }
     }

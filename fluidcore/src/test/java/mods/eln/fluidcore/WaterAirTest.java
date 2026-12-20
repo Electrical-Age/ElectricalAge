@@ -237,8 +237,17 @@ class WaterAirTest {
             for (int i = 0; i < 3; i++) {
                 double ps = WaterAir.pSat(T, p), den = WaterAir.R_V * T / ps + b;
                 double mvs = den > 0 ? vg / den : Double.POSITIVE_INFINITY;
-                ml = WaterAir.softplus(mw - mvs, WaterAir.EPS_L * Math.max(mw, 1e-12));
-                mv = mw - ml;
+                double w = WaterAir.EPS_L * Math.max(mw, 1e-12), z = mw - mvs, xw = z / w;
+                if (xw > 30) {
+                    mv = mvs;
+                    ml = mw - mv;
+                } else if (xw > 0) {
+                    mv = mvs - w * Math.log1p(Math.exp(-xw));
+                    ml = mw - mv;
+                } else {
+                    ml = WaterAir.softplus(z, w);
+                    mv = mw - ml;
+                }
                 pv = mv * WaterAir.R_V * T / (vg - mv * b);
                 p = pv + pa;
             }
@@ -247,5 +256,123 @@ class WaterAirTest {
             assertEquals(p, s.p(), 1e-11 * Math.abs(p), at);
             assertEquals(pv, s.pv(), 1e-11 * Math.abs(pv), at);
         }
+    }
+
+    @Test
+    void cancellationFreeVapourKeepsPsatAtLowTemperature() {
+        // At 120.9 K with a tiny bubble, mw - softplus(mw - mvs) cancelled to 0; the cancellation-free form keeps pSat.
+        double mw = 3.1584015e-6, ma = 0, V = 0.09968, T = 120.90025, vg = 7.20035e-10;
+        WaterAir.Split s = WaterAir.split(mw, ma, V, T, vg);
+        double ps = WaterAir.pSat(T, s.p());
+        assertEquals(ps, s.pv(), 1e-9 * ps, "pv matches pSat at 120.9 K");
+    }
+
+    @Test
+    void warmAnalyticSolveAndGasVolumeHintMatchBracketedSolve() {
+        Random r = new Random(99);
+        for (int k = 0; k < 1000; k++) {
+            double[] s = state(r);
+            double mw = s[0], ma = s[1], V = s[2], T = s[3];
+            double U = WaterAir.energyAt(mw, ma, V, T);
+            var cold = WaterAir.solve(mw, ma, U, V, 300);
+            // Warm-start from a perturbed nearby split (including shrinking-bubble compression)
+            double tPert = Math.max(WaterAir.T_MIN + 5, Math.min(WaterAir.T_MAX - 5, cold.T() + (r.nextDouble() - 0.5) * 80));
+            double vgPert = Math.max(1e-12 * V, Math.min(0.999999 * V, cold.vg() * Math.exp((r.nextDouble() - 0.5) * 4)));
+            var near = WaterAir.split(mw, ma, V, tPert, vgPert);
+            var warm = WaterAir.solve(mw, ma, U, V, near);
+            // Check residuals directly against the exact explicit equations (not only against new cold)
+            double[] res = WaterAir.residuals(mw, ma, U, V, warm.T(), warm.vg());
+            double tolE = WaterAir.energyTol(Math.abs(mw) + Math.abs(ma), U);
+            assertTrue(Math.abs(res[0]) <= 10 * tolE, "warm energy residual case " + k + ": " + res[0]);
+            assertTrue(Math.abs(res[1]) <= 1e-12, "warm volume residual case " + k + ": " + res[1]);
+            assertEquals(cold.T(), warm.T(), 1e-6, "warm T case " + k);
+            assertEquals(cold.vg(), warm.vg(), 1e-7 * V + 1e-7 * cold.vg(), "warm vg case " + k);
+            assertEquals(cold.p(), warm.p(), 1e-6 * Math.abs(cold.p()) + 1, "warm p case " + k);
+            // gasVolume with a good or stale hint matches unhinted
+            double gv0 = WaterAir.gasVolume(mw, ma, V, T, 0);
+            double gvHint = WaterAir.gasVolume(mw, ma, V, T, vgPert);
+            assertEquals(gv0, gvHint, 1e-9 * V + 1e-9 * gv0, "gasVolume hint case " + k);
+        }
+    }
+
+    @Test
+    void waterAirFluidWarmSequenceMatchesFreshSolves() {
+        double V = 1e-3;
+        WaterAirFluid warm = new WaterAirFluid(V, 1.0, false);
+        double[][] states = {
+            {0.0, 1.2e-3, 320},        // dry air
+            {1e-6, 1.2e-3, 350},       // trace water
+            {0.2, 1.2e-3, 380},        // two-phase wet
+            {0.2, 1.2e-3, 380},        // identical -> SKIP_SAME
+            {0.99 * V / WaterAir.V0, 1.2e-3, 330},   // near-full shrinking bubble
+            {1.005 * V / WaterAir.V0, 1.2e-3, 330},  // compressed liquid
+            {0.0, 1.2e-3, 450},        // back to dry
+        };
+        for (int i = 0; i < states.length; i++) {
+            double mw = states[i][0], ma = states[i][1], T = states[i][2];
+            double U = WaterAir.energyAt(mw, ma, V, T);
+            warm.update(new double[]{mw, ma}, U);
+            warm.slopes();   // populate dTheta so PREDICT exercises on next step
+            WaterAirFluid fresh = new WaterAirFluid(V, 1.0, false);
+            fresh.update(new double[]{mw, ma}, U);
+            assertEquals(fresh.T(), warm.T(), 1e-6, "step " + i + " T");
+            assertEquals(fresh.P(), warm.P(), 1e-6 * Math.abs(fresh.P()) + 1, "step " + i + " P");
+            assertEquals(fresh.level(), warm.level(), 1e-8, "step " + i + " level");
+        }
+    }
+
+    @Test
+    void waterAirFluidSaveRestorePreservesSkipSameState() {
+        WaterAirFluid f = new WaterAirFluid(1e-3, 1.0, false);
+        double[] m0 = {0.4, 1e-3};
+        double U0 = WaterAir.energyAt(m0[0], m0[1], 1e-3, 350);
+        f.update(m0, U0);
+        double p0 = f.P(), t0 = f.T();
+        Object saved = f.saveState();
+        // Trial move to a different state, then restore
+        double[] m1 = {0.6, 1e-3};
+        double U1 = WaterAir.energyAt(m1[0], m1[1], 1e-3, 400);
+        f.update(m1, U1);
+        assertTrue(Math.abs(f.T() - t0) > 40);
+        f.restoreState(saved);
+        assertEquals(t0, f.T(), 1e-12);
+        assertEquals(p0, f.P(), 1e-9);
+        // Updating with m1/U1 again must NOT be skipped by stale fields
+        f.update(m1, U1);
+        assertEquals(400, f.T(), 1e-6);
+    }
+
+    @Test
+    void bracketFallbackPreservesBracketSplitOnOverCompressedLiquid() {
+        // Over-compressed liquid (line-search trials at 1.5-50x V/V0): when post-bracket Newton fails to converge,
+        // solveBracketCore must return the bracket's split rather than Newton's rejected iterate.
+        double V = 1e-3;
+        double[][] cases = {
+            {1.5 * V / WaterAir.V0, 1e-4, 400},
+            {2.0 * V / WaterAir.V0, 1e-4, 1300},
+            {10.0 * V / WaterAir.V0, 1e-5, 1311.45},
+            {50.0 * V / WaterAir.V0, 0.0, 900},
+        };
+        int polishFailed = 0;
+        for (double[] c : cases) {
+            double mw = c[0], ma = c[1], T = c[2];
+            double U = WaterAir.energyAt(mw, ma, V, T);
+            WaterAir.Split s = WaterAir.solve(mw, ma, U, V, 300);
+            double rE = WaterAir.energy(s) - U;
+            assertEquals(T, s.T(), 2.0, "bracket T for mw=" + mw + " T=" + T);
+            assertTrue(Math.abs(rE) < 1e-2 * Math.abs(U) + 1e-3, "energy residual for mw=" + mw + " T=" + T + ": " + rE);
+            // Verify at least one case genuinely fails post-bracket Newton polish without clobbering the returned state
+            double mac = ma + WaterAir.AIR_CUSHION * V;
+            WaterAir.SplitWork clobber = new WaterAir.SplitWork();
+            boolean ok = WaterAir.solveNewtonCore(mw, mac * WaterAir.R_A, mac * WaterAir.CV_A, U, V,
+                s.T(), s.vg(), false, WaterAir.energyTol(mw + ma, U), MixFluid.FLASH_RV, false, clobber);
+            if (!ok) {
+                polishFailed++;
+                double clobberRE = WaterAir.energyOfWork(clobber, mac * WaterAir.CV_A, clobber.T) - U;
+                assertTrue(Math.abs(rE) <= Math.abs(clobberRE) + 1e-9,
+                    "returned split should not be worse than failed polish iterate: rE=" + rE + " clobberRE=" + clobberRE);
+            }
+        }
+        assertTrue(polishFailed > 0, "expected at least one over-compressed case to exercise failed post-bracket polish");
     }
 }

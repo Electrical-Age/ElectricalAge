@@ -114,14 +114,19 @@ public final class WaterAir {
         return curve(T)[1];
     }
 
-    private static final double LN_PC_P0 = Math.log(PC / P0);
+    private static final double LN_PC_P0 = Math.log(PC / P0), LN_P0 = Math.log(P0), LN_T0_100 = Math.log(T0 / 100);
+
+    /** Fast log1p accurate to < 2 ULP for x >= 0 via Kahan's identity using C2-intrinsic Math.log. */
+    static double fastLog1p(double x) {
+        double u = 1.0 + x;
+        return u == 1.0 ? x : Math.log(u) * (x / (u - 1.0));
+    }
 
     /**
-     * {h0, s0} below T_JOIN, with every power of t = 1 - T / TC from one square root and B's terms from one logarithm
-     * (the separate functions above cost about thirty pow and exp calls a temperature; the step spent most of its time
-     * here). Same values as lnPw, dLnPw, pWagner, gePw, dGePw, bFit and dBFit.
+     * Vapour properties below T_JOIN, with every power of t = 1 - T / TC from one square root and B's terms from one
+     * logarithm (no intermediate array allocation). Same values as lnPw, dLnPw, pWagner, gePw, dGePw, bFit and dBFit.
      */
-    private static double[] curve(double T) {
+    private static Vap curveVap(double T) {
         double t = 1 - T / TC, rt = Math.sqrt(t), t2 = t * t, t3 = t2 * t, t4 = t3 * t, t6 = t3 * t3;
         double sum = A[0] * t + A[1] * t * rt + A[2] * t3 + A[3] * t3 * rt + A[4] * t4 + A[5] * t6 * t * rt;
         double ds = A[0] + 1.5 * A[1] * rt + 3 * A[2] * t2 + 3.5 * A[3] * t2 * rt + 4 * A[4] * t3 + 7.5 * A[5] * t6 * rt;
@@ -141,11 +146,15 @@ public final class WaterAir {
         double b = bsum * B_UNIT, db = dbsum * B_UNIT / T, d2b = d2bsum * B_UNIT / (T * T);
         double h0 = CP_L * (T - T0) + P0 * V0 + ge - T * dge + R_V * T * T * dl - b * pw + T * db * pw + T * b * pw * dl;
         double s0 = CP_L * Math.log(T / T0) - dge + R_V * (LN_PC_P0 + lnpw) + R_V * T * dl + db * pw + b * pw * dl;
-        // dh0/dT (= T ds0/dT): the same terms differentiated once more
         double pwp = pw * dl, exp_ = -ex * pwp / K;
         double dgeP = V0 * (exp_ * pw * dl + ex * pwp * dl + ex * pw * d2l);
         double cp0 = CP_L - T * dgeP + R_V * (2 * T * dl + T * T * d2l) + T * pw * (d2b + 2 * db * dl + b * dl * dl + b * d2l);
-        return new double[]{h0, s0, b, db, cp0, d2b};
+        return new Vap(T, h0, s0, h0 - T * s0, b, db, cp0, d2b);
+    }
+
+    private static double[] curve(double T) {
+        Vap v = curveVap(T);
+        return new double[]{v.h0(), v.s0(), v.b(), v.db(), v.cp0(), v.d2b()};
     }
 
     static {
@@ -199,8 +208,7 @@ public final class WaterAir {
         for (Vap v : c.e) if (v != null && v.T() == T) return v;
         Vap v;
         if (T <= T_JOIN) {
-            double[] c4 = curve(T);
-            v = new Vap(T, c4[0], c4[1], c4[0] - T * c4[1], c4[2], c4[3], c4[4], c4[5]);
+            v = curveVap(T);
         } else {
             double h0 = H_JOIN + CP_JOIN * (T - T_JOIN), s0 = S_JOIN + CP_JOIN * Math.log(T / T_JOIN);
             double bb = bVirial(T);
@@ -288,7 +296,7 @@ public final class WaterAir {
     /** softplus of z over width w (w > 0): smooth max(0, z), within w ln 2 of it. */
     static double softplus(double z, double w) {
         double x = z / w;
-        return x > 30 ? z : x < -30 ? w * Math.exp(x) : w * Math.log1p(Math.exp(x));
+        return x > 30 ? z : x < -30 ? w * Math.exp(x) : w * fastLog1p(Math.exp(x));
     }
 
     // ---- the state at given T and gas volume (explicit: what the residuals and the outputs are made of)
@@ -301,6 +309,207 @@ public final class WaterAir {
     }
 
     /**
+     * Mutable workspace for one water + ideal-gases 3-pass split (values and optional T/Vg derivatives), shared by
+     * WaterAir (one gas: air) and WaterGasFast (any number of ideal gases in MixFluid) so the split, gasVolume, Newton
+     * polish and bracket exist once.
+     */
+    static final class SplitWork {
+        double T, vg, p, pv, ml, mv, v, lx;
+        double dmlT, dmlV, dpT, dpV, dpvT, dpvV, dvT, dvV;
+        boolean supercrit, pinned;
+        Vap vp;
+
+        void copyFrom(SplitWork o) {
+            T = o.T;
+            vg = o.vg;
+            p = o.p;
+            pv = o.pv;
+            ml = o.ml;
+            mv = o.mv;
+            v = o.v;
+            lx = o.lx;
+            dmlT = o.dmlT;
+            dmlV = o.dmlV;
+            dpT = o.dpT;
+            dpV = o.dpV;
+            dpvT = o.dpvT;
+            dpvV = o.dpvV;
+            dvT = o.dvT;
+            dvV = o.dvV;
+            supercrit = o.supercrit;
+            pinned = o.pinned;
+            vp = o.vp;
+        }
+    }
+
+    /**
+     * Value-only 3-pass split for water + ideal gases with combined gas constant rGas = sum(m_i R_i) + cush R_A.
+     * Always uses the cancellation-free vapour form mv = mvs - w log1p(exp(-xw)) when xw > 0 so liquid-full bubbles
+     * keep all 53 bits of precision (matching MixFluid's defV/lam split). {@code mixMode} selects MixFluid's zero
+     * width floor and supercritical liquid-zeroing; false selects WaterAir's 1e-12 floor.
+     */
+    static void splitValue(SplitWork s, double mw, double rGas, double T, double vg,
+                           boolean mixMode, Vap vp, double glT, double lxInit) {
+        double b = vp.b(), rvt = R_V * T;
+        double pGas = rGas * T / vg;
+        double p = pGas, pv = 0, ml = 0, mv = mw, lx = lxInit;
+        double w = EPS_L * (mixMode ? mw : Math.max(mw, 1e-12));
+        boolean supercrit = false;
+        for (int i = 0; i < 3; i++) {
+            lx = lnPSatRatio(T, p, vp, glT, lx);
+            double ps = P0 * Math.exp(lx);
+            double den = rvt / ps + b;
+            if (den > 0) {
+                double mvs = vg / den;
+                double z = mw - mvs, xw = z / w;
+                if (xw > 30) {
+                    mv = mvs;
+                    ml = mw - mv;
+                } else if (xw > 0) {
+                    mv = mvs - w * fastLog1p(Math.exp(-xw));
+                    ml = mw - mv;
+                } else if (xw < -30) {
+                    ml = w * Math.exp(xw);
+                    mv = mw - ml;
+                } else {
+                    ml = w * fastLog1p(Math.exp(xw));
+                    mv = mw - ml;
+                }
+                supercrit = false;
+            } else {
+                ml = 0;
+                mv = mw;
+                supercrit = mixMode;
+            }
+            pv = mv * rvt / (vg - mv * b);
+            p = pv + pGas;
+        }
+        s.T = T;
+        s.vg = vg;
+        s.p = p;
+        s.pv = pv;
+        s.ml = ml;
+        s.mv = mv;
+        s.v = vLiquid(p);
+        s.lx = lx;
+        s.supercrit = supercrit;
+        s.vp = vp;
+    }
+
+    /** Internal energy of a SplitWork for ideal-gas heat capacity cvGas = sum(m_i cv_i) + cush CV_A. */
+    static double energyOfWork(SplitWork s, double cvGas, double T) {
+        double uV = s.vp.h0() - R_V * T - T * s.vp.db() * s.pv;
+        double E = cvGas * (T - T0) + s.mv * uV;
+        if (!s.supercrit) E += s.ml * (uLiquidThermal(T) + eElastic(s.v));
+        return E;
+    }
+
+    /**
+     * 3-pass split with analytic derivatives wrt Vg (and T when needT is true), writing into s. Shared by
+     * gasVolumeCore (needT = false) and solveNewtonCore (needT = true).
+     */
+    static void splitTVg(SplitWork s, double mw, double rGas, double T, double vg,
+                         boolean mixMode, boolean needT,
+                         Vap vp, double glT, double sL, double lxInit) {
+        double b = vp.b(), db = vp.db(), rvt = R_V * T;
+        double pGas = rGas * T / vg;
+        double dpGasT = needT ? pGas / T : 0, dpGasV = -pGas / vg;
+        double p = pGas, dpT = dpGasT, dpV = dpGasV;
+        double pv = 0, dpvT = 0, dpvV = 0;
+        double ml = 0, dmlT = 0, dmlV = 0;
+        double mv = mw, dmvT = 0, dmvV = 0;
+        double w = EPS_L * (mixMode ? mw : Math.max(mw, 1e-12));
+        double lx = lxInit;
+        boolean supercrit = false;
+        for (int i = 0; i < 3; i++) {
+            lx = lnPSatRatio(T, p, vp, glT, lx);
+            double ps = P0 * Math.exp(lx);
+            double bps = b * ps;
+            double dlnT = 0, dlnP;
+            if (rvt + bps <= 1e-9 * rvt) {
+                if (needT) dlnT = 1 / T - db / b;
+                dlnP = 0;
+            } else {
+                double denP = rvt + bps;
+                if (needT) dlnT = (vp.s0() - sL - R_V * lx - db * ps) / denP;
+                dlnP = vLiquid(p) / denP;
+            }
+            double den = rvt / ps + b;
+            if (den > 0) {
+                double mvs = vg / den;
+                double ddenV = -(rvt / ps) * (dlnP * dpV);
+                double dmvsV = (1 - mvs * ddenV) / den;
+                double z = mw - mvs, xw = z / w;
+                double sig;
+                if (xw > 30) {
+                    mv = mvs;
+                    ml = mw - mv;
+                    sig = 1;
+                } else if (xw > 0) {
+                    double ex = Math.exp(-xw);
+                    mv = mvs - w * fastLog1p(ex);
+                    ml = mw - mv;
+                    sig = 1 / (1 + ex);
+                } else if (xw < -30) {
+                    double ex = Math.exp(xw);
+                    ml = w * ex;
+                    mv = mw - ml;
+                    sig = ex;
+                } else {
+                    double ex = Math.exp(xw);
+                    ml = w * fastLog1p(ex);
+                    mv = mw - ml;
+                    sig = ex / (1 + ex);
+                }
+                dmlV = -sig * dmvsV;
+                if (needT) {
+                    double ddenT = -(rvt / ps) * (dlnT + dlnP * dpT) + R_V / ps + db;
+                    dmlT = -sig * (-mvs / den * ddenT);
+                }
+                supercrit = false;
+            } else {
+                ml = 0;
+                mv = mw;
+                dmlT = 0;
+                dmlV = 0;
+                supercrit = mixMode;
+            }
+            dmvV = -dmlV;
+            double q = vg - mv * b;
+            pv = mv * rvt / q;
+            dpvV = (rvt * dmvV - pv * (1 - b * dmvV)) / q;
+            p = pv + pGas;
+            dpV = dpvV + dpGasV;
+            if (needT) {
+                dmvT = -dmlT;
+                double dnumT = R_V * (T * dmvT + mv);
+                double dqT = -b * dmvT - mv * db;
+                dpvT = (dnumT - pv * dqT) / q;
+                dpT = dpvT + dpGasT;
+            }
+        }
+        double v = vLiquid(p);
+        s.T = T;
+        s.vg = vg;
+        s.p = p;
+        s.pv = pv;
+        s.ml = ml;
+        s.mv = mv;
+        s.v = v;
+        s.lx = lx;
+        s.supercrit = supercrit;
+        s.vp = vp;
+        s.dmlT = dmlT;
+        s.dmlV = dmlV;
+        s.dpT = dpT;
+        s.dpV = dpV;
+        s.dpvT = dpvT;
+        s.dpvV = dpvV;
+        s.dvT = needT ? -v / K * dpT : 0;
+        s.dvV = -v / K * dpV;
+    }
+
+    /**
      * The split for (T, Vg). The pressure is the gas's, from the vapour the saturated liquid would leave and the air; the
      * liquid's mass is the softplus of what water the saturated vapour doesn't take, and its specific volume is that
      * pressure's. Pressure enters the saturation pressure only through the Poynting term, so one fixed-point refinement
@@ -308,23 +517,9 @@ public final class WaterAir {
      */
     public static Split split(double mw, double ma, double V, double T, double vg) {
         double mac = ma + AIR_CUSHION * V;
-        Vap vp = vap(T);
-        double glT = glThermal(T);
-        double pa = mac * R_A * T / vg, b = vp.b();
-        double p = pa, pv = 0;
-        double ml = 0, mv = mw;
-        double lx = Double.NaN;
-        for (int i = 0; i < 3; i++) {
-            lx = lnPSatRatio(T, p, vp, glT, lx);
-            double ps = P0 * Math.exp(lx);
-            double den = R_V * T / ps + b;
-            double mvs = den > 0 ? vg / den : Double.POSITIVE_INFINITY;
-            ml = softplus(mw - mvs, EPS_L * Math.max(mw, 1e-12));
-            mv = mw - ml;
-            pv = mv * R_V * T / (vg - mv * b);
-            p = pv + pa;
-        }
-        return new Split(T, vg, ml, mv, mac, p, vLiquid(p), pv);
+        SplitWork s = new SplitWork();
+        splitValue(s, mw, mac * R_A, T, vg, false, vap(T), glThermal(T), Double.NaN);
+        return new Split(T, vg, s.ml, s.mv, mac, s.p, s.v, s.pv);
     }
 
     /** Internal energy of a split. */
@@ -338,69 +533,272 @@ public final class WaterAir {
         return new double[]{energy(s) - U, (vg + s.vl()) / V - 1};
     }
 
-    // ---- the solve
+    // ---- the solve (parameterised core shared with WaterGasFast)
 
-    /** The gas volume at T that fills V (the volume residual is monotone in Vg: bisection-safeguarded false position on ln Vg). */
-    static double gasVolume(double mw, double ma, double V, double T, double hint) {
+    /**
+     * The gas volume at T that fills V for water + ideal gases (monotone in Vg: bracket-safeguarded Newton on ln Vg,
+     * warm-started from hint or a compressed-liquid pressure estimate).
+     */
+    static double gasVolumeCore(double mw, double rGas, double V, double T, double hint,
+                                boolean mixMode, boolean countEvals) {
         double lo = Math.log(1e-14 * V), hi = Math.log(V);
-        double flo = residuals(mw, ma, 0, V, T, Math.exp(lo))[1], fhi = residuals(mw, ma, 0, V, T, Math.exp(hi))[1];
-        if (flo >= 0) return Math.exp(lo);
-        if (fhi <= 0) return Math.exp(hi);
-        int side = 0;
-        double x = 0.5 * (lo + hi);
-        for (int i = 0; i < 200 && hi - lo > 1e-13; i++) {
-            x = flo != fhi ? hi - fhi * (hi - lo) / (fhi - flo) : 0.5 * (lo + hi);
-            if (!(x > lo && x < hi) || i % 8 == 7) x = 0.5 * (lo + hi);
-            double f = residuals(mw, ma, 0, V, T, Math.exp(x))[1];
-            if (Math.abs(f) < 1e-14) break;
+        Vap vp = vap(T);
+        double glT = glThermal(T);
+        SplitWork sw = new SplitWork();
+        sw.lx = Double.NaN;
+        double vg0;
+        if (hint > 1e-14 * V && hint < V) {
+            vg0 = hint;
+        } else if (mw * V0 < 0.999 * V) {
+            vg0 = V - mw * V0;
+        } else {
+            double pEst = P0 + K * Math.log(Math.max(1.0001, mw * V0 / V));
+            vg0 = Math.max(1e-14 * V, Math.min(0.999999 * V, rGas * T / pEst));
+        }
+        double x = Math.max(lo, Math.min(hi, Math.log(vg0)));
+        boolean loKnown = false, hiKnown = false;
+        for (int i = 0; i < 80 && hi - lo > 1e-13; i++) {
+            if (countEvals && MixFluid.COUNT) MixFluid.EVALS++;
+            Network.checkClock();
+            double vg = Math.exp(x);
+            splitTVg(sw, mw, rGas, T, vg, mixMode, false, vp, glT, 0, sw.lx);
+            double f = (vg + (sw.supercrit ? 0 : sw.ml * sw.v)) / V - 1;
+            double df = vg * (1 + (sw.supercrit ? 0 : sw.dmlV * sw.v + sw.ml * sw.dvV)) / V;
+            if (Math.abs(f) < 1e-14) return vg;
             if (f < 0) {
                 lo = x;
-                flo = f;
-                if (side == -1) fhi *= 0.5;
-                side = -1;
+                loKnown = true;
             } else {
                 hi = x;
-                fhi = f;
-                if (side == 1) flo *= 0.5;
-                side = 1;
+                hiKnown = true;
+            }
+            double xn = (df > 0 && Double.isFinite(df)) ? x - f / df : Double.NaN;
+            if (xn > lo && xn < hi && (!loKnown || !hiKnown || i % 4 != 3)) {
+                x = xn;
+            } else {
+                if (!hiKnown && f < 0) {
+                    if (countEvals && MixFluid.COUNT) MixFluid.EVALS++;
+                    double vgHi = Math.exp(hi);
+                    splitTVg(sw, mw, rGas, T, vgHi, mixMode, false, vp, glT, 0, sw.lx);
+                    if ((vgHi + (sw.supercrit ? 0 : sw.ml * sw.v)) / V - 1 <= 0) return vgHi;
+                    hiKnown = true;
+                }
+                if (!loKnown && f > 0) {
+                    if (countEvals && MixFluid.COUNT) MixFluid.EVALS++;
+                    double vgLo = Math.exp(lo);
+                    splitTVg(sw, mw, rGas, T, vgLo, mixMode, false, vp, glT, 0, sw.lx);
+                    if ((vgLo + (sw.supercrit ? 0 : sw.ml * sw.v)) / V - 1 >= 0) return vgLo;
+                    loKnown = true;
+                }
+                x = 0.5 * (lo + hi);
             }
         }
-        return Math.exp(x);
+        return Math.exp(0.5 * (lo + hi));
+    }
+
+    /** The gas volume at T that fills V (monotone in Vg: bracket-safeguarded Newton on ln Vg, warm-started from hint). */
+    static double gasVolume(double mw, double ma, double V, double T, double hint) {
+        return gasVolumeCore(mw, (ma + AIR_CUSHION * V) * R_A, V, T, hint, false, false);
     }
 
     /**
-     * Solve from a nearby split (the node's last): Newton on (T, ln Vg) with the residuals' own Jacobian (as in
-     * derivatives()), a few iterations; falls back to the bracketed solve if it doesn't converge or leaves the range.
+     * Parameterised analytic 2x2 Newton on (T, ln Vg) for water + ideal gases; respects MixFluid.POLISH_MAX,
+     * SHRINK_STEP and STEP_FLOOR (gated at it >= 6), and requires tighter residuals on it == 0 so PREDICT doesn't stop
+     * at the floor without polishing. Writes the solved state into out and returns true on convergence (or bound pin).
+     */
+    static boolean solveNewtonCore(double mw, double rGas, double cvGas, double U, double V,
+                                   double tStart, double vgStart, boolean mixMode,
+                                   double tolE, double rvTol, boolean countMix, SplitWork out) {
+        if (!(vgStart > 0 && tStart > T_MIN && tStart < T_MAX)) return false;
+        double T = tStart, x = Math.log(vgStart);
+        double tPrev = T, xPrev = x;
+        double lnVMax = Math.log(V) + 1e-9;
+        double rvTol0 = Math.min(rvTol, 1e-15);
+        out.pinned = false;
+        for (int it = 0; it < MixFluid.POLISH_MAX; it++) {
+            if (countMix && MixFluid.COUNT) {
+                MixFluid.POLISH_ITS++;
+                MixFluid.EVALS++;
+            }
+            Network.checkClock();
+            double vg = Math.exp(x);
+            Vap vp = vap(T);
+            splitTVg(out, mw, rGas, T, vg, mixMode, true, vp, glThermal(T), sLiquid(T), Double.NaN);
+            double E = energyOfWork(out, cvGas, T);
+            double r0 = E - U;
+            double r1 = (vg + (out.supercrit ? 0 : out.ml * out.v)) / V - 1;
+            if (!(Double.isFinite(r0) && Double.isFinite(r1))) {
+                if (it > 0) {
+                    T = 0.5 * (T + tPrev);
+                    x = 0.5 * (x + xPrev);
+                    continue;
+                }
+                return false;
+            }
+            double eLim = it == 0 ? 1e-3 * tolE : tolE;
+            double rLim = it == 0 ? rvTol0 : rvTol;
+            if (Math.abs(r0) < eLim && Math.abs(r1) < rLim) return true;
+            double db = vp.db();
+            double uV = vp.h0() - R_V * T - T * db * out.pv;
+            double duVdT = vp.cp0() - R_V - (db + T * vp.d2b()) * out.pv, duVdpv = -T * db;
+            double j11 = cvGas + (-out.dmlT) * uV + out.mv * (duVdT + duVdpv * out.dpvT);
+            double j12v = (-out.dmlV) * uV + out.mv * (duVdpv * out.dpvV);
+            double j21 = 0, j22v = 1;
+            if (!out.supercrit) {
+                double lnXL = Math.log(out.v / V0);
+                double uL = uLiquidThermal(T) + eElastic(out.v);
+                j11 += out.dmlT * uL + out.ml * (CP_L + K * lnXL * out.dvT);
+                j12v += out.dmlV * uL + out.ml * (K * lnXL * out.dvV);
+                j21 = (out.dmlT * out.v + out.ml * out.dvT) / V;
+                j22v += out.dmlV * out.v + out.ml * out.dvV;
+            }
+            double j12 = j12v * vg, j22 = j22v * (vg / V);
+            double det = j11 * j22 - j12 * j21;
+            if (!(Math.abs(det) > 0) || !Double.isFinite(det)) return false;
+            double dT = -(j22 * r0 - j12 * r1) / det, dx = -(-j21 * r0 + j11 * r1) / det;
+            if (it >= 6 && MixFluid.STEP_FLOOR && Math.abs(dT) < 1e-10 && Math.abs(dx) * vg < 1e-15 * V
+                && Math.abs(r1) < 1e-9 && Math.abs(r0) < 1e5 * tolE) {
+                return true;
+            }
+            tPrev = T;
+            xPrev = x;
+            if (dx < -1 && MixFluid.SHRINK_STEP) {
+                T += Math.min(1, 30 / Math.max(1e-30, Math.abs(dT))) * dT;
+                x -= Math.log1p(-dx);
+            } else {
+                double k = Math.min(1, Math.min(30 / Math.max(1e-30, Math.abs(dT)), 1 / Math.max(1e-30, Math.abs(dx))));
+                T += k * dT;
+                x += k * dx;
+            }
+            if (!(T > T_MIN && T < T_MAX)) {
+                double edge = T <= T_MIN ? T_MIN : T_MAX;
+                double vgEdge = gasVolumeCore(mw, rGas, V, edge, vg, mixMode, countMix);
+                splitValue(out, mw, rGas, edge, vgEdge, mixMode, vap(edge), glThermal(edge), Double.NaN);
+                double ue = energyOfWork(out, cvGas, edge);
+                if (edge == T_MIN ? U <= ue : U >= ue) {
+                    out.pinned = true;
+                    return true;
+                }
+                return false;
+            }
+            if (x > lnVMax || !Double.isFinite(x)) return false;
+        }
+        return false;
+    }
+
+    /**
+     * Parameterised bracketed solve on T with warm-started gasVolumeCore and mid-bracket Newton polish handoff.
+     * Writes the solved state into out (setting out.pinned when U lies outside [T_MIN, T_MAX]).
+     */
+    static void solveBracketCore(double mw, double rGas, double cvGas, double U, double V,
+                                 double tHint, double vgHint, boolean mixMode,
+                                 double tolE, double bracketTolE, double rvTol, boolean countMix, SplitWork out) {
+        double lo = T_MIN, hi = T_MAX;
+        double t0 = Math.max(lo, Math.min(hi, tHint > 0 ? tHint : 300)), w = 1;
+        double a = Math.max(lo, t0 - w), b = Math.min(hi, t0 + w);
+        double vgA = gasVolumeCore(mw, rGas, V, a, vgHint, mixMode, countMix);
+        splitValue(out, mw, rGas, a, vgA, mixMode, vap(a), glThermal(a), Double.NaN);
+        double fa = energyOfWork(out, cvGas, a) - U;
+        double vgB = gasVolumeCore(mw, rGas, V, b, vgA, mixMode, countMix);
+        splitValue(out, mw, rGas, b, vgB, mixMode, vap(b), glThermal(b), Double.NaN);
+        double fb = energyOfWork(out, cvGas, b) - U;
+        double vg = vgB;
+        while (fa > 0 && a > lo) {
+            b = a;
+            fb = fa;
+            vgB = vgA;
+            w *= 4;
+            a = Math.max(lo, t0 - w);
+            vgA = gasVolumeCore(mw, rGas, V, a, vgA, mixMode, countMix);
+            vg = vgA;
+            splitValue(out, mw, rGas, a, vgA, mixMode, vap(a), glThermal(a), Double.NaN);
+            fa = energyOfWork(out, cvGas, a) - U;
+        }
+        while (fb < 0 && b < hi) {
+            a = b;
+            fa = fb;
+            vgA = vgB;
+            w *= 4;
+            b = Math.min(hi, t0 + w);
+            vgB = gasVolumeCore(mw, rGas, V, b, vgB, mixMode, countMix);
+            vg = vgB;
+            splitValue(out, mw, rGas, b, vgB, mixMode, vap(b), glThermal(b), Double.NaN);
+            fb = energyOfWork(out, cvGas, b) - U;
+        }
+        if (fa > 0 || fb < 0) {
+            double tp = fb < 0 ? b : a, vgp = fb < 0 ? vgB : vgA;
+            splitValue(out, mw, rGas, tp, vgp, mixMode, vap(tp), glThermal(tp), Double.NaN);
+            out.pinned = true;
+            return;
+        }
+        out.pinned = false;
+        double t = 0.5 * (a + b);
+        int side = 0;
+        boolean hasLast = false;
+        double lastF = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < 200 && b - a > 1e-11; i++) {
+            Network.checkClock();
+            t = fb != fa ? b - fb * (b - a) / (fb - fa) : 0.5 * (a + b);
+            if (!(t > a && t < b) || i % 8 == 7) t = 0.5 * (a + b);
+            vg = gasVolumeCore(mw, rGas, V, t, vg, mixMode, countMix);
+            splitValue(out, mw, rGas, t, vg, mixMode, vap(t), glThermal(t), Double.NaN);
+            hasLast = true;
+            lastF = energyOfWork(out, cvGas, t) - U;
+            if (Math.abs(lastF) <= bracketTolE) break;
+            if (lastF < 0) {
+                a = t;
+                fa = lastF;
+                if (side == -1) fb *= 0.5;
+                side = -1;
+            } else {
+                b = t;
+                fb = lastF;
+                if (side == 1) fa *= 0.5;
+                side = 1;
+            }
+            if ((i == 2 || i % 8 == 6) && b - a < 10) {
+                if (solveNewtonCore(mw, rGas, cvGas, U, V, 0.5 * (a + b), vg, mixMode, tolE, rvTol, countMix, out)) {
+                    return;
+                }
+                hasLast = false;
+            }
+        }
+        if (hasLast && Math.abs(lastF) <= tolE
+                && Math.abs((vg + (out.supercrit ? 0 : out.ml * out.v)) / V - 1) <= rvTol) {
+            return;
+        }
+        SplitWork polish = hasLast ? new SplitWork() : out;
+        if (solveNewtonCore(mw, rGas, cvGas, U, V, t, vg, mixMode, tolE, rvTol, countMix, polish)) {
+            if (polish != out) out.copyFrom(polish);
+            return;
+        }
+        out.pinned = false;
+        if (!hasLast) {
+            vg = gasVolumeCore(mw, rGas, V, t, vg, mixMode, countMix);
+            splitValue(out, mw, rGas, t, vg, mixMode, vap(t), glThermal(t), Double.NaN);
+        }
+    }
+
+    /**
+     * Solve from a nearby split (the node's last): analytic Newton on (T, ln Vg), falling back to the bracketed solve if
+     * it doesn't converge or leaves the range.
      */
     public static Split solve(double mw, double ma, double U, double V, Split near) {
         if (near == null) return solve(mw, ma, U, V, 300);
-        double T = near.T(), x = Math.log(near.vg());
-        for (int it = 0; it < 12; it++) {
-            Network.checkClock();
-            double vg = Math.exp(x);
-            double[] r = residuals(mw, ma, U, V, T, vg);
-            if (Math.abs(r[0]) < energyTol(Math.abs(mw) + Math.abs(ma), U) && Math.abs(r[1]) < 1e-13) return split(mw, ma, V, T, vg);
-            double hT = 1e-6 * T, hx = 1e-7;
-            double[] rT = residuals(mw, ma, U, V, T + hT, vg), rX = residuals(mw, ma, U, V, T, Math.exp(x + hx));
-            double j11 = (rT[0] - r[0]) / hT, j21 = (rT[1] - r[1]) / hT, j12 = (rX[0] - r[0]) / hx, j22 = (rX[1] - r[1]) / hx;
-            double det = j11 * j22 - j12 * j21;
-            if (!(Math.abs(det) > 0) || !Double.isFinite(det)) break;
-            double dT = -(j22 * r[0] - j12 * r[1]) / det, dx = -(-j21 * r[0] + j11 * r[1]) / det;
-            // (damped: at most 30 K and a factor e in Vg per iteration)
-            double k = Math.min(1, Math.min(30 / Math.max(1e-30, Math.abs(dT)), 1 / Math.max(1e-30, Math.abs(dx))));
-            T += k * dT;
-            x += k * dx;
-            if (!(T > T_MIN && T < T_MAX)) {
-                // (pushed past the EOS's range: where the energy lies past the bound's, the bracket would end at the bound
-                // anyway; answered here, as a node held at the 120 K floor fell back to the bracket on every update and
-                // cost a player's 9-node network a fifth of its time)
-                double edge = T <= T_MIN ? T_MIN : T_MAX, ue = energyAt(mw, ma, V, edge);
-                if (edge == T_MIN ? U <= ue : U >= ue) return split(mw, ma, V, edge, gasVolume(mw, ma, V, edge, 0));
-                break;
-            }
-            if (x > Math.log(V) + 1e-9 || !Double.isFinite(x)) break;
+        return solve(mw, ma, U, V, near.T(), near.vg());
+    }
+
+    /** Solve from a starting (T, Vg) guess, falling back to the bracketed solve with Vg warm-started from the guess. */
+    static Split solve(double mw, double ma, double U, double V, double tStart, double vgStart) {
+        double mac = ma + AIR_CUSHION * V;
+        double rGas = mac * R_A, cvGas = mac * CV_A;
+        double tolE = energyTol(Math.abs(mw) + Math.abs(ma), U);
+        double rvTol = MixFluid.OLD_TOL ? 1e-13 : MixFluid.FLASH_RV;
+        SplitWork out = new SplitWork();
+        if (!solveNewtonCore(mw, rGas, cvGas, U, V, tStart, vgStart, false, tolE, rvTol, false, out)) {
+            solveBracketCore(mw, rGas, cvGas, U, V, tStart, vgStart, false, tolE, tolE, rvTol, false, out);
         }
-        return solve(mw, ma, U, V, near.T());
+        return new Split(out.T, out.vg, out.ml, out.mv, mac, out.p, out.v, out.pv);
     }
 
     /**
@@ -420,46 +818,12 @@ public final class WaterAir {
 
     /** Solve (water mw, air ma, internal energy U, volume V) for the split; tHint speeds the bracket. */
     public static Split solve(double mw, double ma, double U, double V, double tHint) {
-        double lo = T_MIN, hi = T_MAX;
-        double t0 = Math.max(lo, Math.min(hi, tHint > 0 ? tHint : 300));
-        double w = 1;
-        double a = Math.max(lo, t0 - w), b = Math.min(hi, t0 + w);
-        double fa = energyAt(mw, ma, V, a) - U, fb = energyAt(mw, ma, V, b) - U;
-        while (fa > 0 && a > lo) {
-            b = a;
-            fb = fa;
-            w *= 4;
-            a = Math.max(lo, t0 - w);
-            fa = energyAt(mw, ma, V, a) - U;
-        }
-        while (fb < 0 && b < hi) {
-            a = b;
-            fa = fb;
-            w *= 4;
-            b = Math.min(hi, t0 + w);
-            fb = energyAt(mw, ma, V, b) - U;
-        }
-        double t = 0.5 * (a + b), tol = energyTol(Math.abs(mw) + Math.abs(ma), U);
-        int side = 0;
-        for (int i = 0; i < 200 && b - a > 1e-11; i++) {
-            Network.checkClock();
-            t = fb != fa ? b - fb * (b - a) / (fb - fa) : 0.5 * (a + b);
-            if (!(t > a && t < b) || i % 8 == 7) t = 0.5 * (a + b);
-            double f = energyAt(mw, ma, V, t) - U;
-            if (Math.abs(f) <= tol) break;
-            if (f < 0) {
-                a = t;
-                fa = f;
-                if (side == -1) fb *= 0.5;
-                side = -1;
-            } else {
-                b = t;
-                fb = f;
-                if (side == 1) fa *= 0.5;
-                side = 1;
-            }
-        }
-        return split(mw, ma, V, t, gasVolume(mw, ma, V, t, 0));
+        double mac = ma + AIR_CUSHION * V;
+        double tolE = energyTol(Math.abs(mw) + Math.abs(ma), U);
+        double rvTol = MixFluid.OLD_TOL ? 1e-13 : MixFluid.FLASH_RV;
+        SplitWork out = new SplitWork();
+        solveBracketCore(mw, mac * R_A, mac * CV_A, U, V, tHint, 0, false, tolE, tolE, rvTol, false, out);
+        return new Split(out.T, out.vg, out.ml, out.mv, mac, out.p, out.v, out.pv);
     }
 
     /** The energy of the contents in equilibrium at T. */
@@ -550,8 +914,16 @@ public final class WaterAir {
 
     // ---- analytic slopes (forward mode through split(): the same three fixed-point passes, differentiated)
 
-    /** Gradient slots: temperature, gas volume, water, air. */
-    private static final int GT = 0, GV = 1, GW = 2, GA = 3;
+    /** Gradient slots: temperature, gas volume, water, air (or pGas in Split4D). */
+    static final int GT = 0, GV = 1, GW = 2, GA = 3, GP = 3;
+
+    /** A split with gradients against (T, Vg, mw, pGas), shared by WaterAir.splitD and WaterGasFast.ensureDerivs. */
+    static final class Split4D {
+        double p, pv, ml, mv, v;
+        boolean supercrit;
+        Vap vap;
+        double[] dml = new double[4], dmv = new double[4], dp = new double[4], dpv = new double[4], dv = new double[4];
+    }
 
     /** A split with the gradients of what it's made of against (T, Vg, mw, ma). */
     static final class SplitD {
@@ -563,80 +935,135 @@ public final class WaterAir {
     /** ln ps and its slopes {value, d/dT, d/dp} (pSat's root, differentiated by the implicit function theorem). */
     static double[] lnPSatD(double T, double p) {
         Vap vp = vap(T);
-        double ps = pSat(T, p), rt = R_V * T, bps = vp.b() * ps;
-        double x = Math.log(ps / P0);
-        if (rt + bps <= 1e-9 * rt) return new double[]{Math.log(ps), 1 / T - vp.db() / vp.b(), 0};   // (no root: the top)
+        double x = lnPSatRatio(T, p, vp, glThermal(T), Double.NaN);
+        double ps = P0 * Math.exp(x), rt = R_V * T, bps = vp.b() * ps;
+        double lnPs = LN_P0 + x;
+        if (rt + bps <= 1e-9 * rt) return new double[]{lnPs, 1 / T - vp.db() / vp.b(), 0};   // (no root: the top)
         double den = rt + bps;
         double dcdT = vp.s0() - sLiquid(T);
-        return new double[]{Math.log(ps), (dcdT - R_V * x - vp.db() * ps) / den, vLiquid(p) / den};
+        return new double[]{lnPs, (dcdT - R_V * x - vp.db() * ps) / den, vLiquid(p) / den};
     }
 
-    static SplitD splitD(double mw, double ma, double V, double T, double vg) {
-        SplitD o = new SplitD();
-        Vap vp = vap(T);
+    /**
+     * 4-variable forward mode of the 3-pass split wrt (GT=T, GV=Vg, GW=mw, GP=pGas), treating pGas = rGas * T / vg as
+     * an independent slot GP so callers can chain either air (WaterAir) or any number of ideal gases (WaterGasFast).
+     */
+    static Split4D split4D(double mw, double rGas, double T, double vg, boolean mixMode, Vap vp, double lxInit) {
+        Split4D o = new Split4D();
         o.vap = vp;
-        double b = vp.b(), db = vp.db();
-        double mac = ma + AIR_CUSHION * V;
-        double pa = mac * R_A * T / vg;
-        double[] dpa = {pa / T, -pa / vg, 0, R_A * T / vg};
-        double p = pa, pv = 0, ml = 0, mv = mw;
-        double[] dp = dpa.clone(), dpv = new double[4], dml = new double[4], dmv = {0, 0, 1, 0};
-        double w = EPS_L * Math.max(mw, 1e-12);
-        double dwdmw = mw > 1e-12 ? EPS_L : 0;
+        double b = vp.b(), db = vp.db(), rvt = R_V * T;
+        double glT = glThermal(T), sL = sLiquid(T);
+        double pGas = rGas * T / vg;
+        double p = pGas, pv = 0, ml = 0, mv = mw, lx = lxInit;
+        double[] dp = {0, 0, 0, 1}, dpv = new double[4], dml = new double[4], dmv = {0, 0, 1, 0};
+        double w = EPS_L * (mixMode ? mw : Math.max(mw, 1e-12));
+        double dwdmw = (mixMode || mw > 1e-12) ? EPS_L : 0;
+        boolean supercrit = false;
         for (int i = 0; i < 3; i++) {
-            double[] lp = lnPSatD(T, p);
-            double ps = Math.exp(lp[0]);
-            double[] dln = new double[4];
-            for (int k = 0; k < 4; k++) dln[k] = lp[2] * dp[k];
-            dln[GT] += lp[1];
-            double den = R_V * T / ps + b;
+            lx = lnPSatRatio(T, p, vp, glT, lx);
+            double ps = P0 * Math.exp(lx), bps = b * ps;
+            double dlnT, dlnP;
+            if (rvt + bps <= 1e-9 * rvt) {
+                dlnT = 1 / T - db / b;
+                dlnP = 0;
+            } else {
+                double denP = rvt + bps;
+                dlnT = (vp.s0() - sL - R_V * lx - db * ps) / denP;
+                dlnP = vLiquid(p) / denP;
+            }
+            double den = rvt / ps + b;
             if (den > 0) {
                 double mvs = vg / den;
-                double[] dz = new double[4];
-                for (int k = 0; k < 4; k++) {
-                    double dden = -(R_V * T / ps) * dln[k] + (k == GT ? R_V / ps + db : 0);
-                    double dmvs = (k == GV ? 1 / den : 0) - mvs / den * dden;
-                    dz[k] = (k == GW ? 1 : 0) - dmvs;
-                }
-                double z = mw - mvs, x = z / w;
-                double sp, sig;
-                if (x > 30) {
-                    sp = x;
+                double z = mw - mvs, xw = z / w;
+                double sig, dmlw;
+                if (xw > 30) {
+                    mv = mvs;
+                    ml = mw - mv;
                     sig = 1;
-                } else if (x < -30) {
-                    sp = Math.exp(x);
-                    sig = sp;
+                    dmlw = 0;
+                } else if (xw > 0) {
+                    double ex = Math.exp(-xw);
+                    double lg = fastLog1p(ex);
+                    mv = mvs - w * lg;
+                    ml = mw - mv;
+                    sig = 1 / (1 + ex);
+                    dmlw = lg + xw * ex * sig;
+                } else if (xw < -30) {
+                    double ex = Math.exp(xw);
+                    ml = w * ex;
+                    mv = mw - ml;
+                    sig = ex;
+                    dmlw = ex * (1 - xw);
                 } else {
-                    sp = Math.log1p(Math.exp(x));
-                    sig = 1 / (1 + Math.exp(-x));
+                    double ex = Math.exp(xw);
+                    double lg = fastLog1p(ex);
+                    ml = w * lg;
+                    mv = mw - ml;
+                    sig = ex / (1 + ex);
+                    dmlw = lg - xw * sig;
                 }
-                ml = w * sp;
-                double dmlw = sp - x * sig;   // (d ml / d w)
-                for (int k = 0; k < 4; k++) dml[k] = sig * dz[k] + (k == GW ? dmlw * dwdmw : 0);
+                for (int k = 0; k < 4; k++) {
+                    double dln = dlnP * dp[k] + (k == GT ? dlnT : 0);
+                    double dden = -(rvt / ps) * dln + (k == GT ? R_V / ps + db : 0);
+                    double dmvs = (k == GV ? 1 / den : 0) - mvs / den * dden;
+                    double dz = (k == GW ? 1 : 0) - dmvs;
+                    dml[k] = sig * dz + (k == GW ? dmlw * dwdmw : 0);
+                }
+                supercrit = false;
             } else {
                 ml = 0;
-                java.util.Arrays.fill(dml, 0);
+                mv = mw;
+                dml[0] = dml[1] = dml[2] = dml[3] = 0;
+                supercrit = mixMode;
             }
-            mv = mw - ml;
             for (int k = 0; k < 4; k++) dmv[k] = (k == GW ? 1 : 0) - dml[k];
-            double q = vg - mv * b, num = mv * R_V * T;
-            pv = num / q;
+            double q = vg - mv * b;
+            pv = mv * rvt / q;
             for (int k = 0; k < 4; k++) {
                 double dnum = R_V * (T * dmv[k] + (k == GT ? mv : 0));
                 double dq = (k == GV ? 1 : 0) - b * dmv[k] - (k == GT ? mv * db : 0);
-                dpv[k] = dnum / q - pv * dq / q;
-                dp[k] = dpv[k] + dpa[k];
+                dpv[k] = (dnum - pv * dq) / q;
+                dp[k] = dpv[k] + (k == GP ? 1 : 0);
             }
-            p = pv + pa;
+            p = pv + pGas;
         }
         double v = vLiquid(p);
         for (int k = 0; k < 4; k++) o.dv[k] = -v / K * dp[k];
-        o.s = new Split(T, vg, ml, mv, mac, p, v, pv);
+        o.p = p;
+        o.pv = pv;
+        o.ml = ml;
+        o.mv = mv;
+        o.v = v;
+        o.supercrit = supercrit;
         o.dml = dml;
         o.dmv = dmv;
         o.dp = dp;
         o.dpv = dpv;
         return o;
+    }
+
+    static SplitD splitD(double mw, double ma, double V, double T, double vg) {
+        double mac = ma + AIR_CUSHION * V;
+        Split4D d4 = split4D(mw, mac * R_A, T, vg, false, vap(T), Double.NaN);
+        double pa = mac * R_A * T / vg;
+        double dpaT = pa / T, dpaV = -pa / vg, dpaA = R_A * T / vg;
+        SplitD o = new SplitD();
+        o.vap = d4.vap;
+        o.s = new Split(T, vg, d4.ml, d4.mv, mac, d4.p, d4.v, d4.pv);
+        chainGasToAir(d4.dml, o.dml, dpaT, dpaV, dpaA);
+        chainGasToAir(d4.dmv, o.dmv, dpaT, dpaV, dpaA);
+        chainGasToAir(d4.dp, o.dp, dpaT, dpaV, dpaA);
+        chainGasToAir(d4.dpv, o.dpv, dpaT, dpaV, dpaA);
+        chainGasToAir(d4.dv, o.dv, dpaT, dpaV, dpaA);
+        return o;
+    }
+
+    private static void chainGasToAir(double[] src, double[] dst, double dpaT, double dpaV, double dpaA) {
+        double gp = src[GP];
+        dst[GT] = src[GT] + gp * dpaT;
+        dst[GV] = src[GV] + gp * dpaV;
+        dst[GW] = src[GW];
+        dst[GA] = gp * dpaA;
     }
 
     /** The residuals' gradients against (T, Vg, mw, ma): {d energy, d volume residual}. */
@@ -693,8 +1120,14 @@ public final class WaterAir {
      * chained through T and Vg (derivatives()). Returns [output][mw, ma, U].
      */
     public static double[][] outputSlopes(Split s0, double mw, double ma, double U, double V) {
+        return outputSlopes(s0, mw, ma, U, V, null);
+    }
+
+    /** outputSlopes() that also writes d(T, Vg)/d(mw, ma, U) into dThetaOut[0] when non-null (for WaterAirFluid). */
+    static double[][] outputSlopes(Split s0, double mw, double ma, double U, double V, double[][][] dThetaOut) {
         SplitD sd = splitD(mw, ma, V, s0.T(), s0.vg());
         double[][] th = derivatives(sd, V, pinned(s0.T()));
+        if (dThetaOut != null) dThetaOut[0] = th;
         Split s = sd.s;
         Vap vp = sd.vap;
         double T = s.T();

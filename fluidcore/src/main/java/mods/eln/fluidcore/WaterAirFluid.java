@@ -14,6 +14,7 @@ final class WaterAirFluid implements NodeFluid {
     WaterAir.Split split;
     double[] out;
     double[][] slopes;
+    double[][] dTheta;
     double[] tSlope;
     double tHint = 300;
 
@@ -28,23 +29,56 @@ final class WaterAirFluid implements NodeFluid {
     }
 
     public void update(double[] m, double U) {
+        if (MixFluid.SKIP_SAME && split != null && m[0] == mw && m[1] == ma && U == this.U) {
+            if (MixFluid.COUNT) MixFluid.SAME++;
+            return;
+        }
+        double tStart = tHint, vgStart = 0;
+        if (split != null) {
+            tStart = split.T();
+            vgStart = split.vg();
+            if (MixFluid.PREDICT && dTheta != null && !WaterAir.pinned(tStart)) {
+                double dmw = m[0] - mw, dma = m[1] - ma, dU = U - this.U;
+                double dT = dTheta[0][0] * dmw + dTheta[0][1] * dma + dTheta[0][2] * dU;
+                double dV = dTheta[1][0] * dmw + dTheta[1][1] * dma + dTheta[1][2] * dU;
+                if (Double.isFinite(dT) && Double.isFinite(dV)) {
+                    tStart = Math.max(WaterAir.T_MIN + 1e-3, Math.min(WaterAir.T_MAX - 1e-3, tStart + Math.max(-30, Math.min(30, dT))));
+                    vgStart = Math.max(1e-14 * V, Math.min(V, vgStart * Math.exp(Math.max(-1, Math.min(1, dV / vgStart)))));
+                }
+            }
+        }
         mw = m[0];
         ma = m[1];
         this.U = U;
-        split = split == null ? WaterAir.solve(mw, ma, U, V, tHint) : WaterAir.solve(mw, ma, U, V, split);
+        split = split == null ? WaterAir.solve(mw, ma, U, V, tHint) : WaterAir.solve(mw, ma, U, V, tStart, vgStart);
         tHint = split.T();
         out = WaterAir.outputs(split, V);
         slopes = null;   // (taken when the Jacobian needs them: slopes())
+        dTheta = null;
         tSlope = null;
     }
 
     public double[] tSlope() {
-        if (tSlope == null) tSlope = fixed ? new double[3] : WaterAir.derivatives(split, mw, ma, U, V)[0];
+        if (tSlope == null) {
+            if (fixed) tSlope = new double[3];
+            else {
+                if (dTheta == null) dTheta = WaterAir.derivatives(split, mw, ma, U, V);
+                tSlope = dTheta[0];
+            }
+        }
         return tSlope;
     }
 
     double[][] slopes() {
-        if (slopes == null) slopes = fixed ? new double[WaterAir.OUTPUTS][3] : WaterAir.outputSlopes(split, mw, ma, U, V);
+        if (slopes == null) {
+            if (fixed) slopes = new double[WaterAir.OUTPUTS][3];
+            else {
+                double[][][] dt = new double[1][][];
+                slopes = WaterAir.outputSlopes(split, mw, ma, U, V, dt);
+                dTheta = dt[0];
+                tSlope = dTheta[0];
+            }
+        }
         return slopes;
     }
 
@@ -163,7 +197,7 @@ final class WaterAirFluid implements NodeFluid {
     }
 
     public Object saveState() {
-        return new Object[]{split, out, slopes, tSlope};
+        return new Object[]{split, out, slopes, tSlope, dTheta, mw, ma, U};
     }
 
     public void restoreState(Object s) {
@@ -172,6 +206,10 @@ final class WaterAirFluid implements NodeFluid {
         out = (double[]) a[1];
         slopes = (double[][]) a[2];
         tSlope = (double[]) a[3];
+        dTheta = (double[][]) a[4];
+        mw = (Double) a[5];
+        ma = (Double) a[6];
+        U = (Double) a[7];
         tHint = split.T();
     }
 }
