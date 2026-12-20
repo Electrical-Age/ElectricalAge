@@ -30,7 +30,9 @@ public class QuadModel extends EntityModel<QuadRenderState> {
     private final java.util.List<java.util.Map.Entry<ModelPart, Integer>> parts = new java.util.ArrayList<>();
     private final ModelPart copter, chainL, chainR, seat;
     private final ModelPart[] rotors = new ModelPart[4];
-    private final float copterX, copterY, copterZ;
+    private final float copterX, copterY, copterZ, seatX, seatY, seatZ;
+    private final org.joml.Quaternionf frame = new org.joml.Quaternionf(), chain = new org.joml.Quaternionf();
+    private final org.joml.Vector3f v = new org.joml.Vector3f();
 
     public QuadModel(ModelPart root) {
         super(root);
@@ -49,6 +51,9 @@ public class QuadModel extends EntityModel<QuadRenderState> {
         copterX = copter.x;
         copterY = copter.y;
         copterZ = copter.z;
+        seatX = seat.x;
+        seatY = seat.y;
+        seatZ = seat.z;
     }
 
     /** The layer from QuadShape's solids, as vanilla cubes. */
@@ -87,11 +92,26 @@ public class QuadModel extends EntityModel<QuadRenderState> {
         // out as the swing swings (QuadSwing: back is +z; left is the model's +x, which a negative zRot swings toward);
         // the board turns with them, as a swing's does, and so with its rider, who leans along the chains (lying on
         // the ground it lies flat)
+        // (the chains' turn in the frame is the frame's turn undone, then the swing's: as quaternions, since with both
+        // pitch and roll the angles don't simply subtract; Baughn saw the rider leave the seat in steep turns)
         float sw = (float) QuadShape.swing(s.rise);
+        frame.rotationZYX(roll, 0, pitch);
+        chain.rotationZYX(-s.swingLeft, 0, s.swingBack - sw);
+        org.joml.Quaternionf local = new org.joml.Quaternionf(frame).conjugate().mul(chain);
+        local.getEulerAnglesZYX(v);
         for (ModelPart c : new ModelPart[]{chainL, chainR}) {
-            c.xRot = -pitch - sw + s.swingBack;
-            c.zRot = -roll - s.swingLeft;
+            c.xRot = v.x;
+            c.yRot = v.y;
+            c.zRot = v.z;
         }
+        // the board under the bar's middle, where the rider sits (QuadSwing.seat): the chains hang from the tilted bar,
+        // so the left chain's end is off the plumb line by the bar's half turned by the frame, not by the chains
+        v.set(seatX, 0, 0);
+        frame.transform(v);
+        new org.joml.Quaternionf(chain).conjugate().transform(v);
+        seat.x = v.x;
+        seat.y = seatY + v.y;
+        seat.z = seatZ + v.z;
         seat.xRot = sw;
         seat.zRot = 0;
         // the rotors: neighbours turn opposite ways, as a quadcopter's do
