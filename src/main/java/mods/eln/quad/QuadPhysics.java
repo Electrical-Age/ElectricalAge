@@ -29,7 +29,7 @@ public final class QuadPhysics {
     /** Top horizontal speeds (b/s): Normal and Cruise 12 (the controller's limit), Sport 18 (where drag balances the most tilt). */
     public static final double VMAX_NORMAL = 12, VMAX_SPORT = 18;
     /** The most tilt it uses (degrees): Normal and Cruise, Sport (DJI's modes differ by this). */
-    public static final double TILT_NORMAL = 30, TILT_SPORT = 45;
+    public static final double TILT_NORMAL = 35, TILT_SPORT = 45;
     /** Air drag (per block): k v|v| b/s^2, so Sport's full tilt holds 18 b/s (g tan 45 = k 18^2). */
     public static final double DRAG = G * Math.tan(Math.toRadians(TILT_SPORT)) / (VMAX_SPORT * VMAX_SPORT);
     /** Thrust at full power over its weight (a drone's usual 2: half power just hovers). */
@@ -43,7 +43,15 @@ public final class QuadPhysics {
     /** The tilt's lag behind the command (s): a frame and motors this size. */
     public static final double TILT_LAG = 0.15;
     /** The velocity controller's gains (1/s): horizontal, vertical. */
-    public static final double KV = 2.5, KU = 4;
+    public static final double KV = 3, KU = 4;
+    /**
+     * The tilt it keeps for steering when climbing takes all the thrust (degrees; only from what's left over after
+     * hovering), and the least vertical thrust while it sinks (of its weight): a jump or a dive in a dash still lets it
+     * brake.
+     */
+    public static final double STEER_TILT = 10, MIN_LIFT = 0.5;
+    /** The most tilt anyone sees drawn (degrees): past Sport's own, for a hard turn or a knock. */
+    public static final double DRAWN_TILT = 60;
 
     /** Velocity now (b/s, heading frame: forward, right, up). */
     public double fwd, right, up;
@@ -51,9 +59,11 @@ public final class QuadPhysics {
     public double holdFwd, holdRight, holdUp;
     /** The frame's tilt now, as the up axis' lean (tangent of the angle; forward = nose down, right = right side down). */
     public double tiltFwd, tiltRight;
+    /** The last tick's turn (radians per second, right positive), for the controller's pull into it. */
+    public double turnRate;
 
     public void reset() {
-        fwd = right = up = holdFwd = holdRight = holdUp = tiltFwd = tiltRight = 0;
+        fwd = right = up = holdFwd = holdRight = holdUp = tiltFwd = tiltRight = turnRate = 0;
     }
 
     /** The air drag's deceleration at speed v (b/s^2, signed with v). */
@@ -101,9 +111,11 @@ public final class QuadPhysics {
             tu = inUp * CLIMB;
         }
         // the controller: the acceleration it wants (drag fed forward); vertical first, then the tilt for the rest
-        double af = KV * (tf - fwd) + drag(fwd), ar = KV * (tr - right) + drag(right);
+        // (and the last turn's swing of the velocity: a turn's pull inward, so it banks into a turn without sliding wide)
+        double af = KV * (tf - fwd) + drag(fwd) - turnRate * right, ar = KV * (tr - right) + drag(right) + turnRate * fwd;
         double tMax = TW * G * p;
-        double av = Utils.limit(G + KU * (tu - up) + drag(up), 0, tMax);
+        double steer = Math.min(Math.tan(Math.toRadians(STEER_TILT)) * G, Math.sqrt(Math.max(0, tMax * tMax - G * G)));
+        double av = Utils.limit(G + KU * (tu - up) + drag(up), Math.min(MIN_LIFT * G, tMax), Math.sqrt(tMax * tMax - steer * steer));
         // (the tilt is horizontal over vertical thrust; with little vertical thrust it is reckoned on half a weight)
         double vref = Math.max(av, 0.5 * G);
         double ahMax = Math.min(Math.sqrt(Math.max(0, tMax * tMax - av * av)), maxTilt(mode) * vref);
@@ -122,6 +134,19 @@ public final class QuadPhysics {
         fwd += (vert * tiltFwd - drag(fwd)) * DT;
         right += (vert * tiltRight - drag(right)) * DT;
         up += (vert - G - drag(up)) * DT;
+    }
+
+    /**
+     * The heading turned by dYaw degrees (Minecraft's yaw, clockwise from above): the velocity keeps its direction in
+     * the world, so the controller has to bank to carry it round (a fast turn swings wide). The tilt and Cruise's
+     * held speeds belong to the frame, so they turn with it.
+     */
+    public void turnBy(double dYaw) {
+        double a = Math.toRadians(dYaw), c = Math.cos(a), s = Math.sin(a);
+        turnRate = a / DT;
+        double f = fwd, r = right;
+        fwd = f * c + r * s;
+        right = r * c - f * s;
     }
 
     /** Engine off or dry: it keeps no speed of its own (Minecraft's gravity and drag take over). */
@@ -143,7 +168,7 @@ public final class QuadPhysics {
      * who sees it fly, from how it moved. Drag included, so at top speed it stays tilted.
      */
     public static double tilt(double accel, double speed) {
-        return Utils.limit(Math.toDegrees(Math.atan((accel + drag(speed)) / G)), -60, 60);
+        return Utils.limit(Math.toDegrees(Math.atan((accel + drag(speed)) / G)), -DRAWN_TILT, DRAWN_TILT);
     }
 
     /** The heading after a tick, turning from yaw toward look at TURN degrees per second (degrees, Minecraft's yaw). */
@@ -163,11 +188,12 @@ public final class QuadPhysics {
      * The rotors' power over the power to hover (momentum theory). Induced power is the thrust times the air it pushes
      * through the disks: less in forward flight, which brings fresh air (Glauert), more in a climb. Then the blades'
      * own drag, and pushing the frame through the air. Level at speed v (b/s), climbing at vc (b/s, negative sinking),
-     * thrust n times the weight. Sinking saves power down to a floor (a real rotor's vortex ring isn't modelled).
+     * thrust n times the weight. Sinking saves power down to a floor (a real rotor's vortex ring isn't modelled). The
+     * climb is taken within +-CLIMB, where the induced velocity's iteration settles.
      */
     public static double powerRatio(double v, double vc, double n) {
         v = Math.abs(Utils.finiteOr(v, 0));
-        vc = Utils.finiteOr(vc, 0);
+        vc = Utils.limit(Utils.finiteOr(vc, 0), -CLIMB, CLIMB);
         n = Utils.finiteOr(n, 1);
         double vi = VH;
         for (int i = 0; i < 40; i++) {

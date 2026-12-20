@@ -191,6 +191,12 @@ public final class QuadCases {
                 for (int t = 0; t < 200; t++) q.serverTick();
                 double used = j0 - q.fuelJoules();
                 ctx.check("10 s of hover burns 10 s of hover watts", Math.abs(used - 10 * Quadcopter.hoverWatts()) < 1e-6 * bucketJ, used + " J");
+                // (a teleport or a lag spike's bunched moves: a jump in position mustn't burn minutes of fuel)
+                double j1 = q.fuelJoules();
+                q.setPos(q.getX() + 100, q.getY(), q.getZ());
+                q.serverTick();
+                double jump = j1 - q.fuelJoules();
+                ctx.check("a 100-block jump burns about a tick of hover", jump < 2 * Quadcopter.hoverWatts() * QuadPhysics.DT, jump + " J");
                 double sport = QuadPhysics.fuelWatts(18, 0, 1);
                 ctx.check("Sport's top speed burns 2-3x a hover", sport > 2 && sport < 3, sport + "x");
             } finally {

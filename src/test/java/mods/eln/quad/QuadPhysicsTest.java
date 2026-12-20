@@ -36,8 +36,8 @@ class QuadPhysicsTest {
         q.step(1, 0, 0, Mode.NORMAL, 1);
         double tilt1 = q.pitch(), v1 = q.fwd;
         run(q, 5, 1, 0, 0, Mode.NORMAL, 1);
-        assertTrue(tilt1 > 5 && q.pitch() > 25, "it tilts nose down, toward Normal's 30: " + tilt1 + ", " + q.pitch());
-        assertTrue(q.pitch() <= 30 + 1e-6, "Normal tilts at most 30: " + q.pitch());
+        assertTrue(tilt1 > 5 && q.pitch() > 30, "it tilts nose down, toward Normal's 35: " + tilt1 + ", " + q.pitch());
+        assertTrue(q.pitch() <= 35 + 1e-6, "Normal tilts at most 35: " + q.pitch());
         assertTrue(v1 < 0.5, "the first tick mostly tilts: " + v1);
     }
 
@@ -124,6 +124,47 @@ class QuadPhysicsTest {
         var climbing = new QuadPhysics();
         run(climbing, 20, 1, 0, 1, Mode.SPORT, 0.6);
         assertTrue(climbing.fwd < weak.fwd, "climbing too leaves less for the dash: " + climbing.fwd);
+    }
+
+    @Test
+    void aTurnBanksToCarryTheSpeedRound() {
+        var q = new QuadPhysics();
+        q.fwd = 10;
+        q.turnBy(90);
+        assertEquals(0, q.fwd, 1e-9);
+        assertEquals(-10, q.right, 1e-9, "turned right: the old motion is now to its left");
+        q.reset();
+        run(q, 200, 1, 0, 0, Mode.NORMAL, 1);
+        double bank = 0;
+        for (int i = 0; i < 60; i++) {   // 3 s at 20 degrees per second, right
+            q.step(1, 0, 0, Mode.NORMAL, 1);
+            q.turnBy(20 * QuadPhysics.DT);
+            bank = q.roll();
+        }
+        double lean = Math.toDegrees(Math.atan(12 * Math.toRadians(20) / QuadPhysics.G));
+        assertEquals(lean, bank, 3, "banked right into the turn");
+        assertTrue(q.fwd > 11.5 && Math.abs(q.right) < 0.5, "and still flies along its nose: " + q.fwd + ", " + q.right);
+        for (int i = 0; i < 60; i++) {   // 45 degrees per second needs more than Normal's tilt at 12 b/s: it slides wide and slows
+            q.step(1, 0, 0, Mode.NORMAL, 1);
+            q.turnBy(45 * QuadPhysics.DT);
+        }
+        assertTrue(Math.hypot(q.fwd, q.right) < 11 && q.right < -0.5, "too tight: " + q.fwd + ", " + q.right);
+    }
+
+    @Test
+    void aJumpOrADiveInADashStillBrakes() {
+        var q = new QuadPhysics();
+        run(q, 400, 1, 0, 0, Mode.SPORT, 1);
+        double v0 = q.fwd;
+        run(q, 10, 0, 0, 1, Mode.SPORT, 1);
+        assertTrue(q.fwd < v0 - 1, "climbing while braking: " + v0 + " -> " + q.fwd);
+        var plain = new QuadPhysics();
+        q.reset();
+        run(q, 200, 1, 0, 0, Mode.NORMAL, 1);
+        run(plain, 200, 1, 0, 0, Mode.NORMAL, 1);
+        run(q, 10, 0, 0, -1, Mode.NORMAL, 1);
+        run(plain, 10, 0, 0, 0, Mode.NORMAL, 1);
+        assertTrue(12 - q.fwd > 0.6 * (12 - plain.fwd), "diving while braking: " + q.fwd + " vs " + plain.fwd);
     }
 
     @Test

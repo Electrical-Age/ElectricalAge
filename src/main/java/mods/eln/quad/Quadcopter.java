@@ -113,6 +113,8 @@ public class Quadcopter extends RiddenVehicle {
     int spin, miss;
     /** Server: the position last tick, for the speed it flew (b/s). */
     double lastX = Double.NaN, lastY, lastZ, serverSpeed, serverClimb;
+    /** The server's speed and climb for the burn: averaged over about a second. */
+    static final double FUEL_SMOOTH = 0.05;
     /** Client: the rotors' turn and the frame's rise (0 down, 1 up), now and last tick; the tilt, smoothed. */
     public float rotor, rotorO, rise, riseO, pitch, pitchO, roll, rollO;
     /** The swing (every side runs it from the copter's motion: QuadSwing); its angles last tick, for drawing between ticks. */
@@ -355,7 +357,7 @@ public class Quadcopter extends RiddenVehicle {
 
     /**
      * Why it won't start now, or null if it will: no fuel; choked fuel; fuel (or fouling) that leaves it too little
-     * power to lift itself (half: QuadPhysics.climbMax); no room for the swing above it.
+     * power to lift itself (at half power or less QuadPhysics.step can't hold its height); no room for the swing above it.
      */
     public Component cantStart() {
         if (fuelJoules() <= 0) return Component.translatable("message.eln.quadcopter.no_fuel");
@@ -483,7 +485,9 @@ public class Quadcopter extends RiddenVehicle {
         if (st == State.FLYING && level().isClientSide() && getControllingPassenger() instanceof Player p) {
             double[] in = clientInput.get();
             physics.step(in[0], in[1], in[2], mode(), power());
-            setYRot(QuadPhysics.turn(getYRot(), p.getYRot()));
+            float yaw = QuadPhysics.turn(getYRot(), p.getYRot());
+            physics.turnBy(yaw - getYRot());
+            setYRot(yaw);
         } else if (st == State.WAITING || st == State.STARTING) {
             physics.step(0, 0, 0, Mode.NORMAL, 1);
         } else if (st == State.LANDING) {
@@ -542,13 +546,18 @@ public class Quadcopter extends RiddenVehicle {
             lastY = getY();
             lastZ = getZ();
         }
-        serverSpeed = Math.hypot(getX() - lastX, getZ() - lastZ) / QuadPhysics.DT;
-        serverClimb = (getY() - lastY) / QuadPhysics.DT;
+        // (over about a second, each tick's move capped: the rider's moves arrive bunched, and the burn grows faster
+        // than the speed, so a raw tick's speed, a teleport or a lag spike would burn minutes of fuel at once)
+        double cap = QuadPhysics.VMAX_SPORT * 1.2;
+        double v = Math.min(cap, Math.hypot(getX() - lastX, getZ() - lastZ) / QuadPhysics.DT);
+        double vc = Utils.limit((getY() - lastY) / QuadPhysics.DT, -QuadPhysics.CLIMB, QuadPhysics.CLIMB);
+        serverSpeed += FUEL_SMOOTH * (v - serverSpeed);
+        serverClimb += FUEL_SMOOTH * (vc - serverClimb);
         lastX = getX();
         lastY = getY();
         lastZ = getZ();
         State st = state();
-        if (st == State.FLYING && getControllingPassenger() == null) setState(grounded() ? State.WAITING : State.LANDING);
+        if (st == State.FLYING && getControllingPassenger() == null) takeOver();
         if (st == State.STARTING && ++spin >= SPIN_UP) setState(State.WAITING);
         if (st == State.LANDING && grounded()) setState(State.OFF);
         if (st == State.FALLING && grounded()) setState(State.OFF);
@@ -559,7 +568,7 @@ public class Quadcopter extends RiddenVehicle {
             } else {
                 double p = enginePower();
                 // the rotors' power as it flies (QuadPhysics.powerRatio); the engine's load is half of it, at most all
-                double climb = st == State.FLYING ? Utils.limit(serverClimb, -QuadPhysics.CLIMB, QuadPhysics.CLIMB) : 0;
+                double climb = st == State.FLYING ? serverClimb : 0;
                 double ratio = QuadPhysics.fuelWatts(serverSpeed, climb, 1);
                 double load = Math.min(1, 0.5 * ratio);
                 burn(ratio * hoverWatts() * QuadPhysics.DT);
@@ -649,6 +658,7 @@ public class Quadcopter extends RiddenVehicle {
     @Override
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
+        physics.reset();   // (on each side: nothing left over from the last flight)
         // (only a copter waiting for its rider takes off: a forced mount, /ride, on one that's off leaves it off)
         if (!level().isClientSide() && state() == State.WAITING) setState(State.FLYING);
     }
@@ -656,7 +666,21 @@ public class Quadcopter extends RiddenVehicle {
     @Override
     protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
-        if (!level().isClientSide() && state() == State.FLYING) setState(grounded() ? State.WAITING : State.LANDING);
+        if (!level().isClientSide() && state() == State.FLYING) takeOver();
+    }
+
+    /**
+     * The rider is gone (server): it carries on from how it was moving, then lands itself or waits. (The server's
+     * physics didn't fly it while it was ridden; a copter left at speed would otherwise stop dead in the air.)
+     */
+    void takeOver() {
+        physics.reset();
+        physics.fwd = measuredVFwd;
+        physics.right = measuredVRight;
+        physics.up = Double.isNaN(lastVx) ? 0 : lastVu;
+        physics.tiltFwd = Math.tan(Math.toRadians(QuadPhysics.tilt(measuredFwd, measuredVFwd)));
+        physics.tiltRight = Math.tan(Math.toRadians(QuadPhysics.tilt(measuredRight, measuredVRight)));
+        setState(grounded() ? State.WAITING : State.LANDING);
     }
 
     /** On the swing's seat: under the bar, where the swing has swung (collapsed, over the middle). */
