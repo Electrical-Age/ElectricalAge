@@ -17,8 +17,8 @@ public class QuadSwingTest {
             assertEquals(QuadSwing.steadyBack(v), s.back, 1e-3, "at " + v + " b/s");
             assertEquals(0, s.left, 1e-9);
         }
-        assertEquals(25, Math.toDegrees(QuadSwing.steadyBack(12)), 1e-6, "25 degrees at Normal's top speed");
-        assertTrue(Math.toDegrees(QuadSwing.steadyBack(18)) > 40, "more than 40 at Sport's");
+        assertEquals(12.5, Math.toDegrees(QuadSwing.steadyBack(12)), 1e-6, "12.5 degrees at Normal's top speed");
+        assertTrue(Math.toDegrees(QuadSwing.steadyBack(18)) > 20, "more than 20 at Sport's");
     }
 
     @Test
@@ -37,7 +37,7 @@ public class QuadSwingTest {
             s.step(8 * t * DT, 0, 8, 0, 0, DT);
             peak = Math.max(peak, s.back);
         }
-        assertTrue(peak > Math.toRadians(20), "it trails while speeding up: " + Math.toDegrees(peak));
+        assertTrue(peak > Math.toRadians(10), "it trails while speeding up: " + Math.toDegrees(peak));
         for (int t = 0; t < 20 * 20; t++) s.step(0, 0, 0, 0, 0, DT);
         assertTrue(Math.abs(s.back) < Math.toRadians(1) && Math.abs(s.backRate) < 0.02, "it settles: " + s.back);
     }

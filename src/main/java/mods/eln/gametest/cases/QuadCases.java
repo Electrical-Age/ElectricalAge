@@ -402,7 +402,7 @@ public final class QuadCases {
             }
         }
     }
-    /** Flying forward at a steady 12 b/s the swing trails back about 25° (QuadSwing), the rider behind the bar; in a turn it swings out. */
+    /** Flying forward at a steady 12 b/s the swing trails back about 12.5° (QuadSwing), the rider behind the bar; in a turn it swings out. */
     static final class SwingTrails implements TestCase {
         public String id() {
             return "quad_swing_trails";
@@ -445,9 +445,9 @@ public final class QuadCases {
                     q.setPos(q.getX(), q.getY(), q.getZ() + 0.6);
                     q.swingTick();
                 }
-                ctx.check("at 12 b/s it trails back about 25°", Math.abs(Math.toDegrees(q.swing.back) - 25) < 1, "" + Math.toDegrees(q.swing.back));
+                ctx.check("at 12 b/s it trails back about 12.5°", Math.abs(Math.toDegrees(q.swing.back) - 12.5) < 1, "" + Math.toDegrees(q.swing.back));
                 var seat = q.seatAt(q.swing.back, q.swing.left);
-                ctx.check("the rider's seat is behind the bar", seat.z < -0.4 && Math.abs(seat.x) < 1e-6, "" + seat);
+                ctx.check("the rider's seat is behind the bar", seat.z < -0.2 && Math.abs(seat.x) < 1e-6, "" + seat);
                 // then a right turn at 45 degrees a second: the swing swings out, to the left
                 for (int t = 0; t < 20 * 10; t++) {
                     q.xo = q.getX();

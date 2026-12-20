@@ -8,8 +8,10 @@ import mods.eln.misc.Utils;
  * to side and especially fore and aft). Two angles from plumb, each a pendulum of its own driven by its pivot's motion
  * (the swing bar, carried by the copter): back is the seat behind the bar (it trails when the copter speeds up or flies
  * forward), left is the seat left of it (it trails when the copter goes right). Per axis,
- * θ'' = (a cos θ - g' sin θ + D cos θ) / L - c θ', with a the bar's acceleration along that axis, g' gravity plus the
- * bar's upward acceleration, and D = k v|v| the rider's drag. Steady at speed v the swing hangs back at tan θ = k v² / g.
+ * θ'' = (s a cos θ - g' sin θ + D cos θ) / L - c θ', with a the bar's acceleration along that axis, g' gravity plus
+ * the bar's upward acceleration, and D = k v|v| the rider's drag. Steady at speed v the swing hangs back at
+ * tan θ = k v² / g. Baughn (2026-12-20, after AdventurAgent's video): about half that much swing looks better, so the
+ * bar's acceleration drives it at s = 0.5 and the drag is halved.
  * Every side runs it from the copter's own motion (the server too, for where the rider sits), so no sync is needed.
  */
 public final class QuadSwing {
@@ -17,14 +19,16 @@ public final class QuadSwing {
     public static final double G = 9.81;
     /** The pendulum: from the bar to the seat (blocks). */
     public static final double L = 2 * QuadShape.LINK / 16;
-    /** Drag (per block) fore and aft: hanging back 25° at 12 b/s (Normal's top speed), 46° at 18 (Sport's). */
-    public static final double DRAG = G * Math.tan(Math.toRadians(25)) / (12 * 12);
+    /** Drag (per block) fore and aft: hanging back 12.5° at 12 b/s (Normal's top speed), 25° at 18 (Sport's). */
+    public static final double DRAG = G * Math.tan(Math.toRadians(12.5)) / (12 * 12);
+    /** How strongly the bar's acceleration swings it (a real pendulum's is 1). */
+    public static final double DRIVE = 0.5;
     /** Side on, the rider shows less of themself to the wind. */
     public static final double SIDE_DRAG = 0.7 * DRAG;
-    /** Damping (per second): a push dies to half in about two swings. */
-    public static final double DAMPING = 0.6;
-    /** The most it swings out (radians): short of the seat meeting the skids. */
-    public static final double MAX = Math.toRadians(70);
+    /** Damping (per second): a push dies to half in a little over a swing. */
+    public static final double DAMPING = 0.9;
+    /** The most it swings out (radians). */
+    public static final double MAX = Math.toRadians(40);
     static final int SUBSTEPS = 4;
 
     /** Angles from plumb (radians) and their rates (rad/s): seat back of the bar, seat left of it. */
@@ -57,7 +61,7 @@ public final class QuadSwing {
     }
 
     static double accel(double th, double rate, double a, double drag, double g) {
-        return ((a + drag) * Math.cos(th) - g * Math.sin(th)) / L - DAMPING * rate;
+        return ((DRIVE * a + drag) * Math.cos(th) - g * Math.sin(th)) / L - DAMPING * rate;
     }
 
     /**

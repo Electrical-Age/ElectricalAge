@@ -120,8 +120,9 @@ public class Quadcopter extends RiddenVehicle {
     public float swingBackO, swingLeftO;
     /** The copter's velocity last tick (world x, z, up; b/s), for its acceleration; NaN until it has one. */
     double lastVx = Double.NaN, lastVz, lastVu;
-    /** Its acceleration this tick in its heading frame (forward, right; b/s²), measured: turns included. */
+    /** Its acceleration in its heading frame (forward, right; b/s²), measured (turns included) and smoothed. */
     double measuredFwd, measuredRight;
+    static final double ACC_SMOOTH = 0.2;
     /** The swing bar's height over the box's bottom (blocks), as it flies. */
     public static final double BAR_Y = (QuadShape.HUB_Y + QuadShape.BAR) / 16;
     double lastAlong;
@@ -442,9 +443,11 @@ public class Quadcopter extends RiddenVehicle {
         }
         // the acceleration in the world, then in the heading frame: a turn's pull outward (v times the turn rate)
         // counts, so the swing swings out and the frame banks in a turn (AdventurAgent: it stayed level)
+        // (smoothed over about a quarter of a second: a tick's step in the motion, a server correction or a remote
+        // copter's interpolation, would otherwise shake the frame's tilt from tick to tick; Baughn saw it jitter)
         double ax = (vx - lastVx) / dt, az = (vz - lastVz) / dt;
-        measuredFwd = ax * fx + az * fz;
-        measuredRight = -ax * fz + az * fx;
+        measuredFwd += ACC_SMOOTH * (ax * fx + az * fz - measuredFwd);
+        measuredRight += ACC_SMOOTH * (-ax * fz + az * fx - measuredRight);
         swing.step(vx * fx + vz * fz, -vx * fz + vz * fx, measuredFwd, measuredRight, (vu - lastVu) / dt, dt);
         lastVx = vx;
         lastVz = vz;
