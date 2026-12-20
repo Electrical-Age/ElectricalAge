@@ -96,3 +96,8 @@ its wire code): the same layers as `oil/SightGlass`, which the Still Pot and Col
 themselves (mB to B, g to kg), and Meters.number would print "120m mB". Descriptor tooltips that state ratings in
 prose (`"%.0f V, %.0f W"`), amps in cable and winding names (`"%.0f A"`) and mB/s rates are not yet on the formatters.
 Many Jade lines still use the padded `Utils.plot*("", v)` (trailing spaces in the value); new ones use `Meters`.
+
+Two cylinder builders stay: `Mc.prism`/`tube`/`ring` (cadmodels, `Mesh` polygons, ported corner for corner from
+mcmodel.py, so their output is hash-pinned) and cad's `Frustum`/`Ring`/`Sweep` (`Solid`s with faces). New device
+models use `Mc` for plain prisms and tubes, and `Frustum`/`Sweep` only where a coil, a taper or a sweep needs them;
+don't add a third, and don't merge the two (Baughn, consolidation 2026-12-19 G11).
