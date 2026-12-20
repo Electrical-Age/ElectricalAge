@@ -118,7 +118,7 @@ public final class QuadPhysics {
         return tilt(accRight);
     }
 
-    static double tilt(double a) {
+    public static double tilt(double a) {
         return Utils.limit(Math.toDegrees(Math.atan(a / G)), -MAX_TILT, MAX_TILT);
     }
 

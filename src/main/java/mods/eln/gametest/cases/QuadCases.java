@@ -402,7 +402,7 @@ public final class QuadCases {
             }
         }
     }
-    /** Flying forward at a steady 12 b/s the swing trails back about 25° (QuadSwing), and the rider sits behind the bar. */
+    /** Flying forward at a steady 12 b/s the swing trails back about 25° (QuadSwing), the rider behind the bar; in a turn it swings out. */
     static final class SwingTrails implements TestCase {
         public String id() {
             return "quad_swing_trails";
@@ -448,6 +448,17 @@ public final class QuadCases {
                 ctx.check("at 12 b/s it trails back about 25°", Math.abs(Math.toDegrees(q.swing.back) - 25) < 1, "" + Math.toDegrees(q.swing.back));
                 var seat = q.seatAt(q.swing.back, q.swing.left);
                 ctx.check("the rider's seat is behind the bar", seat.z < -0.4 && Math.abs(seat.x) < 1e-6, "" + seat);
+                // then a right turn at 45 degrees a second: the swing swings out, to the left
+                for (int t = 0; t < 20 * 10; t++) {
+                    q.xo = q.getX();
+                    q.yo = q.getY();
+                    q.zo = q.getZ();
+                    q.setYRot(q.getYRot() + (float) (45 * QuadPhysics.DT));
+                    float yr = q.getYRot() * net.minecraft.util.Mth.DEG_TO_RAD;
+                    q.setPos(q.getX() - 0.6 * net.minecraft.util.Mth.sin(yr), q.getY(), q.getZ() + 0.6 * net.minecraft.util.Mth.cos(yr));
+                    q.swingTick();
+                }
+                ctx.check("turning right it swings out to the left", Math.toDegrees(q.swing.left) > 3, "" + Math.toDegrees(q.swing.left));
             } finally {
                 q.discard();
             }

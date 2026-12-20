@@ -118,8 +118,10 @@ public class Quadcopter extends RiddenVehicle {
     /** The swing (every side runs it from the copter's motion: QuadSwing); its angles last tick, for drawing between ticks. */
     public final QuadSwing swing = new QuadSwing();
     public float swingBackO, swingLeftO;
-    /** The bar's velocity last tick (forward, right, up; b/s), for its acceleration; NaN until it has one. */
-    double lastVf = Double.NaN, lastVr, lastVu;
+    /** The copter's velocity last tick (world x, z, up; b/s), for its acceleration; NaN until it has one. */
+    double lastVx = Double.NaN, lastVz, lastVu;
+    /** Its acceleration this tick in its heading frame (forward, right; b/s²), measured: turns included. */
+    double measuredFwd, measuredRight;
     /** The swing bar's height over the box's bottom (blocks), as it flies. */
     public static final double BAR_Y = (QuadShape.HUB_Y + QuadShape.BAR) / 16;
     double lastAlong;
@@ -425,22 +427,27 @@ public class Quadcopter extends RiddenVehicle {
         swingLeftO = (float) swing.left;
         if (!state().tall()) {
             swing.reset();
-            lastVf = Double.NaN;
+            lastVx = Double.NaN;
+            measuredFwd = measuredRight = 0;
             return;
         }
         float yr = getYRot() * Mth.DEG_TO_RAD;
         double fx = -Mth.sin(yr), fz = Mth.cos(yr), dt = QuadPhysics.DT;
         double vx = (getX() - xo) / dt, vz = (getZ() - zo) / dt, vu = (getY() - yo) / dt;
-        double vf = vx * fx + vz * fz, vr = -vx * fz + vz * fx;
         // (a teleport or the first tick: no acceleration from it)
-        if (Double.isNaN(lastVf) || Math.abs(vf - lastVf) + Math.abs(vr - lastVr) > 40) {
-            lastVf = vf;
-            lastVr = vr;
+        if (Double.isNaN(lastVx) || Math.abs(vx - lastVx) + Math.abs(vz - lastVz) > 40) {
+            lastVx = vx;
+            lastVz = vz;
             lastVu = vu;
         }
-        swing.step(vf, vr, (vf - lastVf) / dt, (vr - lastVr) / dt, (vu - lastVu) / dt, dt);
-        lastVf = vf;
-        lastVr = vr;
+        // the acceleration in the world, then in the heading frame: a turn's pull outward (v times the turn rate)
+        // counts, so the swing swings out and the frame banks in a turn (AdventurAgent: it stayed level)
+        double ax = (vx - lastVx) / dt, az = (vz - lastVz) / dt;
+        measuredFwd = ax * fx + az * fz;
+        measuredRight = -ax * fz + az * fx;
+        swing.step(vx * fx + vz * fz, -vx * fz + vz * fx, measuredFwd, measuredRight, (vu - lastVu) / dt, dt);
+        lastVx = vx;
+        lastVz = vz;
         lastVu = vu;
     }
 
@@ -503,8 +510,9 @@ public class Quadcopter extends RiddenVehicle {
         float spinRate = st.running() ? (st == State.STARTING ? 0.6f : 1.6f) * (0.4f + 0.6f * power()) : 0;
         rotor += spinRate;
         rise = Mth.approach(rise, st.tall() ? 1 : 0, st == State.STARTING ? 1f / SPIN_UP : 0.1f);
-        pitch = Mth.lerp(0.2f, pitch, (float) physics.pitch());
-        roll = Mth.lerp(0.2f, roll, (float) physics.roll());
+        // the tilt from how it actually moved (as everyone sees it fly, a turn banking it), smoothed
+        pitch = Mth.lerp(0.2f, pitch, (float) QuadPhysics.tilt(measuredFwd));
+        roll = Mth.lerp(0.2f, roll, (float) QuadPhysics.tilt(measuredRight));
         clientSound.accept(this);
     }
 
