@@ -188,15 +188,15 @@ public final class OilRecovery extends SavedData {
 
     /** For Jade: the lake's state in a few words. */
     public static String describe(ServerLevel level, Reservoir r) {
-        if (!recovers(level, r)) return String.format("Pond #%d (%d %%)", r.id(), (int) Math.round(100.0 * r.amount() / Math.max(1, r.capacity())));
+        if (!recovers(level, r)) return String.format("Pond #%d (%s)", r.id(), mods.eln.misc.Utils.plotPercent((double) r.amount() / Math.max(1, r.capacity())));
         get(level).seep(level, r);
         long cap = Math.max(1, r.capacity());
-        int pct = (int) Math.round(100.0 * r.amount() / cap);
+        String pct = mods.eln.misc.Utils.plotPercent((double) r.amount() / cap);
         return switch (get(level).regime(r)) {
             case PRIMARY -> r.amount() >= cap ? String.format("Lake #%d (full)", r.id())
-                : String.format("Lake #%d (%d %%, seeping %.1f mB/s)", r.id(), pct, seepRate(r));
-            case SEEPAGE -> String.format("Lake #%d (%d %%, seeping %.1f mB/s)", r.id(), pct, seepRate(r));
-            case BOOSTED -> String.format("Lake #%d (%d %%, seeping %.1f mB/s, steam-boosted %.1f B)", r.id(),
+                : String.format("Lake #%d (%s, seeping %.1f mB/s)", r.id(), pct, seepRate(r));
+            case SEEPAGE -> String.format("Lake #%d (%s, seeping %.1f mB/s)", r.id(), pct, seepRate(r));
+            case BOOSTED -> String.format("Lake #%d (%s, seeping %.1f mB/s, steam-boosted %.1f B)", r.id(),
                 pct, steamShare * pumpRate() * fillFactor(r), get(level).boost(r) / 1000);
         };
     }
