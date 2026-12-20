@@ -90,8 +90,8 @@ public class Quadcopter extends RiddenVehicle {
     public static final double CRASH_SPEED = 6;
     /** Sputter: once fouled past this, the engine misses now and then (Baughn: it sputters and loses power). */
     public static final double SPUTTER_FOUL = 0.1;
-    /** The swing's seat, up from the box's bottom (blocks). */
-    public static final double SEAT_Y = 0.45;
+    /** The swing's seat top, up from the box's bottom (blocks): QuadShape's. */
+    public static final double SEAT_Y = QuadShape.SEAT_TOP / 16;
 
     /** Menu actions (VehicleTrunkMenu.FIRST_ACTION on): start, stop, clean. */
     public static final int ACTION_START = 10, ACTION_STOP = 11, ACTION_CLEAN = 12;
