@@ -25,6 +25,8 @@ public final class RiderPose {
     public static final ContextKey<Float> CRANK = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "bike_crank"));
     /** Set on a player sitting on a quadcopter's swing. */
     public static final ContextKey<Boolean> SWING = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "quad_swing"));
+    /** On a quadcopter's swing: how the rider leans with it, {up x, y, z (world), seat height in the rider's frame}. */
+    public static final ContextKey<float[]> SWING_TILT = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "quad_swing_tilt"));
 
     /** The bottom bracket below and ahead of the hips; crank length to the pedal; the grips from the shoulders. */
     static final float BB_DOWN = 10.8f, BB_AHEAD = 2.5f, CRANK_LEN = 3.5f, LEG = 12;
@@ -43,6 +45,41 @@ public final class RiderPose {
             state.setRenderData(CRANK, null);
         }
         state.setRenderData(SWING, avatar.getVehicle() instanceof mods.eln.quad.Quadcopter ? Boolean.TRUE : null);
+        float[] tilt = null;
+        if (avatar.getVehicle() instanceof mods.eln.quad.Quadcopter q && (q.swing.back != 0 || q.swing.left != 0)) {
+            // the rider leans with the swing: their up along the chains, from the seat to the bar
+            float a = net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            double sb = Math.sin(Mth.lerp(a, q.swingBackO, (float) q.swing.back)), sl = Math.sin(Mth.lerp(a, q.swingLeftO, (float) q.swing.left));
+            double c = Math.sqrt(Math.max(0, 1 - sb * sb - sl * sl));
+            float yr = q.getYRot(a) * Mth.DEG_TO_RAD;
+            double fx = -Mth.sin(yr), fz = Mth.cos(yr);
+            tilt = new float[]{(float) (sb * fx - sl * fz), (float) c, (float) (sb * fz + sl * fx),
+                (float) avatar.getVehicleAttachmentPoint(q).y};
+        }
+        state.setRenderData(SWING_TILT, tilt);
+    }
+
+    /** The rider states whose pose this frame leans (tiltPre pushed; tiltPost pops). */
+    static final java.util.Set<Object> TILTED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * Before a living entity is drawn (RenderLivingEvent.Pre, lowest priority, so nothing cancels it after us): a rider
+     * on a swinging swing leans with it, about the seat. The renderer's own pose comes inside this one.
+     */
+    public static void tiltPre(net.neoforged.neoforge.client.event.RenderLivingEvent.Pre<?, ?, ?> e) {
+        if (!(e.getRenderState() instanceof HumanoidRenderState s)) return;
+        float[] t = s.getRenderData(SWING_TILT);
+        if (t == null) return;
+        var pose = e.getPoseStack();
+        pose.pushPose();
+        pose.translate(0, t[3], 0);
+        pose.mulPose(new org.joml.Matrix4f().rotation(new org.joml.Quaternionf().rotationTo(0, 1, 0, t[0], t[1], t[2])));
+        pose.translate(0, -t[3], 0);
+        TILTED.add(s);
+    }
+
+    public static void tiltPost(net.neoforged.neoforge.client.event.RenderLivingEvent.Post<?, ?, ?> e) {
+        if (TILTED.remove(e.getRenderState())) e.getPoseStack().popPose();
     }
 
     /**

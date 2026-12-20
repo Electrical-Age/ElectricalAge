@@ -38,6 +38,8 @@ public class QuadRenderer extends EntityRenderer<Quadcopter, QuadRenderState> {
         s.rise = Mth.lerp(a, q.riseO, q.rise);
         s.pitch = Mth.lerp(a, q.pitchO, q.pitch);
         s.roll = Mth.lerp(a, q.rollO, q.roll);
+        s.swingBack = Mth.lerp(a, q.swingBackO, (float) q.swing.back);
+        s.swingLeft = Mth.lerp(a, q.swingLeftO, (float) q.swing.left);
         s.colors = q.colors();
         s.hurtTime = q.getHurtTime() - a;
         s.hurtDir = q.getHurtDir();

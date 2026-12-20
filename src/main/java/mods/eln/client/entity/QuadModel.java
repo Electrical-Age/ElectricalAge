@@ -20,7 +20,7 @@ import org.erisia.cad.entity.EntityLayout;
  * <p>
  * With the engine off the frame sits on its skids and the swing lies collapsed in front of it; as the frame rises the
  * chains swing back under it until they hang (Baughn: the swing collapses when the engine is off). The frame tilts
- * with the flight; the chains hang plumb.
+ * with the flight; the chains hang from the bar as the swing swings (QuadSwing: it trails, and leans back with speed).
  */
 public class QuadModel extends EntityModel<QuadRenderState> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(Identifier.fromNamespaceAndPath("eln", "quadcopter"), "main");
@@ -83,14 +83,16 @@ public class QuadModel extends EntityModel<QuadRenderState> {
         copter.x = copterX + h * cx * sz;
         copter.y = copterY + (1 - s.rise) * QuadShape.DROP + h - h * cx * cz;
         copter.z = copterZ - h * sx;
-        // the chains hang plumb (undoing the frame's tilt), swung forward (-z) when the seat lies on the ground;
+        // the chains: from plumb (undoing the frame's tilt), swung forward (-z) when the seat lies on the ground, and
+        // out as the swing swings (QuadSwing: back is +z; left is the model's +x, which a negative zRot swings toward);
         // the seat stays level
         float sw = (float) QuadShape.swing(s.rise);
         for (ModelPart c : new ModelPart[]{chainL, chainR}) {
-            c.xRot = -pitch - sw;
-            c.zRot = -roll;
+            c.xRot = -pitch - sw + s.swingBack;
+            c.zRot = -roll - s.swingLeft;
         }
-        seat.xRot = sw;
+        seat.xRot = sw - s.swingBack;
+        seat.zRot = s.swingLeft;
         // the rotors: neighbours turn opposite ways, as a quadcopter's do
         for (int i = 0; i < 4; i++) rotors[i].yRot = i % 2 == 0 ? s.rotor : -s.rotor;
     }

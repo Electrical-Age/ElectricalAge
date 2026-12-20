@@ -115,6 +115,13 @@ public class Quadcopter extends RiddenVehicle {
     double lastX = Double.NaN, lastY, lastZ, serverSpeed;
     /** Client: the rotors' turn and the frame's rise (0 down, 1 up), now and last tick; the tilt, smoothed. */
     public float rotor, rotorO, rise, riseO, pitch, pitchO, roll, rollO;
+    /** The swing (every side runs it from the copter's motion: QuadSwing); its angles last tick, for drawing between ticks. */
+    public final QuadSwing swing = new QuadSwing();
+    public float swingBackO, swingLeftO;
+    /** The bar's velocity last tick (forward, right, up; b/s), for its acceleration; NaN until it has one. */
+    double lastVf = Double.NaN, lastVr, lastVu;
+    /** The swing bar's height over the box's bottom (blocks), as it flies. */
+    public static final double BAR_Y = (QuadShape.HUB_Y + QuadShape.BAR) / 16;
     double lastAlong;
 
     /** Client, controlling: the rider's keys (forward, right, up: -1..1; ElnClient reads them). */
@@ -404,8 +411,47 @@ public class Quadcopter extends RiddenVehicle {
         super.tick();
         if (isLocalInstanceAuthoritative()) drive();
         else setDeltaMovement(Vec3.ZERO);
+        swingTick();
         if (level().isClientSide()) clientTick();
         else serverTick();
+    }
+
+    /**
+     * The swing, from how the copter moved this tick (on every side, so the rider sits where the swing is drawn). It
+     * hangs only with the frame up; collapsed, it rests. (Public for GameTests.)
+     */
+    public void swingTick() {
+        swingBackO = (float) swing.back;
+        swingLeftO = (float) swing.left;
+        if (!state().tall()) {
+            swing.reset();
+            lastVf = Double.NaN;
+            return;
+        }
+        float yr = getYRot() * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yr), fz = Mth.cos(yr), dt = QuadPhysics.DT;
+        double vx = (getX() - xo) / dt, vz = (getZ() - zo) / dt, vu = (getY() - yo) / dt;
+        double vf = vx * fx + vz * fz, vr = -vx * fz + vz * fx;
+        // (a teleport or the first tick: no acceleration from it)
+        if (Double.isNaN(lastVf) || Math.abs(vf - lastVf) + Math.abs(vr - lastVr) > 40) {
+            lastVf = vf;
+            lastVr = vr;
+            lastVu = vu;
+        }
+        swing.step(vf, vr, (vf - lastVf) / dt, (vr - lastVr) / dt, (vu - lastVu) / dt, dt);
+        lastVf = vf;
+        lastVr = vr;
+        lastVu = vu;
+    }
+
+    /** Where the seat's top is (blocks from the copter's position, world axes), the swing at these angles. */
+    public Vec3 seatAt(double back, double left) {
+        if (!state().tall()) return new Vec3(0, SEAT_Y, 0);
+        double[] s = QuadSwing.seat(back, left);
+        float yr = getYRot() * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yr), fz = Mth.cos(yr);
+        // forward (fx, fz), right (-fz, fx)
+        return new Vec3(s[0] * fx - s[1] * fz, BAR_Y + s[2], s[0] * fz + s[1] * fx);
     }
 
     /** On the side that moves it: the rider's client when ridden, else the server. */
@@ -583,10 +629,10 @@ public class Quadcopter extends RiddenVehicle {
         if (!level().isClientSide() && state() == State.FLYING) setState(grounded() ? State.WAITING : State.LANDING);
     }
 
-    /** On the swing's seat, under the middle of the frame. */
+    /** On the swing's seat: under the bar, where the swing has swung (collapsed, over the middle). */
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-        return new Vec3(0, SEAT_Y, 0);
+        return seatAt(swing.back, swing.left);
     }
 
     @Override

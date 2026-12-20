@@ -34,6 +34,7 @@ public final class QuadCases {
         cases.add(new Landing());
         cases.add(new Save());
         cases.add(new WoolCleans());
+        cases.add(new SwingTrails());
     }
 
     static Quadcopter spawn(TestContext ctx, BlockPos p) {
@@ -396,6 +397,57 @@ public final class QuadCases {
                 ctx.check("stopped, wool cleans it", q.fouling() == 0 && p.getMainHandItem().getCount() == 1, q.fouling() + " " + p.getMainHandItem());
                 ctx.check("and the soot comes back as carbon black", p.getInventory().countItem(ElnRegistry.CARBON_BLACK.get()) == 3,
                     "" + p.getInventory().countItem(ElnRegistry.CARBON_BLACK.get()));
+            } finally {
+                q.discard();
+            }
+        }
+    }
+    /** Flying forward at a steady 12 b/s the swing trails back about 25° (QuadSwing), and the rider sits behind the bar. */
+    static final class SwingTrails implements TestCase {
+        public String id() {
+            return "quad_swing_trails";
+        }
+
+        public int width() {
+            return 11;
+        }
+
+        public int height() {
+            return 12;
+        }
+
+        public int depth() {
+            return 9;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        Quadcopter q;
+
+        public void build(TestContext ctx) {
+            q = spawn(ctx, ctx.at(2, 1, 2));
+        }
+
+        public void measure(TestContext ctx) {
+            try {
+                q.pour(bucket("eln:gasoline"));
+                q.start(null);
+                for (int t = 0; t < Quadcopter.SPIN_UP; t++) q.serverTick();
+                ctx.check("hovering, it hangs plumb", Math.abs(q.swing.back) < 1e-9, "" + q.swing.back);
+                // yaw 0 faces +z: 0.6 b a tick is 12 b/s (moved by hand, as the rider's client would move it)
+                q.setYRot(0);
+                for (int t = 0; t < 20 * 20; t++) {
+                    q.xo = q.getX();
+                    q.yo = q.getY();
+                    q.zo = q.getZ();
+                    q.setPos(q.getX(), q.getY(), q.getZ() + 0.6);
+                    q.swingTick();
+                }
+                ctx.check("at 12 b/s it trails back about 25°", Math.abs(Math.toDegrees(q.swing.back) - 25) < 1, "" + Math.toDegrees(q.swing.back));
+                var seat = q.seatAt(q.swing.back, q.swing.left);
+                ctx.check("the rider's seat is behind the bar", seat.z < -0.4 && Math.abs(seat.x) < 1e-6, "" + seat);
             } finally {
                 q.discard();
             }
