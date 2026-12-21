@@ -13,7 +13,7 @@ Reads tagged hex-encoded vector lines recorded by Java tests (`FLUIDCORE_VECTORS
   F ...  Flux (`streams` ±37 cancellation-free, `checksp`, `pumpwork`, `turbinework`, `window`, `flowsig`)
   P ...  Split (`group` MixFluid.split invariants + lam <= 1, `waterair` mv >= 0 + cushion-free vapourMass)
   W ...  WaterGasFast ≡ MixFluid parity (state + slopes)
-  M ...  MNA (`droop`, `powersource`, `powerbipole`, `buck`, `getth`, `woodbury`, `symwoodbury`)
+  M ...  MNA (`droop`, `powersource`, `powerbipole`, `buck`, `getth`, `getth2`, `woodbury`, `symwoodbury`)
   A ...  AD (`softplus` ±37, `lift1`, `lift2`, `proj` width-projection nGrad ∈ {0, 2, S+2})
 
 Usage: `lake exe speccheck <vectors-file> [--control] [--suite=V|S|F|P|W|M|A]`

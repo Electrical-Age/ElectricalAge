@@ -99,7 +99,14 @@ theorem twoPort_grounded_spec {yAA yBB g vA vB outA outB : ℝ}
     ∧ (yAA * (taU - vA) - g * (tbU - vB) = -outA ∧ -g * (taU - vA) + yBB * (tbU - vB) = -outB)
     ∧ (∀ I : ℝ,
         outA + yAA * ((taU + taR * I) - vA) - g * ((tbU - tbR * I) - vB) = I ∧
-        outB - g * ((taU + taR * I) - vA) + yBB * ((tbU - tbR * I) - vB) = -I) := by
+        outB - g * ((taU + taR * I) - vA) + yBB * ((tbU - tbR * I) - vB) = -I)
+    ∧ (∀ vA' vB' : ℝ,
+        let outA' := outA + yAA * (vA' - vA) - g * (vB' - vB)
+        let outB' := outB - g * (vA' - vA) + yBB * (vB' - vB)
+        let common' := -(outA' + outB') / ground
+        let openU' := r * ((1 - shareA) * outB' - shareA * outA')
+        vA' + common' + shareA * openU' = taU ∧
+        vB' + common' - (1 - shareA) * openU' = tbU) := by
   dsimp only
   set ga := yAA - g
   set gb := yBB - g
@@ -127,19 +134,21 @@ theorem twoPort_grounded_spec {yAA yBB g vA vB outA outB : ℝ}
         (1 - gb / ground) * (1 / (g + ga * (gb / ground)) * ((1 - gb / ground) * outB - gb / ground * outA)) - vB)
       = -outB := by
     rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
-  refine ⟨hRsum, ⟨hocA, hocB⟩, ?_⟩
-  intro I
-  constructor
-  · have hlin :
-        yAA * (1 / (g + ga * (gb / ground)) * (gb / ground))
-        - g * (-(1 / (g + ga * (gb / ground)) * (1 - gb / ground))) = 1 := by
-      rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
-    linear_combination hocA + I * hlin
-  · have hlin :
-        -g * (1 / (g + ga * (gb / ground)) * (gb / ground))
-        + yBB * (-(1 / (g + ga * (gb / ground)) * (1 - gb / ground))) = -1 := by
-      rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
-    linear_combination hocB + I * hlin
+  refine ⟨hRsum, ⟨hocA, hocB⟩, ?_, ?_⟩
+  · intro I
+    constructor
+    · have hlin :
+          yAA * (1 / (g + ga * (gb / ground)) * (gb / ground))
+          - g * (-(1 / (g + ga * (gb / ground)) * (1 - gb / ground))) = 1 := by
+        rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
+      linear_combination hocA + I * hlin
+    · have hlin :
+          -g * (1 / (g + ga * (gb / ground)) * (gb / ground))
+          + yBB * (-(1 / (g + ga * (gb / ground)) * (1 - gb / ground))) = -1 := by
+        rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
+      linear_combination hocB + I * hlin
+  · intro vA' vB'
+    constructor <;> (rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring)
 
 /-- Floating PSD kernel: when `ground = [1, 1] · Y · [1, 1]ᵀ = 0` for symmetric PSD `Y`,
     `[1, 1] ∈ ker Y`, forcing `yAA = g` and `yBB = g` (`ga = gb = 0`). -/
@@ -191,9 +200,9 @@ theorem twoPort_floating_spec {yAA yBB g vA vB outA outB : ℝ}
   rw [hyA, hyB]
   constructor <;> (field_simp [hg0]; linarith)
 
-/-- LabAgent's transformer counterexample `Y = G [[r², -r], [-r, 1]]`:
-    symmetric PSD for all `G ≥ 0, r ∈ ℝ`, with `ground = (r - 1)² G`, `through = 0` (opposite currents
-    cannot flow), and when `0 < r < 1` has `ga < 0` and `shareA = 1 / (1 - r) > 1` (proving `shareA`
+/-- LabAgent's transformer counterexample `Y = G [[r², -r], [-r, 1]]` for `G > 0, r ≠ 1`:
+    symmetric PSD, `ground = (r - 1)² G > 0`, `through = 0` (opposite currents cannot flow),
+    `shareA = 1 / (1 - r)`, and for `0 < r < 1` has `ga < 0` and `shareA > 1` (proving `shareA`
     must remain unclamped). -/
 theorem twoPort_transformer_rank1 {G r : ℝ} (hG : 0 < G) (hr1 : r ≠ 1) :
     let yAA := r ^ 2 * G
@@ -206,6 +215,7 @@ theorem twoPort_transformer_rank1 {G r : ℝ} (hG : 0 < G) (hr1 : r ≠ 1) :
     ∧ ground = (r - 1) ^ 2 * G
     ∧ 0 < ground
     ∧ g + ga * (gb / ground) = 0
+    ∧ gb / ground = 1 / (1 - r)
     ∧ (0 < r → r < 1 → ga < 0 ∧ 1 < gb / ground) := by
   dsimp only
   have hpsd : IsSymPSD2 (r ^ 2 * G) G (r * G) := by
@@ -221,14 +231,18 @@ theorem twoPort_transformer_rank1 {G r : ℝ} (hG : 0 < G) (hr1 : r ≠ 1) :
     rw [twoPort_through_eq_det_div_ground (ne_of_gt hgr_pos)]
     have : r ^ 2 * G * G - (r * G) ^ 2 = 0 := by ring
     rw [this, zero_div]
-  refine ⟨hpsd, hgr_eq, hgr_pos, hthr0, ?_⟩
+  have hshare : (G - r * G) / ((r ^ 2 * G - r * G) + (G - r * G)) = 1 / (1 - r) := by
+    rw [hgr_eq]
+    have h1r : 1 - r ≠ 0 := sub_ne_zero.mpr hr1.symm
+    have hG0 : G ≠ 0 := ne_of_gt hG
+    have hr10 : r - 1 ≠ 0 := sub_ne_zero.mpr hr1
+    field_simp [h1r, hG0, hr10]
+    ring
+  refine ⟨hpsd, hgr_eq, hgr_pos, hthr0, hshare, ?_⟩
   intro hr0 hrlt1
   constructor
   · nlinarith
-  · rw [hgr_eq, one_lt_div (mul_pos (sq_pos_of_ne_zero (sub_ne_zero.mpr hr1)) hG)]
-    have hdiff : (G - r * G) - (r - 1) ^ 2 * G = r * (1 - r) * G := by ring
-    have hpos : 0 < r * (1 - r) * G := mul_pos (mul_pos hr0 (by linarith)) hG
-    linarith
+  · rw [hshare, one_lt_div (by linarith)]; linarith
 
 -- ===== M6: DroopLaw exact quadratic, bracket, cancellation-free form, R → 0 =====
 

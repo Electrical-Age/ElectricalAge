@@ -677,7 +677,7 @@ public class MnaSpecAuditTest {
             assertEquals(0.0, th[1].U, 1e-11);
         }
 
-        // 5. Separate SubSystems (g = 0): independent grounded resistances 3 ohm and 7 ohm
+        // 5. Separate SubSystems (g = 0): both sides grounded (3 ohm and 7 ohm)
         {
             RootSystem root = new RootSystem(0.05, 1);
             VoltageState a = new VoltageState(), b = new VoltageState();
@@ -695,14 +695,30 @@ public class MnaSpecAuditTest {
             assertEquals(0.0, th[0].U, 1e-12);
             assertEquals(0.0, th[1].U, 1e-12);
         }
-    }
 
-    private static double subStiffest(SubSystem sub) {
-        double s = 1.0;
-        for (int i = 0; i < sub.stateCount; i++) {
-            s = Math.max(s, Math.abs(sub.A.getEntry(i, i)));
+        // 6. Separate SubSystems (g = 0), one side ungrounded with a charged capacitor + stiff dead-end resistor:
+        // exercises the g == 0 ga/gb rounding cutoff (`gb <= ROUNDING * sb.stiffest -> gb = outB = 0`, open circuit).
+        {
+            RootSystem root = new RootSystem(0.05, 1);
+            VoltageState a = new VoltageState(), b = new VoltageState(), bMid = new VoltageState(), bEnd = new VoltageState();
+            root.addState(a); root.addState(b); root.addState(bMid); root.addState(bEnd);
+            VoltageSource va = new VoltageSource("va", a, null).setU(10.0);
+            VoltageSource vb = new VoltageSource("vb", b, null).setU(5.0);
+            root.addComponent(va); root.addComponent(vb);
+            root.addComponent(new Resistor(a, null).setR(3.0));
+            Capacitor cap = new Capacitor(b, bMid);
+            cap.setC(1.0);
+            root.addComponent(cap);
+            root.addComponent(new Resistor(bMid, bEnd).setR(1e-3));
+            root.step();
+            vb.setU(8.0); // step voltage so capacitor carries transient history if cutoff were missing
+            SubSystem.Th[] th = SubSystem.getTh(va, vb);
+            emitTwoPortVector("separate_ungrounded_side", va, vb, th);
+            assertEquals(0.0, th[0].R, 1e-12);
+            assertEquals(1e19, th[1].R, 1e9, "ungrounded side B cuts off to open circuit (1e19 ohm)");
+            assertEquals(0.0, th[0].U, 1e-9);
+            assertEquals(0.0, th[1].U, 1e-9);
         }
-        return s;
     }
 
     private static void emitTwoPortVector(String name, VoltageSource a, VoltageSource b, SubSystem.Th[] th) {
@@ -714,7 +730,7 @@ public class MnaSpecAuditTest {
         double g = same && !sa.singularMatrix ? sa.inverseAt(ia, ib) : 0.0;
         double yAA = sa.singularMatrix ? 0.0 : -sa.inverseAt(ia, ia);
         double yBB = sb.singularMatrix ? 0.0 : -sb.inverseAt(ib, ib);
-        double stiffA = subStiffest(sa), stiffB = subStiffest(sb);
+        double stiffA = sa.stiffest, stiffB = sb.stiffest;
         emit("M getth2 " + name + " " + (same ? "1" : "0")
             + " " + hex(a.getU()) + " " + hex(b.getU())
             + " " + hex(outA) + " " + hex(outB)
