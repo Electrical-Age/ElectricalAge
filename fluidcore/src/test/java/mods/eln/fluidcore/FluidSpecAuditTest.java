@@ -176,10 +176,13 @@ class FluidSpecAuditTest {
         drain.g = 0.0;
         inflow.rate = 0.2; // raises mid pressure by ~8.5e4 Pa during step
         pipe.g = 1.4e-19;  // dt * g * dP ~ 6e-16 kg < 1e-15 (old tiny), scaled residual ~ 6e-5 >> TOL!
-        long wrong0 = net.stats.holdsWrong;
+        double before = stub.m[1];
         net.step(0.05);
-        assertTrue(net.stats.holdsWrong > wrong0,
-            "[F7] HOLD_AHEAD failed to reject held row on 10 mL vacuum stub receiving ~6e-16 kg (6e-5 >> TOL) because tiny=1e-15 >> TOL*1e-6*V=1e-21");
+        // (the outcome, not the mechanism: with tiny on scales()' floor the stub's 3e-21 kg is not "none", so it is
+        // never held ahead; with the old floor it was, the hold stood, and the inflow never arrived)
+        assertTrue(stub.m[1] - before > 1e-16,
+            "[F7] 10 mL vacuum stub held at " + before + " kg against a ~6e-16 kg inflow (6e-5 >> TOL): tiny=1e-15 >> TOL*1e-6*V=1e-21; now "
+                + stub.m[1]);
     }
 
     /**

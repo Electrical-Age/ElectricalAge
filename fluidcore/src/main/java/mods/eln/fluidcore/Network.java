@@ -1772,6 +1772,16 @@ public final class Network {
         return s;
     }
 
+    /**
+     * What counts as none of a component in free node i at y: 1e-12 of the mass scales() judges its rows by, max(1e-6
+     * V, its contents). (It was 1e-12 of max(1e-3 kg, its contents): on a 10 mL stub run dry that is 1e4 of what the
+     * rows' tolerance lets through, and an inflow under it passed for none, so a hold ahead stood that the solve
+     * would have lifted.)
+     */
+    private static double tiny(List<Node> free, double[] y, int i, int C) {
+        return 1e-12 * Math.max(1e-6 * free.get(i).V, massOf(y, C * i, C - 1));
+    }
+
     /** The masses of the node whose rows start at at. */
     private static double massOf(double[] y, int at, int S) {
         double m = 0;
@@ -2169,6 +2179,9 @@ public final class Network {
         if (TRACE != null) TRACE.append(String.format("solve dt %.4g: %.2e@%d", dt, ns, worstRow(r, t)));
         int slow = 0;
         double nrSlow = 0;
+        // (whether the iterate y came from a step with a row pinned: its balance is not yet solved, so none of the
+        // precision-floor acceptances below may stop there, as the crawl stop may not)
+        boolean lastPinned = false;
         for (int it = 0; it < MAX_ITERS; it++) {
             double nrIt = nr;
             if (ns < TOL) { if (TRACE != null) TRACE.append(" OK\n"); return true; }
@@ -2200,7 +2213,7 @@ public final class Network {
                             continue;
                         }
                         if (!heldLast[row]) continue;
-                        double tiny = 1e-12 * Math.max(1e-3, massOf(y, C * i, S));
+                        double tiny = tiny(free, y, i, C);
                         if (!(y[row] <= tiny && r[row] >= 0)) continue;
                         if (keptCols == null) {
                             keptCols = new int[rows][];
@@ -2224,7 +2237,7 @@ public final class Network {
                         else off += keptVals[row][k] * d[keptCols[row][k]];
                     }
                     // (up by less than what counts as none in its node is still none: the sign of rounding isn't a verdict)
-                    double tiny = 1e-12 * Math.max(1e-3, massOf(y, row - row % C, S));
+                    double tiny = tiny(free, y, row / C, C);
                     if (!(diag > 0) || !((-r[row] - off) / diag <= tiny)) {
                         wrong = true;
                         distrust[row] = DISTRUST;
@@ -2266,7 +2279,7 @@ public final class Network {
                 boolean held = false;
                 for (int i = 0; i < free.size(); i++)
                     for (int k = 0; k < S; k++) {
-                        double tiny = 1e-12 * Math.max(1e-3, massOf(y, C * i, S));
+                        double tiny = tiny(free, y, i, C);
                         if (d[C * i + k] < 0 && y[C * i + k] <= tiny) {
                             if (r[C * i + k] < 0) {
                                 // (its own balance wants it up: not held but stepped by its own row's Newton step, -r / J_kk,
@@ -2347,6 +2360,7 @@ public final class Network {
                     // (not with a row pinned: its balance is not yet solved, and stopped there the Limiter cut what its
                     // node sent; 5e-10 kg of gasoline went missing from an open network's books)
                     crawling = ntS >= TOL && ntS < CRAWL_OK && nt > 0.5 * nr && !pinnedNow;
+                    lastPinned = pinnedNow;
                     y = yt;
                     r = rt;
                     nr = nt;
@@ -2397,7 +2411,7 @@ public final class Network {
                 if (DEBUG != null) DEBUG.append("  stalled; scaled Jacobian errors: ").append(scaledJacobianErrors(free, idx, y0, dt, s)).append("\n");
                 // (stalled at the precision floor: a liquid-full node turns a rounding error in its mass into a pressure,
                 // so the residual can't go lower; the step still ends conservatively)
-                if (ns < STALL_OK) {
+                if (ns < STALL_OK && !lastPinned) {
                     stats.stalls++;
                     return true;
                 }
@@ -2408,7 +2422,7 @@ public final class Network {
                     stats.lastFail.addAll(stats.norms);
                     stats.lastFail.add(-alpha);
                 }
-                return ns < 1e3 * TOL;
+                return ns < 1e3 * TOL && !lastPinned;
             }
         }
         // (out of iterations crawling at the precision floor: each iteration took a sliver off the residual, so the line
@@ -2416,7 +2430,7 @@ public final class Network {
         // steam jet into an emptied condenser failed every sub-step this way at 3e-10 to 3e-8, and its network made no
         // progress for seconds)
         if (TRACE != null) TRACE.append(ns < TOL ? " OK\n" : ns < CRAWL_OK ? " MAXIT-crawl\n" : " MAXIT-FAIL\n");
-        if (ns >= TOL && ns < CRAWL_OK) {
+        if (ns >= TOL && ns < CRAWL_OK && !lastPinned) {
             stats.crawls++;
             return true;
         }
