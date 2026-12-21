@@ -189,10 +189,11 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
             double e = resistor.getP() * time;
             // (a steam-flooded lake gives its water back with the crude: lifted too, and it takes room in the vessel)
             double withWater = rec != null && rec.water(res) > 0 ? OilRecovery.waterPerCrude() : 0;
+            double carry0 = carry;
             double mb = e / (OilPumpDescriptor.energyPerMb(water, depth) + withWater * OilPumpDescriptor.energyPerMb(true, depth)) + carry;
             int whole = (int) Math.min(Math.floor(mb), Math.max(0, discharge.capacityMb() - discharge.liquidMb()) / (1 + withWater));
             // (the lake's banked steam heat, while it draws: what it gives out this tick, shared by its pumps)
-            if (rec != null && e > 0) heatJ += rec.takeHeat(level, res);
+            if (rec != null && e > 0) heatJ += rec.takeHeat(level, res, mb - carry0, mods.eln.sim.Ambient.kelvin(node.coordonate));
             carry = mb - Math.floor(mb);
             long got = 0;
             if (whole > 0) {

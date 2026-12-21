@@ -28,7 +28,7 @@ import java.util.Map;
  * lake's last seepage time are kept per lake (SavedData eln:oil_recovery).
  * <p>
  * The steam stays in the lake (Baughn 2026-12-21, not a fully physical process): its heat above the ambient goes into a
- * heat bank that gives out 1/e of itself in HEAT_TAU_S, tick by tick, into what the lake's pumps take (lost to the rock while none do; takeHeat), and its
+ * heat bank that falls to 1/e in HEAT_TAU_S, tick by tick, into what the lake's pumps take (lost to the rock while none do; takeHeat), and its
  * water, less the crude it paid for, into a water bank the pumps bring up with the crude (produced()).
  */
 public final class OilRecovery extends SavedData {
@@ -45,7 +45,7 @@ public final class OilRecovery extends SavedData {
     final Map<String, Double> heat, water, steamK;
     /** Per lake: the game time its heat bank was last brought up to. */
     final Map<String, Long> heatTime;
-    /** The heat bank's time constant (s): it gives out 1/e of itself in this time, to pumps or the rock. */
+    /** The heat bank's time constant (s): it falls to 1/e in this time, to pumps or the rock. */
     public static final double HEAT_TAU_S = 600;
     /** The hottest the lake's fluids come up (K), and never above the steam's: 90 C, under the boil at the flange. */
     public static final double MAX_PRODUCED_K = 363.15;
@@ -256,13 +256,32 @@ public final class OilRecovery extends SavedData {
     /** Per lake: the heat the bank gave out this tick (J) that no pump has taken yet. Not saved. */
     final Map<String, Double> pool = new HashMap<>();
 
-    /** A pump drawing on lake r this tick takes the heat the bank gives out this tick (J), what another pump left of it. */
-    public double takeHeat(ServerLevel level, Reservoir r) {
-        if (!recovers(level, r)) return 0;
+    /**
+     * A pump drawing crudeMb (and its water) from lake r this tick takes of the heat the bank gives out this tick (J)
+     * what warms that to its cap (producedK's), and leaves the rest to the lake's other pumps.
+     */
+    public double takeHeat(ServerLevel level, Reservoir r, double crudeMb, double ambientK) {
+        if (!recovers(level, r) || crudeMb <= 0) return 0;
         String k = Integer.toString(r.id());
         catchUpHeat(level, k);
-        Double j = pool.remove(k);
-        return j == null ? 0 : j;
+        Double j = pool.get(k);
+        if (j == null || j <= 0) return 0;
+        double w = water.getOrDefault(k, 0.0) > 0 ? crudeMb * waterPerCrude() : 0;
+        double want = Math.max(0, topK(k) - ambientK) * mcp(crudeMb, w);
+        double t = Math.min(j, want);
+        pool.put(k, j - t);
+        return t;
+    }
+
+    /** The heat capacity (J/K) of crudeMb of crude and waterMb of water. */
+    static double mcp(double crudeMb, double waterMb) {
+        return crudeMb * OilPumpDescriptor.CRUDE_KG_PER_L * OilPumpDescriptor.LITRES_PER_MB * CRUDE_CP
+            + waterMb * mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER * mods.eln.sim.fluid.Water.CP_L;
+    }
+
+    /** The hottest lake k's fluids come up (K): MAX_PRODUCED_K, and never above its steam's. */
+    double topK(String k) {
+        return Math.min(MAX_PRODUCED_K, steamK.getOrDefault(k, MAX_PRODUCED_K));
     }
 
     /**
@@ -282,10 +301,7 @@ public final class OilRecovery extends SavedData {
             setDirty();
         }
         if (heatJ <= 0) return new double[]{w, ambientK};
-        double mcp = crudeMb * OilPumpDescriptor.CRUDE_KG_PER_L * OilPumpDescriptor.LITRES_PER_MB * CRUDE_CP
-            + w * mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER * mods.eln.sim.fluid.Water.CP_L;
-        double top = Math.min(MAX_PRODUCED_K, steamK.getOrDefault(k, MAX_PRODUCED_K));
-        return new double[]{w, ambientK + Math.min(heatJ / mcp, Math.max(0, top - ambientK))};
+        return new double[]{w, ambientK + Math.min(heatJ / mcp(crudeMb, w), Math.max(0, topK(k) - ambientK))};
     }
 
     /**
