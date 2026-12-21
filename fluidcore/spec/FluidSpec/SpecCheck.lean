@@ -2,6 +2,8 @@ import FluidSpec.Limiter.Impl
 import FluidSpec.Step.Impl
 import FluidSpec.Flux.Impl
 import FluidSpec.Split.Impl
+import MnaSpec.PortLaws.Impl
+import MnaSpec.Woodbury.Impl
 /-
 Unified differential checker (`speccheck`, Lean core only — no Mathlib, builds in < 2 s).
 Reads tagged hex-encoded vector lines recorded by Java tests (`FLUIDCORE_VECTORS`):
@@ -10,8 +12,9 @@ Reads tagged hex-encoded vector lines recorded by Java tests (`FLUIDCORE_VECTORS
   F ...  Flux (`streams` ±37 cancellation-free, `checksp`, `pumpwork`, `turbinework`, `window`, `flowsig`)
   P ...  Split (`group` MixFluid.split invariants + lam <= 1, `waterair` mv >= 0 + cushion-free vapourMass)
   W ...  WaterGasFast ≡ MixFluid parity (state + slopes)
+  M ...  MNA (`droop`, `powersource`, `powerbipole`, `buck`, `getth`, `delaycouple`, `woodbury`, `symwoodbury`)
 
-Usage: `lake exe speccheck <vectors-file> [--control] [--suite=V|S|F|P|W]`
+Usage: `lake exe speccheck <vectors-file> [--control] [--suite=V|S|F|P|W|M]`
 Fails if any mismatch is found OR if any requested suite has 0 vectors (non-vacuity).
 -/
 open FluidSpec.Limiter
@@ -55,6 +58,7 @@ def approxEq (a b : Float) (maxUlps : UInt64) (absTol relTol : Float) : Bool :=
 /-- Doubles that divide via reciprocal multiplication — wrong in the last place (`--control`). -/
 structure Skew where
   v : Float
+  deriving Inhabited
 
 instance : Zero Skew := ⟨⟨0⟩⟩
 instance : One Skew := ⟨⟨1⟩⟩
@@ -262,6 +266,138 @@ def checkParity (control : Bool) (t : Array String) : String × Option String :=
   let fast' := if control && fast.size > 0 then fast.set! 0 (fast[0]! + 1.0) else fast
   (s!"parity:{src}", Split.Impl.checkFastParity fast' mix 1e-8 1e-12)
 
+-- ===== M: MNA (PortLaws + Woodbury) =====
+
+def checkMna (control : Bool) (t : Array String) : String × Option String :=
+  let sub := t[1]!
+  let src := t[2]!
+  let bump := if control then 1e-6 else 0.0
+  if sub == "droop" then
+    let uTh := parseHex t[3]!
+    let rTh := parseHex t[4]!
+    let e := parseHex t[5]!
+    let k := parseHex t[6]!
+    let highZ := t[7]! == "1"
+    let jU := parseHex t[8]!
+    let specU := MnaSpec.PortLaws.Impl.droopTerminalU uTh rTh e k highZ + bump
+    let err :=
+      if !jU.isFinite then some s!"non-finite Java droop U={jU} (spec={specU})"
+      else if !approxEq specU jU 16 1e-12 1e-12 then some s!"droop U spec={specU} java={jU}"
+      else none
+    (s!"droop:{src}", err)
+  else if sub == "powersource" then
+    let uTh := parseHex t[3]!
+    let rTh := parseHex t[4]!
+    let p := parseHex t[5]!
+    let uMax := parseHex t[6]!
+    let iMax := parseHex t[7]!
+    let jU := parseHex t[8]!
+    let specU := MnaSpec.PortLaws.Impl.powerSourceU uTh rTh p uMax iMax + bump
+    let err :=
+      if !jU.isFinite then some s!"non-finite Java powerSource U={jU} (spec={specU})"
+      else if !approxEq specU jU 16 1e-12 1e-12 then some s!"powerSource U spec={specU} java={jU}"
+      else none
+    (s!"powersource:{src}", err)
+  else if sub == "powerbipole" then
+    let aU := parseHex t[3]!
+    let aR := parseHex t[4]!
+    let bU := parseHex t[5]!
+    let bR := parseHex t[6]!
+    let p := parseHex t[7]!
+    let uMax := parseHex t[8]!
+    let iMax := parseHex t[9]!
+    let jUA := parseHex t[10]!
+    let jUB := parseHex t[11]!
+    let (sUA, sUB) := MnaSpec.PortLaws.Impl.powerSourceBipole aU aR bU bR p uMax iMax
+    let sUA' := sUA + bump
+    let err :=
+      if !jUA.isFinite || !jUB.isFinite then some s!"non-finite Java powerBipole ({jUA}, {jUB})"
+      else if !approxEq sUA' jUA 16 1e-12 1e-12 then some s!"powerBipole uA spec={sUA'} java={jUA}"
+      else if !approxEq sUB jUB 16 1e-12 1e-12 then some s!"powerBipole uB spec={sUB} java={jUB}"
+      else none
+    (s!"powerbipole:{src}", err)
+  else if sub == "buck" then
+    let aU := parseHex t[3]!
+    let aR := parseHex t[4]!
+    let bU := parseHex t[5]!
+    let bR := parseHex t[6]!
+    let eta := parseHex t[7]!
+    let ratio := parseHex t[8]!
+    let outMax := parseHex t[9]!
+    let powerMax := parseHex t[10]!
+    let jFlow := t[11]! == "1"
+    let jUIn := parseHex t[12]!
+    let jUOut := parseHex t[13]!
+    let jRatio := parseHex t[14]!
+    let (sFlow, sUIn, sUOut, sRatio) :=
+      MnaSpec.PortLaws.Impl.buckSolve aU aR bU bR eta ratio outMax powerMax
+    let sUOut' := sUOut + bump
+    let err :=
+      if sFlow != jFlow then some s!"buck flowing spec={sFlow} java={jFlow}"
+      else if !approxEq sUIn jUIn 32 1e-9 1e-9 then some s!"buck uIn spec={sUIn} java={jUIn}"
+      else if !approxEq sUOut' jUOut 32 1e-9 1e-9 then some s!"buck uOut spec={sUOut'} java={jUOut}"
+      else if !approxEq sRatio jRatio 32 1e-9 1e-9 then some s!"buck ratio spec={sRatio} java={jRatio}"
+      else none
+    (s!"buck:{src}", err)
+  else if sub == "getth" then
+    let uProbe := parseHex t[3]!
+    let iProbe := parseHex t[4]!
+    let invDiag := parseHex t[5]!
+    let jUTh := parseHex t[6]!
+    let jRTh := parseHex t[7]!
+    let (sU, sR) := MnaSpec.PortLaws.Impl.getThAffine uProbe iProbe invDiag
+    let sU' := sU + bump
+    let err :=
+      if !approxEq sU' jUTh 16 1e-9 1e-9 then some s!"getTh Uth spec={sU'} java={jUTh}"
+      else if !approxEq sR jRTh 16 1e-9 1e-9 then some s!"getTh Rth spec={sR} java={jRTh}"
+      else none
+    (s!"getth:{src}", err)
+  else if sub == "woodbury" || sub == "symwoodbury" then
+    let sym := sub == "symwoodbury"
+    let n := t[3]!.toNat!
+    let k := t[4]!.toNat!
+    let p := t[5]!.toNat!
+    let q := t[6]!.toNat!
+    let a0 := (Array.range n).map fun r =>
+      (Array.range n).map fun c => parseHex t[7 + r * n + c]!
+    let eb := 7 + n * n
+    let edges := (Array.range k).map fun j =>
+      (parseIdx t[eb + 3 * j]!, parseIdx t[eb + 3 * j + 1]!, parseHex t[eb + 3 * j + 2]!)
+    let rb := eb + 3 * k
+    let rhs := (Array.range n).map fun i => parseHex t[rb + i]!
+    let jX := (Array.range n).map fun i => parseHex t[rb + n + i]!
+    let jInvPQ := parseHex t[rb + 2 * n]!
+    let (optX, optInv) :=
+      if control then
+        let a0S : Array (Array Skew) := a0.map (·.map (⟨·⟩))
+        let edgesS : Array (Option Nat × Option Nat × Skew) :=
+          edges.map fun (oa, ob, d) => (oa, ob, ⟨d⟩)
+        let rhsS : Array Skew := rhs.map (⟨·⟩)
+        let absS (x : Skew) : Skew := ⟨absF x.v⟩
+        let ox := MnaSpec.Woodbury.Impl.woodburySolve absS a0S edgesS rhsS ⟨1e-9⟩
+        let oi := MnaSpec.Woodbury.Impl.woodburyInverseAt absS sym a0S edgesS p q ⟨1e-9⟩
+        (ox.map (·.map (fun s => s.v + 1e-6)), oi.map (fun s => s.v + 1e-6))
+      else
+        (MnaSpec.Woodbury.Impl.woodburySolve absF a0 edges rhs 1e-9,
+         MnaSpec.Woodbury.Impl.woodburyInverseAt absF sym a0 edges p q 1e-9)
+    let err :=
+      match optX, optInv with
+      | none, _ | _, none => some "singular in Lean woodbury"
+      | some sx, some sInv =>
+        match (List.range n).firstM fun i =>
+          if !approxEq sx[i]! jX[i]! 64 1e-9 1e-9 then
+            some s!"x[{i}] spec={sx[i]!} java={jX[i]!}"
+          else none
+        with
+        | some e => some e
+        | none =>
+          if !approxEq sInv jInvPQ 64 1e-9 1e-9 then
+            some s!"inv[{p},{q}] spec={sInv} java={jInvPQ}"
+          else none
+    (s!"{sub}:{src}", err)
+  else
+    (s!"unknown:{sub}", some s!"unknown M sub-tag {sub}")
+
 end FluidSpec.SpecCheck
 
 open FluidSpec.SpecCheck in
@@ -271,7 +407,7 @@ def main (args : List String) : IO UInt32 := do
   let suiteFilter : Option String := suiteArg.map (fun s => (s.drop 8).toString)
   let files := args.filter (fun a => a != "--control" && !a.startsWith "--suite=")
   let some file := files.head? | do
-    IO.eprintln "Usage: speccheck <vectors-file> [--control] [--suite=V|S|F|P|W]"
+    IO.eprintln "Usage: speccheck <vectors-file> [--control] [--suite=V|S|F|P|W|M]"
     return 2
   let lines := (← IO.FS.lines file).filter (fun l => !l.trimAscii.isEmpty)
   let mut totalV := 0; let mut badV := 0
@@ -279,6 +415,7 @@ def main (args : List String) : IO UInt32 := do
   let mut totalF := 0; let mut badF := 0
   let mut totalP := 0; let mut badP := 0
   let mut totalW := 0; let mut badW := 0
+  let mut totalM := 0; let mut badM := 0
   let mut printed := 0
   let want (tag : String) : Bool :=
     match suiteFilter with
@@ -295,6 +432,7 @@ def main (args : List String) : IO UInt32 := do
       else if tag == "F" then checkFlux control t
       else if tag == "P" then checkSplit control t
       else if tag == "W" then checkParity control t
+      else if tag == "M" then checkMna control t
       else ("?", none)
     match tag with
     | "V" => totalV := totalV + 1; if res.isSome then badV := badV + 1
@@ -302,6 +440,7 @@ def main (args : List String) : IO UInt32 := do
     | "F" => totalF := totalF + 1; if res.isSome then badF := badF + 1
     | "P" => totalP := totalP + 1; if res.isSome then badP := badP + 1
     | "W" => totalW := totalW + 1; if res.isSome then badW := badW + 1
+    | "M" => totalM := totalM + 1; if res.isSome then badM := badM + 1
     | _ => pure ()
     match res with
     | some msg =>
@@ -309,9 +448,9 @@ def main (args : List String) : IO UInt32 := do
         IO.println s!"MISMATCH [{tag}] ({src}): {msg}"
         printed := printed + 1
     | none => pure ()
-  let total := totalV + totalS + totalF + totalP + totalW
-  let bad := badV + badS + badF + badP + badW
-  IO.println s!"speccheck summary: V={totalV} (bad {badV}), S={totalS} (bad {badS}), F={totalF} (bad {badF}), P={totalP} (bad {badP}), W={totalW} (bad {badW}); total {total}, mismatches {bad}"
+  let total := totalV + totalS + totalF + totalP + totalW + totalM
+  let bad := badV + badS + badF + badP + badW + badM
+  IO.println s!"speccheck summary: V={totalV} (bad {badV}), S={totalS} (bad {badS}), F={totalF} (bad {badF}), P={totalP} (bad {badP}), W={totalW} (bad {badW}), M={totalM} (bad {badM}); total {total}, mismatches {bad}"
   if total == 0 then
     IO.eprintln "ERROR: 0 vectors checked (vacuous run)"
     return 2

@@ -14,14 +14,14 @@ The Lean limiter (`FluidSpec/Limiter/Impl.lean`) is one definition used twice:
 ## Checking it
 
 `fluidcore/spec/check.sh` (needs `lake` from elan, and the JDKs the Gradle build needs; skips `lake exe cache get` once
-Mathlib's prebuilt `.olean` files exist; supports `--fast` / `--keep`, `--suite=V|S|F|P|W`, and `--with-corestep`). It:
+Mathlib's prebuilt `.olean` files exist; supports `--fast` / `--keep`, `--suite=V|S|F|P|W|M`, `--with-corestep`, and `--with-mna`). It:
 
 1. records tagged hex vectors in a single JVM pass (`SpecVectorTapTest`, `@Tag("spec-vectors")`) across `Limiter`
    (both 16 and 2 scaling passes in-process, including `FlowTest`), `Step` (`stepLimit` + optional `CoreStep`),
    `Flux` (`streams`, `checkSp`, `pumpWork`, `turbineWork`, `window`, `flowSigma`), `Split` (`MixFluid.split` +
-   `WaterAir`), and `WaterGasFast ≡ MixFluid` parity;
-2. builds all Lean proofs, `limitercheck`, and `speccheck`, then runs the **automated full-namespace axiom audit**
-   (`FluidSpec/Audit.lean`), which walks every theorem under `FluidSpec.*` (and `MnaSpec.*`) and fails if any uses
+   `WaterAir`), `WaterGasFast ≡ MixFluid` parity, and optionally MNA (`M` suite via `--with-mna`);
+2. builds all Lean proofs (`FluidSpec` and `MnaSpec`), `limitercheck`, and `speccheck`, then runs the **automated full-namespace axiom audit**
+   (`FluidSpec/Audit.lean`), which walks every theorem under `FluidSpec.*` and `MnaSpec.*` and fails if any uses
    anything outside Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`);
 3. runs `lake exe speccheck` against the recorded vectors (failing on any mismatch or on 0 vectors);
 4. runs `speccheck --control` with mutated arithmetic (`Skew` reciprocal division / perturbed cuts), which must fail.
@@ -170,6 +170,18 @@ The proofs are about exact arithmetic. In doubles:
   - S3 and S4: the formulas of `predict` and of `newton`'s damping loop.
   - T4: `finish` builds its moves with `move` from `flux`, the same fluxes the residual uses.
 
+What the electrical MNA core guarantees (`MnaSpec`):
+
+| | Statement | Lean (`MnaSpec.`) | Java |
+|---|---|---|---|
+| M1 | **Thevenin probe invariance.** Affine recovery `u + Rth * I(u) = Uth` is independent of the probe voltage `u`, so `getTh` can probe read-only without clobbering `voltageSource.u`. | `PortLaws.getTh_probe_invariant` | `SubSystem.getTh`, `DelayInterSystem2` |
+| M3 | **Woodbury low-rank update & symmetric Transformer.** `(A₀ + U D Vᵀ)⁻¹ = A₀⁻¹ - W M⁻¹ D Vᵀ A₀⁻¹` (`woodbury_identity`, `woodbury_solve_eq`). When `A₀ᵀ = A₀`, `(A₀⁻¹)ᵀ = A₀⁻¹` and `Uᵀ A₀⁻¹ = Wᵀ` (`woodbury_symmetric_Z`), eliminating the need for explicit `A₀⁻¹` in `Z`. The 1-state symmetric ideal transformer stamp is symmetric, lossless (`V_b = r V_a`, `I_a V_a + I_b V_b = 0`), and nonsingular for all `r ∈ ℝ` including `r = -1` and `r = 0`, whereas the legacy 2-state stamp has `det = 0` at `r = -1`. | `Woodbury.woodbury_identity`, `woodbury_solve_eq`, `woodbury_symmetric_Z`, `transformer_sym_isSymmetric`, `transformer_sym_laws`, `transformer_sym_nonsingular`, `transformer_legacy_singular_at_neg_one` | `SubSystem.applyChanges`, `multiplyAInvI`, `inverseAt`, `Transformer.applyTo` |
+| M4 | **Constant-power source float & root.** At `P = 0` and `Uth < 0`, the naive `(√(Uth²) + Uth)/2` root gives `0` and injects `-Uth/R > 0`; floating at `U = Uth` keeps `I = 0`. For `P > 0`, the positive root satisfies `U(U - Uth)/R = P`, `U > max(0, Uth)`, and has a cancellation-free form for `Uth < 0`. | `PortLaws.naive_powerSource_zero_bug`, `powerSource_pos_spec`, `powerSource_cancel_free` | `PowerSource`, `PowerSourceBipole` |
+| M5 | **Buck converter laws.** Forward flow on both ports is equivalent to `n aU > bU`; power satisfies `P_out = eta P_in`; `u(n)` is strictly decreasing in `n` whenever forward-flowing and `u > 0` (for all `bU ∈ ℝ`, including `bU < 0`); `limitRatio` and `powerRatio` quadratics match `n u(n) = vMax` and `u(n) = u`. | `PortLaws.buck_forward_flow_iff`, `buck_power_balance`, `buck_u_strictAnti`, `buck_limitRatio_iff`, `buck_powerRatio_iff` | `BuckConverterProcess` |
+| M6 | **Droop law.** `droopU` solves `U(U - Uth)/R = k(E - U)`, stays non-negative, lies in `[min(E, Uth), max(E, Uth)]` for `Uth ≥ 0`, has a cancellation-free form when `k R > Uth`, and converges to `Uth` as `R → 0+`. | `PortLaws.droop_spec`, `droop_nonneg`, `droop_bracket`, `droop_cancel_free`, `droop_zero_r` | `DroopLaw.terminalU` |
+| M7 | **Line Schur collapse.** Eliminating interior nodes of a series resistor chain yields `R_tot = ∑ R_i`, `i = (u_a - u_b) / R_tot`, and `u_k = u_a - (prefixSum k) * i`. | `Woodbury.line_schur_collapse`, `line_chain_voltage_step` | `Line.simProcessFlush` |
+| PV | **PV operating point.** `PvCurve.solve`'s residual is continuous and strictly increasing on `ℝ`, giving a unique root on `[min(0, Uth - Rth Iph), Voc]` via `FluidSpec.MonotoneRoot`. | `PortLaws.pvCurve_unique_root` | `PvCurve.solve` |
+
 ## Files
 
 | | |
@@ -185,5 +197,9 @@ The proofs are about exact arithmetic. In doubles:
 | `FluidSpec/Flux.lean` | F1 to F10. |
 | `FluidSpec/Split/Impl.lean` | Executable `Float` Split + `WaterAir` + `WaterGasFast ≡ MixFluid` parity checks. |
 | `FluidSpec/Split.lean` | P1 to P4 (`±37` cut, `softCode_close`, `lam_init_clamp`). |
-| `FluidSpec/SpecCheck.lean` | `speccheck`: unified differential checker across V/S/F/P/W vectors (Lean core only). |
-| `FluidSpec/Audit.lean` | Automated full-namespace axiom audit across `FluidSpec.*` (and `MnaSpec.*`). |
+| `MnaSpec/PortLaws/Impl.lean` | Executable `Float` MNA port laws (`droop`, `powerSource`, `buck`, `getTh`, `delayCouple`). Lean core only. |
+| `MnaSpec/PortLaws.lean` | M1, M4, M5, M6, and `PvCurve` proofs. |
+| `MnaSpec/Woodbury/Impl.lean` | Executable LU + Woodbury solve & `inverseAt` (general and symmetric). Lean core only. |
+| `MnaSpec/Woodbury.lean` | M3 (`woodbury_identity`, `woodbury_symmetric_Z`, symmetric `Transformer` stamp) and M7 (`Line` Schur collapse). |
+| `FluidSpec/SpecCheck.lean` | `speccheck`: unified differential checker across V/S/F/P/W/M vectors (Lean core only). |
+| `FluidSpec/Audit.lean` | Automated full-namespace axiom audit across `FluidSpec.*` and `MnaSpec.*`. |

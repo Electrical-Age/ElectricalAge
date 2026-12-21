@@ -1,5 +1,6 @@
 import Lean
 import FluidSpec
+import MnaSpec
 /-
 Automated full-namespace axiom audit: walks every theorem under `FluidSpec.*` (and `MnaSpec.*` once added) and fails
 if any theorem depends on anything outside Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`) —

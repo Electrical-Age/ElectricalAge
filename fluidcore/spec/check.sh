@@ -5,10 +5,11 @@
 # 3. Compares Lean against Java via `speccheck` (and verifies `--control` catches mutated arithmetic).
 #
 # Usage:
-#   fluidcore/spec/check.sh [--keep|--fast] [--suite=V|S|F|P|W] [--with-corestep]
+#   fluidcore/spec/check.sh [--keep|--fast] [--suite=V|S|F|P|W|M] [--with-corestep] [--with-mna]
 #   --keep / --fast   reuse existing fluidcore/build/spec-vectors.txt without invoking Gradle
-#   --suite=TAG       check only one suite (V=Limiter, S=Step, F=Flux, P=Split, W=WaterGasFast parity)
+#   --suite=TAG       check only one suite (V=Limiter, S=Step, F=Flux, P=Split, W=WaterGasFast, M=MNA)
 #   --with-corestep   also record CoreStep `S corestep` vectors from `:test` (`CoreStepSpecTest`)
+#   --with-mna        also record MNA `M` vectors from `:test` (`MnaSpecAuditTest`)
 set -eu
 cd "$(dirname "$0")"
 spec=$(pwd)
@@ -20,11 +21,13 @@ mkdir -p "$out"
 keep=0
 suite_arg=""
 with_corestep=0
+with_mna=0
 for arg in "$@"; do
     case "$arg" in
         --keep|--fast) keep=1 ;;
         --suite=*) suite_arg="$arg" ;;
         --with-corestep) with_corestep=1 ;;
+        --with-mna) with_mna=1 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -39,9 +42,13 @@ if [ "$keep" -eq 0 ]; then
         echo "FAILED: Java vector tap (:fluidcore:test)"
         exit 1
     fi
-    if [ "$with_corestep" -eq 1 ]; then
+    if [ "$with_corestep" -eq 1 ] || [ "$with_mna" -eq 1 ]; then
+        extra_tests=""
+        [ "$with_corestep" -eq 1 ] && extra_tests="$extra_tests --tests mods.eln.sim.fluid.CoreStepSpecTest"
+        [ "$with_mna" -eq 1 ] && extra_tests="$extra_tests --tests mods.eln.sim.mna.MnaSpecAuditTest"
+        # shellcheck disable=SC2086
         FLUIDCORE_VECTORS="$vectors" ./gradlew --no-daemon --console=plain :test --rerun \
-            --tests 'mods.eln.sim.fluid.CoreStepSpecTest' >> "$out/spec-vectors.log" 2>&1 || true
+            $extra_tests >> "$out/spec-vectors.log" 2>&1 || true
     fi
     cd "$spec"
 fi
@@ -50,7 +57,7 @@ echo "== proofs & automated axiom audit"
 if [ ! -f ".lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean" ]; then
     lake exe cache get > "$out/spec-cache.log" 2>&1
 fi
-if ! lake build FluidSpec limitercheck speccheck > "$out/spec-build.log" 2>&1; then
+if ! lake build FluidSpec MnaSpec limitercheck speccheck > "$out/spec-build.log" 2>&1; then
     grep -v "consider adding" "$out/spec-build.log" | tail -n 40
     echo "FAILED: the proofs or checker did not build"
     exit 1
