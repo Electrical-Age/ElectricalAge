@@ -1812,6 +1812,9 @@ public final class Network {
      */
     public static boolean THROUGHPUT = true;
 
+    /** The level (share of the volume) under which THROUGHPUT takes a node for dry. */
+    static final double DRY_LEVEL = 1e-6;
+
     /**
      * The stop tests' row scales: the row scales s, each node's rows by max(its mass, dt q) instead of its mass, q the
      * mass through the node at the solve's start (the lesser of its gross inflow and gross outflow over its edges, so a
@@ -1843,8 +1846,10 @@ public final class Network {
         for (int i = 0; i < free.size(); i++) {
             double m = Math.max(1e-6 * free.get(i).V, massOf(y0, C * i, S)), q = dt * Math.min(in[i], out[i]);
             // (only a node holding no liquid: in a liquid-full node a mass or energy residual is a pressure, and water at
-            // 350 K through a 10 mL node at 25 g a step ended 16 Pa off a tight solve's pressure, against today's 6)
-            if (q > m && free.get(i).fluid.level() == 0) {
+            // 350 K through a 10 mL node at 25 g a step ended 16 Pa off a tight solve's pressure, against today's 6. "No
+            // liquid" is a level under DRY_LEVEL: the split's softplus leaves every vapour a tail of liquid, 1e-65 of
+            // the volume in steam at 450 K, and level() == 0 held such a node to its contents alone)
+            if (q > m && free.get(i).fluid.level() < DRY_LEVEL) {
                 if (t == null) t = s.clone();
                 for (int k = 0; k < S; k++) t[C * i + k] = 1 / q;
                 t[C * i + S] = 1 / (q * 1e5);
