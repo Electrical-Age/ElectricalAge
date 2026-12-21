@@ -184,8 +184,9 @@ final class WaterAirFluid implements NodeFluid {
         return i == 0 ? out[WaterAir.ML] : 0;
     }
 
+    /** The vapour's mass of species i: the air without its cushion, which is not part of the contents (as MixFluid's). */
     public double vapourMass(int i) {
-        return i == 0 ? out[WaterAir.MV] : out[WaterAir.MA];
+        return i == 0 ? out[WaterAir.MV] : Math.max(0, out[WaterAir.MA] - WaterAir.AIR_CUSHION * V);
     }
 
     public double partialP(int i) {

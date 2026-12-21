@@ -375,6 +375,10 @@ public final class WaterAir {
                     ml = w * fastLog1p(Math.exp(xw));
                     mv = mw - ml;
                 }
+                if (!mixMode && mw <= 0) {   // (no water: none either side; the 1e-12 floor's width left a tail of liquid, and so -1e-15 kg of vapour, below 200 K)
+                    ml = 0;
+                    mv = mw;
+                }
                 supercrit = false;
             } else {
                 ml = 0;
@@ -465,6 +469,11 @@ public final class WaterAir {
                 if (needT) {
                     double ddenT = -(rvt / ps) * (dlnT + dlnP * dpT) + R_V / ps + db;
                     dmlT = -sig * (-mvs / den * ddenT);
+                }
+                if (!mixMode && mw <= 0) {   // (as splitValue: none either side, so no slope in T or Vg)
+                    ml = 0;
+                    mv = mw;
+                    dmlT = dmlV = 0;
                 }
                 supercrit = false;
             } else {
@@ -1008,6 +1017,11 @@ public final class WaterAir {
                     double dmvs = (k == GV ? 1 / den : 0) - mvs / den * dden;
                     double dz = (k == GW ? 1 : 0) - dmvs;
                     dml[k] = sig * dz + (k == GW ? dmlw * dwdmw : 0);
+                }
+                if (!mixMode && mw <= 0) {   // (as splitValue; at none, its slope in mw is the first water's, liquid or vapour)
+                    ml = 0;
+                    mv = mw;
+                    for (int k = 0; k < 4; k++) if (k != GW || mw < 0) dml[k] = 0;
                 }
                 supercrit = false;
             } else {

@@ -238,7 +238,10 @@ class WaterAirTest {
                 double ps = WaterAir.pSat(T, p), den = WaterAir.R_V * T / ps + b;
                 double mvs = den > 0 ? vg / den : Double.POSITIVE_INFINITY;
                 double w = WaterAir.EPS_L * Math.max(mw, 1e-12), z = mw - mvs, xw = z / w;
-                if (xw > D.SOFT_CUT) {
+                if (mw <= 0) {   // (no water, none either side: spec Split.Impl checkWaterAirSplit)
+                    ml = 0;
+                    mv = mw;
+                } else if (xw > D.SOFT_CUT) {
                     mv = mvs;
                     ml = mw - mv;
                 } else if (xw > 0) {
