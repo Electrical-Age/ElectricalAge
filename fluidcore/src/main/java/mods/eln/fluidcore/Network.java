@@ -169,6 +169,8 @@ public final class Network {
         public final double dz;
         /** With FREEZE_HEAD: the densities each stream's head is weighed by, taken at the step's start (NaN: live). */
         double rhoA = Double.NaN, rhoB = Double.NaN;
+        /** With FREEZE_HEAD, a gas pump's: its gas's own density at the step's start, what pumpWork weighs its flow by (NaN: live). */
+        double rhoG = Double.NaN;
         public Kind kind = Kind.PIPE;
         /**
          * PUMP: a centrifugal pump from a to b. qMax (kg/s at full speed against no head), h0 its shut-off head (Pa), speed
@@ -650,14 +652,17 @@ public final class Network {
 
     /**
      * The power a pump puts into the fluid (W) at its current states, and its slope in the drive: q P / (rho eta), P the
-     * pressure it lifts by (a softplus of -drive, SPLIT_DP wide: nothing where the flow runs downhill on its own).
+     * pressure it lifts by (a softplus of -drive, SPLIT_DP wide: nothing where the flow runs downhill on its own). A
+     * gas pump's rho is its gas's own density: q already carries the share of the port above the liquid, and dividing
+     * by gasDraw, which carries it too, cancelled it, so a pump with its port all but under water took its full dry
+     * power to move next to nothing (spec Flux.Impl.pumpWork).
      */
     static double[] pumpWork(Edge e) {
         if (e.kind != Kind.PUMP) return null;
         double dp = portP(e.a, e.fa) - portP(e.b, e.fb) + e.boost, arg = pumpDrive(e, dp);
         double[] qs = pumpStreams(e, dp);
-        double rho = Double.isNaN(e.rhoA) ? rhoDraw(e.a, e.fa) : e.rhoA;
-        if (qs[0] == 0 || rho <= 0) return new double[2];
+        double rho = e.gas ? Double.isNaN(e.rhoG) ? e.a.fluid.rhoGas() : e.rhoG : Double.isNaN(e.rhoA) ? rhoDraw(e.a, e.fa) : e.rhoA;
+        if (qs[0] == 0 || !(rho > 0) || !(e.eta > 0)) return new double[2];
         double S = SPLIT_DP, x = -arg / S, P = S * spc(x), dP = -sgc(x), k = 1 / (rho * e.eta);
         return new double[]{qs[0] * P * k, (qs[2] * P + qs[0] * dP) * k};
     }
@@ -776,7 +781,7 @@ public final class Network {
     static double[] turbineWork(Edge e) {
         double[] q = turbineFlow(e);
         if (q[0] == 0 || e.drop <= 0) return new double[4];
-        double xw = e.a.fluid.draw(e.fa)[0], k = e.eta * e.drop;
+        double xw = drawOf(e)[0], k = e.eta * e.drop;
         return new double[]{k * q[0] * xw, k * q[1] * xw, k * q[2] * xw, xw};
     }
 
@@ -956,6 +961,7 @@ public final class Network {
             boolean f = FREEZE_HEAD && (e.dz != 0 || e.kind == Kind.PUMP) || e.kind == Kind.TURBINE;
             e.rhoA = !f ? Double.NaN : e.kind == Kind.TURBINE ? e.a.fluid.rhoGas() : e.gas ? gasDraw(e) : rhoDraw(e.a, e.fa);
             e.rhoB = f ? rhoDraw(e.b, e.fb) : Double.NaN;
+            e.rhoG = f && e.kind == Kind.PUMP && e.gas ? e.a.fluid.rhoGas() : Double.NaN;
             if (e.gasOnly) e.gasShare = Math.max(0, 1 - e.a.fluid.liquidWindow(e.fa));
             // (once a step, never mid-step: an exchange switching between iterations would stall Newton. Liquid that
             // reaches a dry port during the step starts it at the next)
