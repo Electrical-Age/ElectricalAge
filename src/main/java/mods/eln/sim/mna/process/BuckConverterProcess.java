@@ -49,7 +49,7 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
     }
 
     public void setEfficiency(double efficiency) {
-        this.efficiency = Math.min(1.0, Math.max(0.01, efficiency));
+        this.efficiency = Double.isFinite(efficiency) ? Math.min(1.0, Math.max(0.01, efficiency)) : this.efficiency;
     }
 
     /** The output's voltage limit (V); infinite: none. */
@@ -126,10 +126,11 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
         this.powerLimited = false;
         double u = Double.NaN, v = Double.NaN;
         if (aR > 0 && bR > 0 && aU > 0 && Double.isFinite(aU + aR + bU + bR)) {
-            for (int k = 0; k < 6; k++) {
+            for (int k = 0; ; k++) {   // (at most 6 corrections; u and v are always those of the final n)
                 // (n u - bU)/bR = eta/n (aU - u)/aR  =>  u = (n aR bU + eta bR aU) / (n^2 aR + eta bR)
                 u = (n * aR * bU + eta * bR * aU) / (n * n * aR + eta * bR);
                 v = n * u;
+                if (k == 6) break;
                 if (v > this.outMax * (1 + 1e-9)) {
                     // over the output limit: the ratio that puts the output at it, for this iteration (quadratic in n)
                     n = limitRatio(aU, aR, bU, bR, eta, this.outMax, n);
@@ -151,7 +152,8 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
         }
         double iIn = Double.isFinite(u) ? (aU - u) / aR : 0;
         double iOut = Double.isFinite(v) ? (v - bU) / bR : 0;
-        if (!(iIn > 0 && iOut > 0) || !Double.isFinite(u + v) || this.outputFloating) {   // (floating: only rounding flows)
+        // (forward on both sides exactly when n aU > bU, which the currents' differences can lose; floating: only rounding flows)
+        if (!(n * aU > bU) || !Double.isFinite(u + v) || this.outputFloating) {
             // backwards, or nothing to convert: both ports float
             this.inPosSrc.setU(ip.U);
             this.inNegSrc.setU(in.U);
@@ -186,9 +188,7 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
     static double powerRatio(double aU, double aR, double bU, double bR, double eta, double pMax) {
         double disc = aU * aU - 4 * aR * pMax;
         double u = disc > 0 ? (aU + Math.sqrt(disc)) / 2 : aU / 2;
-        double qa = aR * u, qb = -aR * bU, qc = eta * bR * (u - aU);
-        double d = qb * qb - 4 * qa * qc;
-        return d < 0 || qa <= 0 ? 1e-4 : (-qb + Math.sqrt(d)) / (2 * qa);
+        return DroopLaw.positiveRoot(-bU / u, eta * bR * (u - aU) / (aR * u));
     }
 
     /**
@@ -202,10 +202,9 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
         double disc = qb * qb - 4 * qa * qc;
         if (disc < 0) return n * 0.5;   // vMax unreachable from below: the output can't get there; back off
         double s = Math.sqrt(disc);
-        double r1 = (-qb - s) / (2 * qa), r2 = (-qb + s) / (2 * qa);
-        double lo = Math.min(r1, r2);
+        double lo = 2 * qc / (-qb + s);   // (qb < 0: (-qb - s) / 2 qa without its cancellation; the only positive root if qa < 0)
         if (lo > 0 && lo < n) return lo;
-        double hi = Math.max(r1, r2);
+        double hi = qa > 0 ? (-qb + s) / (2 * qa) : 0;
         return hi > 0 && hi < n ? hi : n * 0.5;
     }
 }

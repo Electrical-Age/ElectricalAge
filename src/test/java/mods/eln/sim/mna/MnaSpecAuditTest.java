@@ -316,9 +316,9 @@ public class MnaSpecAuditTest {
             "M5a: BuckConverterProcess output " + buck.getOutputU() + " V exceeded outMax " + outMax + " V");
     }
 
-    /** M5b: BuckConverterProcess.setEfficiency must guard NaN (matching setRatio) and powerRatio must stay >= 1e-4. */
+    /** M5b: BuckConverterProcess.setEfficiency must guard NaN (matching setRatio). */
     @Test
-    void m5b_buckConverterGuardsNaNEfficiencyAndPowerRatioFloor() {
+    void m5b_buckConverterGuardsNaNEfficiency() {
         RootSystem root = new RootSystem(0.05, 1);
         VoltageState inSrcNode = new VoltageState(), inPos = new VoltageState(), inNeg = new VoltageState();
         VoltageState outPos = new VoltageState(), outNeg = new VoltageState();
@@ -352,6 +352,29 @@ public class MnaSpecAuditTest {
 
         assertTrue(buck.isFlowing() && Double.isFinite(buck.getOutputU()),
             "M5b: BuckConverterProcess.setEfficiency(NaN) poisoned efficiency (flowing=" + buck.isFlowing() + ")");
+    }
+
+    /** M5c: the input power limit holds on a nearly shorted output too, where it needs a ratio far below 1e-4. */
+    @Test
+    void m5c_powerLimitHoldsOnANearShort() {
+        RootSystem root = new RootSystem(0.05, 1);
+        VoltageState bus = new VoltageState(), in = new VoltageState(), out = new VoltageState(), n1 = new VoltageState(), n2 = new VoltageState();
+        for (VoltageState s : new VoltageState[]{bus, in, out, n1, n2}) root.addState(s);
+        root.addComponent(new VoltageSource("bus", bus, null).setU(7221));
+        root.addComponent(new Resistor(bus, in).setR(122));
+        root.addComponent(new Resistor(n1, null).setR(1e-3));
+        root.addComponent(new Resistor(out, null).setR(8e-4));
+        root.addComponent(new Resistor(n2, null).setR(8e-4));
+        VoltageSource[] src = {new VoltageSource("ip", in, null), new VoltageSource("in", n1, null),
+            new VoltageSource("op", out, null), new VoltageSource("on", n2, null)};
+        for (VoltageSource v : src) root.addComponent(v);
+        BuckConverterProcess buck = new BuckConverterProcess(src[0], src[1], src[2], src[3]);
+        buck.setRatio(1);
+        buck.setPowerLimit(4.7);
+        root.addProcess(buck);
+        root.step();
+        assertTrue(buck.isFlowing() && buck.isPowerLimited(), "limited");
+        assertEquals(4.7, buck.getInputP(), 1e-3, "input power at its limit");
     }
 
     /** M6a: DroopLaw.terminalU must guard Rth == 0 without returning NaN. */

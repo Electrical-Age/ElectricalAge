@@ -53,7 +53,7 @@ def powerSourceBipole (aU aR bU bR p uMax iMax : Float) : Float × Float :=
     let i := (uTh - u) / rTh
     (aU - i * aR, bU + i * bR)
 
-/-- Cancellation-free `BuckConverterProcess.powerRatio` (M5), clamped to `[1e-4, ∞)`. -/
+/-- Cancellation-free `BuckConverterProcess.powerRatio` (M5); no floor, which would let the input over its rating. -/
 def buckPowerRatio (aU aR bU bR eta pMax : Float) : Float :=
   let disc := aU * aU - 4.0 * aR * pMax
   let u := if disc > 0.0 then (aU + Float.sqrt disc) / 2.0 else aU / 2.0
@@ -64,11 +64,9 @@ def buckPowerRatio (aU aR bU bR eta pMax : Float) : Float :=
   if d < 0.0 || qa <= 0.0 then 1e-4
   else
     let s := Float.sqrt d
-    let r :=
-      if qb <= 0.0 then (-qb + s) / (2.0 * qa)
-      else if qb + s > 0.0 then (-2.0 * qc) / (qb + s)
-      else 1e-4
-    maxF 1e-4 r
+    if qb <= 0.0 then (-qb + s) / (2.0 * qa)
+    else if qb + s > 0.0 then (-2.0 * qc) / (qb + s)
+    else 1e-4
 
 /-- Cancellation-free `BuckConverterProcess.limitRatio` (M5), using Vieta's formula
     `rSmall = 2 * qc / (-qb + sqrt(disc))` to avoid subtraction when `|qa * qc| << qb^2`. -/
@@ -105,7 +103,7 @@ def buckSolve (aU aR bU bR eta ratio outMax powerMax : Float) : Bool × Float ×
         | 0 => (n, u, v)
         | k' + 1 =>
           if v > outMax * (1.0 + 1e-9) then
-            let n' := maxF 1e-4 (buckLimitRatio aU aR bU bR eta outMax n)
+            let n' := buckLimitRatio aU aR bU bR eta outMax n
             loop k' n'
           else if u * (aU - u) / aR > powerMax * (1.0 + 1e-9) then
             let nP := buckPowerRatio aU aR bU bR eta powerMax
@@ -113,9 +111,8 @@ def buckSolve (aU aR bU bR eta ratio outMax powerMax : Float) : Bool × Float ×
           else (n, u, v)
       loop 6 ratio
     else (ratio, 0.0 / 0.0, 0.0 / 0.0)
-  let iIn := if u.isFinite then (aU - u) / aR else 0.0
-  let iOut := if v.isFinite then (v - bU) / bR else 0.0
-  if !(iIn > 0.0 && iOut > 0.0) || !(u + v).isFinite || outputFloating then
+  -- forward flow by `buck_forward_flow_iff`: the currents' own differences can round to 0
+  if !(nFinal * aU > bU) || !(u + v).isFinite || outputFloating then
     (false, maxF aU 0.0, maxF bU 0.0, ratio)
   else
     (true, u, v, nFinal)
