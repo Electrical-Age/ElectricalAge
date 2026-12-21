@@ -14,12 +14,12 @@ The Lean limiter (`FluidSpec/Limiter/Impl.lean`) is one definition used twice:
 ## Checking it
 
 `fluidcore/spec/check.sh` (needs `lake` from elan, and the JDKs the Gradle build needs; skips `lake exe cache get` once
-Mathlib's prebuilt `.olean` files exist; supports `--fast` / `--keep`, `--suite=V|S|F|P|W|M`, `--with-corestep`, and `--with-mna`). It:
+Mathlib's prebuilt `.olean` files exist; supports `--fast` / `--keep`, `--suite=V|S|F|P|W|M`, and `--fluidcore-only`). It:
 
 1. records tagged hex vectors in a single JVM pass (`SpecVectorTapTest`, `@Tag("spec-vectors")`) across `Limiter`
    (both 16 and 2 scaling passes in-process, including `FlowTest`), `Step` (`stepLimit` + optional `CoreStep`),
    `Flux` (`streams`, `checkSp`, `pumpWork`, `turbineWork`, `window`, `flowSigma`), `Split` (`MixFluid.split` +
-   `WaterAir`), `WaterGasFast ≡ MixFluid` parity, and optionally MNA (`M` suite via `--with-mna`);
+   `WaterAir`), `WaterGasFast ≡ MixFluid` parity, and MNA (`M`);
 2. builds all Lean proofs (`FluidSpec` and `MnaSpec`), `limitercheck`, and `speccheck`, then runs the **automated full-namespace axiom audit**
    (`FluidSpec/Audit.lean`), which walks every theorem under `FluidSpec.*` and `MnaSpec.*` and fails if any uses
    anything outside Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`);

@@ -5,11 +5,10 @@
 # 3. Compares Lean against Java via `speccheck` (and verifies `--control` catches mutated arithmetic).
 #
 # Usage:
-#   fluidcore/spec/check.sh [--keep|--fast] [--suite=V|S|F|P|W|M] [--with-corestep] [--with-mna]
+#   fluidcore/spec/check.sh [--keep|--fast] [--suite=V|S|F|P|W|M] [--fluidcore-only]
 #   --keep / --fast   reuse existing fluidcore/build/spec-vectors.txt without invoking Gradle
 #   --suite=TAG       check only one suite (V=Limiter, S=Step, F=Flux, P=Split, W=WaterGasFast, M=MNA)
-#   --with-corestep   also record CoreStep `S corestep` vectors from `:test` (`CoreStepSpecTest`)
-#   --with-mna        also record MNA `M` vectors from `:test` (`MnaSpecAuditTest`)
+#   --fluidcore-only  leave out the vectors that need the whole mod built: CoreStep's (`CoreStepSpecTest`), MNA's (`MnaSpecAuditTest`)
 set -eu
 cd "$(dirname "$0")"
 spec=$(pwd)
@@ -20,14 +19,12 @@ mkdir -p "$out"
 
 keep=0
 suite_arg=""
-with_corestep=0
-with_mna=0
+whole_mod=1
 for arg in "$@"; do
     case "$arg" in
         --keep|--fast) keep=1 ;;
         --suite=*) suite_arg="$arg" ;;
-        --with-corestep) with_corestep=1 ;;
-        --with-mna) with_mna=1 ;;
+        --fluidcore-only) whole_mod=0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -42,13 +39,11 @@ if [ "$keep" -eq 0 ]; then
         echo "FAILED: Java vector tap (:fluidcore:test)"
         exit 1
     fi
-    if [ "$with_corestep" -eq 1 ] || [ "$with_mna" -eq 1 ]; then
-        extra_tests=""
-        [ "$with_corestep" -eq 1 ] && extra_tests="$extra_tests --tests mods.eln.sim.fluid.CoreStepSpecTest"
-        [ "$with_mna" -eq 1 ] && extra_tests="$extra_tests --tests mods.eln.sim.mna.MnaSpecAuditTest"
-        # shellcheck disable=SC2086
-        FLUIDCORE_VECTORS="$vectors" ./gradlew --no-daemon --console=plain :test --rerun \
-            $extra_tests >> "$out/spec-vectors.log" 2>&1 || true
+    if [ "$whole_mod" -eq 1 ] && ! FLUIDCORE_VECTORS="$vectors" ./gradlew --no-daemon --console=plain :test --rerun \
+            --tests mods.eln.sim.fluid.CoreStepSpecTest --tests mods.eln.sim.mna.MnaSpecAuditTest >> "$out/spec-vectors.log" 2>&1; then
+        tail -n 30 "$out/spec-vectors.log"
+        echo "FAILED: Java vector tap (:test)"
+        exit 1
     fi
     cd "$spec"
 fi
