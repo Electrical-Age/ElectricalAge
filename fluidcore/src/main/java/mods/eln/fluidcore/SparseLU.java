@@ -21,12 +21,15 @@ public final class SparseLU {
     final double[][] lv, uv;
     final double[] diag;
     final double[] work;
+    /** The pattern it was built for, before fill (Sparse's cache grows its union from this). */
+    final int[][] pattern;
     /** Whether lv/uv/diag hold a complete numeric factorisation that solveOnly() may reuse. */
     boolean factored;
 
     /** Builds the symbolic factorisation of a pattern: pattern[r] = the columns of row r (original indices). */
     public SparseLU(int[][] pattern) {
         n = pattern.length;
+        this.pattern = pattern;
         // symmetric adjacency
         List<TreeSet<Integer>> adj = new ArrayList<>(n);
         for (int i = 0; i < n; i++) adj.add(new TreeSet<>());
@@ -104,7 +107,15 @@ public final class SparseLU {
         for (int k = 0; k < n; k++) {
             Network.checkClockNow();
             int r = perm[k];
-            for (int t = 0; t < a.len[r]; t++) work[inv[a.cols[r][t]]] += a.vals[r][t];
+            double[] sc = a.scale;
+            // (the pivot is judged against the row as given too, not only what elimination left of it: the last row has
+            // no upper part, and a pivot cancelled to 1e-14 of its row passed against itself)
+            double rowMax = 0;
+            for (int t = 0; t < a.len[r]; t++) {
+                int c = a.cols[r][t];
+                work[inv[c]] += a.vals[r][t];
+                rowMax = Math.max(rowMax, sc == null ? Math.abs(a.vals[r][t]) : Math.abs(a.vals[r][t]) * sc[r] / sc[c]);
+            }
             int[] lo = lower[k];
             for (int t = 0; t < lo.length; t++) {
                 int j = lo[t];
@@ -119,8 +130,7 @@ public final class SparseLU {
             double d = work[k];
             work[k] = 0;
             int[] up = upper[k];
-            double rowMax = Math.abs(d);
-            double[] sc = a.scale;
+            rowMax = Math.max(rowMax, Math.abs(d));
             for (int s = 0; s < up.length; s++) {
                 uv[k][s] = work[up[s]];
                 work[up[s]] = 0;

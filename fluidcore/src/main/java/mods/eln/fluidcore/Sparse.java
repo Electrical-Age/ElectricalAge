@@ -119,11 +119,9 @@ public final class Sparse {
                 Network.checkClockNow();
                 java.util.TreeSet<Integer> cs = new java.util.TreeSet<>();
                 for (int k = 0; k < len[r]; k++) cs.add(cols[r][k]);
-                if (lu != null && lu.n == n) {
-                    int kr = lu.inv[r];
-                    for (int c : lu.lower[kr]) cs.add(lu.perm[c]);
-                    for (int c : lu.upper[kr]) cs.add(lu.perm[c]);
-                }
+                // (the union of the patterns as given: unioned with the last factorisation's filled rows instead, each
+                // rebuild ordered for the fill of the one before and filled further)
+                if (lu != null && lu.n == n) for (int c : lu.pattern[r]) cs.add(c);
                 pattern[r] = cs.stream().mapToInt(Integer::intValue).toArray();
             }
             lu = new SparseLU(pattern);
