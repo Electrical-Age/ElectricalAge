@@ -1666,7 +1666,7 @@ public final class OilCases {
         public void measure(TestContext ctx) {
             int got = (int) pump.producedMb;
             if (!fed) {
-                ctx.check("oil: an unpowered pump pumps nothing and says it has no power", got == 0
+                ctx.check("oil: an unpowered pump pumps nothing and says it has no power", got == 0 && before == r.amount()
                     && mods.eln.i18n.I18N.tr("No power").equals(pump.getWaila().get(mods.eln.i18n.I18N.tr("State"))), got + " mB, " + pump.getWaila());
                 ReservoirData.get(ctx.level()).remove(r);
                 return;
