@@ -87,10 +87,18 @@ final class MixFluid implements NodeFluid {
     private static final double T0 = WaterAir.T0, P0 = WaterAir.P0, K = WaterAir.K;
 
     private static D vLiquid(Species s, D p) {
+        return LIFT ? D.lift(p, q -> vLiquidOf(s, q)) : vLiquidOf(s, p);
+    }
+
+    private static D vLiquidOf(Species s, D p) {
         return p.add(-P0).mul(-1 / K).exp().mul(s.v0);
     }
 
     private static D eElastic(Species s, D v) {
+        return LIFT ? D.lift(v, w -> eElasticOf(s, w)) : eElasticOf(s, v);
+    }
+
+    private static D eElasticOf(Species s, D v) {
         D x = v.mul(1 / s.v0);
         return x.mul(x.log()).sub(x).add(1).mul(K * s.v0);
     }
@@ -108,6 +116,10 @@ final class MixFluid implements NodeFluid {
 
     /** ln ps over a liquid at pressure p (WATER, CURVE). */
     private static D lnPs(Species s, D T, D p) {
+        return LIFT && s.kind != Species.Kind.WATER ? D.lift(T, p, (t, q) -> lnPsOf(s, t, q)) : lnPsOf(s, T, p);
+    }
+
+    private static D lnPsOf(Species s, D T, D p) {
         if (s.kind == Species.Kind.WATER) {
             double[] l = WaterAir.lnPSatD(T.v, p.v);
             double[] g = new double[T.n()];
@@ -137,6 +149,14 @@ final class MixFluid implements NodeFluid {
 
     /** The vapour's (or gas's) internal energy and enthalpy at T and its partial pressure pv. */
     private static D uVapour(Species s, D T, D pv) {
+        return LIFT ? D.lift(T, pv, (t, q) -> uVapourOf(s, t, q)) : uVapourOf(s, T, pv);
+    }
+
+    private static D hVapour(Species s, D T, D pv) {
+        return LIFT ? D.lift(T, pv, (t, q) -> hVapourOf(s, t, q)) : hVapourOf(s, T, pv);
+    }
+
+    private static D uVapourOf(Species s, D T, D pv) {
         switch (s.kind) {
             case WATER:
                 return waterH0(T).sub(T.mul(WaterAir.R_V)).sub(T.mul(waterDB(T)).mul(pv));
@@ -147,7 +167,7 @@ final class MixFluid implements NodeFluid {
         }
     }
 
-    private static D hVapour(Species s, D T, D pv) {
+    private static D hVapourOf(Species s, D T, D pv) {
         switch (s.kind) {
             case WATER:
                 return waterH0(T).add(waterB(T).sub(T.mul(waterDB(T))).mul(pv));
@@ -738,6 +758,12 @@ final class MixFluid implements NodeFluid {
     public static boolean SKIP_SAME = true;
     /** The polish starts from the slopes' first-order guess (false: from the last state; probe knob). */
     public static boolean PREDICT = true;
+    /**
+     * A species' thermo (a function of one or two of the node's values: T, p, a partial pressure, a volume) worked out on
+     * those alone and lifted to the node's inputs (D.lift; their slopes reach the node's inputs only through them);
+     * false: on the node's inputs throughout. Probe knob for A/B tests.
+     */
+    public static boolean LIFT = true;
     /** Scalar zero-D fast path for water + ideal gases (and pure ideal gases); probe knob for A/B tests. */
     public static boolean WATER_GAS_FAST = true;
 

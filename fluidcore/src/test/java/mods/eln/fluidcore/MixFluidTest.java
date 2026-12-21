@@ -14,6 +14,7 @@ class MixFluidTest {
     static final Species BUTADIENE = Species.curve("eln:butadiene", "hydrocarbon", 615, 2270, 1470, 0.054, 268.7, 416000);
     static final Species RESIDUE = Species.none("eln:residue", "hydrocarbon", 1050, 1800, 0.6);
     static final Species NATURAL_GAS = Species.gas("eln:natural_gas", 1700, 0.016);
+    static final Species HEAVY_OIL = Species.curve("eln:heavy_oil", "hydrocarbon", 950, 1900, 1700, 0.35, 700, 220000);
 
     static Network.Node node(Species[] sp, double V, double[] m, double T) {
         MixFluid.DEBUG_NAN = true;
@@ -287,6 +288,82 @@ class MixFluidTest {
             MixFluid.WATER_GAS_FAST = keep;
             MixFluid.DEBUG_NAN = keepNan;
         }
+    }
+
+    /**
+     * The thermo lifted from its own inputs (MixFluid.LIFT) gives the same state and slopes as worked out on the node's
+     * inputs throughout: an oil refinery's seven species, cold and warm, dry, wet and near full.
+     */
+    @Test
+    void liftedThermoMatchesTheNodesInputsThroughout() {
+        Species[] sp = {Species.WATER, Species.AIR, DIESEL, GASOLINE, HEAVY_OIL, NATURAL_GAS, RESIDUE};
+        int S = sp.length;
+        boolean keep = MixFluid.LIFT, keepNan = MixFluid.DEBUG_NAN;
+        MixFluid.DEBUG_NAN = true;
+        Random r = new Random(238);
+        try {
+            MixFluid warmRef = new MixFluid(sp, 5.6e-4, 1, false), warm = new MixFluid(sp, 5.6e-4, 1, false);
+            for (int k = 0; k < 300; k++) {
+                double V = Math.pow(10, -5 + 3 * r.nextDouble());
+                double fill = r.nextDouble() < 0.2 ? 0.9 + 0.1 * r.nextDouble() : r.nextDouble();
+                double[] m = new double[S];
+                for (int i = 0; i < S; i++) {
+                    if (r.nextDouble() < 0.25) continue;
+                    m[i] = sp[i].kind == Species.Kind.GAS ? (0.01 + 2 * r.nextDouble()) * V : fill / S * V * 800 * r.nextDouble();
+                }
+                double T = 230 + 450 * r.nextDouble();
+                MixFluid ref = new MixFluid(sp, V, 1, false), lifted = new MixFluid(sp, V, 1, false);
+                // (at one state, each path's energy, volume residual, pressure and gas enthalpy, every slope to rounding
+                // against the largest: a slope off by 1e-5 shows here in all but the stiffest, near-full states, where the
+                // solved states below hide it in their tolerances)
+                double Vg = ref.gasVolume(m, T);
+                MixFluid.LIFT = false;
+                MixFluid.Eval a = ref.eval(T, Vg, m);
+                MixFluid.LIFT = true;
+                MixFluid.Eval b = lifted.eval(T, Vg, m);
+                String at = "k=" + k + " T=" + T + " m=" + java.util.Arrays.toString(m);
+                assertSameD(a.E, b.E, "E " + at);
+                assertSameD(a.rv, b.rv, "rv " + at);
+                assertSameD(a.p, b.p, "p " + at);
+                assertSameD(a.hG, b.hG, "hG " + at);
+                MixFluid.LIFT = false;
+                double U = ref.energyAt(m, T);
+                ref.update(m, U);
+                MixFluid.LIFT = true;
+                assertEquals(U, lifted.energyAt(m, T), 1e-9 * Math.max(1, Math.abs(U)), "energyAt " + k);
+                lifted.update(m, U);
+                String tag = "cold k=" + k + " T=" + ref.T() + " m=" + java.util.Arrays.toString(m);
+                assertEquals(ref.T(), lifted.T(), 1e-9 * ref.T(), "T " + tag);
+                // (the unlifted node's layers, worked out on first read, with its own thermo)
+                MixFluid.LIFT = false;
+                ref.liquidDraw(0);
+                MixFluid.LIFT = true;
+                lifted.liquidDraw(0);
+                assertFastMatchesGeneral(ref, lifted, m, tag);
+                // (and a node stepped on from its last state: the polish's predicted start and its Newton)
+                double[] mw = new double[S];
+                for (int i = 0; i < S; i++) mw[i] = m[i] * 5.6e-4 / V;
+                MixFluid.LIFT = false;
+                double Uw = warmRef.energyAt(mw, T);
+                warmRef.update(mw, Uw);
+                warmRef.liquidDraw(0);
+                MixFluid.LIFT = true;
+                warm.update(mw, Uw);
+                warm.liquidDraw(0);
+                assertFastMatchesGeneral(warmRef, warm, mw, "warm k=" + k);
+            }
+        } finally {
+            MixFluid.LIFT = keep;
+            MixFluid.DEBUG_NAN = keepNan;
+        }
+    }
+
+    /** a and b alike to rounding: the value and every slope, against the largest of them. */
+    private static void assertSameD(D a, D b, String tag) {
+        double scale = Math.abs(a.v);
+        for (double x : a.g) scale = Math.max(scale, Math.abs(x));
+        assertEquals(a.v, b.v, 1e-12 * scale + 1e-300, "value " + tag);
+        for (int i = 0; i < a.g.length; i++) assertEquals(a.g[i], b.g[i], 1e-12 * scale + 1e-300, "slope " + i + " " + tag);
     }
 
     /** 8. Warm live-node sequence: PREDICT, SKIP_SAME, dry<->wet transitions, trace water and tiny negative masses. */

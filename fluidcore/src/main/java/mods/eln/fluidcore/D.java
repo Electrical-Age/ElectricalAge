@@ -1,7 +1,8 @@
 package mods.eln.fluidcore;
 
 /**
- * A value with its gradient against a fixed set of inputs (forward-mode differentiation, for MixFluid's exact slopes).
+ * A value with its gradient against a fixed set of inputs (forward-mode differentiation, for MixFluid's exact slopes):
+ * a node's (T, Vg, masses), or the one or two values of a lift's basis; the operands of an operation share them.
  * Immutable; every operation allocates.
  */
 final class D {
@@ -82,6 +83,27 @@ final class D {
 
     D log() {
         return map(Math.log(v), 1 / v);
+    }
+
+    /**
+     * f(x) worked out on a basis of x alone, then put on x's inputs: the same value and, up to rounding, the same slopes
+     * as f on x itself, with one pass over the gradient instead of one per operation f does.
+     */
+    static D lift(D x, java.util.function.UnaryOperator<D> f) {
+        D r = f.apply(in(x.v, 0, 1));
+        double dx = r.g[0];
+        double[] g = new double[x.g.length];
+        for (int i = 0; i < g.length; i++) g[i] = dx * x.g[i];
+        return new D(r.v, g);
+    }
+
+    /** f(x, y) on a basis of x and y alone, then put on their inputs (lift). */
+    static D lift(D x, D y, java.util.function.BinaryOperator<D> f) {
+        D r = f.apply(in(x.v, 0, 2), in(y.v, 1, 2));
+        double dx = r.g[0], dy = r.g[1];
+        double[] g = new double[x.g.length];
+        for (int i = 0; i < g.length; i++) g[i] = dx * x.g[i] + dy * y.g[i];
+        return new D(r.v, g);
     }
 
     /** a + b x (for sums of terms). */
