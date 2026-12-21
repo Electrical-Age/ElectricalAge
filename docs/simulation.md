@@ -105,7 +105,7 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   idempotent for fixed states (`ISubSystemProcessI`). `addToI` superposes (1.7.10 assigned).
   Diodes (`ResistorSwitch.isDiode`): up to `DIODE_PASSES = 3` re-solves per step on polarity change.
 - Components (`mna/component/`): `Resistor`, `ResistorSwitch`, `VoltageSource` (adds a `CurrentState`), `Capacitor`,
-  `Inductor` (backward Euler), `Delay`, `PowerSource`, `Transformer` (ideal, one SubSystem), `Monopole` (abstract,
+  `Inductor` (backward Euler), `PowerSource`, `Transformer` (ideal, one SubSystem, one current state, symmetric), `Monopole` (abstract,
   one pin), `InterSystem` (a `Resistor` that may be split), `Line`, `DelayInterSystem2`, `InterSystemAbstraction`.
   `mna/process/`: `PvSourceBipole` (solar panel: `sim/PvCurve`'s single-diode curve met with the Thevenin load line
   each pre-step iteration, safeguarded Newton), `PowerSourceBipole` (constant power within Umax/Imax; the solar panel's
