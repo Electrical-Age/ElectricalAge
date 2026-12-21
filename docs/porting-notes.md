@@ -1189,6 +1189,13 @@ In the port:
   placing and breaking adapters made pipe from nothing (Baughn 2026-12-17). The stub now comes from an iron pipe kit
   the player carries (in creative it is free), as a valve's stub on a tank does (`pipe_adapter_costs_pipe`).
 
+- A device's outlet vessel (DeviceOutlet: the oil pump's, the separator's, a machine's product tanks) had no wall: an
+  oil pump's vessel that its pump drew to near vacuum chilled itself to 226 K by evaporating each lot's gasoline and
+  natural gas, and nothing warmed it back. Its wall now trades heat with the air at 1 W/K (DeviceOutlet.WALL_UA, about
+  four blocks of iron pipe), and it sits within a few kelvin of the air (Baughn 2026-12-21,
+  `oil_pump_vessel_warms`). The cold vessel was also behind most of the refinery's fluid sub-steps. The solver's
+  active set now handles those on its own (`ReplayTest.oilPumpOutletDrawnToVacuumTakesNoSubsteps`).
+
 ## Deferred
 
 - Sound redesign: synthesize machine sound client-side from device state; one-shot sounds are still server packets.

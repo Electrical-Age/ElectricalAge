@@ -33,6 +33,14 @@ import java.util.List;
  */
 public final class DeviceOutlet {
     public static final double PORT_K = PortBridge.PORT_K, OUTLET_VOLUME = PortBridge.STUB_VOLUME, VENT_K = 1e-11;
+    /**
+     * The vessel's wall to the air (W/K): a bare steel vessel's, as a tank's (TankElement.LOSS_W_PER_K), about four
+     * blocks of iron pipe. A wall in the core's implicit step at the local air, not FluidNode.lossWPerK: the solve must
+     * see it. Without it a pump drawing an oil pump's vessel to vacuum chilled it by evaporation to 226 K, with nothing
+     * to warm it back, and the cold vessel's thin gasoline vapour made each new lot's draw a hard step for the solver
+     * (Baughn 2026-12-21).
+     */
+    public static final double WALL_UA = 1;
     /** The vent's float's shut level (liquid share), as the furnace's breather (its dead band: FluidDevice.Vent.BREATHE_PA). */
     static final double FLOAT_SHUT = 0.97;
 
@@ -235,6 +243,8 @@ public final class DeviceOutlet {
     /** Before a fluid step: what was put in or taken out through the view, what was made, then the pump and vents. */
     public void before(double ambientK) {
         if (vessel == null) return;
+        vessel.wallUA = WALL_UA;
+        vessel.wallT = ambientK;
         view.sync(vessel, ambientK);
         for (var e : made.entrySet()) {
             int id = e.getKey();

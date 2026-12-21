@@ -346,16 +346,18 @@ public final class OilCases {
      * <li>pump_legacy_tank, separator_legacy_tank: an old save's fluid tank of crude loads into the vessel, as crude's
      *     cuts (dead), every kg of it;</li>
      * <li>pump_dead_end: the pump makes live crude (8 mB/s, as on a lake) into a pipe capped a block on: the line stops at
-     *     its 6 bar head (the pump stops making when its line or vessel is at it, so the well's gas can't push it on).</li>
+     *     its 6 bar head (the pump stops making when its line or vessel is at it, so the well's gas can't push it on);</li>
+     * <li>pump_vessel_warms: a lot of crude put into its vessel at 230 K warms towards the air through the vessel's
+     *     wall (DeviceOutlet.WALL_UA; before, a vessel its pump drew to vacuum chilled to 226 K and stayed there).</li>
      * </ul>
      */
     static final class ProducerNode implements TestCase {
-        static final String[] VARIANTS = {"pump_legacy_tank", "separator_legacy_tank", "pump_dead_end"};
+        static final String[] VARIANTS = {"pump_legacy_tank", "separator_legacy_tank", "pump_dead_end", "pump_vessel_warms"};
         final String variant;
         String legacy = "", err;
         mods.eln.oil.OilPumpElement pump;
         mods.eln.sim.IProcess making;
-        double made;
+        double made, coldK = Double.NaN, ambientK;
 
         ProducerNode(String variant) {
             this.variant = variant;
@@ -370,7 +372,7 @@ public final class OilCases {
         }
 
         public int ticks() {
-            return variant.equals("pump_dead_end") ? 600 : 60;
+            return variant.equals("pump_dead_end") ? 600 : variant.equals("pump_vessel_warms") ? 200 : 60;
         }
 
         public void build(TestContext ctx) {
@@ -390,6 +392,16 @@ public final class OilCases {
                     if (pump.discharge.vessel == null || !pump.discharge.room(1)) return;
                     pump.discharge.made(Oil.CRUDE.get(), 8 * t);
                     made += 8 * t;
+                });
+                return;
+            }
+            if (variant.equals("pump_vessel_warms")) {
+                pump = (mods.eln.oil.OilPumpElement) ctx.placeTransparent(0 + (81 << 6), p);
+                ctx.after(2, () -> {
+                    if (pump.discharge.vessel == null) return;
+                    ambientK = mods.eln.sim.Ambient.kelvin(pump.node.coordonate);
+                    pump.discharge.put(Oil.CRUDE.get(), 20, 230, false);
+                    coldK = pump.discharge.vessel.T();
                 });
                 return;
             }
@@ -428,6 +440,14 @@ public final class OilCases {
         }
 
         public void measure(TestContext ctx) {
+            if (variant.equals("pump_vessel_warms")) {
+                double T = pump.discharge.vessel == null ? Double.NaN : pump.discharge.vessel.T();
+                String state = String.format("put in at %.1f K, now %.1f K, air %.1f K", coldK, T, ambientK);
+                ctx.line("pump vessel warms: " + state);
+                ctx.check("pump vessel warms: the cold crude took heat from the air through the wall",
+                    coldK < ambientK - 30 && T > ambientK - 5 && T < ambientK + 0.5, state);
+                return;
+            }
             if (!variant.equals("pump_dead_end")) {
                 ctx.check(variant + ": an old save's tank of crude is in the vessel, as its cuts (dead)", legacy.isEmpty(), legacy);
                 return;
