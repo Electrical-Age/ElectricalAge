@@ -234,7 +234,7 @@ public final class DeviceOutlet {
         made.merge(ph.id(), mB, Double::sum);
     }
 
-    /** As made(fluid, mB), at kelvin: all that made() gives until the next step comes in at the last one given. */
+    /** As made(fluid, mB), at kelvin: every species made this step (by either made) comes in at the last kelvin given. */
     public void made(Fluid fluid, double mB, double kelvin) {
         made(fluid, mB);
         if (mB > 0) madeK = kelvin;

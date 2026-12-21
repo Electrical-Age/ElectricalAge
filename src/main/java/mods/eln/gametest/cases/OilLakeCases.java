@@ -193,7 +193,7 @@ public final class OilLakeCases {
                 var rec = mods.eln.oil.OilRecovery.get(ctx.level());
                 ctx.check("steam flood: water comes up with the crude", waterKg > 0, String.format("%.6f kg water in the pump's vessel; lake water owed %.0f mB", waterKg, rec.water(r)));
                 ctx.check("steam flood: what comes up is warm (over ambient + 10 K, at most 90 C)", v.T() > amb + 10 && v.T() < mods.eln.oil.OilRecovery.MAX_PRODUCED_K + 1,
-                    String.format("vessel %.1f C, ambient %.1f C; heat banked %.0f J", v.T() - 273.15, amb - 273.15, rec.heat(r)));
+                    String.format("vessel %.1f C, ambient %.1f C; heat banked %.0f J", v.T() - 273.15, amb - 273.15, rec.heat(ctx.level(), r)));
                 ctx.check("steam flood: Jade shows the banked heat", lake.contains("steam heat"), lake);
             } else {
                 // (one budget for the lake, shared by its pumps: Baughn 2026-10-30)
