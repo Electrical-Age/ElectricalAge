@@ -3,15 +3,12 @@ package mods.eln.sim.mna;
 import mods.eln.misc.Profiler;
 import mods.eln.misc.Utils;
 import mods.eln.sim.mna.component.Component;
-import mods.eln.sim.mna.component.Delay;
 import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.mna.component.ResistorSwitch;
 import mods.eln.sim.mna.component.VoltageSource;
 import mods.eln.sim.mna.misc.IDestructor;
-import mods.eln.sim.mna.misc.ISubSystemProcessFlush;
 import mods.eln.sim.mna.misc.ISubSystemProcessI;
 import mods.eln.sim.mna.state.State;
-import mods.eln.sim.mna.state.VoltageState;
 import org.apache.commons.math3.linear.MatrixUtils;
 import org.apache.commons.math3.linear.QRDecomposition;
 import org.apache.commons.math3.linear.RealMatrix;
@@ -121,8 +118,6 @@ public class SubSystem {
     static final int DIODE_PASSES = 3;
 
     boolean breaked = false;
-
-    ArrayList<ISubSystemProcessFlush> processF = new ArrayList<ISubSystemProcessFlush>();
 
     public RootSystem getRoot() {
         return root;
@@ -653,58 +648,6 @@ public class SubSystem {
                 statesTab[idx].state = 0;
             }
         }
-
-        for (ISubSystemProcessFlush p : processF) {
-            p.simProcessFlush();
-        }
-    }
-
-    public static void main(String[] args) {
-//		SubSystem s = new SubSystem(null, 0.1);
-//		VoltageState n1, n2;
-//		VoltageSource u1;
-//		Resistor r1, r2;
-//
-//		s.addState(n1 = new VoltageState());
-//		s.addState(n2 = new VoltageState());
-//
-//		//s.addComponent((u1 = new VoltageSource()).setU(1).connectTo(n1, null));
-//
-//		s.addComponent((r1 = new Resistor()).setR(10).connectTo(n1, n2));
-//		s.addComponent((r2 = new Resistor()).setR(20).connectTo(n2, null));
-//
-//		s.step();
-//		s.step();
-
-        SubSystem s = new SubSystem(null, 0.1);
-        VoltageState n1, n2, n3, n4, n5;
-        VoltageSource u1;
-        Resistor r1, r2, r3;
-        Delay d1, d2;
-
-        s.addState(n1 = new VoltageState());
-        s.addState(n2 = new VoltageState());
-        s.addState(n3 = new VoltageState());
-        //	s.addState(n4 = new VoltageState());
-        //	s.addState(n5 = new VoltageState());
-
-        s.addComponent((u1 = new VoltageSource("")).setU(1).connectTo(n1, null));
-
-        s.addComponent((r1 = new Resistor()).setR(10).connectTo(n1, n2));
-        s.addComponent((d1 = new Delay()).set(1).connectTo(n2, n3));
-        s.addComponent((r2 = new Resistor()).setR(10).connectTo(n3, null));
-        //s.addComponent((d2 = new Delay()).set(10).connectTo(n4, n5));
-        //s.addComponent((r2 = new Resistor()).setR(10).connectTo(n5, null));
-
-        for (int idx = 0; idx < 100; idx++) {
-            s.step();
-        }
-
-        System.out.println("END");
-
-        s.step();
-        s.step();
-        s.step();
     }
 
     public boolean containe(State state) {
@@ -750,14 +693,6 @@ public class SubSystem {
 
         breaked = true;
         return true;
-    }
-
-    public void addProcess(ISubSystemProcessFlush p) {
-        processF.add(p);
-    }
-
-    public void removeProcess(ISubSystemProcessFlush p) {
-        processF.remove(p);
     }
 
     public double getDt() {

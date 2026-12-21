@@ -127,20 +127,10 @@ public class Line extends Resistor implements ISubSystemProcessFlush, IAbstracto
         while (is.hasNext()) {
             State s = is.next();
             Resistor r = ir.next();
-            u -= r.getR() * i;
+            if (Double.isInfinite(r.getR())) u = ub;   // (open: no current, the rest hangs on the other end)
+            else u -= r.getR() * i;
             s.state = u;
-            //u -= r.getR() * i;
         }
-    }
-
-    @Override
-    public void addedTo(SubSystem s) {
-        s.addProcess(this);
-        super.addedTo(s);
-    }
-
-    @Override
-    public void quitSubSystem() {
     }
 
     @Override

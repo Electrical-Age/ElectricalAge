@@ -425,9 +425,9 @@ public class MnaSpecAuditTest {
             "M7a: Line.simProcessFlush produced NaN from (+Inf) * 0.0");
     }
 
-    /** M7b: Line.quitSubSystem must unregister from SubSystem.processF and call super.quitSubSystem(). */
+    /** M7b: a Line flushes its inner voltages once a step, and leaves its SubSystem and the root when that breaks. */
     @Test
-    void m7b_lineQuitSubSystemUnregistersAndClearsSubSystem() {
+    void m7b_lineIsRegisteredOnceAndLeavesItsSubSystem() {
         RootSystem root = new RootSystem(0.05, 1);
         VoltageState a = new VoltageState(), mid = new VoltageState(), b = new VoltageState();
         Resistor r1 = new Resistor(a, mid).setR(1.0);
@@ -440,15 +440,15 @@ public class MnaSpecAuditTest {
 
         Line.newLine(root, rs, ss);
         Line line = (Line) r1.abstractedBy;
-
         SubSystem sub = new SubSystem(root, 0.05);
+        root.systems.add(sub);
         sub.addComponent(line);
-        line.quitSubSystem();
+        assertEquals(1, root.processF.stream().filter(p -> p == line).count(), "M7b: Line flushes once a step");
+        assertSame(sub, line.getSubSystem());
 
-        assertFalse(sub.processF.contains(line),
-            "M7b: Line.quitSubSystem failed to remove Line from SubSystem.processF");
-        assertNull(line.getSubSystem(),
-            "M7b: Line.quitSubSystem failed to call super.quitSubSystem()");
+        root.breakSystems(sub);
+        assertFalse(root.processF.contains(line), "M7b: a broken Line still flushes");
+        assertNull(line.getSubSystem(), "M7b: Line.quitSubSystem left its SubSystem set");
     }
 
     /** M8a: InterSystem with a grounded (null) pin must not claim canBeReplacedByInterSystem(). */
