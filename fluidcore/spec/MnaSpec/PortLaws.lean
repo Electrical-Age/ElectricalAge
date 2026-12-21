@@ -20,6 +20,216 @@ theorem getTh_probe_invariant {uTh rTh u1 u2 : ℝ} (hR : rTh ≠ 0) :
     u1 + rTh * ((uTh - u1) / rTh) = uTh ∧ u2 + rTh * ((uTh - u2) / rTh) = uTh := by
   constructor <;> field_simp [hR] <;> ring
 
+-- ===== M1 (two-terminal): Joint SubSystem.getTh(VoltageSource a, VoltageSource b) for any symmetric PSD 2×2 port =====
+
+/-- Symmetric 2×2 port admittance `Y = [[yAA, -g], [-g, yBB]]` is positive semidefinite:
+    for all `(x, y)`, `[x, y] · Y · [x, y]ᵀ = yAA * x² - 2 * g * x * y + yBB * y² ≥ 0`.
+    Note: does NOT assume `ga = yAA - g ≥ 0` or `gb = yBB - g ≥ 0` (which can be negative with transformers). -/
+def IsSymPSD2 (yAA yBB g : ℝ) : Prop :=
+  ∀ x y : ℝ, 0 ≤ yAA * x ^ 2 - 2 * g * x * y + yBB * y ^ 2
+
+theorem twoPort_psd_basic {yAA yBB g : ℝ} (hpsd : IsSymPSD2 yAA yBB g) :
+    0 ≤ yAA ∧ 0 ≤ yBB ∧ 0 ≤ yAA * yBB - g ^ 2 ∧ 0 ≤ (yAA - g) + (yBB - g) := by
+  have hyA : 0 ≤ yAA := by
+    have h := hpsd 1 0; linarith
+  have hyB : 0 ≤ yBB := by
+    have h := hpsd 0 1; linarith
+  have hground : 0 ≤ (yAA - g) + (yBB - g) := by
+    have h := hpsd 1 1; linarith
+  have hdet : 0 ≤ yAA * yBB - g ^ 2 := by
+    by_cases hA0 : yAA = 0
+    · -- yAA = 0 forces g = 0 via `0 ≤ -2*g*t + yBB` for all t
+      have hg0 : g = 0 := by
+        by_contra hg
+        have h := hpsd (g * (yBB + 1)) (g ^ 2)
+        have hpos : 0 < g ^ 2 := sq_pos_of_ne_zero hg
+        rw [hA0] at h
+        nlinarith [sq_nonneg g]
+      rw [hA0, hg0]; norm_num
+    · have hyApos : 0 < yAA := lt_of_le_of_ne hyA (Ne.symm hA0)
+      have h := hpsd g yAA
+      have hmul : 0 ≤ yAA * (yAA * yBB - g ^ 2) := by linarith
+      nlinarith
+  exact ⟨hyA, hyB, hdet, hground⟩
+
+/-- Exact identity `through = det(Y) / ground` for ANY 2×2 symmetric port with `ground ≠ 0`
+    (holds even when `ga < 0`, `gb < 0`, or `shareA ∉ [0, 1]`). -/
+theorem twoPort_through_eq_det_div_ground {yAA yBB g : ℝ}
+    (hgr : (yAA - g) + (yBB - g) ≠ 0) :
+    let ga := yAA - g
+    let gb := yBB - g
+    let ground := ga + gb
+    let shareA := gb / ground
+    g + ga * shareA = (yAA * yBB - g ^ 2) / ground := by
+  dsimp only
+  field_simp [hgr]
+  ring
+
+theorem twoPort_through_nonneg {yAA yBB g : ℝ} (hpsd : IsSymPSD2 yAA yBB g)
+    (hgr : 0 < (yAA - g) + (yBB - g)) :
+    let ga := yAA - g
+    let gb := yBB - g
+    let ground := ga + gb
+    0 ≤ g + ga * (gb / ground) := by
+  dsimp only
+  rw [twoPort_through_eq_det_div_ground (ne_of_gt hgr)]
+  exact div_nonneg (twoPort_psd_basic hpsd).2.2.1 hgr.le
+
+/-- Grounded two-terminal `SubSystem.getTh(a, b)` exactness for ANY symmetric PSD 2×2 admittance
+    with `ground > 0` and `det(Y) > 0` (including transformers where `shareA ∉ [0, 1]`):
+    1. Total port resistance `taR + tbR = ground / det(Y) = [1, -1] · Y⁻¹ · [1, -1]ᵀ`;
+    2. Open-circuit voltages `(taU, tbU)` cancel BOTH terminal currents (`Y · ΔU = [-outA, -outB]`);
+    3. Load line `(taU + taR * I, tbU - tbR * I)` delivers exact differential current `(I, -I)` for any `I`;
+    4. `(taU, tbU)` is invariant to the probe voltages `(vA, vB)` under the affine port law. -/
+theorem twoPort_grounded_spec {yAA yBB g vA vB outA outB : ℝ}
+    (hgr : 0 < (yAA - g) + (yBB - g)) (hdet : 0 < yAA * yBB - g ^ 2) :
+    let ga := yAA - g
+    let gb := yBB - g
+    let ground := ga + gb
+    let shareA := gb / ground
+    let common := -(outA + outB) / ground
+    let through := g + ga * shareA
+    let r := 1 / through
+    let openU := r * ((1 - shareA) * outB - shareA * outA)
+    let taU := vA + common + shareA * openU
+    let tbU := vB + common - (1 - shareA) * openU
+    let taR := r * shareA
+    let tbR := r * (1 - shareA)
+    taR + tbR = ground / (yAA * yBB - g ^ 2)
+    ∧ (yAA * (taU - vA) - g * (tbU - vB) = -outA ∧ -g * (taU - vA) + yBB * (tbU - vB) = -outB)
+    ∧ (∀ I : ℝ,
+        outA + yAA * ((taU + taR * I) - vA) - g * ((tbU - tbR * I) - vB) = I ∧
+        outB - g * ((taU + taR * I) - vA) + yBB * ((tbU - tbR * I) - vB) = -I) := by
+  dsimp only
+  set ga := yAA - g
+  set gb := yBB - g
+  set ground := ga + gb
+  have hgr0 : ground ≠ 0 := ne_of_gt hgr
+  have hdet0 : yAA * yBB - g ^ 2 ≠ 0 := ne_of_gt hdet
+  have hthr : g + ga * (gb / ground) = (yAA * yBB - g ^ 2) / ground :=
+    twoPort_through_eq_det_div_ground hgr0
+  have hthr0 : g + ga * (gb / ground) ≠ 0 := by
+    rw [hthr]; exact div_ne_zero hdet0 hgr0
+  have hRsum : 1 / (g + ga * (gb / ground)) * (gb / ground) +
+      1 / (g + ga * (gb / ground)) * (1 - gb / ground) = ground / (yAA * yBB - g ^ 2) := by
+    rw [hthr]; field_simp [hgr0, hdet0]; ring
+  have hocA :
+      yAA * (vA + -(outA + outB) / ground +
+        gb / ground * (1 / (g + ga * (gb / ground)) * ((1 - gb / ground) * outB - gb / ground * outA)) - vA)
+      - g * (vB + -(outA + outB) / ground -
+        (1 - gb / ground) * (1 / (g + ga * (gb / ground)) * ((1 - gb / ground) * outB - gb / ground * outA)) - vB)
+      = -outA := by
+    rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
+  have hocB :
+      -g * (vA + -(outA + outB) / ground +
+        gb / ground * (1 / (g + ga * (gb / ground)) * ((1 - gb / ground) * outB - gb / ground * outA)) - vA)
+      + yBB * (vB + -(outA + outB) / ground -
+        (1 - gb / ground) * (1 / (g + ga * (gb / ground)) * ((1 - gb / ground) * outB - gb / ground * outA)) - vB)
+      = -outB := by
+    rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
+  refine ⟨hRsum, ⟨hocA, hocB⟩, ?_⟩
+  intro I
+  constructor
+  · have hlin :
+        yAA * (1 / (g + ga * (gb / ground)) * (gb / ground))
+        - g * (-(1 / (g + ga * (gb / ground)) * (1 - gb / ground))) = 1 := by
+      rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
+    linear_combination hocA + I * hlin
+  · have hlin :
+        -g * (1 / (g + ga * (gb / ground)) * (gb / ground))
+        + yBB * (-(1 / (g + ga * (gb / ground)) * (1 - gb / ground))) = -1 := by
+      rw [hthr]; field_simp [hgr0, hdet0]; dsimp only [ground, ga, gb]; ring
+    linear_combination hocB + I * hlin
+
+/-- Floating PSD kernel: when `ground = [1, 1] · Y · [1, 1]ᵀ = 0` for symmetric PSD `Y`,
+    `[1, 1] ∈ ker Y`, forcing `yAA = g` and `yBB = g` (`ga = gb = 0`). -/
+theorem twoPort_psd_ground_zero {yAA yBB g : ℝ} (hpsd : IsSymPSD2 yAA yBB g)
+    (hgr : (yAA - g) + (yBB - g) = 0) :
+    yAA = g ∧ yBB = g := by
+  have hyA : 0 ≤ yAA := (twoPort_psd_basic hpsd).1
+  have hga : yAA - g = 0 := by
+    by_contra hne
+    -- Test vector (1 + t, 1): Y(1 + t, 1) = ground + 2*(yAA - g)*t + yAA*t^2
+    -- Picking t = -(yAA - g) / (yAA + 1) makes the linear term dominate!
+    have hden : 0 < yAA + 1 := by linarith
+    set t := -(yAA - g) / (yAA + 1)
+    have hval := hpsd (1 + t) 1
+    have hsimp : yAA * (1 + t) ^ 2 - 2 * g * (1 + t) * 1 + yBB * 1 ^ 2 =
+        ((yAA - g) + (yBB - g)) + 2 * (yAA - g) * t + yAA * t ^ 2 := by ring
+    rw [hsimp, hgr, zero_add] at hval
+    have hneg : 2 * (yAA - g) * t + yAA * t ^ 2 = -((yAA - g) ^ 2 * (yAA + 2) / (yAA + 1) ^ 2) := by
+      dsimp only [t]; field_simp [ne_of_gt hden]; ring
+    rw [hneg] at hval
+    have hsq : 0 < (yAA - g) ^ 2 := sq_pos_of_ne_zero hne
+    have hpos : 0 < (yAA - g) ^ 2 * (yAA + 2) / (yAA + 1) ^ 2 := by positivity
+    linarith
+  exact ⟨by linarith, by linarith⟩
+
+/-- Floating two-terminal `SubSystem.getTh(a, b)` exactness (`ground = 0`, `g > 0`):
+    1. Common-mode voltage is preserved: `(taU + tbU) / 2 = (vA + vB) / 2`;
+    2. Port resistances split evenly: `taR = tbR = 1 / (2 * g)` and `taR + tbR = 1 / g`;
+    3. Under KCL (`outA + outB = 0`), the load line `(taU + taR * I, tbU - tbR * I)` delivers exact `(I, -I)`. -/
+theorem twoPort_floating_spec {yAA yBB g vA vB outA outB : ℝ}
+    (hpsd : IsSymPSD2 yAA yBB g) (hgr : (yAA - g) + (yBB - g) = 0) (hg : 0 < g) :
+    let shareA : ℝ := 1 / 2
+    let r := 1 / g
+    let openU := r * ((1 - shareA) * outB - shareA * outA)
+    let taU := vA + shareA * openU
+    let tbU := vB - (1 - shareA) * openU
+    let taR := r * shareA
+    let tbR := r * (1 - shareA)
+    (taU + tbU) / 2 = (vA + vB) / 2
+    ∧ taR + tbR = 1 / g
+    ∧ (outA + outB = 0 → ∀ I : ℝ,
+        outA + yAA * ((taU + taR * I) - vA) - g * ((tbU - tbR * I) - vB) = I ∧
+        outB - g * ((taU + taR * I) - vA) + yBB * ((tbU - tbR * I) - vB) = -I) := by
+  dsimp only
+  obtain ⟨hyA, hyB⟩ := twoPort_psd_ground_zero hpsd hgr
+  have hg0 : g ≠ 0 := ne_of_gt hg
+  refine ⟨by ring, by ring, ?_⟩
+  intro hkcl I
+  rw [hyA, hyB]
+  constructor <;> (field_simp [hg0]; linarith)
+
+/-- LabAgent's transformer counterexample `Y = G [[r², -r], [-r, 1]]`:
+    symmetric PSD for all `G ≥ 0, r ∈ ℝ`, with `ground = (r - 1)² G`, `through = 0` (opposite currents
+    cannot flow), and when `0 < r < 1` has `ga < 0` and `shareA = 1 / (1 - r) > 1` (proving `shareA`
+    must remain unclamped). -/
+theorem twoPort_transformer_rank1 {G r : ℝ} (hG : 0 < G) (hr1 : r ≠ 1) :
+    let yAA := r ^ 2 * G
+    let yBB := G
+    let g := r * G
+    let ga := yAA - g
+    let gb := yBB - g
+    let ground := ga + gb
+    IsSymPSD2 yAA yBB g
+    ∧ ground = (r - 1) ^ 2 * G
+    ∧ 0 < ground
+    ∧ g + ga * (gb / ground) = 0
+    ∧ (0 < r → r < 1 → ga < 0 ∧ 1 < gb / ground) := by
+  dsimp only
+  have hpsd : IsSymPSD2 (r ^ 2 * G) G (r * G) := by
+    intro x y
+    have hsq : r ^ 2 * G * x ^ 2 - 2 * (r * G) * x * y + G * y ^ 2 = G * (r * x - y) ^ 2 := by ring
+    rw [hsq]
+    exact mul_nonneg hG.le (sq_nonneg _)
+  have hgr_eq : (r ^ 2 * G - r * G) + (G - r * G) = (r - 1) ^ 2 * G := by ring
+  have hgr_pos : 0 < (r ^ 2 * G - r * G) + (G - r * G) := by
+    rw [hgr_eq]
+    exact mul_pos (sq_pos_of_ne_zero (sub_ne_zero.mpr hr1)) hG
+  have hthr0 : r * G + (r ^ 2 * G - r * G) * ((G - r * G) / ((r ^ 2 * G - r * G) + (G - r * G))) = 0 := by
+    rw [twoPort_through_eq_det_div_ground (ne_of_gt hgr_pos)]
+    have : r ^ 2 * G * G - (r * G) ^ 2 = 0 := by ring
+    rw [this, zero_div]
+  refine ⟨hpsd, hgr_eq, hgr_pos, hthr0, ?_⟩
+  intro hr0 hrlt1
+  constructor
+  · nlinarith
+  · rw [hgr_eq, one_lt_div (mul_pos (sq_pos_of_ne_zero (sub_ne_zero.mpr hr1)) hG)]
+    have hdiff : (G - r * G) - (r - 1) ^ 2 * G = r * (1 - r) * G := by ring
+    have hpos : 0 < r * (1 - r) * G := mul_pos (mul_pos hr0 (by linarith)) hG
+    linarith
+
 -- ===== M6: DroopLaw exact quadratic, bracket, cancellation-free form, R → 0 =====
 
 noncomputable def droopU (uTh rTh e k : ℝ) : ℝ :=

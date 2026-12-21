@@ -135,4 +135,39 @@ def delayCoupleU (uA rA uB rB : Float) : Float :=
     let u := (uA - uB) * rB / (rA + rB) + uB
     if u.isNaN then 0.0 else u
 
+/-- Joint two-terminal Thevenin equivalent `(uA, rA, uB, rB)` matching `SubSystem.getTh(a, b)`.
+    Inputs: current source voltages `(vA, vB)`, currents leaving the sources `(outA, outB)`,
+    port admittance entries `(yAA = -inv[ia,ia], yBB = -inv[ib,ib], g = inv[ia,ib])`,
+    and each SubSystem's `stiffest` diagonal conductance for rounding cutoffs.
+    `shareA` is intentionally unclamped so transformers (`Y = G [[r², -r], [-r, 1]]`) keep exact
+    `through = det(Y) / ground`. -/
+def getThTwoPort (vA vB outA outB yAA yBB gRaw stiffA stiffB : Float) (sameSub : Bool) :
+    Float × Float × Float × Float :=
+  let g := if sameSub then gRaw else 0.0
+  let ga0 := yAA - g
+  let gb0 := yBB - g
+  let (ga, outA', gb, outB') :=
+    if g == 0.0 then
+      let okA := ga0 > 1e-15 * stiffA
+      let okB := gb0 > 1e-15 * stiffB
+      (if okA then ga0 else 0.0, if okA then outA else 0.0,
+       if okB then gb0 else 0.0, if okB then outB else 0.0)
+    else (ga0, outA, gb0, outB)
+  let rounding := if g == 0.0 then 0.0 else 1e-13 * stiffA
+  let ground0 := ga + gb
+  let (ground, shareA, common) :=
+    if ground0 > rounding then (ground0, gb / ground0, -(outA' + outB') / ground0)
+    else (0.0, 0.5, 0.0)
+  let through := g + (if ground > 0.0 then ga * shareA else 0.0)
+  let throughMin := if g == 0.0 then 0.0 else 1e-15 * stiffA
+  let r0 := if through > throughMin then 1.0 / through else 1.0 / 0.0
+  let open0 := r0 * ((1.0 - shareA) * outB' - shareA * outA')
+  let (r, openU) := if r0 > 1e19 then (1e19, vB - vA) else (r0, open0)
+  let uA := vA + common + shareA * openU
+  let uB := vB + common - (1.0 - shareA) * openU
+  let rA := r * shareA
+  let rB := r * (1.0 - shareA)
+  if !(uA + uB + r).isFinite then (0.0, 1e19 / 2.0, 0.0, 1e19 / 2.0)
+  else (uA, rA, uB, rB)
+
 end MnaSpec.PortLaws.Impl

@@ -354,6 +354,31 @@ def checkMna (control : Bool) (t : Array String) : String × Option String :=
       else if !approxEq sR jRTh 16 1e-9 1e-9 then some s!"getTh Rth spec={sR} java={jRTh}"
       else none
     (s!"getth:{src}", err)
+  else if sub == "getth2" then
+    let sameSub := t[3]! == "1"
+    let vA := parseHex t[4]!
+    let vB := parseHex t[5]!
+    let outA := parseHex t[6]!
+    let outB := parseHex t[7]!
+    let yAA := parseHex t[8]!
+    let yBB := parseHex t[9]!
+    let g := parseHex t[10]!
+    let stiffA := parseHex t[11]!
+    let stiffB := parseHex t[12]!
+    let jUA := parseHex t[13]!
+    let jRA := parseHex t[14]!
+    let jUB := parseHex t[15]!
+    let jRB := parseHex t[16]!
+    let (sUA, sRA, sUB, sRB) :=
+      MnaSpec.PortLaws.Impl.getThTwoPort vA vB outA outB yAA yBB g stiffA stiffB sameSub
+    let sUA' := sUA + bump
+    let err :=
+      if !approxEq sUA' jUA 32 1e-9 1e-9 then some s!"getTh2 uA spec={sUA'} java={jUA}"
+      else if !approxEq sRA jRA 32 1e-9 1e-9 then some s!"getTh2 rA spec={sRA} java={jRA}"
+      else if !approxEq sUB jUB 32 1e-9 1e-9 then some s!"getTh2 uB spec={sUB} java={jUB}"
+      else if !approxEq sRB jRB 32 1e-9 1e-9 then some s!"getTh2 rB spec={sRB} java={jRB}"
+      else none
+    (s!"getth2:{src}", err)
   else if sub == "woodbury" || sub == "symwoodbury" then
     let sym := sub == "symwoodbury"
     let n := t[3]!.toNat!

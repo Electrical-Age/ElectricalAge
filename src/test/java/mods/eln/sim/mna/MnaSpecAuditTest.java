@@ -588,6 +588,142 @@ public class MnaSpecAuditTest {
         emitWoodburyVector("symwoodbury", "sym_net_r2", a0, sub, b.getId(), c.getId());
     }
 
+    /** Two-terminal SubSystem.getTh(a, b): grounded, floating, rank-1 transformer (through = 0, shareA > 1),
+     *  transformer + parallel load (finite r with unclamped shareA > 1), and two separate SubSystems. */
+    @Test
+    void m1_twoPortGetThMatchesLeanPsdSpec() {
+        // 1. Grounded asymmetric resistive network with bias source
+        {
+            RootSystem root = new RootSystem(0.05, 1);
+            VoltageState a = new VoltageState(), b = new VoltageState(), bias = new VoltageState();
+            root.addState(a); root.addState(b); root.addState(bias);
+            VoltageSource va = new VoltageSource("va", a, null).setU(15.0);
+            VoltageSource vb = new VoltageSource("vb", b, null).setU(3.0);
+            root.addComponent(va); root.addComponent(vb);
+            root.addComponent(new VoltageSource("bias", bias, null).setU(12.0));
+            root.addComponent(new Resistor(bias, a).setR(2.0));
+            root.addComponent(new Resistor(a, b).setR(5.0));
+            root.addComponent(new Resistor(b, null).setR(10.0));
+            root.step();
+            SubSystem.Th[] th = SubSystem.getTh(va, vb);
+            emitTwoPortVector("grounded_asym", va, vb, th);
+            // Total resistance: 5 || (2 + 10) = 60 / 17 ohm
+            assertEquals(60.0 / 17.0, th[0].R + th[1].R, 1e-12);
+            // Open-circuit voltages: 12 V through 2 ohm into (5 + 10) ohm divider
+            assertEquals(12.0 * 15.0 / 17.0, th[0].U, 1e-12);
+            assertEquals(12.0 * 10.0 / 17.0, th[1].U, 1e-12);
+        }
+
+        // 2. Floating ungrounded port: common-mode voltage preserved, exact differential R
+        {
+            RootSystem root = new RootSystem(0.05, 1);
+            VoltageState a = new VoltageState(), b = new VoltageState();
+            root.addState(a); root.addState(b);
+            VoltageSource va = new VoltageSource("va", a, null).setU(20.0);
+            VoltageSource vb = new VoltageSource("vb", b, null).setU(10.0);
+            root.addComponent(va); root.addComponent(vb);
+            root.addComponent(new Resistor(a, b).setR(4.0));
+            root.step();
+            SubSystem.Th[] th = SubSystem.getTh(va, vb);
+            emitTwoPortVector("floating", va, vb, th);
+            assertEquals(15.0, 0.5 * (th[0].U + th[1].U), 1e-12, "common-mode voltage preserved");
+            assertEquals(th[0].U, th[1].U, 1e-12, "zero open-circuit differential voltage");
+            assertEquals(4.0, th[0].R + th[1].R, 1e-12);
+            assertEquals(2.0, th[0].R, 1e-12);
+            assertEquals(2.0, th[1].R, 1e-12);
+        }
+
+        // 3. Rank-1 transformer Y = G [[r^2, -r], [-r, 1]] (r = 0.5, G = 0.1 S -> ga < 0, shareA = 2 > 1, through = 0)
+        {
+            RootSystem root = new RootSystem(0.05, 1);
+            VoltageState a = new VoltageState(), b = new VoltageState(), sec = new VoltageState();
+            root.addState(a); root.addState(b); root.addState(sec);
+            VoltageSource va = new VoltageSource("va", a, null).setU(12.0);
+            VoltageSource vb = new VoltageSource("vb", b, null).setU(8.0);
+            root.addComponent(va); root.addComponent(vb);
+            // Ideal transformer (ratio 0.5) connects primary a to secondary sec, with 10 ohm between sec and b:
+            // I_a = -0.5 * I_sec = 0.5 * G * (0.5 Va - Vb) = 0.25 G Va - 0.5 G Vb; I_b = G * (Vb - 0.5 Va)
+            Transformer tr = new Transformer(a, sec);
+            tr.setRatio(0.5);
+            root.addComponent(tr);
+            root.addComponent(new Resistor(sec, b).setR(10.0));
+            root.step();
+            SubSystem.Th[] th = SubSystem.getTh(va, vb);
+            emitTwoPortVector("transformer_rank1", va, vb, th);
+            assertEquals(1e19, th[0].R + th[1].R, 1e9, "rank-1 transformer has through = 0 -> open circuit");
+            assertTrue(th[0].R > 1.5e19 && th[1].R < -0.5e19, "unclamped shareA = 2 > 1 gives rA = 2e19, rB = -1e19");
+        }
+
+        // 4. Transformer + parallel 20 ohm load: ga = -0.025 < 0, shareA = 2 > 1, finite exact r = 20 ohm
+        {
+            RootSystem root = new RootSystem(0.05, 1);
+            VoltageState a = new VoltageState(), b = new VoltageState(), sec = new VoltageState();
+            root.addState(a); root.addState(b); root.addState(sec);
+            VoltageSource va = new VoltageSource("va", a, null).setU(12.0);
+            VoltageSource vb = new VoltageSource("vb", b, null).setU(8.0);
+            root.addComponent(va); root.addComponent(vb);
+            Transformer tr = new Transformer(a, sec);
+            tr.setRatio(0.5);
+            root.addComponent(tr);
+            root.addComponent(new Resistor(sec, b).setR(10.0));
+            root.addComponent(new Resistor(a, b).setR(20.0));
+            root.step();
+            SubSystem.Th[] th = SubSystem.getTh(va, vb);
+            emitTwoPortVector("transformer_parallel", va, vb, th);
+            assertEquals(20.0, th[0].R + th[1].R, 1e-11, "exact differential port resistance 20 ohm");
+            assertEquals(40.0, th[0].R, 1e-11, "unclamped shareA = 2 gives ta.R = 40 ohm");
+            assertEquals(-20.0, th[1].R, 1e-11, "unclamped 1 - shareA = -1 gives tb.R = -20 ohm");
+            assertEquals(0.0, th[0].U, 1e-11);
+            assertEquals(0.0, th[1].U, 1e-11);
+        }
+
+        // 5. Separate SubSystems (g = 0): independent grounded resistances 3 ohm and 7 ohm
+        {
+            RootSystem root = new RootSystem(0.05, 1);
+            VoltageState a = new VoltageState(), b = new VoltageState();
+            root.addState(a); root.addState(b);
+            VoltageSource va = new VoltageSource("va", a, null).setU(10.0);
+            VoltageSource vb = new VoltageSource("vb", b, null).setU(4.0);
+            root.addComponent(va); root.addComponent(vb);
+            root.addComponent(new Resistor(a, null).setR(3.0));
+            root.addComponent(new Resistor(b, null).setR(7.0));
+            root.step();
+            SubSystem.Th[] th = SubSystem.getTh(va, vb);
+            emitTwoPortVector("separate_subs", va, vb, th);
+            assertEquals(3.0, th[0].R, 1e-12);
+            assertEquals(7.0, th[1].R, 1e-12);
+            assertEquals(0.0, th[0].U, 1e-12);
+            assertEquals(0.0, th[1].U, 1e-12);
+        }
+    }
+
+    private static double subStiffest(SubSystem sub) {
+        double s = 1.0;
+        for (int i = 0; i < sub.stateCount; i++) {
+            s = Math.max(s, Math.abs(sub.A.getEntry(i, i)));
+        }
+        return s;
+    }
+
+    private static void emitTwoPortVector(String name, VoltageSource a, VoltageSource b, SubSystem.Th[] th) {
+        SubSystem sa = a.getSubSystem(), sb = b.getSubSystem();
+        boolean same = sa == sb;
+        int ia = a.getCurrentState().getId(), ib = b.getCurrentState().getId();
+        double outA = -sa.solve(a.getCurrentState());
+        double outB = -sb.solve(b.getCurrentState());
+        double g = same && !sa.singularMatrix ? sa.inverseAt(ia, ib) : 0.0;
+        double yAA = sa.singularMatrix ? 0.0 : -sa.inverseAt(ia, ia);
+        double yBB = sb.singularMatrix ? 0.0 : -sb.inverseAt(ib, ib);
+        double stiffA = subStiffest(sa), stiffB = subStiffest(sb);
+        emit("M getth2 " + name + " " + (same ? "1" : "0")
+            + " " + hex(a.getU()) + " " + hex(b.getU())
+            + " " + hex(outA) + " " + hex(outB)
+            + " " + hex(yAA) + " " + hex(yBB) + " " + hex(g)
+            + " " + hex(stiffA) + " " + hex(stiffB)
+            + " " + hex(th[0].U) + " " + hex(th[0].R)
+            + " " + hex(th[1].U) + " " + hex(th[1].R));
+    }
+
     private static void emitWoodburyVector(String subTag, String name, double[][] a0, SubSystem sub, int p, int q) {
         int n = sub.stateCount;
         int k = sub.rank;
