@@ -39,10 +39,16 @@ public final class VoxelProbe {
      */
     public static final int MAX = 64;
 
-    /** A device's or part's lines as they are sent: burnt out, only the cause and the repair in the headline. */
+    /**
+     * A device's or part's lines as they are sent: burnt out, only the cause and the repair in the headline; a powered
+     * device without power (node/PoweredDevice), "State: No power" first, over any state of its own.
+     */
     public static ProbeLines lines(Map<String, String> m, IBurnable b, int headline) {
         ProbeLines p = ProbeLines.from(m, headline);
-        if (b == null || !b.isBurnt()) return p;
+        if (b == null || !b.isBurnt()) {
+            if (mods.eln.node.PoweredDevice.noPower(b)) p.headlineFirst(mods.eln.i18n.I18N.tr("State"), mods.eln.i18n.I18N.tr("No power"));
+            return p;
+        }
         ProbeLines burnt = ProbeLines.of();
         burnt.headline(mods.eln.i18n.I18N.tr("Burnt out"), b.getBurnt().text);
         burnt.headline(mods.eln.i18n.I18N.tr("Repair with"), b.getBurntKind() == mods.eln.sim.process.destruct.Failure.Kind.CABLE

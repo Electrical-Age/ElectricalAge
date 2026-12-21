@@ -38,7 +38,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class TeleporterElement extends TransparentNodeElement implements ITeleporter {
+public class TeleporterElement extends TransparentNodeElement implements ITeleporter, mods.eln.node.PoweredDevice {
 
     TeleporterDescriptor descriptor;
     NbtElectricalLoad powerLoad = new NbtElectricalLoad("powerLoad");
@@ -827,4 +827,14 @@ public class TeleporterElement extends TransparentNodeElement implements ITelepo
         return info;
     }
 
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return powerLoad;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return descriptor.cable.electricalNominalVoltage;
+    }
 }

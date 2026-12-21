@@ -36,7 +36,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-public class ElectricalFurnaceElement extends TransparentNodeElement {
+public class ElectricalFurnaceElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
 
     TransparentNodeElementInventory inventory = new ElectricalFurnaceInventory(5, 64, this);
 
@@ -273,5 +273,26 @@ public class ElectricalFurnaceElement extends TransparentNodeElement {
             .headline(I18N.tr("Temperature"), Utils.plotCelsius("", thermalLoad.Tc))
             .headline(I18N.tr("Power"), powerOn ? Utils.plotPower("", heatingCorpResistor.getP()) : I18N.tr("Off"))
             .detail(I18N.tr("Heating element"), !Utils.isEmpty(elem) ? elem.getHoverName().getString() : I18N.tr("None"));
+    }
+
+    /** Its supply and its heating element's nominal voltage (none: 0, never "No power"; it can't heat anyway): Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return electricalLoad;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return heatingNominalU();
+    }
+
+    @Override
+    public boolean switchedOn() {
+        return powerOn;
+    }
+
+    private double heatingNominalU() {
+        ItemStack s = inventory.getItem(heatingCorpSlotId);
+        return !Utils.isEmpty(s) && Utils.getItemObject(s) instanceof HeatingCorpElement h ? h.electricalNominalU : 0;
     }
 }

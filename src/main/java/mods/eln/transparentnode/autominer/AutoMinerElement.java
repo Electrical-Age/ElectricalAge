@@ -32,7 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
-public class AutoMinerElement extends TransparentNodeElement {
+public class AutoMinerElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
 
     AutoAcceptInventoryProxy inventory =
         (new AutoAcceptInventoryProxy(new TransparentNodeElementInventory(AutoMinerContainer.inventorySize, 64, this)))
@@ -271,5 +271,16 @@ public class AutoMinerElement extends TransparentNodeElement {
             .headline(I18N.tr("Depth"), Meters.of(slowProcess.pipeLength, "m"))
             .headline(I18N.tr("Power"), Utils.plotVolt("", inPowerLoad.getU()).trim())
             .detail(I18N.tr("Silk touch"), slowProcess.silkTouch ? I18N.tr("Yes") : I18N.tr("No"));
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return inPowerLoad;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return descriptor.nominalVoltage;
     }
 }

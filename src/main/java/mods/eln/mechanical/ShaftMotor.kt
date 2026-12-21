@@ -75,7 +75,8 @@ class ShaftMotorRender(entity: TransparentNodeEntity, desc: TransparentNodeDescr
     }
 }
 
-class ShaftMotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) : SimpleShaftElement(node, desc_) {
+class ShaftMotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) : SimpleShaftElement(node, desc_),
+    mods.eln.node.PoweredDevice {
     val desc = desc_ as ShaftMotorDescriptor
 
     /** H = 0.5 s of its power: light. */
@@ -165,6 +166,11 @@ class ShaftMotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor)
         Utils.plotER(shaft.energy, shaft.rads) + Utils.plotUIP(load.u, load.current)
 
     override fun thermoMeterString(side: Direction?) = ""
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    override fun powerLoad(): ElectricalLoad = load
+
+    override fun nominalVolts() = desc.nominalU
 
     override fun onBlockActivated(entityPlayer: Player?, side: Direction?, vx: Float, vy: Float, vz: Float) = false
 

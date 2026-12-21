@@ -49,8 +49,9 @@ public final class MachineLines {
         return v == null || !v.spec().jadeLines() ? Map.of() : hosted(v);   // (jadeLines(false): the mod shows its own)
     }
 
-    /** "overvoltage tripped", translated. */
+    /** "overvoltage tripped", translated; UNPOWERED is "No power", as every EA device words it (node/PoweredDevice). */
     static String state(MachineState s) {
+        if (s == MachineState.UNPOWERED) return I18N.tr("No power");
         return I18N.tr(s.name().toLowerCase(Locale.ROOT).replace('_', ' '));
     }
 }

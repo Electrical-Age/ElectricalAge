@@ -51,7 +51,7 @@ import java.util.TreeMap;
  * of 400 V and drops out below SAG, keeping its progress, so a weak supply with a capacitor bank charges up between
  * pulses (Baughn: max out the high-voltage input to encourage capacitors and inductors).
  */
-public class ElectricalAnvilElement extends TransparentNodeElement {
+public class ElectricalAnvilElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
     public static final int TOOL = 0, MATERIAL = 1;
     public static final byte SET_NAME = 1;
     /** What it's doing, for the screen and Jade. */
@@ -415,5 +415,16 @@ public class ElectricalAnvilElement extends TransparentNodeElement {
             b.append(new ItemStack(item(e.getKey())).getHoverName().getString()).append(String.format(" %.2f", e.getValue()));
         }
         return b.toString();
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return load;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return mods.eln.Eln.HVU;
     }
 }

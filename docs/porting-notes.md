@@ -765,6 +765,11 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   wrench toggled colour care, now removed; the click is still used). A socket that only looks right one way up (the sconce) still turns by half turns
   (`SixNodeElement.wrenchStep`), and the Modbus RTU still turns only on a floor or ceiling, as in 1.12.
   `wrench_turn_*`.
+- One "No power" for every machine (Baughn 2026-12-21): a device that needs line power (`node/PoweredDevice`: every
+  Machine API element and the older line-powered machines) says "State: No power" first in Jade while it is switched
+  on and its supply is under 2 % of its nominal (`MachineCore.UNPOWERED_RATIO`, the Machine API's threshold);
+  switched off (its lever, a GUI toggle, a transmitter not told to send), it doesn't. An oil pump cut off by an
+  unjoined cable said "Pumping crude". `no_power_state`.
 - One way to write a quantity (todo #553, Baughn 2026-11-21): screens, Jade, tooltips and item names format volts,
   watts, joules and temperatures as the meters do (Meters: "230 V", "1.50 kW", "85.0 °C") and
   percent as a whole number, rounded down (`Utils.plotPercent`, "50 %"; only full reads "100 %"; 1.12's meters showed "50.0%"). A power tier reads "48 V",

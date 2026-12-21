@@ -23,7 +23,7 @@ import java.io.DataOutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
-public class ElectricalAntennaTxElement extends TransparentNodeElement {
+public class ElectricalAntennaTxElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
 
     ElectricalAntennaTxSlowProcess slowProcess = new ElectricalAntennaTxSlowProcess(this);
 
@@ -215,5 +215,21 @@ public class ElectricalAntennaTxElement extends TransparentNodeElement {
             .headline(I18N.tr("Transmitting"), commandIn.getNormalized() > 0 ? I18N.tr("Yes") : I18N.tr("No"))
             .headline(I18N.tr("Efficiency"), Utils.plotPercent("", powerEfficency))
             .headline(I18N.tr("Power"), Utils.plotPower("", powerIn.getI() * powerIn.getU()));
+    }
+
+    /** The power it sends and its nominal voltage: Jade says "No power" under 2 % of it while told to transmit (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return powerIn;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return descriptor.electricalNominalVoltage;
+    }
+
+    @Override
+    public boolean switchedOn() {
+        return commandIn.getNormalized() > 0;
     }
 }

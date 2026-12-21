@@ -38,7 +38,7 @@ import java.util.Map;
  * flow falls linearly to nothing at the shutoff pressure, exactly, whatever the pipe; the speed and the motor's power
  * scale the conductance. The outlet stub merges into the pipe on it. Out of water (not waterlogged) it doesn't run.
  */
-public class SubmersiblePumpElement extends TransparentNodeElement implements FluidDevice {
+public class SubmersiblePumpElement extends TransparentNodeElement implements FluidDevice, mods.eln.node.PoweredDevice {
     final SubmersiblePumpDescriptor desc;
     final NbtElectricalLoad load = new NbtElectricalLoad("load");
     public final Resistor motor = new Resistor(load, null);
@@ -204,5 +204,16 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
         else info.detail(I18N.tr("Speed"), Utils.plotPercent(speed));
         info.detail(I18N.tr("Power"), Utils.plotPower("", motor.getP()));
         return info;
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return load;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return desc.nominalU;
     }
 }

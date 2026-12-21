@@ -33,7 +33,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-public class EggIncubatorElement extends TransparentNodeElement {
+public class EggIncubatorElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
 
     public NbtElectricalLoad powerLoad = new NbtElectricalLoad("powerLoad");
     public Resistor powerResistor = new Resistor(powerLoad, null);
@@ -204,5 +204,16 @@ public class EggIncubatorElement extends TransparentNodeElement {
             .headline(I18N.tr("Has egg"), !Utils.isEmpty(inventory.getItem(EggIncubatorContainer.EggSlotId)) ?
                 I18N.tr("Yes") : I18N.tr("No"))
             .detail(I18N.tr("Power"), Utils.plotPower("", powerResistor.getP()));
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return powerLoad;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return descriptor.nominalVoltage;
     }
 }

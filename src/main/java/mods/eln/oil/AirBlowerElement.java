@@ -28,7 +28,7 @@ import java.util.Map;
  * with a gas pump between them (as the condenser's ejector, the other way). Each fluid step sets its speed from the
  * supply; the electrical load draws the work the core did on the air over the motor's efficiency, plus its idling.
  */
-public class AirBlowerElement extends TransparentNodeElement implements FluidDevice {
+public class AirBlowerElement extends TransparentNodeElement implements FluidDevice, mods.eln.node.PoweredDevice {
     final AirBlowerDescriptor desc;
     public final NbtElectricalLoad load = new NbtElectricalLoad("load");
     final Resistor resistor = new Resistor(load, null);
@@ -213,5 +213,16 @@ public class AirBlowerElement extends TransparentNodeElement implements FluidDev
         info.headline(I18N.tr("Air"), String.format("%.1f g/s", kgPerS * 1000));
         info.detail(I18N.tr("Power"), Utils.plotPower("", resistor.getP()));
         return info;
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return load;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return desc.nominalU;
     }
 }

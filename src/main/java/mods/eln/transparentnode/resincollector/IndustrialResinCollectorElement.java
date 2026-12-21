@@ -35,7 +35,7 @@ import java.util.Map;
  * as the tar sand separator's): OUT_MB_PER_S of latex free, none at OUT_HEAD_PA. Unpiped, the latex goes into whatever
  * takes fluid above it.
  */
-public class IndustrialResinCollectorElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice {
+public class IndustrialResinCollectorElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.PoweredDevice {
     final IndustrialResinCollectorDescriptor descriptor;
     public final ElementMachine machine;
     /** Its basin and outlet, under the old PortBridge's key. TANK_MB is the basin's rated fill (95 %), so a full old tank loads with air over it. */
@@ -250,5 +250,21 @@ public class IndustrialResinCollectorElement extends TransparentNodeElement impl
         info.headline(I18N.tr("Power"), Utils.plotPower("", machine.watts()));
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", machine.volts()));
         return info;
+    }
+
+    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return machine.powerLoad();
+    }
+
+    @Override
+    public double nominalVolts() {
+        return machine.spec().nominalVolts();
+    }
+
+    @Override
+    public boolean switchedOn() {
+        return onOff.on;
     }
 }

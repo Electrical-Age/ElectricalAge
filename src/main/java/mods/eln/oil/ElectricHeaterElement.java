@@ -35,7 +35,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** ElectricHeaterDescriptor: power on the sides, heat out of the back. */
-public class ElectricHeaterElement extends TransparentNodeElement {
+public class ElectricHeaterElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
     final ElectricHeaterDescriptor desc;
     final NbtElectricalLoad load = new NbtElectricalLoad("load");
     final Resistor resistor = new Resistor(load, null);
@@ -187,5 +187,16 @@ public class ElectricHeaterElement extends TransparentNodeElement {
         info.headline(I18N.tr("Power"), Utils.plotPower("", resistor.getP()));
         info.headline(I18N.tr("Temperature"), Utils.plotCelsius("", thermal.Tc));
         return info;
+    }
+
+    /** Its supply and nominal voltage (the Pipe Heater's too): Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return load;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return desc.nominalU;
     }
 }

@@ -39,7 +39,7 @@ import java.util.Map;
  * something to smelt and its controls have power, the work takes heat out of it at the electrical oven's rate for that
  * temperature (smeltResistor, R = T / PfT(T)), 1000 J an item. Its controls: a 20 W load on a side (LV cable).
  */
-public class SmelterElement extends TransparentNodeElement {
+public class SmelterElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
     /** The input, then OUT_SLOTS output slots from outSlotId: a small chest, so no hopper is needed under it (Baughn). */
     public static final int inSlotId = 0, outSlotId = 1, OUT_SLOTS = 4;
     final TransparentNodeElementInventory inventory = new SmelterInventory(outSlotId + OUT_SLOTS, 64, this);
@@ -281,5 +281,16 @@ public class SmelterElement extends TransparentNodeElement {
         return mods.eln.compat.jade.ProbeLines.of()
             .headline(I18N.tr("Temperature"), Utils.plotCelsius("", thermalLoad.Tc))
             .headline(I18N.tr("Smelting"), smelting ? Utils.plotPower("", smeltResistor.getP()) : I18N.tr("No"));
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return electricalLoad;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return mods.eln.Eln.LVU;
     }
 }

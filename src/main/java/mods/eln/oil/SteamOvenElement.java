@@ -40,7 +40,7 @@ import java.util.Map;
  * has food to cook and its fan has power, it condenses what it needs for MAX_COOK_W of cooking at EFFICIENCY (or what
  * the inlet holds above 1 atm, cooking slower), 1000 J an item as the electrical oven. The condensate is drained away.
  */
-public class SteamOvenElement extends TransparentNodeElement implements FluidDevice {
+public class SteamOvenElement extends TransparentNodeElement implements FluidDevice, mods.eln.node.PoweredDevice {
     public static final int inSlotId = 0, outSlotId = 1;
     static final double ENERGY_PER_ITEM = mods.eln.misc.RecipesList.electricalFurnaceEnergyPerSmelt;
     /** The inlet holds 2 s of full-speed steam at ~5 bar (kg/m^3). */
@@ -289,5 +289,16 @@ public class SteamOvenElement extends TransparentNodeElement implements FluidDev
         if (inlet != null) info.headline(I18N.tr("Inlet pressure"), mods.eln.sim.fluid.EaUnits.pressureOf(inlet));
         info.headline(I18N.tr("Steam used"), mods.eln.sim.fluid.EaUnits.steamGrams(steamRate) + "/s");
         return info;
+    }
+
+    /** Its fan's supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return electricalLoad;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return mods.eln.Eln.LVU;
     }
 }

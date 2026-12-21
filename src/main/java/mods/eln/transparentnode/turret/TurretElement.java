@@ -36,7 +36,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-public class TurretElement extends TransparentNodeElement {
+public class TurretElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
 
     public static final byte ToggleFilterMeaning = 1;
     public static final byte UnserializeChargePower = 2;
@@ -257,5 +257,16 @@ public class TurretElement extends TransparentNodeElement {
             .headline(I18N.tr("Target"), target)
             .headline(I18N.tr("Charge level"), Utils.plotPercent("", energyBuffer / descriptor.getProperties().impulseEnergy))
             .headline(I18N.tr("Charge power"), Utils.plotPower("", chargePower));
+    }
+
+    /** Its supply and its 1 kV tier: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return load;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return mods.eln.Eln.KVU;
     }
 }

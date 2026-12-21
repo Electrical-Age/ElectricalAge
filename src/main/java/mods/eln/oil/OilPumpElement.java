@@ -33,7 +33,7 @@ import java.util.Map;
  * the well's natural gas with it through the casing gas line (Baughn 2026-11-10: PortBridge push becomes the device's
  * pump). Unpiped, it pushes into whatever takes fluid on that face (Baughn 2026-11-03: the drawn outlets did nothing).
  */
-public class OilPumpElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice {
+public class OilPumpElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.PoweredDevice {
     final OilPumpDescriptor desc;
     final NbtElectricalLoad load = new NbtElectricalLoad("load");
     final Resistor resistor = new Resistor(load, null);
@@ -206,9 +206,9 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
             }
             rate = 0.9 * rate + 0.1 * (got / Math.max(time, 1e-6));
             if (got > 0) status = source < 0 ? "Pumping water" : water ? "Pumping water (lake #" + source + ")" : "Pumping crude";
-            // (else the last state stays: a pump cut off by an unjoined cable said "Pumping crude"; Baughn 2026-12-21)
-            else if (Math.abs(load.getU()) < mods.eln.api.impl.MachineCore.UNPOWERED_RATIO * desc.nominalU) status = "No power";
-            else if (status.equals("No power")) status = "Idle";
+            // (unpowered, Jade says "No power" over it (node/PoweredDevice); so a stale "Pumping crude" doesn't come back
+            // with the power, it is Idle then; Baughn 2026-12-21)
+            else if (mods.eln.node.PoweredDevice.noPower(this)) status = "Idle";
             lake = OilRecovery.oil(res) ? OilRecovery.describe(level, res) : null;
         }
     }
@@ -324,5 +324,16 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
             info.detail(I18N.tr("Contents"), mods.eln.sim.fluid.EaUnits.composition(discharge.vessel));
         }
         return info;
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return load;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return desc.nominalU;
     }
 }

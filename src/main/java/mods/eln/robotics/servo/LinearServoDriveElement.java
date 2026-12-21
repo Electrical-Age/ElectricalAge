@@ -68,7 +68,7 @@ import java.util.UUID;
  * answers `read` with `reply` to the asker, and sends `fault` (its code, FAULT_NAMES' order) to everyone when a fault
  * starts.
  */
-public class LinearServoDriveElement extends TransparentNodeElement implements mods.eln.introspect.Describable {
+public class LinearServoDriveElement extends TransparentNodeElement implements mods.eln.introspect.Describable, mods.eln.node.PoweredDevice {
     /** What it shows (publish, lamp, Jade). */
     public static final byte IDLE = 0, IN_POSITION = 1, MOVING = 2, FAULT = 3;
     /** Why it stopped. OBSTRUCTED holds until the next command; the others clear themselves. */
@@ -1061,5 +1061,16 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
         // the render shows the status lamp from the published byte: both halves must agree on it
         r.sync().choice(mods.eln.introspect.Keys.STATUS, STATUS_NAMES.get(status()), STATUS_NAMES);
         if (fault != NO_FAULT) r.fault(FAULT_NAMES.get(fault), stateText());
+    }
+
+    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return machine.powerLoad();
+    }
+
+    @Override
+    public double nominalVolts() {
+        return machine.spec().nominalVolts();
     }
 }

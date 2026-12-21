@@ -24,7 +24,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-public class ThermalDissipatorActiveElement extends TransparentNodeElement {
+public class ThermalDissipatorActiveElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
     ThermalDissipatorActiveDescriptor descriptor;
     NbtThermalLoad thermalLoad = new NbtThermalLoad("thermalLoad");
     NbtElectricalLoad positiveLoad = new NbtElectricalLoad("positiveLoad");
@@ -130,5 +130,14 @@ public class ThermalDissipatorActiveElement extends TransparentNodeElement {
             .headline(I18N.tr("Thermal power"), Utils.plotPower("", thermalLoad.getPower()));
     }
 
+    /** Its fan's supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return positiveLoad;
+    }
 
+    @Override
+    public double nominalVolts() {
+        return descriptor.nominalElectricalU;
+    }
 }

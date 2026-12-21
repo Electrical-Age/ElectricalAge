@@ -643,6 +643,7 @@ public final class Wp9aCases {
             orient(charger, f -> f, Direction.XN);
             charger.networkUnserialize(ctx.stream(out -> out.writeByte(BatteryChargerElement.toogleCharge)));
             unfed = (BatteryChargerElement) ctx.placeSix(CHARGER_WEAK, ctx.at(1, 1, 0));
+            unfed.networkUnserialize(ctx.stream(out -> out.writeByte(BatteryChargerElement.toogleCharge)));
         }
 
         public void measure(TestContext ctx) {
@@ -672,7 +673,8 @@ public final class Wp9aCases {
             ctx.check("wp9a battery charger: on and fed counts as powered; the unfed one doesn't", charger.powered() && !unfed.powered(),
                 f("%.3f V", uC));
             ctx.check("wp9a battery charger: Jade says an unfed one has no power, and a fed one shows power",
-                "No power".equals(unfed.getWaila().get("State")) && charger.getWaila().containsKey("Power"), "" + unfed.getWaila());
+                "No power".equals(mods.eln.compat.jade.VoxelProbe.lines(unfed.getWaila(), unfed, 3).get("State"))
+                    && charger.getWaila().containsKey("Power"), "" + mods.eln.compat.jade.VoxelProbe.lines(unfed.getWaila(), unfed, 3));
             ctx.check("wp9a battery charger took energy", e > 0.01 * pNom && e <= 2 * pNom * 1.01,
                 f("buffer %.1f J (expected 0 < E <= 2 s * %.0f W, no batteries to give it to)", e, pNom));
         }

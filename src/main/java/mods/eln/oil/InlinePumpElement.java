@@ -31,7 +31,7 @@ import java.util.Map;
  * them with the pump's head as its boost, as the condenser's condensate pump (CondenserElement). Each fluid step sets
  * its speed (signal x supply), head and opening; the electrical load draws the power for what it moved.
  */
-public class InlinePumpElement extends TransparentNodeElement implements FluidDevice {
+public class InlinePumpElement extends TransparentNodeElement implements FluidDevice, mods.eln.node.PoweredDevice {
     final InlinePumpDescriptor desc;
     public static final double NODE_VOLUME = 0.00002, PORT_K = BoilerElement.PORT_K;
     /** The height of its line (voxels): low, as the tanks' low ports. */
@@ -276,5 +276,16 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
             info.detail(I18N.tr("Inlet"), EaUnits.pressureLine(n));
         }
         return info;
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return load;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return desc.nominalU;
     }
 }

@@ -33,7 +33,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-public class BatteryChargerElement extends SixNodeElement {
+public class BatteryChargerElement extends SixNodeElement implements mods.eln.node.PoweredDevice {
 
     public BatteryChargerDescriptor descriptor;
 
@@ -115,11 +115,9 @@ public class BatteryChargerElement extends SixNodeElement {
     @Override
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
-        if (powerLoad.getU() < 1) {
-            info.headline(I18N.tr("State"), I18N.tr("No power"));
-        } else {
-            info.headline(I18N.tr("Power"), Utils.plotPower("", powerLoad.getI() * powerLoad.getU()));
-        }
+        // (without power Jade says "No power" first: node/PoweredDevice)
+        if (!powerOn) info.headline(I18N.tr("State"), I18N.tr("Off"));
+        info.headline(I18N.tr("Power"), Utils.plotPower("", powerLoad.getI() * powerLoad.getU()));
         info.headline(I18N.tr("Charge current"), Utils.plotAmpere("", powerLoad.getCurrent()));
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", powerLoad.getU()));
         return info;
@@ -282,5 +280,21 @@ public class BatteryChargerElement extends SixNodeElement {
                 needPublish();
             }
         }
+    }
+
+    /** Its supply and nominal voltage: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return powerLoad;
+    }
+
+    @Override
+    public double nominalVolts() {
+        return descriptor.nominalVoltage;
+    }
+
+    @Override
+    public boolean switchedOn() {
+        return powerOn;
     }
 }

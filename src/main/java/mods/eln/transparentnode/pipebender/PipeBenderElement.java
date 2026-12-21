@@ -34,7 +34,7 @@ import java.util.Map;
  * while the output slot holds anything else, and pauses (keeping its progress) without plates of its metal. Changing
  * the pipe or the length scraps the pipe bent so far.
  */
-public class PipeBenderElement extends TransparentNodeElement {
+public class PipeBenderElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
     public static final int PLATES = 0, OUT = 1;
     public static final byte SET = 1, RUN = 2;
     public static final byte STOPPED = 0, RUNNING = 1, NO_PLATES = 2, OUTPUT_FULL = 3, NO_POWER = 4, NEEDS_IRON = 5, NEEDS_ALLOY = 6;
@@ -317,5 +317,16 @@ public class PipeBenderElement extends TransparentNodeElement {
             .addAll(machine.wailaLines())
             .headline(I18N.tr("Making"), jobText(spec(), blocks))
             .headline(I18N.tr("State"), statusText(status) + (running && done > 0 ? " (" + Utils.plotPercent(progress()) + ")" : ""));
+    }
+
+    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return machine.powerLoad();
+    }
+
+    @Override
+    public double nominalVolts() {
+        return machine.spec().nominalVolts();
     }
 }

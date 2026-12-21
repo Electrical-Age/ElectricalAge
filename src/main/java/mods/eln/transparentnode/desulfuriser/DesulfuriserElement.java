@@ -31,7 +31,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** The Desulfuriser (DesulfuriserDescriptor): a cut in at the back, treated, out at the front; sulfur left behind. */
-public class DesulfuriserElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice {
+public class DesulfuriserElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.PoweredDevice {
     final DesulfuriserDescriptor descriptor;
     public final ElementMachine machine;
     /** Its IN vessel, filled by the line on the blue flange, and its OUT basin with the outlet pump. */
@@ -298,5 +298,21 @@ public class DesulfuriserElement extends TransparentNodeElement implements mods.
         info.detail(I18N.tr("Power"), Utils.plotPower("", machine.watts()));
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", machine.volts()));
         return info;
+    }
+
+    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
+    @Override
+    public mods.eln.sim.ElectricalLoad powerLoad() {
+        return machine.powerLoad();
+    }
+
+    @Override
+    public double nominalVolts() {
+        return machine.spec().nominalVolts();
+    }
+
+    @Override
+    public boolean switchedOn() {
+        return onOff.on;
     }
 }
