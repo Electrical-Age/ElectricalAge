@@ -463,6 +463,41 @@ public final class OilCases {
         }
     }
 
+    /** An oil pump (transparent id) at p, its discharge flange to the east. */
+    static mods.eln.oil.OilPumpElement pumpFacingEast(TestContext ctx, int id, BlockPos p) {
+        var pump = (mods.eln.oil.OilPumpElement) ctx.placeTransparent(id, p);
+        for (var f : new mods.eln.misc.Direction[]{mods.eln.misc.Direction.XN, mods.eln.misc.Direction.ZN, mods.eln.misc.Direction.XP, mods.eln.misc.Direction.ZP})
+            if (f.right() == mods.eln.misc.Direction.XP) pump.front = f;
+        pump.reconnect();
+        return pump;
+    }
+
+    /** An iron tank at t, its back, with a low side port, to the west. */
+    static mods.eln.oil.TankElement tankFacingEast(TestContext ctx, BlockPos t) {
+        var tank = (mods.eln.oil.TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, t);
+        tank.front = mods.eln.misc.Direction.XP;
+        tank.reconnect();
+        return tank;
+    }
+
+    /** A purge valve on the top of the tank at t (the well's crude is live, its natural gas comes out in the tank; Baughn
+     *  2026-11-10). Returns the error, or null. */
+    static String purgeValve(TestContext ctx, BlockPos t) {
+        PipeCases.lay(ctx, t.above(), 0, 8, 0, 8, 8, 12, 8);
+        return ctx.voxelByEntity(t.above()).addSafetyValveNear(0.5, 8 / 16.0, 0.5, true);
+    }
+
+    /** An iron pipe from p's east port to t's west one, routed as a player's pipe kit routes it (the pump's flange is 6 px
+     *  up, off the router's lattice). Returns the error, or null. */
+    static String pipeEast(TestContext ctx, BlockPos p, BlockPos t) {
+        var level = ctx.level();
+        var a = mods.eln.node.voxel.PipePlacer.portAtForTests(level, p, net.minecraft.core.Direction.EAST);
+        var b = mods.eln.node.voxel.PipePlacer.portAtForTests(level, t, net.minecraft.core.Direction.WEST);
+        if (a == null || b == null) return "ports not found: " + a + " " + b;
+        var r = mods.eln.node.voxel.PipeRouter.route(mods.eln.node.voxel.RouteView.obstacles(level), 4, a, java.util.List.of(), b);
+        return r.error != null ? r.error : mods.eln.node.voxel.PipePlacer.lay(level, 0, r.points, null);
+    }
+
     /**
      * The oil pump's discharge on an EA pipe (Baughn 2026-11-03: data-driven multi-fluid pipes): an iron pipe routed from
      * the flange on its right, 6 px up (off the router's lattice: AdventurAgent found no route reached it), into a tank's
@@ -507,27 +542,12 @@ public final class OilCases {
 
         public void build(TestContext ctx) {
             BlockPos p = ctx.at(1, 1, 1);
-            pump = (mods.eln.oil.OilPumpElement) ctx.placeTransparent(0 + (81 << 6), p);
-            for (var f : new mods.eln.misc.Direction[]{mods.eln.misc.Direction.XN, mods.eln.misc.Direction.ZN, mods.eln.misc.Direction.XP, mods.eln.misc.Direction.ZP})
-                if (f.right() == mods.eln.misc.Direction.XP) pump.front = f;
-            pump.reconnect();
+            pump = pumpFacingEast(ctx, 0 + (81 << 6), p);
             if (rise > 0) for (int y = 1; y <= rise; y++) ctx.floor(ctx.at(3, y, 1));   // (the tank on a pillar)
-            tank = (mods.eln.oil.TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, ctx.at(3, 1 + rise, 1));
-            tank.front = mods.eln.misc.Direction.XP;   // (its back, with a low side port, to the west)
-            tank.reconnect();
-            // (a purge valve on the tank's top: the well's crude is live, its natural gas comes out in the tank; Baughn
-            // 2026-11-10)
-            PipeCases.lay(ctx, ctx.at(3, 2 + rise, 1), 0, 8, 0, 8, 8, 12, 8);
-            purgeErr = ctx.voxelByEntity(ctx.at(3, 2 + rise, 1)).addSafetyValveNear(0.5, 8 / 16.0, 0.5, true);
-            // (routed as a player's pipe kit routes it: the flange is 6 px up, off the router's lattice)
-            var level = ctx.level();
-            var a = mods.eln.node.voxel.PipePlacer.portAtForTests(level, p, net.minecraft.core.Direction.EAST);
-            var b = mods.eln.node.voxel.PipePlacer.portAtForTests(level, ctx.at(3, 1 + rise, 1), net.minecraft.core.Direction.WEST);
-            if (a == null || b == null) err = "ports not found: " + a + " " + b;
-            else {
-                var r = mods.eln.node.voxel.PipeRouter.route(mods.eln.node.voxel.RouteView.obstacles(level), 4, a, java.util.List.of(), b);
-                err = r.error != null ? r.error : mods.eln.node.voxel.PipePlacer.lay(level, 0, r.points, null);
-            }
+            BlockPos t = ctx.at(3, 1 + rise, 1);
+            tank = tankFacingEast(ctx, t);
+            purgeErr = purgeValve(ctx, t);
+            err = pipeEast(ctx, p, t);
             // (uphill: a full pump tank, more than the riser holds, as a pump on a lake keeps it supplied)
             // (into its vessel, live as the well gives it; uphill 6000 of its 8000 mB of dead crude, as a pump on a lake keeps
             // it supplied: that much live crude at once would hold ~200 bar of gas in its vessel)

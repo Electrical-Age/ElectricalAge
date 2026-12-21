@@ -216,9 +216,8 @@ public final class OilLakeCases {
 
     /**
      * A lake long under steam (its heat and water banks as full as the wellhead makes them), its 230V pump piped into a
-     * tank with a purge valve for 65 s: the crude comes up at the cap (MAX_PRODUCED_K) with its water, and the hot crude's
-     * vapour doesn't stall the pump at its head: it keeps the rate its power gives with the water to lift. And the same
-     * without steam, for comparison (no water, ambient).
+     * tank with a purge valve: hot crude and its water reach the tank, and the crude's vapour never stalls the pump at its
+     * head: it keeps the rate its power gives with the water to lift. And the same without steam: no water, no heat.
      */
     static final class FloodPiped implements TestCase {
         final boolean steam;
@@ -243,7 +242,7 @@ public final class OilLakeCases {
         }
 
         public int ticks() {
-            return 1300;
+            return steam ? 1300 : 800;   // (the rate from tick 400 on; hot, until the tank has warmed through)
         }
 
         public void build(TestContext ctx) {
@@ -252,24 +251,12 @@ public final class OilLakeCases {
             level.setBlock(casing, mods.eln.oil.OilWorldgen.WELL_CASING.get().defaultBlockState(), 3);
             r = OilCases.lakeUnder(ctx, casing.below());
             Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
-            pump = (mods.eln.oil.OilPumpElement) ctx.placeTransparent(Ids.transparent("230V Oil Pump"), p);
-            for (var f : new mods.eln.misc.Direction[]{mods.eln.misc.Direction.XN, mods.eln.misc.Direction.ZN, mods.eln.misc.Direction.XP, mods.eln.misc.Direction.ZP})
-                if (f.right() == mods.eln.misc.Direction.XP) pump.front = f;
-            pump.reconnect();
+            pump = OilCases.pumpFacingEast(ctx, Ids.transparent("230V Oil Pump"), p);
             l.feed(p, mods.eln.misc.Direction.XN, Ids.six("Medium Voltage Cable"), mods.eln.Eln.MVU);
-            tank = (mods.eln.oil.TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, ctx.at(4, 1, 1));
-            tank.front = mods.eln.misc.Direction.XP;
-            tank.reconnect();
-            PipeCases.lay(ctx, ctx.at(4, 2, 1), 0, 8, 0, 8, 8, 12, 8);
-            err = ctx.voxelByEntity(ctx.at(4, 2, 1)).addSafetyValveNear(0.5, 8 / 16.0, 0.5, true);
-            var a = mods.eln.node.voxel.PipePlacer.portAtForTests(level, p, net.minecraft.core.Direction.EAST);
-            var b = mods.eln.node.voxel.PipePlacer.portAtForTests(level, ctx.at(4, 1, 1), net.minecraft.core.Direction.WEST);
-            if (a == null || b == null) err = "ports not found: " + a + " " + b;
-            else {
-                var route = mods.eln.node.voxel.PipeRouter.route(mods.eln.node.voxel.RouteView.obstacles(level), 4, a, java.util.List.of(), b);
-                String e = route.error != null ? route.error : mods.eln.node.voxel.PipePlacer.lay(level, 0, route.points, null);
-                if (err == null) err = e;
-            }
+            net.minecraft.core.BlockPos t = ctx.at(4, 1, 1);
+            tank = OilCases.tankFacingEast(ctx, t);
+            err = OilCases.purgeValve(ctx, t);
+            if (err == null) err = OilCases.pipeEast(ctx, p, t);
             var rec = mods.eln.oil.OilRecovery.get(level);
             if (steam) rec.inject(level, r, 100, 440, mods.eln.sim.Ambient.kelvin(pump.node.coordonate));   // (up to its cap)
             water0 = rec.water(r);
@@ -292,12 +279,16 @@ public final class OilLakeCases {
             ctx.line(String.format("%s: %.2f of %.2f mB/s; vessel at most %.2f bar, stalled %d ticks; heat %.0f J, water %.0f -> %.0f mB; pump %s; tank %s",
                 id(), rate, want, pMax / 1e5, stalled, rec.heat(ctx.level(), r), water0, rec.water(r), pump.getWaila(), tank.getWaila()));
             ctx.check("flood piped: laid", err == null, "" + err);
-            ctx.check("flood piped: the pump keeps its rate (over 85 % of its power's)", rate > 0.85 * want, String.format("%.2f of %.2f mB/s, stalled %d ticks", rate, want, stalled));
-            if (steam) {
+            ctx.check("flood piped: the pump keeps its rate (over 85 % of its power's)", rate > 0.85 * want, String.format("%.2f of %.2f mB/s", rate, want));
+            ctx.check("flood piped: never stalled at its head", stalled == 0, String.format("%d ticks, at most %.2f bar", stalled, pMax / 1e5));
+            double t = tank.vessel.T() - 273.15;
+            double wet = tank.vessel.liquid(mods.eln.sim.fluid.SpeciesRegistry.WATER) / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER;
+            if (!steam) ctx.check("flood piped: without steam, no water and no heat (under 35 C)", wet < 1 && t < 35, String.format("%.1f mB, %.1f C", wet, t));
+            else {
                 // (in the tank it fills, which loses heat to the air: the pump's own vessel is drawn empty, near vacuum, and
                 // the trace of vapour left in it says nothing)
-                double t = tank.vessel.T() - 273.15;
                 ctx.check("flood piped: the tank fills hot (over 55 C, under the 90 C cap)", t > 55 && t < 91, String.format("%.1f C", t));
+                ctx.check("flood piped: the water reaches the tank", wet > 300, String.format("%.0f mB", wet));
                 double back = water0 - rec.water(r), owed = pump.producedMb * mods.eln.oil.OilRecovery.waterPerCrude();
                 ctx.check("flood piped: the lake gave its water with the crude", Math.abs(back - owed) < 0.02 * owed, String.format("%.0f vs %.0f mB", back, owed));
             }

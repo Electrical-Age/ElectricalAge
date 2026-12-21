@@ -324,7 +324,7 @@ public class ElnLang extends LanguageProvider {
         Map.entry("LP Steam Turbine", "400V LP Steam Turbine"),
         Map.entry("Gas Turbine", "400V Gas Turbine"),
         Map.entry("Generator", "400V Generator"),
-        // the rubber chain's line-powered machines, named with their voltage as every other EA machine (Baughn 2026-12-21)
+        // the rubber chain's line-powered machines, named with their voltage as the 230V Compressor (Baughn 2026-12-21)
         Map.entry("Polymeriser", "230V Polymeriser"),
         Map.entry("Desulfuriser", "230V Desulfuriser"),
         Map.entry("Industrial Resin Collector", "230V Industrial Resin Collector"),
