@@ -2,6 +2,7 @@ package mods.eln.sim.mna.component;
 
 import mods.eln.misc.INBTTReady;
 import mods.eln.sim.mna.SubSystem;
+import mods.eln.sim.mna.misc.DroopLaw;
 import mods.eln.sim.mna.misc.IRootSystemPreStepProcess;
 import mods.eln.sim.mna.state.State;
 import net.minecraft.nbt.CompoundTag;
@@ -57,13 +58,7 @@ public class PowerSource extends VoltageSource implements IRootSystemPreStepProc
     @Override
     public void rootSystemPreStepProcess() {
         SubSystem.Th t = aPin.getSubSystem().getTh(aPin, this);
-
-        double U = (Math.sqrt(t.U * t.U + 4 * P * t.R) + t.U) / 2;
-        U = Math.min(Math.min(U, Umax), t.U + t.R * Imax);
-        if (Double.isNaN(U)) U = 0;
-        if (U < t.U) U = t.U;
-
-        setU(U);
+        setU(DroopLaw.constantPowerU(t.U, t.R, P, Umax, Imax));
     }
 
     public double getEffectiveP() {

@@ -24,7 +24,12 @@ public class VoltageSource extends Bipole implements ISubSystemProcessI, INBTTRe
         this.name = name;
     }
 
+    /** The source's voltage. A NaN or an infinity (it would make the whole SubSystem NaN) is refused: the voltage stays. */
     public VoltageSource setU(double u) {
+        if (!Double.isFinite(u)) {
+            mods.eln.sim.NanGuard.report("VoltageSource.setU", u);
+            return this;
+        }
         this.u = u;
         if (subSystem != null) subSystem.sourceSet(getCurrentState(), u);
         return this;
