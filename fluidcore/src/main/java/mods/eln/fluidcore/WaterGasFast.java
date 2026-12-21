@@ -137,7 +137,11 @@ final class WaterGasFast {
             WaterAir.Vap vp = WaterAir.vap(T);
             double pv = mw * R_V * T / (V - mw * vp.b());
             double r0 = cvg * (T - T0) + mw * (vp.h0() - R_V * T - T * vp.db() * pv) - U;
-            if (Math.abs(r0) >= tolE) T = Math.max(WaterAir.T_MIN, Math.min(WaterAir.T_MAX, T - r0 / cvg));
+            if (Math.abs(r0) >= tolE) {
+                double t1 = T - r0 / cvg;
+                T = Math.max(WaterAir.T_MIN, Math.min(WaterAir.T_MAX, t1));
+                pinned = T != t1;   // (clamped as the first guess is: its slopes in U are then none)
+            }
         }
         double pGas = rg * T / V;
         double pv = 0, hVw = 0;
@@ -228,10 +232,12 @@ final class WaterGasFast {
                 }
                 s.dTheta[0][S] = 1 / j11;
             }
-            double dpDT = s.rGas / vg;
-            if (waterIdx >= 0 && s.mv != 0) dpDT += R_V * s.mv / (vg - s.mv * b);
+            // (the vapour's virial terms in full, as MixFluid has them: pv = mv R T / (vg - mv b), b and so pv's slopes
+            // depending on T and on mv through the covolume)
+            double qv = vg - s.mv * b, dpDT = s.rGas / vg;
+            if (waterIdx >= 0 && s.mv != 0) dpDT += (R_V * s.mv + s.pv * s.mv * db) / qv;
             for (int k = 0; k <= S; k++) {
-                double directP = k < S ? (k == waterIdx ? R_V * T / (vg - s.mv * b) : sp[k].r * T / vg) : 0;
+                double directP = k < S ? (k == waterIdx ? R_V * T * vg / (qv * qv) : sp[k].r * T / vg) : 0;
                 s.dP[k] = directP + dpDT * s.dTheta[0][k];
             }
             double invGm = s.gasMass > 0 ? 1 / s.gasMass : 0;
@@ -264,7 +270,7 @@ final class WaterGasFast {
         WaterAir.Vap vp = s.vp != null ? s.vp : WaterAir.vap(T);
         WaterAir.Split4D d4 = WaterAir.split4D(mw, s.rGas, T, vg, true, vp, s.lx);
         double b = vp.b(), db = vp.db(), pGas = s.rGas * T / vg;
-        double lnXL = Math.log(d4.v / V0);
+        double lnXL = d4.v > 0 ? Math.log(d4.v / V0) : 0;   // (no liquid volume, as supercritical: its terms are 0, not 0 ln 0)
         double uL = WaterAir.uLiquidThermal(T) + WaterAir.eElastic(d4.v);
         double uV = vp.h0() - R_V * T - T * db * d4.pv;
         double duVdT = vp.cp0() - R_V - (db + T * vp.d2b()) * d4.pv, duVdpv = -T * db;

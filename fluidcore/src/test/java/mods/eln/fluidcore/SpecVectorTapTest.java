@@ -265,13 +265,16 @@ class SpecVectorTapTest {
                     .append(' ').append(hex(wf.partialP(0))).append(' ').append(hex(wf.vapourMass(1))).append('\n');
             }
 
-            // 3. WaterGasFast vs MixFluid parity (wet, dry, noWater, 600K, high-density supercritical -> red-lights F11!)
+            // 3. WaterGasFast vs MixFluid parity (wet, dry, noWater, both sides of T_JOIN, high-density supercritical -> red-lights F11!)
             Species[] wgSp = {Species.WATER, Species.AIR};
             double[][] wgCases = {
                 {0.5, 0.01, 1e-2, 350.0},
                 {0.01, 0.01, 1e-2, 500.0},
                 {0.0, 0.01, 1e-2, 400.0},
-                {0.005, 0.005, 1e-2, 600.0},
+                // (either side of WaterAir.T_JOIN, not on it: the vapour's cp and B'' jump there, so at 600 K the slopes
+                // are those of whichever side the solve's last bits land on)
+                {0.005, 0.005, 1e-2, 590.0},
+                {0.005, 0.005, 1e-2, 610.0},
                 {1.0e-33, 0.01, 1e-2, 400.0},
                 {5.0, 0.01, 1e-2, 750.0}
             };
