@@ -67,7 +67,7 @@ final class NoPowerCase implements TestCase {
                 var node = ctx.placeSix(e.getKey(), p, Direction.YN).sixNode;
                 el = node.sideElementList[Direction.YN.getInt()];
             } catch (RuntimeException ex) {
-                failed.add(d.name);
+                failed.add(d.name + ": " + ex.getMessage());
                 GoldenSlotsCase.clear(ctx);
                 continue;
             }
@@ -85,7 +85,7 @@ final class NoPowerCase implements TestCase {
                     ctx.level().setBlock(p, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
                 el = ctx.placeTransparent(e.getKey(), p).node.element;
             } catch (RuntimeException ex) {
-                failed.add(d.name);
+                failed.add(d.name + ": " + ex.getMessage());
                 GoldenSlotsCase.clear(ctx);
                 continue;
             }
@@ -93,7 +93,7 @@ final class NoPowerCase implements TestCase {
             look(d.name, el, state, noPower, powered, notPowered, wrong, off);
             GoldenSlotsCase.clear(ctx);
         }
-        ctx.line("no power: powered devices " + powered + "; switched off when placed " + off + "; not placed (wall or ceiling only, or a setting this box can't give) " + failed);
+        ctx.line("no power: powered devices " + powered + "; switched off when placed " + off + "; not placed " + failed);
         Set<String> unseen = new TreeSet<>(EXPECTED);
         unseen.removeAll(classes);
         unseen.removeAll(NOT_PLACED);
