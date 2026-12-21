@@ -43,6 +43,8 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
     int source;
     int depth;
     double carry;
+    /** Seconds since it last made something: the span the lake's banked heat went into it (OilRecovery.produced). */
+    double sinceMade;
     double rate;   // mB/s, for WAILA
     /** Jade: the oil lake's state (OilRecovery.describe), or null. */
     String lake;
@@ -185,8 +187,11 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
             double seepW = OilRecovery.seepRate() * OilPumpDescriptor.energyPerMb(false, depth);
             resistor.setR(seeping && seepW < desc.nominalP ? desc.resistorR * desc.nominalP / Math.max(1, seepW) : desc.resistorR);
             double e = resistor.getP() * time;
-            double mb = e / OilPumpDescriptor.energyPerMb(water, depth) + carry;
-            int whole = (int) Math.min(Math.floor(mb), Math.max(0, discharge.capacityMb() - discharge.liquidMb()));
+            // (a steam-flooded lake gives its water back with the crude: lifted too, and it takes room in the vessel)
+            double withWater = rec != null && rec.water(res) > 0 ? OilRecovery.waterPerCrude() : 0;
+            double mb = e / (OilPumpDescriptor.energyPerMb(water, depth) + withWater * OilPumpDescriptor.energyPerMb(true, depth)) + carry;
+            int whole = (int) Math.min(Math.floor(mb), Math.max(0, discharge.capacityMb() - discharge.liquidMb()) / (1 + withWater));
+            sinceMade += time;
             carry = mb - Math.floor(mb);
             long got = 0;
             if (whole > 0) {
@@ -198,7 +203,15 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
                     if (res != null) got = mods.eln.reservoir.Reservoirs.take(level, res, whole, false);
                     if (got == 0) status = "Depleted";
                 }
-                if (got > 0) {
+                if (got > 0 && rec != null && !water) {
+                    // (the steam's water and heat come up with it: OilRecovery.produced; Baughn 2026-12-21)
+                    double[] wk = rec.produced(level, res, got, sinceMade, mods.eln.sim.Ambient.kelvin(node.coordonate));
+                    discharge.made(Oil.CRUDE.get(), got, wk[1]);
+                    if (wk[0] > 0) discharge.made(Fluids.WATER, wk[0], wk[1]);
+                    sinceMade = 0;
+                    producedMb += got;
+                    lastWater = false;
+                } else if (got > 0) {
                     discharge.made(water ? Fluids.WATER : Oil.CRUDE.get(), got);
                     producedMb += got;
                     lastWater = water;

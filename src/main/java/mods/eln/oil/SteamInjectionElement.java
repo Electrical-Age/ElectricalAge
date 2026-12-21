@@ -80,7 +80,7 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
         else if (over <= 0) why = I18N.tr("Needs %1$ (%2$ deep)", EaUnits.barReading(neededPa(depth)), mods.eln.node.voxel.KitItem.blockCount(depth));
         else {
             double kg = Math.min(Math.min(MAX_KG_S, INJECT_KG_PER_S_PA * over) * dt, EaUnits.steamAvailable(inlet));
-            kg = rec.inject(level, r, kg);
+            kg = rec.inject(level, r, kg, inlet.T(), mods.eln.sim.Ambient.kelvin(node.coordonate));
             if (kg > 0) EaUnits.drainVapour(inlet, kg);
             kgPerS = kg / dt;
             totalKg += kg;

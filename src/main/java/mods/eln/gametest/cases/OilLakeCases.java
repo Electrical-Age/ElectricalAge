@@ -179,9 +179,22 @@ public final class OilLakeCases {
                 r.amount() + " mB");
             String lake = String.valueOf(info.get("Lake"));
             if (mode == Mode.STEAM) {
-                ctx.check("steam: the pump runs at its full rate again (over 80 % of nominal)", rate > 0.8 * nominal, String.format("%.2f of %.2f mB/s", rate, nominal));
+                // (it lifts the steam's water with the crude now: its nominal is the crude it gets with that water)
+                double flooded = pump.nominalW() / (mods.eln.oil.OilPumpDescriptor.energyPerMb(false, 1)
+                    + mods.eln.oil.OilRecovery.waterPerCrude() * mods.eln.oil.OilPumpDescriptor.energyPerMb(true, 1));
+                ctx.check("steam: the pump runs at its full rate again, with the water (over 80 % of nominal)", rate > 0.8 * flooded,
+                    String.format("%.2f of %.2f mB/s (%.2f without water)", rate, flooded, nominal));
                 ctx.check("steam: Jade says boosted", lake.contains("boosted"), lake);
                 ctx.check("steam: steam went down the well", steam > 0, String.format("%.4f kg", steam));
+                // (the steam's water and heat come back up with the crude: Baughn 2026-12-21)
+                var v = pump.discharge.vessel;
+                double waterKg = v.liquid(mods.eln.sim.fluid.SpeciesRegistry.WATER);
+                double amb = mods.eln.sim.Ambient.kelvin(pump.node.coordonate);
+                var rec = mods.eln.oil.OilRecovery.get(ctx.level());
+                ctx.check("steam flood: water comes up with the crude", waterKg > 0, String.format("%.6f kg water in the pump's vessel; lake water owed %.0f mB", waterKg, rec.water(r)));
+                ctx.check("steam flood: what comes up is warm (over ambient + 10 K, at most 90 C)", v.T() > amb + 10 && v.T() < mods.eln.oil.OilRecovery.MAX_PRODUCED_K + 1,
+                    String.format("vessel %.1f C, ambient %.1f C; heat banked %.0f J", v.T() - 273.15, amb - 273.15, rec.heat(r)));
+                ctx.check("steam flood: Jade shows the banked heat", lake.contains("steam heat"), lake);
             } else {
                 // (one budget for the lake, shared by its pumps: Baughn 2026-10-30)
                 double seep = mods.eln.oil.OilRecovery.seepRate(), total = (got + got2) / window;

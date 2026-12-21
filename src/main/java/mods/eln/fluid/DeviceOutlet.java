@@ -62,6 +62,8 @@ public final class DeviceOutlet {
 
     /** What the device made since the last step, by species id (mB), and whether crude is live (with its gas). */
     private final java.util.Map<Integer, Double> made = new java.util.LinkedHashMap<>();
+    /** The temperature (K) what made() gave since the last step comes in at; NaN: the ambient. */
+    private double madeK = Double.NaN;
     private final boolean live;
     /** A mix the device made since the last step: kg by species id, each lot with its temperature; and its liquid mB. */
     private final java.util.List<double[]> madeKg = new java.util.ArrayList<>();
@@ -232,6 +234,12 @@ public final class DeviceOutlet {
         made.merge(ph.id(), mB, Double::sum);
     }
 
+    /** As made(fluid, mB), at kelvin: all that made() gives until the next step comes in at the last one given. */
+    public void made(Fluid fluid, double mB, double kelvin) {
+        made(fluid, mB);
+        if (mB > 0) madeK = kelvin;
+    }
+
     /** The device made a mix: kg of liquid by species id, at kelvin (what a DeviceInlet.takeMix took, passed on). */
     public void madeKg(double[] kg, double kelvin) {
         var reg = SpeciesRegistry.get();
@@ -250,9 +258,10 @@ public final class DeviceOutlet {
             int id = e.getKey();
             // (a gas goes in as gas: as a liquid it would come in cold by its heat of evaporation)
             boolean gas = id != SpeciesRegistry.WATER && SpeciesRegistry.get().mixture(id, true) == null && SpeciesRegistry.get().byId(id).gas();
-            EaUnits.add(vessel, id, e.getValue() * FluidSpecies.kgPerMb(id, gas), ambientK, gas, live);
+            EaUnits.add(vessel, id, e.getValue() * FluidSpecies.kgPerMb(id, gas), Double.isNaN(madeK) ? ambientK : madeK, gas, live);
         }
         made.clear();
+        madeK = Double.NaN;
         for (int i = 0; i < madeKg.size(); i++) {
             double[] kg = madeKg.get(i);
             for (int id = 2; id < kg.length; id++) if (kg[id] > 0) EaUnits.add(vessel, id, kg[id], madeAt.get(i), false);

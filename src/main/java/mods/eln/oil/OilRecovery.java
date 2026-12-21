@@ -26,6 +26,10 @@ import java.util.Map;
  * Surface ponds (OilPonds, keys "oil-pond:") don't recover at all: they run dry (Baughn 2026-11-08: only the lake below
  * regenerates). Water lakes (Watershed) aren't touched either (Baughn: no infinite water). The steam's credit and each
  * lake's last seepage time are kept per lake (SavedData eln:oil_recovery).
+ * <p>
+ * The steam stays in the lake (Baughn 2026-12-21, not a fully physical process): its heat above the ambient goes into a
+ * heat bank that dribbles out with HEAT_TAU_S, into what the lake's pumps take (lost to the rock while none do), and its
+ * water, less the crude it paid for, into a water bank the pumps bring up with the crude (produced()).
  */
 public final class OilRecovery extends SavedData {
     /** Config (ElnConfig oil.*): the fill (share of capacity) at and below which seepage is at its most; that most
@@ -37,6 +41,16 @@ public final class OilRecovery extends SavedData {
     public enum Regime { PRIMARY, SEEPAGE, BOOSTED }
 
     final Map<String, Double> boost;
+    /** Per lake: the steam's heat banked (J above ambient), the water owed (mB), the hottest steam injected (K). */
+    final Map<String, Double> heat, water, steamK;
+    /** Per lake: the game time its heat bank was last caught up to. Not saved: a loaded lake starts from its next look. */
+    final Map<String, Long> heatTime = new HashMap<>();
+    /** The heat bank's time constant (s): it gives out 1/e of itself in this time, to pumps or the rock. */
+    public static final double HEAT_TAU_S = 600;
+    /** The hottest the lake's fluids come up (K), and never above the steam's: 90 C, under the boil at the flange. */
+    public static final double MAX_PRODUCED_K = 363.15;
+    /** Crude's specific heat (J/kg/K). */
+    static final double CRUDE_CP = 2000;
     /** Per lake: the game time its seepage was last caught up to, and the fraction of a mB not given yet. */
     final Map<String, Long> seepTime;
     final Map<Integer, Double> seepCarry = new HashMap<>();
@@ -81,19 +95,27 @@ public final class OilRecovery extends SavedData {
         return g + (c - a) * (1 - Math.exp(-dt * R / span));
     }
 
-    OilRecovery(Map<String, Double> boost, Map<String, Long> seepTime) {
+    OilRecovery(Map<String, Double> boost, Map<String, Long> seepTime, Map<String, Double> heat, Map<String, Double> water,
+                Map<String, Double> steamK) {
         this.boost = new HashMap<>(boost);
         this.seepTime = new HashMap<>(seepTime);
+        this.heat = new HashMap<>(heat);
+        this.water = new HashMap<>(water);
+        this.steamK = new HashMap<>(steamK);
     }
 
     static final Codec<OilRecovery> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(i -> i.group(
         Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).fieldOf("boost").forGetter(r -> r.boost),
         // (saves before 2026-11-08 have none: lakes start seeping from when they're next looked at)
-        Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("seep_time", Map.of()).forGetter(r -> r.seepTime)
+        Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("seep_time", Map.of()).forGetter(r -> r.seepTime),
+        // (saves before 2026-12-21 have none: no banked heat or water)
+        Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("heat", Map.of()).forGetter(r -> r.heat),
+        Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("water", Map.of()).forGetter(r -> r.water),
+        Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf("steam_k", Map.of()).forGetter(r -> r.steamK)
     ).apply(i, OilRecovery::new));
 
     static final SavedDataType<OilRecovery> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath("eln", "oil_recovery"),
-        () -> new OilRecovery(Map.of(), Map.of()), CODEC);
+        () -> new OilRecovery(Map.of(), Map.of(), Map.of(), Map.of(), Map.of()), CODEC);
 
     public static OilRecovery get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(TYPE);
@@ -164,15 +186,85 @@ public final class OilRecovery extends SavedData {
         seepTime.put(Integer.toString(r.id()), time);
     }
 
-    /** Steam (kg) into the lake: crude paid for (mB). Returns the steam it took (kg): none past BOOST_CAP_MB. */
-    public double inject(ServerLevel level, Reservoir r, double steamKg) {
+    /**
+     * Steam (kg, at steamKelvin) into the lake: crude paid for (mB), and its heat above ambientK and its water less that
+     * crude banked. Returns the steam it took (kg): none past BOOST_CAP_MB.
+     */
+    public double inject(ServerLevel level, Reservoir r, double steamKg, double steamKelvin, double ambientK) {
         if (!recovers(level, r)) return 0;
         double room = Math.max(0, BOOST_CAP_MB - boost(r));
         double mb = Math.min(room, steamKg / steamKgPerBucket * 1000);
         if (mb <= 0) return 0;
-        boost.merge(Integer.toString(r.id()), mb, Double::sum);
+        String k = Integer.toString(r.id());
+        double kg = mb / 1000 * steamKgPerBucket;
+        catchUpHeat(level, k, 0);
+        boost.merge(k, mb, Double::sum);
+        heat.merge(k, kg * Math.max(0, mods.eln.sim.fluid.Water.hVapour(steamKelvin) - mods.eln.sim.fluid.Water.hLiquid(ambientK)), Double::sum);
+        water.merge(k, Math.max(0, kg / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER - mb), Double::sum);
+        steamK.merge(k, steamKelvin, Math::max);
         setDirty();
-        return mb / 1000 * steamKgPerBucket;
+        return kg;
+    }
+
+    /** Water (mB) the steam left in the lake for each mB of crude it paid for: its water, less the crude. */
+    public static double waterPerCrude() {
+        return Math.max(0, steamKgPerBucket / 1000 / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER - 1);
+    }
+
+    /** The heat banked in the lake (J) and the water owed (mB), for Jade and tests. */
+    public double heat(Reservoir r) {
+        return heat.getOrDefault(Integer.toString(r.id()), 0.0);
+    }
+
+    public double water(Reservoir r) {
+        return water.getOrDefault(Integer.toString(r.id()), 0.0);
+    }
+
+    /**
+     * Decays lake k's heat bank to now, but for the last keepS seconds (which a pump takes itself): the rest went into
+     * the rock. Returns the bank (J).
+     */
+    double catchUpHeat(ServerLevel level, String k, double keepS) {
+        long now = level.getGameTime();
+        Long last = heatTime.put(k, now);
+        double h = heat.getOrDefault(k, 0.0);
+        if (last == null || now <= last || h <= 0) return h;
+        double lost = Math.max(0, (now - last) / 20.0 - keepS);
+        if (lost > 0) {
+            h *= Math.exp(-lost / HEAT_TAU_S);
+            if (h < 1) h = 0;
+            if (h > 0) heat.put(k, h);
+            else heat.remove(k);
+            setDirty();
+        }
+        return h;
+    }
+
+    /**
+     * A pump on lake r took crudeMb over dt seconds: the water (mB) that comes up with it (waterPerCrude of it while the
+     * bank lasts) and the temperature (K) both come up at: the ambient, plus the heat the bank gave out over dt in them,
+     * at most MAX_PRODUCED_K and the steam's temperature (heat over that stays). Returns {water mB, kelvin}.
+     */
+    public double[] produced(ServerLevel level, Reservoir r, double crudeMb, double dt, double ambientK) {
+        if (!recovers(level, r) || crudeMb <= 0) return new double[]{0, ambientK};
+        String k = Integer.toString(r.id());
+        double w = Math.min(water.getOrDefault(k, 0.0), crudeMb * waterPerCrude());
+        if (w > 0) {
+            double left = water.get(k) - w;
+            if (left < 1e-6) water.remove(k);
+            else water.put(k, left);
+            setDirty();
+        }
+        double h = catchUpHeat(level, k, dt);
+        if (h <= 0) return new double[]{w, ambientK};
+        double give = h * (1 - Math.exp(-dt / HEAT_TAU_S));
+        double mcp = crudeMb * OilPumpDescriptor.CRUDE_KG_PER_L * OilPumpDescriptor.LITRES_PER_MB * CRUDE_CP
+            + w * mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER * mods.eln.sim.fluid.Water.CP_L;
+        double top = Math.min(MAX_PRODUCED_K, steamK.getOrDefault(k, MAX_PRODUCED_K));
+        double used = Math.min(give, Math.max(0, top - ambientK) * mcp);
+        heat.put(k, h - used);
+        setDirty();
+        return new double[]{w, ambientK + used / mcp};
     }
 
     /**
@@ -192,12 +284,22 @@ public final class OilRecovery extends SavedData {
         get(level).seep(level, r);
         long cap = Math.max(1, r.capacity());
         String pct = mods.eln.misc.Utils.plotPercent((double) r.amount() / cap);
-        return switch (get(level).regime(r)) {
+        return banked(level, r, switch (get(level).regime(r)) {
             case PRIMARY -> r.amount() >= cap ? String.format("Lake #%d (full)", r.id())
                 : String.format("Lake #%d (%s, seeping %.1f mB/s)", r.id(), pct, seepRate(r));
             case SEEPAGE -> String.format("Lake #%d (%s, seeping %.1f mB/s)", r.id(), pct, seepRate(r));
             case BOOSTED -> String.format("Lake #%d (%s, seeping %.1f mB/s, steam-boosted %.1f B)", r.id(),
                 pct, steamShare * pumpRate() * fillFactor(r), get(level).boost(r) / 1000);
-        };
+        });
+    }
+
+    /** s with the lake's banked steam heat and water, if any: "..., steam heat 1.2 MJ, water 4.0 B)". */
+    static String banked(ServerLevel level, Reservoir r, String s) {
+        OilRecovery rec = get(level);
+        double h = rec.heat(r), w = rec.water(r);   // (the bank as last caught up: reading mustn't spend a pump's share)
+        if (h < 1 && w < 1) return s;
+        String extra = (h >= 1 ? ", steam heat " + mods.eln.misc.Utils.plotEnergy("", h).trim() : "")
+            + (w >= 1 ? ", water " + mods.eln.sim.fluid.EaUnits.volume(w) : "");
+        return s.endsWith(")") ? s.substring(0, s.length() - 1) + extra + ")" : s + extra;
     }
 }

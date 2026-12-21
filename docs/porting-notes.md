@@ -1244,6 +1244,14 @@ on 1.7.10) onto 26.x.
   (credit per lake in SavedData `eln:oil_recovery`, at most a pump tank's worth). Water lakes still run dry. Residue is a
   fuel for the fuel heat furnace (~41.7 MJ/l); heavy oil already was. GameTests `oil_lake_seepage`, `oil_lake_steam`,
   `oil_lake_weak_steam`, `oil_heavy_cuts_burn`, `oil_lake_sizes`.
+  The steam stays in the lake (Baughn 2026-12-21, not a fully physical process; `heat`, `water`, `steam_k` per lake in
+  `eln:oil_recovery`, absent in older saves): its enthalpy above the ambient goes into a heat bank that gives out 1/e of
+  itself in 10 min (`OilRecovery.HEAT_TAU_S`) into what the lake's pumps take, and is lost to the rock while none do;
+  its water less the crude it paid for (~2 B a bucket of crude at 0.2 kg) into a water bank. The lake's pumps bring
+  that water up with their crude (`waterPerCrude` of it while the bank lasts, lifting it too, so a pump gets ~25 % less
+  crude for its power), both at the ambient plus the heat given out in them, at most 90 C and the steam's temperature
+  (`OilRecovery.produced`; `DeviceOutlet.made(fluid, mB, kelvin)`). Warm crude flows far more easily. Jade on the pump
+  and the wellhead shows the banks ("steam heat 346 kJ, water 1.0 B"). GameTest `oil_lake_steam`.
 
 - Safety valve and pipe sensor (board #44, Baughn 2026-10-30): drawn to the pipe they sit on as drawn (iron 1 px,
   alloy 1.5 px), not the old 4-voxel pipe: they stand on it from its axis (they floated half a voxel above the thin
