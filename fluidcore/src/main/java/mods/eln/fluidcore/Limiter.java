@@ -61,7 +61,11 @@ final class Limiter {
      */
     static double[] apply(int C, double[] y0, List<double[]> moves) {
         int[] passes = new int[1];
-        double[] scale = scales(C, y0, moves, passes);
+        return apply(C, y0, moves, scales(C, y0, moves, passes), passes[0]);
+    }
+
+    /** apply with the scales already worked out (scales(C, y0, moves, passes), passes[0] its passes), for a caller that reads them too. */
+    static double[] apply(int C, double[] y0, List<double[]> moves, double[] scale, int passes) {
         int S = C - 1, G = 0;
         for (double[] mv : moves) G = Math.max(G, (int) mv[4] + 1);
         // each edge's masses as limited and in full
@@ -80,7 +84,7 @@ final class Limiter {
             if (to >= 0) y[C * to + k] += amt;
         }
         Tap tap = TAP;
-        if (tap != null) tap.call(C, y0, moves, passes[0], scale, y);
+        if (tap != null) tap.call(C, y0, moves, passes, scale, y);
         return y;
     }
 

@@ -1920,7 +1920,7 @@ public final class Network {
             }
             e.workJ += e.pendingWork;
         }
-        List<int[]> sinks = null;
+        List<int[]> sinks = null;   // ({edge, a, b}: every edge with a free end)
         // (an edge's net flux of each component: its two streams' swap of one species cancels here rather than in the
         // limiter, where two nearly empty nodes swapping a trace each way kept cutting each other's sends without end)
         for (int g = 0; g < edges.size(); g++) {
@@ -1945,25 +1945,31 @@ public final class Network {
             int a = ia == null ? -1 : ia, b = ib == null ? -1 : ib;
             for (int k = 0; k < C; k++) move(moves, a, b, k, dt * f[k], g);
             move(moves, a, b, S, dt * f[C], -1);
-            if (e.kind == Kind.FLOW && a >= 0) {
+            if (a >= 0 || b >= 0) {
                 if (sinks == null) sinks = new ArrayList<>();
-                sinks.add(new int[]{g, a});
+                sinks.add(new int[]{g, a, b});
             }
         }
-        // (a FLOW edge from a free node books what the limiter lets it send, not what it asked: a device books from it,
-        // so a sink's readback must be what left. The limiter's scales again, as Limiter.apply takes them: each mass by
-        // its sender's scale, the energy the flow carries by the edge's masses' mean scale)
-        if (sinks != null) {
-            double[] sc = Limiter.scales(C, y0, moves, new int[1]);
+        // (an edge books what the limiter lets it send, not what it asked: devices book from it, a FLOW sink's readback
+        // and a turbine's or vent's steam alike, so what it reads must be what left; booked as solved, an open
+        // network's books were off by the limiter's cuts, 5e-10 kg of gasoline. The scales are the ones Limiter.apply
+        // then uses, worked out once: each mass by its sender's scale, a's or, where the mass runs back, b's, and the
+        // energy the flow carries by the edge's masses' mean scale)
+        int[] passes = new int[1];
+        double[] sc = Limiter.scales(C, y0, moves, passes);
+        boolean limited = false;
+        for (int i = 0; i < sc.length && !limited; i++) limited = sc[i] != 1 && i % C != S;
+        if (limited && sinks != null) {
             for (int[] sk : sinks) {
                 Edge e = edges.get(sk[0]);
                 double sent = 0, asked = 0;
                 for (int k = 0; k < S; k++) {
                     double p = e.pending[k];
-                    if (p <= 0) continue;
-                    double cut = p * sc[C * sk[1] + k];
-                    asked += p;
-                    sent += cut;
+                    int from = p > 0 ? sk[1] : sk[2];
+                    if (p == 0) continue;
+                    double cut = from >= 0 ? p * sc[C * from + k] : p;
+                    asked += Math.abs(p);
+                    sent += Math.abs(cut);
                     e.moved[k] += cut - p;
                     e.pending[k] = cut;
                 }
@@ -1978,7 +1984,7 @@ public final class Network {
         // the limiter: a node can't send more of a mass than it started with plus what it receives (Newton's tolerance
         // is relative to the node's whole contents, so a dry node's water could end 1e-10 of its air below zero);
         // its sends of that mass are scaled down, which keeps every transfer in flux form and so conserves exactly
-        set(free, Limiter.apply(C, y0, moves));
+        set(free, Limiter.apply(C, y0, moves, sc, passes[0]));
     }
 
     /** Adds the transfer of x of component k from a to b (the other way for x < 0, nothing for 0). */
