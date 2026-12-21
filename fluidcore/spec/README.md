@@ -102,9 +102,9 @@ of its saturated vapour the gas space holds, 0 for one that never boils; sm a so
 | P4 | **The shares.** With N from P2 and less than the group's moles there is exactly one factor lam in (0, 1] at which the shares x i = n i / (N + lam c i) sum to 1 (`lam_init_clamp` justifies clamping Newton's initial guess to `<= 1`). Then the liquid's parts sum to N, no species is more liquid than there is of it or less than none, and its vapour is lam x i times its saturation (Raoult's law, scaled). `softCode` stays within `w e^-37` of `soft` (`softCode_close`). | `lam_unique`, `lam_exists`, `lam_pos`, `lam_init_clamp`, `liquid_total`, `liquid_bounds`, `softCode_close`, `split_exists` | `MixFluid.split` |
 
 What P2 to P4 ask of sm is that it is positive, never below its argument and rises no faster than it (`Smooth`):
-the model's softplus is that (`soft_smooth`), and so is Java's, which is cut 30 widths either side of zero
+the model's softplus is that (`soft_smooth`), and so is Java's, which is cut 37 widths either side of zero
 (`softCode_smooth`). Existence and uniqueness of X also ask that sm is continuous and rises, which the model's does
-(`soft_continuous`, `soft_strictMono`, `soft_low`) and Java's does but for steps of 1e-13 of the width at its two
+(`soft_continuous`, `soft_strictMono`, `soft_low`) and Java's does but for steps of 1e-16 of the width at its two
 cuts. That Java's Newton iterations reach these roots is not proven: `SplitShapeTest` checks the shares' bounds
 and sums in doubles on random contents, that a trace of residue or of diesel moves the gasoline's liquid by at
 most 400 times its own mass (35 seen; that bound is the test's, not a theorem's), and that the root takes at most
@@ -187,7 +187,7 @@ What forward-mode AD guarantees for width-projection and lifted thermo (`FluidSp
 | | Statement | Lean (`AD.`) | Java |
 |---|---|---|---|
 | A1 | **Linear tangent pullback.** Any linear map on the gradient space commutes with every `D` expression (`const`, `var`, `add`, `sub`, `mul`, `div`, `addC`, `mulC`, `exp`, `log`, `lin`, `softplus`). | `evalR_linear_pullback` | `D` |
-| A2 | **Width projection (`nGrad ∈ {0, 2, S+2}`).** Evaluating with `nGrad = 0` matches full-gradient `.v` exactly (justifying zero-gradient `MixFluid.core` for `bracket`/`gasVolume`/`energyAt`); evaluating with `nGrad = k ≤ n` (e.g. `k = 2` for `(T, Vg)` inner Newton) matches full-gradient `.v` and its first `k` slopes exactly. | `evalR_value_only`, `evalR_prefix_proj` | `D`, `MixFluid.core` |
+| A2 | **Width projection (`nGrad ∈ {0, 2, S+2}`).** Evaluating with `nGrad = 0` matches full-gradient `.v` exactly (justifying zero-gradient `MixFluid.core` for `bracket`/`gasVolume`/`energyAt`); evaluating with `nGrad = k ≤ n` (e.g. `k = 2` for `(T, Vg)` inner Newton) matches full-gradient `.v` and its first `k` slopes exactly. Java doesn't use it, as it doesn't pay: on 40 captured networks x 30 steps, width 2 in the polish was 25-30 % slower (nearly every polish takes one step, so the state kept has to be worked out again at full width), and width 0 in the searches made no measurable difference. | `evalR_value_only`, `evalR_prefix_proj` | `D`, `MixFluid.core` |
 | A3 | **`D.lift` chain-rule functoriality.** Evaluating any closed 1-arg or 2-arg expression on its own 1- or 2-wide basis and pulling back equals direct evaluation on the full node gradient (`#242`). | `dLift1_functorial`, `dLift2_functorial` | `D.lift` |
 | A4 | **`D.softplus` derivatives & `±37` cut.** Exact partial derivatives `∂/∂x = sig(x/w)` and `∂/∂w = sp(x/w) - (x/w) sig(x/w)`; cutting at `±37` keeps `sig` error under `e^-37 < 0.5 ulp(1)`. | `dSoftplus_deriv_x`, `dSoftplus_deriv_w`, `sig_cut37_upper`, `sig_cut37_lower` | `D.softplus` |
 | A5 | **Implicit-function 2×2 Jacobian solve.** Once inner `nGrad = 2` Newton converges with `det ≠ 0`, Cramer's solve gives exact `J (dT, dVg) + (r0, r1) = 0`. | `flash_ift_cramer` | `MixFluid.complete` |
