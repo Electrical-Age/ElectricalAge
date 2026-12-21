@@ -945,6 +945,19 @@ public final class Network {
             int changed = changedInput(sleepInputs, inputs());
             if (changed < 0) {
                 stats.slept++;
+                // (asleep, it keeps the moves of its last real step, which may have been longer or shorter than this
+                // one: scaled to this one's length, so a caller stepping by another dt reads this step's books)
+                if (movedDt > 0 && dt != movedDt) {
+                    double k = dt / movedDt;
+                    for (Edge e : edges) {
+                        if (e.moved != null) for (int j = 0; j < e.moved.length; j++) e.moved[j] *= k;
+                        e.workJ *= k;
+                        e.exLiquid *= k;
+                        e.exVapour *= k;
+                    }
+                    for (Node n : nodes) if (!n.fixed) n.wallJ *= k;
+                    movedDt = dt;
+                }
                 done = dt;
                 return;
             }
@@ -955,6 +968,7 @@ public final class Network {
         List<Node> free = new ArrayList<>();
         for (Node n : nodes) if (!n.fixed) free.add(n);
         clearMoves(free);
+        movedDt = dt;
         double[] y0 = pack(free);
         done = 0;
         for (Edge e : edges) {
@@ -1030,6 +1044,8 @@ public final class Network {
     public static int SLEEP_STEPS = 100;
     public static double SLEEP_REL = 1e-9;
     private boolean asleep;
+    /** The length (s) of the step whose moves the edges and nodes hold (Edge.moved, workJ, Node.wallJ...). */
+    private double movedDt;
     private int quiet;
     private double[] sleepInputs;
 

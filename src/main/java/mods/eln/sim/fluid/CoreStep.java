@@ -416,8 +416,6 @@ public final class CoreStep {
     private double[][] remE, remS;
     private double[] remWall;
     private int ticksLeft, behindTicks;
-    /** The length (s) of the last step the core really ran: asleep, it keeps that step's moves, for a step of that length. */
-    private double awakeDt;
     /** Tests: all the mass its steps moved over edges (kg, absolute sum), and the sum of what each tick handed out to devices as flows (kg, absolute). */
     public double movedKg, bookedSum;
     private static long failureLogged;
@@ -829,11 +827,8 @@ public final class CoreStep {
         double[] xl = p.xl, u0 = p.u0, h0 = p.h0;
         double[][] m0 = p.m0;
         long failures = p.failures, sub0 = p.sub0, cut0 = p.cut0, crawls0 = p.crawls0;
-        // (a step the core slept through keeps the moves of its last real step, which may have been longer or shorter
-        // than this one: scaled to this one's length)
+        // (a step the core slept through: its moves are its last real step's, scaled to this one's length by Network.step)
         boolean slept = net.stats.slept > p.slept0;
-        if (!slept) awakeDt = dt;
-        double kept = slept && awakeDt > 0 ? dt / awakeDt : 1;
         boolean idle = p.background;   // (its time isn't owed)
         lastMs = p.took / 1e6;
         if (!p.background) lastSolveNanos = p.loadNanos + p.took;
@@ -916,7 +911,7 @@ public final class CoreStep {
             // (asleep, the core keeps the last step's heat, as it keeps its edges' moves: a network sleeps in a steady
             // state, and a condenser's cooling or a boiler's shell passes heat through it all the same; read as 0, a
             // condenser asleep booked no heat)
-            remWall[i] += c.wallJ * kept + mods.eln.fluid.FluidWorld.takeWallCarry(n);
+            remWall[i] += c.wallJ + mods.eln.fluid.FluidWorld.takeWallCarry(n);
             n.guardFinite(() -> mods.eln.fluid.FluidWorld.whereIs(n));   // (what a device put in during a background step)
             n.update();
         }
@@ -933,16 +928,12 @@ public final class CoreStep {
                 mv = both;
             }
             double[] r = remE[k];
-            if (c != null) r[5] += c.workJ * kept;
+            if (c != null) r[5] += c.workJ;
             if (mv == null) continue;
             int S = mv.length - 1;
-            if (kept != 1) {
-                mv = mv.clone();
-                for (int j = 0; j < mv.length; j++) mv[j] *= kept;
-            }
             // (the exchange's water by its own phases: liquid down, vapour up; the streams' net by the upwind packet. Netted
             // and split by one xl, a boiler's steam meter read the steam out less the condensate coming back)
-            double exL = c == null ? 0 : c.exLiquid * kept, exV = c == null ? 0 : c.exVapour * kept, streams = mv[0] - (exL - exV);
+            double exL = c == null ? 0 : c.exLiquid, exV = c == null ? 0 : c.exVapour, streams = mv[0] - (exL - exV);
             r[0] += streams * xl[k] + exL;
             r[1] += streams * (1 - xl[k]) - exV;
             r[2] += mv[1];
