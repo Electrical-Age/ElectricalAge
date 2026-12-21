@@ -5,9 +5,9 @@
 # 3. Compares Lean against Java via `speccheck` (and verifies `--control` catches mutated arithmetic).
 #
 # Usage:
-#   fluidcore/spec/check.sh [--keep|--fast] [--suite=V|S|F|P|W|M] [--fluidcore-only]
+#   fluidcore/spec/check.sh [--keep|--fast] [--suite=V|S|F|P|W|M|A] [--fluidcore-only]
 #   --keep / --fast   reuse existing fluidcore/build/spec-vectors.txt without invoking Gradle
-#   --suite=TAG       check only one suite (V=Limiter, S=Step, F=Flux, P=Split, W=WaterGasFast, M=MNA)
+#   --suite=TAG       check only one suite (V=Limiter, S=Step, F=Flux, P=Split, W=WaterGasFast, M=MNA, A=AD)
 #   --fluidcore-only  leave out the vectors that need the whole mod built: CoreStep's (`CoreStepSpecTest`), MNA's (`MnaSpecAuditTest`)
 set -eu
 cd "$(dirname "$0")"

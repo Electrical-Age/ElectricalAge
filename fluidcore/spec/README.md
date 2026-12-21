@@ -182,6 +182,16 @@ What the electrical MNA core guarantees (`MnaSpec`):
 | M7 | **Line Schur collapse.** Eliminating interior nodes of a series resistor chain yields `R_tot = ∑ R_i`, `i = (u_a - u_b) / R_tot`, and `u_k = u_a - (prefixSum k) * i`. | `Woodbury.line_schur_collapse`, `line_chain_voltage_step` | `Line.simProcessFlush` |
 | PV | **PV operating point.** `PvCurve.solve`'s residual is continuous and strictly increasing on `ℝ`, giving a unique root on `[min(0, Uth - Rth Iph), Voc]` via `FluidSpec.MonotoneRoot`. | `PortLaws.pvCurve_unique_root` | `PvCurve.solve` |
 
+What forward-mode AD guarantees for width-projection and lifted thermo (`FluidSpec.AD`):
+
+| | Statement | Lean (`AD.`) | Java |
+|---|---|---|---|
+| A1 | **Linear tangent pullback.** Any linear map on the gradient space commutes with every `D` expression (`const`, `var`, `add`, `sub`, `mul`, `div`, `addC`, `mulC`, `exp`, `log`, `lin`, `softplus`). | `evalR_linear_pullback` | `D` |
+| A2 | **Width projection (`nGrad ∈ {0, 2, S+2}`).** Evaluating with `nGrad = 0` matches full-gradient `.v` exactly (justifying zero-gradient `MixFluid.core` for `bracket`/`gasVolume`/`energyAt`); evaluating with `nGrad = k ≤ n` (e.g. `k = 2` for `(T, Vg)` inner Newton) matches full-gradient `.v` and its first `k` slopes exactly. | `evalR_value_only`, `evalR_prefix_proj` | `D`, `MixFluid.core` |
+| A3 | **`D.lift` chain-rule functoriality.** Evaluating any closed 1-arg or 2-arg expression on its own 1- or 2-wide basis and pulling back equals direct evaluation on the full node gradient (`#242`). | `dLift1_functorial`, `dLift2_functorial` | `D.lift` |
+| A4 | **`D.softplus` derivatives & `±37` cut.** Exact partial derivatives `∂/∂x = sig(x/w)` and `∂/∂w = sp(x/w) - (x/w) sig(x/w)`; cutting at `±37` keeps `sig` error under `e^-37 < 0.5 ulp(1)`. | `dSoftplus_deriv_x`, `dSoftplus_deriv_w`, `sig_cut37_upper`, `sig_cut37_lower` | `D.softplus` |
+| A5 | **Implicit-function 2×2 Jacobian solve.** Once inner `nGrad = 2` Newton converges with `det ≠ 0`, Cramer's solve gives exact `J (dT, dVg) + (r0, r1) = 0`. | `flash_ift_cramer` | `MixFluid.complete` |
+
 ## Files
 
 | | |
@@ -197,9 +207,11 @@ What the electrical MNA core guarantees (`MnaSpec`):
 | `FluidSpec/Flux.lean` | F1 to F10. |
 | `FluidSpec/Split/Impl.lean` | Executable `Float` Split + `WaterAir` + `WaterGasFast ≡ MixFluid` parity checks. |
 | `FluidSpec/Split.lean` | P1 to P4 (`±37` cut, `softCode_close`, `lam_init_clamp`). |
+| `FluidSpec/AD/Impl.lean` | Executable `Float` forward-mode `D` kernels (`±37` `dSoftplus`, `dLift1/2`, `dProject`). Lean core only. |
+| `FluidSpec/AD.lean` | A1 to A5 (linear pullback, width projection `nGrad ∈ {0, 2, S+2}`, `D.lift` functoriality, `±37` `D.softplus`, IFT Cramer solve). |
 | `MnaSpec/PortLaws/Impl.lean` | Executable `Float` MNA port laws (`droop`, `powerSource`, `buck`, `getTh`, `delayCouple`). Lean core only. |
 | `MnaSpec/PortLaws.lean` | M1, M4, M5, M6, and `PvCurve` proofs. |
 | `MnaSpec/Woodbury/Impl.lean` | Executable LU + Woodbury solve & `inverseAt` (general and symmetric). Lean core only. |
 | `MnaSpec/Woodbury.lean` | M3 (`woodbury_identity`, `woodbury_symmetric_Z`, symmetric `Transformer` stamp) and M7 (`Line` Schur collapse). |
-| `FluidSpec/SpecCheck.lean` | `speccheck`: unified differential checker across V/S/F/P/W/M vectors (Lean core only). |
+| `FluidSpec/SpecCheck.lean` | `speccheck`: unified differential checker across V/S/F/P/W/M/A vectors (Lean core only). |
 | `FluidSpec/Audit.lean` | Automated full-namespace axiom audit across `FluidSpec.*` and `MnaSpec.*`. |

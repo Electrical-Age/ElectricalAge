@@ -8,3 +8,5 @@ import FluidSpec.Flux.Impl
 import FluidSpec.Flux
 import FluidSpec.Split.Impl
 import FluidSpec.Split
+import FluidSpec.AD.Impl
+import FluidSpec.AD

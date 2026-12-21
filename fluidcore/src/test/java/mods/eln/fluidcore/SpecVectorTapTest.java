@@ -303,6 +303,9 @@ class SpecVectorTapTest {
             } finally {
                 MixFluid.WATER_GAS_FAST = prevFast;
             }
+
+            // 4. AD (A suite): D.softplus ±37 cut (red-lights D.java:119-120!), D.lift 1-arg/2-arg, width projection nGrad ∈ {0, 2, 9}
+            AdSpecAuditTest.emitAllVectors(out);
         }
     }
 

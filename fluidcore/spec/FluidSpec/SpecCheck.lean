@@ -2,6 +2,7 @@ import FluidSpec.Limiter.Impl
 import FluidSpec.Step.Impl
 import FluidSpec.Flux.Impl
 import FluidSpec.Split.Impl
+import FluidSpec.AD.Impl
 import MnaSpec.PortLaws.Impl
 import MnaSpec.Woodbury.Impl
 /-
@@ -12,9 +13,10 @@ Reads tagged hex-encoded vector lines recorded by Java tests (`FLUIDCORE_VECTORS
   F ...  Flux (`streams` ±37 cancellation-free, `checksp`, `pumpwork`, `turbinework`, `window`, `flowsig`)
   P ...  Split (`group` MixFluid.split invariants + lam <= 1, `waterair` mv >= 0 + cushion-free vapourMass)
   W ...  WaterGasFast ≡ MixFluid parity (state + slopes)
-  M ...  MNA (`droop`, `powersource`, `powerbipole`, `buck`, `getth`, `delaycouple`, `woodbury`, `symwoodbury`)
+  M ...  MNA (`droop`, `powersource`, `powerbipole`, `buck`, `getth`, `woodbury`, `symwoodbury`)
+  A ...  AD (`softplus` ±37, `lift1`, `lift2`, `proj` width-projection nGrad ∈ {0, 2, S+2})
 
-Usage: `lake exe speccheck <vectors-file> [--control] [--suite=V|S|F|P|W|M]`
+Usage: `lake exe speccheck <vectors-file> [--control] [--suite=V|S|F|P|W|M|A]`
 Fails if any mismatch is found OR if any requested suite has 0 vectors (non-vacuity).
 -/
 open FluidSpec.Limiter
@@ -398,6 +400,100 @@ def checkMna (control : Bool) (t : Array String) : String × Option String :=
   else
     (s!"unknown:{sub}", some s!"unknown M sub-tag {sub}")
 
+-- ===== A: Forward-mode AD (D.softplus ±37, D.lift functoriality, nGrad width projection) =====
+
+def checkAD (control : Bool) (t : Array String) : String × Option String :=
+  let sub := t[1]!
+  let src := t[2]!
+  let bump := if control then 1e-6 else 0.0
+  if sub == "softplus" then
+    let xv := parseHex t[3]!
+    let xg0 := parseHex t[4]!
+    let xg1 := parseHex t[5]!
+    let wv := parseHex t[6]!
+    let wg0 := parseHex t[7]!
+    let wg1 := parseHex t[8]!
+    let jV := parseHex t[9]!
+    let jG0 := parseHex t[10]!
+    let jG1 := parseHex t[11]!
+    let r := FluidSpec.AD.Impl.dSoftplus ⟨xv, #[xg0, xg1]⟩ ⟨wv, #[wg0, wg1]⟩
+    let v' := r.v + bump
+    let err :=
+      if !approxEq v' jV 16 0.0 1e-15 then some s!"softplus v spec={v'} java={jV}"
+      else if !approxEq r.g[0]! jG0 16 0.0 1e-15 then some s!"softplus g[0] spec={r.g[0]!} java={jG0}"
+      else if !approxEq r.g[1]! jG1 16 0.0 1e-15 then some s!"softplus g[1] spec={r.g[1]!} java={jG1}"
+      else none
+    (s!"softplus:{src}", err)
+  else if sub == "lift1" then
+    let n := t[3]!.toNat!
+    let xv := parseHex t[4]!
+    let xg := (Array.range n).map fun i => parseHex t[5 + i]!
+    let jb := 5 + n
+    let jDirV := parseHex t[jb]!
+    let jDirG := (Array.range n).map fun i => parseHex t[jb + 1 + i]!
+    let lb := jb + 1 + n
+    let jLiftV := parseHex t[lb]!
+    let jLiftG := (Array.range n).map fun i => parseHex t[lb + 1 + i]!
+    let s := FluidSpec.AD.Impl.dLift1 ⟨xv, xg⟩ FluidSpec.AD.Impl.thermoVLiq
+    let sv := s.v + bump
+    let err :=
+      if !approxEq sv jDirV 32 1e-14 1e-12 then some s!"lift1 dir v spec={sv} java={jDirV}"
+      else if !approxEq sv jLiftV 32 1e-14 1e-12 then some s!"lift1 lift v spec={sv} java={jLiftV}"
+      else
+        (List.range n).firstM fun i =>
+          if !approxEq s.g[i]! jDirG[i]! 32 1e-14 1e-12 then
+            some s!"lift1 dir g[{i}] spec={s.g[i]!} java={jDirG[i]!}"
+          else if !approxEq s.g[i]! jLiftG[i]! 32 1e-14 1e-12 then
+            some s!"lift1 lift g[{i}] spec={s.g[i]!} java={jLiftG[i]!}"
+          else none
+    (s!"lift1:{src}", err)
+  else if sub == "lift2" then
+    let n := t[3]!.toNat!
+    let xv := parseHex t[4]!
+    let xg := (Array.range n).map fun i => parseHex t[5 + i]!
+    let yb := 5 + n
+    let yv := parseHex t[yb]!
+    let yg := (Array.range n).map fun i => parseHex t[yb + 1 + i]!
+    let jb := yb + 1 + n
+    let jDirV := parseHex t[jb]!
+    let jDirG := (Array.range n).map fun i => parseHex t[jb + 1 + i]!
+    let lb := jb + 1 + n
+    let jLiftV := parseHex t[lb]!
+    let jLiftG := (Array.range n).map fun i => parseHex t[lb + 1 + i]!
+    let s := FluidSpec.AD.Impl.dLift2 ⟨xv, xg⟩ ⟨yv, yg⟩ FluidSpec.AD.Impl.thermoUVap
+    let sv := s.v + bump
+    let err :=
+      if !approxEq sv jDirV 32 1e-11 1e-12 then some s!"lift2 dir v spec={sv} java={jDirV}"
+      else if !approxEq sv jLiftV 32 1e-11 1e-12 then some s!"lift2 lift v spec={sv} java={jLiftV}"
+      else
+        (List.range n).firstM fun i =>
+          if !approxEq s.g[i]! jDirG[i]! 32 1e-11 1e-12 then
+            some s!"lift2 dir g[{i}] spec={s.g[i]!} java={jDirG[i]!}"
+          else if !approxEq s.g[i]! jLiftG[i]! 32 1e-11 1e-12 then
+            some s!"lift2 lift g[{i}] spec={s.g[i]!} java={jLiftG[i]!}"
+          else none
+    (s!"lift2:{src}", err)
+  else if sub == "proj" then
+    let n := t[3]!.toNat!
+    let k := t[4]!.toNat!
+    let vFull := parseHex t[5]!
+    let gFull := (Array.range n).map fun i => parseHex t[6 + i]!
+    let pb := 6 + n
+    let vProj := parseHex t[pb]!
+    let gProj := (Array.range k).map fun i => parseHex t[pb + 1 + i]!
+    let p := FluidSpec.AD.Impl.dProject k ⟨vFull, gFull⟩
+    let pv := p.v + bump
+    let err :=
+      if !approxEq pv vProj 16 1e-12 1e-12 then some s!"proj v full={pv} proj={vProj}"
+      else
+        (List.range k).firstM fun i =>
+          if !approxEq p.g[i]! gProj[i]! 16 1e-12 1e-12 then
+            some s!"proj g[{i}] full={p.g[i]!} proj={gProj[i]!}"
+          else none
+    (s!"proj:{src}", err)
+  else
+    (s!"unknown:{sub}", some s!"unknown A sub-tag {sub}")
+
 end FluidSpec.SpecCheck
 
 open FluidSpec.SpecCheck in
@@ -407,7 +503,7 @@ def main (args : List String) : IO UInt32 := do
   let suiteFilter : Option String := suiteArg.map (fun s => (s.drop 8).toString)
   let files := args.filter (fun a => a != "--control" && !a.startsWith "--suite=")
   let some file := files.head? | do
-    IO.eprintln "Usage: speccheck <vectors-file> [--control] [--suite=V|S|F|P|W|M]"
+    IO.eprintln "Usage: speccheck <vectors-file> [--control] [--suite=V|S|F|P|W|M|A]"
     return 2
   let lines := (← IO.FS.lines file).filter (fun l => !l.trimAscii.isEmpty)
   let mut totalV := 0; let mut badV := 0
@@ -416,6 +512,7 @@ def main (args : List String) : IO UInt32 := do
   let mut totalP := 0; let mut badP := 0
   let mut totalW := 0; let mut badW := 0
   let mut totalM := 0; let mut badM := 0
+  let mut totalA := 0; let mut badA := 0
   let mut printed := 0
   let want (tag : String) : Bool :=
     match suiteFilter with
@@ -433,6 +530,7 @@ def main (args : List String) : IO UInt32 := do
       else if tag == "P" then checkSplit control t
       else if tag == "W" then checkParity control t
       else if tag == "M" then checkMna control t
+      else if tag == "A" then checkAD control t
       else ("?", none)
     match tag with
     | "V" => totalV := totalV + 1; if res.isSome then badV := badV + 1
@@ -441,6 +539,7 @@ def main (args : List String) : IO UInt32 := do
     | "P" => totalP := totalP + 1; if res.isSome then badP := badP + 1
     | "W" => totalW := totalW + 1; if res.isSome then badW := badW + 1
     | "M" => totalM := totalM + 1; if res.isSome then badM := badM + 1
+    | "A" => totalA := totalA + 1; if res.isSome then badA := badA + 1
     | _ => pure ()
     match res with
     | some msg =>
@@ -448,9 +547,9 @@ def main (args : List String) : IO UInt32 := do
         IO.println s!"MISMATCH [{tag}] ({src}): {msg}"
         printed := printed + 1
     | none => pure ()
-  let total := totalV + totalS + totalF + totalP + totalW + totalM
-  let bad := badV + badS + badF + badP + badW + badM
-  IO.println s!"speccheck summary: V={totalV} (bad {badV}), S={totalS} (bad {badS}), F={totalF} (bad {badF}), P={totalP} (bad {badP}), W={totalW} (bad {badW}), M={totalM} (bad {badM}); total {total}, mismatches {bad}"
+  let total := totalV + totalS + totalF + totalP + totalW + totalM + totalA
+  let bad := badV + badS + badF + badP + badW + badM + badA
+  IO.println s!"speccheck summary: V={totalV} (bad {badV}), S={totalS} (bad {badS}), F={totalF} (bad {badF}), P={totalP} (bad {badP}), W={totalW} (bad {badW}), M={totalM} (bad {badM}), A={totalA} (bad {badA}); total {total}, mismatches {bad}"
   if total == 0 then
     IO.eprintln "ERROR: 0 vectors checked (vacuous run)"
     return 2
