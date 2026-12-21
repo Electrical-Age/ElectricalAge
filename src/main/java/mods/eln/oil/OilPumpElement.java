@@ -205,6 +205,9 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
             }
             rate = 0.9 * rate + 0.1 * (got / Math.max(time, 1e-6));
             if (got > 0) status = source < 0 ? "Pumping water" : water ? "Pumping water (lake #" + source + ")" : "Pumping crude";
+            // (else the last state stays: a pump cut off by an unjoined cable said "Pumping crude"; Baughn 2026-12-21)
+            else if (load.getU() < 0.1 * desc.nominalU) status = "No power";
+            else if (status.equals("No power")) status = "Idle";
             lake = OilRecovery.oil(res) ? OilRecovery.describe(level, res) : null;
         }
     }

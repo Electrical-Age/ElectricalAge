@@ -45,6 +45,7 @@ public final class OilCases {
         cases.add(new SeparatorSound());
         cases.add(new Pump(false));
         cases.add(new Pump(true));
+        cases.add(new Pump(false, false));
         for (String[] row : RatedPump.ROWS) cases.add(new RatedPump(row[0], row[1]));
         cases.add(new PumpTiers());
         cases.add(new Boiler());
@@ -1621,17 +1622,23 @@ public final class OilCases {
      * crude's heat value + a tiny lift), ~7.8 mB/s; the lake's record loses what the tank gains. Water at 20 J/mB.
      */
     static final class Pump implements TestCase {
-        final boolean water;
+        final boolean water, fed;
         mods.eln.oil.OilPumpElement pump;
         Reservoir r;
         long before;
 
         Pump(boolean water) {
+            this(water, true);
+        }
+
+        /** fed false: no cable, so it must say it has no power (a player's unjoined cable read "Pumping crude"). */
+        Pump(boolean water, boolean fed) {
             this.water = water;
+            this.fed = fed;
         }
 
         public String id() {
-            return water ? "oil_pump_water" : "oil_pump_lake";
+            return !fed ? "oil_pump_unpowered" : water ? "oil_pump_water" : "oil_pump_lake";
         }
 
         public int width() {
@@ -1653,11 +1660,17 @@ public final class OilCases {
             }
             Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
             pump = (mods.eln.oil.OilPumpElement) l.device(0 + (81 << 6), 2, 1);
-            l.feed(ctx.at(2, 1, 1), pump.front.left());
+            if (fed) l.feed(ctx.at(2, 1, 1), pump.front.left());
         }
 
         public void measure(TestContext ctx) {
             int got = (int) pump.producedMb;
+            if (!fed) {
+                ctx.check("oil: an unpowered pump pumps nothing and says it has no power", got == 0
+                    && mods.eln.i18n.I18N.tr("No power").equals(pump.getWaila().get(mods.eln.i18n.I18N.tr("State"))), got + " mB, " + pump.getWaila());
+                ReservoirData.get(ctx.level()).remove(r);
+                return;
+            }
             var fluid = pump.lastWater ? net.minecraft.world.level.material.Fluids.WATER : Oil.CRUDE.get();
             BlockPos under = ctx.at(2, 0, 1).below();
             ctx.line("oil: pump " + (water ? "water" : "lake") + ": " + got + " mB in 5 s, " + pump.getWaila() + ", at(under) "
