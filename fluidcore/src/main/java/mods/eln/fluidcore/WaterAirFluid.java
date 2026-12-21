@@ -110,7 +110,7 @@ final class WaterAirFluid implements NodeFluid {
 
     double headSlope(double L, double f) {
         double w = 0.25 * BAND, x = (L - f) / w;
-        double sig = x > 30 ? 1 : x < -30 ? Math.exp(x) : 1 / (1 + Math.exp(-x));
+        double sig = x > D.SOFT_CUT ? 1 : x < -D.SOFT_CUT ? Math.exp(x) : 1 / (1 + Math.exp(-x));
         return G * H / WaterAir.V0 * sig;
     }
 

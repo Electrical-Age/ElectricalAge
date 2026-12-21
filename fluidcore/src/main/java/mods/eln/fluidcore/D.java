@@ -6,6 +6,13 @@ package mods.eln.fluidcore;
  * Immutable; every operation allocates.
  */
 final class D {
+    /**
+     * Where every softplus in fluidcore turns into its asymptotes: x above it, e^x below minus it. At 37, e^-37 is
+     * under half an ulp of 1, so neither cut moves the value by a bit (at 30 the upper cut dropped it by 26 ulps and the
+     * lower by 347, so softplus fell where it should rise; spec FluidSpec.Flux.Impl.softCut).
+     */
+    static final double SOFT_CUT = 37;
+
     final double v;
     final double[] g;
 
@@ -116,8 +123,8 @@ final class D {
     /** Smooth max(0, x) over width w: w softplus(x / w), with w itself an input. */
     static D softplus(D x, D w) {
         double t = x.v / w.v;
-        double sp = t > 30 ? t : t < -30 ? Math.exp(t) : Math.log1p(Math.exp(t));
-        double sig = t > 30 ? 1 : t < -30 ? Math.exp(t) : 1 / (1 + Math.exp(-t));
+        double sp = t > SOFT_CUT ? t : t < -SOFT_CUT ? Math.exp(t) : Math.log1p(Math.exp(t));
+        double sig = t > SOFT_CUT ? 1 : t < -SOFT_CUT ? Math.exp(t) : 1 / (1 + Math.exp(-t));
         double dw = sp - t * sig;
         double[] r = new double[x.g.length];
         for (int i = 0; i < r.length; i++) r[i] = sig * x.g[i] + dw * w.g[i];

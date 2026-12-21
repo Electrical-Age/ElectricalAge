@@ -64,9 +64,9 @@ final class MixFluid implements NodeFluid {
         none = D.c(0, NG);
     }
 
-    /** True when the zero-D water+ideal-gases fast path applies (requires 1 / EPS_L > 30 so softInv(n, EPS_L * n) == n). */
+    /** True when the zero-D water+ideal-gases fast path applies (requires 1 / EPS_L > D.SOFT_CUT so softInv(n, EPS_L * n) == n). */
     private boolean useWaterGasFast() {
-        return WATER_GAS_FAST && waterGasOnly && WaterAir.EPS_L < 0.03;
+        return WATER_GAS_FAST && waterGasOnly && WaterAir.EPS_L > 0 && WaterAir.EPS_L < 1 / D.SOFT_CUT;
     }
 
     /** The liquid of every volatile in a group that holds nothing (emptyGroup): zero, no slopes. One object (a D is
@@ -431,7 +431,7 @@ final class MixFluid implements NodeFluid {
             for (int a = 0; a < k; a++) {
                 if (inf[a] || nn[a].v <= 0) continue;
                 // (above the cut the argument itself, not w (x / w): one species alone then stays at y = n to the bit)
-                double xa = y + (c[a].v - c[b].v), t = xa / w, sa = t > 30 ? xa : w * soft(t);
+                double xa = y + (c[a].v - c[b].v), t = xa / w, sa = t > D.SOFT_CUT ? xa : w * soft(t);
                 Hv += nn[a].v / sa;
                 HY -= nn[a].v * sig(t) / (sa * sa);
             }
@@ -464,7 +464,7 @@ final class MixFluid implements NodeFluid {
         // n_b - y is exact where y is within a factor 2 of n_b (b's liquid there; elsewhere, b mostly vapour or a
         // trace, n_b - N is the precise one).
         double defV = t0 > 0 && y >= 0.5 * nn[b].v && y <= 2 * nn[b].v
-            ? (nn[b].v - y) + c[b].v - (t0 > 30 ? 0 : w * Math.log1p(Math.exp(-t0)))
+            ? (nn[b].v - y) + c[b].v - (t0 > D.SOFT_CUT ? 0 : w * Math.log1p(Math.exp(-t0)))
             : nn[b].v - N.v;
         double[] gDef = new double[n];
         for (int q = 0; q < n; q++) gDef[q] = nn[b].g[q] - gN[q];
@@ -558,28 +558,28 @@ final class MixFluid implements NodeFluid {
 
     /** softplus(t) = ln(1 + e^t), cut as D.softplus cuts it. */
     private static double soft(double t) {
-        return t > 30 ? t : t < -30 ? Math.exp(t) : Math.log1p(Math.exp(t));
+        return t > D.SOFT_CUT ? t : t < -D.SOFT_CUT ? Math.exp(t) : Math.log1p(Math.exp(t));
     }
 
     /** softplus'(t). */
     private static double sig(double t) {
-        return t > 30 ? 1 : t < -30 ? Math.exp(t) : 1 / (1 + Math.exp(-t));
+        return t > D.SOFT_CUT ? 1 : t < -D.SOFT_CUT ? Math.exp(t) : 1 / (1 + Math.exp(-t));
     }
 
     /** ln softplus(t), finite where softplus underflows. */
     private static double lnSoft(double t) {
-        return t > 30 ? Math.log(t) : t < -30 ? t : Math.log(Math.log1p(Math.exp(t)));
+        return t > D.SOFT_CUT ? Math.log(t) : t < -D.SOFT_CUT ? t : Math.log(Math.log1p(Math.exp(t)));
     }
 
     /** ln softplus'(t). */
     private static double lnSig(double t) {
-        return t > 30 ? 0 : t < -30 ? t : -Math.log1p(Math.exp(-t));
+        return t > D.SOFT_CUT ? 0 : t < -D.SOFT_CUT ? t : -Math.log1p(Math.exp(-t));
     }
 
     /** Where w softplus(x / w) is n > 0. */
     private static double softInv(double n, double w) {
         double t = n / w;
-        return t > 30 ? n : w * Math.log(Math.expm1(t));
+        return t > D.SOFT_CUT ? n : w * Math.log(Math.expm1(t));
     }
 
     private static int pick(D[] c, D[] nn, boolean[] inf) {

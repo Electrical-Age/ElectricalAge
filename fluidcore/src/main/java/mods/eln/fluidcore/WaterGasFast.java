@@ -368,7 +368,7 @@ final class WaterGasFast {
             return out;
         }
         double w = 0.25 * BAND, x = (s.level - f) / w;
-        double sig = x > 30 ? 1 : x < -30 ? Math.exp(x) : 1 / (1 + Math.exp(-x));
+        double sig = x > D.SOFT_CUT ? 1 : x < -D.SOFT_CUT ? Math.exp(x) : 1 / (1 + Math.exp(-x));
         double hs = G * H / V0 * sig;
         double[] out = new double[C];
         for (int k = 0; k < C; k++) out[k] = s.dP[k] + hs * s.dLevel[k];

@@ -296,7 +296,7 @@ public final class WaterAir {
     /** softplus of z over width w (w > 0): smooth max(0, z), within w ln 2 of it. */
     static double softplus(double z, double w) {
         double x = z / w;
-        return x > 30 ? z : x < -30 ? w * Math.exp(x) : w * fastLog1p(Math.exp(x));
+        return x > D.SOFT_CUT ? z : x < -D.SOFT_CUT ? w * Math.exp(x) : w * fastLog1p(Math.exp(x));
     }
 
     // ---- the state at given T and gas volume (explicit: what the residuals and the outputs are made of)
@@ -362,13 +362,13 @@ public final class WaterAir {
             if (den > 0) {
                 double mvs = vg / den;
                 double z = mw - mvs, xw = z / w;
-                if (xw > 30) {
+                if (xw > D.SOFT_CUT) {
                     mv = mvs;
                     ml = mw - mv;
                 } else if (xw > 0) {
                     mv = mvs - w * fastLog1p(Math.exp(-xw));
                     ml = mw - mv;
-                } else if (xw < -30) {
+                } else if (xw < -D.SOFT_CUT) {
                     ml = w * Math.exp(xw);
                     mv = mw - ml;
                 } else {
@@ -441,7 +441,7 @@ public final class WaterAir {
                 double dmvsV = (1 - mvs * ddenV) / den;
                 double z = mw - mvs, xw = z / w;
                 double sig;
-                if (xw > 30) {
+                if (xw > D.SOFT_CUT) {
                     mv = mvs;
                     ml = mw - mv;
                     sig = 1;
@@ -450,7 +450,7 @@ public final class WaterAir {
                     mv = mvs - w * fastLog1p(ex);
                     ml = mw - mv;
                     sig = 1 / (1 + ex);
-                } else if (xw < -30) {
+                } else if (xw < -D.SOFT_CUT) {
                     double ex = Math.exp(xw);
                     ml = w * ex;
                     mv = mw - ml;
@@ -976,7 +976,7 @@ public final class WaterAir {
                 double mvs = vg / den;
                 double z = mw - mvs, xw = z / w;
                 double sig, dmlw;
-                if (xw > 30) {
+                if (xw > D.SOFT_CUT) {
                     mv = mvs;
                     ml = mw - mv;
                     sig = 1;
@@ -988,7 +988,7 @@ public final class WaterAir {
                     ml = mw - mv;
                     sig = 1 / (1 + ex);
                     dmlw = lg + xw * ex * sig;
-                } else if (xw < -30) {
+                } else if (xw < -D.SOFT_CUT) {
                     double ex = Math.exp(xw);
                     ml = w * ex;
                     mv = mw - ml;

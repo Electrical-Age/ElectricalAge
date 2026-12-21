@@ -31,8 +31,8 @@ class FluxShapeTest {
         for (int i = 0; i < 400000; i++) {
             double x = switch (i % 4) {
                 case 0 -> -45 + 90 * r.nextDouble();
-                case 1 -> 25 + 6 * r.nextDouble();
-                case 2 -> 30 + (r.nextInt(41) - 20) * Math.ulp(30.0);
+                case 1 -> 25 + 15 * r.nextDouble();
+                case 2 -> D.SOFT_CUT + (r.nextInt(41) - 20) * Math.ulp(D.SOFT_CUT);
                 default -> Math.pow(10, 1.5 + 4 * r.nextDouble()) * (r.nextBoolean() ? 1 : -1);
             };
             e.g = Math.pow(10, -9 + 6 * r.nextDouble());
@@ -53,11 +53,11 @@ class FluxShapeTest {
         }
     }
 
-    /** The streams of an edge and of the same edge turned round mirror each other, to the softplus's cut at 30 bands. */
+    /** The streams of an edge and of the same edge turned round mirror each other, to the softplus's cut at D.SOFT_CUT bands. */
     @Test
     void streamsMirror() {
         Network.Edge e = pair(1e-5);
-        double cut = e.g * Network.SPLIT_DP * Math.exp(-30);
+        double cut = e.g * Network.SPLIT_DP * Math.exp(-D.SOFT_CUT);
         for (double x = -40; x <= 40; x += 0.37) {
             e.boost = x * Network.SPLIT_DP;
             double[] q = Network.streams(e);

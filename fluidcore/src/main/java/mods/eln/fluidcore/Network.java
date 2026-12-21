@@ -547,9 +547,15 @@ public final class Network {
             // (far above the band the return stream is under 1e-13 of the flow: none, exactly; taken as q+ - q there,
             // rounding left it a few 1e-16 kg/s either side of zero, and a negative stream sends b's species from a)
             if (e.kind == Kind.CHECK) return new double[]{e.g * SPLIT_DP * checkSp(x), 0, e.g * checkSg(x), 0};
-            if (x > 30) return new double[]{e.g * dp, 0, e.g, 0};
-            double sp = x > 30 ? x : x < -30 ? Math.exp(x) : Math.log1p(Math.exp(x));
-            double sig = x > 30 ? 1 : x < -30 ? Math.exp(x) : 1 / (1 + Math.exp(-x));
+            if (x > D.SOFT_CUT) return new double[]{e.g * dp, 0, e.g, 0};
+            if (x > 0) {
+                // (forward, the return stream on its own, g S softplus(-x), and q+ = q- + g dp: as q+ - g dp it lost
+                // every digit near the cut and went a few 1e-16 kg/s negative; spec Flux.Impl.streams)
+                double ex = Math.exp(-x), qm = e.g * SPLIT_DP * Math.log1p(ex);
+                return new double[]{e.g * dp + qm, qm, e.g / (1 + ex), -e.g * ex / (1 + ex)};
+            }
+            double sp = x < -D.SOFT_CUT ? Math.exp(x) : Math.log1p(Math.exp(x));
+            double sig = x < -D.SOFT_CUT ? Math.exp(x) : 1 / (1 + Math.exp(-x));
             double qp = e.g * SPLIT_DP * sp;
             return new double[]{qp, qp - e.g * dp, e.g * sig, e.g * sig - e.g};
         }
@@ -817,13 +823,13 @@ public final class Network {
         return new double[]{f * f / (f + 1), df * (f * f + 2 * f) / ((f + 1) * (f + 1))};
     }
 
-    /** softplus and its slope, cut 30 either side as the streams are. */
+    /** softplus and its slope, cut at D.SOFT_CUT either side as the streams are. */
     static double spc(double x) {
-        return x > 30 ? x : x < -30 ? Math.exp(x) : Math.log1p(Math.exp(x));
+        return x > D.SOFT_CUT ? x : x < -D.SOFT_CUT ? Math.exp(x) : Math.log1p(Math.exp(x));
     }
 
     static double sgc(double x) {
-        return x > 30 ? 1 : x < -30 ? Math.exp(x) : 1 / (1 + Math.exp(-x));
+        return x > D.SOFT_CUT ? 1 : x < -D.SOFT_CUT ? Math.exp(x) : 1 / (1 + Math.exp(-x));
     }
 
     /**
