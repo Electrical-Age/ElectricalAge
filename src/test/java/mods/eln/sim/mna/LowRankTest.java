@@ -153,8 +153,8 @@ public class LowRankTest {
     }
 
     /** Over 100 states (InterSystemAbstraction): ground resistors and an abstracted connection hunting every step, the
-     *  connection's change reaching both SubSystems through the abstraction's half-resistors (and DelayInterSystem2's
-     *  Rth cache, keyed on matrixVersion) without a rebuild: as the twin that rebuilds. */
+     *  connection's change reaching both SubSystems through the abstraction's half-resistors without a
+     *  rebuild: as the twin that rebuilds. */
     @Test
     void aSplitNetworkHuntingMatchesTheRebuild() {
         Random rnd = new Random(7);

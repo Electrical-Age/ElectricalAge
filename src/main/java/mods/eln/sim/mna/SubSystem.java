@@ -32,8 +32,7 @@ public class SubSystem {
 
     double dt;
     boolean matrixValid = false;
-    /** Counts changes of the matrix (rebuilds and low-rank updates): inter-system Thevenin resistances depend only on
-     *  the matrix (DelayInterSystem2). */
+    /** Counts changes of the matrix (rebuilds and low-rank updates). */
     public int matrixVersion = 0;
     /** Counts full rebuilds (/elnlab mnastats). */
     public int rebuildCount = 0;
@@ -89,6 +88,8 @@ public class SubSystem {
     RealMatrix A;
     //RealMatrix I;
     boolean singularMatrix;
+    /** The largest conductance at a node as built or changed since (at least 1 S): the scale of the inverse's rounding. */
+    private double stiffest = 1;
 
     double[][] AInvdata;
     /** A's LU factors with partial pivoting (L below the diagonal, unit; U on and above) and the row order: the step
@@ -185,6 +186,7 @@ public class SubSystem {
         for (int j = 0; j < k; j++) {
             Changed c = cs[j];
             d[j] = c.r.getRInv() - c.g0;
+            stiffest = Math.max(stiffest, c.r.getRInv());
             if (c.w == null) {
                 double[] u = new double[n];
                 if (c.a >= 0) u[c.a] += 1;
@@ -345,6 +347,8 @@ public class SubSystem {
             if (c instanceof ResistorSwitch && ((ResistorSwitch) c).isDiode()) newDiodes.add((ResistorSwitch) c);
         }
         diodes = newDiodes;
+        stiffest = 1;
+        for (int i = 0; i < stateCount; i++) stiffest = Math.max(stiffest, Math.abs(A.getEntry(i, i)));
 
         //	org.apache.commons.math3.linear.
 
@@ -781,38 +785,89 @@ public class SubSystem {
     }
 
     /**
-     * The Thevenin equivalent of the circuit at d, seen through voltageSource (from d to ground), with every other source
-     * as it is now; leaves the source at d's voltage. One solve: the source's current is linear in its voltage, with the
-     * slope A^-1's diagonal entry at its current state, so Rth = -1 / that entry (1.12 solved twice, at 10 V and 5 V,
-     * for the slope: the same number, less the cancellation in the difference; a solar array spent half its electrical
-     * step there).
+     * The Thevenin equivalent of the circuit at d, seen through voltageSource (from d to ground), with every source as it
+     * is now; changes nothing. One solve: the source's current is linear in its voltage, with the slope A^-1's diagonal
+     * entry at its current state, so Rth = -1 / that entry (1.12 solved twice, at 10 V and 5 V, for the slope: the same
+     * number, less the cancellation in the difference; a solar array spent half its electrical step there).
      */
     public Th getTh(State d, VoltageSource voltageSource) {
         Th th = new Th();
-        double originalU = d.state;
-
-        voltageSource.setU(originalU);
+        double u = voltageSource.getU();
         State cs = voltageSource.getCurrentState();
         double i0 = solve(cs);   // (builds the matrix if it has to)
         double slope = singularMatrix ? 0 : inverseAt(cs.getId(), cs.getId());
 
-        double Rth = -1 / slope;
-        double Uth;
-        if (Rth > 10000000000000000000.0 || Rth < 0) {   // (a zero slope: nothing connected; singular: as nothing)
-            Uth = 0;
-            Rth = 10000000000000000000.0;
-        } else {
-            Uth = originalU + Rth * i0;
+        th.R = -1 / slope;
+        th.U = u + th.R * i0;
+        if (th.R > OPEN_OHMS || th.R < 0) {   // (a zero slope: nothing connected; singular: as nothing)
+            th.R = OPEN_OHMS;
+            th.U = 0;
+        } else if (!Double.isFinite(th.U) || Double.isNaN(th.R)) {   // (a singular system: as nothing connected)
+            mods.eln.sim.NanGuard.report("SubSystem.getTh", Double.isNaN(th.R) ? th.R : th.U);
+            th.R = OPEN_OHMS;
+            th.U = Double.isFinite(d.state) ? d.state : 0;
         }
-        voltageSource.setU(originalU);
-        if (!Double.isFinite(Uth) || Double.isNaN(Rth)) {   // (a singular system: as nothing connected)
-            mods.eln.sim.NanGuard.report("SubSystem.getTh", Double.isFinite(Uth) ? Rth : Uth);
-            Uth = originalU;
-            Rth = 10000000000000000000.0;
-        }
-
-        th.R = Rth;
-        th.U = Uth;
         return th;
     }
+
+    /**
+     * The Thevenin equivalent of the circuit between the nodes of a and b, two sources to ground that drive one port (the
+     * current out of a comes back into b: a solar panel, a converter's side), with every other source as it is now:
+     * {a's, b's}, whose U are the open circuit's voltages to ground and whose R add up to the port's, each the rise of its
+     * node per ampere (b's the fall). Changes nothing.
+     * <p>
+     * Not getTh for each: that reads the other terminal as a stiff source, so on a circuit with little or no path to
+     * ground each saw the other's last voltage, and a source of constant current swung between two answers for ever.
+     */
+    public static Th[] getTh(VoltageSource a, VoltageSource b) {
+        SubSystem sa = a.getSubSystem(), sb = b.getSubSystem();
+        // the currents out of a and b now, and as they rise with the two voltages: a conductance g between the nodes, and
+        // ga, gb from each to ground
+        double outA = -sa.solve(a.getCurrentState()), outB = -sb.solve(b.getCurrentState());   // (builds the matrices)
+        int ia = a.getCurrentState().getId(), ib = b.getCurrentState().getId();
+        double g = sa == sb && !sa.singularMatrix ? sa.inverseAt(ia, ib) : 0;
+        double ga = sa.singularMatrix ? 0 : -sa.inverseAt(ia, ia) - g;
+        double gb = sb.singularMatrix ? 0 : -sb.inverseAt(ib, ib) - g;
+        if (g == 0) {   // (two circuits: a side without a path to ground has rounding of either sign, which must not cancel the other's)
+            // (with a charged capacitor on it, a side's rounding divided by its rounding came to kilovolts)
+            if (!(ga > ROUNDING * sa.stiffest)) ga = outA = 0;
+            if (!(gb > ROUNDING * sb.stiffest)) gb = outB = 0;
+        }
+        double rounding = g == 0 ? 0 : 1e-13 * sa.stiffest;
+        double ground = ga + gb, shareA = 0.5, common = 0;
+        // a path to ground no larger than rounding is none: the port floats, and stays where it is. (ga and gb are differences
+        // of the inverse's entries, whose rounding grows with the stiffest cable around, not with the port's own load; taken
+        // for a path, it sent a floating panel on 1 milliohm cables to 135 kV above ground)
+        if (ground > rounding) {
+            shareA = gb / ground;
+            common = -(outA + outB) / ground;
+        } else ground = 0;
+        double through = g + (ground > 0 ? ga * shareA : 0), r = through > (g == 0 ? 0 : ROUNDING * sa.stiffest) ? 1 / through : Double.POSITIVE_INFINITY;
+        double open = r * ((1 - shareA) * outB - shareA * outA);   // the port's voltage moves this far to carry nothing
+        if (r > OPEN_OHMS) {
+            r = OPEN_OHMS;
+            open = b.getU() - a.getU();
+        }
+        Th ta = new Th(), tb = new Th();
+        ta.U = a.getU() + common + shareA * open;
+        tb.U = b.getU() + common - (1 - shareA) * open;
+        ta.R = r * shareA;
+        tb.R = r * (1 - shareA);
+        if (!Double.isFinite(ta.U + tb.U + r)) {   // (a singular system: as nothing connected)
+            mods.eln.sim.NanGuard.report("SubSystem.getTh", Double.isNaN(r) ? r : ta.U + tb.U);
+            ta.U = tb.U = 0;
+            ta.R = tb.R = OPEN_OHMS / 2;
+        }
+        return new Th[]{ta, tb};
+    }
+
+    /**
+     * An entry of the inverse no larger than this times the stiffest conductance is rounding: nothing connected. Up to 2e-16
+     * was seen where nothing is. (Two resistors side by side make a joint of 2e-9 ohm, so a load over 2 Mohm beside one
+     * counts as none; at 1e-13 a 30 kohm load did, and a converter gave it nothing.)
+     */
+    private static final double ROUNDING = 1e-15;
+
+    /** getTh's resistance of a node nothing is connected to. */
+    private static final double OPEN_OHMS = 1e19;
 }

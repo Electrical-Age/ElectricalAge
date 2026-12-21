@@ -39,7 +39,7 @@ public class MpptCoreTest {
 
         /** count panels in parallel, each on its own few blocks of cable to the controller (one curve for all). */
         Rig(double batteryV, boolean converterFirst, boolean commonNegative, int count) {
-            conv = new BuckConverterProcess(inP, inN, inPs, inNs, outP, outN, outPs, outNs);
+            conv = new BuckConverterProcess(inPs, inNs, outPs, outNs);
             conv.setEfficiency(ETA);
             if (converterFirst) root.addProcess(conv);   // the pre-step order follows insertion
             for (int k = 0; k < count; k++) {

@@ -5,7 +5,6 @@ import mods.eln.sim.PvCurve;
 import mods.eln.sim.mna.SubSystem;
 import mods.eln.sim.mna.component.VoltageSource;
 import mods.eln.sim.mna.misc.IRootSystemPreStepProcess;
-import mods.eln.sim.mna.state.State;
 import net.minecraft.nbt.CompoundTag;
 
 /**
@@ -18,14 +17,11 @@ import net.minecraft.nbt.CompoundTag;
  * {@link PvCurve#solve} runs, warm-started from the last operating point.
  */
 public class PvSourceBipole implements IRootSystemPreStepProcess, INBTTReady {
-    private final State aPin, bPin;
     private final VoltageSource aSrc, bSrc;
     private final PvCurve curve;
     private double u, i;
 
-    public PvSourceBipole(State aPin, State bPin, VoltageSource aSrc, VoltageSource bSrc, PvCurve curve) {
-        this.aPin = aPin;
-        this.bPin = bPin;
+    public PvSourceBipole(VoltageSource aSrc, VoltageSource bSrc, PvCurve curve) {
         this.aSrc = aSrc;
         this.bSrc = bSrc;
         this.curve = curve;
@@ -52,8 +48,8 @@ public class PvSourceBipole implements IRootSystemPreStepProcess, INBTTReady {
 
     @Override
     public void rootSystemPreStepProcess() {
-        SubSystem.Th a = this.aPin.getSubSystem().getTh(this.aPin, this.aSrc);
-        SubSystem.Th b = this.bPin.getSubSystem().getTh(this.bPin, this.bSrc);
+        SubSystem.Th[] th = SubSystem.getTh(this.aSrc, this.bSrc);
+        SubSystem.Th a = th[0], b = th[1];
         double uth = a.U - b.U, rth = a.R + b.R;
         double voc = this.curve.voc();
         if (!(uth < voc) || !(rth > 0) || this.curve.iph() <= 0) {

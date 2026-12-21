@@ -136,7 +136,7 @@ public final class MnaMachine implements IRootSystemPreStepProcess {
         if (!core.sourceOn()) return;
         SubSystem s = emf.getSubSystem();
         if (s == null) return;
-        SubSystem.Th th = s.getTh(emf, source); // (leaves the source at the node's voltage: set it right after)
+        SubSystem.Th th = s.getTh(emf, source);
         source.setU(core.sourceVolts(th.U, th.R));
     }
 

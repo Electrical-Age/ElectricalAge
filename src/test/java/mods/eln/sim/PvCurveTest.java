@@ -91,7 +91,7 @@ public class PvCurveTest {
             root.addState(neg);
             root.addComponent(ps);
             root.addComponent(ns);
-            src = new PvSourceBipole(pos, neg, ps, ns, curve);
+            src = new PvSourceBipole(ps, ns, curve);
             root.addProcess(src);
         }
 
@@ -121,6 +121,95 @@ public class PvCurveTest {
             double u = parallelReference(curve, 1, r + 2e-3);
             assertEquals(u, p.pos.state - p.neg.state, 3e-3 * u + 1e-6, "R " + r);
             assertEquals(u * u / (r + 2e-3), p.delivered(), 1e-2 * u * u / r + 1e-6, "power on R " + r);
+        }
+    }
+
+    /**
+     * A load between the panel's terminals and little or nothing to ground: right on the first step at any resistance. (Each
+     * terminal reading the other as a stiff source, a 1 ohm load got 12 V and 0 V by turns.)
+     */
+    @Test
+    void aPanelWithNoPathToGroundSettlesAtOnce() {
+        for (int over : new int[]{1, 49, 50}) for (double toGround : new double[]{0, 1e9, 1e6, 1e3, 1e-3})
+            for (double r : new double[]{0.05, 1, 10, 22, 50, 1000}) {
+                RootSystem root = new RootSystem(DT, over);
+                PvCurve curve = new PvCurve(114, 520).at(1, PvCurve.REF_C);
+                Panel p = new Panel(root, curve, 1e-3);
+                root.addComponent(new Resistor(p.pos, p.neg).setR(r));
+                if (toGround > 0) root.addComponent(new Resistor(p.neg, null).setR(toGround));
+                double u = parallelReference(curve, 1, r);
+                for (int s = 0; s < 5; s++) {
+                    root.step();
+                    String at = "R " + r + ", " + toGround + " ohm to ground, step " + s;
+                    assertEquals(u, p.pos.state - p.neg.state, 1e-5 * u, at);
+                    assertEquals(u * u / r, p.delivered(), 1e-4 * u * u / r, "power, " + at);
+                }
+            }
+    }
+
+    /** With no path to ground at all, on stiff cables: neither terminal strays further from ground than the panel's voltage. */
+    @Test
+    void aFloatingPanelStaysNearGround() {
+        java.util.Random rnd = new java.util.Random(3);
+        for (int k = 0; k < 800; k++) {
+            boolean joined = k % 2 == 0;   // (else two loose cable trees, nothing between them)
+            RootSystem root = new RootSystem(DT, 50);
+            Panel p = new Panel(root, new PvCurve(114, 520).at(1, PvCurve.REF_C), 1e-3);
+            double cable = Math.pow(10, -8.7 + 7.7 * rnd.nextDouble()), load = Math.pow(10, 2 + 7 * rnd.nextDouble());
+            mods.eln.sim.mna.state.State[] end = {p.pos, p.neg};
+            for (int side = 0; side < 2; side++)
+                for (int i = 1 + rnd.nextInt(joined ? 12 : 30); i > 0; i--) {
+                    mods.eln.sim.mna.state.VoltageState s = new mods.eln.sim.mna.state.VoltageState();
+                    root.addState(s);
+                    root.addComponent(new Resistor(end[side], s).setR(cable));
+                    if (joined || rnd.nextBoolean()) end[side] = s;   // (branches where loose)
+                }
+            if (joined) root.addComponent(new Resistor(end[0], end[1]).setR(load));
+            for (int s = 0; s < 20; s++) root.step();
+            String at = "case " + k + ", cable " + cable + ", load " + load + ": " + p.pos.state + " / " + p.neg.state;
+            assertTrue(Math.abs(p.pos.state) < 115 && Math.abs(p.neg.state) < 115, at);
+            assertTrue(p.pos.state - p.neg.state > 90, at);
+        }
+    }
+
+    /** One wire of a panel on a charged capacitor, the other loose: no current, and no kilovolts out of rounding. */
+    @Test
+    void aFloatingCapacitorOnOneTerminalStaysNearGround() {
+        java.util.Random rnd = new java.util.Random(4);
+        for (int k = 0; k < 300; k++) {
+            RootSystem root = new RootSystem(DT, 50);
+            Panel p = new Panel(root, new PvCurve(114, 520).at(1, PvCurve.REF_C), 0.01);
+            mods.eln.sim.mna.state.VoltageState[] s = new mods.eln.sim.mna.state.VoltageState[3];
+            for (int i = 0; i < 3; i++) root.addState(s[i] = new mods.eln.sim.mna.state.VoltageState());
+            root.addComponent(new Resistor(p.neg, s[2]).setR(0.01));
+            root.addComponent(new Resistor(p.pos, s[0]).setR(Math.pow(10, -3 + 2 * rnd.nextDouble())));
+            root.addComponent(new Resistor(s[0], s[1]).setR(5 + rnd.nextInt(1000)));
+            mods.eln.sim.mna.component.Capacitor c = new mods.eln.sim.mna.component.Capacitor(s[0], s[1]);
+            c.setC(k % 2 == 0 ? 1 : 10);
+            root.addComponent(c);
+            s[0].state = 48;
+            for (int i = 0; i < 60; i++) {
+                root.step();
+                assertTrue(Math.abs(s[0].state) < 115, "case " + k + ", step " + i + ": " + s[0].state);
+            }
+        }
+    }
+
+    /** Two resistors side by side (a joint of 2e-9 ohm) across a port are the load they are, not an open circuit. */
+    @Test
+    void aHighOhmLoadBesideAStiffJointIsStillALoad() {
+        for (double load : new double[]{1e2, 1e4, 3e4, 1e5, 1e6}) {
+            RootSystem root = new RootSystem(DT, 50);
+            Panel p = new Panel(root, new PvCurve(114, 520).at(1, PvCurve.REF_C), 1e-3);
+            mods.eln.sim.mna.state.VoltageState x = new mods.eln.sim.mna.state.VoltageState(), y = new mods.eln.sim.mna.state.VoltageState();
+            root.addState(x);
+            root.addState(y);
+            root.addComponent(new Resistor(p.pos, x).setR(load / 2));
+            root.addComponent(new Resistor(x, y).setR(2e-9));
+            root.addComponent(new Resistor(y, p.neg).setR(load / 2));
+            root.step();
+            mods.eln.sim.mna.SubSystem.Th[] th = mods.eln.sim.mna.SubSystem.getTh(p.ps, p.ns);
+            assertEquals(load, th[0].R + th[1].R, 0.2 * load, "load " + load);
         }
     }
 
@@ -225,9 +314,9 @@ public class PvCurveTest {
                 root.addComponent(new ElectricalConnection(pos, x));
                 root.addComponent(new ElectricalConnection(neg, y));
                 if (diode) {
-                    root.addProcess(new PvSourceBipole(pos, neg, ps, ns, new PvCurve(114, 520).at(0.9, 40)));
+                    root.addProcess(new PvSourceBipole(ps, ns, new PvCurve(114, 520).at(0.9, 40)));
                 } else {
-                    PowerSourceBipole p = new PowerSourceBipole(pos, neg, ps, ns);
+                    PowerSourceBipole p = new PowerSourceBipole(ps, ns);
                     p.setUmax(114);
                     p.setImax(520 / 114.0 * 1.5);
                     p.setP(470);

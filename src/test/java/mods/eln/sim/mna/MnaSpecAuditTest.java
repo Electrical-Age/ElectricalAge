@@ -252,7 +252,7 @@ public class MnaSpecAuditTest {
         VoltageSource bSrc = new VoltageSource("bSrc", bPin, null);
         r2.addComponent(aSrc);
         r2.addComponent(bSrc);
-        PowerSourceBipole psb = new PowerSourceBipole(aPin, bPin, aSrc, bSrc);
+        PowerSourceBipole psb = new PowerSourceBipole(aSrc, bSrc);
         psb.setP(0.0);
         psb.setUmax(50.0);
         psb.setImax(10.0);
@@ -298,7 +298,7 @@ public class MnaSpecAuditTest {
         root.addComponent(opS);
         root.addComponent(onS);
 
-        BuckConverterProcess buck = new BuckConverterProcess(inPos, inNeg, ipS, inS, outPos, outNeg, opS, onS);
+        BuckConverterProcess buck = new BuckConverterProcess(ipS, inS, opS, onS);
         buck.setRatio(1.0);
         buck.setEfficiency(1.0);
         buck.setOutputLimit(outMax);
@@ -343,7 +343,7 @@ public class MnaSpecAuditTest {
         root.addComponent(opS);
         root.addComponent(onS);
 
-        BuckConverterProcess buck = new BuckConverterProcess(inPos, inNeg, ipS, inS, outPos, outNeg, opS, onS);
+        BuckConverterProcess buck = new BuckConverterProcess(ipS, inS, opS, onS);
         buck.setRatio(0.5);
         buck.setEfficiency(0.9);
         buck.setEfficiency(Double.NaN);

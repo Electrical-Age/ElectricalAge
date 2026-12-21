@@ -2,8 +2,8 @@ package mods.eln.sim.mna.process;
 
 import mods.eln.sim.mna.SubSystem;
 import mods.eln.sim.mna.component.VoltageSource;
+import mods.eln.sim.mna.misc.DroopLaw;
 import mods.eln.sim.mna.misc.IRootSystemPreStepProcess;
-import mods.eln.sim.mna.state.State;
 
 /**
  * A lossy buck converter between two ports, each a pair of voltage sources to ground (like {@link PvSourceBipole}),
@@ -26,21 +26,15 @@ import mods.eln.sim.mna.state.State;
  * Board #79 (MPPT charge controllers).
  */
 public class BuckConverterProcess implements IRootSystemPreStepProcess {
-    private final State inPos, inNeg, outPos, outNeg;
     private final VoltageSource inPosSrc, inNegSrc, outPosSrc, outNegSrc;
     private double ratio = 0.5, efficiency = 1.0, outMax = Double.POSITIVE_INFINITY;
     private double powerMax = Double.POSITIVE_INFINITY;
     private boolean limited, powerLimited, flowing, outputFloating;
     private double uIn, iIn, uOut, iOut, ratioUsed;
 
-    public BuckConverterProcess(State inPos, State inNeg, VoltageSource inPosSrc, VoltageSource inNegSrc,
-                                State outPos, State outNeg, VoltageSource outPosSrc, VoltageSource outNegSrc) {
-        this.inPos = inPos;
-        this.inNeg = inNeg;
+    public BuckConverterProcess(VoltageSource inPosSrc, VoltageSource inNegSrc, VoltageSource outPosSrc, VoltageSource outNegSrc) {
         this.inPosSrc = inPosSrc;
         this.inNegSrc = inNegSrc;
-        this.outPos = outPos;
-        this.outNeg = outNeg;
         this.outPosSrc = outPosSrc;
         this.outNegSrc = outNegSrc;
     }
@@ -121,10 +115,8 @@ public class BuckConverterProcess implements IRootSystemPreStepProcess {
 
     @Override
     public void rootSystemPreStepProcess() {
-        SubSystem.Th ip = this.inPos.getSubSystem().getTh(this.inPos, this.inPosSrc);
-        SubSystem.Th in = this.inNeg.getSubSystem().getTh(this.inNeg, this.inNegSrc);
-        SubSystem.Th op = this.outPos.getSubSystem().getTh(this.outPos, this.outPosSrc);
-        SubSystem.Th on = this.outNeg.getSubSystem().getTh(this.outNeg, this.outNegSrc);
+        SubSystem.Th[] input = SubSystem.getTh(this.inPosSrc, this.inNegSrc), output = SubSystem.getTh(this.outPosSrc, this.outNegSrc);
+        SubSystem.Th ip = input[0], in = input[1], op = output[0], on = output[1];
         double aU = ip.U - in.U, aR = ip.R + in.R;   // input port: what drives it
         double bU = op.U - on.U, bR = op.R + on.R;   // output port: what it drives
         this.outputFloating = !(bR < 1e9);   // (getTh gives 1e19 for a node nothing ties to anything)

@@ -1279,7 +1279,7 @@ previews `CableLookPreviewTest`.
   refused in mid-air and on a pipe), `pipe_transmitter_joins_a_run` (a route from its port joins a run mid-way), `pipe_transmitter_lab_fixes` (beside or under a
   pipe, aim, a second route refused, Jade's headline, the creative tab).
 - Benchmark `gametest/bench/CableBench.java` (id `cable_bench`): `runGameTestServer -PelnBench=out.json
-  [-PelnBenchLabel=x] [-PelnBenchConvert] [-PelnBenchNoRthCache]`; when set, it is the only test registered
+  [-PelnBenchLabel=x] [-PelnBenchConvert]`; when set, it is the only test registered
   (`ElnGameTests`). ~20k cables; phases steady, churn, fault, teardown.
 
 ## Gotchas

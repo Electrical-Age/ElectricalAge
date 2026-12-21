@@ -92,7 +92,10 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   change reaches its two SubSystems through `InterSystemAbstraction`'s plain half-resistors: low-rank in both). A load following its line
   every tick (pumps, batteries, Machine API consumers) rebuilt circuits of 100-150 states every tick before
   (`LowRankTest`). Singular matrix -> all states 0. `getTh` (a Thevenin equivalent through a
-  voltage source, the pre-step processes' read) is one solve, Rth = -1 / the inverse's diagonal at the source's current state. `solve(pin)` keeps its
+  voltage source, the pre-step processes' read) is one solve, Rth = -1 / the inverse's diagonal at the source's current state; it changes no
+  source. A device with two terminals (a panel, a converter's side) reads both at once, `getTh(a, b)`: with `getTh` for each,
+  every terminal saw the other as a stiff source, and on a circuit without a path to ground a panel swung between two
+  answers for ever (`PvCurveTest.aPanelWithNoPathToGroundSettlesAtOnce`). `solve(pin)` keeps its
   right-hand side between the probes of a pre-step (#789: 274 pre-step processes x 50 oversamples rebuilt it from every
   `simProcessI` per probe, 4.3 ms a tick on Incognito, 1.3 after): valid while the matrix version holds, dropped by
   `stepCalc`; `VoltageSource.setU` writes its own row (`sourceSet`), and the dot product skips only the zero rows, so a

@@ -3,24 +3,20 @@ package mods.eln.sim.mna.process;
 import mods.eln.misc.INBTTReady;
 import mods.eln.sim.mna.SubSystem;
 import mods.eln.sim.mna.component.VoltageSource;
+import mods.eln.sim.mna.misc.DroopLaw;
 import mods.eln.sim.mna.misc.IRootSystemPreStepProcess;
-import mods.eln.sim.mna.state.State;
 import net.minecraft.nbt.CompoundTag;
 
 public class PowerSourceBipole implements IRootSystemPreStepProcess, INBTTReady {
 
     private VoltageSource aSrc;
     private VoltageSource bSrc;
-    private State aPin;
-    private State bPin;
 
     double P, Umax, Imax;
 
-    public PowerSourceBipole(State aPin, State bPin, VoltageSource aSrc, VoltageSource bSrc) {
+    public PowerSourceBipole(VoltageSource aSrc, VoltageSource bSrc) {
         this.aSrc = aSrc;
         this.bSrc = bSrc;
-        this.aPin = aPin;
-        this.bPin = bPin;
     }
 
     public void setP(double P) {
@@ -46,23 +42,15 @@ public class PowerSourceBipole implements IRootSystemPreStepProcess, INBTTReady 
 
     @Override
     public void rootSystemPreStepProcess() {
-        SubSystem.Th a = aPin.getSubSystem().getTh(aPin, aSrc);
-        SubSystem.Th b = bPin.getSubSystem().getTh(bPin, bSrc);
+        SubSystem.Th[] th = SubSystem.getTh(aSrc, bSrc);
+        SubSystem.Th a = th[0], b = th[1];
 
         double Uth = a.U - b.U;
         double Rth = a.R + b.R;
-        if (Uth >= Umax) {
-            aSrc.setU(a.U);
-            bSrc.setU(b.U);
-        } else {
-            double U = (Math.sqrt(Uth * Uth + 4 * P * Rth) + Uth) / 2;
-            U = Math.min(Math.min(U, Umax), Uth + Rth * Imax);
-            if (Double.isNaN(U)) U = 0;
-
-            double I = (Uth - U) / Rth;
-            aSrc.setU(a.U - I * a.R);
-            bSrc.setU(b.U + I * b.R);
-        }
+        double rise = DroopLaw.constantPowerU(Uth, Rth, P, Umax, Imax) - Uth;
+        // (each side takes its share of the rise; none when the source floats)
+        aSrc.setU(rise > 0 ? a.U + rise * (a.R / Rth) : a.U);
+        bSrc.setU(rise > 0 ? b.U - rise * (b.R / Rth) : b.U);
     }
 
     @Override

@@ -61,7 +61,7 @@ public class SolarPanelElement extends TransparentNodeElement {
 
         grounded = false;
 
-        pv = new PvSourceBipole(positiveLoad, negativeLoad, positiveSrc, negativeSrc, this.descriptor.newCurve());
+        pv = new PvSourceBipole(positiveSrc, negativeSrc, this.descriptor.newCurve());
         double rp = this.descriptor.panelRp();
         panelHeat.set(1e9, rp, SolarPanelDescriptor.THERMAL_TAU / rp);
         panelHeat.setAsSlow();

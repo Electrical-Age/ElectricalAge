@@ -433,7 +433,7 @@ public class MnaPropertyTest {
         Resistor load = new Resistor(x, y).setR(rLoad);
         root.addComponent(load);
         if (groundedMinus) root.addComponent(new Resistor(y, null).setR(RandomNet.logUniform(rnd, 1e-2, 1e3)));
-        PowerSourceBipole src = new PowerSourceBipole(pos, neg, ps, ns);
+        PowerSourceBipole src = new PowerSourceBipole(ps, ns);
         src.setUmax(umax);
         src.setImax(imax);
         src.setP(p);

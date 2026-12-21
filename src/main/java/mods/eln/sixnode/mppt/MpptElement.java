@@ -46,7 +46,7 @@ public class MpptElement extends SixNodeElement {
     final NbtElectricalLoad batPos = new NbtElectricalLoad("batPos"), batNeg = new NbtElectricalLoad("batNeg");
     final VoltageSource pvPosSrc = new VoltageSource("pvPosSrc", pvPos, null), pvNegSrc = new VoltageSource("pvNegSrc", pvNeg, null);
     final VoltageSource batPosSrc = new VoltageSource("batPosSrc", batPos, null), batNegSrc = new VoltageSource("batNegSrc", batNeg, null);
-    final BuckConverterProcess conv = new BuckConverterProcess(pvPos, pvNeg, pvPosSrc, pvNegSrc, batPos, batNeg, batPosSrc, batNegSrc);
+    final BuckConverterProcess conv = new BuckConverterProcess(pvPosSrc, pvNegSrc, batPosSrc, batNegSrc);
     final MpptTracker tracker;
     private boolean processIn;
 

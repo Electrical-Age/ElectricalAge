@@ -116,7 +116,6 @@ neoForge {
                 systemProperty 'eln.bench', file(project.property('elnBench')).absolutePath
                 systemProperty 'eln.bench.label', project.findProperty('elnBenchLabel') ?: 'unnamed'
                 if (project.hasProperty('elnBenchConvert')) systemProperty 'eln.bench.convert', 'true'
-                if (project.hasProperty('elnBenchNoRthCache')) systemProperty 'eln.bench.noRthCache', 'true'
             }
             // the render benchmark's CPU tier instead of the tests: -PelnRenderBench=result.json [-PelnBenchLabel=name] [-PelnRenderBenchBase=earlier.json]
             if (project.hasProperty('elnRenderBench')) {

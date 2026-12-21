@@ -41,7 +41,7 @@ public class SolarArrayBench {
             busN = load(0.005, false);
             for (int strings : stringsPerMppt) {
                 ElectricalLoad pvP = load(0.005, false), pvN = load(0.005, false), bP = load(0.005, false), bN = load(0.005, false);
-                BuckConverterProcess c = new BuckConverterProcess(pvP, pvN, src(pvP), src(pvN), bP, bN, src(bP), src(bN));
+                BuckConverterProcess c = new BuckConverterProcess(src(pvP), src(pvN), src(bP), src(bN));
                 c.setEfficiency(0.97);
                 c.setOutputLimit(48 * 1.2);
                 c.setPowerLimit(8000);
@@ -50,7 +50,7 @@ public class SolarArrayBench {
                     for (int k = 0; k < 5; k++) {
                         ElectricalLoad pos = load(0.01, false), neg = load(0.01, false);
                         PvCurve curve = new PvCurve(57 / 4.0, 65).at(1, PvCurve.REF_C);
-                        PvSourceBipole pv = new PvSourceBipole(pos, neg, src(pos), src(neg), curve);
+                        PvSourceBipole pv = new PvSourceBipole(src(pos), src(neg), curve);
                         root.addProcess(pv);
                         panels.add(pv);
                         curves.add(curve);
