@@ -477,14 +477,16 @@ final class MixFluid implements NodeFluid {
         if (!lamMatters || N.v >= ntotD.v) lam = D.c(1, n);
         else {
             // (started from what one species alone would need, (n - N) / c summed over the volatiles: exact for one,
-            // and never at lam = 0, where n / N overflows for a trace of liquid; kept positive)
+            // and never at lam = 0, where n / N overflows for a trace of liquid; kept positive, and at most 1, where the
+            // root is (spec FluidSpec.Split.lam_init_clamp): cold heavy oil with a volatile, c near 1e-39, started at 1e30 or
+            // past it to infinity, and ended the halvings far above 1, or at NaN)
             double sumNC = 0, rest = defV, cMax = 0, last = Double.POSITIVE_INFINITY;
             for (int a = 0; a < k; a++) if (!inf[a] && c[a].v > 0 && nn[a].v > 0) {
                 sumNC += nn[a].v / c[a].v;
                 cMax = Math.max(cMax, c[a].v);
             }
             for (int a = 0; a < k; a++) if (!inf[a] && a != b) rest += nn[a].v;
-            double l = Math.max(1e-300, sumNC * rest / ntotD.v);
+            double l = Math.min(1, Math.max(1e-300, sumNC * rest / ntotD.v));
             for (int it = 0; it < 100; it++) {
                 double Gv = 0, dG = 0;
                 for (int a = 0; a < k; a++) {

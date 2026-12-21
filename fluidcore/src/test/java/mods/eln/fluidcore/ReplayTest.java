@@ -408,7 +408,8 @@ class ReplayTest {
                 if (a.level() <= 0.999) worstP = Math.max(worstP, Math.abs(a.P() - b.P()));
             }
             System.out.printf("  old polish: %.2f brackets a step; worst %.3g K, %.3g Pa apart%n", oldBrackets, worstT, worstP);
-            org.junit.jupiter.api.Assertions.assertTrue(oldBrackets >= 0.5, "the old polish's brackets a step: " + oldBrackets);
+            // (0.7 a step before split's lam started at most 1; since, the old polish falls to the bracket 0.3 a step)
+            org.junit.jupiter.api.Assertions.assertTrue(oldBrackets >= 0.2, "the old polish's brackets a step: " + oldBrackets);
             org.junit.jupiter.api.Assertions.assertTrue(worstT < 1e-3, "temperature off the old polish by " + worstT);
             org.junit.jupiter.api.Assertions.assertTrue(worstP < 1, "pressure off the old polish by " + worstP);
         } finally {
