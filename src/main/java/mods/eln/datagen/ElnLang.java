@@ -324,6 +324,11 @@ public class ElnLang extends LanguageProvider {
         Map.entry("LP Steam Turbine", "400V LP Steam Turbine"),
         Map.entry("Gas Turbine", "400V Gas Turbine"),
         Map.entry("Generator", "400V Generator"),
+        // the rubber chain's line-powered machines, named with their voltage as every other EA machine (Baughn 2026-12-21)
+        Map.entry("Polymeriser", "230V Polymeriser"),
+        Map.entry("Desulfuriser", "230V Desulfuriser"),
+        Map.entry("Industrial Resin Collector", "230V Industrial Resin Collector"),
+        Map.entry("Steam Cracker", "400V Steam Cracker"),
         Map.entry("Analogic Regulator", "Analogue Regulator"),
         Map.entry("Analog Watch", "Analogue Clock"),   // (wall devices: Lashtear 2026-11-28; UK spelling as the Analogue Regulator)
         Map.entry("Digital Watch", "Digital Clock"),

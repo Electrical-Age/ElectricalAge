@@ -39,6 +39,42 @@ public final class RubberCases {
         cases.add(new PolymeriserCase(false));
         cases.add(new PolymeriserCase(true));
         cases.add(new PolymeriserLegacyCase());
+        cases.add(new ShownNamesCase());
+    }
+
+    /** The rubber chain's machines named with their voltage (Baughn 2026-12-21; ElnLang.SHOWN): players read the new
+     *  names, and the recipes keep their ids. */
+    static final class ShownNamesCase implements TestCase {
+        /** Registry name (and recipe id), the name players read. */
+        static final String[][] ROWS = {{"polymeriser", "230 V Polymeriser"}, {"desulfuriser", "230 V Desulphuriser"},
+            {"industrial_resin_collector", "230 V Industrial Resin Collector"}, {"steam_cracker", "400 V Steam Cracker"}};
+
+        public String id() {
+            return "rubber_machines_shown_names";
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        public void measure(TestContext c) {
+            com.google.gson.JsonObject lang = null;
+            try (var in = RubberCases.class.getResourceAsStream("/assets/eln/lang/en_us.json")) {
+                if (in != null) lang = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (java.io.IOException e) {
+                c.check("the generated en_us.json reads", false, e.toString());
+            }
+            java.util.Set<String> recipes = new java.util.HashSet<>();
+            for (var h : c.level().recipeAccess().getRecipes()) recipes.add(h.id().identifier().toString());
+            for (String[] r : ROWS) {
+                String key = "item.eln." + r[0], shown = lang == null || !lang.has(key) ? null : lang.get(key).getAsString();
+                c.check(key + " reads \"" + r[1] + "\"", r[1].equals(shown), String.valueOf(shown));
+                c.check("... its recipe keeps the id eln:" + r[0], recipes.contains("eln:" + r[0]), recipes.size() + " recipes");
+            }
+        }
     }
 
     /** Rubber trees (Baughn 2026-11-07): the sapling grows a rubber fig (Ficus elastica); a collector gets 1.5x the old rate on its trunk and

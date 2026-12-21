@@ -789,6 +789,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   ("Desulphuriser", "Sulphur Dust"; ids and the `c:dusts/sulfur` tag keep sulfur). UK spelling and hyphens elsewhere
   too: "Analogue Clock", "Cost-Oriented Battery" (and the other four), "D/JK Flip-Flop Chip", "Op-Amp", "All-Meter";
   dye names in cable jackets, windings, the Toolbag and the Wire Drawing Machine read "grey" (`BusChannel.dyeName`).
+  The rubber chain's line-powered machines read with their voltage (Baughn 2026-12-21): "230 V Polymeriser", "230 V
+  Desulphuriser", "230 V Industrial Resin Collector", "400 V Steam Cracker".
 - Device refusals on the action bar (todo #554, Baughn 2026-11-21): placement refusals, the pole spans' and pole gear's
   messages, a burnt device's repair hint, mode toggles (electrical tools, flashlight), the brush
   being dry and the resin pot's reading go to the action bar instead of the chat, as most devices' messages already
