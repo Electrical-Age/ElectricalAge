@@ -740,6 +740,29 @@ theorem applyAt_flows (C : Nat) (fl : List (Flow α)) (y0 : Nat → α) (i : Nat
         linarith
   linarith
 
+/-- If every signed flow has an in-bounds component and in-bounds endpoints, `fl.filterMap toMove` satisfies `Valid`. -/
+theorem toMove_valid {C M : Nat} (fl : List (Flow α))
+    (hk : ∀ f ∈ fl, f.k < C)
+    (ha : ∀ f ∈ fl, ∀ i, f.a.map (cell C · f.k) = some i → i < M)
+    (hb : ∀ f ∈ fl, ∀ i, f.b.map (cell C · f.k) = some i → i < M) :
+    Valid C M (fl.filterMap toMove) where
+  amt_nonneg := by
+    intro mv hmv
+    obtain ⟨f, _, hf⟩ := List.mem_filterMap.mp hmv
+    exact (toMove_amt_pos hf).le
+  k_lt := by
+    intro mv hmv
+    obtain ⟨f, hfl, hf⟩ := List.mem_filterMap.mp hmv
+    unfold toMove at hf
+    split_ifs at hf <;> (simp only [Option.some.injEq] at hf; subst hf; exact hk f hfl)
+  src_lt := by
+    intro mv hmv i hi
+    obtain ⟨f, hfl, hf⟩ := List.mem_filterMap.mp hmv
+    unfold toMove at hf
+    split_ifs at hf
+    · simp only [Option.some.injEq] at hf; subst hf; exact ha f hfl i hi
+    · simp only [Option.some.injEq] at hf; subst hf; exact hb f hfl i hi
+
 end Field
 
 end FluidSpec.Limiter

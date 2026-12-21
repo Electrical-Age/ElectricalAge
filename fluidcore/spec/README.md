@@ -13,15 +13,18 @@ The Lean limiter (`FluidSpec/Limiter/Impl.lean`) is one definition used twice:
 
 ## Checking it
 
-`fluidcore/spec/check.sh` (needs `lake` from elan, and the JDKs the Gradle build needs; a few minutes once Mathlib's
-prebuilt files are fetched, which it does the first time). It:
+`fluidcore/spec/check.sh` (needs `lake` from elan, and the JDKs the Gradle build needs; skips `lake exe cache get` once
+Mathlib's prebuilt `.olean` files exist; supports `--fast` / `--keep`, `--suite=V|S|F|P|W`, and `--with-corestep`). It:
 
-1. records a sample of `Limiter.apply` calls from `LimiterTest` and the random-network tests (with rings; once with
-   16 scaling passes, once with 2 so that silencing and raising are reached often);
-2. builds the proofs and the worked examples, and fails if any theorem rests on anything but Lean's three standard
-   axioms (an unfinished proof would show there as `sorryAx`);
-3. runs the Lean limiter on the recorded calls and compares bits;
-4. runs it again with one division computed as a multiplication by the inverse, which must be noticed.
+1. records tagged hex vectors in a single JVM pass (`SpecVectorTapTest`, `@Tag("spec-vectors")`) across `Limiter`
+   (both 16 and 2 scaling passes in-process, including `FlowTest`), `Step` (`stepLimit` + optional `CoreStep`),
+   `Flux` (`streams`, `checkSp`, `pumpWork`, `turbineWork`, `window`, `flowSigma`), `Split` (`MixFluid.split` +
+   `WaterAir`), and `WaterGasFast ≡ MixFluid` parity;
+2. builds all Lean proofs, `limitercheck`, and `speccheck`, then runs the **automated full-namespace axiom audit**
+   (`FluidSpec/Audit.lean`), which walks every theorem under `FluidSpec.*` (and `MnaSpec.*`) and fails if any uses
+   anything outside Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`);
+3. runs `lake exe speccheck` against the recorded vectors (failing on any mismatch or on 0 vectors);
+4. runs `speccheck --control` with mutated arithmetic (`Skew` reciprocal division / perturbed cuts), which must fail.
 
 Last run (2026-11-16, 80 theorems): 1256 calls (153 unlimited, 759 scaled, 26 scaled until the last allowed pass, 318
 with nodes silenced and scales raised again), no difference; the changed arithmetic differed on 237. One branch is in no recorded call: the
@@ -41,28 +44,30 @@ of a mass by a factor from 0 to 1 and applies the moves.
 | | The scales used pass the check (no cell sends more than SLACK x what it has), and are between 0 and 1, whichever way they were found: scaling down, silencing, raising, any pass counts. T2 follows from the check alone. | `scales_spec` (`settle_spec`, `raise_spec`) | `Limiter.scales` |
 | | Raising stops early in Java when a pass changes nothing; going on would change nothing. | `raise_fixed` | the `break` in `scales` |
 | T3 | **No interference.** If no cell over-sends at full scale, every scale is 1, no pass runs and every move is applied in full. | `apply_unlimited` | `Limiter.apply` |
-| T4 | **Flux form.** Applied in full, the moves that `Network.move` makes of signed flows change each cell by exactly the sum of the flows into it minus those out of it: the step ends at Y0 + dt F(Y_iter). | `applyAt_flows` | `Network.finish`, `Network.move` |
+| T4 | **Flux form.** Applied in full, the moves that `Network.move` makes of signed flows change each cell by exactly the sum of the flows into it minus those out of it: the step ends at Y0 + dt F(Y_iter). In-bounds flows produce `Valid` moves (`toMove_valid`). | `applyAt_flows`, `toMove_valid` | `Network.finish`, `Network.move` |
 | T5 | **Energy follows mass.** A limited move is never reversed or enlarged (0 <= moved <= asked), energy included. The energy an edge's flow carries is not moved at all if none of that edge's masses are, and is moved in full if all of them are. | `effOf_bounds`, `energy_held`, `energy_full` | `Limiter.apply` |
 | S1 | **A whole step conserves.** A step is a sequence of `apply` calls, each from where the last ended (the whole step, or halves, quarters, ... after a failed solve). T1 holds across all of them. | `Step.run_conserves` | `Network.step`, `substep` |
 | S2 | **A whole step keeps masses positive.** As T2, and the slack does not add up over the calls: the bound is -(SLACK - 1) x the most the cell had available in any one call. | `Step.run_mass_nonneg`, `Step.run_mass_bound` | `Network.step`, `substep` |
 | S3 | **The predicted state** has no mass lower than at the step's start, or than 0. | `Step.predict_mass` | `Network.predict` |
-| S4 | **Every state Newton tries** has no mass lower than the state it stepped from, or than 0 (at any length the line search can pick). With S3: within one solve, the fluid's equations of state are never asked about a mass below min(its value when the solve started, 0). A solve starts from the step's start or from an earlier call's result, so with S2 that is never below min(the step's start, -(SLACK - 1) x what the cell had available in a call). | `Step.trial_mass` | the "fraction to the boundary with a floor" loop in `Network.newton` |
-| S5 | **Sub-steps sized as they go** (the game) never cover more than the step's time and never go back, whatever converged; where every solve converges, two halves cover it. The calls made are a sequence as in S1 and S2, which hold of it. | `Step.adaptive_bounds`, `Step.adaptive_all` | `Network.adaptive` |
-| S6 | **No time is lost unseen.** A tick's time plus what earlier steps left undone = what the step covered + what is owed after + what was dropped over the cap; the game asks for at most two ticks' time in one on the server thread (background steps cap at `MAX_SPAN = 20` ticks). | `Step.owed_books` | `CoreStep.begin`, `CoreStep.complete` |
+| S4 | **Every state Newton tries** has no mass lower than the state it stepped from, or than 0 (at any length the line search can pick, including Appleyard's pressure chop `CHOP` and active-set `OVERSHOOT` pinning, with `alphaOf > 0`). With S3 and S2: no EOS call sees a mass below `min(y0, -(SLACK - 1) * B)`. | `Step.alphaOf_pos`, `Step.chopAlpha_bounds`, `Step.trial_mass`, `Step.stepLimit_trial_mass`, `Step.activePin_trial_mass` | `Network.stepLimit`, `Network.newton` (active-set `OVERSHOOT` pinning + `!pinnedNow` crawl guard) |
+| S5 | **Sub-steps sized as they go** (the game, including `GROW_AFTER`, `hBad`, and `OutOfTime` early exit) never cover more than the step's time and never go back, whatever converged; where every solve converges, two halves cover it. | `Step.adaptive_bounds`, `Step.adaptiveGrow_bounds`, `Step.adaptive_all` | `Network.adaptive` |
+| S6 | **No time is lost unseen (two-mode).** Across both foreground (`!bg`) and background (`bg`) steps, multi-tick waits, and `!sane`/`!finite` discards: `ticks * dt + owed = doneEff + owedOut + droppedOut`, `0 <= owedOut <= cap`, and `dt <= ask` (never negative `owed` or negative `dt`). | `Step.owed_books`, `Step.owed_ask_ge`, `Step.coreStep_books` | `CoreStep.begin`, `CoreStep.finish` |
 
 What an edge carries (over the real numbers; `g` an edge's conductance, `dp` the pressure difference across it, `S`
 the band `SPLIT_DP`):
 
 | | Statement | Lean (`Flux.`) | Java |
 |---|---|---|---|
-| F1 | **A pipe's two streams** (q+ from a carrying a's draw, q- from b carrying b's) are never negative and differ by exactly g dp. At rest each is g S ln 2. Java's cuts 30 bands either side of rest change each stream by at most g S e^-30 (1e-13 of g S) and the net flow by nothing. An edge turned round has the mirrored streams: exactly within the cuts, to 2 g S e^-30 beyond. A check valve passes one forward stream: nothing at or against balance, exactly; never more than a pipe's g max(0, dp), never less than a pipe's at about 1.8 bands less; and nothing backward. (Its shape is a softplus one band late less its tangent at balance; softplus lies above its tangents.) | `streams_nonneg`, `streams_net`, `streams_rest`, `streams_close`, `streams_mirror_band`, `streams_mirror`, `softplus_tangent`, `checkSp_spec`, `checkStreams_spec` | `Network.streams`, `checkSp` |
+| F1 | **A pipe's two streams** (q+ from a carrying a's draw, q- from b carrying b's) are never negative and differ by exactly g dp. At rest each is g S ln 2. Cuts 37 bands either side of rest change each stream by at most g S e^-37 (< 0.5 ulp(1) in IEEE-754 double, 0 ULP jump) and the net flow by nothing; for `0 < dp/S <= 37`, `q- = g S softplus(-dp/S)` and `q+ = g dp + q-` is cancellation-free (`streams_pos_cancel_free`). An edge turned round mirrors within 2 g S e^-37 (exact inside `[-37, 37]`). A check valve passes one forward stream: nothing at or against balance, never over g max(0, dp), never backward. | `streams_nonneg`, `streams_net`, `streams_rest`, `streams_close`, `streams_pos_cancel_free`, `streams_mirror_band`, `streams_mirror`, `softplus_tangent`, `sgc_bounds`, `checkSp_spec`, `checkStreams_spec` | `Network.streams`, `checkSp`, `sgc` |
 | F2 | **What they carry.** Where both ends draw the same mix, the edge carries the net flow of it: nothing at rest, no mixing by the return stream. An end sends no species its draw has none of. The mass moved is q+ x (a's shares' sum) - q- x (b's): the net flow less what the shares leave out (below). | `carried_same`, `carried_has`, `carried_total`, `carried_total_gap` | `Network.flux` |
 | F3 | **Conduction** never lowers entropy (heat goes from hot to cold), and a node's part in it is a share from 0 to under 1. | `conduction_entropy`, `wetted_bounds` | `Network.conduction`, `wetted` |
 | F4 | **The exchange** (liquid down through an opening, gas up) runs only when the liquid is the denser, and never lifts mass. The liquid sent down fills exactly the volume Q exchanged, also where the opening sees several layers at once; the gas brought up is the share Q / Vg of the lower node's real gas. | `exchangeQ_nonneg`, `exchangeQ_pos`, `exchanged_down`, `exchanged_liquid_volume`, `exchanged_gas` | `Network.exchangeFlux`, `MixFluid.rhoLiquid` |
-| F5 | **Windows.** A port's window is a share from 0 to 1 and never falls as the surface rises. The layers' shares of a draw are not negative and, with the gas's, make one whole; so a draw's shares sum to 1 less the gas part's cushion share. | `smoothStep_bounds`, `smoothStep_mono`, `window_mono`, `layerShare_nonneg`, `layerShare_total`, `draw_total` | `Network.smoothStep`, `MixFluid.drawD` |
+| F5 | **Windows.** A port's window uses `min(f, 1 - B)`, stays in `[0, 1]`, never falls as the surface rises, and equals `1` on a full node (`top = 1`, `window_full`). The layers' shares and gas's make one whole; draw shares sum to 1 less the gas part's cushion share. | `smoothStep_bounds`, `smoothStep_mono`, `window_mono`, `window_full`, `layerShare_nonneg`, `layerShare_total`, `draw_total` | `Network.smoothStep`, `MixFluid.drawD`, `WaterAirFluid.liquidWindow` |
 | F6 | **Rest.** A state where every net flux is zero solves the step from itself, whatever the step's length. | `rest_iff` | `Network.residual` |
 | F7 | **One-way devices shut exactly.** A pump passes nothing against its shut-off head or more, so it lifts no closed vessel past it; its flow is never negative and never more than its curve's. A reducing regulator passes nothing once its outlet is at its set point or its inlet's pressure; a relief regulator nothing until its inlet is over its set point and its outlet. A turbine passes nothing unless its inlet is over its outlet, and never more than the ellipse law's c sqrt(rho (p_a^2 - p_b^2) / p_a). A gas-only edge passes its stream times the share of its port above the liquid: nothing under it. (A gas-only relief regulator, a Flare Stack's tip, carries its node's gas draw at the regulator's flow instead; its device's float shuts it near full. F7's regulator statements hold of its flow as of any regulator's.) None passes anything backward. | `checkGate_spec`, `checkRoot_spec`, `pumpFlow_spec`, `reducing_spec`, `relief_spec`, `turbineFlow_spec`, `gasOnly_spec` | `Network.pumpStreams`, `regulatorFlow`, `turbineFlow`, `streams` |
 | F8 | **A prescribed flow shuts exactly at its gates.** A FLOW edge (a device's source or sink) passes rate x sigma(M / (rate tau)) x its gates, sigma(x) = x / (1 + x^4)^(1/4): nothing once a's port is at or under its minPa or b's at or over its maxPa; never negative, never more than its rate, and never more than M / tau, so from a node with nothing to draw it takes nothing. sigma is a share from 0 to 1 and never more than x. (A gate left unset is 1; a fixed a passes its rate x its gates.) | `flowSigma_spec`, `flow_spec` | `Network.flowRate`, `flowSigma` |
+| F9 | **Pump shaft work.** Dividing by `rhoGas` (not `gasDraw = rhoGas * (1 - w)`) keeps a gas pump's shaft power non-negative, proportional to `1 - w`, and zero when the port is submerged (`w = 1`). | `pumpWork_gas_spec` | `Network.pumpWork` |
+| F10 | **Turbine shaft work.** Uses `drawOf(e)[0]` (matching `turbineJacobian`), non-negative, and zero when `pa <= pb`. | `turbineWork_spec` | `Network.turbineWork` |
 
 These are about the formulas as transcribed, and assume of the fluids what `FluxShapeTest` checks in doubles on
 random networks as they run: shares not negative and summing to at most 1, the liquid's shares to 1, windows in
@@ -94,7 +99,7 @@ of its saturated vapour the gas space holds, 0 for one that never boils; sm a so
 | P1 | **The unsmoothed root.** sum n i / (X + c i) = 1 has exactly one root X\* above every -c i, between n k - c k for the species k of least c and the group's moles less c k. With every species volatile it is above zero, liquid, exactly when sum n i / c i > 1. One species alone: X\* = n - c. | `root_unique`, `root_exists`, `saturated_iff`, `single_root` | (what `MixFluid.split` smooths) |
 | P2 | **The smoothed liquid.** N = sm(X), where X is the one root of sum n i / sm(X + c i) = 1. No term is above 1 there (Java's Newton starts where the largest is 1). N holds all of what never boils, is no more than the group's moles, and is at or above the liquid of exact equilibrium. Where sm changes no term the equation is P1's; one species alone gives X = n - c, WaterAir's split. | `soft_unique`, `soft_exists`, `soft_terms`, `soft_holds`, `soft_le_total`, `soft_covers`, `softSum_exact`, `single_soft` | `MixFluid.split` |
 | P3 | **A trace changes a trace.** With nd more of a species of capacity cd the root moves up from X to X', and the others' sum falls by the newcomer's term, at most nd / sm(X + cd): as nd goes to 0, X' goes to X. This is the limit, not a rate: how much liquid a trace moves per unit of itself is measured, not proven (below). | `soft_gap` | `MixFluid.split` |
-| P4 | **The shares.** With N from P2 and less than the group's moles there is exactly one factor lam in (0, 1] at which the shares x i = n i / (N + lam c i) sum to 1. Then the liquid's parts sum to N, no species is more liquid than there is of it or less than none, and its vapour is lam x i times its saturation (Raoult's law, scaled). The whole split exists whatever the group holds. | `lam_unique`, `lam_exists`, `lam_pos`, `liquid_total`, `liquid_bounds`, `split_exists` | `MixFluid.split` |
+| P4 | **The shares.** With N from P2 and less than the group's moles there is exactly one factor lam in (0, 1] at which the shares x i = n i / (N + lam c i) sum to 1 (`lam_init_clamp` justifies clamping Newton's initial guess to `<= 1`). Then the liquid's parts sum to N, no species is more liquid than there is of it or less than none, and its vapour is lam x i times its saturation (Raoult's law, scaled). `softCode` stays within `w e^-37` of `soft` (`softCode_close`). | `lam_unique`, `lam_exists`, `lam_pos`, `lam_init_clamp`, `liquid_total`, `liquid_bounds`, `softCode_close`, `split_exists` | `MixFluid.split` |
 
 What P2 to P4 ask of sm is that it is positive, never below its argument and rises no faster than it (`Smooth`):
 the model's softplus is that (`soft_smooth`), and so is Java's, which is cut 30 widths either side of zero
@@ -170,10 +175,15 @@ The proofs are about exact arithmetic. In doubles:
 | | |
 |---|---|
 | `FluidSpec/Limiter/Impl.lean` | The limiter, generic in the number type. Lean core only. |
-| `FluidSpec/Limiter/Check.lean` | `limitercheck`: runs it on doubles against the recorded calls. |
-| `FluidSpec/Limiter/Proofs.lean` | T1 to T5. |
+| `FluidSpec/Limiter/Check.lean` | `limitercheck`: legacy limiter-only bit checker. |
+| `FluidSpec/Limiter/Proofs.lean` | T1 to T5 (`toMove_valid` included). |
 | `FluidSpec/Limiter/Examples.lean` | Worked cases in fractions. |
-| `FluidSpec/Step.lean` | S1 to S4. |
-| `FluidSpec/Flux.lean` | F1 to F6. |
-| `FluidSpec/Split.lean` | P1 to P4. |
-| `FluidSpec/Audit.lean` | The axioms each theorem rests on, for `check.sh`. |
+| `FluidSpec/MonotoneRoot.lean` | Reusable 1D monotone-root existence & uniqueness lemmas. |
+| `FluidSpec/Step/Impl.lean` | Executable `stepLimit`, `adaptive`, `adaptiveGrow`, `coreStepBooks` (Lean core only). |
+| `FluidSpec/Step.lean` | S1 to S6 (including `CHOP`, active-set `OVERSHOOT`, `GROW_AFTER`, two-mode `coreStep_books`). |
+| `FluidSpec/Flux/Impl.lean` | Executable `Float` Flux kernels (`±37` cut, cancellation-free `streams`, `pumpWork`, `turbineWork`, `window`). |
+| `FluidSpec/Flux.lean` | F1 to F10. |
+| `FluidSpec/Split/Impl.lean` | Executable `Float` Split + `WaterAir` + `WaterGasFast ≡ MixFluid` parity checks. |
+| `FluidSpec/Split.lean` | P1 to P4 (`±37` cut, `softCode_close`, `lam_init_clamp`). |
+| `FluidSpec/SpecCheck.lean` | `speccheck`: unified differential checker across V/S/F/P/W vectors (Lean core only). |
+| `FluidSpec/Audit.lean` | Automated full-namespace axiom audit across `FluidSpec.*` (and `MnaSpec.*`). |

@@ -310,23 +310,24 @@ theorem soft_low {w : ℝ} (hw : 0 < w) : ∀ ε, 0 < ε → ∃ X, soft w X ≤
   have h2 := mul_le_mul_of_nonneg_left h hw.le
   rwa [mul_div_cancel₀ ε hw.ne'] at h2
 
-/-- Java's (D.softplus, MixFluid.soft): X itself more than 30 widths up, w e^(X / w) more than 30 down. -/
+/-- Java's (D.softplus, MixFluid.soft): X itself more than 37 widths up, w e^(X / w) more than 37 down (0 ULP jump in
+IEEE-754 double). -/
 noncomputable def softCode (w X : ℝ) : ℝ :=
-  if 30 < X / w then X else if X / w < -30 then w * Real.exp (X / w) else soft w X
+  if 37 < X / w then X else if X / w < -37 then w * Real.exp (X / w) else soft w X
 
-/-- Above its upper cut it is exact: what `single_soft` asks. -/
-theorem softCode_exact {w X : ℝ} (h : 30 < X / w) : softCode w X = X := by
+/-- Above its upper cut it is exact: what `single_soft` asks (requires `EPS_L < 1 / 37`). -/
+theorem softCode_exact {w X : ℝ} (h : 37 < X / w) : softCode w X = X := by
   unfold softCode
   simp only [h, ↓reduceIte]
 
 theorem softCode_pos {w : ℝ} (hw : 0 < w) (X : ℝ) : 0 < softCode w X := by
   unfold softCode
-  by_cases h : 30 < X / w
+  by_cases h : 37 < X / w
   · simp only [h, ↓reduceIte]
     have : 0 < X / w := by linarith
     exact (div_pos_iff_of_pos_right hw).mp this
   · simp only [h, ↓reduceIte]
-    by_cases h2 : X / w < -30
+    by_cases h2 : X / w < -37
     · simp only [h2, ↓reduceIte]
       exact mul_pos hw (Real.exp_pos _)
     · simp only [h2, ↓reduceIte]
@@ -334,10 +335,10 @@ theorem softCode_pos {w : ℝ} (hw : 0 < w) (X : ℝ) : 0 < softCode w X := by
 
 theorem softCode_ge {w : ℝ} (hw : 0 < w) (X : ℝ) : X ≤ softCode w X := by
   unfold softCode
-  by_cases h : 30 < X / w
+  by_cases h : 37 < X / w
   · simp only [h, ↓reduceIte, le_refl]
   · simp only [h, ↓reduceIte]
-    by_cases h2 : X / w < -30
+    by_cases h2 : X / w < -37
     · simp only [h2, ↓reduceIte]
       have hX : X < 0 := by
         have : X / w < 0 := by linarith
@@ -349,10 +350,10 @@ theorem softCode_ge {w : ℝ} (hw : 0 < w) (X : ℝ) : X ≤ softCode w X := by
       exact (soft_smooth hw).ge X
 
 /-- Below its upper cut Java's is at or above the model's. -/
-theorem soft_le_code {w X : ℝ} (hw : 0 < w) (h : ¬ 30 < X / w) : soft w X ≤ softCode w X := by
+theorem soft_le_code {w X : ℝ} (hw : 0 < w) (h : ¬ 37 < X / w) : soft w X ≤ softCode w X := by
   unfold softCode
   simp only [h, ↓reduceIte]
-  by_cases h2 : X / w < -30
+  by_cases h2 : X / w < -37
   · simp only [h2, ↓reduceIte]
     unfold soft
     exact mul_le_mul_of_nonneg_left (Flux.softplus_le_exp _) hw.le
@@ -361,15 +362,15 @@ theorem soft_le_code {w X : ℝ} (hw : 0 < w) (h : ¬ 30 < X / w) : soft w X ≤
 theorem softCode_lip {w : ℝ} (hw : 0 < w) (X d : ℝ) (hd : 0 ≤ d) : softCode w (X + d) ≤ softCode w X + d := by
   have hb : 0 ≤ d / w := div_nonneg hd hw.le
   have hadd : (X + d) / w = X / w + d / w := add_div X d w
-  by_cases h : 30 < (X + d) / w
+  by_cases h : 37 < (X + d) / w
   · rw [softCode_exact h]
     linarith [softCode_ge hw X]
-  · have hX : ¬ 30 < X / w := by
+  · have hX : ¬ 37 < X / w := by
       intro hc
       apply h
       linarith
-    by_cases h2 : (X + d) / w < -30
-    · have hX2 : X / w < -30 := by linarith
+    by_cases h2 : (X + d) / w < -37
+    · have hX2 : X / w < -37 := by linarith
       have e : softCode w (X + d) = w * Real.exp ((X + d) / w) := by
         unfold softCode
         simp only [h, h2, ↓reduceIte]
@@ -402,6 +403,29 @@ theorem softCode_smooth {w : ℝ} (hw : 0 < w) : Smooth (softCode w) where
   pos := softCode_pos hw
   ge := softCode_ge hw
   lip := softCode_lip hw
+
+/-- **How close `softCode` stays to `soft`** over `ℝ`: everywhere within `w e^-37` (< 0.5 ulp(w) in IEEE-754 double). -/
+theorem softCode_close {w : ℝ} (hw : 0 < w) (X : ℝ) : |softCode w X - soft w X| ≤ w * Real.exp (-37) := by
+  unfold softCode soft
+  by_cases h : 37 < X / w
+  · simp only [h, ↓reduceIte]
+    have hX : w * (X / w) = X := mul_div_cancel₀ X hw.ne'
+    have h1 : X - w * Flux.softplus (X / w) = -(w * Flux.softplus (-(X / w))) := by
+      rw [Flux.softplus_neg]
+      linarith [mul_sub w (Flux.softplus (X / w)) (X / w), hX]
+    rw [h1, abs_neg, abs_of_nonneg (mul_nonneg hw.le (Flux.softplus_pos _).le)]
+    exact mul_le_mul_of_nonneg_left
+      ((Flux.softplus_le_exp _).trans (Real.exp_le_exp.2 (by linarith))) hw.le
+  · simp only [h, ↓reduceIte]
+    by_cases h2 : X / w < -37
+    · simp only [h2, ↓reduceIte]
+      rw [← mul_sub, abs_of_nonneg (mul_nonneg hw.le (by linarith [Flux.softplus_le_exp (X / w)]))]
+      refine mul_le_mul_of_nonneg_left ?_ hw.le
+      have := Flux.softplus_pos (X / w)
+      have := Real.exp_le_exp.2 h2.le
+      linarith
+    · simp only [h2, ↓reduceIte, sub_self, abs_zero]
+      exact mul_nonneg hw.le (Real.exp_pos _).le
 
 /-! ### Step 3: the factor lam and the shares -/
 
@@ -490,6 +514,24 @@ theorem liquid_bounds {l : ℝ} {i : ι} (hN : 0 < N) (hl : 0 ≤ l) (hn : 0 ≤
     ring
 
 /-! ### The whole split -/
+
+/-- **Clamping Newton's initial guess `l0` to `min 1 l0` is sound**: since `shareSum` is decreasing on `[0, ∞)` and the
+true root `l` lies in `(0, 1]`, any upper initial guess `l0 ≥ l` clamped to `min 1 l0` remains in `[l, 1]` and satisfies
+`shareSum(min 1 l0) ≤ 1` (preventing overflow / 100-halving stalls on cold heavy oil, F4). -/
+theorem lam_init_clamp {l l0 : ℝ} (hN : 0 < N) (hn : ∀ i ∈ s, 0 ≤ n i) (hc : ∀ i ∈ s, 0 ≤ c i)
+    (hl0 : 0 ≤ l) (hl1 : l ≤ 1) (hinit : l ≤ l0) (rl : shareSum s n c N l = 1) :
+    l ≤ min 1 l0 ∧ min 1 l0 ≤ 1 ∧ shareSum s n c N (min 1 l0) ≤ 1 := by
+  have hle : l ≤ min 1 l0 := le_min hl1 hinit
+  refine ⟨hle, min_le_left _ _, ?_⟩
+  calc shareSum s n c N (min 1 l0)
+      ≤ shareSum s n c N l := by
+        unfold shareSum
+        apply sum_le_sum
+        intro i hi
+        have h1 : 0 < N + l * c i := by linarith [mul_nonneg hl0 (hc i hi)]
+        have h2 : l * c i ≤ min 1 l0 * c i := mul_le_mul_of_nonneg_right hle (hc i hi)
+        exact div_le_div_of_nonneg_left (hn i hi) h1 (by linarith)
+    _ = 1 := rl
 
 /-- **The split exists**, whatever the group holds (something of it present): an X, and at N = sm X a factor lam in
 [0, 1] at which the shares sum to 1. For the model's smoothing. -/

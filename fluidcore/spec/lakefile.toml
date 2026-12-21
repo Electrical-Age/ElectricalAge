@@ -12,3 +12,7 @@ name = "FluidSpec"
 [[lean_exe]]
 name = "limitercheck"
 root = "FluidSpec.Limiter.Check"
+
+[[lean_exe]]
+name = "speccheck"
+root = "FluidSpec.SpecCheck"

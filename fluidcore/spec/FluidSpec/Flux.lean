@@ -39,12 +39,12 @@ theorem softplus_neg (x : ℝ) : softplus (-x) = softplus x - x := by
     ring
   rw [h, Real.log_div (by linarith [Real.exp_pos x]) hx, Real.log_exp]
 
-/-- Java's softplus below its upper cut: e^x under -30 (where ln(1 + e^x) would round to it anyway). -/
-noncomputable def spCode (x : ℝ) : ℝ := if x < -30 then Real.exp x else softplus x
+/-- Java's softplus below its upper cut: e^x under -37 (where ln(1 + e^x) equals e^x to 0 ULPs in IEEE-754 double). -/
+noncomputable def spCode (x : ℝ) : ℝ := if x < -37 then Real.exp x else softplus x
 
 theorem spCode_gt (x : ℝ) : x < spCode x := by
   unfold spCode
-  by_cases h : x < -30
+  by_cases h : x < -37
   · simp only [h, ↓reduceIte]
     linarith [Real.exp_pos x]
   · simp only [h, ↓reduceIte]
@@ -52,26 +52,35 @@ theorem spCode_gt (x : ℝ) : x < spCode x := by
 
 theorem spCode_pos (x : ℝ) : 0 < spCode x := by
   unfold spCode
-  by_cases h : x < -30
+  by_cases h : x < -37
   · simp only [h, ↓reduceIte]
     exact Real.exp_pos x
   · simp only [h, ↓reduceIte]
     exact softplus_pos x
 
 /-- `Network.streams` for a pipe of conductance g with the band S (SPLIT_DP) at the pressure difference dp:
-(q+ from a, q- from b). More than 30 bands up there is no return stream. -/
+(q+ from a, q- from b). More than 37 bands up there is no return stream (e^-37 < 0.5 ulp(1) in IEEE-754 double). -/
 noncomputable def streams (g S dp : ℝ) : ℝ × ℝ :=
-  if 30 < dp / S then (g * dp, 0)
+  if 37 < dp / S then (g * dp, 0)
   else (g * S * spCode (dp / S), g * S * spCode (dp / S) - g * dp)
 
 /-- The streams as the model means them, without the cuts. -/
 noncomputable def smooth (g S dp : ℝ) : ℝ × ℝ :=
   (g * S * softplus (dp / S), g * S * softplus (dp / S) - g * dp)
 
+/-- **Cancellation-free positive-side identity**: computing `q- = g S softplus(-dp / S)` and `q+ = g dp + q-` equals
+`smooth g S dp` identically over `ℝ`, while avoiding `qp - g * dp` cancellation in IEEE-754 double for `0 < dp/S ≤ 37`. -/
+theorem streams_pos_cancel_free {S : ℝ} (hS : S ≠ 0) (g dp : ℝ) :
+    (g * dp + g * S * softplus (-(dp / S)), g * S * softplus (-(dp / S))) = smooth g S dp := by
+  unfold smooth
+  rw [softplus_neg]
+  have hdp : g * S * (dp / S) = g * dp := by field_simp
+  ext <;> dsimp only <;> linarith [mul_sub (g * S) (softplus (dp / S)) (dp / S), hdp]
+
 /-- **The net flow is g dp**, exactly, whatever the streams. -/
 theorem streams_net (g S dp : ℝ) : (streams g S dp).1 - (streams g S dp).2 = g * dp := by
   unfold streams
-  by_cases h : 30 < dp / S
+  by_cases h : 37 < dp / S
   · simp only [h, ↓reduceIte]
     ring
   · simp only [h, ↓reduceIte]
@@ -82,7 +91,7 @@ theorem streams_nonneg {g S : ℝ} (hg : 0 ≤ g) (hS : 0 < S) (dp : ℝ) :
     0 ≤ (streams g S dp).1 ∧ 0 ≤ (streams g S dp).2 := by
   have hdp : dp = S * (dp / S) := by field_simp
   unfold streams
-  by_cases h : 30 < dp / S
+  by_cases h : 37 < dp / S
   · simp only [h, ↓reduceIte]
     have : 0 ≤ dp := by
       rw [hdp]
@@ -104,16 +113,16 @@ theorem streams_rest (g S : ℝ) : streams g S 0 = (g * S * Real.log 2, g * S * 
   simp only [zero_div, Real.exp_zero, mul_zero, sub_zero]
   norm_num
 
-/-- **The cuts cost at most g S e^-30** in either stream (1e-13 of g S; both streams move by the same, the net flow
-by nothing). -/
+/-- **The cuts cost at most g S e^-37** in either stream (< 0.5 ulp(1) of g S; both streams move by the same, the net
+flow by nothing). -/
 theorem streams_close {g S : ℝ} (hg : 0 ≤ g) (hS : 0 < S) (dp : ℝ) :
-    |(streams g S dp).1 - (smooth g S dp).1| ≤ g * S * Real.exp (-30) ∧
+    |(streams g S dp).1 - (smooth g S dp).1| ≤ g * S * Real.exp (-37) ∧
     (streams g S dp).2 - (smooth g S dp).2 = (streams g S dp).1 - (smooth g S dp).1 := by
   have hgS : 0 ≤ g * S := mul_nonneg hg hS.le
   have hdp : dp = S * (dp / S) := by field_simp
   refine ⟨?_, ?_⟩
   · unfold streams smooth
-    by_cases h : 30 < dp / S
+    by_cases h : 37 < dp / S
     · simp only [h, ↓reduceIte]
       have h1 : g * dp - g * S * softplus (dp / S) = -(g * S * softplus (-(dp / S))) := by
         rw [softplus_neg]
@@ -126,7 +135,7 @@ theorem streams_close {g S : ℝ} (hg : 0 ≤ g) (hS : 0 < S) (dp : ℝ) :
       exact (softplus_le_exp _).trans (Real.exp_le_exp.2 (by linarith))
     · simp only [h, ↓reduceIte]
       unfold spCode
-      by_cases h2 : dp / S < -30
+      by_cases h2 : dp / S < -37
       · simp only [h2, ↓reduceIte]
         rw [← mul_sub, abs_of_nonneg (mul_nonneg hgS (by linarith [softplus_le_exp (dp / S)]))]
         refine mul_le_mul_of_nonneg_left ?_ hgS
@@ -151,9 +160,9 @@ theorem smooth_mirror {S : ℝ} (hS : S ≠ 0) (g dp : ℝ) : (smooth g S (-dp))
   have : g * S * (dp / S) = g * dp := by field_simp
   linarith [this, mul_sub (g * S) (softplus (dp / S)) (dp / S)]
 
-/-- **The coded streams mirror to within 2 g S e^-30**, and exactly within 30 bands of rest. -/
+/-- **The coded streams mirror to within 2 g S e^-37**, and exactly within 37 bands of rest. -/
 theorem streams_mirror {g S : ℝ} (hg : 0 ≤ g) (hS : 0 < S) (dp : ℝ) :
-    |(streams g S (-dp)).1 - (streams g S dp).2| ≤ 2 * (g * S * Real.exp (-30)) := by
+    |(streams g S (-dp)).1 - (streams g S dp).2| ≤ 2 * (g * S * Real.exp (-37)) := by
   have a := (streams_close hg hS (-dp)).1
   have b := streams_close hg hS dp
   have m := smooth_mirror hS.ne' g dp
@@ -166,20 +175,20 @@ theorem streams_mirror {g S : ℝ} (hg : 0 ≤ g) (hS : 0 < S) (dp : ℝ) :
   have b1 := b.1
   calc |(streams g S (-dp)).1 - (smooth g S (-dp)).1 - ((streams g S dp).2 - (smooth g S dp).2)|
       ≤ |(streams g S (-dp)).1 - (smooth g S (-dp)).1| + |(streams g S dp).2 - (smooth g S dp).2| := abs_sub _ _
-    _ ≤ 2 * (g * S * Real.exp (-30)) := by linarith
+    _ ≤ 2 * (g * S * Real.exp (-37)) := by linarith
 
-theorem streams_mirror_band {g S : ℝ} (hS : 0 < S) {dp : ℝ} (hlo : -30 ≤ dp / S) (hhi : dp / S ≤ 30) :
+theorem streams_mirror_band {g S : ℝ} (hS : 0 < S) {dp : ℝ} (hlo : -37 ≤ dp / S) (hhi : dp / S ≤ 37) :
     (streams g S (-dp)).1 = (streams g S dp).2 := by
   have h : -dp / S = -(dp / S) := neg_div S dp
   have e1 : streams g S (-dp) = smooth g S (-dp) := by
     unfold streams smooth spCode
-    have n1 : ¬ 30 < -dp / S := by rw [h]; linarith
-    have n2 : ¬ -dp / S < -30 := by rw [h]; linarith
+    have n1 : ¬ 37 < -dp / S := by rw [h]; linarith
+    have n2 : ¬ -dp / S < -37 := by rw [h]; linarith
     simp only [n1, n2, ↓reduceIte]
   have e2 : streams g S dp = smooth g S dp := by
     unfold streams smooth spCode
-    have n1 : ¬ 30 < dp / S := by linarith
-    have n2 : ¬ dp / S < -30 := by linarith
+    have n1 : ¬ 37 < dp / S := by linarith
+    have n2 : ¬ dp / S < -37 := by linarith
     simp only [n1, n2, ↓reduceIte]
   rw [e1, e2]
   exact smooth_mirror hS.ne' g dp
@@ -253,8 +262,8 @@ theorem softplus_tangent (y0 y : ℝ) : softplus y0 + sigm y0 * (y - y0) ≤ sof
   unfold softplus
   exact l
 
-/-- Java's softplus with both cuts (`Network.spc`): x itself above 30. -/
-noncomputable def spc (x : ℝ) : ℝ := if 30 < x then x else spCode x
+/-- Java's softplus with both cuts (`Network.spc`): x itself above 37. -/
+noncomputable def spc (x : ℝ) : ℝ := if 37 < x then x else spCode x
 
 /-- CRACK: a check valve's stream starts one band above balance. -/
 def crack : ℝ := 1
@@ -297,7 +306,7 @@ theorem checkSp_spec (x : ℝ) :
     refine ⟨fun h => absurd h (not_le.2 hx), ?_, ?_, ?_⟩
     · rw [hv]
       refine div_nonneg ?_ hD.le
-      by_cases h : 30 < x - 1
+      by_cases h : 37 < x - 1
       · have e : spc (x - 1) = x - 1 := by
           unfold spc
           simp only [h, ↓reduceIte]
@@ -310,13 +319,13 @@ theorem checkSp_spec (x : ℝ) :
         nlinarith
       · have e : spc (x - 1) = softplus (x - 1) := by
           unfold spc spCode
-          have : ¬ x - 1 < -30 := by linarith
+          have : ¬ x - 1 < -37 := by linarith
           simp only [h, this, ↓reduceIte]
         have t := softplus_tangent (-1) (x - 1)
         rw [e]
         linarith
     · rw [hv, max_eq_right hx.le, div_le_iff₀ hD]
-      by_cases h : 30 < x - 1
+      by_cases h : 37 < x - 1
       · have e : spc (x - 1) = x - 1 := by
           unfold spc
           simp only [h, ↓reduceIte]
@@ -324,7 +333,7 @@ theorem checkSp_spec (x : ℝ) :
         linarith
       · have e : spc (x - 1) = softplus (x - 1) := by
           unfold spc spCode
-          have : ¬ x - 1 < -30 := by linarith
+          have : ¬ x - 1 < -37 := by linarith
           simp only [h, this, ↓reduceIte]
         have n := softplus_neg (1 - x)
         have n1 := softplus_neg (1 : ℝ)
@@ -334,7 +343,7 @@ theorem checkSp_spec (x : ℝ) :
         linarith
     · rw [hv, hlagx]
       refine div_le_div_of_nonneg_right ?_ hD.le
-      by_cases h : 30 < x - 1
+      by_cases h : 37 < x - 1
       · have e : spc (x - 1) = x - 1 := by
           unfold spc
           simp only [h, ↓reduceIte]
@@ -342,7 +351,7 @@ theorem checkSp_spec (x : ℝ) :
         linarith
       · have e : spc (x - 1) = softplus (x - 1) := by
           unfold spc spCode
-          have : ¬ x - 1 < -30 := by linarith
+          have : ¬ x - 1 < -37 := by linarith
           simp only [h, this, ↓reduceIte]
         rw [e]
         linarith [softplus_gt (x - 1)]
@@ -386,21 +395,32 @@ theorem sigm_mono {x y : ℝ} (h : x ≤ y) : sigm x ≤ sigm y := by
 
 theorem spc_ge (x : ℝ) : x ≤ spc x := by
   unfold spc
-  by_cases h : 30 < x
+  by_cases h : 37 < x
   · simp only [h, ↓reduceIte, le_refl]
   · simp only [h, ↓reduceIte]
     exact (spCode_gt x).le
 
 theorem spc_pos (x : ℝ) : 0 < spc x := by
   unfold spc
-  by_cases h : 30 < x
+  by_cases h : 37 < x
   · simp only [h, ↓reduceIte]
     linarith
   · simp only [h, ↓reduceIte]
     exact spCode_pos x
 
-/-- Java's slope of softplus with its upper cut (`Network.sgc`; its lower cut is never reached here). -/
-noncomputable def sgc (x : ℝ) : ℝ := if 30 < x then 1 else sigm x
+/-- Java's slope of softplus with both ±37 cuts (`Network.sgc`). -/
+noncomputable def sgc (x : ℝ) : ℝ := if 37 < x then 1 else if x < -37 then Real.exp x else sigm x
+
+theorem sgc_bounds (x : ℝ) : 0 ≤ sgc x ∧ sgc x ≤ 1 := by
+  unfold sgc
+  by_cases h1 : 37 < x
+  · simp only [h1, ↓reduceIte]; exact ⟨zero_le_one, le_rfl⟩
+  · simp only [h1, ↓reduceIte]
+    by_cases h2 : x < -37
+    · simp only [h2, ↓reduceIte]
+      exact ⟨(Real.exp_pos x).le, Real.exp_le_one_iff.mpr (by linarith)⟩
+    · simp only [h2, ↓reduceIte]
+      exact ⟨(sigm_pos x).le, (sigm_lt_one x).le⟩
 
 /-- `Network.checkSg`: checkSp's slope. -/
 noncomputable def checkSg (x : ℝ) : ℝ :=
@@ -415,17 +435,13 @@ theorem checkSg_bounds (x : ℝ) : 0 ≤ checkSg x ∧ checkSg x ≤ 1 := by
   · simp only [hx, ↓reduceIte]
     have lo : sigm (-1) ≤ sgc (x - 1) := by
       unfold sgc
-      by_cases h : 30 < x - 1
+      by_cases h : 37 < x - 1
       · simp only [h, ↓reduceIte]
         exact (sigm_lt_one _).le
-      · simp only [h, ↓reduceIte]
+      · have h2 : ¬ x - 1 < -37 := by linarith [not_le.1 hx]
+        simp only [h, h2, ↓reduceIte]
         exact sigm_mono (by linarith [not_le.1 hx])
-    have hi : sgc (x - 1) ≤ 1 := by
-      unfold sgc
-      by_cases h : 30 < x - 1
-      · simp only [h, ↓reduceIte, le_refl]
-      · simp only [h, ↓reduceIte]
-        exact (sigm_lt_one _).le
+    have hi : sgc (x - 1) ≤ 1 := (sgc_bounds (x - 1)).2
     refine ⟨div_nonneg (by linarith) hD.le, ?_⟩
     rw [div_le_one hD]
     linarith
@@ -829,14 +845,72 @@ theorem smoothStep_mono : Monotone smoothStep := by
   have h1 : max 0 (min 1 (0.5 * (y + 1))) ≤ (1 : ℝ) := max_le (by norm_num) (min_le_left _ _)
   exact poly_mono h0 (max_le_max (le_refl 0) (min_le_min (le_refl 1) (by linarith))) h1
 
-/-- The window of a port at f under a layer whose top is at `top`, with the band B. -/
-noncomputable def window (B f top : ℝ) : ℝ := smoothStep ((top - f) * (2 / B) - 1)
+/-- The window of a port at `f` under a layer whose top is at `top`, with the band `B` (`Math.min(f, 1 - BAND)`). -/
+noncomputable def window (B f top : ℝ) : ℝ := smoothStep ((top - min f (1 - B)) * (2 / B) - 1)
 
 theorem window_mono {B : ℝ} (hB : 0 < B) (f : ℝ) {s t : ℝ} (h : s ≤ t) : window B f s ≤ window B f t := by
   unfold window
   apply smoothStep_mono
   have : 0 ≤ 2 / B := (div_pos (by norm_num) hB).le
   nlinarith
+
+/-- **A full node (`top = 1`) has `window = 1` at every port `f ≤ 1`** (thanks to `min f (1 - B)`). -/
+theorem window_full {B f : ℝ} (hB : 0 < B) : window B f 1 = 1 := by
+  unfold window smoothStep
+  have hm : min f (1 - B) ≤ 1 - B := min_le_right _ _
+  have h1 : B ≤ 1 - min f (1 - B) := by linarith
+  have h2 : (1 : ℝ) ≤ (1 - min f (1 - B)) * (2 / B) - 1 := by
+    have hmul : B * (2 / B) = 2 := by field_simp
+    have hle : B * (2 / B) ≤ (1 - min f (1 - B)) * (2 / B) :=
+      mul_le_mul_of_nonneg_right h1 (div_pos (by norm_num) hB).le
+    linarith
+  have hnot : ¬ (1 - min f (1 - B)) * (2 / B) - 1 ≤ -1 := by linarith
+  simp only [hnot, h2, ↓reduceIte]
+
+/-! ### Pump and turbine shaft work (F9, F10) -/
+
+/--
+**F9. Pump shaft power (`Network.pumpWork`)**: for a pump moving mass rate `qMass` of fluid of density `rhoFluid`
+(`rhoGas` for a gas pump, NOT `gasDraw = rhoGas * (1 - w)`!) against head `P = S * spc(-drive / S)` at efficiency `eta`.
+-/
+noncomputable def pumpWork (qMass rhoFluid eta S drive : ℝ) : ℝ :=
+  qMass * (S * spc (-drive / S)) / (rhoFluid * eta)
+
+/-- For a gas pump whose flow scales with the unsubmerged port share `1 - w`, dividing by `rhoGas` (not `gasDraw`)
+makes shaft work non-negative, proportional to `1 - w`, and zero when the port is submerged (`w = 1`). -/
+theorem pumpWork_gas_spec {qDry rhoGas eta S w drive : ℝ}
+    (hq : 0 ≤ qDry) (hrho : 0 < rhoGas) (heta : 0 < eta) (hS : 0 < S) (hw : w ≤ 1) :
+    0 ≤ pumpWork (rhoGas * (1 - w) * qDry) rhoGas eta S drive ∧
+    pumpWork (rhoGas * (1 - w) * qDry) rhoGas eta S drive =
+      (1 - w) * (qDry * (S * spc (-drive / S)) / eta) ∧
+    (w = 1 → pumpWork (rhoGas * (1 - w) * qDry) rhoGas eta S drive = 0) := by
+  unfold pumpWork
+  have hP : 0 < S * spc (-drive / S) := mul_pos hS (spc_pos _)
+  have hden : 0 < rhoGas * eta := mul_pos hrho heta
+  have heq : rhoGas * (1 - w) * qDry * (S * spc (-drive / S)) / (rhoGas * eta) =
+      (1 - w) * (qDry * (S * spc (-drive / S)) / eta) := by
+    field_simp [hrho.ne', heta.ne']
+  refine ⟨?_, heq, fun h => by rw [heq, h, sub_self, zero_mul]⟩
+  rw [heq]
+  exact mul_nonneg (sub_nonneg.mpr hw) (div_nonneg (mul_nonneg hq hP.le) heta.le)
+
+/--
+**F10. Turbine shaft power (`Network.turbineWork`)**: `eta * drop * q * xw`, where `xw` is species 0's share from
+`drawOf(e)` (matching `turbineJacobian` and `flux`).
+-/
+noncomputable def turbineWork (eta drop q xw : ℝ) : ℝ := eta * drop * q * xw
+
+theorem turbineWork_spec {eta drop c rho S pa pb xw : ℝ}
+    (heta : 0 ≤ eta) (hdrop : 0 ≤ drop) (hc : 0 ≤ c) (hrho : 0 ≤ rho) (hS : 0 < S)
+    (hpa : 0 < pa) (hpb : 0 ≤ pb) (hxw0 : 0 ≤ xw) (hxw1 : xw ≤ 1) :
+    (pa ≤ pb → turbineWork eta drop (turbineFlow c rho S pa pb) xw = 0) ∧
+    0 ≤ turbineWork eta drop (turbineFlow c rho S pa pb) xw ∧
+    turbineWork eta drop (turbineFlow c rho S pa pb) xw ≤ eta * drop * turbineFlow c rho S pa pb := by
+  obtain ⟨h0, hnn, _⟩ := turbineFlow_spec hc hrho hS hpa hpb
+  unfold turbineWork
+  refine ⟨fun h => by rw [h0 h]; ring, ?_, ?_⟩
+  · exact mul_nonneg (mul_nonneg (mul_nonneg heta hdrop) hnn) hxw0
+  · exact mul_le_of_le_one_right (mul_nonneg (mul_nonneg heta hdrop) hnn) hxw1
 
 /-- What a port draws of layer k (`MixFluid.drawD`): its window less the window of the layer below; X k is the window
 under the top of the k layers from the bottom (X 0 = 0: under the floor, nothing). The gas has the rest. -/
