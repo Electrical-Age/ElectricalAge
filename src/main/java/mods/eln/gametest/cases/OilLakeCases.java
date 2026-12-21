@@ -21,6 +21,8 @@ public final class OilLakeCases {
         cases.add(new Recovery(Recovery.Mode.STEAM));
         cases.add(new Recovery(Recovery.Mode.WEAK_STEAM));
         cases.add(new Recovery(Recovery.Mode.TWO_PUMPS));
+        cases.add(new FloodPiped(false));
+        cases.add(new FloodPiped(true));
         cases.add(new Refill());
     }
 
@@ -207,6 +209,97 @@ public final class OilLakeCases {
                 if (mode == Mode.TWO_PUMPS) ctx.check("two pumps: each gets some", got > 0 && got2 > 0, got + " / " + got2 + " mB");
                 ctx.check(mode + ": Jade says seeping", lake.contains("seeping"), lake);
                 if (mode == Mode.WEAK_STEAM) ctx.check("weak steam: under the well's head nothing goes down", steam == 0, String.format("%.4f kg", steam));
+            }
+            mods.eln.reservoir.ReservoirData.get(ctx.level()).remove(r);
+        }
+    }
+
+    /**
+     * A lake long under steam (its heat and water banks as full as the wellhead makes them), its 230V pump piped into a
+     * tank with a purge valve for 65 s: the crude comes up at the cap (MAX_PRODUCED_K) with its water, and the hot crude's
+     * vapour doesn't stall the pump at its head: it keeps the rate its power gives with the water to lift. And the same
+     * without steam, for comparison (no water, ambient).
+     */
+    static final class FloodPiped implements TestCase {
+        final boolean steam;
+        mods.eln.oil.OilPumpElement pump;
+        mods.eln.oil.TankElement tank;
+        mods.eln.reservoir.Reservoir r;
+        mods.eln.sim.IProcess watch;
+        String err;
+        int tick, made0, stalled;
+        double window, pMax, water0;
+
+        FloodPiped(boolean steam) {
+            this.steam = steam;
+        }
+
+        public String id() {
+            return steam ? "oil_flood_piped_hot" : "oil_flood_piped_cold";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 1300;
+        }
+
+        public void build(TestContext ctx) {
+            var level = ctx.level();
+            net.minecraft.core.BlockPos p = ctx.at(2, 1, 1), casing = p.below();
+            level.setBlock(casing, mods.eln.oil.OilWorldgen.WELL_CASING.get().defaultBlockState(), 3);
+            r = OilCases.lakeUnder(ctx, casing.below());
+            Wp10aCases.Layout l = new Wp10aCases.Layout(ctx, width());
+            pump = (mods.eln.oil.OilPumpElement) ctx.placeTransparent(Ids.transparent("230V Oil Pump"), p);
+            for (var f : new mods.eln.misc.Direction[]{mods.eln.misc.Direction.XN, mods.eln.misc.Direction.ZN, mods.eln.misc.Direction.XP, mods.eln.misc.Direction.ZP})
+                if (f.right() == mods.eln.misc.Direction.XP) pump.front = f;
+            pump.reconnect();
+            l.feed(p, mods.eln.misc.Direction.XN, Ids.six("Medium Voltage Cable"), mods.eln.Eln.MVU);
+            tank = (mods.eln.oil.TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, ctx.at(4, 1, 1));
+            tank.front = mods.eln.misc.Direction.XP;
+            tank.reconnect();
+            PipeCases.lay(ctx, ctx.at(4, 2, 1), 0, 8, 0, 8, 8, 12, 8);
+            err = ctx.voxelByEntity(ctx.at(4, 2, 1)).addSafetyValveNear(0.5, 8 / 16.0, 0.5, true);
+            var a = mods.eln.node.voxel.PipePlacer.portAtForTests(level, p, net.minecraft.core.Direction.EAST);
+            var b = mods.eln.node.voxel.PipePlacer.portAtForTests(level, ctx.at(4, 1, 1), net.minecraft.core.Direction.WEST);
+            if (a == null || b == null) err = "ports not found: " + a + " " + b;
+            else {
+                var route = mods.eln.node.voxel.PipeRouter.route(mods.eln.node.voxel.RouteView.obstacles(level), 4, a, java.util.List.of(), b);
+                String e = route.error != null ? route.error : mods.eln.node.voxel.PipePlacer.lay(level, 0, route.points, null);
+                if (err == null) err = e;
+            }
+            var rec = mods.eln.oil.OilRecovery.get(level);
+            if (steam) rec.inject(level, r, 100, 440, mods.eln.sim.Ambient.kelvin(pump.node.coordonate));   // (up to its cap)
+            water0 = rec.water(r);
+            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+                if (++tick == 400) made0 = (int) pump.producedMb;
+                if (tick <= 400) return;
+                window += dt;
+                var v = pump.discharge.vessel;
+                pMax = Math.max(pMax, v.P());
+                if (!pump.discharge.room(1)) stalled++;
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            mods.eln.Eln.simulator.removeSlowProcess(watch);
+            var rec = mods.eln.oil.OilRecovery.get(ctx.level());
+            double rate = ((int) pump.producedMb - made0) / window;
+            double want = pump.nominalW() / (mods.eln.oil.OilPumpDescriptor.energyPerMb(false, 1)
+                + (steam ? mods.eln.oil.OilRecovery.waterPerCrude() * mods.eln.oil.OilPumpDescriptor.energyPerMb(true, 1) : 0));
+            ctx.line(String.format("%s: %.2f of %.2f mB/s; vessel at most %.2f bar, stalled %d ticks; heat %.0f J, water %.0f -> %.0f mB; pump %s; tank %s",
+                id(), rate, want, pMax / 1e5, stalled, rec.heat(ctx.level(), r), water0, rec.water(r), pump.getWaila(), tank.getWaila()));
+            ctx.check("flood piped: laid", err == null, "" + err);
+            ctx.check("flood piped: the pump keeps its rate (over 85 % of its power's)", rate > 0.85 * want, String.format("%.2f of %.2f mB/s, stalled %d ticks", rate, want, stalled));
+            if (steam) {
+                // (in the tank it fills, which loses heat to the air: the pump's own vessel is drawn empty, near vacuum, and
+                // the trace of vapour left in it says nothing)
+                double t = tank.vessel.T() - 273.15;
+                ctx.check("flood piped: the tank fills hot (over 55 C, under the 90 C cap)", t > 55 && t < 91, String.format("%.1f C", t));
+                double back = water0 - rec.water(r), owed = pump.producedMb * mods.eln.oil.OilRecovery.waterPerCrude();
+                ctx.check("flood piped: the lake gave its water with the crude", Math.abs(back - owed) < 0.02 * owed, String.format("%.0f vs %.0f mB", back, owed));
             }
             mods.eln.reservoir.ReservoirData.get(ctx.level()).remove(r);
         }
