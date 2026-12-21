@@ -50,11 +50,14 @@ final class NoPowerCase implements TestCase {
         "SmelterElement", "SubmersiblePumpElement", "InlinePumpElement", "AirBlowerElement", "ElectricHeaterElement",
         "PipeHeaterElement", "ShaftMotorElement", "ElectricalFurnaceElement", "EggIncubatorElement", "TeleporterElement",
         "ThermalDissipatorActiveElement", "TurretElement", "ElectricalAntennaTxElement");
+    /** Of EXPECTED, not placed here (PublishRenderCase.NOT_HERE: it needs a free 3x3x4 volume): checked by its code only. */
+    static final Set<String> NOT_PLACED = Set.of("TeleporterElement");
 
     public void measure(TestContext ctx) {
         BlockPos p = ctx.at(4, 1, 1);
         Map<Object, Boolean> seen = new IdentityHashMap<>();
         Set<String> powered = new TreeSet<>(), notPowered = new TreeSet<>(), wrong = new TreeSet<>(), off = new TreeSet<>();
+        Set<String> classes = new TreeSet<>(), failed = new TreeSet<>();
         String state = I18N.tr("State"), noPower = I18N.tr("No power");
         for (var e : Eln.sixNodeItem.all().entrySet()) {
             SixNodeDescriptor d = e.getValue();
@@ -64,9 +67,11 @@ final class NoPowerCase implements TestCase {
                 var node = ctx.placeSix(e.getKey(), p, Direction.YN).sixNode;
                 el = node.sideElementList[Direction.YN.getInt()];
             } catch (RuntimeException ex) {
+                failed.add(d.name);
                 GoldenSlotsCase.clear(ctx);
                 continue;
             }
+            if (el != null) classes.add(el.getClass().getSimpleName());
             look(d.name, el, state, noPower, powered, notPowered, wrong, off);
             GoldenSlotsCase.clear(ctx);
         }
@@ -80,13 +85,19 @@ final class NoPowerCase implements TestCase {
                     ctx.level().setBlock(p, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
                 el = ctx.placeTransparent(e.getKey(), p).node.element;
             } catch (RuntimeException ex) {
+                failed.add(d.name);
                 GoldenSlotsCase.clear(ctx);
                 continue;
             }
+            if (el != null) classes.add(el.getClass().getSimpleName());
             look(d.name, el, state, noPower, powered, notPowered, wrong, off);
             GoldenSlotsCase.clear(ctx);
         }
-        ctx.line("no power: powered devices " + powered + "; switched off when placed " + off);
+        ctx.line("no power: powered devices " + powered + "; switched off when placed " + off + "; not placed (wall or ceiling only, or a setting this box can't give) " + failed);
+        Set<String> unseen = new TreeSet<>(EXPECTED);
+        unseen.removeAll(classes);
+        unseen.removeAll(NOT_PLACED);
+        ctx.check("no power: every device of EXPECTED was placed and checked", unseen.isEmpty(), "not placed: " + unseen);
         ctx.check("no power: every powered device without a cable says \"State: No power\" first, and one switched off doesn't",
             wrong.isEmpty(), "wrong: " + wrong);
         ctx.check("no power: every Machine API device and every line-powered machine of EXPECTED is a PoweredDevice",

@@ -711,7 +711,7 @@ public class ComputerElement extends TransparentNodeElement implements mods.eln.
             case SLEEPING -> I18N.tr("Waiting");
             case HALTED -> I18N.tr("Halted");
             case NO_CHIPS -> I18N.tr("No chips");
-            default -> runner == null ? I18N.tr("No chips") : I18N.tr("No power");
+            default -> runner == null ? I18N.tr("No chips") : !switchedOn ? I18N.tr("Off") : I18N.tr("No power");   // (Off wins: node/PoweredDevice)
         };
     }
 
