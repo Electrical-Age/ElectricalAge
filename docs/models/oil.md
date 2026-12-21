@@ -19,6 +19,7 @@ dial, handwheel, bolt ring, composed preview); `Mc` is unchanged. Each script wr
 | boiler | main, shell (the drum: torn open in a wreck), level, needle | ~1330 | BoilerDescriptor (draws main/shell/body/furnace if present) | electricfurnace |
 | largeboiler | main, shell (the drum), level, needle (+ .txt origins) | ~3000 | BoilerDescriptor.twoByTwo (drawn full size, 0..32 px, from the origin block) | |
 | oilpump50v / 200v / 400v | main | 1426 / 1462 / ~1790 | OilPumpDescriptor (draws main) | compressora / compressorb (400v new) |
+| steaminjection | main | ~1100 | SteamInjectionDescriptor (draws main) | the 48V oil pump's (until 2026-12-21) |
 | tarsandseparator50v / 200v | main, rot1, rot2, oil (+ .txt origins) | ~1600 / ~1700 | OilSeparatorDescriptor (the oil, then MaceratorDescriptor's draw) | maceratora / maceratorb |
 
 ## Electric heater (`ElectricHeater`)
@@ -62,6 +63,14 @@ post on a bolted pad at each corner (its outline), a taller casing flange with e
 and discharge line a quarter thicker, stouter drive-head posts, a bigger, taller gearbox with front ribs, a fatter
 five-finned motor on a wider pedestal with two porcelain HV bushings out of its terminal box, a wider belt guard.
 The 48V and 230V keep their geometry exactly (the Tier's short constructor).
+
+## Steam injection wellhead (`SteamInjection`)
+Baughn (2026-12-21): it wore the 48V oil pump's model, terminal plates and motor included, though it has no electrical
+connection, and showed no steam port. Its own: a plain skid (no terminal plates), the casing-head flange with bolts at
+the bottom centre over the well casing, the tubing head and its flange, the master gate valve (red handwheel on a bonnet
+to z+), a gauge spool with a pressure gauge to the front, the lagged riser with two bands, and the steam inlet at the
+centre of the top face (SteamInjectionElement: face up, height 1): a blue IN collar, a steel flange r 2.4 px with its
+bolts to 15.9 px and an IN label, where a pipe from above meets it. Untinted (no tier paint).
 
 ## Tar sand separator (`TarSandSeparator`)
 A heated twin-shaft paddle trough (conditioning mixer). Designed for MaceratorDescriptor.draw as it is:

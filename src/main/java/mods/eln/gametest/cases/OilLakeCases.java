@@ -179,6 +179,10 @@ public final class OilLakeCases {
                 r.amount() + " mB");
             String lake = String.valueOf(info.get("Lake"));
             if (mode == Mode.STEAM) {
+                // (Baughn 2026-12-21: it wore the 48V oil pump's model, terminals and all; its own has the steam inlet on top)
+                var obj = mods.eln.Eln.obj.getObj("steaminjection");
+                ctx.check("steam: the wellhead draws its own model", obj != null && obj.getPart("main") != null
+                    && TestContext.<Object>field(well.transparentNodeDescriptor, "obj") == obj, String.valueOf(obj));
                 // (it lifts the steam's water with the crude now: its nominal is the crude it gets with that water)
                 double flooded = pump.nominalW() / (mods.eln.oil.OilPumpDescriptor.energyPerMb(false, 1)
                     + mods.eln.oil.OilRecovery.waterPerCrude() * mods.eln.oil.OilPumpDescriptor.energyPerMb(true, 1));

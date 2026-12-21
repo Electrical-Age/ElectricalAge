@@ -214,9 +214,10 @@ public class Wp10aContent implements ElnContent {
         // (Baughn 2026-12-07: the 230V pump's old 4 kW, on the High Voltage Cable's 5 kW, in a heftier body)
         transparentNodeItem.addDescriptor(20 + (id << 6), new mods.eln.oil.OilPumpDescriptor(TR_NAME(Type.NONE, "400V Oil Pump"),
             HVU, 4000, highVoltageCableDescriptor, "oilpump400v"));
-        // the steam injection wellhead (todo #138; Baughn 2026-10-30: enhanced recovery by steam, not water)
+        // the steam injection wellhead (todo #138; Baughn 2026-10-30: enhanced recovery by steam, not water); model
+        // mods.eln.cad.models.SteamInjection
         transparentNodeItem.addDescriptor(16 + (id << 6), new mods.eln.oil.SteamInjectionDescriptor(TR_NAME(Type.NONE, "Steam Injection Wellhead"),
-            "oilpump50v"));
+            "steaminjection"));
         // Baughn 2026-10-25: small waterlogged pumps for a boiler's feed, a few turbines' worth of water each
         transparentNodeItem.addDescriptor(8 + (id << 6), new mods.eln.oil.SubmersiblePumpDescriptor(TR_NAME(Type.NONE, "48V Submersible Pump"),
             LVU, 100, 1000, 6e5, lowVoltageCableDescriptor, "submersiblepump50v"));

@@ -6,8 +6,8 @@ depth receding up-right, as the machines26 icons.
                               tall ribbed motor drum and the wellhead stem with its red handwheel, behind the low
                               front wall with its tier-coloured cap rail and vents. The rounded capsule and the
                               drum keep it apart from the compressor's flat slab crown.
-    wellhead()                SteamInjection (in the world it borrows the 48V oil pump's model, untiered): the
-                              pump model's own flanged wellhead spool, large, with its gold-bolted flanges, the
+    wellhead()                SteamInjection (model steaminjection, untiered): the wellhead's flanged
+                              spool, large, with its gold-bolted flanges, the
                               side valve and red handwheel, and the steam pipe turning down into its top with a
                               puff of steam (no tier colour: it takes no power, and green would read as 48V).
     tar_sand_separator(tier)  TarSandSeparator: the grey open-topped tub on its dark legs, the tier band round it,
