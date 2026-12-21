@@ -1052,7 +1052,11 @@ final class MixFluid implements NodeFluid {
         return xs.length == 0 ? 0 : xs[xs.length - 1].v;
     }
 
-    /** The liquid drawn at f: the layers' mix by their windows (the bottom layer's if none). */
+    /**
+     * The liquid drawn at f: the layers' mix by their windows. A port above every surface takes the top layer that
+     * holds liquid, the one whose window opens first as the port comes down (the bottom layer's was the fallback: a
+     * liquid sink over gasoline drew the shares of a water layer holding nothing), and the bottom one if none does.
+     */
     private double[] layerWeights(double f) {
         D[] xs = windows(f);
         double[] w = new double[groups.length];
@@ -1063,7 +1067,17 @@ final class MixFluid implements NodeFluid {
             tot += w[k];
         }
         if (tot <= 0) {
-            if (w.length > 0) w[0] = 1;
+            if (w.length == 0) return w;
+            int top = 0;
+            if (!st.dry) {
+                Eval e = layered();
+                double floor = 0;
+                for (int k = 0; k < w.length; k++) {
+                    if (e.top[k].v > floor) top = k;
+                    floor = Math.max(floor, e.top[k].v);
+                }
+            }
+            w[top] = 1;
             return w;
         }
         for (int k = 0; k < w.length; k++) w[k] /= tot;
