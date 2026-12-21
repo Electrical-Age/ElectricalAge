@@ -345,7 +345,7 @@ public class MnaPropertyTest {
     @net.jqwik.api.Example
     void slowSettlersReachTheDcAnswer() {
         settlesOnTheDcAnswer(199, -15687);
-        long[][] slow = {{167, 959}, {131, 1120}, {186, 1689}, {142, 5282}, {180, 5351}, {157, 5517}};
+        long[][] slow = {{167, 959}, {131, 1120}, {186, 1689}, {142, 5282}, {158, 1486}, {157, 5517}};
         for (long[] c : slow) assertTrue(settlesOnTheDcAnswer((int) c[0], c[1]) > 200, "seed " + c[1] + " is a slow one");
     }
 

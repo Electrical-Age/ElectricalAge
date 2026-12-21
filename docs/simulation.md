@@ -118,10 +118,10 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   the stage times and matrix rebuilds a step (`SubSystem.rebuildNanos`), with the SubSystems that rebuilt most, and the
   low-rank updates a step with the changes that rebuilt instead, by reason.
 - Line collapse (`generateLine`, `Line.newLine`): a line-ready state with exactly two `Resistor`s is folded with its
-  neighbours into one `Line` (R = sum); inner states are recomputed in `Line.simProcessFlush`.
-- Size limit `maxSubSystemSize = 100`: past it, components with `canBeReplacedByInterSystem()` are left out; leftovers
+  neighbours into one `Line` (R = sum), never through a diode (the SubSystem has to see it to switch it); inner states are recomputed in `Line.simProcessFlush`.
+- Size limit `maxSubSystemSize = 100`: past it, components with `canBeReplacedByInterSystem()` are left out, unless both ends are in already; leftovers
   become `InterSystemAbstraction` (half-R + `DelayInterSystem2` to ground on each side, coupled by Thevenin
-  equivalents in `DelayInterSystem2.ThevnaCalculator`; Rth cached per `matrixVersion`, `-Deln.bench.noRthCache` off).
+  equivalents in `DelayInterSystem2.ThevnaCalculator`; `getTh` for each side).
   A non-resistor left straddling two SubSystems is logged and left unsimulated (1.7.10 threw ClassCastException).
   The coupling is iterative: a split network settles geometrically, most within 100 steps, a few in a thousand in
   500 to 700 (`MnaPropertyTest.slowSettlersReachTheDcAnswer`). `RootSystem` walks its pending states and components

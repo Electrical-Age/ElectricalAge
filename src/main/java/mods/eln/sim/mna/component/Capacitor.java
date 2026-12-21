@@ -8,7 +8,7 @@ public class Capacitor extends Bipole implements ISubSystemProcessI {
 
     private double c = 0;
     double cdt;
-    /** Voltage across the capacitor at the previous step (the history term of backward Euler). */
+    /** Voltage across the capacitor before the last step (the history term of backward Euler). */
     double uPrev = 0;
 
     public Capacitor() {
@@ -41,8 +41,9 @@ public class Capacitor extends Bipole implements ISubSystemProcessI {
 
     @Override
     public void simProcessI(SubSystem s) {
-        uPrev = s.getXSafe(aPin) - s.getXSafe(bPin);
-        double add = uPrev * cdt;
+        double u = s.getXSafe(aPin) - s.getXSafe(bPin);
+        if (s.inStep()) uPrev = u;   // (not for a probe's solve: getCurrent is the last step's)
+        double add = u * cdt;
         s.addToI(aPin, add);
         s.addToI(bPin, -add);
     }

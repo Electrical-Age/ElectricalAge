@@ -102,9 +102,9 @@ public class RootSystem {
         List<Component> sc = s.getConnectedComponentsNotAbstracted();
         if (sc.size() != 2) return false;
         for (Component c : sc) {
-            if (false == c instanceof Resistor) {
-                return false;
-            }
+            if (!(c instanceof Resistor)) return false;
+            // (inside a Line the SubSystem wouldn't see a diode, and couldn't switch it within the step)
+            if (c instanceof ResistorSwitch sw && sw.isDiode()) return false;
         }
 
         return true;
@@ -384,15 +384,17 @@ public class RootSystem {
     private void buildSubSystem(LinkedList<State> roots, Set<Component> componentSet, Set<State> stateSet) {
         boolean privateSystem = roots.getFirst().isPrivateSubSystem();
 
+        Set<State> found = new HashSet<>(roots);   // explored or waiting in roots
+
         while (!roots.isEmpty()) {
             State sExplored = roots.pollFirst();
             stateSet.add(sExplored);
 
             for (Component c : sExplored.getConnectedComponentsNotAbstracted()) {
-                if (privateSystem == false && roots.size() + stateSet.size() > maxSubSystemSize && c.canBeReplacedByInterSystem()) {
-                    continue;
-                }
                 if (componentSet.contains(c)) continue;
+                // full: cut here, unless both ends are in already (it would couple the SubSystem to itself)
+                if (!privateSystem && found.size() > maxSubSystemSize && c.canBeReplacedByInterSystem()
+                    && !found.containsAll(Arrays.asList(c.getConnectedStates()))) continue;
                 boolean noGo = false;
                 for (State sNext : c.getConnectedStates()) {
                     if (sNext == null) continue;
@@ -410,8 +412,7 @@ public class RootSystem {
                 componentSet.add(c);
                 for (State sNext : c.getConnectedStates()) {
                     if (sNext == null) continue;
-                    if (stateSet.contains(sNext)) continue;
-                    roots.addLast(sNext);
+                    if (found.add(sNext)) roots.addLast(sNext);
                 }
             }
             //roots = rootsNext;

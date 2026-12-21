@@ -112,6 +112,13 @@ public class SubSystem {
 
     double[] XtempData;
 
+    private boolean inStep;
+
+    /** Is the right-hand side being built the step's (stepCalc), not a probe's (solve)? */
+    public boolean inStep() {
+        return inStep;
+    }
+
     /** Diode switches of this SubSystem (ResistorSwitch.isDiode), collected by generateMatrix. */
     ArrayList<ResistorSwitch> diodes = new ArrayList<ResistorSwitch>();
     /** Re-solves per step allowed for diode switching (one flip per diode is the normal case). */
@@ -487,8 +494,13 @@ public class SubSystem {
                 Idata[y] = 0;
             }
             //profiler.add("generateMatrix");
-            for (ISubSystemProcessI p : processI) {
-                p.simProcessI(this);
+            inStep = true;
+            try {
+                for (ISubSystemProcessI p : processI) {
+                    p.simProcessI(this);
+                }
+            } finally {
+                inStep = false;
             }
             //	profiler.add("generateMatrix");
 

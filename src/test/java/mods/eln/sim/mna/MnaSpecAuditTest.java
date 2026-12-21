@@ -523,6 +523,41 @@ public class MnaSpecAuditTest {
             "M8c: SubSystem is self-coupled in interSystemConnectivity");
     }
 
+    /** M8d: a cable node between a resistor and a diode isn't folded into a Line: the SubSystem has to switch the diode. */
+    @Test
+    void m8d_aDiodeIsNotSwallowedByALine() {
+        RootSystem root = new RootSystem(0.05, 1);
+        mods.eln.sim.mna.state.VoltageStateLineReady mid = new mods.eln.sim.mna.state.VoltageStateLineReady();
+        mid.setCanBeSimplifiedByLine(true);
+        VoltageState src = new VoltageState(), out = new VoltageState();
+        root.addState(src);
+        root.addState(mid);
+        root.addState(out);
+        VoltageSource v = new VoltageSource("v", src, null).setU(10);
+        root.addComponent(v);
+        root.addComponent(new Resistor(src, mid).setR(1));
+        mods.eln.sim.mna.component.ResistorSwitch d = new mods.eln.sim.mna.component.ResistorSwitch("d", mid, out);
+        d.setR(1);
+        d.setState(true);
+        d.setDiode(true);
+        root.addComponent(d);
+        root.addComponent(new Resistor(out, null).setR(8));
+        root.step();
+        assertFalse(d.isAbstracted(), "M8d: the diode went into a Line");
+        assertEquals(8, out.state, 1e-9);
+        v.setU(-10);
+        root.step();
+        assertEquals(0, out.state, 1e-6, "M8d: the diode conducted backwards for a step");
+    }
+
+    /** M6c: a source refuses a NaN or infinite voltage, which would make its whole SubSystem NaN. */
+    @Test
+    void m6c_voltageSourceRefusesNonFinite() {
+        VoltageSource v = new VoltageSource("v").setU(12);
+        for (double bad : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY})
+            assertEquals(12, v.setU(bad).getU(), 0);
+    }
+
     /** Woodbury low-rank vector tap (passes on symmetric SubSystem; also exercises --control with Skew). */
     @Test
     void woodburyLowRankVectorsMatchLeanSpec() {
