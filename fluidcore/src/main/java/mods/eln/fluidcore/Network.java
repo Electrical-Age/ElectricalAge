@@ -1853,8 +1853,12 @@ public final class Network {
     public static double BAIL_ALPHA = 1.0 / 32;
     /** The pressure chop: an iteration moves no node's pressure by more than CHOP times itself or a bar (0: off). */
     public static double CHOP = 1;
-    /** Fraction-to-the-boundary floor (share of the node's contents): components under it are damped on their own. */
+    /** Fraction-to-the-boundary floor (share of the node's contents): components under it are damped on their own
+     *  (in newton() the active set pins them first: OVERSHOOT). */
     public static double FLOOR = 1e-4;
+    /** A component whose Newton step would draw more than this many times what it holds (or that holds under FLOOR) is
+     *  pinned at 99 % of the way to zero and the rest of the step solved again (newton()'s active set). */
+    public static double OVERSHOOT = 4;
     /** Tests: a trace of each Newton iteration (null: off). */
     public static StringBuilder DEBUG = null;
     /** Probe: one line per Newton solve (dt, then per iteration the stop norm, its worst row and the accepted alpha; the outcome). */
@@ -1986,6 +1990,7 @@ public final class Network {
         // limits the whole step to 99 % of the way to zero (keeping Newton's direction); one with less is damped on
         // its own (shrinking the whole step for 3 mg of water in a tank stalled a pump's first step into an empty
         // riser; damping every component on its own broke the direction elsewhere and the scenarios crawled)
+        // (in newton() the active set has pinned these and solved the rest again first: OVERSHOOT; this guards predict())
         double alpha = 1;
         for (int i = 0; i < free.size(); i++)
             for (int k = 0; k < S; k++) {
@@ -2233,6 +2238,7 @@ public final class Network {
             // (held components are taken out of the system and the rest solved again without them: zeroing them in the
             // step alone left a direction the residual didn't fall along, and an empty riser's first step stalled)
             // (repeated until no further component at zero would go lower: holding some can turn others)
+            boolean pinnedNow = false;
             for (int round = 0; round < 6; round++) {
                 boolean held = false;
                 for (int i = 0; i < free.size(); i++)
@@ -2270,6 +2276,29 @@ public final class Network {
                             if (DEBUG != null) DEBUG.append("  held row ").append(C * i + k).append('\n');
                         }
                     }
+                // (then a component the step would take below zero, holding under FLOOR of its node or asked for more
+                // than OVERSHOOT times what it holds, is pinned at 99 % of the way to zero and the rest solved again: left
+                // to stepLimit, it shrank the whole step to a few percent (a pump drawing the last gasoline and natural gas
+                // out of an oil pump's near-empty outlet), and clamped there in place, the other rows kept the step
+                // computed for the far larger draw: the cooling that draw would bring condensed the gasoline, the natural
+                // gas's share of the outflow rose, and the line search found no descent: all 57 refinery spikes captured
+                // on Incognito in 2026-12 then took no sub-steps)
+                if (!held)
+                    for (int i = 0; i < free.size(); i++)
+                        for (int k = 0; k < S; k++) {
+                            int row = C * i + k;
+                            if (unitNow[row]) continue;
+                            double m = y[row], dm = d[row];
+                            if (!(dm < 0 && m + dm < 0)) continue;
+                            double floor = FLOOR * Math.max(1e-9, massOf(y, C * i, S));
+                            if (m <= floor || -dm > OVERSHOOT * m) {
+                                J.unitRow(row);
+                                minus[row] = -0.99 * Math.max(0, m);
+                                unitNow[row] = true;
+                                held = pinnedNow = true;
+                                if (DEBUG != null) DEBUG.append("  pinned row ").append(row).append(" at ").append(minus[row]).append('\n');
+                            }
+                        }
                 if (!held) break;
                 stats.solves++;
                 d = J.solve(minus, luCache);
@@ -2292,7 +2321,9 @@ public final class Network {
                 double ntS = t == s ? nt : norm(rt, t);
                 if (nt < (1 - 1e-4 * alpha) * nr || ntS < TOL) {
                     // (the level on t, the progress on s: whenever today's test stops, this one does, as t <= s)
-                    crawling = ntS >= TOL && ntS < CRAWL_OK && nt > 0.5 * nr;
+                    // (not with a row pinned: its balance is not yet solved, and stopped there the Limiter cut what its
+                    // node sent; 5e-10 kg of gasoline went missing from an open network's books)
+                    crawling = ntS >= TOL && ntS < CRAWL_OK && nt > 0.5 * nr && !pinnedNow;
                     y = yt;
                     r = rt;
                     nr = nt;

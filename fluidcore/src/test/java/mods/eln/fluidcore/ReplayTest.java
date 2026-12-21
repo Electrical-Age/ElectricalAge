@@ -296,6 +296,39 @@ class ReplayTest {
         }
     }
 
+    /**
+     * An oil pump's outlet vessel (refinery on Incognito, 2026-12-20): no air, near vacuum, and each batch of crude's
+     * cuts brings gasoline and natural gas that its floor pump would draw dozens of times over in one step. Damped in
+     * place by stepLimit, each step took 8 to 10 sub-steps; with the overdrawn components pinned and the rest solved
+     * again (Network.OVERSHOOT) none. The second dump stalled at full step length when clamped in place.
+     */
+    @Test
+    void oilPumpOutletDrawnToVacuumTakesNoSubsteps() throws Exception {
+        int depth = Network.MAX_DEPTH;
+        boolean cut = Network.CUT_SHORT;
+        try {
+            Network.MAX_DEPTH = 8;
+            Network.CUT_SHORT = true;
+            for (String name : new String[]{"oil-pump-outlet-drawn-to-vacuum", "oil-pump-outlet-drawn-to-vacuum-2"}) {
+                double[] dt = new double[1];
+                Network net = NetworkDump.read(resource(name), dt);
+                int steps = 20;
+                for (int i = 0; i < steps; i++) {
+                    net.step(dt[0]);
+                    assertEquals(dt[0], net.done, 1e-12, name + " step " + i + " covered");
+                }
+                System.out.printf("%s: %d steps, iterations %d, substeps %d%n", name, steps, net.stats.iterations, net.stats.substeps);
+                assertEquals(0, net.stats.failures, name + ": failed sub-steps");
+                assertEquals(0, net.stats.substeps, name + ": sub-steps");
+                // (before: 42 and 54 iterations on the first step alone)
+                assertTrue(net.stats.iterations <= 3 * steps, name + ": iterations " + net.stats.iterations);
+            }
+        } finally {
+            Network.MAX_DEPTH = depth;
+            Network.CUT_SHORT = cut;
+        }
+    }
+
     @Test
     void replayDumps() throws Exception {
         String dir = System.getenv("FLUIDCORE_REPLAY");
