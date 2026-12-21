@@ -86,7 +86,6 @@ public class SubSystem {
     //RealMatrix I;
     boolean singularMatrix;
     /** The largest conductance at a node as built or changed since (at least 1 S): the scale of the inverse's rounding. */
-    /** Largest diagonal conductance in this SubSystem (for rounding cutoffs in getTh). */
     double stiffest = 1;
 
     double[][] AInvdata;
