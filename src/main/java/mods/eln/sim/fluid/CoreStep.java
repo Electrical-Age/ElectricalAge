@@ -386,6 +386,8 @@ public final class CoreStep {
         volatile long loadNanos;
         int ticks;
         double tick, dt;
+        /** Owed time over OWED_MAX dropped as the step began (s), booked with what the step itself drops. */
+        double droppedOwed;
         double[] xl, u0, h0, heat0;
         double[][] m0;
         long failures, sub0, cut0, crawls0, iter0, chord0, chordRej0;
@@ -571,13 +573,19 @@ public final class CoreStep {
         // (a background step: as long as the ticks since the last one began)
         int ticks = Math.max(1, ticksSince), span = bg ? Math.min(ticks, MAX_SPAN) : 1;
         double droppedNow = bg ? (ticks - span) * dt : 0;
-        if (!bg) owed = Math.min(owed + (ticks - 1) * dt, OWED_MAX);
+        if (!bg) {   // (owed past OWED_MAX is dropped, and counted as dropped)
+            double want = owed + (ticks - 1) * dt;
+            owed = Math.min(want, OWED_MAX);
+            droppedNow = want - owed;
+        }
         ticksSince = 0;
         // (at most one tick's worth caught up per tick: devices step their own processes by the tick, and a second of
         // fluid landing in one tick would be a spike they all see)
         // (a background step is span ticks long; its time isn't owed)
         double tick = dt, ask = bg ? span * dt : dt + Math.min(owed, dt);
-        owed -= ask - dt;
+        // (only a tick's own step repays: a background step's extra span ticks are the ticks it stands for, not owed
+        // time, and taken from owed they drove it negative, and the next step on this thread asked for a negative dt)
+        if (!bg) owed -= ask - dt;
         dt = ask;
         // (a NaN put in by anything since the last step: healed, not stepped. Here, not in load: its warning asks
         // FluidWorld where the node is, which is the server thread's to read)
@@ -588,6 +596,7 @@ public final class CoreStep {
         p.slow = slow;
         p.background = bg;
         p.ticks = ticks;
+        if (!bg) p.droppedOwed = droppedNow;
         // (a background step's state goes in now, before devices touch the nodes again; a tick's own in run, on its thread)
         if (bg) load(p);
         if (bg) {
@@ -859,7 +868,7 @@ public final class CoreStep {
         // the stall its waiting ticks counted, so a network always behind reaches Jade's alarm)
         double stall = idle ? (done < 0.5 * dt ? before + dt : behindTicks > 0 ? before : 0) : done < 0.5 * tick ? before + tick : 0;
         if (nonFiniteRun == 1) stall = before;   // (one put back may be a fluke: the alarm from the second in a row)
-        double dropped = Math.max(0, owed - OWED_MAX) + (idle ? Math.max(0, dt - done) : 0);
+        double dropped = Math.max(0, owed - OWED_MAX) + (idle ? Math.max(0, dt - done) : 0) + p.droppedOwed;
         // (a network stalled for half a second is written out once more: its first failure is often a harmless one)
         if (done == 0 && owed > OWED_MAX && !stallDumped) {
             stallDumped = true;
