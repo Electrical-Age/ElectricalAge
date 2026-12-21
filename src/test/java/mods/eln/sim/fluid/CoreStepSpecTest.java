@@ -147,9 +147,9 @@ public class CoreStepSpecTest {
     }
 
     /**
-     * [F2b] When a step fails with finite but `!sane` state (e.g. `T = 10 K <= 50 K`), `failed()` calls `discard(m0, u0)`
-     * — so `done` must be 0 (time owed, not lost), `wallJ` and `workJ` must be zeroed (no phantom booking), and
-     * `a.heat` must not be silently dropped.
+     * [F2b] When a step fails with finite but `!sane` state (here a pressure that overflows), `failed()` calls
+     * `discard(m0, u0)` — so `done` must be 0 (time owed, not lost) and `wallJ` and `workJ` must be zeroed (no phantom
+     * booking). Its devices' heat is not given back: the owed time takes the next tick's (f2a).
      */
     @Test
     void f2b_insaneDiscardedStepZeroesWallWorkAndBooksOwedTime() throws Exception {
@@ -162,9 +162,10 @@ public class CoreStepSpecTest {
         net.step(DT);
         double owed0 = getDouble(net.core, "owed");
         CoreStep.testAfterStep = n -> {
-            // Simulate a failed solve that ended finite but unphysical (T = 10 K < 50 K)
+            // Simulate a failed solve that ended finite but unphysical: every content finite, its pressure not
+            // (a U far below the node's floor doesn't do it: the split pins T at WaterAir.T_MIN = 120 K, a sane state)
             n.stats.failures++;
-            n.nodes.get(0).U = -1e7; // forces T <= 50 K -> !sane -> discard()
+            n.nodes.get(0).m[1] = 1e307; // P = m R T / V overflows (1e300 kg left it at 9e306 Pa) -> !sane -> discard()
             n.nodes.get(0).update();
             n.nodes.get(0).wallJ = 1234.5;
         };

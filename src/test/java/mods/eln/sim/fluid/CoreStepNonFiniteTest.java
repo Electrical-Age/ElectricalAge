@@ -31,7 +31,9 @@ public class CoreStepNonFiniteTest {
         assertEquals(ub, b.energy, 1e-9 * Math.abs(ub));
         assertEquals(ta, a.T(), 1e-9);
         assertEquals(1, net.core.nonFiniteRun);
-        assertEquals(5, a.heat, 1e-12, "its heat given to the next step");
+        // (not given back: its time is owed, and the next step, that much longer, takes the next tick's heat over it;
+        // given back as well, the heat went in twice, CoreStepSpecTest f2a)
+        assertEquals(0, a.heat, 1e-12, "its heat not given back");
         assertTrue(CoreStep.failedSteps > failed0, "counted as a failed step");
         assertEquals(0, a.stallNow, 0, "one put back isn't a stall yet");
         // the same again: now a stall

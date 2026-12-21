@@ -261,17 +261,8 @@ public final class CoreStep {
      * A step that failed: counted, the network put back as it was before the step (the core's best iterate can be far
      * from any physical state: nodes at 4000 K and 120 K followed such steps), and written out for a replay.
      */
-    private void failed(double dt, double[][] m0, double[] u0, double[] h0) {
+    private void failed(double dt, double[][] m0, double[] u0, double[] h0, boolean sane) {
         failedSteps++;
-        // (the best iterate is kept unless it is not a physical state: kept, a stub's first flooding goes on to converge
-        // the next tick; put back, the next tick starts from the same contents and fails the same way for ever)
-        boolean sane = true;
-        for (Network.Node c : cn) {
-            if (c.fixed) continue;
-            double T = c.T();
-            // (a burst pipe's air venting from 50 bar cools towards 100 K as it expands: a physical state)
-            if (!finite(c) || !Double.isFinite(c.P()) || !(T > 50 && T < 6000)) sane = false;
-        }
         if (!sane) discardedSteps++;
         if (failedSteps == 1 || Long.bitCount(failedSteps) == 1)
             System.out.println("[fluidcore] failed steps so far: " + failedSteps + ", of them put back " + discardedSteps + " (this one: "
@@ -295,6 +286,21 @@ public final class CoreStep {
         }
     }
 
+    /**
+     * Is the core's state a physical one? The best iterate of a failed step is kept unless it is not: kept, a stub's
+     * first flooding goes on to converge the next tick; put back, the next tick starts from the same contents and fails
+     * the same way for ever.
+     */
+    private boolean sane() {
+        for (Network.Node c : cn) {
+            if (c.fixed) continue;
+            double T = c.T();
+            // (a burst pipe's air venting from 50 bar cools towards 100 K as it expands: a physical state)
+            if (!finite(c) || !Double.isFinite(c.P()) || !(T > 50 && T < 6000)) return false;
+        }
+        return true;
+    }
+
     /** Are a core node's energy and masses finite? */
     static boolean finite(Network.Node c) {
         if (!Double.isFinite(c.U)) return false;
@@ -310,13 +316,15 @@ public final class CoreStep {
         }
     }
 
-    /** Back to the step's start, with nothing moved. */
+    /** Back to the step's start, with nothing moved: no mass, no wall heat, no work (the books of a step that wasn't). */
     private void discard(double[][] m0, double[] u0) {
         restore(m0, u0);
+        for (Network.Node c : cn) c.wallJ = 0;
         for (Network.Edge[] es : new Network.Edge[][]{ce, ceTop})
             for (Network.Edge c : es) {
                 if (c == null) continue;
                 if (c.moved != null) java.util.Arrays.fill(c.moved, 0);
+                c.workJ = 0;
                 c.exLiquid = c.exVapour = 0;   // (within moved: none of it moved either)
             }
     }
@@ -857,7 +865,11 @@ public final class CoreStep {
         boolean finite = true;
         for (Network.Node c : cn) if (!c.fixed && !finite(c)) finite = false;
         nonFiniteRun = finite ? 0 : nonFiniteRun + 1;
-        double done = finite ? net.done : 0;
+        // (a failed step whose state is not a physical one is put back (failed, discard): it did none of its time either,
+        // which is owed as a non-finite step's is; booked as done, a put-back step's time was lost)
+        boolean stepFailed = net.stats.failures > failures || !finite;
+        boolean putBack = stepFailed && (!finite || !sane());
+        double done = putBack ? 0 : net.done;
         // (a step cut short covered less than dt: the rest is owed, so heat put in over it isn't lost and the network
         // catches up; flows below are what moved this tick, per tick, so what devices book from them balances)
         if (!idle) owed += Math.max(0, dt - done);
@@ -880,26 +892,17 @@ public final class CoreStep {
         owed = Math.min(owed, OWED_MAX);
         mods.eln.fluid.FluidWorld.recordProgress(nodes, stall, dropped);
         // (written out with the step length asked for: a replay at the tick's length isn't the step that failed)
-        boolean stepFailed = net.stats.failures > failures || !finite;
         spikeCapture.maybeRecord(spikeLimiter, topoHash, net, dt, m0, u0, h0,
             stepFailed, net.stats.substeps - sub0, net.stats.cut > cut0, net.stats.iterations - p.iter0, p.took,
             net.stats.chordSteps - p.chord0, net.stats.chordRejects - p.chordRej0,
             p.background, p.span, slept);
-        if (stepFailed) failed(dt, m0, u0, h0);
-        if (!finite) {
-            // (put back: its devices' heat goes to the next step, and its wall heat and work, maybe NaN, to nobody)
-            for (int i = 0; i < cn.length; i++) {
-                nodes.get(i).heat += p.heat0[i];
-                cn[i].wallJ = 0;
-            }
-            for (Network.Edge[] es : new Network.Edge[][]{ce, ceTop})
-                for (Network.Edge c : es)
-                    if (c != null) {
-                        c.workJ = 0;
-                        c.exLiquid = c.exVapour = 0;   // (belt and braces: failed()'s discard() has zeroed them)
-                    }
-        }
-        else if (net.stats.cut > cut0 || net.stats.substeps - sub0 > 64L * p.span) slow(dt, m0, u0, h0, net.stats.substeps - sub0);
+        // (put back, its wall heat and work, maybe NaN, go to nobody. On this thread its devices' heat is not given back:
+        // the time is owed, and the next step, that much longer, takes the next tick's heat over it; given back too, a
+        // heater's power went in twice over the two ticks. A background step's time is not owed, so its heat is given
+        // back, to its next step, as an abandoned one's is)
+        if (stepFailed) failed(dt, m0, u0, h0, !putBack);
+        if (putBack && idle) for (int i = 0; i < cn.length; i++) nodes.get(i).heat += p.heat0[i];
+        if (finite && (net.stats.cut > cut0 || net.stats.substeps - sub0 > 64L * p.span)) slow(dt, m0, u0, h0, net.stats.substeps - sub0);
         dt = tick;
         // contents out
         for (int i = 0; i < cn.length; i++) {
