@@ -2320,7 +2320,7 @@ public final class PlumbingCases {
         java.util.List<mods.eln.sim.fluid.FluidDevice.FluidPort> list = new java.util.ArrayList<>();
         for (Object[] p : ports)
             list.add(new mods.eln.sim.fluid.FluidDevice.FluidPort((FluidNode) p[2], ((BlockPos) p[0]).asLong(), (Integer) p[1], 0.5,
-                2 * mods.eln.node.voxel.PipePart.K_PER_BLOCK[1] * 16));
+                2 * mods.eln.node.voxel.PipeSpec.ALLOY.kPerBlock() * 16));
         var d = new mods.eln.sim.fluid.FluidDevice() {
             public Object fluidLevel() {
                 return level;

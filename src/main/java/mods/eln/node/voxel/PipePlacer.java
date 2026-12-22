@@ -331,7 +331,7 @@ public final class PipePlacer {
 
     /** Route from start to end (ports, or a device's port) and lay it (GameTests). Null if done, else why not. */
     public static String routeForTests(Level level, int tier, PipeRouter.End start, PipeRouter.End end) {
-        var r = PipeRouter.route(RouteView.obstacles(level), PipePart.GRID[tier], start, List.of(), end);
+        var r = PipeRouter.route(RouteView.obstacles(level), PipeSpec.ofTier(tier).grid(), start, List.of(), end);
         return r.error != null ? r.error : lay(level, tier, r.points, null);
     }
 
@@ -341,7 +341,7 @@ public final class PipePlacer {
 
     /** Route from a port to join a pipe at join (world voxels) and lay it (GameTests). Null if done, else why not. */
     public static String routeAndJoinForTests(Level level, int tier, PipeRouter.End start, long[] join) {
-        var r = PipeRouter.route(RouteView.freeAround(RouteView.obstacles(level), join, PipePart.JOIN_CLEAR), PipePart.GRID[tier], start, List.of(),
+        var r = PipeRouter.route(RouteView.freeAround(RouteView.obstacles(level), join, PipePart.JOIN_CLEAR), PipeSpec.ofTier(tier).grid(), start, List.of(),
             new PipeRouter.End(join[0], join[1], join[2], -1));
         if (r.error != null) return r.error;
         return layJoined(level, tier, r.points, join, null);

@@ -25,9 +25,9 @@ public class CondensatePumpTest {
     @Test
     void aDeadheadedLineIsWithinItsPipesWorkingPressure() {
         double air = mods.eln.sim.fluid.Water.P_ATM;
-        assertTrue(p.shutoffPa + air < mods.eln.node.voxel.PipePart.WORKING_PA[0], "small turbine's on iron");
+        assertTrue(p.shutoffPa + air < mods.eln.node.voxel.PipeSpec.IRON.workingPa(), "small turbine's on iron");
         double hp = CondensatePump.forTurbine(mods.eln.mechanical.SteamTurbineSpec.HP.nominalPa, 0.04).shutoffPa;
-        assertTrue(hp + air < mods.eln.node.voxel.PipePart.WORKING_PA[2], "plant condenser's on large alloy: " + hp);
+        assertTrue(hp + air < mods.eln.node.voxel.PipeSpec.LARGE_ALLOY.workingPa(), "plant condenser's on large alloy: " + hp);
     }
 
     @Test

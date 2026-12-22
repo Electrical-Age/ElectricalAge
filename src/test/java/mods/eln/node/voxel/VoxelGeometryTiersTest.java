@@ -20,9 +20,7 @@ public class VoxelGeometryTiersTest {
     void perTierTablesCoverEveryTier() {
         int n = PipePart.TIER_NAME.length;
         assertEquals(3, n);
-        for (Object[] t : new Object[][]{{"GRID", PipePart.GRID.length}, {"DRAWN", PipePart.DRAWN.length}, {"VOLUME_PER_BLOCK", PipePart.VOLUME_PER_BLOCK.length},
-            {"OLD_VOLUME_PER_BLOCK", PipePart.OLD_VOLUME_PER_BLOCK.length}, {"K_PER_BLOCK", PipePart.K_PER_BLOCK.length},
-            {"WORKING_PA", PipePart.WORKING_PA.length}, {"BURST_PA", PipePart.BURST_PA.length}, {"SOFT_K", PipePart.SOFT_K.length},
+        for (Object[] t : new Object[][]{{"OLD_VOLUME_PER_BLOCK", PipePart.OLD_VOLUME_PER_BLOCK.length},
             {"VoxelGeometry.PIPE", VoxelGeometry.PIPE.length}, {"PipeKitRecipes.PLATE", PipeKitRecipes.PLATE.length},
             {"PipeKitRecipes.PER_BLOCK", PipeKitRecipes.PER_BLOCK.length}, {"PipeKitRecipes.METAL", PipeKitRecipes.METAL.length}})
             assertEquals(n, (int) t[1], t[0] + " has an entry per pipe tier");
@@ -31,7 +29,7 @@ public class VoxelGeometryTiersTest {
     @Test
     void everyPartOfEveryTierDraws() {
         for (int tier = 0; tier < PipePart.TIER_NAME.length; tier++) {
-            int bore = PipePart.GRID[tier];
+            int bore = PipeSpec.ofTier(tier).grid();
             List<VoxelPart> parts = new ArrayList<>();
             parts.add(new PipePart(tier, new int[]{0, 8, 8, 16, 8, 8}));                    // straight, face to face
             parts.add(new PipePart(tier, new int[]{8, 0, 8, 8, 8, 8, 8, 8, 16}));           // a bend, from the floor to a side

@@ -510,7 +510,7 @@ public final class PipeSensorPart extends VoxelPart implements SignalFitting {
     @Override
     public void write(CompoundTag t) {
         t.putIntArray("at", new int[]{x, y, z, outlet, bore, sensing});
-        t.putBoolean("g", true);   // (grid widths: PipePart.GRID)
+        t.putBoolean("g", true);   // (grid widths: PipeSpec.grid)
         t.putDouble("scale", scale);
         if (pin) t.putBoolean("pin", true);   // (absent: a sensor from before the pins, on the nearest-cable rule)
         else if (wire >= 0) t.putInt("wire", wire);   // (its old-rule cable, kept: SignalFitting.wire)

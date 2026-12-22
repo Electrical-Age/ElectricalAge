@@ -60,7 +60,7 @@ public final class GasPlantCases {
         for (Object[] p : ports)
             // (an iron pipe's end: a lake or a main through a modest pipe, not a firehose)
             list.add(new FluidDevice.FluidPort((FluidNode) p[2], ((BlockPos) p[0]).asLong(), (Integer) p[1], 0.5,
-                p.length > 4 ? (Double) p[4] : 2 * mods.eln.node.voxel.PipePart.K_PER_BLOCK[0] * 16,
+                p.length > 4 ? (Double) p[4] : 2 * mods.eln.node.voxel.PipeSpec.IRON.kPerBlock() * 16,
                 p.length > 3 ? (Integer) p[3] : FluidDevice.FluidPort.CENTRE));
         var d = new FluidDevice() {
             public Object fluidLevel() {

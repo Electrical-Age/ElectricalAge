@@ -1,5 +1,6 @@
 package mods.eln.gametest.cases;
 
+import mods.eln.node.voxel.PipeSpec;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.Laying;
@@ -163,8 +164,8 @@ public final class PipeSizeCases {
                     across(p) == want[t] && p.drawn() == drawn[t], across(p) + " / " + p.drawn());
             }
             ctx.check("large alloy pipe: 16 x the alloy's area and volume, 32 x its conductance (d^2.5)",
-                Math.abs(PipePart.VOLUME_PER_BLOCK[2] / PipePart.VOLUME_PER_BLOCK[1] - 16) < 1e-6
-                    && Math.abs(PipePart.K_PER_BLOCK[2] / PipePart.K_PER_BLOCK[1] - 32) < 1e-6, "");
+                Math.abs(PipeSpec.LARGE_ALLOY.volumePerBlock() / PipeSpec.ALLOY.volumePerBlock() - 16) < 1e-6
+                    && Math.abs(PipeSpec.LARGE_ALLOY.kPerBlock() / PipeSpec.ALLOY.kPerBlock() - 32) < 1e-6, "");
         }
     }
 

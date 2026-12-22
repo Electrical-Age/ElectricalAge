@@ -10,24 +10,16 @@ import java.util.List;
 
 /**
  * A pipe inside one block (notes/pipes/DESIGN.md sections 2, 5, 6a): an axis-aligned polyline through the block's
- * voxels (0..16 on each axis); its tier sets what it takes on the voxel grid (GRID) and how wide it is drawn (DRAWN).
+ * voxels (0..16 on each axis); its spec sets what it takes on the voxel grid (PipeSpec.grid) and how wide it is drawn (PipeSpec.drawn).
  * Its contents are one fluid-core node
  * per block (lumping longer runs is later). An end on the block's boundary is a port: it meets the pipe or device on
  * the other side at the same spot; an end inside the block is capped (sealed).
  */
 public final class PipePart extends VoxelPart {
     public static final String KIND = "pipe";
-    /**
-     * Per tier (iron, alloy, large alloy): what it takes on the voxel grid (occupancy, hitbox, routing; even, so a box
-     * centred on a lattice point: iron would be 1, but a 1-voxel box can't sit centred on the centre lines, which lie on
-     * voxel corners), and the width it is drawn (Baughn 2026-10-29: iron and alloy at a quarter of their old 4 and 6;
-     * the large alloy pipe 6 voxels, the old alloy look). Volume per block of length (m^3), conductance per block (m^3).
-     */
-    public static final int[] GRID = {PipeSpec.IRON.grid(), PipeSpec.ALLOY.grid(), PipeSpec.LARGE_ALLOY.grid()};
     /** Half-size of the cube round a junction point where a joining pipe may overlap the old one: the router frees it
      *  and addJoined allows it (one number for both, so a route the router finds is never refused when laid). */
-    public static final int JOIN_CLEAR = java.util.Arrays.stream(GRID).max().getAsInt() / 2 + 1;
-    public static final double[] DRAWN = {PipeSpec.IRON.drawn(), PipeSpec.ALLOY.drawn(), PipeSpec.LARGE_ALLOY.drawn()};
+    public static final int JOIN_CLEAR = PipeSpec.LARGE_ALLOY.grid() / 2 + 1;
     /** Before 2026-10-29: the grid widths saved in fittings' "at" arrays (no "g" key): iron 4, alloy 6. */
     static int oldBore(int saved) {
         return saved >= 4 ? 2 : saved;
@@ -40,39 +32,15 @@ public final class PipePart extends VoxelPart {
      * per length goes as about d^2.5. Ratings lower than the alloy's: a wide thin-walled low-pressure line.
      */
     public static final double LARGE_D = 4;
-    public static final double[] VOLUME_PER_BLOCK = {PipeSpec.IRON.volumePerBlock(), PipeSpec.ALLOY.volumePerBlock(), PipeSpec.LARGE_ALLOY.volumePerBlock()};
     /** What saves before 2026-10-25 had (no "v" key): read scales their contents to the new volume. */
     static final double[] OLD_VOLUME_PER_BLOCK = {0.00015, 0.00015 * 2.25, 0.00015 * 2.25 * LARGE_D * LARGE_D};
-    public static final double[] K_PER_BLOCK = {PipeSpec.IRON.kPerBlock(), PipeSpec.ALLOY.kPerBlock(), PipeSpec.LARGE_ALLOY.kPerBlock()};
-    /**
-     * Its wall (Baughn 2026-11-10: pipes have walls): iron with its heat capacity (J/K a block: a small pipe's 0.4 kg a
-     * metre, by its bore for the others), a heat link to the gas
-     * or liquid inside (W/K a block, inside the fluid core's step) and one to the air (W/K a block, bare iron in still air,
-     * about 10 W/m^2K over its outside). Gas expanding into a vacuum warms back from the iron instead of falling to the
-     * EOS's floor; a hot line loses a little heat to the air, slowly, as its iron cools.
-     */
-    public static final double[] WALL_C_PER_BLOCK = {PipeSpec.IRON.wallCPerBlock(), PipeSpec.ALLOY.wallCPerBlock(), PipeSpec.LARGE_ALLOY.wallCPerBlock()},
-        WALL_IN_UA_PER_BLOCK = {PipeSpec.IRON.wallInUaPerBlock(), PipeSpec.ALLOY.wallInUaPerBlock(), PipeSpec.LARGE_ALLOY.wallInUaPerBlock()},
-        WALL_UA_PER_BLOCK = {PipeSpec.IRON.wallUaPerBlock(), PipeSpec.ALLOY.wallUaPerBlock(), PipeSpec.LARGE_ALLOY.wallUaPerBlock()};
     /** Its wall's temperature (K; NaN: not set yet, the air's). Not saved: a reloaded wall starts at its contents'. */
     public double wallTemp = Double.NaN;
     public static final String[] TIER_NAME = {"iron", "alloy", "large alloy"};
     /** A device port made to take a large alloy pipe (m^3): its end's conductance (LP turbine, condenser, tanks). */
-    public static final double LARGE_END_K = 2 * K_PER_BLOCK[2] * 16;
-    /**
-     * Ratings (DESIGN.md 6a): working and burst pressure (Pa), and the temperature (K) from which the rating falls,
-     * linearly to half at SOFT_SPAN above it. Iron: 1850s-60s wrought iron; alloy: a Cr-Mo steam-line steel. Iron works
-     * to 20 bar and bursts at 25 (Baughn 2026-11-14; it was 10 and 40): a 10 bar plant's condensate line stands at up to
-     * twice its turbine's rating when the boilers are full, so the warning at 10 bar came on in a sound plant, and with
-     * the burst close above it the warning now means something.
-     */
-    public static final double[] WORKING_PA = {PipeSpec.IRON.workingPa(), PipeSpec.ALLOY.workingPa(), PipeSpec.LARGE_ALLOY.workingPa()},
-        BURST_PA = {PipeSpec.IRON.burstPa(), PipeSpec.ALLOY.burstPa(), PipeSpec.LARGE_ALLOY.burstPa()},
-        SOFT_K = {PipeSpec.IRON.softK(), PipeSpec.ALLOY.softK(), PipeSpec.LARGE_ALLOY.softK()};
+    public static final double LARGE_END_K = 2 * PipeSpec.LARGE_ALLOY.kPerBlock() * 16;
+    /** Its rating falls linearly to half over this many K above PipeSpec.softK. */
     static final double SOFT_SPAN = 100;
-    /** What a safety valve fitted to the pipe is set to at first (Pa): its working pressure, but an iron pipe's stays 10
-     *  bar, the small turbine's rating, which the plants built on iron pipe run at. */
-    public static final double[] RELIEF_PA = {PipeSpec.IRON.reliefPa(), PipeSpec.ALLOY.reliefPa(), PipeSpec.LARGE_ALLOY.reliefPa()};
     /** A burst pipe vents through this (m^3): a crack, about a third of an open bore (a jet that lasts: Gemini). */
     static final double BURST_VENT_K = 1e-11;
 
@@ -106,12 +74,12 @@ public final class PipePart extends VoxelPart {
         return KIND;
     }
 
-    /** Its width on the voxel grid (GRID). */
+    /** Its width on the voxel grid (PipeSpec.grid). */
     public int bore() {
         return spec.grid();
     }
 
-    /** The width it is drawn (DRAWN, voxels). */
+    /** The width it is drawn (PipeSpec.drawn, voxels). */
     public double drawn() {
         return spec.drawn();
     }
@@ -159,7 +127,7 @@ public final class PipePart extends VoxelPart {
         return Math.max(bore(), maxY() - minY());
     }
 
-    /** The rating at temperature T: 1 up to SOFT_K, falling to 0.5 at SOFT_K + SOFT_SPAN and staying there. */
+    /** The rating at temperature T: 1 up to softK, falling to 0.5 at softK + SOFT_SPAN and staying there. */
     public double derate(double T) {
         double over = T - spec.softK();
         return over <= 0 ? 1 : Math.max(0.5, 1 - 0.5 * over / SOFT_SPAN);

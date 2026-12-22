@@ -1,5 +1,6 @@
 package mods.eln.gametest.cases;
 
+import mods.eln.node.voxel.PipeSpec;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.Laying;
@@ -1052,7 +1053,7 @@ public final class PipeCases {
             for (var f : net.minecraft.core.Direction.values()) {
                 BlockPos at = ctx.at(3, 0, 2);
                 var hit = net.minecraft.world.phys.Vec3.atCenterOf(at).add(f.getStepX() * 0.5, f.getStepY() * 0.5, f.getStepZ() * 0.5);
-                var e = mods.eln.node.voxel.PipePlacer.surfacePointForTests(ctx.level(), at, f, hit, PipePart.GRID[0]);
+                var e = mods.eln.node.voxel.PipePlacer.surfacePointForTests(ctx.level(), at, f, hit, PipeSpec.IRON.grid());
                 if (e == null) continue;   // (below the floor: stone)
                 long[] q = {e.x(), e.y(), e.z()};
                 for (long v : q)
@@ -2571,7 +2572,7 @@ public final class PipeCases {
             pipe.fill(0.97 * pipe.volume * mods.eln.sim.fluid.Water.RHO_L, mods.eln.sim.fluid.Water.P_ATM, 293.15);
             var src = new mods.eln.sim.fluid.FluidNode(1.0, p.getY(), 1.0, false).fill(0.7 * mods.eln.sim.fluid.Water.RHO_L, 50e5, 293.15);
             List<mods.eln.sim.fluid.FluidDevice.FluidPort> ports = List.of(
-                new mods.eln.sim.fluid.FluidDevice.FluidPort(src, p.west().asLong(), 5, 0.5, 2 * PipePart.K_PER_BLOCK[1] * 16));
+                new mods.eln.sim.fluid.FluidDevice.FluidPort(src, p.west().asLong(), 5, 0.5, 2 * PipeSpec.ALLOY.kPerBlock() * 16));
             Object level = n.fluidLevel();
             fx = new mods.eln.sim.fluid.FluidDevice() {
                 public Object fluidLevel() {

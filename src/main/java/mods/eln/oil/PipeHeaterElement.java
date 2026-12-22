@@ -27,8 +27,8 @@ import java.util.Map;
  * Boiler's shell. Its regulator holds the node's temperature.
  */
 public class PipeHeaterElement extends ElectricHeaterElement implements FluidDevice {
-    /** Its node's volume (m^3): two blocks of alloy pipe's (game scale, ~2 B; PipePart.VOLUME_PER_BLOCK); not lumped. */
-    public static final double NODE_VOLUME = 2 * mods.eln.node.voxel.PipePart.VOLUME_PER_BLOCK[1];
+    /** Its node's volume (m^3): two blocks of alloy pipe's (game scale, ~2 B; PipeSpec.volumePerBlock); not lumped. */
+    public static final double NODE_VOLUME = 2 * mods.eln.node.voxel.PipeSpec.ALLOY.volumePerBlock();
     final PipeHeaterDescriptor pdesc;
     public FluidNode fluid;
     private double[] loadedFluid;

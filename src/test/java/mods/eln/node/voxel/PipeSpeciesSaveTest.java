@@ -41,7 +41,7 @@ public class PipeSpeciesSaveTest {
         t.putDouble("w", 0.001);
         t.putDouble("a", 1e-7);
         t.putDouble("u", 100);
-        t.putDouble("v", 2 * PipePart.VOLUME_PER_BLOCK[0]);   // (saved at twice today's volume)
+        t.putDouble("v", 2 * PipeSpec.IRON.volumePerBlock());   // (saved at twice today's volume)
         CompoundTag s = new CompoundTag();
         s.putDouble("test:pipe_oil", 0.004);
         t.put("s", s);

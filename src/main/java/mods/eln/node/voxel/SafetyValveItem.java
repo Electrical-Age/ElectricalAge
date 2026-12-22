@@ -65,7 +65,7 @@ public class SafetyValveItem extends Item implements PipeTool {
             : mods.eln.i18n.I18N.tr("must fit on a pipe, or on a device's flange");
         int tier = FlangeStub.tierFor(level, pos);
         int[] tiers = tier < 0 ? FlangeStub.ANY_TIER : new int[]{tier};
-        double setPa = mode == SafetyValvePart.SAFETY && tank != null ? Math.min(PipePart.RELIEF_PA[tier], tank.descriptor().workingPa()) : Double.NaN;
+        double setPa = mode == SafetyValvePart.SAFETY && tank != null ? Math.min(PipeSpec.ofTier(tier).reliefPa(), tank.descriptor().workingPa()) : Double.NaN;
         boolean up = p.face() == 1;
         var words = tank != null && up
             ? new FlangeStub.Words(mods.eln.i18n.I18N.tr("the tank"), mods.eln.i18n.I18N.tr("over the tank"), mods.eln.i18n.I18N.tr("half a block"), VoxelNode::safetyValveTaken)

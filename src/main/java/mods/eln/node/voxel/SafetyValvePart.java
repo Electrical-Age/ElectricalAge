@@ -191,7 +191,7 @@ public final class SafetyValvePart extends VoxelPart {
     @Override
     public void write(CompoundTag t) {
         t.putIntArray("at", new int[]{x, y, z, outlet, bore});
-        t.putBoolean("g", true);   // (grid widths: PipePart.GRID)
+        t.putBoolean("g", true);   // (grid widths: PipeSpec.grid)
         t.putDouble("set", setPa);
         if (purge) t.putBoolean("purge", true);
         if (breather) t.putBoolean("breather", true);   // (safety and purge valves write what they always did)

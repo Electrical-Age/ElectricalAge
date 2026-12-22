@@ -120,9 +120,9 @@ public class VoxelGeometryCadTest {
     void fittingsAreSizedToTheDrawnPipe() {
         // the safety valve's cap: at most twice the drawn pipe's radius (it was 4 px across on the 1 px iron pipe)
         for (int tier = 0; tier < PipePart.TIER_NAME.length; tier++) {
-            double rp = PipePart.DRAWN[tier] / 2;
+            double rp = PipeSpec.ofTier(tier).drawn() / 2;
             PipePart pipe = new PipePart(tier, new int[]{0, 8, 8, 16, 8, 8});
-            var m = VoxelGeometry.model(List.of(pipe, new SafetyValvePart(8, 8, 8, 1, PipePart.GRID[tier], 10e5)), null);
+            var m = VoxelGeometry.model(List.of(pipe, new SafetyValvePart(8, 8, 8, 1, PipeSpec.ofTier(tier).grid(), 10e5)), null);
             double[] cap = m.bounds(s -> s.name.equals("safety valve cap"));
             assertTrue((cap[3] - cap[0]) / 2 <= 2 * rp + 1e-6, PipePart.TIER_NAME[tier] + ": cap radius " + (cap[3] - cap[0]) / 2);
             double[] body = m.bounds(s -> s.name.equals("safety valve body"));
@@ -139,7 +139,7 @@ public class VoxelGeometryCadTest {
         for (boolean flip : new boolean[]{false, true}) {
             String way = flip ? "reversed" : "as fitted";
             for (double f : new double[]{0, 1}) {
-                PipeSensorPart g = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.PRESSURE, 1);
+                PipeSensorPart g = new PipeSensorPart(8, 8, 8, 1, PipeSpec.IRON.grid(), PipeSensorPart.PRESSURE, 1);
                 g.pin = true;
                 g.flip = flip;
                 g.shown = f;
@@ -153,11 +153,11 @@ public class VoxelGeometryCadTest {
             }
         }
         // the drawn pin doesn't move (its box, the outline's and the pick's, is the same either way round)
-        PipeSensorPart a = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.QUALITY, 1), b = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], PipeSensorPart.QUALITY, 1);
+        PipeSensorPart a = new PipeSensorPart(8, 8, 8, 1, PipeSpec.IRON.grid(), PipeSensorPart.QUALITY, 1), b = new PipeSensorPart(8, 8, 8, 1, PipeSpec.IRON.grid(), PipeSensorPart.QUALITY, 1);
         a.pin = b.pin = true;
         b.flip = true;
         for (int k : new int[]{PipeSensorPart.PRESSURE, PipeSensorPart.QUALITY, PipeSensorPart.BUS}) {
-            PipeSensorPart u = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], k, 1), r = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[0], k, 1);
+            PipeSensorPart u = new PipeSensorPart(8, 8, 8, 1, PipeSpec.IRON.grid(), k, 1), r = new PipeSensorPart(8, 8, 8, 1, PipeSpec.IRON.grid(), k, 1);
             u.pin = r.pin = true;
             r.flip = true;
             // (the bus sensor's pin is the "bus pin")

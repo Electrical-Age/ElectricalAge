@@ -232,7 +232,7 @@ public final class ValvePart extends VoxelPart implements SignalFitting {
     @Override
     public void write(CompoundTag t) {
         t.putIntArray("at", new int[]{x, y, z, axis, bore});
-        t.putBoolean("g", true);   // (grid widths: PipePart.GRID)
+        t.putBoolean("g", true);   // (grid widths: PipeSpec.grid)
         t.putBoolean("open", open);
         if (mode != ON_OFF) t.putInt("mode", mode);
         if (mode == THROTTLE) t.putDouble("setting", setting);

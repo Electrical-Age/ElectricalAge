@@ -104,7 +104,8 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         return KitItem.VOXELS_PER_BLOCK * stockPerVoxel();
     }
 
-    /** Its width on the voxel grid: even (centred on a lattice point), at least what it's drawn. */
+    /** Its width on the voxel grid (occupancy, hitbox, routing): even, so a box centred on a lattice point (the centre
+     *  lines lie on voxel corners), at least what it's drawn. */
     public int grid() {
         return Math.max(2, 2 * (int) Math.ceil(size / 2 - 1e-9));
     }
@@ -129,22 +130,29 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         return Math.min(0.35, Math.max(0.10, 0.22 * r));
     }
 
+    /** Contents (m^3) of a block of it. */
     public double volumePerBlock() {
         return 0.00003 * size * size;
     }
 
+    /** Conductance (m^3) of a block of it. */
     public double kPerBlock() {
         return size <= 1.5 ? 3e-11 * size * size : 3e-11 * 2.25 * Math.pow(size / 1.5, 2.5);
     }
 
+    /** Its wall's heat capacity (J/K a block; a small pipe's 0.4 kg a metre, by its bore for the others). Pipes have walls
+     *  (Baughn 2026-11-10): gas expanding into a vacuum warms back from the metal instead of falling to the EOS's floor;
+     *  a hot line loses a little heat to the air, slowly, as its metal cools. */
     public double wallCPerBlock() {
         return 180 * size;
     }
 
+    /** The wall's heat link to the gas or liquid inside (W/K a block; inside the fluid core's step). */
     public double wallInUaPerBlock() {
         return 2 * size;
     }
 
+    /** The wall's heat link to the air (W/K a block: bare metal in still air, about 10 W/m^2K over its outside). */
     public double wallUaPerBlock() {
         return 0.25 * size;
     }
@@ -153,6 +161,12 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         return light ? LIGHT_WALL : 1;
     }
 
+    /**
+     * Working pressure (Pa; notes/pipes/DESIGN.md 6a). Iron: 1850s-60s wrought iron; alloy: a Cr-Mo steam-line steel. Iron
+     * works to 20 bar and bursts at 25 (Baughn 2026-11-14; it was 10 and 40): a 10 bar plant's condensate line stands at up
+     * to twice its turbine's rating when the boilers are full, so the warning at 10 bar came on in a sound plant, and with
+     * the burst close above it the warning now means something.
+     */
     public double workingPa() {
         return (alloy ? 100e5 : 20e5) * wall();
     }

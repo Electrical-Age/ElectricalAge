@@ -119,8 +119,8 @@ public class VoxelPreviewTest {
         Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
         for (int tier = 0; tier < PipePart.TIER_NAME.length; tier++) {
             PipePart pipe = new PipePart(tier, new int[]{0, 8, 8, 16, 8, 8});
-            List<VoxelPart> sv = List.of(pipe, new SafetyValvePart(8, 8, 8, 1, PipePart.GRID[tier], 10e5));
-            PipeSensorPart sensor = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[tier], PipeSensorPart.PRESSURE, 1);
+            List<VoxelPart> sv = List.of(pipe, new SafetyValvePart(8, 8, 8, 1, PipeSpec.ofTier(tier).grid(), 10e5));
+            PipeSensorPart sensor = new PipeSensorPart(8, 8, 8, 1, PipeSpec.ofTier(tier).grid(), PipeSensorPart.PRESSURE, 1);
             sensor.shown = 0.3;
             List<VoxelPart> ps = List.of(pipe, sensor);
             double[] fit = {3, 4, 3, 13, 14, 13};
@@ -137,7 +137,7 @@ public class VoxelPreviewTest {
         List<Raster> row = new java.util.ArrayList<>();
         for (int flow : new int[]{1, -1}) {
             PipePart pipe = new PipePart(0, new int[]{0, 8, 8, 16, 8, 8});
-            ValvePart v = new ValvePart(8, 8, 8, 0, PipePart.GRID[0], ValvePart.PRESSURE);
+            ValvePart v = new ValvePart(8, 8, 8, 0, PipeSpec.IRON.grid(), ValvePart.PRESSURE);
             v.pmode = ValvePart.REDUCING;
             v.flow = flow;
             List<VoxelPart> parts = List.of(pipe, v);
@@ -161,7 +161,7 @@ public class VoxelPreviewTest {
         Assumptions.assumeTrue(dir != null, "-PcadPreviews=DIR");
         for (int tier : new int[]{0, 2})
             for (int headWay : new int[]{1, 0}) {
-            int bore = PipePart.GRID[tier];
+            int bore = PipeSpec.ofTier(tier).grid();
             for (double[] view : new double[][]{{35, 25}, {125, 10}}) {
                 List<Raster> row = new ArrayList<>();
                 for (int k = 0; k < 5; k++) {
@@ -244,14 +244,14 @@ public class VoxelPreviewTest {
             row.add(pic(faces(VoxelGeometry.of(analyzerOn(0, false))), new double[]{3, 4, 4, 13, 14, 12}, v[0], v[1], false, true));
         Raster.writeRow(Path.of(dir, "fluid-bus-analyzer.png"), row);
         row = new ArrayList<>();
-        for (int t = 0; t < PipePart.GRID.length; t++)
+        for (int t = 0; t < PipePart.TIER_NAME.length; t++)
             row.add(pic(faces(VoxelGeometry.of(analyzerOn(t, false))), new double[]{1, 2, 2, 15, 16, 14}, 35, 20, false, true));
         row.add(pic(faces(VoxelGeometry.of(analyzerOn(0, true))), new double[]{3, 4, 4, 13, 14, 12}, 35, 20, false, true));
         Raster.writeRow(Path.of(dir, "fluid-bus-analyzer-tiers.png"), row);
     }
 
     static List<VoxelPart> analyzerOn(int tier, boolean flip) {
-        PipeSensorPart g = new PipeSensorPart(8, 8, 8, 1, PipePart.GRID[tier], PipeSensorPart.BUS, 1);
+        PipeSensorPart g = new PipeSensorPart(8, 8, 8, 1, PipeSpec.ofTier(tier).grid(), PipeSensorPart.BUS, 1);
         g.pin = true;
         g.flip = flip;
         g.rows[0].shown = 0.1;

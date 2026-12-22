@@ -317,7 +317,7 @@ public final class ShaftPlantCases {
             mods.eln.fluid.FluidWorld.remove(loop);
             for (Resistor r : loads) Eln.simulator.removeElectricalComponent(r);
             double steam = kg / window;
-            double rho = rhoSum / window, area = mods.eln.node.voxel.PipePart.VOLUME_PER_BLOCK[2];   // (m^2: m^3 per 1 m block)
+            double rho = rhoSum / window, area = mods.eln.node.voxel.PipeSpec.LARGE_ALLOY.volumePerBlock();   // (m^2: m^3 per 1 m block)
             ctx.line(String.format("full plant, large crossover: steam %.1f g/s; HP %.1f kW + LP %.1f kW (%.0f kJ/kg); crossover %.2f bar at the HP, %.2f at the LP; "
                     + "steam %.2f kg/m^3 at %.1f m/s in a %.0f mm bore; condenser %.3f bar; %.1f kW into %.2f kg/s of cooling water",
                 steam * 1000, wh / window / 1000, wl / window / 1000, (wh + wl) / Math.max(1e-9, kg) / 1000, pxSum / window / 1e5, plSum / window / 1e5,

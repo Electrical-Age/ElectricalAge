@@ -197,7 +197,7 @@ public final class CombustionCases {
         }
 
         public void build(TestContext ctx) {
-            double wide = mods.eln.fluid.Flue.STACK_K, pipe = 2 * mods.eln.node.voxel.PipePart.K_PER_BLOCK[0] * 16;
+            double wide = mods.eln.fluid.Flue.STACK_K, pipe = 2 * mods.eln.node.voxel.PipeSpec.IRON.kPerBlock() * 16;
             if (natural) {
                 rig(ctx, "unpiped", 1, 3);
                 flue(ctx, rig(ctx, "piped to the open air", 3, 3), 0, pipe, false);
@@ -522,7 +522,7 @@ public final class CombustionCases {
             int y = ctx.at(5, 2, 3).getY();
             main = new FluidNode(0.0005, y, 0.25, false).fill(0, Water.P_ATM, 293.15);
             air = new FluidNode(1.0, y, 1.0, true).fill(0, Water.P_ATM, 293.15);
-            double pipe = 2 * mods.eln.node.voxel.PipePart.K_PER_BLOCK[0] * 16;
+            double pipe = 2 * mods.eln.node.voxel.PipeSpec.IRON.kPerBlock() * 16;
             inFx = GasPlantCases.fixtures(f.fluidLevel(),
                 new Object[]{ctx.at(3, 2, 3), 0, main, FluidDevice.FluidPort.CENTRE, pipe},
                 new Object[]{ctx.at(4, 2, 3), 0, main, FluidDevice.FluidPort.CENTRE, pipe},
@@ -655,7 +655,7 @@ public final class CombustionCases {
             // (both on forced air, so both burn hot: a starved burner flashes less of the water)
             mainO = OilCases.FurnacePressure.main(up.getY(), FuelHeatFurnaceElement.DAMPER_DP, false);
             mainP = OilCases.FurnacePressure.main(up.getY(), FuelHeatFurnaceElement.DAMPER_DP, false);
-            fx = GasPlantCases.fixtures(piped.fluidLevel(), new Object[]{up, 0, end, FluidDevice.FluidPort.CENTRE, 2 * mods.eln.node.voxel.PipePart.K_PER_BLOCK[0] * 16},
+            fx = GasPlantCases.fixtures(piped.fluidLevel(), new Object[]{up, 0, end, FluidDevice.FluidPort.CENTRE, 2 * mods.eln.node.voxel.PipeSpec.IRON.kPerBlock() * 16},
                 airFixture(open, mainO), airFixture(piped, mainP));
             meter = after(open.fluidLevel(), dt -> {
                 if (open.getFlue().node == null || piped.getFlue().node == null) return;

@@ -85,8 +85,8 @@ public record RouteKind(String id, Placement placement, int width, int height, i
             PipeRouter.MARGIN, PipeRouter.UNSUPPORTED, PipeRouter.REST, NO_AIR);
     }
 
-    /** A pipe tier (PipePart.GRID, TIER_NAME). */
+    /** A pipe tier (PipeSpec.ofTier). */
     public static RouteKind pipe(int tier) {
-        return pipe("pipe/" + (tier == 0 ? "iron" : tier == 1 ? "alloy" : "large_alloy"), PipePart.GRID[tier]);
+        return pipe("pipe/" + (tier == 0 ? "iron" : tier == 1 ? "alloy" : "large_alloy"), PipeSpec.ofTier(tier).grid());
     }
 }

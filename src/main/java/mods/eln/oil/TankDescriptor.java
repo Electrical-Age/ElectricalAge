@@ -63,7 +63,7 @@ public class TankDescriptor extends TransparentNodeDescriptor {
      * (FlangeStub.tierFor, for valves and sensors on its flanges): iron pipe on an Alloy Tank at its pressure would burst.
      */
     public int pipeTier() {
-        return workingPa <= mods.eln.node.voxel.PipePart.WORKING_PA[0] ? 0 : 1;
+        return workingPa <= mods.eln.node.voxel.PipeSpec.IRON.workingPa() ? 0 : 1;
     }
 
     /**

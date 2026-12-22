@@ -415,7 +415,7 @@ public final class VoxelGeometry {
      * just under it (on its face's side) that no part takes and that has a support's voxel just beyond, drawn as a cream
      * block, every other one a groove set in from the cable's sides. A pad of the old look is one such voxel pair; the
      * records (CablePart.rests) and what they occupy are unchanged. Down to the support's drawn surface (a thin pipe is
-     * drawn narrower than the voxels it takes: PipePart.DRAWN).
+     * drawn narrower than the voxels it takes: PipeSpec.drawn).
      */
     static void pads(Model m, CablePart c, List<VoxelPart> parts) {
         if (!c.resting() || c.isKnuckle()) return;
@@ -680,7 +680,7 @@ public final class VoxelGeometry {
     /** The drawn radius of the pipe a fitting sits on (the one through its point), or the narrowest of its grid width. */
     static double pipeRadius(List<VoxelPart> parts, int x, int y, int z, int bore) {
         for (VoxelPart p : parts) if (p instanceof PipePart pipe && pipe.passes(x, y, z)) return pipe.drawn() / 2;
-        for (int t = 0; t < PipePart.GRID.length; t++) if (PipePart.GRID[t] == bore) return PipePart.DRAWN[t] / 2;
+        for (int t = 0; t < PipePart.TIER_NAME.length; t++) if (PipeSpec.ofTier(t).grid() == bore) return PipeSpec.ofTier(t).drawn() / 2;
         return bore / 2.0;
     }
 

@@ -88,7 +88,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 - Iron pipe works to 20 bar and bursts at 25 (Baughn 2026-11-14; it was 10 and 40). A sound 10 bar plant's
   condensate line stood over the old working pressure and smoked its warning all the time (a player's plant on
   Incognito); now the warning comes just under the burst and means it. A pipe on a live server between 25 and 40 bar
-  bursts on update. A safety valve newly fitted to an iron pipe is still set to 10 bar (`PipePart.RELIEF_PA`), the
+  bursts on update. A safety valve newly fitted to an iron pipe is still set to 10 bar (`PipeSpec.reliefPa`), the
   small turbine's rating; alloy pipes' valves start at their working pressure as before. `fluid_safety_valve_*`,
   `CondensatePumpTest`.
 - Small Steam Condenser / Steam Condenser vessels hold 12 buckets, as a tank block (Baughn 2026-11-03: "133 m^3 is a

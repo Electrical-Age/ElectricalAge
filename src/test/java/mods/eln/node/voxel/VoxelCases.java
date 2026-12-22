@@ -65,7 +65,7 @@ final class VoxelCases {
     /** Fittings: safety valves and sensors on straight pipes (middle, and near the block's edge), valves, adapters. */
     static List<Case> fittings(int tier) {
         String t = PipePart.TIER_NAME[tier];
-        int bore = PipePart.GRID[tier];
+        int bore = PipeSpec.ofTier(tier).grid();
         List<Case> out = new ArrayList<>();
         for (int a = 0; a < 3; a++)
             for (int outlet : outlets(a))

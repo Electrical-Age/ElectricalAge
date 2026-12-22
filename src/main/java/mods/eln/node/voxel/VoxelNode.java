@@ -1154,7 +1154,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
             double k = Math.min(a.spec.kPerBlock(), b.spec.kPerBlock()) * (v.mode == ValvePart.PRESSURE ? 1 : 4);   // (a quarter block of pipe; a
             // pressure valve's seat is narrower, a block's worth, so it can hold its set point without overshooting)
-            // (a valve meters by the orifice law, its seat the smaller pipe's bore area: VOLUME_PER_BLOCK is m^3 a metre)
+            // (a valve meters by the orifice law, its seat the smaller pipe's bore area: PipeSpec.volumePerBlock is m^3 a metre)
             // (it passes what stands at its own place in the run: on a level run the bottom of the bore, so liquid along
             // the bottom goes through; on an upright one its own height. It drew half way up each piece before it, so a run
             // with a riser before it had to fill half full before a drop passed: Baughn 2026-11-24, "unrealistic")

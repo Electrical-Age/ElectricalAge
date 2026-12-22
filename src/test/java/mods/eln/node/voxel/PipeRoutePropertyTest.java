@@ -60,8 +60,8 @@ public class PipeRoutePropertyTest {
         for (int c = 0; c < CASES; c++) {
             int[][][] w = CableRoutePropertyTest.world(r.nextLong());
             PipeRouter.Space sp = space(w);
-            int tier = r.nextInt(PipePart.GRID.length);
-            int bore = PipePart.GRID[tier];
+            int tier = r.nextInt(PipePart.TIER_NAME.length);
+            int bore = PipeSpec.ofTier(tier).grid();
             // start: a port on top of a column (on the face plane: it needs a jog out), or a free point in the air
             long[] a = top(w, r, r.nextInt(CableRoutePropertyTest.SX), r.nextInt(CableRoutePropertyTest.SZ));
             long[] b = top(w, r, r.nextInt(CableRoutePropertyTest.SX), r.nextInt(CableRoutePropertyTest.SZ));
