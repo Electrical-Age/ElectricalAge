@@ -174,7 +174,7 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
     public void onRemoved(ServerLevel level, Entity.RemovalReason reason, CompoundTag state) {
         if (state != seen && burnt == null) follow(state);   // (a data merge since its last tick: its contents are the tag's)
         undock();
-        if (reason == Entity.RemovalReason.KILLED && burnt == null && vessel != null) {
+        if (reason == Entity.RemovalReason.KILLED && burnt == null) {
             TankContents keep = vessel.dropContents();
             if (keep == null) state.remove(TANK);
             else state.store(TANK, TankContents.CODEC, keep);
