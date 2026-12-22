@@ -69,7 +69,8 @@ public final class FlorentineFlask {
     static List<Solid> flask() {
         List<Solid> m = new ArrayList<>();
         m.add(bottle());
-        m.add(prism('z', C, 12.0, 1.0, C + R - 0.6, 15.0, "glass", 10));
+        // (its inner end just inside the wall, its outer end in the flange)
+        m.add(prism('z', C, 12.0, 1.0, C + R - 0.2, 15.1, "glass", 10));
         // the condensate's dip tube, from the inlet down the neck to below the oil's surface
         m.add(prism('y', C, C, TUBE, 9.5, TOP + 0.45, "glass", 10));
         // the water leg, a Florentine flask's own: out of its foot, up the side to about the interface's balance height, over
@@ -87,20 +88,14 @@ public final class FlorentineFlask {
         double[][] rings = {{Y0 - 0.1, R}, {SIDE, R}, {14.0, NECK}, {15.0, NECK}};   // (height, radius; its foot sunk
         // in the base plate, clear of the liquid's)
         Mesh m = new Mesh("glass");
-        double[][] foot = null, lo = null;
+        double[][] lo = null;
         for (double[] h : rings) {
-            double[][] hi = new double[N][];   // (counter-clockwise from above, a flat side to the front as Mc.prism's)
-            for (int i = 0; i < N; i++) {
-                double a = -2 * Math.PI * (i + 0.5) / N;
-                hi[i] = new double[]{C + h[1] * Math.cos(a), h[0], C + h[1] * Math.sin(a)};
-            }
-            if (lo == null) foot = hi;
-            else for (int i = 0; i < N; i++) m.poly(lo[i], lo[(i + 1) % N], hi[(i + 1) % N], hi[i]);
+            double[][] hi = Mc.ring('y', C, C, h[0], h[1], N, Math.PI / N);
+            if (lo == null) m.poly(hi);
+            else for (int i = 0; i < N; i++) m.poly(lo[(i + 1) % N], lo[i], hi[i], hi[(i + 1) % N]);
             lo = hi;
         }
-        double[][] base = new double[N][];
-        for (int i = 0; i < N; i++) base[i] = foot[N - 1 - i];
-        return m.poly(base).poly(lo);
+        return m.poly(Mc.reversed(lo));
     }
 
     /** The shell's four glass panes (all four run into the posts and meet there: one shell). */

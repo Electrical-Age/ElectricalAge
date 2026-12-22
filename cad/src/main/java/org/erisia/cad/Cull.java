@@ -61,8 +61,6 @@ public final class Cull {
                 }
             }
         // (2) back to back: grouped by their corners, sorted (a face and its twin share them)
-        Set<Solid> isClosed = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-        isClosed.addAll(closed);
         Map<String, List<Face>> byCorners = new HashMap<>();
         for (Solid s : closed)
             for (Face f : faces.get(s)) {
@@ -73,7 +71,7 @@ public final class Cull {
             for (int i = 0; i < group.size(); i++)
                 for (int j = i + 1; j < group.size(); j++) {
                     Face a = group.get(i), b = group.get(j);
-                    if (a.solid == b.solid || !isClosed.contains(a.solid) || !isClosed.contains(b.solid)) continue;
+                    if (a.solid == b.solid) continue;
                     if (a.nx * b.nx + a.ny * b.ny + a.nz * b.nz > -1 + 1e-9 || !sameCorners(a, b)) continue;
                     hidden.add(a);
                     hidden.add(b);

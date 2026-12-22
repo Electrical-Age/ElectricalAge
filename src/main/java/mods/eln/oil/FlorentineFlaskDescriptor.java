@@ -21,7 +21,7 @@ public class FlorentineFlaskDescriptor extends TransparentNodeDescriptor impleme
 
     /**
      * The see-through parts, their alpha and whether both sides draw: the flask's glass (denser, so it reads as a flask;
-     * open surfaces, so its far wall must show) and the shell's panes (closed slabs: their back faces would double them).
+     * its far wall shows through) and the shell's panes (closed slabs: their back faces would double them).
      */
     static final String[] GLASS = {"flask", "panes"};
     static final float[] GLASS_ALPHA = {0.45f, 0.18f};

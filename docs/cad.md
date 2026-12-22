@@ -23,7 +23,7 @@ towergen) for geometry that is checked by tests.
   another solid that is closed and convex (both checked), unless it lies in that solid's face plane facing the same way,
   and (2) two faces of closed solids back to back (one plane, opposite facing, the same corners). Solids hide each other
   only within what is drawn together and opaque: a block model, or one part of a node model, but for parts declared
-  `NodeModel.seeThrough` (drawn blended: the furnaces' glass). `-PcadCounts` prints each model's triangles, written and
+  `NodeModel.seeThrough` (drawn blended: the furnaces' glass, the Florentine flask's glass and panes). `-PcadCounts` prints each model's triangles, written and
   before culling.
 - **Checker** (`Checker.check`), run by unit tests, never by the game, and it never moves anything:
   - degenerate: a solid thinner than 0.05 px, a face of no area;
