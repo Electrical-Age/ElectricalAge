@@ -225,8 +225,7 @@ public final class TeleporterCases {
             mods.eln.sim.ElectricalLoad load = TestContext.field(tp, "powerLoad");
             Object cable = TestContext.field(TestContext.field(tp, "descriptor"), "cable");
             double u = TestContext.<Double>field(cable, "electricalNominalVoltage");
-            supply = new mods.eln.sim.mna.component.VoltageSource("test supply", load, null).setU(u);
-            mods.eln.Eln.simulator.addElectricalComponent(supply);
+            supply = TestContext.hold(load, u);
             Coordonate f = floor(tp);
             aim = new BlockPos(f.x + 8, f.y, f.z);
             send(ctx, tp, TeleporterElement.setTargetCoordsId, o -> {
@@ -273,10 +272,7 @@ public final class TeleporterCases {
         void feed(TeleporterElement t) {
             mods.eln.sim.ElectricalLoad load = TestContext.field(t, "powerLoad");
             Object cable = TestContext.field(TestContext.field(t, "descriptor"), "cable");
-            var s = new mods.eln.sim.mna.component.VoltageSource("test supply", load, null)
-                .setU(TestContext.<Double>field(cable, "electricalNominalVoltage"));
-            mods.eln.Eln.simulator.addElectricalComponent(s);
-            supplies.add(s);
+            supplies.add(TestContext.hold(load, TestContext.<Double>field(cable, "electricalNominalVoltage")));
         }
 
         public void build(TestContext ctx) {

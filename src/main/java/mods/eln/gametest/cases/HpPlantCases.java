@@ -165,7 +165,7 @@ public final class HpPlantCases {
     }
 
     static void power(mods.eln.oil.AirBlowerElement b, double u) {
-        Eln.simulator.addElectricalComponent(new mods.eln.sim.mna.component.VoltageSource("blower test", b.load, null).setU(u));
+        TestContext.hold(b.load, u);
     }
 
     /**
@@ -246,7 +246,7 @@ public final class HpPlantCases {
             power(half, Eln.MVU / 2);
             // full voltage, a half-scale speed signal on its back: it sets the pressure (todo #471)
             signal = blower(ctx, ctx.at(6, 1, 6), Direction.XP, true);
-            Eln.simulator.addElectricalComponent(new mods.eln.sim.mna.component.VoltageSource("blower speed", signal.speed, null).setU(Eln.SVU / 2));
+            TestContext.hold(signal.speed, Eln.SVU / 2);
             for (int i = 0; i < BACK.length; i++) {
                 BlockPos p = ctx.at(1 + 2 * i, 1, 8);
                 curve[i] = blower(ctx, p, Direction.ZN, true);

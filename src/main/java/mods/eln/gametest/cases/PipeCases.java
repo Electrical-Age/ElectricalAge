@@ -1787,8 +1787,7 @@ public final class PipeCases {
             }
             // run 2: SVU on the control valve's signal
             control = valve(ctx, runs[2][1]);
-            source = new mods.eln.sim.mna.component.VoltageSource("test", control.signal, null).setU(mods.eln.Eln.SVU);
-            mods.eln.Eln.simulator.addElectricalComponent(source);
+            source = TestContext.hold(control.signal, mods.eln.Eln.SVU);
             for (int r = 0; r < 4; r++) {
                 ((PipePart) ctx.voxelByEntity(runs[r][0]).parts.get(0)).fluid.fill(0, 5e5, 293.15);
                 mods.eln.fluid.FluidWorld.changed(ctx.voxelByEntity(runs[r][0]));
@@ -1924,8 +1923,7 @@ public final class PipeCases {
                     err += "the two cables are not two conductors; ";
                     return;
                 }
-                source[r] = new mods.eln.sim.mna.component.VoltageSource("test", r == 0 ? farLoad : near[r], null).setU(mods.eln.Eln.SVU);
-                mods.eln.Eln.simulator.addElectricalComponent(source[r]);
+                source[r] = TestContext.hold(r == 0 ? farLoad : near[r], mods.eln.Eln.SVU);
             }
         }
 

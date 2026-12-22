@@ -81,8 +81,7 @@ public final class AutoMinerCases {
             miner.getInventory().setChanged();
             ElectricalLoad load = TestContext.field(miner, "inPowerLoad");
             double u = TestContext.<Double>field(miner.getDescriptor(), "nominalVoltage");
-            source = new VoltageSource("autominer test", load, null).setU(u);
-            Eln.simulator.addElectricalComponent(source);
+            source = TestContext.hold(load, u);
         }
 
         /** Sets a block outside the box, keeping the one there to put back. */

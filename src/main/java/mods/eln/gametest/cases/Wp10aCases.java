@@ -1220,9 +1220,7 @@ public final class Wp10aCases {
             ctx.source(SOURCE, off(off(p, tr.front.left()), tr.front.left()), U);
             secondary = ctx.placeSix(8 + (32 << 6), off(p, tr.front.right()));   // a Medium Voltage Cable
             // the signal: a source straight on its gate load (the harness's own wiring, as PipeCases drives a pin)
-            signal = new mods.eln.sim.mna.component.VoltageSource("tap signal", tr.tap, null);
-            signal.setU(Eln.SVU / 2);
-            Eln.simulator.addElectricalComponent(signal);
+            signal = TestContext.hold(tr.tap, Eln.SVU / 2);
             tr.getInventory().setItem(TransformerContainer.primaryCableSlotId, lvCables(14));
             tr.getInventory().setItem(TransformerContainer.secondaryCableSlotId, Eln.sixNodeItem.getDescriptor(8 + (32 << 6)).newItemStack(28));
             ItemStack c = shared(CORE_CHEAP, FerromagneticCoreDescriptor.class, 1);

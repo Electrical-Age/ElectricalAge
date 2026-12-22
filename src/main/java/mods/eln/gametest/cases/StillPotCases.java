@@ -194,10 +194,7 @@ public final class StillPotCases {
          * (A resistor between the two loads broke the MNA's inter-system split when the test removed its parts.)
          */
         void wire(mods.eln.sim.ElectricalLoad a, mods.eln.sim.ElectricalLoad b) {
-            var src = new mods.eln.sim.mna.component.VoltageSource("wire", b, null).setU(a.getU());
-            Eln.simulator.addElectricalComponent(src);
-            parts.add(src);
-            follows.add(new Object[]{a, src});
+            follows.add(new Object[]{a, hold(b, a.getU())});
         }
 
         final List<Object[]> follows = new java.util.ArrayList<>();
@@ -206,10 +203,9 @@ public final class StillPotCases {
             for (Object[] f : follows) ((mods.eln.sim.mna.component.VoltageSource) f[1]).setU(((mods.eln.sim.ElectricalLoad) f[0]).getU());
         }
 
-        /** A fixed voltage on a signal load (a signal source set to it). */
+        /** A fixed voltage on a signal load (a signal source set to it), taken out by remove(). */
         mods.eln.sim.mna.component.VoltageSource hold(mods.eln.sim.ElectricalLoad a, double u) {
-            var src = new mods.eln.sim.mna.component.VoltageSource("ref", a, null).setU(u);
-            Eln.simulator.addElectricalComponent(src);
+            var src = TestContext.hold(a, u);
             parts.add(src);
             return src;
         }

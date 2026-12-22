@@ -284,6 +284,16 @@ public interface TestContext {
         return s;
     }
 
+    /**
+     * load held at u volts by a bare source in the simulation (no block). The case takes it out again when it is done
+     * (Eln.simulator.removeElectricalComponent).
+     */
+    static mods.eln.sim.mna.component.VoltageSource hold(mods.eln.sim.ElectricalLoad load, double u) {
+        var s = new mods.eln.sim.mna.component.VoltageSource("test", load, null).setU(u);
+        mods.eln.Eln.simulator.addElectricalComponent(s);
+        return s;
+    }
+
     /** A field read by reflection, searched up the class chain (for state a device keeps private). */
     @SuppressWarnings("unchecked")
     static <T> T field(Object o, String name) {

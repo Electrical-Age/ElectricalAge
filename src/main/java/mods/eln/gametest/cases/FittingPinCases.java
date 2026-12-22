@@ -181,12 +181,6 @@ public final class FittingPinCases {
         }
     }
 
-    static VoltageSource hold(ElectricalLoad l, double u) {
-        var s = new VoltageSource("test", l, null).setU(u);
-        mods.eln.Eln.simulator.addElectricalComponent(s);
-        return s;
-    }
-
     /** A route laid from the floor beside a fitting (west of its block's centre, at the floor under the block below if
      *  the pipe is higher) to its pin's tip. */
     static String layToPin(TestContext c, BlockPos p, SignalFitting f, long floorY) {
@@ -260,8 +254,8 @@ public final class FittingPinCases {
                 err += "no cable at the pin of its own; ";
                 return;
             }
-            sources.add(hold(floorCable, mods.eln.Eln.SVU));
-            if (f instanceof ValvePart) sources.add(hold(pinCable, U));
+            sources.add(TestContext.hold(floorCable, mods.eln.Eln.SVU));
+            if (f instanceof ValvePart) sources.add(TestContext.hold(pinCable, U));
         }
 
         public void measure(TestContext c) {
@@ -348,7 +342,7 @@ public final class FittingPinCases {
             }
             for (VoxelPart q : n.parts)
                 if (q instanceof CablePart cp) laid += java.util.Arrays.toString(cp.points) + " ";
-            if (cable != null && f instanceof ValvePart) sources.add(hold(cable, U));
+            if (cable != null && f instanceof ValvePart) sources.add(TestContext.hold(cable, U));
         }
 
         public void measure(TestContext c) {
@@ -518,7 +512,7 @@ public final class FittingPinCases {
             } finally {
                 mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
             }
-            sources.add(hold((ElectricalLoad) n.cableAt(2, 0, 8)[0], mods.eln.Eln.SVU));
+            sources.add(TestContext.hold((ElectricalLoad) n.cableAt(2, 0, 8)[0], mods.eln.Eln.SVU));
         }
 
         public void measure(TestContext c) {
@@ -804,7 +798,7 @@ public final class FittingPinCases {
                 refusal2 = wrenchClick(c, p, f);
             }
             if (broken) n.removePart(n.parts.indexOf((VoxelPart) f), false);
-            else if (f instanceof ValvePart && cable != null) sources.add(hold(cable, U));
+            else if (f instanceof ValvePart && cable != null) sources.add(TestContext.hold(cable, U));
         }
 
         public void measure(TestContext c) {
@@ -1062,7 +1056,7 @@ public final class FittingPinCases {
                 player.snapTo(px, py, pz, 0, 0);
             }
             cable = f.pin() == null ? null : atPin(n, f);
-            if (cable != null && f instanceof ValvePart) sources.add(hold(cable, U));
+            if (cable != null && f instanceof ValvePart) sources.add(TestContext.hold(cable, U));
         }
 
         public void measure(TestContext c) {
@@ -1229,7 +1223,7 @@ public final class FittingPinCases {
                 }
             }
             cable = atPin(c.voxelByEntity(p), f);
-            if (cable != null) sources.add(hold(cable, U));
+            if (cable != null) sources.add(TestContext.hold(cable, U));
         }
 
         /** Where a kit's click on the valve's head would end (CablePlacer.endAt by the point). */
@@ -1389,7 +1383,7 @@ public final class FittingPinCases {
                         }
                         own = (ElectricalLoad) n.cableAt(8, 0, 4)[0];
                         other = (ElectricalLoad) n.cableAt(2, 0, 10)[0];
-                        sources.add(hold(own, mods.eln.Eln.SVU));
+                        sources.add(TestContext.hold(own, mods.eln.Eln.SVU));
                     }
                 }
             } catch (IllegalStateException ex) {
