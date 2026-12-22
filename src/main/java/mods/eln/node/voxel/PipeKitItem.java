@@ -76,11 +76,7 @@ public class PipeKitItem extends KitItemBase {
 
     /** A kit of a tier's item holding stock (empty if none); the old large alloy tier gives an alloy kit set to XL light. */
     public static ItemStack kit(int tier, int stock) {
-        if (stock <= 0) return ItemStack.EMPTY;
-        ItemStack s = new ItemStack(tier == 0 ? ElnRegistry.PIPE_KIT_IRON.get() : ElnRegistry.PIPE_KIT_ALLOY.get());
-        KitItem.setLength(s, stock);
-        if (tier >= 2) setSpec(s, PipeSpec.LARGE_ALLOY);
-        return s;
+        return ofStock(PipeSpec.ofTier(tier), stock);
     }
 
     /**
@@ -93,8 +89,10 @@ public class PipeKitItem extends KitItemBase {
 
     /** A kit of spec's metal holding stock, set to lay spec (empty if none). */
     public static ItemStack ofStock(PipeSpec spec, int stock) {
-        ItemStack s = kit(spec.alloy() ? 1 : 0, stock);
-        if (!s.isEmpty() && !spec.equals(PipeSpec.ofTier(spec.alloy() ? 1 : 0))) setSpec(s, spec);
+        if (stock <= 0) return ItemStack.EMPTY;
+        ItemStack s = new ItemStack(spec.alloy() ? ElnRegistry.PIPE_KIT_ALLOY.get() : ElnRegistry.PIPE_KIT_IRON.get());
+        KitItem.setLength(s, stock);
+        if (!spec.equals(spec.alloy() ? PipeSpec.ALLOY : PipeSpec.IRON)) setSpec(s, spec);
         return s;
     }
 
@@ -127,7 +125,7 @@ public class PipeKitItem extends KitItemBase {
     /** A kit of a tier's item holding `voxels` of the tier's old pipe (iron 1, alloy 1.5), set to lay it (tests, and
      *  anything counting in a kit's own pipe as kits did before stock). */
     public static ItemStack kitVoxels(int tier, int voxels) {
-        return kit(tier, voxels * PipeSpec.ofTier(tier).stockPerVoxel());
+        return forPipe(PipeSpec.ofTier(tier), voxels);
     }
 
     /** The voxels of its metal's old pipe a kit holds (whole voxels; tests). */
