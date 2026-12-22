@@ -2,6 +2,7 @@ package mods.eln.gametest.cases;
 
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CableKitItem;
 import mods.eln.node.voxel.CableLinks;
 import mods.eln.node.voxel.CableKnees;
@@ -9,7 +10,6 @@ import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.CableRouter;
 import mods.eln.node.voxel.KitItem;
-import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipePart;
 import mods.eln.node.voxel.Rests;
 import mods.eln.node.voxel.VoxelNode;
@@ -126,7 +126,7 @@ public final class RestCases {
     }
 
     static void place(TestContext c, BlockPos p, VoxelPart part) {
-        String err = PipeKitItem.place(c.level(), p, part, null);
+        String err = Laying.place(c.level(), p, part, null);
         if (err != null) throw new IllegalStateException("at " + p.toShortString() + ": " + err);
     }
 

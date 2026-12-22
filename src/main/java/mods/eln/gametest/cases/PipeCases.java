@@ -2,6 +2,7 @@ package mods.eln.gametest.cases;
 
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.AdapterPart;
 import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipePart;
@@ -105,7 +106,7 @@ public final class PipeCases {
     }
 
     static void lay(TestContext ctx, BlockPos p, mods.eln.node.voxel.PipeSpec spec, int... pts) {
-        String err = PipeKitItem.place(ctx.level(), p, new PipePart(spec, pts), null);
+        String err = Laying.place(ctx.level(), p, new PipePart(spec, pts), null);
         if (err != null) throw new IllegalStateException("pipe at " + p + ": " + err);
     }
 
@@ -481,8 +482,8 @@ public final class PipeCases {
             ctx.check("aimed: the crosshair on the low pipe is part 0", a0.part() == 0 && a0.element() < 0, "" + a0);
             // two cables in a block, one signal, one LV (not touching): each shows only its own
             var cb = ctx.at(1, 1, 0);
-            PipeKitItem.place(ctx.level(), cb, new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 3, 16, 0, 3}), null);
-            PipeKitItem.place(ctx.level(), cb, new mods.eln.node.voxel.CablePart(1, 0, new int[]{0, 0, 12, 16, 0, 12}), null);
+            Laying.place(ctx.level(), cb, new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 3, 16, 0, 3}), null);
+            Laying.place(ctx.level(), cb, new mods.eln.node.voxel.CablePart(1, 0, new int[]{0, 0, 12, 16, 0, 12}), null);
             var cn = ctx.voxelByEntity(cb);
             var w0 = cn.getWaila(false, 0);
             var w1 = cn.getWaila(false, 1);
@@ -590,7 +591,7 @@ public final class PipeCases {
                 mods.eln.node.voxel.PipeSensorPart.TEMPERATURE);
             // a signal cable along the floor of each block: the sensor's output joins it
             for (BlockPos p : new BlockPos[]{a, c}) {
-                String ce = PipeKitItem.place(ctx.level(), p, new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 3, 16, 0, 3}), null);
+                String ce = Laying.place(ctx.level(), p, new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 3, 16, 0, 3}), null);
                 if (ce != null) errP = "cable: " + ce;
             }
             steam(ctx, a, b, c);
@@ -1906,7 +1907,7 @@ public final class PipeCases {
                 var under = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, 8, 16, 0, 8});
                 var far = new mods.eln.node.voxel.CablePart(0, 0, new int[]{0, 0, old ? 6 : 4, 16, 0, old ? 6 : 4});
                 for (var c : old ? List.of(far, under) : List.of(far)) {
-                    e = PipeKitItem.place(ctx.level(), b, c, null);
+                    e = Laying.place(ctx.level(), b, c, null);
                     if (e != null) err += "cable: " + e + "; ";
                 }
                 if (old) m = FittingPinCases.oldSave(ctx, b);
@@ -2452,7 +2453,7 @@ public final class PipeCases {
             at = ctx.at(1, 1, 1);
             lay(ctx, at, 0, 0, 4, 8, 16, 4, 8);                       // along x, low
             lay(ctx, at, 1, 8, 12, 0, 8, 12, 16);                     // along z, high (alloy)
-            refused = PipeKitItem.place(ctx.level(), at, new PipePart(0, new int[]{8, 4, 0, 8, 4, 16}), null);
+            refused = Laying.place(ctx.level(), at, new PipePart(0, new int[]{8, 4, 0, 8, 4, 16}), null);
             VoxelNode n = ctx.voxelByEntity(at);
             int low = n.partAt(0.5, 4 / 16.0, 0.5);
             emptyAfterFirst = n.removePart(low, true);
@@ -2487,7 +2488,7 @@ public final class PipeCases {
 
         public void build(TestContext ctx) {
             var level = ctx.level();
-            String err = mods.eln.node.voxel.PipeKitItem.place(level, ctx.at(1, 1, 1), new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 16, 8}), null);
+            String err = mods.eln.node.voxel.Laying.place(level, ctx.at(1, 1, 1), new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 16, 8}), null);
             var a = mods.eln.node.voxel.PipePlacer.portAtForTests(level, ctx.at(1, 1, 1), net.minecraft.core.Direction.UP);
             if (err != null || a == null) {
                 result = "setup: " + err + " port " + a;

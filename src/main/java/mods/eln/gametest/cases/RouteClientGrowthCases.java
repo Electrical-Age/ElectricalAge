@@ -2,12 +2,12 @@ package mods.eln.gametest.cases;
 
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.CableRouter;
 import mods.eln.node.voxel.KitPreview;
 import mods.eln.node.voxel.KitSupply;
-import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.RoutePlacer;
 import mods.eln.node.voxel.RoutePreviewDriver;
 import mods.eln.node.voxel.RouteSync;
@@ -106,7 +106,7 @@ public final class RouteClientGrowthCases {
                 BlockPos s = c.at(3, 0, 3);
                 Vec3 hs = Vec3.atLowerCornerOf(s).add(0.5, 1, 0.5);
                 if (branch) {   // (an old cable along x through the start's block: the start is a branch, on its join)
-                    PipeKitItem.place(level, s.above(), new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
+                    Laying.place(level, s.above(), new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
                     hs = Vec3.atLowerCornerOf(s.above()).add(0.5, 1.01 / 16, 0.5);
                     c.kitClick(p, kit, s.above(), up, hs, false);
                 } else c.kitClick(p, kit, s, up, hs, false);

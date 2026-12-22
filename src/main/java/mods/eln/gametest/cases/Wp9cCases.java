@@ -663,7 +663,7 @@ public final class Wp9cCases {
             var pl = ctx.player();
             ctx.placeSix(SIGNAL_PROCESSOR, ctx.at(1, 1, 1));
             mods.eln.gametest.LabCommands.host(ctx.level(), pl, SIGNAL_PROCESSOR, ctx.at(3, 1, 1), Direction.YN);
-            mods.eln.node.voxel.PipeKitItem.place(ctx.level(), ctx.at(5, 1, 1), new mods.eln.node.voxel.CablePart(0, 0, new int[]{16, 0, 8, 1, 0, 8}), null);
+            mods.eln.node.voxel.Laying.place(ctx.level(), ctx.at(5, 1, 1), new mods.eln.node.voxel.CablePart(0, 0, new int[]{16, 0, 8, 1, 0, 8}), null);
             ctx.placeTransparent(0 + (64 << 6), ctx.at(6, 1, 1));
         }
 
@@ -706,8 +706,8 @@ public final class Wp9cCases {
             ctx.level().setBlock(sp.west(), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
             ctx.level().setBlock(alone.west(), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
             demo = program(ctx, mods.eln.gametest.LabCommands.host(ctx.level(), pl, SIGNAL_PROCESSOR, sp, Direction.XN));
-            mods.eln.node.voxel.PipeKitItem.place(ctx.level(), sp, new mods.eln.node.voxel.CablePart(0, 0, new int[]{16, 0, 8, 1, 0, 8}), null);
-            mods.eln.node.voxel.PipeKitItem.place(ctx.level(), sp, mods.eln.node.voxel.CablePart.knuckle(0, 0, 0, 8), null);
+            mods.eln.node.voxel.Laying.place(ctx.level(), sp, new mods.eln.node.voxel.CablePart(0, 0, new int[]{16, 0, 8, 1, 0, 8}), null);
+            mods.eln.node.voxel.Laying.place(ctx.level(), sp, mods.eln.node.voxel.CablePart.knuckle(0, 0, 0, 8), null);
             lone = program(ctx, mods.eln.gametest.LabCommands.host(ctx.level(), pl, SIGNAL_PROCESSOR, alone, Direction.XN));
             try {
                 again = mods.eln.gametest.LabCommands.host(ctx.level(), pl, SIGNAL_PROCESSOR, ctx.at(5, 1, 2), Direction.YN);

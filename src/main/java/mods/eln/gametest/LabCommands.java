@@ -690,7 +690,7 @@ public final class LabCommands {
             volts(s, volts[i]);
         }
         for (int[] pts : new int[][]{{16, 0, 4, 8, 0, 4, 8, 0, 0}, {16, 0, 8, 0, 0, 8}, {16, 0, 12, 8, 0, 12, 8, 0, 16}}) {
-            String err = mods.eln.node.voxel.PipeKitItem.place(level, pos, new mods.eln.node.voxel.CablePart(0, 0, pts), null);
+            String err = mods.eln.node.voxel.Laying.place(level, pos, new mods.eln.node.voxel.CablePart(0, 0, pts), null);
             if (err != null) {
                 src.sendFailure(Component.literal("cable: " + err));
                 return 0;
@@ -1327,7 +1327,7 @@ public final class LabCommands {
             volts(feed, mods.eln.Eln.LVU);
             for (int x : new int[]{1, 3, 5})
                 for (var part : mods.eln.node.voxel.CablePart.arms(lv, 0, 4, 5)) {   // (on the floor, west to east)
-                    String err = mods.eln.node.voxel.PipeKitItem.place(level, o.offset(x, 0, 0), part, null);
+                    String err = mods.eln.node.voxel.Laying.place(level, o.offset(x, 0, 0), part, null);
                     if (err != null) throw new IllegalStateException("cable at " + o.offset(x, 0, 0) + ": " + err);
                 }
             if (row == 0) {
@@ -1429,8 +1429,8 @@ public final class LabCommands {
         BlockPos sp = pos.south(4);
         level.setBlock(sp.west(), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
         host(level, player, 4 + (109 << 6), sp, mods.eln.misc.Direction.XN);
-        mods.eln.node.voxel.PipeKitItem.place(level, sp, new mods.eln.node.voxel.CablePart(0, 0, new int[]{16, 0, 8, 1, 0, 8}), null);
-        mods.eln.node.voxel.PipeKitItem.place(level, sp, mods.eln.node.voxel.CablePart.knuckle(0, 0, 0, 8), null);
+        mods.eln.node.voxel.Laying.place(level, sp, new mods.eln.node.voxel.CablePart(0, 0, new int[]{16, 0, 8, 1, 0, 8}), null);
+        mods.eln.node.voxel.Laying.place(level, sp, mods.eln.node.voxel.CablePart.knuckle(0, 0, 0, 8), null);
         logWave(src, sp, 30);
         return 1;
     }

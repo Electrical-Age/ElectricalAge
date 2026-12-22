@@ -181,7 +181,7 @@ public final class CableConverter {
                 if (NodeManager.instance.getNodeFromCoordonate(new Coordonate(k.getKey(), level)) instanceof VoxelNode w
                     && w.parts.stream().anyMatch(q -> q instanceof CablePart c && c.isKnuckle() && java.util.Arrays.equals(c.points, kn.points)))
                     continue;   // (laid by the block round the corner, converted first)
-                String err = PipeKitItem.place(level, k.getKey(), kn, null);
+                String err = Laying.place(level, k.getKey(), kn, null);
                 if (err != null) mods.eln.misc.Utils.println("CableConverter: knuckle at " + k.getKey() + ": " + err);
             }
         return null;

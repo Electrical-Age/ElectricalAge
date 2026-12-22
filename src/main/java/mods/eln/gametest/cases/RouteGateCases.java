@@ -2,10 +2,10 @@ package mods.eln.gametest.cases;
 
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.CableRouter;
-import mods.eln.node.voxel.PipeKitItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -135,14 +135,14 @@ public final class RouteGateCases {
             // laying: a stair imitated by a voxel block (a cable laid on its step), then a piece through its step
             BlockPos st = c.at(2, 1, 4);
             c.level().setBlockAndUpdate(st, Blocks.STONE_STAIRS.defaultBlockState());
-            String first = PipeKitItem.place(c.level(), st, new CablePart(LV, 0, new int[]{0, 8, 4, 16, 8, 4}), null);
+            String first = Laying.place(c.level(), st, new CablePart(LV, 0, new int[]{0, 8, 4, 16, 8, 4}), null);
             CablePart through = new CablePart(LV, 0, new int[]{0, 0, 12, 16, 0, 12});
             rows.add(new String[]{"stair: the first cable on its step lays", String.valueOf(first), "null"});
             rows.add(new String[]{"stair: a piece through its step, old check", String.valueOf(CablePlacer.layCheckForTests(c.level(), st, through, null)), "null"});
             rows.add(new String[]{"stair: a piece through its step, routed", String.valueOf(CablePlacer.layCheckForTests(c.level(), st, through, List.of())), "something is in the way"});
             // an LV cable in a voxel block, an MV piece lying over its end, touching it
             BlockPos vb = c.at(6, 1, 4);
-            PipeKitItem.place(c.level(), vb, new CablePart(LV, 0, new int[]{0, 0, 8, 8, 0, 8}), null);
+            Laying.place(c.level(), vb, new CablePart(LV, 0, new int[]{0, 0, 8, 8, 0, 8}), null);
             CablePart over = new CablePart(MV, 0, new int[]{6, 0, 8, 16, 0, 8});
             long[] join = {vb.getX() * 16L + 8, vb.getY() * 16L, vb.getZ() * 16L + 8};
             rows.add(new String[]{"over an old cable it touches, old check", String.valueOf(CablePlacer.layCheckForTests(c.level(), vb, over, null)), "null"});

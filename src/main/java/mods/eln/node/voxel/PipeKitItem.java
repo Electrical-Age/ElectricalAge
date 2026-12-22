@@ -196,45 +196,4 @@ public class PipeKitItem extends KitItemBase {
     protected boolean place(net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel sl, UseOnContext ctx) {
         return PipePlacer.use(sp, sl, ctx.getClickedPos(), ctx.getClickedFace(), ctx.getItemInHand(), ctx.getClickLocation());
     }
-
-    /** Why a Pipes and Cables block at pos has no node: devices kept that this version cannot load, or not ready yet. */
-    static String noNode(Level level, BlockPos pos) {
-        String kept = mods.eln.node.NodeManager.instance.orphanNote(new Coordonate(pos, level));
-        return kept != null ? kept : "the Pipes and Cables block here isn't ready; try again";
-    }
-
-    /** Put a part into the block at pos: a new voxel node in air (or anything replaceable), or into one already there. */
-    public static String place(Level level, BlockPos pos, VoxelPart part, Player player) {
-        if (level.isOutsideBuildHeight(pos)) return "outside the world's height";
-        BlockState old = level.getBlockState(pos);
-        VoxelNodeBlock block = ElnRegistry.VOXEL_NODE_BLOCK.get();
-        if (old.getBlock() instanceof VoxelNodeBlock) {
-            if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode node)) return noNode(level, pos);
-            return node.addPart(part);
-        }
-        boolean mimic = Mimic.allowed(old);   // (a stair, fence, slab...: the voxel block takes its place and imitates it)
-        if (!mimic && !(old.isAir() || old.canBeReplaced())) return "the block is solid";
-        VoxelNode node = new VoxelNode();
-        node.onBlockPlacedBy(new Coordonate(pos, level), mods.eln.misc.Direction.YN, player, ItemStack.EMPTY);
-        if (mimic) {
-            node.host = old;
-            node.elementsChanged();
-        }
-        String err = node.addPart(part);
-        if (err != null) {
-            node.host = null;
-            node.onBreakBlock();
-            return err;
-        }
-        // (refused by the world, by another mod say. The node must not stay without its block, its pipe's port coupled
-        // to the tank or pipe beside it. The part comes out first, without drops: nobody has paid for it yet, and a
-        // node breaking drops its parts)
-        if (!level.setBlock(pos, mimic ? VoxelNodeBlock.forHost(old) : block.stateFor(level, pos), 3)) {
-            node.removePart(node.parts.indexOf(part), false);
-            node.host = null;
-            node.onBreakBlock();
-            return "the block can't be placed here";
-        }
-        return null;
-    }
 }

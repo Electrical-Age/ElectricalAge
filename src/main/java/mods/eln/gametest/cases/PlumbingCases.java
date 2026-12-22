@@ -1054,7 +1054,7 @@ public final class PlumbingCases {
                     // before a node is made: nothing is left there, and nothing drops (a node breaking drops its parts)
                     var box = new net.minecraft.world.phys.AABB(g).inflate(3);
                     int itemsBefore = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).size();
-                    String over = mods.eln.node.voxel.PipeKitItem.place(level, g.above(), new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 8, 8}), null);
+                    String over = mods.eln.node.voxel.Laying.place(level, g.above(), new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 8, 8}), null);
                     check("a pipe put over the build limit is refused, leaving no node and dropping nothing", over != null && ctx.nodeAt(g.above()) == null
                         && level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).size() == itemsBefore, "" + over);
                     if (ctx.nodeAt(g) != null) ctx.nodeAt(g).onBreakBlock();

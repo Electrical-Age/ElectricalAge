@@ -3,12 +3,12 @@ package mods.eln.gametest.cases;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.CableRouter;
 import mods.eln.node.voxel.KitPreview;
 import mods.eln.node.voxel.KitSupply;
-import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.RoutePlacer;
 import mods.eln.node.voxel.RouteSync;
 import net.minecraft.core.BlockPos;
@@ -443,7 +443,7 @@ public final class RouteClientClickCases {
 
                 // lane 8: a detour joining an old LV cable (a branch): laid as sent, joined
                 BlockPos run = c.at(6, 1, 8);
-                req(PipeKitItem.place(level, run, new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8}), null));
+                req(Laying.place(level, run, new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8}), null));
                 Vec3 onRun = Vec3.atLowerCornerOf(run).add(0.5, 1.01 / 16, 0.5);
                 long[][] join = new long[1][];
                 CableRouter.End je = CablePlacer.endAtForTests(level, run, up, onRun, false, join, LV);
@@ -463,10 +463,10 @@ public final class RouteClientClickCases {
 
                 // where the client resolves an end itself, it is the server's
                 level.setBlockAndUpdate(c.at(8, 1, 1), Blocks.STONE_STAIRS.defaultBlockState());
-                req(PipeKitItem.place(level, c.at(8, 1, 1), new CablePart(LV, 0, new int[]{0, 8, 4, 16, 8, 4}), null));
+                req(Laying.place(level, c.at(8, 1, 1), new CablePart(LV, 0, new int[]{0, 8, 4, 16, 8, 4}), null));
                 CableCases.host(c, Wp9cCases.NOT, c.at(8, 1, 3), Direction.YN);
                 c.placeSix(Wp9aCases.SOURCE, c.at(8, 1, 6));   // (a device on the floor: its ports, snapToPort)
-                req(PipeKitItem.place(level, c.at(9, 1, 9), new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null));
+                req(Laying.place(level, c.at(9, 1, 9), new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null));
                 level.setBlockAndUpdate(c.at(9, 1, 4), Blocks.STONE.defaultBlockState());
                 int local = 0, same = 0, branch = 0;
                 List<String> diff = new ArrayList<>();

@@ -2,9 +2,9 @@ package mods.eln.gametest.cases;
 
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.AdapterPart;
 import mods.eln.node.voxel.CablePart;
-import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipePart;
 import mods.eln.node.voxel.PipeSensorPart;
 import mods.eln.node.voxel.ValvePart;
@@ -70,7 +70,7 @@ public final class VoxelGallery implements TestCase {
         BlockPos p = ctx.at(x, 1, z);
         String err = null;
         for (VoxelPart part : parts) {
-            err = PipeKitItem.place(ctx.level(), p, part, null);
+            err = Laying.place(ctx.level(), p, part, null);
             if (err != null) break;
         }
         if (err == null && then != null) {

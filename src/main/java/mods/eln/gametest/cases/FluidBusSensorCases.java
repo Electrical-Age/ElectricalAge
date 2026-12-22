@@ -51,7 +51,7 @@ public final class FluidBusSensorCases {
 
         public void build(TestContext c) {
             BlockPos p = c.at(2, 2, 2);
-            String e = mods.eln.node.voxel.PipeKitItem.place(c.level(), p, new mods.eln.node.voxel.PipePart(2, new int[]{0, 8, 8, 16, 8, 8}), null);
+            String e = mods.eln.node.voxel.Laying.place(c.level(), p, new mods.eln.node.voxel.PipePart(2, new int[]{0, 8, 8, 16, 8, 8}), null);
             VoxelNode n = c.voxelByEntity(p);
             if (e == null && n == null) e = "no voxel block";
             if (e == null) e = n.addSensorNearForTests(0.5, 0.5, 0.5, PipeSensorPart.BUS);

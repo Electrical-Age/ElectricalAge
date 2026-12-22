@@ -527,7 +527,7 @@ public final class CableAirCases {
                 logger.sixNode.reconnect();
                 for (Object[] pp : new Object[][]{{p.east(), new int[]{4, 4, 0, 4, 4, 4, 4, 0, 4}}, {p.north(), new int[]{8, 4, 0, 8, 4, 8, 8, 0, 8}},
                     {p.east().below(), new int[]{4, 16, 4, 4, 4, 4}}}) {
-                    String pe = mods.eln.node.voxel.PipeKitItem.place(c.level(), (BlockPos) pp[0], new mods.eln.node.voxel.PipePart(0, (int[]) pp[1]), null);
+                    String pe = mods.eln.node.voxel.Laying.place(c.level(), (BlockPos) pp[0], new mods.eln.node.voxel.PipePart(0, (int[]) pp[1]), null);
                     if (pe != null) throw new IllegalStateException("pipe: " + pe);
                 }
                 // from the port (started there), down the stone's east face, north along it

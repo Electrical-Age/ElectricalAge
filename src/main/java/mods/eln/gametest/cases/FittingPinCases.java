@@ -3,10 +3,10 @@ package mods.eln.gametest.cases;
 import mods.eln.gametest.Reload;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.CableRouter;
-import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipeSensorPart;
 import mods.eln.node.voxel.SignalFitting;
 import mods.eln.node.voxel.ValvePart;
@@ -243,7 +243,7 @@ public final class FittingPinCases {
             f = fit(c, p, 0, kind, true);
             head = f.head();
             VoxelNode n = c.voxelByEntity(p);
-            String e = PipeKitItem.place(c.level(), p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}), null);
+            String e = Laying.place(c.level(), p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}), null);
             if (e != null) err += "floor cable: " + e + "; ";
             e = layToPin(c, p, f, p.getY() * 16L);
             if (e != null) err += "route to the pin: " + e + "; ";
@@ -461,7 +461,7 @@ public final class FittingPinCases {
             boxesAtLoad = v.boxes().size();
             pinAtLoad = v.pin;
             headAtLoad = v.head;
-            String e = PipeKitItem.place(c.level(), p, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
+            String e = Laying.place(c.level(), p, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
             if (e != null) {
                 err = "floor cable: " + e;
                 return;
@@ -871,8 +871,8 @@ public final class FittingPinCases {
                         for (int[] q : new int[][]{{0, 8, 2, 16, 8, 2}, {0, 8, 14, 16, 8, 14}}) PipeCases.lay(c, p, 0, q);
                         // (a cable along the ceiling over it, where its pin would stand up, and a (tall) copper thermal cable on the
                         // floor beside the spot under it, where its head would go down; the floor under it stays free)
-                        String e = PipeKitItem.place(c.level(), p, new CablePart(SIGNAL, 1, new int[]{0, 16, 8, 16, 16, 8}), null);
-                        if (e == null) e = PipeKitItem.place(c.level(), p, new CablePart(CablePart.tierOf("Copper Thermal Cable"), 0, new int[]{0, 0, 10, 16, 0, 10}), null);
+                        String e = Laying.place(c.level(), p, new CablePart(SIGNAL, 1, new int[]{0, 16, 8, 16, 16, 8}), null);
+                        if (e == null) e = Laying.place(c.level(), p, new CablePart(CablePart.tierOf("Copper Thermal Cable"), 0, new int[]{0, 0, 10, 16, 0, 10}), null);
                         if (e != null) err = "cables: " + e;
                         double[] h = headMiddle(v);
                         Vec3 head = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
@@ -885,7 +885,7 @@ public final class FittingPinCases {
                         fit(c, p, 2, "control", false);
                         VoxelNode n = oldSave(c, p);
                         v = (ValvePart) fitting(n);
-                        String e = PipeKitItem.place(c.level(), p, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 8, 0, 8}), null);
+                        String e = Laying.place(c.level(), p, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 8, 0, 8}), null);
                         if (e != null) err = "floor cable: " + e;
                         boolean a = c.kitClick(player, supply, p, up, Vec3.atLowerCornerOf(p).add(7.5 / 16, 1 / 16.0, 0.5), false);
                         boolean b = c.kitClick(player, supply, east, up, Vec3.atLowerCornerOf(east).add(0.5, 1, 0.5), false);
@@ -1025,7 +1025,7 @@ public final class FittingPinCases {
             BlockPos startBlock = north.above();
             Vec3 startHit = Vec3.atLowerCornerOf(north).add(0.5, 1, 0.5);
             if (from.equals("cable")) {
-                String e = PipeKitItem.place(level, startBlock, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
+                String e = Laying.place(level, startBlock, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
                 if (e != null) {
                     err = "start cable: " + e;
                     return;
@@ -1165,7 +1165,7 @@ public final class FittingPinCases {
             for (int x = x0 + 1; x <= x0 + 5; x++) PipeCases.lay(c, c.at(x, 2, z0), 0, 0, 8, 8, 16, 8, 8);
             BlockPos p = c.at(x0 + 1, 2, z0), under = p.below();
             String e = c.voxelByEntity(p).addValve(8, 8, 8, ValvePart.PRESSURE);
-            if (e == null) e = PipeKitItem.place(c.level(), under, new CablePart(SIGNAL, 0, new int[]{8, 0, 0, 8, 0, 8, 16, 0, 8}), null);
+            if (e == null) e = Laying.place(c.level(), under, new CablePart(SIGNAL, 0, new int[]{8, 0, 0, 8, 0, 8, 16, 0, 8}), null);
             if (e != null) {
                 err = e;
                 return;
@@ -1392,7 +1392,7 @@ public final class FittingPinCases {
         }
 
         static void place(TestContext c, BlockPos p, CablePart part) {
-            String e = PipeKitItem.place(c.level(), p, part, null);
+            String e = Laying.place(c.level(), p, part, null);
             if (e != null) throw new IllegalStateException("cable: " + e);
         }
 

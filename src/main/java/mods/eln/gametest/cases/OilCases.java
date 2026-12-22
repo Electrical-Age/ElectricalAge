@@ -3953,8 +3953,8 @@ public final class OilCases {
             boiler.fromTanks(8000, 0);
             boiler.showTanks();
             pipeAt = ctx.at(1, 2, 1);
-            mods.eln.node.voxel.PipeKitItem.place(ctx.level(), pipeAt, new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 16, 8}), null);
-            mods.eln.node.voxel.PipeKitItem.place(ctx.level(), pipeAt.above(), new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 12, 8}), null);
+            mods.eln.node.voxel.Laying.place(ctx.level(), pipeAt, new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 16, 8}), null);
+            mods.eln.node.voxel.Laying.place(ctx.level(), pipeAt.above(), new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 12, 8}), null);
             mods.eln.Eln.simulator.addSlowProcess(fire = t -> {
                 boiler.thermal.moveEnergyTo(6000 * t);
                 peak = Math.max(peak, boiler.vessel.P());
@@ -4006,7 +4006,7 @@ public final class OilCases {
             boiler.fromTanks(0, 0);
             boiler.showTanks();
             pipeAt = ctx.at(1, 2, 1);
-            mods.eln.node.voxel.PipeKitItem.place(ctx.level(), pipeAt, new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 12, 8}), null);
+            mods.eln.node.voxel.Laying.place(ctx.level(), pipeAt, new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 12, 8}), null);
             mods.eln.Eln.simulator.addSlowProcess(fire = t -> {
                 boiler.thermal.Tc = 420 - mods.eln.sim.PhysicalConstant.Tamb;   // (a furnace holding the shell hot)
                 time += t;
@@ -4083,7 +4083,7 @@ public final class OilCases {
                 PipeCases.lay(ctx, pipeAt, 0, 0, 8, 8, 12, 8, 8);
             } else {
                 pipeAt = ctx.at(1, 2, 1);
-                mods.eln.node.voxel.PipeKitItem.place(ctx.level(), pipeAt, new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 12, 8}), null);
+                mods.eln.node.voxel.Laying.place(ctx.level(), pipeAt, new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 12, 8}), null);
             }
             var n = (mods.eln.node.voxel.VoxelNode) ((mods.eln.node.voxel.VoxelNodeEntity) ctx.level().getBlockEntity(pipeAt)).getNode();
             err = n.addSafetyValveNear(0.5, 8 / 16.0, 0.5);
@@ -4294,7 +4294,7 @@ public final class OilCases {
             boiler.fromTanks(8000, 0);
             boiler.showTanks();
             var at = ctx.at(2, 2, 1);
-            mods.eln.node.voxel.PipeKitItem.place(ctx.level(), at, new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 12, 8}), null);
+            mods.eln.node.voxel.Laying.place(ctx.level(), at, new mods.eln.node.voxel.PipePart(0, new int[]{8, 0, 8, 8, 12, 8}), null);
             // walls around the pipe but on one side: the jet goes there, where the pig stands
             for (var d : new net.minecraft.core.Direction[]{net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.WEST})
                 ctx.level().setBlock(at.relative(d), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);

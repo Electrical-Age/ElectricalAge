@@ -129,9 +129,9 @@ public final class FlangeStub {
         VoxelPart withIt = extra == null ? null : extra.apply(stub);
         String err = withIt == null ? Laying.check(level, java.util.List.of(at), java.util.List.of(stub))
             : Laying.check(level, java.util.List.of(at, at), java.util.List.of(stub, withIt));
-        if (err == null) err = PipeKitItem.place(level, at, stub, player);
+        if (err == null) err = Laying.place(level, at, stub, player);
         if (err != null) return err;
-        err = level.getBlockEntity(at) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? fitting.fit(n, stub) : PipeKitItem.noNode(level, at);
+        err = level.getBlockEntity(at) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? fitting.fit(n, stub) : Laying.noNode(level, at);
         if (err != null) {
             Laying.takeBack(level, at, stub);
             return err;

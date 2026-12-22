@@ -166,7 +166,7 @@ public final class ToolbagCases {
             try {
                 // 1. the clicked cable's kind, from two kits
                 BlockPos a = c.at(1, 1, 1);
-                mods.eln.node.voxel.PipeKitItem.place(level, a, new CablePart(LV, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8}), null);
+                mods.eln.node.voxel.Laying.place(level, a, new CablePart(LV, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8}), null);
                 ItemStack bag = bag(CableKitItem.kit(LV, 40), CableKitItem.kit(SIGNAL, 200), CableKitItem.kit(LV, 40));
                 pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
                 ToolbagItem.click(pl, level, bag, a, Direction.UP, Vec3.atLowerCornerOf(a).add(0.5, 0.5 / 16, 0.5), false);
@@ -184,7 +184,7 @@ public final class ToolbagCases {
                 clean(pl);
                 // 2. a kind it lacks
                 BlockPos s = c.at(1, 1, 3);
-                mods.eln.node.voxel.PipeKitItem.place(level, s, new CablePart(SIGNAL, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8}), null);
+                mods.eln.node.voxel.Laying.place(level, s, new CablePart(SIGNAL, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8}), null);
                 ItemStack noSignal = bag(CableKitItem.kit(LV, 300));
                 pl.setItemInHand(InteractionHand.MAIN_HAND, noSignal);
                 ToolbagItem.click(pl, level, noSignal, s, Direction.UP, Vec3.atLowerCornerOf(s).add(0.5, 0.5 / 16, 0.5), false);
@@ -215,7 +215,7 @@ public final class ToolbagCases {
                 clean(pl);
                 // 4. a pipe: its kind, then Cancel
                 BlockPos pp = c.at(7, 1, 1);
-                mods.eln.node.voxel.PipeKitItem.place(level, pp, new PipePart(0, new int[]{8, 4, 0, 8, 4, 16}), null);
+                mods.eln.node.voxel.Laying.place(level, pp, new PipePart(0, new int[]{8, 4, 0, 8, 4, 16}), null);
                 ItemStack pipes = bag(PipeKitItem.kitVoxels(0, 300), CableKitItem.kit(LV, 300));
                 pl.setItemInHand(InteractionHand.MAIN_HAND, pipes);
                 ToolbagItem.click(pl, level, pipes, pp, Direction.UP, Vec3.atLowerCornerOf(pp).add(0.5, 4.5 / 16, 0.5), false);
@@ -331,7 +331,7 @@ public final class ToolbagCases {
 
                 // 2. a pipe route, then a sneak-click on the pipe
                 BlockPos pp = c.at(2, 1, 1);
-                mods.eln.node.voxel.PipeKitItem.place(level, pp, new PipePart(0, new int[]{8, 4, 0, 8, 4, 16}), null);
+                mods.eln.node.voxel.Laying.place(level, pp, new PipePart(0, new int[]{8, 4, 0, 8, 4, 16}), null);
                 ItemStack pipes = bag(PipeKitItem.kitVoxels(0, 300));
                 pl.setItemInHand(InteractionHand.MAIN_HAND, pipes);
                 Vec3 onPipe = Vec3.atLowerCornerOf(pp).add(0.5, 4.5 / 16, 0.5);
@@ -414,8 +414,8 @@ public final class ToolbagCases {
         /** An LV run along x at row z from x 1 to 4, a source at x 0, a branch onto x 4's piece. */
         static void run(TestContext c, int z) {
             for (int x = 1; x <= 4; x++)
-                mods.eln.node.voxel.PipeKitItem.place(c.level(), c.at(x, 1, z), new CablePart(LV, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8}), null);
-            mods.eln.node.voxel.PipeKitItem.place(c.level(), c.at(4, 1, z), new CablePart(LV, CableCases.DOWN, new int[]{8, 0, 8, 8, 0, 16}), null);
+                mods.eln.node.voxel.Laying.place(c.level(), c.at(x, 1, z), new CablePart(LV, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8}), null);
+            mods.eln.node.voxel.Laying.place(c.level(), c.at(4, 1, z), new CablePart(LV, CableCases.DOWN, new int[]{8, 0, 8, 8, 0, 16}), null);
             c.placeSix(Wp9aCases.SOURCE, c.at(0, 1, z));
         }
 
@@ -441,7 +441,7 @@ public final class ToolbagCases {
             run(c, 2);
             run(c, 4);
             for (int x = 6; x <= 7; x++)
-                mods.eln.node.voxel.PipeKitItem.place(c.level(), c.at(x, 1, 6), new PipePart(0, new int[]{0, 4, 8, 16, 4, 8}), null);
+                mods.eln.node.voxel.Laying.place(c.level(), c.at(x, 1, 6), new PipePart(0, new int[]{0, 4, 8, 16, 4, 8}), null);
             for (int x = 1; x <= 3; x++)
                 CableCases.voxel(c, c.at(x, 1, 6), List.of(new CablePart(LV, CableCases.DOWN, new int[]{0, 0, 6, 16, 0, 6}),
                     new CablePart(MV, CableCases.DOWN, new int[]{0, 0, 10, 16, 0, 10})));

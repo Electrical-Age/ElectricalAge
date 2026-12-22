@@ -116,7 +116,7 @@ public final class HpPlantCases {
     /** A Copper Thermal Cable on the floor of the voxel block at p, across it along x (or z): a furnace's back to a boiler. */
     static void thermalCable(TestContext ctx, BlockPos p, boolean alongX) {
         int tier = mods.eln.node.voxel.CablePart.tierOf("Copper Thermal Cable");
-        String err = mods.eln.node.voxel.PipeKitItem.place(ctx.level(), p, new mods.eln.node.voxel.CablePart(tier, CableCases.DOWN,
+        String err = mods.eln.node.voxel.Laying.place(ctx.level(), p, new mods.eln.node.voxel.CablePart(tier, CableCases.DOWN,
             alongX ? new int[]{0, 0, 8, 16, 0, 8} : new int[]{8, 0, 0, 8, 0, 16}), null);
         if (err != null) throw new IllegalStateException("thermal cable at " + p + ": " + err);
     }

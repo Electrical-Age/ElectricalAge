@@ -2,8 +2,8 @@ package mods.eln.gametest.cases;
 
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CablePart;
-import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.sixnode.resistor.ResistorElement;
 import net.minecraft.core.BlockPos;
 
@@ -1455,7 +1455,7 @@ public final class CableCases {
             six = resistor(c, POWER_RESISTOR, 4, 1, CORE);
             c.placeSix(GROUND, c.at(5, 1, 1));
             // the voxel row: a pipe across the ceiling first, then the resistor on the floor
-            String err = PipeKitItem.place(c.level(), c.at(4, 1, 6), new mods.eln.node.voxel.PipePart(0, new int[]{0, 12, 8, 16, 12, 8}), null);
+            String err = Laying.place(c.level(), c.at(4, 1, 6), new mods.eln.node.voxel.PipePart(0, new int[]{0, 12, 8, 16, 12, 8}), null);
             if (err != null) throw new IllegalStateException(err);
             vox = (ResistorElement) host(c, POWER_RESISTOR, c.at(4, 1, 6), mods.eln.misc.Direction.YN);
             Wp9aCases.orient(vox, mods.eln.misc.LRDU::right, mods.eln.misc.Direction.XN);
@@ -2134,7 +2134,7 @@ public final class CableCases {
     static void voxel(TestContext c, BlockPos p, List<CablePart>... groups) {
         for (List<CablePart> g : groups)
             for (CablePart part : g) {
-                String err = PipeKitItem.place(c.level(), p, part, null);
+                String err = Laying.place(c.level(), p, part, null);
                 if (err != null) throw new IllegalStateException("voxel cable at " + p + ": " + err);
             }
     }

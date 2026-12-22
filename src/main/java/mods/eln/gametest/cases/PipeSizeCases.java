@@ -2,6 +2,7 @@ package mods.eln.gametest.cases;
 
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipePart;
 import mods.eln.node.voxel.SafetyValvePart;
@@ -181,11 +182,11 @@ public final class PipeSizeCases {
 
         public void build(TestContext ctx) {
             BlockPos a = ctx.at(2, 1, 1), b = ctx.at(5, 1, 1);
-            iron = PipeKitItem.place(ctx.level(), a, new PipePart(0, new int[]{4, 8, 0, 4, 8, 16}), null);
-            if (iron == null) iron = PipeKitItem.place(ctx.level(), a, new PipePart(0, new int[]{8, 8, 0, 8, 8, 16}), null);
-            large = PipeKitItem.place(ctx.level(), b, new PipePart(2, new int[]{4, 8, 0, 4, 8, 16}), null);
-            if (large == null) large = PipeKitItem.place(ctx.level(), b, new PipePart(2, new int[]{12, 8, 0, 12, 8, 16}), null);
-            clash = PipeKitItem.place(ctx.level(), b, new PipePart(2, new int[]{8, 4, 0, 8, 4, 16}), null);
+            iron = Laying.place(ctx.level(), a, new PipePart(0, new int[]{4, 8, 0, 4, 8, 16}), null);
+            if (iron == null) iron = Laying.place(ctx.level(), a, new PipePart(0, new int[]{8, 8, 0, 8, 8, 16}), null);
+            large = Laying.place(ctx.level(), b, new PipePart(2, new int[]{4, 8, 0, 4, 8, 16}), null);
+            if (large == null) large = Laying.place(ctx.level(), b, new PipePart(2, new int[]{12, 8, 0, 12, 8, 16}), null);
+            clash = Laying.place(ctx.level(), b, new PipePart(2, new int[]{8, 4, 0, 8, 4, 16}), null);
         }
 
         public void measure(TestContext ctx) {

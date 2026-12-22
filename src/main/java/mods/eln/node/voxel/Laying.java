@@ -1,7 +1,10 @@
 package mods.eln.node.voxel;
 
+import mods.eln.misc.Coordonate;
+import mods.eln.registry.ElnRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -15,8 +18,49 @@ import java.util.List;
  * or rounds a corner with a knuckle; checkAlone, which the preview asks too) before anything is placed; then all are
  * placed, and if one still fails, those already placed are taken back.
  */
-final class Laying {
+public final class Laying {
     private Laying() {
+    }
+
+    /** Why a Pipes and Cables block at pos has no node: devices kept that this version cannot load, or not ready yet. */
+    static String noNode(Level level, BlockPos pos) {
+        String kept = mods.eln.node.NodeManager.instance.orphanNote(new Coordonate(pos, level));
+        return kept != null ? kept : "the Pipes and Cables block here isn't ready; try again";
+    }
+
+    /** Put a part into the block at pos: a new voxel node in air (or anything replaceable), or into one already there. */
+    public static String place(Level level, BlockPos pos, VoxelPart part, Player player) {
+        if (level.isOutsideBuildHeight(pos)) return "outside the world's height";
+        BlockState old = level.getBlockState(pos);
+        VoxelNodeBlock block = ElnRegistry.VOXEL_NODE_BLOCK.get();
+        if (old.getBlock() instanceof VoxelNodeBlock) {
+            if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode node)) return noNode(level, pos);
+            return node.addPart(part);
+        }
+        boolean mimic = Mimic.allowed(old);   // (a stair, fence, slab...: the voxel block takes its place and imitates it)
+        if (!mimic && !(old.isAir() || old.canBeReplaced())) return "the block is solid";
+        VoxelNode node = new VoxelNode();
+        node.onBlockPlacedBy(new Coordonate(pos, level), mods.eln.misc.Direction.YN, player, ItemStack.EMPTY);
+        if (mimic) {
+            node.host = old;
+            node.elementsChanged();
+        }
+        String err = node.addPart(part);
+        if (err != null) {
+            node.host = null;
+            node.onBreakBlock();
+            return err;
+        }
+        // (refused by the world, by another mod say. The node must not stay without its block, its pipe's port coupled
+        // to the tank or pipe beside it. The part comes out first, without drops: nobody has paid for it yet, and a
+        // node breaking drops its parts)
+        if (!level.setBlock(pos, mimic ? VoxelNodeBlock.forHost(old) : block.stateFor(level, pos), 3)) {
+            node.removePart(node.parts.indexOf(part), false);
+            node.host = null;
+            node.onBreakBlock();
+            return "the block can't be placed here";
+        }
+        return null;
     }
 
     /** Why the parts (one per position, same order) can't all be laid, or null. */
@@ -160,7 +204,7 @@ final class Laying {
         }
         List<Integer> placed = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) {
-            err = PipeKitItem.place(level, at.get(i), parts.get(i), player);
+            err = place(level, at.get(i), parts.get(i), player);
             if (err != null) {
                 takeBack(level, at, parts, placed);
                 return err + " at " + at.get(i).toShortString();
@@ -287,7 +331,7 @@ final class Laying {
         if (err != null) return err;
         List<Integer> placed = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) {
-            err = i == failAt ? "forced" : PipeKitItem.place(level, at.get(i), parts.get(i), null);
+            err = i == failAt ? "forced" : place(level, at.get(i), parts.get(i), null);
             if (err != null) {
                 for (int k = placed.size() - 1; k >= 0; k--) takeBack(level, at.get(placed.get(k)), parts.get(placed.get(k)));
                 return err;

@@ -4,8 +4,8 @@ import mods.eln.gametest.Reload;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
+import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CablePart;
-import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.VoxelNode;
 import mods.eln.node.voxel.VoxelNodeEntity;
 import net.minecraft.core.BlockPos;
@@ -57,8 +57,8 @@ public final class RouteClientViewCases {
             // cables, and a NOT chip on the north wall's face slot
             BlockPos a = c.at(1, 1, 1);
             CableCases.host(c, Wp9cCases.NOT, a, Direction.ZN);
-            RouteClientClickCases.req(PipeKitItem.place(level, a, new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8}), null));
-            RouteClientClickCases.req(PipeKitItem.place(level, a, new CablePart(SIGNAL, 0, new int[]{0, 0, 13, 16, 0, 13}), null));
+            RouteClientClickCases.req(Laying.place(level, a, new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8}), null));
+            RouteClientClickCases.req(Laying.place(level, a, new CablePart(SIGNAL, 0, new int[]{0, 0, 13, 16, 0, 13}), null));
             blocks.add(a);
             // two NOT chips off centre, pin to pin, and a signal cable on a pin's contact
             BlockPos b = c.at(4, 1, 1);
@@ -70,7 +70,7 @@ public final class RouteClientViewCases {
             // a stair imitated, a cable on its step
             BlockPos s = c.at(7, 1, 1);
             level.setBlockAndUpdate(s, Blocks.STONE_STAIRS.defaultBlockState());
-            RouteClientClickCases.req(PipeKitItem.place(level, s, new CablePart(LV, 0, new int[]{0, 8, 4, 16, 8, 4}), null));
+            RouteClientClickCases.req(Laying.place(level, s, new CablePart(LV, 0, new int[]{0, 8, 4, 16, 8, 4}), null));
             blocks.add(s);
             // a control valve with its pin on a pipe
             BlockPos f = c.at(1, 1, 5);
@@ -79,7 +79,7 @@ public final class RouteClientViewCases {
             // a face slot kept: a NOT chip on the floor's face slot, saved and loaded as an id this version doesn't know
             BlockPos k = c.at(4, 1, 5);
             CableCases.host(c, Wp9cCases.NOT, k, Direction.YN);
-            RouteClientClickCases.req(PipeKitItem.place(level, k, new CablePart(LV, 0, new int[]{0, 0, 12, 16, 0, 12}), null));
+            RouteClientClickCases.req(Laying.place(level, k, new CablePart(LV, 0, new int[]{0, 0, 12, 16, 0, 12}), null));
             try {
                 Reload.node(level, k, t -> {
                     t.putShort("EID" + Direction.YN.getInt(), (short) 32000);

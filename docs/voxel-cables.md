@@ -447,7 +447,7 @@ One part, `SafetyValvePart` (modes SAFETY, PURGE, BREATHER), one item class, `Sa
   build limit; on another flange "in front of the flange"), "block already has a … valve", "something is in the way at x, y, z", "the tank is at 22.0 bar, over the
   iron pipe's 20 bar" (its pressure now over the stub's working pressure). On a block with no flange there: "must fit on a
   pipe, or on a device's flange" (the sensors' words). Broken, the valve drops as its item and the stub as a kit of 8 voxels, as any fitting and
-  pipe. `PipeKitItem.place` refuses a position outside the world's height before it makes a node, and takes its node back out, the part first and without drops, when the world refuses the block (another mod):
+  pipe. `Laying.place` refuses a position outside the world's height before it makes a node, and takes its node back out, the part first and without drops, when the world refuses the block (another mod):
   before, the node stayed without a block and kept the port beside it coupled.
 - GameTests (`PlumbingCases`): `valve_on_tank_<breather|purge|safety>` (through the item, `TestContext.useOn`: a side
   click, no kit, built with one, one valve of three and 8 voxels taken, the drawn valve against its box, Jade on its
@@ -616,7 +616,7 @@ next save), `"j"` (joints: a list of int arrays, sorted; see Stored links), `"re
   `empty`. Waterlogged blocks convert (70dc2915).
 - `convert`: writes the six-node NBT to `legacy`, strips cable elements, removes the node (disconnect, `unload`,
   `removeNode`) BEFORE `setBlock`, builds a `VoxelNode` from the stripped NBT, `globalBoot`, adds parts, places
-  knuckles (`PipeKitItem.place`), skipping knuckles a neighbour's conversion already laid.
+  knuckles (`Laying.place`), skipping knuckles a neighbour's conversion already laid.
 - `revert`: devices as they are now + cables from `legacy`; `revertKnuckles` removes `conv` pieces.
 - Auto-convert: config `[cables] convertOnLoad` (`ElnConfig.java`, default false; decision: off until Baughn approves
   the conversion), at most `PER_TICK` = 2000 blocks per tick, chunk and its 8 neighbours queued on load. With it on,
