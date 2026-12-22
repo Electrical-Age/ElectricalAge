@@ -62,12 +62,9 @@ public interface KitItem extends Pourable {
     static int length(ItemStack s) {
         if (!(s.getItem() instanceof KitItem)) return 0;
         int cap = capacityOf(s);
-        var data = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        if (data != null) {
-            var t = data.copyTag();
-            // (a pipe kit from before stock: its length in its own pipe's voxels, PipeKitItem.oldStock)
-            if (t.contains(LEN_KEY)) return Math.max(0, Math.min(cap, PipeKitItem.oldStock(s, t, t.getIntOr(LEN_KEY, MAX))));
-        }
+        var t = mods.eln.generic.ItemNbt.get(s);
+        // (a pipe kit from before stock: its length in its own pipe's voxels, PipeKitItem.oldStock)
+        if (t != null && t.contains(LEN_KEY)) return Math.max(0, Math.min(cap, PipeKitItem.oldStock(s, t, t.getIntOr(LEN_KEY, MAX))));
         Integer damage = s.get(net.minecraft.core.component.DataComponents.DAMAGE);   // (a kit from before: its damage)
         int len = damage == null ? MAX : Math.max(0, MAX - damage);
         return Math.max(0, Math.min(cap, PipeKitItem.oldStock(s, null, len)));
@@ -76,7 +73,7 @@ public interface KitItem extends Pourable {
     static void setLength(ItemStack s, int len) {
         int v = Math.max(0, Math.min(capacityOf(s), len));
         boolean pipe = s.getItem() instanceof PipeKitItem;
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, s, t -> {
+        mods.eln.generic.ItemNbt.edit(s, t -> {
             t.putInt(LEN_KEY, v);
             if (pipe) t.putBoolean(PipeKitItem.STOCK_KEY, true);
         });

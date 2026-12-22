@@ -32,7 +32,7 @@ public class CableKitItem extends KitItemBase {
         ItemStack s = new ItemStack(mods.eln.registry.ElnRegistry.CABLE_KITS.get(tier).get());
         KitItem.setLength(s, len);
         if (spec != null && CableSpec.power(tier) && !spec.equals(CableSpec.preset(tier)))
-            net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, s, t -> {
+            mods.eln.generic.ItemNbt.edit(s, t -> {
                 t.putInt(MM2_KEY, spec.mm2());
                 t.putInt(COLOUR_KEY, spec.colour());
             });
@@ -44,12 +44,8 @@ public class CableKitItem extends KitItemBase {
     /** A cable kit's spec: its custom data's, or its tier's preset; null for a signal, thermal or bus kit (or not a kit). */
     public static CableSpec specOf(ItemStack s) {
         if (!(s.getItem() instanceof CableKitItem k) || !CableSpec.power(k.tier)) return null;
-        var data = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        if (data != null) {
-            var t = data.copyTag();
-            if (t.contains(MM2_KEY)) return new CableSpec(t.getIntOr(MM2_KEY, 0), t.getIntOr(COLOUR_KEY, 0));
-        }
-        return CableSpec.preset(k.tier);
+        var t = mods.eln.generic.ItemNbt.get(s);
+        return t != null && t.contains(MM2_KEY) ? new CableSpec(t.getIntOr(MM2_KEY, 0), t.getIntOr(COLOUR_KEY, 0)) : CableSpec.preset(k.tier);
     }
 
     /** A kit of its tier's preset (made from coils, cut back into them). */
