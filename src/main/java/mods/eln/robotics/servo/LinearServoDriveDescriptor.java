@@ -18,9 +18,9 @@ import java.util.List;
 import static mods.eln.i18n.I18N.tr;
 
 /**
- * The Linear Servo Drive (Baughn: the servo layer first, 200 V only): a motor and a drum at the foot of a Servo Rail
+ * The Linear Servo Drive (Baughn: the servo layer first, 230 V only): a motor and a drum at the foot of a Servo Rail
  * mast, which moves an elevator car up and down the mast beside it, or along a rail lying on its top and on along a
- * flank (a level run, Baughn 2026-11-26). Its front faces the car's shaft or run. Power on the back (200 V). Signals on the flanks: floor cables are inputs, ceiling cables outputs; seen from
+ * flank (a level run, Baughn 2026-11-26). Its front faces the car's shaft or run. Power on the back (230 V). Signals on the flanks: floor cables are inputs, ceiling cables outputs; seen from
  * the car's side (front.left()), the left flank has the setpoint (in) and in-position (out), the right flank enable (in)
  * and fault (out). Its electrics are a Machine API spec (spec()). Model: mods.eln.cad.models.ServoParts.
  */
@@ -31,7 +31,7 @@ public class LinearServoDriveDescriptor extends TransparentNodeDescriptor implem
      *  round the tightest (3 m) corner, full speed from 4 m. */
     public static final double LATERAL_ACCEL = 1.0;
     /**
-     * The motor: 2 m/s at 200 V (slower on a sagging line, holding below 30 %), 1 m/s^2, 40 W idle, 80 % efficient,
+     * The motor: 2 m/s at 230 V (slower on a sagging line, holding below 30 %), 1 m/s^2, 40 W idle, 80 % efficient,
      * rated for 120 kg net at full speed (about 3 kW). A counterweight balances the car and counterweightKg of load,
      * so an empty car going down lifts that much.
      */
