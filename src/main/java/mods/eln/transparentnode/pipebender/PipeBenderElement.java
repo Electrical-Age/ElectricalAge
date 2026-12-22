@@ -10,6 +10,7 @@ import mods.eln.node.NodePeriodicPublishProcess;
 import mods.eln.node.transparent.TransparentNode;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
 import mods.eln.node.transparent.TransparentNodeElement;
+import mods.eln.node.voxel.KitItem;
 import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipeKitRecipes;
 import mods.eln.node.voxel.PipeSpec;
@@ -136,7 +137,7 @@ public class PipeBenderElement extends TransparentNodeElement implements mods.el
         }
         followPlates();
         ItemStack out = inventory.getItem(OUT), kit = product();
-        if (!out.isEmpty() && !PipeKitItem.takesAll(out, kit)) {
+        if (!out.isEmpty() && !KitItem.poursWhole(kit, out)) {
             status = OUTPUT_FULL;
             return;
         }

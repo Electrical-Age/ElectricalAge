@@ -98,15 +98,10 @@ public class PipeKitItem extends KitItemBase {
         return s;
     }
 
-    /** Does the one kit `into` take all of `kit` (a kit of the same item, so of the same metal; room for its stock)? */
-    public static boolean takesAll(ItemStack into, ItemStack kit) {
-        return into.getCount() == 1 && kit.getCount() == 1 && Pourable.same(kit, into) && Pourable.room(into) >= Pourable.amount(kit);
-    }
-
     /** Pours all of kit into `into` (KitItem.pour) and sets `into` to lay spec (the pipe bender's output topped up);
-     *  false, and nothing changed, if it doesn't take all (takesAll). */
+     *  false, and nothing changed, if it doesn't take all (KitItem.poursWhole). */
     public static boolean topUp(ItemStack into, ItemStack kit, PipeSpec spec) {
-        if (!takesAll(into, kit)) return false;
+        if (!KitItem.poursWhole(kit, into)) return false;
         KitItem.pour(kit, into);
         setSpec(into, spec);
         return true;

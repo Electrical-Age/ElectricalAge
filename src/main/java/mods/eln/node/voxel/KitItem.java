@@ -123,14 +123,23 @@ public interface KitItem extends Pourable {
         return net.minecraft.util.Mth.hsvToRgb(Math.max(0f, (float) length(s) / capacityOf(s)) / 3f, 1f, 1f);
     }
 
+    /** May from pour into `into` at all: two single kits of one kind. */
+    private static boolean pours(ItemStack from, ItemStack into) {
+        return from != into && !from.isEmpty() && !into.isEmpty() && from.getCount() == 1 && into.getCount() == 1 && Pourable.same(from, into);
+    }
+
+    /** Would {@link #pour} move all of from into `into`? */
+    public static boolean poursWhole(ItemStack from, ItemStack into) {
+        return pours(from, into) && Pourable.room(into) >= Pourable.amount(from);
+    }
+
     /**
      * Pour a kit into another of its kind, as much as fits (both changed in place; a kit poured out is left with
      * count 0). The voxels moved. Every place kits meet merges them through this (Baughn 2026-11-28: kits merge in all
      * circumstances; to split one for another player, throw the crafted kit).
      */
     static int pour(ItemStack from, ItemStack into) {
-        if (from == into || from.isEmpty() || into.isEmpty() || from.getCount() != 1 || into.getCount() != 1
-            || !(from.getItem() instanceof Pourable) || !Pourable.same(from, into)) return 0;
+        if (!pours(from, into)) return 0;
         Pourable p = (Pourable) from.getItem();
         int n = Math.min(p.held(from), p.capacity() - p.held(into));
         if (n <= 0) return 0;
