@@ -83,7 +83,7 @@ public class ElectricalAnvilDescriptor extends TransparentNodeDescriptor {
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Repairs tools with their repair material instead of XP."));
-        list.add(tr("400 V, %1$ welding pulses.", mods.eln.misc.Utils.plotPower(powerW).trim()));
+        list.add(tr("Welds in %1$ pulses.", mods.eln.misc.Utils.plotPower(powerW).trim()));
         mods.eln.client.ItemTooltips.detail(list,
             tr("Never raises prior anvil penalty, and reduces existing penalty by one step per repair."));
     }

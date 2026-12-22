@@ -123,7 +123,7 @@ public class LinearServoDriveDescriptor extends TransparentNodeDescriptor implem
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Drives a car along a vertical or horizontal Servo Rail (%1$–%2$ blocks).", MIN_TRAVEL, MAX_TRAVEL));
-        list.add(tr("230 V power; analogue signal or RS485 bus control."));
+        list.add(tr("Analogue signal or RS485 bus control."));
         mods.eln.client.ItemTooltips.detail(list,
             tr("Vertical rail mounts on top; horizontal rail runs along a flank."));
     }

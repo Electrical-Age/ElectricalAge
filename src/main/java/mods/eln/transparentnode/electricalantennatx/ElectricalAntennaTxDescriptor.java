@@ -103,8 +103,7 @@ public class ElectricalAntennaTxDescriptor extends TransparentNodeDescriptor {
     @Override
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
-        String rating = (Utils.nameShowsVoltage(name, electricalNominalVoltage) ? "" : mods.eln.api.Meters.volts(electricalNominalVoltage) + ", ")
-            + mods.eln.api.Meters.watts(electricalNominalPower);
+        String rating = mods.eln.api.Meters.watts(electricalNominalPower);
         list.add(tr("Wireless power transmitter (%1$, range %2$ blocks).", rating, rangeMax));
         list.add(tr("Efficiency: %1$ %–%2$ %", Utils.plotValue(electricalPowerRatioEffEnd * 100),
             Utils.plotValue(electricalPowerRatioEffStart * 100)));

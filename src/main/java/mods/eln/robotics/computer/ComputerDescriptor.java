@@ -114,7 +114,7 @@ public class ComputerDescriptor extends TransparentNodeDescriptor {
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Programmable computer with 8 chip slots and 2 floppy drives."));
-        list.add(tr("48 V power and RS485 bus."));
+        list.add(tr("Talks to devices on an RS485 bus."));
         mods.eln.client.ItemTooltips.detail(list, tr("Slot 1: boot ROM; slots 2–8: RAM."));
     }
 }

@@ -333,6 +333,18 @@ public class ElnLang extends LanguageProvider {
         Map.entry("Auto Miner", "400V Auto Miner"),
         Map.entry("Smelter", "48V Smelter"),
         Map.entry("Steam Oven", "48V Steam Oven"),
+        // the other line-powered devices; the antennas' voltage in place of Low/Medium/High (Baughn 2026-12-22)
+        Map.entry("Electrical Anvil", "400V Electrical Anvil"),
+        Map.entry("Experimental Transporter", "400V Experimental Transporter"),
+        Map.entry("Computer", "48V Computer"),
+        Map.entry("Linear Servo Drive", "230V Linear Servo Drive"),
+        Map.entry("Small Active Thermal Dissipator", "48V Small Active Thermal Dissipator"),
+        Map.entry("Low Power Transmitter Antenna", "48V Power Transmitter Antenna"),
+        Map.entry("Low Power Receiver Antenna", "48V Power Receiver Antenna"),
+        Map.entry("Medium Power Transmitter Antenna", "230V Power Transmitter Antenna"),
+        Map.entry("Medium Power Receiver Antenna", "230V Power Receiver Antenna"),
+        Map.entry("High Power Transmitter Antenna", "400V Power Transmitter Antenna"),
+        Map.entry("High Power Receiver Antenna", "400V Power Receiver Antenna"),
         Map.entry("Analogic Regulator", "Analogue Regulator"),
         Map.entry("Analog Watch", "Analogue Clock"),   // (wall devices: Lashtear 2026-11-28; UK spelling as the Analogue Regulator)
         Map.entry("Digital Watch", "Digital Clock"),

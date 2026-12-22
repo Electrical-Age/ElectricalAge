@@ -117,8 +117,6 @@ public class ThermalDissipatorActiveDescriptor extends TransparentNodeDescriptor
             Meters.watts(nominalP), Meters.watts(nominalElectricalCoolingPower),
             Utils.plotCelsius(nominalT), Utils.plotCelsius(warmLimit)));
         mods.eln.client.ItemTooltips.detail(list,
-            Utils.nameShowsVoltage(name, nominalElectricalU)
-                ? tr("Fan draw: %1$.", Meters.watts(electricalNominalP))
-                : tr("Fan: %1$, %2$.", Meters.volts(nominalElectricalU), Meters.watts(electricalNominalP)));
+            tr("Fan draw: %1$.", Meters.watts(electricalNominalP)));
     }
 }

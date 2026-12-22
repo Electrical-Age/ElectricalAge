@@ -793,7 +793,9 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   The rubber chain's line-powered machines read with their voltage (Baughn 2026-12-21): "230 V Polymeriser", "230 V
   Desulphuriser", "230 V Industrial Resin Collector", "400 V Steam Cracker"; so do
   "400 V Auto Miner", "48 V Smelter" and "48 V Steam Oven" (Baughn 2026-12-22). The Electrical Furnace has no voltage of
-  its own: its heating element sets it, and its tooltip says so.
+  its own: its heating element sets it, and its tooltip says so. The same day the other line-powered devices followed: "400 V
+  Electrical Anvil", "400 V Experimental Transporter", "48 V Computer", "230 V Linear Servo Drive", "48 V Small Active
+  Thermal Dissipator", and the antennas by voltage instead of Low/Medium/High ("48 V Power Transmitter Antenna").
 - Device refusals on the action bar (todo #554, Baughn 2026-11-21): placement refusals, the pole spans' and pole gear's
   messages, a burnt device's repair hint, mode toggles (electrical tools, flashlight), the brush
   being dry and the resin pot's reading go to the action bar instead of the chat, as most devices' messages already
