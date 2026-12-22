@@ -70,7 +70,7 @@ towergen) for geometry that is checked by tests.
   draws, four sides and above, e.g. for handbook pictures).
 - **Outlines** (`Outline`): a device's selection boxes from its drawn solids, block by block (Baughn chose this over
   the voxel cover of the triangles, `ModelShape`, and the settings fill 0.6, N 8, gap 2 px, island 3 %:
-  `Outline.Settings.DEFAULT`): each solid's tight box cut to the block, pairs merged while the merged box stays `fill`
+  `Outline.Settings.DEFAULT`): each solid's tight box cut to the block (none for a solid filling under 5 % of its own: a slanted wire), pairs merged while the merged box stays `fill`
   solid (sampled every 1/4 px), the `max` largest kept (not a cap: a dropped piece over `minIsland` of the largest box
   stays on its own), small near pieces joined where they grow a kept box by at most `gap`, small far ones dropped
   (`Outline.Settings`). `generateCadModels` writes it as NAME.outline (below); `OutlinePreviewTest` draws the voxel
@@ -113,7 +113,8 @@ committed. `assets/eln/model/index.txt` (`script/gen_model_index.py`) still list
 - **UVs**: V up (Obj3D flips). One atlas per model, 16 px cells, UVs inset 0.3 texel. Lines split on single spaces.
 - **Hitbox**: NAME.hitbox, one box a line (x0 y0 z0 x1 y1 z1 px, front XN); `ModelHitbox.of(obj)` turns it.
 - **Outline**: NAME.outline, written for every node model: a `parts` line (the parts it is from: all but
-  `NodeModel.outlineWithout`, those the descriptor doesn't hold), then one box a line as in NAME.hitbox, its own block
+  `NodeModel.outlineWithout`: those drawn only in some states, which the descriptor names in `sometimesDrawn()`, or drawn
+  through a getter), then one box a line as in NAME.hitbox, its own block
   only. `ModelHitbox.outlined` uses it when a descriptor's hitbox parts (`TransparentNodeDescriptor.hitboxModelParts`)
   are exactly those; its collision is the boxes snapped out to 2 px with gaps closed (`ModelShape.collisionOfBoxes`).
   A hand-written NAME.hitbox is added to both, as before; a model without NAME.outline, or a multiblock (a ghost

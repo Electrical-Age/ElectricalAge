@@ -194,6 +194,7 @@ public final class SteamTurbine {
         n.part("rotor", rotor);
         n.part("vent", vent);
         n.part("exhaust", ex);
+        n.outlineWithout("vent", "exhaust");   // (SteamGeneratorDescriptor.sometimesDrawn)
         // the rotor turns about the shaft (Obj3D part origin, y and z only); the vent outlet's centre (it faces up)
         n.txt.addAll(List.of("o rotor", "f originY " + (cy / 16 - 0.5), "f originZ " + (CZ / 16 - 0.5), "o main",
             "f ventX " + (tcx / 16 - 0.5), "f ventY " + (13.75 / 16 - 0.5), "f ventZ " + (ez / 16 - 0.5)));

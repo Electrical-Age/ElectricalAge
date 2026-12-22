@@ -56,6 +56,12 @@ public class SteamGeneratorDescriptor extends TransparentNodeDescriptor {
         return nominalP / NOMINAL_J_PER_KG / mods.eln.sim.fluid.EaUnits.KG_PER_MB_STEAM;
     }
 
+    /** The vent, or the duct to a condenser. */
+    @Override
+    protected java.util.Set<String> sometimesDrawn() {
+        return java.util.Set.of("vent", "exhaust");
+    }
+
     void draw() {
         draw(0);
     }

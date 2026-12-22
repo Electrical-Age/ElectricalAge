@@ -155,6 +155,7 @@ public final class FuelHeater {
         n.part("burnerbig", burner(1.95, 0.3, 0));
         n.part("burnermedium", burner(1.6, 0.7, 1));
         n.part("burnersmall", burner(1.25, 1.1, 2));
+        n.outlineWithout("burnerbig", "burnermedium", "burnersmall");   // (FuelHeatFurnaceDescriptor.sometimesDrawn)
         n.part("powerled", led(9.8));
         n.part("heatled", led(11.8));
         n.part("glow", glow());

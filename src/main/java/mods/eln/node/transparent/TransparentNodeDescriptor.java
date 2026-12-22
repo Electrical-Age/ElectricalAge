@@ -197,12 +197,6 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
     private boolean hitboxTried;
 
     /**
-     * Its model's hitbox, turned with its front (ModelHitbox), or null: then addCollisionBoxesToList's boxes. By default
-     * computed from its model's geometry (Baughn 2026-10-30: "hitboxes should be computed from geometry"): a cad model's
-     * outline from its solids (NAME.outline), else from its triangles (ModelShape), with a model's hand-written
-     * NAME.hitbox added where it has one (the CAD library's shaft parts, furnaces, condensers), once.
-     */
-    /**
      * The outline (collision false) or collision of this device at its block entity, if it depends on more than its
      * front (a tank box's shell, cut to each block); null takes modelHitbox()'s.
      */
@@ -210,6 +204,12 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
         return null;
     }
 
+    /**
+     * Its model's hitbox, turned with its front (ModelHitbox), or null: then addCollisionBoxesToList's boxes. By default
+     * computed from its model's geometry (Baughn 2026-10-30: "hitboxes should be computed from geometry"): a cad model's
+     * outline from its solids (NAME.outline), else from its triangles (ModelShape), with a model's hand-written
+     * NAME.hitbox added where it has one (the CAD library's shaft parts, furnaces, condensers), once.
+     */
     public ModelHitbox modelHitbox() {
         if (!hitboxTried) {
             hitboxTried = true;
@@ -247,8 +247,8 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
     /**
      * The triangles its hitbox is computed from, in block units with the block's corner at the origin, front XN: the
      * model parts its fields hold (else the whole models they hold), drawn about the block's centre as the transparent
-     * node render draws them, see-through light planes left out (Obj3D.isLightPlane). A descriptor whose render moves or
-     * repeats parts gives its own.
+     * node render draws them, see-through light planes left out (Obj3D.isLightPlane). A descriptor whose render draws
+     * some parts only sometimes names them (sometimesDrawn).
      */
     public List<double[]> hitboxTriangles() {
         List<double[]> out = new ArrayList<>();
@@ -265,7 +265,8 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
 
     /**
      * The model parts its hitbox is computed from: the parts its fields hold, else every part of the models they hold
-     * (a legacy model also has other variants' parts, a battery all six), see-through light planes left out.
+     * (a legacy model also has other variants' parts, a battery all six), see-through light planes and sometimesDrawn
+     * parts left out.
      */
     public List<mods.eln.misc.Obj3D.Obj3DPart> hitboxModelParts() {
         java.util.LinkedHashSet<mods.eln.misc.Obj3D.Obj3DPart> parts = new java.util.LinkedHashSet<>(), whole = new java.util.LinkedHashSet<>();
@@ -288,8 +289,18 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
                 }
             }
         List<mods.eln.misc.Obj3D.Obj3DPart> out = new ArrayList<>();
-        for (var p : parts.isEmpty() ? whole : parts) if (!mods.eln.misc.Obj3D.isLightPlane(p.name())) out.add(p);
+        java.util.Set<String> sometimes = sometimesDrawn();
+        for (var p : parts.isEmpty() ? whole : parts)
+            if (!mods.eln.misc.Obj3D.isLightPlane(p.name()) && !sometimes.contains(p.name())) out.add(p);
         return out;
+    }
+
+    /**
+     * The parts its render draws only in some states (a duct to a neighbour, a port in use): not in its hitbox. A cad
+     * model leaves the same ones out of its outline (NodeModel.outlineWithout), or the outline isn't used.
+     */
+    protected java.util.Set<String> sometimesDrawn() {
+        return java.util.Set.of();
     }
 
     /** Its triangles, shifted from the centred (-0.5..0.5) to the block-corner (0..1) frame. */

@@ -33,6 +33,8 @@ public final class Outline {
     /** A block counts as part of the model if its solids hold more than this (px^3) of sample centres: a flange sunk
      *  a hair into a neighbouring block makes none. */
     public static final double MIN_BLOCK = 1;
+    /** A solid filling less than this share of its own box makes no box (a flare stack's slanted guy wires: 0.1 %). */
+    public static final double MIN_OWN_FILL = 0.05;
 
     /**
      * fill: the least share of a merged box inside solids; max: the boxes kept; gap (px): how close a box must be to a
@@ -223,6 +225,7 @@ public final class Outline {
                 List<Face> faces = s.faces();
                 double[] b = intersection(Checker.bounds(faces), cell);
                 if (b == null) continue;
+                double before = sampled;
                 int[] got = fill(faces, b);
                 if (Math.min(b[3] - b[0], Math.min(b[4] - b[1], b[5] - b[2])) < 2 * STEP) {
                     // (a plate thinner than two samples (a decal, a 0.1 px sight glass) may hold no sample centre: the
@@ -233,13 +236,15 @@ public final class Outline {
                         r[k + 3] = Math.min(N - 1, (int) Math.ceil((b[k + 3] - o[k]) / STEP) - 1);
                     }
                     for (int x = r[0]; x <= r[3]; x++) for (int y = r[1]; y <= r[4]; y++) for (int z = r[2]; z <= r[5]; z++) in[(x * N + y) * N + z] = true;
-                    got = null;
+                    candidates.add(b);
+                    continue;
                 }
-                if (got != null)
-                    for (int k = 0; k < 3; k++) {
-                        b[k] = Math.max(b[k], o[k] + (got[k] - 0.5) * STEP);
-                        b[k + 3] = Math.min(b[k + 3], o[k] + (got[k + 3] + 1.5) * STEP);
-                    }
+                // (it doesn't reach into the block, or is nearly all air in its box)
+                if (got == null || sampled - before < MIN_OWN_FILL * Outline.volume(b)) continue;
+                for (int k = 0; k < 3; k++) {
+                    b[k] = Math.max(b[k], o[k] + (got[k] - 0.5) * STEP);
+                    b[k + 3] = Math.min(b[k + 3], o[k] + (got[k + 3] + 1.5) * STEP);
+                }
                 candidates.add(b);
             }
             for (int x = 0; x < N; x++)

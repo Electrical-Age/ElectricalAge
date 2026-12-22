@@ -137,4 +137,20 @@ public class OutlineTest {
         assertTrue(b.volume() > 0);
         assertEquals(0, b.overshoot(new double[]{0, 0, 0, 8, 8, 0.1}), 1e-9);
     }
+
+    @Test
+    void aSolidWhoseBoxAloneReachesIntoTheBlockMakesNoBox() {
+        // a cylinder r 6 about x = z = 20.5: its box reaches (14.5, 14.5), its round side doesn't reach the corner (16, 16)
+        List<Solid> s = List.of(new Frustum(1, 20.5, 20.5, 6, 6, 0, 8, 48, 0));
+        assertEquals(0, Outline.boxes(s, 0, 0, 0, S).size());
+    }
+
+    @Test
+    void aSlantedWireMakesNoBox() {
+        Frustum wire = Frustum.cylinder(2, 0, 0, 0.2, 0, 12);
+        wire.frame = Frame.translation(8, 0.5, 8).then(Frame.rotY(Math.PI / 4)).then(Frame.rotX(-Math.PI / 4));
+        List<double[]> o = Outline.boxes(List.of(new Box(0, 0, 0, 16, 1, 16), wire), 0, 0, 0, S);
+        assertEquals(1, o.size());
+        assertEquals(1, o.get(0)[4], 1e-9);
+    }
 }

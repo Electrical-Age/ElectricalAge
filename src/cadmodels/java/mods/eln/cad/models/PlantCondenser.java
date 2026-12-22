@@ -154,6 +154,7 @@ public final class PlantCondenser {
         n.part("main", main());
         n.part("drive_left", driveLeft());
         n.part("drive_front", driveFront());
+        n.outlineWithout("drive_left", "drive_front");   // (PlantCondenserDescriptor.sometimesDrawn)
         n.origin("drive_left", AX, AY, 8.0).origin("drive_front", AX, AY, 8.0);
         n.hitbox(1.0, 0.0, 1.5, 15.0, 1.0, 14.5,          // skid
             2.75, 1.0, 3.0, 15.0, 13.0, 13.0,                 // shell, saddles, hotwell

@@ -234,10 +234,10 @@ public class TankDescriptor extends TransparentNodeDescriptor {
         return new int[]{r.front.ordinal(), r.sx, r.sy, r.sz, r.ox, r.oy, r.oz};
     }
 
-    /** A lone tank's hitbox: its shell and sight glass only (not the conditional port parts scaled by TankRender). */
+    /** A lone tank's hitbox is its shell and sight glass only (TankRender scales the fill, and draws ports in use). */
     @Override
-    public List<mods.eln.misc.Obj3D.Obj3DPart> hitboxModelParts() {
-        return obj == null ? List.of() : java.util.stream.Stream.of("shell", "glass").map(obj::getPart).filter(java.util.Objects::nonNull).toList();
+    protected java.util.Set<String> sometimesDrawn() {
+        return java.util.Set.of("level", "vapour", "liquid", "pipe_iron", "pipe_alloy", "collar");
     }
 
     /** The .txt origin (block units, centred model frame) of a named part, or null if absent. */

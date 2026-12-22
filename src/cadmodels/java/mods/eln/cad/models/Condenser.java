@@ -93,6 +93,7 @@ public final class Condenser {
             n.part("main", mainPart(t));
             for (var e : List.of(Map.entry("duct_right", 1), Map.entry("duct_back", 2), Map.entry("duct_left", 3)))
                 n.part(e.getKey(), turned(duct(t), e.getValue()));
+            n.outlineWithout("duct_right", "duct_back", "duct_left");   // (CondenserDescriptor.sometimesDrawn)
             out.add(n);
         }
         return out;

@@ -73,7 +73,7 @@ sourceSets {
 }
 dependencies {
     cadmodelsImplementation project(':cad')
-    // (the preview tests draw the models' solids: mods.eln.cad.models.OutlinePreviewTest; the library itself comes from main)
+    // (the preview tests draw the models' solids: mods.eln.cad.OutlinePreviewTest; the library itself comes from main)
     testImplementation sourceSets.cadmodels.output
 }
 def generateCadModels = tasks.register('generateCadModels', JavaExec) {

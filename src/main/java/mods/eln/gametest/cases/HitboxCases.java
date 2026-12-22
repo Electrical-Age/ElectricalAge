@@ -343,7 +343,7 @@ public final class HitboxCases {
                         + " boxes" + px(h.collisionBoxes()));
             }
             ctx.line("outline from solids: " + n + " devices");
-            ctx.check("outline from solids: on every single-block cad device", n >= 40, "" + n);
+            ctx.check("outline from solids: on every single-block cad device", n >= 64, "" + n);
             ctx.check("outline from solids: loaded, at most 16 boxes, within the model, under its collision", bad.isEmpty(), String.join("; ", bad));
         }
     }

@@ -95,6 +95,9 @@ public final class Catalog {
         return org.erisia.cad.Outline.boxes(outlineSolids(n), 0, 0, 0, org.erisia.cad.Outline.Settings.DEFAULT);
     }
 
+    /** The least share of its solids in its block an outline may cover (2026-12: 93 % and up). */
+    static final double MIN_COVER = 0.9;
+
     public static void writeNode(Path res, NodeModel n) throws IOException {
         Path dir = res.resolve("assets/eln/model/" + n.name);
         Files.createDirectories(dir);
@@ -118,6 +121,9 @@ public final class Catalog {
         }
         List<double[]> outline = outline(n);
         if (!outline.isEmpty()) {
+            double cover = new org.erisia.cad.Outline.Block(outlineSolids(n), 0, 0, 0).cover(outline)[0];
+            if (cover < MIN_COVER)
+                throw new IllegalStateException(String.format(Locale.ROOT, "%s: its outline covers only %.0f %% of its solids", n.name, cover * 100));
             StringBuilder b = new StringBuilder("# selection outline from the solids (org.erisia.cad.Outline: " + org.erisia.cad.Outline.Settings.DEFAULT
                 + "): x0 y0 z0 x1 y1 z1 px, front XN, its block only\nparts");
             for (String p : outlineParts(n)) b.append(' ').append(p);

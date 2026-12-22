@@ -55,6 +55,12 @@ public class CondenserDescriptor extends TransparentNodeDescriptor {
         this.obj = Eln.obj.getObj(model);
     }
 
+    /** The duct to a turbine, on its side. */
+    @Override
+    protected java.util.Set<String> sometimesDrawn() {
+        return java.util.Set.of("duct_right", "duct_back", "duct_left");
+    }
+
     /** The model, and its duct toward the turbine: "duct_right", "duct_back", "duct_left" (relative to its front), or none. */
     void draw(String duct) {
         if (obj == null) return;

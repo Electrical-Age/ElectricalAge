@@ -46,6 +46,9 @@ class FuelHeatFurnaceDescriptor(name: String, model: Obj3D, val thermal: Thermal
         voltageLevelColor = VoltageLevelColor.Thermal
     }
 
+    /** The burner gun that is fitted, if any. */
+    override fun sometimesDrawn() = setOf("burnerbig", "burnermedium", "burnersmall")
+
     override fun setParent(item: Item, damage: Int) {
         super.setParent(item, damage)
         Data.addThermal(newItemStack())

@@ -34,6 +34,12 @@ public class PlantCondenserDescriptor extends TransparentNodeDescriptor {
         this.obj = Eln.obj.getObj(model);
     }
 
+    /** The pump's drive, on its motor's side. */
+    @Override
+    protected java.util.Set<String> sometimesDrawn() {
+        return java.util.Set.of("drive_left", "drive_front");
+    }
+
     /** The condenser, and its drive coupling on the side a motor drives it from (1 left, 2 front; mods.eln.cad.models.PlantCondenser). */
     void draw(int motorSide) {
         if (obj == null) return;
