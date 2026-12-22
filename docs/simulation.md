@@ -281,7 +281,7 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   species in and out; `FluidNode.energyAt(T)` is a node's whole contents' energy (heat exchange). Tanks' sight glasses
   draw each liquid layer in its species' colour.
   All stepping (20 Hz) is delegated by `FluidNetwork` to `CoreStep` / `fluidcore.Network` (see
-  `fluidcore/spec/README.md`). `CoreStep` copies node masses/energy and edge parameters into the core, runs
+  `spec/README.md`). `CoreStep` copies node masses/energy and edge parameters into the core, runs
   `fluidcore.Network.step`, and copies updated states and edge flows back. Pumps are one-way edges from a sump with a head (`FluidEdge.boost`); a curved pump
   (the condensers' `CondensatePump`) is set each step to the chord from where it runs now on its curve to its shut-off
   point (boost H0, open the chord's slope). Steeper than the curve over that stretch, it neither overshoots the settled

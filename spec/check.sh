@@ -1,18 +1,18 @@
 #!/bin/sh
-# Checks the fluidcore Lean 4 specs against the Java implementation:
+# Checks the Lean 4 specs (FluidSpec: the fluid core; MnaSpec: the electrical solver) against the Java implementation:
 # 1. Records hex vectors from a single JVM pass (unless --keep or --fast).
 # 2. Builds all Lean proofs + `speccheck` + `limitercheck`, and runs the automated full-namespace axiom audit.
 # 3. Compares Lean against Java via `speccheck` (and verifies `--control` catches mutated arithmetic).
 #
 # Usage:
-#   fluidcore/spec/check.sh [--keep|--fast] [--suite=V|S|F|P|W|M|A] [--fluidcore-only]
+#   spec/check.sh [--keep|--fast] [--suite=V|S|F|P|W|M|A] [--fluidcore-only]
 #   --keep / --fast   reuse existing fluidcore/build/spec-vectors.txt without invoking Gradle
 #   --suite=TAG       check only one suite (V=Limiter, S=Step, F=Flux, P=Split, W=WaterGasFast, M=MNA, A=AD)
 #   --fluidcore-only  leave out the vectors that need the whole mod built: CoreStep's (`CoreStepSpecTest`), MNA's (`MnaSpecAuditTest`)
 set -eu
 cd "$(dirname "$0")"
 spec=$(pwd)
-root=$(cd ../.. && pwd)
+root=$(cd .. && pwd)
 out="$root/fluidcore/build"
 vectors="$out/spec-vectors.txt"
 mkdir -p "$out"

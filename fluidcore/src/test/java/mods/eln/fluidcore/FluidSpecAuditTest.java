@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Spec-first red tests for Fluidcore audit findings F3–F11 and the ±30 -> ±37 softplus cut (board #102).
- * Every test here encodes a mathematical invariant from `fluidcore/spec/` and fails on unfixed `develop` (`1be78b499`).
+ * Every test here encodes a mathematical invariant from `spec/` and fails on unfixed `develop` (`1be78b499`).
  */
 class FluidSpecAuditTest {
 

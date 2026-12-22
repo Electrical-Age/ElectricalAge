@@ -1,9 +1,11 @@
-# The fluid core's spec, machine-checked
+# The solvers' specs, machine-checked
 
-What the fluid core guarantees, stated and proven in [Lean 4](https://lean-lang.org) with Mathlib. The solver's
-safety rests on one design choice: every step ends in `Limiter.apply`, which moves amounts between nodes whatever
-Newton reached. So the guarantees are theorems about that function and about how a step calls it, and they hold
-whether or not Newton converged.
+What the fluid core (`FluidSpec`) and the electrical solver (`MnaSpec`, at the end) guarantee, stated and proven in
+[Lean 4](https://lean-lang.org) with Mathlib. One project, because they share the checker and the axiom audit.
+
+The fluid solver's safety rests on one design choice: every step ends in `Limiter.apply`, which moves amounts between
+nodes whatever Newton reached. So the guarantees are theorems about that function and about how a step calls it, and
+they hold whether or not Newton converged.
 
 The Lean limiter (`FluidSpec/Limiter/Impl.lean`) is one definition used twice:
 
@@ -13,7 +15,7 @@ The Lean limiter (`FluidSpec/Limiter/Impl.lean`) is one definition used twice:
 
 ## Checking it
 
-`fluidcore/spec/check.sh` (needs `lake` from elan, and the JDKs the Gradle build needs; skips `lake exe cache get` once
+`spec/check.sh` (needs `lake` from elan, and the JDKs the Gradle build needs; skips `lake exe cache get` once
 Mathlib's prebuilt `.olean` files exist; supports `--fast` / `--keep`, `--suite=V|S|F|P|W|M`, and `--fluidcore-only`). It:
 
 1. records tagged hex vectors in a single JVM pass (`SpecVectorTapTest`, `@Tag("spec-vectors")`) across `Limiter`

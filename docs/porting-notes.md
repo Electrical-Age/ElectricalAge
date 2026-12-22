@@ -1515,7 +1515,7 @@ on 1.7.10) onto 26.x.
   scatter (up to 1000 blocks, 1.12) lands on safe ground too, or leaves the entity in the booth. Same energy as a transporter trip, same dimension only. Names may repeat now (a target
   is a transporter's floor). The screen shows why a start failed. Saves: "targetKind" and "targetX/Y/Z"; an old
   "targetName" becomes the one transporter of that name once it is loaded.
-- Electrical solver audit (2026-12-21, checked by the Lean specs in `fluidcore/spec/MnaSpec`; tests `MnaSpecAuditTest`,
+- Electrical solver audit (2026-12-21, checked by the Lean specs in `spec/MnaSpec`; tests `MnaSpecAuditTest`,
   `PvCurveTest`). 1.12's versions of these were wrong: a transformer's new ratio (a variable transformer's tap, a pole's
   fitted transformer) waited for something else to rebuild the circuit, and now applies on the next step; a power source at
   0 W on a bus below 0 V shorted it to ground, and now floats; the droop law of generators gave NaN on a bus without

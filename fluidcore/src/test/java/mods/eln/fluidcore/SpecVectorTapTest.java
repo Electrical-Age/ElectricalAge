@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Single-JVM vector recorder for `fluidcore/spec/check.sh` (`speccheck`).
+ * Single-JVM vector recorder for `spec/check.sh` (`speccheck`).
  * Writes tagged hex-encoded vectors to `FLUIDCORE_VECTORS` (no-op when unset):
  *   V ...  Limiter (both DOWN_PASSES = 16 and DOWN_PASSES = 2 in one JVM)
  *   S ...  Step (`steplimit` fraction-to-boundary + Appleyard pressure chop)
