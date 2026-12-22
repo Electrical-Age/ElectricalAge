@@ -66,5 +66,6 @@ public class ElectricalFurnaceDescriptor extends TransparentNodeDescriptor {
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Electric furnace (supports heating elements, insulation and temperature regulators)."));
+        list.add(tr("Runs at its heating element's voltage."));
     }
 }

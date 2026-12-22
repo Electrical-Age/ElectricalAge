@@ -42,15 +42,17 @@ public final class RubberCases {
         cases.add(new ShownNamesCase());
     }
 
-    /** The rubber chain's machines named with their voltage (Baughn 2026-12-21; ElnLang.SHOWN): players read the new
+    /** Line-powered machines named with their voltage (Baughn 2026-12-21, 12-22; ElnLang.SHOWN): players read the new
      *  names, and the recipes keep their ids. */
     static final class ShownNamesCase implements TestCase {
         /** Registry name (and recipe id), the name players read. */
         static final String[][] ROWS = {{"polymeriser", "230 V Polymeriser"}, {"desulfuriser", "230 V Desulphuriser"},
-            {"industrial_resin_collector", "230 V Industrial Resin Collector"}, {"steam_cracker", "400 V Steam Cracker"}};
+            {"industrial_resin_collector", "230 V Industrial Resin Collector"}, {"steam_cracker", "400 V Steam Cracker"},
+            {"auto_miner", "400 V Auto Miner"}, {"smelter", "48 V Smelter"}, {"steam_oven", "48 V Steam Oven"},
+            {"electrical_furnace", "Electrical Furnace"}};   // (its heating element sets the voltage)
 
         public String id() {
-            return "rubber_machines_shown_names";
+            return "machines_shown_names";
         }
 
         public int ticks() {

@@ -329,6 +329,10 @@ public class ElnLang extends LanguageProvider {
         Map.entry("Desulfuriser", "230V Desulfuriser"),
         Map.entry("Industrial Resin Collector", "230V Industrial Resin Collector"),
         Map.entry("Steam Cracker", "400V Steam Cracker"),
+        // ... and the rest with a fixed voltage (Baughn 2026-12-22); the Electrical Furnace's is its heating element's
+        Map.entry("Auto Miner", "400V Auto Miner"),
+        Map.entry("Smelter", "48V Smelter"),
+        Map.entry("Steam Oven", "48V Steam Oven"),
         Map.entry("Analogic Regulator", "Analogue Regulator"),
         Map.entry("Analog Watch", "Analogue Clock"),   // (wall devices: Lashtear 2026-11-28; UK spelling as the Analogue Regulator)
         Map.entry("Digital Watch", "Digital Clock"),

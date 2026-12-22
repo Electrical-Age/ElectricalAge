@@ -1,6 +1,5 @@
 package mods.eln.transparentnode.autominer;
 
-import mods.eln.api.Meters;
 import mods.eln.misc.UtilsClient;
 
 import mods.eln.gl.GL11;
@@ -122,8 +121,6 @@ public class AutoMinerDescriptor extends TransparentNodeDescriptor {
     public void addInformation(ItemStack itemStack, Player entityPlayer, List list, boolean par4) {
         super.addInformation(itemStack, entityPlayer, list, par4);
         list.add(tr("Automated shaft miner: digs a shaft down, mining the ores within %1$ blocks of it.", mods.eln.Eln.autominerRange));
-        if (!Utils.nameShowsVoltage(name, nominalVoltage))
-            list.add(tr("Nominal voltage: %1$", Meters.volts(nominalVoltage)));
     }
     void draw(boolean lampState, float[] buttonsState, boolean[] ledsAState, boolean[] ledsPState) {
         GL11.glRotatef(-90, 0, 1, 0);
