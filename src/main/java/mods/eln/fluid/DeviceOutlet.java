@@ -22,25 +22,25 @@ import java.util.List;
  * <p>
  * The device hands over what it made (made()); the vessel takes it before the next fluid step. Its gas: a sealed vessel
  * (the oil pump's wellhead) sends it down the line through a check valve from its top (the casing gas joins the flow
- * line), so a live well's natural gas reaches the pipe as before; an open one (the separator's basin) breathes through a
- * float vent and a vacuum breaker, as the furnace's tank. Unpiped, the pump stands and the vessel's liquid goes into the
- * block on the flange's face through its view (FluidExport), as the old push did.
+ * line), so a live well's natural gas reaches the pipe as before, and its pump keeps a sump (Vessels.sumpSpeed: on a
+ * film it would draw the gas with the liquid, empty the vessel to a vacuum and freeze it); an open one (the separator's
+ * basin) breathes through a float vent and a vacuum breaker, as the furnace's tank. Unpiped, the pump stands and the
+ * vessel's liquid goes into the block on the flange's face through its view (FluidExport), as the old push did.
  * <p>
- * Two more sealed kinds, for a machine's products: a liquefied gas (sump(): butadiene) leaves by the pump alone, which
- * keeps a sump (Vessels.sumpSpeed; on a film it would draw the gas with the liquid, empty the vessel and freeze it), and
+ * Two more sealed kinds, for a machine's products: a liquefied gas (pumpOnly(): butadiene) leaves by the pump alone, and
  * a gas (gasOnly()) by the check valve from the vessel's top alone, under its own pressure. Neither vents nor exports
  * when unpiped: the vessel holds what is made up to the head, and the machine waits.
  */
 public final class DeviceOutlet {
     public static final double PORT_K = PortBridge.PORT_K, OUTLET_VOLUME = PortBridge.STUB_VOLUME, VENT_K = 1e-11;
     /**
-     * The vessel's wall to the air (W/K): a bare steel vessel's, as a tank's (TankElement.LOSS_W_PER_K), about four
-     * blocks of iron pipe. A wall in the core's implicit step at the local air, not FluidNode.lossWPerK: the solve must
-     * see it. Without it a pump drawing an oil pump's vessel to vacuum chilled it by evaporation to 226 K, with nothing
-     * to warm it back, and the cold vessel's thin gasoline vapour made each new lot's draw a hard step for the solver
-     * (Baughn 2026-12-21).
+     * The vessel's wall to the air (W/K): a lagged steel vessel's, about one block of iron pipe. At bare steel's 1 a
+     * steam-flooded well's crude lost about a fifth of its heat here. A wall in the core's implicit step at the local
+     * air, not FluidNode.lossWPerK: the solve must see it. Without any, a pump drawing an oil pump's vessel to vacuum
+     * chilled it by evaporation to 226 K, and the cold vessel's thin gasoline vapour made each new lot's draw a hard step
+     * for the solver (Baughn 2026-12-21); the pump's sump prevents that vacuum now.
      */
-    public static final double WALL_UA = 1;
+    public static final double WALL_UA = 0.25;
     /** The vent's float's shut level (liquid share), as the furnace's breather (its dead band: FluidDevice.Vent.BREATHE_PA). */
     static final double FLOAT_SHUT = 0.97;
 
@@ -48,7 +48,7 @@ public final class DeviceOutlet {
     private String vesselKey = "vessel", oldTankKey = "tank";
     double vesselM3;
     final double headPa, mbPerS;
-    private boolean sump, gasOnly;
+    private boolean pumpOnly, gasOnly;
     double freeKgPerS;
     final boolean open;
     /** The one fluid it makes (only()), or null: any, the pump rated on crude. */
@@ -122,9 +122,9 @@ public final class DeviceOutlet {
         return this;
     }
 
-    /** Sealed, for a liquefied gas: the pump keeps a sump, and there is no gas line and no vent. */
-    public DeviceOutlet sump() {
-        sump = true;
+    /** Sealed, for a liquefied gas: it leaves by the pump, with no gas line and no vent. */
+    public DeviceOutlet pumpOnly() {
+        pumpOnly = true;
         return this;
     }
 
@@ -162,7 +162,7 @@ public final class DeviceOutlet {
                 if (ph != null) {
                     double kg = legacyTank.getAmount() * FluidSpecies.kgPerMb(ph.id(), ph.vapour());
                     EaUnits.add(v, ph.id(), kg, ambientK, ph.vapour());
-                    if (sump || gasOnly) {
+                    if (pumpOnly || gasOnly) {
                         // (nothing lets the air out from over the liquid, and gas put in as a flow would be hot by its
                         // compression: the air that fits over the liquid at 1 atm, and all of it at the ambient)
                         if (!ph.vapour()) v.mAir *= Math.max(0, 1 - kg / SpeciesRegistry.get().byId(ph.id()).rhoL / vesselM3);
@@ -185,7 +185,7 @@ public final class DeviceOutlet {
         outlet = o;
         // (a centrifugal pump in the core's solve: the old push's rate free, none at its head over the vessel's 1 atm)
         if (!gasOnly) pump = new FluidDevice.Link(v, 0, o, 0.5, PORT_K).pump(freeKgPerS, Math.max(0, headPa - Water.P_ATM));
-        if (sump) {
+        if (pumpOnly) {
             // (the pump alone)
         } else if (gasOnly) {
             gasLine = new FluidDevice.Link(v, 1.0, o, 0.5, PORT_K).kind(mods.eln.sim.fluid.FluidEdge.Kind.CHECK);
@@ -271,7 +271,7 @@ public final class DeviceOutlet {
         madeKgMb = 0;
         boolean piped = piped();
         // (unpiped, the flange is shut: the pump stands and the view gives the liquid to the block there instead)
-        if (pump != null) pump.speed = !piped ? 0 : sump ? mods.eln.sim.fluid.Vessels.sumpSpeed(vessel) : 1;
+        if (pump != null) pump.speed = !piped ? 0 : open ? 1 : mods.eln.sim.fluid.Vessels.sumpSpeed(vessel, mbPerS * NodeFluidView.M3_PER_MB);
         if (gasLine != null) gasLine.open = piped ? 1 : 0;
         if (tip != null) {
             double dp = vessel.P() - Water.P_ATM;
@@ -288,7 +288,7 @@ public final class DeviceOutlet {
 
     /** Unpiped: push up to max mB of the vessel's liquid into the block on face (FluidExport). */
     public int export(ServerLevel level, BlockPos pos, Direction face, int max) {
-        if (vessel == null || sump || gasOnly || piped()) return 0;
+        if (vessel == null || pumpOnly || gasOnly || piped()) return 0;
         int n = FluidExport.push(view, level, pos, face, max);
         exported += n;
         return n;

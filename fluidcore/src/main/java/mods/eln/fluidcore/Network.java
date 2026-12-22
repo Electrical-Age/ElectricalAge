@@ -20,7 +20,7 @@ import java.util.List;
  */
 public final class Network {
     public static final double G = 9.81;
-    /** Port window half-width (share of the node's height) over which a port goes from drawing gas to liquid. */
+    /** Port window (share of the node's height): a port draws gas with the liquid at its own height, pure liquid from BAND over it. */
     public static double BAND = 0.02;
 
     public static final class Node {

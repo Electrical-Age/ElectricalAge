@@ -253,7 +253,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   condensate drains, and switched on the cracker draws a second's steam (125 mB) ahead, with whatever else is in
   the vessel's gas, down to 1 atm and no further: the last 1 atm of steam (about 600 mB) stays in it, and "no
   steam" now means under 1 atm of it. Butadiene is made into a sealed vessel under its own pressure and leaves by
-  a pump that keeps a sump (about 120 mB stay; on a film the pump drew gas, emptied the vessel and froze it).
+  a pump that keeps a sump (about 20 mB stay, 120 until 2026-12-22; on a film the pump drew gas, emptied the vessel
+  and froze it).
   Natural gas is made into a sealed gas vessel and leaves by its own pressure through a check valve, to 6 bar.
   Neither product vents or leaves without a pipe: an outlet that is full stops the cracker as before. Rates,
   ratios and power are unchanged. `steam_cracker` (4000 mB of steam crack ~266 mB, was 320),
@@ -1198,10 +1199,19 @@ In the port:
 
 - A device's outlet vessel (DeviceOutlet: the oil pump's, the separator's, a machine's product tanks) had no wall: an
   oil pump's vessel that its pump drew to near vacuum chilled itself to 226 K by evaporating each lot's gasoline and
-  natural gas, and nothing warmed it back. Its wall now trades heat with the air at 1 W/K (DeviceOutlet.WALL_UA, about
-  four blocks of iron pipe), and it sits within a few kelvin of the air (Baughn 2026-12-21,
+  natural gas, and nothing warmed it back. Its wall now trades heat with the air (DeviceOutlet.WALL_UA: 1 W/K, then
+  0.25 from 2026-12-22, about a block of iron pipe), and it sits within a few kelvin of the air (Baughn 2026-12-21,
   `oil_pump_vessel_warms`). The cold vessel was also behind most of the refinery's fluid sub-steps. The solver's
   active set now handles those on its own (`ReplayTest.oilPumpOutletDrawnToVacuumTakesNoSubsteps`).
+
+- The oil pump's discharge pump ran on the last film of crude in its vessel and drew the gas out with it, down to
+  0.07 Pa, and on big refineries the solver still sub-stepped on every new lot (Incognito, 2026-12-22). A sealed
+  vessel's pump now keeps a sump, as the steam cracker's butadiene pump did: about 2 % of the vessel, 160 of the oil
+  pump's 8000 mB (`Vessels.SUMP`, now the fluid core's port band; it was `FluidNetwork.BAND`, five times as deep, so the
+  butadiene sump shrinks from about 120 to 20 mB). The pump slows as the level nears the sump, by the most a 1 s
+  background step could draw. The vessel now runs as warm as its crude, so its wall is lagged: a steam-flooded
+  well's crude leaves the pump at about 72 C (`oil_flood_piped_hot`); its tank is about 17 K cooler than before, when
+  the vessel, at -95 C, took heat out of the air for it (Baughn 2026-12-22, `oil_pump_keeps_sump`).
 
 ## Deferred
 

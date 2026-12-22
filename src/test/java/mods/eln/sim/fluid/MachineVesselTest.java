@@ -181,6 +181,7 @@ public class MachineVesselTest {
         final double per = kgPerMb(b, false);
         final FluidNode out, in, pipe;
         final FluidEdge pump, valve;
+        double dt = DT;
         double made, used, blocked, t, minOutT = 1e9, maxOutP, minInP = 1e9, maxInLevel;
 
         ButadieneLine(int blocks, double inletMb) {
@@ -199,23 +200,94 @@ public class MachineVesselTest {
             double before = used;
             while (t < end) {
                 if (out.P() < 6e5 && out.liquidVolume() < 0.95 * out.volume) {
-                    EaUnits.add(out, b, 4 * per * DT, 293.15, false);
-                    made += 4 * per * DT;
-                } else blocked += DT;
-                pump.speed = Vessels.sumpSpeed(out);
-                valve.open = Vessels.fillOpening(valve, in, DT);
+                    EaUnits.add(out, b, 4 * per * dt, 293.15, false);
+                    made += 4 * per * dt;
+                } else blocked += dt;
+                pump.speed = Vessels.sumpSpeed(out, 200 * MB);
+                valve.open = Vessels.fillOpening(valve, in, dt);
                 if (!stalled) {
-                    double want = 4 * per * DT, l = EaUnits.drainLayer(in, b, want);
+                    double want = 4 * per * dt, l = EaUnits.drainLayer(in, b, want);
                     used += l + Vessels.drawMix(in, b, want - l);
                 }
-                net.step(DT);
-                t += DT;
+                net.step(dt);
+                t += dt;
                 if (t > 60) minOutT = Math.min(minOutT, out.T());
                 maxOutP = Math.max(maxOutP, out.P());
                 minInP = Math.min(minInP, in.P());
                 maxInLevel = Math.max(maxInLevel, in.liquidVolume() / in.volume);
             }
             return (used - before) / per;
+        }
+    }
+
+    /** On a heavy network's background steps, up to a second long, the pump's speed holds for the whole step. */
+    @Test
+    void theButadieneSumpHoldsOnLongSteps() {
+        for (double dt : new double[]{0.25, 0.5, 1}) {
+            ButadieneLine l = new ButadieneLine(5, 2000);
+            l.dt = dt;
+            l.run(200, false);
+            assertTrue(l.minOutT > 280, dt + " s steps: the outlet vessel stays warm, coldest " + l.minOutT);
+            assertTrue(l.out.P() > 2e5, dt + " s steps: under its own vapour, at " + l.out.P());
+            assertTrue(l.out.liquidVolume() > 0.8 * Vessels.SUMP * l.out.volume, dt + " s steps: it keeps its sump, share " + l.out.liquidVolume() / l.out.volume);
+        }
+    }
+
+    /** A stocked vessel at 3.4 bar runs its pump over its free flow into an empty line: still not past the sump. */
+    @Test
+    void aStockedButadieneVesselStopsAtItsSump() {
+        for (double dt : new double[]{DT, 1}) for (double stock : new double[]{150, 250, 600}) {
+            FluidNetwork net = new FluidNetwork();
+            FluidNode v = vessel(net, 1000 * MB), st = stub(net), sink = fixed(net, 1, 293.15, Water.P_ATM);
+            int b = TestSpecies.id("butadiene");
+            EaUnits.add(v, b, stock * kgPerMb(b, false), 293.15, false);
+            FluidEdge pump = net.connect(v, 0, st, 0.5, PORT_K).kind(FluidEdge.Kind.PUMP);
+            pump.qMax = 200 * kgPerMb(b, false);
+            pump.h0 = 6e5 - Water.P_ATM;
+            pipeRun(net, st, 0.5, sink, 0.5, 3);
+            double low = 1e9, minT = 1e9;
+            for (double t = 0; t < 30; t += dt) {
+                pump.speed = Vessels.sumpSpeed(v, 200 * MB);
+                net.step(dt);
+                low = Math.min(low, v.liquidVolume() / v.volume);
+                minT = Math.min(minT, v.T());
+            }
+            String at = stock + " mB, " + dt + " s steps: ";
+            assertTrue(low > 0.7 * Vessels.SUMP, at + "lowest share " + low);
+            assertTrue(minT > 275, at + "coldest " + minT);
+        }
+    }
+
+    /** The oil pump's sealed vessel, its lots of gasoline and natural gas flashing as crude's: never drawn to a vacuum. */
+    @Test
+    void theOilPumpsVesselIsNeverDrawnToAVacuum() {
+        String[] cuts = {"heavy_oil", "diesel", "gasoline", "residue", "natural_gas"};
+        double[] share = {0.35, 0.25, 0.20, 0.15, 0.05};
+        for (double dt : new double[]{DT, 0.25, 1}) for (double mbPerS : new double[]{8, 31}) {
+            FluidNetwork net = new FluidNetwork();
+            FluidNode v = vessel(net, 8000 * MB), st = stub(net), sink = fixed(net, 1, 293.15, Water.P_ATM);
+            v.wallUA = mods.eln.fluid.DeviceOutlet.WALL_UA;
+            v.wallT = 293.15;
+            FluidEdge pump = net.connect(v, 0, st, 0.5, PORT_K).kind(FluidEdge.Kind.PUMP);
+            pump.qMax = 200 * EaUnits.KG_PER_MB_WATER * 0.87;
+            pump.h0 = 6e5 - Water.P_ATM;
+            net.connect(v, 1.0, st, 0.5, PORT_K).kind(FluidEdge.Kind.CHECK);
+            pipeRun(net, st, 0.5, sink, 0.5, 3);
+            double minP = 1e9;
+            for (double t = 0; t < 120; t += dt) {
+                double kg = mbPerS * dt * EaUnits.KG_PER_MB_WATER * 0.87;
+                for (int i = 0; i < cuts.length; i++) {
+                    int id = TestSpecies.id(cuts[i]);
+                    EaUnits.add(v, id, kg * share[i], 293.15, SpeciesRegistry.get().byId(id).gas());
+                }
+                pump.speed = Vessels.sumpSpeed(v, 200 * MB);
+                net.step(dt);
+                minP = Math.min(minP, v.P());
+            }
+            String at = dt + " s steps, " + mbPerS + " mB/s: ";
+            assertTrue(minP > 5e4, at + "lowest pressure " + minP);
+            double mB = v.liquidVolume() / MB;
+            assertTrue(mB > 120 && mB < 260, at + "it keeps its sump, mB " + mB);
         }
     }
 

@@ -17,11 +17,20 @@ public final class Vessels {
     public static final double FILL_LEVEL = 0.90, FILL_GAIN = 0.25;
 
     /**
-     * A pump on its vessel's floor runs from SUMP_LOW (liquid share) and at full speed from SUMP_FULL. Its port draws
-     * pure liquid only a band over the floor; under that it draws the gas with it, which a pump still primed pulls out
-     * until what is left flashes and freezes (a liquefied gas went to 120 K).
+     * The sump (liquid share) a pump on its vessel's floor leaves. Its port draws pure liquid only from the core's port
+     * band up; under that it draws the gas with it, which a pump still primed pulls out until what is left flashes and
+     * freezes (a liquefied gas went to 120 K, an oil pump's crude to 0.07 Pa).
      */
-    public static final double SUMP_LOW = FluidNetwork.BAND + 0.01, SUMP_FULL = SUMP_LOW + 0.02;
+    public static final double SUMP = mods.eln.fluidcore.Network.BAND;
+
+    /** The longest step (s) a pump's speed is held for: a background network's (CoreStep.MAX_SPAN ticks). */
+    static final double LONGEST_STEP = CoreStep.MAX_SPAN * 0.05;
+
+    /**
+     * How much over its free flow a pump runs from a vessel at a higher pressure than its line: the core's curve goes as
+     * sqrt(1 + drive / h0), sqrt(2) with the vessel its whole head over the line.
+     */
+    static final double OVERRUN = 1.5;
 
     /**
      * The opening (0..1) of the filling valve into vessel for a step of dt s. The valve is a check valve from the
@@ -32,10 +41,12 @@ public final class Vessels {
         return valve.openingFor(FILL_GAIN * (FILL_LEVEL * vessel.volume - vessel.liquidVolume()), dt);
     }
 
-    /** The speed (0..1) of a pump that draws at vessel's floor: it keeps a sump. */
-    public static double sumpSpeed(FluidNode vessel) {
-        double share = vessel.liquidVolume() / vessel.volume;
-        return Utils.limit((share - SUMP_LOW) / (SUMP_FULL - SUMP_LOW), 0, 1);
+    /**
+     * The speed (0..1) of a pump of m3PerS free flow that draws at vessel's floor and keeps its sump: no faster than would
+     * empty what stands over the sump in the longest step, as the speed holds for a whole step.
+     */
+    public static double sumpSpeed(FluidNode vessel, double m3PerS) {
+        return Utils.limit((vessel.liquidVolume() - SUMP * vessel.volume) / (m3PerS * OVERRUN * LONGEST_STEP), 0, 1);
     }
 
     /**

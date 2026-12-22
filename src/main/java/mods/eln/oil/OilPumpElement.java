@@ -336,7 +336,7 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
         info.detail(I18N.tr("Power"), Utils.plotPower("", resistor.getP()));
         if (discharge.vessel != null) {
             info.detail(I18N.tr("Tank"), mods.eln.sim.fluid.EaUnits.tank(discharge.liquidMb(), discharge.capacityMb()) + String.format(", %.2f bar", discharge.vessel.P() / 1e5));
-            info.detail(I18N.tr("Contents"), mods.eln.sim.fluid.EaUnits.composition(discharge.vessel));
+            info.detail(I18N.tr("Contents"), mods.eln.sim.fluid.EaUnits.composition(discharge.vessel, mods.eln.sim.fluid.EaUnits.TRACE_MB));
         }
         return info;
     }

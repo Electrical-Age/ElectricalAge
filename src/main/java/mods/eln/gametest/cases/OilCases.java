@@ -346,19 +346,23 @@ public final class OilCases {
      * <ul>
      * <li>pump_legacy_tank, separator_legacy_tank: an old save's fluid tank of crude loads into the vessel, as crude's
      *     cuts (dead), every kg of it;</li>
-     * <li>pump_dead_end: the pump makes live crude (8 mB/s, as on a lake) into a pipe capped a block on: the line stops at
+     * <li>pump_dead_end: the pump makes live crude (16 mB/s, its sump taking the first 10 s) into a pipe capped a block on: the line stops at
      *     its 6 bar head (the pump stops making when its line or vessel is at it, so the well's gas can't push it on);</li>
      * <li>pump_vessel_warms: a lot of crude put into its vessel at 230 K warms towards the air through the vessel's
-     *     wall (DeviceOutlet.WALL_UA; before, a vessel its pump drew to vacuum chilled to 226 K and stayed there).</li>
+     *     wall (DeviceOutlet.WALL_UA; before, a vessel its pump drew to vacuum chilled to 226 K and stayed there);</li>
+     * <li>pump_keeps_sump: making 24 mB/s of live crude into a pipe and a tank, its pump sends the crude on but stops at its
+     *     sump, so its vessel is never drawn to a vacuum (it stood at 0.07 Pa, the solver sub-stepping on every lot;
+     *     Baughn 2026-12-22).</li>
      * </ul>
      */
     static final class ProducerNode implements TestCase {
-        static final String[] VARIANTS = {"pump_legacy_tank", "separator_legacy_tank", "pump_dead_end", "pump_vessel_warms"};
+        static final String[] VARIANTS = {"pump_legacy_tank", "separator_legacy_tank", "pump_dead_end", "pump_vessel_warms", "pump_keeps_sump"};
         final String variant;
         String legacy = "", err;
         mods.eln.oil.OilPumpElement pump;
         mods.eln.sim.IProcess making;
-        double made, coldK = Double.NaN, ambientK;
+        double made, coldK = Double.NaN, ambientK, minPa = Double.MAX_VALUE;
+        mods.eln.oil.TankElement tank;
 
         ProducerNode(String variant) {
             this.variant = variant;
@@ -373,11 +377,25 @@ public final class OilCases {
         }
 
         public int ticks() {
-            return variant.equals("pump_dead_end") ? 600 : variant.equals("pump_vessel_warms") ? 200 : 60;
+            return variant.equals("pump_dead_end") || variant.equals("pump_keeps_sump") ? 600 : variant.equals("pump_vessel_warms") ? 900 : 60;
         }
 
         public void build(TestContext ctx) {
             var p = ctx.at(1, 1, 1);
+            if (variant.equals("pump_keeps_sump")) {
+                pump = pumpFacingEast(ctx, 0 + (81 << 6), p);
+                var t = ctx.at(3, 1, 1);
+                tank = tankFacingEast(ctx, t);
+                err = purgeValve(ctx, t);
+                if (err == null) err = pipeEast(ctx, p, t);
+                mods.eln.Eln.simulator.addSlowProcess(making = s -> {
+                    if (pump.discharge.vessel == null) return;
+                    pump.discharge.made(Oil.CRUDE.get(), 24 * s);
+                    made += 24 * s;
+                    minPa = Math.min(minPa, pump.discharge.vessel.P());
+                });
+                return;
+            }
             if (variant.equals("pump_dead_end")) {
                 pump = (mods.eln.oil.OilPumpElement) ctx.placeTransparent(0 + (81 << 6), p);
                 for (var f : new mods.eln.misc.Direction[]{mods.eln.misc.Direction.XN, mods.eln.misc.Direction.ZN, mods.eln.misc.Direction.XP, mods.eln.misc.Direction.ZP})
@@ -391,8 +409,8 @@ public final class OilCases {
                 }
                 mods.eln.Eln.simulator.addSlowProcess(making = t -> {
                     if (pump.discharge.vessel == null || !pump.discharge.room(1)) return;
-                    pump.discharge.made(Oil.CRUDE.get(), 8 * t);
-                    made += 8 * t;
+                    pump.discharge.made(Oil.CRUDE.get(), 16 * t);
+                    made += 16 * t;
                 });
                 return;
             }
@@ -449,6 +467,16 @@ public final class OilCases {
                     coldK < ambientK - 30 && T > ambientK - 5 && T < ambientK + 0.5, state);
                 return;
             }
+            if (variant.equals("pump_keeps_sump")) {
+                mods.eln.Eln.simulator.removeSlowProcess(making);
+                double left = pump.discharge.liquidMb(), inTank = crudeMb(tank.vessel);
+                String state = String.format("made %.0f mB, %.0f left in the pump, %.0f in the tank, lowest %.0f Pa", made, left, inTank, minPa);
+                ctx.line("pump keeps sump: " + state);
+                ctx.check("pump keeps sump: piped to the tank", err == null && pump.discharge.piped(), "" + err);
+                ctx.check("pump keeps sump: its vessel is never drawn to a vacuum", minPa > 2000, state);
+                ctx.check("pump keeps sump: it keeps the sump and sends the rest on", left > 0.8 * SUMP_MB && left < 1.6 * SUMP_MB && inTank > 100, state);
+                return;
+            }
             if (!variant.equals("pump_dead_end")) {
                 ctx.check(variant + ": an old save's tank of crude is in the vessel, as its cuts (dead)", legacy.isEmpty(), legacy);
                 return;
@@ -462,6 +490,9 @@ public final class OilCases {
             ctx.check("pump dead end: the line and the vessel stop at its 6 bar head", line < 6.3e5 && vessel < 6.3e5, state);
         }
     }
+
+    /** What an oil pump's vessel keeps (mB), its pump's sump; it settles a little over it. */
+    static final double SUMP_MB = mods.eln.sim.fluid.Vessels.SUMP * mods.eln.oil.OilPumpDescriptor.TANK_MB;
 
     /** An oil pump (transparent id) at p, its discharge flange to the east. */
     static mods.eln.oil.OilPumpElement pumpFacingEast(TestContext ctx, int id, BlockPos p) {
@@ -504,7 +535,7 @@ public final class OilCases {
      * low side port. Its crude goes along the pipe into the tank, as crude.
      */
     static final class PumpIntoPipe implements TestCase {
-        /** What the pump has to give (mB): 1000, or 120, less than half the pipe (Baughn 2026-11-03: a part-full run
+        /** What the pump has to give (mB): 1000, or 120 over its sump, less than half the pipe (Baughn 2026-11-03: a part-full run
          *  held its puddle until it was half full, its open end drawing from mid-bore; now some reaches the tank). */
         final int mB;
         /** How far above the pump the tank stands (blocks): Baughn 2026-11-09, a pipe up 3 blocks into a tank got nothing. */
@@ -551,7 +582,7 @@ public final class OilCases {
             // (uphill: a full pump tank, more than the riser holds, as a pump on a lake keeps it supplied)
             // (into its vessel, live as the well gives it; uphill 6000 of its 8000 mB of dead crude, as a pump on a lake keeps
             // it supplied: that much live crude at once would hold ~200 bar of gas in its vessel)
-            pump.putFluid(Oil.CRUDE.get(), rise > 0 ? 6000 : mB, rise == 0);
+            pump.putFluid(Oil.CRUDE.get(), rise > 0 ? 6000 : mB == 1000 ? mB : (int) SUMP_MB + mB, rise == 0);
         }
 
         public void measure(TestContext ctx) {
@@ -561,7 +592,7 @@ public final class OilCases {
                 int crude = mods.eln.sim.fluid.SpeciesRegistry.get().id("eln:crude_oil");
                 double inTank = crudeMb(tank.vessel);
                 // (over 10 mB: crude's thicker mix, residue and heavy oil, leaves more standing in the pipe than the old
-                // single species did; 16-19 mB arrive)
+                // single species did; about 24 mB arrive)
                 ctx.check("oil pump: a little crude, less than half the pipe holds, still reaches the tank", inTank > 10, String.format("%.1f of %d mB in the tank", inTank, mB));
                 return;
             }

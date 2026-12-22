@@ -285,9 +285,11 @@ public final class OilLakeCases {
             double wet = tank.vessel.liquid(mods.eln.sim.fluid.SpeciesRegistry.WATER) / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER;
             if (!steam) ctx.check("flood piped: without steam, no water and no heat (under 35 C)", wet < 1 && t < 35, String.format("%.1f mB, %.1f C", wet, t));
             else {
-                // (in the tank it fills, which loses heat to the air: the pump's own vessel is drawn empty, near vacuum, and
-                // the trace of vapour left in it says nothing)
-                ctx.check("flood piped: the tank fills hot (over 55 C, under the 90 C cap)", t > 55 && t < 91, String.format("%.1f C", t));
+                // (the pump's vessel stood at -95 C while its pump drew it to a vacuum, and took heat out of the air for the
+                // crude: the tank was 17 K warmer for it, until 2026-12-22)
+                double pumpC = pump.discharge.vessel.T() - 273.15;
+                ctx.check("flood piped: the crude stands hot in the pump (over 65 C, under the 90 C cap)", pumpC > 65 && pumpC < 91, String.format("%.1f C", pumpC));
+                ctx.check("flood piped: the tank fills hot (over 45 C, and no hotter than the pump)", t > 45 && t < pumpC, String.format("%.1f C", t));
                 ctx.check("flood piped: the water reaches the tank", wet > 300, String.format("%.0f mB", wet));
                 double back = water0 - rec.water(r), owed = pump.producedMb * mods.eln.oil.OilRecovery.waterPerCrude();
                 ctx.check("flood piped: the lake gave its water with the crude", Math.abs(back - owed) < 0.02 * owed, String.format("%.0f vs %.0f mB", back, owed));

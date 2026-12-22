@@ -38,7 +38,7 @@ public class SteamCrackerElement extends TransparentNodeElement implements mods.
         .label(I18N.tr("Steam inlet"));
     /** Its product vessels, both sealed: butadiene leaves by a pump that keeps a sump, natural gas under its own pressure. */
     public final DeviceOutlet butadieneOut = new DeviceOutlet("butadieneOut", BUTADIENE_TANK_MB / 0.95, LIQUID_PORT_MB_PER_S, OUT_HEAD_PA, false, false)
-        .only(Butadiene.SOURCE.get()).sump().keys("butadieneOutVessel", "butadieneTank").label(I18N.tr("Butadiene outlet"));
+        .only(Butadiene.SOURCE.get()).pumpOnly().keys("butadieneOutVessel", "butadieneTank").label(I18N.tr("Butadiene outlet"));
     public final DeviceOutlet gasOut = new DeviceOutlet("gasOut", GAS_TANK_MB, LIQUID_PORT_MB_PER_S, OUT_HEAD_PA, false, false)
         .only(Oil.Cut.NATURALGAS.source.get()).gasOnly(GAS_VESSEL_M3).keys("gasOutVessel", "gasTank").label(I18N.tr("Gas outlet"));
     /** Gasoline the power has paid for and not yet cracked (mB), and steam drawn out of its vessel for it (mB). */
