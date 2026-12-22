@@ -1,6 +1,5 @@
 package mods.eln.oil;
 
-import mods.eln.Eln;
 import mods.eln.registry.ElnRegistry;
 import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.process.destruct.Failure;
@@ -50,36 +49,16 @@ public class TankCart extends AbstractMinecart implements DockedTank {
         alloy = type == ElnRegistry.ALLOY_TANK_MINECART_ENTITY.get();
     }
 
-    /** Its tank's tier: the Iron or Alloy Tank. */
-    public TankDescriptor desc() {
-        return (TankDescriptor) Eln.transparentNodeItem.getDescriptor(alloy ? TankDescriptor.ALLOY_ID : TankDescriptor.IRON_ID);
-    }
-
     /** Its tank: the tier's volume and ratings, sitting TANK_Z above the rail block's floor. */
     @Override
     public TankVessel vessel() {
-        if (vessel == null) vessel = new TankVessel(this, desc(), TANK_Z, TANK_H);
+        if (vessel == null) vessel = new TankVessel(this, TankDescriptor.tier(alloy), TANK_Z, TANK_H);
         return vessel;
     }
 
     /** Its contents (server side), made on first use: what it was saved or placed with, else air at 1 atm and the ambient. */
     public FluidNode node() {
         return vessel().node();
-    }
-
-    /** Its node with its bottom at z (m), the same contents (TankVessel.rebase). Only while not in a network. */
-    void rebase(double z) {
-        vessel().rebase(z);
-    }
-
-    /** The ambient where it stands (K), read again when it has moved to another block. */
-    public double ambientK() {
-        return vessel().ambientK();
-    }
-
-    /** dt seconds of heat to the ambient where it stands (TankVessel.exchangeHeat). */
-    void exchangeHeat(double dt) {
-        vessel().exchangeHeat(dt);
     }
 
     @Override
@@ -129,11 +108,6 @@ public class TankCart extends AbstractMinecart implements DockedTank {
         super.onRemoval(reason);
     }
 
-    /** Whether its burst is queued or done. */
-    public boolean bursting() {
-        return vessel().bursting();
-    }
-
     /**
      * Over its burst pressure: the tank's failure (a pressure vessel's burst, scaled by what would flash), once; it runs
      * at the end of the simulator's tick (the cart's tick or its station's fluid step queue it). Returns the failure, or
@@ -162,7 +136,7 @@ public class TankCart extends AbstractMinecart implements DockedTank {
     /** The tank as it would drop now (TankDescriptor.dropStack: with its contents, or plain). */
     @Override
     public ItemStack getDropItemStack() {
-        return desc().dropStack(node());
+        return TankDescriptor.tier(alloy).dropStack(node());
     }
 
     /**
@@ -171,7 +145,7 @@ public class TankCart extends AbstractMinecart implements DockedTank {
      */
     @Override
     public void remove(RemovalReason reason) {
-        if (!level().isClientSide() && reason.shouldDestroy() && !bursting() && !tankDropped && level() instanceof ServerLevel sl) {
+        if (!level().isClientSide() && reason.shouldDestroy() && !vessel().bursting() && !tankDropped && level() instanceof ServerLevel sl) {
             tankDropped = true;
             ItemStack tank = getDropItemStack();
             if (!tank.isEmpty()) spawnAtLocation(sl, tank);

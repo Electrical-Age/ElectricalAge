@@ -1,6 +1,7 @@
 package mods.eln.compat.trainmod;
 
 import mods.eln.Eln;
+import mods.eln.oil.TankDescriptor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
@@ -86,25 +87,12 @@ public final class PressureTankCars {
 
     private static volatile Read lastRead;
 
-    /**
-     * A car item's tooltip, as the Tank Minecart item's (TankCartItem): carrying contents, only those and the pressure
-     * (TankContents.lines, a filled tank's); else its size and rating (32 B, the tier's) and where it is filled.
-     */
+    /** A car item's tooltip, a tank vehicle's (TankDescriptor.vehicleTooltip): 32 B, the tier's ratings. */
     static void tooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) {
         var s = e.getItemStack();
         boolean alloy = s.is(ALLOY.item().get());
         if (!alloy && !s.is(IRON.item().get())) return;
-        var gray = net.minecraft.ChatFormatting.GRAY;
-        var c = contents(s);
-        if (c != null) {
-            for (String line : c.lines()) e.getToolTip().add(net.minecraft.network.chat.Component.literal(line).withStyle(gray));
-            return;
-        }
-        if (mods.eln.Eln.transparentNodeItem.getDescriptor(alloy ? mods.eln.oil.TankDescriptor.ALLOY_ID : mods.eln.oil.TankDescriptor.IRON_ID)
-            instanceof mods.eln.oil.TankDescriptor t)
-            e.getToolTip().add(net.minecraft.network.chat.Component.literal(mods.eln.oil.TankDescriptor.ratingLine(
-                mods.eln.oil.TankDescriptor.bucketsVolume(PressureTankCar.BUCKETS), t.workingPa(), t.burstPa())).withStyle(gray));
-        e.getToolTip().add(mods.eln.client.ItemTooltips.hintLine(mods.eln.i18n.I18N.tr("Fill and empty at a Tank Loading Station.")));
+        TankDescriptor.tier(alloy).vehicleTooltip(contents(s), TankDescriptor.bucketsVolume(PressureTankCar.BUCKETS), e.getToolTip()::add);
     }
 
     private static final java.util.Set<String> WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();

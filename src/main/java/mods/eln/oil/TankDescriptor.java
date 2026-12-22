@@ -3,6 +3,8 @@ package mods.eln.oil;
 import mods.eln.Eln;
 import mods.eln.misc.Obj3D;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -17,6 +19,12 @@ import java.util.List;
 public class TankDescriptor extends TransparentNodeDescriptor {
     /** The Iron and Alloy Tanks' descriptor keys (Wp10aContent, group 82). */
     public static final int IRON_ID = 40 + (82 << 6), ALLOY_ID = 44 + (82 << 6);
+
+    /** The tier's tank: the Iron Tank, or the Alloy Tank. */
+    public static TankDescriptor tier(boolean alloy) {
+        return (TankDescriptor) Eln.transparentNodeItem.getDescriptor(alloy ? ALLOY_ID : IRON_ID);
+    }
+
     final double volume, workingPa, burstPa;
     final Obj3D obj;
 
@@ -97,7 +105,21 @@ public class TankDescriptor extends TransparentNodeDescriptor {
         return TankContents.of(n);
     }
 
-    /** Its size and pressure rating, a tooltip line (the tank's and its minecart's). */
+    /**
+     * The tooltip of a tank vehicle's item (the Tank Minecart, a pressure tank car), its tank of this tier's ratings and
+     * this volume (m^3). Carrying contents c, only those and the pressure, as a filled tank's (Baughn 2026-11-25); else
+     * (null) the size and rating, and where it is filled.
+     */
+    public void vehicleTooltip(TankContents c, double volume, java.util.function.Consumer<Component> out) {
+        if (c != null) {
+            for (String l : c.lines()) out.accept(Component.literal(l).withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        out.accept(Component.literal(ratingLine(volume, workingPa, burstPa)).withStyle(ChatFormatting.GRAY));
+        out.accept(mods.eln.client.ItemTooltips.hintLine(mods.eln.i18n.I18N.tr("Fill and empty at a Tank Loading Station.")));
+    }
+
+    /** Its size and pressure rating, a tooltip line (the tank's). */
     public String ratingLine() {
         return ratingLine(volume, workingPa, burstPa);
     }

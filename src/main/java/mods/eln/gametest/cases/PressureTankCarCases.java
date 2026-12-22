@@ -188,8 +188,7 @@ public final class PressureTankCarCases {
                     bad.append("no recipe ").append(name).append("; ");
                     continue;
                 }
-                var tier = (mods.eln.oil.TankDescriptor) mods.eln.Eln.transparentNodeItem.getDescriptor(alloy ? mods.eln.oil.TankDescriptor.ALLOY_ID
-                    : mods.eln.oil.TankDescriptor.IRON_ID);
+                var tier = mods.eln.oil.TankDescriptor.tier(alloy);
                 FluidNode n = new FluidNode(1, 0, 1, false);
                 PlumbingCases.fill(n, 300, Water.P_ATM, 300);
                 ItemStack plain = tier.newItemStack(), filled = tier.dropStack(n), e = ItemStack.EMPTY;

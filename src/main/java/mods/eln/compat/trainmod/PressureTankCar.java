@@ -1,6 +1,5 @@
 package mods.eln.compat.trainmod;
 
-import mods.eln.Eln;
 import mods.eln.oil.DockedTank;
 import mods.eln.oil.TankContents;
 import mods.eln.oil.TankDescriptor;
@@ -62,15 +61,10 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         this.alloy = alloy;
     }
 
-    /** Its tank's tier: the Iron or Alloy Tank. */
-    public TankDescriptor tier() {
-        return (TankDescriptor) Eln.transparentNodeItem.getDescriptor(alloy ? TankDescriptor.ALLOY_ID : TankDescriptor.IRON_ID);
-    }
-
     @Override
     public TankVessel vessel() {
         if (vessel == null) {
-            TankDescriptor t = tier();
+            TankDescriptor t = TankDescriptor.tier(alloy);
             vessel = new TankVessel(entity(), TankDescriptor.bucketsVolume(BUCKETS), TANK_Z, TANK_H, t.workingPa(), t.burstPa()).blastProof();
         }
         return vessel;

@@ -131,8 +131,7 @@ public final class TankCartCases {
                     bad.append("no recipe ").append(name).append("; ");
                     continue;
                 }
-                var tier = (mods.eln.oil.TankDescriptor) mods.eln.Eln.transparentNodeItem.getDescriptor(alloy ? mods.eln.oil.TankDescriptor.ALLOY_ID
-                    : mods.eln.oil.TankDescriptor.IRON_ID);
+                var tier = mods.eln.oil.TankDescriptor.tier(alloy);
                 ItemStack plain = tier.newItemStack();
                 FluidNode n = new FluidNode(1, 0, 1, false);
                 PlumbingCases.fill(n, 300, Water.P_ATM, 300);
@@ -543,7 +542,7 @@ public final class TankCartCases {
             c = cart(ctx, p, false);
             mods.eln.sim.Ambient.fixedC = null;
             try {
-                ambient = c.ambientK();   // (read where it stands; it reads it again only once it moves)
+                ambient = c.vessel().ambientK();   // (read where it stands; it reads it again only once it moves)
             } finally {
                 mods.eln.sim.Ambient.fixedC = 20.0;
             }
