@@ -339,7 +339,7 @@ public final class PressureTankCarCases {
                 if (row == Row.STATION_BROKEN) {
                     ctx.level().removeBlock(p, false);
                     if (FluidWorld.devices().contains(s)) bad.append("the broken station is still in the fluid world; ");
-                    if (of(c).dockedAt() != null) bad.append("the car still docked at the broken station; ");
+                    if (of(c).vessel().dockedAt() != null) bad.append("the car still docked at the broken station; ");
                     d = differs(was, snap(node(c)), 0);
                     if (!d.isEmpty()) bad.append("the car lost contents with the station: ").append(d);
                     line = String.format("station broken under it: %.3f kg water kept, station in the fluid world %s", node(c).mWater,
@@ -760,7 +760,7 @@ public final class PressureTankCarCases {
                     double[] now = snap(node(b));
                     line = String.format("moved 2 blocks, then the station's step: docked %s, ports %d, in the fluid world %s; %.6f -> %.6f kg water",
                         s.docked() != null, s.fluidPorts().size(), FluidWorld.devices().contains(s), atDock[0], now[0]);
-                    if (s.docked() != null || !s.fluidPorts().isEmpty() || FluidWorld.devices().contains(s) || of(b).dockedAt() != null)
+                    if (s.docked() != null || !s.fluidPorts().isEmpty() || FluidWorld.devices().contains(s) || of(b).vessel().dockedAt() != null)
                         bad.append("the station kept the car moved off it; ");
                     if (now[0] == atDock[0]) bad.append("nothing flowed in that step (the check proves nothing); ");
                     String d = differs(now, saved(state(b)), 0);

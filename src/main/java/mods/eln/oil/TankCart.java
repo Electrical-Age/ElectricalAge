@@ -1,12 +1,10 @@
 package mods.eln.oil;
 
 import mods.eln.Eln;
-import mods.eln.misc.Coordonate;
 import mods.eln.registry.ElnRegistry;
 import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.process.destruct.Failure;
 import mods.eln.sim.process.destruct.FailureCause;
-import mods.eln.sim.process.destruct.IBurnable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentType;
@@ -23,9 +21,6 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 /**
  * The Tank Minecart (Baughn 2026-11-25, todo #611): a vanilla minecart carrying an Iron or Alloy Tank, of that tier's
  * volume and burst rating. Its contents are one fluid node, held by the cart alone for its whole life: a Tank Loading
@@ -35,7 +30,7 @@ import java.util.Map;
  * bursts as a tank does (Failure.pressureVessel): the cart is destroyed and drops only the minecart. Broken, it drops a
  * minecart and the tank, with the contents by the tank's rule (TankDescriptor.dropStack).
  */
-public class TankCart extends AbstractMinecart implements IBurnable, DockedTank {
+public class TankCart extends AbstractMinecart implements DockedTank {
     /** The tank's bottom above the rail block's floor and its inside height (m): where it sits on the cart. */
     public static final double TANK_Z = 6 / 16.0, TANK_H = 9 / 16.0;
     /** The cart counts as standing under this speed (blocks a tick); it docks at a station after TankVessel.DOCK_TICKS standing there. */
@@ -127,16 +122,6 @@ public class TankCart extends AbstractMinecart implements IBurnable, DockedTank 
         return rail ? d : d.scale(-1);
     }
 
-    /** Leaves its station: the station drops its port; the contents stay in the cart's node, as they always were. */
-    void undock() {
-        if (vessel != null) vessel.undock(this);
-    }
-
-    @Override
-    public boolean gone() {
-        return isRemoved();
-    }
-
     /** Removed for any reason (broken, killed, unloaded with its chunk, changing dimension): it leaves its station first. */
     @Override
     public void onRemoval(RemovalReason reason) {
@@ -164,11 +149,6 @@ public class TankCart extends AbstractMinecart implements IBurnable, DockedTank 
         return burnt;
     }
 
-    @Override
-    public Failure.Kind getBurntKind() {
-        return burnt == null ? null : Failure.Kind.PRESSURE_VESSEL;
-    }
-
     /** Burst: the tank vented, the cart destroyed; only the minecart drops. */
     @Override
     public void burn(FailureCause cause, Failure.Kind kind) {
@@ -177,15 +157,6 @@ public class TankCart extends AbstractMinecart implements IBurnable, DockedTank 
         vessel().markBursting();
         undock();
         if (level() instanceof ServerLevel sl) destroy(sl, sl.damageSources().generic());
-    }
-
-    @Override
-    public void repair() {
-    }
-
-    @Override
-    public Coordonate getBurnableCoordonate() {
-        return new Coordonate(blockPosition(), level());
     }
 
     /** The tank as it would drop now (TankDescriptor.dropStack: with its contents, or plain). */
@@ -265,14 +236,8 @@ public class TankCart extends AbstractMinecart implements IBurnable, DockedTank 
         });
     }
 
-    /** Its Jade lines: a tank's (TankDescriptor.putProbe), and whether it is docked. */
     @Override
-    public Map<String, String> waila() {
-        var info = mods.eln.compat.jade.ProbeLines.of();
-        vessel().putProbe(info);
-        TankStationEntity dockedAt = vessel().dockedAt();
-        if (dockedAt != null) info.headline(mods.eln.i18n.I18N.tr("Station"), dockedAt.released() ? mods.eln.i18n.I18N.tr("Docked (released)")
-            : mods.eln.i18n.I18N.tr("Docked (held)"));
-        return info;
+    public String dockedText(TankStationEntity s) {
+        return s.released() ? mods.eln.i18n.I18N.tr("Docked (released)") : mods.eln.i18n.I18N.tr("Docked (held)");
     }
 }

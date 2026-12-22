@@ -1,8 +1,6 @@
 package mods.eln.compat.trainmod;
 
 import mods.eln.Eln;
-import mods.eln.i18n.I18N;
-import mods.eln.misc.Coordonate;
 import mods.eln.oil.DockedTank;
 import mods.eln.oil.TankContents;
 import mods.eln.oil.TankDescriptor;
@@ -12,7 +10,6 @@ import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.process.destruct.Failure;
 import mods.eln.sim.process.destruct.FailureCause;
-import mods.eln.sim.process.destruct.IBurnable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +20,6 @@ import org.ja4.trainmod.api.RailcarBehavior;
 import org.ja4.trainmod.api.RailcarType;
 
 import java.util.Arrays;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -42,7 +38,7 @@ import java.util.Optional;
  * placed again it has them back. Over its burst pressure it bursts as a tank does (Failure.pressureVessel): the car is
  * destroyed and leaves nothing, no item and no contents (Baughn). Its contents add to the train's mass.
  */
-public final class PressureTankCar extends RailcarBehavior implements DockedTank, IBurnable {
+public final class PressureTankCar extends RailcarBehavior implements DockedTank {
     /** The state tag's key for its contents (TankContents.CODEC). */
     public static final String TANK = "tank";
     /** Its tank's bottom above the floor of the rail block it stands on (rail level 0.25, the tank on a deck 0.5 above it) and its inside height (m). */
@@ -125,21 +121,6 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         BlockPos p = entity().blockPosition();
         TankStationEntity s = TankStationEntity.at(level, p);
         return s != null ? s : TankStationEntity.at(level, p.below());
-    }
-
-    /** The station it is docked at, or null. */
-    public TankStationEntity dockedAt() {
-        return vessel == null ? null : vessel.dockedAt();
-    }
-
-    /** Leaves its station: the station drops its ports; the contents stay in the car's node, as they always were. */
-    void undock() {
-        if (vessel != null) vessel.undock(this);
-    }
-
-    @Override
-    public boolean gone() {
-        return entity().isRemoved();
     }
 
     /**
@@ -225,15 +206,6 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         return Math.max(0, mods.eln.misc.Utils.finiteOr(kg / KG_PER_UNIT, 0));
     }
 
-    /** Its Jade lines: a tank's (TankVessel.putProbe), and whether it is docked. */
-    @Override
-    public Map<String, String> waila() {
-        var info = mods.eln.compat.jade.ProbeLines.of();
-        vessel().putProbe(info);
-        if (dockedAt() != null) info.headline(I18N.tr("Station"), I18N.tr("Docked"));
-        return info;
-    }
-
     /** Over its burst pressure: the tank's failure, once (TankVessel.queueBurst); null if one is queued already. */
     @Override
     public Failure queueBurst() {
@@ -243,11 +215,6 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
     @Override
     public FailureCause getBurnt() {
         return burnt;
-    }
-
-    @Override
-    public Failure.Kind getBurntKind() {
-        return burnt == null ? null : Failure.Kind.PRESSURE_VESSEL;
     }
 
     /**
@@ -262,15 +229,6 @@ public final class PressureTankCar extends RailcarBehavior implements DockedTank
         state().ifPresent(s -> s.remove(TANK));
         undock();
         entity().discard();
-    }
-
-    @Override
-    public void repair() {
-    }
-
-    @Override
-    public Coordonate getBurnableCoordonate() {
-        return new Coordonate(entity().blockPosition(), entity().level());
     }
 
     /** No part of it drops on its own: the whole car is the tank. */

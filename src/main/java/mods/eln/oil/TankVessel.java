@@ -105,6 +105,16 @@ public final class TankVessel {
         return node != null ? TankContents.of(node) : loaded;
     }
 
+    /** Whether its vehicle is removed from the world. */
+    boolean hostGone() {
+        return host.isRemoved();
+    }
+
+    /** The block its vehicle is in. */
+    Coordonate hostAt() {
+        return new Coordonate(host.blockPosition(), host.level());
+    }
+
     /** The ambient where its vehicle stands (K), read again when it has moved to another block. */
     public double ambientK() {
         BlockPos p = host.blockPosition();
@@ -222,7 +232,7 @@ public final class TankVessel {
         if (bursting) return null;
         bursting = true;
         FluidNode n = node();
-        Failure f = new Failure(target, null, new Coordonate(host.blockPosition(), host.level()), what)
+        Failure f = new Failure(target, null, hostAt(), what)
             .pressureVessel(() -> n.energy - n.mWater * Water.uLiquid(Water.TB));
         if (blastProof) f.burnsAfterExplosion();
         burst = f;
