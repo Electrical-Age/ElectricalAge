@@ -119,8 +119,7 @@ public class ToolbagItem extends Item implements PipeTool {
         public String size() {
             if (pipe) return mm2 < 0 ? "" : PipeSpec.sizeLabel(PipeSpec.sizeAt(mm2));
             if (mm2 < 0) return "";
-            double m = CableSpec.MM2[mm2];
-            return (m == Math.floor(m) ? String.valueOf((int) m) : String.valueOf(m)) + " mm²";
+            return CableSpec.mm2Number(CableSpec.MM2[mm2]) + " mm²";
         }
 
         /** Its colour's name, or "". */
@@ -592,6 +591,11 @@ public class ToolbagItem extends Item implements PipeTool {
         choice(p, action, Kind.of(k));
     }
 
+    /** Tells the player what the Toolbag now lays. */
+    private static void noteChosen(ServerPlayer p, Kind kind) {
+        p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Toolbag: %1$", kind.label())));
+    }
+
     public static void choice(ServerPlayer p, int action, Kind kind) {
         ItemStack bag = p.getMainHandItem();
         // (a pipe kit's own radial: the pipe it lays, of its metal)
@@ -637,12 +641,12 @@ public class ToolbagItem extends Item implements PipeTool {
             return;
         }
         if (pending == null) {
-            p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Toolbag: %1$", kind.label())));
+            noteChosen(p, kind);
             return;
         }
         if (pending.dim() != level.dimension() || level.getGameTime() - pending.time() > PENDING_TICKS
             || p.position().distanceToSqr(pending.hit()) > 10 * 10) {
-            p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Toolbag: %1$", kind.label())));
+            noteChosen(p, kind);
             return;
         }
         STARTED.put(p.getUUID(), pending);
