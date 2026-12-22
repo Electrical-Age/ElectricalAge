@@ -1191,6 +1191,7 @@ public final class PlumbingCases {
         }
     }
 
+    /** An Iron or Alloy Tank (damage: IRON_TANK, ALLOY_TANK) at p, turned to front (its sight glass there, low side ports on the other sides). */
     static TankElement tank(TestContext ctx, int damage, BlockPos p, Direction front) {
         TankElement t = (TankElement) ctx.placeTransparent(damage, p);
         t.front = front;
@@ -2037,10 +2038,6 @@ public final class PlumbingCases {
             return 10;
         }
 
-        static net.minecraft.nbt.CompoundTag holding(net.minecraft.nbt.CompoundTag t, String key) {
-            return OilCases.FuelBySpecies.holding(t, key);
-        }
-
         public void build(TestContext ctx) {
             BlockPos p = ctx.at(1, 1, 1);
             PipeCases.lay(ctx, p, 0, 0, 8, 8, 16, 8, 8);
@@ -2050,7 +2047,7 @@ public final class PlumbingCases {
         void reload(TestContext ctx, BlockPos p) {
             try {
                 var r = mods.eln.gametest.Reload.node(ctx.level(), p, tag -> {
-                    var pt = holding(tag, "pts");
+                    var pt = OilCases.FuelBySpecies.holding(tag, "pts");
                     pt.putDouble("w", 0.01);
                     pt.putDouble("a", 1e-6);
                     pt.putDouble("u", negativeOil ? 800 : Double.NaN);

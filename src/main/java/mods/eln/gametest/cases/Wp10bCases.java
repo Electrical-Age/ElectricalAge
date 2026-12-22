@@ -987,9 +987,7 @@ public final class Wp10bCases {
                 err = e.getMessage();
             }
             ctx.level().setBlockAndUpdate(ctx.at(2, 1, 1), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-            tank = (mods.eln.oil.TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, ctx.at(2, 2, 1));
-            tank.front = mods.eln.misc.Direction.XP;   // (its back, with its side ports, west)
-            tank.reconnect();
+            tank = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, ctx.at(2, 2, 1), mods.eln.misc.Direction.XP);   // (its back, with its side ports, west)
             open = lit(ctx, ctx.at(3, 1, 2));
         }
 

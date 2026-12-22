@@ -1304,9 +1304,7 @@ public final class PipeCases {
         public void build(TestContext ctx) {
             var level = ctx.level();
             BlockPos tp = ctx.at(4, 1, 1);
-            var tank = (mods.eln.oil.TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, tp);
-            tank.front = mods.eln.misc.Direction.XP;   // (its back, with a low side port, to the west)
-            tank.reconnect();
+            var tank = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, tp, mods.eln.misc.Direction.XP);   // (its back, with a low side port, to the west)
             var p = ctx.player();
             p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var up = net.minecraft.core.Direction.UP;

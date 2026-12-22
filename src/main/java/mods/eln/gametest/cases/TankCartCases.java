@@ -70,6 +70,14 @@ public final class TankCartCases {
         return c;
     }
 
+    /** Plain rails from (x0, z0) to (x1, z1), one row along x (or z, if the xs are the same) at y 1, but where a station is. */
+    static void rails(TestContext ctx, int x0, int z0, int x1, int z1) {
+        var rail = Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, z0 == z1 ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH);
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                if (!(ctx.level().getBlockEntity(ctx.at(x, 1, z)) instanceof TankStationEntity)) ctx.level().setBlock(ctx.at(x, 1, z), rail, 3);
+    }
+
     /** A Tank Loading Station at p along shape (its flanges across it). */
     static TankStationEntity station(TestContext ctx, BlockPos p, RailShape shape) {
         ctx.level().setBlock(p, ElnRegistry.TANK_STATION.get().defaultBlockState().setValue(PoweredRailBlock.SHAPE, shape), 3);
@@ -368,8 +376,8 @@ public final class TankCartCases {
         }
 
         public void build(TestContext ctx) {
-            for (int x = 0; x <= 7; x++)
-                if (x != 3) ctx.level().setBlock(ctx.at(x, 1, 1), Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.EAST_WEST), 3);
+            rails(ctx, 0, 1, 2, 1);
+            rails(ctx, 4, 1, 7, 1);
             s = station(ctx, ctx.at(3, 1, 1), RailShape.EAST_WEST);
             c = cart(ctx, ctx.at(1, 1, 1), false);
             c.setDeltaMovement(0.3, 0, 0);

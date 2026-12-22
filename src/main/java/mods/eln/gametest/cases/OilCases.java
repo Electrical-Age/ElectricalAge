@@ -505,10 +505,7 @@ public final class OilCases {
 
     /** An iron tank at t, its back, with a low side port, to the west. */
     static mods.eln.oil.TankElement tankFacingEast(TestContext ctx, BlockPos t) {
-        var tank = (mods.eln.oil.TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, t);
-        tank.front = mods.eln.misc.Direction.XP;
-        tank.reconnect();
-        return tank;
+        return PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, t, mods.eln.misc.Direction.XP);
     }
 
     /** A purge valve on the top of the tank at t (the well's crude is live, its natural gas comes out in the tank; Baughn
@@ -677,10 +674,7 @@ public final class OilCases {
         }
 
         static mods.eln.oil.TankElement tank(TestContext ctx, BlockPos p, mods.eln.misc.Direction back) {
-            var t = (mods.eln.oil.TankElement) ctx.placeTransparent(PlumbingCases.IRON_TANK, p);
-            t.front = back.back();
-            t.reconnect();
-            return t;
+            return PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, p, back.back());
         }
 
         static void put(TestContext ctx, BlockPos p, net.minecraft.world.level.material.Fluid f, int mB) {

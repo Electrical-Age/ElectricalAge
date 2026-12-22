@@ -695,9 +695,7 @@ public final class ToolbagCases {
                     }
                     case "tank_port" -> {
                         BlockPos tp = c.at(4, 1, 1);
-                        var tank = (mods.eln.oil.TankElement) c.placeTransparent(PlumbingCases.IRON_TANK, tp);
-                        tank.front = mods.eln.misc.Direction.XP;   // (its back, with a low side port, to the west)
-                        tank.reconnect();
+                        var tank = PlumbingCases.tank(c, PlumbingCases.IRON_TANK, tp, mods.eln.misc.Direction.XP);   // (its back, with a low side port, to the west)
                         ItemStack bag = bag(CableKitItem.kit(SIGNAL, 300), PipeKitItem.kitVoxels(0, 600), PipeKitItem.kitVoxels(1, 600));
                         ToolbagItem.select(bag, ToolbagItem.Kind.cable(SIGNAL, null));
                         pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
@@ -755,9 +753,7 @@ public final class ToolbagCases {
                     }
                     case "pipe_size_kept" -> {
                         BlockPos tp = c.at(4, 1, 1);
-                        var tank = (mods.eln.oil.TankElement) c.placeTransparent(PlumbingCases.IRON_TANK, tp);
-                        tank.front = mods.eln.misc.Direction.XP;
-                        tank.reconnect();
+                        var tank = PlumbingCases.tank(c, PlumbingCases.IRON_TANK, tp, mods.eln.misc.Direction.XP);
                         BlockPos p = c.at(4, 1, 5);
                         var f = FittingPinCases.fit(c, p, 0, "new_sensor", true);
                         double[] h = FittingPinCases.headMiddle(f);
@@ -779,9 +775,7 @@ public final class ToolbagCases {
                     }
                     case "taken_port" -> {
                         BlockPos tp = c.at(4, 1, 1);
-                        var tank = (mods.eln.oil.TankElement) c.placeTransparent(PlumbingCases.IRON_TANK, tp);
-                        tank.front = mods.eln.misc.Direction.XP;
-                        tank.reconnect();
+                        var tank = PlumbingCases.tank(c, PlumbingCases.IRON_TANK, tp, mods.eln.misc.Direction.XP);
                         Vec3 portHit = Vec3.atLowerCornerOf(tp).add(0, 0.3, 0.5);
                         var ks = mods.eln.node.voxel.KitSupply.of(PipeKitItem.kitVoxels(0, 16 * 16));
                         BlockPos s1 = c.at(1, 0, 0);

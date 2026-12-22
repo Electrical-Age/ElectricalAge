@@ -17,8 +17,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +27,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static mods.eln.gametest.cases.TankCartCases.masses;
+import static mods.eln.gametest.cases.TankCartCases.rails;
 import static mods.eln.gametest.cases.TankCartCases.station;
 import static mods.eln.gametest.cases.TankItemCases.differs;
 import static mods.eln.gametest.cases.TankItemCases.plus;
@@ -98,19 +97,6 @@ public final class PressureTankCarCases {
     /** Its node. */
     static FluidNode node(Entity e) {
         return of(e).vessel().node();
-    }
-
-    /** Plain rails along shape at x0..x1 (y 1, z z) or z0..z1 (x x), but where a station is. */
-    static void railsX(TestContext ctx, int x0, int x1, int z) {
-        for (int x = x0; x <= x1; x++)
-            if (!(ctx.level().getBlockEntity(ctx.at(x, 1, z)) instanceof TankStationEntity))
-                ctx.level().setBlock(ctx.at(x, 1, z), Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.EAST_WEST), 3);
-    }
-
-    static void railsZ(TestContext ctx, int x, int z0, int z1) {
-        for (int z = z0; z <= z1; z++)
-            if (!(ctx.level().getBlockEntity(ctx.at(x, 1, z)) instanceof TankStationEntity))
-                ctx.level().setBlock(ctx.at(x, 1, z), Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, RailShape.NORTH_SOUTH), 3);
     }
 
     /** The contents saved under "tank" in t, as a snapshot (TankItemCases.snap of a node restored from them), or null. */
@@ -224,7 +210,7 @@ public final class PressureTankCarCases {
 
         public void build(TestContext ctx) {
             l = new TankCartCases.Line(ctx);
-            railsZ(ctx, 3, 0, 2);
+            rails(ctx, 3, 0, 3, 2);
             c = car(ctx, ctx.at(3, 1, 1), false, SOUTH);
             FluidNode n = node(c);
             PlumbingCases.fill(n, 0.6 * n.volume * Water.RHO_L, 5e5, 293.15);
@@ -292,11 +278,11 @@ public final class PressureTankCarCases {
                 var l = new TankCartCases.Line(ctx);
                 s = l.station;
                 PlumbingCases.fill(l.feed.vessel, 0.7 * l.feed.vessel.volume * Water.RHO_L, 8e5, 293.15);
-                railsZ(ctx, 3, 0, 2);
+                rails(ctx, 3, 0, 3, 2);
                 c = car(ctx, p, true, SOUTH);
             } else {
                 if (row != Row.UNDOCKED) s = station(ctx, p, RailShape.NORTH_SOUTH);
-                railsZ(ctx, 3, 0, 2);
+                rails(ctx, 3, 0, 3, 2);
                 c = car(ctx, p, true, SOUTH);
                 waterAndCrude(c);
             }
@@ -392,8 +378,8 @@ public final class PressureTankCarCases {
 
         public void build(TestContext ctx) {
             BlockPos p = ctx.at(1, 1, 1), p2 = ctx.at(5, 1, 1);
-            railsZ(ctx, 1, 0, 2);
-            railsZ(ctx, 5, 0, 2);
+            rails(ctx, 1, 0, 1, 2);
+            rails(ctx, 5, 0, 5, 2);
             Entity c = car(ctx, p, false, SOUTH);
             FluidNode n = node(c);
             if (filled) {
@@ -477,7 +463,7 @@ public final class PressureTankCarCases {
 
         public void build(TestContext ctx) {
             p = ctx.at(5, 1, 1);
-            railsX(ctx, 0, 10, 1);
+            rails(ctx, 0, 1, 10, 1);
             if (row == Row.MIDDLE_OF_THREE) {
                 UUID ua = UUID.randomUUID(), uc = UUID.randomUUID(), ub = UUID.randomUUID();
                 a = car(ctx, ctx.at(2, 1, 1), false, EAST, ua, uc, null);
@@ -485,7 +471,7 @@ public final class PressureTankCarCases {
                 b = car(ctx, ctx.at(8, 1, 1), false, EAST, ub, null, uc);
             } else if (row == Row.STATION_QUEUED) {
                 TankStationEntity s = station(ctx, p, RailShape.EAST_WEST);
-                railsX(ctx, 0, 10, 1);
+                rails(ctx, 0, 1, 10, 1);
                 c = car(ctx, p, false, EAST);
                 ctx.after(10, () -> {
                     if (s.docked() != of(c)) bad.append("not docked; ");
@@ -552,7 +538,7 @@ public final class PressureTankCarCases {
         public void build(TestContext ctx) {
             BlockPos p = ctx.at(3, 1, 1);
             TankStationEntity s = station(ctx, p, RailShape.NORTH_SOUTH);
-            railsZ(ctx, 3, 0, 2);
+            rails(ctx, 3, 0, 3, 2);
             Entity c = car(ctx, p, false, SOUTH);
             waterAndCrude(c);
             ctx.after(12, () -> {
@@ -581,7 +567,7 @@ public final class PressureTankCarCases {
         }
 
         public void build(TestContext ctx) {
-            railsZ(ctx, 1, 0, 2);
+            rails(ctx, 1, 0, 1, 2);
             Entity c = car(ctx, ctx.at(1, 1, 1), true, SOUTH);
             double m0 = RailcarType.mass(c).orElse(Double.NaN);
             FluidNode n = node(c);
@@ -621,7 +607,7 @@ public final class PressureTankCarCases {
 
         public void build(TestContext ctx) {
             s = station(ctx, ctx.at(8, 1, 1), RailShape.EAST_WEST);
-            railsX(ctx, 0, 22, 1);
+            rails(ctx, 0, 1, 22, 1);
             UUID ua = UUID.randomUUID(), ub = UUID.randomUUID();
             a = car(ctx, ctx.at(2, 1, 1), false, EAST, ua, ub, null);
             b = car(ctx, ctx.at(5, 1, 1), false, EAST, ub, null, ua);
@@ -674,7 +660,7 @@ public final class PressureTankCarCases {
         public void build(TestContext ctx) {
             s1 = station(ctx, ctx.at(3, 1, 1), RailShape.EAST_WEST);
             s2 = station(ctx, ctx.at(6, 1, 1), RailShape.EAST_WEST);
-            railsX(ctx, 0, 10, 1);
+            rails(ctx, 0, 1, 10, 1);
             UUID ua = UUID.randomUUID(), ub = UUID.randomUUID();
             a = car(ctx, ctx.at(3, 1, 1), false, EAST, ua, ub, null);
             b = car(ctx, ctx.at(6, 1, 1), true, EAST, ub, null, ua);
@@ -728,7 +714,7 @@ public final class PressureTankCarCases {
                 return;
             }
             s = station(ctx, ctx.at(3, 1, 1), RailShape.EAST_WEST);
-            railsX(ctx, 0, 15, 1);
+            rails(ctx, 0, 1, 15, 1);
             UUID ua = UUID.randomUUID(), ub = UUID.randomUUID();
             b = car(ctx, ctx.at(3, 1, 1), false, EAST, ub, ua, null);
             a = car(ctx, ctx.at(6, 1, 1), false, EAST, ua, null, ub);
@@ -749,7 +735,7 @@ public final class PressureTankCarCases {
             var l = new TankCartCases.Line(ctx);
             s = l.station;
             PlumbingCases.fill(l.feed.vessel, 0.7 * l.feed.vessel.volume * Water.RHO_L, 8e5, 293.15);
-            railsZ(ctx, 3, 0, 2);
+            rails(ctx, 3, 0, 3, 2);
             b = car(ctx, ctx.at(3, 1, 1), false, SOUTH);
             ctx.after(7, () -> {   // (just docked: filling fast)
                 if (s.docked() != of(b)) bad.append("not docked first; ");
@@ -829,7 +815,7 @@ public final class PressureTankCarCases {
         public void build(TestContext ctx) {
             l = new TankCartCases.Line(ctx);
             PlumbingCases.fill(l.feed.vessel, 0.7 * l.feed.vessel.volume * Water.RHO_L, 8e5, 293.15);
-            railsZ(ctx, 3, 0, 2);
+            rails(ctx, 3, 0, 3, 2);
             c = car(ctx, ctx.at(3, 1, 1), true, SOUTH);
             before = plus(l.rest(), snap(node(c)));
             ctx.after(8, () -> {   // (just docked: filling fast)
