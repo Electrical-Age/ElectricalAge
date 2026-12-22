@@ -216,14 +216,10 @@ public final class PipeBreakCases {
             switch (how) {
                 case PLAYER -> {
                     var pl = c.player();
-                    double px = pl.getX(), py = pl.getY(), pz = pl.getZ();
-                    // (eyes 1.4 above the block's floor, looking down at the pipe: a survival player's mining, the whole server path)
-                    pl.setPos(at[2].getX() + 0.5, at[2].getY() + 1.4 - pl.getEyeHeight(), at[2].getZ() + 0.5);
-                    pl.setXRot(90);
-                    pl.setYRot(0);
                     pl.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-                    pl.gameMode.destroyBlock(at[2]);
-                    pl.snapTo(px, py, pz, 0, 0);
+                    // (eyes 1.4 above the block's floor, looking down at the pipe: a survival player's mining, the whole server path)
+                    c.withPlayerAt(pl, net.minecraft.world.phys.Vec3.atBottomCenterOf(at[2]).add(0, 1.4 - pl.getEyeHeight(), 0), 0, 90,
+                        () -> pl.gameMode.destroyBlock(at[2]));
                     if (c.voxelAt(at[2]) != null) err += "the player's mining left the piece; ";
                 }
                 case NOBODY -> c.level().destroyBlock(at[2], false);

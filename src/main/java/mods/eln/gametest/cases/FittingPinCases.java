@@ -327,22 +327,11 @@ public final class FittingPinCases {
                 started = c.kitClick(player, supply, start, upFace, Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5), false);
                 double[] h = headMiddle(f);
                 Vec3 hit = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
-                double x = player.getX(), y = player.getY(), z = player.getZ();
-                player.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);
-                try {
-                    preview = mods.eln.node.voxel.KitPreview.previewForTests(player, supply, p, upFace, hit);
-                } finally {
-                    player.snapTo(x, y, z, 0, 0);
-                }
+                preview = c.previewAt(player, supply, p, upFace, hit);
                 pinnedAfterPreview = f.pinned();
                 finished = c.kitClick(player, supply, p, upFace, hit, false);
                 // (and the preview at once, still aimed there with no route now, as KitPreview.tick does next tick)
-                player.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);
-                try {
-                    afterLay = mods.eln.node.voxel.KitPreview.previewForTests(player, supply, p, upFace, hit);
-                } finally {
-                    player.snapTo(x, y, z, 0, 0);
-                }
+                afterLay = c.previewAt(player, supply, p, upFace, hit);
             } finally {
                 mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
             }

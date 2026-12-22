@@ -69,19 +69,42 @@ public interface TestContext {
     }
 
     /**
+     * Runs r with player p standing at at (its feet), looking along yaw and pitch, then puts it back where it was, looking
+     * along 0, 0 (also when r throws): the fake player is the level's shared one.
+     */
+    default <T> T withPlayerAt(net.minecraft.server.level.ServerPlayer p, net.minecraft.world.phys.Vec3 at, float yaw, float pitch,
+                               java.util.function.Supplier<T> r) {
+        double x = p.getX(), y = p.getY(), z = p.getZ();
+        p.snapTo(at.x, at.y, at.z, yaw, pitch);
+        try {
+            return r.get();
+        } finally {
+            p.snapTo(x, y, z, 0, 0);
+        }
+    }
+
+    /** {@link #withPlayerAt} for a body without a result. */
+    default void withPlayerAt(net.minecraft.server.level.ServerPlayer p, net.minecraft.world.phys.Vec3 at, float yaw, float pitch, Runnable r) {
+        withPlayerAt(p, at, yaw, pitch, () -> {
+            r.run();
+            return null;
+        });
+    }
+
+    /** The kit preview's line for player p aimed at hit, standing over it (as {@link #kitClick} stands it). */
+    default String previewAt(net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply kit, BlockPos on,
+                             net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit) {
+        return withPlayerAt(p, hit.add(0, 0.5, 0), 0, 90, () -> mods.eln.node.voxel.KitPreview.previewForTests(p, kit, on, face, hit));
+    }
+
+    /**
      * A click with a kit (cable, pipe or track: RoutePlacer picks the kind's spec from the kit) as player p, standing
      * over the point clicked (a click must be within reach: CablePlacer.reachable), then put back where it was. Sneak:
      * the click takes back a waypoint or cancels. Returns whether the click was taken.
      */
     default boolean kitClick(net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply kit, BlockPos on,
                              net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit, boolean sneak) {
-        double x = p.getX(), y = p.getY(), z = p.getZ();
-        p.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);
-        try {
-            return mods.eln.node.voxel.RoutePlacer.use(p, level(), on, face, kit, hit, sneak);
-        } finally {
-            p.snapTo(x, y, z, 0, 0);
-        }
+        return withPlayerAt(p, hit.add(0, 0.5, 0), 0, 90, () -> mods.eln.node.voxel.RoutePlacer.use(p, level(), on, face, kit, hit, sneak));
     }
 
     /**

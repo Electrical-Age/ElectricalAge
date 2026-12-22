@@ -156,12 +156,13 @@ public final class ToolbagCases {
 
         public void build(TestContext c) {
             for (int x = 0; x < 9; x++) for (int z = 0; z < 7; z++) c.floor(c.at(x, 0, z));
+            // (the FakePlayer stands by the rig, as a player laying routes does: a route lapses far from its last point)
+            c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(4, 1, 3)), 0, 0, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var pl = c.player();
             var level = c.level();
-            // (the FakePlayer stands by the rig, as a player laying routes does: a route lapses far from its last point)
-            double px = pl.getX(), py = pl.getY(), pz = pl.getZ();
-            BlockPos mid = c.at(4, 1, 3);
-            pl.snapTo(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5, 0, 0);
             try {
                 // 1. the clicked cable's kind, from two kits
                 BlockPos a = c.at(1, 1, 1);
@@ -248,7 +249,6 @@ public final class ToolbagCases {
                 err = String.valueOf(ex);
             } finally {
                 clean(pl);
-                pl.snapTo(px, py, pz, 0, 0);
             }
         }
 
@@ -289,11 +289,12 @@ public final class ToolbagCases {
 
         public void build(TestContext c) {
             for (int x = 0; x < 9; x++) for (int z = 0; z < 7; z++) c.floor(c.at(x, 0, z));
+            c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(1, 1, 3)), 0, 0, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var pl = c.player();
             var level = c.level();
-            double px = pl.getX(), py = pl.getY(), pz = pl.getZ();
-            BlockPos mid = c.at(1, 1, 3);
-            pl.snapTo(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5, 0, 0);
             try {
                 // 1. past reach (8 blocks off), and a point in mid-air off the clicked block
                 ItemStack bag = bag(CableKitItem.kit(LV, 600));
@@ -363,7 +364,6 @@ public final class ToolbagCases {
                 err = String.valueOf(ex);
             } finally {
                 clean(pl);
-                pl.snapTo(px, py, pz, 0, 0);
             }
         }
 
@@ -446,15 +446,12 @@ public final class ToolbagCases {
                 CableCases.voxel(c, c.at(x, 1, 6), List.of(new CablePart(LV, CableCases.DOWN, new int[]{0, 0, 6, 16, 0, 6}),
                     new CablePart(MV, CableCases.DOWN, new int[]{0, 0, 10, 16, 0, 10})));
             // (cut once the blocks have connected and recorded their joints)
-            c.after(5, () -> cut(c));
+            c.after(5, () -> c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(3, 1, 3)), 0, 0, () -> cut(c)));
         }
 
         void cut(TestContext c) {
             var pl = c.player();
             var level = c.level();
-            double px = pl.getX(), py = pl.getY(), pz = pl.getZ();
-            BlockPos mid = c.at(3, 1, 3);
-            pl.snapTo(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5, 0, 0);
             try {
                 // (a)
                 ItemStack bag = withShears(bag(CableKitItem.kit(LV, 100)));
@@ -565,7 +562,6 @@ public final class ToolbagCases {
             } finally {
                 clean(pl);
                 mods.eln.node.voxel.ToolbagShears.forget(pl.getUUID());
-                pl.snapTo(px, py, pz, 0, 0);
             }
         }
 
@@ -662,11 +658,12 @@ public final class ToolbagCases {
 
         public void build(TestContext c) {
             for (int x = 0; x < 9; x++) for (int z = 0; z < 7; z++) c.floor(c.at(x, 0, z));
+            c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(2, 1, 3)), 0, 0, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var pl = c.player();
             var level = c.level();
-            double px = pl.getX(), py = pl.getY(), pz = pl.getZ();
-            BlockPos mid = c.at(2, 1, 3);
-            pl.snapTo(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5, 0, 0);
             pl.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var uuid = pl.getUUID();
             try {
@@ -854,7 +851,6 @@ public final class ToolbagCases {
             } finally {
                 clean(pl);
                 pl.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-                pl.snapTo(px, py, pz, 0, 0);
             }
         }
 

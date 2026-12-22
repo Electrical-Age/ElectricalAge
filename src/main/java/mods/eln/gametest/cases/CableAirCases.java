@@ -255,10 +255,10 @@ public final class CableAirCases {
                 BlockPos op = other.node.coordonate.pos();
                 var back = other.front.back().toEnumFacing();
                 started = c.kitClick(player, kit, a, up, Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
-                before = previewAt(player, kit, end, face, hit);
+                before = c.previewAt(player, kit, end, face, hit);
                 laid = c.kitClick(player, kit, end, face, hit, false) && !mods.eln.node.voxel.RoutePlacer.active(player.getUUID());
-                after = previewAt(player, kit, end, face, hit);
-                elsewhere = previewAt(player, kit, op, back, Vec3.atCenterOf(op).add(back.getStepX() * 0.5, -0.4, back.getStepZ() * 0.5));
+                after = c.previewAt(player, kit, end, face, hit);
+                elsewhere = c.previewAt(player, kit, op, back, Vec3.atCenterOf(op).add(back.getStepX() * 0.5, -0.4, back.getStepZ() * 0.5));
             } else {
                 end = c.at(5, 0, 4);
                 face = up;
@@ -266,22 +266,11 @@ public final class CableAirCases {
                 started = c.kitClick(player, kit, a, up, Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
                 c.kitClick(player, kit, end, face, hit, false);   // (a waypoint, then again there: the route ends)
                 laid = c.kitClick(player, kit, end, face, hit, false) && !mods.eln.node.voxel.RoutePlacer.active(player.getUUID());
-                after = previewAt(player, kit, end, face, hit);
+                after = c.previewAt(player, kit, end, face, hit);
                 elsewhere = "";
             }
             mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
             mods.eln.node.voxel.KitPreview.forget(player.getUUID());
-        }
-
-        /** The preview's line aimed at hit, the player standing over it (as kitClick stands it). */
-        static String previewAt(net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply kit, BlockPos on, net.minecraft.core.Direction face, Vec3 hit) {
-            double x = p.getX(), y = p.getY(), z = p.getZ();
-            p.snapTo(hit.x, hit.y + 0.5, hit.z, 0, 90);
-            try {
-                return mods.eln.node.voxel.KitPreview.previewForTests(p, kit, on, face, hit);
-            } finally {
-                p.snapTo(x, y, z, 0, 0);
-            }
         }
 
         public void measure(TestContext c) {

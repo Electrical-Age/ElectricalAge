@@ -653,10 +653,8 @@ public final class VoxelPickCases {
             VoxelNode v = c.voxelByEntity(at);
             var e = (VoxelNodeEntity) c.level().getBlockEntity(at);
             var player = c.player();
-            double x0 = player.getX(), y0 = player.getY(), z0 = player.getZ();
             Vec3 o = Vec3.atLowerCornerOf(at);
-            try {
-                player.snapTo(at.getX() + 4.75, at.getY(), at.getZ() + 0.5, 0, 0);
+            c.withPlayerAt(player, o.add(4.75, 0, 0.5), 0, 0, () -> {
                 int hits = 0, hitsNone = 0, ends = 0, endsOverOutline = 0, far = 0, near = 0;
                 String firstEnd = "", lastHit = "";
                 // the crosshair swept down the block and on over the floor past it, a hundredth of a block at a time
@@ -682,9 +680,7 @@ public final class VoxelPickCases {
                     hits + " hits, " + hitsNone + " on nothing, " + near + " on the near cable, " + far + " on the far one; " + lastHit);
                 c.check("end of reach: past them the ray ends in the air of the block's cell, just over the outline: a miss, not a hit (what the tester read)",
                     ends > 0 && endsOverOutline > 0, ends + " rays end in the cell, " + endsOverOutline + " of them less than 3 voxels over the outline; the first " + firstEnd);
-            } finally {
-                player.snapTo(x0, y0, z0, 0, 0);
-            }
+            });
         }
     }
 
