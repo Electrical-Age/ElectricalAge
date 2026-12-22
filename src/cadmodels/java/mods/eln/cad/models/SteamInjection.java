@@ -36,29 +36,29 @@ public final class SteamInjection {
     static List<Mesh> mainPart() {
         List<Mesh> m = new ArrayList<>();
         // skid and casing-head flange (meets the well casing below), its bolts
-        m.add(box(2.0, 0, 2.0, 14.0, 0.75, 14.0, "darksteel", "nsewu"));
-        m.add(prism('y', C, C, 3.0, 0, 1.5, "castiron", 12, false, true));
+        m.add(box(2.0, 0, 2.0, 14.0, 0.75, 14.0, "darksteel"));
+        m.add(prism('y', C, C, 3.0, 0.1, 1.5, "castiron", 12));
         m.addAll(boltRing('y', C, C, 2.45, 1.5, 1.85, 6, "brass", 0.3, 0));
         // tubing head and its flange
-        m.add(prism('y', C, C, 2.0, 1.5, 3.5, "castiron", 10, false, false));
+        m.add(prism('y', C, C, 2.0, 1.5, 3.5, "castiron", 10));
         m.add(prism('y', C, C, 2.6, 3.5, 4.1, "steel", 12));
         m.addAll(boltRing('y', C, C, 2.25, 4.1, 4.35, 6, "brass", 0.22, 0));
         // the riser from the tubing head to the inlet flange
-        m.add(prism('y', C, C, RR, 4.1, 15.2, "steel", 12, false, false));
+        m.add(prism('y', C, C, RR, 4.0, 15.3, "steel", 12));
         // master gate valve: flanged body, bonnet to z+, stem and red handwheel
         m.add(prism('y', C, C, 1.9, 4.6, 5.0, "steel", 12));
         m.add(box(C - 1.5, 5.0, C - 1.7, C + 1.5, 7.6, C + 1.7, "castiron"));
         m.add(prism('y', C, C, 1.9, 7.6, 8.0, "steel", 12));
-        m.add(prism('z', C, VY, 0.6, C + 1.7, C + 3.4, "castiron", 8, false, true));
-        m.add(prism('z', C, VY, 0.2, C + 3.4, C + 4.1, "darksteel", 6, false, false));
+        m.add(prism('z', C, VY, 0.6, C + 1.7, C + 3.4, "castiron", 8));
+        m.add(prism('z', C, VY, 0.2, C + 3.4, C + 4.1, "darksteel", 6));
         m.addAll(handwheel(C, VY, C + 4.2, 1.2, 'z'));
         // gauge spool, the pressure gauge on a stalk to the front
         m.add(prism('y', C, C, 1.7, GY - 0.7, GY + 0.7, "steel", 12));
-        m.add(prism('x', GY, C, 0.2, C - 2.6, C - 1.5, "brass", 6, false, false));
+        m.add(prism('x', GY, C, 0.2, C - 2.6, C - 1.5, "brass", 6));
         m.addAll(dial(C - 3.0, GY, C, 0.8, "xn", 0.4));
         // the lagged riser and its bands
-        m.add(tube('y', C, C, RR, 1.75, 10.4, 14.4, "lagging", 12, Double.NaN, false));
-        for (double y : new double[]{11.0, 13.8}) m.add(tube('y', C, C, 1.75, 1.9, y - 0.2, y + 0.2, "steel", 12, Double.NaN, false));
+        m.add(tube('y', C, C, RR, 1.75, 10.4, 14.4, "lagging", 12));
+        for (double y : new double[]{11.0, 13.8}) m.add(tube('y', C, C, 1.75, 1.9, y - 0.2, y + 0.2, "steel", 12));
         // the steam inlet on top (the port: top face centre): the blue IN collar, the flange, its bolts and label
         m.add(prism('y', C, C, 1.75, 14.4, 15.2, "paint_blue", 12));
         m.add(prism('y', C, C, 2.4, 15.2, 15.75, "steel", 12));

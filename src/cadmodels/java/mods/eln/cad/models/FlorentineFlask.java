@@ -68,12 +68,10 @@ public final class FlorentineFlask {
      */
     static List<Solid> flask() {
         List<Solid> m = new ArrayList<>();
-        m.add(prism('y', C, C, R, Y0, SIDE, "glass", N, false, false));
-        m.add(prism('y', C, C, R, SIDE, 14.0, "glass", N, NECK, false, false, Double.NaN));
-        m.add(prism('y', C, C, NECK, 14.0, 15.0, "glass", 12, false, false));
-        m.add(prism('z', C, 12.0, 1.0, C + R - 0.6, 15.0, "glass", 10, false, false));
+        m.add(bottle());
+        m.add(prism('z', C, 12.0, 1.0, C + R - 0.6, 15.0, "glass", 10));
         // the condensate's dip tube, from the inlet down the neck to below the oil's surface
-        m.add(prism('y', C, C, TUBE, 9.5, TOP + 0.45, "glass", 10, false, false));
+        m.add(prism('y', C, C, TUBE, 9.5, TOP + 0.45, "glass", 10));
         // the water leg, a Florentine flask's own: out of its foot, up the side to about the interface's balance height, over
         // and down to the water flange (the float valve that really holds the interface isn't drawn)
         double[] pts = {LEG_X, 2.6, 4.6, LEG_X, 2.6, LEG_Z, LEG_X, LEG_TOP, LEG_Z, C, LEG_TOP, LEG_Z, C, 4.0, LEG_Z, C, 4.0, 1.0};
@@ -82,6 +80,27 @@ public final class FlorentineFlask {
         double[] vent = {C - 1.2, LEG_TOP, LEG_Z, C - 1.2, 13.6, LEG_Z, C - 1.2, 13.6, 6.5};
         for (Frustum f : Sweep.along(vent, 0.3, 0.4)) m.add(f.material("glass"));
         return m;
+    }
+
+    /** The flask's body, shoulder and neck as one surface: drawn see-through, stacked pieces would show their ends inside. */
+    static Mesh bottle() {
+        double[][] rings = {{Y0 - 0.1, R}, {SIDE, R}, {14.0, NECK}, {15.0, NECK}};   // (height, radius; its foot sunk
+        // in the base plate, clear of the liquid's)
+        Mesh m = new Mesh("glass");
+        double[][] foot = null, lo = null;
+        for (double[] h : rings) {
+            double[][] hi = new double[N][];   // (counter-clockwise from above, a flat side to the front as Mc.prism's)
+            for (int i = 0; i < N; i++) {
+                double a = -2 * Math.PI * (i + 0.5) / N;
+                hi[i] = new double[]{C + h[1] * Math.cos(a), h[0], C + h[1] * Math.sin(a)};
+            }
+            if (lo == null) foot = hi;
+            else for (int i = 0; i < N; i++) m.poly(lo[i], lo[(i + 1) % N], hi[(i + 1) % N], hi[i]);
+            lo = hi;
+        }
+        double[][] base = new double[N][];
+        for (int i = 0; i < N; i++) base[i] = foot[N - 1 - i];
+        return m.poly(base).poly(lo);
     }
 
     /** The shell's four glass panes (all four run into the posts and meet there: one shell). */
@@ -96,7 +115,7 @@ public final class FlorentineFlask {
 
     /** The liquid inside the flask, just within its glass, the body's height (SightGlass scales it to each layer). */
     static List<Mesh> level() {
-        return List.of(prism('y', C, C, R - 0.2, Y0, Y1, "gaugeliquid", N, false, true));
+        return List.of(prism('y', C, C, R - 0.2, Y0, Y1, "gaugeliquid", N));
     }
 
     public static List<NodeModel> models() {
@@ -104,6 +123,7 @@ public final class FlorentineFlask {
         n.part("main", main());
         n.part("flask", flask());
         n.part("panes", panes());
+        n.seeThrough("flask", "panes");
         n.part("level", level());
         n.origin("level", C, Y0, C);
         n.txt.addAll(List.of("o level", "f height " + Catalog.fmt((Y1 - Y0) / 16)));

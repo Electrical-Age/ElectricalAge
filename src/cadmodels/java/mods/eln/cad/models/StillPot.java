@@ -117,7 +117,7 @@ public final class StillPot {
         // its outlet: out of the valve's body, back and over to the relief flange on top of the front right top block
         double oy = TOP + 1.0;
         for (Frustum f : Sweep.along(new double[]{sx, oy, sz, sx, oy, RZ, RX, oy, RZ, RX, 30.6, RZ}, 0.5, 0.3)) m.add(f.material("copper"));
-        m.add(prism('y', RX, RZ, 1.4, 30.0, 31.0, "steel", 10, true, false));
+        m.add(prism('y', RX, RZ, 1.4, 30.0, 31.0, "steel", 10));
         m.add(prism('y', RX, RZ, 2.0, 31.0, 32.0, "steel", 10));
         m.addAll(boltRing('y', RX, RZ, 1.7, 30.8, 31.0, 4, "brass", 0.2, 0));
         // the neck's stay down to the dome
