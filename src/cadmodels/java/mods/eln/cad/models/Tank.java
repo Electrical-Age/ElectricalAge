@@ -116,6 +116,8 @@ public final class Tank {
             n.part("pipe_iron", pipePart(PIPE_IRON_Y, "pipe_iron"));
             n.part("pipe_alloy", pipePart(PIPE_ALLOY_Y, "pipe_alloy"));
             n.part("collar", collarPart(t));
+            // (the descriptor's hitboxModelParts: the ports are drawn only where something connects)
+            n.outlineWithout("level", "vapour", "liquid", "pipe_iron", "pipe_alloy", "collar");
             n.origin("pipe_iron", PORT_X0, PIPE_IRON_Y, C)
                 .origin("pipe_alloy", PORT_X0, PIPE_ALLOY_Y, C)
                 .origin("collar", PORT_X0, COLLAR_Y, C);

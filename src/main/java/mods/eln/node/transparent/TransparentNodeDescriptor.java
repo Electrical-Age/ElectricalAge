@@ -292,17 +292,7 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
         return out;
     }
 
-    /** Triangles of named parts of obj, shifted from centred (-0.5..0.5) to block-corner (0..1) frame. */
-    protected static List<List<double[]>> hitboxOf(mods.eln.misc.Obj3D obj, String... names) {
-        List<List<double[]>> out = new ArrayList<>();
-        if (obj == null) return out;
-        for (String name : names) {
-            var p = obj.getPart(name);
-            if (p != null) addPartTriangles(p, out);
-        }
-        return out;
-    }
-
+    /** Its triangles, shifted from the centred (-0.5..0.5) to the block-corner (0..1) frame. */
     private static void addPartTriangles(mods.eln.misc.Obj3D.Obj3DPart p, List<List<double[]>> out) {
         List<double[]> t = new ArrayList<>();
         p.triangles(t);
