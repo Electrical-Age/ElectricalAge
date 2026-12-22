@@ -120,10 +120,10 @@ public final class Catalog {
             Files.writeString(dir.resolve(n.name + ".txt"), String.join("\n", txt) + "\n");
         }
         List<double[]> outline = outline(n);
+        double cover = new org.erisia.cad.Outline.Block(outlineSolids(n), 0, 0, 0).cover(outline)[0];
+        if (cover < MIN_COVER)
+            throw new IllegalStateException(String.format(Locale.ROOT, "%s: its outline covers only %.0f %% of its solids", n.name, cover * 100));
         if (!outline.isEmpty()) {
-            double cover = new org.erisia.cad.Outline.Block(outlineSolids(n), 0, 0, 0).cover(outline)[0];
-            if (cover < MIN_COVER)
-                throw new IllegalStateException(String.format(Locale.ROOT, "%s: its outline covers only %.0f %% of its solids", n.name, cover * 100));
             StringBuilder b = new StringBuilder("# selection outline from the solids (org.erisia.cad.Outline: " + org.erisia.cad.Outline.Settings.DEFAULT
                 + "): x0 y0 z0 x1 y1 z1 px, front XN, its block only\nparts");
             for (String p : outlineParts(n)) b.append(' ').append(p);

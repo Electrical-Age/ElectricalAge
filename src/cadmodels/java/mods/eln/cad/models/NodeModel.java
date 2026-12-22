@@ -29,8 +29,9 @@ public final class NodeModel {
     /** Parts its render draws blended (a furnace's glass at 0.3 alpha): written whole, nothing culled in them (Cull). */
     public final java.util.Set<String> seeThrough = new java.util.HashSet<>();
 
-    /** Parts left out of its selection outline (NAME.outline): those its descriptor doesn't hold (a valve drawn through a
-     *  getter, a belt link built above the block and moved by the render), so the outline is from the parts the game's
+    /** Parts left out of its selection outline (NAME.outline): those drawn only in some states (its descriptor's
+     *  sometimesDrawn) and those its descriptor doesn't hold (a valve drawn through a getter, a belt link built above the
+     *  block and moved by the render), so the outline is from the parts the game's
      *  hitbox is (TransparentNodeDescriptor.hitboxModelParts). */
     public final java.util.Set<String> outlineWithout = new java.util.LinkedHashSet<>();
 
