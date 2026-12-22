@@ -108,7 +108,7 @@ public final class PipeBenderCases {
                 && PipeKitItem.length(k) == 64 * 16 * xl.stockPerVoxel(), k + " " + k.getComponents());
             mv.configure(PipeSpec.SIZES.length, false, 64);
             ctx.check("pipe bender: XL standard pipe, at most 28 blocks (what a kit holds)", mv.blocks == 28
-                && 28 * PipeBenderDescriptor.stockPerBlock(mv.spec()) <= PipeKitItem.CAPACITY, "" + mv.blocks);
+                && 28 * mv.spec().stockPerBlock() <= PipeKitItem.CAPACITY, "" + mv.blocks);
             // a kit started on iron keeps iron
             mv.getInventory().setItem(PipeBenderElement.PLATES, plates(false, 1));
             mv.getInventory().setChanged();
@@ -200,7 +200,7 @@ public final class PipeBenderCases {
         public void measure(TestContext ctx) {
             PipeSpec spec = new PipeSpec(PipeSpec.sizeAt(sizeIndex), alloy, light);
             double need = blocks * PipeBenderDescriptor.platesPerBlock(spec);
-            int taken = (int) Math.ceil(need - 1e-9), stock = kitBefore * PipeSpec.IRON.stockPerVoxel() + blocks * PipeBenderDescriptor.stockPerBlock(spec);
+            int taken = (int) Math.ceil(need - 1e-9), stock = kitBefore * PipeSpec.IRON.stockPerVoxel() + blocks * spec.stockPerBlock();
             ItemStack out = m.getInventory().getItem(PipeBenderElement.OUT);
             ctx.line("pipe bender: " + m.getWaila());
             ctx.check("pipe bender: a kit of " + spec.name() + " came out holding " + stock + " stock" + (kitBefore == 0 ? "" : " (topped up)"),

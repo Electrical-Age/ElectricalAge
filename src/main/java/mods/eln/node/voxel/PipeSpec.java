@@ -99,6 +99,11 @@ public record PipeSpec(double size, boolean alloy, boolean light) implements Kit
         return (int) Math.round(size * size * wall() * UNITS);
     }
 
+    /** Pipe stock a block of it takes. */
+    public int stockPerBlock() {
+        return KitItem.VOXELS_PER_BLOCK * stockPerVoxel();
+    }
+
     /** Its width on the voxel grid: even (centred on a lattice point), at least what it's drawn. */
     public int grid() {
         return Math.max(2, 2 * (int) Math.ceil(size / 2 - 1e-9));

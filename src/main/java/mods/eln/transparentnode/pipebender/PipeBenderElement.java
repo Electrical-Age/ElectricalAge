@@ -84,7 +84,7 @@ public class PipeBenderElement extends TransparentNodeElement implements mods.el
 
     /** The kit it makes. */
     public ItemStack product() {
-        return PipeKitItem.ofStock(spec(), blocks * PipeBenderDescriptor.stockPerBlock(spec()));
+        return PipeKitItem.ofStock(spec(), blocks * spec().stockPerBlock());
     }
 
     public double progress() {

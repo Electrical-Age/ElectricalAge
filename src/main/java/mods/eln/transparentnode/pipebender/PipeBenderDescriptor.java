@@ -71,14 +71,9 @@ public class PipeBenderDescriptor extends TransparentNodeDescriptor {
 
     // ---- costs (per block of pipe: 16 voxels of its spec)
 
-    /** Stock a block of spec's pipe takes (PipeSpec.UNITS a voxel of size-1 standard pipe). */
-    public static int stockPerBlock(PipeSpec spec) {
-        return 16 * spec.stockPerVoxel();
-    }
-
     /** Plates a block (of spec's metal). */
     public static double platesPerBlock(PipeSpec spec) {
-        return (double) stockPerBlock(spec) / PipeKitRecipes.BENDER_STOCK_PER_PLATE[spec.alloy() ? 1 : 0];
+        return (double) spec.stockPerBlock() / PipeKitRecipes.BENDER_STOCK_PER_PLATE[spec.alloy() ? 1 : 0];
     }
 
     /** Energy a block: JOULES_PER_BLOCK for size-1 pipe's metal, by the metal it takes. */
@@ -88,7 +83,7 @@ public class PipeBenderDescriptor extends TransparentNodeDescriptor {
 
     /** The longest kit of spec, blocks: MAX_BLOCKS, or what one kit holds (XL standard pipe: 28). */
     public static int maxBlocks(PipeSpec spec) {
-        return Math.max(1, Math.min(MAX_BLOCKS, PipeKitItem.CAPACITY / stockPerBlock(spec)));
+        return Math.max(1, Math.min(MAX_BLOCKS, PipeKitItem.CAPACITY / spec.stockPerBlock()));
     }
 
     void draw() {

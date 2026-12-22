@@ -163,7 +163,7 @@ public class PipeKitItem extends KitItemBase {
         out.accept(Component.literal(mods.eln.i18n.I18N.tr("Lays %1$ pipe", spec.name()) + ", " + mods.eln.sim.fluid.EaUnits.ratedLine(spec.workingPa(), spec.burstPa())
             + ", " + mods.eln.i18n.I18N.tr("%1$ flow", String.format("%.3gx", spec.kPerBlock() / PipeSpec.IRON.kPerBlock()))).withStyle(net.minecraft.ChatFormatting.GRAY));
         out.accept(Component.literal(mods.eln.i18n.I18N.tr("Stock: %1$ of size-1 pipe (holds %2$ blocks)", KitItem.blocksText(length(stack) / PipeSpec.UNITS),
-            CAPACITY / PipeSpec.UNITS / 16)).withStyle(net.minecraft.ChatFormatting.GRAY));
+            CAPACITY / PipeSpec.UNITS / KitItem.VOXELS_PER_BLOCK)).withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
     /**

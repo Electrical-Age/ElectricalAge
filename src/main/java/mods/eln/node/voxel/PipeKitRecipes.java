@@ -31,10 +31,10 @@ public final class PipeKitRecipes {
      *  an iron plate 12 voxels of size-1 pipe, by hand 8; an alloy plate 54, the old hand rate 36). */
     public static final int[] BENDER_STOCK_PER_PLATE = {12 * PipeSpec.UNITS, 54 * PipeSpec.UNITS};
 
-    /** The stock PER_BLOCK plates of a tier put in its kit: a block of the tier's old pipe (iron 16, alloy 36; Baughn
-     *  2026-12-05: the stock a voxel of pipe takes goes as its size squared). */
+    /** The stock PER_BLOCK plates of a tier put in its kit: a block of the tier's old pipe (iron 16 voxels of size-1
+     *  pipe, alloy 36). */
     static int stockPerBlock(int tier) {
-        return 16 * PipeSpec.ofTier(tier).stockPerVoxel();
+        return PipeSpec.ofTier(tier).stockPerBlock();
     }
 
     /** A pipe kit's metal tier (the old large alloy kit: alloy), else -1. */

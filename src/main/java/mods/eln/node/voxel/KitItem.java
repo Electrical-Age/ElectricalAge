@@ -12,6 +12,8 @@ import net.minecraft.world.item.ItemStack;
  */
 public interface KitItem extends Pourable {
     int MAX = 1024;
+    /** A kit's length counts voxels: this many to a block. */
+    int VOXELS_PER_BLOCK = 16;
 
     /** A kit of this item holding len voxels (empty if none). */
     ItemStack make(int len);
@@ -95,7 +97,7 @@ public interface KitItem extends Pourable {
      *  blocksNumber (this, blocksShort, the messages), so the same length reads the same everywhere.
      *  Messages take blocksText whole ("Laid %1$ of %2$"), so one block reads "1 block" there too. */
     public static String blocksText(int v) {
-        return v == 16 ? mods.eln.i18n.I18N.tr("1 block") : mods.eln.i18n.I18N.tr("%1$ blocks", blocksNumber(v));
+        return v == VOXELS_PER_BLOCK ? mods.eln.i18n.I18N.tr("1 block") : mods.eln.i18n.I18N.tr("%1$ blocks", blocksNumber(v));
     }
 
     /** A whole number of blocks for a message: "1 block", "12 blocks" (the integer twin of blocksText). */
@@ -105,8 +107,9 @@ public interface KitItem extends Pourable {
 
     /** Voxels as a number of blocks: whole and half blocks exactly, else to two places ("1", "7.5", "2.25"; 1 voxel "0.06"). */
     static String blocksNumber(int v) {
-        return v % 16 == 0 ? String.valueOf(v / 16)
-            : v % 8 == 0 ? String.format(java.util.Locale.ROOT, "%.1f", v / 16.0) : String.format(java.util.Locale.ROOT, "%.2f", v / 16.0);
+        double blocks = v / (double) VOXELS_PER_BLOCK;
+        return v % VOXELS_PER_BLOCK == 0 ? String.valueOf(v / VOXELS_PER_BLOCK)
+            : String.format(java.util.Locale.ROOT, v % (VOXELS_PER_BLOCK / 2) == 0 ? "%.1f" : "%.2f", blocks);
     }
 
     /** The short form for the HUD and the radial: "2.25 bl". */
