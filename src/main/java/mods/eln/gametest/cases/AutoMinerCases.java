@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Auto Miner at work: a drill, pipes, a chest at its drop position, and 800 V on its power load (a source on the
+ * The Auto Miner at work: a drill, pipes, a chest at its drop position, and 400 V on its power load (a source on the
  * load itself: its power ports are ghost blocks). Each case puts back the world it dug into under its box.
  */
 public final class AutoMinerCases {
