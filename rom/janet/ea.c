@@ -18,6 +18,7 @@ static float bitsf(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 
 /* Set while a task fiber runs, so Break interrupts the task, not the scheduler; and whether it did. */
 static volatile int task_running, interrupted;
+extern JanetFiber *ea_task;   /* the task running (debug.c) */
 static volatile int break_seen;
 
 JANET_FN(cfun_send, "(ea/send target type index value &opt source)",
@@ -174,7 +175,9 @@ JANET_FN(cfun_run, "(ea/run fiber value)",
     Janet out = janet_wrap_nil();
     interrupted = 0;
     task_running = 1;
+    ea_task = f;
     janet_continue(f, argv[1], &out);
+    ea_task = NULL;
     task_running = 0;
     if (interrupted) {
         interrupted = 0;

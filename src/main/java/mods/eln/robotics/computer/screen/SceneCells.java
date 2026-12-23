@@ -283,7 +283,7 @@ public final class SceneCells {
         int inner = Math.max(title.length() + 2, bw);
         for (String l : lines) inner = Math.max(inner, l.length() + 2);
         inner = Math.min(inner, win.cw - 2);
-        int bh = lines.length + 4;
+        int bh = Math.max(3, Math.min(lines.length + 4, win.ch));   // (in a low window the text gives way, not the buttons)
         int x = win.x + Math.max(0, (win.cw - inner - 2) / 2), y = win.y + Math.max(0, (win.ch - bh) / 2);
         int[][] out = new int[1 + buttons.size()][];
         out[0] = new int[]{x, y, inner + 2, bh};
@@ -324,7 +324,7 @@ public final class SceneCells {
         String title = Form.str(win.ask, 3, "");
         if (!title.isEmpty()) text(" " + title + " ", x + 1, y, bw - 2, ink);
         String[] lines = Form.str(win.ask, 4, "").split("\n", -1);
-        for (int i = 0; i < lines.length; i++) text(lines[i], x + 2, y + 1 + i, bw - 4, ink);
+        for (int i = 0; i < Math.min(lines.length, bh - 3); i++) text(lines[i], x + 2, y + 1 + i, bw - 4, ink);
         List<String> b = buttons(win.ask);
         for (int i = 0; i < b.size(); i++) {
             int[] at = lay[1 + i];

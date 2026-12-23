@@ -56,12 +56,16 @@
   (if fib (debug/stacktrace fib err "") (eprint "error: " err))
   (flush))
 
-(def- failed @[])      # [fiber error] of tasks that failed with nobody waiting: kept for Probe (the last 10)
-(def- paused @{})      # task -> true: stopped at a breakpoint, until Probe lets it go on
+(def- failed @[])      # [fiber error window] of tasks whose crash box came up: kept for Probe (the last 10)
+(def- paused @{})      # task -> the place it is stopped at, [window file line], until Probe lets it go on
+(var- running nil)     # the task having its turn
 (def- stepping @{})    # task -> how far it runs before it stops again (Probe's; the scheduler runs it by probe/run)
 (def- breaks @{})      # source file -> @{line true}: Probe's breakpoints
 (var- probe-call nil)  # (name & args): a function of Probe's, loaded when first needed
 (var- fault nil)       # (task error): a crashed task's box
+(var- window-of nil)   # (task): the window of the program it belongs to
+(def- faults @{})      # window -> how many of its program's tasks crashed since its box came up
+(def- ignored @{})     # window -> [place error] of the crash last ignored there, and until when it stays quiet
 
 (defn- finish [f result]
   (put tasks f nil)
@@ -70,8 +74,6 @@
     (do (put joiners f nil) (array/push ready [j result]))
     (when (= :error (result 0))
       (print-error (result 1) (result 2))
-      (array/push failed [f (result 1)])
-      (when (> (length failed) 10) (array/remove failed 0))
       (unless (= "stopped by Break" (result 1)) (fault f (result 1))))))
 
 (defn- park [f req]
@@ -86,6 +88,7 @@
     _ (array/push ready [f nil])))
 
 (defn- step [f v]
+  (set running f)
   (def r (if (get stepping f) (probe-call 'probe/run f v) (ea/run f v)))
   (case (fiber/status f)
     :dead (finish f [:ok r])
@@ -93,8 +96,10 @@
     :user8 (do (set broke true) (finish f [:error "stopped by Break" f]))
     :interrupted (do (set broke true) (finish f [:error "stopped by Break" f]))
     # (at a breakpoint, or (debug) in a program: it waits for Probe. One still stepping has only used up its turn)
-    :debug (if (get stepping f) (array/push ready [f nil])
-             (do (put paused f true) (spawn probe-call 'probe/open f)))
+    # (a line stops one task of a program at a time: else a breakpoint in a bus/on handler piled up a task a packet)
+    :debug (let [place [(window-of f) ;(array/slice (or (ea/where f) [nil 0]) 0 2)]]
+             (if (or (get stepping f) (index-of place (values paused))) (array/push ready [f nil])
+               (do (put paused f place) (spawn probe-call 'probe/open f))))
     (park f r)))
 
 (defn- drop-fiber [f]
@@ -123,9 +128,7 @@
   []
   (if broke (set broke nil)
   (if (and repl-eval (get tasks repl-eval))
-    (let [f repl-eval]
-      (drop-fiber f)
-      (finish f [:error "stopped by Break" f]))
+    (stop-tasks [repl-eval])
     (do
       (def stop (filter |(not (get system $)) (keys tasks)))
       (stop-tasks stop)
@@ -136,12 +139,24 @@
 (defn- packet [t]
   {:target (t 0) :source (t 1) :type (get bus/types (t 2) (t 2)) :index (t 3) :value (t 4)})
 
+(defn- accepts "Whether a program's test takes packet p; [:failed error] if it broke (it runs in the scheduler)." [pred p]
+  (def fib (fiber/new (fn [] (pred p)) :ai))
+  (def r (resume fib))
+  (case (fiber/status fib) :dead r :error [:failed r] [:failed "a test of packets can't wait"]))
+(defn- failed? [r] (and (tuple? r) (= :failed (get r 0))))
+
 (defn- deliver [p]
-  (each [pred f env] handlers
-    (when (pred p) (fiber/setenv (spawn f p) env)))
+  (def broken @[])
+  (each h handlers
+    (def [pred f env] h)
+    (def r (accepts pred p))
+    (cond (failed? r) (do (array/push broken h) (fiber/setenv (spawn error (r 1)) env))   # (its crash; it hears no more)
+          r (fiber/setenv (spawn f p) env)))
+  (each h broken (array/remove handlers (index-of h handlers)))
   (def still @[])
   (each w waiters
-    (if ((w 0) p) (array/push ready [(w 1) p]) (array/push still w)))
+    (def r (accepts (w 0) p))
+    (cond (failed? r) (array/push ready [(w 1) r]) r (array/push ready [(w 1) p]) (array/push still w)))
   (array/clear waiters)
   (array/concat waiters still))
 
@@ -224,7 +239,14 @@
     (array/concat handlers keep)
     (length stop)))
 
+(defn- forget-window "Everything kept about window w, now closed (the next of its number starts clean)." [w]
+  (eachk k ui-handlers (when (= w (k 0)) (put ui-handlers k nil)))
+  (each t [win-handlers asks win-sizes minimized faults ignored] (put t w nil)))
+
+(var- probe-closed nil)   # (window): tells Probe a window goes, in case it is its own
+
 (defn- proc-close "Stop the process in tab t and remove its tab." [t]
+  (probe-closed t)
   (proc-stop t)
   (def p (get procs t))
   (put procs t nil)
@@ -232,11 +254,10 @@
   (def keep (filter |(not= t ($ 1)) outputs))
   (array/clear outputs)
   (array/concat outputs keep)
-  (eachk k ui-handlers (when (= t (k 0)) (put ui-handlers k nil)))
-  (put win-handlers t nil)
-  (put asks t nil)
-  (put win-sizes t nil)
-  (put minimized t nil)   # (the next window of this number isn't an icon)
+  (def others (filter |(not= t ($ 2)) failed))
+  (array/clear failed)
+  (array/concat failed others)
+  (forget-window t)
   (ui/send 'unwindow t))
 
 (defn- screen-break "Break for tab t: the REPL's (tab 1) or a process's." [t]
@@ -356,7 +377,7 @@
       (ea/wait (next-deadline))
       (let [batch (array/slice ready)]
         (array/clear ready)
-        (each [f v] batch (step f v))))))
+        (each [f v] batch (when (get tasks f) (step f v))))))) # (one earlier in the batch may have stopped it)
 
 # ---- the bus
 
@@ -392,7 +413,8 @@
 (defn bus/wait
   "Wait for a packet for this computer that pred accepts (any, if pred is nil); nil after timeout seconds."
   [&opt pred timeout]
-  (yield [:packet (or pred (fn [_] true)) (if timeout (+ (ea/ticks) (math/ceil (* 20 timeout))))]))
+  (def p (yield [:packet (or pred (fn [_] true)) (if timeout (+ (ea/ticks) (math/ceil (* 20 timeout))))]))
+  (if (failed? p) (error (p 1)) p))
 
 (defn bus/on
   "Call (f packet) in a task of its own for every packet whose type is type (or that pred accepts, given a function).
@@ -551,11 +573,7 @@
 (defn ui/size "Window w's content size [cw ch], as last opened, placed or sized by a player." [w]
   (get win-sizes w [ui/width ui/height]))
 (defn ui/unwindow "Close window w." [w]
-  (eachk k ui-handlers (when (= w (k 0)) (put ui-handlers k nil)))
-  (put win-handlers w nil)
-  (put asks w nil)
-  (put win-sizes w nil)
-  (put minimized w nil)
+  (forget-window w)
   (ui/send 'unwindow w))
 (defn ui/front "Raise window w." [w] (ui/send 'front w))
 (defn ui/back "Lower window w." [w] (ui/send 'back w))
@@ -781,6 +799,14 @@
 
 (defn- revision [text] (string (hash text)))
 
+(defn- set-breaks "Put Probe's breakpoints into what was just compiled from path; a task being stepped stops at any line." [path]
+  (def b (get breaks path))
+  (cond (get stepping running) (ea/line-breaks path nil true)
+        b (ea/line-breaks path (keys b) true)))
+
+(let [source (get module/loaders :source)]
+  (put module/loaders :source (fn [path args] (def env (source path args)) (set-breaks path) env)))
+
 (defn- run-source [src path env]
   (def p (parser/new))
   (parser/consume p src)
@@ -788,16 +814,21 @@
   (while (parser/has-more p)
     (def form (parser/produce p))
     (def thunk (compile form env path))
-    (when-let [b (get breaks path)] (ea/line-breaks path (keys b) true))
+    (set-breaks path)
     (if (function? thunk) (thunk)
       (error (string path ":" (get thunk :line "?") ": " (get thunk :error)))))
   (when (= :error (parser/status p)) (error (string path ": " (parser/error p)))))
 
 (defn run-file
   "Run a Janet file's forms one after another in this task, so the program may sleep and wait on the bus at its top
-  level (dofile would treat a wait as the end of a form). A fresh environment unless env is given."
+  level (dofile would treat a wait as the end of a form). Its definitions go in env; by default in the process's own
+  environment if this is the first file it runs (Probe shows them, and its Shell here knows them), else a fresh one."
   [path &opt env]
-  (run-source (slurp path) path (or env (make-env (curenv)))))
+  (def cur (curenv))
+  (def own (and (nil? env) (nil? (cur :program))
+                (some (fn [[t p]] (and (= cur (p :env)) (not (get repl-tabs t)))) (pairs procs))))
+  (when own (put cur :program path))
+  (run-source (slurp path) path (or env (if own cur (make-env cur)))))
 
 (defn load
   "Run a Janet file's forms in the environment of the task that calls it, so its definitions stay there: at the REPL,
@@ -1201,34 +1232,43 @@
 
 (defn- on-disk? "Is a source name a file's, not the ROM's?" [s] (and s (string/find ":/" s)))
 
-(defn- window-of "The window of the program a task belongs to (the Shell's: 1)." [f]
-  (or (find |(env-of? f (get-in procs [$ :env])) (keys procs)) 1))
+(set window-of (fn [f] (or (find |(env-of? f (get-in procs [$ :env])) (keys procs)) 1)))   # (the Shell's: 1)
+(set probe-closed (fn [w] (when probe-env (probe-call 'probe/closed w))))
 
 (def- FAULT-ID 65001)
-(def- faults @{})   # window -> how many of its program's tasks crashed since its box came up
 # A crashed task says so in a box over its program's window, whatever the program (Baughn 2026-12-23: machines too): one
 # box a program, which counts what crashes behind it.
 (set fault
   (fn [f err]
     (def w (window-of f))
-    (def n (+ 1 (get faults w 0)))
-    (put faults w n)
-    (when (= n 1)
-      (def at (find |(on-disk? ($ :source)) (frames f)))
-      (def said (string err))
-      (when (ui/minimized? w) (ui/restore w))
-      (ui/front w)
-      (ui/ask w FAULT-ID "Dynamo fault"
-              (string "Task halted. Dynamo fault " (string/format "%08X" (band 0xFFFF (hash said)))
-                      (if at (string "\nat " (last (string/split "/" (at :source))) " line " (at :source-line)) "")
-                      "\n" (string/slice said 0 (min 60 (length said))))
-              ["Probe" "Ignore"]
-              (fn [i]
-                (def more (- (get faults w 1) 1))
-                (put faults w nil)
-                (when (> more 0) (eprint more " more crashed meanwhile"))
-                (when (= i 0) (probe-call 'probe/open f)))
-              :fault))))
+    (def at (find |(on-disk? ($ :source)) (frames f)))
+    (def place (if at (string "\nat " (last (string/split "/" (at :source))) " line " (at :source-line)) ""))
+    (def said (string err))
+    (def [what until] (get ignored w [nil 0]))
+    (cond
+      (get faults w) (put faults w (+ 1 (faults w)))
+      # (the crash just ignored: it stays quiet a while, else one in a busy handler never let go of the window)
+      (and (= what [place said]) (< (now) until)) nil
+      (do
+        (put faults w 1)
+        (array/push failed [f err w])
+        (when (> (length failed) 10) (array/remove failed 0))
+        (def shown (if (get win-sizes w) w 1))   # (a program that closed its window: over the Shell)
+        (when (ui/minimized? shown) (ui/restore shown))
+        (ui/front shown)
+        (ui/ask shown (if (= w shown) FAULT-ID (+ FAULT-ID w)) "Dynamo fault"
+                (string "Task halted. Dynamo fault " (string/format "%08X" (band 0xFFFF (hash said))) place
+                        "\n" (string/slice said 0 (min 60 (length said))))
+                ["Probe" "Ignore"]
+                (fn [i]
+                  (def more (- (get faults w 1) 1))
+                  (put faults w nil)
+                  (when (> more 0) (eprint more " more crashed meanwhile"))
+                  (if (= i 0) (probe-call 'probe/open f)
+                    (do
+                      (put ignored w [[place said] (+ (now) 10)])
+                      (when-let [k (find-index |(= f ($ 0)) failed)] (array/remove failed k)))))
+                :fault)))))
 
 (defn probe
   "Probe, the debugger: programs and their tasks, the source with the line a task stands at, its calls, and their

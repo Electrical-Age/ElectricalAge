@@ -511,6 +511,151 @@ class StdlibTest {
         assertEquals(3, screen.scene.active);
     }
 
+    void press(int address) {
+        m.bus.give(List.of(new Packet(0, address, PacketType.PRESS, 1, 0)));
+    }
+
+    /** Clicks a row of Probe's source (window 3). */
+    void clickSource(int row) {
+        send("(select 3 " + (screen.scene.windows.get(3).elements.containsKey(100) ? 100 : 101) + " " + row + ")");
+    }
+
+    static final String STEPS = String.join("\\n",
+        "(sleep 10)",                                    // 1
+        "(def rng (math/rng 1))",
+        "(var got 0)",
+        "(defn one [x]",
+        "  (+ x 1))",                                    // 5
+        "(defn two [x]",
+        "  (one x))",
+        "(def t (try (two 1) ([e] 0)))",
+        "(def s (string/replace \\\"a\\\" (fn [m]",
+        "  \\\"b\\\") \\\"cat\\\"))",                   // 10
+        "(forever",
+        "  (def v (bus/wait (fn [p]",
+        "    (= :press (p :type))) 1))",
+        "  (++ got))") + "\\n";
+
+    /** A step goes on to the file's next form and past calls in a tail or a try; code the scheduler or C calls never stops. */
+    @Test
+    void probeStepsAFilesFormsAndNeverStopsTheScheduler() {
+        type("(do (spit \"RAM:/q.janet\" \"" + STEPS + "\") (proc/start \"forms\" run-file \"RAM:/q.janet\"))");
+        tick(20, "\n2\n> ");
+        type("(probe)");
+        tick(60, "\n3\n> ");
+        tick(20, null);
+        pick(3, 20, "waiting line 1");
+        assertEquals("1 (sleep 10)", here(3), "a task that sleeps is shown where its program waits, not in the ROM");
+        send("(press 3 1)");
+        for (int t = 0; t < 250 && !label(3, 9).startsWith("Stopped"); t++) tick(1, null);
+        tick(10, null);   // (the source comes after the state)
+        assertEquals("2 (def rng (math/rng 1))", here(3));
+        assertTrue(rows(3, 21).get(0).startsWith("(program) 2") && rows(3, 21).size() == 1, rows(3, 21).toString());
+        for (int k = 0; k < 10 && !here(3).startsWith("8 "); k++) send("(press 3 2)");
+        assertEquals("8 (def t (try (two 1) ([e] 0)))", here(3));
+        send("(press 3 2)");
+        assertTrue(here(3).startsWith("9 "), "over a try in one step: " + here(3));
+        send("(press 3 2)");   // (string/replace calls the function on line 10: it isn't stopped there, nor broken)
+        assertTrue(here(3).startsWith("11 "), here(3) + " " + screen.console);
+        send("(press 3 2)");
+        assertTrue(here(3).startsWith("12 "), "the loop's body, though Janet makes a function of it: " + here(3));
+        // its definitions are the program's, values that aren't data among them
+        pick(3, 20, "forms");
+        assertTrue(rows(3, 22).stream().anyMatch(r -> r.startsWith("rng = <core/rng")), rows(3, 22).toString());
+        assertTrue(rows(3, 22).containsAll(List.of("t = 2", "s = \"cbt\"")), rows(3, 22).toString());
+        // a breakpoint in a bus/wait test, which runs in the scheduler: the computer lives on
+        clickSource(12);
+        assertTrue(source(3).get(12).startsWith("*"), source(3).toString());
+        pick(3, 20, "stopped");
+        send("(press 3 4)");
+        tick(10, null);
+        press(23);
+        tick(10, null);
+        type("(+ 40 2)");
+        tick(20, "\n42\n> ");
+        // the program shown is closed: Probe goes on with the Shell
+        pick(3, 20, "forms");
+        type("(proc/close 2)");
+        tick(40, null);
+        assertNull(screen.scene.windows.get(3).ask, String.valueOf(screen.scene.windows.get(3).ask));
+        assertEquals("Shell", rows(3, 20).get(0));
+        // closed from outside, it still takes its breakpoints along
+        type("(proc/close 3)");
+        tick(20, null);
+        type("(length breaks)");
+        tick(20, "\n0\n> ");
+    }
+
+    /** Break ends a Shell form that Probe stopped, or that a long step is running, and the Shell takes the next. */
+    @Test
+    void breakEndsAStoppedForm() {
+        type("(do (debug) (forever))");
+        tick(80, null);
+        assertEquals("Probe", screen.scene.windows.get(2).title, screen.console.toString());
+        breakTab(1);
+        tick(20, "stopped by Break\n> ");
+        type("[(length paused) (length stepping)]");
+        tick(20, "(0 0)\n> ");
+        type("(do (spit \"RAM:/l.janet\" \"(defn spin []\\n  (var i 0)\\n  (while true\\n    (++ i)\\n    (+ i 1)))\\n\") (load \"RAM:/l.janet\"))");
+        tick(20, "\n> ");
+        type("(do (debug) (spin))");
+        tick(40, null);
+        send("(press 2 3)");   // out of a call that never ends
+        breakTab(1);
+        tick(40, "stopped by Break\n> ");
+        type("[(length paused) (length stepping) (length ready)]");
+        tick(20, "(0 0 0)\n> ");
+    }
+
+    /** A bus/on breakpoint stops one task, not one a packet; a crash in every packet's task asks once, and Ignore holds a while. */
+    @Test
+    void busyHandlersDontPileUp() {
+        type("(do (spit \"RAM:/h.janet\" \"(var n 0)\\n(bus/on :press (fn [p]\\n  (++ n)\\n  (when (> n 100) (error \\\"full\\\"))))\\n(forever (sleep 1))\\n\")"
+            + " (proc/start \"busy\" run-file \"RAM:/h.janet\"))");
+        tick(40, "\n2\n> ");
+        type("(probe)");
+        tick(60, "\n3\n> ");
+        tick(20, null);
+        pick(3, 20, "busy");
+        clickSource(2);
+        for (int k = 0; k < 6; k++) {
+            press(23);
+            tick(3, null);
+        }
+        tick(20, null);
+        assertEquals(1, rows(3, 20).stream().filter(r -> r.startsWith(" stopped")).count(), rows(3, 20).toString());
+        assertTrue(label(3, 9).startsWith("Stopped at h.janet line 3"), label(3, 9));
+        send("(press 3 4)");
+        clickSource(2);   // (the breakpoint goes)
+        // a test of packets that breaks is a crash of its program, not the computer's end
+        type("(proc/start \"broken\" (fn [] (bus/wait (fn [p] (+ nil 1)))))");
+        tick(20, "\n4\n> ");
+        type("(proc/start \"storm\" (fn [] (bus/on :press (fn [p] (error \"again\")))))");
+        tick(20, "\n5\n> ");
+        for (int k = 0; k < 5; k++) {
+            press(23);
+            tick(3, null);
+        }
+        assertNotNull(screen.scene.windows.get(4).ask, "the broken test's box");
+        assertNotNull(screen.scene.windows.get(5).ask, "the storm's box");
+        type("(length failed)");
+        tick(20, "\n2\n> ");   // (one kept for each box)
+        send("(answer 5 65001 1)");
+        press(23);
+        tick(10, null);
+        assertNull(screen.scene.windows.get(5).ask, "ignored: the same crash stays quiet a while");
+        tick(200, null);
+        press(23);
+        tick(10, null);
+        assertNotNull(screen.scene.windows.get(5).ask, "and is told again after it");
+        type("(proc/close 5)");
+        tick(20, null);
+        type("(proc/start \"next\" (fn [] (sleep 1) (error \"mine\")))");
+        tick(20, "\n5\n> ");
+        tick(30, null);
+        assertNotNull(screen.scene.windows.get(5).ask, "a new program in that window has its own box");
+    }
+
     /**
      * Baughn (2026-12-23): a crashed task says so in a red box over its program's window; Probe opens where it crashed.
      * One box for a program, behind any requester of its own; a task stopped by Break has none.

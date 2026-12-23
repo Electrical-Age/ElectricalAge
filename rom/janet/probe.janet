@@ -9,14 +9,17 @@
 (def LINES 160)       # source lines sent at most
 (def ABOVE 4)         # lines shown over the current one
 (def STOPS 200)       # lines a step passes at most before the other tasks get their turn
-(def SRC-H 11)
 
 (var win nil)         # Probe's window, while it is open
 (var chosen nil)      # what is shown: [:task f] or [:program window]
 (var call-at 0)       # the call shown, 0 the innermost
 (var path @[])        # values gone into, from the call's variables: [label value] each
-(var src-file nil)    # the source shown,
-(var src-top 1)       # its first line sent
+(var picked false)    # the player picked that call; else it is the innermost on a disk
+(var stood nil)       # where the chosen task stood when last shown
+(var note nil)        # said instead of the task's state, until something else is chosen
+(var src-at nil)      # the [file line] whose source is shown,
+(var src-top 1)       # its first line sent,
+(var src-text nil)    # and its lines, [number text]
 (var src-id 100)      # the list's element: a new one starts at its top on every screen
 (def sent @{})        # element -> what it shows, to send only what changed
 (def acts @{})        # element -> what its rows stand for
@@ -34,31 +37,40 @@
            :function (string "<function " (or (disasm v :name) "?") ">")
            :cfunction "<cfunction>"
            :fiber (string "<task " (fiber/status v) ">")
-           (string/format "%j" v)))
+           (describe v)))   # (%j refuses what isn't data: a parser, a file, nan)
   (if (> (length s) 48) (string (string/slice s 0 45) "...") s))
 
-(defn inside "What is in a value: [label value] rows." [v]
-  (case (type v)
-    :table (seq [k :in (take 200 (sort-by short (keys v)))] [(short k) (get v k)])
-    :struct (seq [k :in (take 200 (sort-by short (keys v)))] [(short k) (get v k)])
-    :array (seq [i :range [0 (min 200 (length v))]] [(string i) (v i)])
-    :tuple (seq [i :range [0 (min 200 (length v))]] [(string i) (v i)])
-    []))
+(defn inside "What is in a value: [label value] rows, 200 at most." [v]
+  (def rows @[])
+  (var k (next v))
+  (while (and (not (nil? k)) (< (length rows) 200))
+    (array/push rows [(short k) (get v k)])
+    (set k (next v k)))
+  (if (dictionary? v) (sort-by first rows) rows))
 
 (defn base [file] (last (string/split "/" file)))
 
 # ---- running a task a step at a time (the scheduler's: probe/run stands in for ea/run)
 
+(defn ends? "Whether a step begun at st's place ends at a breakpoint reached at place." [{:how how :from from} place]
+  (def [_ line depth owner body] place)
+  (def [_ line0 depth0 owner0 body0] (or from [nil 0 0]))
+  (def same (and (= depth depth0) (= owner owner0)))   # the call it began in, not one that took its place
+  (cond (nil? from) true
+        (= how :out) (< depth depth0)
+        (and same (= line line0) (not= body body0)) false   # (a try's body, on the try's own line)
+        (= how :over) (or same (< depth depth0))
+        true))
+
 (defn probe/run "Run task f to where its step ends, or its turn does." [f v]
-  (def {:how how :depth from} (get stepping f))
+  (def st (get stepping f))
   (ea/line-breaks nil nil true)
   (var r (ea/run f v))
   (var n 0)
   (var there false)
   (while (= :debug (fiber/status f))
-    (def [file line depth] (or (ea/where f) [nil 0 0]))
-    (set there (or (get-in breaks [file line])
-                   (case how :into true :over (<= depth from) :out (< depth from))))
+    (def place (ea/where f))
+    (set there (or (nil? place) (get-in breaks [(place 0) (place 1)]) (ends? st place)))
     (when (or there (>= (++ n) STOPS)) (break))
     (set r (ea/run f nil)))
   (ea/line-breaks nil nil false)
@@ -70,17 +82,14 @@
 
 (defn failure [f] (find |(= f ($ 0)) failed))
 
-(defn standing "Where a task stands on a disk's source: its first call there, or nil." [f]
-  (find |(on-disk? ($ :source)) (frames f)))
-
 (defn task-row [f]
-  (def at (standing f))
+  (def at (ea/where f))
   (string " " (cond
                 (failure f) "crashed"
                 (get paused f) "stopped"
                 (get stepping f) "stepping"
                 "waiting")
-          (if at (string " line " (at :source-line)) "")))
+          (if at (string " line " (at 1)) "")))
 
 (defn all-tasks "[text what] rows: each program, its tasks under it." []
   (def rows @[])
@@ -89,19 +98,22 @@
     (def env (proc-env-of w))
     (unless (= w win)
       (array/push rows [(if (= w 1) "Shell" (get-in procs [w :name])) [:program w]])
-      (each f (array/concat (filter |(= w (window-of ($ 0))) failed) (keys tasks))
+      (each f (array/concat (filter |(= w ($ 2)) failed) (keys tasks))
         (def f (if (indexed? f) (f 0) f))
         (when (and (env-of? f env) (not (get system f)))
           (array/push rows [(task-row f) [:task f]])))))
   rows)
 
 (defn program-file "The disk file a program was made from, as far as it shows." [w]
-  (or (when-let [a (get-in procs [w :app])] (string a "main.janet"))
-      (some (fn [f] (when (env-of? f (proc-env-of w)) (get (standing f) :source))) (keys tasks))
-      (some |(when (table? $) (when-let [m ($ :source-map)] (when (on-disk? (m 0)) (m 0)))) (values (proc-env-of w)))))
+  (def env (or (proc-env-of w) @{}))
+  (or (env :program)
+      (some (fn [f] (when (env-of? f env) (get (ea/where f) 0))) (keys tasks))
+      (some |(when (table? $) (when-let [m ($ :source-map)] (when (on-disk? (m 0)) (m 0)))) (values env))))
 
-(defn calls "The chosen task's calls." []
-  (if (and chosen (= :task (chosen 0))) (frames (chosen 1)) []))
+(defn calls "The chosen task's calls, as far out as its program's own (all, if none is a disk's)." []
+  (def cs (if (and chosen (= :task (chosen 0))) (frames (chosen 1)) []))
+  (def own (filter |(on-disk? ((cs $) :source)) (range (length cs))))
+  (if (empty? own) cs (array/slice cs 0 (+ 1 (last own)))))
 
 (defn variables "[label value] rows for the lower right list." []
   (cond
@@ -129,14 +141,14 @@
 (defn put-list [id x y w h rows on-row &opt mark]
   (def items (map first rows))
   (put acts id (map |(get $ 1) rows))
-  (def now-shown [items mark])
+  (def now-shown [items mark x y w h])
   (unless (deep= now-shown (get sent id))
     (put sent id now-shown)
     (ui/list win id x y w h items (fn [i] (def what (get-in acts [id i])) (unless (nil? what) (on-row what))) mark)))
 
 (defn put-text [id x y colour s]
-  (unless (deep= [colour s] (get sent id))
-    (put sent id [colour s])
+  (unless (deep= [colour s x y] (get sent id))
+    (put sent id [colour s x y])
     (ui/text win id x y colour s)))
 
 (var refresh nil)
@@ -144,11 +156,20 @@
 (defn choose [what]
   (set chosen what)
   (array/clear path)
-  (set call-at 0)
-  (when (= :task (what 0))
-    (set call-at (or (find-index |(on-disk? ($ :source)) (frames (what 1))) 0)))
-  (set src-file nil)
+  (set picked false)
+  (set stood nil)
+  (set note nil)
+  (set src-at nil)
   (refresh))
+
+(defn follow "The call to show: the one picked, until the task moves; else its innermost on a disk." [cs]
+  (def at (if (and chosen (= :task (chosen 0))) (ea/where (chosen 1))))
+  (unless (= at stood)
+    (set stood at)
+    (set picked false)
+    (array/clear path))
+  (unless (and picked (< call-at (length cs)))
+    (set call-at (or (find-index |(on-disk? ($ :source)) cs) 0))))
 
 (defn current "The [file line] of the call shown; the line nil for a program." []
   (when chosen
@@ -166,72 +187,77 @@
   (when (empty? lines) (put breaks file nil))
   (refresh))
 
-(defn show-source []
-  (def [file line] (or (current) [nil nil]))
+(defn load-lines "Show file from line top on; a new list, so that it starts at its top on every screen." [file top]
+  (set src-top (max 1 top))
+  (set src-text (if (on-disk? file) (try (read-lines file src-top LINES) ([_] nil))))
+  (ui/remove win src-id)
+  (set src-id (if (= src-id 100) 101 100))
+  (put sent src-id nil))
+
+(defn show-source [h]
+  (def at (or (current) [nil nil]))
+  (def [file line] at)
   (def there (on-disk? file))
-  (def moved (or (not= file src-file) (and line (not (<= src-top line (+ src-top LINES -1))))))
-  (when (or moved (not (deep= line (get sent :line))))
-    (when line (set src-top (max 1 (- line ABOVE))))
-    (when (and moved (not line)) (set src-top 1))
-    (set src-file file)
-    (put sent :line line)
-    (put sent src-id nil)
-    (ui/remove win src-id)
-    (set src-id (if (= src-id 100) 101 100))
-    (put sent src-id nil)
-    (put sent :text (if there (try (read-lines file src-top LINES) ([_] nil)))))
-  (def text (get sent :text))
-  (put-text 10 23 1 :yellow
+  (unless (= at src-at)   # (only then: the player may have paged on)
+    (set src-at at)
+    (load-lines file (if line (- line ABOVE) 1)))
+  (put-text 10 23 2 :yellow
             (string/format "%-52s" (cond there file file "In the ROM: no source to show" "")))
   (def lines (get breaks file {}))
   (def rows
-    (if text
+    (if src-text
       (array/concat
-        (if (> src-top 1) @[["      ... earlier lines" [:page (max 1 (- src-top LINES))]]] @[])
-        (map (fn [[n s]] [(string/format "%s%s%4d %s" (if (get lines n) "*" " ") (if (= n line) ">" " ") n s) [:line n]]) text)
-        (if (= LINES (length text)) @[["      ... later lines" [:page (+ src-top LINES)]]] @[]))
+        (if (> src-top 1) @[["      ... earlier lines" [:page (- src-top LINES)]]] @[])
+        (map (fn [[n s]] [(string/format "%s%s%4d %s" (if (get lines n) "*" " ") (if (= n line) ">" " ") n s) [:line n]]) src-text)
+        (if (= LINES (length src-text)) @[["      ... later lines" [:page (+ src-top LINES)]]] @[]))
       (if there @[[(string "Can't read " (base file) ": is its disk in?") nil]] @[])))
-  (put-list src-id 23 2 :fill SRC-H rows
-            (fn [[what n]]
-              (if (= what :line) (set-break file n)
-                (do
-                  (set src-top n)
-                  (put sent :text (try (read-lines file n LINES) ([_] nil)))
-                  (refresh))))
+  (put-list src-id 23 3 :fill h rows
+            (fn [[what n]] (if (= what :line) (set-break file n) (do (load-lines file n) (refresh))))
             (if line (find-index |(= [:line line] ($ 1)) rows))))
 
 (defn show-state []
   (def f (if (and chosen (= :task (chosen 0))) (chosen 1)))
   (def bad (if f (failure f)))
-  (def at (if f (standing f)))
-  (def place (if at (string " at " (base (at :source)) " line " (at :source-line)) ""))
+  (def at (if f (ea/where f)))
+  (def place (if at (string " at " (base (at 0)) " line " (at 1)) ""))
   (def said (cond
+              note note
               bad (string "Crashed" place ": " (bad 1))
-              (nil? f) "Choose a task, or click a line for a breakpoint"
+              (nil? f) "Choose a task, or click a line to set a breakpoint"
               (get paused f) (string "Stopped" place)
-              (get stepping f) (string "Stops at the next line it runs")
+              (get stepping f) (case ((stepping f) :how)
+                                 :out "Running until this call is done"
+                                 :over "Running to the next line of this call"
+                                 "Running to the next line")
               (get tasks f) (string "Waiting" place)
               "This task has ended"))
-  (put-text 9 34 0 (cond bad :red (and f (get paused f)) :lime :light-gray)
-            (string/slice said 0 (min (length said) (max 0 (- ((ui/size win) 0) 34))))))
+  (put-text 9 0 1 (cond bad :red (and f (get paused f)) :lime :light-gray)
+            (string/slice said 0 (min (length said) (max 0 ((ui/size win) 0))))))
 
 (set refresh
   (fn []
     (when (and win (get procs win))
+      (when (and chosen (= :program (chosen 0)) (nil? (proc-env-of (chosen 1)))) (set chosen [:program 1]))
       (def rows (all-tasks))
-      (put-list 20 0 1 22 :fill rows choose (find-index |(= chosen ($ 1)) rows))
-      (show-state)
-      (show-source)
+      (put-list 20 0 2 22 :fill rows choose (find-index |(= chosen ($ 1)) rows))
       (def cs (calls))
-      (put-text 11 23 13 :yellow "Calls")
-      (put-list 21 23 14 20 :fill
-                (seq [[i fr] :pairs cs] [(string (or (fr :name) "(program)") " " (or (fr :source-line) "")) i])
-                (fn [i] (set call-at i) (array/clear path) (set src-file nil) (refresh))
+      (follow cs)
+      (show-state)
+      # (the source gets the larger part of the height, and the calls and variables always some)
+      (def h (max 3 (math/floor (* 0.6 (- ((ui/size win) 1) 4)))))
+      (show-source h)
+      (put-text 11 23 (+ h 3) :yellow "Calls")
+      (put-list 21 23 (+ h 4) 20 :fill
+                (seq [[i fr] :pairs cs]
+                  [(string (case (fr :name) nil "(program)" "thunk" "(program)" (fr :name)) " " (or (fr :source-line) "")) i])
+                (fn [i] (set call-at i) (set picked true) (array/clear path) (refresh))
                 (if (empty? cs) nil call-at))
-      (put-text 12 44 13 :yellow (string/format "%-32s" (if (empty? path) (if (and chosen (= :program (chosen 0))) "Definitions" "Variables")
-                                                         (string/slice (string/join (map first path) " > ") 0 (min 32 (length (string/join (map first path) " > ")))))))
+      (def label (cond (not (empty? path)) (string/join (map first path) " > ")
+                       (and chosen (= :program (chosen 0))) "Definitions"
+                       "Variables"))
+      (put-text 12 44 (+ h 3) :yellow (string/format "%-32s" (string/slice label 0 (min 32 (length label)))))
       (def vars (map (fn [[k v]] [(string k " = " (short v)) [k v]]) (variables)))
-      (put-list 22 44 14 :fill :fill (if (empty? path) vars (array/concat @[[".. back" :back]] vars))
+      (put-list 22 44 (+ h 4) :fill :fill (if (empty? path) vars (array/concat @[[".. back" :back]] vars))
                 (fn [what]
                   (cond (= what :back) (array/pop path)
                         (index-of (type (what 1)) [:table :struct :array :tuple]) (array/push path what))
@@ -239,29 +265,28 @@
 
 # ---- the buttons
 
-(defn go [how]
+(defn go "Step, or with how nil continue." [how]
   (def f (if (and chosen (= :task (chosen 0))) (chosen 1)))
-  (when (and f (get tasks f))
-    (def at (ea/where f))
-    (when how (put stepping f {:how how :depth (if at (at 2) 0)}))
+  (set note (cond (nil? f) "Choose a task first"
+                  (failure f) "It crashed there, so it can't go on"
+                  (nil? (get tasks f)) "This task has ended"))
+  (unless note
+    (put stepping f (if how {:how how :from (ea/where f)}))
     (when (get paused f)
       (put paused f nil)
       (array/push ready [f nil])))
-  (array/clear path)
   (refresh))
 
 (defn clear-breaks []
   (eachk file breaks (ea/line-breaks file nil false))
-  (table/clear breaks)
-  (refresh))
+  (table/clear breaks))
 
-(defn leave "Close Probe: its breakpoints go, and what it stopped runs on." []
-  (clear-breaks)
-  (table/clear stepping)
-  (each f (keys paused) (put paused f nil) (array/push ready [f nil]))
-  (def w win)
-  (set win nil)
-  (proc/close w))
+(defn probe/closed "Window w goes: if it is Probe's, its breakpoints go too, and what it stopped runs on." [w]
+  (when (= w win)
+    (set win nil)
+    (clear-breaks)
+    (table/clear stepping)
+    (each f (keys paused) (put paused f nil) (array/push ready [f nil]))))
 
 (defn shell-here []
   (def w (cond (nil? chosen) 1 (= :program (chosen 0)) (chosen 1) (window-of (chosen 1))))
@@ -270,8 +295,7 @@
   (repl-tab (proc-env-of w) t name)
   (ui/focus t))
 
-(defn open []
-  (set win (proc/new-tab "Probe" [2 2 76 21 "Probe"]))
+(defn build []
   (table/clear sent)
   (ui/button win 1 0 0 6 "Step" (fn [] (go :into)))
   (ui/button win 2 7 0 6 "Over" (fn [] (go :over)))
@@ -286,19 +310,32 @@
                 "Step out" (go :out)
                 "Continue" (go nil)
                 "Shell here" (shell-here)
-                "Clear breakpoints" (clear-breaks)
-                "Close" (leave))))
-  (ui/on-close win leave)
-  (ui/on-move win (fn [cw ch] (refresh)))
-  # (tasks come, go and move on by themselves)
-  (def me win)
-  (spawn-in (proc/env win) (fn [] (while (= win me) (refresh) (sleep 0.5)))))
+                "Clear breakpoints" (do (clear-breaks) (refresh))
+                "Close" (proc/close win))))
+  (ui/on-move win (fn [cw ch] (refresh))))
+
+(var refresher nil)   # the task that keeps the window up to date: tasks come, go and move on by themselves
+(defn keep-fresh []
+  (unless (get tasks refresher)
+    (def me win)
+    (set refresher (spawn (fn []
+                            (while (= win me) (refresh) (sleep 0.5))
+                            (put system (fiber/current) nil))))
+    (put system refresher true)))   # (Break leaves it alone)
 
 (defn probe/open "Open Probe, or bring it forward, on task f (or as it was)." [f]
-  (unless (and win (get procs win)) (open))
-  (ui/restore win)
-  (ui/focus win)
-  (cond f (choose [:task f])
-        (nil? chosen) (choose [:program 1])
-        (refresh))
+  (def fresh (not (and win (get procs win))))
+  (when fresh (set win (proc/new-tab "Probe" [2 2 76 21 "Probe"])))
+  # (whoever asked, what follows is Probe's: its buttons' tasks run in the environment they were made in)
+  (def me (fiber/current))
+  (def was (fiber/getenv me))
+  (fiber/setenv me (proc/env win))
+  (defer (fiber/setenv me was)
+    (when fresh (build))
+    (keep-fresh)
+    (ui/restore win)
+    (ui/focus win)
+    (cond f (choose [:task f])
+          (nil? chosen) (choose [:program 1])
+          (refresh)))
   win)

@@ -17,6 +17,9 @@ build/janet.c build/janet.h: janet/janetconf.h
 	cp janet/janetconf.h build/janet-src/src/conf/janetconf.h
 	$(MAKE) -C build/janet-src build/c/janet.c
 	cp build/janet-src/build/c/janet.c build/janet.c
+	# (a breakpoint only stops where the scheduler can hold the task: debug.c)
+	sed -i 's/^    VM_DEFAULT();$$/&\n    if (!ea_may_stop(fiber)) goto *op_lookup[*pc \& 0x7F];/' build/janet.c
+	test $$(grep -c 'if (!ea_may_stop' build/janet.c) = 1
 	cp build/janet-src/src/include/janet.h build/janet.h
 
 build/janet.elf: janet/start.S janet/blob.S janet/ea.janet janet/probe.janet janet/debug.c janet/syscalls.c janet/main.c janet/ea.c janet/files.c janet/diskio.c fatfs/ff.c fatfs/ffunicode.c fatfs/ffconf.h janet/link.ld build/janet.c build/janet.h common/devices.h

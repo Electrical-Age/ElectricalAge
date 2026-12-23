@@ -102,18 +102,18 @@ A short one, saved as A:/Hello.app/main.janet:
 @endnode
 
 @node Probe "Probe, when a program goes wrong"
-When part of a program crashes, a red box says so over its window: what went wrong, and at which line. Ignore puts the box away; the rest of the program runs on. Probe opens the debugger at that line. Probe is in the desk's Desk menu too, and (probe) at the Shell opens it.
+When part of a program crashes, a red box says so over its window: what went wrong, and at which line. Ignore puts the box away; the rest of the program runs on, and the same crash stays quiet for ten seconds. Probe opens the debugger at that line. Probe is in the desk's Desk menu too, and (probe) at the Shell opens it.
 
 On the left are the programs, and under each its tasks, the things it is doing. Pick a task to see its source, with > at the line it has reached. Below are the calls that led there and the variables of the call you pick. Click a list or a table among them to look inside.
 
-Click a line of the source to set a breakpoint, marked *; click it again to take it away. A task that reaches one stops there. Everything else runs on, so think before you stop a program that is running a machine. Then:
+Click a line of the source to set a breakpoint, marked *; click it again to take it away. A task that reaches one stops there (one task at a time for each line). Everything else runs on, so think before you stop a program that is running a machine. Then:
 
   Step       run to the next line, going into calls
   Over       run to the next line of this call
   Out        run until this call is done
   Continue   run on to the next breakpoint
 
-A task that is only waiting can be stepped too: it stops at the next line it runs. Closing Probe takes the breakpoints away and lets every stopped task go on.
+A task that is only waiting can be stepped too: it stops at the next line it runs. A test given to bus/on or bus/wait can't be stopped, nor can a function that string/replace and the like call. Closing Probe takes the breakpoints away and lets every stopped task go on.
 @endnode
 
 @node More "Where to read more"

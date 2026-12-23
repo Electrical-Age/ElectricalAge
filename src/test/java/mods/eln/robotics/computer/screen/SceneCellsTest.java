@@ -100,6 +100,17 @@ class SceneCellsTest {
         assertEquals(" Discard ", row(c, by, lay[2][0], lay[2][1]));
     }
 
+    /** In a window lower than its text, a requester keeps its buttons inside: it can always be answered. */
+    @Test
+    void aRequesterInALowWindowKeepsItsButtons() {
+        Scene s = scene("(window 1 2 3 40 4 \"Ed\" [:close])", "(ask 1 7 \"Fault\" \"one\\ntwo\\nthree\" [\"Probe\" \"Ignore\"] :fault)");
+        int[][] lay = SceneCells.askLayout(s.windows.get(1));
+        SceneCells c = SceneCells.of(s);
+        assertEquals(4, lay[0][3]);
+        assertEquals("one", row(c, lay[0][1] + 1, lay[0][0] + 2, 3));
+        assertEquals(" Probe ", row(c, lay[0][1] + 2, lay[1][0], lay[1][1]));
+    }
+
     /** Prefs' pen sets: the desk, bar and title in the set's colours; the contents keep theirs; replayed. */
     @Test
     void penSetsColourTheDeskBarAndFrames() {
