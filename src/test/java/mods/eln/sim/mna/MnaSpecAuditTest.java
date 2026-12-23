@@ -615,19 +615,12 @@ public class MnaSpecAuditTest {
     /** M9: the factors themselves, with what solve and solveTransposed make of them; also of matrices without symmetry. */
     @Test
     void m9_sparseFactorsMatchLeanSpec() {
-        double[][] ranges = {{0.1, 1e4}, {0.01, 1e5}, {1e-3, 1e9}};
         for (int seed = 0; seed < 120; seed++) {
             java.util.Random rnd = new java.util.Random(seed);
             Sparse m;
-            if (seed % 6 == 0) {
-                int n = 1 + rnd.nextInt(25);
-                m = new Sparse(n);
-                for (int i = 0; i < n; i++) {
-                    m.add(i, (i + seed) % n, rnd.nextGaussian() * 10);
-                    for (int k = rnd.nextInt(4); k > 0; k--) m.add(i, rnd.nextInt(n), rnd.nextGaussian());
-                }
-            } else {
-                double[] r = ranges[seed % 3];
+            if (seed % 6 == 0) m = RandomCircuit.asymmetric(rnd, 25, seed);
+            else {
+                double[] r = RandomCircuit.RANGES[seed % 3];
                 RandomCircuit c = new RandomCircuit(seed, seed == 119 ? 80 : 2 + seed % 25, r[0], r[1], true);
                 c.root.step();
                 m = c.root.systems.get(0).A;

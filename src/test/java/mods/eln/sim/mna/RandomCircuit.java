@@ -1,5 +1,6 @@
 package mods.eln.sim.mna;
 
+import mods.eln.fluidcore.Sparse;
 import mods.eln.sim.mna.component.Bipole;
 import mods.eln.sim.mna.component.Capacitor;
 import mods.eln.sim.mna.component.Inductor;
@@ -21,6 +22,20 @@ import java.util.Random;
  * reference answer; these have none.
  */
 final class RandomCircuit {
+    /** The resistances the mod uses, lowest and highest, ohm. */
+    static final double[][] RANGES = {{0.1, 1e4}, {0.01, 1e5}, {1e-3, 1e9}};
+
+    /** A regular matrix without symmetry (no circuit's), up to most rows, its large entries shift columns off the diagonal. */
+    static Sparse asymmetric(Random rnd, int most, int shift) {
+        int n = 1 + rnd.nextInt(most);
+        Sparse m = new Sparse(n);
+        for (int i = 0; i < n; i++) {
+            m.add(i, (i + shift) % n, rnd.nextGaussian() * 10);
+            for (int k = rnd.nextInt(4); k > 0; k--) m.add(i, rnd.nextInt(n), rnd.nextGaussian());
+        }
+        return m;
+    }
+
     final RootSystem root = new RootSystem(0.05, 2);
     final State[] nodes;
     final List<Resistor> resistors = new ArrayList<>();
