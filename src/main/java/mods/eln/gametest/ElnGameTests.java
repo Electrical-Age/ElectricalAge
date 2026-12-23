@@ -433,7 +433,9 @@ public final class ElnGameTests {
         "links_lay_climb_over_cable_near_ends_no_link", "links_lay_climb_joined_at_landing_joins_only_there",
         // (random routes climbing old cables they don't join: they rest on them; the case itself checks every joint
         // toward an old cable; its row with rests off, where nothing touches, is held to the rules)
-        "route_join_scenes", "route_join_scenes_dense",
+        "route_join_scenes", "route_join_scenes_dense", "route_join_scenes_dense2", "route_join_pair_signal",
+        // (a wide route round the end of an old cable it doesn't join lies against it; the case checks the joints itself)
+        "route_join_pair_high_voltage_no_rests",
         // (a climb's riser on a block face touches the run it crossed, across the face: resting contact, no link)
         "rest_lay_flush_edge_high", "rest_lay_flush_edge_low");
 

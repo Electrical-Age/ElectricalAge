@@ -318,7 +318,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * May a routed cable piece go in (G1, the server's gate for a route it may not have searched itself)? It must be
      * clear of everything the block uses: parts, device plates and bodies, kept sides, what is left of its imitated
      * block (VoxelNode.fillUsed); only an old cable it joins may meet it: one it touches with a join point of the route
-     * (block-local voxels) on or beside it. canAdd let any touching cable of any tier overlap anywhere.
+     * (block-local voxels) on its line (joinedBy). canAdd let any touching cable of any tier overlap anywhere.
      */
     public String canAddRouted(CablePart c, List<int[]> joins) {
         if (!c.valid()) return "a cable piece doesn't fit its block";
@@ -333,12 +333,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return want.intersects(used) ? IN_THE_WAY : null;
     }
 
-    /** Does a route with join point j (block-local voxels) join old cable piece o: is j on or beside it (within a voxel)?
-     *  The one rule: the lay's (canAddRouted) and the router's near a join (CablePlacer.joinSpace). */
+    /**
+     * Does a route with join point j (block-local voxels) join old cable piece o: is j on o's line? (A join point always
+     * is on the line of the cable clicked: CablePlacer.branchEnd.) Not a cable beside it: cables lie 2 voxels apart, side by
+     * side. The one rule of what a join names: the router's free voxels near it (CablePlacer.joinSpace), the lay's
+     * overlap (canAddRouted, which also wants the new piece to touch o: one that ends at the join point does) and the
+     * joints recorded (midRouteOk).
+     */
     static boolean joinedBy(CablePart o, int[] j) {
-        for (int[] b : o.boxes())
-            if (j[0] >= b[0] - 1 && j[0] <= b[3] + 1 && j[1] >= b[1] - 1 && j[1] <= b[4] + 1 && j[2] >= b[2] - 1 && j[2] <= b[5] + 1) return true;
-        return false;
+        return o.passes(j[0], j[1], j[2]);
     }
 
     /** Add a part (a pipe laid here): null if done, else why not. */
@@ -3176,7 +3179,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * (its start or finish: a join, a device, a pin, a fitting, a machine), or touching something within
      * ROUTE_END_REACH of one; not what its body merely touches on the way (Baughn 2026-12-02: with no clearance a route
      * lies beside and over cables, pins and fittings, and that must not link them). An old cable joins a routed lay (one
-     * that knows its join points, CablePart.Lay) only at one of them (JOIN_REACH), at its ends too. Joints of pieces no
+     * that knows its join points, CablePart.Lay) only at one of them (JOIN_REACH), at its ends too, and only the cable
+     * joined there (joinedBy). Joints of pieces no
      * lay is laying (devices, fittings placed; a cut) are as the rules give them.
      */
     private boolean midRouteOk(CablePart c, int[] j) {
@@ -3192,7 +3196,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (tc != null && cr != tr && (cr ? c.lay : tc.lay).joins() != null) {
             // (a knuckle's joint makes its contact at its point: a route that goes over an edge right at its join)
             if (at == null && c.isKnuckle() && c.points.length >= 3) at = new double[]{c.points[0], c.points[1], c.points[2]};
-            return at != null && atJoin(cr ? c.lay : tc.lay, at);
+            return at != null && atJoin(cr ? c.lay : tc.lay, at) && (cr ? t.joinedBy(tc, c.lay) : joinedBy(c, tc.lay));
         }
         if (cr && j[1] >= 0 && j[1] < 8 && (c.layEnds >> j[1] & 1) != 0) return true;
         if (tr && kind == CableLinks.CONT && j.length >= 7 && j[6] >= 0 && j[6] < 2 && (tc.layEnds >> j[6] & 1) != 0) return true;
@@ -3203,9 +3207,17 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /** How near (voxels, each axis) a lay's join point a contact with an old cable must be to join it: a thin cable's
-     *  thickness, less than two cables' spacing (4; a route joined to one cable took the one beside it, lashtear's
-     *  report 2026-12-10). The join point itself lies within a voxel of the cable it joins (canAddRouted). */
+     *  thickness (a route joined to one cable took the one beside it, lashtear's report 2026-12-10). A cable 2 voxels
+     *  beside the one joined is within it: joinedBy tells them apart. */
     static final int JOIN_REACH = 2;
+
+    /** Is one of the lay's join points on the line of old piece o of this block (joinedBy)? */
+    private boolean joinedBy(CablePart o, CablePart.Lay lay) {
+        net.minecraft.core.BlockPos b = coordonate.pos();
+        for (long[] q : lay.joins())
+            if (joinedBy(o, new int[]{(int) (q[0] - b.getX() * 16L), (int) (q[1] - b.getY() * 16L), (int) (q[2] - b.getZ() * 16L)})) return true;
+        return false;
+    }
 
     /** Is the point (this block's voxels) within JOIN_REACH of one of the lay's join points? */
     private boolean atJoin(CablePart.Lay lay, double[] at) {

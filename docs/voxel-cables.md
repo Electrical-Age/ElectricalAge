@@ -140,7 +140,8 @@ from the joints (below); the rules above only record them:
   device, a pin, a fitting, a machine there), or touching something within `VoxelNode.ROUTE_END_REACH` (6) voxels of
   one (`midRouteOk`: a touch, a pin's or a fitting's contact); what the body merely touches on the way (a wide cable
   across a face, a pin's or fitting's contact passed over) is dropped. An old cable joins a kit's routed lay only at
-  one of its join points (`CablePart.Lay`, within `VoxelNode.JOIN_REACH`, 2 voxels: less than two cables' spacing),
+  one of its join points (`CablePart.Lay`, within `VoxelNode.JOIN_REACH`, 2 voxels), and only the cable with that point on
+  its line (`VoxelNode.joinedBy`: cables may lie 2 voxels apart, within the reach),
   at its ends too; a lay that doesn't know its joins (`lay` without them) joins as before. So a route that climbs over
   a cable beside its end rests on it (lashtear 2026-12-10: a route from a pin over the floor cable next to it,
   `links_lay_climb_over_cable_near_ends_no_link`), and one joined to a cable doesn't take the one beside it. A kit's
@@ -899,9 +900,10 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   walk (`ToolbagShears.run`) follows whole pieces by their CONT joints on the live level and stops at splices, so the two
   stay separate. The snapshot shares the part objects; what JoinRun reads of them is final.
 - Right at a cable join (the free cube of half-side 4 round the join point, `CablePlacer.around`) the route may run
-  through the cable joined there and no other: `CablePlacer.joinSpace` frees the pieces `VoxelNode.joinedBy` names, the
-  rule the lay uses (`canAddRouted`). Another cable 4 voxels away stays in the way (it was freed too, so the preview
-  showed a route through it and the click refused: "something is in the way"). Only solid blocks reduce its clearance there.
+  through the cable joined there and no other: `CablePlacer.joinSpace` frees the pieces `VoxelNode.joinedBy` names (those
+  with the join point on their line), the rule the lay (`canAddRouted`) and the joints it records (`midRouteOk`) use too.
+  Another cable stays in the way however near it lies, side by side with the joined one included (it was freed too, so
+  the preview showed a route through it and the click refused: "something is in the way"). Only solid blocks reduce its clearance there.
 - Per kind, in its spec (`RoutePlacer.Spec`): the ends (`endAt`: a cable's connectors and edge rule, a pipe's ports,
   with "Its port already has a pipe" for a machine's piped port or a pipe sensor's), routing (surface or free), laying (cables with their hang,
   pipes with their junctions), the join rule (cables: the same tier or two power cables; pipes: any pipe tier, the

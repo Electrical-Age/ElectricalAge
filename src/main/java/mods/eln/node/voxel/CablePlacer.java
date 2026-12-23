@@ -439,11 +439,11 @@ public final class CablePlacer {
     }
 
     /** The voxels (by block, added to out) of the old cables a route may meet at join point p, by the lay's own rule:
-     *  the pieces with p on or beside them (VoxelNode.joinedBy); not their pads, nor another cable near by. */
+     *  the pieces with p on their line (VoxelNode.joinedBy); not their pads, nor another cable beside them. */
     private static void joinedAt(RouteView view, long[] p, java.util.Map<BlockPos, java.util.BitSet> out) {
-        for (long bx = Math.floorDiv(p[0] - 1, 16); bx <= Math.floorDiv(p[0] + 1, 16); bx++)
-            for (long by = Math.floorDiv(p[1] - 1, 16); by <= Math.floorDiv(p[1] + 1, 16); by++)
-                for (long bz = Math.floorDiv(p[2] - 1, 16); bz <= Math.floorDiv(p[2] + 1, 16); bz++) {
+        for (long bx = Math.floorDiv(p[0] - 1, 16); bx <= Math.floorDiv(p[0], 16); bx++)
+            for (long by = Math.floorDiv(p[1] - 1, 16); by <= Math.floorDiv(p[1], 16); by++)
+                for (long bz = Math.floorDiv(p[2] - 1, 16); bz <= Math.floorDiv(p[2], 16); bz++) {
                     BlockPos b = new BlockPos((int) bx, (int) by, (int) bz);
                     int[] j = {(int) (p[0] - bx * 16), (int) (p[1] - by * 16), (int) (p[2] - bz * 16)};
                     for (VoxelPart q : view.parts(b))
@@ -486,8 +486,8 @@ public final class CablePlacer {
 
     /** Free round a junction point (the new cable meets the old one there), a cube of 8 voxels. A route's own voxels may
      *  take there only what the lay lets it: the cable joined (rest: the world without it; all else, solid or another
-     *  cable beside it, stays in the way: a route ran through a cable 4 voxels from the one joined, shown by the preview
-     *  and refused by the click). Its clearance there gives way to all but solid blocks. Hard things and wires are the
+     *  cable beside it, stays in the way: a route ran through a cable 2 or 4 voxels from the one joined, shown by the
+     *  preview and refused by the click). Its clearance there gives way to all but solid blocks. Hard things and wires are the
      *  space's (no wires in the cube); filled never in it. */
     static CableRouter.Space around(CableRouter.Space s, CableRouter.Space rest, long[] p) {
         final int h = 4;
