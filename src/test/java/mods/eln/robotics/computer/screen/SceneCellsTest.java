@@ -100,6 +100,21 @@ class SceneCellsTest {
         assertEquals(" Discard ", row(c, by, lay[2][0], lay[2][1]));
     }
 
+    /** A requester covers its window's pictures, which are otherwise drawn over the window's cells. */
+    @Test
+    void aRequesterCoversPictures() {
+        Scene s = scene("(pixmap 1 2 2 [:red] \"0000\")", "(window 1 2 3 40 12 \"Game\" [:close])", "(image 1 5 0 0 40 12 1)",
+            "(ask 1 7 \"Fault\" \"text\" [\"OK\"])");
+        int[] box = SceneCells.askLayout(s.windows.get(1))[0];
+        SceneCells c = SceneCells.of(s);
+        for (int y = 3; y < 15; y++)
+            for (int x = 2; x < 42; x++) {
+                int cx = x, cy = y;
+                boolean in = x >= box[0] && x < box[0] + box[2] && y >= box[1] && y < box[1] + box[3];
+                assertEquals(in ? 0 : 1, c.images.stream().filter(i -> i.shows(c, cx, cy)).count(), x + ", " + y);
+            }
+    }
+
     /** In a window lower than its text, a requester keeps its buttons inside: it can always be answered. */
     @Test
     void aRequesterInALowWindowKeepsItsButtons() {

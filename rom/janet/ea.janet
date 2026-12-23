@@ -1309,10 +1309,12 @@
   (probe-call 'probe/open task))
 (def inspect "Probe's older name." probe)
 
+(def- startable ["A:/startup.janet" "B:/startup.janet" "A:/main.janet" "B:/main.janet"])
+
 (defn- autorun [env]
   # a floppy's startup.janet gets a usual window; its main.janet is an industrial machine's program: one window
   # filling the screen, no frame and no desk (Baughn 1572601240842408048)
-  (each p ["A:/startup.janet" "B:/startup.janet" "A:/main.janet" "B:/main.janet"]
+  (each p startable
     (when (disk/exists? p)
       (def name (last (string/split "/" p)))
       (buffer/push (env :out) (string "Running " p " (its own window)\n"))
@@ -1338,24 +1340,41 @@
   {:w 28 :h 20 :palette ["#3f6aa0" "#e8e0c8" "#8a90a0" "#c8c8d0" "#14161a" "#5a6070" "#6aa040"]
    :data (string/join (map |(letters (string/from-bytes $)) (string/join rows)))})
 
+(defn- drive-says "What to tell who put a disk in that doesn't start, or nil: the drive is empty." [drive]
+  (if (disk/present? drive) "Nothing to start on that disk"
+    (let [why (ea/disk-why)]
+      (cond (string/find "no disk" why) nil
+            (string/find "formatted" why) "That disk isn't formatted"
+            "That disk can't be read"))))
+
 (defn- insert-notice
-  "With no disk in either drive: a small window over the Shell that asks for one, and starts it when it goes in. A line
-  typed in the Shell, its button or its close box puts it away."
+  "With no readable disk in a drive at start-up: a small window over the Shell that asks for one, and starts it when it
+  goes in. A line typed in it is the Shell's, and puts it away, as its button and close box do."
   [env]
-  (ui/window NOTICE 24 6 32 10 "No disk" [:close :drag])
-  (ui/image NOTICE 1 9 0 14 6 4090)
-  (ui/text NOTICE 2 6 7 :white "Insert a System disk")
-  (ui/button NOTICE 3 9 9 14 "Use the Shell" (fn [] (close-notice) (ui/focus 1)))
-  (put win-handlers NOTICE @{:close close-notice})
+  (ui/window NOTICE 23 6 34 11 "No disk" [:close :drag])
+  (ui/image NOTICE 1 10 0 14 6 4090)
+  (ui/text NOTICE 2 2 7 :white "     Insert a System disk")
+  # (the window in front has the keyboard on every screen: who types here means the Shell)
+  (ui/line NOTICE 4 0 8 :fill "> " (fn [text seq]
+                                     (def shell (get ui-handlers [1 2]))
+                                     (close-notice)
+                                     (ui/focus 1)
+                                     (shell text seq)))
+  (ui/button NOTICE 3 10 10 14 "Use the Shell" (fn [] (close-notice) (ui/focus 1)))
+  (put win-handlers NOTICE @{:close (fn [] (close-notice) (ui/focus 1))})
   (def me (spawn (fn []
                    (def me (fiber/current))
                    (each k [0 2 4 6]
                      (when (= notice me) (ui/pixmap 4090 (insert-picture k)) (sleep 0.3)))
+                   (var stamps nil)
                    (while (= notice me)
-                     (sleep 2)
-                     (when (and (= notice me) (or (disk/present? :a) (disk/present? :b)))
-                       (close-notice)
-                       (autorun env))))))
+                     (def seen [(disk/stamp :a) (disk/stamp :b)])   # (no disk access: the drives stay quiet)
+                     (unless (= seen stamps)
+                       (set stamps seen)
+                       (if (some disk/exists? startable) (do (close-notice) (autorun env))
+                         (ui/text NOTICE 2 2 7 :white
+                                  (string/format "%-32s" (or (drive-says :a) (drive-says :b) "     Insert a System disk")))))
+                     (when (= notice me) (sleep 1))))))
   (put system me true)   # (Break leaves it alone)
   (set notice me))
 

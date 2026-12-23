@@ -256,6 +256,14 @@ class StdlibTest {
         assertNotNull(screen.scene.windows.get(253), "Break leaves it alone");
         send("(press 253 3)");
         assertNull(screen.scene.windows.get(253));
+        assertEquals(1, screen.scene.active, "the Shell has the keyboard");
+        // a line typed at the notice, which is in front, is the Shell's
+        m.reset(Machine.RESET_POWER);
+        tick(200, null);
+        mark();
+        send("(submit 253 4 9 \"(+ 40 2)\")");
+        tick(20, "\n42\n");
+        assertNull(screen.scene.windows.get(253));
     }
 
     /** At boot the ROM's own functions lose their names and lines (ea/trim): they still marshal, and a program's keep theirs. */

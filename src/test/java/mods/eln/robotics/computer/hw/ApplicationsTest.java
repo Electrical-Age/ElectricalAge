@@ -485,10 +485,23 @@ class ApplicationsTest extends StdlibTest {
         tick(20, "\n9\n> ");
     }
 
-    /** The System disk put into a running computer that asked for one starts its desk; not once the Shell is in use. */
+    /** The System disk put into a computer that asked for one starts its desk; another disk says why it doesn't, quietly. */
     @Test
     void theDiskAskedForStarts() throws IOException {
         run(60);
+        assertTrue(text(screen, 253, 2).contains("Insert a System disk"), dump(screen));
+        m.floppy.insert(1, new Floppy(java.util.UUID.randomUUID(), null, false));
+        run(60);
+        assertTrue(text(screen, 253, 2).contains("That disk isn't formatted"), text(screen, 253, 2));
+        m.floppy.takeAccess(1);
+        run(100);
+        assertFalse(m.floppy.takeAccess(1), "it doesn't read the disk again and again");
+        type("(disk/format :b)");   // (typed at window 1, as a player who clicked the Shell: the notice goes)
+        tick(60, "\n> ");
+        assertNull(screen.scene.windows.get(253));
+        m.reset(Machine.RESET_POWER);
+        m.floppy.insert(1, null);
+        run(200);
         assertNotNull(screen.scene.windows.get(253), dump(screen));
         m.floppy.insert(0, new Floppy(java.util.UUID.randomUUID(), applications(), false));
         run(120);
@@ -710,7 +723,8 @@ class ApplicationsTest extends StdlibTest {
             Scene.Element a = element(screen, 2, id), b = element(o.screen, 2, id);
             assertEquals(a == null ? null : a.msg, b == null ? null : b.msg, "building " + id);
         }
-        for (int id = 200; id < 202; id++) assertEquals("image", element(screen, 2, id).kind, "a gorilla's picture");
+        for (int id = 200; id < 202; id++) assertEquals(3901L, element(screen, 2, id).msg.get(7), "a gorilla's picture");
+        assertTrue(screen.scene.pixmaps.keySet().containsAll(List.of(3901, 3902, 3903)), screen.scene.pixmaps.keySet().toString());
         // the lower address throws first
         both(o, 20, () -> text(screen, 2, 4).startsWith("Angle"));
         assertTrue(text(o.screen, 2, 4).startsWith("Their throw"), text(o.screen, 2, 4));

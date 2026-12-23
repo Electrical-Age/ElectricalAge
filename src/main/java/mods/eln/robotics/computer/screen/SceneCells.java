@@ -302,12 +302,36 @@ public final class SceneCells {
         return out;
     }
 
+    /** This window's pictures so far no longer show in a box: each is left as the up to four parts around it. */
+    void hidePictures(int x, int y, int bw, int bh) {
+        List<Image> before = new ArrayList<>(images);
+        images.clear();
+        for (Image i : before) {
+            if (i.owner != painting) {
+                images.add(i);
+                continue;
+            }
+            int top = Math.max(i.y0, y), bottom = Math.min(i.y1, y + bh);
+            part(i, i.x0, i.y0, i.x1, Math.min(i.y1, y));
+            part(i, i.x0, top, Math.min(i.x1, x), bottom);
+            part(i, Math.max(i.x0, x + bw), top, i.x1, bottom);
+            part(i, i.x0, Math.max(i.y0, y + bh), i.x1, i.y1);
+        }
+    }
+
+    /** Picture i in [x0, x1) x [y0, y1) only, if any of it is there. */
+    private void part(Image i, int x0, int y0, int x1, int y1) {
+        if (Math.max(x0, i.x) < Math.min(x1, i.x + i.cw) && Math.max(y0, i.y) < Math.min(y1, i.y + i.ch))
+            images.add(new Image(i.owner, i.x, i.y, i.cw, i.ch, i.pixmap, x0, y0, x1, y1));
+    }
+
     void ask(Scene.Window win) {
         int[][] lay = askLayout(win);
         // (a crashed program's is red in every pen set: Baughn 2026-12-23)
         boolean fault = win.ask.size() > 6 && win.ask.get(6) instanceof Form.Keyword k && k.name().equals("fault");
         int paper = fault ? 0xFF9A2A22 : pens.ask(), ink = fault ? 0xFFF4F0E6 : pens.askText(), button = fault ? 0xFFB8564A : pens.askButton();
         int x = lay[0][0], y = lay[0][1], bw = lay[0][2], bh = lay[0][3];
+        hidePictures(x, y, bw, bh);
         fill(x, y, bw, bh, paper);
         put(x, y, '╔', ink);
         put(x + bw - 1, y, '╗', ink);
