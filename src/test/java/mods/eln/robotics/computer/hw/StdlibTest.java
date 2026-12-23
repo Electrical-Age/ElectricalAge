@@ -237,6 +237,24 @@ class StdlibTest {
         assertTrue(t >= 18, "after a second: " + t);
     }
 
+    /** At boot the ROM's own functions lose their names and lines (ea/trim): they still marshal, and a program's keep theirs. */
+    @Test
+    void trimmedFunctionsStillMarshal() {
+        type("[(> (length (marshal inc)) 10) ((unmarshal (marshal (fn [x] ((fn [y] (inc y)) x)))) 1)]");
+        tick(20, "(true 2)\n> ");
+    }
+
+    /** The menu bar's arithmetic (ComputerScreen.clock), at every tick that starts a minute and the one before. */
+    @Test
+    void theWorldsTimeIsTheMenuBars() {
+        for (long t : new long[]{0, 249, 250, 5999, 6000, 17999, 18000, 23999, 24000 * 7 + 13250}) {
+            m.worldTime = t;
+            long of = Math.floorMod(t + 6000, 24000);
+            type("(let [{:day d :hour h :minute mi} (world-time)] [d h mi])");
+            tick(20, "(" + (t + 6000) / 24000 + " " + of / 1000 + " " + of % 1000 * 60 / 1000 + ")\n> ");
+        }
+    }
+
     @Test
     void pressHandlersRunAsTasks() {
         type("(bus/on-press 23 (fn [i] (print \"pressed \" i)))");

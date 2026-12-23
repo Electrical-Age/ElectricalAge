@@ -318,6 +318,8 @@ public final class ComputerCases {
                 && a.screen.scene.windows.values().stream().anyMatch(t -> t.elements.size() > 5), ta);
             ctx.check("data packets: B got A's 40 bytes", tb.contains("\"" + "bus!".repeat(10) + "\""), tb);
             ctx.check("listening in: B heard A write to 99", tb.contains("(40 99)"), tb);
+            long world = a.node.coordonate.world().getOverworldClockTime(), its = a.worldTimeSeen();
+            ctx.check("the world's clock reaches its programs", its > 0 && Math.abs(world - its) <= 2, "world " + world + ", computer " + its);
         }
     }
 

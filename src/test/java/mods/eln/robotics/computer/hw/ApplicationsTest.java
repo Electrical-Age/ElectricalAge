@@ -456,7 +456,8 @@ class ApplicationsTest extends StdlibTest {
         assertEquals(1, sent.size(), "once");
         m.worldTime = 24000 * 5 + 14000;   // (two days on: each once, 6:00 before 19:15)
         run(10);
-        assertEquals(List.of(1, 30), sent.subList(1, sent.size()).stream().map(Packet::target).toList().stream().map(t -> t == 30 ? 30 : 1).toList(), sent.toString());
+        assertEquals(List.of(15, 30), sent.subList(1, sent.size()).stream().map(Packet::target).toList(), sent.toString());
+        assertTrue(sent.get(1).type() == PacketType.SIGNAL && sent.get(1).value() == 1, sent.toString());
         m.worldTime = 0;
         run(10);
         assertEquals(3, sent.size(), "set back: none");
@@ -466,6 +467,22 @@ class ApplicationsTest extends StdlibTest {
         tick(40, "\n2\n> ");
         run(20);
         assertTrue(element(screen, 2, 3).msg.toString().contains("on  19:15"), "kept: " + dump(screen));
+        // Prefs' 12 hours reach it while it is open
+        type("(ui/clock 12)");
+        run(20);
+        assertTrue(element(screen, 2, 3).msg.toString().contains("on   7:15 pm"), element(screen, 2, 3).msg.toString());
+        // alarms at one minute ring as they stand in the list; one that doesn't read is put aside, not lost
+        type("(do (proc/close 2) (spit \"A:/Clock.app/alarms.jdn\" (string/format \"%j\" [;(seq [i :range [0 8]] {:at 360 :to \"red\" :value (/ i 8) :on true})"
+            + " {:at 7.5 :to \"red\" :value 1 :on true}])) (app/launch \"A:/Clock.app/\"))");
+        tick(60, "\n2\n> ");
+        run(20);
+        assertTrue(text(screen, 2, 4).startsWith("Skipped unreadable"), text(screen, 2, 4));
+        sent.clear();
+        m.worldTime = 24000;
+        run(10);
+        assertEquals(List.of(0f, 0.125f, 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f), sent.stream().map(Packet::value).toList());
+        type("(length (parse (slurp \"A:/Clock.app/alarms.old\")))");
+        tick(20, "\n9\n> ");
     }
 
     /** Two chips, the least a computer runs on: with the desk up, there is still room for a program and its big pieces. */

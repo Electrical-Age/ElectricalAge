@@ -91,15 +91,15 @@ On a busy bus, packets arrive faster than anyone can read, so Monitor skips some
 @node Clock "Clock and its alarms"
 Clock shows the world's time and the day. Its alarms write to the computer's RS485 bus at a set time every day, so lamps can go on at dusk and a machine can start at dawn.
 
-Press New, then fill in the lines below the list, pressing Enter after each:
+Click New, then fill in the lines below the list, pressing Enter after each:
 
   Time       6:30, 18:05 or 7:15 pm
-  Target     a colour channel, such as red; or a device's address, 30, or 30/2 for its index 2
-  Value      the number to send; for a colour, 0 to 1
+  Target     a colour (red) or an address (30, or 30/2 for index 2)
+  Value      the number to send (0 to 1 for a colour)
 
-Press On, and the alarm waits for its time. Ring now tries it at once. To have a lamp on only at night, make two alarms, one that sets the colour to 1 and one that sets it to 0.
+Click On, and the alarm waits for its time. Ring now tries it at once. To have a lamp on only at night, make two alarms, one that sets the colour to 1 and one that sets it to 0.
 
-Alarms ring only while Clock is open and the computer is on; minimise it to keep it out of the way. If its time passes while everyone sleeps, an alarm rings when they wake. Clock keeps its alarms on its own disk.
+Alarms ring only while Clock is open and the computer is on; minimise Clock to keep it out of the way. If its time passes while everyone sleeps, an alarm rings when they wake. Clock keeps its alarms on the disk it was started from.
 @endnode
 
 @node Apps "Writing an application"

@@ -122,7 +122,7 @@ JANET_FN(cfun_probe_source, "(ea/probe-source)", "Probe's own source, from the R
 }
 
 JANET_FN(cfun_trim, "(ea/trim)",
-         "Free the local names and line numbers, which only a debugger or a stack trace reads, of every function made so "
+         "Free the local names and line numbers, which debuggers and stack traces show, of every function made so "
          "far: at boot, Janet's own and the stdlib's (259 KB, a third of what a two-chip computer had free).") {
     janet_fixarity(argc, 0);
     (void) argv;
@@ -134,6 +134,7 @@ JANET_FN(cfun_trim, "(ea/trim)",
         def->symbolmap_length = 0;
         janet_free(def->sourcemap);
         def->sourcemap = NULL;
+        def->flags &= ~(JANET_FUNCDEF_FLAG_HASSOURCEMAP | JANET_FUNCDEF_FLAG_HASSYMBOLMAP);   /* (marshal goes by these) */
     }
     return janet_wrap_nil();
 }

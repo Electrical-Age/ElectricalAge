@@ -514,6 +514,11 @@ public class ComputerElement extends TransparentNodeElement implements mods.eln.
     /** A new runner, its screen output going to screenOutput. */
     static final byte[] HELLO = (mods.eln.robotics.computer.screen.ScreenHost.hello() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
+    /** The world's clock as its programs see it, or -1 with no computer running (tests). */
+    public long worldTimeSeen() {
+        return runner == null ? -1 : runner.machine.worldTime;
+    }
+
     Runner newRunner(Machine m) {
         m.hello = concat(HELLO, programOperatorLine(operator));
         Runner r = new Runner(m);

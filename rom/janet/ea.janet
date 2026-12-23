@@ -45,7 +45,7 @@
   (def ticks (ea/world-time))
   (def t (+ ticks 6000))   # (the world begins at 6:00)
   (def of-day (mod t 24000))
-  {:day (math/floor (/ t 24000)) :hour (math/floor (/ of-day 1000)) :minute (math/floor (/ (mod of-day 1000) (/ 1000 60)))
+  {:day (math/floor (/ t 24000)) :hour (math/floor (/ of-day 1000)) :minute (div (* 60 (mod of-day 1000)) 1000)
    :ticks ticks})
 
 (defn spawn
@@ -574,8 +574,11 @@
 (defn ui/pens "Draw the desk, the bar and the window frames with pen set name (one of ui/pen-sets)." [name]
   (unless (find |(= $ name) ui/pen-sets) (error (string "the pen sets are " (string/join ui/pen-sets ", "))))
   (ui/send 'pens name))
+(var- clock-hours 24)
+(defn ui/clock-hours "The hours of the menu bar's clock as last set: 24 or 12." [] clock-hours)
 (defn ui/clock "The menu bar's clock: 24 or 12 hours." [hours]
   (unless (or (= hours 12) (= hours 24)) (error "the clock has 12 or 24 hours"))
+  (set clock-hours hours)
   (ui/send 'clock hours))
 (def ui/standard "The usual window: close box, minimise and depth boxes, size handle, dragged by its title."
   [:close :iconify :depth :size :drag])
