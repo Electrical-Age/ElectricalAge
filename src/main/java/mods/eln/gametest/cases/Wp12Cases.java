@@ -71,7 +71,10 @@ public final class Wp12Cases {
             axe = Eln.sharedItemStackOne.getDescriptor(ELECTRICAL_AXE).newItemStack();
             ElectricalTool tool = (ElectricalTool) Utils.getItemObject(axe);
             tool.setEnergy(axe, ENERGY);
-            TreeCapitation.INSTANCE.addBlockSwapper(w, ctx.player(), tool, ctx.at(1, 1, 1), true, axe);
+            var player = ctx.player();
+            // (the level's shared player: other cases leave it in creative, where felling costs no energy)
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            TreeCapitation.INSTANCE.addBlockSwapper(w, player, tool, ctx.at(1, 1, 1), true, axe);
             logsAfterClick = 0;
             for (int y = 1; y <= 4; y++) if (w.getBlockState(ctx.at(1, y, 1)).getBlock() == Blocks.OAK_LOG) logsAfterClick++;
             energyAfterClick = tool.getEnergy(axe);
