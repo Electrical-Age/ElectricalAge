@@ -1555,7 +1555,7 @@ public final class OilCases {
             return n.liquid(id) + n.vapour(id);
         }
 
-        /** The overfill rig's gasoline (kg, both phases): its tank, the pipe between and the furnace's vessel. */
+        /** The overfill rig's gasoline (kg, both phases): its tank, the furnace's vessel and the whole pipe between, up and over. */
         double gasolineIn(TestContext ctx) {
             int id = mods.eln.fluid.FluidSpecies.of(Oil.Cut.GASOLINE.source.get()).id();
             var t = (mods.eln.oil.TankElement) ((mods.eln.node.transparent.TransparentNode) mods.eln.node.NodeManager.instance
@@ -1563,11 +1563,15 @@ public final class OilCases {
             double kg = 0;
             for (var n : new mods.eln.sim.fluid.FluidNode[]{t.vessel, a.getVessel()})
                 if (n != null) kg += n.liquid(id) + n.vapour(id);
-            for (var part : ctx.voxelByEntity(ctx.at(2, 1, 1)).parts)
-                if (part instanceof mods.eln.node.voxel.PipePart pp && pp.fluid != null) {
-                    mods.eln.fluid.FluidWorld.writeBackOf(pp.fluid);
-                    kg += pp.fluid.liquid(id) + pp.fluid.vapour(id);
-                }
+            for (var p : net.minecraft.core.BlockPos.betweenClosed(ctx.at(1, 1, 0), ctx.at(3, 4, 2))) {
+                var node = ctx.voxelByEntity(p);
+                if (node == null) continue;
+                for (var part : node.parts)
+                    if (part instanceof mods.eln.node.voxel.PipePart pp && pp.fluid != null) {
+                        mods.eln.fluid.FluidWorld.writeBackOf(pp.fluid);
+                        kg += pp.fluid.liquid(id) + pp.fluid.vapour(id);
+                    }
+            }
             return kg;
         }
 

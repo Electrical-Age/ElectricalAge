@@ -2186,15 +2186,15 @@ public final class Network {
     }
 
     /**
-     * The watchdog: a line search that had to cut Newton's step to WATCH_ALPHA of it or less is overruled, and whole steps are
-     * taken for up to WATCH_ITS iterations. They stand if one ends lower than the line search had got to; else the solve
-     * goes on from there, and doesn't try again (nor does the rest of a step that lost WATCH_LOST in a row). The last film of water in a small pipe beside a dry one: the pipes'
-     * joint passes many times their contents a step, so the answer lies along a narrow valley of equal pressures, and the
-     * valley bends where the film runs out. Newton's step follows its tangent and ends up its wall, where the residual is
-     * 1e5 times higher; the next step comes down again, further on, but the line search never let it (the Maratos
-     * effect): 1239 iterations in 81 sub-steps for one step of a player's 36-node steam line, 9 and none with this. Not
-     * with the residual at WATCH_UNDER or more (boiling water bursting into a pipe): whole steps lead nowhere there. 0:
-     * off.
+     * The watchdog: a line search that had to cut Newton's step to WATCH_ALPHA of it or less is overruled, and whole
+     * steps are taken for up to WATCH_ITS iterations. They stand if one ends lower than the line search had got to; else
+     * the solve goes on from there, and doesn't try again (nor does the rest of a step that lost WATCH_LOST in a row).
+     * The last film of water in a small pipe beside a dry one: the pipes' joint passes many times their contents a step,
+     * so the answer lies along a narrow valley of equal pressures, and the valley bends where the film runs out. Newton's
+     * step follows its tangent and ends up its wall, where the residual is 1e5 times higher; the next step comes down
+     * again, further on, but the line search never let it (the Maratos effect): 1239 iterations in 81 sub-steps for one
+     * step of a player's 36-node steam line, 9 and none with this. Not with the residual at WATCH_UNDER or more (boiling
+     * water bursting into a pipe): whole steps lead nowhere there. 0: off.
      */
     public static int WATCH_ITS = 5, WATCH_LOST = 6;
     public static double WATCH_ALPHA = 1.0 / 8, WATCH_UNDER = 10;
