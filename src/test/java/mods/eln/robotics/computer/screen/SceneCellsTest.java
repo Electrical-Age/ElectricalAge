@@ -128,8 +128,8 @@ class SceneCellsTest {
                 boolean in = x >= box[0] && x < box[0] + box[2] && y >= box[1] && y < box[1] + box[3];
                 assertEquals(in ? 0 : 1, c.images.stream().filter(i -> i.shows(c, cx, cy)).count(), x + ", " + y);
             }
-        c = SceneCells.of(scene(pic, "(backdrop 1)", "(window 1 2 3 40 12 \"Game\" [:close])", ask));
-        assertEquals(1, c.images.size());
+        SceneCells over = SceneCells.of(scene(pic, "(backdrop 1)", "(window 1 2 3 40 12 \"Game\" [:close])", ask));
+        assertEquals(1, over.images.size());
     }
 
     /** In a window lower than its text, a requester keeps its buttons inside: it can always be answered. */

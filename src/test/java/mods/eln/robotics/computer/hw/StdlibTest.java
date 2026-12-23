@@ -376,6 +376,27 @@ class StdlibTest {
         tick(5, "\n2\n> ");
     }
 
+    /** A Break while the Shell itself is at work (taking a line, showing its answer) never stops the Shell. */
+    @Test
+    void breakLeavesTheShellItselfAlone() {
+        for (int k = 0; k < 40; k++) {
+            mark();
+            type("(do (spawn (fn [] (forever (sleep 0.2)))) :up)");
+            for (int i = 0; i < 500 && screen.log().length() == logMark; i++) {   // (until the Shell has the line)
+                if (i % 50 == 0) m.tick();
+                m.run(20_000);
+                screen.feed(m);
+            }
+            m.run(k * 25_000);
+            breakTab(1);
+            tick(8, null);
+            mark();
+            type("(+ 40 2)");
+            for (int i = 0; i < 20 && !out.toString().contains("\n42\n"); i++) tick(1, null);
+            assertTrue(out.toString().contains("\n42\n"), "Break after " + k * 25_000 + " instructions: " + screen.log() + screen.console);
+        }
+    }
+
     @Test
     void processesHaveTabsAndBreakStopsTheirs() {
         type("(proc/start \"ticker\" (fn [] (forever (print \"tick\") (sleep 0.2))))");
