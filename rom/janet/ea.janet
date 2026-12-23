@@ -63,9 +63,18 @@
 (def- breaks @{})      # source file -> @{line true}: Probe's breakpoints
 (var- probe-call nil)  # (name & args): a function of Probe's, loaded when first needed
 (var- fault nil)       # (task error): a crashed task's box
-(var- window-of nil)   # (task): the window of the program it belongs to
 (def- faults @{})      # window -> how many of its program's tasks crashed since its box came up
 (def- ignored @{})     # window -> @{where: until when crashes there stay quiet}, those ignored
+
+(defn- proc-of "The window of the program a task belongs to, or nil (the first Shell's)." [f]
+  # (the nearest: a Shell inside a program has an environment made from the program's)
+  (var e (fiber/getenv f))
+  (var w nil)
+  (while (and e (nil? w))
+    (set w (find |(= e (get-in procs [$ :env])) (keys procs)))
+    (set e (table/getproto e)))
+  w)
+(defn- window-of "The window of the program a task belongs to (the first Shell's: 1)." [f] (or (proc-of f) 1))
 
 (defn- finish [f result]
   (put tasks f nil)
@@ -793,7 +802,9 @@
     (ui/line t 2 0 -1 :fill (if (empty? open) "> " (string open "> ")) on-submit)
     # (a getline in the form may have taken a later line: the screen shows a line's latest mark, so end with that one)
     (ui/busy t 2 (max seq (get line-taken t 0)) false)
-    (ui/dict t (ea/names env))   # the REPL's own definitions, for completion
+    # the REPL's own definitions, for completion (and the program's, in a Shell inside one)
+    (def outer (table/getproto env))
+    (ui/dict t (array/concat (ea/names env) (if (= outer root-env-of-os) [] (ea/names outer))))
     (set taken false)
     (put system (fiber/current) nil))
   (ui/dict 0 (core-names))
@@ -980,9 +991,7 @@
 (defn proc/close "End the process in tab t and remove its tab." [t] (proc-close t))
 
 (defn proc/tab "The tab of the process this task belongs to, or nil (the REPL's own tasks: 1)." []
-  (var found nil)
-  (eachp [t p] procs (when (env-of? (fiber/current) (p :env)) (set found t)))
-  found)
+  (proc-of (fiber/current)))
 
 (defn getline
   "Wait for a line typed on this task's tab and return it (with its newline) in a buffer, or in buf if given. At the
@@ -1234,15 +1243,6 @@
 
 (defn- on-disk? "Is a source name a file's, not the ROM's?" [s] (and s (string/find ":/" s)))
 
-# (the nearest: a Shell inside a program has an environment made from the program's. The first Shell's: 1)
-(set window-of
-  (fn [f]
-    (var e (fiber/getenv f))
-    (var w nil)
-    (while (and e (nil? w))
-      (set w (find |(= e (get-in procs [$ :env])) (keys procs)))
-      (set e (table/getproto e)))
-    (or w 1)))
 (set probe-closed (fn [w] (when probe-env (probe-call 'probe/closed w))))
 
 (def- FAULT-ID 65001)

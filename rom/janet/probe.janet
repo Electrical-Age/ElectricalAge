@@ -93,14 +93,14 @@
 
 (defn all-tasks "[text what] rows: each program, its tasks under it." []
   (def rows @[])
-  (def shown @[])
+  (def of @{})   # window -> its tasks
+  (defn add [w f] (put of w (array/push (get of w @[]) f)))
+  (each [f _ w] failed (add w f))
+  (each f (keys tasks) (unless (get system f) (add (window-of f) f)))
   (each w (sort (array/concat @[1] (keys procs)))
     (unless (= w win)
       (array/push rows [(if (= w 1) "Shell" (get-in procs [w :name])) [:program w]])
-      (each f (array/concat (filter |(= w ($ 2)) failed) (keys tasks))
-        (def f (if (indexed? f) (f 0) f))
-        (when (and (= w (window-of f)) (not (get system f)))
-          (array/push rows [(task-row f) [:task f]])))))
+      (each f (get of w []) (array/push rows [(task-row f) [:task f]]))))
   rows)
 
 (defn program-file "The disk file a program was made from, as far as it shows." [w]

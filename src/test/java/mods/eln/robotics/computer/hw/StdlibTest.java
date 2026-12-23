@@ -611,6 +611,9 @@ class StdlibTest {
         m.editor.give("(submit 4 2 1 \"(tick)\")\n".getBytes(StandardCharsets.UTF_8));
         tick(40, null);
         assertTrue(screen.log(4).contains("nil"), "it knows the program's names: " + screen.log(4));
+        m.editor.give("(submit 4 2 2 \"(proc/tab)\")\n".getBytes(StandardCharsets.UTF_8));
+        tick(20, null);
+        assertTrue(screen.log(4).contains("(proc/tab)\n4\n"), "its own window, not the program's: " + screen.log(4));
         assertEquals(1, screen.log(4).split("tock", -1).length - 1, "only what was typed there prints there: " + screen.log(4));
     }
 
