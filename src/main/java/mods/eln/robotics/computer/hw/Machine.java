@@ -111,6 +111,7 @@ public final class Machine implements Mmio {
         resets++;
         terminal.clear();
         editor.clear();
+        bus.stopTap();
         if (hello != null) editor.give(hello);   // (the screen's hello waits for the program: Wire 2)
         cpu.reset(Memory.BOOT_VECTOR);
         halted = false;

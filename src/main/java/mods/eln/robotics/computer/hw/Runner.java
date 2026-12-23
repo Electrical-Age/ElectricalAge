@@ -60,6 +60,7 @@ public final class Runner implements Runnable {
     private Machine.Saved saved;
     private long lastRan, late;
     private boolean tapping;
+    private int overheardLost;
 
     public Runner(Machine machine) {
         this.machine = machine;
@@ -77,7 +78,11 @@ public final class Runner implements Runnable {
     /** Packets overheard on the bus, while the program listens in (tapping()). */
     public void overhear(java.util.Collection<Packet> packets) {
         overheard.addAll(packets);
-        if (overheard.size() > BusDevice.TAP_CAP) overheard.subList(0, overheard.size() - BusDevice.TAP_CAP).clear();
+        int over = overheard.size() - BusDevice.TAP_CAP;
+        if (over > 0) {
+            overheard.subList(0, over).clear();
+            overheardLost += over;
+        }
     }
 
     /** Did the program want every packet on the bus, as of the last exchange? */
@@ -267,8 +272,9 @@ public final class Runner implements Runnable {
             m.bus.give(packetsIn);
             packetsIn.clear();
         }
-        m.bus.overhear(overheard);
+        m.bus.overhear(overheard, overheardLost);
         overheard.clear();
+        overheardLost = 0;
         tapping = m.bus.tapping();
         dropAfterReset();
         give(m.terminal, keys);

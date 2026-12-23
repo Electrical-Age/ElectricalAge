@@ -235,6 +235,7 @@ public class ComputerElement extends TransparentNodeElement implements mods.eln.
             if (l != null) ScreenEventPayload.add(l, node.coordonate.pos(), this);
         }
         if (runner == null) {
+            port.tap(false);
             setStatus(chipsNow().replace("-,", "").isEmpty() ? NO_CHIPS : OFF);
             return;
         }

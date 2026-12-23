@@ -81,7 +81,7 @@ Prefs sets how this computer looks and what it calls itself: the text mode (80 b
 @node Monitor "Monitor, for the bus"
 Monitor lists every packet on the computer's RS485 bus as it goes by, whoever it is for: when, from which address, to which, its type, index and value. A dash under "from" is a device with no address of its own.
 
-Type an address or a colour in the Address line and press Enter to see only that one's packets, coming and going; an empty line shows all again. The Type menu shows one type. Pause holds the list still while you read.
+Type an address or a colour in the Address line and press Enter to see only that one's packets, coming and going; an empty line shows all again. The Type menu shows one type. Pause holds the list still while you read; Resume shows the last of what went by meanwhile.
 
 Packets come faster than anyone reads when a bus is busy, so Monitor leaves some out of the list and says how many.
 @endnode

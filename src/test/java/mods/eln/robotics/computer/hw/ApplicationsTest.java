@@ -421,7 +421,7 @@ class ApplicationsTest extends StdlibTest {
         run(20);
         assertTrue(m.bus.tapping(), dump(screen));
         m.bus.overhear(List.of(new Packet(31, 30, PacketType.WRITE, 1, 2.5f), new Packet(0, 23, PacketType.PRESS, 4, 0),
-            new Packet(15, 40, PacketType.SIGNAL, 0, 0.5f), Packet.data(41, 40, 3, "hi there".getBytes(StandardCharsets.UTF_8))));
+            new Packet(15, 40, PacketType.SIGNAL, 0, 0.5f), Packet.data(41, 40, 3, "hi there".getBytes(StandardCharsets.UTF_8))), 0);
         run(20);
         String all = log(screen, 2, 3);
         assertTrue(all.contains("30   31         write   1     2.5"), all);
@@ -435,16 +435,35 @@ class ApplicationsTest extends StdlibTest {
         m.editor.give(screen.submit(2, 5, "plaid"));
         run(20);
         assertTrue(text(screen, 2, 4).contains("No address plaid"), text(screen, 2, 4));
+        assertEquals(screen.seq, element(screen, 2, 5).busySeq, "the line is free again (it locks for 10 s otherwise)");
+        m.bus.overhear(List.of(new Packet(41, 60, PacketType.POWER, 0, 1)), 0);
+        run(20);
+        assertTrue(text(screen, 2, 4).contains("No address plaid"), "traffic doesn't wipe it: " + text(screen, 2, 4));
         m.editor.give(screen.submit(2, 5, ""));
         m.editor.give(event(new Form.Symbol("pick"), 2L, "Type", "  press"));
         run(20);
         assertTrue(log(screen, 2, 3).contains("press") && log(screen, 2, 3).strip().lines().count() == 1, dump(screen));
         m.editor.give(event(new Form.Symbol("pick"), 2L, "Type", "  all"));
         run(20);
-        m.bus.overhear(java.util.Collections.nCopies(200, new Packet(0, 23, PacketType.PRESS, 4, 0)));
+        m.bus.overhear(java.util.Collections.nCopies(200, new Packet(0, 23, PacketType.PRESS, 4, 0)), 7);
         run(20);
-        assertTrue(log(screen, 2, 3).contains("... 180 more"), "a flood is cut short: " + dump(screen));
-        assertTrue(text(screen, 2, 4).contains("204 heard"), text(screen, 2, 4));
+        assertTrue(log(screen, 2, 3).contains("... 188 more"), "a flood is cut short: " + dump(screen));
+        assertTrue(text(screen, 2, 4).contains("205 heard, 7 missed"), text(screen, 2, 4));
+        // paused, it still listens, and shows what went by when it goes on
+        m.editor.give(event(new Form.Symbol("press"), 2L, 6L));
+        run(20);
+        String still = log(screen, 2, 3);
+        m.bus.overhear(List.of(new Packet(77, 60, PacketType.READ, 9, 0)), 0);
+        run(80);
+        assertEquals(still, log(screen, 2, 3), "paused: the list holds still");
+        assertTrue(text(screen, 2, 4).startsWith("Paused") && text(screen, 2, 4).contains("206 heard"), text(screen, 2, 4));
+        m.editor.give(event(new Form.Symbol("press"), 2L, 6L));
+        run(20);
+        assertTrue(log(screen, 2, 3).contains("60   77         read    9"), "what went by meanwhile: " + dump(screen));
+        m.editor.give(event(new Form.Symbol("press"), 2L, 7L));
+        run(20);
+        assertEquals("", log(screen, 2, 3).strip(), "cleared");
+        assertTrue(text(screen, 2, 4).endsWith(" 0 heard"), text(screen, 2, 4));
         m.editor.give(event(new Form.Symbol("closed"), 2L));
         run(60);
         assertNull(screen.scene.windows.get(2));

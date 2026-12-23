@@ -391,16 +391,21 @@
   [address f]
   (bus/on (fn [p] (and (= :press (p :type)) (= address (p :source)))) (fn [p] (f (p :index)))))
 
+(var- tap-lost 0)
 (defn bus/tap
-  "Every packet on the bus since the last call, whoever it was for, oldest first (this computer's own too), and how many
-  were lost: [packets lost]. The first call begins to listen; it ends by itself 2 seconds after the last. For
-  monitors: a program that waits for packets of its own uses bus/on or bus/wait. At most limit packets (default 64)."
+  "The packets on the bus since the last call, whoever they were for, oldest first (this computer's own too), and how
+  many were lost: [packets lost]. The first call begins to listen; it ends by itself 2 seconds after the last. One
+  listener a computer: two would share the packets. A program that waits for packets of its own uses bus/on or
+  bus/wait. At most limit packets (default 64)."
   [&opt limit]
   (def out @[])
   (while (< (length out) (or limit 64))
     (def p (ea/tap 40))
     (if p (array/push out (packet p)) (break)))
-  [out (ea/tap-lost)])
+  (def n (ea/tap-lost))
+  (def lost (max 0 (- n tap-lost)))   # (the port's count isn't saved with the world: it may start again)
+  (set tap-lost n)
+  [out lost])
 
 (defn bus/handlers-clear "Forget every bus/on and bus/on-press handler." [] (array/clear handlers))
 

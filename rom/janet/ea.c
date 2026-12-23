@@ -80,7 +80,7 @@ JANET_FN(cfun_tap, "(ea/tap ticks)",
     return rx_packet();
 }
 
-JANET_FN(cfun_tap_lost, "(ea/tap-lost)", "How many overheard packets were dropped, unread, since the tap began.") {
+JANET_FN(cfun_tap_lost, "(ea/tap-lost)", "How many overheard packets have been dropped unread.") {
     janet_fixarity(argc, 0);
     (void) argv;
     return janet_wrap_integer((int32_t) BUS_TAP_LOST);

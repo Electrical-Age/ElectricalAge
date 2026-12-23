@@ -304,7 +304,7 @@ public final class ComputerCases {
                 if (upAt > 0 && tick == upAt + 10) submit(ctx, a, 1, "(bus/send 0 :data 3 (string/repeat \"bus!\" 10))");
                 // (then B listens in, and hears A write to a device that isn't there)
                 if (upAt > 0 && tick == upAt + 20) submit(ctx, b, 2, "(do (var p nil) (while (not p) (set p (find |(= 99 ($ :target)) ((bus/tap) 0))) (sleep 0.1)) [(p :source) (p :target)])");
-                if (upAt > 0 && tick == upAt + 28) submit(ctx, a, 2, "(bus/send 99 :write 1 2.5)");
+                if (upAt > 0 && tick == upAt + 28) submit(ctx, a, 2, "(for i 0 6 (bus/send 99 :write 1 2.5) (sleep 0.5))");
                 ta = terminal(a);
                 tb = terminal(b);
             });

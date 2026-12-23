@@ -3,13 +3,14 @@
 
 (def t (proc/tab))
 (def KEEP 100)      # packets kept for a changed filter
-(def ROWS 20)       # lines added at most each time it looks (four times a second): a full bus is faster than anyone reads
+(def ROWS 12)       # lines added at most each time it looks (four times a second): a full bus is faster than anyone reads
 (def heard @[])     # [time packet], the oldest first
 (var total 0)
 (var lost 0)
 (var address nil)   # the address shown (0-255, the colours are 1-16), or nil: all
 (var kind nil)      # the type shown, or nil: all
-(var paused false)
+(var paused false)  # (it still listens, and keeps the last KEEP)
+(var problem nil)   # what was wrong with the last address typed
 
 (def kinds (map |(get bus/types $) (sort (keys bus/types))))
 (def colour-targets (tabseq [[c name] :pairs bus/colours] (string name) (+ c 1)))
@@ -22,11 +23,11 @@
   (def i (string (p :index)))
   (def v (p :value))
   (case (p :type)
-    :data (string/format "%-5s %d bytes %q" i (length v) (string/slice v 0 (min 24 (length v))))
-    :signal (string/format "%-5s %.4g" "" v)
-    :power (string/format "%-5s %.4g" "" v)
-    :write (string/format "%-5s %.4g" i v)
-    :reply (string/format "%-5s %.4g" i v)
+    :data (string/format "%-5s %d bytes %q%s" i (length v) (string/slice v 0 (min 24 (length v))) (if (> (length v) 24) "..." ""))
+    :signal (string/format "%-5s %.6g" "" v)
+    :power (string/format "%-5s %.6g" "" v)
+    :write (string/format "%-5s %.6g" i v)
+    :reply (string/format "%-5s %.6g" i v)
     i))
 
 (defn row [[at p]]
@@ -34,18 +35,18 @@
 
 (defn shown? [[at p]]
   (and (or (nil? kind) (= kind (p :type)))
-       (or (nil? address) (= address (p :source)) (= address (p :target)))))
+       (or (nil? address) (= address (p :target)) (and (not= address 0) (= address (p :source))))))   # (from 0: no address)
 
-(defn status [&opt problem]
+(defn status []
   (def what (cond
-              problem problem
               (not ((bus/address) 1)) "This computer is not on a bus"
               paused "Paused"
               "Listening"))
   (ui/text t 4 1 -1 (cond problem :red paused :yellow :light-gray)
+           (or problem
            (string what ".  " (if kind (string kind) "All types") ", "
                    (if address (string "address " (if (= address 0) "0 (everyone)" (target-name address))) "all addresses") ".  "
-                   total " heard" (if (> lost 0) (string ", " lost " missed") ""))))
+                   total " heard" (if (> lost 0) (string ", " lost " missed") "")))))
 
 (defn relist "The list again from the packets kept." []
   (ui/remove t 3)
@@ -62,26 +63,27 @@
     (array/push heard e)
     (when (shown? e) (array/push news e)))
   (+= total (length packets))
-  (def before lost)
-  (set lost gone)
+  (+= lost gone)
   (when (> (length heard) KEEP) (array/remove heard 0 (- (length heard) KEEP)))
   (def skipped (- (length news) ROWS))
-  (unless (empty? news)
+  (unless (or paused (empty? news))
     (def rows (map row (if (> skipped 0) (array/slice news skipped) news)))
     (when (> skipped 0) (ui/append t 3 :gray (string "          ... " skipped " more\n")))
     (ui/append t 3 :white (string (string/join rows "\n") "\n")))
-  (when (or (not (empty? packets)) (not= before lost)) (status)))
+  (when (or (not (empty? packets)) (> gone 0)) (status)))
 
 (var menus nil)
 
 (defn pause []
   (set paused (not paused))
-  (ui/button t 6 46 0 8 (if paused "Resume" "Pause") pause)
+  (ui/button t 6 -19 0 8 (if paused "Resume" "Pause") pause)
+  (unless paused (relist))
   (status))
 
 (defn clear []
   (array/clear heard)
   (set total 0)
+  (set lost 0)
   (relist)
   (status))
 
@@ -91,13 +93,15 @@
   (relist)
   (status))
 
-(defn show-address [text &]
+(defn show-address [text seq]
+  (ui/busy t 5 seq false)
   (def s (string/ascii-lower (string/trim text)))
   (def a (cond (or (empty? s) (= s "all")) nil
                (get colour-targets s (or (scan-number s) :bad))))
   (if (or (nil? a) (and (number? a) (<= 0 a 255) (= a (math/floor a))))
-    (do (set address a) (relist) (status))
-    (status (string "No address " s ": a number up to 255, a colour, or all"))))
+    (do (set problem nil) (set address a) (relist))
+    (set problem (string "No address " (string/slice s 0 (min 12 (length s))) ". Type 0 to 255, a colour, or all.")))
+  (status))
 
 (defn mark [on name] (string (if on "* " "  ") name))
 
@@ -114,9 +118,9 @@
 
 (ui/place t 5 3 68 18)
 (ui/clear t)
-(ui/line t 5 1 0 42 "Address: " show-address)
-(ui/button t 6 46 0 8 "Pause" pause)
-(ui/button t 7 56 0 8 "Clear" clear)
+(ui/line t 5 1 0 [:fill 21] "Address: " show-address)
+(ui/button t 6 -19 0 8 "Pause" pause)
+(ui/button t 7 -9 0 8 "Clear" clear)
 (ui/text t 2 1 1 :gray (string/format "%8s  %-4s %-10s %-7s %-5s %s" "seconds" "from" "to" "type" "index" "value"))
 (menus)
 (relist)
@@ -124,7 +128,7 @@
 (ui/focus t)
 (var on-bus ((bus/address) 1))
 (forever
-  (unless paused (listen))
+  (listen)
   (def on ((bus/address) 1))
   (unless (= on on-bus) (set on-bus on) (status))
   (sleep 0.25))

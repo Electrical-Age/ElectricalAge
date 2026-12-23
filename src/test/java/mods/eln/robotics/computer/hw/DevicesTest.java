@@ -61,12 +61,12 @@ class DevicesTest {
         BusDevice b = new BusDevice();
         b.write(BusDevice.IRQ, 1);
         Packet p = new Packet(31, 30, PacketType.WRITE, 1, 5);
-        b.overhear(List.of(p));
+        b.overhear(List.of(p), 0);
         assertEquals(0, b.read(BusDevice.TAP_COUNT), "not asked for");
         b.write(BusDevice.TAP, 40);
-        b.overhear(java.util.Collections.nCopies(BusDevice.TAP_CAP + 3, p));
+        b.overhear(java.util.Collections.nCopies(BusDevice.TAP_CAP + 3, p), 2);
         assertEquals(BusDevice.TAP_CAP, b.read(BusDevice.TAP_COUNT));
-        assertEquals(3, b.read(BusDevice.TAP_LOST));
+        assertEquals(5, b.read(BusDevice.TAP_LOST));
         assertEquals(0, b.read(BusDevice.RX_COUNT));
         assertFalse(b.interrupt());
         b.write(BusDevice.TAP_POP, 1);

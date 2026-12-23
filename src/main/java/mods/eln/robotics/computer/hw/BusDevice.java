@@ -14,8 +14,8 @@ import mods.eln.bus.PacketType;
  * <p>
  * Listening in on the whole wire (Bus Monitor): writing TAP = n overhears every packet on the bus for the next n ticks
  * (TAP_MAX at most), so a program that stops asking stops listening however it ended. TAP_COUNT packets wait apart
- * from the port's own; writing TAP_POP moves the oldest into the RX registers; TAP_LOST counts those that were dropped
- * since it began. They raise no interrupt. The host hands packets in and takes them out between slices.
+ * from the port's own; writing TAP_POP moves the oldest into the RX registers; TAP_LOST counts those dropped
+ * unread. They raise no interrupt. The host hands packets in and takes them out between slices.
  */
 public final class BusDevice implements Device {
     static final int TX_TARGET = 0x00, TX_SOURCE = 0x04, TX_TYPE = 0x08, TX_INDEX = 0x0C, TX_VALUE = 0x10, SEND = 0x14;
@@ -97,7 +97,6 @@ public final class BusDevice implements Device {
             case RX_POP -> rx = in.poll();
             case IRQ -> irq = v & 1;
             case TAP -> {
-                if (tapTicks == 0) tapLost = 0;
                 tapTicks = Math.max(0, Math.min(TAP_MAX, v));
                 if (tapTicks == 0) overheard.clear();
             }
@@ -161,9 +160,10 @@ public final class BusDevice implements Device {
         return tapTicks > 0;
     }
 
-    /** Host: packets overheard on the wire (the oldest are dropped past TAP_CAP). */
-    public void overhear(java.util.Collection<Packet> packets) {
+    /** Host: packets overheard on the wire (the oldest are dropped past TAP_CAP), and how many were lost before them. */
+    public void overhear(java.util.Collection<Packet> packets, int lost) {
         if (tapTicks == 0) return;
+        tapLost += lost;
         for (Packet p : packets) {
             if (overheard.size() >= TAP_CAP) {
                 overheard.poll();
@@ -178,6 +178,12 @@ public final class BusDevice implements Device {
         java.util.List<Packet> l = new java.util.ArrayList<>(out);
         out.clear();
         return l;
+    }
+
+    /** The computer was reset: nobody listens in, and the count starts again. */
+    void stopTap() {
+        tapTicks = tapLost = 0;
+        overheard.clear();
     }
 
     /** Host: ticks have passed; a tap not asked for again ends. */

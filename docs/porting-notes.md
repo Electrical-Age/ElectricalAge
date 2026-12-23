@@ -1364,7 +1364,7 @@ on 1.7.10) onto 26.x.
   sending, at most `Bus.CAP` (64) a bus a tick; the rest are dropped and counted (Jade on the cable: `Packets`). A
   packet reaches every listening port it is for except its sender: a broadcast all of them, a channel's the ports
   claiming that channel, a device's the port with that address (`BusPort.setAddress`, 17..255 only). Packets wait in
-  a port's inbox (64, oldest dropped first) until polled, so a device needn't run every tick; packets still queued
+  a port's inbox (64, oldest dropped first; a port may also listen in on everything, `BusPort.tap`, for Bus Monitor) until polled, so a device needn't run every tick; packets still queued
   move with their sender when the bus is rebuilt. Tests `PacketTest`, `BusNetPropertyTest`.
   Colour channels are held levels set by signal packets, and the last write wins (Baughn 2026-11-05; it was the
   highest of each tick's writes, cleared every tick). Writers (Bus I/O terminals, signal processors, `MachineBus`)
