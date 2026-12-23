@@ -321,9 +321,21 @@ class ApplicationsTest extends StdlibTest {
     }
 
     void tutorialGives(Object... parts) {
+        screen.scene.applyPlayer(Form.parse(Form.print(parts)));   // (the screen keeps where the player puts windows)
         m.editor.give(event(parts));
         run(20);
         fits(screen, 2);
+    }
+
+    /** Window over covers no text or button of window under. */
+    void clearOf(int under, int over) {
+        Scene.Window w = screen.scene.windows.get(under);
+        int[] o = screen.scene.windows.get(over).outer();
+        for (Scene.Element e : w.elements.values()) {
+            int x = w.x + e.x(w), y = w.y + e.y(w);
+            int end = x + (e.kind.equals("text") ? Form.str(e.msg, 6, "").length() : e.size(5, w, 1));
+            assertTrue(y < o[1] || y >= o[1] + o[3] || end <= o[0] || x >= o[0] + o[2], e.msg + " is covered");
+        }
     }
 
     String tutorialNext() {
@@ -366,20 +378,33 @@ class ApplicationsTest extends StdlibTest {
             assertNotNull(screen.scene.windows.get(3), "the practice window");
             tutorialGives(moved, 2L, 6L, 3L, size[0], size[1]);
             tutorialGives(new Form.Symbol("click"), 3L, 1L, 2L, 2L);
+            clearOf(2, 3);
             tutorialDone("front");
             tutorialGives(new Form.Symbol("closed"), 3L);
             assertNull(screen.scene.windows.get(3), "the practice window closed");
             tutorialDone("close");
             assertEquals("That's all", text(screen, 2, 1), dump(screen));
-            tutorialGives(press, 2L, 6L);   // Start again
+            m.editor.give(event(press, 2L, 5L));
+            run(20);
+            assertEquals("Closing a window", text(screen, 2, 1), "Back");
+            tutorialGives(new Form.Symbol("closed"), 3L);
+            tutorialDone("close again");
+            tutorialGives(press, 2L, 7L);   // Start again
         }
+        // a double-click on Skip goes on by one lesson
+        m.editor.give(event(new Form.Symbol("press"), 2L, 6L));
+        tutorialGives(new Form.Symbol("press"), 2L, 6L);
+        assertEquals("Moving a window", text(screen, 2, 1), dump(screen));
         // sized too small to read, it comes back to its first size
-        m.editor.give(event(new Form.Symbol("moved"), 2L, 8L, 4L, 12L, 4L));
+        var tiny = new Object[]{new Form.Symbol("moved"), 2L, 8L, 4L, 12L, 4L};
+        screen.scene.applyPlayer(Form.parse(Form.print(tiny)));
+        assertEquals(12, screen.scene.windows.get(2).cw);
+        m.editor.give(event(tiny));
         run(60);
         assertEquals(58, screen.scene.windows.get(2).cw);
         fits(screen, 2);
         // closed with the practice window up, it takes that with it
-        for (int i = 0; i < 5; i++) tutorialGives(new Form.Symbol("press"), 2L, 6L);
+        for (int i = 0; i < 4; i++) tutorialGives(new Form.Symbol("press"), 2L, 6L);
         assertNotNull(screen.scene.windows.get(3), "the practice window");
         m.editor.give(event(new Form.Symbol("closed"), 2L));
         run(20);
