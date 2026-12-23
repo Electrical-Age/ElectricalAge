@@ -89,6 +89,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.OilLakeCases.addTo(l);
         mods.eln.gametest.cases.ReservoirCases.addTo(l);
         mods.eln.gametest.cases.MinerCableCases.addTo(l);
+        mods.eln.gametest.cases.GhostClickCases.addTo(l);
         mods.eln.gametest.cases.HandbookFixCases.addTo(l);
         mods.eln.gametest.cases.FurnaceControlCases.addTo(l);
         mods.eln.gametest.cases.BatteryCurveCases.addTo(l);

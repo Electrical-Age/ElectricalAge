@@ -85,7 +85,7 @@ public class GhostBlock extends Block implements mods.eln.node.BreakTool.Mined {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        return activate(level, pos, player, hit);
+        return activate(level, pos, player, hit, false);
     }
 
     @Override
@@ -97,16 +97,23 @@ public class GhostBlock extends Block implements mods.eln.node.BreakTool.Mined {
             && !level.isClientSide() && getElement(level, pos) instanceof GhostElement g
             && mods.eln.gridnode.GridLink.getElementFromCoordinate(g.getObservatorCoordonate()) != null))
             return InteractionResult.PASS;
-        return activate(level, pos, player, hit);
+        // a device in hand goes against this cell when the machine doesn't use the click, as on the machine's own block
+        // (TransparentNodeBlock.useItemOn; todo #664: the click was swallowed)
+        return activate(level, pos, player, hit, stack.getItem() instanceof mods.eln.node.transparent.TransparentNodeItem);
     }
 
-    private InteractionResult activate(Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    /** The click to the machine. passUnused: passed on to the item in hand if the machine didn't use it and it isn't a
+     *  wrench click; only on a multiblock's own cells (not an elevator's floor or a miner's pipe, which take no clicks). */
+    private InteractionResult activate(Level level, BlockPos pos, Player player, BlockHitResult hit, boolean passUnused) {
         if (!level.isClientSide()) {
             GhostElement element = getElement(level, pos);
             if (element != null) {
                 float vx = (float) (hit.getLocation().x - pos.getX()), vy = (float) (hit.getLocation().y - pos.getY()),
                     vz = (float) (hit.getLocation().z - pos.getZ());
-                element.onBlockActivated(player, Direction.fromIntMinecraftSide(hit.getDirection().get3DDataValue()), vx, vy, vz);
+                boolean used = element.onBlockActivated(player, Direction.fromIntMinecraftSide(hit.getDirection().get3DDataValue()), vx, vy, vz);
+                if (passUnused && !used && !mods.eln.misc.Utils.isPlayerUsingWrench(player)
+                    && owner(level, pos) instanceof mods.eln.node.transparent.TransparentNodeElement machine
+                    && element.getUUID() == machine.transparentNodeDescriptor.getGhostGroupUuid()) return InteractionResult.PASS;
             }
         }
         return InteractionResult.SUCCESS;
