@@ -124,15 +124,16 @@ class RunnerTest {
     @Test
     void aSaveFailsTheDiskTransferInProgress() throws IOException {
         Machine m = JanetRomTest.machine(2);
-        m.floppy.insert(0, new Floppy(java.util.UUID.randomUUID(), null, false));
+        m.floppy.insert(1, new Floppy(java.util.UUID.randomUUID(), null, false));
         m.floppy.write(FloppyController.IRQ, 1);
-        DevicesTest.cmd(m.floppy, 0, 3, Memory.SLOT_BYTES, 100, 1);
+        DevicesTest.cmd(m.floppy, 1, 3, Memory.SLOT_BYTES, 100, 1);
         assertEquals(1, m.floppy.read(FloppyController.STATUS) & 7, "busy");
         Machine back = JanetRomTest.machine(2);
         assertTrue(back.load(m.save()));
         assertEquals(6, back.floppy.read(FloppyController.STATUS) & 7, "done, with an error");
         assertEquals(FloppyController.ERR_NO_DISK, back.floppy.read(FloppyController.ERROR));
-        assertEquals(100, back.floppy.read(FloppyController.COUNT));
+        for (int r : new int[]{FloppyController.DRIVE, FloppyController.LBA, FloppyController.ADDR, FloppyController.COUNT, FloppyController.IRQ, FloppyController.CHANGED})
+            assertEquals(m.floppy.read(r), back.floppy.read(r), "register " + r);
         assertTrue(back.floppy.interrupt(), "wakes the program");
 
         m.tick();
@@ -146,7 +147,9 @@ class RunnerTest {
         Machine m = JanetRomTest.machine(2);
         m.bus.write(BusDevice.TX_TARGET, 40);
         m.bus.write(BusDevice.TX_TYPE, PacketType.DATA.id);
+        m.bus.write(BusDevice.TX_SOURCE, 77);
         m.bus.write(BusDevice.TX_INDEX, 9);
+        m.bus.write(BusDevice.TX_VALUE, Float.floatToRawIntBits(2.5f));
         m.bus.write(BusDevice.TX_LEN, 5);
         m.bus.write(BusDevice.TX_DATA, 0x04030201);
         m.bus.write(BusDevice.TX_DATA + 4, 0x05);
@@ -155,11 +158,11 @@ class RunnerTest {
         m.bus.write(BusDevice.RX_POP, 1);
         Machine back = JanetRomTest.machine(2);
         assertTrue(back.load(m.save()));
-        for (int r : new int[]{BusDevice.RX_TARGET, BusDevice.RX_SOURCE, BusDevice.RX_TYPE, BusDevice.RX_INDEX, BusDevice.RX_LEN, BusDevice.RX_DATA})
+        for (int r : new int[]{BusDevice.TX_VALUE, BusDevice.RX_TARGET, BusDevice.RX_SOURCE, BusDevice.RX_TYPE, BusDevice.RX_INDEX, BusDevice.RX_LEN, BusDevice.RX_DATA})
             assertEquals(m.bus.read(r), back.bus.read(r), "register " + r);
         assertEquals(3, back.bus.read(BusDevice.RX_LEN));
-        back.bus.write(BusDevice.SEND, 1);
-        assertEquals(java.util.List.of(Packet.data(40, 0, 9, new byte[]{1, 2, 3, 4, 5})), back.bus.take());
+        back.bus.write(BusDevice.SEND, 2);
+        assertEquals(java.util.List.of(Packet.data(40, 77, 9, new byte[]{1, 2, 3, 4, 5})), back.bus.take());
     }
 
     @Test
