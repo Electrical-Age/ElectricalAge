@@ -657,6 +657,11 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   calls it). Lattice 2 voxels, states (point, attach face, last dir), moves along a face / inner corner / lift-off /
   outer corner (knuckle); `BEND` 4, `BLOCK_ENTERED` 1, up to 800000 expansions a leg (`SurfaceRouter.MAX_EXPANSIONS`),
   budget `PipeRouter.TIME_BUDGET_MS` (200 ms) for a click, `KitPreview.PREVIEW_BUDGET_MS` (1500) for the preview.
+  - What the pieces add at a turn is checked with the turn (`Leg.legal`, so the search, the replay and the preview
+    alike): the run before a corner reaching on along its edge, the run after it reaching back (a state right after a
+    corner remembers the edge's axis, `Leg.afterCorner`, in a direction code no run on that face uses), a bend's outer
+    square, and a one-voxel cable's stubs at block boundaries (todo #757). Before, a route could turn over the end of
+    an old cable: shown by the preview, refused by the lay. `RouteCornerSweepTest`, GameTest `rest_bend_past_cables`.
   - One search: an air stretch is walked whole as edges from the state it leaves (to where it lands, or the leg's end
     in mid-air), so the state carries no air counter and there is no supports-only pass first. Core: states packed in
     a long, a primitive map and node arrays, a heap on (f, larger g), a cancel check. Heuristic (admissibility argued

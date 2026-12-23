@@ -101,9 +101,8 @@ final class PlacementPreview {
         if (fixed.error != null) return null;
         List<CableRouter.Step> st = fixed.steps;
         CableRouter.Step end = st.get(st.size() - 1);
-        int lastDir = st.size() >= 2 ? CableRouter.dirOf(st.get(st.size() - 2), end) : -1;
         SurfaceRouter.Placement search = new SurfaceRouter.Placement(space, kind, cache, new CableRouter.End(end.x(), end.y(), end.z(), end.attach(), -1),
-            end.attach(), lastDir, SurfaceRouter.LAST_AIR.get(), false);
+            end.attach(), SurfaceRouter.LAST_DIR.get(), SurfaceRouter.LAST_AIR.get(), false);
         search.legNo = wps.size() + 1;
         search.setSpace(space, base, null);   // (the open leg starts at the last waypoint, not on the join)
         return new Entry(plan, revision, t.width(), t.height(), search, st, cache.epoch);

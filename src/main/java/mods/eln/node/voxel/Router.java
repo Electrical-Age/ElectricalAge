@@ -357,8 +357,17 @@ public final class Router {
      * overhang turned onto the slab's corner as a wall, its riser's stretch inside the slab.)
      */
     static boolean edgeReachBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d) {
+        return edgeReachBlocked(space, kind, p, attach, d, edgeReach(kind, d));
+    }
+
+    /** How far a run reaches past a corner's point along d: the half of its width on that side. */
+    static int edgeReach(RouteKind kind, int d) {
+        return d % 2 == 1 ? kind.width() - kind.width() / 2 : kind.width() / 2;
+    }
+
+    /** ... by h voxels. */
+    static boolean edgeReachBlocked(CableRouter.Space space, RouteKind kind, long[] p, int attach, int d, int h) {
         int width = kind.width(), height = kind.height();
-        int h = d % 2 == 1 ? width - width / 2 : width / 2;
         if (h == 0) return false;
         int n = CableRouter.axis(attach), along = CableRouter.axis(d), w = 3 - n - along;
         long[] lo = new long[3], hi = new long[3];

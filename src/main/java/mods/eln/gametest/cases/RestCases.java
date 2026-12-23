@@ -33,7 +33,7 @@ public final class RestCases {
 
     static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "break_whole_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
         "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "cut_by_device",
-        "edge_turn_lv", "edge_turn_lv_north", "edge_turn_signal", "edge_turn_signal_north", "edge_turn_hv"};
+        "edge_turn_lv", "edge_turn_lv_north", "edge_turn_signal", "edge_turn_signal_north", "edge_turn_hv", "bend_past_cables"};
 
     public static void addTo(List<TestCase> cases) {
         for (String row : ROWS) cases.add(new Rest(row));
@@ -352,6 +352,15 @@ public final class RestCases {
                             note += x + ": " + laid.stream().map(k -> k.face + java.util.Arrays.toString(k.points)).toList() + "; ";
                         }
                         check(turn != null, "the cable turns off the pipe's top inside a block: " + note);
+                    }
+                    case "bend_past_cables" -> {
+                        // an HV cable (4 wide) over a block and across one, an old signal cable's end just outside either
+                        // corner it may turn at: the bend's outer square would lie on it, so it turns elsewhere (the
+                        // router didn't look there, and the lay refused its route: todo #757)
+                        place(c, p.east(), new CablePart(SIG, null, 0, new int[]{8, 0, 6, 16, 0, 6}));
+                        place(c, p.south(), new CablePart(SIG, null, 0, new int[]{0, 0, 8, 8, 0, 8}));
+                        String e = lay(c, p, CablePart.tierOf("High Voltage Cable"), new int[]{8, 0, 8}, new int[]{24, 0, 24}, false);
+                        check(e == null, "the route the router finds is laid: " + e + ", " + mods.eln.node.voxel.KitPreview.lastNoteForTests(c.player().getUUID()));
                     }
                     case "lay_flush" -> {
                         // a VHV cable (2 high) on the floor through three blocks, another laid across it: flush on it, no pad

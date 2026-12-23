@@ -176,7 +176,7 @@ final class SurfaceRouter {
                 }
                 if (!out.isEmpty()) p.remove(0);
                 out.addAll(p);
-                if (out.size() >= 2) lastDir = CableRouter.dirOf(out.get(out.size() - 2), out.get(out.size() - 1));
+                lastDir = l.endDir;
             }
         } catch (PipeRouter.GaveUp e) {
             return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; " + Router.maxGap(kind.airLimit()) : Router.GAVE_UP);
@@ -184,6 +184,7 @@ final class SurfaceRouter {
             Router.LAST_EXPANSIONS.set(expansions);
             LAST_COST.set(w.cost);
             LAST_AIR.set(air[0]);
+            LAST_DIR.set(lastDir);
         }
         return new CableRouter.Result(CableRouter.simplify(out), null);
     }
@@ -364,6 +365,7 @@ final class SurfaceRouter {
                 case 4 -> w.beyond(p, a, d);
                 case 5 -> w.knuckle(p, a, d);
                 case 7 -> w.edgeReach(p, a, d);
+                case 8 -> w.edgeVoxel(p, a, d);
                 default -> w.onSolid(p, a, d);
             };
             known.put(k, kn | bit);
@@ -447,6 +449,9 @@ final class SurfaceRouter {
     /** The air (voxels off a support) at the end of this thread's last route found: a placement search from its end
      *  carries it (Placement). */
     static final ThreadLocal<Integer> LAST_AIR = ThreadLocal.withInitial(() -> 0);
+
+    /** The direction that route ends in (a state's: right after a corner, Leg.afterCorner), carried the same way. */
+    static final ThreadLocal<Integer> LAST_DIR = ThreadLocal.withInitial(() -> -1);
 
     // --- a placement's search (Baughn 2026-12-01, option A) ---
 
@@ -942,6 +947,12 @@ final class SurfaceRouter {
             return ask(7, p, attach, d);
         }
 
+        /** Is the one voxel past p along d on face attach, across a one-voxel cable's width, in the way (the stub such a
+         *  cable gets at a corner on a block boundary: CableRouter.boundaryCorner)? */
+        boolean edgeVoxel(long[] p, int attach, int d) {
+            return ask(8, p, attach, d);
+        }
+
         /** Is what holds a step from p along d solid (not a support part it rests on: Router.surfaceOnSolid)? */
         boolean onSolid(long[] p, int attach, int d) {
             return ask(6, p, attach, d);
@@ -1033,6 +1044,7 @@ final class SurfaceRouter {
                 case 4 -> Router.solidBeyond(s, kind, p, attach, d, true);
                 case 5 -> Router.knuckleBlocked(s, kind, p, attach, d);
                 case 7 -> Router.edgeReachBlocked(s, kind, p, attach, d);
+                case 8 -> Router.edgeReachBlocked(s, kind, p, attach, d, 1);
                 default -> Router.surfaceOnSolid(s, kind, p, attach, d);
             };
         }
@@ -1160,6 +1172,9 @@ final class SurfaceRouter {
                     // (resting on a cable or pipe: dearer than a block, so a route runs beside a cable, not along its top)
                     if (rest > 0 && !ask(6, p, attach, d)) airCost = rest;
                 }
+                // (what the pieces add at a turn: a bend's outer square, the run before it reaching on by half its width;
+                // the reach back of a run leaving a corner along its edge)
+                if (dir >= 0 ? dir != d && ask(7, p, attach, dir) : edgeOf(dir) == CableRouter.axis(d) && reachBackBlocked(p, attach, d)) return -8;
                 // (a block entered: CableRouter.cell of p toward d and of q back toward p differ; only along d can they)
                 int ax = CableRouter.axis(d);
                 boolean entered = cellAlong(p[ax], d) != cellAlong(rq[ax], CableRouter.reverse(d));
@@ -1176,7 +1191,7 @@ final class SurfaceRouter {
             rq[0] = p[0];
             rq[1] = p[1];
             rq[2] = p[2];
-            rDir = -1;
+            rDir = afterCorner(3 - n - CableRouter.axis(d));
             rPrev = attach;
             rOuter = false;
             boolean wall = ask(3, p, attach, d);
@@ -1209,8 +1224,13 @@ final class SurfaceRouter {
             if (ask(5, p, attach, d)) return -15;
             if (!fits(p, CableRouter.reverse(d))) return -16;
             // (inside a block the run before it reaches on past the corner; on a block's edge a knuckle joins them)
-            if (!(Math.floorMod(p[CableRouter.axis(d)], 16) == 0 && Math.floorMod(p[n], 16) == 0)
-                && edgeReachBlocked(p, attach, dir, CableRouter.reverse(d))) return -8;
+            if (Math.floorMod(p[CableRouter.axis(d)], 16) == 0 && Math.floorMod(p[n], 16) == 0) rDir = -1;
+            else {
+                if (edgeReachBlocked(p, attach, dir, CableRouter.reverse(d))) return -8;
+                int stub = boundaryStub(p, attach, dir, CableRouter.reverse(d));
+                if (stub == STUB_BLOCKED) return -8;
+                if (stub == STUB_WHOLE || dir == d && fillsCorner(p, d)) rDir = -1;
+            }
             rAttach = CableRouter.reverse(d);
             rAir = air;
             rOuter = true;
@@ -1220,8 +1240,60 @@ final class SurfaceRouter {
         /** Does a turn at p from face attach onto face to, arriving along dir, have the run before it reach on past p
          *  into something (it runs along the corner's edge: Router.edgeReachBlocked)? */
         boolean edgeReachBlocked(long[] p, int attach, int dir, int to) {
+            if (dir < 0) return false;
             int a = CableRouter.axis(dir);
-            return dir >= 0 && a != CableRouter.axis(attach) && a != CableRouter.axis(to) && ask(7, p, attach, dir);
+            return a != CableRouter.axis(attach) && a != CableRouter.axis(to) && ask(7, p, attach, dir);
+        }
+
+        /** Does a run leaving a corner at p along its edge, toward d on face attach, reach back past p into something
+         *  (CableRouter.alongEdgeStart: within its block only)? */
+        private boolean reachBackBlocked(long[] p, int attach, int d) {
+            int back = CableRouter.reverse(d);
+            return ask(7, p, attach, back) && inCell(p, d, back, Router.edgeReach(kind, back));
+        }
+
+        /** Does the run arriving at an outer corner at p along d, across its edge, fill the corner (CableRouter.Gap
+         *  .fillBefore: by the cable's height, within its block)? The next run doesn't reach back then. */
+        private boolean fillsCorner(long[] p, int d) {
+            return inCell(p, CableRouter.reverse(d), d, kind.height());
+        }
+
+        /** Does a reach of h voxels from p along d stay in the block of the run that lies from p toward run (on the same
+         *  axis)? */
+        private static boolean inCell(long[] p, int run, int d, int h) {
+            int ax = CableRouter.axis(d);
+            long at = p[ax] - 16 * cellAlong(p[ax], run) + (d % 2 == 1 ? h : -h);
+            return at >= 0 && at <= 16;
+        }
+
+        /**
+         * The voxel a one-voxel cable gets at an outer corner on a block boundary along its run (CableRouter
+         * .boundaryCorner): 0 none, or none in the way; STUB_WHOLE the same, and it is the whole corner (the next run
+         * doesn't reach back); STUB_BLOCKED in the way.
+         */
+        private int boundaryStub(long[] p, int from, int dir, int to) {
+            if (kind.width() != 1 || dir < 0) return 0;
+            int a = CableRouter.axis(dir);
+            if (a == CableRouter.axis(from) || a == CableRouter.axis(to) || (p[a] & 15) != 0) return 0;
+            boolean plus = dir % 2 == 1, farFrom = from % 2 == 1, farTo = to % 2 == 1;
+            // (toward + off a far face: the run's own reach, checked already)
+            if (plus) return !farFrom && farTo && ask(8, p, to, CableRouter.reverse(dir)) ? STUB_BLOCKED : 0;
+            if (!farFrom) return 0;
+            if (ask(8, p, farTo ? to : from, farTo ? CableRouter.reverse(dir) : dir)) return STUB_BLOCKED;
+            return farTo ? 0 : STUB_WHOLE;
+        }
+
+        private static final int STUB_WHOLE = 1, STUB_BLOCKED = 2;
+
+        /** The direction of a state right after a corner whose next run would reach back past it (reachBackBlocked) if it
+         *  leaves along the corner's edge: below -1, by the edge's axis. (-1: no direction, nothing pending.) */
+        static int afterCorner(int edgeAxis) {
+            return -2 - edgeAxis;
+        }
+
+        /** The edge's axis of an afterCorner direction, else -1. */
+        static int edgeOf(int dir) {
+            return dir < -1 ? -2 - dir : -1;
         }
 
         /**
@@ -1277,6 +1349,7 @@ final class SurfaceRouter {
                 case 4 -> w.beyond(p, attach, d);
                 case 5 -> w.knuckle(p, attach, d);
                 case 7 -> w.edgeReach(p, attach, d);
+                case 8 -> w.edgeVoxel(p, attach, d);
                 default -> w.onSolid(p, attach, d);
             };
         }
@@ -1571,6 +1644,11 @@ final class SurfaceRouter {
                 iy = (y - lo[1]) / lattice;
                 iz = (z - lo[2]) / lattice;
             }
+            // (an afterCorner direction takes one of the two directions along its face's normal, which no run has)
+            if (dir < -1) {
+                int n = CableRouter.axis(attach);
+                dir = attach / 2 * 2 + (edgeOf(dir) == (n + 1) % 3 ? 0 : 1);
+            }
             return (((ix * ny + iy) * nz + iz) << 6) | ((long) (attach + 1) << 3) | (dir + 1);
         }
 
@@ -1591,7 +1669,9 @@ final class SurfaceRouter {
         }
 
         static int dirOf(long k) {
-            return (int) (k & 7) - 1;
+            int d = (int) (k & 7) - 1, attach = attachOf(k);
+            if (d < 0 || attach < 0 || d / 2 != attach / 2) return d;
+            return afterCorner((CableRouter.axis(attach) + 1 + d % 2) % 3);
         }
 
         /**
@@ -1844,6 +1924,7 @@ final class SurfaceRouter {
                         found = true;
                         cost = g[u];
                         airOut[0] = air[u];
+                        endDir = dir;
                         return path(u);
                     }
                     closed[u] = true;
@@ -1861,6 +1942,7 @@ final class SurfaceRouter {
                         found = true;
                         cost = g[u];
                         airOut[0] = air[u];
+                        endDir = dir;
                         return path(u);
                     }
                 }
@@ -1890,8 +1972,9 @@ final class SurfaceRouter {
         }
 
         private boolean started;
-        /** The cost of the path found. */
+        /** The cost of the path found, and the direction of its last state (after a corner: afterCorner). */
         long cost;
+        int endDir = -1;
         private int stale;
 
         /** The moves of state (p, attach, dir, air) by legal(), at cost g0 from node `from` through the air states in
