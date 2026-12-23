@@ -908,6 +908,8 @@ public final class Network {
         public long crawls;
         /** Solves given up early as crawling far from the answer (BAIL_ITS), and so retried or sub-stepped. */
         public long bails;
+        /** Times whole steps taken against the line search (WATCH_ITS) ended lower. */
+        public long watched;
         /** Warm steps whose initial guess came from the cached sparse LU (CHORD_PREDICT), those its guard rejected, and those retried from Y0 after Newton failed. */
         public long chordSteps, chordRejects, chordRetries;
         /** The last failed solve's residual norms by iteration (tests). */
@@ -2182,6 +2184,39 @@ public final class Network {
         return ok;
     }
 
+    /**
+     * The watchdog: a line search that had to cut Newton's step to WATCH_ALPHA or less is overruled, and whole steps are
+     * taken for up to WATCH_ITS iterations. They stand if one ends lower than the line search had got to; else the solve
+     * goes on from there, and doesn't try again. The last film of water in a small pipe beside a dry one: the pipes'
+     * joint passes many times their contents a step, so the answer lies along a narrow valley of equal pressures, and the
+     * valley bends where the film runs out. Newton's step follows its tangent and ends up its wall, where the residual is
+     * 1e5 times higher; the next step comes down again, further on, but the line search never let it (the Maratos
+     * effect): 1239 iterations in 81 sub-steps for one step of a player's 36-node steam line, 9 and none with this. Not
+     * with the residual at WATCH_UNDER or more (boiling water bursting into a pipe): whole steps lead nowhere there. 0:
+     * off.
+     */
+    public static int WATCH_ITS = 5;
+    public static double WATCH_ALPHA = 1.0 / 8, WATCH_UNDER = 10;
+
+    /** An iterate and its residual: a whole step's, or where the line search had got to when it was overruled. */
+    private static final class Watch {
+        final double[] y, r;
+        final double nr, ns;
+        final boolean pinned;
+        /** The line search had found nothing lower. */
+        boolean stalled;
+        /** Whole steps taken since. */
+        int its;
+
+        Watch(double[] y, double[] r, double nr, double ns, boolean pinned) {
+            this.y = y;
+            this.r = r;
+            this.nr = nr;
+            this.ns = ns;
+            this.pinned = pinned;
+        }
+    }
+
     private boolean newton(List<Node> free, java.util.Map<Node, Integer> idx, double[] y0, double dt, double[] rInit) {
         int C = C(), S = C - 1;
         double[] s = scales(free, y0);
@@ -2198,7 +2233,9 @@ public final class Network {
         // (whether the iterate y came from a step with a row pinned: its balance is not yet solved, so none of the
         // precision-floor acceptances below may stop there, as the crawl stop may not)
         boolean lastPinned = false;
-        for (int it = 0; it < MAX_ITERS; it++) {
+        Watch watch = null;
+        boolean mayWatch = WATCH_ITS > 0;
+        for (int it = 0; it < MAX_ITERS || watch != null; it++) {
             double nrIt = nr;
             if (ns < TOL) { if (TRACE != null) TRACE.append(" OK\n"); return true; }
             if (outOfTime()) return false;   // (the step is cut where it is: Network.MAX_STEP_NANOS)
@@ -2362,7 +2399,8 @@ public final class Network {
                 DEBUG.append(String.format("it %d nr %.3e alpha0 %.3e%n  y %s%n  r*s %s%n  d %s%n", it, nr, alpha, java.util.Arrays.toString(y),
                     java.util.Arrays.toString(scaled(r, s)), java.util.Arrays.toString(d)));
             }
-            boolean accepted = false, crawling = false;
+            boolean accepted = false, crawling = false, ended = false;
+            Watch full = null;
             for (int ls = 0; ls < 12; ls++, alpha *= 0.5) {
                 double[] yt = y.clone();
                 for (int i = 0; i < y.length; i++) yt[i] += alpha * d[i];
@@ -2371,7 +2409,25 @@ public final class Network {
                 double nt = norm(rt, s);
                 if (DEBUG != null && ls < 3) DEBUG.append(String.format("    ls %d alpha %.3e nt %.3e r*s %s%n", ls, alpha, nt, java.util.Arrays.toString(scaled(rt, s))));
                 double ntS = t == s ? nt : norm(rt, t);
-                if (nt < (1 - 1e-4 * alpha) * nr || ntS < TOL) {
+                boolean stands = false;
+                if (watch != null) {
+                    // (watching: the step is taken whole, and kept if it is under where the line search had got to)
+                    if (Double.isFinite(nt) && nt >= watch.nr && ntS >= TOL && ++watch.its < WATCH_ITS && it + 1 < MAX_ITERS) {
+                        y = yt;
+                        r = rt;
+                        nr = nt;
+                        ns = ntS;
+                        lastPinned = pinnedNow;
+                        if (TRACE != null) TRACE.append(String.format(" w%.2e@%d", ns, worstRow(r, t)));
+                        break;
+                    }
+                    stands = nt < watch.nr || ntS < TOL;
+                    ended = !stands;
+                    if (ended) break;
+                    stats.watched++;
+                    watch = null;
+                } else if (ls == 0) full = new Watch(yt, rt, nt, ntS, pinnedNow);
+                if (stands || nt < (1 - 1e-4 * alpha) * nr || ntS < TOL) {
                     // (the level on t, the progress on s: whenever today's test stops, this one does, as t <= s)
                     // (not with a row pinned: its balance is not yet solved, and stopped there the Limiter cut what its
                     // node sent; 5e-10 kg of gasoline went missing from an open network's books)
@@ -2384,6 +2440,33 @@ public final class Network {
                     accepted = true;
                     break;
                 }
+            }
+            if (watch != null && !ended) continue;
+            if (ended) {
+                // (no lower after WATCH_ITS: back to where the line search had got to, or to its stall)
+                y = watch.y;
+                r = watch.r;
+                nr = watch.nr;
+                ns = watch.ns;
+                lastPinned = watch.pinned;
+                accepted = !watch.stalled;
+                alpha = 0;
+                watch = null;
+                mayWatch = false;
+                set(free, y);
+                if (TRACE != null) TRACE.append(" back");
+                if (accepted) continue;
+            } else if (mayWatch && full != null && (!accepted || alpha <= WATCH_ALPHA) && ns >= STALL_OK && ns < WATCH_UNDER && Double.isFinite(full.nr)) {
+                watch = new Watch(y, r, nr, ns, lastPinned);
+                watch.stalled = !accepted;
+                y = full.y;
+                r = full.r;
+                nr = full.nr;
+                ns = full.ns;
+                lastPinned = full.pinned;
+                set(free, y);
+                if (TRACE != null) TRACE.append(String.format(" [%.2e/a%.2g] W%.2e@%d", watch.ns, alpha, ns, worstRow(r, t)));
+                continue;
             }
             stats.norms.add(ns);
             if (TRACE != null) TRACE.append(accepted ? String.format(" %.2e@%d/a%.2g", ns, worstRow(r, t), alpha) : " STALL" + String.format("%.2e", ns));

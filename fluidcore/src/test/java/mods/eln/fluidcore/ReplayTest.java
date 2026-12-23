@@ -360,6 +360,50 @@ class ReplayTest {
     }
 
     /**
+     * The last film of water in a small pipe beside a dry one, drying up (two players' steam plants, 2026-11-21: a
+     * 36-node line with water in it, and a 110-node plant whose small pipes flash off their hot walls). The pipes' joint
+     * passes many times their contents a step, and the line search cut every whole step off its valley of equal pressures
+     * to 1/2000: 1239 iterations and 81 sub-steps for the line's one step here, 9 and none with Network.WATCH_ITS; 49 a
+     * step against 10 for the plant. The step ends where sixteen of a sixteenth do, as near as one step can.
+     */
+    @Test
+    void aSmallPipesLastFilmDriesInAFewIterations() throws Exception {
+        int depth = Network.MAX_DEPTH;
+        boolean cut = Network.CUT_SHORT;
+        try {
+            Network.MAX_DEPTH = 8;
+            Network.CUT_SHORT = true;
+            double[] dt = new double[1];
+            Network net = NetworkDump.read(resource("last-film-in-a-steam-line"), dt), fine = NetworkDump.read(resource("last-film-in-a-steam-line"), dt);
+            net.step(dt[0]);
+            System.out.printf("last film: %d iterations, %d sub-steps, %d watched%n", net.stats.iterations, net.stats.substeps, net.stats.watched);
+            assertEquals(dt[0], net.done, 1e-12);
+            assertEquals(0, net.stats.substeps);
+            assertTrue(net.stats.iterations <= 20, "iterations: " + net.stats.iterations);
+            for (int i = 0; i < 16; i++) fine.step(dt[0] / 16);
+            for (int i = 0; i < net.nodes.size(); i++) {
+                Network.Node a = net.nodes.get(i), b = fine.nodes.get(i);
+                if (a.fixed || a.mass() < 1e-7 || a.level() > 0.999) continue;
+                assertEquals(b.P(), a.P(), 1e-3 * b.P(), "node " + i + "'s pressure");
+                assertEquals(b.T(), a.T(), 3, "node " + i + "'s temperature");
+            }
+
+            net = NetworkDump.read(resource("small-pipes-flash-dry"), dt);
+            int steps = 60;
+            for (int i = 0; i < steps; i++) {
+                net.step(dt[0]);
+                assertEquals(dt[0], net.done, 1e-12, "step " + i + " covered");
+            }
+            System.out.printf("flash dry: %.1f iterations a step, %d sub-steps, %d watched%n", net.stats.iterations / (double) steps, net.stats.substeps, net.stats.watched);
+            assertEquals(0, net.stats.failures);
+            assertTrue(net.stats.iterations <= 20 * steps, "iterations: " + net.stats.iterations);
+        } finally {
+            Network.MAX_DEPTH = depth;
+            Network.CUT_SHORT = cut;
+        }
+    }
+
+    /**
      * A still's condensate line (LabAgent's still, sensible batch, steady boiling; 2026-11-24): 17 mL running full of
      * gasoline, its bubble squeezed to 1e-12 of the node. The flash's polish crawled one e-fold of the bubble a step
      * towards it (dT scaled with it, until the energy ran away), fell to the bracket 0.8 times a network step, and then
