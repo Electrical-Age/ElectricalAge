@@ -7,7 +7,7 @@
 # before any other task does.
 
 (def LINES 160)       # source lines sent at most
-(def ABOVE 4)         # lines shown over the current one
+(def ABOVE 4)         # lines shown over the current one, if there is room
 (def STOPS 200)       # lines a step passes at most before the other tasks get their turn
 
 (var win nil)         # Probe's window, while it is open
@@ -17,7 +17,7 @@
 (var picked false)    # the player picked that call; else it is the innermost on a disk
 (var stood nil)       # where the chosen task stood when last shown
 (var note nil)        # said instead of the task's state, until something else is chosen
-(var src-at nil)      # the [file line] whose source is shown,
+(var src-at nil)      # the [file line height] whose source is shown,
 (var src-top 1)       # its first line sent,
 (var src-text nil)    # and its lines, [number text]
 (var src-id 100)      # the list's element: a new one starts at its top on every screen
@@ -95,12 +95,11 @@
   (def rows @[])
   (def shown @[])
   (each w (sort (array/concat @[1] (keys procs)))
-    (def env (proc-env-of w))
     (unless (= w win)
       (array/push rows [(if (= w 1) "Shell" (get-in procs [w :name])) [:program w]])
       (each f (array/concat (filter |(= w ($ 2)) failed) (keys tasks))
         (def f (if (indexed? f) (f 0) f))
-        (when (and (env-of? f env) (not (get system f)))
+        (when (and (= w (window-of f)) (not (get system f)))
           (array/push rows [(task-row f) [:task f]])))))
   rows)
 
@@ -198,9 +197,9 @@
   (def at (or (current) [nil nil]))
   (def [file line] at)
   (def there (on-disk? file))
-  (unless (= at src-at)   # (only then: the player may have paged on)
-    (set src-at at)
-    (load-lines file (if line (- line ABOVE) 1)))
+  (unless (= [file line h] src-at)   # (only then: the player may have paged on)
+    (set src-at [file line h])
+    (load-lines file (if line (- line (max 0 (min ABOVE (- (div h 2) 1)))) 1)))
   (put-text 10 23 2 :yellow
             (string/format "%-52s" (cond there file file "In the ROM: no source to show" "")))
   (def lines (get breaks file {}))
@@ -222,12 +221,12 @@
   (def place (if at (string " at " (base (at 0)) " line " (at 1)) ""))
   (def said (cond
               note note
-              bad (string "Crashed" place ": " (bad 1))
-              (nil? f) "Choose a task, or click a line to set a breakpoint"
+              bad (string "Crash" (if at (string " at " (base (at 0)) ":" (at 1)) "") ": " (bad 1))
+              (nil? f) "Choose a task to step it, or click a line to set a breakpoint"
               (get paused f) (string "Stopped" place)
               (get stepping f) (case ((stepping f) :how)
                                  :out "Running until this call is done"
-                                 :over "Running to the next line of this call"
+                                 :over "Running to the next line, skipping over calls"
                                  "Running to the next line")
               (get tasks f) (string "Waiting" place)
               "This task has ended"))
@@ -268,7 +267,7 @@
 (defn go "Step, or with how nil continue." [how]
   (def f (if (and chosen (= :task (chosen 0))) (chosen 1)))
   (set note (cond (nil? f) "Choose a task first"
-                  (failure f) "It crashed there, so it can't go on"
+                  (failure f) "This task crashed, so it can't go on"
                   (nil? (get tasks f)) "This task has ended"))
   (unless note
     (put stepping f (if how {:how how :from (ea/where f)}))
@@ -292,7 +291,10 @@
   (def w (cond (nil? chosen) 1 (= :program (chosen 0)) (chosen 1) (window-of (chosen 1))))
   (def name (string "Shell in " (if (= w 1) "Shell" (get-in procs [w :name]))))
   (def t (proc/new-tab name))
-  (repl-tab (proc-env-of w) t name)
+  # (an environment made from the program's: it knows its names, and what the program prints stays where it was)
+  (def env (make-env (proc-env-of w)))
+  (put (get procs t) :env env)
+  (repl-tab env t name)
   (ui/focus t))
 
 (defn build []
@@ -314,13 +316,13 @@
                 "Close" (proc/close win))))
   (ui/on-move win (fn [cw ch] (refresh))))
 
-(var refresher nil)   # the task that keeps the window up to date: tasks come, go and move on by themselves
+(var refreshed nil)   # the window kept up to date,
+(var refresher nil)   # and the task that keeps the window up to date: tasks come, go and move on by themselves
 (defn keep-fresh []
-  (unless (get tasks refresher)
+  (unless (and (= win refreshed) (get tasks refresher))
+    (set refreshed win)
     (def me win)
-    (set refresher (spawn (fn []
-                            (while (= win me) (refresh) (sleep 0.5))
-                            (put system (fiber/current) nil))))
+    (set refresher (spawn (fn [] (while (= win me) (refresh) (sleep 0.5)))))
     (put system refresher true)))   # (Break leaves it alone)
 
 (defn probe/open "Open Probe, or bring it forward, on task f (or as it was)." [f]

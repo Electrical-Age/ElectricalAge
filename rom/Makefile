@@ -12,7 +12,7 @@ LDFLAGS = -nostartfiles --specs=nosys.specs -Wl,--gc-sections -Wl,-Map,build/jan
 all: build/janet.rom build/boot.rom build/elevator.img build/applications.img
 
 # Janet's amalgamation, its boot image regenerated with our configuration (no ev, threads, net, FFI, ...)
-build/janet.c build/janet.h: janet/janetconf.h
+build/janet.c build/janet.h: janet/janetconf.h Makefile
 	rm -rf build/janet-src && mkdir -p build && cp -r $(JANET_SRC) build/janet-src && chmod -R u+w build/janet-src
 	cp janet/janetconf.h build/janet-src/src/conf/janetconf.h
 	$(MAKE) -C build/janet-src build/c/janet.c

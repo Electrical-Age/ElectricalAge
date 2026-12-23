@@ -12,10 +12,12 @@ JanetFiber *ea_task;   /* the task the scheduler runs (ea/run), or NULL */
 /*
  * Whether a breakpoint may stop here (the interpreter asks, patched in by rom/Makefile): only in a task, where every
  * call on the way is Janet's own. In the scheduler (a bus/on test) the stop would end the computer; in a function
- * called from C (string/replace, a macro being expanded) Janet makes an error of it. There the line just runs.
+ * called from C (string/replace, a macro being expanded) Janet makes an error of it, and a fiber that takes debug
+ * signals itself keeps it (import ends the file there). In those the line just runs.
  */
 static int ea_may_stop(struct JanetFiber *fiber) {
     for (JanetFiber *f = ea_task; f; f = f->child) {
+        if (f != ea_task && (f->flags & JANET_FIBER_MASK_DEBUG)) return 0;
         for (int32_t i = f->frame; i > 0;) {
             JanetStackFrame *s = janet_stack_frame(f->data + i);
             if ((s->flags & JANET_STACKFRAME_ENTRANCE) && s->prevframe > 0) return 0;   /* (janet_call's) */
@@ -75,7 +77,7 @@ static int is_loop(JanetFuncDef *def) {
 JANET_FN(cfun_where, "(ea/where fiber)",
          "Where a task stands on a disk's source, its innermost call there: [source line depth owner function], or nil. "
          "The body of a try, a with or a loop may be a function of its own, but counts as its owner's, no deeper; a "
-         "tail call takes its caller's depth with an owner of its own; what the ROM calls has none.") {
+         "tail call takes the depth of the call it ends, with an owner of its own; what the ROM calls has none.") {
     janet_fixarity(argc, 1);
     int32_t depth = 0, found_depth = 0;
     JanetFuncDef *owner = NULL, *found_owner = NULL;   /* (owner, depth: the call's before, from the outermost in) */
@@ -93,7 +95,7 @@ JANET_FN(cfun_where, "(ea/where fiber)",
                 JanetFunction *by = k > 0 ? calls[k - 1]->func : NULL;
                 owner = tail || (by && by->def->source && disk_source(by->def->source)) ? def : NULL;
             }
-            if (depth == 0 || !(is_loop(def) || k == 0)) depth++;
+            if (!body) depth++;
             if (def && def->source && disk_source(def->source)) {
                 found = calls[k];
                 found_depth = depth;

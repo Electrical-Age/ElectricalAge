@@ -284,7 +284,7 @@ public final class SceneCells {
         for (String l : lines) inner = Math.max(inner, l.length() + 2);
         inner = Math.min(inner, win.cw - 2);
         int bh = Math.max(3, Math.min(lines.length + 4, win.ch));   // (in a low window the text gives way, not the buttons)
-        int x = win.x + Math.max(0, (win.cw - inner - 2) / 2), y = win.y + Math.max(0, (win.ch - bh) / 2);
+        int x = win.x + Math.max(0, (win.cw - inner - 2) / 2), y = win.y + (win.ch < 3 ? -1 : (win.ch - bh) / 2);
         int[][] out = new int[1 + buttons.size()][];
         out[0] = new int[]{x, y, inner + 2, bh};
         int bx = x + 1 + Math.max(0, (inner - bw) / 2) + 1;

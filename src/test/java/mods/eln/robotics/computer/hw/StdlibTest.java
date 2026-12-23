@@ -448,7 +448,7 @@ class StdlibTest {
         assertTrue(source(3).size() >= 15 && source(3).get(0).contains("1 (defn twice"), source(3) + " " + screen.console);
         // a breakpoint on a blank line goes to the next with code
         send("(select 3 " + (screen.scene.windows.get(3).elements.containsKey(100) ? 100 : 101) + " 3)");
-        assertTrue(source(3).stream().noneMatch(r -> r.startsWith("*") && r.contains("  4 ")), source(3).toString());
+        assertEquals(List.of(true), source(3).stream().filter(r -> r.startsWith("*")).map(r -> !r.contains("  4 ")).toList(), source(3).toString());
         send("(press 3 4)");
         // clear it again, and set one in work
         type("(do (table/clear breaks) (ea/line-breaks nil nil false) (put breaks \"RAM:/p.janet\" @{6 true}) (ea/line-breaks \"RAM:/p.janet\" [6] true))");
@@ -586,6 +586,34 @@ class StdlibTest {
         tick(20, "\n0\n> ");
     }
 
+    /** Out of a call that ends a try; a breakpoint can't cut an import short; a Shell inside a program leaves its output alone. */
+    @Test
+    void probeLeavesATryAndAnImportWhole() {
+        type("(do (spit \"RAM:/lb.janet\" \"(defn helper [x]\\n  (+ x 1))\\n\")"
+            + " (spit \"RAM:/la.janet\" \"(import RAM:/lb :as lb)\\n(def before 1)\\n(def mid (lb/helper 1))\\n(def after 3)\\n\")"
+            + " (spit \"RAM:/m.janet\" \"(defn tick []\\n  (sleep 0.5)\\n  (print \\\"tock\\\"))\\n(forever\\n  (try (tick) ([e] nil)))\\n\")"
+            + " (proc/start \"ticks\" run-file \"RAM:/m.janet\"))");
+        tick(60, "\n2\n> ");
+        type("(probe)");
+        tick(60, "\n3\n> ");
+        tick(20, null);
+        pick(3, 20, "waiting line 2");
+        send("(press 3 3)");
+        assertTrue(label(3, 9).startsWith("Stopped") && here(3).startsWith("4 ") || here(3).startsWith("5 "), label(3, 9) + here(3));
+        send("(press 3 4)");
+        type("(do (put breaks \"RAM:/lb.janet\" @{2 true}) (import RAM:/la :as la) nil)");
+        tick(60, "\n> ");
+        type("[la/before la/mid la/after]");
+        tick(60, "(1 2 3)\n> ");
+        send("(pick 3 \"Probe\" \"Shell here\")");
+        tick(20, null);
+        assertEquals("Shell in ticks", screen.scene.windows.get(4).title);
+        m.editor.give("(submit 4 2 1 \"(tick)\")\n".getBytes(StandardCharsets.UTF_8));
+        tick(40, null);
+        assertTrue(screen.log(4).contains("nil"), "it knows the program's names: " + screen.log(4));
+        assertEquals(1, screen.log(4).split("tock", -1).length - 1, "only what was typed there prints there: " + screen.log(4));
+    }
+
     /** Break ends a Shell form that Probe stopped, or that a long step is running, and the Shell takes the next. */
     @Test
     void breakEndsAStoppedForm() {
@@ -673,7 +701,7 @@ class StdlibTest {
         send("(answer 2 65001 0)");
         tick(60, null);
         assertNull(screen.scene.windows.get(2).ask);
-        assertTrue(label(3, 9).startsWith("Crashed at bad.janet line 3"), label(3, 9) + " " + screen.console);
+        assertTrue(label(3, 9).startsWith("Crash at bad.janet:3"), label(3, 9) + " " + screen.console);
         assertEquals("3   (+ b nil))", here(3));
         assertTrue(rows(3, 22).containsAll(List.of("a = 21", "b = 42")), rows(3, 22).toString());
         // a program's own requester stays until it is answered; its crash's box comes after it
@@ -682,7 +710,7 @@ class StdlibTest {
         tick(5, null);
         assertEquals("Mine", screen.scene.windows.get(4).ask.get(3));
         send("(answer 4 1 0)");
-        assertEquals("Dynamo fault", screen.scene.windows.get(4).ask.get(3));
+        assertEquals("Program fault", screen.scene.windows.get(4).ask.get(3));
         send("(answer 4 65001 1)");
         assertNull(screen.scene.windows.get(4).ask);
         // Break isn't a crash
@@ -690,7 +718,8 @@ class StdlibTest {
         tick(5, null);
         m.pressBreak();
         send("(break 5)");
-        assertNull(screen.scene.windows.get(5) == null ? null : screen.scene.windows.get(5).ask);
+        assertNotNull(screen.scene.windows.get(5), "the window stays");
+        assertNull(screen.scene.windows.get(5).ask);
     }
 
     @Test
