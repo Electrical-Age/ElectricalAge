@@ -821,7 +821,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
 - **Rests:** `Laying.restsFor` gives each piece laid into a voxel block its rests (`Rests.of`: per stretch on ground
   that isn't solid, flush: one record; a voxel off: pads 2 voxels long, one in the middle of a short stretch, at both ends
   and every 8 voxels on a long one; where another piece of the same lay already has a pad's voxel, the half of it
-  clear of that, else none). `CablePart.rests`
+  clear of that, else none; a half may lie beside a support an odd width wide, so what has to stay supported is the
+  pad's whole 2-voxel step). `CablePart.rests`
   (NBT `"rest"`, published after the marks); `CablePart.taken()` (its boxes and pads) is what it occupies (used voxels,
   canAdd, the pick, the shape), `boxes()` stays the conductor (links, marks, meters). A cut or trim keeps the rests under
   each piece (`restsUnder`); a recolour keeps them.

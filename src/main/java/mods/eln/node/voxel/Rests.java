@@ -240,7 +240,7 @@ public final class Rests {
         int[] r = c.rests;
         for (int i = 0; i + CablePart.REST <= r.length; i += CablePart.REST) {
             int[] box = java.util.Arrays.copyOfRange(r, i, i + 6);
-            int[] look = r[i + 6] != 0 ? layer(box, c.face) : box;
+            int[] look = r[i + 6] != 0 ? layer(wholeStep(box, c.face), c.face) : box;
             List<int[]> in = any;
             if (CablePart.across(r, i)) {
                 int f = acrossFace(look);
@@ -261,6 +261,22 @@ public final class Rests {
             if (!held) return true;
         }
         return false;
+    }
+
+    /**
+     * A pad's box with an axis along its plane that is 1 voxel long grown to the lattice step (even voxels): Laying keeps
+     * half a pad where another piece's pad has the rest of its step (a turn), and that half may lie beside a support an
+     * odd number of voxels wide. The step is what the piece was laid on (of), so the step is what has to be supported.
+     */
+    private static int[] wholeStep(int[] pad, int face) {
+        int n = CablePart.normalAxis(face);
+        int[] s = pad.clone();
+        for (int a = 0; a < 3; a++) {
+            if (a == n || s[a + 3] - s[a] != 1) continue;
+            s[a] -= s[a] & 1;
+            s[a + 3] = s[a] + 2;
+        }
+        return s;
     }
 
     /** The boxes of the supports (support: pipes, junctions, held cables) among parts, but c's. */

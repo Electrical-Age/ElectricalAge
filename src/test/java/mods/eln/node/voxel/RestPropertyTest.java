@@ -11,7 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Random scenes (a block of pipes and floor cables on a floor): every route the router finds with cables resting on
  * supports has, for every stretch it rests on a support (held by ground, not solid), a rest recorded by the lay
- * (Rests.of through Laying.restsFor) under that stretch, so taking the support away breaks it; and none overlaps.
+ * (Rests.of through Laying.restsFor) under that stretch, so taking the support away breaks it; none overlaps, nor is
+ * any laid as if its support were gone already (it would break at once).
  */
 public class RestPropertyTest {
     static final int[] TIERS = {CablePart.tierOf("Low Voltage Cable"), CablePart.tierOf("Signal Cable"), CablePart.tierOf("Very High Voltage Cable")};
@@ -78,6 +79,11 @@ public class RestPropertyTest {
                                 for (int k = 0; k < 6; k++) x[k] = cp.rests[i + k] + 16 * e.getKey().get(k % 3).intValue();
                                 rests.add(x);
                             }
+                // (and none is laid as if its support were gone already)
+                for (var e : out.blocks.entrySet())
+                    for (VoxelPart q : e.getValue())
+                        if (q instanceof CablePart cp && Rests.lost(cp, e.getValue()))
+                            bad.add("seed " + seed + ": " + java.util.Arrays.toString(cp.points) + " is laid as if its support were gone: " + java.util.Arrays.toString(cp.rests));
                 routes++;
                 // the stretches the route rests on, step by step as the router held them
                 List<List<long[]>> runs = new ArrayList<>();

@@ -42,6 +42,24 @@ public class RestsTest {
         assertTrue(Rests.lost(c, parts), "the pipe gone");
     }
 
+    /**
+     * A signal cable (a voxel wide) crossing another, that turns over it: the turn's two legs both want a pad there, and
+     * the half the first leaves the second is beside the crossed cable, over nothing. Its step is held all the same (it
+     * broke as soon as it was laid), until the crossed cable goes.
+     */
+    @Test
+    void aTurnOverACableKeepsItsSupport() {
+        int signal = CablePart.tierOf("Signal Cable");
+        CablePart old = new CablePart(signal, null, 0, new int[]{0, 0, 6, 16, 0, 6});
+        CablePart c = new CablePart(signal, null, 0, new int[]{16, 2, 6, 14, 2, 6, 14, 2, 16});
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.ZERO;
+        List<VoxelPart> parts = List.of(old);
+        Laying.restsFor(List.of(at), List.of(c), p -> p.equals(at) ? new Laying.Existing(Rests.ground(parts, used(parts), List.of()), parts, List.of()) : null);
+        assertTrue(c.resting());
+        assertFalse(Rests.lost(c, parts), "laid as if its support were gone: " + java.util.Arrays.toString(c.rests));
+        assertTrue(Rests.lost(c, List.of()), "the crossed cable gone");
+    }
+
     /** A VHV cable (2 high: even top) on another lies flush: a rest with no pad. */
     @Test
     void flushOnAnEvenCable() {
