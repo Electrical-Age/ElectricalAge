@@ -368,7 +368,7 @@ class ReplayTest {
      */
     @Test
     void aSmallPipesLastFilmDriesInAFewIterations() throws Exception {
-        int depth = Network.MAX_DEPTH;
+        int depth = Network.MAX_DEPTH, its = Network.WATCH_ITS;
         boolean cut = Network.CUT_SHORT;
         try {
             Network.MAX_DEPTH = 8;
@@ -379,6 +379,7 @@ class ReplayTest {
             System.out.printf("last film: %d iterations, %d sub-steps, %d watched%n", net.stats.iterations, net.stats.substeps, net.stats.watched);
             assertEquals(dt[0], net.done, 1e-12);
             assertEquals(0, net.stats.substeps);
+            assertTrue(net.stats.watched > 0, "the watchdog's whole steps stood");
             assertTrue(net.stats.iterations <= 20, "iterations: " + net.stats.iterations);
             for (int i = 0; i < 16; i++) fine.step(dt[0] / 16);
             for (int i = 0; i < net.nodes.size(); i++) {
@@ -397,7 +398,28 @@ class ReplayTest {
             System.out.printf("flash dry: %.1f iterations a step, %d sub-steps, %d watched%n", net.stats.iterations / (double) steps, net.stats.substeps, net.stats.watched);
             assertEquals(0, net.stats.failures);
             assertTrue(net.stats.iterations <= 20 * steps, "iterations: " + net.stats.iterations);
+
+            // (a violent flash, where whole steps lead nowhere and are given up: 202 iterations without them, 233 with)
+            net = NetworkDump.read(resource("boiling-water-floods-a-warm-dry-line"), dt);
+            net.step(dt[0]);
+            assertEquals(dt[0], net.done, 1e-12);
+            assertTrue(net.stats.iterations <= 280, "iterations: " + net.stats.iterations);
+
+            // (a running plant whose line search never cuts that far: the same, bit for bit)
+            Network on = NetworkDump.read(resource("plant69"), dt), off = NetworkDump.read(resource("plant69"), dt);
+            for (int i = 0; i < 20; i++) {
+                Network.WATCH_ITS = its;
+                on.step(dt[0]);
+                Network.WATCH_ITS = 0;
+                off.step(dt[0]);
+            }
+            assertEquals(0, on.stats.watched);
+            for (int i = 0; i < on.nodes.size(); i++) {
+                org.junit.jupiter.api.Assertions.assertArrayEquals(off.nodes.get(i).m, on.nodes.get(i).m, 0, "node " + i);
+                assertEquals(off.nodes.get(i).U, on.nodes.get(i).U, 0, "node " + i);
+            }
         } finally {
+            Network.WATCH_ITS = its;
             Network.MAX_DEPTH = depth;
             Network.CUT_SHORT = cut;
         }

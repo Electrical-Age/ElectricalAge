@@ -992,6 +992,7 @@ public final class Network {
         if (regimeChanged(free)) lastLUDt = Double.NaN;
         progressed = false;
         stepSubsteps = 0;
+        watchLost = 0;
         long sub0 = stats.substeps;
         stepDt = dt;
         long started = System.nanoTime();
@@ -2185,9 +2186,9 @@ public final class Network {
     }
 
     /**
-     * The watchdog: a line search that had to cut Newton's step to WATCH_ALPHA or less is overruled, and whole steps are
+     * The watchdog: a line search that had to cut Newton's step to WATCH_ALPHA of it or less is overruled, and whole steps are
      * taken for up to WATCH_ITS iterations. They stand if one ends lower than the line search had got to; else the solve
-     * goes on from there, and doesn't try again. The last film of water in a small pipe beside a dry one: the pipes'
+     * goes on from there, and doesn't try again (nor does the rest of a step that lost WATCH_LOST in a row). The last film of water in a small pipe beside a dry one: the pipes'
      * joint passes many times their contents a step, so the answer lies along a narrow valley of equal pressures, and the
      * valley bends where the film runs out. Newton's step follows its tangent and ends up its wall, where the residual is
      * 1e5 times higher; the next step comes down again, further on, but the line search never let it (the Maratos
@@ -2195,8 +2196,11 @@ public final class Network {
      * with the residual at WATCH_UNDER or more (boiling water bursting into a pipe): whole steps lead nowhere there. 0:
      * off.
      */
-    public static int WATCH_ITS = 5;
+    public static int WATCH_ITS = 5, WATCH_LOST = 6;
     public static double WATCH_ALPHA = 1.0 / 8, WATCH_UNDER = 10;
+
+    /** Watches lost in a row in this step (Network.step). */
+    private int watchLost;
 
     /** An iterate and its residual: a whole step's, or where the line search had got to when it was overruled. */
     private static final class Watch {
@@ -2234,7 +2238,7 @@ public final class Network {
         // precision-floor acceptances below may stop there, as the crawl stop may not)
         boolean lastPinned = false;
         Watch watch = null;
-        boolean mayWatch = WATCH_ITS > 0;
+        boolean mayWatch = WATCH_ITS > 0 && watchLost < WATCH_LOST;
         for (int it = 0; it < MAX_ITERS || watch != null; it++) {
             double nrIt = nr;
             if (ns < TOL) { if (TRACE != null) TRACE.append(" OK\n"); return true; }
@@ -2400,6 +2404,7 @@ public final class Network {
                     java.util.Arrays.toString(scaled(r, s)), java.util.Arrays.toString(d)));
             }
             boolean accepted = false, crawling = false, ended = false;
+            double alpha0 = alpha;
             Watch full = null;
             for (int ls = 0; ls < 12; ls++, alpha *= 0.5) {
                 double[] yt = y.clone();
@@ -2425,6 +2430,7 @@ public final class Network {
                     ended = !stands;
                     if (ended) break;
                     stats.watched++;
+                    watchLost = 0;
                     watch = null;
                 } else if (ls == 0) full = new Watch(yt, rt, nt, ntS, pinnedNow);
                 if (stands || nt < (1 - 1e-4 * alpha) * nr || ntS < TOL) {
@@ -2453,10 +2459,11 @@ public final class Network {
                 alpha = 0;
                 watch = null;
                 mayWatch = false;
+                watchLost++;
                 set(free, y);
                 if (TRACE != null) TRACE.append(" back");
                 if (accepted) continue;
-            } else if (mayWatch && full != null && (!accepted || alpha <= WATCH_ALPHA) && ns >= STALL_OK && ns < WATCH_UNDER && Double.isFinite(full.nr)) {
+            } else if (mayWatch && full != null && (!accepted || alpha <= WATCH_ALPHA * alpha0) && ns >= STALL_OK && ns < WATCH_UNDER && Double.isFinite(full.nr)) {
                 watch = new Watch(y, r, nr, ns, lastPinned);
                 watch.stalled = !accepted;
                 y = full.y;
