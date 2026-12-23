@@ -385,6 +385,54 @@ public class CableShapeTest {
         org.junit.jupiter.api.Assertions.assertTrue(found.isEmpty(), String.join("\n", found));
     }
 
+    /**
+     * todo #709 (AdventurAgent, glue1204 791 281 1): a cable up beside a thin pipe that turns at the top, off the riser,
+     * onto 2 voxels of air along the pipe. The turn is a bend and a quarter roll at once: hung, the stub was a sag twisted
+     * a quarter turn in 2 voxels, with a jagged knee. It is drawn as routed: the riser straight to its top, a corner box,
+     * the stub level.
+     */
+    @Test
+    void aStubOffARisersTopBesideAThinPipe() {
+        List<String> found = new ArrayList<>();
+        for (int tier : new int[]{0, 1, 2, 3}) {
+            RestPreviewTest.World w = new RestPreviewTest.World();
+            RestPreviewTest.floor(w, -1, 4, -1, 2);
+            for (int x = -1; x <= 4; x++) w.at(x, 0, 0).add(new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
+            Object[] l = RestPreviewTest.laid(w.copy(), tier, new long[]{18, 0, 28}, new long[]{16, 10, 10}, true);
+            org.junit.jupiter.api.Assertions.assertEquals(4, l.length, "routed: " + l[1]);
+            @SuppressWarnings("unchecked") List<CableRouter.Step> steps = (List<CableRouter.Step>) l[2];
+            @SuppressWarnings("unchecked") List<CablePart> cps = (List<CablePart>) l[3];
+            // (the lab's cell: the riser on face 2 from 2 0 10 up, the stub from its top at y 10 to the block's face)
+            org.junit.jupiter.api.Assertions.assertTrue(cps.stream().anyMatch(c -> java.util.Arrays.equals(c.points, new int[]{2, 0, 10, 2, 11, 10}))
+                && cps.stream().anyMatch(c -> java.util.Arrays.equals(c.points, new int[]{2, 10, 10, 0, 10, 10})), "the lab's riser and stub: " + steps);
+            CablePart.Tier t = CablePlacer.tierOf(tier, null);
+            RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
+            boolean was = Rests.enabled;
+            Rests.enabled = true;
+            List<CableHang.Hang> hangs;
+            CableShape.Shape shape;
+            try {
+                double[] air = CableHang.spans(CableHang.route(w, kind, steps)).stream().reduce((a, b) -> b).orElseThrow();
+                org.junit.jupiter.api.Assertions.assertArrayEquals(new double[]{28, 30}, air, 1e-9, "the stub is in the air");
+                hangs = CableHang.hangs(w, kind, steps);
+                shape = CableShape.of(steps, kind, w);
+            } finally {
+                Rests.enabled = was;
+            }
+            String name = t.name();
+            for (String bad : check(shape, steps, hangs, boxes((RestPreviewTest.World) l[0], cps), w, true)) found.add(name + ": " + bad);
+            reassembled(shape, (RestPreviewTest.World) l[0], cps, found, name);
+            for (CableShape.Ring r : shape.rings()) {
+                double[] up = {0, 1, 0};
+                if (r.s() > 28 + 1e-6 && (Math.abs(r.c()[1] - 10 - t.height() / 2.0) > 1e-6 || VoxelGeometry.dist(r.n(), up) > 1e-6))
+                    found.add(name + ": the stub isn't level at s " + r.s() + ": c " + p(r.c()) + " n " + p(r.n()));
+                if (r.s() > 24 + 1e-6 && r.s() < 28 - 1e-6 && VoxelGeometry.dist(r.n(), new double[]{0, 0, 1}) > 1e-6)
+                    found.add(name + ": the riser isn't straight at s " + r.s() + ": n " + p(r.n()));
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(found.isEmpty(), String.join("\n", found));
+    }
+
     /** A space whose blocked voxels are the layer each run of steps (corners skipped) rests on (one voxel behind its face, as wide as its
      *  boxes: an odd width half a voxel more on the high side). */
     static CableRouter.Space supports(List<CableRouter.Step> steps, int width) {
