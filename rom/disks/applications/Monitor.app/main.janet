@@ -16,14 +16,14 @@
 (def colour-targets (tabseq [[c name] :pairs bus/colours] (string name) (+ c 1)))
 (def target-colours (invert colour-targets))
 
-(defn target-name [a] (cond (= a 0) "all" (get target-colours a (string a))))
+(defn target-name [a] (cond (= a 0) "everyone" (get target-colours a (string a))))
 (defn source-name [a] (if (= a 0) "-" (string a)))
 
 (defn payload "A packet's index and value, those its type has." [p]
   (def i (string (p :index)))
   (def v (p :value))
   (case (p :type)
-    :data (string/format "%-5s %d bytes %q%s" i (length v) (string/slice v 0 (min 24 (length v))) (if (> (length v) 24) "..." ""))
+    :data (string/format "%-5s %d %s %q%s" i (length v) (if (= 1 (length v)) "byte" "bytes") (string/slice v 0 (min 24 (length v))) (if (> (length v) 24) "..." ""))
     :signal (string/format "%-5s %.6g" "" v)
     :power (string/format "%-5s %.6g" "" v)
     :write (string/format "%-5s %.6g" i v)
@@ -39,14 +39,17 @@
 
 (defn status []
   (def what (cond
-              (not ((bus/address) 1)) "This computer is not on a bus"
+              (not ((bus/address) 1)) "Not on a bus"
               paused "Paused"
               "Listening"))
+  (def who (cond
+             (nil? address) "all addresses"
+             (= address 0) "0 (everyone)"
+             (get target-colours address (string "address " address))))
   (ui/text t 4 1 -1 (cond problem :red paused :yellow :light-gray)
            (or problem
-           (string what ".  " (if kind (string kind) "All types") ", "
-                   (if address (string "address " (if (= address 0) "0 (everyone)" (target-name address))) "all addresses") ".  "
-                   total " heard" (if (> lost 0) (string ", " lost " missed") "")))))
+               (string what ". " (if kind (string kind) "All types") ", " who ". " total " heard"
+                       (if (> lost 0) (string ", " lost " missed") "")))))
 
 (defn relist "The list again from the packets kept." []
   (ui/remove t 3)
@@ -68,7 +71,7 @@
   (def skipped (- (length news) ROWS))
   (unless (or paused (empty? news))
     (def rows (map row (if (> skipped 0) (array/slice news skipped) news)))
-    (when (> skipped 0) (ui/append t 3 :gray (string "          ... " skipped " more\n")))
+    (when (> skipped 0) (ui/append t 3 :gray (string "          ... " skipped " skipped\n")))
     (ui/append t 3 :white (string (string/join rows "\n") "\n")))
   (when (or (not (empty? packets)) (> gone 0)) (status)))
 
@@ -103,7 +106,7 @@
                (get colour-targets s (or (scan-number s) :bad))))
   (if (or (nil? a) (and (number? a) (<= 0 a 255) (= a (math/floor a))))
     (do (set problem nil) (set address a) (relist))
-    (set problem (string "No address " (string/slice s 0 (min 12 (length s))) ". Type 0 to 255, a colour, or all.")))
+    (set problem (string "Not an address: " (string/slice s 0 (min 12 (length s))) ". Type 0 to 255, a colour, or all.")))
   (status))
 
 (defn mark [on name] (string (if on "* " "  ") name))

@@ -425,7 +425,7 @@ class ApplicationsTest extends StdlibTest {
         run(20);
         String all = log(screen, 2, 3);
         assertTrue(all.contains("30   31         write   1     2.5"), all);
-        assertTrue(all.contains("23   all        press   4"), all);
+        assertTrue(all.contains("23   everyone   press   4"), all);
         assertTrue(all.contains("40   red        signal        0.5"), all);
         assertTrue(all.contains("40   41         data    3     8 bytes \"hi there\""), all);
         assertTrue(text(screen, 2, 4).contains("4 heard"), text(screen, 2, 4));
@@ -434,11 +434,11 @@ class ApplicationsTest extends StdlibTest {
         assertEquals(1, log(screen, 2, 3).strip().lines().count(), "address 41: " + dump(screen));
         m.editor.give(screen.submit(2, 5, "plaid"));
         run(20);
-        assertTrue(text(screen, 2, 4).contains("No address plaid"), text(screen, 2, 4));
+        assertTrue(text(screen, 2, 4).contains("Not an address: plaid"), text(screen, 2, 4));
         assertEquals(screen.seq, element(screen, 2, 5).busySeq, "the line is free again (it locks for 10 s otherwise)");
         m.bus.overhear(List.of(new Packet(41, 60, PacketType.POWER, 0, 1)), 0);
         run(20);
-        assertTrue(text(screen, 2, 4).contains("No address plaid"), "traffic doesn't wipe it: " + text(screen, 2, 4));
+        assertTrue(text(screen, 2, 4).contains("Not an address: plaid"), "traffic doesn't wipe it: " + text(screen, 2, 4));
         m.editor.give(screen.submit(2, 5, ""));
         m.editor.give(event(new Form.Symbol("pick"), 2L, "Type", "  press"));
         run(20);
@@ -447,7 +447,7 @@ class ApplicationsTest extends StdlibTest {
         run(20);
         m.bus.overhear(java.util.Collections.nCopies(200, new Packet(0, 23, PacketType.PRESS, 4, 0)), 7);
         run(20);
-        assertTrue(log(screen, 2, 3).contains("... 188 more"), "a flood is cut short: " + dump(screen));
+        assertTrue(log(screen, 2, 3).contains("... 188 skipped"), "a flood is cut short: " + dump(screen));
         assertTrue(text(screen, 2, 4).contains("205 heard, 7 missed"), text(screen, 2, 4));
         // paused, it still listens, and shows what went by when it goes on
         m.editor.give(event(new Form.Symbol("press"), 2L, 6L));

@@ -32,7 +32,7 @@
                                      (def n (string/trim text))
                                      (choose :name (if (empty? n) nil (string/slice n 0 (min 20 (length n)))))
                                      (ui/busy t 6 seq false)))   # (after the redraw, which makes the line anew)
-    (ui/text t 7 1 11 :gray "The name BBS signs posts with, and others see on the bus.")
+    (ui/text t 7 1 11 :gray "BBS signs posts with it.")
     (ui/button t 40 1 13 8 "Save" (fn []
                                     (try (do (prefs/save p) (proc/close t))
                                       ([e] (ui/text t 8 1 12 :red (string "Not saved: " e))))))
