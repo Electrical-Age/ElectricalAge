@@ -120,8 +120,16 @@ public final class Bus {
         return n;
     }
 
+    /** The ports on this bus, a cable's own (one a conductor, so more the longer it is) among them. */
     public int portCount() {
         return ports.size();
+    }
+
+    /** The devices on this bus, with an address or without: its ports but the cables' own. */
+    public int deviceCount() {
+        int n = 0;
+        for (BusPort p : ports) if (!p.cable) n++;
+        return n;
     }
 
     /** The device addresses on this bus, in order, each with how many ports have it (two or more: a duplicate). */

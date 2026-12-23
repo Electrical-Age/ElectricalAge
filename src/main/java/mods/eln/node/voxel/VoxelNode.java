@@ -4739,7 +4739,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                     }
                     int used = 0;
                     for (int c = 0; c < mods.eln.bus.BusChannel.COUNT; c++) if (b.inUse(c)) used++;
-                    out.headline(mods.eln.i18n.I18N.tr("Bus"), used + (used == 1 ? " channel, " : " channels, ") + b.portCount() + " ports");
+                    int devices = b.deviceCount();
+                    out.headline(mods.eln.i18n.I18N.tr("Bus"), devices == 0 ? mods.eln.i18n.I18N.tr("No devices")
+                        : (used == 1 ? mods.eln.i18n.I18N.tr("1 channel") : mods.eln.i18n.I18N.tr("%1$ channels", used)) + ", "
+                        + (devices == 1 ? mods.eln.i18n.I18N.tr("1 device") : mods.eln.i18n.I18N.tr("%1$ devices", devices)));
                     var addresses = b.addresses();
                     boolean dup = false;
                     if (!addresses.isEmpty()) {

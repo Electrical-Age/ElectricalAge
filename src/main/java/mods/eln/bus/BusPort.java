@@ -14,6 +14,22 @@ public final class BusPort {
     public static final int INBOX = 64;
 
     final java.util.Set<BusPort> links = new java.util.LinkedHashSet<>();
+    /** A bus cable's conductor, not a device (Bus.deviceCount leaves it out). */
+    final boolean cable;
+
+    /** A device's bus pin. */
+    public BusPort() {
+        this(false);
+    }
+
+    private BusPort(boolean cable) {
+        this.cable = cable;
+    }
+
+    /** The port of a bus cable's conductor. */
+    public static BusPort ofCable() {
+        return new BusPort(true);
+    }
 
     /** The ports it is linked to (read only). */
     public java.util.Set<BusPort> linked() {

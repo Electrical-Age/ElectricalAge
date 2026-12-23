@@ -22,6 +22,7 @@ public final class BusCases {
         cases.add(new Across());
         cases.add(new KitOwnTier());
         cases.add(new NoBands());
+        cases.add(new CountsDevices());
     }
 
     static final int BUS = CablePart.BUS, DOWN = 0, WEST = 4, EAST = 5;
@@ -70,6 +71,65 @@ public final class BusCases {
             c.check(id() + ": laid", err.isEmpty(), err);
             c.check(id() + ": no touch recorded between pieces that continue end to end", touches.isEmpty(), touches);
             c.check(id() + ": no band drawn", !marks.contains("bridge"), marks);
+        }
+    }
+
+    /**
+     * Jade's Bus line counts the devices on the bus, not the cable's own ports, which grow with its length (Lashtear read
+     * "19 ports" as ports the cable had made; Baughn chose the devices, todo #751). Rows along x, with Bus I/O Modules
+     * (which have no address) at their ends: 1 block of cable and 4 with two modules, 4 with one, 2 with none.
+     */
+    static final class CountsDevices implements TestCase {
+        static final int[] CABLES = {1, 4, 4, 2}, MODULES = {2, 2, 1, 0};
+        static final String[] LINES = {"1 channel, 2 devices", "1 channel, 2 devices", "1 channel, 1 device", "No devices"};
+
+        public String id() {
+            return "bus_jade_counts_devices";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int ticks() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            for (int r = 0; r < CABLES.length; r++) {
+                int z = 2 * r, end = CABLES[r] + 1;
+                for (int x = 0; x <= end; x++) c.floor(c.at(x, 0, z));
+                for (int x = 1; x < end; x++) BusModuleCases.across(c, c.at(x, 1, z), BUS);
+                if (MODULES[r] > 0)
+                    BusModuleCases.module(c, c.at(0, 1, z), mods.eln.misc.Direction.XP).setChannel(BusModuleCases.BACK_MIDDLE, BusModuleCases.RED);
+                if (MODULES[r] > 1) BusModuleCases.module(c, c.at(end, 1, z), mods.eln.misc.Direction.XN);
+            }
+        }
+
+        public void measure(TestContext c) {
+            for (int r = 0; r < CABLES.length; r++) {
+                VoxelNode v = c.voxelAt(c.at(1, 1, 2 * r));
+                String got = v.getWaila(true).get("Bus");
+                c.check(id() + ": " + CABLES[r] + " blocks of cable, " + MODULES[r] + " modules", LINES[r].equals(got), got);
+            }
+            // a device with an address counts as one without
+            VoxelNode v = c.voxelAt(c.at(1, 1, 2));
+            BusPort addressed = new BusPort();
+            addressed.setAddress(30);
+            BusNet.link(addressed, v.busPorts().get(0));
+            BusNet.refresh();
+            String got = v.getWaila(true).get("Bus");
+            BusNet.detach(List.of(addressed));
+            BusNet.refresh();
+            c.check(id() + ": one with an address on the second as well", "1 channel, 3 devices".equals(got), got);
         }
     }
 

@@ -72,7 +72,7 @@ final class CableNet {
             this.d = spec != null ? spec.descriptor(tier) : CablePart.TIERS[tier].descriptor();
             this.td = CablePart.TIERS[tier].thermalDescriptor();
             this.bus = CablePart.TIERS[tier].bus();
-            this.port = bus ? new mods.eln.bus.BusPort() : null;
+            this.port = bus ? mods.eln.bus.BusPort.ofCable() : null;
             this.load = td != null || bus ? null : new ElectricalLoad();
         }
 
