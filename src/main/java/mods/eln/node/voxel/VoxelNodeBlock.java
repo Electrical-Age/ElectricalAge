@@ -206,13 +206,19 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
         return mods.eln.node.BreakTool.progress(state, player, level, pos, e == null ? mods.eln.node.BreakTool.Kind.PICKAXE : toolFor(e, a));
     }
 
-    /** As getDestroyProgress judges it: the imitated block itself, or by the part aimed at. */
+    /** As getDestroyProgress judges it (the imitated block itself, or by the part aimed at); aimed at nothing in it, by all it holds. */
     @Override
     public BlockState minedAs(net.minecraft.world.entity.player.Player player, BlockGetter level, BlockPos pos) {
         VoxelNodeEntity e = tileAt(level, pos, VoxelNodeEntity.class);
         VoxelNode.Aimed a = e == null ? null : aimedBy(e, pos, player);
         if (onHost(e, a)) return e.host();
-        return (e == null ? mods.eln.node.BreakTool.Kind.PICKAXE : toolFor(e, a)).reference();
+        if (a != null && (a.element() >= 0 || a.part() >= 0)) return toolFor(e, a).reference();
+        BlockState state = level.getBlockState(pos);
+        if (e == null || e.host() != null) return state;
+        var kinds = java.util.EnumSet.noneOf(mods.eln.node.BreakTool.Kind.class);
+        for (VoxelPart p : e.parts()) kinds.add(toolFor(p));
+        for (int i = 0; i < mods.eln.node.six.SixNode.SLOTS; i++) if (e.descriptorAt(i) != null) kinds.add(mods.eln.node.BreakTool.Kind.PICKAXE);
+        return mods.eln.node.BreakTool.ofAll(kinds, state);
     }
 
     /** Whether the player aims at the block this one imitates, on none of its parts or devices. */
@@ -224,8 +230,11 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
      *  its fittings and devices. */
     static mods.eln.node.BreakTool.Kind toolFor(VoxelNodeEntity e, VoxelNode.Aimed a) {
         var parts = e.parts();
-        return a != null && a.part() >= 0 && a.part() < parts.size() && parts.get(a.part()) instanceof CablePart
-            ? mods.eln.node.BreakTool.Kind.SHEARS : mods.eln.node.BreakTool.Kind.PICKAXE;
+        return a != null && a.part() >= 0 && a.part() < parts.size() ? toolFor(parts.get(a.part())) : mods.eln.node.BreakTool.Kind.PICKAXE;
+    }
+
+    private static mods.eln.node.BreakTool.Kind toolFor(VoxelPart p) {
+        return p instanceof CablePart ? mods.eln.node.BreakTool.Kind.SHEARS : mods.eln.node.BreakTool.Kind.PICKAXE;
     }
 
     /** Middle-click: what the crosshair is on, as breaking and Jade pick it. */

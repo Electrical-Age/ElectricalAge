@@ -133,14 +133,31 @@ public class SixNodeBlock extends NodeBlock implements net.minecraft.world.level
     /** The tool for the element under the crosshair (BreakTool): shears for a cable, a pickaxe for the rest. */
     @Override
     protected mods.eln.node.BreakTool.Kind toolAt(net.minecraft.world.entity.player.Player player, BlockGetter level, BlockPos pos) {
+        mods.eln.node.BreakTool.Kind kind = aimedTool(tileAt(level, pos, SixNodeEntity.class), player, pos);
+        return kind == null ? mods.eln.node.BreakTool.Kind.PICKAXE : kind;
+    }
+
+    @Override
+    public BlockState minedAs(net.minecraft.world.entity.player.Player player, BlockGetter level, BlockPos pos) {
         SixNodeEntity e = tileAt(level, pos, SixNodeEntity.class);
-        mods.eln.node.BreakTool.Kind kind = mods.eln.node.BreakTool.Kind.PICKAXE;
+        mods.eln.node.BreakTool.Kind kind = aimedTool(e, player, pos);
+        if (kind != null) return kind.reference();
+        var kinds = java.util.EnumSet.noneOf(mods.eln.node.BreakTool.Kind.class);
+        for (int i = 0; e != null && i < 6; i++) {
+            SixNodeDescriptor d = e.descriptorAt(i);
+            if (d != null) kinds.add(mods.eln.node.BreakTool.of(d));
+        }
+        return mods.eln.node.BreakTool.ofAll(kinds, level.getBlockState(pos));
+    }
+
+    /** The tool for the element of e the player aims at, or null if on none. */
+    private static @Nullable mods.eln.node.BreakTool.Kind aimedTool(@Nullable SixNodeEntity e, net.minecraft.world.entity.player.Player player, BlockPos pos) {
         if (e != null && player.pick(player.blockInteractionRange() + 1, 1f, false) instanceof net.minecraft.world.phys.BlockHitResult bh
                 && bh.getBlockPos().equals(pos)) {
             Direction side = sideAt(e, pos, bh);
-            if (side != null) kind = mods.eln.node.BreakTool.of(e.descriptorAt(side.getInt()));
+            if (side != null) return mods.eln.node.BreakTool.of(e.descriptorAt(side.getInt()));
         }
-        return kind;
+        return null;
     }
 
     /**

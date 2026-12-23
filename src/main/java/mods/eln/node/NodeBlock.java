@@ -91,7 +91,7 @@ public abstract class NodeBlock extends Block implements EntityBlock, BreakTool.
         return BreakTool.progress(state, player, level, pos, toolAt(player, level, pos));
     }
 
-    /** The tool for what the player aims at. */
+    /** The tool for what the player aims at (a block with its own getDestroyProgress has its own minedAs too). */
     protected BreakTool.Kind toolAt(Player player, BlockGetter level, BlockPos pos) {
         return BreakTool.Kind.PICKAXE;
     }

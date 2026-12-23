@@ -25,14 +25,14 @@ public final class BreakToolCases {
     }
 
     static final class PickaxeAndShears implements TestCase {
-        BlockPos six, heater, pipe, cable;
+        BlockPos six, heater, pipe, cable, slab;
 
         public String name() {
             return "pickaxe breaks machines and pipes fast, shears cables";
         }
 
         public int width() {
-            return 13;
+            return 16;
         }
 
         public void build(TestContext ctx) {
@@ -44,6 +44,8 @@ public final class BreakToolCases {
             pipe = ctx.at(7, 1, 1);
             PipeCases.lay(ctx, pipe, 1, 0, 8, 8, 16, 8, 8);
             cable = ctx.at(10, 1, 1);
+            slab = ctx.at(13, 1, 1);
+            VoxelPickCases.underSlab(ctx, slab);
             CableCases.voxel(ctx, cable, List.of(new CablePart(0, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8})));
         }
 
@@ -109,8 +111,15 @@ public final class BreakToolCases {
             minedAsFromAbove(ctx, "transparent device", heater, 0.5, stone);
             minedAsFromAbove(ctx, "pipe", pipe, 0.5, stone);
             minedAsFromAbove(ctx, "voxel cable", cable, 0.02, wool);
-            minedAs(ctx, "another mod's or vanilla's block", ctx.at(0, 0, 1), Vec3.atCenterOf(ctx.at(0, 3, 1)), Vec3.atCenterOf(ctx.at(0, 0, 1)),
-                ctx.level().getBlockState(ctx.at(0, 0, 1)).getBlock());
+            minedAsFromAbove(ctx, "a vanilla block", ctx.at(0, 1, 1), 0.5, stone);
+            minedAsFromAbove(ctx, "an imitated slab over a cable", slab, 0.8, net.minecraft.world.level.block.Blocks.STONE_SLAB);
+            // looking away (mining stops as the crosshair leaves the block): by all it holds, itself (no swap) if that differs
+            Vec3 up = new Vec3(0, 40, 0);
+            for (var away : new Object[][]{{"voxel cable", cable, wool}, {"pipe", pipe, stone},
+                {"six-node cable and chip", six, ctx.level().getBlockState(six).getBlock()}, {"slab over a cable", slab, ctx.level().getBlockState(slab).getBlock()}}) {
+                Vec3 eye = Vec3.atCenterOf((BlockPos) away[1]).add(0, 2, 0);
+                minedAs(ctx, away[0] + ", looking away,", (BlockPos) away[1], eye, eye.add(up), (net.minecraft.world.level.block.Block) away[2]);
+            }
             // a very fast tool still takes two ticks (vanilla breaks a block at once, every tick, past one a tick)
             var player = ctx.player();
             player.setOnGround(true);

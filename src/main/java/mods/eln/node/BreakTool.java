@@ -23,7 +23,11 @@ public final class BreakTool {
 
     /** A block of EA's whose tool goes by this rule, not by vanilla's mineable tags. */
     public interface Mined {
-        /** The vanilla block it mines like, for what the player aims at (an imitated block: itself). */
+        /**
+         * The vanilla block it mines like, for what the player aims at (an imitated block: itself). A tool swapper asks
+         * once, also as mining stops with the crosshair gone from the block, or before a quick turn has reached the
+         * server: then it answers from what is in the block (ofAll).
+         */
         BlockState minedAs(Player player, BlockGetter level, BlockPos pos);
     }
 
@@ -58,6 +62,11 @@ public final class BreakTool {
             / withEfficiency(held.getDestroySpeed(state), efficiency);
         int modifier = net.neoforged.neoforge.event.EventHooks.doPlayerHarvestCheck(player, state, level, pos) ? 30 : 100;
         return Math.min(speed / hardness / modifier, MAX_PROGRESS);
+    }
+
+    /** Aimed at nothing in it, what a block of these kinds mines like: their one tool's block, or itself (state: no tool is good) if they differ. */
+    public static BlockState ofAll(java.util.Set<Kind> kinds, BlockState state) {
+        return kinds.size() == 1 ? kinds.iterator().next().reference() : state;
     }
 
     /** A tool speed as Player.getDestroySpeed counts it: Efficiency adds only to a tool that is faster than a hand. */
