@@ -1298,7 +1298,7 @@ public final class FittingPinCases {
                         fit(c, p, 0, "sensor", false);
                         VoxelNode n = c.voxelByEntity(p);
                         old = (PipeSensorPart) fitting(n);
-                        place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}));
+                        RestCases.place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}));
                         wireOld(n, old, 4);
                         String e = n.addSensorAimed(null, Vec3.atLowerCornerOf(p).add(0.25, 0.5, 0.5), PipeSensorPart.TEMPERATURE);
                         if (e != null) throw new IllegalStateException("new sensor: " + e);
@@ -1320,7 +1320,7 @@ public final class FittingPinCases {
                         String e = n.addSensorNearForTests(4 / 16.0, 0.5, 0.5, PipeSensorPart.PRESSURE);
                         if (e != null) throw new IllegalStateException("old sensor: " + e);
                         for (VoxelPart q : n.parts) if (q instanceof PipeSensorPart ps) old = ps;
-                        place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 14, 16, 0, 14}));
+                        RestCases.place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 14, 16, 0, 14}));
                         wireOld(n, old, 14);
                         var player = c.player();
                         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -1346,8 +1346,8 @@ public final class FittingPinCases {
                         old = (PipeSensorPart) fitting(n);
                         if (row.equals("branch_trimmed")) {
                             // (the branch first: the sensor notes it; then the cable it branches off, one conductor)
-                            place(c, p, new CablePart(SIGNAL, 0, new int[]{8, 0, 12, 8, 0, 10}));
-                            place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 12, 16, 0, 12}));
+                            RestCases.place(c, p, new CablePart(SIGNAL, 0, new int[]{8, 0, 12, 8, 0, 10}));
+                            RestCases.place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 12, 16, 0, 12}));
                             for (VoxelPart q : n.parts)
                                 if (q instanceof CablePart cp && cp.points[5] == 10) n.wireOldFittingForTests(old, cp);   // (as saved: on the branch)
                             int noted = old.wire;
@@ -1356,7 +1356,7 @@ public final class FittingPinCases {
                             if (idx < 0 || ((CablePart) n.parts.get(idx)).points[5] != 10) throw new IllegalStateException("noted " + noted + ", not the branch");
                             n.removePart(idx, false);
                         } else {
-                            place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 12, 16, 0, 12}));
+                            RestCases.place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 12, 16, 0, 12}));
                             wireOld(n, old, 12);
                             String e = n.placeAnywhere(VoxelDeviceCases.desc("Signal Diode").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0, 12 / 16.0, c.player());
                             if (e != null) throw new IllegalStateException("diode: " + e);
@@ -1370,7 +1370,7 @@ public final class FittingPinCases {
                         fit(c, p, 0, "control", false);
                         VoxelNode n = oldSave(c, p);
                         valve = (ValvePart) fitting(n);
-                        place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}));
+                        RestCases.place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 4, 16, 0, 4}));
                         wireOld(n, valve, 4);
                         // (the device's cable 2 voxels from the valve's line, the old one 3)
                         if (row.startsWith("valve")) {
@@ -1379,7 +1379,7 @@ public final class FittingPinCases {
                         } else {
                             n = FittingPinCases.reload(c, p);   // (its note kept through a save and load)
                             valve = (ValvePart) fitting(n);
-                            place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 10, 16, 0, 10}));
+                            RestCases.place(c, p, new CablePart(SIGNAL, 0, new int[]{0, 0, 10, 16, 0, 10}));
                         }
                         own = (ElectricalLoad) n.cableAt(8, 0, 4)[0];
                         other = (ElectricalLoad) n.cableAt(2, 0, 10)[0];
@@ -1389,11 +1389,6 @@ public final class FittingPinCases {
             } catch (IllegalStateException ex) {
                 err = ex.getMessage();
             }
-        }
-
-        static void place(TestContext c, BlockPos p, CablePart part) {
-            String e = Laying.place(c.level(), p, part, null);
-            if (e != null) throw new IllegalStateException("cable: " + e);
         }
 
         public void measure(TestContext c) {

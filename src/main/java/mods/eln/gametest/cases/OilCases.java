@@ -1174,10 +1174,6 @@ public final class OilCases {
             return variant.equals("inertia") ? 1300 : variant.equals("thermostat") ? 3600 : 300;
         }
 
-        static int ng() {
-            return mods.eln.sim.fluid.SpeciesRegistry.get().id("eln:natural_gas");
-        }
-
         static double gauge(mods.eln.transparentnode.FuelHeatFurnaceElement f) {
             return f.getVessel().P() - mods.eln.sim.fluid.Water.P_ATM;
         }
@@ -1186,7 +1182,7 @@ public final class OilCases {
         static mods.eln.sim.fluid.FluidNode main(double y, double pa, boolean gas) {
             if (!gas) return new mods.eln.sim.fluid.FluidNode(1.0, y, 1.0, false).fill(0, mods.eln.sim.fluid.Water.P_ATM + pa, 293.15);
             var n = new mods.eln.sim.fluid.FluidNode(1.0, y, 1.0, false).fill(0, 100, 293.15);
-            mods.eln.sim.fluid.EaUnits.add(n, ng(), (mods.eln.sim.fluid.Water.P_ATM + pa) * 0.01604 / (8.314 * 293.15), 293.15, true);
+            mods.eln.sim.fluid.EaUnits.add(n, StillPotCases.sp("natural_gas"), (mods.eln.sim.fluid.Water.P_ATM + pa) * 0.01604 / (8.314 * 293.15), 293.15, true);
             n.update();
             return n;
         }
@@ -1302,7 +1298,7 @@ public final class OilCases {
                     a.putFuel(Oil.Cut.DIESEL.source.get(), 800);
                     ctx.after(100, () -> {
                         var v = a.getVessel();
-                        mods.eln.sim.fluid.EaUnits.add(v, ng(), 5e-6, v.T(), true);
+                        mods.eln.sim.fluid.EaUnits.add(v, StillPotCases.sp("natural_gas"), 5e-6, v.T(), true);
                         v.update();
                         gas0 = a.getGasBurntKg();
                     });
@@ -1312,7 +1308,7 @@ public final class OilCases {
                     a.putFuel(Oil.Cut.DIESEL.source.get(), 800);
                     ctx.after(60, () -> {
                         fx = onFlange(a, main = main(y, 1e5, true));
-                        main0 = main.vapour(ng());
+                        main0 = main.vapour(StillPotCases.sp("natural_gas"));
                     });
                 }
             }
@@ -1372,14 +1368,14 @@ public final class OilCases {
                     ctx.check("fuel furnace: ... and it still gives heat 5 s after the flame goes out", afterOff > 0, what);
                 }
                 case "gas_first" -> {
-                    double burnt = a.getGasBurntKg() - gas0, left = a.getVessel().vapour(ng());
+                    double burnt = a.getGasBurntKg() - gas0, left = a.getVessel().vapour(StillPotCases.sp("natural_gas"));
                     String what = String.format("%.6f kg burnt, %.6f kg left, %d fire blocks", burnt, left, fires(ctx, ctx.at(3, 1, 1)));
                     ctx.check("fuel furnace: a little gas in its head space mostly burns in the flame", burnt > 3e-6 && left < 1e-7, what);
                     ctx.check("fuel furnace: ... and nothing catches fire", fires(ctx, ctx.at(3, 1, 1)) == 0, what);
                 }
                 case "gas_fire" -> {
                     String what = String.format("%.4f kg from the main, %.4f kg burnt, escaping %.6f kg/s, %d fire blocks",
-                        main0 - main.vapour(ng()), a.getGasBurntKg(), a.getGasEscapingKgS(), fires(ctx, ctx.at(3, 1, 1)));
+                        main0 - main.vapour(StillPotCases.sp("natural_gas")), a.getGasBurntKg(), a.getGasEscapingKgS(), fires(ctx, ctx.at(3, 1, 1)));
                     ctx.check("fuel furnace: a gas main on its flange outruns the flame: the gas escapes and sets fire around it", fires(ctx, ctx.at(3, 1, 1)) > 0, what);
                     // (todo #504: the tank's pressure no longer feeds the burner more)
                     ctx.check("fuel furnace: ... and the gas main's pressure doesn't overfire it", a.getFlamePower() <= 1.02 * CombustionCases.bigW() && a.airFactor() <= 1.01,

@@ -75,11 +75,9 @@ public class FluidBusSensorScreen extends ElnScreen {
                 tr("Row %1$ fluid", i + 1));
             refreshers.add(() -> sp.visible = row(i) != null && row(i).bySpecies());
             var f = field("f" + i, () -> row(i) == null ? "" : num(row(i).scale), v -> {
-                try {
-                    send(i, VoxelNode.ROW_SCALE, Double.parseDouble(v.trim()));
-                } catch (NumberFormatException e) {
-                    // (not a number: the server's value stays, and shows again; so does one the server refuses, 0 or less)
-                }
+                // (not a number: the server's value stays, and shows again; so does one the server refuses, 0 or less)
+                float scale = mods.eln.client.gui.EaField.parse(v);
+                if (!Float.isNaN(scale)) send(i, VoxelNode.ROW_SCALE, scale);
             }, tr("Full scale: the reading, in its unit, that sends 1.0 on the channel"));
             refreshers.add(() -> f.visible = row(i) != null && row(i).what != Row.OFF);
             busChannel("s" + i, "c" + i, () -> row(i) == null ? mods.eln.bus.BusChannel.UNUSED : row(i).channel,

@@ -109,10 +109,6 @@ public final class HpPlantCases {
     }
 
     /** The block behind furnace f, where its air port opens (and its thermal cable lies). */
-    static BlockPos airBlock(FuelHeatFurnaceElement f) {
-        return f.node.coordonate.pos().relative(f.front.back().toEnumFacing());
-    }
-
     /** A Copper Thermal Cable on the floor of the voxel block at p, across it along x (or z): a furnace's back to a boiler. */
     static void thermalCable(TestContext ctx, BlockPos p, boolean alongX) {
         int tier = mods.eln.node.voxel.CablePart.tierOf("Copper Thermal Cable");
@@ -999,14 +995,14 @@ public final class HpPlantCases {
                     // the blower north of it at (3, 1, 3) blows into a tee off it
                     // (#520: routed now, the air ports clear of the cables) the blower's pipe to furnace 0, and furnace
                     // 1's joined to it there
-                    BlockPos m = airBlock(f[0]).relative(f[0].front.left().toEnumFacing());
+                    BlockPos m = CombustionCases.airBlock(f[0]).relative(f[0].front.left().toEnumFacing());
                     blow[0] = blowerOnAirPort(ctx, f[0], blowerSpeed, m.north(), Direction.ZP);
                     var from1 = mods.eln.node.voxel.PipePlacer.portAtForTests(ctx.level(), f[1].node.coordonate.pos(), f[1].front.back().toEnumFacing());
                     String err = mods.eln.node.voxel.PipePlacer.routeAndJoinForTests(ctx.level(), 1, from1, joinOn(ctx, m));
                     if (err != null) throw new IllegalStateException("furnace 1's air pipe onto the blower's: " + err);
                 } else for (int i = 0; i < 2; i++) {
                     Direction side = f[i].front.left();
-                    blow[i] = blowerOnAirPort(ctx, f[i], blowerSpeed, airBlock(f[i]).relative(side.toEnumFacing()), side.getInverse());
+                    blow[i] = blowerOnAirPort(ctx, f[i], blowerSpeed, CombustionCases.airBlock(f[i]).relative(side.toEnumFacing()), side.getInverse());
                 }
                 Eln.simulator.addSlowProcess(blowClock = dt -> {
                     blowT += dt;
@@ -1320,7 +1316,7 @@ public final class HpPlantCases {
                 fT[i] = TestContext.<ThermalLoad>field(f[i], "thermalLoad");
                 if (blowers) {
                     Direction side = f[i].front.left();
-                    blow[i] = blowerOnAirPort(ctx, f[i], BLOWER_SPEED, airBlock(f[i]).relative(side.toEnumFacing()), side.getInverse());
+                    blow[i] = blowerOnAirPort(ctx, f[i], BLOWER_SPEED, CombustionCases.airBlock(f[i]).relative(side.toEnumFacing()), side.getInverse());
                 } else air[i] = OilCases.FurnacePressure.onAirPort(f[i], mains[i] = OilCases.FurnacePressure.main(a.getY(), AIR_PA, false));
             }
             if (blowers) Eln.simulator.addSlowProcess(blowClock = dt -> {

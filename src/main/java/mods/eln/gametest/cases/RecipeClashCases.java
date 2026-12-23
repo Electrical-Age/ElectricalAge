@@ -14,7 +14,6 @@ import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -81,21 +80,15 @@ public final class RecipeClashCases {
                 if (res.isEmpty()) continue;
                 List<Set<Item>> cells = new ArrayList<>();
                 if (d instanceof ShapedCraftingRecipeDisplay s) {
-                    for (SlotDisplay x : s.ingredients()) cells.add(items(x, c));
+                    for (SlotDisplay x : s.ingredients()) cells.add(JeiAuditCases.items(x, c));
                     l.add(new Grid(h.id().identifier().toString(), res.get(0).getItem(), s.width(), s.height(), cells));
                 } else if (d instanceof ShapelessCraftingRecipeDisplay s) {
-                    for (SlotDisplay x : s.ingredients()) cells.add(items(x, c));
+                    for (SlotDisplay x : s.ingredients()) cells.add(JeiAuditCases.items(x, c));
                     l.add(new Grid(h.id().identifier().toString(), res.get(0).getItem(), -1, 0, cells));
                 }
             }
         }
         return l;
-    }
-
-    static Set<Item> items(SlotDisplay d, net.minecraft.util.context.ContextMap c) {
-        Set<Item> s = new LinkedHashSet<>();
-        for (ItemStack st : d.resolveForStacks(c)) if (!st.isEmpty()) s.add(st.getItem());
-        return s;
     }
 
     static boolean overlap(Set<Item> a, Set<Item> b) {

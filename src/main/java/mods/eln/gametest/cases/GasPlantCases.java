@@ -352,15 +352,11 @@ public final class GasPlantCases {
             return 900;
         }
 
-        static int ng() {
-            return mods.eln.sim.fluid.SpeciesRegistry.get().id("eln:natural_gas");
-        }
-
         public void build(TestContext ctx) {
             l = new GasLine(ctx, true, 7000, false);
             // (a gas main: 1 m^3 of natural gas at ~3 bar, ~2 kg, on its top fuel flange)
             main = new FluidNode(1.0, ctx.at(2, 2, 5).getY(), 1.0, false).fill(0, 100, 293.15);
-            mods.eln.sim.fluid.EaUnits.add(main, ng(), 3e5 * 0.01604 / (8.314 * 293.15), 293.15, true);
+            mods.eln.sim.fluid.EaUnits.add(main, StillPotCases.sp("natural_gas"), 3e5 * 0.01604 / (8.314 * 293.15), 293.15, true);
             main.update();
             fx = fixtures(l.gt.fluidLevel(), new Object[]{ctx.at(2, 2, 5), 0, main});
             Eln.simulator.addSlowProcess(watch = dt -> {
@@ -369,7 +365,7 @@ public final class GasPlantCases {
                 if (lit < 0 && l.gt.burning) lit = tick;
                 if (lit >= 0 && full < 0 && l.load.getP() > 0.9 * 7000 * Math.pow(l.gt.getShaft().getRads() / 800, 2) && l.gt.getShaft().getRads() > 760) full = tick;
                 if (tick == 500) {
-                    kg0 = main.vapour(ng());
+                    kg0 = main.vapour(StillPotCases.sp("natural_gas"));
                     f0 = l.gt.totalFuelJ;
                     tank0 = l.gt.fuelGasKg();
                 }
@@ -380,7 +376,7 @@ public final class GasPlantCases {
             Eln.simulator.removeSlowProcess(watch);
             Eln.simulator.removeElectricalComponent(l.load);
             mods.eln.fluid.FluidWorld.remove(fx);
-            double burnt = (kg0 - main.vapour(ng())) - (l.gt.fuelGasKg() - tank0), fuel = l.gt.totalFuelJ - f0, secs = (tick - 500) / 20.0;
+            double burnt = (kg0 - main.vapour(StillPotCases.sp("natural_gas"))) - (l.gt.fuelGasKg() - tank0), fuel = l.gt.totalFuelJ - f0, secs = (tick - 500) / 20.0;
             String what = String.format("lit at %.1f s, load at %.1f s; %.3f g/s of gas, %.1f kW fuel heat (%.1f MJ/kg), vessel %.2f g, main %.2f bar; %s",
                 lit / 20.0, full / 20.0, burnt / secs * 1000, fuel / secs / 1000, fuel / Math.max(1e-12, burnt) / 1e6, l.gt.fuelGasKg() * 1000, main.P() / 1e5, l.gt.getWaila());
             ctx.line("gas turbine on real gas: " + what);
