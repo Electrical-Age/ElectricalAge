@@ -700,7 +700,7 @@ public class SubSystem {
     /**
      * The resistance the circuit presents at s, everything in it included (the driving-point resistance: the inverse
      * matrix's diagonal), ohm, from the matrix as last built with the changes since (low-rank); NaN if it isn't built,
-     * or is singular. No solve.
+     * or is singular. The first read of s after a rebuild solves for its row of the inverse, which is kept; nothing changes.
      */
     public double drivingPointOhms(State s) {
         if (changesPending) applyChanges();
@@ -766,7 +766,7 @@ public class SubSystem {
             if (!(ga > ROUNDING * sa.stiffest)) ga = outA = 0;
             if (!(gb > ROUNDING * sb.stiffest)) gb = outB = 0;
         }
-        double rounding = g == 0 ? 0 : 1e-13 * sa.stiffest;
+        double rounding = g == 0 ? 0 : PORT_ROUNDING * sa.stiffest;
         double ground = ga + gb, shareA = 0.5, common = 0;
         // a path to ground no larger than rounding is none: the port floats, and stays where it is. (ga and gb are differences
         // of the inverse's entries, whose rounding grows with the stiffest cable around, not with the port's own load; taken
@@ -795,13 +795,18 @@ public class SubSystem {
     }
 
     /**
-     * An entry of the inverse no larger than this times the stiffest conductance is rounding: nothing connected. Where
-     * nothing is, 99.9 % read under it and the worst 1.3e-15 (SparseFactors, 2026-12-23: 3000 random circuits of 1 milliohm to
-     * 1 Gohm, changed 5 times each; the QR inverse it was tuned on read up to 2.1e-15 there). (Two resistors side by side make a
-     * joint of 2e-9 ohm, so a load over 2 Mohm beside one counts as none; at 1e-13 a 30 kohm load did, and a converter gave
+     * An entry of the inverse no larger than this times the stiffest conductance is taken for rounding: nothing connected.
+     * Rounding can be larger: where nothing is connected about 1 read in 4000 is over it, up to 1.3e-15 (the QR inverse this
+     * was tuned on: 1 in 120, up to 2.7e-15; SolverEquivalenceTest.nothingConnectedReadsAsNothing), and is then taken for a
+     * load, of about 1e12 ohm beside a 1 milliohm part. An open switch of 1e12 ohm there may be taken for either. (Two resistors
+     * side by side make a joint of 2e-9 ohm, so a load over 2 Mohm beside one counts as none; at 1e-13 a 30 kohm load did,
+     * and a converter gave
      * it nothing.)
      */
-    private static final double ROUNDING = 1e-15;
+    static final double ROUNDING = 1e-15;
+
+    /** The same for the conductance to ground of a port between two nodes, a sum of four entries. */
+    static final double PORT_ROUNDING = 1e-13;
 
     /** getTh's resistance of a node nothing is connected to. */
     private static final double OPEN_OHMS = 1e19;

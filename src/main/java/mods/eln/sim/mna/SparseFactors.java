@@ -6,8 +6,8 @@ import java.util.Arrays;
 
 /**
  * Sparse LU factors of a SubSystem's matrix: P A Q = L U, L unit lower triangular. The order is chosen for few new
- * nonzeros (Markowitz) among pivots of at least THRESHOLD of the largest entry left in their row, which bounds the
- * growth of the entries as partial pivoting does (there by column).
+ * nonzeros (Markowitz) among pivots of at least THRESHOLD of the largest entry left in their row, so that no
+ * entry grows by more than 1 + 1 / THRESHOLD = 11 times the largest in a step (partial pivoting: 2).
  * <p>
  * The matrix is fluidcore's Sparse, but not its SparseLU: that keeps to the diagonal, and a voltage source's row has a
  * zero there. Nor is the order kept between rebuilds, as SparseLU does: finding it anew costs 35 us at 158 states, and a
