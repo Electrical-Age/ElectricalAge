@@ -443,7 +443,8 @@ public final class CableHang {
         int n = c.size() - 1;
         // no tighter than the cable is thick: the line is its bottom, so bent toward its body round less than its
         // thickness, or sideways round less than half its width (an odd width's far side half a voxel more), its inner
-        // side folds through itself; bent away from the body its inner side is the line itself
+        // side folds through itself; bent both ways at once the two add up, at the corner on the inside of both; bent
+        // away from the body its inner side is the line itself
         // (the curve's own curvature, at its ends and twice per link: a short handle bends it hard right where it leaves
         // or lands, which the turn between coarse points averaged away and the finely drawn curve then folded at)
         double side = width / 2 + (Math.round(width) % 2 == 1 ? 0.5 : 0);
@@ -459,7 +460,7 @@ public final class CableHang {
             double[] nr = i % 2 == 0 ? nrm.get(i / 2) : VoxelGeometry.unit(VoxelGeometry.lerp(nrm.get(i / 2), nrm.get(i / 2 + 1), 0.5));
             double kn = VoxelGeometry.dot(k, nr), kk = VoxelGeometry.dot(k, k);
             double kb = Math.sqrt(Math.max(0, kk - kn * kn));
-            if (kn * height > TIGHTEST || kb * side > TIGHTEST) return Double.MAX_VALUE;
+            if (Math.max(0, kn) * height + kb * side > TIGHTEST) return Double.MAX_VALUE;
         }
         double e = 0;
         for (int i = 1; i <= n; i++) {

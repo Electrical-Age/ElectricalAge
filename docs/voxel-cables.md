@@ -815,7 +815,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   right angle; length may exceed the route's by 5 %, so a straight bridge can sag), and a cost per voxel peeled;
   candidates whose cable would touch a blocked voxel are out (none fits: drawn as routed). Coarse grid, then a local
   search. A candidate is also out where it bends tighter than the cable (toward its body, a radius under its
-  height; across, under half its width, an odd width's far side half a voxel more; `TIGHTEST` keeps 5 % off that): the
+  height; across, under half its width, an odd width's far side half a voxel more; bent both ways at once the two shares
+  add up; `TIGHTEST` keeps 5 % off that): the
   Hermite curve's own curvature, at its ends and twice per link (`CableHang.curvature`; a short handle bends hard right at
   take-off), against the cross-section as it will be drawn (`CableHang.frames`; by the route's normals, which turn at its
   corners, a curve onto a short strip of floor was let through and folded). The curve leaves
