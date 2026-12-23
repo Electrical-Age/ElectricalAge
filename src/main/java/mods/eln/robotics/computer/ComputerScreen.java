@@ -804,7 +804,7 @@ public class ComputerScreen extends ElnScreen {
 
     int menuWidth(List<String[]> items) {
         int w = 8;
-        for (String[] it : items) if (it != null) w = Math.max(w, it[0].length() + (it[1].isEmpty() ? 2 : 7));
+        for (String[] it : items) if (it != null) w = Math.max(w, it[0].length() + (it[1].isEmpty() ? 2 : 9));
         return w;
     }
 

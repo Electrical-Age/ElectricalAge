@@ -53,6 +53,7 @@
 (defn beside "The second window, partly behind this one: what it says shows once it is in front." [lines]
   (ui/place t 6 3 W H)
   (set size [W H])
+  (draw)
   (open-practice 42 13 32 8 lines (fn [] (finished :front)))
   (ui/focus t))
 
@@ -85,7 +86,7 @@
     :text "At the right end of the title bar are two boxes. Click the one with the low bar in it. The window becomes an icon at the bottom of the desk (the background): double-click it (two quick clicks) to bring it back."
     :praise "Icons open with a double-click: this one, and every program and drive on the desk. A minimised window's program keeps running."}
    {:name :menu :title "The menu bar"
-    :text "The top row of the screen is the menu bar. It shows the menus of the window in front. Click Lamp up there, then click a colour to light the lamp below."
+    :text "The top row of the screen is the menu bar. It shows the menus of the window you clicked last. Click Lamp up there, then click a colour to light the lamp below."
     :praise "Click outside a menu, or press Esc, to close it. A letter beside an item is its shortcut: hold Alt and press R for red."}
    {:name :front :title "Windows behind windows" :start (fn [] (beside ["This is the practice window." "It is now in front."]))
     :text "A second window has opened, partly behind this one. Click inside it to bring it to the front."

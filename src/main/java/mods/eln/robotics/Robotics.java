@@ -59,7 +59,7 @@ public final class Robotics implements ElnContent {
     public static final DeferredItem<ProgramDiskItem> ELEVATOR_DISK = ITEMS.registerItem("elevator_disk",
         p -> new ProgramDiskItem("elevator", "Elevator controller for a Linear Servo Drive (edit a:/main.janet).", p));
     public static final DeferredItem<ProgramDiskItem> APPLICATIONS_DISK = ITEMS.registerItem("applications_disk",
-        p -> new ProgramDiskItem("applications", "Includes Calculator, BBS, Snake, and Gorillas.", p));
+        p -> new ProgramDiskItem("applications", "Includes a mouse tutorial, Calculator, BBS, Snake, and Gorillas.", p));
 
     /** The car: a 3 x 3 x 1/16 plate (its cabin's walls are parts); no vanilla position sync (no update interval, no deltas), not saved, not summoned. */
     public static final DeferredHolder<EntityType<?>, EntityType<ElevatorCar>> ELEVATOR_CAR = ENTITY_TYPES.register("elevator_car",

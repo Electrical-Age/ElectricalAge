@@ -376,6 +376,7 @@ class ApplicationsTest extends StdlibTest {
             tutorialGives(new Form.Symbol("pick"), 2L, "Lamp", "Red");
             tutorialDone("menu");
             assertNotNull(screen.scene.windows.get(3), "the practice window");
+            assertEquals(58 - 1, element(screen, 2, 2).x(screen.scene.windows.get(2)) + text(screen, 2, 2).length(), "laid out for the size it is put back to");
             tutorialGives(moved, 2L, 6L, 3L, size[0], size[1]);
             tutorialGives(new Form.Symbol("click"), 3L, 1L, 2L, 2L);
             clearOf(2, 3);
