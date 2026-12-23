@@ -3,6 +3,7 @@ package mods.eln.sim.mna;
 import mods.eln.fluidcore.Sparse;
 import mods.eln.sim.mna.component.Bipole;
 import mods.eln.sim.mna.component.Capacitor;
+import mods.eln.sim.mna.component.Component;
 import mods.eln.sim.mna.component.Inductor;
 import mods.eln.sim.mna.component.Resistor;
 import mods.eln.sim.mna.component.ResistorSwitch;
@@ -204,6 +205,24 @@ final class RandomCircuit {
         double v = to > 0 ? to : Math.max(lo, Math.min(hi, r.getR() * Math.exp((rnd.nextDouble() * 2 - 1) * Math.log(20))));
         r.setR(v);
         return "resistor " + k + " " + v;
+    }
+
+    /** Every source goes, as a device's do: broken off its nodes too, or the next build would find it there again. */
+    void removeSources() {
+        for (List<? extends Bipole> l : List.of(grounded, floating, currents)) {
+            for (Bipole s : l) {
+                root.removeComponent(s);
+                s.breakConnection();
+            }
+            l.clear();
+        }
+    }
+
+    /** The sources, of volts or amps, in the circuits as built. */
+    List<Component> sources() {
+        List<Component> out = new ArrayList<>();
+        for (SubSystem s : root.systems) for (Component c : s.component) if (c instanceof VoltageSource || c instanceof TestCurrentSource) out.add(c);
+        return out;
     }
 
     List<Bipole> parts() {

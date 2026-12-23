@@ -292,7 +292,8 @@ def residual (transposed : Bool) (a : Array (Array Float)) (b x : Array Float) :
 /-- Where `L U` is further from `P A Q` than rounding can leave it, by entry: of an entry of row `k`, `m` entries of `L` in
     it, `2^-53 ((2 m + 4) |L| |U| + |A|)`: to first order `m |L| |U|` for the elimination and as much for the product here,
     two roundings each to spare for the pivot, read back as `1 / (1 / pivot)`, and one of `A`'s entry. Not seen: a
-    conductance to ground (on the diagonal alone) under that beside a stiff one, 1e-12 S beside 2e3 S or more. -/
+    conductance to ground (on the diagonal alone) under that beside a stiff one: 1e-12 S beside about
+    `9e3 / (2 m + 5)` S or more, so beside 1 milliohm it may be missed. -/
 def luError (a : Array (Array Float)) (f : MnaSpec.SparseLU.Impl.Factors Float) : Option String := Id.run do
   let n := f.rowOf.size
   let sizes (rows : Array (Array (Nat × Float))) := rows.map (·.map fun (j, v) => (j, absF v))

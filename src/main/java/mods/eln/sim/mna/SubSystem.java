@@ -796,9 +796,9 @@ public class SubSystem {
 
     /**
      * An entry of the inverse no larger than this times the stiffest conductance is taken for rounding: nothing connected.
-     * Rounding can be larger: where nothing is connected about 1 read in 4000 is over it, up to 1.3e-15 (the QR inverse this
-     * was tuned on: 1 in 120, up to 2.7e-15; SolverEquivalenceTest.nothingConnectedReadsAsNothing), and is then taken for a
-     * load, of about 1e12 ohm beside a 1 milliohm part. An open switch of 1e12 ohm there may be taken for either. (Two resistors
+     * Rounding can be larger: where nothing is connected about 1 read in 4000 is over it, up to 1.8e-15 (the QR inverse this
+     * was tuned on: 1 in 160, up to 2.4e-15; SolverEquivalenceTest.nothingConnectedReadsAsNothing), and is then taken for a
+     * load, of 6e11 ohm or more beside a 1 milliohm part. An open switch of 1e12 ohm there may be taken for either. (Two resistors
      * side by side make a joint of 2e-9 ohm, so a load over 2 Mohm beside one counts as none; at 1e-13 a 30 kohm load did,
      * and a converter gave
      * it nothing.)

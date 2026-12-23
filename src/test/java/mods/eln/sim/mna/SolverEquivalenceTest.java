@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -392,18 +393,18 @@ public class SolverEquivalenceTest {
     /**
      * Where getTh's cutoffs stand (SubSystem.ROUNDING, PORT_ROUNDING): what is read where the true conductance is 0, over the
      * stiffest; and that a load of 10 times the cutoff is still read as one. A circuit with no path to ground, of any
-     * component but sources, is seen by one source to ground (side) or two (port), after low-rank changes too.
+     * component but sources, is seen by one source to ground (side) or two (port), the only ones, after low-rank changes too.
      */
     @Test
     void nothingConnectedReadsAsNothing() {
         double[] worstSide = new double[2], worstPort = new double[2];
         int[] sides = new int[2], sideOver = new int[2], portReads = new int[2], portOver = new int[2];
         for (int solver = 0; solver < 2; solver++)
-            for (int run = 0; run < 18000; run++) {
+            for (int run = 0; run < 19200; run++) {
                 int seed = run / 6;
                 double[] range = RANGES[run / 2 % 3];
                 RandomCircuit c = new RandomCircuit(seed * 17L + 3, 3 + seed * 7 % 30, range[0], range[1], false);
-                c.floating.forEach(c.root::removeComponent);
+                c.removeSources();
                 boolean port = run % 2 == 0;
                 VoltageSource a = new VoltageSource("a", c.nodes[0], null).setU(50);
                 // (made only where it is used: a component is connected as it is made)
@@ -421,6 +422,7 @@ public class SolverEquivalenceTest {
                         c.root.step();
                         return null;
                     });
+                    assertEquals(port ? Set.of(a, b) : Set.of(a), Set.copyOf(c.sources()), "circuit " + seed + ": no source but those added");
                     SubSystem s = a.getSubSystem();
                     int i = a.getCurrentState().getId();
                     if (s.singularMatrix) continue;
@@ -673,25 +675,26 @@ public class SolverEquivalenceTest {
 
     /**
      * No path to ground: the matrix is singular, and rounding decides whether either solver notices, as it did before
-     * (numbering the states backwards changed the dense solver's verdict on three times as many steps as the sparse solver
-     * differs from it on). Noticed, every state is 0 and what the capacitors held is gone; not noticed, the voltages across
+     * (numbering the states backwards changes the dense solver's verdict on 63 of these circuits' 438 matrices, the sparse
+     * solver differs from it on 19). Noticed, every state is 0 and what the capacitors held is gone; not noticed, the voltages across
      * the parts are right and the whole circuit floats at some voltage. As in the game no source is in it (a battery has
      * 1 Gohm to ground), but charged capacitors. Everything stays finite, and where both solve, the voltages across
-     * parts agree.
+     * parts agree to CAP of the largest. Circuit 556 does not meet that, and the test fails on it: the two are up to 4.4e-4
+     * apart, the dense one up to 2.4e-4 and the sparse one up to 2.0e-4 from the real circuit's exact answer.
      */
     @Test
     void circuitsWithNoPathToGround() {
         int same = 0, onlyDense = 0, onlySparse = 0, denseHigh = 0, sparseHigh = 0, circuits = 0;
         double worst = 0;
         double[] most = {0, 0};
+        List<String> apart = new ArrayList<>();
         for (int seed = 0; seed < 600; seed++) {
             double[] range = RANGES[seed % 2];
             RandomCircuit a = new RandomCircuit(seed * 31L + 5, 2 + seed * 7 % 20, range[0], range[1], false);
             RandomCircuit b = new RandomCircuit(seed * 31L + 5, 2 + seed * 7 % 20, range[0], range[1], false);
             for (RandomCircuit c : List.of(a, b)) {
                 Random charge = new Random(seed);
-                c.floating.forEach(c.root::removeComponent);
-                c.currents.forEach(c.root::removeComponent);
+                c.removeSources();
                 c.switches.forEach(s -> s.setDiode(false));
                 for (State s : c.nodes) s.state = charge.nextGaussian() * 100;
             }
@@ -699,6 +702,7 @@ public class SolverEquivalenceTest {
             circuits++;
             for (int t = 0; t < 10; t++) {
                 step(a, b);
+                for (RandomCircuit c : List.of(a, b)) assertEquals(List.of(), c.sources(), "circuit " + seed + ": no source");
                 for (State s : b.nodes) assertTrue(Double.isFinite(s.state), "circuit " + seed);
                 assertEquals(a.root.systems.size(), b.root.systems.size());
                 for (int q = 0; q < a.root.systems.size(); q++) {
@@ -726,7 +730,7 @@ public class SolverEquivalenceTest {
                             State[] p = x.component.get(k).getConnectedStates(), r = y.component.get(k).getConnectedStates();
                             double d = Math.abs((p[0].state - p[1].state) - (r[0].state - r[1].state));
                             worst = Math.max(worst, d / across[0]);
-                            assertTrue(d <= CAP * across[0] + 1e-9, "circuit " + seed + " step " + t + ": part " + k + ": " + d + " of " + across[0] + " V");
+                            if (!(d <= CAP * across[0] + 1e-9)) apart.add("circuit " + seed + " step " + t + ": part " + k + ": " + d + " of " + across[0] + " V");
                         }
                     // (the next step from the same charge, whoever kept it)
                     // (the lower one's, and brought back to around 0 V, so that how high each floats is its own doing)
@@ -743,8 +747,11 @@ public class SolverEquivalenceTest {
         System.out.printf("no path to ground, charged: %d circuits x 10 steps, the same in %d, voltages from the dense one only %d, from the sparse one only %d; "
             + "worst difference across a part %.1e of the largest; floating at over 10 times what is across any part: dense %d, sparse %d; the most %.1e and %.1e times%n", circuits, same, onlyDense, onlySparse, worst, denseHigh, sparseHigh, most[0], most[1]);
         assertTrue(sparseHigh <= denseHigh, "floating high in " + sparseHigh + " steps, on the dense solver in " + denseHigh);
-        // so high that rounding the nodes' voltages alone moves those across the parts by CLOSE of the largest: never
+        // never so high that rounding the nodes' voltages alone moves those across the parts by CLOSE of the largest (9e9): far
+        // above the 48 times seen, so it would not notice the sparse solver going from there to 1e9. The dense one's most, 1.7e3
+        // times, is the limit that would
         assertTrue(most[1] <= CLOSE / U && most[1] <= most[0], "floating at " + most[1] + " times what is across any part, on the dense solver at " + most[0]);
         assertTrue(onlyDense + onlySparse < same / 10, "differ in " + (onlyDense + onlySparse) + ", alike in " + same);
+        assertEquals(List.of(), apart, "voltages across parts over " + CAP + " of the largest apart");
     }
 }
