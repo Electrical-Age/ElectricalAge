@@ -240,7 +240,7 @@ public final class Rests {
         int[] r = c.rests;
         for (int i = 0; i + CablePart.REST <= r.length; i += CablePart.REST) {
             int[] box = java.util.Arrays.copyOfRange(r, i, i + 6);
-            int[] look = r[i + 6] != 0 ? layer(wholeStep(box, c.face), c.face) : box;
+            int[] look = r[i + 6] != 0 ? layer(wholeStep(box, c), c.face) : box;
             List<int[]> in = any;
             if (CablePart.across(r, i)) {
                 int f = acrossFace(look);
@@ -264,19 +264,32 @@ public final class Rests {
     }
 
     /**
-     * A pad's box with an axis along its plane that is 1 voxel long grown to the lattice step (even voxels): Laying keeps
-     * half a pad where another piece's pad has the rest of its step (a turn), and that half may lie beside a support an
-     * odd number of voxels wide. The step is what the piece was laid on (of), so the step is what has to be supported.
+     * Half a pad of c grown to its whole lattice step (even voxels) along the cable: Laying keeps half a pad where another
+     * piece's pad has the rest of its step (a turn), and that half may lie beside a support an odd number of voxels wide.
+     * The step is what the piece was laid on (of), so the step is what has to be supported. Never across the cable, nor
+     * past the segment: a neighbour there held a cable that didn't lie on it. A whole pad stays as it is.
      */
-    private static int[] wholeStep(int[] pad, int face) {
-        int n = CablePart.normalAxis(face);
+    private static int[] wholeStep(int[] pad, CablePart c) {
         int[] s = pad.clone();
-        for (int a = 0; a < 3; a++) {
-            if (a == n || s[a + 3] - s[a] != 1) continue;
-            s[a] -= s[a] & 1;
-            s[a + 3] = s[a] + 2;
+        List<int[]> boxes = c.boxes();
+        for (int i = 0; i < boxes.size(); i++) {
+            int a = alongOver(c, boxes, i, pad);
+            if (a < 0 || pad[a + 3] - pad[a] != 1) continue;
+            int lo = pad[a] - (pad[a] & 1);
+            s[a] = Math.max(lo, boxes.get(i)[a]);
+            s[a + 3] = Math.min(lo + 2, boxes.get(i)[a + 3]);
         }
         return s;
+    }
+
+    /** The axis segment i of c (boxes: c's) runs along, if the segment covers the pad on the cable's plane; else -1. From the
+     *  segment's points, not its box's longer side: a riser as long as the cable is wide has a square box. */
+    static int alongOver(CablePart c, List<int[]> boxes, int i, int[] pad) {
+        int n = CablePart.normalAxis(c.face);
+        int[] b = boxes.get(i), q = c.points;
+        for (int a = 0; a < 3; a++) if (a != n && (b[a] > pad[a] || pad[a + 3] > b[a + 3])) return -1;
+        for (int a = 0; a < 3; a++) if (3 * i + 3 + a < q.length && q[3 * i + a] != q[3 * i + 3 + a]) return a;
+        return -1;
     }
 
     /** The boxes of the supports (support: pipes, junctions, held cables) among parts, but c's. */

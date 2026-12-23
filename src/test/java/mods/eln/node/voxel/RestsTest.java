@@ -60,6 +60,56 @@ public class RestsTest {
         assertTrue(Rests.lost(c, List.of()), "the crossed cable gone");
     }
 
+    /** Removing the crossed cable breaks what crossed it, whatever stays beside the crossing cable: for every cable, straight
+     *  or turning over the crossed one (half pads), a neighbour that has no voxel under it holds none of it. */
+    @Test
+    void aNeighbourDoesNotHoldWhatItIsNotUnder() {
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.ZERO;
+        int signal = CablePart.tierOf("Signal Cable"), judged = 0;
+        List<String> bad = new ArrayList<>();
+        java.util.Set<Integer> widths = new java.util.TreeSet<>();
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++)
+            for (int under : new int[]{signal, LV, HV}) {
+                int h = CablePart.TIERS[under].height(), y = h + (h & 1);
+                for (int z = 4; z <= 12; z += 2)
+                    for (int[] pts : new int[][]{{0, y, z, 16, y, z}, {16, y, z, 8, y, z, 8, y, 16}, {16, y, z, 8, y, z, 8, y, 0},
+                        {0, y, z, 8, y, z, 8, y, 16}, {8, y, 16, 8, y, z, 0, y, z}}) {
+                        // (crossed along z at x 8 by the straight one; along x under the corner by the turning ones)
+                        CablePart old = new CablePart(under, null, 0, pts.length == 6 ? new int[]{8, 0, 0, 8, 0, 16} : new int[]{0, 0, z, 16, 0, z});
+                        CablePart c = new CablePart(tier, null, 0, pts.clone());
+                        List<VoxelPart> parts = List.of(old);
+                        Laying.restsFor(List.of(at), List.of(c), p -> p.equals(at) ? new Laying.Existing(Rests.ground(parts, used(parts), List.of()), parts, List.of()) : null);
+                        if (!c.resting()) continue;
+                        String what = CablePart.TIERS[tier].name() + java.util.Arrays.toString(pts) + " over " + CablePart.TIERS[under].name() + " rests " + java.util.Arrays.toString(c.rests);
+                        if (Rests.lost(c, parts)) bad.add(what + ": lost as laid");
+                        BitSet below = new BitSet(4096);
+                        for (int[] b : c.boxes()) VoxelNode.fill(below, new int[]{b[0], 0, b[2], b[3], b[1], b[5]});
+                        for (int q = 1; q <= 15; q++)
+                            for (int[] beside : new int[][]{{0, 0, q, 16, 0, q}, {q, 0, 0, q, 0, 16}}) {
+                                CablePart n = new CablePart(under, null, 0, beside);
+                                if (used(List.of(n)).intersects(below)) continue;
+                                judged++;
+                                widths.add(c.tierInfo().width());
+                                if (!Rests.lost(c, List.of(n))) bad.add(what + ": held by " + java.util.Arrays.toString(beside));
+                            }
+                    }
+            }
+        assertTrue(bad.isEmpty(), bad.size() + " of " + judged + ": " + String.join("\n", bad.subList(0, Math.min(8, bad.size()))));
+        assertTrue(widths.contains(1) && widths.contains(2) && widths.contains(4), "widths judged: " + widths);
+    }
+
+    /** The reviewed case: a signal cable over an LV branch, beside the trunk the branch joins; the branch goes. */
+    @Test
+    void aTrunkDoesNotHoldWhatCrossedItsBranch() {
+        CablePart trunk = new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}), branch = new CablePart(LV, null, 0, new int[]{8, 0, 0, 8, 0, 8});
+        CablePart c = new CablePart(CablePart.tierOf("Signal Cable"), null, 0, new int[]{0, 2, 6, 16, 2, 6});
+        List<VoxelPart> parts = List.of(trunk, branch);
+        c.rests = restsOf(c, parts);
+        assertEquals("[8, 1, 6, 10, 2, 7]", java.util.Arrays.toString(c.pads().get(0)));
+        assertFalse(Rests.lost(c, parts));
+        assertTrue(Rests.lost(c, List.of(trunk)), "the branch gone, the trunk beside it stays");
+    }
+
     /** A VHV cable (2 high: even top) on another lies flush: a rest with no pad. */
     @Test
     void flushOnAnEvenCable() {
