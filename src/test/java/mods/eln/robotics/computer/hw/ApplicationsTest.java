@@ -202,7 +202,7 @@ class ApplicationsTest extends StdlibTest {
                 labels.add(label);
                 if (label.equals("Calculator")) calc = en.getKey();
             }
-        assertTrue(labels.containsAll(java.util.List.of("A:", "RAM:", "Shell", "BBS", "Calculator", "Gorillas", "Snake")), labels + " " + dump(screen) + " console " + screen.console);
+        assertTrue(labels.containsAll(java.util.List.of("A:", "RAM:", "Shell", "BBS", "Calculator", "Gorillas", "Snake", "Tutorial")), labels + " " + dump(screen) + " console " + screen.console);
         m.editor.give(event(new Form.Symbol("open"), 2L, calc));
         run(40);
         assertNotNull(element(screen, 3, 30), "the calculator's tape in window 3; " + dump(screen));
@@ -304,6 +304,88 @@ class ApplicationsTest extends StdlibTest {
         m.editor.give(event(new Form.Symbol("close"), 2L));
         run(10);
         assertNull(screen.scene.windows.get(2), "the tab is gone; " + dump(screen));
+    }
+
+    /** Text and button rows of window t, and no two elements on one row overlapping: the lesson fits its window. */
+    static void fits(ScreenProbe s, int t) {
+        Scene.Window w = s.scene.windows.get(t);
+        java.util.Map<Integer, List<int[]>> rows = new java.util.HashMap<>();
+        for (Scene.Element e : w.elements.values()) {
+            int x = e.x(w), y = e.y(w);
+            int end = x + (e.kind.equals("text") ? Form.str(e.msg, 6, "").length() : e.size(5, w, 1));
+            assertTrue(y < w.ch && end <= w.cw, e.msg + " runs out of " + w.cw + " x " + w.ch);
+            for (int[] o : rows.computeIfAbsent(y, k -> new ArrayList<>()))
+                assertTrue(end <= o[0] || x >= o[1], e.msg + " covers another; " + dump(s));
+            rows.get(y).add(new int[]{x, end});
+        }
+    }
+
+    void tutorialGives(Object... parts) {
+        m.editor.give(event(parts));
+        run(20);
+        fits(screen, 2);
+    }
+
+    String tutorialNext() {
+        return Form.str(element(screen, 2, 6).msg, 6, "");   // ("Skip", or "Next" once the lesson is done)
+    }
+
+    void tutorialDone(String lesson) {
+        assertEquals("Next", tutorialNext(), lesson + "; " + dump(screen));
+        tutorialGives(new Form.Symbol("press"), 2L, 6L);
+    }
+
+    /** Tutorial: each lesson sees what it asks for (and nothing else) done, at the usual size and at its least. */
+    @Test
+    void theTutorialSeesEachLessonDone() throws IOException {
+        start("tutorial");
+        run(30);
+        for (long[] size : new long[][]{{58, 15}, {50, 13}}) {
+            var press = new Form.Symbol("press");
+            var moved = new Form.Symbol("moved");
+            assertEquals("Pointing and clicking", text(screen, 2, 1), dump(screen));
+            tutorialGives(moved, 2L, 8L, 4L, size[0], size[1]);
+            assertEquals("Skip", tutorialNext(), "a move is not a click");
+            tutorialGives(press, 2L, 3L);
+            tutorialDone("click");
+            tutorialGives(moved, 2L, 9L, 5L, size[0], size[1]);
+            tutorialDone("move");
+            tutorialGives(moved, 2L, 10L, 5L, size[0], size[1]);
+            assertEquals("Skip", tutorialNext(), "a move is not a sizing");
+            tutorialGives(moved, 2L, 10L, 5L, size[0] + 1, size[1]);
+            tutorialGives(moved, 2L, 10L, 5L, size[0], size[1]);
+            tutorialDone("size");
+            tutorialGives(new Form.Symbol("minimized"), 2L);
+            assertNotNull(screen.scene.windows.get(3), "a note on the desk while the window is an icon");
+            assertEquals("Skip", tutorialNext(), "not back yet");
+            tutorialGives(new Form.Symbol("restored"), 2L);
+            assertNull(screen.scene.windows.get(3), "the note is gone");
+            tutorialDone("icon");
+            tutorialGives(new Form.Symbol("pick"), 2L, "Lamp", "Red");
+            tutorialDone("menu");
+            assertNotNull(screen.scene.windows.get(3), "the practice window");
+            tutorialGives(moved, 2L, 6L, 3L, size[0], size[1]);
+            tutorialGives(new Form.Symbol("click"), 3L, 1L, 2L, 2L);
+            tutorialDone("front");
+            tutorialGives(new Form.Symbol("closed"), 3L);
+            assertNull(screen.scene.windows.get(3), "the practice window closed");
+            tutorialDone("close");
+            assertEquals("That's all", text(screen, 2, 1), dump(screen));
+            tutorialGives(press, 2L, 6L);   // Start again
+        }
+        // sized too small to read, it comes back to its first size
+        m.editor.give(event(new Form.Symbol("moved"), 2L, 8L, 4L, 12L, 4L));
+        run(60);
+        assertEquals(58, screen.scene.windows.get(2).cw);
+        fits(screen, 2);
+        // closed with the practice window up, it takes that with it
+        for (int i = 0; i < 5; i++) tutorialGives(new Form.Symbol("press"), 2L, 6L);
+        assertNotNull(screen.scene.windows.get(3), "the practice window");
+        m.editor.give(event(new Form.Symbol("closed"), 2L));
+        run(20);
+        assertNull(screen.scene.windows.get(2), dump(screen));
+        assertNull(screen.scene.windows.get(3), dump(screen));
+        assertFalse(screen.console.toString().contains("error"), screen.console.toString());
     }
 
     /** Guide: the System disk's manual opens on its contents; a link goes to its node, Retrace comes back. */

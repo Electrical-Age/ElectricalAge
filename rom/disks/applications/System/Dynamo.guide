@@ -2,6 +2,8 @@
 @node Main "Dynamo 1.0: the manual"
 Welcome to Dynamo, the windowed system of the Grid Cooperative field computer. This manual is a guide: click a link to follow it, Retrace to go back the way you came, and < or > to page through it in order.
 
+New to the mouse? Tutorial, on the desk, teaches windows and menus by doing.
+
 @{"The desk" link Desk}
 @{"Windows and the menu bar" link Windows}
 @{"The Shell and its commands" link Shell}
