@@ -255,9 +255,14 @@ public final class CableHang {
         double from = a - bestP[0], to = b + bestP[1];
         List<double[]> tan = new ArrayList<>();
         List<double[]> pts = fine(r, from, to, bestP[2], bestP[3], bestP[4], tan);
+        return new Hang(from, to, pts, frames(r, from, to, pts, tan), tan);
+    }
+
+    /** frames() of a curve over route arc [from, to]: from the surface it leaves there to the one it lands on. */
+    static List<double[]> frames(Route r, double from, double to, List<double[]> pts, List<double[]> tan) {
         // (an end in the air: the route's own end, on an unsupported segment; a pin's)
         boolean freeStart = from < 1e-9 && !r.supported()[0], freeEnd = to > r.length() - 1e-9 && !r.supported()[r.supported().length - 1];
-        return new Hang(from, to, pts, frames(pts, tan, r.normal(from), r.normalAfter(to), freeStart, freeEnd), tan);
+        return frames(pts, tan, r.normal(from), r.normalAfter(to), freeStart, freeEnd);
     }
 
     /**
@@ -388,6 +393,10 @@ public final class CableHang {
         return VoxelGeometry.scale(VoxelGeometry.axpy(dd, d, -VoxelGeometry.dot(dd, d) / v2), 1 / v2);
     }
 
+    /** The tightest bend as a share of the one whose inner side has no length: a little under it, as the curve between
+     *  two of score's samples bends a little harder than at them. */
+    static final double TIGHTEST = 0.95;
+
     /** Turn between kept points of the drawn curve (radians), and the most voxels between them. */
     static final double FINE_TURN = Math.toRadians(8), FINE_STEP = 1;
 
@@ -442,13 +451,15 @@ public final class CableHang {
         for (int i = 1; i <= n; i++) len += VoxelGeometry.dist(c.get(i - 1), c.get(i));
         if (len > (to - from) * (1 + SLACK) + 1e-6) return Double.MAX_VALUE;   // (a little more than the route laid)
         double[][] ends = ends(r, from, to);
+        // (the cross-section as it will be drawn: the route's own normals turn at its corners, not where the curve does,
+        // and judged by them a curve bending onto a floor was let through too tight for the cable's body, which folded)
+        List<double[]> nrm = frames(r, from, to, c, tan);
         for (int i = 0; i <= 2 * n; i++) {
-            double u = (double) i / (2 * n);
-            double[] k = curvature(ends, ha, hb, sag, u);
-            double[] nr = r.normal(from + (to - from) * Math.min(1 - 1e-9, Math.max(1e-9, u)));
+            double[] k = curvature(ends, ha, hb, sag, (double) i / (2 * n));
+            double[] nr = i % 2 == 0 ? nrm.get(i / 2) : VoxelGeometry.unit(VoxelGeometry.lerp(nrm.get(i / 2), nrm.get(i / 2 + 1), 0.5));
             double kn = VoxelGeometry.dot(k, nr), kk = VoxelGeometry.dot(k, k);
             double kb = Math.sqrt(Math.max(0, kk - kn * kn));
-            if (kn * height > 1 || kb * side > 1) return Double.MAX_VALUE;
+            if (kn * height > TIGHTEST || kb * side > TIGHTEST) return Double.MAX_VALUE;
         }
         double e = 0;
         for (int i = 1; i <= n; i++) {
@@ -467,7 +478,7 @@ public final class CableHang {
         // both its sides (an odd width's far side half a voxel more: probed on both)
         double across = Math.max(0, side - 0.25);
         for (int i = 1; i < n; i++) {
-            double[] nr = r.normal(from + (to - from) * i / n), p = c.get(i);
+            double[] nr = nrm.get(i), p = c.get(i);
             double[] bt = VoxelGeometry.unit(VoxelGeometry.cross(tan.get(i), nr), new double[3]);
             for (double f : new double[]{0.05, Math.max(0.5, height - 0.25)})
                 for (double g : across > 0 ? new double[]{0, -across, across} : new double[]{0})

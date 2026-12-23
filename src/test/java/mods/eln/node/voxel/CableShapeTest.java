@@ -433,6 +433,64 @@ public class CableShapeTest {
         org.junit.jupiter.api.Assertions.assertTrue(found.isEmpty(), String.join("\n", found));
     }
 
+    /**
+     * Spans that land just round a corner, on little to land on, and hang on from there: a drop onto a strip of floor 2 to
+     * 6 voxels long, with a gap after it, and a bridge up against a wall as short. Judged by the route's normals, not the
+     * drawn ones (#709's cause), a curve was let through that bent onto the strip tighter than the cable is thick: its
+     * inner side folded.
+     */
+    @Test
+    void spansLandingRoundACornerDontFold() {
+        List<String> found = new ArrayList<>();
+        int hung = 0;
+        for (int tier : new int[]{0, 1, 2, 3, 5})
+            for (int land = 2; land <= 6; land += 2)
+                for (int gap : new int[]{8, 16})
+                    for (boolean drop : new boolean[]{true, false}) {
+                        CablePart.Tier t = CablePlacer.tierOf(tier, null);
+                        RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
+                        int far = land + gap + 20;
+                        // (the corner at x 0, y 0: down the wall x < 0 and off its foot onto the strip along +x; or along
+                        // +x off a floor's edge onto the wall x > 0 and up it)
+                        CableRouter.Space sp = drop
+                            ? solid(new long[]{0, -8, 0, land, 0, 16}, new long[]{-8, gap, 0, 0, gap + 40, 16}, new long[]{land + gap, -8, 0, land + gap + 40, 0, 16})
+                            : solid(new long[]{0, -8, 0, 8, land, 16}, new long[]{-gap - 40, -8, 0, -gap, 0, 16}, new long[]{0, land + gap, 0, 8, land + gap + 40, 16});
+                        List<CableRouter.Step> steps = drop
+                            ? List.of(new CableRouter.Step(0, gap + 20, 8, 4, false), new CableRouter.Step(0, 0, 8, 4, false), new CableRouter.Step(0, 0, 8, 0, false),
+                                new CableRouter.Step(far, 0, 8, 0, false))
+                            : List.of(new CableRouter.Step(-gap - 20, 0, 8, 0, false), new CableRouter.Step(0, 0, 8, 0, false), new CableRouter.Step(0, 0, 8, 5, false),
+                                new CableRouter.Step(0, far, 8, 5, false));
+                        String name = t.name() + (drop ? " dropping" : " bridging") + " onto " + land + " voxels, gaps " + gap;
+                        CableRouter.Step s0 = steps.get(0), s1 = steps.get(3);
+                        SurfaceRouter.Replay rp = SurfaceRouter.replay(sp, kind, new CableRouter.End(s0.x(), s0.y(), s0.z(), s0.attach(), -1), List.of(),
+                            new CableRouter.End(s1.x(), s1.y(), s1.z(), s1.attach(), -1), steps);
+                        if (!rp.ok()) {   // (a thermal cable needs more floor than 2 voxels to turn onto)
+                            org.junit.jupiter.api.Assertions.assertTrue(land < t.height(), name + ": no route the router would take: " + rp);
+                            continue;
+                        }
+                        List<CableHang.Hang> hangs = CableHang.hangs(sp, kind, steps);
+                        hung += hangs.size();
+                        for (String bad : check(CableShape.of(steps, kind, sp), steps, hangs, null, sp, false)) found.add(name + ": " + bad);
+                    }
+        org.junit.jupiter.api.Assertions.assertTrue(hung > 60, "spans hung: " + hung);
+        org.junit.jupiter.api.Assertions.assertTrue(found.isEmpty(), found.size() + " findings:\n" + String.join("\n", found.subList(0, Math.min(20, found.size()))));
+    }
+
+    /** A space of solid boxes {x0 y0 z0 x1 y1 z1}. */
+    static CableRouter.Space solid(long[]... boxes) {
+        return new CableRouter.Space() {
+            public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
+                for (long[] q : boxes) if (x0 < q[3] && q[0] < x1 && y0 < q[4] && q[1] < y1 && z0 < q[5] && q[2] < z1) return true;
+                return false;
+            }
+
+            public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
+                for (long[] q : boxes) if (x0 >= q[0] && x1 <= q[3] && y0 >= q[1] && y1 <= q[4] && z0 >= q[2] && z1 <= q[5]) return true;
+                return false;
+            }
+        };
+    }
+
     /** A space whose blocked voxels are the layer each run of steps (corners skipped) rests on (one voxel behind its face, as wide as its
      *  boxes: an odd width half a voxel more on the high side). */
     static CableRouter.Space supports(List<CableRouter.Step> steps, int width) {

@@ -815,8 +815,10 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   right angle; length may exceed the route's by 5 %, so a straight bridge can sag), and a cost per voxel peeled;
   candidates whose cable would touch a blocked voxel are out (none fits: drawn as routed). Coarse grid, then a local
   search. A candidate is also out where it bends tighter than the cable (toward its body, a radius under its
-  height; across, under half its width, an odd width's far side half a voxel more): the Hermite curve's own curvature,
-  at its ends and twice per link (`CableHang.curvature`; a short handle bends hard right at take-off). The curve leaves
+  height; across, under half its width, an odd width's far side half a voxel more; `TIGHTEST` keeps 5 % off that): the
+  Hermite curve's own curvature, at its ends and twice per link (`CableHang.curvature`; a short handle bends hard right at
+  take-off), against the cross-section as it will be drawn (`CableHang.frames`; by the route's normals, which turn at its
+  corners, a curve onto a short strip of floor was let through and folded). The curve leaves
   and lands along its runs (`CableHang.ends`: at a corner, the run's own direction, not the two runs' mean), and is
   stored finely where it bends (`CableHang.fine`: sampled 8 times as densely, thinned to a point per 8 degrees of turn or
   1 voxel); its points map to route arcs by length along it (`Hang.arcs`, `indexAt`), not by index. The cross-section's normals along the curve (`CableHang.frames`) are carried without
