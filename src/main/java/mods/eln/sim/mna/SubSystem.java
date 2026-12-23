@@ -9,13 +9,11 @@ import mods.eln.sim.mna.component.VoltageSource;
 import mods.eln.sim.mna.misc.IDestructor;
 import mods.eln.sim.mna.misc.ISubSystemProcessI;
 import mods.eln.sim.mna.state.State;
-import org.apache.commons.math3.linear.MatrixUtils;
-import org.apache.commons.math3.linear.QRDecomposition;
-import org.apache.commons.math3.linear.RealMatrix;
 
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.Function;
 
 public class SubSystem {
     public ArrayList<Component> component = new ArrayList<Component>();
@@ -82,18 +80,17 @@ public class SubSystem {
     public long rebuildNanos;
 
     int stateCount;
-    RealMatrix A;
-    //RealMatrix I;
+    StampedMatrix A;
     boolean singularMatrix;
     /** The largest conductance at a node as built or changed since (at least 1 S): the scale of the inverse's rounding. */
     double stiffest = 1;
 
-    double[][] AInvdata;
-    /** A's LU factors with partial pivoting (L below the diagonal, unit; U on and above) and the row order: the step
-     *  solves with them (backward stable). The inverse stays for one-state reads (solve(pin), Thevenin). */
-    double[][] lu;
-    int[] perm;
-    double[] invDiag; // 1 / U's diagonal
+    /** Factors a matrix; null: singular. (A test puts the solver before it in here, to compare the two.) */
+    static Function<StampedMatrix, Factors> factoring = DenseInverse::of;
+    /** A as built, factored: the step solves with it (backward stable). */
+    Factors factors;
+    /** The rows of A^-1 as built, for the one-state reads (solve(pin), Thevenin): each solved for when first read, null before. */
+    private double[][] inverseRows;
     double[] Idata;
 
     /**
@@ -190,11 +187,8 @@ public class SubSystem {
             d[j] = c.r.getRInv() - c.g0;
             stiffest = Math.max(stiffest, c.r.getRInv());
             if (c.w == null) {
-                double[] u = new double[n];
-                if (c.a >= 0) u[c.a] += 1;
-                if (c.b >= 0) u[c.b] -= 1;
                 c.w = new double[n];
-                luSolve(lu, perm, invDiag, u, c.w);
+                factors.solve(pins(c, n), c.w);
             }
         }
         // M = I + D U^T W, factored with partial pivoting; a near-zero pivot (the changed circuit near singular) rebuilds
@@ -213,8 +207,8 @@ public class SubSystem {
         double[][] zz = new double[k][];
         for (int i = 0; i < k; i++) {
             double[] row = new double[n];
-            Changed c = cs[i];
-            for (int q = 0; q < n; q++) row[q] = d[i] * ((c.a >= 0 ? AInvdata[c.a][q] : 0) - (c.b >= 0 ? AInvdata[c.b][q] : 0));
+            factors.solveTransposed(pins(cs[i], n), row);
+            for (int q = 0; q < n; q++) row[q] *= d[i];
             zz[i] = row;
         }
         double[] col = new double[k], rhs = new double[k];
@@ -234,6 +228,14 @@ public class SubSystem {
         if (root != null) root.lowRankUpdates++;
     }
 
+    /** e_a - e_b of a changed resistor's pins. */
+    private static double[] pins(Changed c, int n) {
+        double[] u = new double[n];
+        if (c.a >= 0) u[c.a] += 1;
+        if (c.b >= 0) u[c.b] -= 1;
+        return u;
+    }
+
     private static double at(double[] v, int i) {
         return i < 0 ? 0 : v[i];
     }
@@ -244,9 +246,21 @@ public class SubSystem {
         if (!matrixValid) generateMatrix();
     }
 
+    /** Row p of the inverse as built. */
+    private double[] inverseRow(int p) {
+        double[] row = inverseRows[p];
+        if (row == null) {
+            double[] e = new double[stateCount];
+            e[p] = 1;
+            factors.solveTransposed(e, row = new double[stateCount]);
+            inverseRows[p] = row;
+        }
+        return row;
+    }
+
     /** The present inverse's entry (p, q): the built inverse's, less the low-rank correction. */
     double inverseAt(int p, int q) {
-        double v = AInvdata[p][q];
+        double v = inverseRow(p)[q];
         for (int j = 0; j < rank; j++) v -= cols[j].w[p] * z[j][q];
         return v;
     }
@@ -328,12 +342,7 @@ public class SubSystem {
         Profiler p = new Profiler();
         p.add("Inversse with " + stateCount + " state : ");
 
-        A = MatrixUtils.createRealMatrix(stateCount, stateCount);
-        //Adata = ((Array2DRowRealMatrix) A).getDataRef();
-        // X = MatrixUtils.createRealMatrix(stateCount, 1); Xdata =
-        // ((Array2DRowRealMatrix)X).getDataRef();
-        //I = MatrixUtils.createRealMatrix(stateCount, 1);
-        //Idata = ((Array2DRowRealMatrix) I).getDataRef();
+        A = new StampedMatrix(stateCount);
         Idata = new double[stateCount];
         XtempData = new double[stateCount];
         {
@@ -350,24 +359,12 @@ public class SubSystem {
         }
         diodes = newDiodes;
         stiffest = 1;
-        for (int i = 0; i < stateCount; i++) stiffest = Math.max(stiffest, Math.abs(A.getEntry(i, i)));
+        for (int i = 0; i < stateCount; i++) stiffest = Math.max(stiffest, Math.abs(A.get(i, i)));
 
-        //	org.apache.commons.math3.linear.
-
-        try {
-            //FieldLUDecomposition QRDecomposition  LUDecomposition RRQRDecomposition
-            RealMatrix Ainv = new QRDecomposition(A).getSolver().getInverse();
-            AInvdata = Ainv.getData();
-            factorLU(A.getData());
-            singularMatrix = false;
-        } catch (Exception e) {
-            singularMatrix = true;
-            if (stateCount > 1) {
-                int idx = 0;
-                idx++;
-                Utils.println("//////////SingularMatrix////////////");
-            }
-        }
+        factors = factoring.apply(A);
+        inverseRows = new double[stateCount][];
+        singularMatrix = factors == null;
+        if (singularMatrix && stateCount > 1) Utils.println("//////////SingularMatrix////////////");
 
         statesTab = new State[stateCount];
         statesTab = states.toArray(statesTab);
@@ -395,8 +392,7 @@ public class SubSystem {
     public void addToA(State a, State b, double v) {
         if (a == null || b == null)
             return;
-        A.addToEntry(a.getId(), b.getId(), v);
-        //Adata[a.getId()][b.getId()] += v;
+        A.add(a.getId(), b.getId(), v);
     }
 
     public void addToI(State s, double v) {
@@ -541,7 +537,7 @@ public class SubSystem {
      * an ohm came out ~2e-6 relative off (MnaPropertyTest.deadEndNodesMatchTheReference).
      */
     private void multiplyAInvI() {
-        luSolve(lu, perm, invDiag, Idata, XtempData);
+        factors.solve(Idata, XtempData);
         if (rank == 0) return;
         // Woodbury: x -= W M^-1 D U^T x
         double[] rhs = new double[rank], c = new double[rank];
@@ -569,14 +565,6 @@ public class SubSystem {
             for (int k = i + 1; k < n; k++) v -= row[k] * x[k];
             x[i] = v * invDiag[i];
         }
-    }
-
-    /** Factor A (copied) into lu, perm and invDiag. */
-    private void factorLU(double[][] a) {
-        perm = new int[a.length];
-        invDiag = factor(a, perm, 0);
-        if (invDiag == null) throw new IllegalStateException("singular");
-        lu = a;
     }
 
     /**
@@ -624,7 +612,7 @@ public class SubSystem {
             ensureI();
             int idx2 = pin.getId();
             double stack = 0;
-            double[] row = AInvdata[idx2];
+            double[] row = inverseRow(idx2);
             int[] nz = iNz;
             int nn = iNzCount;
             for (int k = 0; k < nn; k++) {
@@ -718,9 +706,9 @@ public class SubSystem {
      */
     public double drivingPointOhms(State s) {
         if (changesPending) applyChanges();
-        if (!matrixValid || singularMatrix || AInvdata == null) return Double.NaN;
+        if (!matrixValid || singularMatrix) return Double.NaN;
         int i = s.getId();
-        return i >= 0 && i < AInvdata.length ? inverseAt(i, i) : Double.NaN;
+        return i >= 0 && i < stateCount ? inverseAt(i, i) : Double.NaN;
     }
 
     static public class Th {

@@ -169,7 +169,7 @@ public class MnaSpecAuditTest {
         root.step();
 
         SubSystem sub = a.getSubSystem();
-        double[][] a0 = sub.A.getData();
+        double[][] a0 = sub.A.toDense();
         double maxAsym = 0.0;
         for (int i = 0; i < sub.stateCount; i++) {
             for (int j = i + 1; j < sub.stateCount; j++) {
@@ -578,7 +578,7 @@ public class MnaSpecAuditTest {
         root.step();
 
         SubSystem sub = a.getSubSystem();
-        double[][] a0 = sub.A.getData();
+        double[][] a0 = sub.A.toDense();
         r2.setR(7.5);
         r4.setR(12.0);
         root.step();
