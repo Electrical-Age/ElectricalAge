@@ -94,6 +94,28 @@ class RunnerTest {
         until(back, s2, () -> s2.log().contains("> answer\n1234\n"));
     }
 
+    private static int register(int device, int register) {
+        return device << 12 | register;
+    }
+
+    /** A program that set its transfer buffers once goes on using them after a save; a save without them still resumes. */
+    @Test
+    void aSaveKeepsTheBlockTransferRegisters() throws IOException {
+        Machine m = JanetRomTest.machine(2);
+        int[] set = {Console.TX_ADDR, 0x123400, Console.TX_LEN, 77, Console.RX_ADDR, 0x234500, Console.RX_CAP, 512};
+        for (int d : new int[]{Machine.TERMINAL, Machine.EDITOR})
+            for (int i = 0; i < set.length; i += 2) m.write(register(d, set[i]), 4, set[i + 1] + d);
+        Machine.Saved saved = m.save();
+        Machine back = JanetRomTest.machine(2);
+        assertTrue(back.load(saved));
+        for (int d : new int[]{Machine.TERMINAL, Machine.EDITOR})
+            for (int i = 0; i < set.length; i += 2) assertEquals(set[i + 1] + d, back.read(register(d, set[i]), 4), "device " + d + " register " + set[i]);
+        int added = 2 * (5 * 4 + 1);
+        Machine old = JanetRomTest.machine(2);
+        assertTrue(old.load(new Machine.Saved(java.util.Arrays.copyOf(saved.state(), saved.state().length - added), saved.pages())), "a save from before");
+        assertEquals(0, old.read(register(Machine.EDITOR, Console.TX_ADDR), 4));
+    }
+
     @Test
     void aChangedRomColdBoots() throws IOException {
         Machine m = JanetRomTest.machine(2);

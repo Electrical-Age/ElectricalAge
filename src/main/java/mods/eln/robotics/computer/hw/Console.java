@@ -132,6 +132,21 @@ public final class Console implements Device {
         dropping = cancelPending = false;
     }
 
+    /** The registers the program set and may use again without setting them (a native program sets its buffer once). */
+    void save(java.io.DataOutputStream o) throws java.io.IOException {
+        for (int v : new int[]{txAddr, txLen, rxAddr, rxCap, rxLen}) o.writeInt(v);
+        o.writeBoolean(dropping);   // (the rest of a cut message is still to be dropped)
+    }
+
+    void load(java.io.DataInputStream i) throws java.io.IOException {
+        txAddr = i.readInt();
+        txLen = i.readInt();
+        rxAddr = i.readInt();
+        rxCap = i.readInt();
+        rxLen = i.readInt();
+        dropping = i.readBoolean();
+    }
+
     /** Host: the output since the last take. */
     public byte[] take() {
         if (cancelPending) {

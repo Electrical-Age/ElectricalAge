@@ -221,6 +221,8 @@ public final class Machine implements Mmio {
             o.writeInt(terminal.irq);
             o.writeInt(editor.irq);
             o.writeInt(bus.irq);
+            terminal.save(o);
+            editor.save(o);
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }
@@ -283,6 +285,10 @@ public final class Machine implements Mmio {
             terminal.irq = in.readInt();
             editor.irq = in.readInt();
             bus.irq = in.readInt();
+            if (in.available() > 0) {   // (a save from before 2026-12-23 ends here)
+                terminal.load(in);
+                editor.load(in);
+            }
         } catch (java.io.IOException e) {
             return coldBoot();
         }

@@ -439,7 +439,35 @@ public final class ComputerCases {
         boolean ghostAbove, goneAfterBreak, shellMoved, read;
         String shellTitle = "";
         int sceneW, sceneH;
-        String size = "";
+        String size = "", power = "not tried";
+        boolean watcherIgnored;
+
+        static final java.util.function.Function<TestContext, net.minecraft.server.level.ServerPlayer> OPERATOR = c -> someone(c, "EaOperator"),
+            WATCHER = c -> someone(c, "EaWatcher");
+
+        static net.minecraft.server.level.ServerPlayer someone(TestContext c, String name) {
+            return net.neoforged.neoforge.common.util.FakePlayerFactory.get(c.level(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name));
+        }
+
+        /** Makes p the one who operates e, until its next tick (which looks for players with its screen open: none here). */
+        static void operator(ComputerElement e, net.minecraft.server.level.ServerPlayer p) {
+            try {
+                var f = ComputerElement.class.getDeclaredField("operator");
+                f.setAccessible(true);
+                f.set(e, p);
+            } catch (ReflectiveOperationException ex) {
+                throw new IllegalStateException(ex);
+            }
+        }
+
+        /** A packet from p's computer screen: a button, or a screen event's line. */
+        static void from(TestContext c, ComputerElement e, net.minecraft.server.level.ServerPlayer p, byte id, String line) {
+            e.networkUnserialize(c.stream(o -> {
+                o.writeByte(id);
+                if (line != null) o.writeUTF(line);
+            }), p);
+        }
 
         @Override
         public String id() {
@@ -466,10 +494,14 @@ public final class ComputerCases {
                 if (tick == upAt + 5) submit(ctx, e, 1, "[ui/screen-width ui/screen-height]");
                 if (tick == upAt + 20) {
                     // a player drags the Shell (Wire: the display tells the computer afterwards); the server keeps it
-                    e.networkUnserialize(ctx.stream(o -> {
-                        o.writeByte(ComputerElement.SCREEN_EVENT_ID);
-                        o.writeUTF("(moved 1 10 5 40 12)");
-                    }), null);
+                    // (one player operates it, the others watch: Baughn 2026-11-24)
+                    operator(e, OPERATOR.apply(ctx));
+                    var before = e.screen.scene.windows.get(1);
+                    int x0 = before.x, y0 = before.y;
+                    from(ctx, e, WATCHER.apply(ctx), ComputerElement.SCREEN_EVENT_ID, "(moved 1 3 2 30 9)");
+                    watcherIgnored = before.x == x0 && before.y == y0;
+                    from(ctx, e, OPERATOR.apply(ctx), ComputerElement.SCREEN_EVENT_ID, "(moved 1 10 5 40 12)");
+                    operator(e, null);
                 }
                 // (once its answer is on the screen, 120 ticks at most: a test server ticks as fast as it can, and the
                 // answer, due "by tick 30", came later whenever the tests beside it made the ticks short)
@@ -481,6 +513,12 @@ public final class ComputerCases {
                     var shell = e.screen.scene.windows.get(1);
                     shellMoved = shell != null && shell.x == 10 && shell.y == 5 && shell.cw == 40 && shell.ch == 12;
                     shellTitle = shell == null ? "none" : shell.title;
+                    operator(e, OPERATOR.apply(ctx));
+                    from(ctx, e, WATCHER.apply(ctx), ComputerElement.POWER_ID, null);
+                    boolean stayed = e.switchedOn();
+                    from(ctx, e, OPERATOR.apply(ctx), ComputerElement.POWER_ID, null);
+                    power = "after the watcher's " + stayed + ", after the operator's " + e.switchedOn();
+                    operator(e, null);
                     ctx.level().setBlockAndUpdate(p.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
                 }
             });
@@ -495,7 +533,9 @@ public final class ComputerCases {
             ctx.check("computer monitor: Janet's screen is 80 x 25", size.contains("(80 25)") || size.contains("[80 25]"), size);
             ctx.check("computer monitor: the scene is 80 x 25", sceneW == 80 && sceneH == 25, sceneW + "x" + sceneH);
             ctx.check("computer: the REPL is the Shell window (Wire)", shellTitle.equals("Shell"), shellTitle);
-            ctx.check("computer: a player's move of a window is kept by the server", shellMoved, "");
+            ctx.check("computer: the operator's move of a window is kept by the server", shellMoved, "");
+            ctx.check("computer: a watcher's move of a window does nothing", watcherIgnored, "");
+            ctx.check("computer: a watcher can't switch it off, its operator can", power.equals("after the watcher's true, after the operator's false"), power);
             ctx.check("computer monitor: breaking the monitor breaks the computer", goneAfterBreak, "");
         }
     }
