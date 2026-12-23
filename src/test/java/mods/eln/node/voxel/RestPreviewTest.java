@@ -50,13 +50,18 @@ public class RestPreviewTest {
 
         /** Per voxel: 0 used, 1 bare, 2 ground; solid blocks count as used and bare. */
         boolean any(int m, long x0, long y0, long z0, long x1, long y1, long z1) {
-            for (long x = x0; x < x1; x++)
-                for (long y = y0; y < y1; y++)
-                    for (long z = z0; z < z1; z++) {
-                        List<Long> k = key(Math.floorDiv(x, 16), Math.floorDiv(y, 16), Math.floorDiv(z, 16));
+            // (block by block: a box of voxels mostly lies in one)
+            for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
+                for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
+                    for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++) {
+                        List<Long> k = key(bx, by, bz);
                         if (solid.contains(k)) return true;
-                        if (blocks.containsKey(k) && maps(k)[m].get(VoxelNode.voxel((int) Math.floorMod(x, 16), (int) Math.floorMod(y, 16), (int) Math.floorMod(z, 16))))
-                            return true;
+                        if (!blocks.containsKey(k)) continue;
+                        BitSet map = maps(k)[m];
+                        for (long x = Math.max(x0, bx * 16); x < Math.min(x1, bx * 16 + 16); x++)
+                            for (long y = Math.max(y0, by * 16); y < Math.min(y1, by * 16 + 16); y++)
+                                for (long z = Math.max(z0, bz * 16); z < Math.min(z1, bz * 16 + 16); z++)
+                                    if (map.get(VoxelNode.voxel((int) (x - bx * 16), (int) (y - by * 16), (int) (z - bz * 16)))) return true;
                     }
             return false;
         }
@@ -131,29 +136,32 @@ public class RestPreviewTest {
 
     /** ... with the router's budget in ms. */
     static Object[] laid(World w, int tier, long[] a, long[] b, boolean rests, long budgetMs) {
+        return laid(w, tier, null, a, b, rests, budgetMs);
+    }
+
+    /** ... of a spec (null: the tier's preset). */
+    static Object[] laid(World w, int tier, CableSpec spec, long[] a, long[] b, boolean rests, long budgetMs) {
         boolean was = Rests.enabled;
         Rests.enabled = rests;
         try {
-            CablePart.Tier t = CablePlacer.tierOf(tier, null);
-            RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
+            RouteKind kind = RouteKind.cable(tier, spec);
             // (an end's attach face: a 4th entry, else lying on -y)
             CableRouter.Result r = SurfaceRouter.route(w, kind, new CableRouter.End(a[0], a[1], a[2], a.length > 3 ? (int) a[3] : 0, -1), List.of(),
                 new CableRouter.End(b[0], b[1], b[2], b.length > 3 ? (int) b[3] : 0, -1), budgetMs, null, null);
-            return laid(w, tier, r);
+            return laid(w, tier, spec, r);
         } finally {
             Rests.enabled = was;
         }
     }
 
     /** ... this route laid (Rests.enabled as it is). */
-    static Object[] laid(World w, int tier, CableRouter.Result r) {
+    static Object[] laid(World w, int tier, CableSpec spec, CableRouter.Result r) {
         World out = w.copy();
         if (r.error != null) return new Object[]{out, "no route: " + r.error};
-        CablePart.Tier t = CablePlacer.tierOf(tier, null);
-        RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
+        RouteKind kind = RouteKind.cable(tier, spec);
         List<BlockPos> at = new ArrayList<>();
         List<CablePart> cps = new ArrayList<>();
-        List<CableRouter.Piece> pieces = CablePlacer.parts(tier, null, r.steps, at, cps);
+        List<CableRouter.Piece> pieces = CablePlacer.parts(tier, spec, r.steps, at, cps);
         CablePlacer.shapeParts(cps, pieces, r.steps, w, kind);
         List<VoxelPart> parts = new ArrayList<>(cps);
         Laying.restsFor(at, parts, p -> {

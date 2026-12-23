@@ -83,7 +83,7 @@ public class RestPropertyTest {
                 for (int i = 1; i < cps.size(); i++)
                     if (at.get(i).equals(at.get(i - 1)) && !cps.get(i).touches(cps.get(i - 1)))
                         bad.add("seed " + seed + ": " + java.util.Arrays.toString(cps.get(i - 1).points) + " and " + java.util.Arrays.toString(cps.get(i).points) + ": not joined");
-                Object[] laid = RestPreviewTest.laid(w, tier, res);
+                Object[] laid = RestPreviewTest.laid(w, tier, null, res);
                 RestPreviewTest.World out = (RestPreviewTest.World) laid[0];
                 // the laid rests, world voxels
                 List<int[]> rests = new ArrayList<>();
