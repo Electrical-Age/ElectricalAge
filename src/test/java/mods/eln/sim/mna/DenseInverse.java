@@ -1,5 +1,6 @@
 package mods.eln.sim.mna;
 
+import mods.eln.fluidcore.Sparse;
 import org.apache.commons.math3.linear.MatrixUtils;
 import org.apache.commons.math3.linear.QRDecomposition;
 
@@ -20,14 +21,14 @@ final class DenseInverse implements Factors {
     }
 
     /** null: either of the two called the matrix singular. */
-    static DenseInverse of(StampedMatrix m) {
-        double[][] a = m.toDense(), inv;
+    static DenseInverse of(Sparse m) {
+        double[][] a = m.dense(), inv;
         try {
             inv = new QRDecomposition(MatrixUtils.createRealMatrix(a)).getSolver().getInverse().getData();
         } catch (Exception e) {
             return null;
         }
-        int[] perm = new int[m.n];
+        int[] perm = new int[m.size()];
         double[] d = SubSystem.factor(a, perm, 0);
         return d == null ? null : new DenseInverse(inv, a, perm, d);
     }

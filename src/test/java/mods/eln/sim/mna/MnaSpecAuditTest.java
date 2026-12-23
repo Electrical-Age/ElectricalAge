@@ -1,5 +1,6 @@
 package mods.eln.sim.mna;
 
+import mods.eln.fluidcore.Sparse;
 import mods.eln.sim.mna.component.Capacitor;
 import mods.eln.sim.mna.component.DelayInterSystem2;
 import mods.eln.sim.mna.component.InterSystem;
@@ -169,7 +170,7 @@ public class MnaSpecAuditTest {
         root.step();
 
         SubSystem sub = a.getSubSystem();
-        double[][] a0 = sub.A.toDense();
+        double[][] a0 = sub.A.dense();
         double maxAsym = 0.0;
         for (int i = 0; i < sub.stateCount; i++) {
             for (int j = i + 1; j < sub.stateCount; j++) {
@@ -578,7 +579,7 @@ public class MnaSpecAuditTest {
         root.step();
 
         SubSystem sub = a.getSubSystem();
-        double[][] a0 = sub.A.toDense();
+        double[][] a0 = sub.A.dense();
         r2.setR(7.5);
         r4.setR(12.0);
         root.step();
@@ -605,8 +606,8 @@ public class MnaSpecAuditTest {
             SubSystem sub = c.root.systems.get(0);
             if (sub.rank == 0) continue;
             emitted++;
-            emitWoodburyVector("woodbury", "circuit" + seed, sub.A.toDense(), sub, seed % sub.stateCount, seed * 7 % sub.stateCount);
-            emitWoodburyVector("symwoodbury", "circuit" + seed, sub.A.toDense(), sub, seed % sub.stateCount, seed * 7 % sub.stateCount);
+            emitWoodburyVector("woodbury", "circuit" + seed, sub.A.dense(), sub, seed % sub.stateCount, seed * 7 % sub.stateCount);
+            emitWoodburyVector("symwoodbury", "circuit" + seed, sub.A.dense(), sub, seed % sub.stateCount, seed * 7 % sub.stateCount);
         }
         assertTrue(emitted > 40, emitted + " circuits with a low-rank update");
     }
@@ -617,10 +618,10 @@ public class MnaSpecAuditTest {
         double[][] ranges = {{0.1, 1e4}, {0.01, 1e5}, {1e-3, 1e9}};
         for (int seed = 0; seed < 120; seed++) {
             java.util.Random rnd = new java.util.Random(seed);
-            StampedMatrix m;
+            Sparse m;
             if (seed % 6 == 0) {
                 int n = 1 + rnd.nextInt(25);
-                m = new StampedMatrix(n);
+                m = new Sparse(n);
                 for (int i = 0; i < n; i++) {
                     m.add(i, (i + seed) % n, rnd.nextGaussian() * 10);
                     for (int k = rnd.nextInt(4); k > 0; k--) m.add(i, rnd.nextInt(n), rnd.nextGaussian());
@@ -633,13 +634,13 @@ public class MnaSpecAuditTest {
             }
             SparseFactors f = SparseFactors.of(m);
             assertTrue(f != null, "circuit " + seed + " is regular");
-            int n = m.n;
+            int n = m.size();
             double[] b = new double[n], x = new double[n], xT = new double[n];
             for (int i = 0; i < n; i++) b[i] = rnd.nextInt(3) == 0 ? 0 : rnd.nextGaussian() * 100;
             f.solve(b, x);
             f.solveTransposed(b, xT);
             StringBuilder s = new StringBuilder("M sparselu circuit" + seed + " " + n);
-            for (double[] row : m.toDense()) for (double v : row) s.append(" ").append(hex(v));
+            for (double[] row : m.dense()) for (double v : row) s.append(" ").append(hex(v));
             for (int r : f.rowOf) s.append(" ").append(r);
             for (int q : f.colOf) s.append(" ").append(q);
             for (double d : f.invDiag) s.append(" ").append(hex(d));

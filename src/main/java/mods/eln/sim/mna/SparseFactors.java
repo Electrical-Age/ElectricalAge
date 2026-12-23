@@ -1,5 +1,7 @@
 package mods.eln.sim.mna;
 
+import mods.eln.fluidcore.Sparse;
+
 import java.util.Arrays;
 
 /**
@@ -7,7 +9,9 @@ import java.util.Arrays;
  * nonzeros (Markowitz) among pivots of at least THRESHOLD of the largest entry left in their row, which bounds the
  * growth of the entries as partial pivoting does (there by column).
  * <p>
- * Not fluidcore's SparseLU: that keeps to the diagonal, and a voltage source's row has a zero there.
+ * The matrix is fluidcore's Sparse, but not its SparseLU: that keeps to the diagonal, and a voltage source's row has a
+ * zero there. Nor is the order kept between rebuilds, as SparseLU does: finding it anew costs 35 us at 158 states, and a
+ * circuit's answer doesn't depend on what it was before.
  */
 final class SparseFactors implements Factors {
     static final double THRESHOLD = 0.1;
@@ -25,7 +29,7 @@ final class SparseFactors implements Factors {
     private final double[] work;
 
     /** A's factors, or null if it is singular as computed: a row left with only zeros, or an entry not finite (a setR(0)). */
-    static SparseFactors of(StampedMatrix a) {
+    static SparseFactors of(Sparse a) {
         Elimination e = new Elimination(a);
         return e.run() ? new SparseFactors(e) : null;
     }
@@ -106,8 +110,8 @@ final class SparseFactors implements Factors {
         /** Scratch, by column: its place in the row being changed, plus 1. */
         final int[] place;
 
-        Elimination(StampedMatrix a) {
-            n = a.n;
+        Elimination(Sparse a) {
+            n = a.size();
             rowOf = new int[n];
             colOf = new int[n];
             pivot = new double[n];
@@ -125,10 +129,10 @@ final class SparseFactors implements Factors {
             place = new int[n];
             Arrays.fill(first, -1);
             for (int r = 0; r < n; r++) {
-                int[] c = cols[r] = a.cols[r].clone();
-                double[] v = vals[r] = a.vals[r].clone();
+                int[] c = cols[r] = a.rowCols(r);
+                double[] v = vals[r] = a.rowVals(r);
                 int m = 0;
-                for (int t = 0; t < a.len[r]; t++) {
+                for (int t = 0; t < c.length; t++) {
                     if (v[t] == 0) continue;
                     c[m] = c[t];
                     v[m++] = v[t];

@@ -1,5 +1,6 @@
 package mods.eln.sim.mna;
 
+import mods.eln.fluidcore.Sparse;
 import mods.eln.misc.Utils;
 import mods.eln.sim.mna.component.Component;
 import mods.eln.sim.mna.component.Resistor;
@@ -79,13 +80,13 @@ public class SubSystem {
     public long rebuildNanos;
 
     int stateCount;
-    StampedMatrix A;
+    Sparse A;
     boolean singularMatrix;
     /** The largest conductance at a node as built or changed since (at least 1 S): the scale of the inverse's rounding. */
     double stiffest = 1;
 
     /** Factors a matrix; null: singular. (SolverEquivalenceTest puts the dense solver before it here, to compare the two.) */
-    static Function<StampedMatrix, Factors> factoring = SparseFactors::of;
+    static Function<Sparse, Factors> factoring = SparseFactors::of;
     /** A as built, factored: the step solves with it (backward stable). */
     Factors factors;
     /** The rows of A^-1 as built, for the one-state reads (solve(pin), Thevenin): each solved for when first read, null before. */
@@ -253,22 +254,27 @@ public class SubSystem {
     /** Row p of the inverse as built. */
     private double[] inverseRow(int p) {
         double[] row = inverseRows[p];
-        if (row == null) {
-            double[] e = new double[stateCount];
-            e[p] = 1;
-            factors.solveTransposed(e, row = new double[stateCount]);
-            inverseRows[p] = row;
-        }
-        return row;
+        return row != null ? row : solveRow(p);   // (apart, so that the probes' read inlines)
+    }
+
+    private double[] solveRow(int p) {
+        double[] e = new double[stateCount];
+        e[p] = 1;
+        factors.solveTransposed(e, inverseRows[p] = new double[stateCount]);
+        return inverseRows[p];
     }
 
     /** The present inverse's entry (p, q): the built inverse's, less the low-rank correction. */
     double inverseAt(int p, int q) {
         double v = inverseRow(p)[q];
-        if (rank > 0) {
-            double[][] z = correction();
-            for (int j = 0; j < rank; j++) v -= cols[j].w[p] * z[j][q];
-        }
+        return rank == 0 ? v : v - corrected(p, q);
+    }
+
+    /** The low-rank correction's entry (p, q): of W M^-1 D U^T A0^-1. */
+    private double corrected(int p, int q) {
+        double[][] z = correction();
+        double v = 0;
+        for (int j = 0; j < rank; j++) v += cols[j].w[p] * z[j][q];
         return v;
     }
 
@@ -346,7 +352,7 @@ public class SubSystem {
         long t0 = System.nanoTime();
         stateCount = states.size();
 
-        A = new StampedMatrix(stateCount);
+        A = new Sparse(stateCount);
         Idata = new double[stateCount];
         XtempData = new double[stateCount];
         {
@@ -612,20 +618,21 @@ public class SubSystem {
                 int idx = nz[k];
                 stack += row[idx] * Idata[idx];
             }
-            // (the low-rank correction: row p of W M^-1 D U^T A0^-1, times I)
-            for (int j = 0; j < rank; j++) {
-                double zi = 0, wp = cols[j].w[idx2];
-                if (wp == 0) continue;
-                double[] zr = correction()[j];
-                for (int k = 0; k < nn; k++) {
-                    int idx = nz[k];
-                    zi += zr[idx] * Idata[idx];
-                }
-                stack -= wp * zi;
-            }
-            return stack;
+            return rank == 0 ? stack : stack - correctedSolve(idx2);
         }
         return 0;
+    }
+
+    /** The low-rank correction of solve: row p of W M^-1 D U^T A0^-1, times I. */
+    private double correctedSolve(int p) {
+        double[][] z = correction();
+        double sum = 0;
+        for (int j = 0; j < rank; j++) {
+            double zi = 0;
+            for (int k = 0; k < iNzCount; k++) zi += z[j][iNz[k]] * Idata[iNz[k]];
+            sum += cols[j].w[p] * zi;
+        }
+        return sum;
     }
 
     public void stepFlush() {

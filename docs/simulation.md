@@ -82,7 +82,7 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   for all -> `stepFlush` for all -> root `ISubSystemProcessFlush` (Line inner voltages).
 - Any add/remove calls `breakSystems` on the touched `SubSystem` (and its inter-system neighbours): its parts go back to
   the root's pending sets and are rebuilt lazily on the next step.
-- `SubSystem`: one connected component. Its matrix (`StampedMatrix`, by row) is factored by `SparseFactors` (sparse LU,
+- `SubSystem`: one connected component. Its matrix (fluidcore's `Sparse`) is factored by `SparseFactors` (sparse LU,
   Markowitz order with threshold pivoting; until 2026-12-23 a QR inverse and a dense LU, 2 ms per rebuild at 157
   states, now 0.04), and the step solves with the factors; a row of the inverse is solved for when first read and kept
   until the next rebuild. `SolverEquivalenceTest` compares it with the dense solver, kept in the tests
