@@ -148,7 +148,7 @@ class RunnerTest {
         m.bus.write(BusDevice.TX_TARGET, 40);
         m.bus.write(BusDevice.TX_TYPE, PacketType.DATA.id);
         m.bus.write(BusDevice.TX_SOURCE, 77);
-        m.bus.write(BusDevice.TX_INDEX, 9);
+        m.bus.write(BusDevice.TX_INDEX, 8);
         m.bus.write(BusDevice.TX_VALUE, Float.floatToRawIntBits(2.5f));
         m.bus.write(BusDevice.TX_LEN, 5);
         m.bus.write(BusDevice.TX_DATA, 0x04030201);
@@ -162,7 +162,7 @@ class RunnerTest {
             assertEquals(m.bus.read(r), back.bus.read(r), "register " + r);
         assertEquals(3, back.bus.read(BusDevice.RX_LEN));
         back.bus.write(BusDevice.SEND, 2);
-        assertEquals(java.util.List.of(Packet.data(40, 77, 9, new byte[]{1, 2, 3, 4, 5})), back.bus.take());
+        assertEquals(java.util.List.of(Packet.data(40, 77, 8, new byte[]{1, 2, 3, 4, 5})), back.bus.take());
     }
 
     @Test
