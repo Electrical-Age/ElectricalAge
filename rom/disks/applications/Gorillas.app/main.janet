@@ -97,6 +97,20 @@
         (each i [0 1] (when (and (in-gorilla? ((c :gorillas) i) bx br) (not (index-of i dead))) (array/push dead i))))))
   {:path path :hit hit :dead dead})
 
+# ---- the gorillas' pictures: 9 by 10 dots over 3 by 2 cells
+
+(defn picture [id rows]
+  (ui/pixmap id {:w 9 :h 10 :palette ["#b06a30" "#f2cf96" "#14161a"]
+                 :data (string/join (map |(case (string/from-bytes $) "n" "0" "y" "1" "k" "2" ".") (string/join rows)))})
+  id)
+(def pictures
+  {:alive (picture 3901 ["...nnn..." "..nnnnn.." "..nkykn.." "..nyyyn.." ".nnnnnnn." "nnnyyynnn" "nn.yyy.nn" "nn.nnn.nn" "..nn.nn.."
+                         ".nnn.nnn."])
+   :wins (picture 3902 ["nn.nnn.nn" "nnnnnnnnn" "nnnkyknnn" ".nnyyynn." ".nnnnnnn." "..nyyyn.." "..nyyyn.." "..nnnnn.." "..nn.nn.."
+                        ".nnn.nnn."])
+   :dead (picture 3903 ["........." "........." "........." "........." "......nnn" "n...nnnnn" "nnnnnnkyk" "nnyyynnyn" "nnyyynnnn"
+                        "nnnnnnnn."])})
+
 # ---- the game
 
 (defn gorillas []
@@ -192,15 +206,7 @@
 
   (defn draw-gorilla [c i look]
     (def [gx gy] ((c :gorillas) i))
-    (def [top bottom colour] (case look
-                               :dead ["   " "x_x" :red]
-                               :wins ["\\O/" " M " :orange]
-                               [" O " "/M\\" :orange]))
-    (unless (= look :alive)   # (made again, so it is drawn over the holes)
-      (ui/remove t (+ 200 (* 2 i)))
-      (ui/remove t (+ 201 (* 2 i))))
-    (ui/text t (+ 200 (* 2 i)) gx (+ gy 1) colour top)
-    (ui/text t (+ 201 (* 2 i)) gx (+ gy 2) colour bottom))
+    (ui/image t (+ 200 i) gx (+ gy 1) 3 2 (pictures look)))
 
   (defn read-number
     "Keys until Enter: a whole number in lo..hi (Enter alone: last, if there was one)."

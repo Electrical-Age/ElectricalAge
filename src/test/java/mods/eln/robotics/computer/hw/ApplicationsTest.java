@@ -485,6 +485,17 @@ class ApplicationsTest extends StdlibTest {
         tick(20, "\n9\n> ");
     }
 
+    /** The System disk put into a running computer that asked for one starts its desk; not once the Shell is in use. */
+    @Test
+    void theDiskAskedForStarts() throws IOException {
+        run(60);
+        assertNotNull(screen.scene.windows.get(253), dump(screen));
+        m.floppy.insert(0, new Floppy(java.util.UUID.randomUUID(), applications(), false));
+        run(120);
+        assertNull(screen.scene.windows.get(253));
+        assertTrue(screen.scene.windows.get(2) != null && screen.scene.windows.get(2).has("backdrop"), dump(screen));
+    }
+
     /** Two chips, the least a computer runs on: with the desk up, there is still room for a program and its big pieces. */
     @Test
     void theDeskLeavesRoomOnTwoChips() throws IOException {
@@ -699,6 +710,7 @@ class ApplicationsTest extends StdlibTest {
             Scene.Element a = element(screen, 2, id), b = element(o.screen, 2, id);
             assertEquals(a == null ? null : a.msg, b == null ? null : b.msg, "building " + id);
         }
+        for (int id = 200; id < 202; id++) assertEquals("image", element(screen, 2, id).kind, "a gorilla's picture");
         // the lower address throws first
         both(o, 20, () -> text(screen, 2, 4).startsWith("Angle"));
         assertTrue(text(o.screen, 2, 4).startsWith("Their throw"), text(o.screen, 2, 4));

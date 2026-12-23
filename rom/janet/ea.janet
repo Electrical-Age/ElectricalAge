@@ -302,6 +302,14 @@
   (put win-handlers w @{:close (fn [] (put win-handlers w nil) (ui/send 'unwindow w))})
   (ui/send 'activate w))
 
+(def- NOTICE 253)
+(var- notice nil)   # the "insert a disk" window's task, while it is up
+(defn- close-notice []
+  (when notice
+    (set notice nil)
+    (forget-window NOTICE)
+    (ui/send 'unwindow NOTICE)))
+
 (var- screen-hello nil)      # the screen's hello (Wire 2): version, modes, pens, limits, key names
 (var- screen-operator nil)   # the name of the player operating the computer, or nil
 (def- screen-errors @[])   # the screen's last refusals (Wire 2's error messages), not printed: printing made more
@@ -778,6 +786,7 @@
   (var taken false)
   (defn on-submit [text seq]
     (put system (fiber/current) true)   # the REPL's own machinery: Break stops what it runs, not it
+    (when (= t 1) (close-notice))
     (while taken (sleep 0.05))   # one submission at a time, in order
     (set taken true)
     (ui/busy t 2 seq true)
@@ -1312,9 +1321,47 @@
       (when (= name "startup.janet") (ui/minimize 1))
       (break))))
 
+(def- floppy-art   # (its shutter down, going into the slot; see insert-picture for the colours)
+  ["bbbbbbbbbbbbb." "bbwwwwwwwwwbbb" "bbwggggggwwbbb" "bbwwwwwwwwwbbb" "bbwggggwwwwbbb" "bbwwwwwwwwwbbb"
+   "bbbbbbbbbbbbbb" "bbbbbbbbbbbbbb" "bbbsssssssbbbb" "bbbssbbsssbbbb" "bbbssbbsssbbbb" "bbbsssssssbbbb"])
+
+(defn- insert-picture "A floppy k dots on its way down into a drive's slot, 28 by 20 dots." [k]
+  (def rows
+    (seq [y :range [0 20]]
+      (def art (if (< y 14) (get floppy-art (- y k))))
+      (def [side middle]
+        (cond (< y 13) ["......." ".............."]
+              (= y 14) ["ggggggk" "kkkkkkkkkkkkkk"]
+              ["ggggggg" "gggggggggggggg"]))
+      (string side (or art middle) (if (= y 17) "gggalgg" (string/reverse side)))))
+  (def letters {"b" "0" "w" "1" "g" "2" "s" "3" "k" "4" "a" "5" "l" "6" "." "."})
+  {:w 28 :h 20 :palette ["#3f6aa0" "#e8e0c8" "#8a90a0" "#c8c8d0" "#14161a" "#5a6070" "#6aa040"]
+   :data (string/join (map |(letters (string/from-bytes $)) (string/join rows)))})
+
+(defn- insert-notice
+  "With no disk in either drive: a small window over the Shell that asks for one, and starts it when it goes in. A line
+  typed in the Shell, its button or its close box puts it away."
+  [env]
+  (ui/window NOTICE 24 6 32 10 "No disk" [:close :drag])
+  (ui/image NOTICE 1 9 0 14 6 4090)
+  (ui/text NOTICE 2 6 7 :white "Insert a System disk")
+  (ui/button NOTICE 3 9 9 14 "Use the Shell" (fn [] (close-notice) (ui/focus 1)))
+  (put win-handlers NOTICE @{:close close-notice})
+  (def me (spawn (fn []
+                   (def me (fiber/current))
+                   (each k [0 2 4 6]
+                     (when (= notice me) (ui/pixmap 4090 (insert-picture k)) (sleep 0.3)))
+                   (while (= notice me)
+                     (sleep 2)
+                     (when (and (= notice me) (or (disk/present? :a) (disk/present? :b)))
+                       (close-notice)
+                       (autorun env))))))
+  (put system me true)   # (Break leaves it alone)
+  (set notice me))
+
 (defn ea/start
   "Start the scheduler: the REPL tab, and a floppy's startup.janet (A: first, then B:) if there is one (the ROM does
-  this at boot)."
+  this at boot); with no disk in a drive, a window asks for one."
   []
   (ea/trim)   # (a quarter of a megabyte only a debugger of the ROM itself would read)
   (set root-env-of-os (curenv))
@@ -1324,5 +1371,5 @@
   (ui/send 'screen ui/screen-width ui/screen-height)
   (ui/title "GCC Field Computer   Kernel ROM 1.4")
   (repl-tab env)
-  (autorun env)
+  (if (or (disk/present? :a) (disk/present? :b)) (autorun env) (insert-notice env))
   (run))

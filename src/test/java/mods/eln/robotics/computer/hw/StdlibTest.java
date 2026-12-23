@@ -237,6 +237,27 @@ class StdlibTest {
         assertTrue(t >= 18, "after a second: " + t);
     }
 
+    /** With no disk in a drive a window asks for one; it starts the disk put in, and a line typed in the Shell puts it away. */
+    @Test
+    void anEmptyComputerAsksForADisk() {
+        tick(60, null);
+        var notice = screen.scene.windows.get(253);
+        assertNotNull(notice, "asks for a disk: " + screen.scene.windows.keySet());
+        assertEquals("image", notice.elements.get(1).kind);
+        type("(+ 1 2)");
+        tick(20, "\n3\n> ");
+        assertNull(screen.scene.windows.get(253), "the Shell is in use");
+        // its button
+        m.reset(Machine.RESET_POWER);
+        tick(200, null);
+        assertNotNull(screen.scene.windows.get(253));
+        breakTab(1);
+        tick(20, null);
+        assertNotNull(screen.scene.windows.get(253), "Break leaves it alone");
+        send("(press 253 3)");
+        assertNull(screen.scene.windows.get(253));
+    }
+
     /** At boot the ROM's own functions lose their names and lines (ea/trim): they still marshal, and a program's keep theirs. */
     @Test
     void trimmedFunctionsStillMarshal() {
