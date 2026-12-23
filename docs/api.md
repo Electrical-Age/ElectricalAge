@@ -490,8 +490,8 @@ public Map<String, String> getWaila() {
 
 `mods.eln.api.testkit` runs machines in EA's real simulator from JUnit, with no world. You compile your tests against
 the eln-api and eln-api-testkit jars (`testCompileOnly`), and EA's code does the work, so its mod jar goes on the
-tests' runtime classpath (`testRuntimeOnly`). EA's jar nests two libraries that the tests then need as well:
-`org.apache.commons:commons-math3:3.6.1` and `org.jetbrains.kotlin:kotlin-stdlib`. EA's build compiles this page's
+tests' runtime classpath (`testRuntimeOnly`). EA's jar nests a library that the tests then need as well:
+`org.jetbrains.kotlin:kotlin-stdlib`. EA's build compiles this page's
 tests against the jars alone and runs them with EA's classes. Nobody has tried this setup in another mod's build yet.
 
 `verifySpec` runs a canned property suite on a spec:

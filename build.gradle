@@ -174,9 +174,6 @@ dependencies {
     // (KFF 6.3.0 supports Minecraft up to 26.2 only). Several mods jarJar'ing it is fine: NeoForge loads the newest.
     implementation "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     jarJar("org.jetbrains.kotlin:kotlin-stdlib:[${kotlin_version},)") { version { prefer kotlin_version } }
-    // The MNA solver's QR decomposition
-    implementation "org.apache.commons:commons-math3:${commons_math_version}"
-    jarJar("org.apache.commons:commons-math3:[${commons_math_version},)") { version { prefer commons_math_version } }
 
     compileOnly "maven.modrinth:jade:26.3.5+neoforge"
     // JEI (the pack's version), compile-only: EA's plugin shows the cable-kit recipes, which JEI can't list itself
@@ -195,6 +192,8 @@ dependencies {
     trainmodRun "jrddunbr:trainmod:0.8.4"
 
     testImplementation 'junit:junit:4.13.2'
+    // the QR inverse of the MNA solver before the sparse one, which the tests compare with (DenseInverse)
+    testImplementation "org.apache.commons:commons-math3:${commons_math_version}"
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     // property-based tests (random circuits, thermal networks); runs on the JUnit platform next to Jupiter/vintage
