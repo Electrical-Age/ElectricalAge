@@ -1199,7 +1199,8 @@ unnecessary without at least a Y; until then a butt sleeve). The continuation re
 still flagged `CableLinks.JOIN` (`CableLinks.laid` notes the route's ends, `VoxelNode.settle` flags what the connect
 then records there) and saved with the joint; nothing draws from it now.
 A lay's own corners draw nothing: the joints between consecutive pieces of one lay are flagged `CableLinks.OWN`
-(an outer corner's riser reaches past the next run's end, so that end lies on its line, a SPLICE), and only a SPLICE
+(an outer corner's riser reaches past the next run's end, so that end lies on its line, a SPLICE; the run then ends at
+the corner point also where it came along the edge: `CableRouter.nextFills`, todo #708), and only a SPLICE
 without it, a real branch, takes a sleeve (AdventurAgent 2026-12-03: a climb over a cable read as a junction;
 `RestCases` `rest_lay_cross_cable`, `rest_lay_flush`). Corners laid before the flag keep their sleeves until relaid.
 A terminal where the run goes on past the end it is at draws one sleeve there, not a ferrule on each piece. A bridge's

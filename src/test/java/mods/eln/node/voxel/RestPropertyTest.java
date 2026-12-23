@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Random scenes (a block of pipes and floor cables on a floor): every route the router finds with cables resting on
  * supports has, for every stretch it rests on a support (held by ground, not solid), a rest recorded by the lay
  * (Rests.of through Laying.restsFor) under that stretch, so taking the support away breaks it; none overlaps, nor is
- * any laid as if its support were gone already (it would break at once).
+ * any laid as if its support were gone already (it would break at once), nor
+ * does a piece cross the next.
  */
 public class RestPropertyTest {
     static final int[] TIERS = {CablePart.tierOf("Low Voltage Cable"), CablePart.tierOf("Signal Cable"), CablePart.tierOf("Very High Voltage Cable")};
@@ -67,6 +68,17 @@ public class RestPropertyTest {
                 CableRouter.Result res = SurfaceRouter.route(w, kind, new CableRouter.End(a[0], a[1], a[2], 0, -1), List.of(),
                     new CableRouter.End(b[0], b[1], b[2], 0, -1), 2000, null, null);
                 if (res.error != null) continue;
+                // (no piece crosses the next: a corner is no crossing, and its two pieces are joined. A route may still
+                // cross itself further on, seed 42: a 2-high cable down a 2-voxel gap and up its other side; todo #687)
+                List<net.minecraft.core.BlockPos> at = new ArrayList<>();
+                List<CablePart> cps = new ArrayList<>();
+                CablePlacer.parts(tier, null, res.steps, at, cps);
+                for (int i = 1; i < cps.size(); i++) {
+                    if (!at.get(i).equals(at.get(i - 1))) continue;
+                    String cross = Laying.checkAlone(at.subList(i - 1, i + 1), new ArrayList<>(cps.subList(i - 1, i + 1)));
+                    if (cross != null || !cps.get(i).touches(cps.get(i - 1)))
+                        bad.add("seed " + seed + ": " + java.util.Arrays.toString(cps.get(i - 1).points) + " and " + java.util.Arrays.toString(cps.get(i).points) + ": " + (cross != null ? cross : "not joined"));
+                }
                 Object[] laid = RestPreviewTest.laid(w, tier, a, b, true);
                 RestPreviewTest.World out = (RestPreviewTest.World) laid[0];
                 // the laid rests, world voxels

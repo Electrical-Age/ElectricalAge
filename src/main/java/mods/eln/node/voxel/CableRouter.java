@@ -248,10 +248,16 @@ public final class CableRouter {
                 // round a step inside a block (or across one block face): no knuckle, the faces just change, and the run
                 // that stays in its block past the corner reaches over it
                 gap = new Gap(new long[]{b.x, b.y, b.z}, a.attach, b.attach, height, arc[i]);
-                boolean filled = gap.fillBefore(poly, curKey);
+                boolean filled = gap.fillBefore(poly, curKey), nextFills = !filled && nextFills(dense, i, curKey, height);
+                // (a next run reaching back over the corner covers this one's end there: with both reaching past the
+                // corner point neither end lay on the other's line, so the lay saw the route cross itself, or the two
+                // weren't joined; a one-voxel run toward + beside a next face on its near side needs the voxel, as a
+                // piece from the corner point)
+                long[] on = nextFills && width / 2 == 0 && b.attach % 2 == 1 ? pastEdge(poly, a.attach, b.attach, width) : null;
                 if (filled) gap = null;
-                else alongEdge(poly, curKey, a.attach, b.attach, width);
+                else if (!nextFills) alongEdge(poly, curKey, a.attach, b.attach, width);
                 flush(out, curKey, poly, polyLo, arc[i]);
+                if (on != null) stub(out, poly.get(poly.size() - 1), on, a.attach, arc[i]);
                 if (!filled && boundaryCorner(out, afterGap, poly, a.attach, b.attach, width, arc[i])) gap = null;
                 curKey = null;
                 poly = null;
@@ -347,13 +353,40 @@ public final class CableRouter {
      * Returns where it should have reached if the block ends first, else null.
      */
     private static long[] alongEdge(List<long[]> poly, List<Long> key, int from, int to, int width) {
-        if (poly == null || key == null || poly.size() < 2) return null;
+        long[] on = key == null ? null : pastEdge(poly, from, to, width);
+        if (on == null) return null;
+        long[] end = poly.get(poly.size() - 1);
+        int h = (int) (Math.abs(on[0] - end[0]) + Math.abs(on[1] - end[1]) + Math.abs(on[2] - end[2]));
+        return reach(poly, key, h, true) ? null : on;
+    }
+
+    /** Where alongEdge's reach would end; null if the run doesn't come along the edge, or needs none (a one-voxel
+     *  cable toward -). */
+    private static long[] pastEdge(List<long[]> poly, int from, int to, int width) {
+        if (poly == null || poly.size() < 2) return null;
         long[] end = poly.get(poly.size() - 1);
         int d = dirOf(poly.get(poly.size() - 2), end);
         if (d < 0 || axis(d) == axis(from) || axis(d) == axis(to)) return null;
         int h = d % 2 == 1 ? width - width / 2 : width / 2;
-        if (h == 0 || reach(poly, key, h, true)) return null;
-        return new long[]{end[0] + DV[d][0] * h, end[1] + DV[d][1] * h, end[2] + DV[d][2] * h};
+        return h == 0 ? null : new long[]{end[0] + DV[d][0] * h, end[1] + DV[d][1] * h, end[2] + DV[d][2] * h};
+    }
+
+    /** Does the run after the outer corner at dense step i leave it across the edge, and reach back over it (Gap.fillAfter)
+     *  in the block of the run before it (key)? */
+    private static boolean nextFills(List<Step> dense, int i, List<Long> key, int height) {
+        Step b = dense.get(i);
+        int from = dense.get(i - 1).attach;
+        for (int j = i + 1; j < dense.size(); j++) {
+            Step n = dense.get(j);
+            if (n.attach != b.attach || n.outer) return false;
+            if (n.x == b.x && n.y == b.y && n.z == b.z) continue;
+            if (key == null || dirOf(b, n) != from) return false;
+            long[] c = cell(new long[]{Math.floorDiv(b.x + n.x, 2), Math.floorDiv(b.y + n.y, 2), Math.floorDiv(b.z + n.z, 2)}, b.attach, -1);
+            if (c[0] != key.get(0) || c[1] != key.get(1) || c[2] != key.get(2)) return false;
+            List<long[]> next = new ArrayList<>(List.of(new long[]{b.x, b.y, b.z}, new long[]{n.x, n.y, n.z}));
+            return reach(next, List.of(c[0], c[1], c[2], (long) b.attach), height, false);
+        }
+        return false;
     }
 
     /**

@@ -32,7 +32,8 @@ public final class RestCases {
     }
 
     static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "break_whole_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
-        "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "cut_by_device"};
+        "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "cut_by_device",
+        "edge_turn_lv", "edge_turn_lv_north", "edge_turn_signal", "edge_turn_signal_north", "edge_turn_hv"};
 
     public static void addTo(List<TestCase> cases) {
         for (String row : ROWS) cases.add(new Rest(row));
@@ -106,12 +107,17 @@ public final class RestCases {
      * support (above the floor) is clicked on that block, one on the floor (y 0) on the block below. Null if laid.
      */
     static String lay(TestContext c, BlockPos p, int tier, int[] a, int[] b, boolean rests) {
+        return lay(c, p, tier, rests, a, b, b);
+    }
+
+    /** lay with these clicks: the start, waypoints, the last twice to finish. */
+    static String lay(TestContext c, BlockPos p, int tier, boolean rests, int[]... clicks) {
         boolean was = Rests.enabled;
         Rests.enabled = rests;
         var player = c.player();
         var kit = mods.eln.node.voxel.KitSupply.of(CableKitItem.kit(tier, 1024));
         try {
-            for (int[] at : new int[][]{a, b, b}) {
+            for (int[] at : clicks) {
                 // (voxels from the block at p, past it too; a point on the floor is clicked on the block under it)
                 BlockPos in = p.offset(Math.floorDiv(at[0], 16), 0, Math.floorDiv(at[2], 16));
                 BlockPos on = at[1] == 0 ? in.below() : in;
@@ -154,6 +160,8 @@ public final class RestCases {
     static final class Rest implements TestCase {
         final String row;
         String err = "", note = "";
+        /** The edge_turn rows: the block the cable leaves the pipe's top in. */
+        BlockPos turn;
         final List<String> fails = new ArrayList<>();
 
         Rest(String row) {
@@ -330,6 +338,21 @@ public final class RestCases {
                         int got = kits(c)[1];
                         check(got == length, "as kits of the whole length: " + got + " of " + length);
                     }
+                    case "edge_turn_lv", "edge_turn_lv_north", "edge_turn_signal", "edge_turn_signal_north", "edge_turn_hv" -> {
+                        // a large alloy pipe low along x; a cable along the edge of its top, then off its side to the floor
+                        // beside it (AdventurAgent 2026-12-04: refused as crossing itself, todo #708)
+                        for (int x = 2; x <= 6; x++) place(c, c.at(x, 1, 1), new PipePart(2, new int[]{0, 4, 8, 16, 4, 8}));
+                        boolean north = row.endsWith("north");
+                        int tier = row.contains("signal") ? SIG : row.contains("hv") ? CablePart.tierOf("High Voltage Cable") : LV;
+                        String e = lay(c, p, tier, true, new int[]{0, 7, north ? 10 : 6}, new int[]{21, 7, north ? 6 : 10}, new int[]{34, 0, north ? 4 : 12}, new int[]{34, 0, north ? 4 : 12});
+                        if (e != null) throw new IllegalStateException("lay: " + e + ", " + mods.eln.node.voxel.KitPreview.lastNoteForTests(c.player().getUUID()));
+                        for (int x = 2; x <= 6; x++) {
+                            List<CablePart> laid = pieces(c, tier, c.at(x, 1, 1));
+                            if (laid.stream().anyMatch(k -> k.face == CableCases.DOWN && k.points[1] == 8) && laid.stream().anyMatch(k -> k.face != CableCases.DOWN)) turn = c.at(x, 1, 1);
+                            note += x + ": " + laid.stream().map(k -> k.face + java.util.Arrays.toString(k.points)).toList() + "; ";
+                        }
+                        check(turn != null, "the cable turns off the pipe's top inside a block: " + note);
+                    }
                     case "lay_flush" -> {
                         // a VHV cable (2 high) on the floor through three blocks, another laid across it: flush on it, no pad
                         for (BlockPos b : new BlockPos[]{r, p, q}) place(c, b, new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
@@ -411,6 +434,15 @@ public final class RestCases {
                 for (CablePart cp : chains.keySet())
                     check(drawnAsStored(cp, mid.parts), "the climb's piece draws its whole slice: " + java.util.Arrays.toString(cp.points) + " ends " + cp.endsJoined);
             }
+            if (turn != null) {
+                // the run along the edge and the riser below it are joined: every cable piece here reached by joints from one
+                List<CablePart> all = new ArrayList<>();
+                for (VoxelPart q : c.voxelByEntity(turn).parts) if (q instanceof CablePart cp) all.add(cp);
+                List<CablePart> reached = new ArrayList<>(all.subList(0, 1));
+                for (int i = 0; i < reached.size(); i++)
+                    for (CablePart o : all) if (!reached.contains(o) && (jointTo(reached.get(i), o) || jointTo(o, reached.get(i)))) reached.add(o);
+                check(all.size() > 1 && reached.size() == all.size(), "the pieces round the turn are joined: " + reached.size() + " of " + all.size() + ": " + note);
+            }
             if (row.equals("lay_flush_edge_high") || row.equals("lay_flush_past_edge")) {
                 // no sag, no band at the face: the climb is drawn as bends in both blocks, the face's riser told where it turns
                 String seen = "";
@@ -440,6 +472,14 @@ public final class RestCases {
             }
             c.check(id() + ": " + (fails.isEmpty() ? "all as expected" : fails.get(0)), fails.isEmpty(), String.join("; ", fails) + " " + note);
         }
+    }
+
+    /** Has piece a a joint to piece b of its own block? */
+    static boolean jointTo(CablePart a, CablePart b) {
+        for (int[] j : a.joints)
+            if (j.length >= 6 && j[5] == b.id && j[2] == 0 && j[3] == 0 && j[4] == 0
+                && (CableLinks.kind(j) == CableLinks.CONT || CableLinks.kind(j) == CableLinks.SPLICE || CableLinks.kind(j) == CableLinks.TOUCH)) return true;
+        return false;
     }
 
     /** Does cp draw its stored slice as it is (VoxelGeometry.drawnSlice: no end drawn short)? */
