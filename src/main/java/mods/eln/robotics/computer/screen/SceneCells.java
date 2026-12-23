@@ -302,12 +302,12 @@ public final class SceneCells {
         return out;
     }
 
-    /** This window's pictures so far no longer show in a box: each is left as the up to four parts around it. */
+    /** This window's pictures so far (a backdrop's: the desk's too) no longer show in a box: each is left as the up to four parts around it. */
     void hidePictures(int x, int y, int bw, int bh) {
         List<Image> before = new ArrayList<>(images);
         images.clear();
         for (Image i : before) {
-            if (i.owner != painting) {
+            if (i.owner != painting && !(i.owner == OWNER_DESK && deskOwners.contains(painting))) {
                 images.add(i);
                 continue;
             }

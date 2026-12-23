@@ -377,6 +377,10 @@ public class ComputerScreen extends ElnScreen {
                 st.status = tr("Not saved: file changed on disk (use Save As)");
             }
         }
+        // a window that closed while others stay takes its lines along: its id may come back as another window
+        // (an empty scene is a computer that is off or starting: its lines wait)
+        if (!scene().windows.isEmpty())
+            edits.keySet().removeIf(key -> !scene().windows.containsKey(Integer.parseInt(key.split("/")[0])));
         // lines the computer took are in its log now; ones it never took (off, stuck, refused) come back after 10 s
         for (var en : edits.entrySet()) {
             LineEdit le = en.getValue();

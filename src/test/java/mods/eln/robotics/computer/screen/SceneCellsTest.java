@@ -115,6 +115,23 @@ class SceneCellsTest {
             }
     }
 
+    /** A requester of the desk's own window covers the desk's picture; an ordinary window's leaves it alone. */
+    @Test
+    void aRequesterCoversTheDesksPicture() {
+        String pic = "(pixmap 1 2 2 [:red] \"0000\")", ask = "(ask 1 7 \"Fault\" \"text\" [\"OK\"])";
+        Scene s = scene(pic, "(backdrop 1)", "(window 1 0 0 0 0 \"Desk\" [:backdrop])", ask);
+        int[] box = SceneCells.askLayout(s.windows.get(1))[0];
+        SceneCells c = SceneCells.of(s);
+        for (int y = 1; y < s.h; y++)
+            for (int x = 0; x < s.w; x++) {
+                int cx = x, cy = y;
+                boolean in = x >= box[0] && x < box[0] + box[2] && y >= box[1] && y < box[1] + box[3];
+                assertEquals(in ? 0 : 1, c.images.stream().filter(i -> i.shows(c, cx, cy)).count(), x + ", " + y);
+            }
+        c = SceneCells.of(scene(pic, "(backdrop 1)", "(window 1 2 3 40 12 \"Game\" [:close])", ask));
+        assertEquals(1, c.images.size());
+    }
+
     /** In a window lower than its text, a requester keeps its buttons inside: it can always be answered. */
     @Test
     void aRequesterInALowWindowKeepsItsButtons() {
