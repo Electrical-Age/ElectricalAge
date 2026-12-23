@@ -289,6 +289,23 @@ def residual (transposed : Bool) (a : Array (Array Float)) (b x : Array Float) :
     if s > scale then scale := s
   return if scale == 0.0 then worst else worst / scale
 
+/-- Where `L U` is further from `P A Q` than rounding can leave it, by entry: of an entry of row `k`, `m` entries of `L` in
+    it, `2^-53 ((2 m + 4) |L| |U| + |A|)`: to first order `m |L| |U|` for the elimination and as much for the product here,
+    two roundings each to spare for the pivot, read back as `1 / (1 / pivot)`, and one of `A`'s entry. Not seen: a
+    conductance to ground (on the diagonal alone) under that beside a stiff one, 1e-12 S beside 2e3 S or more. -/
+def luError (a : Array (Array Float)) (f : MnaSpec.SparseLU.Impl.Factors Float) : Option String := Id.run do
+  let n := f.rowOf.size
+  let sizes (rows : Array (Array (Nat × Float))) := rows.map (·.map fun (j, v) => (j, absF v))
+  let lu := MnaSpec.SparseLU.Impl.product f
+  let size := MnaSpec.SparseLU.Impl.product { f with l := sizes f.l, u := sizes f.u, invDiag := f.invDiag.map absF }
+  for k in [:n] do
+    let ops := 2.0 * f.l[k]!.size.toFloat + 4.0
+    for j in [:n] do
+      let v := a[f.rowOf[k]!]![f.colOf[j]!]!
+      if !(absF (lu[k]![j]! - v) ≤ 1.1102230246251565e-16 * (ops * size[k]![j]! + absF v)) then
+        return some s!"(L U)[{k},{j}] = {lu[k]![j]!}, A has {v}"
+  return none
+
 /-- `sparselu`: Java's own answers solve `A x = b` and `Aᵀ x = b` within rounding (its matrix, its doubles, no factors);
     its factors are well formed, their pivots pass the threshold, `L U` is `P A Q` within rounding, and `solve` and
     `solveTransposed` give Java's doubles from them. `control`: the pivots changed by 1e-6. -/
@@ -316,12 +333,11 @@ def checkSparseLU (control : Bool) (t : Array String) : Option String := Id.run 
   for k in [:n] do
     for (j, v) in f.u[k]! do
       if 0.1 * absF v * absF invDiag[k]! > 1.0 + 1e-12 then return some s!"pivot {k} is under a tenth of its row's entry {j}"
-  let lu := MnaSpec.SparseLU.Impl.product f
-  let largest := a.foldl (fun m row => row.foldl (fun m v => maxF m (absF v)) m) 0.0
-  for k in [:n] do
-    for j in [:n] do
-      let v := a[rowOf[k]!]![colOf[j]!]!
-      if !(absF (lu[k]![j]! - v) ≤ 1e-14 * largest) then return some s!"(L U)[{k},{j}] = {lu[k]![j]!}, A has {v}"
+  if let some e := luError a f then return some e
+  if t[2]! == "openswitch" then
+    -- a 1e12 ohm switch beside 1 milliohm, its entries of 1e-12 S lost between the two: seen
+    if (luError (a.map (·.map fun v => if absF v == 1e-12 then 0.0 else v)) f).isNone then
+      return some "a switch of 1e-12 S lost is not noticed"
   let b := (Array.range n).map fun i => parseHex t[at_ + i]!
   let jx := (Array.range n).map fun i => parseHex t[at_ + n + i]!
   let jT := (Array.range n).map fun i => parseHex t[at_ + 2 * n + i]!

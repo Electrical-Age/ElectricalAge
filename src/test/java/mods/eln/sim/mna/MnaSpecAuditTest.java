@@ -627,25 +627,37 @@ public class MnaSpecAuditTest {
             }
             SparseFactors f = SparseFactors.of(m);
             assertTrue(f != null, "circuit " + seed + " is regular");
-            int n = m.size();
-            double[] b = new double[n], x = new double[n], xT = new double[n];
-            for (int i = 0; i < n; i++) b[i] = rnd.nextInt(3) == 0 ? 0 : rnd.nextGaussian() * 100;
-            f.solve(b, x);
-            f.solveTransposed(b, xT);
-            StringBuilder s = new StringBuilder("M sparselu circuit" + seed + " " + n);
-            for (double[] row : m.dense()) for (double v : row) s.append(" ").append(hex(v));
-            for (int r : f.rowOf) s.append(" ").append(r);
-            for (int q : f.colOf) s.append(" ").append(q);
-            for (double d : f.invDiag) s.append(" ").append(hex(d));
-            for (int k = 0; k < n; k++) {
-                s.append(" ").append(f.lStart[k + 1] - f.lStart[k]);
-                for (int t = f.lStart[k]; t < f.lStart[k + 1]; t++) s.append(" ").append(f.lCol[t]).append(" ").append(hex(f.lVal[t]));
-                s.append(" ").append(f.uStart[k + 1] - f.uStart[k]);
-                for (int t = f.uStart[k]; t < f.uStart[k + 1]; t++) s.append(" ").append(f.uCol[t]).append(" ").append(hex(f.uVal[t]));
-            }
-            for (double[] v : new double[][]{b, x, xT}) for (double d : v) s.append(" ").append(hex(d));
-            emit(s.toString());
+            emitFactors("circuit" + seed, m, f, rnd);
         }
+        // an open switch of 1e12 ohm between two nodes held by 1 milliohm: speccheck must notice its loss
+        Sparse m = new Sparse(2);
+        double g = 1e3, s = 1e-12;
+        m.add(0, 0, g + s);
+        m.add(0, 1, -s);
+        m.add(1, 0, -s);
+        m.add(1, 1, g + s);
+        emitFactors("openswitch", m, SparseFactors.of(m), new java.util.Random(1));
+    }
+
+    private static void emitFactors(String name, Sparse m, SparseFactors f, java.util.Random rnd) {
+        int n = m.size();
+        double[] b = new double[n], x = new double[n], xT = new double[n];
+        for (int i = 0; i < n; i++) b[i] = rnd.nextInt(3) == 0 ? 0 : rnd.nextGaussian() * 100;
+        f.solve(b, x);
+        f.solveTransposed(b, xT);
+        StringBuilder s = new StringBuilder("M sparselu " + name + " " + n);
+        for (double[] row : m.dense()) for (double v : row) s.append(" ").append(hex(v));
+        for (int r : f.rowOf) s.append(" ").append(r);
+        for (int q : f.colOf) s.append(" ").append(q);
+        for (double d : f.invDiag) s.append(" ").append(hex(d));
+        for (int k = 0; k < n; k++) {
+            s.append(" ").append(f.lStart[k + 1] - f.lStart[k]);
+            for (int t = f.lStart[k]; t < f.lStart[k + 1]; t++) s.append(" ").append(f.lCol[t]).append(" ").append(hex(f.lVal[t]));
+            s.append(" ").append(f.uStart[k + 1] - f.uStart[k]);
+            for (int t = f.uStart[k]; t < f.uStart[k + 1]; t++) s.append(" ").append(f.uCol[t]).append(" ").append(hex(f.uVal[t]));
+        }
+        for (double[] v : new double[][]{b, x, xT}) for (double d : v) s.append(" ").append(hex(d));
+        emit(s.toString());
     }
 
     /** Two-terminal SubSystem.getTh(a, b): grounded, floating, rank-1 transformer (through = 0, shareA > 1),

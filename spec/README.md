@@ -187,8 +187,11 @@ What the electrical MNA core guarantees (`MnaSpec`):
 
 M9 is about exact arithmetic. What ties it to the Java: `speccheck`'s `sparselu` vectors carry the factors Java made of 120
 matrices (random circuits of every component, and matrices without symmetry), and check that they are well formed, that
-`L U` is `P A Q` within 1e-14 of the largest entry, that Lean's `solve` and `solveTransposed` give the same doubles from
+each entry of `L U` is that of `P A Q` within its own rounding (`luError`: a few `2^-53 |L| |U|` there, so an open switch of
+1e-12 S lost beside 1 milliohm is noticed, and one vector checks that it is), that Lean's `solve` and `solveTransposed` give the same doubles from
 them, and that those doubles solve `A x = b` and `Aᵀ x = b` (a residual within 1e-14 of the largest `|A| |x| + |b|`).
+Not seen: a conductance of 1e-12 S from a node to ground beside 2e3 S or more, which is within the diagonal's rounding; and
+anything missing from `A` itself, which is Java's too.
 By reading only: that the loops of `Impl.solve` and `Impl.solveTransposed` compute the `y`, `z` and `x` that
 `solve_correct` and `solveTransposed_correct` assume (the transposed solve takes each column off as it goes, where
 `forward_solves` has the sum); that a circuit with no path to ground has a `v` with `A v = 0` (every node's voltage raised
