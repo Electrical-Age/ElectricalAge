@@ -244,7 +244,7 @@ class StdlibTest {
         tick(20, "(true 2)\n> ");
     }
 
-    /** The menu bar's arithmetic (ComputerScreen.clock), at every tick that starts a minute and the one before. */
+    /** The menu bar's arithmetic (ComputerScreen.clock), around the start of a minute, noon and midnight. */
     @Test
     void theWorldsTimeIsTheMenuBars() {
         for (long t : new long[]{0, 249, 250, 5999, 6000, 17999, 18000, 23999, 24000 * 7 + 13250}) {
