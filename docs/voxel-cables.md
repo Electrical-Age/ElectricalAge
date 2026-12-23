@@ -813,7 +813,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   lowered by a smooth bump. Score over the same stretch of route for every candidate: gravity per voxel of length,
   bending (turn squared per voxel), tension per voxel of length (so a short slant wins over a vertical drop and a
   right angle; length may exceed the route's by 5 %, so a straight bridge can sag), and a cost per voxel peeled;
-  candidates whose cable would touch a blocked voxel are out (none fits: drawn as routed). Coarse grid, then a local
+  candidates whose cable would touch a blocked voxel are out (none fits: drawn as routed; a would-be best is checked
+  along the curve as drawn, `CableHang.clear`, as probes a link apart missed a block's corner). Coarse grid, then a local
   search. A candidate is also out where it bends tighter than the cable (toward its body, a radius under its
   height; across, under half its width, an odd width's far side half a voxel more; bent both ways at once the two shares
   add up; `TIGHTEST` keeps 5 % off that): the

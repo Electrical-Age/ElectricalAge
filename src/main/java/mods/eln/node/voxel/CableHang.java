@@ -228,7 +228,7 @@ public final class CableHang {
                     for (double hb : HANDLES)
                         for (double sag : SAGS) {
                             double e = score(space, seen, r, a - pa, b + pb, ha * chord, hb * chord, sag, from0, to0, height, width, y0);
-                            if (e + E_PEEL * (pa + pb) < best) {
+                            if (e + E_PEEL * (pa + pb) < best && clear(space, seen, r, a - pa, b + pb, ha * chord, hb * chord, sag, height, width)) {
                                 best = e + E_PEEL * (pa + pb);
                                 bestP = new double[]{pa, pb, ha * chord, hb * chord, sag};
                             }
@@ -244,7 +244,7 @@ public final class CableHang {
                     double[] t = bestP.clone();
                     t[q] = Math.max(q == 4 ? 0 : 0.1, t[q] + sign * step[q]);
                     double e = score(space, seen, r, a - t[0], b + t[1], t[2], t[3], t[4], from0, to0, height, width, y0) + E_PEEL * (t[0] + t[1]);
-                    if (e < best - 1e-9) {
+                    if (e < best - 1e-9 && clear(space, seen, r, a - t[0], b + t[1], t[2], t[3], t[4], height, width)) {
                         best = e;
                         bestP = t;
                         better = true;
@@ -489,6 +489,31 @@ public final class CableHang {
         // the rest of [from0, to0] as routed: on its surfaces, at their height
         e += routed(r, from0, from, y0) + routed(r, to, to0, y0);
         return e;
+    }
+
+    /**
+     * Does the cable stay out of blocked voxels all along the curve as it is drawn (fine()): its section's corners and
+     * middle, a hair in, at each drawn point and at quarters of the way to the next? score's probes are a link apart and passed a
+     * block's corner between two of them. Asked only of a curve that would be the best so far.
+     */
+    static boolean clear(CableRouter.Space space, java.util.Map<Long, Boolean> seen, Route r, double from, double to, double ha, double hb, double sag,
+                         double height, double width) {
+        List<double[]> tan = new ArrayList<>();
+        List<double[]> c = fine(r, from, to, ha, hb, sag, tan), nrm = frames(r, from, to, c, tan);
+        double side = (width / 2 + (Math.round(width) % 2 == 1 ? 0.5 : 0)) * 0.97;
+        double[][] last = null;
+        for (int i = 0; i < c.size(); i++) {
+            double[] n = nrm.get(i), b = VoxelGeometry.unit(VoxelGeometry.cross(tan.get(i), n), new double[3]);
+            double[][] now = new double[6][];
+            for (int k = 0; k < 6; k++)
+                now[k] = VoxelGeometry.axpy(VoxelGeometry.axpy(c.get(i), n, k < 3 ? 0.22 : height * 0.97), b, (k % 3 - 1) * side);
+            if (last != null)
+                for (int k = 0; k < 6; k++)
+                    for (double u = 0.25; u < (i + 1 < c.size() ? 1.1 : 0.9); u += 0.25)
+                        if (blockedAt(space, seen, VoxelGeometry.lerp(last[k], now[k], u))) return false;
+            last = now;
+        }
+        return true;
     }
 
     /** Gravity and tension of the route between arcs a and b (it lies flat on its surfaces: no bending). */
