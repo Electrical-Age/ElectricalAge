@@ -802,14 +802,16 @@ public final class CableShape {
     }
 
     /** The rings of a hung span: its chain's line raised to the section's middle, the odd width's shift carried
-     *  smoothly from the run before to the run after; mitred onto the run it leaves, or (onHang) onto the span that
+     *  smoothly from the run before to the run after (endShift at the route's own ends); mitred onto the run it leaves, or (onHang) onto the span that
      *  lands where it leaves. */
     static void hang(Builder out, List<Seg> segs, CableHang.Hang h, double height, boolean onHang) {
         List<double[]> pts = h.pts(), nrm = h.nrm(), tan = h.tan();
         int n = pts.size() - 1;
         if (n < 1) return;
         Seg before = segAt(segs, h.from(), true), after = segAt(segs, h.to(), false);
-        double[] sh0 = shift(before != null ? before : after, height), sh1 = shift(after != null ? after : before, height);
+        double[] sh0 = shift(before, height), sh1 = shift(after, height);
+        if (before == null) sh0 = endShift(segAt(segs, h.from(), false), nrm.get(0), tan.get(0), sh1, nrm.get(n), tan.get(n), height);
+        if (after == null) sh1 = endShift(segAt(segs, h.to(), true), nrm.get(n), tan.get(n), sh0, nrm.get(0), tan.get(0), height);
         List<Ring> rings = new ArrayList<>();
         double[] arcs = h.arcs();
         for (int i = 0; i <= n; i++) {
@@ -834,6 +836,17 @@ public final class CableShape {
             }
         }
         for (Ring r : rings) out.ring(r);
+    }
+
+    /**
+     * The odd-width shift at a hung span's end that is the route's own (no run there; own: the route's segment at it,
+     * nr and t: the span's normal and direction there): that segment's, as its boxes lie, where the span keeps its
+     * frame; else (an end in mid-air, its frame carried from the far end) the far end's shift, carried across the cable.
+     * The far run's as it was, on another face, put the end half a voxel into the wall it lay on.
+     */
+    private static double[] endShift(Seg own, double[] nr, double[] t, double[] far, double[] farN, double[] farT, double height) {
+        if (own != null && VoxelGeometry.dot(own.n(), nr) > 0.99 && Math.abs(VoxelGeometry.dot(own.t(), t)) > 0.99) return shift(own, height);
+        return scale(VoxelGeometry.unit(VoxelGeometry.cross(t, nr)), VoxelGeometry.dot(far, VoxelGeometry.unit(VoxelGeometry.cross(farT, farN))));
     }
 
     /** After a hung span, the run's first ring: mitred between the span's last direction and the run's, when they meet
