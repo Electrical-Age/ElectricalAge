@@ -1324,11 +1324,15 @@ previews `CableLookPreviewTest`.
   cut either side (no gap, no jog, no step in size past the run's slope), and the drawn route is one piece. Fails on any
   finding (`-PcableContinuity=FILE` writes the report, `-PcableContinuityReportOnly` doesn't fail,
   `-PcableContinuityPictures=DIR` draws the findings; the old drawing had them at hung spans). Ends are even voxels, as
-  clicks are (`RoutePreviewDriver` snaps them): the router finds no path from an odd one.
+  clicks are (`RoutePreviewDriver` snaps them): the router finds no path from an odd one. After these scenes come rooms
+  (`room`, seeds from 1000, `-PcableRooms=N`, default 120; and `FOUND`, those that found a fault): ends on any face of a
+  closed room with blocks, cables and pipes in it, every cable size its spec gives, with rests or without. A span hung
+  round a corner is cut square across itself (`sections`), not along the axes.
 - `CableShapeTest`: the same scenes' shapes (no fold, no kink at a smooth ring, frames square, mitres within their cap,
   supported stretches inside the laid boxes, hung ones and corner boxes clear of blocks, corner boxes with volume (or
   flat where the runs' ends on them share an area) and the chains' whole sections on their faces, the route covered, deterministic; free spans the solver found no curve for
-  are counted), and the pieces' stored slices put back together: ring for ring the shape, every box once, sound as
+  are counted; a knee over an edge with room for it is a round quarter turn), the CAD checker over every block laid
+  through, a device cut at a random place out of each straight stretch, and the pieces' stored slices put back together: ring for ring the shape, every box once, sound as
   stored. `outerCornersOnABlockBoundary` checks OuterCornerBoundaryTest's corners, every tier's size, against the layers
   that test keeps clear; `aHangLandingJustBeforeABoxedCorner` a box that takes a hang's landing. `-PcableShape=FILE`,
   `-PcableShapeScenes=N` (default 60), `-PcableShapeDebug=SEEDS` (`-i`: lines starting SHAPEDBG). `ShapeStorageTest`:

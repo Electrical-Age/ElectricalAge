@@ -23,31 +23,35 @@ public class CableShapeTest {
     @Test
     void shapesHoldTogether() throws Exception {
         List<String> found = new ArrayList<>();
-        int routed = 0, rings = 0, spans = 0, hung = 0;
+        int routed = 0, rings = 0, spans = 0, hung = 0, knees = 0;
         List<String> unhung = new ArrayList<>();
-        for (int seed = 0; seed < SCENES; seed++) {
+        int[] seeds = CableContinuityTest.seeds(SCENES);
+        for (int seed : seeds) {
             Object[] sc = CableContinuityTest.scene(seed);
             RestPreviewTest.World w = (RestPreviewTest.World) sc[0];
             int tier = (int) sc[1];
             boolean rests = (boolean) sc[4];
-            Object[] l = RestPreviewTest.laid(w, tier, (long[]) sc[2], (long[]) sc[3], rests, 1500);
+            CableSpec spec = CableContinuityTest.spec(sc);
+            Object[] l = CableContinuityTest.laid(sc);
             // (the shape from the scene as it was before the lay: laying writes its rests into the scene's own blocks)
             w = (RestPreviewTest.World) CableContinuityTest.scene(seed)[0];
             if (l.length < 4) continue;
             routed++;
             @SuppressWarnings("unchecked") List<CableRouter.Step> steps = (List<CableRouter.Step>) l[2];
             @SuppressWarnings("unchecked") List<CablePart> cps = (List<CablePart>) l[3];
-            CablePart.Tier t = CablePlacer.tierOf(tier, null);
-            RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
+            CablePart.Tier t = CablePlacer.tierOf(tier, spec);
+            RouteKind kind = RouteKind.cable(tier, spec);
             boolean was = Rests.enabled;
             Rests.enabled = rests;
             CableShape.Shape shape;
             List<CableHang.Hang> hangs;
+            List<double[]> air;
             try {
                 hangs = CableHang.hangs(w, kind, steps);
                 // (free spans the solver found no curve for: drawn straight through the air)
                 CableHang.Route r = CableHang.route(w, kind, steps);
-                for (double[] sp : CableHang.spans(r)) {
+                air = CableHang.spans(r);
+                for (double[] sp : air) {
                     if (CableHang.shortDrop(r, sp)) continue;
                     spans++;
                     boolean got = false;
@@ -94,10 +98,17 @@ public class CableShapeTest {
             CableShape.Shape back = reassembled(shape, (RestPreviewTest.World) l[0], cps, found, name);
             if (back != null)
                 for (String bad : check(back, steps, hangs, boxes((RestPreviewTest.World) l[0], cps), w, rests, true)) found.add(name + ": stored: " + bad);
-            for (CablePart c : cps) found.addAll(cutKeepsShape(c, name));
+            java.util.Random rnd = new java.util.Random(seed);
+            for (CablePart c : cps) {
+                found.addAll(cutKeepsShape(c, name, null));
+                found.addAll(cutKeepsShape(c, name, rnd));
+            }
+            for (String bad : checked((RestPreviewTest.World) l[0], cps)) found.add(name + ": " + bad);
+            knees += knees(shape, steps, hangs, air, name, found);
         }
-        StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d rings, %d findings; %d of %d free spans hung%n",
-            SCENES, routed, rings, found.size(), hung, spans));
+        StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d rings, %d findings; %d of %d free spans hung, %d round knees%n",
+            seeds.length, routed, rings, found.size(), hung, spans, knees));
+        System.out.print("CableShapeTest: " + rep);
         for (String u : unhung) rep.append("(not hung: ").append(u).append(")\n");
         for (String f : found) rep.append(f).append('\n');
         String out = System.getProperty("cable.shape");
@@ -211,13 +222,14 @@ public class CableShapeTest {
     }
 
     /**
-     * A device cutting each straight stretch of 4 voxels or more out of c at its middle (two voxels, as DevicePlacer.cut):
+     * A device cutting each straight stretch of 4 voxels or more of c at its middle (two voxels out of it, as
+     * DevicePlacer.cut), or (rnd given) anywhere in it, any length out of it:
      * each half keeps its share of c's shape (CablePart.shapeUnder), checked against the geometry, not the clip's own
      * arcs. Each half has a shape (unless the cut lies in a hung span); its rings are c's rings, unchanged and each kept
      * once, except its END caps at the cut, whose centres lie on the cut's plane; and every ring of c clear of the cut
      * (more than a voxel along the stretch from its middle, or off the stretch) is kept. Findings, or nothing.
      */
-    static List<String> cutKeepsShape(CablePart c, String name) {
+    static List<String> cutKeepsShape(CablePart c, String name, java.util.Random rnd) {
         List<String> found = new ArrayList<>();
         CableShape.Slice whole = CableShape.decode(c.shape);
         if (whole == null || c.isKnuckle() || whole.chains().isEmpty()) return found;
@@ -225,21 +237,23 @@ public class CableShapeTest {
         double run = 0, reach = 2.5;   // (a centre lies at most half the thickest cable off its line)
         for (int k = 0; k + 5 < p.length; k += 3) {
             int a = p[k] != p[k + 3] ? 0 : p[k + 1] != p[k + 4] ? 1 : 2, d = Math.abs(p[k + 3 + a] - p[k + a]), dir = Integer.signum(p[k + 3 + a] - p[k + a]);
-            int m = p[k + a] + dir * (d / 2);
-            double cutArc = run + d / 2;
+            // (cut out: half voxels either side of m, at least a voxel left at each end)
+            int half = rnd == null || d < 4 ? 1 : 1 + rnd.nextInt((d - 2) / 2), mid = rnd == null || d < 4 ? d / 2 : 1 + half + rnd.nextInt(d - 1 - 2 * half);
+            int m = p[k + a] + dir * mid;
+            double cutArc = run + mid;
             run += d;
             if (d < 4) continue;
             boolean hung = false;
-            for (CablePart.Drawn dr : c.drawn()) hung |= dr.s0() < cutArc + 1 && dr.s1() > cutArc - 1;
+            for (CablePart.Drawn dr : c.drawn()) hung |= dr.s0() < cutArc + half && dr.s1() > cutArc - half;
             if (hung) continue;
             int[] first = java.util.Arrays.copyOf(p, k + 6), second = java.util.Arrays.copyOfRange(p, k, p.length);
-            first[k + 3 + a] = m - dir;
-            second[a] = m + dir;
+            first[k + 3 + a] = m - dir * half;
+            second[a] = m + dir * half;
             List<CableShape.Ring> kept = new ArrayList<>();
             int fallback = 0;
             for (int h = 0; h < 2; h++) {
                 CableShape.Slice sl = CableShape.decode(c.shapeUnder(new CablePart(c.tier, c.spec, c.face, h == 0 ? first : second)));
-                double plane = h == 0 ? m - dir : m + dir;
+                double plane = h == 0 ? m - dir * half : m + dir * half;
                 if (sl == null) {   // (fine where c's rings don't cross the cut's plane: nothing of c's own lies there)
                     boolean crosses = false;
                     for (List<CableShape.Ring> wc : whole.chains())
@@ -269,11 +283,67 @@ public class CableShapeTest {
             }
             for (List<CableShape.Ring> wc : whole.chains())
                 for (CableShape.Ring w : wc) {
-                    boolean clear = !onStretch(w, p, k, a, reach) || Math.abs(w.c()[a] - m) > 1 + 1e-6;
+                    boolean clear = !onStretch(w, p, k, a, reach) || Math.abs(w.c()[a] - m) > half + 1e-6;
                     if (clear && fallback == 0 && kept.stream().noneMatch(x -> x == w)) found.add(name + ": the cut halves lose a ring clear of the cut, at " + p(w.c()));
                 }
         }
         return found;
+    }
+
+    /** The CAD checker over every block the lay went through, drawn whole: what it finds that isn't among the parts that
+     *  were there before. */
+    static List<String> checked(RestPreviewTest.World w, List<CablePart> cps) {
+        Set<Object> mine = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        mine.addAll(cps);
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<List<Long>, List<VoxelPart>> e : w.blocks.entrySet()) {
+            if (e.getValue().stream().noneMatch(mine::contains)) continue;
+            Set<String> old = new java.util.HashSet<>();
+            for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(e.getValue().stream().filter(q -> !mine.contains(q)).toList(), null)))
+                old.add(is.rule());
+            for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(old.isEmpty() ? e.getValue() : e.getValue().stream().filter(mine::contains).toList(), null)))
+                out.add("checker, block " + e.getKey() + ": " + is.toString().replaceAll("@[0-9a-f]+", ""));
+        }
+        return out;
+    }
+
+    /**
+     * Where the route turns over an edge with room for it, the cable goes round: a quarter turn of rings about the edge,
+     * their centres half the height off it, evenly turned, their inner side on the edge. Room: both runs lie on their
+     * supports for twice the cable's size from the corner, and the turn is a bend alone. Returns how many there were.
+     */
+    static int knees(CableShape.Shape shape, List<CableRouter.Step> steps, List<CableHang.Hang> hangs, List<double[]> air, String name, List<String> found) {
+        List<CableShape.Seg> segs = CableShape.segments(steps, shape.width(), shape.height());
+        double room = 2 * Math.max(shape.width(), shape.height());
+        int n = 0;
+        for (int i = 1; i < segs.size(); i++) {
+            CableShape.Seg a = segs.get(i - 1), b = segs.get(i);
+            double s = b.s0();
+            if (!b.convexBefore() || a.s1() - a.s0() < room || b.s1() - b.s0() < room) continue;
+            if (Math.abs(VoxelGeometry.dot(a.t(), b.t())) > 0.5 || VoxelGeometry.dist(a.t(), b.n()) > 1e-6) continue;
+            if (hangs.stream().anyMatch(h -> h.from() < s + room && h.to() > s - room)) continue;
+            if (air.stream().anyMatch(q -> q[0] < s + room && q[1] > s - room)) continue;
+            n++;
+            List<CableShape.Ring> at = new ArrayList<>();
+            for (List<CableShape.Ring> c : shape.chains()) for (CableShape.Ring r : c) if (Math.abs(r.s() - s) < 1e-9) at.add(r);
+            if (at.size() < 5) {
+                found.add(name + ": a knee of " + at.size() + " rings at s " + s);
+                continue;
+            }
+            // (the edge: the corner's point, an odd width half a voxel to the high side)
+            double[] edge = VoxelGeometry.add(b.p0(), CableShape.shift(a, shape.height()));
+            for (int k = 0; k < at.size(); k++) {
+                CableShape.Ring r = at.get(k);
+                double ang = k == 0 ? 0 : Math.toDegrees(Math.acos(Math.min(1, VoxelGeometry.dot(at.get(k - 1).n(), r.n()))));
+                double[] in = VoxelGeometry.sub(r.at(0, -shape.height() / 2), edge);
+                if (len(in) > 0.02 || ang > 20) {
+                    found.add(name + ": a knee not round its edge at s " + s + ", ring " + k + ": " + p(r.c()) + String.format(", inner side %.2f off it, turned %.0f°", len(in), ang));
+                    break;
+                }
+            }
+            if (VoxelGeometry.dist(at.get(0).n(), a.n()) > 1e-3 || VoxelGeometry.dist(at.get(at.size() - 1).n(), b.n()) > 1e-3) found.add(name + ": a knee short of a quarter turn at s " + s);
+        }
+        return n;
     }
 
     /** Ring w's centre lies by the stretch from point k along axis a (within reach of its line, between its ends). */
@@ -590,15 +660,17 @@ public class CableShapeTest {
             CableRouter.Step a = steps.get(i - 1), b = steps.get(i);
             total += Math.abs(b.x() - a.x()) + Math.abs(b.y() - a.y()) + Math.abs(b.z() - a.z());
         }
-        // (from end to end: a chain's end ring, or a corner box holding the route's end within the cable's size of it)
-        double first = Double.MAX_VALUE, last = -Double.MAX_VALUE, slack = Math.max(shape.width(), shape.height()) + 1;
+        // (from end to end: a chain's end ring, or a corner box holding the route's end; one box may hold two corners and
+        // the short run between them)
+        double first = Double.MAX_VALUE, last = -Double.MAX_VALUE;
+        CableRouter.Step e0 = steps.get(0), e1 = steps.get(steps.size() - 1);
         for (List<CableShape.Ring> c : shape.chains()) {
             first = Math.min(first, c.get(0).s());
             last = Math.max(last, c.get(c.size() - 1).s());
         }
         for (CableShape.Box b : shape.boxes()) {
-            first = Math.min(first, b.s() - slack);
-            last = Math.max(last, b.s() + slack);
+            if (within(b, new double[]{e0.x(), e0.y(), e0.z()}, 1e-6)) first = 0;
+            if (within(b, new double[]{e1.x(), e1.y(), e1.z()}, 1e-6)) last = total;
         }
         if (first > 1e-6 || last < total - 1e-6) bad.add(String.format("covers s %.2f..%.2f of 0..%.2f", first, last, total));
         int folds = 0, kinks = 0, frames = 0, outside = 0, blocked = 0, order = 0, shortChain = 0, butts = 0;
@@ -650,7 +722,8 @@ public class CableShapeTest {
                 for (double u : new double[]{0.05, 0.5, 0.95})
                     for (int k = 0; k < 5; k++) {
                         // (the corners pulled in a little, and the centre)
-                        double[] q = new double[3];
+                        // (over a hung span the top corners as they are, not given: that put them up to 0.15 voxel above a thin cable)
+                        double[] q = new double[3], mid = VoxelGeometry.lerp(rs.get(i).c(), rs.get(i + 1).c(), u);
                         for (int c = 0; c < 3; c++) {
                             double ctr = rs.get(i).c()[c] * (1 - u) + rs.get(i + 1).c()[c] * u;
                             double cor = k == 4 ? ctr : a[k][c] * (1 - u) + b[k][c] * u;
@@ -658,7 +731,7 @@ public class CableShapeTest {
                         }
                         if (!hung) {
                             if (boxes != null && !inside(boxes, q) && outside++ < 3) bad.add(String.format("outside the laid boxes between rings %d and %d at %s", i, i + 1, p(q)));
-                        } else if (inBlocked(space, rests, q, rs.get(i).n()) && blocked++ < 3)
+                        } else if (inBlocked(space, rests, q, VoxelGeometry.dot(VoxelGeometry.sub(q, mid), rs.get(i).n()) > 1e-6 ? null : rs.get(i).n()) && blocked++ < 3)
                             bad.add(String.format("hung span in a blocked voxel between rings %d and %d at %s", i, i + 1, p(q)));
                     }
             }

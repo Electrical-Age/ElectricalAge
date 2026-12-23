@@ -46,15 +46,15 @@ public class CableContinuityTest {
     @Test
     void drawnCablesAreContinuous() throws Exception {
         List<Finding> found = new ArrayList<>();
-        int routed = 0, cuts = 0, off = 0;
+        int routed = 0, cuts = 0, off = 0, hungCuts = 0;
         long t0 = System.nanoTime();
         List<String> errors = new ArrayList<>();
         String only = System.getProperty("cable.continuity.seeds");
-        for (int seed = 0; seed < SCENES; seed++) {
+        int[] seeds = seeds(SCENES);
+        for (int seed : seeds) {
             if (only != null && !java.util.Arrays.asList(only.split(",")).contains(Integer.toString(seed))) continue;
             Object[] sc = scene(seed);
-            RestPreviewTest.World w = (RestPreviewTest.World) sc[0];
-            Object[] l = RestPreviewTest.laid(w, (int) sc[1], (long[]) sc[2], (long[]) sc[3], (boolean) sc[4], 1500);
+            Object[] l = laid(sc);
             if (l.length < 4) {
                 if (errors.size() < 10) errors.add(seed + ": " + l[1]);
                 continue;
@@ -67,30 +67,43 @@ public class CableContinuityTest {
             int bodies = bodies(boxes);
             if (bodies != 1) found.add(new Finding(seed, (String) sc[5], "drawn in " + bodies + " pieces apart", ((long[]) sc[2]).clone()));
             String name = (String) sc[5];
-            int margin = CablePlacer.tierOf((int) sc[1], null).width() / 2 + 2, reach = CablePlacer.tierOf((int) sc[1], null).width() + 3;
+            CablePart.Tier ti = CablePlacer.tierOf((int) sc[1], spec(sc));
+            int width = ti.width(), margin = Math.max(width / 2, ti.height()) + 2, reach = width + 3;
+            List<CableHang.Hang> hangs = hangs(sc, steps);
+            List<CableShape.Seg> segs = CableShape.segments(steps, 1, 1);
+            for (String bad : sections(sc, steps, hangs, faces)) found.add(new Finding(seed, name, bad, ((long[]) sc[2]).clone()));
+            double arc = 0;
             for (int i = 1; i < steps.size(); i++) {
                 CableRouter.Step a = steps.get(i - 1), b = steps.get(i);
                 int k = axis(a, b);
                 if (k < 0) continue;
                 long len = Math.abs(c(b, k) - c(a, k)), dir = Long.signum(c(b, k) - c(a, k));
+                double from = arc;
+                arc += len;
                 // (every boundary in the segment holds cable either side; jogs and size steps only clear of the bends
                 // at its ends, where the other leg would be in the cuts)
                 // (not the boundaries at a vertex: the route's ends, or a bend whose knee turns before the cut)
                 for (long t = 1; t + 1 < len; t++) {
+                    // (a span hung round a corner cuts it: it needn't cross the planes across the route's own runs. The
+                    // drawn cable is cut across the span itself instead: sections)
+                    if (roundCorner(hangs, segs, from + t, 1)) {
+                        hungCuts++;
+                        continue;
+                    }
                     long[] p = {a.x(), a.y(), a.z()};
                     p[k] += dir * t;
                     long[] q = p.clone();
                     q[k] += dir;
                     cuts++;
-                    String bad = seam(faces, p, q, k, t >= margin && t + margin < len, reach);
+                    String bad = seam(faces, p, q, k, t >= margin && t + margin < len && !roundCorner(hangs, segs, from + t, margin), reach);
                     if (bad == OFF) off++;
                     else if (bad != null) found.add(new Finding(seed, name, bad, q));
                 }
         }
             }
         pictures(found);
-        StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d cuts (%d off the route's steps: hung chords), %d findings%n",
-            SCENES, routed, cuts, off, found.size()));
+        StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d cuts (%d off the route's steps: hung chords; %d more in spans hung round a corner), %d findings%n",
+            seeds.length, routed, cuts, off, hungCuts, found.size()));
         rep.append(String.format("%.0f s%n", (System.nanoTime() - t0) / 1e9));
         for (String e : errors) rep.append("unrouted ").append(e).append('\n');
         for (Finding f : found) rep.append(f).append('\n');
@@ -98,6 +111,67 @@ public class CableContinuityTest {
         if (out != null) Files.writeString(Path.of(out), rep);
         if (!Boolean.getBoolean("cable.continuity.reportOnly"))
             org.junit.jupiter.api.Assertions.assertTrue(found.isEmpty(), rep.substring(0, Math.min(rep.length(), 4000)));
+    }
+
+    /** The scene's hung spans, as laid (from the scene as it was before the lay). */
+    static List<CableHang.Hang> hangs(Object[] sc, List<CableRouter.Step> steps) {
+        boolean was = Rests.enabled;
+        Rests.enabled = (boolean) sc[4];
+        try {
+            return CableHang.hangs(((RestPreviewTest.World) sc[0]).copy(), RouteKind.cable((int) sc[1], spec(sc)), steps);
+        } finally {
+            Rests.enabled = was;
+        }
+    }
+
+    /** Does arc s lie in a hung span with a corner of the route in it, or within near of one? */
+    static boolean roundCorner(List<CableHang.Hang> hangs, List<CableShape.Seg> segs, double s, double near) {
+        for (CableHang.Hang h : hangs)
+            if (s > h.from() - near && s < h.to() + near)
+                for (int i = 1; i < segs.size(); i++) if (segs.get(i).s0() > h.from() - 1e-6 && segs.get(i).s0() < h.to() + 1e-6) return true;
+        return false;
+    }
+
+    /**
+     * The drawn cable cut square across each hung span, a hair either side of each point of its curve: both cuts hold the
+     * whole cross-section, where the span is and turned as it is. What is wrong (the first two of a span).
+     */
+    static List<String> sections(Object[] sc, List<CableRouter.Step> steps, List<CableHang.Hang> hangs, List<double[]> faces) {
+        List<String> bad = new ArrayList<>();
+        CablePart.Tier t = CablePlacer.tierOf((int) sc[1], spec(sc));
+        CableShape.Shape shape = CableShape.of(steps, t.width(), t.height(), hangs, (RestPreviewTest.World) sc[0]);
+        double w = t.width() / 2.0, h = t.height() / 2.0;
+        for (CableHang.Hang hg : hangs) {
+            int n = 0;
+            for (CableShape.Ring r : shape.rings()) {
+                if (r.kind() != CableShape.SMOOTH || r.s() < hg.from() + 0.3 || r.s() > hg.to() - 0.3) continue;
+                double[] dir = CableShape.ringDir(r);
+                for (double off : new double[]{-0.05, 0.05}) {
+                    double[] at = VoxelGeometry.axpy(r.c(), dir, off), lo = {9, 9}, hi = {-9, -9};
+                    for (double[] q : faces) {
+                        int m = (int) q[0];
+                        for (int i = 0; i < m; i++) {
+                            int j = (i + 1) % m;
+                            double[] a = {q[1 + 3 * i] - at[0], q[2 + 3 * i] - at[1], q[3 + 3 * i] - at[2]}, b = {q[1 + 3 * j] - at[0], q[2 + 3 * j] - at[1], q[3 + 3 * j] - at[2]};
+                            double pa = VoxelGeometry.dot(a, dir), pb = VoxelGeometry.dot(b, dir);
+                            if ((pa < 0) == (pb < 0)) continue;
+                            double[] x = VoxelGeometry.lerp(a, b, pa / (pa - pb));
+                            double[] uv = {VoxelGeometry.dot(x, r.b()), VoxelGeometry.dot(x, r.n())};
+                            // (past it: another leg of the route, or the bend's far side, its middle hardly further off)
+                            if (Math.abs(uv[0]) > w + JOG || Math.abs(uv[1]) > h + JOG) continue;
+                            for (int c = 0; c < 2; c++) {
+                                lo[c] = Math.min(lo[c], uv[c]);
+                                hi[c] = Math.max(hi[c], uv[c]);
+                            }
+                        }
+                    }
+                    double miss = Math.max(Math.max(Math.abs(lo[0] + w), Math.abs(hi[0] - w)), Math.max(Math.abs(lo[1] + h), Math.abs(hi[1] - h)));
+                    if (miss > JOG && n++ < 2)
+                        bad.add(String.format("hung span's section off by %.2f px at %s [%.2f,%.2f..%.2f,%.2f]", miss, CableShapeTest.p(r.c()), lo[0], lo[1], hi[0], hi[1]));
+                }
+            }
+        }
+        return bad;
     }
 
     /** -Dcable.continuity.pictures=DIR: each finding's scene drawn close round it, from two sides (the first 24). */
@@ -110,7 +184,7 @@ public class CableContinuityTest {
         for (Finding f : found) {
             if (rows.size() >= 24 || !seen.add(f.seed() + "/" + f.at()[0] / 8 + "/" + f.at()[1] / 8 + "/" + f.at()[2] / 8)) continue;
             Object[] sc = scene(f.seed());
-            Object[] l = RestPreviewTest.laid((RestPreviewTest.World) sc[0], (int) sc[1], (long[]) sc[2], (long[]) sc[3], (boolean) sc[4], 1500);
+            Object[] l = laid(sc);
             long[] a = f.at();
             double[] fit = {a[0] - 10, a[1] - 6, a[2] - 10, a[0] + 10, a[1] + 10, a[2] + 10};
             CableLookPreviewTest.Scene s = RestPreviewTest.scene((RestPreviewTest.World) l[0], fit);
@@ -294,6 +368,7 @@ public class CableContinuityTest {
      * pipes along block rows; two ends on the floor or on a block's top. {world, tier, a, b, rests, description}.
      */
     static Object[] scene(int seed) {
+        if (seed >= ROOM) return room(seed);
         Random rnd = new Random(seed * 7919L + 17);
         RestPreviewTest.World w = new RestPreviewTest.World();
         RestPreviewTest.floor(w, -1, 8, -1, 8);
@@ -378,6 +453,87 @@ public class CableContinuityTest {
         boolean rests = rnd.nextBoolean();
         d.append("hops; ").append(CablePart.TIERS[tier].name()).append(rests ? ", rests" : "");
         return new Object[]{w, tier, a, b, rests, d.toString()};
+    }
+
+    /** The first room's seed (room). */
+    static final int ROOM = 1000, ROOMS = Integer.getInteger("cable.rooms", 120);
+
+    /** Rooms past the first ROOMS that found a fault once: a route's end off its wall half a voxel (1146), a hung span
+     *  through a block's corner (1439, 1712, 2189, 2513). */
+    static final int[] FOUND = {1146, 1439, 1712, 2189, 2513};
+
+    /** The scenes the drawing tests run: the first n of scene, the rooms, and those that found a fault. */
+    static int[] seeds(int n) {
+        return java.util.stream.Stream.of(java.util.stream.IntStream.range(0, n), java.util.stream.IntStream.range(ROOM, ROOM + ROOMS), java.util.stream.IntStream.of(FOUND))
+            .flatMapToInt(q -> q).distinct().toArray();
+    }
+
+    /** The scene laid as the kit lays it (RestPreviewTest.laid). */
+    static Object[] laid(Object[] sc) {
+        return RestPreviewTest.laid((RestPreviewTest.World) sc[0], (int) sc[1], spec(sc), (long[]) sc[2], (long[]) sc[3], (boolean) sc[4], 1500);
+    }
+
+    /** A scene's cable spec (null: its tier's preset). */
+    static CableSpec spec(Object[] sc) {
+        return sc.length > 6 ? (CableSpec) sc[6] : null;
+    }
+
+    /**
+     * A room 5 x 3 x 5 blocks inside: walls, a floor with holes and a ceiling, blocks standing or hanging in it, old
+     * cables along any face and pipes through the air; two ends on any faces (floor, ceiling, wall, a block's side). Every
+     * cable tier (thermal, field bus and 1 kV too), a power cable of any cross-section (its width and height follow).
+     * As scene, and the spec.
+     */
+    static Object[] room(int seed) {
+        Random rnd = new Random(seed * 6151L + 5);
+        RestPreviewTest.World w = new RestPreviewTest.World();
+        StringBuilder d = new StringBuilder("room ");
+        for (int x = -1; x <= 5; x++)
+            for (int y = -1; y <= 3; y++)
+                for (int z = -1; z <= 5; z++) {
+                    boolean shell = x < 0 || x > 4 || y < 0 || y > 2 || z < 0 || z > 4;
+                    if (shell ? y >= 0 || rnd.nextInt(4) > 0 : rnd.nextInt(14) == 0) w.solid.add(RestPreviewTest.World.key(x, y, z));
+                }
+        for (int i = rnd.nextInt(5); i > 0; i--) {
+            // (an old cable along a face, or a pipe, right through the room; its blocks' parts kept clear of what is there)
+            int along = rnd.nextInt(3), t = rnd.nextInt(CablePart.TIERS.length), n = (along + 1 + rnd.nextInt(2)) % 3, side = rnd.nextInt(2);
+            boolean pipe = rnd.nextInt(3) == 0;
+            int[] cell = {rnd.nextInt(5), rnd.nextInt(3), rnd.nextInt(5)}, size = {5, 3, 5};
+            int off = 4 + 2 * rnd.nextInt(5);
+            for (cell[along] = 0; cell[along] < size[along]; cell[along]++) {
+                if (w.solid.contains(RestPreviewTest.World.key(cell[0], cell[1], cell[2]))) continue;
+                int[] pts = new int[6];
+                pts[3 + along] = 16;
+                pts[n] = pts[3 + n] = pipe ? 8 : 16 * side;
+                pts[3 - n - along] = pts[6 - n - along] = off;
+                VoxelPart part = pipe ? new PipePart(t % 3, pts) : new CablePart(t, null, 2 * (n == 1 ? 0 : n == 2 ? 1 : 2) + side, pts);
+                List<VoxelPart> there = w.at(cell[0], cell[1], cell[2]);
+                java.util.BitSet u = w.used(there, false), v = w.used(List.of(part), false);
+                if (!u.intersects(v)) there.add(part);
+            }
+            d.append(pipe ? "pipe " : "cable ");
+        }
+        w.blocks.values().removeIf(List::isEmpty);
+        long[] a = faceEnd(w, rnd), b = faceEnd(w, rnd);
+        int tier = rnd.nextInt(CablePart.TIERS.length);
+        CableSpec spec = CableSpec.power(tier) && rnd.nextInt(3) > 0 ? new CableSpec(rnd.nextInt(CableSpec.MM2.length), rnd.nextInt(16)).forTier(tier) : null;
+        boolean rests = rnd.nextInt(4) > 0;
+        CablePart.Tier ti = CablePlacer.tierOf(tier, spec);
+        d.append("faces ").append(a[3]).append(" to ").append(b[3]).append(", ").append(ti.name()).append(' ').append(ti.width()).append('x').append(ti.height()).append(rests ? ", rests" : "");
+        return new Object[]{w, tier, a, b, rests, d.toString(), spec};
+    }
+
+    /** A random end in a room: an even point on any face of a solid block that a free one lies against, {x, y, z, face}. */
+    static long[] faceEnd(RestPreviewTest.World w, Random rnd) {
+        while (true) {
+            long[] c = {rnd.nextInt(5), rnd.nextInt(3), rnd.nextInt(5)};
+            int f = rnd.nextInt(6), n = CableRouter.axis(f);
+            int[] dv = CableRouter.DV[f];
+            if (w.solid.contains(RestPreviewTest.World.key(c[0], c[1], c[2])) || !w.solid.contains(RestPreviewTest.World.key(c[0] + dv[0], c[1] + dv[1], c[2] + dv[2]))) continue;
+            long[] e = {c[0] * 16 + 2 + 2 * rnd.nextInt(6), c[1] * 16 + 2 + 2 * rnd.nextInt(6), c[2] * 16 + 2 + 2 * rnd.nextInt(6), f};
+            e[n] = c[n] * 16 + (f % 2 == 0 ? 0 : 16);
+            return e;
+        }
     }
 
     /** A random end: an even point on the floor, or on top of a solid block, lying on -y. */
