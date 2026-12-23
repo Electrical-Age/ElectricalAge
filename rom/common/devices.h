@@ -12,6 +12,8 @@
 #define INFO_TICKS_LO     EA_IO(0, 0x50)   /* ticks this computer has run (loaded and powered) */
 #define INFO_TICKS_HI     EA_IO(0, 0x54)
 #define INFO_RESET_CAUSE  EA_IO(0, 0x58)
+#define INFO_WORLD_LO     EA_IO(0, 0x5C)   /* the world's clock in ticks: 24000 a day, 0 is 6:00 of the first */
+#define INFO_WORLD_HI     EA_IO(0, 0x60)
 
 /* timer */
 #define TIMER_CMP_LO      EA_IO(1, 0x00)   /* the timer interrupt is pending while ticks >= compare */

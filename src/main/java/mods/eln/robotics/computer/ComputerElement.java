@@ -249,6 +249,8 @@ public class ComputerElement extends TransparentNodeElement implements mods.eln.
         if (!overheard.isEmpty()) runner.overhear(overheard);
         for (int c = 0; c < levels.length; c++) levels[c] = port.read(c);
         runner.busState(port.address(), port.bus() != null, levels);
+        var world = node.coordonate.world();
+        if (world != null) runner.worldTime(world.getOverworldClockTime());   // (as the menu bar's clock: ComputerScreen.clock)
         if (runner.tick(powered)) {   // (its screen output went to screenOutput)
             for (Packet p : runner.takePackets()) port.send(p);
             if (powered) machine.takeJoules(machine.ratedJoulesPerTick() * Math.min(1.0, runner.lastRan() / (double) runner.budget));

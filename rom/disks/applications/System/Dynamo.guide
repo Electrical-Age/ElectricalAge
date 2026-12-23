@@ -11,6 +11,7 @@ New to the mouse? Tutorial, on the desk, teaches windows and menus by doing.
 @{"The Filer and the disks" link Filer}
 @{"Prefs" link Prefs}
 @{"Monitor, for the bus" link Monitor}
+@{"Clock and its alarms" link Clock}
 @{"Writing an application" link Apps}
 @{"Probe, when a program goes wrong" link Probe}
 @{"Where to read more" link More}
@@ -85,6 +86,20 @@ Monitor lists every packet on the computer's RS485 bus as it goes by, whoever it
 Type an address or a colour in the Address line and press Enter to see only that one's packets, coming and going; type all, or leave it empty, to show everything again. Use the Type menu to show only one type. Changing a filter also checks the recent packets already heard. Pause holds the list still while you read; Resume shows the latest of what went by meanwhile.
 
 On a busy bus, packets arrive faster than anyone can read, so Monitor skips some in the list and notes how many. The bottom line counts everything heard, and any missed if the bus outruns it.
+@endnode
+
+@node Clock "Clock and its alarms"
+Clock shows the world's time and the day. Its alarms write to the computer's RS485 bus at a set time every day, so lamps can go on at dusk and a machine can start at dawn.
+
+Press New, then fill in the lines below the list, pressing Enter after each:
+
+  Time       6:30, 18:05 or 7:15 pm
+  Target     a colour channel, such as red; or a device's address, 30, or 30/2 for its index 2
+  Value      the number to send; for a colour, 0 to 1
+
+Press On, and the alarm waits for its time. Ring now tries it at once. To have a lamp on only at night, make two alarms, one that sets the colour to 1 and one that sets it to 0.
+
+Alarms ring only while Clock is open and the computer is on; minimise it to keep it out of the way. If its time passes while everyone sleeps, an alarm rings when they wake. Clock keeps its alarms on its own disk.
 @endnode
 
 @node Apps "Writing an application"

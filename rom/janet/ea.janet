@@ -38,6 +38,15 @@
 
 (defn ticks "The computer's clock: game ticks it has run (20 a second)." [] (ea/ticks))
 (defn now "The computer's clock in seconds." [] (/ (ea/ticks) 20))
+(defn world-time
+  "The world's time, as the menu bar shows it: {:day :hour :minute :ticks}. ticks counts on from day to day (24000 a
+  day, 1000 an hour); it jumps when players sleep, and goes back if an operator sets the time."
+  []
+  (def ticks (ea/world-time))
+  (def t (+ ticks 6000))   # (the world begins at 6:00)
+  (def of-day (mod t 24000))
+  {:day (math/floor (/ t 24000)) :hour (math/floor (/ of-day 1000)) :minute (math/floor (/ (mod of-day 1000) (/ 1000 60)))
+   :ticks ticks})
 
 (defn spawn
   "Run (f ;args) as a task of its own, beside the others; returns its fiber."
@@ -1304,6 +1313,7 @@
   "Start the scheduler: the REPL tab, and a floppy's startup.janet (A: first, then B:) if there is one (the ROM does
   this at boot)."
   []
+  (ea/trim)   # (a quarter of a megabyte only a debugger of the ROM itself would read)
   (set root-env-of-os (curenv))
   (def env (make-env (curenv)))
   (set repl-env env)

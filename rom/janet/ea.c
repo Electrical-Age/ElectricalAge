@@ -107,6 +107,14 @@ JANET_FN(cfun_ticks, "(ea/ticks)", "Game ticks this computer has run (20 a secon
     return janet_wrap_number((double) ticks());
 }
 
+JANET_FN(cfun_world_time, "(ea/world-time)", "The world's clock in ticks: 24000 a day, 0 is 6:00 of the first day.") {
+    janet_fixarity(argc, 0);
+    (void) argv;
+    uint32_t hi, lo;
+    do { hi = INFO_WORLD_HI; lo = INFO_WORLD_LO; } while (hi != INFO_WORLD_HI);
+    return janet_wrap_number((double) (int64_t) ((uint64_t) hi << 32 | lo));
+}
+
 JANET_FN(cfun_input, "(ea/input)", "The terminal's typed bytes waiting, as a string (empty if none).") {
     janet_fixarity(argc, 0);
     (void) argv;
@@ -288,7 +296,7 @@ JANET_FN(cfun_heap, "(ea/heap)",
 void ea_register(JanetTable *env) {
     JanetRegExt fns[] = {
         JANET_REG("ea/send", cfun_send), JANET_REG("ea/recv", cfun_recv), JANET_REG("ea/tap", cfun_tap), JANET_REG("ea/tap-lost", cfun_tap_lost), JANET_REG("ea/level", cfun_level),
-        JANET_REG("ea/address", cfun_address), JANET_REG("ea/ticks", cfun_ticks), JANET_REG("ea/input", cfun_input),
+        JANET_REG("ea/address", cfun_address), JANET_REG("ea/ticks", cfun_ticks), JANET_REG("ea/world-time", cfun_world_time), JANET_REG("ea/input", cfun_input),
         JANET_REG("ea/wait", cfun_wait), JANET_REG("ea/run", cfun_run), JANET_REG("ea/break?", cfun_break),
         JANET_REG("ea/display-input", cfun_editor_input), JANET_REG("ea/display-write", cfun_editor_write),
         JANET_REG("ea/names", cfun_names), JANET_REG("ea/quote", cfun_quote), JANET_REG("ea/halt", cfun_halt), JANET_REG("ea/reset", cfun_reset), JANET_REG("ea/heap", cfun_heap), JANET_REG_END};

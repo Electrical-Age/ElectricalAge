@@ -108,9 +108,16 @@ public final class Runner implements Runnable {
     static final int DISPLAY_QUEUE_MAX = 256 * 1024;
     private final java.util.concurrent.atomic.AtomicInteger displayQueued = new java.util.concurrent.atomic.AtomicInteger();
 
+    private long worldTime;
+
     public void insert(int drive, Floppy f) {
         disks[drive] = f;
         diskChanged[drive] = true;
+    }
+
+    /** The world's clock (Machine.worldTime), for the next exchange. */
+    public void worldTime(long ticks) {
+        worldTime = ticks;
     }
 
     public void busState(int address, boolean onBus, double[] levels) {
@@ -267,6 +274,7 @@ public final class Runner implements Runnable {
         lastRan = ranThisTick;
         m.advance((int) Math.min(Integer.MAX_VALUE, hostTicks - machineTicks));
         machineTicks = hostTicks;
+        m.worldTime = worldTime;
         m.bus.setState(address, onBus, levels);
         if (!packetsIn.isEmpty()) {
             m.bus.give(packetsIn);

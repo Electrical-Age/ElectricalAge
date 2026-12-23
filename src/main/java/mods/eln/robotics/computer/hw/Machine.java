@@ -26,6 +26,8 @@ public final class Machine implements Mmio {
     long ticks, timerCmp = -1;
     boolean halted;
     int resetCause;
+    /** The world's clock in ticks (0 is 6:00 of its first day), as of the last exchange; not saved, as it is the world's. */
+    public long worldTime;
     /** Break was pressed and the program hasn't taken it yet (the software interrupt line). */
     boolean breakPending;
 
@@ -41,6 +43,8 @@ public final class Machine implements Mmio {
                     case 0x50 -> (int) ticks;
                     case 0x54 -> (int) (ticks >>> 32);
                     case 0x58 -> resetCause;
+                    case 0x5C -> (int) worldTime;
+                    case 0x60 -> (int) (worldTime >>> 32);
                     default -> 0;
                 };
             }

@@ -121,8 +121,25 @@ JANET_FN(cfun_probe_source, "(ea/probe-source)", "Probe's own source, from the R
     return janet_cstringv(ea_probe_src);
 }
 
+JANET_FN(cfun_trim, "(ea/trim)",
+         "Free the local names and line numbers, which only a debugger or a stack trace reads, of every function made so "
+         "far: at boot, Janet's own and the stdlib's (259 KB, a third of what a two-chip computer had free).") {
+    janet_fixarity(argc, 0);
+    (void) argv;
+    for (JanetGCObject *o = janet_vm.blocks; o; o = o->data.next) {
+        if ((o->flags & JANET_MEM_TYPEBITS) != JANET_MEMORY_FUNCDEF) continue;
+        JanetFuncDef *def = (JanetFuncDef *) o;
+        janet_free(def->symbolmap);
+        def->symbolmap = NULL;
+        def->symbolmap_length = 0;
+        janet_free(def->sourcemap);
+        def->sourcemap = NULL;
+    }
+    return janet_wrap_nil();
+}
+
 void ea_register_debug(JanetTable *env) {
     JanetRegExt fns[] = {JANET_REG("ea/line-breaks", cfun_line_breaks), JANET_REG("ea/where", cfun_where),
-                         JANET_REG("ea/probe-source", cfun_probe_source), JANET_REG_END};
+                         JANET_REG("ea/probe-source", cfun_probe_source), JANET_REG("ea/trim", cfun_trim), JANET_REG_END};
     janet_cfuns_ext(env, "ea", fns);
 }

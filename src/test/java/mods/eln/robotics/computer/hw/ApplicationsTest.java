@@ -414,6 +414,71 @@ class ApplicationsTest extends StdlibTest {
         assertFalse(screen.console.toString().contains("error"), screen.console.toString());
     }
 
+    /**
+     * Clock (Baughn 2026-12-23): alarms that write to the bus at a time of the world's day, once however far the time
+     * jumps (sleep), in their order, not when it is set back; kept on the disk.
+     */
+    @Test
+    void theClocksAlarmsWriteToTheBus() throws IOException {
+        m.bus.setState(200, true, new double[16]);
+        m.worldTime = 24000 * 3 + 500;
+        start("clock");
+        run(20);
+        assertTrue(text(screen, 2, 16).startsWith("Day 3"), dump(screen));
+        assertTrue(text(screen, 2, 10).contains("\u2588"), text(screen, 2, 10));
+        m.editor.give(event(new Form.Symbol("press"), 2L, 21L));
+        run(10);
+        String[][] entries = {{"5", "7:15 pm"}, {"6", "30/2"}, {"7", "0.5"}};
+        for (String[] e : entries) {
+            m.editor.give(screen.submit(2, Integer.parseInt(e[0]), e[1]));
+            run(10);
+            assertEquals(screen.seq, element(screen, 2, Integer.parseInt(e[0])).busySeq, "the line is free again");
+        }
+        assertTrue(element(screen, 2, 3).msg.toString().contains("off 19:15  write 0.5 to address 30, index 2"), element(screen, 2, 3).msg.toString());
+        m.editor.give(screen.submit(2, 5, "25:00"));
+        run(10);
+        assertTrue(text(screen, 2, 4).startsWith("A time is like"), text(screen, 2, 4));
+        m.editor.give(event(new Form.Symbol("press"), 2L, 22L));   // on
+        m.editor.give(event(new Form.Symbol("press"), 2L, 21L));   // and another: 6:00, red to 1
+        run(20);
+        m.editor.give(event(new Form.Symbol("press"), 2L, 22L));
+        run(20);
+        assertTrue(element(screen, 2, 3).msg.toString().contains("on  06:00  set red to 1"), element(screen, 2, 3).msg.toString());
+        sent.clear();
+        m.worldTime = 24000 * 3 + 13249;
+        run(10);
+        assertEquals(List.of(), sent, "not yet");
+        m.worldTime++;
+        run(10);
+        assertEquals(1, sent.size(), sent.toString());
+        assertTrue(sent.get(0).target() == 30 && sent.get(0).type() == PacketType.WRITE && sent.get(0).index() == 2 && sent.get(0).value() == 0.5f, sent.toString());
+        run(20);
+        assertEquals(1, sent.size(), "once");
+        m.worldTime = 24000 * 5 + 14000;   // (two days on: each once, 6:00 before 19:15)
+        run(10);
+        assertEquals(List.of(1, 30), sent.subList(1, sent.size()).stream().map(Packet::target).toList().stream().map(t -> t == 30 ? 30 : 1).toList(), sent.toString());
+        m.worldTime = 0;
+        run(10);
+        assertEquals(3, sent.size(), "set back: none");
+        type("(length (parse (slurp \"A:/Clock.app/alarms.jdn\")))");
+        tick(20, "\n2\n> ");
+        type("(do (proc/close 2) (app/launch \"A:/Clock.app/\"))");
+        tick(40, "\n2\n> ");
+        run(20);
+        assertTrue(element(screen, 2, 3).msg.toString().contains("on  19:15"), "kept: " + dump(screen));
+    }
+
+    /** Two chips, the least a computer runs on: with the desk up, there is still room for a program and its big pieces. */
+    @Test
+    void theDeskLeavesRoomOnTwoChips() throws IOException {
+        m.floppy.insert(0, new Floppy(java.util.UUID.randomUUID(), applications(), false));
+        type("(proc/start \"desk\" run-file \"a:/startup.janet\")");
+        tick(40, "\n2\n> ");
+        run(80);
+        type("(do (gccollect) (let [[_ free _ largest] (ea/heap)] (if (and (> free 650000) (> largest 150000)) \"room\" [free largest])))");
+        tick(20, "\n\"room\"\n> ");
+    }
+
     /** Bus Monitor: packets for others show; an address or a type picks among them; closed, it stops listening. */
     @Test
     void theBusMonitorShowsTheWholeWire() throws IOException {

@@ -733,6 +733,7 @@ class StdlibTest {
         m.editor.give("(select 2 2 0)\n".getBytes(StandardCharsets.UTF_8));
         for (int t = 0; t < 20 && screen.scene.windows.get(3) == null; t++) tick(1, null);
         assertNotNull(screen.scene.windows.get(3), "an editor tab; console: " + screen.console);
+        tick(5, null);   // (its window comes before what is in it)
         assertEquals("(print 1)", screen.scene.windows.get(3).elements.get(4).msg.get(10));
     }
 
