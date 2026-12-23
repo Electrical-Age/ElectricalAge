@@ -7,7 +7,7 @@ import MnaSpec.SparseLU.Impl
 /-
 M9: the sparse factors (`SparseFactors`), in exact arithmetic. `P A Q = L U` with `L` unit lower and `U` upper
 triangular, whatever order the pivots were taken in (`rowOf`, `colOf` are any permutations):
-  - `forward_solves`, `backward_solves`: the substitutions as the Java runs them solve the two triangles
+  - `forward_solves` (`_unit`), `backward_solves`: the substitutions solve the triangles, `L` and `U` or `Uᵀ` and `Lᵀ`
   - `solve_correct`, `solveTransposed_correct`: with them, `solve` gives `A x = b`, `solveTransposed` `xᵀ A = bᵀ`
   - `solveTransposed_row`: from `e_p`, that is row `p` of the inverse (no symmetry of `A` asked)
   - `regular_iff_pivots`: `A` is regular exactly when no pivot is zero, so `null` is the right answer to a zero one
@@ -22,10 +22,11 @@ open Matrix Finset
 
 variable {α : Type*} [Field α] {n : ℕ}
 
-/-- `y k = b k - ∑ j < k, L k j * y j` solves `L y = b`, `L` unit lower triangular. -/
+/-- `y k = (b k - ∑ j < k, L k j * y j) * (L k k)⁻¹` solves `L y = b`, `L` lower triangular with no zero on its diagonal
+    (`Uᵀ`, for the transposed solve; `L` itself with ones there, `forward_solves_unit`). -/
 theorem forward_solves (L : Matrix (Fin n) (Fin n) α) (b y : Fin n → α)
-    (hdiag : ∀ k, L k k = 1) (hlow : ∀ k j, k < j → L k j = 0)
-    (hy : ∀ k, y k = b k - ∑ j ∈ univ.filter (· < k), L k j * y j) : L *ᵥ y = b := by
+    (hdiag : ∀ k, L k k ≠ 0) (hlow : ∀ k j, k < j → L k j = 0)
+    (hy : ∀ k, y k = (b k - ∑ j ∈ univ.filter (· < k), L k j * y j) * (L k k)⁻¹) : L *ᵥ y = b := by
   funext k
   have hsplit : ∑ j, L k j * y j = L k k * y k + ∑ j ∈ univ.filter (· < k), L k j * y j := by
     rw [← Finset.sum_filter_add_sum_filter_not univ (· < k), add_comm]
@@ -37,8 +38,17 @@ theorem forward_solves (L : Matrix (Fin n) (Fin n) α) (b y : Fin n → α)
     · intro h
       exact absurd (Finset.mem_filter.mpr ⟨mem_univ k, lt_irrefl k⟩) h
   show ∑ j, L k j * y j = b k
-  rw [hsplit, hdiag, one_mul, hy k]
+  rw [hsplit]
+  have hk : L k k * y k = b k - ∑ j ∈ univ.filter (· < k), L k j * y j := by
+    rw [hy k, mul_comm, mul_assoc, inv_mul_cancel₀ (hdiag k), mul_one]
+  rw [hk]
   ring
+
+/-- `forward_solves` with ones on the diagonal: no division. -/
+theorem forward_solves_unit (L : Matrix (Fin n) (Fin n) α) (b y : Fin n → α)
+    (hdiag : ∀ k, L k k = 1) (hlow : ∀ k j, k < j → L k j = 0)
+    (hy : ∀ k, y k = b k - ∑ j ∈ univ.filter (· < k), L k j * y j) : L *ᵥ y = b :=
+  forward_solves L b y (fun k => by rw [hdiag]; exact one_ne_zero) hlow fun k => by rw [hdiag, inv_one, mul_one]; exact hy k
 
 /-- `z k = (y k - ∑ j > k, U k j * z j) * (U k k)⁻¹` solves `U z = y`, `U` upper triangular with no zero pivot. -/
 theorem backward_solves (U : Matrix (Fin n) (Fin n) α) (y z : Fin n → α)
