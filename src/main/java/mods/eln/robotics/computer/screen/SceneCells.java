@@ -304,29 +304,32 @@ public final class SceneCells {
 
     void ask(Scene.Window win) {
         int[][] lay = askLayout(win);
+        // (a crashed program's is red in every pen set: Baughn 2026-12-23)
+        boolean fault = win.ask.size() > 6 && win.ask.get(6) instanceof Form.Keyword k && k.name().equals("fault");
+        int paper = fault ? 0xFF9A2A22 : pens.ask(), ink = fault ? 0xFFF4F0E6 : pens.askText(), button = fault ? 0xFFB8564A : pens.askButton();
         int x = lay[0][0], y = lay[0][1], bw = lay[0][2], bh = lay[0][3];
-        fill(x, y, bw, bh, pens.ask());
-        put(x, y, '╔', pens.askText());
-        put(x + bw - 1, y, '╗', pens.askText());
-        put(x, y + bh - 1, '╚', pens.askText());
-        put(x + bw - 1, y + bh - 1, '╝', pens.askText());
+        fill(x, y, bw, bh, paper);
+        put(x, y, '╔', ink);
+        put(x + bw - 1, y, '╗', ink);
+        put(x, y + bh - 1, '╚', ink);
+        put(x + bw - 1, y + bh - 1, '╝', ink);
         for (int xx = x + 1; xx < x + bw - 1; xx++) {
-            put(xx, y, '═', pens.askText());
-            put(xx, y + bh - 1, '═', pens.askText());
+            put(xx, y, '═', ink);
+            put(xx, y + bh - 1, '═', ink);
         }
         for (int yy = y + 1; yy < y + bh - 1; yy++) {
-            put(x, yy, '║', pens.askText());
-            put(x + bw - 1, yy, '║', pens.askText());
+            put(x, yy, '║', ink);
+            put(x + bw - 1, yy, '║', ink);
         }
         String title = Form.str(win.ask, 3, "");
-        if (!title.isEmpty()) text(" " + title + " ", x + 1, y, bw - 2, pens.askText());
+        if (!title.isEmpty()) text(" " + title + " ", x + 1, y, bw - 2, ink);
         String[] lines = Form.str(win.ask, 4, "").split("\n", -1);
-        for (int i = 0; i < lines.length; i++) text(lines[i], x + 2, y + 1 + i, bw - 4, pens.askText());
+        for (int i = 0; i < lines.length; i++) text(lines[i], x + 2, y + 1 + i, bw - 4, ink);
         List<String> b = buttons(win.ask);
         for (int i = 0; i < b.size(); i++) {
             int[] at = lay[1 + i];
-            fill(at[0], y + bh - 2, at[1], 1, pens.askButton());
-            text(" " + b.get(i) + " ", at[0], y + bh - 2, at[1], pens.askText());
+            fill(at[0], y + bh - 2, at[1], 1, button);
+            text(" " + b.get(i) + " ", at[0], y + bh - 2, at[1], ink);
         }
     }
 

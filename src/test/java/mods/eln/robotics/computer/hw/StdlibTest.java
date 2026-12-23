@@ -394,39 +394,158 @@ class StdlibTest {
         assertEquals("u.janet", screen.scene.windows.get(2).title, "the window's title follows the file");
     }
 
+    // ---- Probe
+
+    static final String PROGRAM = "(defn twice [x]\\n  (def y (* x 2))\\n  y)\\n\\n(defn work [n]\\n  (def a (twice n))\\n"
+        + "  (def b (try (do\\n    (def q (twice a))\\n    (+ q 1)) ([e] 0)))\\n  (sleep 0.5)\\n  (+ a b))\\n\\n(var i 0)\\n(forever\\n  (work (++ i)))\\n";
+
+    /** The rows of list id in Probe's window (the last opened). */
+    List<String> rows(int w, int id) {
+        var e = screen.scene.windows.get(w).elements.get(id);
+        List<String> out = new ArrayList<>();
+        if (e != null) for (Object o : (List<?>) e.msg.get(7)) out.add(o.toString());
+        return out;
+    }
+
+    List<String> source(int w) {
+        return rows(w, screen.scene.windows.get(w).elements.containsKey(100) ? 100 : 101);
+    }
+
+    String label(int w, int id) {
+        var e = screen.scene.windows.get(w).elements.get(id);
+        return e == null ? "" : e.msg.get(6).toString();
+    }
+
+    void send(String event) {
+        m.editor.give((event + "\n").getBytes(StandardCharsets.UTF_8));
+        tick(25, null);
+    }
+
+    int row(List<String> rows, String want) {
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).contains(want)) return i;
+        return fail("no " + want + " in " + rows);
+    }
+
+    /** Selects the row of list id holding want. */
+    void pick(int w, int id, String want) {
+        send("(select " + w + " " + id + " " + row(rows(w, id), want) + ")");
+    }
+
+    /** The line Probe marks as the one the task stands at. */
+    String here(int w) {
+        return source(w).stream().filter(r -> r.startsWith(" >") || r.startsWith("*>")).findFirst().orElse("nowhere in " + source(w)).substring(2).strip();
+    }
+
+    /** Baughn (2026-12-23): Probe shows a program's source, calls and variables, stops it at a line and steps it on. */
     @Test
-    void theInspectorShowsTasksStacksAndValues() {
-        type("(proc/start \"sleeper\" (fn [] (var secret 42) (sleep 100) secret))");
+    void probeStopsAndStepsAProgram() {
+        type("(do (spit \"RAM:/p.janet\" \"" + PROGRAM + "\") (proc/start \"worker\" run-file \"RAM:/p.janet\"))");
+        tick(40, "\n2\n> ");
+        type("(probe)");
+        tick(60, "\n3\n> ");
+        tick(20, null);
+        pick(3, 20, "worker");
+        assertTrue(source(3).size() >= 15 && source(3).get(0).contains("1 (defn twice"), source(3) + " " + screen.console);
+        // a breakpoint on a blank line goes to the next with code
+        send("(select 3 " + (screen.scene.windows.get(3).elements.containsKey(100) ? 100 : 101) + " 3)");
+        assertTrue(source(3).stream().noneMatch(r -> r.startsWith("*") && r.contains("  4 ")), source(3).toString());
+        send("(press 3 4)");
+        // clear it again, and set one in work
+        type("(do (table/clear breaks) (ea/line-breaks nil nil false) (put breaks \"RAM:/p.janet\" @{6 true}) (ea/line-breaks \"RAM:/p.janet\" [6] true))");
+        tick(60, "\n1\n> ");
+        for (int t = 0; t < 60 && !label(3, 9).startsWith("Stopped"); t++) tick(1, null);
+        assertTrue(label(3, 9).startsWith("Stopped at p.janet line 6"), label(3, 9) + " " + screen.console);
+        assertEquals("6   (def a (twice n))", here(3));
+        assertTrue(rows(3, 21).get(0).startsWith("work 6"), rows(3, 21).toString());
+        assertTrue(rows(3, 22).stream().anyMatch(r -> r.startsWith("n = ")), rows(3, 22).toString());
+        // the computer runs on meanwhile
+        type("(+ 40 2)");
+        tick(20, "\n42\n> ");
+        send("(press 3 1)");   // into the call
+        assertEquals("2   (def y (* x 2))", here(3));
+        assertTrue(rows(3, 22).stream().anyMatch(r -> r.startsWith("x = ")), rows(3, 22).toString());
+        send("(press 3 1)");   // its last line: back to the caller, not to its first line
+        assertTrue(here(3).startsWith("7 ") || here(3).startsWith("8 "), here(3));
+        for (int k = 0; k < 6 && !here(3).startsWith("8 "); k++) send("(press 3 2)");
+        assertEquals("8     (def q (twice a))", here(3));
+        send("(press 3 1)");   // into a call inside a try
+        assertEquals("2   (def y (* x 2))", here(3));
+        assertTrue(rows(3, 21).stream().anyMatch(r -> r.startsWith("work ")), "the calls go on through the try: " + rows(3, 21));
+        send("(press 3 3)");
+        for (int k = 0; k < 6 && !here(3).startsWith("10 "); k++) send("(press 3 2)");
+        assertEquals("10   (sleep 0.5)", here(3));
+        send("(press 3 2)");   // over a sleep: it stops when it wakes
+        assertEquals("11   (+ a b))", here(3));
+        send("(press 3 4)");   // on, to the breakpoint in the next round
+        assertEquals("6   (def a (twice n))", here(3));
+        // closed, Probe takes its breakpoints along and lets the task go
+        send("(closed 3)");
+        assertNull(screen.scene.windows.get(3));
+        type("(do (def before (length paused)) (sleep 2) [before (length paused) (length breaks) (length tasks)])");
+        tick(80, "(0 0 0 ");
+        assertFalse(screen.console.toString().contains("error"), screen.console.toString());
+    }
+
+    /** What the inspector did: any task's calls, their variables, and what is inside a value; one Probe at a time. */
+    @Test
+    void probeShowsTasksAndValues() {
+        type("(proc/start \"sleeper\" (fn [] (var secret @[42 @{:deep \"down\"}]) (sleep 100) secret))");
         tick(20, "\n2\n> ");
+        type("(probe)");
+        tick(60, "\n3\n> ");
+        tick(20, null);
+        assertTrue(rows(3, 20).contains("sleeper"), rows(3, 20).toString());
+        pick(3, 20, "waiting");
+        assertTrue(rows(3, 21).get(0).startsWith("sleep"), rows(3, 21).toString());
+        send("(select 3 21 1)");
+        pick(3, 22, "secret = @[...] 2");
+        assertTrue(rows(3, 22).contains("0 = 42"), rows(3, 22).toString());
+        pick(3, 22, "1 = @{...}");
+        assertTrue(rows(3, 22).contains(":deep = \"down\""), rows(3, 22).toString());
+        assertTrue(label(3, 12).startsWith("secret > 1"), label(3, 12));
+        pick(3, 22, ".. back");
+        assertTrue(rows(3, 22).contains("0 = 42"), rows(3, 22).toString());
         type("(inspect)");
         tick(20, "\n3\n> ");
-        var list = screen.scene.windows.get(3).elements.get(2);
-        String rows = list.msg.get(7).toString();
-        assertTrue(rows.contains("sleeper (tab 2)") && rows.contains("task pending"), rows);
-        // select the task row (the third: REPL, sleeper, its task), then its frames, then a frame's slots
-        int task = ((java.util.List<?>) list.msg.get(7)).indexOf(((java.util.List<?>) list.msg.get(7)).stream().filter(r -> r.toString().startsWith("  task")).findFirst().get());
-        m.editor.give(("(select 3 2 " + task + ")\n").getBytes(StandardCharsets.UTF_8));
-        tick(5, null);
-        String frames = screen.scene.windows.get(3).elements.get(2).msg.get(7).toString();
-        assertTrue(frames.contains("#0 sleep") && frames.contains("#1"), frames);
-        m.editor.give("(select 3 2 1)\n".getBytes(StandardCharsets.UTF_8));
-        tick(5, null);
-        String slots = screen.scene.windows.get(3).elements.get(2).msg.get(7).toString();
-        assertTrue(slots.contains("= 42"), slots);
-        // the header says where it is, whole; Back goes up a level at a time
-        String header = screen.scene.windows.get(3).elements.get(1).msg.get(6).toString();
-        assertTrue(header.startsWith("2: #1"), header);
-        m.editor.give("(press 3 3)\n".getBytes(StandardCharsets.UTF_8));
-        tick(5, null);
-        assertEquals(frames, screen.scene.windows.get(3).elements.get(2).msg.get(7).toString());
-        m.editor.give("(press 3 3)\n".getBytes(StandardCharsets.UTF_8));
-        tick(5, null);
-        assertTrue(screen.scene.windows.get(3).elements.get(2).msg.get(7).toString().contains("sleeper (tab 2)"));
-        // (inspect) again brings the same tab forward instead of opening another
-        type("(inspect)");
-        tick(20, "\n3\n> ");
-        assertNull(screen.scene.windows.get(4));
+        assertNull(screen.scene.windows.get(4), "one Probe");
         assertEquals(3, screen.scene.active);
+    }
+
+    /**
+     * Baughn (2026-12-23): a crashed task says so in a red box over its program's window; Probe opens where it crashed.
+     * One box for a program, behind any requester of its own; a task stopped by Break has none.
+     */
+    @Test
+    void aCrashedTaskSaysSo() {
+        type("(do (spit \"RAM:/bad.janet\" \"(defn f [a]\\n  (def b (* 2 a))\\n  (+ b nil))\\n(f 21)\\n\")"
+            + " (proc/start \"bad\" run-file \"RAM:/bad.janet\"))");
+        tick(40, "\n2\n> ");
+        tick(10, null);
+        var ask = screen.scene.windows.get(2).ask;
+        assertNotNull(ask, screen.console.toString());
+        assertTrue(ask.toString().contains("at bad.janet line 3") && ask.toString().contains("Task halted. Dynamo fault 0000"), ask.toString());
+        assertEquals("fault", ((mods.eln.robotics.computer.screen.Form.Keyword) ask.get(6)).name());
+        send("(answer 2 65001 0)");
+        tick(60, null);
+        assertNull(screen.scene.windows.get(2).ask);
+        assertTrue(label(3, 9).startsWith("Crashed at bad.janet line 3"), label(3, 9) + " " + screen.console);
+        assertEquals("3   (+ b nil))", here(3));
+        assertTrue(rows(3, 22).containsAll(List.of("a = 21", "b = 42")), rows(3, 22).toString());
+        // a program's own requester stays until it is answered; its crash's box comes after it
+        type("(proc/start \"asks\" (fn [] (def t (proc/tab)) (ui/ask t 1 \"Mine\" \"?\" [\"OK\"] (fn [i] (print \"answered\"))) (error \"oops\")))");
+        tick(20, "\n4\n> ");
+        tick(5, null);
+        assertEquals("Mine", screen.scene.windows.get(4).ask.get(3));
+        send("(answer 4 1 0)");
+        assertEquals("Dynamo fault", screen.scene.windows.get(4).ask.get(3));
+        send("(answer 4 65001 1)");
+        assertNull(screen.scene.windows.get(4).ask);
+        // Break isn't a crash
+        type("(proc/start \"loop\" (fn [] (forever)))");
+        tick(5, null);
+        m.pressBreak();
+        send("(break 5)");
+        assertNull(screen.scene.windows.get(5) == null ? null : screen.scene.windows.get(5).ask);
     }
 
     @Test

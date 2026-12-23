@@ -145,7 +145,7 @@
   (desk-menus))
 (set desk-menus
      (fn []
-       (ui/menus t [["Desk" ["Open Shell" "s"] ["New Shell" "n"] ["Look at the drives" "r"] nil ["Open A:" ""] ["Open B:" ""] ["Open RAM:" ""]]
+       (ui/menus t [["Desk" ["Open Shell" "s"] ["New Shell" "n"] ["Probe" "p"] ["Look at the drives" "r"] nil ["Open A:" ""] ["Open B:" ""] ["Open RAM:" ""]]
                     ["Screen" [(mode-item 80 25) ""] [(mode-item 120 40) ""]]]
                  (fn [menu item]
                    (case (string/trim item "* ")
@@ -153,6 +153,7 @@
                      "120 x 40" (set-mode 120 40)
                      "Open Shell" (do (ui/restore 1) (ui/focus 1))
                      "New Shell" (shell/new)
+                     "Probe" (probe)
                      "Look at the drives" (do (set shown nil) (layout (survey)))
                      "Open A:" (open-filer "A:/")
                      "Open B:" (open-filer "B:/")

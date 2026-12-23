@@ -7,6 +7,7 @@
 extern const char ea_janet_src[];
 void ea_register(JanetTable *env);
 void ea_register_disk(JanetTable *env);
+void ea_register_debug(JanetTable *env);
 void ea_irq(uint32_t cause);
 void ea_trap(uint32_t cause, uint32_t epc, uint32_t tval);
 uint32_t ea_heap_limit(void);
@@ -47,6 +48,7 @@ int main(void) {
     }
     ea_register(env);
     ea_register_disk(env);
+    ea_register_debug(env);
     printf("Janet %s on Electrical Age\n", JANET_VERSION);
     if (janet_dostring(env, ea_janet_src, "ea.janet", NULL) == 0)
         janet_dostring(env, "(ea/start)", "boot", NULL);
