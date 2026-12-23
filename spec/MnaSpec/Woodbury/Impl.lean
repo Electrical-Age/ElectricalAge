@@ -1,7 +1,8 @@
 /-
 Executable MNA linear algebra helpers (Lean core only — no Mathlib, compiled into `speccheck`).
-Matches `SubSystem.luSolve`, `SubSystem.factor`, Woodbury rank-k solve & `inverseAt`, and the
-symmetric-matrix Woodbury `inverseAt` corollary (`U^T A_0^{-1} = W^T`).
+Matches `SubSystem.luSolve` and `SubSystem.factor` (the low-rank update's small dense M), Woodbury rank-k solve &
+`inverseAt`, and the symmetric-matrix Woodbury `inverseAt` corollary (`U^T A_0^{-1} = W^T`). `A_0` itself Java factors
+sparse (`SparseLU/Impl.lean`); here it is factored dense, so `woodbury` vectors check the one against the other.
 Polymorphic over `α` so `--control` can run with `Skew`.
 -/
 namespace MnaSpec.Woodbury.Impl

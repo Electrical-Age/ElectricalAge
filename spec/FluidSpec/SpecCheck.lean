@@ -5,6 +5,7 @@ import FluidSpec.Split.Impl
 import FluidSpec.AD.Impl
 import MnaSpec.PortLaws.Impl
 import MnaSpec.Woodbury.Impl
+import MnaSpec.SparseLU.Impl
 /-
 Unified differential checker (`speccheck`, Lean core only — no Mathlib, builds in < 2 s).
 Reads tagged hex-encoded vector lines recorded by Java tests (`FLUIDCORE_VECTORS`):
@@ -13,7 +14,8 @@ Reads tagged hex-encoded vector lines recorded by Java tests (`FLUIDCORE_VECTORS
   F ...  Flux (`streams` ±37 cancellation-free, `checksp`, `pumpwork`, `turbinework`, `window`, `flowsig`)
   P ...  Split (`group` MixFluid.split invariants + lam <= 1, `waterair` mv >= 0 + cushion-free vapourMass)
   W ...  WaterGasFast ≡ MixFluid parity (state + slopes)
-  M ...  MNA (`droop`, `powersource`, `powerbipole`, `buck`, `getth`, `getth2`, `woodbury`, `symwoodbury`)
+  M ...  MNA (`droop`, `powersource`, `powerbipole`, `buck`, `getth`, `getth2`, `woodbury`, `symwoodbury`,
+         `sparselu`: factors of the matrix within 1e-14, the solves bit for bit)
   A ...  AD (`softplus` ±37, `lift1`, `lift2`, `proj` width-projection nGrad ∈ {0, 2, S+2})
 
 Usage: `lake exe speccheck <vectors-file> [--control] [--suite=V|S|F|P|W|M|A]`
@@ -270,6 +272,47 @@ def checkParity (control : Bool) (t : Array String) : String × Option String :=
 
 -- ===== M: MNA (PortLaws + Woodbury) =====
 
+/-- `sparselu`: Java's factors are well formed, their pivots pass the threshold, `L U` is `P A Q` within rounding, and
+    `solve` and `solveTransposed` give Java's doubles from them. `control`: the pivots changed by 1e-6. -/
+def checkSparseLU (control : Bool) (t : Array String) : Option String := Id.run do
+  let n := t[3]!.toNat!
+  let mut at_ := 4
+  let mut a : Array (Array Float) := #[]
+  for _ in [:n] do
+    a := a.push ((Array.range n).map fun c => parseHex t[at_ + c]!)
+    at_ := at_ + n
+  let rowOf := (Array.range n).map fun k => t[at_ + k]!.toNat!
+  let colOf := (Array.range n).map fun k => t[at_ + n + k]!.toNat!
+  let skew : Float := if control then 1.0 + 1e-6 else 1.0
+  let invDiag := (Array.range n).map fun k => parseHex t[at_ + 2 * n + k]! * skew
+  at_ := at_ + 3 * n
+  let mut parts : Array (Array (Nat × Float)) := #[]
+  for _ in [:2 * n] do
+    let m := t[at_]!.toNat!
+    parts := parts.push ((Array.range m).map fun i => (t[at_ + 1 + 2 * i]!.toNat!, parseHex t[at_ + 2 + 2 * i]!))
+    at_ := at_ + 1 + 2 * m
+  let f : MnaSpec.SparseLU.Impl.Factors Float :=
+    { rowOf, colOf, invDiag, l := (Array.range n).map fun k => parts[2 * k]!, u := (Array.range n).map fun k => parts[2 * k + 1]! }
+  if t.size != at_ + 3 * n then return some s!"{t.size} fields, not {at_ + 3 * n}"
+  if !MnaSpec.SparseLU.Impl.wellFormed f then return some "not well formed"
+  for k in [:n] do
+    for (j, v) in f.u[k]! do
+      if 0.1 * absF v * absF invDiag[k]! > 1.0 + 1e-12 then return some s!"pivot {k} is under a tenth of its row's entry {j}"
+  let lu := MnaSpec.SparseLU.Impl.product f
+  let largest := a.foldl (fun m row => row.foldl (fun m v => maxF m (absF v)) m) 0.0
+  for k in [:n] do
+    for j in [:n] do
+      let v := a[rowOf[k]!]![colOf[j]!]!
+      if !(absF (lu[k]![j]! - v) ≤ 1e-14 * largest) then return some s!"(L U)[{k},{j}] = {lu[k]![j]!}, A has {v}"
+  let b := (Array.range n).map fun i => parseHex t[at_ + i]!
+  let x := MnaSpec.SparseLU.Impl.solve f b
+  let xT := MnaSpec.SparseLU.Impl.solveTransposed f b
+  for i in [:n] do
+    let (jx, jT) := (parseHex t[at_ + n + i]!, parseHex t[at_ + 2 * n + i]!)
+    if !(ulpDist x[i]! jx == 0) then return some s!"solve x[{i}] spec={x[i]!} java={jx}"
+    if !(ulpDist xT[i]! jT == 0) then return some s!"solveTransposed x[{i}] spec={xT[i]!} java={jT}"
+  return none
+
 def checkMna (control : Bool) (t : Array String) : String × Option String :=
   let sub := t[1]!
   let src := t[2]!
@@ -379,6 +422,8 @@ def checkMna (control : Bool) (t : Array String) : String × Option String :=
       else if !approxEq sRB jRB 32 1e-9 1e-9 then some s!"getTh2 rB spec={sRB} java={jRB}"
       else none
     (s!"getth2:{src}", err)
+  else if sub == "sparselu" then
+    (s!"sparselu:{src}", checkSparseLU control t)
   else if sub == "woodbury" || sub == "symwoodbury" then
     let sym := sub == "symwoodbury"
     let n := t[3]!.toNat!

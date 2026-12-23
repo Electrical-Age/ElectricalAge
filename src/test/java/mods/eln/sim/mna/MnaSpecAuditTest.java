@@ -588,6 +588,72 @@ public class MnaSpecAuditTest {
         emitWoodburyVector("symwoodbury", "sym_net_r2", a0, sub, b.getId(), c.getId());
     }
 
+    /** The low-rank update over the sparse factors, on circuits of every component: Lean factors the matrix dense. */
+    @Test
+    void woodburyOverTheSparseFactorsMatchesTheDenseSpec() {
+        int emitted = 0;
+        for (int seed = 0; seed < 60; seed++) {
+            RandomCircuit c = new RandomCircuit(seed, 4 + seed % 12, 0.1, 100, true);
+            // (no open switches: Lean's answer is compared to 1e-9, which 1e9 ohm beside 0.1 doesn't allow either solver)
+            c.switches.forEach(s -> {
+                s.setDiode(false);
+                s.setState(true);
+            });
+            c.root.step();
+            for (int k = 0; k < Math.min(3, c.resistors.size()); k++) c.resistors.get(k).setR(c.resistors.get(k).getR() * (1.5 + k));
+            c.root.step();
+            SubSystem sub = c.root.systems.get(0);
+            if (sub.rank == 0) continue;
+            emitted++;
+            emitWoodburyVector("woodbury", "circuit" + seed, sub.A.toDense(), sub, seed % sub.stateCount, seed * 7 % sub.stateCount);
+            emitWoodburyVector("symwoodbury", "circuit" + seed, sub.A.toDense(), sub, seed % sub.stateCount, seed * 7 % sub.stateCount);
+        }
+        assertTrue(emitted > 40, emitted + " circuits with a low-rank update");
+    }
+
+    /** M9: the factors themselves, with what solve and solveTransposed make of them; also of matrices without symmetry. */
+    @Test
+    void m9_sparseFactorsMatchLeanSpec() {
+        double[][] ranges = {{0.1, 1e4}, {0.01, 1e5}, {1e-3, 1e9}};
+        for (int seed = 0; seed < 120; seed++) {
+            java.util.Random rnd = new java.util.Random(seed);
+            StampedMatrix m;
+            if (seed % 6 == 0) {
+                int n = 1 + rnd.nextInt(25);
+                m = new StampedMatrix(n);
+                for (int i = 0; i < n; i++) {
+                    m.add(i, (i + seed) % n, rnd.nextGaussian() * 10);
+                    for (int k = rnd.nextInt(4); k > 0; k--) m.add(i, rnd.nextInt(n), rnd.nextGaussian());
+                }
+            } else {
+                double[] r = ranges[seed % 3];
+                RandomCircuit c = new RandomCircuit(seed, seed == 119 ? 80 : 2 + seed % 25, r[0], r[1], true);
+                c.root.step();
+                m = c.root.systems.get(0).A;
+            }
+            SparseFactors f = SparseFactors.of(m);
+            assertTrue(f != null, "circuit " + seed + " is regular");
+            int n = m.n;
+            double[] b = new double[n], x = new double[n], xT = new double[n];
+            for (int i = 0; i < n; i++) b[i] = rnd.nextInt(3) == 0 ? 0 : rnd.nextGaussian() * 100;
+            f.solve(b, x);
+            f.solveTransposed(b, xT);
+            StringBuilder s = new StringBuilder("M sparselu circuit" + seed + " " + n);
+            for (double[] row : m.toDense()) for (double v : row) s.append(" ").append(hex(v));
+            for (int r : f.rowOf) s.append(" ").append(r);
+            for (int q : f.colOf) s.append(" ").append(q);
+            for (double d : f.invDiag) s.append(" ").append(hex(d));
+            for (int k = 0; k < n; k++) {
+                s.append(" ").append(f.lStart[k + 1] - f.lStart[k]);
+                for (int t = f.lStart[k]; t < f.lStart[k + 1]; t++) s.append(" ").append(f.lCol[t]).append(" ").append(hex(f.lVal[t]));
+                s.append(" ").append(f.uStart[k + 1] - f.uStart[k]);
+                for (int t = f.uStart[k]; t < f.uStart[k + 1]; t++) s.append(" ").append(f.uCol[t]).append(" ").append(hex(f.uVal[t]));
+            }
+            for (double[] v : new double[][]{b, x, xT}) for (double d : v) s.append(" ").append(hex(d));
+            emit(s.toString());
+        }
+    }
+
     /** Two-terminal SubSystem.getTh(a, b): grounded, floating, rank-1 transformer (through = 0, shareA > 1),
      *  transformer + parallel load (finite r with unclamped shareA > 1), and two separate SubSystems. */
     @Test
