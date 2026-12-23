@@ -123,10 +123,6 @@ public final class WorldCompat {
         return false;
     }
 
-    public static int getBlockLightOpacity(Level world, int x, int y, int z) {
-        return world.getBlockState(pos(x, y, z)).getLightDampening();
-    }
-
     public static int x(BlockEntity te) {
         return te.getBlockPos().getX();
     }

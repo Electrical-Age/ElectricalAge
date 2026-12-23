@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  */
 public final class SpLanguage implements LanguageAdapter {
     public static final SpLanguage INSTANCE = new SpLanguage();
-    static final Pattern IDENT = Pattern.compile("bus\\.[A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*"), NUMBER = Pattern.compile("[0-9]*\\.?[0-9]+"),
+    static final Pattern IDENT = Pattern.compile("bus\\.[A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*"), NUMBER = Pattern.compile("([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][-+]?[0-9]+)?"),
         DEFINITION = Pattern.compile("^\\s*(bus\\.[A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*)\\s*=(?!=)");
     static final String OPERATORS = "+-*&|/^,()<>=!;";
     /** The processor's own symbols, by name (for checking a program on the client). */

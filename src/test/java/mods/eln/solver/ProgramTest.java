@@ -103,6 +103,17 @@ public class ProgramTest {
     }
 
     @Test
+    void aNumberMayHaveASignedExponent() {
+        Program p = Program.compile("1e-3 + 2.5E+2 - .5e-1+1e2-3", inputs());
+        assertNull(p.error);
+        assertEquals(0.001 + 250 - 0.05 + 100 - 3, p.getValue(0.05), 1e-9);
+        Program name = Program.compile("x1e = 2\nx1e-3", inputs());   // (a name that ends like one is still a name)
+        assertNull(name.error);
+        assertEquals(-1, name.getValue(0.05), 1e-12);
+        assertTrue(Program.compile("1e-foo", inputs()).error.contains("1e is not defined"));
+    }
+
+    @Test
     void tooBigIsRefused() {
         assertTrue(Program.tooBig("A".repeat(Program.MAX_CHARS + 1)) != null);
         assertTrue(Program.tooBig("A\n".repeat(Program.MAX_LINES)) != null);

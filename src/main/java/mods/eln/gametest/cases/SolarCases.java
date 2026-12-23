@@ -13,6 +13,8 @@ import mods.eln.sim.mna.process.PvSourceBipole;
 import mods.eln.transparentnode.solarpanel.SolarPanelElement;
 import mods.eln.transparentnode.solarpanel.SolarPannelSlowProcess;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
 
@@ -25,7 +27,7 @@ public final class SolarCases {
     }
 
     public static List<TestCase> cases() {
-        return List.of(new SmallSolarCase(), new LoadedSolarCase(), new SolarGhostCase());
+        return List.of(new SmallSolarCase(), new LoadedSolarCase(), new SolarGhostCase(), new ShadedSolarCase());
     }
 
     /**
@@ -192,6 +194,103 @@ public final class SolarCases {
             ctx.check("solar small loaded: the sun warms the panel", panel.panelCelsius() > 20.2 && panel.panelCelsius() < 30,
                 String.format("%.2f C", panel.panelCelsius()));
             Eln.simulator.removeElectricalComponent(load);
+        }
+    }
+
+    /** What stands between a panel and the sun: a roof (block, slab, stair) darkens it, leaves dim it, glass doesn't. */
+    static final class ShadedSolarCase implements TestCase {
+        SolarPanelElement panel, big;
+
+        public String id() {
+            return "solar_shaded";
+        }
+
+        public int width() {
+            return 11;
+        }
+
+        public int height() {
+            return 12;
+        }
+
+        public int depth() {
+            return 9;
+        }
+
+        public int floorDepth() {
+            return 9;
+        }
+
+        public void build(TestContext ctx) {
+            var server = ctx.level().getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "time set noon");
+            server.setWeatherParameters(100000, 0, false, false);
+            panel = (SolarPanelElement) ctx.placeTransparent(Ids.transparent("Small Solar Panel"), ctx.at(5, 1, 1));
+            big = (SolarPanelElement) ctx.placeTransparent(Ids.transparent("2x3 Solar Panel"), ctx.at(5, 1, 5));
+        }
+
+        public void measure(TestContext ctx) {
+            SolarPannelSlowProcess process = TestContext.field(panel, "slowProcess");
+            BlockPos at = panel.node.coordonate.pos(), over = at.above(3);
+            double open = process.getSolarLight();
+            ctx.check("shaded: open sky first", open > 0.5, String.format("light %.4f", open));
+            shade(ctx, process, over, Blocks.STONE, 0);
+            shade(ctx, process, over, Blocks.STONE_SLAB, 0);
+            shade(ctx, process, over, Blocks.STONE_STAIRS, 0);
+            shade(ctx, process, over, Blocks.TINTED_GLASS, 0);
+            shade(ctx, process, over, Blocks.GLASS, open);
+            shade(ctx, process, over, Blocks.OAK_LEAVES, open * 14 / 15);
+            shade(ctx, process, at.above(1), Blocks.SNOW, open);
+            // a big panel's glass is where its front puts it (its ghosts turn with it): each front, a roof there and beside it
+            SolarPannelSlowProcess bigProcess = TestContext.field(big, "slowProcess");
+            BlockPos b = big.node.coordonate.pos();
+            int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            var fronts = new mods.eln.misc.Direction[]{mods.eln.misc.Direction.XN, mods.eln.misc.Direction.XP, mods.eln.misc.Direction.ZN, mods.eln.misc.Direction.ZP};
+            var kept = big.front;
+            for (int f = 0; f < 4; f++) {
+                big.front = fronts[f];
+                for (int k = 0; k < 4; k++)
+                    shade(ctx, bigProcess, b.offset(sides[k][0], 4, sides[k][1]), Blocks.STONE, k == f ? 0 : open);
+            }
+            big.front = kept;
+            // the roof is remembered, for when the chunk is unloaded, and saved
+            ctx.level().setBlock(over, Blocks.STONE.defaultBlockState(), 2);
+            process.process(6);
+            ctx.level().removeBlock(over, false);
+            var nbt = new net.minecraft.nbt.CompoundTag();
+            panel.writeToNBT(nbt);
+            ctx.check("shaded: the roof is saved", nbt.getDoubleOr("roof", -1) == 0, String.valueOf(nbt.get("roof")));
+            process.process(6);
+            panel.readFromNBT(nbt);
+            double roof = TestContext.field(process, "roof");
+            ctx.check("shaded: and loaded", roof == 0, String.valueOf(roof));
+            process.process(6);
+            panel.writeToNBT(nbt);
+            ctx.check("shaded: and its going too", nbt.getDoubleOr("roof", -1) == 1, String.valueOf(nbt.get("roof")));
+            // the sun 45 degrees down: a block on the diagonal shades it (either side: whichever the sun is on)
+            var saved = mods.eln.misc.Utils.daylightSource;
+            BlockPos east = at.offset(4, 5, 0), west = at.offset(-4, 5, 0);
+            try {
+                mods.eln.misc.Utils.daylightSource = (lvl, pos) -> new float[]{45, 0};
+                double low = process.getSolarLight();
+                ctx.check("shaded: sun at 45 degrees, open", low > 0.1, String.format("light %.4f", low));
+                ctx.level().setBlock(east, Blocks.STONE.defaultBlockState(), 2);
+                ctx.level().setBlock(west, Blocks.STONE.defaultBlockState(), 2);
+                double l = process.getSolarLight();
+                ctx.check("shaded: sun at 45 degrees behind a block on the diagonal", l == 0, String.format("light %.4f", l));
+            } finally {
+                mods.eln.misc.Utils.daylightSource = saved;
+                ctx.level().removeBlock(east, false);
+                ctx.level().removeBlock(west, false);
+            }
+        }
+
+        static void shade(TestContext ctx, SolarPannelSlowProcess process, BlockPos over, Block block, double expected) {
+            ctx.level().setBlock(over, block.defaultBlockState(), 2);
+            double l = process.getSolarLight();
+            ctx.level().removeBlock(over, false);
+            ctx.check("shaded: " + block.getName().getString() + " over the panel", Math.abs(l - expected) < 0.002,
+                String.format("light %.4f, expected %.4f", l, expected));
         }
     }
 

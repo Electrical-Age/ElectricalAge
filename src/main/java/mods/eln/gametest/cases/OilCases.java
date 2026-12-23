@@ -3869,6 +3869,7 @@ public final class OilCases {
                 case "compact_turbine_dry" -> {
                     ctx.check(id + ": dry, no power", p == 0 && turbine.source.getEffectiveP() < 1, String.format("%.1f W", p));
                     ctx.check(id + ": it says it is out of water", turbine.state().equals("Out of water"), turbine.state());
+                    ctx.check(id + ": its thermal power is the heat that warms it", Math.abs(turbine.heatIn - heat) < 0.05 * heat, String.format("%.0f W", turbine.heatIn));
                 }
                 case "compact_turbine_cold_start" ->
                     ctx.check(id + ": from cold on 1 kW, ~100 W within 3 minutes", p > 70, String.format("%.0f W at %.0f C", p, c));

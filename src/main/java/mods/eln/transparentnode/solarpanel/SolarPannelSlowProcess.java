@@ -1,12 +1,18 @@
 package mods.eln.transparentnode.solarpanel;
 
 
-import mods.eln.compat.WorldCompat;
+import mods.eln.ghost.GhostBlock;
 import mods.eln.misc.Coordonate;
 import mods.eln.misc.Utils;
+import mods.eln.node.NodeBlock;
 import mods.eln.sim.IProcess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
 
 public class SolarPannelSlowProcess implements IProcess {
     SolarPanelElement solarPannel;
@@ -29,6 +35,7 @@ public class SolarPannelSlowProcess implements IProcess {
     public void process(double time) {
         timeCounter -= time;
         SolarPanelElement p = solarPannel;
+        refreshRoof(time);
         if (timeCounter < 0) {
             light = getSolarLight();
             p.pv.curve().at(light, p.panelCelsius());
@@ -53,10 +60,6 @@ public class SolarPannelSlowProcess implements IProcess {
 
 
         Coordonate coordonate = solarPannel.node.coordonate;
-        Vec3 v = Utils.getVec05(coordonate);
-        double x = v.x + solarPannel.descriptor.solarOffsetX, y = v.y + solarPannel.descriptor.solarOffsetY, z = v.z + solarPannel.descriptor.solarOffsetZ;
-
-
         double lightAlpha = solarPannel.panelAlpha - solarAlpha;
         double light = Math.cos(lightAlpha);
 
@@ -71,31 +74,57 @@ public class SolarPannelSlowProcess implements IProcess {
         light *= (1 - 0.5 * weather[0]) * (1 - 0.5 * weather[1]);
 
 
-        double xD = Math.cos(solarAlpha), yD = Math.sin(solarAlpha);
+        if (light == 0) return 0;
+        // (EA's machines run in unloaded chunks too: nothing to look through there, so what was overhead when last loaded)
+        if (!world.hasChunkAt(BlockPos.containing(glass()))) return light * roof;
+        return light * clearness(world, Math.cos(solarAlpha), Math.sin(solarAlpha));
+    }
 
-        if (Math.abs(xD) > yD) {
-            xD = Math.signum(xD);
-            yD /= Math.abs(xD);
-        } else {
-            yD = 1.0;
-            xD /= yD;
-        }
-        int count = 0;
-        ///world.getChunkProvider().chunkExists(var1, var2)
-        while (world.hasChunk(((int) x) >> 4, ((int) z) >> 4)) { // 1.7.10 chunkExists = loaded
-            double opacity = WorldCompat.getBlockLightOpacity(world, (int) x, (int) y, (int) z);
-            light *= (255 - opacity) / 255;
-            if (light == 0.0) {
-                break;
-            }
+    /** What lay straight over the panel when its chunk was last loaded (0 dark .. 1 clear sky; saved with the panel). */
+    double roof = 1;
+    private double roofCounter = 0;
 
-            x += xD;
-            y += yD;
-            count++;
-            if (y > world.getMaxY()) break; // 26.x: build height is no longer 256
+    /** Every 5 s while the chunk is loaded: look at the roof. */
+    private void refreshRoof(double time) {
+        roofCounter -= time;
+        Coordonate c = solarPannel.node.coordonate;
+        if (roofCounter > 0 || !c.getWorldExist() || !c.world().hasChunkAt(BlockPos.containing(glass()))) return;
+        roofCounter = 5;
+        roof = clearness(c.world(), 0, 1);
+    }
+
+    /** Where the light is taken from: over the panel, turned with its front as its ghost blocks (it may be in the next chunk). */
+    private Vec3 glass() {
+        SolarPanelDescriptor d = solarPannel.descriptor;
+        return Vec3.atCenterOf(solarPannel.node.coordonate.pos())
+            .add(solarPannel.front.rotateFromXN(new Vec3(d.solarOffsetX, d.solarOffsetY, d.solarOffsetZ)));
+    }
+
+    /** The share of the sunlight that reaches the panel's glass from direction (xD, yD), yD not below 0: a block at a time
+     *  along the steeper axis, up to the top of the world or the first unloaded chunk. */
+    double clearness(Level world, double xD, double yD) {
+        Vec3 from = glass();
+        double x = from.x, y = from.y, z = from.z, step = Math.max(Math.abs(xD), yD), clear = 1;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        while (clear > 0 && y <= world.getMaxY() + 1 && world.hasChunkAt(at.set(x, y, z))) { // 1.7.10 chunkExists = loaded
+            clear *= clearness(world.getBlockState(at));
+            x += xD / step;
+            y += yD / step;
         }
-//		Utils.print("count : " + count + "   ");
-        return light;
+        return clear;
+    }
+
+    /**
+     * The share of the sunlight a block lets through: none for a full block, a slab or a stair (1.7.10's opacity 255),
+     * else less by its light dampening (0..15; leaves and water are 1). Not by snow lying on a panel (1.7.10: 0), nor by
+     * EA's own devices, cables and pipes: they don't fill their block, and a low sun looks along a whole row of panels.
+     */
+    static double clearness(BlockState s) {
+        if (s.getBlock() instanceof NodeBlock || s.getBlock() instanceof GhostBlock || s.getBlock() instanceof SnowLayerBlock) return 1;
+        if (s.useShapeForLightOcclusion())
+            for (Direction d : new Direction[]{Direction.DOWN, Direction.UP})
+                if (Shapes.faceShapeOccludes(Shapes.empty(), s.getFaceOcclusionShape(d))) return 0;
+        return Math.max(0, 15 - s.getLightDampening()) / 15.0;
     }
 
     public static double getSolarAlpha(Level world) {

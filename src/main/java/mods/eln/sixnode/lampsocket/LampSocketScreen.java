@@ -51,6 +51,7 @@ public class LampSocketScreen extends ElnScreen {
 
     @Override
     protected void update() {
+        channel.visible = render.poweredByLampSupply;   // (on its cable, no channel applies)
         channel.active = render.poweredByLampSupply;
         channel.setEditable(render.poweredByLampSupply);
         if (alpha != null) alpha.setFromDevice(render.alphaZ);

@@ -128,8 +128,8 @@ public final class Program implements INBTTReady {
 
     /** The names an expression reads that are neither known symbols, functions nor numbers (for the error message). */
     static String unknownName(String expression, List<ISymbole> symbols) {
-        for (String token : expression.split("[-+*&|/^,()<>=!\\s]+")) {
-            if (token.isEmpty() || RESERVED.contains(token)) continue;
+        for (String token : Equation.tokenize(expression)) {
+            if ("+-*&|/^,()<>=!".indexOf(token.charAt(0)) >= 0 || RESERVED.contains(token)) continue;
             try {
                 Double.parseDouble(token);
                 continue;

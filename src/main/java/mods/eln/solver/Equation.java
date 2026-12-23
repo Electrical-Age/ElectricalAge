@@ -346,7 +346,7 @@ public class Equation implements IValue, INBTTReady {
         StringBuilder word = new StringBuilder();
         for (int i = 0; i < exp.length(); i++) {
             char c = exp.charAt(i);
-            boolean sep = "+-*&|/^,()<>=!".indexOf(c) >= 0;
+            boolean sep = "+-*&|/^,()<>=!".indexOf(c) >= 0 && !exponentSign(exp, i, word);
             if (!sep && !Character.isWhitespace(c)) {
                 word.append(c);
                 continue;
@@ -364,6 +364,15 @@ public class Equation implements IValue, INBTTReady {
         if (word.length() > 0) out.add(word.toString());
         return out;
     }
+
+    /** Is the character at i the sign of a number's exponent (1e-3, 2.5E+4), word being what came before it? */
+    static boolean exponentSign(String exp, int i, CharSequence word) {
+        char c = exp.charAt(i);
+        return (c == '-' || c == '+') && i + 1 < exp.length() && Character.isDigit(exp.charAt(i + 1))
+            && MANTISSA.matcher(word).matches();
+    }
+
+    static final java.util.regex.Pattern MANTISSA = java.util.regex.Pattern.compile("(\\d+\\.?\\d*|\\.\\d+)[eE]");
 
     /** Recursive descent over the tokens; throws IllegalArgumentException where the text isn't an expression. */
     final class Parser {

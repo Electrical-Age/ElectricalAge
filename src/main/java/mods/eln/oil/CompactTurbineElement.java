@@ -48,9 +48,11 @@ public class CompactTurbineElement extends TransparentNodeElement implements Flu
     public double water;
     /** The governor's opening (0..1), and the heat to the bypass and the safety valve now (W). */
     public double governor, bypassW, ventW;
-    /** Averaged over whole seconds, for Jade: power out, heat taken, water used (mB/s). */
+    /** Averaged over whole seconds, for Jade: power out, heat in (also what only warms the boiler), water used (mB/s). */
     public double powerOut, heatIn, waterRate;
     double meterOut, meterHeat, meterWater, meterTime;
+    /** The boiler when the metered second began (its Tc; NaN: not begun). */
+    double meterTc = Double.NaN;
     /** The pipe on its top flange, and the well under it the float valve fills (the tank takes the well's water). */
     public FluidNode inlet, well;
     private FluidDevice.Link makeup;
@@ -103,12 +105,14 @@ public class CompactTurbineElement extends TransparentNodeElement implements Flu
             double used = ((run + bypassW) * CompactTurbineDescriptor.MAKEUP_SHARE + ventW) / CompactTurbineDescriptor.J_PER_MB * time;
             water = Math.max(0, water - used);
             meterOut += (wet ? out : 0) * time;
-            meterHeat += q * time;
+            if (Double.isNaN(meterTc)) meterTc = boiler.Tc;
+            meterHeat += (q + (boiler.Tc - boiler.ambient) / boiler.Rp) * time;
             meterWater += used;
             meterTime += time;
             if (meterTime >= 1) {
                 powerOut = meterOut / meterTime;
-                heatIn = meterHeat / meterTime;
+                heatIn = Math.max(0, (meterHeat + (boiler.Tc - meterTc) * boiler.C) / meterTime);
+                meterTc = boiler.Tc;
                 waterRate = meterWater / meterTime;
                 meterOut = meterHeat = meterWater = meterTime = 0;
             }

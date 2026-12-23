@@ -38,6 +38,16 @@ public class SpLanguageTest {
     }
 
     @Test
+    void aSignedExponentIsPartOfItsNumber() {
+        var t = SpLanguage.INSTANCE.tokenize("e = 1\nA * 1e-3 - e");
+        assertEquals(Kind.NUMBER, at(t, 1, 4));
+        assertEquals(Kind.NUMBER, at(t, 1, 5));
+        assertEquals(Kind.NUMBER, at(t, 1, 7));
+        assertEquals(Kind.OPERATOR, at(t, 1, 9));
+        assertEquals(Kind.NAME, at(t, 1, 11));
+    }
+
+    @Test
     void theOutputLineHasARuleAbove() {
         assertEquals(Set.of(2), SpLanguage.INSTANCE.rulesAbove("x = A\n\ny = x\n"));
         assertEquals(Set.of(), SpLanguage.INSTANCE.rulesAbove("A * 0.5"));

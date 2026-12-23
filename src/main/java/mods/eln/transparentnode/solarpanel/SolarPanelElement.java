@@ -179,6 +179,7 @@ public class SolarPanelElement extends TransparentNodeElement {
         super.writeToNBT(nbt);
         pv.writeToNBT(nbt, "pv");
         nbt.putDouble("panelAlpha", panelAlpha);
+        nbt.putDouble("roof", slowProcess.roof);
     }
 
     @Override
@@ -186,6 +187,7 @@ public class SolarPanelElement extends TransparentNodeElement {
         super.readFromNBT(nbt);
         pv.readFromNBT(nbt, "pv");   // (saves before B+ carry powerSourceP/Umax/Imax: re-derived, ignored)
         panelAlpha = ClientValues.load(nbt.getDoubleOr("panelAlpha", 0.0), descriptor.alphaMin, descriptor.alphaMax, descriptor.alphaTrunk(Math.PI / 2));
+        slowProcess.roof = ClientValues.load(nbt.getDoubleOr("roof", 1.0), 0, 1, 1);
     }
 
 
