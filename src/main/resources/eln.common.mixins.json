@@ -4,6 +4,7 @@
   "package": "mods.eln.mixin.common",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "BackpackToolSwapperMixin",
     "KitMoveMixin"
   ],
   "injectors": {

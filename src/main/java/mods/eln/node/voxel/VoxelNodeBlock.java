@@ -202,8 +202,22 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
         VoxelNodeEntity e = tileAt(level, pos, VoxelNodeEntity.class);
         VoxelNode.Aimed a = e == null ? null : aimedBy(e, pos, player);   // (once: every tick of mining asks)
         // the imitated block itself (in this block, on none of its parts or devices): its own speed
-        if (a != null && e.host() != null && a.element() < 0 && a.part() < 0) return e.host().getDestroyProgress(player, level, pos);
+        if (onHost(e, a)) return e.host().getDestroyProgress(player, level, pos);
         return mods.eln.node.BreakTool.progress(state, player, level, pos, e == null ? mods.eln.node.BreakTool.Kind.PICKAXE : toolFor(e, a));
+    }
+
+    /** As getDestroyProgress judges it: the imitated block itself, or by the part aimed at. */
+    @Override
+    public BlockState minedAs(net.minecraft.world.entity.player.Player player, BlockGetter level, BlockPos pos) {
+        VoxelNodeEntity e = tileAt(level, pos, VoxelNodeEntity.class);
+        VoxelNode.Aimed a = e == null ? null : aimedBy(e, pos, player);
+        if (onHost(e, a)) return e.host();
+        return (e == null ? mods.eln.node.BreakTool.Kind.PICKAXE : toolFor(e, a)).reference();
+    }
+
+    /** Whether the player aims at the block this one imitates, on none of its parts or devices. */
+    private static boolean onHost(VoxelNodeEntity e, VoxelNode.Aimed a) {
+        return a != null && e.host() != null && a.element() < 0 && a.part() < 0;
     }
 
     /** The tool for what the player aims at (a: aimedBy, or null) (BreakTool): shears for a cable, a pickaxe for a pipe,

@@ -26,7 +26,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * tFloor (thin floor plate), tLadder (climbable, no shape). Breaking or using one is forwarded to its GhostElement,
  * i.e. to the device. 1.12's per-device collision boxes for tCube ghosts come with the multiblock batch (P2).
  */
-public class GhostBlock extends Block {
+public class GhostBlock extends Block implements mods.eln.node.BreakTool.Mined {
     public static final int tCube = 0;
     public static final int tFloor = 1;
     public static final int tLadder = 2;
@@ -59,6 +59,11 @@ public class GhostBlock extends Block {
     @Override
     protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
         return mods.eln.node.BreakTool.progress(state, player, level, pos, mods.eln.node.BreakTool.Kind.PICKAXE);
+    }
+
+    @Override
+    public BlockState minedAs(Player player, BlockGetter level, BlockPos pos) {
+        return mods.eln.node.BreakTool.Kind.PICKAXE.reference();
     }
 
     @Override

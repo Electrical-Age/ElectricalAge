@@ -21,6 +21,17 @@ public final class BreakTool {
     /** The most progress a tick: no part breaks at once (an Efficiency V diamond pickaxe would, every tick). */
     static final float MAX_PROGRESS = 0.5F;
 
+    /** A block of EA's whose tool goes by this rule, not by vanilla's mineable tags. */
+    public interface Mined {
+        /** The vanilla block it mines like, for what the player aims at (an imitated block: itself). */
+        BlockState minedAs(Player player, BlockGetter level, BlockPos pos);
+    }
+
+    /** The block to judge a tool by at pos: what an EA block mines like, any other block itself (tool swappers). */
+    public static BlockState minedAs(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        return state.getBlock() instanceof Mined m ? m.minedAs(player, level, pos) : state;
+    }
+
     public enum Kind {
         /** Machines, devices and pipes: a pickaxe. */
         PICKAXE,
@@ -28,7 +39,7 @@ public final class BreakTool {
         SHEARS;
 
         /** The vanilla block the tool's speed is taken from. */
-        BlockState reference() {
+        public BlockState reference() {
             return this == SHEARS ? Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.WHITE).defaultBlockState() : Blocks.STONE.defaultBlockState();
         }
     }

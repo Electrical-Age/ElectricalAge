@@ -64,6 +64,18 @@ public final class BreakToolCases {
             return p;
         }
 
+        /** What a tool swapper is told the player mines, looking at target from eye (BackpackToolSwapperMixin). */
+        static void minedAs(TestContext ctx, String what, BlockPos pos, Vec3 eye, Vec3 target, net.minecraft.world.level.block.Block block) {
+            progress(ctx, pos, eye, target, ItemStack.EMPTY);   // (stands and aims)
+            var as = mods.eln.node.BreakTool.minedAs(ctx.level().getBlockState(pos), ctx.player(), ctx.level(), pos);
+            ctx.check(what + " mines like " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block), as.is(block), as.toString());
+        }
+
+        static void minedAsFromAbove(TestContext ctx, String what, BlockPos pos, double y, net.minecraft.world.level.block.Block block) {
+            Vec3 t = new Vec3(pos.getX() + 0.5, pos.getY() + y, pos.getZ() + 0.5);
+            minedAs(ctx, what, pos, t.add(0.01, 2, 0), t, block);
+        }
+
         /** [hand, shears, iron pickaxe] progress, looking at target from eye. */
         static float[] speeds(TestContext ctx, BlockPos pos, Vec3 eye, Vec3 target) {
             return new float[]{progress(ctx, pos, eye, target, ItemStack.EMPTY), progress(ctx, pos, eye, target, new ItemStack(Items.SHEARS)),
@@ -90,6 +102,15 @@ public final class BreakToolCases {
             expect(ctx, "transparent device", fromAbove(ctx, heater, 0.5), false);
             expect(ctx, "pipe", fromAbove(ctx, pipe, 0.5), false);
             expect(ctx, "voxel cable", fromAbove(ctx, cable, 0.02), true);
+            var stone = net.minecraft.world.level.block.Blocks.STONE;
+            var wool = mods.eln.node.BreakTool.Kind.SHEARS.reference().getBlock();
+            minedAsFromAbove(ctx, "six-node cable", six, 0.02, wool);
+            minedAs(ctx, "six-node chip beside it", six, chip.add(2, 0, 0.01), chip, stone);
+            minedAsFromAbove(ctx, "transparent device", heater, 0.5, stone);
+            minedAsFromAbove(ctx, "pipe", pipe, 0.5, stone);
+            minedAsFromAbove(ctx, "voxel cable", cable, 0.02, wool);
+            minedAs(ctx, "another mod's or vanilla's block", ctx.at(0, 0, 1), Vec3.atCenterOf(ctx.at(0, 3, 1)), Vec3.atCenterOf(ctx.at(0, 0, 1)),
+                ctx.level().getBlockState(ctx.at(0, 0, 1)).getBlock());
             // a very fast tool still takes two ticks (vanilla breaks a block at once, every tick, past one a tick)
             var player = ctx.player();
             player.setOnGround(true);

@@ -24,7 +24,7 @@ import javax.annotation.Nullable;
  * them to the node. Light comes from the BE (NeoForge position-aware light emission). Rendering: no block model in
  * P1/P2 (INVISIBLE, as in 1.12); models come in P3.
  */
-public abstract class NodeBlock extends Block implements EntityBlock {
+public abstract class NodeBlock extends Block implements EntityBlock, BreakTool.Mined {
 
     protected NodeBlock(Properties properties) {
         super(properties);
@@ -88,7 +88,17 @@ public abstract class NodeBlock extends Block implements EntityBlock {
     /** A pickaxe breaks machines fast (BreakTool); the six-node and voxel blocks pick the tool by the part aimed at. */
     @Override
     protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
-        return BreakTool.progress(state, player, level, pos, BreakTool.Kind.PICKAXE);
+        return BreakTool.progress(state, player, level, pos, toolAt(player, level, pos));
+    }
+
+    /** The tool for what the player aims at. */
+    protected BreakTool.Kind toolAt(Player player, BlockGetter level, BlockPos pos) {
+        return BreakTool.Kind.PICKAXE;
+    }
+
+    @Override
+    public BlockState minedAs(Player player, BlockGetter level, BlockPos pos) {
+        return toolAt(player, level, pos).reference();
     }
 
     @Override
