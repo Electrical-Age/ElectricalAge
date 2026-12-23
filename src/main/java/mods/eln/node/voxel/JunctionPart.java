@@ -60,13 +60,13 @@ public final class JunctionPart extends VoxelPart {
         return out;
     }
 
-    /** Its node in the block at blockY: new air at T, or saved contents {water, air, energy}. */
+    /** Its node in the block at blockY: new air at T, or saved contents {water, air, energy} (PipePart.makeNode). */
     void makeNode(int blockY, double T, double[] saved) {
         double h = bore() / 16.0;
         fluid = new FluidNode(BLOCKS * spec.volumePerBlock(), blockY + (y - bore() / 2.0) / 16.0, h, false);
         fluid.lumpable = false;
         if (saved != null) {
-            mods.eln.fluid.FluidSaves.restore(fluid, saved, T, null);
+            mods.eln.fluid.FluidSaves.restore(fluid, saved);
             fluid.update();
         } else fluid.fill(0, Water.P_ATM, T);
     }

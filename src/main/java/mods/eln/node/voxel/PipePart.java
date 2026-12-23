@@ -175,7 +175,8 @@ public final class PipePart extends VoxelPart {
         wallTemp += (-fluid.wallJ - spec.wallUaPerBlock() * blocks * (wallTemp - ambientK) * dt) / c;
     }
 
-    /** Its node, empty air at T or holding saved ({w, a, u, extra...}, healed if corrupt: FluidSaves.restore); true if healed. */
+    /** Its node, empty air at T or holding saved ({w, a, u, extra...}, healed if corrupt, at the ambient where the node being
+     *  loaded is: FluidSaves.restore); true if healed. */
     boolean makeNode(int blockY, double T, double[] saved) {
         double volume = Math.max(1e-7, length() / 16.0 * spec.volumePerBlock());
         double z = blockY + (minY() - (heightVoxels() == bore() ? bore() / 2.0 : 0)) / 16.0;
@@ -184,7 +185,7 @@ public final class PipePart extends VoxelPart {
         fluid.resistance = 1 / (spec.kPerBlock() * 16.0 / Math.max(1, length()));
         boolean healed = false;
         if (saved != null) {
-            healed = mods.eln.fluid.FluidSaves.restore(fluid, saved, T, null);
+            healed = mods.eln.fluid.FluidSaves.restore(fluid, saved);
             fluid.update();
         } else fluid.fill(0, Water.P_ATM, T);
         return healed;

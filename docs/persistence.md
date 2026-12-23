@@ -142,7 +142,7 @@ ids that old worlds depend on. All of it is server side; clients get state only 
   the tank's own volume), and what it read when taken: `kelvin`
   (informational), `pascal`, `contents`, `composition` (the tooltip's)). Saved with the stack wherever stacks are (inventories, item
   entities, chests) and synced to clients. Placed, it goes through `FluidSaves.array`/`restore` as a saved node does
-  (a missing `Fv` is a legacy energy, an unknown species key is kept, corrupt contents heal at the ambient). A tank item
+  (a missing `Fv` is a legacy energy, an unknown species key is kept, corrupt contents heal at the local ambient, `FluidSaves.loadingAmbientK`). A tank item
   without it is a fresh tank. Placed tanks save as before (`vessel*`).
 - A Tank Minecart (entity `eln:iron_tank_minecart` / `eln:alloy_tank_minecart`, `oil/TankCart`; Baughn 2026-11-25):
   vanilla's minecart data plus `tank`, its contents as the tank item's component (`TankContents.CODEC`: `W`, `A`, `U`,

@@ -84,9 +84,10 @@ public final class FluidSaves {
         return out;
     }
 
-    /** Set n's contents to what array() gave (no update: the caller does it); corrupt contents healed at 20 C (heal). */
+    /** Set n's contents to what array() gave (no update: the caller does it); corrupt contents healed at the ambient where
+     *  the node being loaded stands (loadingAmbientK). */
     public static boolean restore(FluidNode n, double[] saved) {
-        return restore(n, saved, mods.eln.sim.fluid.Water.T_AMBIENT, null);
+        return restore(n, saved, FluidSaves::loadingAmbientK, null);
     }
 
     /**
@@ -94,6 +95,11 @@ public final class FluidSaves {
      * node being loaded, see loading()). True if it healed them.
      */
     public static boolean restore(FluidNode n, double[] saved, double ambientK, Object where) {
+        return restore(n, saved, () -> ambientK, where);
+    }
+
+    /** ... the ambient asked for only if the contents are corrupt (in an unloaded chunk it takes the world generator). */
+    private static boolean restore(FluidNode n, double[] saved, java.util.function.DoubleSupplier ambientK, Object where) {
         n.mWater = saved[0];
         n.mAir = saved[1];
         n.energy = saved[2];
@@ -112,6 +118,16 @@ public final class FluidSaves {
         else LOADING.set(where);
     }
 
+    /** The ambient (K; Ambient) where the node being loaded on this thread is (loading()); 20 C if none is, or its level isn't there. */
+    public static double loadingAmbientK() {
+        try {
+            if (LOADING.get() != null && LOADING.get().get() instanceof mods.eln.misc.Coordonate c) return mods.eln.sim.Ambient.kelvin(c);
+        } catch (RuntimeException e) {   // (it must not cost the node its load)
+            mods.eln.Eln.LOG.warn("Electrical Age: no ambient temperature for a loading node: 20 C taken", e);
+        }
+        return mods.eln.sim.fluid.Water.T_AMBIENT;
+    }
+
     /**
      * Contents a save can't have held honestly (FluidNode.heal: a non-finite energy or mass, or a negative mass) put
      * right: the masses at least 0, the energy theirs at ambientK; one warning naming where. True if it healed them. Saves
@@ -119,8 +135,13 @@ public final class FluidSaves {
      * 1 K per update to the EOS floor and failed every step of its network.
      */
     public static boolean heal(FluidNode n, double ambientK, Object where) {
-        double w = n.mWater, a = n.mAir, u = n.energy;
-        if (!n.heal(ambientK)) return false;
+        return heal(n, () -> ambientK, where);
+    }
+
+    private static boolean heal(FluidNode n, java.util.function.DoubleSupplier ambient, Object where) {
+        if (!n.corrupt()) return false;
+        double w = n.mWater, a = n.mAir, u = n.energy, ambientK = ambient.getAsDouble();
+        n.heal(ambientK);
         if (where == null && LOADING.get() != null) where = LOADING.get().get();
         mods.eln.Eln.LOG.warn("Electrical Age: a saved fluid node {} held {} J, {} kg water, {} kg air: reset to its contents at {} K",
             where != null ? "at " + where : "at height " + n.z, u, w, a, String.format(java.util.Locale.ROOT, "%.1f", ambientK));

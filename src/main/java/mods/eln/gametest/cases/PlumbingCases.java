@@ -42,6 +42,7 @@ public final class PlumbingCases {
         cases.add(new TankHealsOnLoad());
         cases.add(new PipeHealsOnLoad(false));
         cases.add(new PipeHealsOnLoad(true));
+        cases.add(new PipeHealsAtLocalAmbient());
         cases.add(new TankBoxSettlesAfterBreak());
         cases.add(new TankBoxHitbox());
         cases.add(new TankBoxCornerPipeClick());
@@ -2076,6 +2077,58 @@ public final class PlumbingCases {
         public void measure(TestContext ctx) {
             ctx.line("pipe heals on load: " + line);
             ctx.check(negativeOil ? "pipe heals on load: negative oil goes, at 20 C" : "pipe heals on load: NaN energy, its oil kept and counted, at 20 C", bad.isEmpty(), bad);
+        }
+    }
+
+    /**
+     * Two crossing pipe pieces and their junction, saved with a NaN energy, heal on load at the ambient where they stand
+     * (#608: at 20 C, whatever the biome): here a desert's 50 C.
+     */
+    static final class PipeHealsAtLocalAmbient implements TestCase {
+        static final double AMBIENT_C = 50;
+        String line = "";
+        int seen, right;
+
+        public String id() {
+            return "pipe_heals_at_the_local_ambient";
+        }
+
+        public int width() {
+            return 3;
+        }
+
+        public void build(TestContext ctx) {
+            BlockPos p = ctx.at(1, 1, 1);
+            PipeCases.lay(ctx, p, 0, 0, 8, 8, 16, 8, 8);
+            String err = ctx.voxelAt(p).addJoined(new mods.eln.node.voxel.PipePart(0, new int[]{8, 8, 8, 8, 16, 8}), 8, 8, 8);
+            ctx.check("pipe heals at the local ambient: the tee is built", err == null, String.valueOf(err));
+            Double was = mods.eln.sim.Ambient.fixedC;
+            mods.eln.sim.Ambient.fixedC = AMBIENT_C;
+            try {
+                var r = mods.eln.gametest.Reload.node(ctx.level(), p, tag -> {
+                    var el = OilCases.FuelBySpecies.holding(tag, "parts");
+                    for (int i = 0; i < el.getIntOr("parts", 0); i++) {
+                        var pt = el.getCompoundOrEmpty("p" + i);
+                        if (pt.contains("u")) pt.putDouble("u", Double.NaN);
+                    }
+                    return tag;
+                });
+                for (var part : ((VoxelNode) r.fresh).parts) {
+                    FluidNode f = part instanceof mods.eln.node.voxel.PipePart pp ? pp.fluid : part instanceof mods.eln.node.voxel.JunctionPart j ? j.fluid : null;
+                    if (f == null) continue;
+                    seen++;
+                    if (Math.abs(f.T() - Water.T0 - AMBIENT_C) < 0.5) right++;
+                    line += String.format("%s %.2f C; ", part.kind(), f.T() - Water.T0);
+                }
+            } catch (ReflectiveOperationException e) {
+                line = e.toString();
+            } finally {
+                mods.eln.sim.Ambient.fixedC = was;
+            }
+        }
+
+        public void measure(TestContext ctx) {
+            ctx.check("pipe heals at the local ambient: three pieces and their junction, at 50 C", seen == 4 && right == seen, line);
         }
     }
 

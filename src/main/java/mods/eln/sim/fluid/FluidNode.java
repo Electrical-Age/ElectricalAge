@@ -154,15 +154,20 @@ public final class FluidNode {
     /** Below this (kg) a negative mass is corrupt, not a rounding trace. */
     static final double NEGATIVE_MASS = -1e-9;
 
+    /** Does it hold what heal puts right? */
+    public boolean corrupt() {
+        boolean bad = !Double.isFinite(energy) || !(mWater >= NEGATIVE_MASS) || !(mAir >= NEGATIVE_MASS) || !Double.isFinite(mWater) || !Double.isFinite(mAir);
+        if (extra != null) for (double e : extra) bad |= !(e >= NEGATIVE_MASS) || !Double.isFinite(e);
+        return bad;
+    }
+
     /**
      * Contents no honest step leaves (a non-finite energy or mass, or a mass under NEGATIVE_MASS) put right: every mass
      * at least 0 (non-finite: 0), the energy theirs in equilibrium at T (K). Nothing changes otherwise. No update: the
      * caller does it. True if it healed them.
      */
     public boolean heal(double T) {
-        boolean bad = !Double.isFinite(energy) || !(mWater >= NEGATIVE_MASS) || !(mAir >= NEGATIVE_MASS) || !Double.isFinite(mWater) || !Double.isFinite(mAir);
-        if (extra != null) for (double e : extra) bad |= !(e >= NEGATIVE_MASS) || !Double.isFinite(e);
-        if (!bad) return false;
+        if (!corrupt()) return false;
         mWater = Double.isFinite(mWater) ? Math.max(0, mWater) : 0;
         mAir = Double.isFinite(mAir) ? Math.max(0, mAir) : 0;
         if (extra != null) for (int i = 0; i < extra.length; i++) extra[i] = Double.isFinite(extra[i]) ? Math.max(0, extra[i]) : 0;
