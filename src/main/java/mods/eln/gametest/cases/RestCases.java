@@ -1,5 +1,6 @@
 package mods.eln.gametest.cases;
 
+import mods.eln.Eln;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.Laying;
@@ -33,6 +34,7 @@ public final class RestCases {
 
     static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "break_whole_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
         "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "cut_by_device",
+        "cut_across_on_solid", "cut_across_under_a_rest", "cut_across_in_the_air", "cut_across_holding_another", "cut_flush_inside",
         "edge_turn_lv", "edge_turn_lv_north", "edge_turn_signal", "edge_turn_signal_north", "edge_turn_hv", "bend_past_cables"};
 
     public static void addTo(List<TestCase> cases) {
@@ -157,6 +159,19 @@ public final class RestCases {
         return new int[]{n, voxels};
     }
 
+    /** Every different cut a device of this name makes, clicked along x (z 8, at height y) in v: the pieces each keeps. */
+    static String cutsAlong(TestContext c, VoxelNode v, net.minecraft.world.item.ItemStack stack, int y) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (int x = 0; x <= 16; x++) {
+            var cut = mods.eln.node.voxel.DevicePlacer.plan(v, stack, v.freeSlot(), mods.eln.misc.Direction.YN, new double[]{x / 16.0, y / 16.0, 0.5}, c.player()).cut();
+            if (cut == null) continue;
+            String s = "";
+            for (CablePart k : new CablePart[]{cut.a(), cut.b()}) if (k != null) s += java.util.Arrays.toString(k.points) + (k.resting() ? " resting " : " ");
+            out.add(s);
+        }
+        return String.join("; ", out);
+    }
+
     static final class Rest implements TestCase {
         final String row;
         String err = "", note = "";
@@ -186,7 +201,7 @@ public final class RestCases {
                 switch (row) {
                     case "cut_by_device" -> {
                         // a short LV cable (one pad, in its middle) along an iron pipe's top, then a relay clicked over its
-                        // middle: a device never cuts or trims a resting cable (DevicePlacer: a cut could take its pads and
+                        // middle: a device never cuts or trims a cable on pads (DevicePlacer: a cut could take its pads and
                         // leave its pieces in mid-air), so no plan cuts it, and placed, the cable is whole and resting
                         place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
                         String e = lay(c, p, LV, new int[]{4, 10, 8}, new int[]{12, 10, 8}, true);
@@ -206,6 +221,91 @@ public final class RestCases {
                         }
                         List<CablePart> left = pieces(c, LV, p);
                         check(left.stream().allMatch(CablePart::resting), "a relay clicked on a resting cable: no piece left in mid-air (" + err + "): " + left.stream().map(x -> x.length() + (x.resting() ? " resting" : " in mid-air")).toList());
+                    }
+                    case "cut_across_on_solid", "cut_across_under_a_rest", "cut_across_in_the_air", "cut_across_holding_another" -> {
+                        // an LV cable along the floor over a VHV cable in the block below, flush with that block's top: it
+                        // rests on it across the face (no pad). Below, the VHV lies in a channel chiselled into stone, or
+                        // alone, the LV crossing the air beside it. A signal cable may rest on the LV too, on its top or
+                        // hanging on it from below. A relay clicked along the LV cuts it only where all that stays keeps its hold
+                        BlockPos under = p.below();
+                        boolean air = row.endsWith("air"), topped = row.endsWith("rest"), holding = row.endsWith("another");
+                        if (air) c.level().removeBlock(under, false);
+                        else for (int x : holding ? new int[]{7, 9, 13, 15} : new int[]{13, 15}) {
+                            String e = mods.eln.node.voxel.ChiselItem.carve(c.player(), c.level(), under, net.minecraft.world.phys.Vec3.atLowerCornerOf(under).add(x / 16.0, 15 / 16.0, 0),
+                                net.minecraft.core.Direction.NORTH, 2, mods.eln.node.voxel.ChiselBrush.Shape.TUNNEL, true);
+                            if (e != null) throw new IllegalStateException("carve: " + e);
+                        }
+                        CablePart support = new CablePart(VHV, null, 0, new int[]{14, 14, 0, 14, 14, 16});
+                        if (air) {   // (held itself: on a pad over a pipe)
+                            place(c, under, new PipePart(0, new int[]{14, 12, 0, 14, 12, 16}));
+                            support.rests = new int[]{12, 13, 8, 16, 14, 10, 1};
+                        }
+                        place(c, under, support);
+                        String e = lay(c, p, LV, new int[]{-8, 0, 8}, new int[]{24, 0, 8}, true);
+                        if (e != null) throw new IllegalStateException("lay: " + e);
+                        if (topped) {
+                            // a signal cable across it, on a pad on its top
+                            CablePart sig = new CablePart(SIG, null, 0, new int[]{2, 2, 2, 2, 2, 14});
+                            sig.rests = new int[]{2, 1, 8, 3, 2, 9, 1};
+                            place(c, p, sig);
+                        }
+                        if (holding) {   // a signal cable below it, hanging on it in a channel of its own, where the relay goes
+                            CablePart hung = new CablePart(SIG, null, 1, new int[]{8, 16, 0, 8, 16, 16});
+                            hung.rests = new int[]{7, 16, 7, 8, 17, 9, 0};
+                            place(c, under, hung);
+                        }
+                        List<CablePart> hanging = pieces(c, SIG, under);
+                        check(!holding || hanging.stream().anyMatch(CablePart::resting), "the hung cable is there");
+                        List<CablePart> laid = pieces(c, LV, p), over = pieces(c, SIG, p);
+                        check(laid.size() == 1 && laid.get(0).resting() && laid.get(0).pads().isEmpty() && laid.get(0).onBlockFace() && laid.get(0).length() == 16,
+                            "one piece through the block, resting across the face: " + laid.stream().map(x -> java.util.Arrays.toString(x.points) + java.util.Arrays.toString(x.rests)).toList());
+                        check(!topped || over.stream().anyMatch(CablePart::resting), "the signal cable rests on it");
+                        VoxelNode v = c.voxelByEntity(p);
+                        String cuts = cutsAlong(c, v, VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), 0);
+                        note += cuts;
+                        String err = v.placeAnywhere(VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0.03, 0.5, c.player());
+                        List<CablePart> left = pieces(c, LV, p);
+                        note += " placed: " + err + ", " + left.stream().map(x -> java.util.Arrays.toString(x.points) + java.util.Arrays.toString(x.rests)).toList();
+                        if (row.endsWith("solid")) {
+                            check(cuts.equals("[0, 0, 8, 2, 0, 8] [14, 0, 8, 16, 0, 8] resting "), "a relay cuts the cable resting across the face, the piece over the VHV cable keeping its rest");
+                            check(err == null && left.size() == 2 && left.stream().filter(CablePart::resting).count() == 1, "placed in line");
+                            check(left.stream().noneMatch(x -> x.joints.stream().anyMatch(j -> CableLinks.kind(j) == CableLinks.TOUCH)) &&
+                                pieces(c, VHV, under).stream().allMatch(x -> x.joints.isEmpty()), "the LV isn't joined to the VHV cable it rests on");
+                        } else {
+                            check(cuts.isEmpty(), "no cut that leaves a cable without its hold");
+                            check(left.equals(laid), "the cable is whole");
+                        }
+                        check(pieces(c, SIG, p).equals(over) && pieces(c, SIG, under).equals(hanging) && pieces(c, VHV, under).equals(List.of(support)), "the cables over and under it stay");
+                        check(pieces(c, LV, r, q).size() == 2, "so do its pieces in the blocks beside");
+                        check(kits(c)[1] == 0, "no cable dropped");
+                    }
+                    case "cut_flush_inside" -> {
+                        // a VHV cable flush on another inside the block (2 voxels up), any device clicked along it: its
+                        // pins lie on the floor, so it can't join the cable, and nothing is cut; then an LV and a signal cable
+                        place(c, p, new CablePart(VHV, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
+                        CablePart top = new CablePart(VHV, null, 0, new int[]{0, 2, 8, 16, 2, 8});
+                        top.rests = new int[]{6, 1, 6, 10, 2, 10, 0};
+                        place(c, p, top);
+                        check(top.resting() && top.pads().isEmpty() && pieces(c, VHV, p).size() == 2, "it lies flush on the other");
+                        for (int tier : new int[]{VHV, LV, SIG}) {
+                            if (tier != VHV) {
+                                VoxelNode v = c.voxelByEntity(p);
+                                v.removePart(v.parts.indexOf(top), false);
+                                top = new CablePart(tier, null, 0, new int[]{0, 2, 8, 16, 2, 8});
+                                top.rests = new int[]{6, 1, tier == LV ? 7 : 8, 10, 2, 9, 0};
+                                place(c, p, top);
+                            }
+                            check(top.resting() && top.pads().isEmpty() && c.voxelByEntity(p).parts.contains(top), "it lies flush on the other");
+                            int tried = 0;
+                            for (int id : Eln.sixNodeItem.all().keySet()) {
+                                var d = Eln.sixNodeItem.getDescriptor(id);
+                                if (d == null || !d.placeAnywhere() || d.hasGhostGroup()) continue;
+                                tried++;
+                                String cuts = cutsAlong(c, c.voxelByEntity(p), d.newItemStack(), 2);
+                                check(cuts.isEmpty(), "no device under it cuts it: " + d.name + ": " + cuts);
+                            }
+                            check(tried > 20, "devices tried: " + tried);
+                        }
                     }
                     case "lay_pipe", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe", "break_whole_block", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "break_chain", "off_no_rest" -> {
                         // an iron pipe along x through the middle of the block, an LV cable laid along its top

@@ -130,14 +130,23 @@ public final class DevicePlacer {
         return null;
     }
 
+    /**
+     * May a device cut or trim this cable? Not one resting inside the block, on pads (a cut could take them and leave its
+     * pieces in mid-air) or flush: it lies over what holds it, off the face a device's pins are on, so the device goes
+     * beside it. One on the block's face that rests across it (flush, no pad) may be: each piece keeps the rest under it
+     * (CablePart.restsUnder), and a cut that would leave something without its hold is refused (VoxelNode.cutHolds).
+     */
+    static boolean cuttable(CablePart c) {
+        return !c.resting() || c.onBlockFace();
+    }
+
     /** The nearest straight piece of a working cable lying on the device's face, to the click (voxels, in the plane). */
     static Seg nearest(VoxelNode v, Direction face, double[] h) {
         int f3 = face.toEnumFacing().get3DDataValue(), n = CablePart.normalAxis(f3);
         double[] q = {h[0] * 16, h[1] * 16, h[2] * 16};
         Seg best = null;
         for (int i = 0; i < v.parts.size(); i++) {
-            // (not a resting cable: a cut could take its pads and leave its pieces in mid-air; the device goes beside it)
-            if (!(v.parts.get(i) instanceof CablePart c) || c.isKnuckle() || c.face != f3 || c.burnt != null || c.resting()) continue;
+            if (!(v.parts.get(i) instanceof CablePart c) || c.isKnuckle() || c.face != f3 || c.burnt != null || !cuttable(c)) continue;
             int[] p = c.points;
             for (int k = 0; k + 5 < p.length; k += 3) {
                 int a = -1;
@@ -160,6 +169,7 @@ public final class DevicePlacer {
         CablePart old = (CablePart) v.parts.get(cut.index());
         apply(v, cut);
         try {
+            if (old.resting() && !v.cutHolds(cut)) return "The cable there would lose its hold";
             return v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front);
         } finally {
             unapply(v, cut, old);
@@ -253,7 +263,7 @@ public final class DevicePlacer {
         double[] q = {h[0] * 16, h[1] * 16, h[2] * 16};
         List<End> out = new ArrayList<>();
         for (int i = 0; i < v.parts.size(); i++) {
-            if (!(v.parts.get(i) instanceof CablePart c) || c.isKnuckle() || c.face != f3 || c.burnt != null || c.resting()) continue;   // (a resting cable isn't trimmed either)
+            if (!(v.parts.get(i) instanceof CablePart c) || c.isKnuckle() || c.face != f3 || c.burnt != null || !cuttable(c)) continue;
             int[] p = c.points;
             for (int end = 0; end < 2; end++) {
                 int e = end == 0 ? 0 : p.length - 3, f = end == 0 ? 3 : p.length - 6;

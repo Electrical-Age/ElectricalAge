@@ -895,6 +895,31 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (isAdded()) settleRests();
     }
 
+    /** Has piece c here lost a rest (Rests.lost, with the blocks across its faces)? */
+    private boolean restLost(CablePart c) {
+        return Rests.lost(c, parts, hostBoxes(), f -> {
+            int[] d = CableRouter.DV[f];
+            VoxelNode v = at(d[0], d[1], d[2]);
+            return v == null ? null : new Laying.Existing(null, v.parts, v.hostBoxes());
+        });
+    }
+
+    /**
+     * With a resting cable cut or trimmed for a check (DevicePlacer.apply): does everything still hold? Each piece kept
+     * rests on what held it, or lies on solid all along (one left on air alone would float, breaking with nothing), and no
+     * cable here or beside has lost its rest (it would drop once the cut is made).
+     */
+    boolean cutHolds(DevicePlacer.Cut cut) {
+        for (CablePart x : new CablePart[]{cut.a(), cut.b()})
+            if (x != null && !x.resting() && !CablePlacer.supported(coordonate.world(), coordonate.pos(), x)) return false;
+        for (int f = -1; f < 6; f++) {
+            VoxelNode v = f < 0 ? this : at(CableRouter.DV[f][0], CableRouter.DV[f][1], CableRouter.DV[f][2]);
+            if (v == null) continue;
+            for (VoxelPart p : v.parts) if (p instanceof CablePart c && c.resting() && v.restLost(c)) return false;
+        }
+        return true;
+    }
+
     /** Settling rests now (settleRests: its own removals call changed again). */
     private boolean settling;
 
@@ -910,14 +935,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (settling) return;
         settling = true;
         try {
-            java.util.function.IntFunction<Laying.Existing> across = f -> {
-                int[] d = CableRouter.DV[f];
-                VoxelNode v = at(d[0], d[1], d[2]);
-                return v == null ? null : new Laying.Existing(null, v.parts, v.hostBoxes());
-            };
             for (int round = 0; round < 64; round++) {
                 java.util.LinkedHashSet<CablePart> lost = new java.util.LinkedHashSet<>();
-                for (VoxelPart p : parts) if (p instanceof CablePart c && c.resting() && Rests.lost(c, parts, hostBoxes(), across)) lost.add(c);
+                for (VoxelPart p : parts) if (p instanceof CablePart c && c.resting() && restLost(c)) lost.add(c);
                 if (lost.isEmpty()) break;
                 breakAway(lost);
             }
@@ -2346,6 +2366,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         CablePart old = cut == null ? null : (CablePart) parts.get(cut.index());
         if (cut != null) DevicePlacer.apply(this, cut);
         placingFront = plan.front();
+        restCut = old != null && old.resting() ? old : null;   // (its pieces don't join what they rest on)
+        try {
+            return placePlanned(stack, slot, face, plan, cut, old, d, player);
+        } finally {
+            placingFront = null;
+            restCut = null;
+        }
+    }
+
+    /** placeAnywhere, planned and with the cable cut: the device into its slot, the cable's links and spare length after. */
+    private String placePlanned(ItemStack stack, int slot, Direction face, DevicePlacer.Plan plan, DevicePlacer.Cut cut, CablePart old,
+                                mods.eln.node.six.SixNodeDescriptor d, Player player) {
         boolean ok;
         try {
             ok = createSubBlockAt(stack, slot, face, plan.ox(), plan.oy(), plan.oz(), player);
@@ -3194,6 +3226,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int kind = CableLinks.kind(j);
         VoxelNode t = kind == CableLinks.CONT || kind == CableLinks.SPLICE || kind == CableLinks.TOUCH ? targetBlock(j) : null;
         CablePart tc = t != null && t.partById(j[5]) instanceof CablePart x ? x : null;
+        if (kind == CableLinks.TOUCH && t != null && (restCut != null || t.restCut != null)) return heldTouch(c, j, t);
         boolean cr = c.lay != null, tr = tc != null && tc.lay != null;
         if (!cr && !tr) return true;
         if (cr && tr && c.lay == tc.lay) return true;
@@ -3211,6 +3244,24 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (cr && nearLayEnd(c, at, 0, 0, 0)) return true;
         int[] o = CableLinks.offset(j);
         return tr && o != null && nearLayEnd(tc, at, o[0], o[1], o[2]);
+    }
+
+    /** While a device is put on a resting cable (placeAnywhere): that cable, out of the block already. */
+    private CablePart restCut;
+
+    /**
+     * Cutting a resting cable: may the record pass write TOUCH j of piece c, toward block t? Only toward what the whole
+     * cable was joined to by a touch: what its pieces merely rest on across the face stays unjoined (else putting a
+     * relay on an LV cable would tie it to the VHV cable under it).
+     */
+    private boolean heldTouch(CablePart c, int[] j, VoxelNode t) {
+        boolean mine = restCut != null;
+        CablePart old = mine ? restCut : t.restCut;
+        int other = mine ? j[5] : c.id, sign = mine ? 1 : -1;
+        for (int[] o : old.joints)
+            if (CableLinks.kind(o) == CableLinks.TOUCH && !old.ruleOnly.contains(o) && o[5] == other
+                && o[2] == sign * j[2] && o[3] == sign * j[3] && o[4] == sign * j[4]) return true;
+        return false;
     }
 
     /** How near (voxels, each axis) a lay's join point a contact with an old cable must be to join it: a thin cable's

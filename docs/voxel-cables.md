@@ -832,6 +832,11 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   (NBT `"rest"`, published after the marks); `CablePart.taken()` (its boxes and pads) is what it occupies (used voxels,
   canAdd, the pick, the shape), `boxes()` stays the conductor (links, marks, meters). A cut or trim keeps the rests under
   each piece (`restsUnder`); a recolour keeps them.
+  A device cuts or trims (`DevicePlacer.cuttable`) a cable on the block's face that rests across it, but none resting
+  inside the block (on pads, or flush: off the face the device's pins are on); and only if every piece kept rests or
+  lies on solid all along and no other cable, here or beside, loses its rest (`VoxelNode.cutHolds`). Such a cut records no touch across a face the
+  whole cable wasn't joined by (`VoxelNode.heldTouch`): its pieces stay unjoined from what they rest on. GameTests
+  `rest_cut_*`.
 - **Breaking:** at the end of every `VoxelNode.changed()` (every way a part leaves: a player, the shears, `removePart`,
   a junction pruned, a lay taken back, a revert), `settleRests` finds pieces whose rest lost its support (`Rests.lost`:
   no cable piece, pipe or junction beyond a pad, or in a flush rest's layer), and with them the air stretch that leaned
