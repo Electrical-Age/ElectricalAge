@@ -427,9 +427,29 @@ public final class CablePlacer {
         if (free && sj != null) v = sj.freeing(v);
         if (free && ej != null) v = ej.freeing(v);
         CableRouter.Space s = space(v);
-        if (startJoin != null) s = around(s, startJoin);
-        if (endJoin != null) s = around(s, endJoin);
+        if (startJoin == null && endJoin == null) return s;
+        // (what stays in the way near the joins: all but the cables joined there)
+        java.util.Map<BlockPos, java.util.BitSet> joined = new java.util.HashMap<>();
+        if (startJoin != null) joinedAt(view, startJoin, joined);
+        if (endJoin != null) joinedAt(view, endJoin, joined);
+        CableRouter.Space rest = space(RouteView.freeing(v, joined));
+        if (startJoin != null) s = around(s, rest, startJoin);
+        if (endJoin != null) s = around(s, rest, endJoin);
         return s;
+    }
+
+    /** The voxels (by block, added to out) of the old cables a route may meet at join point p, by the lay's own rule:
+     *  the pieces with p on or beside them (VoxelNode.joinedBy); not their pads, nor another cable near by. */
+    private static void joinedAt(RouteView view, long[] p, java.util.Map<BlockPos, java.util.BitSet> out) {
+        for (long bx = Math.floorDiv(p[0] - 1, 16); bx <= Math.floorDiv(p[0] + 1, 16); bx++)
+            for (long by = Math.floorDiv(p[1] - 1, 16); by <= Math.floorDiv(p[1] + 1, 16); by++)
+                for (long bz = Math.floorDiv(p[2] - 1, 16); bz <= Math.floorDiv(p[2] + 1, 16); bz++) {
+                    BlockPos b = new BlockPos((int) bx, (int) by, (int) bz);
+                    int[] j = {(int) (p[0] - bx * 16), (int) (p[1] - by * 16), (int) (p[2] - bz * 16)};
+                    for (VoxelPart q : view.parts(b))
+                        if (q instanceof CablePart c && VoxelNode.joinedBy(c, j))
+                            for (int[] x : c.boxes()) VoxelNode.fill(out.computeIfAbsent(b, k -> new java.util.BitSet(4096)), x);
+                }
     }
 
     /** The cable parts a route's steps make, as the lay cuts them (pieces per block, knuckles at outer corners): parts and
@@ -464,43 +484,44 @@ public final class CablePlacer {
         }
     }
 
-    /** Free round a junction point (the new cable meets the old one there), a cube of 8 voxels: of what's in the way
-     *  there, only what isn't solid (the old cable, parts); solid blocks stay in the way (a route could pass through a
-     *  floor beside a junction). Hard things and wires are the space's (no wires in the cube); filled never in it. */
-    static CableRouter.Space around(CableRouter.Space s, long[] p) {
+    /** Free round a junction point (the new cable meets the old one there), a cube of 8 voxels. A route's own voxels may
+     *  take there only what the lay lets it: the cable joined (rest: the world without it; all else, solid or another
+     *  cable beside it, stays in the way: a route ran through a cable 4 voxels from the one joined, shown by the preview
+     *  and refused by the click). Its clearance there gives way to all but solid blocks. Hard things and wires are the
+     *  space's (no wires in the cube); filled never in it. */
+    static CableRouter.Space around(CableRouter.Space s, CableRouter.Space rest, long[] p) {
         final int h = 4;
         PipeRouter.Space free = RouteView.freeAround(s, p, h), freeBare = RouteView.freeAround(s::bare, p, h);
-        // (the cube's solid voxels worked out once: asked per query, each voxel of a voxel block recomputed that block's
+        // (the cube's voxels worked out once: asked per query, each voxel of a voxel block recomputed that block's
         // shapes, and a route from a cable spent 100 ms over 43 steps on the server thread: Baughn's slow start)
-        boolean[] solidIn = new boolean[8 * h * h * h];
+        boolean[] solidIn = new boolean[8 * h * h * h], inWay = new boolean[8 * h * h * h];
         for (int x = 0; x < 2 * h; x++)
             for (int y = 0; y < 2 * h; y++)
                 for (int z = 0; z < 2 * h; z++) {
                     long wx = p[0] - h + x, wy = p[1] - h + y, wz = p[2] - h + z;
-                    solidIn[(x * 2 * h + y) * 2 * h + z] = s.solid(wx, wy, wz, wx + 1, wy + 1, wz + 1);
+                    int i = (x * 2 * h + y) * 2 * h + z;
+                    solidIn[i] = s.solid(wx, wy, wz, wx + 1, wy + 1, wz + 1);
+                    inWay[i] = solidIn[i] || rest.blocked(wx, wy, wz, wx + 1, wy + 1, wz + 1);
                 }
         return new CableRouter.Space() {
             @Override
             public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
-                if (free.blocked(x0, y0, z0, x1, y1, z1)) return true;
-                long cx0 = Math.max(x0, p[0] - h), cx1 = Math.min(x1, p[0] + h), cy0 = Math.max(y0, p[1] - h), cy1 = Math.min(y1, p[1] + h),
-                    cz0 = Math.max(z0, p[2] - h), cz1 = Math.min(z1, p[2] + h);
-                for (long x = cx0; x < cx1; x++)
-                    for (long y = cy0; y < cy1; y++)
-                        for (long z = cz0; z < cz1; z++)
-                            if (solidIn[(int) (((x - p[0] + h) * 2 * h + (y - p[1] + h)) * 2 * h + (z - p[2] + h))]) return true;
-                return false;
+                return free.blocked(x0, y0, z0, x1, y1, z1) || in(inWay, x0, y0, z0, x1, y1, z1);
             }
 
             @Override
             public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
-                if (freeBare.blocked(x0, y0, z0, x1, y1, z1)) return true;
+                return freeBare.blocked(x0, y0, z0, x1, y1, z1) || in(solidIn, x0, y0, z0, x1, y1, z1);
+            }
+
+            /** Is one of the cube's voxels marked in cube in the box? */
+            private boolean in(boolean[] cube, long x0, long y0, long z0, long x1, long y1, long z1) {
                 long cx0 = Math.max(x0, p[0] - h), cx1 = Math.min(x1, p[0] + h), cy0 = Math.max(y0, p[1] - h), cy1 = Math.min(y1, p[1] + h),
                     cz0 = Math.max(z0, p[2] - h), cz1 = Math.min(z1, p[2] + h);
                 for (long x = cx0; x < cx1; x++)
                     for (long y = cy0; y < cy1; y++)
                         for (long z = cz0; z < cz1; z++)
-                            if (solidIn[(int) (((x - p[0] + h) * 2 * h + (y - p[1] + h)) * 2 * h + (z - p[2] + h))]) return true;
+                            if (cube[(int) (((x - p[0] + h) * 2 * h + (y - p[1] + h)) * 2 * h + (z - p[2] + h))]) return true;
                 return false;
             }
 
@@ -1242,8 +1263,12 @@ public final class CablePlacer {
         if (r.endJoin() != null) joins.add(r.endJoin());
         if (startJoin != null) joins.add(startJoin);
         if (endJoin != null) joins.add(endJoin);
-        return lay(level, tier, null, r.path(), null, List.of(start, end), joins);
+        String e = lay(level, tier, null, r.path(), null, List.of(start, end), joins);
+        return e == null ? null : NOT_LAID + e;
     }
+
+    /** How routeAndLayJoinedForTests begins its answer when the router found a route the lay then refused. */
+    public static final String NOT_LAID = "routed, but not laid: ";
 
     /** Lay a route as a kit lays it, with these join points (none: an empty list), the only places it may join old cables
      *  (GameTests). Null if laid, else why not. */

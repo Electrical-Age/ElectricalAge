@@ -325,14 +325,20 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         java.util.Set<VoxelPart> skip = new java.util.HashSet<>();
         for (VoxelPart q : parts)
             if (q instanceof CablePart o && (o.touches(c) || c.touches(o)))
-                for (int[] j : joins)
-                    for (int[] b : o.boxes())
-                        if (j[0] >= b[0] - 1 && j[0] <= b[3] + 1 && j[1] >= b[1] - 1 && j[1] <= b[4] + 1 && j[2] >= b[2] - 1 && j[2] <= b[5] + 1) skip.add(q);
+                for (int[] j : joins) if (joinedBy(o, j)) skip.add(q);
         BitSet used = new BitSet(4096), want = new BitSet(4096);
         fillUsed(used, skip);
         for (VoxelPart q : skip) if (q instanceof CablePart o) for (int[] b : o.pads()) fill(used, b);
         for (int[] b : c.taken()) fill(want, b);
         return want.intersects(used) ? IN_THE_WAY : null;
+    }
+
+    /** Does a route with join point j (block-local voxels) join old cable piece o: is j on or beside it (within a voxel)?
+     *  The one rule: the lay's (canAddRouted) and the router's near a join (CablePlacer.joinSpace). */
+    static boolean joinedBy(CablePart o, int[] j) {
+        for (int[] b : o.boxes())
+            if (j[0] >= b[0] - 1 && j[0] <= b[3] + 1 && j[1] >= b[1] - 1 && j[1] <= b[4] + 1 && j[2] >= b[2] - 1 && j[2] <= b[5] + 1) return true;
+        return false;
     }
 
     /** Add a part (a pipe laid here): null if done, else why not. */

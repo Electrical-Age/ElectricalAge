@@ -893,6 +893,10 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   snapshot off the server thread too, through other branches' splices, at most `REACH` voxels); the toolbag shears'
   walk (`ToolbagShears.run`) follows whole pieces by their CONT joints on the live level and stops at splices, so the two
   stay separate. The snapshot shares the part objects; what JoinRun reads of them is final.
+- Right at a cable join (the free cube of half-side 4 round the join point, `CablePlacer.around`) the route may run
+  through the cable joined there and no other: `CablePlacer.joinSpace` frees the pieces `VoxelNode.joinedBy` names, the
+  rule the lay uses (`canAddRouted`). Another cable 4 voxels away stays in the way (it was freed too, so the preview
+  showed a route through it and the click refused: "something is in the way"). Only solid blocks reduce its clearance there.
 - Per kind, in its spec (`RoutePlacer.Spec`): the ends (`endAt`: a cable's connectors and edge rule, a pipe's ports,
   with "Its port already has a pipe" for a machine's piped port or a pipe sensor's), routing (surface or free), laying (cables with their hang,
   pipes with their junctions), the join rule (cables: the same tier or two power cables; pipes: any pipe tier, the
@@ -921,7 +925,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   `pipe_kit_branches_pipe_to_pipe`, `kit_preview_says_what_the_click_does`, `pipe_kit_refuses_a_taken_port`),
   `HandbookFixCases` (a cable route can't end where it started), `CableRouteLapseTest`, `JoinRouteCases` (routes started
   or finished on an old cable or pipe near its end, at its end, from the side: no piece over it, no dead stub, one
-  network; rows logged unchecked for routes along it past its end and an MV kit on an LV run).
+  network; rows logged unchecked for routes along it past its end and an MV kit on an LV run), `RouteJoinCases`
+  (`route_join_scenes*`: random signal routes past or onto old cables; each joins only the one clicked, and carries).
 
 ## Toolbag
 

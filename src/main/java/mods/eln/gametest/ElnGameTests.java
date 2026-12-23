@@ -40,6 +40,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.MpptCases.addTo(l);
         mods.eln.gametest.cases.Wp9aCases.addTo(l);
         mods.eln.gametest.cases.RouteLeakCases.addTo(l);
+        mods.eln.gametest.cases.RouteJoinCases.addTo(l);
         mods.eln.gametest.cases.LinksCases.addTo(l);
         mods.eln.gametest.cases.RestCases.addTo(l);
         mods.eln.gametest.cases.CableMarkCases.addTo(l);
@@ -430,6 +431,9 @@ public final class ElnGameTests {
         "links_lay_air_over_fitting_pin_no_link", "links_lay_wide_parallel_across_face_no_link", "links_lay_across_device_pin_no_link",
         // (a route climbing an old cable near its ends: it rests on it, no join point there; lashtear 2026-12-10)
         "links_lay_climb_over_cable_near_ends_no_link", "links_lay_climb_joined_at_landing_joins_only_there",
+        // (random routes climbing old cables they don't join: they rest on them; the case itself checks every joint
+        // toward an old cable; its row with rests off, where nothing touches, is held to the rules)
+        "route_join_scenes", "route_join_scenes_dense",
         // (a climb's riser on a block face touches the run it crossed, across the face: resting contact, no link)
         "rest_lay_flush_edge_high", "rest_lay_flush_edge_low");
 
