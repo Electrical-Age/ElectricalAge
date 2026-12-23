@@ -309,23 +309,26 @@ public class CableShapeTest {
 
     /**
      * Where the route turns over an edge with room for it, the cable goes round: a quarter turn of rings about the edge,
-     * their centres half the height off it, evenly turned, their inner side on the edge. Room: both runs lie on their
-     * supports for twice the cable's size from the corner, and the turn is a bend alone. Returns how many there were.
+     * their centres half the height off it, evenly turned, their inner side on the edge. Room: each run is as
+     * long as the cable is thick, or half as wide (a climb over a cable of its own size: Baughn 2026-12-03, the stripes
+     * curve round the knee), no span hangs within twice the cable's size, and the turn is a bend alone. Returns how many there were.
      */
     static int knees(CableShape.Shape shape, List<CableRouter.Step> steps, List<CableHang.Hang> hangs, List<double[]> air, String name, List<String> found) {
         List<CableShape.Seg> segs = CableShape.segments(steps, shape.width(), shape.height());
-        double room = 2 * Math.max(shape.width(), shape.height());
+        double room = 2 * Math.max(shape.width(), shape.height()), least = Math.max(shape.height(), shape.width() / 2);
         int n = 0;
         for (int i = 1; i < segs.size(); i++) {
             CableShape.Seg a = segs.get(i - 1), b = segs.get(i);
             double s = b.s0();
-            if (!b.convexBefore() || a.s1() - a.s0() < room || b.s1() - b.s0() < room) continue;
+            if (!b.convexBefore() || a.s1() - a.s0() < least - 1e-9 || b.s1() - b.s0() < least - 1e-9) continue;
             if (Math.abs(VoxelGeometry.dot(a.t(), b.t())) > 0.5 || VoxelGeometry.dist(a.t(), b.n()) > 1e-6) continue;
             if (hangs.stream().anyMatch(h -> h.from() < s + room && h.to() > s - room)) continue;
             if (air.stream().anyMatch(q -> q[0] < s + room && q[1] > s - room)) continue;
-            n++;
             List<CableShape.Ring> at = new ArrayList<>();
             for (List<CableShape.Ring> c : shape.chains()) for (CableShape.Ring r : c) if (Math.abs(r.s() - s) < 1e-9) at.add(r);
+            // (the next corner's box, a roll's, holds this one too)
+            if (at.isEmpty() && shape.boxes().stream().anyMatch(q -> Math.abs(q.s() - s) > 1e-9 && within(q, b.p0(), 1e-6))) continue;
+            n++;
             if (at.size() < 5) {
                 found.add(name + ": a knee of " + at.size() + " rings at s " + s);
                 continue;
