@@ -29,9 +29,9 @@
     (ui/text t 4 1 9 :yellow "Station name")
     (ui/text t 5 1 10 :light-gray (string/format "%-20s" (or (p :name) "(none)")))
     (ui/line t 6 22 10 20 "new, Enter: " (fn [text seq]
-                                     (ui/busy t 6 seq false)
                                      (def n (string/trim text))
-                                     (choose :name (if (empty? n) nil (string/slice n 0 (min 20 (length n)))))))
+                                     (choose :name (if (empty? n) nil (string/slice n 0 (min 20 (length n)))))
+                                     (ui/busy t 6 seq false)))   # (after the redraw, which makes the line anew)
     (ui/text t 7 1 11 :gray "The name BBS signs posts with, and others see on the bus.")
     (ui/button t 40 1 13 8 "Save" (fn []
                                     (try (do (prefs/save p) (proc/close t))

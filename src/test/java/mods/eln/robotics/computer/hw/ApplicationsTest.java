@@ -507,6 +507,7 @@ class ApplicationsTest extends StdlibTest {
         assertEquals("Amber", screen.scene.pens, "shown at once");
         m.editor.give(screen.submit(2, 6, "Mill"));
         run(10);
+        assertEquals(screen.seq, element(screen, 2, 6).busySeq, "the line is free again");
         m.editor.give(event(new Form.Symbol("press"), 2L, save));
         run(20);
         assertNull(screen.scene.windows.get(2), "Save closes it; " + dump(screen));

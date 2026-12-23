@@ -75,12 +75,14 @@
 (var menus nil)
 
 (defn pause []
+  (set problem nil)
   (set paused (not paused))
   (ui/button t 6 -19 0 8 (if paused "Resume" "Pause") pause)
   (unless paused (relist))
   (status))
 
 (defn clear []
+  (set problem nil)
   (array/clear heard)
   (set total 0)
   (set lost 0)
@@ -88,6 +90,7 @@
   (status))
 
 (defn show-kind [k]
+  (set problem nil)
   (set kind k)
   (menus)
   (relist)
@@ -127,6 +130,7 @@
 (status)
 (ui/focus t)
 (var on-bus ((bus/address) 1))
+(bus/tap 256)   # (what an earlier listener missed isn't ours)
 (forever
   (listen)
   (def on ((bus/address) 1))
