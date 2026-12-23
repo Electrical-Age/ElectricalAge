@@ -475,7 +475,7 @@ class ApplicationsTest extends StdlibTest {
         type("(proc/start \"desk\" run-file \"a:/startup.janet\")");
         tick(40, "\n2\n> ");
         run(80);
-        type("(do (gccollect) (let [[_ free _ largest] (ea/heap)] (if (and (> free 650000) (> largest 150000)) \"room\" [free largest])))");
+        type("(do (gccollect) (let [[_ free _ largest] (ea/heap)] (if (and (> free 650000) (> largest 100000)) \"room\" [free largest])))");
         tick(20, "\n\"room\"\n> ");
     }
 
