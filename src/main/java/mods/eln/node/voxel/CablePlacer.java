@@ -70,12 +70,7 @@ public final class CablePlacer {
         String lay(Level level, int tier, KitSpec ks, RoutePlacer.Routed<List<CableRouter.Step>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player, CableRouter.End start, CableRouter.End end) {
             CableSpec spec = (CableSpec) ks;   // (a cable kit's: KitSupply.spec)
-            List<long[]> joins = new ArrayList<>();
-            if (r.startJoin() != null) joins.add(r.startJoin());
-            if (r.endJoin() != null) joins.add(r.endJoin());
-            if (startJoin != null) joins.add(startJoin);
-            if (endJoin != null) joins.add(endJoin);
-            return CablePlacer.lay(level, tier, spec, r.path(), player, List.of(start, end), joins);
+            return CablePlacer.lay(level, tier, spec, r.path(), player, List.of(start, end), joinPoints(r, startJoin, endJoin));
         }
 
         @Override
@@ -268,14 +263,23 @@ public final class CablePlacer {
                                                              List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, long budgetMs, Searcher searcher) {
         JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);
         JoinRun ej = endJoin == null ? null : JoinRun.cable(view, endJoin, end.attach(), tier, spec);
-        RoutePlacer.Routed<List<CableRouter.Step>> r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, true, budgetMs, searcher);
+        boolean free = true, onFace = false;
+        RoutePlacer.Routed<List<CableRouter.Step>> r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, free, onFace, budgetMs, searcher);
         // (a route that came back onto or across the old cable away from its cut, as after a waypoint: the freed voxels
         // let it. Routed again without them, as before JoinRun, it goes round; through the free cube round the join
         // point it still can, and is refused rather than laid over the old cable or refused only by the click)
+        // (one with a piece the lay would refuse over the old cable, as a riser inside a wide cable beside its line: routed
+        // again with only runs on the old cable's own face free to run inside it. Each fault is tried once, so three
+        // searches at most, and one for nearly every route)
         CablePart.Tier ti = tierOf(tier, spec);
-        if (crosses(r, sj, ej, ti)) {
-            r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs, null);
-            if (crosses(r, sj, ej, ti)) return new RoutePlacer.Routed<>("it crosses the cable it joins", 0, null);
+        while (true) {
+            boolean crosses = crosses(r, sj, ej, ti);
+            if (!crosses && !overOld(view, r, tier, spec, startJoin, endJoin)) break;
+            if (crosses && free) free = false;
+            else if (!onFace) onFace = true;
+            else if (free) free = false;
+            else return new RoutePlacer.Routed<>("it crosses the cable it joins", 0, null);
+            r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, free, onFace, budgetMs, null);
         }
         // (to a fitting's pin in mid-air, which a cable reaches only along its line, within the air allowance like any
         // stretch: the wrench points it elsewhere)
@@ -335,7 +339,7 @@ public final class CablePlacer {
             CableRouter.Step last = steps.get(steps.size() - 1);
             long[] to = endJoin == null ? null : new long[]{last.x(), last.y(), last.z()};
             RoutePlacer.Routed<List<CableRouter.Step>> r = new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to).withRaw(raw);
-            if (crosses(r, sj, ej, t)) {
+            if (crosses(r, sj, ej, t) || overOld(view, r, tier, spec, startJoin, endJoin)) {
                 if (why == null) why = "it crosses the cable it joins";
                 continue;
             }
@@ -372,6 +376,13 @@ public final class CablePlacer {
      *  (plan #653). Short: the kit's note is cut past about 60 characters. */
     static final String PIN_HINT = mods.eln.i18n.I18N.tr("pin out of reach; the wrench turns it");
 
+    /** The points at which a route may meet old cables when it is laid: its joins as clicked, and where it was cut. */
+    private static List<long[]> joinPoints(RoutePlacer.Routed<?> r, long[] startJoin, long[] endJoin) {
+        List<long[]> joins = new ArrayList<>();
+        for (long[] j : new long[][]{r.startJoin(), r.endJoin(), startJoin, endJoin}) if (j != null) joins.add(j);
+        return joins;
+    }
+
     /** Does a route found come back onto or across the old cable at either join away from its cut (JoinRun.crosses)? */
     private static boolean crosses(RoutePlacer.Routed<List<CableRouter.Step>> r, JoinRun sj, JoinRun ej, CablePart.Tier t) {
         if (r.error() != null || sj == null && ej == null) return false;
@@ -386,11 +397,40 @@ public final class CablePlacer {
         return s && sj.crosses(pts, attach, s, e, lo, hi, t.height()) || e && ej.crosses(pts, attach, s, e, lo, hi, t.height());
     }
 
-    /** One routing: free through the old cable near the joins (free) or not, cut where it leaves them. */
+    /**
+     * Would the lay refuse a piece of the route for lying over an old cable near its joins (VoxelNode.mayMeet, the lay's own
+     * rule, on the pieces the lay would make)? The router can't ask it: what a piece touches is known once the route is cut
+     * into pieces. Away from the joins it goes through no cable anyway.
+     */
+    private static boolean overOld(RouteView view, RoutePlacer.Routed<List<CableRouter.Step>> r, int tier, CableSpec spec, long[] startJoin, long[] endJoin) {
+        if (r.error() != null || startJoin == null && endJoin == null) return false;
+        List<BlockPos> at = new ArrayList<>();
+        List<CablePart> cps = new ArrayList<>();
+        parts(tier, spec, r.path(), at, cps);
+        List<long[]> joins = joinPoints(r, startJoin, endJoin);
+        for (int i = 0; i < cps.size(); i++) {
+            BlockPos b = at.get(i);
+            boolean near = false;   // (the voxels a join frees lie within a block of it: around, JoinRun.REACH)
+            for (long[] j : joins)
+                near |= Math.abs(Math.floorDiv(j[0], 16) - b.getX()) <= 1 && Math.abs(Math.floorDiv(j[1], 16) - b.getY()) <= 1 && Math.abs(Math.floorDiv(j[2], 16) - b.getZ()) <= 1;
+            if (!near) continue;
+            CablePart c = cps.get(i);
+            List<int[]> local = Laying.local(joins, b);
+            for (VoxelPart q : view.parts(b)) {
+                if (!(q instanceof CablePart o) || VoxelNode.mayMeet(o, c, local)) continue;
+                for (int[] x : o.boxes()) for (int[] y : c.boxes()) if (VoxelNode.overlaps(x, y)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** One routing: free through the old cable near the joins (free) or not, only for runs on its face (onFace) or for all,
+     *  cut where it leaves them. */
     private static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
                                                                      JoinRun sj, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin,
-                                                                     JoinRun ej, boolean free, long budgetMs, Searcher searcher) {
+                                                                     JoinRun ej, boolean free, boolean onFace, long budgetMs, Searcher searcher) {
         CableRouter.Space s = joinSpace(view, sj, ej, startJoin, endJoin, free);
+        if (onFace) s = onItsFace(view, s, sj, ej, start, startJoin, end, endJoin, free);
         CablePart.Tier t = tierOf(tier, spec);
         // (the placement's world cache, if the preview gave one: it holds the world without the joins, so the route's own
         // space is asked near them)
@@ -436,6 +476,69 @@ public final class CablePlacer {
         if (startJoin != null) s = around(s, rest, startJoin);
         if (endJoin != null) s = around(s, rest, endJoin);
         return s;
+    }
+
+    /**
+     * joinSpace's world s, but for a run on another face than a cable it joins that cable is in the way too (Space.on): such a
+     * run seldom touches the cable's line, and then the lay refuses it (VoxelNode.mayMeet). Not always, so the router asks
+     * this only once a route has failed (route).
+     */
+    private static CableRouter.Space onItsFace(RouteView view, CableRouter.Space s, JoinRun sj, JoinRun ej, CableRouter.End start, long[] startJoin,
+                                               CableRouter.End end, long[] endJoin, boolean free) {
+        CableRouter.Space[] on = new CableRouter.Space[7];   // (by face; 6: none)
+        for (int f = 0; f <= 6; f++) {
+            boolean a = startJoin != null && start.attach() == f, b = endJoin != null && end.attach() == f;
+            on[f] = joinSpace(view, a ? sj : null, b ? ej : null, a ? startJoin : null, b ? endJoin : null, free);
+        }
+        return new BlockedOn(s, s, on);
+    }
+
+    /** World s, with what is in the way (blocked) taken from by; on(face): from on[face] (6: no face), or s itself. */
+    private record BlockedOn(CableRouter.Space s, CableRouter.Space by, CableRouter.Space[] on) implements CableRouter.Space {
+        @Override
+        public CableRouter.Space on(int face) {
+            return new BlockedOn(s, on[face < 0 ? 6 : face], on);
+        }
+
+        @Override
+        public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return by.blocked(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.solid(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.hard(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.bare(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.ground(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.support(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.wires(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.filled(x0, y0, z0, x1, y1, z1);
+        }
     }
 
     /** The voxels (by block, added to out) of the old cables a route may meet at join point p, by the lay's own rule:
@@ -1258,12 +1361,23 @@ public final class CablePlacer {
     public static String routeAndLayJoinedForTests(Level level, int tier, CableRouter.End start, long[] startJoin, CableRouter.End end, long[] endJoin) {
         var r = route(RouteView.live(level), tier, null, start, startJoin, List.of(), end, endJoin, PipeRouter.TIME_BUDGET_MS);
         if (r.error() != null) return r.error();
-        List<long[]> joins = new ArrayList<>();
-        if (r.startJoin() != null) joins.add(r.startJoin());
-        if (r.endJoin() != null) joins.add(r.endJoin());
-        if (startJoin != null) joins.add(startJoin);
-        if (endJoin != null) joins.add(endJoin);
-        String e = lay(level, tier, null, r.path(), null, List.of(start, end), joins);
+        String e = lay(level, tier, null, r.path(), null, List.of(start, end), joinPoints(r, startJoin, endJoin));
+        return e == null ? null : NOT_LAID + e;
+    }
+
+    /** The route routeAndLayJoinedForTests would lay, asked of the server's gate (validated) and the lay's check but not laid:
+     *  null if all take it, NOT_LAID and why if only the router does, else why there is no route. */
+    public static String routeAndCheckJoinedForTests(ServerLevel level, int tier, CableRouter.End start, long[] startJoin, CableRouter.End end, long[] endJoin) {
+        var r = route(RouteView.live(level), tier, null, start, startJoin, List.of(), end, endJoin, PipeRouter.TIME_BUDGET_MS);
+        if (r.error() != null) return r.error();
+        var gate = validated(level, null, tier, null, start, startJoin, List.of(), end, endJoin, r.raw());
+        if (gate.error() != null) return NOT_LAID + gate.error();
+        List<BlockPos> at = new ArrayList<>();
+        List<CablePart> cps = new ArrayList<>();
+        parts(tier, null, gate.path(), at, cps);
+        List<VoxelPart> parts = new ArrayList<>(cps);
+        Laying.restsFor(level, at, parts);
+        String e = Laying.check(level, at, parts, joinPoints(gate, startJoin, endJoin));
         return e == null ? null : NOT_LAID + e;
     }
 

@@ -91,9 +91,7 @@ public final class Laying {
             if (existing != null) {
                 String why;
                 if (cableJoins != null && part instanceof CablePart cp) {
-                    List<int[]> local = new ArrayList<>();
-                    for (long[] j : cableJoins) local.add(new int[]{(int) (j[0] - bp.getX() * 16L), (int) (j[1] - bp.getY() * 16L), (int) (j[2] - bp.getZ() * 16L)});
-                    why = existing.canAddRouted(cp, local);
+                    why = existing.canAddRouted(cp, local(cableJoins, bp));
                 } else why = existing.canAdd(part);
                 if (why != null) return why + " at " + bp.toShortString();
             }
@@ -101,6 +99,13 @@ public final class Laying {
             if (self != null) return self;
         }
         return null;
+    }
+
+    /** Join points (world voxels) in the voxels of the block at bp. */
+    static List<int[]> local(List<long[]> joins, BlockPos bp) {
+        List<int[]> local = new ArrayList<>();
+        for (long[] j : joins) local.add(new int[]{(int) (j[0] - bp.getX() * 16L), (int) (j[1] - bp.getY() * 16L), (int) (j[2] - bp.getZ() * 16L)});
+        return local;
     }
 
     /** Does the route's part i overlap one of its own earlier parts in its block (not just touch it end to end)? */

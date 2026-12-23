@@ -1038,13 +1038,13 @@ final class SurfaceRouter {
         private boolean compute(CableRouter.Space s, int pred, long[] p, int attach, int d) {
             return switch (pred) {
                 case 0 -> Router.surfaceSupported(s, kind, p, attach, d);
-                case 1 -> Router.surfaceStepBlocked(s, kind, p, attach, d, false);
-                case 2 -> Router.surfaceStepBlocked(s, kind, p, attach, d, true);
+                case 1 -> Router.surfaceStepBlocked(s.on(attach), kind, p, attach, d, false);
+                case 2 -> Router.surfaceStepBlocked(s.on(attach), kind, p, attach, d, true);
                 case 3 -> Router.solidBeyond(s, kind, p, attach, d, false);
                 case 4 -> Router.solidBeyond(s, kind, p, attach, d, true);
-                case 5 -> Router.knuckleBlocked(s, kind, p, attach, d);
-                case 7 -> Router.edgeReachBlocked(s, kind, p, attach, d);
-                case 8 -> Router.edgeReachBlocked(s, kind, p, attach, d, 1);
+                case 5 -> Router.knuckleBlocked(s.on(-1), kind, p, attach, d);
+                case 7 -> Router.edgeReachBlocked(s.on(attach), kind, p, attach, d);
+                case 8 -> Router.edgeReachBlocked(s.on(attach), kind, p, attach, d, 1);
                 default -> Router.surfaceOnSolid(s, kind, p, attach, d);
             };
         }

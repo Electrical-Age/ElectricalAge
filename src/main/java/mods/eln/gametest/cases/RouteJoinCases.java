@@ -44,8 +44,9 @@ public final class RouteJoinCases {
         cases.add(new Scenes(false, 0));
         cases.add(new Scenes(true, 4));
         cases.add(new Scenes(true, 2));
-        for (String tier : new String[]{"Signal Cable", "Low Voltage Cable", "High Voltage Cable"})
-            for (boolean rests : new boolean[]{true, false}) cases.add(new Pair(CablePart.tierOf(tier), rests));
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++)
+            for (boolean from : new boolean[]{false, true})
+                for (boolean rests : new boolean[]{true, false}) cases.add(new Pair(tier, from, rests));
     }
 
     static final class Scenes implements TestCase {
@@ -333,97 +334,172 @@ public final class RouteJoinCases {
     }
 
     /**
-     * Two old cables of a tier side by side along x, as near as the router lays them; from the floor beyond each, a route
-     * is joined to the other one, so the nearer one is right in its way. It goes round or over, is laid as routed, and
-     * joins the one clicked on only.
+     * Two old cables of a tier side by side along x, as near as the router lays them; a route between the floor beyond
+     * each and a point on the other one, joined there (from: it starts at the join, else it ends there), so the nearer one
+     * is right in its way. It goes round or over, is laid as routed, and joins the one clicked on only: the two cables,
+     * each with its route, stay two networks, by their joints and (an electrical cable) by their voltages.
      */
     static final class Pair implements TestCase {
-        /** The old cables run through blocks 1..LONG. */
-        static final int LONG = 6;
+        /** The old cables run through blocks 1..LONG, long enough that the way over is shorter than the way round. */
+        static final int LONG = 12;
+        static final double U = 5;
         final int tier, gap;
-        final boolean rests;
+        final boolean from, rests;
         final List<String> bad = new ArrayList<>();
+        /** The old cables' depths; per old cable, the floor end of the route joined to it (null: not laid). */
+        final int[] zs;
+        final long[][] ends = new long[2][];
+        mods.eln.sim.mna.component.VoltageSource held;
+        final List<String> refused = new ArrayList<>(), unrouted = new ArrayList<>();
+        String note = "";
 
-        Pair(int tier, boolean rests) {
+        Pair(int tier, boolean from, boolean rests) {
             this.tier = tier;
+            this.from = from;
             this.rests = rests;
             int[] box = new CablePart(tier, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8}).boxes().get(0);
             int w = box[5] - box[2];
             this.gap = Math.max(2, w + (w & 1));
+            this.zs = new int[]{8, 8 + gap};
         }
 
         public String id() {
-            return "route_join_pair_" + CablePart.TIERS[tier].name().toLowerCase(java.util.Locale.ROOT).replace(" cable", "").replace(' ', '_') + (rests ? "" : "_no_rests");
+            return "route_join_pair_" + (from ? "from_" : "") + CablePart.TIERS[tier].name().toLowerCase(java.util.Locale.ROOT).replace(" cable", "").replace(' ', '_')
+                + (rests ? "" : "_no_rests");
         }
 
         public int width() {
-            return 8;
+            return 14;
         }
 
         public void build(TestContext c) {
             boolean was = Rests.enabled;
             Rests.enabled = rests;
             try {
-                int[] zs = {8, 8 + gap};
-                List<Map<BlockPos, Integer>> olds = List.of(new HashMap<>(), new HashMap<>());
-                for (int x = 1; x <= LONG; x++) {
-                    BlockPos p = c.at(x, 1, 1);
-                    CableCases.voxel(c, p, List.of(new CablePart(tier, CableCases.DOWN, new int[]{0, 0, zs[0], 16, 0, zs[0]}),
+                for (int x = 1; x <= LONG; x++)
+                    CableCases.voxel(c, c.at(x, 1, 1), List.of(new CablePart(tier, CableCases.DOWN, new int[]{0, 0, zs[0], 16, 0, zs[0]}),
                         new CablePart(tier, CableCases.DOWN, new int[]{0, 0, zs[1], 16, 0, zs[1]})));
-                    for (var q : c.voxelByEntity(p).parts)
-                        if (q instanceof CablePart cp) olds.get(cp.points[2] == zs[0] ? 0 : 1).put(p, cp.id);
-                }
+                // (first more routes, only checked, over the nearer cable: none is found that the lay refuses. With no rests they
+                // all go round, slow to search)
+                int asked = 0, found = 0;
+                for (int joined = 0; joined < 2 && rests; joined++)
+                    for (int jx = 2; jx <= 14; jx += 6)
+                        for (int fx = -16; fx <= 0; fx += 16)
+                            for (int fz : new int[]{-10, 22}) {
+                                BlockPos p = c.at(6, 1, 1);
+                                long x = p.getX() * 16L + jx, y = p.getY() * 16L, z = p.getZ() * 16L;
+                                long[] j = {x, y, z + zs[joined]};
+                                CableRouter.End at = new CableRouter.End(j[0], j[1], j[2], 0, -1), floor = new CableRouter.End(x + fx, y, z + fz, 0, -1);
+                                String e = from ? CablePlacer.routeAndCheckJoinedForTests(c.level(), tier, at, j, floor, null)
+                                    : CablePlacer.routeAndCheckJoinedForTests(c.level(), tier, floor, null, at, j);
+                                asked++;
+                                if (e == null) found++;
+                                else if (e.startsWith(CablePlacer.NOT_LAID)) refused.add("z " + zs[joined] + " x " + jx + " - z " + fz + " x " + (jx + fx) + ": " + e);
+                                else unrouted.add("z " + zs[joined] + " x " + jx + " - z " + fz + " x " + (jx + fx) + ": " + e);
+                            }
+                if (!unrouted.isEmpty()) bad.add(unrouted.size() + " of " + asked + " routes not found, as " + unrouted.get(0));
+                if (!refused.isEmpty()) bad.add(refused.size() + " of " + asked + " routes found but refused by the lay, as " + refused.get(0));
+                note = found + " of " + asked + " routes found and allowed";
                 for (int joined = 1; joined >= 0; joined--) {
-                    // (from the north to the southern one in block 2, then from the south to the northern one in block 5)
-                    BlockPos p = c.at(joined == 1 ? 2 : 5, 1, 1);
+                    // (between the north and the southern one in block 5, then the south and the northern one in block 8)
+                    BlockPos p = c.at(joined == 1 ? 5 : 8, 1, 1);
                     long x = p.getX() * 16L + 8, y = p.getY() * 16L, z = p.getZ() * 16L;
-                    long[] j = {x, y, z + zs[joined]};
-                    String e = CablePlacer.routeAndLayJoinedForTests(c.level(), tier, new CableRouter.End(x, y, z + (joined == 1 ? -6 : 22), 0, -1), null,
-                        new CableRouter.End(j[0], j[1], j[2], 0, -1), j);
-                    if (e != null) bad.add("to the cable at z " + zs[joined] + ": " + e);
-                    int[] n = joints(c, olds);
-                    if (e == null && n[joined] == 0) bad.add("the route to z " + zs[joined] + " didn't join it");
-                    if (joined == 1 && n[0] > 0) bad.add("the route to z " + zs[1] + " joined the one at z " + zs[0] + " too");
-                    if (joined == 0 && e == null && n[1] > before) bad.add("the route to z " + zs[0] + " joined the one at z " + zs[1] + " too");
-                    before = n[1];
+                    long[] j = {x, y, z + zs[joined]}, f = {x, y, z + (joined == 1 ? -6 : 22)};
+                    CableRouter.End at = new CableRouter.End(j[0], j[1], j[2], 0, -1), floor = new CableRouter.End(f[0], f[1], f[2], 0, -1);
+                    String e = from ? CablePlacer.routeAndLayJoinedForTests(c.level(), tier, at, j, floor, null)
+                        : CablePlacer.routeAndLayJoinedForTests(c.level(), tier, floor, null, at, j);
+                    if (e != null) bad.add("joined to the cable at z " + zs[joined] + ": " + e);
+                    else ends[joined] = f;
                 }
+                Map<String, Integer> net = networks(c);
+                int[] old = new int[2];
+                for (int i = 0; i < 2; i++) old[i] = net.get(key(c.at(1, 1, 1), piece(c, c.at(1, 1, 1), 8, 0, zs[i]).id));
+                if (old[0] == old[1]) bad.add("the two old cables are one network, by the joints");
+                for (int i = 0; i < 2; i++) {
+                    if (ends[i] == null) continue;
+                    BlockPos b = block(ends[i]);
+                    CablePart e = piece(c, b, (int) Math.floorMod(ends[i][0], 16), 0, (int) Math.floorMod(ends[i][2], 16));
+                    if (e == null || net.get(key(b, e.id)) != old[i]) bad.add("the route to z " + zs[i] + " isn't joined to it, by the joints");
+                }
+                var load = load(c, c.at(1, 1, 1), 8, zs[0]);
+                if (load != null) held = TestContext.hold(load, U);
             } finally {
                 Rests.enabled = was;
             }
         }
 
-        /** The southern cable's joints with its own route. */
-        private int before;
-
-        /** The joints between new pieces and each old cable (either way). */
-        private int[] joints(TestContext c, List<Map<BlockPos, Integer>> olds) {
-            int[] n = new int[2];
-            for (int x = 0; x < width(); x++)
-                for (int z = 0; z < 3; z++) {
-                    BlockPos b = c.at(x, 1, z);
-                    VoxelNode v = c.voxelByEntity(b);
-                    if (v == null) continue;
-                    for (var q : v.parts) {
-                        if (!(q instanceof CablePart cp)) continue;
-                        int mine = oldAt(olds, b, cp.id);
-                        for (int[] j : cp.joints) {
-                            int k = CableLinks.kind(j);
-                            if (k != CableLinks.CONT && k != CableLinks.SPLICE && k != CableLinks.TOUCH) continue;
-                            int theirs = oldAt(olds, b.offset(j[2], j[3], j[4]), j[5]);
-                            if ((mine >= 0) != (theirs >= 0)) n[Math.max(mine, theirs)]++;
-                        }
-                    }
-                }
-            return n;
+        private static BlockPos block(long[] p) {
+            return new BlockPos((int) Math.floorDiv(p[0], 16), (int) Math.floorDiv(p[1], 16), (int) Math.floorDiv(p[2], 16));
         }
 
-        private static int oldAt(List<Map<BlockPos, Integer>> olds, BlockPos b, int id) {
-            for (int i = 0; i < 2; i++) if (java.util.Objects.equals(olds.get(i).get(b), id)) return i;
-            return -1;
+        private static String key(BlockPos b, int id) {
+            return b.toShortString() + "#" + id;
+        }
+
+        /** The cable piece with (x, y, z) on its line, or null. */
+        private static CablePart piece(TestContext c, BlockPos b, int x, int y, int z) {
+            VoxelNode v = c.voxelByEntity(b);
+            if (v != null) for (var q : v.parts) if (q instanceof CablePart cp && cp.passes(x, y, z)) return cp;
+            return null;
+        }
+
+        /** The load of the cable with (x, 0, z) on its line, or null (none; a cable of another kind). */
+        private static mods.eln.sim.ElectricalLoad load(TestContext c, BlockPos b, int x, int z) {
+            CablePart p = piece(c, b, x, 0, z);
+            if (p == null) return null;
+            int[] box = p.boxes().get(0);
+            Object[] k = c.voxelByEntity(b).cableAt(box[0], box[1], box[2]);
+            return k == null ? null : (mods.eln.sim.ElectricalLoad) k[0];
+        }
+
+        /** Every cable piece of the scene, by its key, with the number of its network by the joints (either way). */
+        private Map<String, Integer> networks(TestContext c) {
+            Map<String, java.util.Set<String>> to = new HashMap<>();
+            for (int x = 0; x < width(); x++)
+                for (int y = 1; y < height(); y++)
+                    for (int z = 0; z < depth(); z++) {
+                        BlockPos b = c.at(x, y, z);
+                        VoxelNode v = c.voxelByEntity(b);
+                        if (v == null) continue;
+                        for (var q : v.parts) {
+                            if (!(q instanceof CablePart cp)) continue;
+                            String k = key(b, cp.id);
+                            to.computeIfAbsent(k, a -> new java.util.HashSet<>());
+                            for (int[] j : cp.joints) {
+                                int kind = CableLinks.kind(j);
+                                if (kind != CableLinks.CONT && kind != CableLinks.SPLICE && kind != CableLinks.TOUCH) continue;
+                                String t = key(b.offset(j[2], j[3], j[4]), j[5]);
+                                to.get(k).add(t);
+                                to.computeIfAbsent(t, a -> new java.util.HashSet<>()).add(k);
+                            }
+                        }
+                    }
+            Map<String, Integer> net = new HashMap<>();
+            for (String k : to.keySet()) {
+                if (net.containsKey(k)) continue;
+                int n = net.size();
+                java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(List.of(k));
+                net.put(k, n);
+                while (!todo.isEmpty()) for (String t : to.get(todo.poll())) if (net.putIfAbsent(t, n) == null) todo.add(t);
+            }
+            return net;
         }
 
         public void measure(TestContext c) {
-            c.check(id() + ": each route is laid and joins the cable it was clicked on, and no other", bad.isEmpty(), String.join("; ", bad));
+            if (held != null) {
+                volts(c, "the cable at z " + zs[0], c.at(LONG, 1, 1), 8, zs[0], U);
+                volts(c, "the cable at z " + zs[1], c.at(LONG, 1, 1), 8, zs[1], 0);
+                for (int i = 0; i < 2; i++)
+                    if (ends[i] != null) volts(c, "the end of the route to z " + zs[i], block(ends[i]), (int) Math.floorMod(ends[i][0], 16), (int) Math.floorMod(ends[i][2], 16), i == 0 ? U : 0);
+                Eln.simulator.removeElectricalComponent(held);
+            } else if (CablePart.TIERS[tier].kind() == CablePart.Tier.Kind.ELECTRICAL) bad.add("no load to hold");
+            c.check(id() + ": each route is laid and joins the cable it was clicked on, and no other (" + note + ")", bad.isEmpty(), String.join("; ", bad));
+        }
+
+        private void volts(TestContext c, String what, BlockPos b, int x, int z, double want) {
+            var l = load(c, b, x, z);
+            double u = l == null ? Double.NaN : l.getU();
+            if (!(Math.abs(u - want) < 0.05 * U)) bad.add(String.format(java.util.Locale.ROOT, "%s is at %.2f V, want %.2f", what, u, want));
         }
     }
 }

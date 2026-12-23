@@ -901,7 +901,12 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   stay separate. The snapshot shares the part objects; what JoinRun reads of them is final.
 - Right at a cable join (the free cube of half-side 4 round the join point, `CablePlacer.around`) the route may run
   through the cable joined there and no other: `CablePlacer.joinSpace` frees the pieces `VoxelNode.joinedBy` names (those
-  with the join point on their line), the rule the lay (`canAddRouted`) and the joints it records (`midRouteOk`) use too.
+  with the join point on their line; the joints recorded go by it too, `midRouteOk`). The lay allows less: a new piece may
+  take a joined cable's voxels only if it also touches it, an end of one on the other's line (`VoxelNode.mayMeet`). The
+  router can't know that before its route is cut into pieces, so `CablePlacer.route` asks `mayMeet` of the pieces of the
+  route found (`overOld`), and if one fails (a riser inside a wide cable beside its line) routes again with the joined
+  cable free only for runs on its own face (`onItsFace`). A route that still fails is refused by the preview as by the
+  click. So nearly every route takes one search, one with such a fault two or three.
   Another cable stays in the way however near it lies, side by side with the joined one included (it was freed too, so
   the preview showed a route through it and the click refused: "something is in the way"). Only solid blocks reduce its clearance there.
 - Per kind, in its spec (`RoutePlacer.Spec`): the ends (`endAt`: a cable's connectors and edge rule, a pipe's ports,
@@ -933,7 +938,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   `HandbookFixCases` (a cable route can't end where it started), `CableRouteLapseTest`, `JoinRouteCases` (routes started
   or finished on an old cable or pipe near its end, at its end, from the side: no piece over it, no dead stub, one
   network; rows logged unchecked for routes along it past its end and an MV kit on an LV run), `RouteJoinCases`
-  (`route_join_scenes*`: random signal routes past or onto old cables; each joins only the one clicked, and carries).
+  (`route_join_scenes*`: random signal routes past or onto old cables; each joins only the one clicked, and carries;
+  `route_join_pair*`: every cable, routes from and to one of two old cables side by side, past the other).
 
 ## Toolbag
 

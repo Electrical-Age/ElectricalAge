@@ -324,8 +324,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (!c.valid()) return "a cable piece doesn't fit its block";
         java.util.Set<VoxelPart> skip = new java.util.HashSet<>();
         for (VoxelPart q : parts)
-            if (q instanceof CablePart o && (o.touches(c) || c.touches(o)))
-                for (int[] j : joins) if (joinedBy(o, j)) skip.add(q);
+            if (q instanceof CablePart o && mayMeet(o, c, joins)) skip.add(q);
         BitSet used = new BitSet(4096), want = new BitSet(4096);
         fillUsed(used, skip);
         for (VoxelPart q : skip) if (q instanceof CablePart o) for (int[] b : o.pads()) fill(used, b);
@@ -333,12 +332,20 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return want.intersects(used) ? IN_THE_WAY : null;
     }
 
+    /** May routed piece c take voxels of old cable piece o of its block: does it touch o, and a join point (block-local
+     *  voxels) lie on o's line? The one rule, asked by the lay (canAddRouted) and of a route before it is shown
+     *  (CablePlacer.overOld). */
+    static boolean mayMeet(CablePart o, CablePart c, List<int[]> joins) {
+        if (!CablePlacer.touchesIn(o, c)) return false;
+        for (int[] j : joins) if (joinedBy(o, j)) return true;
+        return false;
+    }
+
     /**
      * Does a route with join point j (block-local voxels) join old cable piece o: is j on o's line? (A join point always
      * is on the line of the cable clicked: CablePlacer.branchEnd.) Not a cable beside it: cables lie 2 voxels apart, side by
-     * side. The one rule of what a join names: the router's free voxels near it (CablePlacer.joinSpace), the lay's
-     * overlap (canAddRouted, which also wants the new piece to touch o: one that ends at the join point does) and the
-     * joints recorded (midRouteOk).
+     * side. What a join names, for the router's free voxels near it (CablePlacer.joinSpace), the overlap allowed
+     * (mayMeet, which also wants the new piece to touch o) and the joints recorded (midRouteOk).
      */
     static boolean joinedBy(CablePart o, int[] j) {
         return o.passes(j[0], j[1], j[2]);

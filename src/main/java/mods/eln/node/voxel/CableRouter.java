@@ -55,6 +55,12 @@ public final class CableRouter {
             return blocked(x0, y0, z0, x1, y1, z1);
         }
 
+        /** This world for a run lying on face (3D value; -1: a corner's knuckle). Only near a join may it differ: a run on
+         *  another face than the cable joined may not run inside that one (CablePlacer.onItsFace). */
+        default Space on(int face) {
+            return this;
+        }
+
         /** Is every voxel of the box in the way (no cable lies anywhere in it: SurfaceRouter's block distances)? Default:
          *  asked voxel by voxel. */
         default boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
