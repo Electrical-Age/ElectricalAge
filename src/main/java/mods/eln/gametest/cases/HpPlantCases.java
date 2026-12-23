@@ -108,7 +108,6 @@ public final class HpPlantCases {
         return blowerOnAirPort(ctx, f, speed, f.node.coordonate.pos().relative(f.front.left().toEnumFacing()), f.front.back());
     }
 
-    /** The block behind furnace f, where its air port opens (and its thermal cable lies). */
     /** A Copper Thermal Cable on the floor of the voxel block at p, across it along x (or z): a furnace's back to a boiler. */
     static void thermalCable(TestContext ctx, BlockPos p, boolean alongX) {
         int tier = mods.eln.node.voxel.CablePart.tierOf("Copper Thermal Cable");
