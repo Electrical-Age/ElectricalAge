@@ -88,10 +88,13 @@ public final class RouteClientGrowthCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var level = c.level();
             var p = c.player();
             var up = Direction.UP;
-            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             RoutePlacer.forget(p.getUUID());
             KitPreview.forget(p.getUUID());
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 60));

@@ -136,9 +136,12 @@ public final class RouteClientClickCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var p = c.player();
             var up = net.minecraft.core.Direction.UP;
-            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             RoutePlacer.forget(p.getUUID());
             KitPreview.forget(p.getUUID());
             var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));

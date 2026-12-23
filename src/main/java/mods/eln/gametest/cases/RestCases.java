@@ -233,14 +233,9 @@ public final class RestCases {
                                 // a creative player mines the pipe: it drops nothing, nor does what rested on it
                                 int i = -1;
                                 for (int k = 0; k < v.parts.size(); k++) if (v.parts.get(k) instanceof PipePart) i = k;
+                                int pipe = i;
                                 var pl = c.player();
-                                var mode = pl.gameMode.getGameModeForPlayer();
-                                pl.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
-                                try {
-                                    v.playerAskToBreakPart(pl, i);
-                                } finally {
-                                    pl.setGameMode(mode);
-                                }
+                                c.inGameMode(pl, net.minecraft.world.level.GameType.CREATIVE, () -> v.playerAskToBreakPart(pl, pipe));
                                 check(pieces(c, LV, p).isEmpty(), "the resting cable broke when the pipe went");
                                 int[] k = kits(c);
                                 check(k[0] == 0, "no kits in creative: " + k[0]);

@@ -91,15 +91,11 @@ public final class PipeCases {
      *  creative only: AdapterCostsPipe); the result. */
     static net.minecraft.world.InteractionResult placeAdapter(TestContext ctx, BlockPos clicked, net.minecraft.core.Direction face) {
         var p = ctx.player();
-        var mode = p.gameMode();
-        p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
-        try {
+        return ctx.inGameMode(p, net.minecraft.world.level.GameType.CREATIVE, () -> {
             var item = new ItemStack(mods.eln.registry.ElnRegistry.PIPE_ADAPTER.get());
             var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(clicked), face, clicked, false);
             return item.useOn(new net.minecraft.world.item.context.UseOnContext(ctx.level(), p, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
-        } finally {
-            p.setGameMode(mode);
-        }
+        });
     }
 
     static void lay(TestContext ctx, BlockPos p, int tier, int... pts) {
@@ -1096,8 +1092,11 @@ public final class PipeCases {
         }
 
         public void build(TestContext ctx) {
+            ctx.inGameMode(ctx.player(), net.minecraft.world.level.GameType.CREATIVE, () -> clicks(ctx));
+        }
+
+        void clicks(TestContext ctx) {
             var p = ctx.player();
-            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
             ItemStack stack = PipeKitItem.kitVoxels(0, 16 * 16);
             var plain = mods.eln.node.voxel.KitSupply.of(stack);
@@ -1177,13 +1176,16 @@ public final class PipeCases {
         }
 
         public void build(TestContext ctx) {
+            ctx.inGameMode(ctx.player(), net.minecraft.world.level.GameType.CREATIVE, () -> clicks(ctx));
+        }
+
+        void clicks(TestContext ctx) {
             // two runs along x, at z 0 and z 2, both one block up
             for (int x = 1; x < 6; x++) {
                 lay(ctx, ctx.at(x, 1, 0), 0, 0, 8, 8, 16, 8, 8);
                 lay(ctx, ctx.at(x, 1, 2), 0, 0, 8, 8, 16, 8, 8);
             }
             var p = ctx.player();
-            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
             ItemStack kit = PipeKitItem.kitVoxels(0, 16 * 16);
             BlockPos a = ctx.at(3, 1, 0), b = ctx.at(3, 1, 2);
@@ -1195,7 +1197,6 @@ public final class PipeCases {
             partsB = nb == null ? 0 : (int) nb.parts.stream().filter(q -> q instanceof mods.eln.node.voxel.PipePart).count();
             junctions = (na != null && na.parts.stream().anyMatch(q -> q instanceof mods.eln.node.voxel.JunctionPart) ? 1 : 0)
                 + (nb != null && nb.parts.stream().anyMatch(q -> q instanceof mods.eln.node.voxel.JunctionPart) ? 1 : 0);
-            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         }
 
         public void measure(TestContext ctx) {
@@ -1235,6 +1236,10 @@ public final class PipeCases {
         }
 
         public void build(TestContext ctx) {
+            ctx.inGameMode(ctx.player(), net.minecraft.world.level.GameType.CREATIVE, () -> clicks(ctx));
+        }
+
+        void clicks(TestContext ctx) {
             var level = ctx.level();
             for (int x = 0; x < 9; x++) for (int z = 0; z < 7; z++) ctx.floor(ctx.at(x, 0, z));
             int lv = mods.eln.node.voxel.CablePart.tierOf("Low Voltage Cable");
@@ -1245,7 +1250,6 @@ public final class PipeCases {
                 new mods.eln.node.voxel.CableRouter.End(c1.getX() * 16L + 8, (c1.getY() + 1) * 16L, c1.getZ() * 16L + 8, 0, -1));
             for (int x = 1; x < 6; x++) lay(ctx, ctx.at(x, 1, 3), 0, 0, 8, 8, 16, 8, 8);
             var p = ctx.player();
-            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var up = net.minecraft.core.Direction.UP;
             BlockPos start = ctx.at(1, 0, 1), floor = ctx.at(4, 0, 1);
             var startHit = net.minecraft.world.phys.Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5);
@@ -1275,7 +1279,6 @@ public final class PipeCases {
             } finally {
                 mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
                 p.snapTo(x, y, z, 0, 0);
-                p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             }
         }
 
@@ -1304,11 +1307,14 @@ public final class PipeCases {
         }
 
         public void build(TestContext ctx) {
+            ctx.inGameMode(ctx.player(), net.minecraft.world.level.GameType.CREATIVE, () -> clicks(ctx));
+        }
+
+        void clicks(TestContext ctx) {
             var level = ctx.level();
             BlockPos tp = ctx.at(4, 1, 1);
             var tank = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, tp, mods.eln.misc.Direction.XP);   // (its back, with a low side port, to the west)
             var p = ctx.player();
-            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var up = net.minecraft.core.Direction.UP;
             var west = net.minecraft.core.Direction.WEST;
             var portHit = net.minecraft.world.phys.Vec3.atLowerCornerOf(tp).add(0, 0.3, 0.5);
@@ -1338,7 +1344,6 @@ public final class PipeCases {
             } finally {
                 mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
                 p.snapTo(x, y, z, 0, 0);
-                p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             }
         }
 

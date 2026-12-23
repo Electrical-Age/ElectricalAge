@@ -658,13 +658,13 @@ public final class ToolbagCases {
 
         public void build(TestContext c) {
             for (int x = 0; x < 9; x++) for (int z = 0; z < 7; z++) c.floor(c.at(x, 0, z));
-            c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(2, 1, 3)), 0, 0, () -> clicks(c));
+            c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(2, 1, 3)), 0, 0,
+                () -> c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> clicks(c)));
         }
 
         void clicks(TestContext c) {
             var pl = c.player();
             var level = c.level();
-            pl.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             var uuid = pl.getUUID();
             try {
                 clean(pl);
@@ -850,7 +850,6 @@ public final class ToolbagCases {
                 err = String.valueOf(ex);
             } finally {
                 clean(pl);
-                pl.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             }
         }
 

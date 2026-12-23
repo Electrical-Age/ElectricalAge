@@ -53,6 +53,10 @@ public final class RouteGateCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), GameType.CREATIVE, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             if (!listening) {
                 listening = true;
                 net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent.class, e -> {
@@ -61,7 +65,6 @@ public final class RouteGateCases {
             }
             var p = c.player();
             var up = net.minecraft.core.Direction.UP;
-            p.setGameMode(GameType.CREATIVE);
             mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
             mods.eln.node.voxel.KitPreview.forget(p.getUUID());
             var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
@@ -113,6 +116,10 @@ public final class RouteGateCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), GameType.CREATIVE, () -> check(c));
+        }
+
+        void check(TestContext c) {
             BlockPos a = c.at(1, 1, 1), b = c.at(6, 1, 1);
             long y = a.getY() * 16L, z = a.getZ() * 16L + 8;
             CableRouter.End ea = new CableRouter.End(a.getX() * 16L + 8, y, z, 0, -1), eb = new CableRouter.End(b.getX() * 16L + 8, y, z, 0, -1);
@@ -127,9 +134,8 @@ public final class RouteGateCases {
             CableRouter.End far = new CableRouter.End(ea.x() + 16 * 100_000, y, z, 0, -1), farB = new CableRouter.End(far.x() + 32, y, z, 0, -1);
             rows.add(new String[]{"in an unloaded chunk", CablePlacer.validatedForTests(c.level(), p, LV, far, List.of(), farB,
                 List.of(new CableRouter.Step(far.x(), y, z, 0, false), new CableRouter.Step(farB.x(), y, z, 0, false))), "part of the route isn't loaded"});
-            p.setGameMode(GameType.ADVENTURE);
-            rows.add(new String[]{"by a player who may not build", CablePlacer.validatedForTests(c.level(), p, LV, ea, List.of(), eb, straight), "you may not build"});
-            p.setGameMode(GameType.CREATIVE);
+            c.inGameMode(p, GameType.ADVENTURE, () -> rows.add(new String[]{"by a player who may not build",
+                CablePlacer.validatedForTests(c.level(), p, LV, ea, List.of(), eb, straight), "you may not build"}));
             c.level().setBlockAndUpdate(c.at(4, 1, 1), Blocks.STONE.defaultBlockState());
             rows.add(new String[]{"through a block", CablePlacer.validatedForTests(c.level(), p, LV, ea, List.of(), eb, straight), "the route doesn't fit"});
             // laying: a stair imitated by a voxel block (a cable laid on its step), then a piece through its step

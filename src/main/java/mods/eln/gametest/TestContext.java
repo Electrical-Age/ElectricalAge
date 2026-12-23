@@ -91,6 +91,26 @@ public interface TestContext {
         });
     }
 
+    /** Runs r with player p in game mode mode, then puts back the mode it had (also when r throws): the fake player is the
+     *  level's shared one, and a mode left on it made other cases depend on the order they ran in. */
+    default <T> T inGameMode(net.minecraft.server.level.ServerPlayer p, net.minecraft.world.level.GameType mode, java.util.function.Supplier<T> r) {
+        var had = p.gameMode();
+        p.setGameMode(mode);
+        try {
+            return r.get();
+        } finally {
+            p.setGameMode(had);
+        }
+    }
+
+    /** {@link #inGameMode} for a body without a result. */
+    default void inGameMode(net.minecraft.server.level.ServerPlayer p, net.minecraft.world.level.GameType mode, Runnable r) {
+        inGameMode(p, mode, () -> {
+            r.run();
+            return null;
+        });
+    }
+
     /** The kit preview's line for player p aimed at hit, standing over it (as {@link #kitClick} stands it). */
     default String previewAt(net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply kit, BlockPos on,
                              net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit) {

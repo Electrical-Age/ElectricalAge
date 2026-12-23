@@ -228,13 +228,16 @@ public final class JoinRouteCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             oldRun(c, pipe, oldTier, 8, endB, endX);
             if (besideZ >= 0) oldRun(c, pipe, besideZ, 3, 8);
             partsBefore = runParts(c);
             for (VoxelNode n : nodes(c)) before.addAll(n.parts);
             var p = c.player();
             mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
-            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
             PipePlacer.forget(p.getUUID());
             CablePlacer.cancelForTests(p.getUUID());
             ItemStack kit = pipe ? PipeKitItem.kitVoxels(0, 16 * 16) : CableKitItem.kit(kitTier, 16 * 16);
@@ -262,7 +265,6 @@ public final class JoinRouteCases {
                 second = c.kitClick(p, kit, run, Direction.UP, onRun);
             }
             note = mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID());
-            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             PipePlacer.forget(p.getUUID());
             CablePlacer.cancelForTests(p.getUUID());
         }
