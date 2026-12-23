@@ -277,54 +277,6 @@ public class RestPreviewTest {
         org.junit.jupiter.api.Assertions.assertTrue(bad.isEmpty(), bad.size() + " issues:\n" + String.join("\n", bad.subList(0, Math.min(20, bad.size()))));
     }
 
-    /** A climb over a cable bends (Baughn 2026-12-03: the stripes curve round the knee): the crossing block's five
-     *  pieces (floor, up, over, down, floor) are drawn from the route's shape, its two knees over the crossed cable
-     *  rounded (a quarter turn of rings each), and no boxes of their own. */
-    @Test
-    void climbIsOneSweptBend() {
-        World d = new World();
-        floor(d, -1, 3, -1, 2);
-        for (int x = -1; x <= 3; x++) d.at(x, 0, 0).add(new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
-        World dd = (World) laid(d, VHV, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true)[0];
-        List<VoxelPart> parts = dd.blocks.get(World.key(1, 0, 0));
-        int shaped = 0, rings = 0;
-        for (VoxelPart p : parts)
-            if (p instanceof CablePart c && c.shape != null) {
-                shaped++;
-                for (List<CableShape.Ring> ch : CableShape.decode(c.shape).chains()) rings += ch.size();
-            }
-        org.junit.jupiter.api.Assertions.assertEquals(5, shaped, "five pieces with a shape");
-        // (2 rings each on the two floor runs and the two risers, the run over with its knees: 2 + 7 + 7, ends shared)
-        org.junit.jupiter.api.Assertions.assertTrue(rings >= 4 * 2 + 2 * CableShape.LINKS, "the knees rounded: " + rings + " rings");
-        org.erisia.cad.Model m = VoxelGeometry.model(parts, null);
-        long sweeps = m.solids.stream().filter(sl -> sl.name != null && sl.name.startsWith("cable shape") && !sl.name.startsWith("cable shape box")).count();
-        long boxes = m.solids.stream().filter(sl -> sl.name != null && (sl.name.startsWith("cable box") || sl.name.startsWith("cable shape box"))).count();
-        org.junit.jupiter.api.Assertions.assertEquals(5, sweeps);
-        org.junit.jupiter.api.Assertions.assertEquals(1, boxes, "only the run underneath");
-    }
-
-    /** An odd-width cable's bend lies on its boxes (they reach half a voxel further on the high side): every ring of
-     *  the crossing's shape is centred over them. */
-    @Test
-    void oddWidthBendOnItsBoxes() {
-        int mv = CablePart.tierOf("Medium Voltage Cable");
-        World d = new World();
-        floor(d, -1, 3, -1, 2);
-        for (int x = -1; x <= 3; x++) d.at(x, 0, 0).add(new CablePart(mv, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
-        World dd = (World) laid(d, mv, new long[]{1 * 16 + 8, 0, -16 + 8}, new long[]{1 * 16 + 8, 0, 16 + 8}, true)[0];
-        int n = 0;
-        for (VoxelPart p : dd.blocks.get(World.key(1, 0, 0)))
-            if (p instanceof CablePart c && c.shape != null) {
-                int[] box = c.boxes().get(0);
-                for (List<CableShape.Ring> ch : CableShape.decode(c.shape).chains())
-                    for (CableShape.Ring r : ch) {
-                        org.junit.jupiter.api.Assertions.assertEquals((box[0] + box[3]) / 2.0, r.c()[0], 1e-9);
-                        n++;
-                    }
-            }
-        org.junit.jupiter.api.Assertions.assertTrue(n > 0, "rings");
-    }
-
     /** A climb whose descent comes down on a block face beside the run it crossed doesn't sag (AdventurAgent
      *  2026-12-03): the run against the face (VHV), and a voxel short of it (LV). */
     @Test

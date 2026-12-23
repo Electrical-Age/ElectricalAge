@@ -1285,7 +1285,7 @@ over the top is rounded at half the thickness (inner corner sharp) so the stripe
 (bending toward the cable's back) is mitred, so the cable hugs what it climbs (Baughn: a climb drawn as boxes read as a
 stub on a four-way hub; a rounded foot left a void). Only drawn; boxes, picks and links are the pieces' own. A knee
 without room for its radius splits the chain there; pieces with several segments, hung or with an end drawn short stay
-boxes (`RestPreviewTest.climbIsOneSweptBend`, `RestCases` `rest_lay_cross_cable`, `rest_lay_flush`).
+boxes (`CableShapeTest.knees`, `RestCases` `rest_lay_cross_cable`, `rest_lay_flush`).
 A climb meeting a block face (AdventurAgent 2026-12-03): a lay's consecutive pieces across a face whose ends don't meet
 (the riser lies on the face, reaching past the run's end) are joined by a TOUCH flagged `OWN` (`CableLinks.laid`), which
 draws no bridge band; `CableMarks` gives the riser a `KNEE` hint (end, face), from which `CableKnees` adds the leg up to
