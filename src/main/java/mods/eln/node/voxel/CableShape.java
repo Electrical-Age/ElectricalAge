@@ -457,9 +457,14 @@ public final class CableShape {
         double total = segs.get(segs.size() - 1).s1();
         // the supported stretches between hung spans, each drawn straight; the spans hung between them
         double at = 0;
+        boolean onHang = false;
         for (CableHang.Hang h : hangs) {
-            if (h.from() > at + 1e-9) stretch(out, segs, at, h.from(), width, height);
-            hang(out, segs, h, height);
+            if (h.from() > at + 1e-9) {
+                stretch(out, segs, at, h.from(), width, height);
+                onHang = false;
+            }
+            hang(out, segs, h, height, onHang);
+            onHang = true;
             at = h.to();
         }
         if (total > at + 1e-9 || out.chains.isEmpty() && out.boxes.isEmpty()) stretch(out, segs, at, total, width, height);
@@ -797,8 +802,9 @@ public final class CableShape {
     }
 
     /** The rings of a hung span: its chain's line raised to the section's middle, the odd width's shift carried
-     *  smoothly from the run before to the run after; mitred onto the run it leaves. */
-    static void hang(Builder out, List<Seg> segs, CableHang.Hang h, double height) {
+     *  smoothly from the run before to the run after; mitred onto the run it leaves, or (onHang) onto the span that
+     *  lands where it leaves. */
+    static void hang(Builder out, List<Seg> segs, CableHang.Hang h, double height, boolean onHang) {
         List<double[]> pts = h.pts(), nrm = h.nrm(), tan = h.tan();
         int n = pts.size() - 1;
         if (n < 1) return;
@@ -821,7 +827,9 @@ public final class CableShape {
             Ring first = rings.get(0);
             if (VoxelGeometry.dist(last.c(), first.c()) < 1e-6) {
                 double[] t2 = VoxelGeometry.unit(tan.get(0));
-                out.cur.set(out.cur.size() - 1, mitre(last.s(), last.c(), before.t(), before.n(), before.b(), t2, first.n(), first.b()));
+                // (the other span's own direction and frame at its end: at a corner the run before runs another way)
+                double[] t1 = onHang ? ringDir(last) : before.t(), n1 = onHang ? last.n() : before.n(), b1 = onHang ? last.b() : before.b();
+                out.cur.set(out.cur.size() - 1, mitre(last.s(), last.c(), t1, n1, b1, t2, first.n(), first.b()));
                 rings.remove(0);
             }
         }
@@ -841,9 +849,14 @@ public final class CableShape {
         // (the span's own direction at its end, from its ring's frame: the chord from the ring before tilts where the
         // curve bends hard just before landing, and the mitre built on it folded the cable's inner side back)
         double[] nIn = VoxelGeometry.unit(prev.n()), bIn = VoxelGeometry.unit(prev.b());
-        double[] tIn = VoxelGeometry.unit(VoxelGeometry.cross(nIn, bIn));
+        double[] tIn = ringDir(prev);
         c.remove(c.size() - 1);
         c.set(c.size() - 1, mitre(prev.s(), prev.c(), tIn, nIn, bIn, g.t(), g.n(), g.b()));
+    }
+
+    /** The way the cable runs at a ring that isn't a mitre: square to its frame (b = t x n). */
+    static double[] ringDir(Ring r) {
+        return VoxelGeometry.unit(VoxelGeometry.cross(r.n(), r.b()));
     }
 
     /** The segment holding surface arc s: the one ending there (before) or starting there (after), else containing it. */

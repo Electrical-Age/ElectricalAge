@@ -434,6 +434,39 @@ public class CableShapeTest {
     }
 
     /**
+     * Two hung spans meeting exactly at a corner (#770): the joint is mitred between the way the first lands and the way
+     * the second leaves, not from the run before the corner. The first lands along the run after the corner (+z); the
+     * second goes on the same way (the joint square across it), or leaves as the run before came (+x).
+     */
+    @Test
+    void hangsAdjoiningAtACorner() {
+        List<CableRouter.Step> steps = List.of(new CableRouter.Step(-20, 0, 0, 0, false), new CableRouter.Step(0, 0, 0, 0, false), new CableRouter.Step(0, 0, 20, 0, false));
+        double[] x = {1, 0, 0}, z = {0, 0, 1}, up = {0, 1, 0};
+        for (double[] leaves : new double[][]{z, x}) {
+            // (a quarter turn of radius 6 from +x to +z, ending at the corner)
+            List<double[]> p1 = new ArrayList<>(), n1 = new ArrayList<>(), t1 = new ArrayList<>();
+            for (int i = 0; i <= 12; i++) {
+                double a = Math.PI / 2 * i / 12;
+                p1.add(new double[]{6 * Math.sin(a) - 6, 0, -6 * Math.cos(a)});
+                n1.add(up);
+                t1.add(new double[]{Math.cos(a), 0, Math.sin(a)});
+            }
+            List<double[]> p2 = new ArrayList<>(), n2 = new ArrayList<>(), t2 = new ArrayList<>();
+            for (int i = 0; i <= 6; i++) {
+                p2.add(VoxelGeometry.scale(leaves, i));
+                n2.add(up);
+                t2.add(leaves);
+            }
+            CableShape.Shape shape = CableShape.of(steps, 2, 1, List.of(new CableHang.Hang(8, 20, p1, n1, t1), new CableHang.Hang(20, 26, p2, n2, t2)), null);
+            List<CableShape.Ring> at = shape.rings().stream().filter(r -> Math.abs(r.s() - 20) < 1e-9).toList();
+            org.junit.jupiter.api.Assertions.assertEquals(1, at.size(), "one ring at the joint");
+            double[] mid = VoxelGeometry.unit(VoxelGeometry.add(z, leaves));
+            org.junit.jupiter.api.Assertions.assertEquals(0, VoxelGeometry.dot(at.get(0).b(), mid), 1e-9, "the joint on the bisector of the two spans: b " + p(at.get(0).b()));
+            org.junit.jupiter.api.Assertions.assertEquals(leaves == z ? 1 : Math.sqrt(2), len(at.get(0).b()), 1e-9, "stretched to meet both");
+        }
+    }
+
+    /**
      * Spans that land just round a corner, on little to land on, and hang on from there: a drop onto a strip of floor 2 to
      * 6 voxels long, with a gap after it, and a bridge up against a wall as short. Judged by the route's normals, not the
      * drawn ones (#709's cause), a curve was let through that bent onto the strip tighter than the cable is thick: its

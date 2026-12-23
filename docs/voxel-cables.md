@@ -1200,7 +1200,8 @@ simple to have continuity errors. `CableShape.of(steps, width, height, hangs)` g
   keeps clear of the supports, so a 1-wide roll between a ceiling and a wall meets along an edge and a bend's box
   reaches into the next run's support (hidden in a solid block; the pieces' corner stubs fill the square beside both).
 - Hung spans come from `CableHang`, their bottom line raised to the section's middle, an odd width's shift carried from
-  the run before to the run after; mitred onto the runs they leave and land on.
+  the run before to the run after; mitred onto the runs they leave and land on, or, two meeting at one point, onto each
+  other.
 
 Slicing (`CableShape.slices`): `CableRouter.pieces` gives each piece the route arcs it was cut from (`Piece.lo`/`hi`; a
 knuckle or a corner's stub has `lo == hi`). A piece takes each chain from arc `lo` to `hi`, with a SEAM ring where no ring
