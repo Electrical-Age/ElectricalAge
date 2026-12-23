@@ -3,7 +3,10 @@ package mods.eln.sim.mna;
 import org.apache.commons.math3.linear.MatrixUtils;
 import org.apache.commons.math3.linear.QRDecomposition;
 
-/** The explicit inverse by QR for the rows, and dense LU factors with partial pivoting for the solves. */
+/**
+ * The solver before the sparse one (todo #863, until 2026-12-23), the reference SolverEquivalenceTest compares with: the
+ * explicit inverse by QR for the rows, and dense LU factors with partial pivoting for the solves.
+ */
 final class DenseInverse implements Factors {
     final double[][] inverse, lu;
     final int[] perm;

@@ -1,6 +1,5 @@
 package mods.eln.sim.mna;
 
-import mods.eln.misc.Profiler;
 import mods.eln.misc.Utils;
 import mods.eln.sim.mna.component.Component;
 import mods.eln.sim.mna.component.Resistor;
@@ -33,13 +32,13 @@ public class SubSystem {
     public int rebuildCount = 0;
 
     /**
-     * A plain resistor's moderate change is applied as a low-rank update of the factored matrix instead of a rebuild
-     * (two O(n^3) factorisations): the step solves with the LU factors and a Woodbury correction, and the inverse's
+     * A plain resistor's moderate change is applied as a low-rank update of the factored matrix instead of a rebuild:
+     * the step solves with the factors as built and a Woodbury correction, and the inverse's
      * reads (solve(pin), getTh, drivingPointOhms) take the same correction from the inverse as built. Resistor.setR
      * notes the change (noteConductance) and the next solve applies it (applyChanges); a change too large for that, a
      * structural one, or too many resistors changed since the build rebuild as before. (A pump, battery or Machine API
      * consumer following its line set its resistor every tick and rebuilt circuits of 100-150 states: ~4 ms a tick on
-     * Incognito, 2026-12-10.) Off: every change rebuilds (tests compare the two).
+     * Incognito, 2026-12-10, with the dense solver.) Off: every change rebuilds (tests compare the two).
      */
     public static boolean lowRank = true;
     /** At most this many resistors changed since the build are carried as a low-rank update. */
@@ -49,12 +48,12 @@ public class SubSystem {
     static final double LOW_RANK_OHMS = 1e7, LOW_RANK_RATIO = 100;
 
     /** One resistor changed since the build: its pins' state ids (-1: ground), the conductance built in, and
-     *  w = A0^-1 (e_a - e_b) by the LU factors. */
+     *  w = A0^-1 (e_a - e_b) and v = (e_a - e_b)^T A0^-1 by the factors (v: null until read). */
     static final class Changed {
         final Resistor r;
         final int a, b;
         final double g0;
-        double[] w;
+        double[] w, v;
 
         Changed(Resistor r, int a, int b, double g0) {
             this.r = r;
@@ -69,7 +68,7 @@ public class SubSystem {
     /** A change noted but not yet applied (applyChanges before the next solve). */
     boolean changesPending;
     /** The low-rank update as applied: its columns, D (conductance changes), M = I + D U^T W LU-factored (mLu, mPerm),
-     *  and Z = M^-1 D U^T A0^-1 (the inverse's correction rows, k x n). rank 0: none. */
+     *  and Z = M^-1 D U^T A0^-1 (the inverse's correction rows, k x n; null until read: correction()). rank 0: none. */
     int rank;
     Changed[] cols = new Changed[0];
     double[] dg = new double[0];
@@ -85,8 +84,8 @@ public class SubSystem {
     /** The largest conductance at a node as built or changed since (at least 1 S): the scale of the inverse's rounding. */
     double stiffest = 1;
 
-    /** Factors a matrix; null: singular. (A test puts the solver before it in here, to compare the two.) */
-    static Function<StampedMatrix, Factors> factoring = DenseInverse::of;
+    /** Factors a matrix; null: singular. (SolverEquivalenceTest puts the dense solver before it here, to compare the two.) */
+    static Function<StampedMatrix, Factors> factoring = SparseFactors::of;
     /** A as built, factored: the step solves with it (backward stable). */
     Factors factors;
     /** The rows of A^-1 as built, for the one-state reads (solve(pin), Thevenin): each solved for when first read, null before. */
@@ -203,29 +202,34 @@ public class SubSystem {
             invalidate();
             return;
         }
-        // Z = M^-1 D U^T A0^-1, for the inverse's reads
-        double[][] zz = new double[k][];
-        for (int i = 0; i < k; i++) {
-            double[] row = new double[n];
-            factors.solveTransposed(pins(cs[i], n), row);
-            for (int q = 0; q < n; q++) row[q] *= d[i];
-            zz[i] = row;
-        }
-        double[] col = new double[k], rhs = new double[k];
-        for (int q = 0; q < n; q++) {
-            for (int i = 0; i < k; i++) rhs[i] = zz[i][q];
-            luSolve(m, mp, mInv, rhs, col);
-            for (int i = 0; i < k; i++) zz[i][q] = col[i];
-        }
         rank = k;
         cols = cs;
         dg = d;
         mLu = m;
         mPerm = mp;
         mInvDiag = mInv;
-        z = zz;
+        z = null;
         matrixVersion++;
         if (root != null) root.lowRankUpdates++;
+    }
+
+    /** Z = M^-1 D U^T A0^-1 of the low-rank update, worked out when the inverse is first read after it. */
+    private double[][] correction() {
+        if (z != null) return z;
+        int k = rank, n = stateCount;
+        double[][] zz = new double[k][n];
+        for (int i = 0; i < k; i++) {
+            Changed c = cols[i];
+            if (c.v == null) factors.solveTransposed(pins(c, n), c.v = new double[n]);
+            for (int q = 0; q < n; q++) zz[i][q] = c.v[q] * dg[i];
+        }
+        double[] col = new double[k], rhs = new double[k];
+        for (int q = 0; q < n; q++) {
+            for (int i = 0; i < k; i++) rhs[i] = zz[i][q];
+            luSolve(mLu, mPerm, mInvDiag, rhs, col);
+            for (int i = 0; i < k; i++) zz[i][q] = col[i];
+        }
+        return z = zz;
     }
 
     /** e_a - e_b of a changed resistor's pins. */
@@ -261,7 +265,10 @@ public class SubSystem {
     /** The present inverse's entry (p, q): the built inverse's, less the low-rank correction. */
     double inverseAt(int p, int q) {
         double v = inverseRow(p)[q];
-        for (int j = 0; j < rank; j++) v -= cols[j].w[p] * z[j][q];
+        if (rank > 0) {
+            double[][] z = correction();
+            for (int j = 0; j < rank; j++) v -= cols[j].w[p] * z[j][q];
+        }
         return v;
     }
 
@@ -339,9 +346,6 @@ public class SubSystem {
         long t0 = System.nanoTime();
         stateCount = states.size();
 
-        Profiler p = new Profiler();
-        p.add("Inversse with " + stateCount + " state : ");
-
         A = new StampedMatrix(stateCount);
         Idata = new double[stateCount];
         XtempData = new double[stateCount];
@@ -379,8 +383,6 @@ public class SubSystem {
         matrixVersion++;
         rebuildCount++;
 
-        p.stop();
-        Utils.println(p);
         long ns = System.nanoTime() - t0;
         rebuildNanos += ns;
         if (root != null) {
@@ -480,16 +482,12 @@ public class SubSystem {
 
     public void stepCalc() {
         iVersion = -1;   // (Idata is the step's now, then the states move)
-        Profiler profiler = new Profiler();
-        //	profiler.add("generateMatrix");
         ensureMatrix();
 
         if (!singularMatrix) {
-            //profiler.add("generateMatrix");
             for (int y = 0; y < stateCount; y++) {
                 Idata[y] = 0;
             }
-            //profiler.add("generateMatrix");
             inStep = true;
             try {
                 for (ISubSystemProcessI p : processI) {
@@ -498,8 +496,6 @@ public class SubSystem {
             } finally {
                 inStep = false;
             }
-            //	profiler.add("generateMatrix");
-
             multiplyAInvI();
             //Xtemp = Ainv.multiply(I);
 
@@ -527,12 +523,10 @@ public class SubSystem {
                 multiplyAInvI();
             }
         }
-        profiler.stop();
-        //Utils.println(profiler);
     }
 
     /**
-     * X = A^-1 I, by the LU factors (forward and back substitution, as cheap as multiplying by the inverse). The
+     * X = A^-1 I, by the factors (forward and back substitution). An
      * explicit inverse loses digits on a badly conditioned matrix: nodes hanging off tens of kilohms next to a tenth of
      * an ohm came out ~2e-6 relative off (MnaPropertyTest.deadEndNodesMatchTheReference).
      */
@@ -550,7 +544,7 @@ public class SubSystem {
         }
     }
 
-    /** x = A^-1 rhs by A's LU factors (factor's lu, perm, invDiag); rhs is not changed (and must not be x). */
+    /** x = A^-1 rhs by the LU factors of a small dense A (factor's lu, perm, invDiag: the low-rank update's M); rhs is not changed (and must not be x). */
     static void luSolve(double[][] lu, int[] perm, double[] invDiag, double[] rhs, double[] x) {
         int n = lu.length;
         for (int i = 0; i < n; i++) {
@@ -605,7 +599,6 @@ public class SubSystem {
     }
 
     public double solve(State pin) {
-        //Profiler profiler = new Profiler();
         ensureMatrix();
 
         if (!singularMatrix) {
@@ -623,7 +616,7 @@ public class SubSystem {
             for (int j = 0; j < rank; j++) {
                 double zi = 0, wp = cols[j].w[idx2];
                 if (wp == 0) continue;
-                double[] zr = z[j];
+                double[] zr = correction()[j];
                 for (int k = 0; k < nn; k++) {
                     int idx = nz[k];
                     zi += zr[idx] * Idata[idx];
@@ -635,11 +628,9 @@ public class SubSystem {
         return 0;
     }
 
-    //RealMatrix Xtemp;
     public void stepFlush() {
         if (!singularMatrix) {
             for (int idx = 0; idx < stateCount; idx++) {
-                //statesTab[idx].state = Xtemp.getEntry(idx, 0);
                 statesTab[idx].state = XtempData[idx];
 
             }
@@ -797,9 +788,11 @@ public class SubSystem {
     }
 
     /**
-     * An entry of the inverse no larger than this times the stiffest conductance is rounding: nothing connected. Up to 2e-16
-     * was seen where nothing is. (Two resistors side by side make a joint of 2e-9 ohm, so a load over 2 Mohm beside one
-     * counts as none; at 1e-13 a 30 kohm load did, and a converter gave it nothing.)
+     * An entry of the inverse no larger than this times the stiffest conductance is rounding: nothing connected. Where
+     * nothing is, 99.9 % read under it and the worst 1.3e-15 (SparseFactors, 2026-12-23: 3000 random circuits of 1 milliohm to
+     * 1 Gohm, changed 5 times each; the QR inverse it was tuned on read up to 2.1e-15 there). (Two resistors side by side make a
+     * joint of 2e-9 ohm, so a load over 2 Mohm beside one counts as none; at 1e-13 a 30 kohm load did, and a converter gave
+     * it nothing.)
      */
     private static final double ROUNDING = 1e-15;
 

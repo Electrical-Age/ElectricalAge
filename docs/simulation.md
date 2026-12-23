@@ -82,8 +82,11 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   for all -> `stepFlush` for all -> root `ISubSystemProcessFlush` (Line inner voltages).
 - Any add/remove calls `breakSystems` on the touched `SubSystem` (and its inter-system neighbours): its parts go back to
   the root's pending sets and are rebuilt lazily on the next step.
-- `SubSystem`: one connected component, dense matrix, inverse by `QRDecomposition` and LU factors (the step solves
-  with them), rebuilt when `matrixValid` is false (`rebuildCount`; `matrixVersion` counts rebuilds and low-rank
+- `SubSystem`: one connected component. Its matrix (`StampedMatrix`, by row) is factored by `SparseFactors` (sparse LU,
+  Markowitz order with threshold pivoting; until 2026-12-23 a QR inverse and a dense LU, 2 ms per rebuild at 157
+  states, now 0.04), and the step solves with the factors; a row of the inverse is solved for when first read and kept
+  until the next rebuild. `SolverEquivalenceTest` compares it with the dense solver, kept in the tests
+  (`DenseInverse`). It is rebuilt when `matrixValid` is false (`rebuildCount`; `matrixVersion` counts rebuilds and low-rank
   updates). Low-rank updates (`SubSystem.lowRank`, 2026-12-10): a plain `Resistor`/`ResistorSwitch`/`NbtResistor`
   whose resistance changes within 100x (both at most 10 Mohm) is noted by `setR` (`noteConductance`) and applied before
   the next solve as a Woodbury correction on the factors as built (`applyChanges`); the inverse's reads (`solve(pin)`,
@@ -91,7 +94,9 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   near-singular update, Lines, `ElectricalConnection`s and every structural change rebuild (an abstracted connection's
   change reaches its two SubSystems through `InterSystemAbstraction`'s plain half-resistors: low-rank in both). A load following its line
   every tick (pumps, batteries, Machine API consumers) rebuilt circuits of 100-150 states every tick before
-  (`LowRankTest`). Singular matrix -> all states 0. `getTh` (a Thevenin equivalent through a
+  (`LowRankTest`). Singular matrix (a pivot row of exact zeros, or an entry not
+  finite) -> all states 0; with no path to ground, rounding decides whether that is noticed, else the circuit floats
+  at some voltage with the voltages across its parts right. `getTh` (a Thevenin equivalent through a
   voltage source, the pre-step processes' read) is one solve, Rth = -1 / the inverse's diagonal at the source's current state; it changes no
   source. A device with two terminals (a panel, a converter's side) reads both at once, `getTh(a, b)`: with `getTh` for each,
   every terminal saw the other as a stiff source, and on a circuit without a path to ground a panel swung between two
