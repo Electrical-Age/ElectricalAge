@@ -222,6 +222,7 @@
   (eachk k ui-handlers (when (= t (k 0)) (put ui-handlers k nil)))
   (put win-handlers t nil)
   (put win-sizes t nil)
+  (put minimized t nil)   # (the next window of this number isn't an icon)
   (ui/send 'unwindow t))
 
 (defn- screen-break "Break for tab t: the REPL's (tab 1) or a process's." [t]
@@ -390,6 +391,17 @@
   [address f]
   (bus/on (fn [p] (and (= :press (p :type)) (= address (p :source)))) (fn [p] (f (p :index)))))
 
+(defn bus/tap
+  "Every packet on the bus since the last call, whoever it was for, oldest first (this computer's own too), and how many
+  were lost: [packets lost]. The first call begins to listen; it ends by itself 2 seconds after the last. For
+  monitors: a program that waits for packets of its own uses bus/on or bus/wait. At most limit packets (default 64)."
+  [&opt limit]
+  (def out @[])
+  (while (< (length out) (or limit 64))
+    (def p (ea/tap 40))
+    (if p (array/push out (packet p)) (break)))
+  [out (ea/tap-lost)])
+
 (defn bus/handlers-clear "Forget every bus/on and bus/on-press handler." [] (array/clear handlers))
 
 (defn light/set "Light the light (or a button's lamp) at address, 0..1." [address level] (bus/send address :power 0 level))
@@ -520,6 +532,7 @@
   (eachk k ui-handlers (when (= w (k 0)) (put ui-handlers k nil)))
   (put win-handlers w nil)
   (put win-sizes w nil)
+  (put minimized w nil)
   (ui/send 'unwindow w))
 (defn ui/front "Raise window w." [w] (ui/send 'front w))
 (defn ui/back "Lower window w." [w] (ui/send 'back w))

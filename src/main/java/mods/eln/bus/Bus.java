@@ -7,7 +7,7 @@ package mods.eln.bus;
  * Packets (Packet): what ports send in a tick is delivered at the start of the next, ordered by source address, then by
  * order of sending, at most CAP a tick (the rest are dropped and counted for Jade). A packet goes to every listening
  * port it is for except its sender: a broadcast to all, a colour channel's to the ports claiming that channel, a
- * device's to the port with that address.
+ * device's to the port with that address. A port that listens in (BusPort.tap) overhears every packet delivered.
  * <p>
  * Channels are held levels, 0..1 (a signal's share of its 50 V), set by signal packets: the last write wins (Baughn,
  * 2026-11-05; it was the highest of each tick's writes). A port writing a channel holds it; when a holder stops, the
@@ -86,7 +86,10 @@ public final class Bus {
                 level[c] = k.value();
                 if (e.from() != null && e.from().bus == this) e.from().held |= 1 << c;
             }
-            for (BusPort p : ports) if (p != e.from() && p.wants(k)) p.receive(k);
+            for (BusPort p : ports) {
+                if (p != e.from() && p.wants(k)) p.receive(k);
+                p.overhear(k);
+            }
         }
         // a dropped signal is written again at its sender's next write
         for (int i = delivered; i < q.size(); i++) {

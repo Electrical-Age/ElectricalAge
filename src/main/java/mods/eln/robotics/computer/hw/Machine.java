@@ -138,6 +138,7 @@ public final class Machine implements Mmio {
             ticks++;
             floppy.tick();
         }
+        bus.advance(n);
         cpu.time = ticks;
         lines();
     }

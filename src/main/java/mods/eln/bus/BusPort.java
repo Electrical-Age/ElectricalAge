@@ -144,6 +144,29 @@ public final class BusPort {
         return overflow;
     }
 
+    /** Every packet its bus carries, its own too, while it listens in (overhear); null: it doesn't. */
+    private java.util.ArrayDeque<Packet> tap;
+
+    /** Packets the tap holds at most: some ticks of a full bus (older ones are dropped first). */
+    public static final int TAP = 4 * Bus.CAP;
+
+    /** Start or stop listening in on the whole wire (Baughn, 2026-12-23: Bus Monitor); its inbox is not affected. */
+    public void tap(boolean on) {
+        if (on && tap == null) tap = new java.util.ArrayDeque<>();
+        else if (!on) tap = null;
+    }
+
+    /** The oldest packet overheard, or null. */
+    public Packet pollTap() {
+        return tap == null ? null : tap.poll();
+    }
+
+    void overhear(Packet p) {
+        if (tap == null) return;
+        if (tap.size() >= TAP) tap.poll();
+        tap.add(p);
+    }
+
     boolean wants(Packet p) {
         if (inbox == null) return false;
         if (p.target() == Packet.BROADCAST) return true;

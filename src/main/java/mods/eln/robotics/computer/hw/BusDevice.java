@@ -10,15 +10,21 @@ import mods.eln.bus.PacketType;
  * fake a sender). At most OUT_CAP packets a tick go out; more are dropped and counted. To receive: RX_COUNT packets
  * wait; writing RX_POP moves the oldest into the RX registers. The 16 colour channels' levels, as of the tick's start,
  * are float bits at LEVELS. A data packet's bytes are TX_LEN bytes at TX_DATA (four to a word, the lowest byte first),
- * and come in as RX_LEN bytes at RX_DATA. The host hands packets in and takes them out between slices.
+ * and come in as RX_LEN bytes at RX_DATA.
+ * <p>
+ * Listening in on the whole wire (Bus Monitor): writing TAP = n overhears every packet on the bus for the next n ticks
+ * (TAP_MAX at most), so a program that stops asking stops listening however it ended. TAP_COUNT packets wait apart
+ * from the port's own; writing TAP_POP moves the oldest into the RX registers; TAP_LOST counts those that were dropped
+ * since it began. They raise no interrupt. The host hands packets in and takes them out between slices.
  */
 public final class BusDevice implements Device {
     static final int TX_TARGET = 0x00, TX_SOURCE = 0x04, TX_TYPE = 0x08, TX_INDEX = 0x0C, TX_VALUE = 0x10, SEND = 0x14;
     static final int RX_COUNT = 0x20, RX_POP = 0x24, RX_TARGET = 0x28, RX_SOURCE = 0x2C, RX_TYPE = 0x30, RX_INDEX = 0x34,
             RX_VALUE = 0x38;
-    static final int ADDRESS = 0x40, IRQ = 0x44, STATUS = 0x48, DROPPED = 0x4C, TX_LEN = 0x50, RX_LEN = 0x54, LEVELS = 0x80;
+    static final int ADDRESS = 0x40, IRQ = 0x44, STATUS = 0x48, DROPPED = 0x4C, TX_LEN = 0x50, RX_LEN = 0x54,
+            TAP = 0x58, TAP_COUNT = 0x5C, TAP_POP = 0x60, TAP_LOST = 0x64, LEVELS = 0x80;
     static final int TX_DATA = 0x100, RX_DATA = 0x140;
-    public static final int OUT_CAP = 16, IN_CAP = 64;
+    public static final int OUT_CAP = 16, IN_CAP = 64, TAP_CAP = 256, TAP_MAX = 200;
 
     private int txTarget, txSource, txType, txIndex, txValue, txLen;
     private final byte[] txData = new byte[Packet.MAX_DATA];
@@ -29,6 +35,8 @@ public final class BusDevice implements Device {
     int address, irq;
     boolean onBus;
     long dropped;
+    private final java.util.ArrayDeque<Packet> overheard = new java.util.ArrayDeque<>();
+    private int tapTicks, tapLost;
 
     @Override
     public int read(int off) {
@@ -56,6 +64,9 @@ public final class BusDevice implements Device {
             case DROPPED -> (int) dropped;
             case TX_LEN -> txLen;
             case RX_LEN -> rx == null ? 0 : rx.dataLength();
+            case TAP -> tapTicks;
+            case TAP_COUNT -> overheard.size();
+            case TAP_LOST -> tapLost;
             default -> 0;
         };
     }
@@ -85,6 +96,12 @@ public final class BusDevice implements Device {
             case SEND -> send(v);
             case RX_POP -> rx = in.poll();
             case IRQ -> irq = v & 1;
+            case TAP -> {
+                if (tapTicks == 0) tapLost = 0;
+                tapTicks = Math.max(0, Math.min(TAP_MAX, v));
+                if (tapTicks == 0) overheard.clear();
+            }
+            case TAP_POP -> rx = overheard.poll();
             default -> {
             }
         }
@@ -139,11 +156,35 @@ public final class BusDevice implements Device {
         }
     }
 
+    /** Host: does the program listen in on the whole wire now? */
+    public boolean tapping() {
+        return tapTicks > 0;
+    }
+
+    /** Host: packets overheard on the wire (the oldest are dropped past TAP_CAP). */
+    public void overhear(java.util.Collection<Packet> packets) {
+        if (tapTicks == 0) return;
+        for (Packet p : packets) {
+            if (overheard.size() >= TAP_CAP) {
+                overheard.poll();
+                tapLost++;
+            }
+            overheard.add(p);
+        }
+    }
+
     /** Host: the packets sent since the last take, in order. */
     public java.util.List<Packet> take() {
         java.util.List<Packet> l = new java.util.ArrayList<>(out);
         out.clear();
         return l;
+    }
+
+    /** Host: ticks have passed; a tap not asked for again ends. */
+    void advance(int ticks) {
+        if (tapTicks == 0) return;
+        tapTicks = Math.max(0, tapTicks - ticks);
+        if (tapTicks == 0) overheard.clear();
     }
 
     /** Host: the port's address, whether it is on a bus, and the channel levels as of this tick. */

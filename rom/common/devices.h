@@ -53,6 +53,10 @@
 #define BUS_DROPPED       EA_IO(3, 0x4C)
 #define BUS_TX_LEN        EA_IO(3, 0x50)   /* a data packet's length in bytes, at most BUS_MAX_DATA */
 #define BUS_RX_LEN        EA_IO(3, 0x54)
+#define BUS_TAP           EA_IO(3, 0x58)   /* write n: overhear every packet on the bus for n ticks (200 at most) */
+#define BUS_TAP_COUNT     EA_IO(3, 0x5C)   /* overheard packets waiting (no interrupt) */
+#define BUS_TAP_POP       EA_IO(3, 0x60)   /* write: the oldest overheard into the RX registers */
+#define BUS_TAP_LOST      EA_IO(3, 0x64)   /* overheard packets dropped since the tap began */
 #define BUS_TX_DATA(i)    EA_IO(3, 0x100 + 4 * (i))  /* its bytes, four to a word, the lowest first */
 #define BUS_RX_DATA(i)    EA_IO(3, 0x140 + 4 * (i))
 #define BUS_MAX_DATA      64

@@ -55,6 +55,32 @@ class DevicesTest {
         assertFalse(b.interrupt());
     }
 
+    /** Listening in: overheard packets wait apart from the port's own, raise no interrupt, and stop unless asked for. */
+    @Test
+    void busTapRunsOut() {
+        BusDevice b = new BusDevice();
+        b.write(BusDevice.IRQ, 1);
+        Packet p = new Packet(31, 30, PacketType.WRITE, 1, 5);
+        b.overhear(List.of(p));
+        assertEquals(0, b.read(BusDevice.TAP_COUNT), "not asked for");
+        b.write(BusDevice.TAP, 40);
+        b.overhear(java.util.Collections.nCopies(BusDevice.TAP_CAP + 3, p));
+        assertEquals(BusDevice.TAP_CAP, b.read(BusDevice.TAP_COUNT));
+        assertEquals(3, b.read(BusDevice.TAP_LOST));
+        assertEquals(0, b.read(BusDevice.RX_COUNT));
+        assertFalse(b.interrupt());
+        b.write(BusDevice.TAP_POP, 1);
+        assertEquals(31, b.read(BusDevice.RX_TARGET));
+        b.advance(39);
+        assertTrue(b.tapping());
+        b.write(BusDevice.TAP, 40);
+        b.advance(39);
+        assertTrue(b.tapping(), "asked for again");
+        b.advance(1);
+        assertFalse(b.tapping());
+        assertEquals(0, b.read(BusDevice.TAP_COUNT));
+    }
+
     static Machine withRam() {
         Machine m = new Machine();
         m.mem.setRam(1, Machine.RAM_CHIP);

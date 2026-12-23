@@ -38,6 +38,7 @@ public final class Runner implements Runnable {
 
     // input gathered for the next exchange; the screen's from any thread
     private final java.util.List<Packet> packetsIn = new java.util.ArrayList<>();
+    private final java.util.List<Packet> overheard = new java.util.ArrayList<>();
     /** Typed keys for the next exchange (a reset may empty it from the slice's thread: dropAfterReset). */
     private final java.io.ByteArrayOutputStream keys = new java.io.ByteArrayOutputStream();
     private final java.util.concurrent.ConcurrentLinkedQueue<byte[]> displayIn = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -58,6 +59,7 @@ public final class Runner implements Runnable {
     private final java.io.ByteArrayOutputStream terminalOut = new java.io.ByteArrayOutputStream(), editorOut = new java.io.ByteArrayOutputStream();
     private Machine.Saved saved;
     private long lastRan, late;
+    private boolean tapping;
 
     public Runner(Machine machine) {
         this.machine = machine;
@@ -70,6 +72,17 @@ public final class Runner implements Runnable {
     public void deliver(java.util.Collection<Packet> packets) {
         packetsIn.addAll(packets);
         if (packetsIn.size() > BusDevice.IN_CAP) packetsIn.subList(0, packetsIn.size() - BusDevice.IN_CAP).clear();
+    }
+
+    /** Packets overheard on the bus, while the program listens in (tapping()). */
+    public void overhear(java.util.Collection<Packet> packets) {
+        overheard.addAll(packets);
+        if (overheard.size() > BusDevice.TAP_CAP) overheard.subList(0, overheard.size() - BusDevice.TAP_CAP).clear();
+    }
+
+    /** Did the program want every packet on the bus, as of the last exchange? */
+    public boolean tapping() {
+        return tapping;
     }
 
     public void type(byte[] b) {
@@ -254,6 +267,9 @@ public final class Runner implements Runnable {
             m.bus.give(packetsIn);
             packetsIn.clear();
         }
+        m.bus.overhear(overheard);
+        overheard.clear();
+        tapping = m.bus.tapping();
         dropAfterReset();
         give(m.terminal, keys);
         takeScreenInput();

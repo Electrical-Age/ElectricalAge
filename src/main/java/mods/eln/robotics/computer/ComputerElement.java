@@ -242,6 +242,10 @@ public class ComputerElement extends TransparentNodeElement implements mods.eln.
         List<Packet> in = new ArrayList<>();
         for (Packet k; (k = port.poll()) != null; ) in.add(k);
         if (!in.isEmpty()) runner.deliver(in);
+        port.tap(powered && runner.tapping());   // (Bus Monitor: every packet on the wire)
+        List<Packet> overheard = new ArrayList<>();
+        for (Packet k; (k = port.pollTap()) != null; ) overheard.add(k);
+        if (!overheard.isEmpty()) runner.overhear(overheard);
         for (int c = 0; c < levels.length; c++) levels[c] = port.read(c);
         runner.busState(port.address(), port.bus() != null, levels);
         if (runner.tick(powered)) {   // (its screen output went to screenOutput)

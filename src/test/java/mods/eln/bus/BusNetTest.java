@@ -38,6 +38,44 @@ class BusNetTest {
         assertFalse(a.bus().inUse(0));
     }
 
+    /** A port that listens in hears every packet on its bus, its own too; its inbox still takes only what is for it. */
+    @Test
+    void aTapHearsTheWholeWire() {
+        BusPort a = port(X), b = port(), monitor = port();
+        a.setAddress(30);
+        b.setAddress(31);
+        monitor.setAddress(32);
+        for (BusPort p : new BusPort[]{a, b, monitor}) p.listen(true);
+        BusNet.link(a, b);
+        BusNet.link(b, monitor);
+        BusNet.tick();
+        Packet private_ = new Packet(31, 30, PacketType.WRITE, 1, 5), own = new Packet(30, 32, PacketType.PRESS, 2, 0);
+        a.send(private_);
+        BusNet.tick();
+        assertNull(monitor.pollTap(), "not before it listens in");
+        assertEquals(private_, b.poll());
+        monitor.tap(true);
+        a.send(private_);
+        monitor.send(own);
+        BusNet.tick();
+        assertEquals(private_, monitor.pollTap());
+        assertEquals(own, monitor.pollTap());
+        assertNull(monitor.pollTap());
+        assertNull(monitor.poll(), "none of it was for this port");
+        assertEquals(private_, b.poll(), "and it still reaches the one it was for");
+        for (int k = 0; k < 6; k++) {
+            for (int i = 0; i < Bus.CAP; i++) a.send(private_);
+            BusNet.tick();
+        }
+        int n = 0;
+        while (monitor.pollTap() != null) n++;
+        assertEquals(BusPort.TAP, n, "bounded");
+        monitor.tap(false);
+        a.send(private_);
+        BusNet.tick();
+        assertNull(monitor.pollTap());
+    }
+
     /** Was writesShowNextTickAndHighestWins (the highest of a tick's writes won, Baughn 2026-11-01); now the last. */
     @Test
     void writesShowNextTickAndTheLastWins() {

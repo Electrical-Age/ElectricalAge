@@ -302,6 +302,9 @@ public final class ComputerCases {
                     submit(ctx, b, 1, "(get (bus/wait |(= :data ($ :type))) :value)");
                 }
                 if (upAt > 0 && tick == upAt + 10) submit(ctx, a, 1, "(bus/send 0 :data 3 (string/repeat \"bus!\" 10))");
+                // (then B listens in, and hears A write to a device that isn't there)
+                if (upAt > 0 && tick == upAt + 20) submit(ctx, b, 2, "(do (var p nil) (while (not p) (set p (find |(= 99 ($ :target)) ((bus/tap) 0))) (sleep 0.1)) [(p :source) (p :target)])");
+                if (upAt > 0 && tick == upAt + 28) submit(ctx, a, 2, "(bus/send 99 :write 1 2.5)");
                 ta = terminal(a);
                 tb = terminal(b);
             });
@@ -314,6 +317,7 @@ public final class ComputerCases {
             ctx.check("applications floppy: its menu opened at boot", ta.contains("Running A:/startup.janet")
                 && a.screen.scene.windows.values().stream().anyMatch(t -> t.elements.size() > 5), ta);
             ctx.check("data packets: B got A's 40 bytes", tb.contains("\"" + "bus!".repeat(10) + "\""), tb);
+            ctx.check("listening in: B heard A write to 99", tb.contains("(40 99)"), tb);
         }
     }
 

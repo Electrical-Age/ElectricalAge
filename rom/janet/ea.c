@@ -45,12 +45,8 @@ JANET_FN(cfun_send, "(ea/send target type index value &opt source)",
     return janet_wrap_true();
 }
 
-JANET_FN(cfun_recv, "(ea/recv)",
-         "The oldest packet waiting, as [target source type index value], or nil; a data packet's value is a string.") {
-    janet_fixarity(argc, 0);
-    (void) argv;
-    if (BUS_RX_COUNT == 0) return janet_wrap_nil();
-    BUS_RX_POP = 1;
+/* The packet in the RX registers, as [target source type index value]; a data packet's value is a string. */
+static Janet rx_packet(void) {
     uint32_t type = BUS_RX_TYPE;
     Janet value;
     if (type == BUS_TYPE_DATA) {
@@ -62,6 +58,32 @@ JANET_FN(cfun_recv, "(ea/recv)",
     Janet t[5] = {janet_wrap_integer((int32_t) BUS_RX_TARGET), janet_wrap_integer((int32_t) BUS_RX_SOURCE),
                   janet_wrap_integer((int32_t) type), janet_wrap_integer((int32_t) BUS_RX_INDEX), value};
     return janet_wrap_tuple(janet_tuple_n(t, 5));
+}
+
+JANET_FN(cfun_recv, "(ea/recv)",
+         "The oldest packet waiting, as [target source type index value], or nil; a data packet's value is a string.") {
+    janet_fixarity(argc, 0);
+    (void) argv;
+    if (BUS_RX_COUNT == 0) return janet_wrap_nil();
+    BUS_RX_POP = 1;
+    return rx_packet();
+}
+
+JANET_FN(cfun_tap, "(ea/tap ticks)",
+         "Overhear every packet on the bus for the next ticks (200 at most; 0 stops). Returns the oldest overheard packet, "
+         "as ea/recv does, or nil.") {
+    janet_fixarity(argc, 1);
+    int32_t n = janet_getinteger(argv, 0);
+    BUS_TAP = (uint32_t) (n < 0 ? 0 : n);
+    if (BUS_TAP_COUNT == 0) return janet_wrap_nil();
+    BUS_TAP_POP = 1;
+    return rx_packet();
+}
+
+JANET_FN(cfun_tap_lost, "(ea/tap-lost)", "How many overheard packets were dropped, unread, since the tap began.") {
+    janet_fixarity(argc, 0);
+    (void) argv;
+    return janet_wrap_integer((int32_t) BUS_TAP_LOST);
 }
 
 JANET_FN(cfun_level, "(ea/level channel)", "A colour channel's level (0 white .. 15 black), 0..1, as of this tick.") {
@@ -262,7 +284,7 @@ JANET_FN(cfun_heap, "(ea/heap)",
 
 void ea_register(JanetTable *env) {
     JanetRegExt fns[] = {
-        JANET_REG("ea/send", cfun_send), JANET_REG("ea/recv", cfun_recv), JANET_REG("ea/level", cfun_level),
+        JANET_REG("ea/send", cfun_send), JANET_REG("ea/recv", cfun_recv), JANET_REG("ea/tap", cfun_tap), JANET_REG("ea/tap-lost", cfun_tap_lost), JANET_REG("ea/level", cfun_level),
         JANET_REG("ea/address", cfun_address), JANET_REG("ea/ticks", cfun_ticks), JANET_REG("ea/input", cfun_input),
         JANET_REG("ea/wait", cfun_wait), JANET_REG("ea/run", cfun_run), JANET_REG("ea/break?", cfun_break),
         JANET_REG("ea/display-input", cfun_editor_input), JANET_REG("ea/display-write", cfun_editor_write),

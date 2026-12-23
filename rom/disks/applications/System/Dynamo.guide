@@ -10,6 +10,7 @@ New to the mouse? Tutorial, on the desk, teaches windows and menus by doing.
 @{"Ed, the editor" link Ed}
 @{"The Filer and the disks" link Filer}
 @{"Prefs" link Prefs}
+@{"Monitor, for the bus" link Monitor}
 @{"Writing an application" link Apps}
 @{"Where to read more" link More}
 @endnode
@@ -75,6 +76,14 @@ A floppy holds about 1.4 megabytes. RAM: holds 192 kilobytes and is lost at powe
 
 @node Prefs "Prefs"
 Prefs sets how this computer looks and what it calls itself: the text mode (80 by 25 or 120 by 40), the colours of the windows and the bar, the clock's hours, and the station name it gives on the bus. It keeps them on the System disk, in System/prefs.jdn, and the desk puts them back at every start.
+@endnode
+
+@node Monitor "Monitor, for the bus"
+Monitor lists every packet on the computer's RS485 bus as it goes by, whoever it is for: when, from which address, to which, its type, index and value. A dash under "from" is a device with no address of its own.
+
+Type an address or a colour in the Address line and press Enter to see only that one's packets, coming and going; an empty line shows all again. The Type menu shows one type. Pause holds the list still while you read.
+
+Packets come faster than anyone reads when a bus is busy, so Monitor leaves some out of the list and says how many.
 @endnode
 
 @node Apps "Writing an application"
