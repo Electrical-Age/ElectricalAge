@@ -182,14 +182,18 @@ What the electrical MNA core guarantees (`MnaSpec`):
 | M5 | **Buck converter laws.** Forward flow on both ports is equivalent to `n aU > bU`; power satisfies `P_out = eta P_in`; `u(n)` is strictly decreasing in `n` whenever forward-flowing and `u > 0` (for all `bU ∈ ℝ`, including `bU < 0`); `limitRatio` and `powerRatio` quadratics match `n u(n) = vMax` and `u(n) = u`. | `PortLaws.buck_forward_flow_iff`, `buck_power_balance`, `buck_u_strictAnti`, `buck_limitRatio_iff`, `buck_powerRatio_iff` | `BuckConverterProcess` |
 | M6 | **Droop law.** `droopU` solves `U(U - Uth)/R = k(E - U)`, stays non-negative, lies in `[min(E, Uth), max(E, Uth)]` for `Uth ≥ 0`, has a cancellation-free form when `k R > Uth`, and converges to `Uth` as `R → 0+`. | `PortLaws.droop_spec`, `droop_nonneg`, `droop_bracket`, `droop_cancel_free`, `droop_zero_r` | `DroopLaw.terminalU` |
 | M7 | **Line Schur collapse.** Eliminating interior nodes of a series resistor chain yields `R_tot = ∑ R_i`, `i = (u_a - u_b) / R_tot`, and `u_k = u_a - (prefixSum k) * i`. | `Woodbury.line_schur_collapse`, `line_chain_voltage_step` | `Line.simProcessFlush` |
-| M9 | **Sparse factors.** For `P A Q = L U` with `L` unit lower and `U` upper triangular, whatever the pivot order: the substitutions solve the triangles, `L` and `U` or `Uᵀ` and `Lᵀ` (`forward_solves`, `backward_solves`), so `solve` gives `A x = b` and `solveTransposed` `Aᵀ x = b`; from `e_p` that is row `p` of the inverse, `A` symmetric or not. `A` is regular exactly when no pivot is zero. A pivot of at least a tenth of its row's largest entry (`THRESHOLD`) lets no entry grow more than elevenfold a step. A circuit with no path to ground is singular, and its solutions are one solution at every common voltage. | `SparseLU.solve_correct`, `solveTransposed_correct`, `solveTransposed_row`, `regular_iff_pivots`, `growth_step`, `floating_singular`, `floating_shift` | `SparseFactors`, `SubSystem.inverseRow` |
+| M9 | **Sparse factors.** For `P A Q = L U` with `L` unit lower and `U` upper triangular, whatever the pivot order: the substitutions solve the triangles, `L` and `U` or `Uᵀ` and `Lᵀ` (`forward_solves`, `backward_solves`), so `solve` gives `A x = b` and `solveTransposed` `Aᵀ x = b`; from `e_p` that is row `p` of the inverse, `A` symmetric or not. `A` is regular exactly when no pivot is zero. A pivot of at least a tenth of its row's largest entry (`THRESHOLD`) lets no entry grow more than elevenfold a step. A matrix with `A v = 0` for some `v ≠ 0` is singular, and `x + c v` solves `A x = b` for every `c` if `x` does. | `SparseLU.solve_correct`, `solveTransposed_correct`, `solveTransposed_row`, `regular_iff_pivots`, `growth_step`, `floating_singular`, `floating_shift` | `SparseFactors`, `SubSystem.inverseRow` |
 | PV | **PV operating point.** `PvCurve.solve`'s residual is continuous and strictly increasing on `ℝ`, giving a unique root on `[min(0, Uth - Rth Iph), Voc]` via `FluidSpec.MonotoneRoot`. | `PortLaws.pvCurve_unique_root` | `PvCurve.solve` |
 
 M9 is about exact arithmetic. What ties it to the Java: `speccheck`'s `sparselu` vectors carry the factors Java made of 120
 matrices (random circuits of every component, and matrices without symmetry), and check that they are well formed, that
-`L U` is `P A Q` within 1e-14 of the largest entry, and that Lean's `solve` and `solveTransposed` give the same doubles
-from them. By reading only: the transposed solve takes each column off as it goes, where `forward_solves` has the sum; and
-`null` for a zero pivot (rounding can leave a singular matrix a small pivot, which is then used). How far rounding can move
+`L U` is `P A Q` within 1e-14 of the largest entry, that Lean's `solve` and `solveTransposed` give the same doubles from
+them, and that those doubles solve `A x = b` and `Aᵀ x = b` (a residual within 1e-14 of the largest `|A| |x| + |b|`).
+By reading only: that the loops of `Impl.solve` and `Impl.solveTransposed` compute the `y`, `z` and `x` that
+`solve_correct` and `solveTransposed_correct` assume (the transposed solve takes each column off as it goes, where
+`forward_solves` has the sum); that a circuit with no path to ground has a `v` with `A v = 0` (every node's voltage raised
+alike: each stamp's entries cancel in its row); and `null` for a zero pivot
+(rounding can leave a singular matrix a small pivot, which is then used). How far rounding can move
 an answer is measured, not proven: `SolverEquivalenceTest`.
 
 What forward-mode AD guarantees for width-projection and lifted thermo (`FluidSpec.AD`):

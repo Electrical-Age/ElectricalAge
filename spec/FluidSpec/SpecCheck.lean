@@ -272,8 +272,26 @@ def checkParity (control : Bool) (t : Array String) : String × Option String :=
 
 -- ===== M: MNA (PortLaws + Woodbury) =====
 
-/-- `sparselu`: Java's factors are well formed, their pivots pass the threshold, `L U` is `P A Q` within rounding, and
-    `solve` and `solveTransposed` give Java's doubles from them. `control`: the pivots changed by 1e-6. -/
+/-- How far `x` is from solving `a x = b` (`transposed`: `aᵀ x = b`): the largest entry of the residual over the largest of
+    `|a| |x| + |b|`. -/
+def residual (transposed : Bool) (a : Array (Array Float)) (b x : Array Float) : Float := Id.run do
+  let n := b.size
+  let mut worst := 0.0
+  let mut scale := 0.0
+  for i in [:n] do
+    let mut r := 0.0 - b[i]!
+    let mut s := absF b[i]!
+    for j in [:n] do
+      let v := (if transposed then a[j]![i]! else a[i]![j]!) * x[j]!
+      r := r + v
+      s := s + absF v
+    if !(absF r ≤ worst) then worst := absF r
+    if s > scale then scale := s
+  return if scale == 0.0 then worst else worst / scale
+
+/-- `sparselu`: Java's own answers solve `A x = b` and `Aᵀ x = b` within rounding (its matrix, its doubles, no factors);
+    its factors are well formed, their pivots pass the threshold, `L U` is `P A Q` within rounding, and `solve` and
+    `solveTransposed` give Java's doubles from them. `control`: the pivots changed by 1e-6. -/
 def checkSparseLU (control : Bool) (t : Array String) : Option String := Id.run do
   let n := t[3]!.toNat!
   let mut at_ := 4
@@ -305,12 +323,16 @@ def checkSparseLU (control : Bool) (t : Array String) : Option String := Id.run 
       let v := a[rowOf[k]!]![colOf[j]!]!
       if !(absF (lu[k]![j]! - v) ≤ 1e-14 * largest) then return some s!"(L U)[{k},{j}] = {lu[k]![j]!}, A has {v}"
   let b := (Array.range n).map fun i => parseHex t[at_ + i]!
+  let jx := (Array.range n).map fun i => parseHex t[at_ + n + i]!
+  let jT := (Array.range n).map fun i => parseHex t[at_ + 2 * n + i]!
+  let (r, rT) := (residual false a b jx, residual true a b jT)
+  if !(r ≤ 1e-14) then return some s!"A x is {r} from b"
+  if !(rT ≤ 1e-14) then return some s!"Aᵀ x is {rT} from b"
   let x := MnaSpec.SparseLU.Impl.solve f b
   let xT := MnaSpec.SparseLU.Impl.solveTransposed f b
   for i in [:n] do
-    let (jx, jT) := (parseHex t[at_ + n + i]!, parseHex t[at_ + 2 * n + i]!)
-    if !(ulpDist x[i]! jx == 0) then return some s!"solve x[{i}] spec={x[i]!} java={jx}"
-    if !(ulpDist xT[i]! jT == 0) then return some s!"solveTransposed x[{i}] spec={xT[i]!} java={jT}"
+    if !(ulpDist x[i]! jx[i]! == 0) then return some s!"solve x[{i}] spec={x[i]!} java={jx[i]!}"
+    if !(ulpDist xT[i]! jT[i]! == 0) then return some s!"solveTransposed x[{i}] spec={xT[i]!} java={jT[i]!}"
   return none
 
 def checkMna (control : Bool) (t : Array String) : String × Option String :=

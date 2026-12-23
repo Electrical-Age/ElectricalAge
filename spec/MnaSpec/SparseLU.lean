@@ -12,8 +12,9 @@ triangular, whatever order the pivots were taken in (`rowOf`, `colOf` are any pe
   - `solveTransposed_row`: from `e_p`, that is row `p` of the inverse (no symmetry of `A` asked)
   - `regular_iff_pivots`: `A` is regular exactly when no pivot is zero, so `null` is the right answer to a zero one
   - `growth_step`: a pivot of at least `t` times its row's entries lets no entry grow by more than `1 + 1/t` per step
-  - `floating_singular`, `floating_shift`: a circuit with no path to ground is singular, and its solutions are one
-    solution at every common voltage
+  - `floating_singular`, `floating_shift`: a matrix with `A v = 0`, `v ≠ 0`, is singular, and `v` can be added to any
+    solution. In a circuit with no path to ground `v` is every node raised alike (by reading the stamps, not proven)
+By reading only, too: that the loops of `Impl.solve` and `solveTransposed` compute the `y`, `z` and `x` assumed here.
 Rounding is not covered: that the computed factors are near `P A Q` is checked on recorded ones (`speccheck`, `sparselu`).
 -/
 namespace MnaSpec.SparseLU
@@ -143,7 +144,7 @@ theorem growth_step (a c f p m t : ℝ) (ht : 0 < t) (hp : p ≠ 0) (hpiv : t * 
     _ ≤ m + m * (1 / t) := add_le_add ha h2
     _ = (1 + 1 / t) * m := by ring
 
-/-- A circuit with no path to ground: raising every node's voltage alike (`v`) drives no current, so `A` is singular. -/
+/-- A `v` that drives no current makes `A` singular: every node's voltage raised alike, where there is no path to ground. -/
 theorem floating_singular (A : Matrix (Fin n) (Fin n) α) (v : Fin n → α) (hv : v ≠ 0) (h : A *ᵥ v = 0) : A.det = 0 :=
   Matrix.exists_mulVec_eq_zero_iff.mp ⟨v, hv, h⟩
 
