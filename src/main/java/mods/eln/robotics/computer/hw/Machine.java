@@ -200,7 +200,7 @@ public final class Machine implements Mmio {
     /**
      * Everything needed to resume, between slices: chips (ROMs by hash), the hart, the devices' lasting state, and
      * the RAM pages, taken copy-on-write so writing them out can happen on another thread. Console buffers, packets
-     * in flight and a disk transfer in progress are not kept (a transfer restarts as failed).
+     * in flight and a disk transfer in progress are not kept (the transfer comes back as failed).
      */
     public Saved save() {
         java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
@@ -223,6 +223,8 @@ public final class Machine implements Mmio {
             o.writeInt(bus.irq);
             terminal.save(o);
             editor.save(o);
+            bus.save(o);
+            floppy.save(o);
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }
@@ -288,6 +290,8 @@ public final class Machine implements Mmio {
             if (in.available() > 0) {   // (a save from before 2026-12-23 ends here)
                 terminal.load(in);
                 editor.load(in);
+                bus.load(in);
+                floppy.load(in);
             }
         } catch (java.io.IOException e) {
             return coldBoot();

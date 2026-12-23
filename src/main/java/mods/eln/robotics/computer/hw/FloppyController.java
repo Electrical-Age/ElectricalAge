@@ -136,6 +136,27 @@ public final class FloppyController implements Device {
         }
     }
 
+    /** The registers. (The head and the sounds aren't kept.) */
+    void save(java.io.DataOutputStream o) throws java.io.IOException {
+        for (int v : new int[]{drive, lba, addr, count, error, irq, changed}) o.writeInt(v);
+        o.writeBoolean(finished);
+        o.writeBoolean(cmd != 0);
+    }
+
+    /** A transfer that was in progress has failed: the drive is empty until the host puts the disk back. */
+    void load(java.io.DataInputStream i) throws java.io.IOException {
+        drive = i.readInt() & 1;
+        lba = i.readInt();
+        addr = i.readInt();
+        count = i.readInt();
+        error = i.readInt();
+        irq = i.readInt();
+        changed = i.readInt();
+        finished = i.readBoolean();
+        cmd = 0;
+        if (i.readBoolean()) fail(ERR_NO_DISK);
+    }
+
     @Override
     public boolean interrupt() {
         return (irq & 1) != 0 && finished;

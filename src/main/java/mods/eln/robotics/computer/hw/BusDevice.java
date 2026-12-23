@@ -101,6 +101,35 @@ public final class BusDevice implements Device {
             t.hasData ? java.util.Arrays.copyOf(txData, txLen) : null));
     }
 
+    /** The packet being filled in and the one being read. (Those waiting either way aren't kept.) */
+    void save(java.io.DataOutputStream o) throws java.io.IOException {
+        for (int v : new int[]{txTarget, txSource, txType, txIndex, txValue, txLen}) o.writeInt(v);
+        o.write(txData);
+        o.writeBoolean(rx != null);
+        if (rx == null) return;
+        for (int v : new int[]{rx.target(), rx.source(), rx.type().id, rx.index(), Float.floatToRawIntBits(rx.value()), rx.dataLength()}) o.writeInt(v);
+        o.write(rx.data());
+    }
+
+    void load(java.io.DataInputStream i) throws java.io.IOException {
+        txTarget = i.readInt();
+        txSource = i.readInt();
+        txType = i.readInt();
+        txIndex = i.readInt();
+        txValue = i.readInt();
+        txLen = Math.max(0, Math.min(Packet.MAX_DATA, i.readInt()));
+        i.readFully(txData);
+        rx = null;
+        if (!i.readBoolean()) return;
+        int target = i.readInt(), source = i.readInt();
+        PacketType type = PacketType.byId(i.readInt());
+        int index = i.readInt();
+        float value = Float.intBitsToFloat(i.readInt());
+        byte[] data = new byte[Math.max(0, Math.min(Packet.MAX_DATA, i.readInt()))];
+        i.readFully(data);
+        if (type != null) rx = new Packet(target, source, type, index, value, data);
+    }
+
     @Override
     public boolean interrupt() {
         return (irq & 1) != 0 && !in.isEmpty();

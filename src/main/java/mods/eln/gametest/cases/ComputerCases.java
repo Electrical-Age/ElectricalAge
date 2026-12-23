@@ -53,10 +53,15 @@ public final class ComputerCases {
 
     /** A screen event from a player, as the screen sends it: (verb tab id ...). */
     static void event(TestContext ctx, ComputerElement e, Object... parts) {
+        packet(ctx, e, null, ComputerElement.SCREEN_EVENT_ID, mods.eln.robotics.computer.screen.Form.print(parts));
+    }
+
+    /** A packet from p's computer screen: a button (no line), or a screen event's line. */
+    static void packet(TestContext ctx, ComputerElement e, net.minecraft.server.level.ServerPlayer p, byte id, String line) {
         e.networkUnserialize(ctx.stream(o -> {
-            o.writeByte(ComputerElement.SCREEN_EVENT_ID);
-            o.writeUTF(mods.eln.robotics.computer.screen.Form.print(parts));
-        }), null);
+            o.writeByte(id);
+            if (line != null) o.writeUTF(line);
+        }), p);
     }
 
     /** A player's line submitted to the REPL (tab 1, line 2), as the screen sends it. */
@@ -452,21 +457,7 @@ public final class ComputerCases {
 
         /** Makes p the one who operates e, until its next tick (which looks for players with its screen open: none here). */
         static void operator(ComputerElement e, net.minecraft.server.level.ServerPlayer p) {
-            try {
-                var f = ComputerElement.class.getDeclaredField("operator");
-                f.setAccessible(true);
-                f.set(e, p);
-            } catch (ReflectiveOperationException ex) {
-                throw new IllegalStateException(ex);
-            }
-        }
-
-        /** A packet from p's computer screen: a button, or a screen event's line. */
-        static void from(TestContext c, ComputerElement e, net.minecraft.server.level.ServerPlayer p, byte id, String line) {
-            e.networkUnserialize(c.stream(o -> {
-                o.writeByte(id);
-                if (line != null) o.writeUTF(line);
-            }), p);
+            Wp9cCases.setField(e, "operator", p);
         }
 
         @Override
@@ -498,9 +489,9 @@ public final class ComputerCases {
                     operator(e, OPERATOR.apply(ctx));
                     var before = e.screen.scene.windows.get(1);
                     int x0 = before.x, y0 = before.y;
-                    from(ctx, e, WATCHER.apply(ctx), ComputerElement.SCREEN_EVENT_ID, "(moved 1 3 2 30 9)");
+                    packet(ctx, e, WATCHER.apply(ctx), ComputerElement.SCREEN_EVENT_ID, "(moved 1 3 2 30 9)");
                     watcherIgnored = before.x == x0 && before.y == y0;
-                    from(ctx, e, OPERATOR.apply(ctx), ComputerElement.SCREEN_EVENT_ID, "(moved 1 10 5 40 12)");
+                    packet(ctx, e, OPERATOR.apply(ctx), ComputerElement.SCREEN_EVENT_ID, "(moved 1 10 5 40 12)");
                     operator(e, null);
                 }
                 // (once its answer is on the screen, 120 ticks at most: a test server ticks as fast as it can, and the
@@ -514,9 +505,9 @@ public final class ComputerCases {
                     shellMoved = shell != null && shell.x == 10 && shell.y == 5 && shell.cw == 40 && shell.ch == 12;
                     shellTitle = shell == null ? "none" : shell.title;
                     operator(e, OPERATOR.apply(ctx));
-                    from(ctx, e, WATCHER.apply(ctx), ComputerElement.POWER_ID, null);
+                    packet(ctx, e, WATCHER.apply(ctx), ComputerElement.POWER_ID, null);
                     boolean stayed = e.switchedOn();
-                    from(ctx, e, OPERATOR.apply(ctx), ComputerElement.POWER_ID, null);
+                    packet(ctx, e, OPERATOR.apply(ctx), ComputerElement.POWER_ID, null);
                     power = "after the watcher's " + stayed + ", after the operator's " + e.switchedOn();
                     operator(e, null);
                     ctx.level().setBlockAndUpdate(p.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());

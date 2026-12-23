@@ -1,5 +1,8 @@
 package mods.eln.robotics.computer.hw;
 
+import mods.eln.bus.Packet;
+import mods.eln.bus.PacketType;
+import mods.eln.robotics.computer.cpu.Memory;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -110,10 +113,53 @@ class RunnerTest {
         assertTrue(back.load(saved));
         for (int d : new int[]{Machine.TERMINAL, Machine.EDITOR})
             for (int i = 0; i < set.length; i += 2) assertEquals(set[i + 1] + d, back.read(register(d, set[i]), 4), "device " + d + " register " + set[i]);
-        int added = 2 * (5 * 4 + 1);
+        int consoles = 2 * (5 * 4 + 1), bus = 6 * 4 + Packet.MAX_DATA + 1, floppy = 7 * 4 + 2;
+        int before = saved.state().length - consoles - bus - floppy;
         Machine old = JanetRomTest.machine(2);
-        assertTrue(old.load(new Machine.Saved(java.util.Arrays.copyOf(saved.state(), saved.state().length - added), saved.pages())), "a save from before");
+        assertTrue(old.load(new Machine.Saved(java.util.Arrays.copyOf(saved.state(), before), saved.pages())), "a save from before");
         assertEquals(0, old.read(register(Machine.EDITOR, Console.TX_ADDR), 4));
+    }
+
+    /** A disk transfer in progress comes back as failed, and says so: its program sleeps until the drive's interrupt. */
+    @Test
+    void aSaveFailsTheDiskTransferInProgress() throws IOException {
+        Machine m = JanetRomTest.machine(2);
+        m.floppy.insert(0, new Floppy(java.util.UUID.randomUUID(), null, false));
+        m.floppy.write(FloppyController.IRQ, 1);
+        DevicesTest.cmd(m.floppy, 0, 3, Memory.SLOT_BYTES, 100, 1);
+        assertEquals(1, m.floppy.read(FloppyController.STATUS) & 7, "busy");
+        Machine back = JanetRomTest.machine(2);
+        assertTrue(back.load(m.save()));
+        assertEquals(6, back.floppy.read(FloppyController.STATUS) & 7, "done, with an error");
+        assertEquals(FloppyController.ERR_NO_DISK, back.floppy.read(FloppyController.ERROR));
+        assertEquals(100, back.floppy.read(FloppyController.COUNT));
+        assertTrue(back.floppy.interrupt(), "wakes the program");
+
+        m.tick();
+        back = JanetRomTest.machine(2);
+        assertTrue(back.load(m.save()));
+        assertEquals(2, back.floppy.read(FloppyController.STATUS) & 7, "a finished one stays finished, without an error");
+    }
+
+    @Test
+    void aSaveKeepsThePacketBeingSentAndTheOneBeingRead() throws IOException {
+        Machine m = JanetRomTest.machine(2);
+        m.bus.write(BusDevice.TX_TARGET, 40);
+        m.bus.write(BusDevice.TX_TYPE, PacketType.DATA.id);
+        m.bus.write(BusDevice.TX_INDEX, 9);
+        m.bus.write(BusDevice.TX_LEN, 5);
+        m.bus.write(BusDevice.TX_DATA, 0x04030201);
+        m.bus.write(BusDevice.TX_DATA + 4, 0x05);
+        Packet read = Packet.data(200, 41, 3, new byte[]{7, 8, 9});
+        m.bus.give(java.util.List.of(read));
+        m.bus.write(BusDevice.RX_POP, 1);
+        Machine back = JanetRomTest.machine(2);
+        assertTrue(back.load(m.save()));
+        for (int r : new int[]{BusDevice.RX_TARGET, BusDevice.RX_SOURCE, BusDevice.RX_TYPE, BusDevice.RX_INDEX, BusDevice.RX_LEN, BusDevice.RX_DATA})
+            assertEquals(m.bus.read(r), back.bus.read(r), "register " + r);
+        assertEquals(3, back.bus.read(BusDevice.RX_LEN));
+        back.bus.write(BusDevice.SEND, 1);
+        assertEquals(java.util.List.of(Packet.data(40, 0, 9, new byte[]{1, 2, 3, 4, 5})), back.bus.take());
     }
 
     @Test
