@@ -36,6 +36,7 @@ public final class LinksCases {
         for (String row : ApiMachine.ROWS) cases.add(new ApiMachine(row));
         for (String row : DeferredScope.ROWS) cases.add(new DeferredScope(row));
         for (String row : CutScope.ROWS) cases.add(new CutScope(row));
+        for (String row : EditJoins.ROWS) cases.add(new EditJoins(row));
         for (String row : Adopted.ROWS) cases.add(new Adopted(row));
         cases.add(new ApiCircuit(true));
         cases.add(new ApiCircuit(false));
@@ -757,6 +758,132 @@ public final class LinksCases {
             c.check(id() + ": the cable cut in two, both pieces joined to the relay", pieces == 2 && relay, pieces + " pieces: " + joints);
             c.check(id() + ": before the cut " + (joined ? "joined" : "not joined") + " to what it touches", row.equals("beside_laid_frozen") || before == joined, joints);
             c.check(id() + ": after it, the same", after == joined, joints);
+        }
+    }
+
+    /**
+     * What a player does to an old cable (A, VHV, x 3) that lies against another across the block's face (B, x 4), the two
+     * unjoined: the new cable or device is joined to A, and A and B stay unjoined (an edit records a joint between two
+     * cable pieces only if one of them is new: VoxelNode.scopedByEdit). Rows, with a kit where a cable is laid: a branch
+     * from A's side; A's end laid on from; a route ended on A's end, clicked; the same with B away and A's end at the face,
+     * from the next block; the first, the third and the fourth while A is burnt, then A repaired; the same in stopped land, then thawed; a Voltage Probe
+     * with its pin on A's side (LV cables, end to end); A and B joined, A burnt, B given a branch, A repaired: still joined, the branch too; B laid against A
+     * while A is burnt, then A repaired: joined.
+     */
+    static final class EditJoins implements TestCase {
+        static final String[] ROWS = {"branch", "extend", "against_end", "end_at_face", "burnt_end", "burnt_branch", "frozen_end", "tap", "repaired"};
+        static final int VHV = CablePart.tierOf("Very High Voltage Cable");
+        final String row;
+        String err = "", note = "";
+        boolean joined, across;
+
+        EditJoins(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_edit_joins_" + row;
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            BlockPos a = c.at(3, 1, 3), b = a.east();
+            var veto = mods.eln.node.NodeBase.simulationVeto;
+            boolean was = VoxelNode.linksFrozen, rests = mods.eln.node.voxel.Rests.enabled;
+            var p = c.player();
+            VoxelNode.linksFrozen = true;
+            mods.eln.node.voxel.Rests.enabled = false;
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.node.voxel.CableKitItem.kit(VHV, 1024));
+            var kit = mods.eln.node.voxel.KitSupply.of(p.getMainHandItem());
+            try {
+                // (tapped: LV cables meeting end to end, a VHV one leaves a probe no room beside it)
+                boolean tap = row.equals("tap"), face = row.endsWith("_face");
+                int tier = tap ? CableCases.LV : VHV, za = tap ? 12 : 8, zb = tap ? 12 : 10;
+                CablePart ka = new CablePart(tier, CableCases.DOWN, new int[]{6, 0, za, 16, 0, za}), kb = new CablePart(tier, CableCases.DOWN, new int[]{0, 0, zb, 16, 0, zb});
+                CableCases.voxel(c, a, List.of(ka));
+                boolean later = row.equals("burnt_touch");
+                if (!face && !later) CableCases.voxel(c, b, List.of(kb));
+                if (!row.equals("repaired") && !face && !later)
+                    for (int i = 0; i < 2; i++) for (BlockPos q : new BlockPos[]{a, b}) if (i == 0) c.voxelByEntity(q).clearJointsForTests(); else c.voxelByEntity(q).reconnect();
+                VoxelNode va = c.voxelByEntity(a);
+                if (row.startsWith("burnt") || row.equals("repaired")) va.burnableOf(ka).burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
+                if (later) CableCases.voxel(c, b, List.of(kb));
+                if (row.startsWith("frozen")) mods.eln.node.NodeBase.simulationVeto = n -> true;
+                if (row.startsWith("frozen")) for (BlockPos q : new BlockPos[]{a, b}) c.voxelByEntity(q).reconnect();
+                // (clicks in voxels from block (1, 1, 1): A x 38..48, z 40; B x 48..64, z 42; tops at 2)
+                int[][] clicks = switch (row) {
+                    case "branch", "burnt_branch" -> new int[][]{{44, 0, 70}, {44, 2, 40}};
+                    case "extend" -> new int[][]{{38, 2, 40}, {12, 0, 40}, {12, 0, 40}};
+                    case "end_at_face", "burnt_face" -> new int[][]{{70, 0, 40}, {47, 2, 40}};
+                    case "repaired" -> new int[][]{{58, 0, 70}, {58, 2, 42}};
+                    case "tap", "burnt_touch" -> new int[0][];
+                    default -> new int[][]{{12, 0, 40}, {39, 2, 40}};
+                };
+                for (int[] at : clicks) SelfCrossCases.Loop.click(c, p, kit, at);
+                note += "charged " + (1024 - kit.length()) + ", active " + mods.eln.node.voxel.RoutePlacer.active(p.getUUID()) + "; ";
+                if (row.equals("tap")) {
+                    String e = va.placeAnywhere(VoxelDeviceCases.desc("Voltage Probe").newItemStack(), Direction.YN, 11 / 16.0, 0.03, 0.65, p);
+                    if (e != null) throw new IllegalStateException("probe: " + e);
+                }
+                if (row.startsWith("burnt") || row.equals("repaired")) va.burnableOf(ka).repair();
+                if (row.startsWith("frozen")) {
+                    List<BlockPos> all = SelfCrossCases.Loop.blocks(c);
+                    for (BlockPos q : all) c.reload(q);
+                    mods.eln.node.NodeBase.simulationVeto = veto;
+                    for (BlockPos q : all) c.voxelByEntity(q).reconnect();   // (the thaw)
+                }
+                va = c.voxelByEntity(a);
+                // (every piece's joints by block and id; the new ones that A, or B's branch, is joined to)
+                BlockPos of = row.equals("repaired") ? b : a;
+                for (BlockPos q : SelfCrossCases.Loop.blocks(c))
+                    for (var part : c.voxelByEntity(q).parts) {
+                        if (!(part instanceof CablePart k)) continue;
+                        note += q.subtract(c.at(0, 0, 0)).toShortString() + " #" + k.id + " " + java.util.Arrays.toString(k.points) + k.joints.stream().map(CableLinks::describe).toList() + "; ";
+                        boolean old = k.id == 1 && (q.equals(a) || q.equals(b) && !face);
+                        for (int[] j : k.joints) {
+                            if (CableLinks.kind(j) == CableLinks.TERM_ELEMENT) joined |= row.equals("tap") && q.equals(a);
+                            if (CableLinks.kind(j) != CableLinks.CONT && CableLinks.kind(j) != CableLinks.SPLICE && CableLinks.kind(j) != CableLinks.TOUCH) continue;
+                            BlockPos t = q.offset(j[2], j[3], j[4]);
+                            boolean toOld = j[5] == 1 && (t.equals(a) || t.equals(b) && !face);
+                            if (old && toOld) {
+                                across = true;
+                                joined |= later;
+                            } else if (old && q.equals(of) || toOld && t.equals(of)) joined = true;
+                        }
+                    }
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            } finally {
+                mods.eln.node.NodeBase.simulationVeto = veto;
+                VoxelNode.linksFrozen = was;
+                mods.eln.node.voxel.Rests.enabled = rests;
+                mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", err.isEmpty(), err + " " + note);
+            c.check(id() + ": what was added is joined to the old cable", joined, note);
+            boolean want = row.equals("repaired") || row.equals("burnt_touch");
+            c.check(id() + (want ? ": the two cables lying against each other are joined" : ": the two old cables stay unjoined"), across == want, note);
         }
     }
 
