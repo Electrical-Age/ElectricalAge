@@ -34,6 +34,7 @@ public final class SelfCrossCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new ManyWaypoints());
+        for (int tier : new int[]{SIG, LV, HV}) for (boolean over : new boolean[]{false, true}) cases.add(new GivesBack(tier, over));
         for (boolean client : new boolean[]{false, true}) {
             // (the floor, the top of a signal cable, its top further on, the floor: a cable wider than the signal cable has
             // no hold along its top, and one crossing it in the air can't turn there)
@@ -113,6 +114,89 @@ public final class SelfCrossCases {
             c.check(id() + ": the next is refused, saying why", note.contains("at most 64 waypoints"), note);
             c.check(id() + ": the preview says the same, the client's too", preview.equals(note) && client.equals("false " + note), "preview: " + preview + "; client's: " + client);
             c.check(id() + ": the route can still be ended at the last one", again.endsWith("open end"), again);
+        }
+    }
+
+    /** Every piece of a route broken in survival: the kits dropped hold what it cost, one that climbs over its own first leg too. */
+    static final class GivesBack implements TestCase {
+        final int tier;
+        final boolean over;
+        int charged, back;
+        String note = "";
+
+        GivesBack(int tier, boolean over) {
+            this.tier = tier;
+            this.over = over;
+        }
+
+        public String id() {
+            return "route_gives_back" + (over ? "_over_itself_" : "_") + (tier == SIG ? "signal" : tier == LV ? "lv" : "hv");
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            var p = c.player();
+            boolean was = Rests.enabled;
+            Rests.enabled = true;
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            RoutePlacer.forget(p.getUUID());
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CableKitItem.kit(tier, 1024));
+            var kit = KitSupply.of(p.getMainHandItem());
+            try {
+                List<int[]> clicks = new ArrayList<>(List.of(new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}));
+                clicks.add(over ? new int[]{56, 0, 12} : new int[]{56, 0, 56});
+                clicks.add(clicks.get(clicks.size() - 1));
+                for (int[] at : clicks) Loop.click(c, p, kit, at);
+                charged = 1024 - kit.length();
+                // (the block where it crosses first, its lowest piece first: what lies on it falls)
+                List<BlockPos> all = Loop.blocks(c);
+                all.remove(c.at(4, 1, 3));
+                all.add(0, c.at(4, 1, 3));
+                for (BlockPos b : all)
+                    while (c.voxelByEntity(b) != null && !c.voxelByEntity(b).parts.isEmpty()) {
+                        VoxelNode v = c.voxelByEntity(b);
+                        CablePart k = (CablePart) v.parts.get(0);
+                        int before = dropped(c);
+                        boolean empty = v.playerAskToBreakPart(p, 0);
+                        note += b.subtract(c.at(0, 0, 0)).toShortString() + " " + k.length() + ": " + (dropped(c) - before) + "; ";
+                        if (empty) {
+                            c.level().removeBlock(b, false);
+                            break;
+                        }
+                    }
+                back = dropped(c);
+            } finally {
+                Rests.enabled = was;
+                RoutePlacer.forget(p.getUUID());
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+
+        private static int dropped(TestContext c) {
+            int n = 0;
+            for (var e : c.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(c.at(0, 0, 0)).expandTowards(10, 5, 10)))
+                n += KitSupply.of(e.getItem()).length() * e.getItem().getCount();
+            return n;
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": laid", charged > 0, "charged " + charged);
+            c.check(id() + ": all of it comes back", back == charged, "charged " + charged + ", back " + back + ": " + note);
         }
     }
 

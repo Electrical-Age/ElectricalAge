@@ -584,7 +584,10 @@ public final class CablePlacer {
         CablePart.Tier t = tierOf(tier, spec);
         List<CableRouter.Piece> pieces = CableRouter.pieces(steps, t.width(), t.height());
         for (CableRouter.Piece pc : pieces) {
-            parts.add(pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points()));
+            CablePart c = pc.face() < 0 ? CablePart.knuckle(tier, spec, pc.points()[0], pc.points()[1], pc.points()[2]) : new CablePart(tier, spec, pc.face(), pc.points());
+            // (a piece reaching over a corner is longer than the stretch it was cut from, which is what is charged)
+            if (!c.isKnuckle() && !Double.isNaN(pc.lo()) && (int) (pc.hi() - pc.lo()) != c.length()) c.paid = (int) (pc.hi() - pc.lo());
+            parts.add(c);
             at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
         }
         return pieces;

@@ -788,6 +788,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   ends), which is laid twice in the same voxels, as before; legs that go through one another within 3 voxels of where both
   are cut at a block's edge, or in one piece (`meetAtEnds`; about 1 in 40 routes of the random scenes); and two legs that meet end to end at a block face, which look
   like one cable there and aren't joined.
+  Broken, a route gives back what it cost: a piece that reaches over a corner is longer than its stretch of the route and
+  keeps that as `paid` (`route_gives_back*`).
   `SelfCrossTest`, `RestPropertyTest`, GameTests `SelfCrossCases` (`route_hv_over_a_signal_cable`,
   `route_over_its_first_leg`, `route_round_its_first_leg`, `route_no_way_round*`, each also `_client`).
 - A device end (`End.dir` >= 0) is left straight out, or round an outer corner at the pin; it is reached arriving

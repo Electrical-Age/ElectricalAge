@@ -464,7 +464,7 @@ public final class ElnGameTests {
     static final java.util.Set<String> CONTACT_THEN_GONE = java.util.Set.of("rest_break_support_across", "rest_break_whole_across",
         "route_over_its_leg_in_a_trench", "route_over_its_leg_in_a_trench_client",
         // (a one-voxel cable climbing its own first leg comes down flat against it, on its line)
-        "route_over_its_first_leg_signal", "route_over_its_first_leg_signal_client");
+        "route_over_its_first_leg_signal", "route_over_its_first_leg_signal_client", "route_gives_back_over_itself_signal");
 
     /**
      * Links freeze (todo #681): every joint a rule found in the test's blocks was written by the edit that made what it

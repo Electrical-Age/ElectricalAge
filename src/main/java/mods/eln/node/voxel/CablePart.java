@@ -111,7 +111,8 @@ public final class CablePart extends VoxelPart {
     /** Burnt out (by its watchdogs): an open circuit until repaired; null while it works. */
     public mods.eln.sim.process.destruct.FailureCause burnt;
     /** What breaking it gives back (voxels), if not its length: a converted six-node cable was one item, 16 voxels,
-     *  shared among its arms (a cross's four arms are 32 voxels long). -1: its length. */
+     *  shared among its arms (a cross's four arms are 32 voxels long); a laid piece that reaches over a corner of its
+     *  route cost only its stretch of it (CablePlacer.parts). -1: its length. */
     public int paid = -1;
 
     public int dropLength() {

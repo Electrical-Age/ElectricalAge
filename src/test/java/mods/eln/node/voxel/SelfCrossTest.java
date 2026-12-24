@@ -351,4 +351,26 @@ public class SelfCrossTest {
         int attach = q[3] == 0 ? face : q[3] == 1 ? minus[v] : q[3] == 2 ? minus[v] + 1 : minus[u];
         return new CableRouter.Step(p[0], p[1], p[2], attach, false);
     }
+
+    /** What a route's pieces give back when broken is what it cost, corners and climbs included. */
+    @Test
+    void piecesGiveBackWhatTheRouteCost() {
+        with(true, () -> {
+            int routes = 0, corners = 0;
+            for (int seed = 0; seed < 200; seed++) {
+                Random r = new Random(seed);
+                RestPreviewTest.World sw = world(r);
+                Dense w = new Dense(sw);
+                int tier = r.nextInt(CablePart.TIERS.length);
+                CableRouter.Result o = SurfaceRouter.route(w, RouteKind.cable(tier, null), click(sw, r), List.of(click(sw, r)), click(sw, r), 5000, null, null);
+                if (o.error != null) continue;
+                List<CablePart> cps = new ArrayList<>();
+                CablePlacer.parts(tier, null, o.steps, new ArrayList<>(), cps);
+                routes++;
+                if (cps.stream().anyMatch(c -> c.paid >= 0)) corners++;
+                assertEquals(o.lengthLong(), cps.stream().mapToInt(CablePart::dropLength).sum(), "seed " + seed + ": " + o.steps);
+            }
+            assertTrue(routes > 100 && corners > 20, routes + " routes, " + corners + " with a piece over a corner");
+        });
+    }
 }
