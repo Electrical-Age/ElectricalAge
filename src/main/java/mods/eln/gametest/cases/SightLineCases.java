@@ -31,13 +31,21 @@ public final class SightLineCases {
     }
 
     static final int LV = CablePart.tierOf("Low Voltage Cable");
+    static final int SIGNAL = CablePart.tierOf("Signal Cable");
     /** A cable face: a block's west side. */
     static final int WEST = 4;
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new Past("sight_past_a_brushed_outline", SightLineCases::past));
         cases.add(new Past("sight_stays_on_a_brushed_outline", SightLineCases::stays));
-        cases.add(new Past("sight_client_and_server_agree", SightLineCases::agree));
+        cases.add(new Past("sight_client_and_server_agree", s -> agree(s, "pipe, cable")));
+        cases.add(new Past("sight_client_and_server_agree_mixed", SightLineCases::mixed));
+        cases.add(new Past("sight_imitated_blocks_stop_it", SightLineCases::imitated));
+        cases.add(new Past("sight_device_pin_keeps_its_target", SightLineCases::pin));
+        cases.add(new Past("sight_follows_the_reach", SightLineCases::reach));
+        cases.add(new Past("sight_items_own_rays", SightLineCases::items));
+        cases.add(new Past("sight_not_with_a_block_in_hand", SightLineCases::blockInHand));
+        cases.add(new Past("sight_jade_after_a_sweep", SightLineCases::jade));
     }
 
     /** The scene: the near block, the one between, the far one, and the wall behind it. */
@@ -178,9 +186,9 @@ public final class SightLineCases {
                 return null;
             });
             // Jade traces for itself and stops at the pipe's outline
-            var jade = VoxelProbe.sight(level, (BlockHitResult) s.game(), hit);
-            c.check("past: Jade shows the block the crosshair is on", jade == hit && VoxelProbe.sight(level, hit, hit) == null
-                && VoxelProbe.sight(level, (BlockHitResult) s.game(), s.game()) == null, "");
+            var jade = VoxelProbe.sight(level, s.eye, (BlockHitResult) s.game(), hit);
+            c.check("past: Jade shows the block the crosshair is on", jade == hit && VoxelProbe.sight(level, s.eye, hit, hit) == null
+                && VoxelProbe.sight(level, s.eye, (BlockHitResult) s.game(), s.game()) == null, "");
             c.inGameMode(s.player, net.minecraft.world.level.GameType.SURVIVAL, () -> {
                 s.player.gameMode.destroyBlock(s.far);
             });
@@ -221,12 +229,6 @@ public final class SightLineCases {
             level.addFreshEntity(stand);
             s.on("stays: an entity between", s.near);
             stand.discard();
-            // the far block a slab's upper half with a cable under it: the slab is in the way of what is behind it
-            level.removeBlock(s.far, false);
-            level.setBlockAndUpdate(s.far, Blocks.STONE_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.TYPE,
-                net.minecraft.world.level.block.state.properties.SlabType.TOP));
-            CableCases.voxel(c, s.far, List.of(new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8})));
-            s.on("stays: an imitated block there", s.near);
             level.removeBlock(s.far, false);
             s.on("stays: only the wall behind", s.near);
             // a cable up the wall, looked past by a voxel: as easy to hit as ever
@@ -241,64 +243,314 @@ public final class SightLineCases {
         });
     }
 
-    /** The crosshair swept over the scene: the block the client names is one the server finds the same part in, also with
-     *  its eye a little off the client's. */
-    static void agree(Scene s) {
+    /** Puts state at p with parts in it: a voxel block that imitates it. */
+    static void imitating(Scene s, BlockPos p, net.minecraft.world.level.block.state.BlockState state, mods.eln.node.voxel.VoxelPart... parts) {
+        s.c.level().removeBlock(p, false);
+        s.c.level().setBlockAndUpdate(p, state);
+        for (var part : parts) {
+            String err = mods.eln.node.voxel.Laying.place(s.c.level(), p, part, null);
+            if (err != null) throw new IllegalStateException("at " + p + ": " + err);
+        }
+        if (((VoxelNodeEntity) s.c.level().getBlockEntity(p)).host() == null) throw new IllegalStateException("imitates nothing at " + p);
+    }
+
+    /** An imitated block hides what is behind it: in the near block, between, in the far one; also from a client that names
+     *  the cable behind it all the same. */
+    static void imitated(Scene s) {
+        TestContext c = s.c;
+        var level = c.level();
+        var slab = Blocks.STONE_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.TYPE,
+            net.minecraft.world.level.block.state.properties.SlabType.TOP);
+        // (its upper half on the east side, before a cable high on the west wall)
+        var stairs = Blocks.STONE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST);
+        var high = new CablePart(LV, WEST, new int[]{0, 8, 8, 0, 16, 8});
+        java.util.function.Supplier<CablePart> low = () -> new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8});
+        s.look(() -> {
+            level.removeBlock(s.far, false);
+            CableCases.voxel(c, s.far, List.of(high));
+            s.on("imitated: (a cable high on the far wall, nothing before it)", s.far);
+            c.check("imitated: (and breaking finds it there)", named(s, s.far) != null, "");
+            imitating(s, s.far, stairs, new CablePart(LV, WEST, new int[]{0, 8, 8, 0, 16, 8}));
+            s.on("imitated: stairs in the far block, before its cable", s.near);
+            level.removeBlock(s.far, false);
+            CableCases.voxel(c, s.far, List.of(new CablePart(LV, WEST, new int[]{0, 8, 8, 0, 16, 8})));
+            imitating(s, s.mid, slab, low.get());
+            s.on("imitated: a slab in the block between", s.near);
+            c.check("imitated: and a client naming the cable behind it takes nothing", named(s, s.far) == null, "" + named(s, s.far));
+            level.removeBlock(s.mid, false);
+            c.check("imitated: (the slab gone: the cable)", named(s, s.far) != null, "");
+            imitating(s, s.near, slab, low.get());
+            s.on("imitated: a slab in the near block", s.near);
+            c.check("imitated: nor past the near one", named(s, s.far) == null, "" + named(s, s.far));
+            // a pipe in front of the imitated block, in the same voxel block
+            imitating(s, s.near, stairs.setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.WEST),
+                new PipePart(mods.eln.node.voxel.PipeSpec.ofTier(0), new int[]{12, 12, 0, 12, 12, 16}));
+            var a = named(s, s.near);
+            c.check("imitated: (a pipe before the near one's stairs)", a != null && a.part() == 0, "" + a);
+            c.check("imitated: nor past a pipe and what is imitated behind it", named(s, s.far) == null, "" + named(s, s.far));
+            level.removeBlock(s.near, false);
+            c.check("imitated: (the near block gone: the cable)", named(s, s.far) != null, "");
+        });
+    }
+
+    /** What breaking takes in the block at p when the client names it: the server's own ray there. */
+    static VoxelNode.Aimed named(Scene s, BlockPos p) {
+        return mods.eln.node.voxel.VoxelNodeBlock.aimedBy((VoxelNodeEntity) s.c.level().getBlockEntity(p), p, s.player);
+    }
+
+    /** A device's pin is aimed at a voxel round (PIN_AIM), also with a cable right behind it. */
+    static void pin(Scene s) {
+        TestContext c = s.c;
+        var level = c.level();
+        level.removeBlock(s.near, false);
+        level.removeBlock(s.far, false);
+        var v = VoxelDeviceCases.block(c, s.near);
+        var device = VoxelDeviceCases.put(c, v, "Power Resistor", mods.eln.misc.Direction.YN, 0, 0, 0, mods.eln.misc.Direction.XP);
+        int[] pin = null;   // (the southmost, beside the body as seen from the east)
+        for (int[] b : v.elementBoxes(device.slot).stream().skip(1).toList()) if (pin == null || b[2] > pin[2]) pin = b;
+        if (pin == null || pin[2] < v.elementBoxes(device.slot).get(0)[5]) throw new IllegalStateException("no pin beside the body");
+        int z = (pin[2] + pin[5]) / 2;
+        CableCases.voxel(c, s.far, List.of(new CablePart(LV, WEST, new int[]{0, 0, z, 0, 16, z})));
+        String at = "pin " + java.util.Arrays.toString(pin);
+        for (double over : new double[]{0.5, 0.9}) {
+            Vec3 eye = new Vec3(s.eye.x, s.near.getY() + (pin[4] + over) / 16, s.near.getZ() + (pin[2] + pin[5]) / 32.0);
+            s.look(eye, 0, () -> {
+                s.on("pin: " + over + " voxels over the " + at, s.near);
+                var a = s.sight() instanceof BlockHitResult h ? v.aimed(eye, h.getLocation()) : null;
+                c.check("pin: and there the device", a != null && a.element() == device.slot, "" + a);
+                c.check("pin: the server's preview too", on(SightLine.pick(s.player, s.player.blockInteractionRange()), s.near), "");
+            });
+        }
+        Vec3 clear = new Vec3(s.eye.x, s.near.getY() + (pin[4] + 1.5) / 16, s.near.getZ() + (pin[2] + pin[5]) / 32.0);
+        s.look(clear, 0, () -> c.check("pin: 1.5 voxels over it, clear of it: the cable", on(s.sight(), s.far), s.say(s.sight())));
+    }
+
+    /** As far as the player reaches, no farther: with the reach changed (an attribute), and in creative. */
+    static void reach(Scene s) {
+        TestContext c = s.c;
+        var range = s.player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE);
+        double had = range.getBaseValue();
+        double[] to = new double[1];
+        s.look(() -> to[0] = s.eye.distanceTo(s.sight().getLocation()));
+        try {
+            range.setBaseValue(to[0] - 0.05);
+            s.look(() -> s.on("reach: shorter than to the cable", s.near));
+            range.setBaseValue(to[0] + 0.05);
+            s.look(() -> s.on("reach: just as far as the cable", s.far));
+            range.setBaseValue(8);
+            Vec3 back = s.eye.add(1.5, 0, 0);
+            s.look(back, 0, () -> {
+                s.on("reach: 8 blocks, from 1.5 farther back", s.far);
+                c.check("reach: and breaking finds the cable", named(s, s.far) != null && named(s, s.far).part() == 0, "" + named(s, s.far));
+            });
+        } finally {
+            range.setBaseValue(had);
+        }
+        // between the two reaches, 4.5 and 5 blocks
+        Vec3 back = s.eye.add(4.75 - to[0], 0, 0);
+        s.look(back, 0, () -> {
+            for (var mode : new net.minecraft.world.level.GameType[]{net.minecraft.world.level.GameType.SURVIVAL, net.minecraft.world.level.GameType.CREATIVE}) {
+                boolean creative = mode == net.minecraft.world.level.GameType.CREATIVE;
+                c.inGameMode(s.player, mode, () -> {
+                    attributes(s.player);
+                    c.check("reach: (" + mode.getName() + "'s)", s.player.blockInteractionRange() == (creative ? 5 : 4.5), "" + s.player.blockInteractionRange());
+                    s.on("reach: a cable 4.75 blocks away, in " + mode.getName(), creative ? s.far : s.near);
+                });
+            }
+        });
+        attributes(s.player);
+        c.check("reach: (put back)", s.player.blockInteractionRange() == 4.5, "" + s.player.blockInteractionRange());
+    }
+
+    /** The reach its game mode gives, as a player's tick sets it (a fake player has none). */
+    static void attributes(net.minecraft.server.level.ServerPlayer p) {
+        try {
+            var m = net.minecraft.server.level.ServerPlayer.class.getDeclaredMethod("updatePlayerAttributes");
+            m.setAccessible(true);
+            m.invoke(p);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A bucket traces for itself (Item.getPlayerPOVHitResult): on the block the crosshair is on, or on fluid before it. */
+    static void items(Scene s) {
+        TestContext c = s.c;
+        var level = c.level();
+        var none = net.minecraft.world.level.ClipContext.Fluid.NONE;
+        var source = net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY;
+        s.look(() -> {
+            s.on("items: (the crosshair on the cable)", s.far);
+            c.check("items: an item's own ray too", on(net.minecraft.world.item.Item.getPlayerPOVHitResult(level, s.player, none), s.far), "");
+            c.holding(new ItemStack(Items.WATER_BUCKET), p -> {
+                p.getMainHandItem().use(level, p, net.minecraft.world.InteractionHand.MAIN_HAND);
+                c.check("items: water goes into the cable's block, not the pipe's", !level.getFluidState(s.far).isEmpty()
+                    && level.getFluidState(s.near).isEmpty(), level.getBlockState(s.far) + ", " + level.getBlockState(s.near));
+                return null;
+            });
+            level.setBlockAndUpdate(s.far, level.getBlockState(s.far).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false));
+            level.setBlockAndUpdate(s.mid, Blocks.WATER.defaultBlockState());
+            s.on("items: the crosshair looks through water", s.far);
+            c.check("items: a ray that stops at water stops there", on(net.minecraft.world.item.Item.getPlayerPOVHitResult(level, s.player, source), s.mid), "");
+            c.check("items: and one that doesn't, not", on(net.minecraft.world.item.Item.getPlayerPOVHitResult(level, s.player, none), s.far), "");
+            c.holding(new ItemStack(Items.BUCKET), p -> {
+                p.getMainHandItem().use(level, p, net.minecraft.world.InteractionHand.MAIN_HAND);
+                c.check("items: a bucket takes that water", level.getBlockState(s.mid).isAir(), "" + level.getBlockState(s.mid));
+                return null;
+            });
+            var pipe = level.getBlockState(s.near);
+            level.setBlockAndUpdate(s.near, pipe.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true));
+            c.check("items: a waterlogged pipe's own water first", on(net.minecraft.world.item.Item.getPlayerPOVHitResult(level, s.player, source), s.near)
+                && on(net.minecraft.world.item.Item.getPlayerPOVHitResult(level, s.player, none), s.far), "");
+            level.setBlockAndUpdate(s.near, pipe);
+            level.removeBlock(s.mid, false);
+            level.removeBlock(s.far, false);
+            level.setBlockAndUpdate(s.mid, Blocks.WATER.defaultBlockState());
+            c.check("items: water with no cable behind it: the pipe, as before",
+                on(net.minecraft.world.item.Item.getPlayerPOVHitResult(level, s.player, source), s.near), "");
+            level.removeBlock(s.mid, false);
+        });
+    }
+
+    /** A block in the main hand goes against the pipe, as before: against a cable right behind there is no room for it. */
+    static void blockInHand(Scene s) {
+        TestContext c = s.c;
+        var level = c.level();
+        level.removeBlock(s.far, false);
+        s.cable(s.mid);
+        s.look(s.eye.add(1.2, 0, 0), 0, () -> {   // (clear of where the stone goes)
+            s.on("in hand: nothing: the cable in the block right behind", s.mid);
+            c.holding(VoxelDeviceCases.desc("Hub").newItemStack(), p -> {
+                s.on("in hand: a six-node device: the cable", s.mid);
+                return null;
+            });
+            c.holding(ToolbagCases.bag(), p -> {
+                s.on("in hand: the Toolbag: the cable", s.mid);
+                return null;
+            });
+            c.holding(mods.eln.Eln.transparentNodeItem.getDescriptor(Ids.transparent("Boiler")).newItemStack(), p -> {
+                s.on("in hand: a machine: the pipe", s.near);
+                return null;
+            });
+            c.holding(new ItemStack(Blocks.STONE), p -> {
+                s.on("in hand: stone: the pipe", s.near);
+                c.check("in hand: stone: the server's own trace too", on(SightLine.pick(p, p.blockInteractionRange()), s.near), "");
+                c.check("in hand: stone: breaking finds what the client names, either way", named(s, s.near) != null && named(s, s.mid) != null, "");
+                p.setShiftKeyDown(true);   // (without it the click is the voxel block's)
+                net.minecraft.world.InteractionResult r;
+                try {
+                    r = p.gameMode.useItemOn(p, level, p.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND, (BlockHitResult) s.sight());
+                } finally {
+                    p.setShiftKeyDown(false);
+                }
+                c.check("in hand: stone is placed against the pipe", level.getBlockState(s.near.east()).is(Blocks.STONE), r + ", "
+                    + level.getBlockState(s.near.east()) + ", clicked " + ((BlockHitResult) s.sight()).getDirection());
+                return null;
+            });
+            level.removeBlock(s.near.east(), false);
+        });
+    }
+
+    /** Jade's ray is this frame's, the game's hit may be the last tick's: used only where Jade's own ray would go on to it. */
+    static void jade(Scene s) {
+        TestContext c = s.c;
+        var level = c.level();
+        HitResult[] old = new HitResult[1];
+        s.look(() -> {
+            old[0] = s.sight();
+            c.check("jade: on the cable, over the pipe", VoxelProbe.sight(level, s.eye, (BlockHitResult) s.game(), old[0]) == old[0], "");
+            c.check("jade: no eye: its own", VoxelProbe.sight(level, null, (BlockHitResult) s.game(), old[0]) == null, "");
+        });
+        // swept down onto the pipe
+        s.look(s.eye, 8, () -> {
+            s.on("jade: (now on the pipe)", s.near);
+            c.check("jade: swept onto the pipe: the pipe at once", VoxelProbe.sight(level, s.eye, (BlockHitResult) s.game(), old[0]) == null, "");
+        });
+        // swept aside along the pipe, still over it, past the cable
+        c.withPlayerAt(s.player, s.eye.subtract(0, s.player.getEyeHeight(), 0), 80, 0, () -> {
+            HitResult g = s.game();
+            c.check("jade: swept past the cable along the pipe: the pipe at once", on(g, s.near)
+                && VoxelProbe.sight(level, s.eye, (BlockHitResult) g, old[0]) == null, s.say(g) + " at " + g.getLocation().subtract(s.eye) + ", looking " + s.player.getViewVector(1f));
+        });
+    }
+
+    /** Several cables, a pipe and devices in both blocks. */
+    static void mixed(Scene s) {
+        TestContext c = s.c;
+        PipeCases.lay(c, s.near, 0, 12, 12, 0, 12, 12, 16);
+        CableCases.voxel(c, s.near, List.of(new CablePart(LV, 0, new int[]{0, 0, 4, 16, 0, 4})),
+            List.of(new CablePart(SIGNAL, WEST, new int[]{0, 0, 12, 0, 16, 12})));
+        VoxelDeviceCases.put(c, c.voxelByEntity(s.near), "Hub", mods.eln.misc.Direction.YN, 3, 0, 4, mods.eln.misc.Direction.XP);
+        CableCases.voxel(c, s.far, List.of(new CablePart(SIGNAL, WEST, new int[]{0, 0, 4, 0, 16, 4})),
+            List.of(new CablePart(LV, 0, new int[]{0, 0, 2, 16, 0, 2})));
+        VoxelDeviceCases.put(c, c.voxelByEntity(s.far), "Hub", mods.eln.misc.Direction.YN, 3, 0, 4, mods.eln.misc.Direction.XP);
+        for (double dz : new double[]{-6, -4, -1, 0, 3}) {
+            Vec3 had = s.eye;
+            s.eye = had.add(0, 0, dz / 16);
+            agree(s, "mixed, " + dz + " voxels aside");
+            s.eye = had;
+        }
+    }
+
+    /**
+     * The crosshair swept over the scene: in the block the client names the server finds the very part or device the client
+     * picked, and with its eye half a voxel off the client's still finds something there. Both sides run here on the
+     * server's own block entities and player: it checks the two ways of finding the block (the crosshair's rule and the
+     * server's search in a named block), not what the client was sent (VoxelPickCases reads a publish) nor the network.
+     */
+    static void agree(Scene s, String scene) {
         TestContext c = s.c;
         var level = c.level();
         int[] n = new int[6];
-        String[] first = {""};
-        long[] ns = new long[2];
+        String[] first = {"", ""};
+        long[] ns = new long[3];
+        var seen = new java.util.HashSet<String>();
         for (double dy = -12; dy <= 6; dy += 0.75)
             for (float pitch = -20; pitch <= 40; pitch += 0.5f) {
                 Vec3 from = s.eye.add(0, dy / 16, 0);
                 float at = pitch;
-                HitResult[] client = new HitResult[1];
-                String[] item = {""};
+                BlockPos[] named = {null};
                 s.look(from, at, () -> {
                     long t = System.nanoTime();
                     HitResult g = s.game();
                     long u = System.nanoTime();
-                    client[0] = SightLine.lookOn(s.player, 1f, s.player.blockInteractionRange(), g);
+                    HitResult client = SightLine.lookOn(s.player, 1f, s.player.blockInteractionRange(), g);
                     ns[0] += u - t;
                     ns[1] += System.nanoTime() - u;
-                    if (!(client[0] instanceof BlockHitResult b) || !(level.getBlockEntity(b.getBlockPos()) instanceof VoxelNodeEntity e)
+                    ns[2]++;
+                    if (!(client instanceof BlockHitResult b) || !(level.getBlockEntity(b.getBlockPos()) instanceof VoxelNodeEntity e)
                         || b.getType() != HitResult.Type.BLOCK) return;
+                    named[0] = b.getBlockPos();
                     n[0]++;
-                    if (client[0] != g) n[1]++;
-                    item[0] = kind(e, e.aimed(from, b.getLocation()));
-                    String server = given(s, b.getBlockPos());
-                    if (!server.equals(item[0])) {
+                    if (client != g) n[1]++;
+                    var want = e.aimed(from, b.getLocation());
+                    seen.add(s.say(b) + want);
+                    var server = named(s, b.getBlockPos());
+                    if (!want.equals(server)) {
                         n[2]++;
-                        if (first[0].isEmpty()) first[0] = "eye " + from + " pitch " + at + ": client " + item[0] + ", server " + server;
+                        if (first[0].isEmpty()) first[0] = "eye " + from + " pitch " + at + ": client " + want + ", server " + server;
                     }
                 });
-                if (item[0].isEmpty() || client[0] == null) continue;
-                BlockPos named = ((BlockHitResult) client[0]).getBlockPos();
+                if (named[0] == null) continue;
                 for (double off : new double[]{-0.5, 0.5})   // (half a voxel up and down)
                     s.look(from.add(0, off / 16, 0), at, () -> {
                         n[3]++;
                         // (at the very edge of the named block's own outline the lagging ray misses it, as for any block)
                         Vec3 eye = s.player.getEyePosition(1f), to = eye.add(s.player.getViewVector(1f).scale(5.5));
-                        if (level.getBlockState(named).getShape(level, named).clip(eye, to, named) == null) return;
+                        if (level.getBlockState(named[0]).getShape(level, named[0]).clip(eye, to, named[0]) == null) return;
                         n[4]++;
-                        if (!given(s, named).equals(item[0])) n[5]++;
+                        var a = named(s, named[0]);
+                        if (a == null || a.element() < 0 && a.part() < 0) {
+                            n[5]++;
+                            if (first[1].isEmpty()) first[1] = "eye " + eye + " pitch " + at + ": " + s.say(new BlockHitResult(eye, Direction.UP, named[0], false)) + " " + a;
+                        }
                     });
             }
-        c.check("agree: the server finds the client's part in the block it names", n[0] > 200 && n[1] > 20 && n[2] == 0,
-            n[0] + " aims on a voxel block, " + n[1] + " of them past a brushed one, " + n[2] + " taken otherwise; " + first[0]);
-        c.check("agree: also with its eye half a voxel off", n[4] > 200 && n[5] == 0, n[3] + " aims, " + n[4] + " still on the block, " + n[5] + " taken otherwise");
-        mods.eln.Eln.LOG.info("[sight] the game's trace takes {} ns, looking on along it {} ns more, on average", ns[0] / (121 * 25), ns[1] / (121 * 25));
-    }
-
-    /** What is aimed at in e: "cable", "pipe" or "nothing". */
-    static String kind(VoxelNodeEntity e, VoxelNode.Aimed a) {
-        return a.part() < 0 ? "nothing" : e.parts().get(a.part()) instanceof CablePart ? "cable" : "pipe";
-    }
-
-    /** What the server gives for a middle-click on the block at p, which it traces for itself. */
-    static String given(Scene s, BlockPos p) {
-        var item = s.c.level().getBlockState(p).getCloneItemStack(p, s.c.level(), true, s.player).getItem();
-        return item instanceof mods.eln.node.voxel.CableKitItem ? "cable" : item instanceof mods.eln.node.voxel.PipeKitItem ? "pipe" : "nothing";
+        c.check("agree (" + scene + "): the server finds the client's part in the block it names", n[0] > 200 && n[1] > 20 && n[2] == 0 && seen.size() > 1,
+            n[0] + " aims on a voxel block, " + n[1] + " of them past a brushed one, " + n[2] + " taken otherwise; " + seen.size() + " things; " + first[0]);
+        c.check("agree (" + scene + "): also with its eye half a voxel off", n[4] > 200 && n[5] == 0, n[3] + " aims, " + n[4] + " still on the block, "
+            + n[5] + " finding nothing; " + first[1]);
+        mods.eln.Eln.LOG.info("[sight] {}: {} aims, {} past a brushed one, {} things, {} with an eye off; the game's trace takes {} ns, looking on {} ns more",
+            scene, n[0], n[1], seen, n[4], ns[0] / ns[2], ns[1] / ns[2]);
     }
 }

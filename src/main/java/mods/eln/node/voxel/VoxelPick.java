@@ -49,7 +49,7 @@ public final class VoxelPick {
 
     /** How a line of sight that stopped on the block's outline goes on through the block (touch). */
     enum Touch {
-        /** It enters a part or a device. */
+        /** It enters a part or a device, or passes a voxel beside a device's pin (a kit's target: PIN_AIM). */
         PART,
         /** It only passes through the outline's extra voxels, clear of everything drawn. */
         BRUSHED,
@@ -63,9 +63,18 @@ public final class VoxelPick {
         double[][] l = line(s, eye.subtract(o), null, hit.subtract(o));
         if (l == null) return Touch.BLOCKED;
         if (!pick(s, l[0], l[1], true, false).what().equals(NONE)) return Touch.PART;
+        for (int f = 0; f < s.devices().size(); f++)
+            for (int[] b : VoxelNodeEntity.aimBoxes(f, s.devices().get(f))) if (span(l[0], l[1], b, ON) != null) return Touch.PART;
         if (java.util.Arrays.equals(l[0], l[1])) return Touch.BLOCKED;   // (an eye not believed: a point, no line)
         for (int[] h : s.host()) if (span(l[0], l[1], h, ON) != null) return Touch.BLOCKED;
         return pick(s, l[0], l[1], true, true).what().equals(NONE) ? Touch.BLOCKED : Touch.BRUSHED;
+    }
+
+    /** Does the line from eye to to (in the world) meet the imitated block, whatever else it enters first? */
+    static boolean hostBetween(Scene s, BlockPos pos, Vec3 eye, Vec3 to) {
+        Vec3 o = Vec3.atLowerCornerOf(pos), a = eye.subtract(o).scale(16), b = to.subtract(o).scale(16);
+        for (int[] h : s.host()) if (span(new double[]{a.x, a.y, a.z}, new double[]{b.x, b.y, b.z}, h, 0) != null) return true;
+        return false;
     }
 
     public static final VoxelNode.Aimed NONE = new VoxelNode.Aimed(-1, -1);

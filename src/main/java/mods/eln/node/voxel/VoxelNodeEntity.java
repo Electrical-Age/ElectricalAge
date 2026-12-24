@@ -123,9 +123,16 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
     public List<int[]> aimBoxes() {
         List<int[]> out = new ArrayList<>();
         for (int f = 0; f < mods.eln.node.six.SixNode.SLOTS; f++) {
-            List<int[]> bs = slotBoxes(f);
-            for (int i = 0; i < bs.size(); i++) out.add(f >= 6 && i > 0 ? grown(bs.get(i), PIN_AIM) : bs.get(i));   // (body first, then its pins)
+            out.addAll(aimBoxes(f, slotBoxes(f)));
         }
+        return out;
+    }
+
+    /** One slot's boxes as they are aimed at: the body as it is, then its pins, grown for a device off centre. */
+    static List<int[]> aimBoxes(int slot, List<int[]> boxes) {
+        if (slot < 6 || boxes.size() < 2) return boxes;
+        List<int[]> out = new ArrayList<>(boxes);
+        for (int i = 1; i < out.size(); i++) out.set(i, grown(out.get(i), PIN_AIM));
         return out;
     }
 
@@ -312,6 +319,20 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
     /** Does the ray from eye that stopped at hit enter anything here, or only brush the outline (SightLine)? */
     VoxelPick.Touch touch(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit) {
         return VoxelPick.touch(scene(), worldPosition, eye, hit);
+    }
+
+    /** Does the line from eye to to meet the block imitated here (SightLine)? */
+    boolean hostBetween(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 to) {
+        return host() != null && VoxelPick.hostBetween(scene(), worldPosition, eye, to);
+    }
+
+    /** Is the block at far behind this one on the ray from eye that stopped here at hit, and nothing here entered: could
+     *  the crosshair on this ray be on far (Jade's ray, and the game's hit)? */
+    public boolean seenPast(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit, BlockPos far) {
+        if (level == null || touch(eye, hit) != VoxelPick.Touch.BRUSHED) return false;
+        var to = eye.add(hit.subtract(eye).normalize().scale(Math.sqrt(far.distToCenterSqr(eye)) + 1));
+        var h = level.getBlockState(far).getShape(level, far).clip(eye, to, far);
+        return h != null && eye.distanceToSqr(h.getLocation()) > eye.distanceToSqr(hit);
     }
 
     /** The boxes outlined for what is aimed at: a part's, fattened as the block's outline is; a device's own. None: null. */

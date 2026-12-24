@@ -191,7 +191,7 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
      * voxel_pick_never_nothing); only a ray that ended in the cell's air with nothing ahead gives neither without one,
      * and then breaking takes nothing (onDestroyedByPlayer: not the cable that happens to be left in the block).
      */
-    static VoxelNode.Aimed aimedBy(VoxelNodeEntity e, BlockPos pos, net.minecraft.world.entity.player.Player player) {
+    public static VoxelNode.Aimed aimedBy(VoxelNodeEntity e, BlockPos pos, net.minecraft.world.entity.player.Player player) {
         var bh = SightLine.pickIn(player, player.blockInteractionRange() + 1, pos);
         if (bh == null) return null;
         return e.aimed(player.getEyePosition(1f), bh.getLocation());   // (the eye pick traced from)

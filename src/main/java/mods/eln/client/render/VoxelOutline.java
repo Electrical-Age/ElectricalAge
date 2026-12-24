@@ -50,9 +50,14 @@ public final class VoxelOutline {
      * the tracer asked the frame's time (the game's own pick false, Jade's true; they differ only while ticks are frozen).
      */
     public static mods.eln.node.voxel.VoxelNode.Aimed aimed(VoxelNodeEntity v, Vec3 hit, boolean runsNormally) {
+        return v.aimed(eye(runsNormally), hit);
+    }
+
+    /** The eye the crosshair's ray is traced from, at this frame's partial tick (runsNormally: see aimed); null for none. */
+    public static Vec3 eye(boolean runsNormally) {
         Minecraft mc = Minecraft.getInstance();
         var viewer = mc.getCameraEntity() != null ? mc.getCameraEntity() : mc.player;
-        return v.aimed(viewer == null ? null : viewer.getEyePosition(mc.getDeltaTracker().getGameTimeDeltaPartialTick(runsNormally)), hit);
+        return viewer == null ? null : viewer.getEyePosition(mc.getDeltaTracker().getGameTimeDeltaPartialTick(runsNormally));
     }
 
     /**

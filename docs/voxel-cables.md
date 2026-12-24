@@ -1118,7 +1118,8 @@ first.
   through the hit, to where it leaves the block or meets the imitated block.
 - **Which block** (`SightLine`, #661): the game's ray stops at the first outline it touches, so a pipe it only brushed was
   picked over a cable behind it looked at squarely. So where the ray enters no part, device or imitated block of the
-  voxel block it stopped on (`VoxelPick.touch`: the pick's own first pass), it goes on, past any more voxel blocks it only
+  voxel block it stopped on (`VoxelPick.touch`: the pick's own first pass; the voxel round a device's pin, `PIN_AIM`,
+  counts as entered, so a kit still finds the pin with a cable right behind it), it goes on, past any more voxel blocks it only
   brushes, and the first voxel block in which it enters a part or device is the one aimed at: within reach, and before
   any other block's outline (stone, glass, a machine, grass: whatever a crosshair stops at), an imitated block or an
   entity. Else the first block stays, so a thin cable on a wall or floor is as easy to hit as ever. The hit is on that
@@ -1126,15 +1127,23 @@ first.
   - The client's crosshair: `mixin/client/LocalPlayerMixin` on `LocalPlayer.raycastHitResult`'s result, so the outline,
     clicks and breaking follow it. Optional, and it leaves alone a hit that isn't on the camera entity's own line
     (another mod's camera). Jade traces for itself: `VoxelProbe.sight`, by Jade's ray trace callback, gives it the
-    crosshair's block instead.
+    crosshair's block instead, if Jade's own ray would go on to that block (`VoxelNodeEntity.seenPast`: the game's hit
+    may be a tick older).
+  - Not with a block in the main hand (a `BlockItem`, or a machine: `TransparentNodeItem`; both sides know it): it is placed
+    against what is clicked, and against a cable right behind the pipe it would have to stand in the pipe's own block. So
+    the pipe is outlined and built against, as before.
+  - An item's own ray (`Item.getPlayerPOVHitResult`: buckets, bottles, boats, spawn eggs), on both sides:
+    `mixin/common/ItemPickMixin`. Where it stops at fluid, the fluid before the cable (or in the brushed block) is hit.
   - Server traces that must find the block themselves use `SightLine.pick`: the kit and Toolbag preview (`KitPreview`), the
     device preview and its wrench key (`DevicePreview`), the port label (`PortAt`), the shears' span (`ToolbagShears.tick`),
     `ValveItem.lookedAt`; on the client the route search's long look (`RoutePreviewClient`).
   - Where the client named the block but sent no ray (breaking, its speed and tool, middle-click: `VoxelNodeBlock.aimedBy`;
-    the chisel's and shears' left click) `SightLine.pickIn` finds the player's ray in that block, past voxel blocks only:
-    the client has applied the rule, and a lagging eye asked again might choose the other block.
+    the chisel's and shears' left click) `SightLine.pickIn` finds the player's ray in that block, past voxel blocks only
+    and no block one of them imitates (whatever a client says): the client has applied the rule, and a lagging eye asked
+    again might choose the other block.
   - Not by it: `NodeBlock` and `SixNodeBlock` (the rule never moves an aim onto or off a block that isn't a voxel block),
-    and the rays that aim at no block (the lamp beam, bikes, quadcopters).
+    the rays that aim at no block (the lamp beam, bikes, quadcopters), and other mods' items that trace neither by the
+    crosshair nor by `getPlayerPOVHitResult`.
   - A trace costs a few microseconds more, only while the crosshair is on a voxel block. GameTests `sight_*`
     (`SightLineCases`); the mixin's target: `LocalPlayerMixinTest`.
 - The eye is the one the ray was traced from. Client: the camera entity's at the frame's partial tick

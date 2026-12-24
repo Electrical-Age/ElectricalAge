@@ -75,11 +75,14 @@ public interface TestContext {
     default <T> T withPlayerAt(net.minecraft.server.level.ServerPlayer p, net.minecraft.world.phys.Vec3 at, float yaw, float pitch,
                                java.util.function.Supplier<T> r) {
         double x = p.getX(), y = p.getY(), z = p.getZ();
+        float head = p.getYHeadRot();   // (its line of sight is its head's; a real player's follows its yaw every tick)
         p.snapTo(at.x, at.y, at.z, yaw, pitch);
+        p.setYHeadRot(yaw);
         try {
             return r.get();
         } finally {
             p.snapTo(x, y, z, 0, 0);
+            p.setYHeadRot(head);
         }
     }
 
