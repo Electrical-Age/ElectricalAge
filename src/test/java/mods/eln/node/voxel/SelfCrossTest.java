@@ -295,4 +295,13 @@ public class SelfCrossTest {
             assertTrue(made[0] <= 3, "worlds with the route's own legs made: " + made[0]);
         });
     }
+
+    /** A route that turns round inside a block and leaves it by the very point it came in by meets itself there: a device on
+     *  that loop would be bypassed. */
+    @Test
+    void aLoopBackToItsOwnPointCrosses() {
+        List<CableRouter.Step> steps = new ArrayList<>();
+        for (long[] p : new long[][]{{4, 24}, {4, 8}, {10, 8}, {10, 12}, {4, 12}, {4, 24}}) steps.add(new CableRouter.Step(p[0], 0, p[1], 0, false));
+        assertTrue(Laying.checkAlone(CablePart.tierOf("1kV Cable"), null, steps) != null, "crosses itself");
+    }
 }

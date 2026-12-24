@@ -131,6 +131,12 @@ public final class Laying {
     private static void crossings(List<BlockPos> at, List<VoxelPart> parts, int i, List<Cross> out) {
         VoxelPart part = parts.get(i);
         BlockPos bp = at.get(i);
+        // (a loop inside a block that comes back to the very point it left from: whatever is put on it is bypassed there)
+        if (i > 0 && part instanceof CablePart c && !c.isKnuckle() && java.util.Arrays.equals(c.ends()[0], c.ends()[1])) {
+            int[] p = c.ends()[0];
+            long x = 16L * bp.getX() + p[0], y = 16L * bp.getY() + p[1], z = 16L * bp.getZ() + p[2];
+            out.add(new Cross(i - 1, i, new long[]{x - 1, y - 1, z - 1, x + 1, y + 1, z + 1}));
+        }
         for (int j = 0; j < i; j++) {
             if (!at.get(j).equals(bp)) continue;
             VoxelPart other = parts.get(j);

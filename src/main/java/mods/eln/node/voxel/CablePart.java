@@ -351,18 +351,28 @@ public final class CablePart extends VoxelPart {
      *  cables (null: unknown, an unrouted lay; any old cable near its ends may join, as before routed joins). */
     static final class Lay {
         private final List<long[]> joins;
+        private final List<? extends VoxelPart> parts;
         private final java.util.Map<VoxelPart, Integer> order = new java.util.IdentityHashMap<>();
 
         /** parts: its pieces in route order. */
         Lay(List<long[]> joins, List<? extends VoxelPart> parts) {
             this.joins = joins;
+            this.parts = parts;
             for (int i = 0; i < parts.size(); i++) order.put(parts.get(i), i);
         }
 
-        /** Are two of its pieces neighbours along the route, or two apart (a climb's: CableLinks.laid joins them where they
-         *  touch)? Others that touch are the route passing itself: not joined. */
+        /** Are two of its pieces neighbours along the route, or two apart over a short one (a climb's: CableLinks.laid joins
+         *  them where they touch)? Others that touch are the route passing itself: not joined. */
         boolean next(CablePart a, CablePart b) {
-            return Math.abs(order.get(a) - order.get(b)) <= 2;
+            int i = order.get(a), j = order.get(b);
+            return Math.abs(i - j) <= 1 || Math.abs(i - j) == 2 && step(parts.get((i + j) / 2));
+        }
+
+        /** Is a piece no more than a corner's step (its thickness and a lattice step: the longest a climb makes), so that the
+         *  pieces before and after it may touch as one cable? Over a longer one, a hairpin, they are the route passing
+         *  itself, and joined would leave out what is put on the hairpin. */
+        static boolean step(VoxelPart p) {
+            return p instanceof CablePart c && (c.isKnuckle() || c.length() <= Math.max(c.tierInfo().width(), c.tierInfo().height()) + CableRouter.LATTICE);
         }
 
         List<long[]> joins() {

@@ -137,7 +137,8 @@ from the joints (below); the rules above only record them:
 - **A laid route records only its own joints:** while `CablePlacer.lay` lays a route its pieces carry the lay
   (`CablePart.lay`) and which of their ends are the route's start or finish (`layEnds`: within 4 voxels of them, a
   knuckle's every port). Their record pass keeps a joint only between pieces next to each other along the route (or two
-  apart, as in a climb: `CablePart.Lay.next`, what `CableLinks.laid` joins), at a route end (the join, a
+  apart over a short one, as in a climb: at most the cable's thickness and 2 voxels, `CablePart.Lay.step`; over a longer
+  one, a hairpin, a device put on it would be bypassed. `CableLinks.laid` joins the same), at a route end (the join, a
   device, a pin, a fitting, a machine there), or touching something within `VoxelNode.ROUTE_END_REACH` (6) voxels of
   one (`midRouteOk`: a touch, a pin's or a fitting's contact); what the body merely touches on the way (a wide cable
   across a face, a pin's or fitting's contact passed over) is dropped. An old cable joins a kit's routed lay only at
@@ -777,6 +778,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   At most three searches for a way round (`OwnLegs.SEARCHES`) and three for a join's faults (below). On the server's
   thread (a click without the client's route) each has 200 ms and all of a click's 400 ms (`RoutePlacer.CLICK_BUDGET_MS`); in the
   preview all share its 1500 ms. One that runs out of it before a way is found says the route crosses itself.
+  A piece that turns round inside a block and ends where it began is a crossing too: the pieces before and after it meet
+  at that point, and what is put on it would be bypassed.
   Not seen as crossing: a leg that runs straight back along its own line (after a waypoint in a dead end; its pieces meet at both
   ends), which is laid twice in the same voxels, as before; and two legs that meet end to end at a block face, which look
   like one cable there and aren't joined.

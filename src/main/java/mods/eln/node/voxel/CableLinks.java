@@ -259,6 +259,7 @@ public final class CableLinks {
         // had recorded it as a TOUCH, so the link is as before)
         for (int i = 0; i + 2 < parts.size(); i++) {
             if (!(parts.get(i) instanceof CablePart a) || !(parts.get(i + 2) instanceof CablePart b) || a.isKnuckle() || b.isKnuckle()) continue;
+            if (!CablePart.Lay.step(parts.get(i + 1))) continue;   // (a hairpin between them)
             var pa = at.get(i);
             var pb = at.get(i + 2);
             int dx = pb.getX() - pa.getX(), dy = pb.getY() - pa.getY(), dz = pb.getZ() - pa.getZ();
