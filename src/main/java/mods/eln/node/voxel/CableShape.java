@@ -87,6 +87,8 @@ public final class CableShape {
     }
 
     static final double ARC_EPS = 1e-6;
+    /** A piece ends on a ring this near its end (voxels), instead of on a seam beside it. */
+    static final double SEAM_SNAP = 0.02;
 
     /**
      * Each piece's slice of shape (pieces as CableRouter.pieces cuts them, with their route arcs; one slice per piece, in
@@ -158,8 +160,9 @@ public final class CableShape {
         if (start < 0) {
             int j = 0;
             while (j < n && chain.get(j).s() < lo) j++;
-            if (j > 0 && j < n) out.add(seam(chain.get(j - 1), chain.get(j), lo));
-            start = j;
+            int at = by(chain, j - 1, lo);
+            if (at < 0 && j > 0 && j < n) out.add(seam(chain.get(j - 1), chain.get(j), lo));
+            start = at < 0 ? j : at;
         }
         // end: the last (or first) ring at hi, or a seam after the last ring before hi
         int end = -1;
@@ -169,12 +172,20 @@ public final class CableShape {
         if (end < 0) {
             int j = n - 1;
             while (j >= 0 && chain.get(j).s() > hi) j--;
-            if (j >= 0 && j < n - 1) tail = seam(chain.get(j), chain.get(j + 1), hi);
-            end = j;
+            int at = by(chain, j, hi);
+            if (at < 0 && j >= 0 && j < n - 1) tail = seam(chain.get(j), chain.get(j + 1), hi);
+            end = at < 0 ? j : at;
         }
         for (int i = start; i <= end; i++) out.add(chain.get(i));
         if (tail != null) out.add(tail);
         return out;
+    }
+
+    /** Ring j or j + 1 of the chain, whichever lies so near arc s (between them) that the pieces part there: a seam
+     *  beside it left a face of no width to draw. -1 if neither does. */
+    private static int by(List<Ring> chain, int j, double s) {
+        if (j < 0 || j + 1 >= chain.size()) return -1;
+        return s - chain.get(j).s() < SEAM_SNAP ? j : chain.get(j + 1).s() - s < SEAM_SNAP ? j + 1 : -1;
     }
 
     /** The ring at arc s between rings a and b: on the quads joining them. Measured from the one that isn't a mitre: a
@@ -260,8 +271,8 @@ public final class CableShape {
      * to hi (voxels from its first point): what a piece keeps of its shape when a device cuts or trims it
      * (DevicePlacer). The rings are placed along the line in order (arcsAlong); where the stretch ends between two rings
      * an END ring goes in between them on the cut's plane, and a ring left at a cut end becomes END (capped). A box goes
-     * with its centre. Null (the piece is drawn from its boxes) if shape is null or unreadable, if a cut falls on a mitre
-     * or a corner box's end (its cap would lie askew), if nothing is left, or if it won't fit (encode).
+     * with its centre. Null (the piece is drawn from its boxes) if shape is null or unreadable, if a cut falls on a mitre,
+     * a knee's turn or a corner box's end (its cap would lie askew), if nothing is left, or if it won't fit (encode).
      */
     public static int[] clip(int[] shape, int[] points, double lo, double hi) {
         Slice sl = decode(shape);
@@ -299,6 +310,8 @@ public final class CableShape {
                 if ((k == 0 ? cutLo : cutHi) && Math.abs(at.get(k) - (k == 0 ? lo : hi)) < ARC_EPS) {
                     int kind = out.get(k).kind();
                     if (kind == MITRE || kind == BUTT) return null;
+                    double[] plane = k == 0 ? planeLo : planeHi;   // (nor on a knee's turned ring)
+                    if (Math.abs(out.get(k).n()[(int) plane[0]]) > 0.01 || Math.abs(out.get(k).b()[(int) plane[0]]) > 0.01) return null;
                     out.set(k, asEnd(out.get(k)));
                 }
             chains.add(out);

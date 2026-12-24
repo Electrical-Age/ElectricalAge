@@ -1227,7 +1227,7 @@ Edits: a device's cut or trim (`DevicePlacer`) keeps each new piece's share of t
 (`CablePart.shapeUnder`, `CableShape.clip`). The rings are placed along the piece's line in order (`arcsAlong`: a
 hairpin's return leg stays on its own leg). Where a cut falls between two rings, an END ring (capped) goes in on the
 cut's plane, square across the run; a ring left at a cut end becomes END; a box goes with its centre. The new piece is
-drawn from its boxes instead if the cut lands on a mitre or a corner box's end (its cap would lie askew), in a hung span
+drawn from its boxes instead if the cut lands on a mitre, a knee's turn or a corner box's end (its cap would lie askew), in a hung span
 (the cable sags there, the device stands on the line), or nothing of the slice is left. Shears and dropped pieces remove
 whole pieces, so their neighbours' slices stand. A piece with an empty slice that loses a joint to a removed piece drops
 it and is drawn from its boxes (`CableLinks.dropTargeting`; it may then overlap a neighbour still drawing that stretch).

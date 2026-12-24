@@ -812,12 +812,14 @@ public class CableShapeTest {
         return within && face;
     }
 
-    /** Is q, given a fifth of a voxel toward the body (normal n, or none if null: a hung span may sink that little
-     *  into a landing it meets level), in a blocked voxel? */
+    /** Is q in a blocked voxel, and still when given a fifth of a voxel toward the body (normal n, or none if null: a hung
+     *  span may sink that little into a landing it meets level)? */
     static boolean inBlocked(CableRouter.Space space, boolean rests, double[] q, double[] n) {
         boolean was = Rests.enabled;
         Rests.enabled = rests;
         try {
+            // (itself too: given, a point just before a wall the cable ends against was in the wall)
+            if (!space.blocked((long) Math.floor(q[0]), (long) Math.floor(q[1]), (long) Math.floor(q[2]), (long) Math.floor(q[0]) + 1, (long) Math.floor(q[1]) + 1, (long) Math.floor(q[2]) + 1)) return false;
             double[] nn = n == null ? new double[3] : VoxelGeometry.scale(n, 0.2 / len(n));
             long vx = (long) Math.floor(q[0] + nn[0]), vy = (long) Math.floor(q[1] + nn[1]), vz = (long) Math.floor(q[2] + nn[2]);
             return space.blocked(vx, vy, vz, vx + 1, vy + 1, vz + 1);

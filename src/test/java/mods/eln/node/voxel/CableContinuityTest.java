@@ -459,8 +459,9 @@ public class CableContinuityTest {
     static final int ROOM = 1000, ROOMS = Integer.getInteger("cable.rooms", 120);
 
     /** Rooms past the first ROOMS that found a fault once: a route's end off its wall half a voxel (1146), a hung span
-     *  through a block's corner (1439, 1712, 2189, 2513). */
-    static final int[] FOUND = {1146, 1439, 1712, 2189, 2513};
+     *  through a block's corner (1439, 1712, 2189, 2513), a cut on a knee's turn (1909), pieces parting a hair off a ring (2069,
+     *  2419). */
+    static final int[] FOUND = {1146, 1439, 1712, 1909, 2069, 2189, 2419, 2513};
 
     /** The scenes the drawing tests run: the first n of scene, the rooms, and those that found a fault. */
     static int[] seeds(int n) {
