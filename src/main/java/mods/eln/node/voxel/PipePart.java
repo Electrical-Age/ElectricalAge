@@ -354,7 +354,8 @@ public final class PipePart extends VoxelPart {
         return false;
     }
 
-    /** Split at a point on the centre line into two pipes ending there (null if it's not inside the line). */
+    /** Split at a point on the centre line into two pipes ending there (null if it's not inside the line). Not for a burst
+     *  one: the halves would be whole (VoxelNode.BURST_THERE refuses it first). */
     public PipePart[] splitAt(int x, int y, int z) {
         for (int i = 3; i < points.length; i += 3) {
             boolean in = true;

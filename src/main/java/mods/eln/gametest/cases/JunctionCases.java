@@ -25,6 +25,9 @@ public final class JunctionCases {
         cases.add(new GoesWithItsArms());
         cases.add(new EndJoinKeepsRunWater());
         cases.add(new PruneKeepsRunWater());
+        for (BurstPipe.How h : BurstPipe.How.values()) cases.add(new BurstPipe(h));
+        cases.add(new PastBurst());
+        for (WideJunction.Row r : WideJunction.Row.values()) cases.add(new WideJunction(r));
     }
 
     /** The water in the runs and junctions of the pipes in ns, as the fluid world holds them now (each run's lump once). */
@@ -280,6 +283,216 @@ public final class JunctionCases {
             c.check("pipe junction prune: with one arm left it goes", gone, "");
             c.check("pipe junction prune: the last arm's run keeps its fill, and gains nothing from the junction", Math.abs(after - before) < 1e-9 * before,
                 String.format("%.9f expected, %.9f there", before, after));
+        }
+    }
+
+    /** What a kit's click from the floor beside it onto run (at the point on it) would do and does: its preview, its note. */
+    static String[] kitOnto(TestContext c, BlockPos floor, BlockPos run, net.minecraft.world.phys.Vec3 on) {
+        String[] out = new String[2];
+        c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> {
+            var p = c.player();
+            var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 16 * 16));
+            mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            boolean started = c.kitClick(p, kit, floor, false);
+            out[0] = started ? c.previewAt(p, kit, run, net.minecraft.core.Direction.UP, on) : "not started";
+            c.kitClick(p, kit, run, net.minecraft.core.Direction.UP, on, false);
+            out[1] = mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID());
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+        });
+        return out;
+    }
+
+    /**
+     * A burst pipe is mended by breaking it and laying a new one (Baughn: players should fix burst pipes before reusing
+     * them): a pipe joined to it, or a valve cut into it, is refused with that reason; a sensor or a safety valve on it
+     * leaves it as it was. Its middle, its end inside the block, its end at a junction, and by a kit, whose preview says
+     * what its click does. Laid anew it takes the join.
+     */
+    static final class BurstPipe implements TestCase {
+        enum How {MIDDLE, END, JUNCTION, KIT, VALVE, SENSOR, SAFETY_VALVE}
+
+        final How how;
+
+        BurstPipe(How how) {
+            this.how = how;
+        }
+
+        public String id() {
+            return "pipe_burst_not_reused_" + how.name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public int width() {
+            return 4;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        static String shape(VoxelNode n) {
+            StringBuilder b = new StringBuilder();
+            for (VoxelPart p : n.parts)
+                b.append(p instanceof PipePart q ? " pipe" + java.util.Arrays.toString(q.points) + (q.burst ? " burst " + q.burstDir : "") : " " + p.kind());
+            return b.toString();
+        }
+
+        String fit(VoxelNode n) {
+            return switch (how) {
+                case VALVE -> n.addValve(8, 4, 8);
+                case SENSOR -> n.addSensorNearForTests(0.5, 0.25, 0.5, mods.eln.node.voxel.PipeSensorPart.PRESSURE);
+                case SAFETY_VALVE -> n.addSafetyValveNear(0.5, 0.25, 0.5);
+                default -> n.addJoined(new PipePart(0, new int[]{8, 4, 8, 8, 16, 8}), 8, 4, 8);
+            };
+        }
+
+        public void measure(TestContext c) {
+            BlockPos at = c.at(1, 1, 1);
+            int[] pts = how == How.END || how == How.JUNCTION ? new int[]{0, 4, 8, 8, 4, 8} : new int[]{0, 4, 8, 16, 4, 8};
+            PipeCases.lay(c, at, 0, pts);
+            VoxelNode n = c.voxelByEntity(at);
+            if (how == How.JUNCTION) {
+                String err = n.addJoined(new PipePart(0, new int[]{8, 4, 8, 16, 4, 8}), 8, 4, 8);
+                c.check(id() + ": the junction laid", err == null, "" + err);
+            }
+            PipePart old = null;
+            for (VoxelPart p : n.parts) if (p instanceof PipePart q && java.util.Arrays.equals(q.points, pts)) old = q;
+            old.burst = true;   // (as VoxelNode.afterFluidStep bursts it)
+            old.burstDir = 1;
+            mods.eln.fluid.FluidWorld.changed(n);
+            String before = shape(n);
+            boolean refused = how != How.SENSOR && how != How.SAFETY_VALVE;
+            if (how == How.KIT) {
+                String[] said = kitOnto(c, c.at(3, 0, 2), at, net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(0.5, 5 / 16.0 + 0.001, 0.5));
+                String want = "Can't join there: the pipe is burst; break it and lay a new one";
+                c.check(id() + ": the preview says why", want.equals(said[0]), "" + said[0]);
+                c.check(id() + ": the click says the same", said[1] != null && said[1].startsWith(want), "" + said[1]);
+            } else {
+                String err = fit(n);
+                c.check(id() + ": " + (refused ? "refused, with what to do" : "fitted"), refused ? "the pipe is burst; break it and lay a new one".equals(err) : err == null, "" + err);
+            }
+            if (refused) c.check(id() + ": the block is as it was", shape(n).equals(before), before + " ->" + shape(n));
+            else c.check(id() + ": the pipe is burst as it was, its jet too", n.parts.contains(old) && old.burst && old.burstDir == 1 && n.fluidVents().stream().anyMatch(v -> v.node == old(n)), shape(n));
+            if (!refused) return;
+            n.removePart(n.parts.indexOf(old), false);
+            if (n.parts.isEmpty()) n.removeEmptyBlock();
+            String laid = null;
+            if (how == How.JUNCTION) laid = n.addJoined(new PipePart(0, pts), 8, 4, 8);   // (its other arm was left)
+            else PipeCases.lay(c, at, 0, pts);
+            String err = laid != null ? laid : how == How.KIT ? c.voxelByEntity(at).addJoined(new PipePart(0, new int[]{8, 4, 8, 8, 16, 8}), 8, 4, 8) : fit(c.voxelByEntity(at));
+            c.check(id() + ": broken and laid anew, it takes it", err == null, "" + err);
+        }
+
+        static mods.eln.sim.fluid.FluidNode old(VoxelNode n) {
+            for (VoxelPart p : n.parts) if (p instanceof PipePart q && q.burst) return q.fluid;
+            return null;
+        }
+    }
+
+    /**
+     * A route from a whole pipe towards the burst piece it runs on into in the next block: it leaves the whole one before
+     * it, not inside the burst one (JoinRun), where it would be refused; the burst stays as it was.
+     */
+    static final class PastBurst implements TestCase {
+        public String id() {
+            return "pipe_route_past_burst";
+        }
+
+        public int width() {
+            return 4;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        public void measure(TestContext c) {
+            BlockPos a = c.at(0, 1, 1), b = c.at(1, 1, 1), floor = c.at(3, 0, 1);
+            PipeCases.lay(c, a, 0, 2, 4, 8, 16, 4, 8);
+            PipeCases.lay(c, b, 0, 0, 4, 8, 2, 4, 8);
+            PipePart burst = (PipePart) c.voxelByEntity(b).parts.get(0);
+            burst.burst = true;
+            burst.burstDir = 1;
+            mods.eln.fluid.FluidWorld.changed(c.voxelByEntity(b));
+            var p = c.player();
+            c.inGameMode(p, net.minecraft.world.level.GameType.CREATIVE, () -> {
+                var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 16 * 16));
+                mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
+                mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+                c.kitClick(p, kit, a, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(12 / 16.0, 5 / 16.0 + 0.001, 0.5), false);
+                c.kitClick(p, kit, floor, false);
+                c.kitClick(p, kit, floor, false);
+                mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            });
+            String note = mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID());
+            VoxelNode va = c.voxelByEntity(a), vb = c.voxelByEntity(b);
+            c.check(id() + ": laid", note == null && c.voxelByEntity(floor.above()) != null, "" + note);
+            c.check(id() + ": it left the whole pipe", va.parts.stream().anyMatch(q -> q instanceof JunctionPart), BurstPipe.shape(va));
+            c.check(id() + ": the burst piece is as it was", vb.parts.contains(burst) && burst.burst && vb.parts.stream().noneMatch(q -> q instanceof JunctionPart), BurstPipe.shape(vb));
+        }
+    }
+
+    /**
+     * A thin pipe joined onto a wide one gets a junction of the wide one's size (PipeSpec.junctionOf): the room tested is
+     * that junction's. An iron pipe joined onto an XL one with another iron pipe right beside it is refused, where its
+     * junction would lie into that pipe; with nothing there it is laid, clear of all but the pipes it joins. By a kit the
+     * preview says what its click does.
+     */
+    static final class WideJunction implements TestCase {
+        enum Row {BESIDE, CLEAR, KIT_BESIDE}
+
+        final Row row;
+
+        WideJunction(Row row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "pipe_wide_junction_" + row.name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public int width() {
+            return 4;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        public void measure(TestContext c) {
+            BlockPos at = c.at(1, 1, 1);
+            PipeCases.lay(c, at, mods.eln.node.voxel.PipeSpec.LARGE_ALLOY, 0, 8, 8, 16, 8, 8);
+            if (row != Row.CLEAR) PipeCases.lay(c, at, 0, 0, 8, 4, 16, 8, 4);   // (2 wide, touching the 6 wide one)
+            VoxelNode n = c.voxelByEntity(at);
+            int before = n.parts.size();
+            String err;
+            if (row == Row.KIT_BESIDE) {
+                String[] said = kitOnto(c, c.at(3, 0, 2), at, net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(0.5, 11 / 16.0 + 0.001, 0.5));
+                String want = "Can't join there: " + "something is in the way";
+                c.check(id() + ": the preview refuses it", want.equals(said[0]), "" + said[0]);
+                err = said[1];
+                c.check(id() + ": the click says the same", err != null && err.startsWith(want), "" + err);
+            } else err = n.addJoined(new PipePart(0, new int[]{8, 8, 8, 8, 16, 8}), 8, 8, 8);
+            JunctionPart j = null;
+            int over = 0;
+            for (VoxelPart p : n.parts) if (p instanceof JunctionPart q) j = q;
+            if (j != null)
+                for (VoxelPart p : n.parts)
+                    if (p instanceof PipePart q && !q.passes(j.x, j.y, j.z))
+                        for (int[] a : q.boxes()) for (int[] b : j.boxes()) if (VoxelNode.overlaps(a, b)) over++;
+            c.check(id() + ": no junction lies into another pipe", over == 0, over + " overlapping, " + n.parts.size() + " parts, " + err);
+            if (row == Row.CLEAR) c.check(id() + ": laid, its junction as wide as the wide pipe", err == null && j != null && j.spec.size() == mods.eln.node.voxel.PipeSpec.XL,
+                err + ", " + (j == null ? null : j.spec));
+            else c.check(id() + ": refused, nothing laid", err != null && n.parts.size() == before, err + ", " + before + " -> " + n.parts.size() + " parts");
         }
     }
 }

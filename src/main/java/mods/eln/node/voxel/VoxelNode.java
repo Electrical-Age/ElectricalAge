@@ -30,6 +30,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Why a part doesn't fit, as a reason inside a sentence ("Can't fit valve: %1$"); a refusal on its own says
      *  SixNodeDescriptor.IN_THE_WAY. */
     static final String IN_THE_WAY = "something is in the way";
+    /** Why a burst pipe takes no join or valve (Baughn: players should fix burst pipes before reusing them): how one is mended. */
+    static final String BURST_THERE = "the pipe is burst; break it and lay a new one";
 
     public final List<VoxelPart> parts = new ArrayList<>();
     private final BitSet used = new BitSet(4096);
@@ -1554,6 +1556,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (VoxelPart p : parts)
             if (p instanceof SafetyValvePart sv && sv.x == x && sv.y == y && sv.z == z || p instanceof PipeSensorPart ps && ps.x == x && ps.y == y && ps.z == z)
                 return fittingThere(p);
+        if (burstAt(parts, x, y, z)) return mods.eln.i18n.I18N.tr(BURST_THERE);   // (cut in two, its one crack would be two, or none)
         if (mergePipesAt(x, y, z)) {   // (a cut an earlier valve left, from before removal mended it)
             markUsed();
             changed();
@@ -1594,7 +1597,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             parts.remove(i);
             for (PipePart hp : halves) {
                 double share = hp.length() / (double) Math.max(1, pipe.length());
-                hp.burst = pipe.burst;
                 hp.makeNode(coordonate.y, mods.eln.sim.Ambient.kelvin(coordonate), saved, share);
                 parts.add(hp);
             }
@@ -2641,7 +2643,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         JunctionPart j = junctionAt(x, y, z);
         boolean fresh = j == null;
         if (fresh) {
-            j = new JunctionPart(x, y, z, PipeSpec.junctionOf(old.spec, part.spec));
+            j = newJunction(parts, part, x, y, z);
             j.makeNode(coordonate.y, T0, null);
         }
         if (saved != null) mods.eln.fluid.FluidWorld.handBack(saved);   // (and edited below if joined at its end)
@@ -2669,6 +2671,20 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return null;
     }
 
+    /** The junction part gets joined to the pipes at (x, y, z), where there is none yet: of the widest of them all, and the
+     *  weakest's metal and wall (PipeSpec.junctionOf). What addJoined lays and joinError finds room for. */
+    static JunctionPart newJunction(List<VoxelPart> parts, PipePart part, int x, int y, int z) {
+        PipeSpec spec = part.spec;
+        for (VoxelPart p : parts) if (p instanceof PipePart pp && pp.passes(x, y, z)) spec = PipeSpec.junctionOf(pp.spec, spec);
+        return new JunctionPart(x, y, z, spec);
+    }
+
+    /** Is a pipe at (x, y, z), its ends included, burst? */
+    static boolean burstAt(List<VoxelPart> parts, int x, int y, int z) {
+        for (VoxelPart p : parts) if (p instanceof PipePart pp && pp.burst && pp.passes(x, y, z)) return true;
+        return false;
+    }
+
     /** Why part can't join the pipe at (x, y, z), or null: addJoined's checks, also run before any of a joining route
      *  is laid (so a refused join lays nothing). */
     public String joinError(PipePart part, int x, int y, int z) {
@@ -2684,6 +2700,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         boolean any = false;
         for (VoxelPart p : parts) any |= p instanceof PipePart pp && pp.passes(x, y, z);
         if (!any) return "no pipe there to join";
+        if (burstAt(parts, x, y, z)) return BURST_THERE;
         if (fittingAt(parts, x, y, z)) return "a valve or sensor sits there";
         // (a tee takes a third arm, a cross a fourth; no more)
         boolean junction = false;
@@ -2707,7 +2724,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         others.andNot(joined);
         BitSet want = new BitSet(4096);
         for (int[] b : part.boxes()) fill(want, b);
-        if (!junction) for (int[] b : new JunctionPart(x, y, z, part.spec).boxes()) fill(want, b);
+        if (!junction) for (int[] b : newJunction(parts, part, x, y, z).boxes()) fill(want, b);
         BitSet wantNear = (BitSet) want.clone();
         wantNear.and(cube);
         want.andNot(cube);
@@ -3894,7 +3911,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return out;
     }
 
-    static boolean overlaps(int[] a, int[] b) {
+    public static boolean overlaps(int[] a, int[] b) {
         return a[0] < b[3] && b[0] < a[3] && a[1] < b[4] && b[1] < a[4] && a[2] < b[5] && b[2] < a[5];
     }
 

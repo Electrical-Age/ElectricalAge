@@ -60,9 +60,12 @@ final class JoinRun {
             && java.util.Objects.equals(cp.spec, spec), REACH);
     }
 
-    /** The pipe (any tier: pipes of every tier join) at join j, or null. Fittings and junctions are not run through. */
+    /** The pipe (any tier: pipes of every tier join) at join j, or null. Fittings and junctions are not run through, nor
+     *  a burst piece from a whole one: the route would leave it there, and a burst pipe takes no join. */
     static JoinRun pipe(RouteView view, long[] j) {
-        return of(view, j, -1, p -> p instanceof PipePart, REST_REACH);
+        BlockPos b = new BlockPos((int) Math.floorDiv(j[0], 16), (int) Math.floorDiv(j[1], 16), (int) Math.floorDiv(j[2], 16));
+        boolean burst = VoxelNode.burstAt(view.parts(b), (int) Math.floorMod(j[0], 16), (int) Math.floorMod(j[1], 16), (int) Math.floorMod(j[2], 16));
+        return of(view, j, -1, p -> p instanceof PipePart pp && (burst || !pp.burst), REST_REACH);
     }
 
     /** The block an edge from m one voxel along axis a lies in: a cable's on face's plane (CableRouter.cell), a pipe's. */

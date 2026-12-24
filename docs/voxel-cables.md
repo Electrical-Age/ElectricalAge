@@ -884,7 +884,16 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   (the pick gives the arm nearest the place looked at: `VoxelPick.armNear`), and goes when fewer than two arms are left, its contents with it (Baughn
   2026-11-25: given to the last arm, they squeezed its run to thousands of bar). Over its arms' rating an arm at it
   bursts. Old saves' coinciding ends (no part) stay lumped until the phase 3 converter.
+  A new junction is of the widest pipe's size there, with the weakest's metal and wall, and that body is what `joinError`
+  finds room for (`VoxelNode.newJunction`, both the lay's and the check's; a thin pipe joined onto a wide one was checked
+  for a thin junction and laid a wide one).
   `FluidWorld` reports any node under `MIN_RELIABLE_VOLUME` (1e-6 m^3) once (Baughn). Tests: `JunctionCases`.
+- A burst pipe is mended by breaking it and laying a new one (Baughn: players should fix burst pipes before reusing them).
+  Until then no pipe joins it, at its middle, an end inside the block or a junction it ends at, and no valve is cut into
+  it: "the pipe is burst; break it and lay a new one" (`VoxelNode.burstAt`; a cut in its middle made two whole halves). A
+  route doesn't run on through one from a whole pipe (`JoinRun.pipe`). A sensor or a safety valve fits on it and changes
+  nothing, and a pipe end meeting its end across a block face couples as ever (so a piece beside it can be replaced). Tests: `JunctionCases`
+  (`pipe_burst_not_reused_*`, `pipe_route_past_burst`; the junction's room: `pipe_wide_junction_*`).
 
 ## Resting cables (`Rests`; config `[cables] cableRests`, default off)
 
@@ -974,7 +983,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   is cut where it leaves the old run's centre line (`Spec.route`, so the preview's outline, the length and the kit's cost
   are of what is laid). The new run starts or ends there: a splice, or at the old run's end its continuation (a pipe's
   join moves there, `Routed.startJoin/endJoin`; on a block's face it is a port coupling, no junction). Only the kit's own
-  cable (same tier, spec and face) or any pipe (the join rule) is run through; a pipe's fittings and junctions are not.
+  cable (same tier, spec and face) or any pipe (the join rule) is run through; a pipe's fittings, junctions and burst pieces are not.
   Before, a route from a point just short of a cable's end laid a piece over its last voxels, and a pipe hopped over a
   dead stub. Routes along the old run past its end from further away still run beside it (a parallel run, not
   overlapping): `JoinRouteCases`' unchecked rows. A route wholly inside the old run lays nothing: "That path is already laid" (`RoutePlacer.INSIDE`, wording Neon); a
