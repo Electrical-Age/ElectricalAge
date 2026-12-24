@@ -154,7 +154,9 @@ from the joints (below); the rules above only record them:
   touched were joined). Where the record waits for a block out of the simulation, the pairs to leave apart wait and are saved
   with it (`VoxelNode.keepApart`, `Pending.apart`). A cable laid onto a piece later joins that piece; it doesn't join the
   old pieces of that conductor to old ones they lie against (`scopedByEdit`: a joint between two cable pieces is an edit's only if one
-  of the two is new; pins and fittings are still read for the whole conductor). Loops made of several lays join at their
+  of the two is new; pins and fittings are still read for the whole conductor). So no edit joins two
+  old cables that touch unjoined any more; what is laid or placed itself joins as ever (`links_edit_joins_*`). What is laid
+  against a burnt cable, also across a block face, is joined to it, and linked once it is repaired (`VoxelNode.ends(true)`). Loops made of several lays join at their
   ends as ever. GameTests `route_beside_its_first_leg*`, `route_over_its_leg_in_a_trench*`.
 - **A cut joins nothing new:** the pieces a device's cut or trim leaves aren't new cable. They keep what the whole cable
   was joined to, are joined to the device, and record nothing else they touch (a cable they rest on or lie against, a

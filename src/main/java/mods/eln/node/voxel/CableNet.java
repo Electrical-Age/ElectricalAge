@@ -363,6 +363,13 @@ final class CableNet {
         return i;
     }
 
+    /** The conductors that hold together, burnt ones too. */
+    List<Conductor> valid() {
+        List<Conductor> out = new ArrayList<>();
+        for (Conductor k : conductors) if (k.valid()) out.add(k);
+        return out;
+    }
+
     /** The working conductors (in the simulation). */
     List<Conductor> live() {
         List<Conductor> out = new ArrayList<>();

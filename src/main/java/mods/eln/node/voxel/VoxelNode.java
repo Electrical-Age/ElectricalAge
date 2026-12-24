@@ -3782,8 +3782,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     List<End> ends() {
+        return ends(false);
+    }
+
+    /** ends(), with burnt cables' ends too if burntToo: a record pass joins what is laid to one, as inside the block
+     *  (CableNet.build), so that it is linked once the cable is repaired; links leave burnt cables out. */
+    private List<End> ends(boolean burntToo) {
         List<End> out = new ArrayList<>();
-        for (CableNet.Conductor k : cables.live())
+        for (CableNet.Conductor k : burntToo ? cables.valid() : cables.live())
             for (CablePart c : k.parts)
                 for (CablePart.Port p : c.cablePorts())
                     out.add(new End(p.x(), p.y(), p.z(), p.face(), k.mask(), k.load, k.thermal, -1, null, k.port, 0, c, CableLinks.endOf(c, p)));
@@ -4205,9 +4211,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     private void connectVoxel(Direction dir, VoxelNode v) {
         int f = dir.toEnumFacing().get3DDataValue();
-        List<End> theirs = v.ends();
+        List<End> theirs = v.ends(recordOnly);
         java.util.Set<java.util.List<Object>> joined = new java.util.HashSet<>();
-        for (End a : ends()) {
+        for (End a : ends(recordOnly)) {
             if (a.out != f) continue;
             CablePart.Port m = new CablePart.Port(a.out, a.x, a.y, a.z).mirrored();
             for (End b : theirs) {
@@ -4263,9 +4269,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     private void connectTouching(Direction dir, int f, VoxelNode v, java.util.Set<java.util.List<Object>> joined) {
         int[] d = CableRouter.DV[f];
         int axis = d[0] != 0 ? 0 : d[1] != 0 ? 1 : 2, plane = d[axis] > 0 ? 16 : 0;
-        for (CableNet.Conductor ka : cables.live())
-            for (CableNet.Conductor kb : v.cables.live()) {
-                if (ka.isBurntNow() || kb.isBurntNow() || !compareConnectionMask(ka.mask(), kb.mask())) continue;
+        for (CableNet.Conductor ka : cables.valid())   // (burnt ones too: ends(true))
+            for (CableNet.Conductor kb : v.cables.valid()) {
+                if (!compareConnectionMask(ka.mask(), kb.mask())) continue;
                 if (ka.load != null && kb.load != null && joined.contains(java.util.List.of(ka.load, kb.load))) continue;
                 if (ka.thermal != null && kb.thermal != null && joined.contains(java.util.List.of(ka.thermal, kb.thermal))) continue;
                 if (ka.port != null && kb.port != null && joined.contains(java.util.List.of(ka.port, kb.port))) continue;

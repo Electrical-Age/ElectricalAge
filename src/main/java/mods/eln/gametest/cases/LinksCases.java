@@ -771,7 +771,7 @@ public final class LinksCases {
      * while A is burnt, then A repaired: joined.
      */
     static final class EditJoins implements TestCase {
-        static final String[] ROWS = {"branch", "extend", "against_end", "end_at_face", "burnt_end", "burnt_branch", "frozen_end", "tap", "repaired"};
+        static final String[] ROWS = {"branch", "extend", "against_end", "end_at_face", "burnt_end", "burnt_branch", "burnt_face", "burnt_touch", "frozen_end", "tap", "repaired"};
         static final int VHV = CablePart.tierOf("Very High Voltage Cable");
         final String row;
         String err = "", note = "";
