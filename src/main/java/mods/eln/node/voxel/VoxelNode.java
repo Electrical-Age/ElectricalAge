@@ -703,6 +703,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         final java.util.Set<Integer> pieces = new java.util.HashSet<>(), slots = new java.util.HashSet<>();
         final java.util.Map<Integer, List<int[]>> cuts = new java.util.TreeMap<>();
         final java.util.Set<Long> points = new java.util.HashSet<>();
+        /** Per piece of a route (by id), the pieces of the same route it touches but isn't joined to: {dx, dy, dz of its
+         *  block, id} (keepApart). Says what isn't recorded, so nothing by itself waits for it. */
+        final java.util.Map<Integer, List<int[]>> apart = new java.util.TreeMap<>();
         int dirs;
         boolean all;
 
@@ -715,6 +718,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             cuts.clear();
             slots.clear();
             points.clear();
+            apart.clear();
             dirs = 0;
             all = false;
         }
@@ -730,6 +734,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             cuts.keySet().removeAll(pieces);   // (new altogether: all it touches is recorded)
             slots.addAll(o.slots);
             points.addAll(o.points);
+            for (var e : o.apart.entrySet()) apart.computeIfAbsent(e.getKey(), i -> new ArrayList<>()).addAll(e.getValue());
             dirs |= face < 0 ? o.dirs : o.dirs & 1 << face;
             all |= o.all;
         }
@@ -749,6 +754,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         /** Was the whole cable that piece id was cut from joined to what j names (j as that piece would hold it)? */
         boolean held(int id, int[] j) {
             for (int[] h : cuts.getOrDefault(id, List.of())) if (CableLinks.sameTarget(h, j)) return true;
+            return false;
+        }
+
+        /** Must piece id stay unjoined to the piece other in the block at (dx, dy, dz)? */
+        boolean apart(int id, int dx, int dy, int dz, int other) {
+            for (int[] a : apart.getOrDefault(id, List.of())) if (a[0] == dx && a[1] == dy && a[2] == dz && a[3] == other) return true;
             return false;
         }
 
@@ -772,6 +783,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 }
                 t.put("c", l);
             }
+            if (!apart.isEmpty()) {
+                net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
+                for (var e : apart.entrySet()) {
+                    net.minecraft.nbt.CompoundTag n = new net.minecraft.nbt.CompoundTag();
+                    n.putInt("i", e.getKey());
+                    n.putIntArray("j", e.getValue().stream().flatMapToInt(java.util.Arrays::stream).toArray());
+                    l.add(n);
+                }
+                t.put("n", l);
+            }
             return t;
         }
 
@@ -789,6 +810,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 var js = c.getListOrEmpty("j");
                 for (int k = 0; k < js.size(); k++) js.getIntArray(k).filter(a -> a.length >= 2).ifPresent(held::add);
                 p.cuts.put(c.getIntOr("i", -1), held);
+            }
+            l = t.getListOrEmpty("n");
+            for (int i = 0; i < l.size(); i++) {
+                int[] j = l.getCompoundOrEmpty(i).getIntArray("j").orElse(new int[0]);
+                List<int[]> from = p.apart.computeIfAbsent(l.getCompoundOrEmpty(i).getIntOr("i", -1), k -> new ArrayList<>());
+                for (int k = 0; k + 4 <= j.length; k += 4) from.add(java.util.Arrays.copyOfRange(j, k, k + 4));
             }
             return p;
         }
@@ -823,6 +850,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     private Pending livePart(Pending p) {
         p.pieces.removeIf(id -> partById(id) == null);
         p.cuts.keySet().removeIf(id -> partById(id) == null);
+        p.apart.keySet().removeIf(id -> partById(id) == null);
         p.points.removeIf(pt -> {
             for (VoxelPart q : parts) if (q instanceof SignalFitting f && Pending.point(f.x(), f.y(), f.z()) == pt) return false;
             return true;
@@ -3282,8 +3310,47 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Does joint j of piece c (in this block) touch what an edit just made: c, or what j points at? */
     boolean inScope(CablePart c, int[] j) {
+        if (apart(c, j)) return false;
         if (pending.all) return true;
         return scopedByEdit(c, j) && midRouteOk(c, j);
+    }
+
+    /**
+     * Is joint j of piece c between two pieces of one route that aren't neighbours along it: the route passing beside, over
+     * or up to its own earlier part, which joins nothing (a loop would be shorted at the touch)? Known while the route is
+     * laid (CablePart.Lay), and from then on in what an edit left waiting (keepApart).
+     */
+    private boolean apart(CablePart c, int[] j) {
+        int kind = CableLinks.kind(j);
+        if (kind != CableLinks.CONT && kind != CableLinks.SPLICE && kind != CableLinks.TOUCH) return false;
+        VoxelNode t = targetBlock(j);
+        if (t == null || !(t.partById(j[5]) instanceof CablePart o)) return false;
+        if (c.lay != null && c.lay == o.lay) return !c.lay.next(c, o);
+        return pending.apart(c.id, j[2], j[3], j[4], o.id) || t.pending.apart(o.id, -j[2], -j[3], -j[4], c.id);
+    }
+
+    /**
+     * A route was laid: where the record of a piece waits (its block, or one beside, out of the simulation), what of its own
+     * route it must not be joined to when it is recorded waits with it (saved, "ld").
+     */
+    static void keepApart(net.minecraft.world.level.Level level, List<net.minecraft.core.BlockPos> at, List<CablePart> pieces, CablePart.Lay lay) {
+        java.util.Map<net.minecraft.core.BlockPos, List<CablePart>> in = new java.util.HashMap<>();
+        for (int i = 0; i < pieces.size(); i++) in.computeIfAbsent(at.get(i), b -> new ArrayList<>()).add(pieces.get(i));
+        for (var e : in.entrySet()) {
+            if (!(level.getBlockEntity(e.getKey()) instanceof VoxelNodeEntity ve) || !(ve.getNode() instanceof VoxelNode n)) continue;
+            List<Pending> waiting = new ArrayList<>(n.deferred.values());
+            if (n.pendingAtBoot != null) waiting.add(n.pendingAtBoot);
+            if (!n.isAdded()) waiting.add(n.pending);
+            if (waiting.isEmpty()) continue;
+            for (int f = -1; f < 6; f++) {
+                int[] d = f < 0 ? new int[3] : CableRouter.DV[f];
+                for (CablePart o : in.getOrDefault(e.getKey().offset(d[0], d[1], d[2]), List.of()))
+                    for (CablePart c : e.getValue())
+                        if (!lay.next(c, o))
+                            for (Pending p : waiting)
+                                if (p.all || p.pieces.contains(c.id)) p.apart.computeIfAbsent(c.id, i -> new ArrayList<>()).add(new int[]{d[0], d[1], d[2], o.id});
+            }
+        }
     }
 
     /** Within this many voxels (each axis) of a laid route's own end, what it touches is recorded (its join, its
@@ -3291,7 +3358,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     static final int ROUTE_END_REACH = 6;
 
     /**
-     * May a laid route's record pass write joint j (piece c's): between pieces of the lay, at one of the route's own ends
+     * May a laid route's record pass write joint j (piece c's): between pieces of the lay (neighbours: apart), at one of the route's own ends
      * (its start or finish: a join, a device, a pin, a fitting, a machine), or touching something within
      * ROUTE_END_REACH of one; not what its body merely touches on the way (Baughn 2026-12-02: with no clearance a route
      * lies beside and over cables, pins and fittings, and that must not link them). An old cable joins a routed lay (one
@@ -3410,23 +3477,25 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Is joint j of piece c about what an edit made (the rules' scope: pending)? */
     private boolean scopedByEdit(CablePart c, int[] j) {
-        if (touchedConductor(c) || pending.held(c.id, j)) return true;
         int kind = CableLinks.kind(j);
+        // (between two cable pieces: one of them itself, not its conductor. Two old pieces that touch unjoined stay so
+        // when a cable is laid onto one: a route beside its own earlier part, a cable resting on another)
+        boolean cable = kind == CableLinks.CONT || kind == CableLinks.SPLICE || kind == CableLinks.TOUCH;
+        if ((cable ? pending.pieces.contains(c.id) : touchedConductor(c)) || pending.held(c.id, j)) return true;
         if (kind == CableLinks.TERM_NEIGHBOUR) return (pending.dirs & 1 << j[2]) != 0;
         VoxelNode t = targetBlock(j);
         if (t == null) return false;
         if (t.pending.all) return true;
         return switch (kind) {
-            case CableLinks.CONT, CableLinks.SPLICE, CableLinks.TOUCH -> t.partById(j[5]) instanceof CablePart tc
-                && (t.touchedConductor(tc) || t.pending.held(tc.id, CableLinks.reversed(j, c.id)));
+            case CableLinks.CONT, CableLinks.SPLICE, CableLinks.TOUCH -> t.pending.pieces.contains(j[5]) || t.pending.held(j[5], CableLinks.reversed(j, c.id));
             case CableLinks.TERM_ELEMENT -> t.pending.slots.contains(j[5]);
             case CableLinks.TERM_FITTING -> t.pending.points.contains(Pending.point(j[2], j[3], j[4]));
             default -> false;
         };
     }
 
-    /** Is piece c, or a piece of its conductor, new (pending)? An edit to a cable re-reads what all of it touches (a
-     *  short piece takes a pin once the next piece of its run makes it a conductor). */
+    /** Is piece c, or a piece of its conductor, new (pending)? An edit to a cable re-reads the pins and fittings all
+     *  of it touches (a short piece takes a pin once the next piece of its run makes it a conductor). */
     private boolean touchedConductor(CablePart c) {
         if (pending.pieces.contains(c.id)) return true;
         if (pending.pieces.isEmpty()) return false;

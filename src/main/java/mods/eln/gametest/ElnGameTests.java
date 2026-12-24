@@ -444,7 +444,9 @@ public final class ElnGameTests {
         "rest_cut_across_on_solid", "rest_cut_across_under_a_rest", "rest_cut_across_in_the_air", "rest_cut_across_holding_another",
         "rest_cut_across_frozen", "rest_cut_across_frozen_below",
         // (cables lying against another or over a pin, unjoined, then cut for a device: still no link)
-        "links_cut_beside_no_link", "links_cut_beside_frozen_no_link", "links_cut_beside_frozen_there_no_link", "links_cut_end_to_end_no_link", "links_cut_at_pin_no_link");
+        "links_cut_beside_no_link", "links_cut_beside_frozen_no_link", "links_cut_beside_frozen_there_no_link", "links_cut_end_to_end_no_link", "links_cut_at_pin_no_link",
+        // (a route lying against its own first leg across a face: joined only along itself)
+        "route_beside_its_first_leg", "route_beside_its_first_leg_frozen", "route_beside_its_first_leg_frozen_there", "route_beside_its_first_leg_then_edited");
 
     /** Cases where a laid route's body touches, away from its join point, a cable it joins there anyway: the rules
      *  would record that contact too, frozen it isn't, and the network is the same (a second link between the same

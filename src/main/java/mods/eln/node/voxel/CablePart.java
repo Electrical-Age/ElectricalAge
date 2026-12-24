@@ -340,8 +340,8 @@ public final class CablePart extends VoxelPart {
 
     /**
      * While a route is being laid (CablePlacer.lay): the lay it belongs to (by identity), and which of its ends (bits 0,
-     * 1) are the route's own ends, its start or finish. Its record pass then writes joints only toward pieces of the same
-     * lay and at or near those ends, not for what its body merely touches on the way (VoxelNode.midRouteOk). Not saved;
+     * 1) are the route's own ends, its start or finish. Its record pass then writes joints only toward the pieces next to
+     * it along the route and at or near those ends, not for what its body merely touches on the way (VoxelNode.midRouteOk). Not saved;
      * cleared when the lay is done.
      */
     Lay lay;
@@ -351,9 +351,18 @@ public final class CablePart extends VoxelPart {
      *  cables (null: unknown, an unrouted lay; any old cable near its ends may join, as before routed joins). */
     static final class Lay {
         private final List<long[]> joins;
+        private final java.util.Map<VoxelPart, Integer> order = new java.util.IdentityHashMap<>();
 
-        Lay(List<long[]> joins) {
+        /** parts: its pieces in route order. */
+        Lay(List<long[]> joins, List<? extends VoxelPart> parts) {
             this.joins = joins;
+            for (int i = 0; i < parts.size(); i++) order.put(parts.get(i), i);
+        }
+
+        /** Are two of its pieces neighbours along the route, or two apart (a climb's: CableLinks.laid joins them where they
+         *  touch)? Others that touch are the route passing itself: not joined. */
+        boolean next(CablePart a, CablePart b) {
+            return Math.abs(order.get(a) - order.get(b)) <= 2;
         }
 
         List<long[]> joins() {

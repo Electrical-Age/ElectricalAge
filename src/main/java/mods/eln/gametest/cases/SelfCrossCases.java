@@ -3,6 +3,7 @@ package mods.eln.gametest.cases;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.CableKitItem;
+import mods.eln.node.voxel.CableLinks;
 import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.ClientRoutePreview;
 import mods.eln.node.voxel.KitPreview;
@@ -20,14 +21,14 @@ import java.util.List;
 
 /**
  * Cable routes that come back over their own earlier part (OwnLegs, #687): clicked with a kit as a player does, the route
- * goes over or round it, and what the preview says is what the click lays and charges, routed by the server or sent by the
+ * goes over or round it, joined only along itself (not to an earlier part it touches), and what the preview says is what the click lays and charges, routed by the server or sent by the
  * client. One with no way round is refused as before: "the route crosses itself".
  */
 public final class SelfCrossCases {
     private SelfCrossCases() {
     }
 
-    static final int LV = CablePart.tierOf("Low Voltage Cable"), HV = CablePart.tierOf("High Voltage Cable"), SIG = CablePart.tierOf("Signal Cable");
+    static final int LV = CablePart.tierOf("Low Voltage Cable"), HV = CablePart.tierOf("High Voltage Cable"), VHV = CablePart.tierOf("Very High Voltage Cable"), SIG = CablePart.tierOf("Signal Cable");
 
     public static void addTo(List<TestCase> cases) {
         for (boolean client : new boolean[]{false, true}) {
@@ -36,8 +37,12 @@ public final class SelfCrossCases {
             cases.add(new Loop("hv_over_a_signal_cable", client, HV, true, true, new int[]{48, 0, 21}, new int[]{72, 3, 21}, new int[]{72, 3, 50}, new int[]{96, 0, 50}));
             cases.add(new Loop("over_its_first_leg", client, LV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
             cases.add(new Loop("round_its_first_leg", client, LV, false, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
+            cases.add(new Loop("no_way_round", client, LV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
         }
-        cases.add(new Loop("no_way_round", false, LV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
+        // (the last leg flat against the first across a block face, z 48: the two bodies touch there, the route joins nothing)
+        for (String when : new String[]{"", "_frozen", "_frozen_there", "_then_edited"})
+            cases.add(new Loop("beside_its_first_leg" + when, false, VHV, false, false, new int[]{8, 0, 46}, new int[]{104, 0, 46}, new int[]{104, 0, 88},
+                new int[]{72, 0, 88}, new int[]{72, 0, 50}, new int[]{8, 0, 50}));
     }
 
     static final class Loop implements TestCase {
@@ -87,6 +92,7 @@ public final class SelfCrossCases {
         public void build(TestContext c) {
             var p = c.player();
             boolean was = Rests.enabled;
+            var veto = mods.eln.node.NodeBase.simulationVeto;
             Rests.enabled = rests;
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             RoutePlacer.forget(p.getUUID());
@@ -104,11 +110,31 @@ public final class SelfCrossCases {
                     sent = a == null ? "none" : a.message();
                     if (a != null && a.raw() != null) RouteClientClickCases.PreviewCase.send(p, a);
                 }
+                // (frozen: laid in land out of the simulation, all of it or the blocks of the last leg, saved, loaded, thawed)
+                if (row.endsWith("_frozen")) mods.eln.node.NodeBase.simulationVeto = n -> true;
+                if (row.endsWith("_there")) mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.z == c.at(0, 0, 4).getZ();
                 int before = kit.length();
                 KitPreview.clearNoteForTests(p.getUUID());
                 click(c, p, kit, last);
                 after = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
                 charged = before - kit.length();
+                if (row.contains("_frozen")) {
+                    List<BlockPos> laid = blocks(c);
+                    for (BlockPos b : laid) c.reload(b);
+                    mods.eln.node.NodeBase.simulationVeto = veto;
+                    for (BlockPos b : laid) c.voxelByEntity(b).reconnect();   // (the thaw)
+                }
+                if (row.endsWith("_then_edited")) {
+                    // (a branch laid onto the first leg, where the last lies against it: an edit to that cable reads what it touches)
+                    int[] on = {40, 2, 46}, off = {40, 0, 24};
+                    click(c, p, kit, off);
+                    click(c, p, kit, on);
+                    check(!RoutePlacer.active(p.getUUID()), "the branch is laid");
+                }
+                if (!row.equals("no_way_round")) {
+                    int s = jointPath(c, clicks[0], last);
+                    check(s >= 0.9 * charged || row.endsWith("_then_edited") && s >= 0.9 * 288, "joined only along itself: from its start to its end over joints " + s + " voxels, charged " + charged);
+                }
                 if (row.equals("no_way_round")) check(charged == 0 && laid(c).isEmpty(), "nothing charged or laid");
                 if (row.equals("over_its_first_leg")) overItself(c);
                 if (row.equals("round_its_first_leg")) check(laid(c).stream().noneMatch(CablePart::resting), "no piece rests on another");
@@ -116,6 +142,7 @@ public final class SelfCrossCases {
                 error = String.valueOf(e);
             } finally {
                 Rests.enabled = was;
+                mods.eln.node.NodeBase.simulationVeto = veto;
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.forget(p.getUUID());
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
@@ -136,9 +163,64 @@ public final class SelfCrossCases {
 
         /** Every piece of the cable laid. */
         List<CablePart> laid(TestContext c) {
+            return RestCases.pieces(c, tier, blocks(c).toArray(new BlockPos[0]));
+        }
+
+        /** The scene's voxel blocks. */
+        static List<BlockPos> blocks(TestContext c) {
             List<BlockPos> all = new ArrayList<>();
-            for (int x = 0; x < 10; x++) for (int z = 0; z < 10; z++) for (int y = 1; y < 3; y++) all.add(c.at(x, y, z));
-            return RestCases.pieces(c, tier, all.toArray(new BlockPos[0]));
+            for (int x = 0; x < 10; x++) for (int z = 0; z < 10; z++) for (int y = 1; y < 3; y++) if (c.voxelByEntity(c.at(x, y, z)) != null) all.add(c.at(x, y, z));
+            return all;
+        }
+
+        /** The shortest way over cable joints from the piece at a to the one at b (clicks): the voxels of the pieces on it,
+         *  -1 if none. */
+        static int jointPath(TestContext c, int[] a, int[] b) {
+            record At(BlockPos block, int id) {
+            }
+            java.util.Map<At, CablePart> pieces = new java.util.HashMap<>();
+            java.util.Map<At, java.util.Set<At>> to = new java.util.HashMap<>();
+            At from = null, end = null;
+            int[] far = {99, 99};   // (a click is moved to a lattice point clear of the block's edge: the piece nearest to it)
+            for (BlockPos p : blocks(c))
+                for (VoxelPart q : c.voxelByEntity(p).parts) {
+                    if (!(q instanceof CablePart k)) continue;
+                    At me = new At(p, k.id);
+                    pieces.put(me, k);
+                    for (int[] at : new int[][]{a, b}) {
+                        BlockPos o = c.at(1, 1, 1);
+                        int x = at[0] - 16 * (p.getX() - o.getX()), y = at[1] - 16 * (p.getY() - o.getY()), z = at[2] - 16 * (p.getZ() - o.getZ());
+                        for (int dx = -2; dx <= 2; dx++)
+                            for (int dz = -2; dz <= 2; dz++) {
+                                int off = Math.abs(dx) + Math.abs(dz), i = at == a ? 0 : 1;
+                                if (off >= far[i] || !k.passes(x + dx, y, z + dz)) continue;
+                                far[i] = off;
+                                if (i == 0) from = me;
+                                else end = me;
+                            }
+                    }
+                    for (int[] j : k.joints)
+                        if (CableLinks.kind(j) == CableLinks.CONT || CableLinks.kind(j) == CableLinks.SPLICE || CableLinks.kind(j) == CableLinks.TOUCH) {
+                            At o = new At(p.offset(j[2], j[3], j[4]), j[5]);
+                            to.computeIfAbsent(me, x -> new java.util.HashSet<>()).add(o);
+                            to.computeIfAbsent(o, x -> new java.util.HashSet<>()).add(me);   // (a splice is the branch's only)
+                        }
+                }
+            if (from == null || end == null) return -1;
+            java.util.Map<At, Integer> best = new java.util.HashMap<>(java.util.Map.of(from, pieces.get(from).length()));
+            java.util.ArrayDeque<At> open = new java.util.ArrayDeque<>(List.of(from));
+            while (!open.isEmpty()) {
+                At x = open.poll();
+                for (At y : to.getOrDefault(x, java.util.Set.of())) {
+                    if (!pieces.containsKey(y)) continue;
+                    int d = best.get(x) + pieces.get(y).length();
+                    if (d < best.getOrDefault(y, Integer.MAX_VALUE)) {
+                        best.put(y, d);
+                        open.add(y);
+                    }
+                }
+            }
+            return best.getOrDefault(end, -1);
         }
 
         /** Where the last leg crosses the first it lies on it, joined to it nowhere, and falls when it is taken away. */
