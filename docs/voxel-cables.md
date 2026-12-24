@@ -870,7 +870,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
   - A pipe route's legs don't see each other: one led over its own earlier part (waypoints) is found, but refused, by
     the preview (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words:
-    "Can't lay: the route crosses itself at ...". `SelfCrossCases` (`pipe_route_over_its_first_leg`,
+    "Can't lay: the route crosses itself at ...". Of either kind, such a route's last point isn't taken as a waypoint
+    (`RoutePlacer.refusedAlone`): every finish after it would be refused. `SelfCrossCases` (`pipe_route_over_its_first_leg`,
     `_onto_its_first_leg`, `_beside_its_first_leg`).
 
 - Pipe junctions (Baughn 2026-11-11, LabAgent's review): where a route joins a pipe's body or another pipe's end,

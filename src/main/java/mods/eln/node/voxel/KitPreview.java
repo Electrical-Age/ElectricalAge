@@ -448,7 +448,7 @@ public final class KitPreview {
         List<int[]> boxes = k.boxes(r, tier, spec);
         // (what the lay would refuse of the route by itself: shown as the click would say it, never as a route to take)
         String alone = k.layCheck(r, tier, spec);
-        if (alone != null) return new Answer(false, boxes, mods.eln.i18n.I18N.tr("Can't lay: %1$", alone), null, LAY);
+        if (alone != null) return new Answer(false, boxes, RoutePlacer.cantLay(alone), null, LAY);
         int len = r.length();
         if (have < len)
             return new Answer(false, boxes, shortage(len, k.noun, holder, have), r.raw(), KIT);

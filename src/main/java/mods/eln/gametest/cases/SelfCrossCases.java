@@ -90,8 +90,11 @@ public final class SelfCrossCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var p = c.player();
-            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             RoutePlacer.forget(p.getUUID());
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CableKitItem.kit(SIG, 1024));
             var kit = KitSupply.of(p.getMainHandItem());
@@ -156,10 +159,13 @@ public final class SelfCrossCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var p = c.player();
             boolean was = Rests.enabled;
             Rests.enabled = true;
-            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             RoutePlacer.forget(p.getUUID());
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CableKitItem.kit(tier, 1024));
             var kit = KitSupply.of(p.getMainHandItem());
@@ -207,17 +213,17 @@ public final class SelfCrossCases {
     }
 
     /**
-     * A pipe route the click refuses for what it is, whatever the world, is refused so in the preview already, with the
-     * click's words: one that crosses its own first leg, one that ends on it. Before, it was shown as a route to
-     * lay. A route coming back beside its first leg is one, and lays.
+     * A pipe route the lay refuses for what it is, whatever the world (one that crosses its own first leg, one that ends
+     * on it), is refused at its last point already: by the preview, and by the click in the same words, which takes no
+     * waypoint there, so the route can still be ended. A route coming back beside its first leg is one, and lays.
      */
     static final class PipeLoop implements TestCase {
         final String row;
         /** What the preview says, ahead of the block it names. */
         final String says;
         final int[][] clicks;   // (voxels from block (1, 1, 1), on the floor)
-        String aim = "", again = "", after = "", error = "";
-        int charged, blocks;
+        String aim = "", first = "", again = "", after = "", error = "";
+        int taken, charged, blocks;
 
         PipeLoop(String row, String says, int[]... clicks) {
             this.row = row;
@@ -246,8 +252,11 @@ public final class SelfCrossCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var p = c.player();
-            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             RoutePlacer.forget(p.getUUID());
             KitPreview.forget(p.getUUID());
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(0, 1024));
@@ -258,9 +267,14 @@ public final class SelfCrossCases {
                 aim = preview(c, kit, last);
                 KitPreview.clearNoteForTests(p.getUUID());
                 int before = kit.length();
-                Loop.click(c, p, kit, last);   // (a waypoint; there again, the finish)
-                again = preview(c, kit, last);
+                int had = RoutePlacer.waypoints(p.getUUID());
                 Loop.click(c, p, kit, last);
+                first = String.valueOf(KitPreview.lastNoteForTests(p.getUUID()));
+                taken = RoutePlacer.waypoints(p.getUUID()) - had;
+                // (the finish: there again, or, that point refused, at the last one taken)
+                int[] end = taken > 0 ? last : clicks[clicks.length - 2];
+                again = preview(c, kit, end);
+                Loop.click(c, p, kit, end);
                 after = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
                 charged = before - kit.length();
                 blocks = Loop.blocks(c).size();
@@ -280,11 +294,12 @@ public final class SelfCrossCases {
         public void measure(TestContext c) {
             c.check(id() + ": built", error.isEmpty(), error);
             c.check(id() + ": the preview at the last point", aim.startsWith(says), aim);
-            c.check(id() + ": the preview there again", again.startsWith(says), again);
             if (says.startsWith("Can't")) {
-                c.check(id() + ": the click is refused in the same words", after.startsWith("active true, " + again + ". "), after + " / " + again);
-                c.check(id() + ": nothing charged or laid", charged == 0 && blocks == 0, charged + " voxels, " + blocks + " blocks");
-            } else c.check(id() + ": the click lays it", after.equals("active false, null") && charged > 0 && blocks > 0, after + ", " + charged + " voxels, " + blocks + " blocks");
+                c.check(id() + ": the click there is refused in the same words", first.startsWith(aim + ". "), first + " / " + aim);
+                c.check(id() + ": and is no waypoint", taken == 0, taken + " taken");
+            } else c.check(id() + ": the click there is a waypoint", first.equals("null") && taken == 1, first + ", " + taken + " taken");
+            c.check(id() + ": the route can be ended at its last point", again.startsWith("Pipe: ") && again.endsWith("open end"), again);
+            c.check(id() + ": and lays", after.startsWith("active false") && charged > 0 && blocks > 0, after + ", " + charged + " voxels, " + blocks + " blocks");
         }
     }
 
@@ -333,11 +348,14 @@ public final class SelfCrossCases {
         }
 
         public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> clicks(c));
+        }
+
+        void clicks(TestContext c) {
             var p = c.player();
             boolean was = Rests.enabled;
             var veto = mods.eln.node.NodeBase.simulationVeto;
             Rests.enabled = rests;
-            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             RoutePlacer.forget(p.getUUID());
             KitPreview.forget(p.getUUID());
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CableKitItem.kit(tier, 1024));
@@ -347,6 +365,7 @@ public final class SelfCrossCases {
                 if (row.endsWith("_trench"))
                     for (int x = 0; x < 10; x++) for (int z : new int[]{1, 2, 4, 5}) c.level().setBlockAndUpdate(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                 for (int[] at : clicks) click(c, p, kit, at);
+                int waypoints = RoutePlacer.waypoints(p.getUUID());
                 int[] last = clicks[clicks.length - 1];
                 Vec3 hit = hit(c, last);
                 preview = String.valueOf(KitPreview.previewForTests(p, kit, on(c, last), Direction.UP, hit));
@@ -383,6 +402,7 @@ public final class SelfCrossCases {
                     check(s >= 0.9 * charged || row.endsWith("_then_edited") && s >= 0.9 * 288, "joined only along itself: from its start to its end over joints " + s + " voxels, charged " + charged);
                 }
                 if (row.startsWith("no_way_round")) check(charged == 0 && laid(c).isEmpty(), "nothing charged or laid");
+                if (row.startsWith("no_way_round")) check(waypoints == clicks.length - 2, "no waypoint taken where the route would cross itself: " + waypoints);
                 if (row.startsWith("over_its_first_leg")) overItself(c);
                 if (row.endsWith("_trench")) {
                     BlockPos b = c.at(4, 1, 3), top = b.above();

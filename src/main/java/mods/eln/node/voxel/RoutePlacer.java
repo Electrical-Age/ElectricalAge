@@ -464,6 +464,7 @@ public final class RoutePlacer {
                         KitPreview.note(player, (r.sentence() ? r.error() : mods.eln.i18n.I18N.tr("Can't add the waypoint: %1$", r.error())) + hint);
                         return true;
                     }
+                    if (refusedAlone(k, player, plan, r, hint)) return true;
                     plan.waypoints.add(at);
                     player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$)", plan.waypoints.size(), KitItem.blocksText(r.length()))));
                     show(player, level, k, r);
@@ -477,7 +478,8 @@ public final class RoutePlacer {
             if (r.error() != null && !INSIDE.equals(r.error())) {
                 plan.waypoints.remove(plan.waypoints.size() - 1);
                 KitPreview.note(player, unrouted(r) + hint);
-            } else {
+            } else if (refusedAlone(k, player, plan, r, hint)) plan.waypoints.remove(plan.waypoints.size() - 1);
+            else {
                 player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$)", plan.waypoints.size(), KitItem.blocksText(r.length()))));
                 show(player, level, k, r);
             }
@@ -504,7 +506,7 @@ public final class RoutePlacer {
                 r = k.validate(level, player, plan, end, c.join(), r);   // (the server's own route through the same gate)
             }
             if (r.error() != null) {
-                KitPreview.note(player, (r.sentence() ? r.error() : mods.eln.i18n.I18N.tr("Can't lay: %1$", r.error())) + hint);
+                KitPreview.note(player, (r.sentence() ? r.error() : cantLay(r.error())) + hint);
                 return true;
             }
             int len = r.length();
@@ -516,7 +518,7 @@ public final class RoutePlacer {
             }
             String err = k.lay(level, plan.tier, plan.spec, r, plan.startJoin, c.join(), player, plan.start, end);
             if (err != null) {
-                KitPreview.note(player, mods.eln.i18n.I18N.tr("Can't lay: %1$", err) + hint);
+                KitPreview.note(player, cantLay(err) + hint);
                 return true;
             }
             putBack = false;
@@ -528,6 +530,19 @@ public final class RoutePlacer {
         } finally {
             if (putBack) plan.waypoints.add(end);
         }
+    }
+
+    /** What a click says of a route the lay refuses, for why; the preview too. */
+    static String cantLay(String why) {
+        return mods.eln.i18n.I18N.tr("Can't lay: %1$", why);
+    }
+
+    /** Would the lay refuse the route to a new waypoint for what it is (Spec.layCheck: it crosses itself)? Then no route on
+     *  from there could be laid either: the waypoint isn't taken, and the player is told as by the preview. */
+    private static <P> boolean refusedAlone(Spec<P> k, ServerPlayer player, Plan plan, Routed<P> r, String hint) {
+        String why = r.path() == null ? null : k.layCheck(r, plan.tier, plan.spec);
+        if (why != null) KitPreview.note(player, cantLay(why) + hint);
+        return why != null;
     }
 
     /**
@@ -681,7 +696,7 @@ public final class RoutePlacer {
             if (wps.isEmpty()) return new Routed<>(null, 0, null);
             last = wps.remove(wps.size() - 1);
         }
-        // (each search has its time, and all a cable route takes together at most CLICK_BUDGET_MS of the server's thread)
+        // (each search has its time, and all a route takes together at most CLICK_BUDGET_MS of the server's thread)
         CableRouter.End to = last;
         return SurfaceRouter.within(CLICK_BUDGET_MS, null, () -> k.route(RouteView.live(level), plan.tier, plan.spec, plan.start, plan.startJoin, wps, to,
             endJoin, PipeRouter.TIME_BUDGET_MS));
