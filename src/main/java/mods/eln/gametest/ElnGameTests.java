@@ -440,7 +440,10 @@ public final class ElnGameTests {
         // (a climb's riser on a block face touches the run it crossed, across the face: resting contact, no link)
         "rest_lay_flush_edge_high", "rest_lay_flush_edge_low",
         // (a floor cable resting across the face on one in the block below: resting contact, no link)
-        "rest_cut_across_on_solid", "rest_cut_across_under_a_rest", "rest_cut_across_in_the_air", "rest_cut_across_holding_another");
+        "rest_cut_across_on_solid", "rest_cut_across_under_a_rest", "rest_cut_across_in_the_air", "rest_cut_across_holding_another",
+        "rest_cut_across_frozen", "rest_cut_across_frozen_below",
+        // (cables lying against another or over a pin, unjoined, then cut for a device: still no link)
+        "links_cut_beside_no_link", "links_cut_beside_frozen_no_link", "links_cut_beside_frozen_there_no_link", "links_cut_end_to_end_no_link", "links_cut_at_pin_no_link");
 
     /** Cases where a laid route's body touches, away from its join point, a cable it joins there anyway: the rules
      *  would record that contact too, frozen it isn't, and the network is the same (a second link between the same

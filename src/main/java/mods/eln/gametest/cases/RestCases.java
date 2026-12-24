@@ -34,7 +34,7 @@ public final class RestCases {
 
     static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "break_whole_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
         "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "cut_by_device",
-        "cut_across_on_solid", "cut_across_under_a_rest", "cut_across_in_the_air", "cut_across_holding_another", "cut_flush_inside",
+        "cut_across_on_solid", "cut_across_under_a_rest", "cut_across_in_the_air", "cut_across_holding_another", "cut_across_frozen", "cut_across_frozen_below", "cut_floor_holding_another", "cut_near_a_lost_rest", "cut_flush_inside",
         "edge_turn_lv", "edge_turn_lv_north", "edge_turn_signal", "edge_turn_signal_north", "edge_turn_hv", "bend_past_cables"};
 
     public static void addTo(List<TestCase> cases) {
@@ -222,11 +222,12 @@ public final class RestCases {
                         List<CablePart> left = pieces(c, LV, p);
                         check(left.stream().allMatch(CablePart::resting), "a relay clicked on a resting cable: no piece left in mid-air (" + err + "): " + left.stream().map(x -> x.length() + (x.resting() ? " resting" : " in mid-air")).toList());
                     }
-                    case "cut_across_on_solid", "cut_across_under_a_rest", "cut_across_in_the_air", "cut_across_holding_another" -> {
+                    case "cut_across_on_solid", "cut_across_under_a_rest", "cut_across_in_the_air", "cut_across_holding_another", "cut_across_frozen", "cut_across_frozen_below" -> {
                         // an LV cable along the floor over a VHV cable in the block below, flush with that block's top: it
                         // rests on it across the face (no pad). Below, the VHV lies in a channel chiselled into stone, or
                         // alone, the LV crossing the air beside it. A signal cable may rest on the LV too, on its top or
-                        // hanging on it from below. A relay clicked along the LV cuts it only where all that stays keeps its hold
+                        // hanging on it from below. A relay clicked along the LV cuts it only where all that stays keeps its hold.
+                        // "frozen": cut, saved and loaded while the block (or the one below) is out of the simulation, then thawed
                         BlockPos under = p.below();
                         boolean air = row.endsWith("air"), topped = row.endsWith("rest"), holding = row.endsWith("another");
                         if (air) c.level().removeBlock(under, false);
@@ -244,9 +245,11 @@ public final class RestCases {
                         String e = lay(c, p, LV, new int[]{-8, 0, 8}, new int[]{24, 0, 8}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                         if (topped) {
-                            // a signal cable across it, on a pad on its top
-                            CablePart sig = new CablePart(SIG, null, 0, new int[]{2, 2, 2, 2, 2, 14});
-                            sig.rests = new int[]{2, 1, 8, 3, 2, 9, 1};
+                            // a signal cable across it, on a pad on its top, just clear of the relay's body; the pad set by hand
+                            // beside the cable, over the stretch the cut takes (one under the cable itself is over a piece
+                            // the cut keeps: any cable whose own pads the cut would undermine is in the device's way)
+                            CablePart sig = new CablePart(SIG, null, 0, new int[]{14, 2, 2, 14, 2, 14});
+                            sig.rests = new int[]{13, 1, 8, 14, 2, 9, 1};
                             place(c, p, sig);
                         }
                         if (holding) {   // a signal cable below it, hanging on it in a channel of its own, where the relay goes
@@ -263,21 +266,76 @@ public final class RestCases {
                         VoxelNode v = c.voxelByEntity(p);
                         String cuts = cutsAlong(c, v, VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), 0);
                         note += cuts;
-                        String err = v.placeAnywhere(VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0.03, 0.5, c.player());
+                        boolean frozen = row.contains("frozen");
+                        BlockPos out = row.endsWith("below") ? under : p;
+                        var veto = mods.eln.node.NodeBase.simulationVeto;
+                        String err;
+                        try {
+                            if (frozen) {
+                                mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(out);
+                                c.voxelByEntity(out).reconnect();
+                                check(!c.voxelByEntity(out).isAdded() && c.voxelByEntity(out == p ? under : p).isAdded(), "that block alone is out of the simulation");
+                            }
+                            err = v.placeAnywhere(VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0.03, 0.5, c.player());
+                            if (frozen) c.reload(p);
+                        } finally {
+                            mods.eln.node.NodeBase.simulationVeto = veto;
+                        }
+                        if (frozen) c.voxelByEntity(out).reconnect();   // (the thaw)
                         List<CablePart> left = pieces(c, LV, p);
                         note += " placed: " + err + ", " + left.stream().map(x -> java.util.Arrays.toString(x.points) + java.util.Arrays.toString(x.rests)).toList();
-                        if (row.endsWith("solid")) {
+                        if (row.endsWith("solid") || frozen) {
                             check(cuts.equals("[0, 0, 8, 2, 0, 8] [14, 0, 8, 16, 0, 8] resting "), "a relay cuts the cable resting across the face, the piece over the VHV cable keeping its rest");
                             check(err == null && left.size() == 2 && left.stream().filter(CablePart::resting).count() == 1, "placed in line");
                             check(left.stream().noneMatch(x -> x.joints.stream().anyMatch(j -> CableLinks.kind(j) == CableLinks.TOUCH)) &&
                                 pieces(c, VHV, under).stream().allMatch(x -> x.joints.isEmpty()), "the LV isn't joined to the VHV cable it rests on");
+                            check(left.stream().allMatch(x -> x.joints.stream().filter(j -> CableLinks.kind(j) == CableLinks.TERM_ELEMENT).count() == 1)
+                                && left.stream().allMatch(x -> x.joints.stream().filter(j -> CableLinks.kind(j) == CableLinks.CONT).count() == 1), "each piece is joined to the relay and to its run: "
+                                + left.stream().map(x -> x.joints.stream().map(CableLinks::describe).toList()).toList());
                         } else {
                             check(cuts.isEmpty(), "no cut that leaves a cable without its hold");
+                            check(err != null && err.contains(row.endsWith("air") ? "hang in the air" : "Another cable rests on this one"), "refused with the reason");
                             check(left.equals(laid), "the cable is whole");
                         }
-                        check(pieces(c, SIG, p).equals(over) && pieces(c, SIG, under).equals(hanging) && pieces(c, VHV, under).equals(List.of(support)), "the cables over and under it stay");
+                        check(pieces(c, SIG, p).equals(over) && pieces(c, SIG, under).equals(hanging) && pieces(c, VHV, under).size() == 1, "the cables over and under it stay");
                         check(pieces(c, LV, r, q).size() == 2, "so do its pieces in the blocks beside");
                         check(kits(c)[1] == 0, "no cable dropped");
+                    }
+                    case "cut_floor_holding_another" -> {
+                        // an ordinary LV cable on the floor, over a channel in the block below; in it a VHV cable hanging on
+                        // the LV: a relay that would cut the LV there is refused, saying why, and the VHV stays (todo #873)
+                        BlockPos under = p.below();
+                        for (int x : new int[]{7, 9}) {
+                            String e = mods.eln.node.voxel.ChiselItem.carve(c.player(), c.level(), under, net.minecraft.world.phys.Vec3.atLowerCornerOf(under).add(x / 16.0, 15 / 16.0, 0),
+                                net.minecraft.core.Direction.NORTH, 2, mods.eln.node.voxel.ChiselBrush.Shape.TUNNEL, true);
+                            if (e != null) throw new IllegalStateException("carve: " + e);
+                        }
+                        place(c, p, new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                        CablePart hung = new CablePart(VHV, null, 1, new int[]{8, 16, 0, 8, 16, 16});
+                        hung.rests = new int[]{6, 16, 7, 10, 17, 9, 0};
+                        place(c, under, hung);
+                        check(!pieces(c, LV, p).get(0).resting() && pieces(c, VHV, under).get(0).resting(), "an ordinary cable, the VHV resting on it");
+                        List<CablePart> laid = pieces(c, LV, p);
+                        String err = c.voxelByEntity(p).placeAnywhere(VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0.03, 0.5, c.player());
+                        note += err;
+                        check(err != null && err.contains("Another cable rests on this one"), "refused with the reason");
+                        check(pieces(c, LV, p).equals(laid) && pieces(c, VHV, under).equals(List.of(hung)), "both cables stay as they were");
+                        check(kits(c)[1] == 0, "no cable dropped");
+                    }
+                    case "cut_near_a_lost_rest" -> {
+                        // a signal cable beside whose rest had lost its support already (not settled yet) doesn't refuse a cut
+                        // that takes nothing from it
+                        place(c, p, new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                        CablePart sig = new CablePart(SIG, null, 0, new int[]{2, 0, 2, 14, 0, 2});
+                        place(c, q, sig);
+                        sig.rests = new int[]{4, -1, 1, 6, 0, 3, 0};
+                        try {
+                            check(c.voxelByEntity(p).lostRestsForTests() == 1, "the signal cable has lost its rest");
+                            note += cutsAlong(c, c.voxelByEntity(p), VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), 0);
+                            check(note.contains("[0, 0, 8, "), "the LV can be cut");
+                        } finally {
+                            sig.rests = new int[0];
+                        }
                     }
                     case "cut_flush_inside" -> {
                         // a VHV cable flush on another inside the block (2 voxels up), any device clicked along it: its

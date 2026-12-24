@@ -696,20 +696,23 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * What the next connect records joints for (links freeze, todo #681: links come from stored joints; the rules that
      * find contacts run only for what an edit just made, and write what they find as the editor's joints): new parts
      * (by id), devices placed or turned (by slot), fittings fitted, given their pin or turned (by point), machines placed
-     * beside (by direction, EA's Direction int), or everything (a block never connected under stored links).
+     * beside (by direction, EA's Direction int), or everything (a block never connected under stored links). A piece left by
+     * a cut (cuts, by id) isn't new: it records only what the whole cable was joined to (CableLinks.held).
      */
     static final class Pending {
         final java.util.Set<Integer> pieces = new java.util.HashSet<>(), slots = new java.util.HashSet<>();
+        final java.util.Map<Integer, List<int[]>> cuts = new java.util.TreeMap<>();
         final java.util.Set<Long> points = new java.util.HashSet<>();
         int dirs;
         boolean all;
 
         boolean any() {
-            return all || dirs != 0 || !pieces.isEmpty() || !slots.isEmpty() || !points.isEmpty();
+            return all || dirs != 0 || !pieces.isEmpty() || !cuts.isEmpty() || !slots.isEmpty() || !points.isEmpty();
         }
 
         void clear() {
             pieces.clear();
+            cuts.clear();
             slots.clear();
             points.clear();
             dirs = 0;
@@ -723,10 +726,30 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         /** Take o's items; of its machine faces only face (-1: all of them). */
         void add(Pending o, int face) {
             pieces.addAll(o.pieces);
+            for (var e : o.cuts.entrySet()) addCut(e.getKey(), e.getValue());
+            cuts.keySet().removeAll(pieces);   // (new altogether: all it touches is recorded)
             slots.addAll(o.slots);
             points.addAll(o.points);
             dirs |= face < 0 ? o.dirs : o.dirs & 1 << face;
             all |= o.all;
+        }
+
+        void addCut(int id, List<int[]> held) {
+            if (!pieces.contains(id)) cuts.computeIfAbsent(id, i -> new ArrayList<>()).addAll(held);
+        }
+
+        /** Piece n was cut from piece old: it waits for what old waited for. */
+        void inherit(int old, int n) {
+            if (pieces.contains(old)) {
+                pieces.add(n);
+                cuts.remove(n);
+            } else if (cuts.containsKey(old)) addCut(n, cuts.get(old));
+        }
+
+        /** Was the whole cable that piece id was cut from joined to what j names (j as that piece would hold it)? */
+        boolean held(int id, int[] j) {
+            for (int[] h : cuts.getOrDefault(id, List.of())) if (CableLinks.sameTarget(h, j)) return true;
+            return false;
         }
 
         net.minecraft.nbt.CompoundTag write(int face) {
@@ -737,6 +760,18 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             t.putLongArray("q", points.stream().mapToLong(Long::longValue).sorted().toArray());
             if (dirs != 0) t.putInt("d", dirs);
             if (all) t.putBoolean("a", true);
+            if (!cuts.isEmpty()) {
+                net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
+                for (var e : cuts.entrySet()) {
+                    net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag();
+                    c.putInt("i", e.getKey());
+                    net.minecraft.nbt.ListTag js = new net.minecraft.nbt.ListTag();
+                    for (int[] j : e.getValue()) js.add(new net.minecraft.nbt.IntArrayTag(j));
+                    c.put("j", js);
+                    l.add(c);
+                }
+                t.put("c", l);
+            }
             return t;
         }
 
@@ -747,6 +782,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             for (long l : t.getLongArray("q").orElse(new long[0])) p.points.add(l);
             p.dirs = t.getIntOr("d", 0) & 0x3f;
             p.all = t.getBooleanOr("a", false);
+            var l = t.getListOrEmpty("c");
+            for (int i = 0; i < l.size(); i++) {
+                var c = l.getCompoundOrEmpty(i);
+                List<int[]> held = new ArrayList<>();
+                var js = c.getListOrEmpty("j");
+                for (int k = 0; k < js.size(); k++) js.getIntArray(k).filter(a -> a.length >= 2).ifPresent(held::add);
+                p.cuts.put(c.getIntOr("i", -1), held);
+            }
             return p;
         }
     }
@@ -779,6 +822,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** p without the pieces and fitting points no longer in this block (to save: what went needs no record). */
     private Pending livePart(Pending p) {
         p.pieces.removeIf(id -> partById(id) == null);
+        p.cuts.keySet().removeIf(id -> partById(id) == null);
         p.points.removeIf(pt -> {
             for (VoxelPart q : parts) if (q instanceof SignalFitting f && Pending.point(f.x(), f.y(), f.z()) == pt) return false;
             return true;
@@ -904,20 +948,36 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         });
     }
 
-    /**
-     * With a resting cable cut or trimmed for a check (DevicePlacer.apply): does everything still hold? Each piece kept
-     * rests on what held it, or lies on solid all along (one left on air alone would float, breaking with nothing), and no
-     * cable here or beside has lost its rest (it would drop once the cut is made).
-     */
-    boolean cutHolds(DevicePlacer.Cut cut) {
-        for (CablePart x : new CablePart[]{cut.a(), cut.b()})
-            if (x != null && !x.resting() && !CablePlacer.supported(coordonate.world(), coordonate.pos(), x)) return false;
+    /** A piece of a block, and that block. */
+    record Placed(VoxelNode node, CablePart piece) {
+        /** Has it lost a rest, with the parts as they are now? */
+        boolean lost(CablePart c) {
+            return node.restLost(c);
+        }
+    }
+
+    /** The resting cables here and in the blocks beside that have lost a rest, as the parts are now (DevicePlacer's check:
+     *  a cut that adds to them would drop a cable). */
+    List<Placed> lostRests() {
+        List<Placed> out = new ArrayList<>();
         for (int f = -1; f < 6; f++) {
             VoxelNode v = f < 0 ? this : at(CableRouter.DV[f][0], CableRouter.DV[f][1], CableRouter.DV[f][2]);
             if (v == null) continue;
-            for (VoxelPart p : v.parts) if (p instanceof CablePart c && c.resting() && v.restLost(c)) return false;
+            for (VoxelPart p : v.parts) if (p instanceof CablePart c && c.resting() && v.restLost(c)) out.add(new Placed(v, c));
         }
-        return true;
+        return out;
+    }
+
+    /** How many lostRests() are there? */
+    public int lostRestsForTests() {
+        return lostRests().size();
+    }
+
+    /** Would a piece left by a cut or trim of a resting cable hang on air alone (no rest of its own, not on solid all along)? */
+    boolean leavesHanging(DevicePlacer.Cut cut) {
+        for (CablePart x : new CablePart[]{cut.a(), cut.b()})
+            if (x != null && !x.resting() && !CablePlacer.supported(coordonate.world(), coordonate.pos(), x)) return true;
+        return false;
     }
 
     /** Settling rests now (settleRests: its own removals call changed again). */
@@ -2366,18 +2426,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         CablePart old = cut == null ? null : (CablePart) parts.get(cut.index());
         if (cut != null) DevicePlacer.apply(this, cut);
         placingFront = plan.front();
-        restCut = old != null && old.resting() ? old : null;   // (its pieces don't join what they rest on)
-        try {
-            return placePlanned(stack, slot, face, plan, cut, old, d, player);
-        } finally {
-            placingFront = null;
-            restCut = null;
-        }
-    }
-
-    /** placeAnywhere, planned and with the cable cut: the device into its slot, the cable's links and spare length after. */
-    private String placePlanned(ItemStack stack, int slot, Direction face, DevicePlacer.Plan plan, DevicePlacer.Cut cut, CablePart old,
-                                mods.eln.node.six.SixNodeDescriptor d, Player player) {
+        if (cut != null) noteCut(old, cut);
         boolean ok;
         try {
             ok = createSubBlockAt(stack, slot, face, plan.ox(), plan.oy(), plan.oz(), player);
@@ -2385,7 +2434,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             placingFront = null;
         }
         if (!ok) {
-            if (cut != null) DevicePlacer.unapply(this, cut, old);
+            if (cut != null) {
+                DevicePlacer.unapply(this, cut, old);
+                for (CablePart n : new CablePart[]{cut.a(), cut.b()}) if (n != null) pending.cuts.remove(n.id);
+            }
             return "Can't place that";
         }
         if (cut != null && cut.inline()) d.placedInLine(getElement(slot));   // (an energy meter starts closed)
@@ -2418,6 +2470,25 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             return createSubBlockAt(stack, slot, face, ox, oy, oz, player) ? null : "Can't place that";
         } finally {
             placingFront = null;
+        }
+    }
+
+    /**
+     * The pieces of a cable just cut for a device (applied): their ids, and what the next connects record for them, here
+     * and toward neighbours out of the simulation (saved while they wait): what the whole cable was joined to, nothing else
+     * they touch. What the whole cable still waited to have recorded (laid while time stood still), they wait for.
+     */
+    private void noteCut(CablePart old, DevicePlacer.Cut cut) {
+        List<int[]> held = CableLinks.held(this, old);
+        nextPartId = Math.max(nextPartId, old.id + 1);
+        for (VoxelPart p : parts) nextPartId = Math.max(nextPartId, p.id + 1);
+        for (CablePart n : new CablePart[]{cut.a(), cut.b()}) {
+            if (n == null) continue;
+            n.id = nextPartId++;
+            pending.addCut(n.id, held);
+            pending.inherit(old.id, n.id);
+            if (pendingAtBoot != null) pendingAtBoot.inherit(old.id, n.id);
+            for (Pending p : deferred.values()) p.inherit(old.id, n.id);
         }
     }
 
@@ -2885,6 +2956,12 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
     }
 
+    /** The last slot with a device off the faces, or -1. */
+    public int lastSlotForTests() {
+        for (int i = SLOTS - 1; i >= 6; i--) if (sideElementList[i] != null) return i;
+        return -1;
+    }
+
     /** The connection rules only record joints (no simulator objects, no flags): the record pass of connectFromJoints. */
     private boolean recordOnly;
     /** The connection rules make only what isn't a cable's (pin to pin, element to element): connectFromJoints' rest. */
@@ -3226,7 +3303,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int kind = CableLinks.kind(j);
         VoxelNode t = kind == CableLinks.CONT || kind == CableLinks.SPLICE || kind == CableLinks.TOUCH ? targetBlock(j) : null;
         CablePart tc = t != null && t.partById(j[5]) instanceof CablePart x ? x : null;
-        if (kind == CableLinks.TOUCH && t != null && (restCut != null || t.restCut != null)) return heldTouch(c, j, t);
         boolean cr = c.lay != null, tr = tc != null && tc.lay != null;
         if (!cr && !tr) return true;
         if (cr && tr && c.lay == tc.lay) return true;
@@ -3244,24 +3320,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (cr && nearLayEnd(c, at, 0, 0, 0)) return true;
         int[] o = CableLinks.offset(j);
         return tr && o != null && nearLayEnd(tc, at, o[0], o[1], o[2]);
-    }
-
-    /** While a device is put on a resting cable (placeAnywhere): that cable, out of the block already. */
-    private CablePart restCut;
-
-    /**
-     * Cutting a resting cable: may the record pass write TOUCH j of piece c, toward block t? Only toward what the whole
-     * cable was joined to by a touch: what its pieces merely rest on across the face stays unjoined (else putting a
-     * relay on an LV cable would tie it to the VHV cable under it).
-     */
-    private boolean heldTouch(CablePart c, int[] j, VoxelNode t) {
-        boolean mine = restCut != null;
-        CablePart old = mine ? restCut : t.restCut;
-        int other = mine ? j[5] : c.id, sign = mine ? 1 : -1;
-        for (int[] o : old.joints)
-            if (CableLinks.kind(o) == CableLinks.TOUCH && !old.ruleOnly.contains(o) && o[5] == other
-                && o[2] == sign * j[2] && o[3] == sign * j[3] && o[4] == sign * j[4]) return true;
-        return false;
     }
 
     /** How near (voxels, each axis) a lay's join point a contact with an old cable must be to join it: a thin cable's
@@ -3352,14 +3410,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Is joint j of piece c about what an edit made (the rules' scope: pending)? */
     private boolean scopedByEdit(CablePart c, int[] j) {
-        if (touchedConductor(c)) return true;
+        if (touchedConductor(c) || pending.held(c.id, j)) return true;
         int kind = CableLinks.kind(j);
         if (kind == CableLinks.TERM_NEIGHBOUR) return (pending.dirs & 1 << j[2]) != 0;
         VoxelNode t = targetBlock(j);
         if (t == null) return false;
         if (t.pending.all) return true;
         return switch (kind) {
-            case CableLinks.CONT, CableLinks.SPLICE, CableLinks.TOUCH -> t.partById(j[5]) instanceof CablePart tc && t.touchedConductor(tc);
+            case CableLinks.CONT, CableLinks.SPLICE, CableLinks.TOUCH -> t.partById(j[5]) instanceof CablePart tc
+                && (t.touchedConductor(tc) || t.pending.held(tc.id, CableLinks.reversed(j, c.id)));
             case CableLinks.TERM_ELEMENT -> t.pending.slots.contains(j[5]);
             case CableLinks.TERM_FITTING -> t.pending.points.contains(Pending.point(j[2], j[3], j[4]));
             default -> false;

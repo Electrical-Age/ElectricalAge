@@ -62,6 +62,7 @@ public final class DevicePlacer {
         LRDU front0 = DevicePreview.turned(d.getFrontFromPlace(face, player), turn);
         int[] o = VoxelNode.snap(d, face, front0, h[0], h[1], h[2]);
         Seg seg = nearest(v, face, h);
+        List<String> why = new ArrayList<>();
         boolean onCable = seg != null && seg.dist <= seg.c.tierInfo().width() / 2.0 + 1;
         // just past a cable's free end: a pin on that end, wherever exactly the click is (AdventurAgent: a Voltage Probe
         // aimed past an LV run's end was refused four times, then placed apart from it)
@@ -70,7 +71,7 @@ public final class DevicePlacer {
             List<LRDU> fs = new ArrayList<>();
             for (LRDU f = front0; fs.size() < 4; f = f.getNextClockwise()) fs.add(f);
             for (int i = 0; i < 4; i++) m[i] = masks(v, stack, slot, face, fs.get(i));
-            Plan p = atEnd(v, d, stack, slot, face, h, fs, m);
+            Plan p = atEnd(v, d, stack, slot, face, h, fs, m, why);
             if (p != null) return p;
         }
         if (!onCable) {
@@ -82,16 +83,16 @@ public final class DevicePlacer {
         for (LRDU f = front0; fronts.size() < 4; f = f.getNextClockwise()) fronts.add(f);
         int[][] masks = new int[4][];
         for (int i = 0; i < 4; i++) masks[i] = masks(v, stack, slot, face, fronts.get(i));
-        Plan p = inline(v, d, stack, slot, face, h, seg, fronts, masks);
-        if (p == null) p = atEnd(v, d, stack, slot, face, h, fronts, masks);
-        if (p == null) p = tap(v, d, stack, slot, face, h, seg, fronts, masks);
+        Plan p = inline(v, d, stack, slot, face, h, seg, fronts, masks, why);
+        if (p == null) p = atEnd(v, d, stack, slot, face, h, fronts, masks, why);
+        if (p == null) p = tap(v, d, stack, slot, face, h, seg, fronts, masks, why);
         if (p != null) return p;
         if (onCable) {
             String err = v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front0);
             if (err == null) return new Plan(o[0], o[1], o[2], front0, null, null);
-            return Plan.no(err + HINT);
+            return Plan.no(why.isEmpty() ? err + HINT : why.get(0));
         }
-        return Plan.no(v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front0) + HINT);
+        return Plan.no(why.isEmpty() ? v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front0) + HINT : why.get(0));
     }
 
     /** The connection masks of the device turned to front, toward each edge (LRDU.toInt()). */
@@ -134,7 +135,7 @@ public final class DevicePlacer {
      * May a device cut or trim this cable? Not one resting inside the block, on pads (a cut could take them and leave its
      * pieces in mid-air) or flush: it lies over what holds it, off the face a device's pins are on, so the device goes
      * beside it. One on the block's face that rests across it (flush, no pad) may be: each piece keeps the rest under it
-     * (CablePart.restsUnder), and a cut that would leave something without its hold is refused (VoxelNode.cutHolds).
+     * (CablePart.restsUnder). Of any cable, a cut that would leave something without its hold is refused (tryAt).
      */
     static boolean cuttable(CablePart c) {
         return !c.resting() || c.onBlockFace();
@@ -163,17 +164,34 @@ public final class DevicePlacer {
         return best;
     }
 
-    /** Try it at offset o turned to front, with the cut made for the check; null if it fits there. */
-    static String tryAt(VoxelNode v, ItemStack stack, int slot, Direction face, int[] o, LRDU front, Cut cut) {
+    /** Refusals of a cut that would leave something without its hold. */
+    static final String DROPS = "Another cable rests on this one there, and cutting it would drop that cable",
+        HANGS = "Cut there, part of this cable would hang in the air";
+
+    /**
+     * Try it at offset o turned to front, with the cut made for the check; null if it fits there. Refused too (and the
+     * reason added to why) if the cut leaves a piece of a resting cable on air alone (it would float, breaking with
+     * nothing), or takes the support of a cable resting on this one, here or beside (it would drop once the cut is made; one
+     * that had already lost its support doesn't count).
+     */
+    static String tryAt(VoxelNode v, ItemStack stack, int slot, Direction face, int[] o, LRDU front, Cut cut, List<String> why) {
         if (cut == null) return v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front);
         CablePart old = (CablePart) v.parts.get(cut.index());
+        boolean hangs;
+        List<VoxelNode.Placed> lost;
         apply(v, cut);
         try {
-            if (old.resting() && !v.cutHolds(cut)) return "The cable there would lose its hold";
-            return v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front);
+            String err = v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front);
+            if (err != null) return err;
+            hangs = old.resting() && v.leavesHanging(cut);
+            lost = v.lostRests();
         } finally {
             unapply(v, cut, old);
         }
+        String no = hangs ? HANGS : null;
+        for (var l : lost) if (no == null && !l.lost(l.piece() == cut.a() || l.piece() == cut.b() ? old : l.piece())) no = DROPS;
+        if (no != null) why.add(no);
+        return no;
     }
 
     /** The cut's pieces in place of the old one (the parts and the used voxels only: no rebuild). */
@@ -194,7 +212,7 @@ public final class DevicePlacer {
 
     /** A device with two opposite pins of the cable's kind, on the cable, those pins along it. */
     static Plan inline(VoxelNode v, SixNodeDescriptor d, ItemStack stack, int slot, Direction face, double[] h, Seg seg,
-                       List<LRDU> fronts, int[][] masks) {
+                       List<LRDU> fronts, int[][] masks, List<String> why) {
         if (seg == null) return null;
         int a = seg.axis, n = CablePart.normalAxis(face.toEnumFacing().get3DDataValue()), b = 3 - n - a;
         int want = cableMask(seg.c);
@@ -214,7 +232,7 @@ public final class DevicePlacer {
             o[b] = seg.line[b] - 8;
             Cut cut = cut(seg, c - ext[ln.toInt()] - 1, c + ext[lp.toInt()] + 1);
             if (cut == null) continue;
-            if (tryAt(v, stack, slot, face, o, front, cut) == null) return new Plan(o[0], o[1], o[2], front, cut, null);
+            if (tryAt(v, stack, slot, face, o, front, cut, why) == null) return new Plan(o[0], o[1], o[2], front, cut, null);
         }
         return null;
     }
@@ -301,7 +319,7 @@ public final class DevicePlacer {
      * last run, and the cable taken off comes back as a kit, as an in-line cut.
      */
     static Plan atEnd(VoxelNode v, SixNodeDescriptor d, ItemStack stack, int slot, Direction face, double[] h,
-                      List<LRDU> fronts, int[][] masks) {
+                      List<LRDU> fronts, int[][] masks, List<String> why) {
         int n = CablePart.normalAxis(face.toEnumFacing().get3DDataValue());
         for (End end : endsNear(v, face, h)) {
             CablePart c = (CablePart) v.parts.get(end.part());
@@ -320,7 +338,7 @@ public final class DevicePlacer {
                     o[b] = p[e + b] - 8;
                     Cut cut = r == 0 ? null : trim(end, c, tip);
                     if (r > 0 && cut == null) continue;
-                    if (tryAt(v, stack, slot, face, o, front, cut) == null) return new Plan(o[0], o[1], o[2], front, cut, null);
+                    if (tryAt(v, stack, slot, face, o, front, cut, why) == null) return new Plan(o[0], o[1], o[2], front, cut, null);
                 }
         }
         return null;
@@ -347,7 +365,7 @@ public final class DevicePlacer {
 
     /** One pin of the cable's kind touching the side of the cable, on the click's side first. */
     static Plan tap(VoxelNode v, SixNodeDescriptor d, ItemStack stack, int slot, Direction face, double[] h, Seg seg,
-                    List<LRDU> fronts, int[][] masks) {
+                    List<LRDU> fronts, int[][] masks, List<String> why) {
         if (seg == null) return null;
         int a = seg.axis, n = CablePart.normalAxis(face.toEnumFacing().get3DDataValue()), b = 3 - n - a;
         int w = seg.c.tierInfo().width(), line = seg.line[b];
@@ -368,7 +386,7 @@ public final class DevicePlacer {
                 int[] o = new int[3];
                 o[a] = ca - 8;
                 o[b] = cb - 8;
-                if (tryAt(v, stack, slot, face, o, front, null) == null) return new Plan(o[0], o[1], o[2], front, null, null);
+                if (tryAt(v, stack, slot, face, o, front, null, why) == null) return new Plan(o[0], o[1], o[2], front, null, null);
             }
         }
         return null;

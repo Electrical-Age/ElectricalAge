@@ -77,11 +77,11 @@ from the joints (below); the rules above only record them:
   `connectPeerPins`); joints toward a block out of the simulation and burnt pieces' are kept.
 - **Editors' joints:** `Laying.lay` writes CONT/SPLICE between consecutive pieces of a route (`CableLinks.laid`);
   `removePart` drops joints pointing at the piece (`forgetPiece`), a block broken or reverted drops all joints into it
-  (`forget`); a device put on a cable hands the old piece's joints to the cut's pieces (`CableLinks.cut`); a recolour
+  (`forget`); a device put on a cable hands the old piece's joints to the cut's pieces (`CableLinks.cut`, `VoxelNode.noteCut`); a recolour
   keeps id and joints (`copyStateFrom`).
 - **What an edit makes, recorded (links freeze, todo #681):** every connect runs the rules in record-only mode, and
   the joints they add that touch what an edit just made become the editor's (`VoxelNode.pending`, `settle`): a part
-  given its id (laid, cut, converted, fitted), a device placed in a slot or turned by the wrench (`elementPlaced`,
+  given its id (laid, converted, fitted), a device placed in a slot or turned by the wrench (`elementPlaced`,
   `scopeSlot`: its old joints go first), a fitting fitted, turned or given its pin (`refit`, `applyPins`: the joints at
   its point go first), a pin whose kind changed (a Hub's slots: `scopePins`), a machine placed beside (EA's
   `NodeBase.onBlockPlacedBy` and a six-node element in a plain block: `neighbourPlaced`; a Machine API machine hosted
@@ -146,8 +146,15 @@ from the joints (below); the rules above only record them:
   a cable beside its end rests on it (lashtear 2026-12-10: a route from a pin over the floor cable next to it,
   `links_lay_climb_over_cable_near_ends_no_link`), and one joined to a cable doesn't take the one beside it. A kit's
   route ended on the floor against an old cable's free end, not clicked on that cable, doesn't join it either. Placing
-  a device or fitting, a cut, a block recorded whole record as before. An edit deferred for a neighbour out of the simulation loses the lay (it is not
+  a device or fitting, a block recorded whole record as before. An edit deferred for a neighbour out of the simulation loses the lay (it is not
   saved) and records all it touches when the neighbour joins. GameTests `links_lay_*`.
+- **A cut joins nothing new:** the pieces a device's cut or trim leaves aren't new cable. They keep what the whole cable
+  was joined to, are joined to the device, and record nothing else they touch (a cable they rest on or lie against, a
+  pin they end at). Joints at its ends are handed on at once; those at its body (a pin on its side, a touch) are found
+  again by the record pass, which takes only what the whole cable was joined to (`Pending.cuts`, `CableLinks.held`).
+  That list waits and is saved with the edit, so a cut made in stopped land, or beside it, joins no more on the thaw than
+  one made in running time. A cable cut before its own laying was recorded waits for all it touches, as uncut. GameTests
+  `links_cut_*`, `rest_cut_across_frozen*`.
 - **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
   that isn't in the simulation (Stasis), or isn't there yet but may come without being placed (no node, and its chunk
   unloaded or a block entity there: a Machine API machine or circuit hosted a tick later; `mayHostLater`). It keeps, per face, what the edit made (`deferred`: its pieces,
@@ -834,9 +841,9 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   each piece (`restsUnder`); a recolour keeps them.
   A device cuts or trims (`DevicePlacer.cuttable`) a cable on the block's face that rests across it, but none resting
   inside the block (on pads, or flush: off the face the device's pins are on); and only if every piece kept rests or
-  lies on solid all along and no other cable, here or beside, loses its rest (`VoxelNode.cutHolds`). Such a cut records no touch across a face the
-  whole cable wasn't joined by (`VoxelNode.heldTouch`): its pieces stay unjoined from what they rest on. GameTests
-  `rest_cut_*`.
+  lies on solid all along. No device cuts any cable, resting or not, where another one, here or beside, would lose its
+  rest by it (`DevicePlacer.tryAt`, `VoxelNode.lostRests`; one that had lost it already doesn't count): the device goes
+  beside the cable, or the refusal says why. GameTests `rest_cut_*`.
 - **Breaking:** at the end of every `VoxelNode.changed()` (every way a part leaves: a player, the shears, `removePart`,
   a junction pruned, a lay taken back, a revert), `settleRests` finds pieces whose rest lost its support (`Rests.lost`:
   no cable piece, pipe or junction beyond a pad, or in a flush rest's layer), and with them the air stretch that leaned

@@ -339,8 +339,9 @@ public final class CableLinks {
     /**
      * A device was put on a cable (DevicePlacer): the piece old was replaced by a and b (either null; a trim leaves one).
      * Each of old's ends that a new piece still has keeps its joints there, and the joints others had on that end follow
-     * it; a splice onto old moves to the piece whose line holds its point. The editors' joints only: the rules record
-     * the implied ones afresh as the block reconnects. Joints at ends the device now takes are dropped.
+     * it; a splice onto old moves to the piece whose line holds its point. The editors' joints only: the implied ones and
+     * those at the body (a pin on its side, a touch) are recorded afresh as the block reconnects, for the pieces that still
+     * reach what old was joined to (held, VoxelNode.noteCut). Joints at ends the device now takes are dropped.
      */
     static void cut(VoxelNode node, CablePart old, CablePart a, CablePart b) {
         int[][] oe = old.ends();
@@ -397,6 +398,37 @@ public final class CableLinks {
             }
             if (edited) changed(v);
         }
+    }
+
+    /** What piece old, just cut out of node, was joined to: its joints, and the others' onto it (a splice is the branch's
+     *  only), as old would hold them, without the rules' own finds. A cable joint's target counts, not its kind. */
+    static List<int[]> held(VoxelNode node, CablePart old) {
+        List<int[]> out = new java.util.ArrayList<>();
+        for (int[] j : old.joints) if (!old.ruleOnly.contains(j)) out.add(j.clone());
+        for (int f = 0; f <= 6; f++) {
+            int[] d = f < 6 ? CableRouter.DV[f] : new int[3];
+            VoxelNode v = node.at(d[0], d[1], d[2]);
+            if (v == null) continue;
+            for (VoxelPart p : v.parts)
+                if (p instanceof CablePart c)
+                    for (int[] j : c.joints)
+                        if (target(j) == old.id && !c.ruleOnly.contains(j) && j[2] == -d[0] && j[3] == -d[1] && j[4] == -d[2]) out.add(reversed(j, c.id));
+        }
+        return out;
+    }
+
+    /** Cable joint j of the piece with this id, as the piece it points at would hold it (kind and target only). */
+    static int[] reversed(int[] j, int id) {
+        return new int[]{kind(j), -1, -j[2], -j[3], -j[4], id};
+    }
+
+    /** Do two joints of one cable lead to the same thing: the same piece (whatever the kind), device pin, machine edge or
+     *  fitting (whichever end)? */
+    static boolean sameTarget(int[] a, int[] b) {
+        boolean cable = target(a) >= 0;
+        if (cable != target(b) >= 0 || !cable && (kind(a) != kind(b) || a.length != b.length)) return false;
+        for (int i = 2; i < (cable ? 6 : a.length); i++) if (a[i] != b[i]) return false;
+        return true;
     }
 
     /** The device in slot of node goes or is turned (its pins move): joints toward it, here and in the face neighbours,

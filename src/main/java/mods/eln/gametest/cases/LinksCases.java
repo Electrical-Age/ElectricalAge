@@ -35,6 +35,7 @@ public final class LinksCases {
         cases.add(new FrozenMigrates());
         for (String row : ApiMachine.ROWS) cases.add(new ApiMachine(row));
         for (String row : DeferredScope.ROWS) cases.add(new DeferredScope(row));
+        for (String row : CutScope.ROWS) cases.add(new CutScope(row));
         for (String row : Adopted.ROWS) cases.add(new Adopted(row));
         cases.add(new ApiCircuit(true));
         cases.add(new ApiCircuit(false));
@@ -535,6 +536,121 @@ public final class LinksCases {
             c.check(id() + ": while out of the simulation, no link", !linkedFrozen, "");
             if (row.equals("unrelated_edit_no_link")) c.check(id() + ": thawed, still no link: the edit didn't touch that contact", !linked, "");
             else c.check(id() + ": thawed, linked by the recorded edit", linked, "");
+        }
+    }
+
+    /**
+     * A device put in line on a cable (which cuts it) links the cable to that device and to nothing else new: what its
+     * pieces touch, unjoined, stays unjoined. Rows: a VHV cable (x 1) whose end lies against the side of another beside the face; that with the
+     * cut made, saved and loaded while its own block, or the one beside, is out of the simulation, then thawed; the two
+     * joined there by an edit: still joined; laid against it in stopped land and cut before the thaw records it: joined, as
+     * uncut; an LV cable meeting another end to end across the face, unjoined; an LV cable ending at a Voltage Probe's pin
+     * in the next block, unjoined, and one joined to it: still joined.
+     */
+    static final class CutScope implements TestCase {
+        static final String[] ROWS = {"beside_no_link", "beside_frozen_no_link", "beside_frozen_there_no_link", "beside_joined", "beside_laid_frozen",
+            "end_to_end_no_link", "at_pin_no_link", "at_pin_joined"};
+        final String row;
+        String err = "", joints = "";
+        boolean before, after, relay;
+        int pieces;
+
+        CutScope(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_cut_" + row;
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public void build(TestContext c) {
+            BlockPos a = c.at(1, 1, 1), b = c.at(2, 1, 1), n0 = a.north();
+            boolean was = VoxelNode.linksFrozen, beside = row.startsWith("beside"), pin = row.startsWith("at_pin"), joined = !row.endsWith("no_link");
+            var veto = mods.eln.node.NodeBase.simulationVeto;
+            VoxelNode.linksFrozen = true;
+            try {
+                int vhv = CablePart.tierOf("Very High Voltage Cable");
+                int tier = beside ? vhv : CableCases.LV;
+                CablePart cable = new CablePart(tier, CableCases.DOWN, pin ? new int[]{8, 0, 0, 8, 0, 16} : new int[]{0, 0, 8, 16, 0, 8});
+                if (row.equals("beside_laid_frozen")) {
+                    CableCases.voxel(c, a, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, 0, 2, 4, 0, 2})));   // (in the simulation before)
+                    CableCases.voxel(c, b, List.of(new CablePart(tier, CableCases.DOWN, new int[]{2, 0, 0, 2, 0, 16})));
+                    mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(a);
+                    c.voxelByEntity(a).reconnect();
+                }
+                if (pin) {
+                    // (a probe in the block north, its pin's tip on the face, where the cable's end comes)
+                    CableCases.voxel(c, n0, List.of(new CablePart(CableCases.LV, CableCases.DOWN, new int[]{0, 0, 2, 4, 0, 2})));
+                    String e = c.voxelByEntity(n0).placeAnywhere(VoxelDeviceCases.desc("Voltage Probe").newItemStack(), Direction.YN, 0.5, 0.03, 12 / 16.0, c.player());
+                    if (e != null) throw new IllegalStateException("probe: " + e);
+                    joints += "contact " + java.util.Arrays.toString(c.voxelByEntity(n0).pinContactsForTests().get(0)) + " ";
+                }
+                CableCases.voxel(c, a, List.of(cable));
+                if (!pin && !row.equals("beside_laid_frozen"))
+                    CableCases.voxel(c, b, List.of(new CablePart(tier, CableCases.DOWN, beside ? new int[]{2, 0, 0, 2, 0, 16} : new int[]{0, 0, 8, 16, 0, 8})));
+                if (!joined) {   // (they touch, but no edit joined them)
+                    c.voxelByEntity(a).clearJointsForTests();
+                    if (!pin) c.voxelByEntity(b).clearJointsForTests();
+                    c.voxelByEntity(a).reconnect();
+                    if (!pin) c.voxelByEntity(b).reconnect();
+                }
+                before = joinedTo(c, a, cable.tier, pin);
+                BlockPos out = row.equals("beside_frozen_no_link") ? a : row.equals("beside_frozen_there_no_link") ? b : null;
+                if (out != null) {
+                    mods.eln.node.NodeBase.simulationVeto = n -> n.coordonate.pos().equals(out);
+                    c.voxelByEntity(out).reconnect();
+                }
+                String e = c.voxelByEntity(a).placeAnywhere(VoxelDeviceCases.desc(beside ? "Very High Voltage Relay" : "Low Voltage Relay").newItemStack(), Direction.YN,
+                    0.5, 0.03, 0.5, c.player());
+                if (e != null) throw new IllegalStateException("relay: " + e);
+                if (mods.eln.node.NodeBase.simulationVeto != veto) {
+                    c.reload(a);
+                    mods.eln.node.NodeBase.simulationVeto = veto;
+                    c.voxelByEntity(out == null ? a : out).reconnect();   // (the thaw)
+                }
+                after = joinedTo(c, a, cable.tier, pin);
+                List<CablePart> cut = new ArrayList<>();
+                for (var p : c.voxelByEntity(a).parts) if (p instanceof CablePart k && k.tier == tier && mine(k)) cut.add(k);
+                pieces = cut.size();
+                relay = true;
+                int slot = c.voxelByEntity(a).lastSlotForTests();
+                for (CablePart k : cut) {
+                    relay &= k.joints.stream().anyMatch(j -> CableLinks.kind(j) == CableLinks.TERM_ELEMENT && j[5] == slot);
+                    joints += k.joints.stream().map(CableLinks::describe).toList() + "; ";
+                }
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            } finally {
+                mods.eln.node.NodeBase.simulationVeto = veto;
+                VoxelNode.linksFrozen = was;
+            }
+        }
+
+        /** Is the piece the cable under test (or part of it)? */
+        static boolean mine(CablePart k) {
+            return k.points[0] == 8 || k.points[2] == 8;
+        }
+
+        /** Is the cable in a joined to the one beside, or to the probe in the block north? */
+        static boolean joinedTo(TestContext c, BlockPos a, int tier, boolean pin) {
+            for (var p : c.voxelByEntity(a).parts)
+                if (p instanceof CablePart k && k.tier == tier && mine(k))
+                    for (int[] j : k.joints)
+                        if (pin ? CableLinks.kind(j) == CableLinks.TERM_ELEMENT && j[4] == -1
+                            : (CableLinks.kind(j) == CableLinks.TOUCH || CableLinks.kind(j) == CableLinks.CONT) && j[2] == 1) return true;
+            return false;
+        }
+
+        public void measure(TestContext c) {
+            boolean joined = !row.endsWith("no_link");
+            c.check(id() + ": built", err.isEmpty(), err + " " + joints);
+            c.check(id() + ": the cable cut in two, both pieces joined to the relay", pieces == 2 && relay, pieces + " pieces: " + joints);
+            c.check(id() + ": before the cut " + (joined ? "joined" : "not joined") + " to what it touches", row.equals("beside_laid_frozen") || before == joined, joints);
+            c.check(id() + ": after it, the same", after == joined, joints);
         }
     }
 
