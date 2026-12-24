@@ -918,7 +918,9 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   router can't know that before its route is cut into pieces, so `CablePlacer.route` asks `mayMeet` of the pieces of the
   route found (`overOld`), and if one fails (a riser inside a wide cable beside its line) routes again with the joined
   cable free only for runs on its own face (`onItsFace`). A route that still fails is refused by the preview as by the
-  click. So nearly every route takes one search, one with such a fault two or three.
+  click. So nearly every route takes one search, one with such a fault two or three. The searches after the first
+  also try supports only within their time, in the preview as on the server (`fallback`), so the preview doesn't refuse a
+  route the server would find.
   Another cable stays in the way however near it lies, side by side with the joined one included (it was freed too, so
   the preview showed a route through it and the click refused: "something is in the way"). Only solid blocks reduce its clearance there.
 - Per kind, in its spec (`RoutePlacer.Spec`): the ends (`endAt`: a cable's connectors and edge rule, a pipe's ports,

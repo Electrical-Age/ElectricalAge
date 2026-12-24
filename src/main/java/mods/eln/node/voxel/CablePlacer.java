@@ -264,13 +264,14 @@ public final class CablePlacer {
         JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);
         JoinRun ej = endJoin == null ? null : JoinRun.cable(view, endJoin, end.attach(), tier, spec);
         boolean free = true, onFace = false;
-        RoutePlacer.Routed<List<CableRouter.Step>> r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, free, onFace, budgetMs, searcher);
+        RoutePlacer.Routed<List<CableRouter.Step>> r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, free, onFace, budgetMs, searcher, false);
         // (a route that came back onto or across the old cable away from its cut, as after a waypoint: the freed voxels
         // let it. Routed again without them, as before JoinRun, it goes round; through the free cube round the join
         // point it still can, and is refused rather than laid over the old cable or refused only by the click)
         // (one with a piece the lay would refuse over the old cable, as a riser inside a wide cable beside its line: routed
         // again with only runs on the old cable's own face free to run inside it. Each fault is tried once, so three
-        // searches at most, and one for nearly every route)
+        // searches at most, and one for nearly every route: each has its own budget, so on the server's thread three can
+        // take 600 ms)
         CablePart.Tier ti = tierOf(tier, spec);
         while (true) {
             boolean crosses = crosses(r, sj, ej, ti);
@@ -279,7 +280,7 @@ public final class CablePlacer {
             else if (!onFace) onFace = true;
             else if (free) free = false;
             else return new RoutePlacer.Routed<>("it crosses the cable it joins", 0, null);
-            r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, free, onFace, budgetMs, null);
+            r = route(view, tier, spec, start, startJoin, sj, wps, end, endJoin, ej, free, onFace, budgetMs, null, true);
         }
         // (to a fitting's pin in mid-air, which a cable reaches only along its line, within the air allowance like any
         // stretch: the wrench points it elsewhere)
@@ -428,7 +429,7 @@ public final class CablePlacer {
      *  cut where it leaves them. */
     private static RoutePlacer.Routed<List<CableRouter.Step>> route(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin,
                                                                      JoinRun sj, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin,
-                                                                     JoinRun ej, boolean free, boolean onFace, long budgetMs, Searcher searcher) {
+                                                                     JoinRun ej, boolean free, boolean onFace, long budgetMs, Searcher searcher, boolean again) {
         CableRouter.Space s = joinSpace(view, sj, ej, startJoin, endJoin, free);
         if (onFace) s = onItsFace(view, s, sj, ej, start, startJoin, end, endJoin, free);
         CablePart.Tier t = tierOf(tier, spec);
@@ -439,8 +440,10 @@ public final class CablePlacer {
         if (startJoin != null) joins.add(startJoin);
         if (endJoin != null) joins.add(endJoin);
         CableRouter.Result r = searcher == null ? null : searcher.search(s, space(view), joins);
+        // (the first search with a placement's cache goes without the supports-only fallback, as the preview's time allows;
+        // one after it (again), the time part spent, with it, as a click's: else the preview refused a route the server finds)
         if (r == null) r = cache == null ? CableRouter.route(s, t.width(), t.height(), start, wps, end, budgetMs)
-            : SurfaceRouter.route(s, space(view), joins, RouteKind.cable("cable", t.width(), t.height()), start, wps, end, budgetMs, cache, null, false);
+            : SurfaceRouter.route(s, space(view), joins, RouteKind.cable("cable", t.width(), t.height()), start, wps, end, budgetMs, cache, null, again);
         if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
         List<CableRouter.Step> steps = r.steps;
         if (sj != null && steps != null) steps = sj.trimStepsHead(steps);
