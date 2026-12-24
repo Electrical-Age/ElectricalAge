@@ -244,6 +244,7 @@ class StdlibTest {
         var notice = screen.scene.windows.get(253);
         assertNotNull(notice, "asks for a disk: " + screen.scene.windows.keySet());
         assertEquals("image", notice.elements.get(1).kind);
+        assertEquals(253, screen.scene.active, "it has the keyboard");
         type("(+ 1 2)");
         tick(20, "\n3\n> ");
         assertNull(screen.scene.windows.get(253), "the Shell is in use");

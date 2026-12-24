@@ -1358,7 +1358,7 @@
   [env]
   (ui/window NOTICE 23 6 34 11 "No disk" [:close :drag])
   (ui/image NOTICE 1 10 0 14 6 4090)
-  (ui/text NOTICE 2 2 7 :white "     Insert a System disk")
+  (ui/text NOTICE 2 1 7 :white "      Insert a System disk")
   # (the window in front has the keyboard on every screen: who types here means the Shell)
   (ui/line NOTICE 4 0 8 :fill "> " (fn [text seq]
                                      (def shell (get ui-handlers [1 2]))
@@ -1367,6 +1367,7 @@
                                      (shell text seq)))
   (ui/button NOTICE 3 10 10 14 "Use the Shell" (fn [] (close-notice) (ui/focus 1)))
   (put win-handlers NOTICE @{:close (fn [] (close-notice) (ui/focus 1))})
+  (ui/focus NOTICE)   # (a screen open since before the restart has the Shell in its hands)
   (def me (spawn (fn []
                    (def me (fiber/current))
                    (each k [0 2 4 6]
@@ -1377,8 +1378,9 @@
                      (unless (= seen stamps)
                        (set stamps seen)
                        (if (some disk/exists? startable) (do (close-notice) (autorun env))
-                         (ui/text NOTICE 2 2 7 :white
-                                  (string/format "%-32s" (or (drive-says :a) (drive-says :b) "     Insert a System disk")))))
+                         (let [says (or (drive-says :a) (drive-says :b) "Insert a System disk")]
+                           (ui/text NOTICE 2 1 7 :white
+                                    (string/format "%-32s" (string (string/repeat " " (div (- 32 (length says)) 2)) says))))))
                      (when (= notice me) (sleep 1))))))
   (put system me true)   # (Break leaves it alone)
   (set notice me))
