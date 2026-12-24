@@ -306,9 +306,9 @@ public final class RouteGateCases {
                 List.of(at(mid), at(floor(c, 3, 6, 0)), at(floor(c, 4, 6, 0)), at(floor(c, 4, 9, 0)), at(floor(c, 3, 9, 0)))), "the route doesn't fit there now (something is in the way)"});
             rows.add(new String[]{"on an old pipe, with no join there", gate(c, mid, null, List.of(), side, null, from), "the route doesn't fit there now (something is in the way)"});
             for (int x = 1; x <= 5; x++) c.level().removeBlock(c.at(x, 1, 7), false);
-            rows.add(new String[]{"from an old pipe gone since", gate(c, mid, at(mid), List.of(), side, null, from), "Can't join there: ..."});
+            rows.add(new String[]{"from an old pipe gone since", gate(c, mid, at(mid), List.of(), side, null, from), "Can't join at the start: ..."});
             rows.add(new String[]{"onto an old pipe gone since", gate(c, side, null, List.of(), mid, at(mid), to), "Can't join there: ..."});
-            rows.add(new String[]{"between old pipes gone since", gate(c, j1, at(j1), List.of(floor(c, 2, 4, 0)), mid, at(mid), both), "Can't join there: ..."});
+            rows.add(new String[]{"between old pipes gone since", gate(c, j1, at(j1), List.of(floor(c, 2, 4, 0)), mid, at(mid), both), "Can't join at the start: ..."});
         }
 
         /** The player's kit clicks for the route along the floor: the last one's note ("null": laid). */

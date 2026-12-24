@@ -273,7 +273,7 @@ public final class PipePlacer {
             // as a cable route coming back across its cable; AdventurAgent read "doesn't end in the pipe's block")
             if (j != null && piecesIn(r.path(), j) > 1) return new RoutePlacer.Routed<>(CROSSES, 0, null);
             String err = j == null ? null : joinError(view, spec, r.path(), j);
-            if (err != null) return RoutePlacer.Routed.said("Can't join there: " + err);
+            if (err != null) return RoutePlacer.Routed.said((j == r.startJoin() ? "Can't join at the start: " : "Can't join there: ") + err);
         }
         return r;
     }
