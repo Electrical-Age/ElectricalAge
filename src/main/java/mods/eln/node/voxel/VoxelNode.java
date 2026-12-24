@@ -4417,7 +4417,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (other instanceof mods.eln.node.FacePins fp)   // an edge with several pins: only by pin (connectPeerPins)
             for (var pin : fp.facePins(side.getInverse()))
                 if (side.getInverse().applyLRDU(pin.lrdu()).toEnumFacing().get3DDataValue() == a) return null;
-        for (CableNet.Conductor k : recordOnly ? cables.valid() : cables.live())   // (recorded on a burnt one: ends(true))
+        List<CableNet.Conductor> all = cables.live();
+        // (a record pass: on a burnt one too, ends(true), but after the working ones: the edge takes one cable)
+        if (recordOnly) for (CableNet.Conductor k : cables.valid()) if (k.isBurntNow()) all.add(k);
+        for (CableNet.Conductor k : all)
             for (CablePart c : k.parts) {
                 List<CablePart.Port> ps = c.cablePorts();
                 for (CablePart.Port p : ps) {
@@ -4494,6 +4497,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         nodeConnectionList.add(c);
         other.nodeConnectionList.add(c);
         other.setNeedPublish(true);
+    }
+
+    /** Is this cable piece's conductor linked electrically to the machine beside (GameTests)? */
+    public boolean linkedForTests(CablePart part, mods.eln.node.NodeBase machine) {
+        CableNet.Conductor k = cables.of.get(part);
+        if (k == null || k.load == null) return false;
+        for (var c : nodeConnectionList)
+            if (c.other(this) == machine && c.electrical() != null && (c.electrical().aPin == k.load || c.electrical().bPin == k.load)) return true;
+        return false;
     }
 
     /** Every live link this block made or holds (CableVerify): {layer 'E', 'T' or 'B', one end, the other}. */

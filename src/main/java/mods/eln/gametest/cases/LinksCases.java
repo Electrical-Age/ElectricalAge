@@ -37,6 +37,7 @@ public final class LinksCases {
         for (String row : DeferredScope.ROWS) cases.add(new DeferredScope(row));
         for (String row : CutScope.ROWS) cases.add(new CutScope(row));
         for (String row : EditJoins.ROWS) cases.add(new EditJoins(row));
+        for (String row : BesideBurnt.ROWS) cases.add(new BesideBurnt(row));
         for (String row : Adopted.ROWS) cases.add(new Adopted(row));
         cases.add(new ApiCircuit(true));
         cases.add(new ApiCircuit(false));
@@ -909,6 +910,74 @@ public final class LinksCases {
             c.check(id() + ": what was added is joined to the old cable", joined, note);
             boolean want = row.equals("repaired") || row.equals("burnt_touch");
             c.check(id() + (want ? ": the two cables lying against each other are joined" : ": the two old cables stay unjoined"), across == want, note);
+        }
+    }
+
+    /**
+     * Two LV cables side by side in one block, both ending at a 48V Electric Heater's face, one of them burnt: the machine
+     * takes the working one. Rows: the burnt one laid first, or last, then the heater placed; "replaced", the heater there
+     * first, its cable burnt, a new one laid beside it. Then the burnt one is repaired (the edge
+     * takes one cable: which was joined first), and then broken: the machine is on the other.
+     */
+    static final class BesideBurnt implements TestCase {
+        static final String[] ROWS = {"burnt_first", "burnt_last", "replaced"};
+        final String row;
+        String err = "", note = "";
+        boolean working, burnt, workingAfter, burntAfter, workingAlone;
+
+        BesideBurnt(String row) {
+            this.row = row;
+        }
+
+        public String id() {
+            return "links_beside_burnt_" + row;
+        }
+
+        public void build(TestContext c) {
+            BlockPos a = c.at(1, 1, 1), b = a.east();
+            boolean was = VoxelNode.linksFrozen;
+            VoxelNode.linksFrozen = true;
+            try {
+                CablePart bad = new CablePart(CableCases.LV, CableCases.DOWN, new int[]{6, 0, 4, 16, 0, 4});
+                CablePart good = new CablePart(CableCases.LV, CableCases.DOWN, new int[]{6, 0, 10, 16, 0, 10});
+                if (row.equals("burnt_last")) CableCases.voxel(c, a, List.of(good));
+                CableCases.voxel(c, a, List.of(bad));
+                if (row.equals("burnt_first")) CableCases.voxel(c, a, List.of(good));
+                if (row.equals("replaced")) Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), b, Direction.ZN);
+                VoxelNode v = c.voxelByEntity(a);
+                note(c, a, "at first");
+                v.burnableOf(bad).burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
+                if (row.equals("replaced")) CableCases.voxel(c, a, List.of(good));
+                else Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), b, Direction.ZN);
+                var heater = v.getNeighbor(Direction.XP);
+                working = v.linkedForTests(good, heater);
+                burnt = v.linkedForTests(bad, heater);
+                note(c, a, "with one burnt");
+                v.burnableOf(bad).repair();
+                workingAfter = v.linkedForTests(good, heater);
+                burntAfter = v.linkedForTests(bad, heater);
+                note(c, a, "repaired");
+                v.playerAskToBreakPart(c.player(), v.parts.indexOf(bad));
+                workingAlone = v.linkedForTests(good, heater);
+            } catch (RuntimeException e) {
+                err = String.valueOf(e);
+            } finally {
+                VoxelNode.linksFrozen = was;
+            }
+        }
+
+        private void note(TestContext c, BlockPos a, String when) {
+            note += when + ":";
+            for (var p : c.voxelByEntity(a).parts) if (p instanceof CablePart k) note += " #" + k.id + k.joints.stream().map(CableLinks::describe).toList();
+            note += "; ";
+        }
+
+        public void measure(TestContext c) {
+            note += "linked with one burnt: working " + working + ", burnt " + burnt + "; repaired: working " + workingAfter + ", other " + burntAfter;
+            c.check(id() + ": built", err.isEmpty(), err + " " + note);
+            c.check(id() + ": the machine is linked to the working cable, not to the burnt one", working && !burnt, note);
+            c.check(id() + ": the other repaired, the machine is still linked to one", workingAfter != burntAfter, note);
+            c.check(id() + ": that one broken, it is linked to the other", workingAlone, note);
         }
     }
 
