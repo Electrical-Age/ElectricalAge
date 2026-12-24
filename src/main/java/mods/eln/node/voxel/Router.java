@@ -400,17 +400,9 @@ public final class Router {
                                   PipeRouter.End end, long budgetMs) {
         long deadline = System.nanoTime() + budgetMs * 1_000_000;
         try {
-            // (a port off the lattice, a device's drawn flange between its points: straight out, then across onto it)
-            List<long[]> head = jog(space, kind, start), tail = jog(space, kind, end);
-            if (head != null) {
-                long[] r = head.get(head.size() - 1);
-                start = new PipeRouter.End(r[0], r[1], r[2], -1);
-            }
-            if (tail != null) {
-                long[] r = tail.get(tail.size() - 1);
-                end = new PipeRouter.End(r[0], r[1], r[2], -1);
-            }
-            PipeRouter.Result inner = freeLegs(space, kind, start, waypoints, end, deadline);
+            Jogs j = jogs(space, kind, start, end);
+            List<long[]> head = j.head, tail = j.tail;
+            PipeRouter.Result inner = freeLegs(space, kind, j.start, waypoints, j.end, deadline);
             if (inner.error != null || head == null && tail == null) return inner;
             List<long[]> pts = new ArrayList<>();
             if (head != null) pts.addAll(head.subList(0, head.size() - 1));
@@ -420,6 +412,22 @@ public final class Router {
         } catch (PipeRouter.GaveUp e) {
             return new PipeRouter.Result(null, GAVE_UP);
         }
+    }
+
+    /** A route's ends on the lattice, and the way from each port off it (jog: a device's drawn flange between the lattice's
+     *  points; straight out, then across onto it), or null: the end is where it was. */
+    private record Jogs(PipeRouter.End start, PipeRouter.End end, List<long[]> head, List<long[]> tail) {
+    }
+
+    private static Jogs jogs(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, PipeRouter.End end) {
+        List<long[]> head = jog(space, kind, start), tail = jog(space, kind, end);
+        return new Jogs(head == null ? start : last(head), tail == null ? end : last(tail), head, tail);
+    }
+
+    /** The last of a jog's points, as a free end. */
+    private static PipeRouter.End last(List<long[]> jog) {
+        long[] r = jog.get(jog.size() - 1);
+        return new PipeRouter.End(r[0], r[1], r[2], -1);
     }
 
     /**
@@ -482,24 +490,42 @@ public final class Router {
 
     static PipeRouter.Result freeLegs(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
                                       PipeRouter.End end, long deadline) {
-        List<PipeRouter.End> stops = new ArrayList<>();
-        stops.add(start);
-        stops.addAll(waypoints);
-        stops.add(end);
+        List<PipeRouter.End> stops = stops(start, waypoints, end);
         List<long[]> pts = new ArrayList<>();
         int arriveDir = -1;
         for (int leg = 0; leg + 1 < stops.size(); leg++) {
             PipeRouter.End a = stops.get(leg), b = stops.get(leg + 1);
             // leave a port along its direction; a waypoint continues the way the last leg arrived (no forced bend)
             int leaveDir = leg == 0 ? a.dir() : -1;
-            int arrive = leg + 2 == stops.size() && b.dir() >= 0 ? b.dir() ^ 1 : -1;   // (arrive into a port: opposite its out-direction)
+            int arrive = arrive(stops, leg);
             List<long[]> p = freeLeg(space, kind, a, b, leaveDir, arriveDir, arrive, deadline);
             if (p == null) return new PipeRouter.Result(null, leg == 0 && stops.size() == 2 ? "no path" : "no path on leg " + (leg + 1));
+            int steps = p.size() - 1;
             if (!pts.isEmpty()) p.remove(0);
             pts.addAll(p);
-            arriveDir = p.size() >= 2 ? PipeRouter.dirOf(pts.get(pts.size() - 2), pts.get(pts.size() - 1)) : arriveDir;
+            if (carries(leg, steps)) arriveDir = PipeRouter.dirOf(pts.get(pts.size() - 2), pts.get(pts.size() - 1));
         }
         return new PipeRouter.Result(PipeRouter.simplify(pts), null);
+    }
+
+    private static List<PipeRouter.End> stops(PipeRouter.End start, List<PipeRouter.End> waypoints, PipeRouter.End end) {
+        List<PipeRouter.End> stops = new ArrayList<>();
+        stops.add(start);
+        stops.addAll(waypoints);
+        stops.add(end);
+        return stops;
+    }
+
+    /** The direction a leg must arrive in: into a port, opposite its out-direction; -1 (any) at a waypoint or a free end. */
+    private static int arrive(List<PipeRouter.End> stops, int leg) {
+        PipeRouter.End b = stops.get(leg + 1);
+        return leg + 2 == stops.size() && b.dir() >= 0 ? b.dir() ^ 1 : -1;
+    }
+
+    /** Does the next leg go on in this one's last direction (it may not double back on it)? After a leg of no steps, or
+     *  a later leg of one, it goes on in the direction before that. */
+    private static boolean carries(int leg, int steps) {
+        return steps >= (leg == 0 ? 1 : 2);
     }
 
     /** A free search state: the point and the last move. */
@@ -525,14 +551,9 @@ public final class Router {
                 long[] p = {k.x(), k.y(), k.z()};
                 for (int d = 0; d < 6; d++) {
                     if (k.equals(k0) && leaveDir >= 0 && d != leaveDir) continue;   // (leave a port straight out)
-                    if (k.dir() >= 0 && d == (k.dir() ^ 1)) continue;               // (no doubling back)
                     long[] q = {p[0] + CableRouter.DV[d][0] * lattice, p[1] + CableRouter.DV[d][1] * lattice, p[2] + CableRouter.DV[d][2] * lattice};
                     if (out(q, lo, hi)) continue;
-                    // a run stays inside blocks: it crosses a face plane, never runs in one (or it would straddle two)
-                    boolean inPlane = false;
-                    for (int x = 0; x < 3; x++) if (x != CableRouter.axis(d) && Math.floorMod(q[x], 16) == 0) inPlane = true;
-                    if (inPlane) continue;
-                    if (freeStepBlocked(space, kind, p, d)) continue;
+                    if (freeRefused(space, kind, p, k.dir(), d) != null) continue;
                     long g = g0 + lattice + (k.dir() >= 0 && k.dir() != d ? kind.bend() : 0) + (freeSupported(space, kind, q, d) ? 0 : kind.unsupported())
                         + (Math.floorDiv(q[0], 16) != Math.floorDiv(p[0], 16) || Math.floorDiv(q[1], 16) != Math.floorDiv(p[1], 16)
                         || Math.floorDiv(q[2], 16) != Math.floorDiv(p[2], 16) ? kind.blockEntered() : 0);
@@ -543,6 +564,104 @@ public final class Router {
         List<long[]> path = new ArrayList<>();
         for (FKey c = goal; c != null; c = from.get(c)) path.add(0, new long[]{c.x(), c.y(), c.z()});
         return path;
+    }
+
+    /**
+     * Why a run at p that came along last (-1: from nowhere) may not go one lattice step along d, or null: the one rule of
+     * a free move, asked by the search for every step it tries and by replayFree for every step of a given route.
+     */
+    static String freeRefused(PipeRouter.Space space, RouteKind kind, long[] p, int last, int d) {
+        if (last >= 0 && d == (last ^ 1)) return "doubles back";
+        // a run stays inside blocks: it crosses a face plane, never runs in one (or it would straddle two)
+        for (int x = 0; x < 3; x++) if (x != CableRouter.axis(d) && Math.floorMod(p[x], 16) == 0) return "runs along a block's face";
+        return freeStepBlocked(space, kind, p, d) ? "something is in the way" : null;
+    }
+
+    /**
+     * Check a free route (points as the router returns them: corners and ends; others on a straight run may be there too)
+     * against the rule the search uses, in time linear in its length: from start, along its direction if it is a port (its
+     * jog if it is off the lattice), through the waypoints in order to end, into its port the same way, every lattice step
+     * freeRefused's. Each leg ends as the search's does, at the first point that satisfies it. Why not, or null. Only the
+     * search's margin round a leg isn't asked: a bound of its time, not a rule of the route.
+     */
+    static String replayFree(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints, PipeRouter.End end,
+                             List<long[]> pts) {
+        if (pts.isEmpty() || !at(pts.get(0), start)) return "doesn't begin at the start";
+        for (int i = 1; i < pts.size(); i++) {
+            int axes = 0;
+            for (int a = 0; a < 3; a++) if (pts.get(i)[a] != pts.get(i - 1)[a]) axes++;
+            if (axes != 1) return "a gap between points";
+        }
+        Jogs j = jogs(space, kind, start, end);
+        List<PipeRouter.End> stops = stops(j.start, waypoints, j.end);
+        int lattice = kind.lattice();
+        for (PipeRouter.End s : stops)
+            if (Math.floorMod(s.x(), lattice) != 0 || Math.floorMod(s.y(), lattice) != 0 || Math.floorMod(s.z(), lattice) != 0) return "an end off the lattice";
+        Walk w = new Walk(pts);
+        if (j.head != null && !w.along(j.head)) return "doesn't leave the port straight out";
+        int last = -1;
+        for (int leg = 0; leg + 1 < stops.size(); leg++) {
+            PipeRouter.End a = stops.get(leg), b = stops.get(leg + 1);
+            int arrive = arrive(stops, leg), dir = last, steps = 0;
+            while (!at(w.p, b) || arrive >= 0 && dir != arrive) {
+                int d = w.dir();
+                if (d < 0) return leg + 2 < stops.size() ? "misses waypoint " + (leg + 1) : at(w.p, b) ? "doesn't end straight into the port" : "doesn't reach the end";
+                if (leg == 0 && steps == 0 && a.dir() >= 0 && d != a.dir()) return "doesn't leave the port straight out";
+                long[] p = w.p.clone();
+                if (!w.go(d, lattice)) return "bends off the lattice";
+                String why = freeRefused(space, kind, p, dir, d);
+                if (why != null) return why;
+                dir = d;
+                steps++;
+            }
+            if (carries(leg, steps)) last = dir;
+        }
+        if (j.tail != null) {
+            List<long[]> in = new ArrayList<>(j.tail);
+            java.util.Collections.reverse(in);
+            if (!w.along(in)) return "doesn't end straight into the port";
+        }
+        return w.dir() < 0 ? null : "runs on past the end";
+    }
+
+    private static boolean at(long[] p, PipeRouter.End e) {
+        return p[0] == e.x() && p[1] == e.y() && p[2] == e.z();
+    }
+
+    /** A place on a route's polyline, moved along it. */
+    private static final class Walk {
+        final List<long[]> pts;
+        final long[] p;
+        /** The point ahead. */
+        private int next = 1;
+
+        Walk(List<long[]> pts) {
+            this.pts = pts;
+            p = pts.get(0).clone();
+        }
+
+        /** The direction it goes on in, or -1 at the end. */
+        int dir() {
+            return next < pts.size() ? PipeRouter.dirOf(p, pts.get(next)) : -1;
+        }
+
+        /** Go n voxels on; false if it doesn't go straight along d so far. */
+        boolean go(int d, long n) {
+            while (n > 0) {
+                if (dir() != d) return false;
+                long left = h(p, pts.get(next)), m = Math.min(n, left);
+                for (int a = 0; a < 3; a++) p[a] += CableRouter.DV[d][a] * m;
+                if (m == left) next++;
+                n -= m;
+            }
+            return true;
+        }
+
+        /** Go along a polyline that begins here; false if the route doesn't. */
+        boolean along(List<long[]> line) {
+            for (int i = 1; i < line.size(); i++) if (!go(PipeRouter.dirOf(line.get(i - 1), line.get(i)), h(line.get(i - 1), line.get(i)))) return false;
+            return true;
+        }
     }
 
     /** Does a run of this bore, moved one lattice step from p along dir, hit anything? */

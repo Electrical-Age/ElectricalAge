@@ -220,6 +220,173 @@ public class PipeRoutePropertyTest {
             () -> assertEquals("2851 found, 26565964 expanded, 681aed17ebb520c520ffc991", ports, "machines' ports, off the lattice too"));
     }
 
+    static RouteKind kind(Scene s) {
+        return RouteKind.pipe("pipe", s.bore());
+    }
+
+    static List<Found> found() {
+        List<Found> out = new ArrayList<>();
+        for (Batch b : List.of(Scenes.TOPS, Scenes.PORTS)) for (Found f : b.routes()) if (f.r().error == null) out.add(f);
+        return out;
+    }
+
+    static long[] plus(long[] p, int d, int n) {
+        int[] v = CableRouter.DV[d];
+        return new long[]{p[0] + v[0] * (long) n, p[1] + v[1] * (long) n, p[2] + v[2] * (long) n};
+    }
+
+    /** The replay (Router.replayFree) takes every route the search finds. */
+    @Test
+    void theReplayTakesEveryRouteFound() {
+        int n = 0, jogs = 0, shortLegs = 0;
+        for (Found f : found()) {
+            Scene s = f.s();
+            assertNull(Router.replayFree(s.sp(), kind(s), s.start(), s.waypoints(), s.end(), f.r().points), () -> "case " + f.c() + " " + s.text(f.r()));
+            n++;
+            if (Router.jog(s.sp(), kind(s), s.start()) != null || Router.jog(s.sp(), kind(s), s.end()) != null) jogs++;
+            for (int i = 1; i < s.waypoints().size(); i++) {
+                PipeRouter.End a = s.waypoints().get(i - 1), b = s.waypoints().get(i);
+                if (Math.abs(a.x() - b.x()) + Math.abs(a.y() - b.y()) + Math.abs(a.z() - b.z()) == 4) shortLegs++;
+            }
+        }
+        String cov = n + " routes, " + jogs + " from or to a port off the lattice, " + shortLegs + " legs of one step";
+        System.out.println("pipe replay: " + cov);
+        assertTrue(n > 5000 && jogs > 1000 && shortLegs > 50, cov);
+    }
+
+    /** Put a way round after point i of a route, back on it at its last point (maybe the route's next). */
+    static void detour(List<long[]> pts, int i, long[]... by) {
+        if (java.util.Arrays.equals(by[by.length - 1], pts.get(i + 1))) pts.remove(i + 1);
+        pts.addAll(i + 1, List.of(by));
+    }
+
+    /** What the changed routes were refused for, by the change. */
+    static final class Refusals {
+        final java.util.Map<String, java.util.Map<String, Integer>> by = new java.util.TreeMap<>();
+
+        /** The changed route must be refused. */
+        void refused(String change, Found f, PipeRouter.Space sp, PipeRouter.End start, List<PipeRouter.End> wps, PipeRouter.End end, List<long[]> pts) {
+            String why = Router.replayFree(sp, kind(f.s()), start, wps, end, pts);
+            assertNotNull(why, () -> change + ", case " + f.c() + " " + f.s().text(f.r()) + "; changed: " + start + " via " + wps + " to " + end + ": "
+                + pts.stream().map(java.util.Arrays::toString).toList());
+            by.computeIfAbsent(change, k -> new java.util.TreeMap<>()).merge(why, 1, Integer::sum);
+        }
+
+        void refused(String change, Found f, List<long[]> pts) {
+            refused(change, f, f.s().sp(), f.s().start(), f.s().waypoints(), f.s().end(), pts);
+        }
+
+        /** The change was refused for this reason at least n times. */
+        void mostly(String change, String why, int n) {
+            int k = by.getOrDefault(change, java.util.Map.of()).getOrDefault(why, 0);
+            assertTrue(k >= n, change + ": \"" + why + "\" " + k + " times: " + by.get(change));
+        }
+    }
+
+    /** A route changed at one point so that it breaks one part of the rule is refused, for that part. */
+    @Test
+    void theReplayRefusesARouteThatBreaksTheRule() {
+        Refusals t = new Refusals();
+        Random r = new Random(3333);
+        for (Found f : found()) {
+            Scene s = f.s();
+            List<long[]> pts = f.r().points;
+            int n = pts.size();
+            if (n < 2) continue;
+            int first = PipeRouter.dirOf(pts.get(0), pts.get(1)), last = PipeRouter.dirOf(pts.get(n - 2), pts.get(n - 1));
+            List<long[]> q = new ArrayList<>(pts);
+            q.set(0, plus(pts.get(0), first, 1));
+            t.refused("starts beside the start", f, q);
+            q = new ArrayList<>(pts);
+            q.remove(n - 1);
+            long[] short4 = plus(pts.get(n - 1), last, -4);
+            if (!java.util.Arrays.equals(short4, q.get(n - 2))) q.add(short4);
+            t.refused("ends short of the end", f, q);
+            q = new ArrayList<>(pts);
+            q.add(plus(pts.get(n - 1), last, 4));
+            t.refused("goes on past the end", f, q);
+
+            // the plan's ends and waypoints, not the route's
+            List<long[]> head = Router.jog(s.sp(), kind(s), s.start()), tail = Router.jog(s.sp(), kind(s), s.end());
+            // (with a waypoint on the start the first leg is no step, and the search too leaves any way)
+            boolean wpAtStart = !s.waypoints().isEmpty() && at(pts.get(0), s.waypoints().get(0));
+            if (head == null && !wpAtStart) t.refused("leaves the port another way", f, s.sp(), new PipeRouter.End(s.start().x(), s.start().y(), s.start().z(),
+                (first + 1 + r.nextInt(5)) % 6), s.waypoints(), s.end(), pts);
+            if (tail == null) t.refused("ends in the port another way", f, s.sp(), s.start(), s.waypoints(), new PipeRouter.End(s.end().x(), s.end().y(), s.end().z(),
+                ((last ^ 1) + 1 + r.nextInt(5)) % 6), pts);
+            PipeRouter.End off = inAir(s.w(), r);
+            boolean on = off == null;
+            for (int i = 1; i < n && !on; i++) on = PipeRouterTest.between(pts.get(i - 1), pts.get(i), off);
+            if (!on) {
+                List<PipeRouter.End> wps = new ArrayList<>(s.waypoints());
+                wps.add(r.nextInt(wps.size() + 1), off);
+                t.refused("misses a waypoint", f, s.sp(), s.start(), wps, s.end(), pts);
+            }
+
+            // a port off the lattice: a lattice step further out before going across
+            if (head != null) {
+                int d = s.start().dir();
+                q = new ArrayList<>(List.of(pts.get(0)));
+                for (int i = 1; i < head.size(); i++) q.add(plus(head.get(i), d, 4));
+                q.add(head.get(head.size() - 1));
+                t.refused("another jog out", f, q);
+            }
+            if (tail != null) {
+                int d = s.end().dir();
+                q = new ArrayList<>(pts);
+                for (int i = tail.size() - 1; i > 0; i--) q.remove(q.size() - 1);   // (its port and the jog's points but the last, or the straight run into it)
+                long[] in = tail.get(tail.size() - 1);
+                if (!java.util.Arrays.equals(q.get(q.size() - 1), in)) q.add(in);
+                for (int i = tail.size() - 1; i > 0; i--) q.add(plus(tail.get(i), d, 4));
+                q.add(pts.get(n - 1));
+                t.refused("another jog in", f, q);
+            }
+
+            // at a corner between the jogs
+            List<Integer> corners = new ArrayList<>();
+            for (int i = head == null ? 1 : head.size(); i < n - (tail == null ? 1 : tail.size()); i++) corners.add(i);
+            if (corners.isEmpty()) continue;
+            int i = corners.get(r.nextInt(corners.size()));
+            long[] c = pts.get(i);
+            int in = PipeRouter.dirOf(pts.get(i - 1), c), out = PipeRouter.dirOf(c, pts.get(i + 1));
+            q = new ArrayList<>(pts);
+            q.set(i, plus(c, out, 1));
+            t.refused("a corner moved", f, q);
+            q = new ArrayList<>(pts);
+            detour(q, i, plus(c, in, 2), plus(plus(c, in, 2), out, 4), plus(c, out, 4));
+            t.refused("a bend off the lattice", f, q);
+            q = new ArrayList<>(pts);
+            q.set(i, plus(c, in, 4));
+            q.add(i + 1, c);
+            t.refused("doubles back", f, q);
+            int side = -1;
+            for (int d = 0; d < 6; d++) if (CableRouter.axis(d) != CableRouter.axis(in) && CableRouter.axis(d) != CableRouter.axis(out)) side = d;
+            int a = CableRouter.axis(side), k = (int) (16 - Math.floorMod(c[a], 16));   // (to the block's face)
+            q = new ArrayList<>(pts);
+            detour(q, i, plus(c, side, k), plus(plus(c, side, k), out, 4), plus(c, out, 4));
+            t.refused("runs in a face", f, q);
+            // a voxel in the way of the next step
+            long[] m = plus(c, out, 2);
+            t.refused("a block on it since", f, (x0, y0, z0, x1, y1, z1) -> x0 <= m[0] && x1 > m[0] && y0 <= m[1] && y1 > m[1] && z0 <= m[2] && z1 > m[2]
+                || s.sp().blocked(x0, y0, z0, x1, y1, z1), s.start(), s.waypoints(), s.end(), pts);
+        }
+        System.out.println("pipe replay refusals: " + t.by);
+        t.mostly("starts beside the start", "doesn't begin at the start", 5000);
+        t.mostly("ends short of the end", "doesn't reach the end", 500);
+        t.mostly("goes on past the end", "runs on past the end", 5000);
+        t.mostly("leaves the port another way", "doesn't leave the port straight out", 500);
+        t.mostly("ends in the port another way", "doesn't end straight into the port", 500);
+        t.mostly("misses a waypoint", "misses waypoint 1", 500);
+        t.mostly("misses a waypoint", "misses waypoint 2", 100);
+        t.mostly("another jog out", "doesn't leave the port straight out", 500);
+        t.mostly("another jog in", "doesn't end straight into the port", 500);
+        t.mostly("a corner moved", "a gap between points", 1000);
+        t.mostly("a bend off the lattice", "bends off the lattice", 1000);
+        t.mostly("doubles back", "doubles back", 500);
+        t.mostly("runs in a face", "runs along a block's face", 200);
+        t.mostly("a block on it since", "something is in the way", 1000);
+    }
+
     @Test
     void pipeRoutesAreWhole() {
         int found = 0, ports = 0, withWaypoints = 0, toPort = 0;
