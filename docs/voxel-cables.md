@@ -991,7 +991,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   thread over a snapshot (`KitPreview.Job`, one `KitPreview.answer` through the spec: "Can't reach: ...", "Too long:
   ...", or "Cable: 7.5 blocks") ending with what the click would do: " — connects" at a machine or a fitting's pin, " — joins", " — open
   end" at the last waypoint, or " — waypoint" (wording: Neon). It shows the click's refusals too: back at the start
-  spot (`RoutePlacer.startRefusal`), a pipe sensor's port that has a pipe. Right after a lay, while the aim stays on the
+  spot or a waypoint too many (`RoutePlacer.clickRefusal`), a pipe sensor's port that has a pipe. Right after a lay, while the aim stays on the
   block the route finished at with no route started, it says no "no end here" line (`KitPreview.laidAt`, `quiet`: aimed
   at a fitting's pin just taken it said "Not a place for a cable" over "Laid", todo #665; GameTests
   `kit_lay_quiet_after_<floor|device>` and the `fitting_pin_kit_*` cases). Slow steps go to the log (`KitPreview.slow`) and the

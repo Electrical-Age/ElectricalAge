@@ -245,7 +245,7 @@ public final class KitPreview {
                CableRouter.End to, long[] endJoin, int have, String holder, RoutePlacer.Click c, boolean again, String refused, UUID player, RoutePlacer.Plan plan,
                int revision, java.util.function.BooleanSupplier cancel) {
         /**
-         * The answer: the click's refusal if it would be refused (RoutePlacer.startRefusal), else the route; one that
+         * The answer: the click's refusal if it would be refused (RoutePlacer.clickRefusal), else the route; one that
          * works says what the click would do there: connect to a machine, join the cable or pipe aimed at, end at the
          * last waypoint (an open end), or add a waypoint (Baughn: the pipes' suffix, for both kinds; wording Neon's:
          * "Cable: 7.5 blocks \u2014 joins").
@@ -313,7 +313,7 @@ public final class KitPreview {
         // (aimed at the last waypoint: the route ends there, as the click would)
         boolean again = RoutePlacer.again(plan, c);
         if (again) to = wps.remove(wps.size() - 1);
-        String refused = RoutePlacer.startRefusal(plan, c, again, kit);
+        String refused = RoutePlacer.clickRefusal(plan, c, again, kit);
         RouteView view = null, snap = null;
         if (refused == null) {
             view = snap = snapper.apply(endsOf(plan, to));
@@ -419,7 +419,7 @@ public final class KitPreview {
         }
     }
 
-    /** Why an answer refuses (Answer.why): FINE it doesn't; START the click is at the start; LAY the lay would refuse
+    /** Why an answer refuses (Answer.why): FINE it doesn't; START the click is at the start, or a waypoint too many; LAY the lay would refuse
      *  the route by itself; KIT the kit is short; ROUTE no route found (within the budget, over the snapshot: the server
      *  may find one, so a client doesn't refuse a click for it). */
     public static final int FINE = 0, START = 1, LAY = 2, KIT = 3, ROUTE = 4;

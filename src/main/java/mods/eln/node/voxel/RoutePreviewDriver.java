@@ -303,7 +303,7 @@ public final class RoutePreviewDriver {
             : !s.ok() ? "the preview found no route" : s.raw() == null ? "the answer has no route" : null;
         if (!active || s == null || at == null || s.plan() != ps.id() || s.revision() != ps.revision() || !at.equals(s.aim())) return null;
         // (the preview refused this end: the click goes as that refusal, the server says it and routes nothing; only a
-        // refusal the server would make too (the start, a route the lay refuses, a kit short for a finishing click) and
+        // refusal the server would make too (the start, a waypoint too many, a route the lay refuses, a kit short for a finishing click) and
         // only a fresh one: a route not found within the client's budget or snapshot the server routes itself, and an
         // old refusal (the world may have changed) is not sent)
         if (!s.ok() && s.message() != null && System.nanoTime() - s.aimedNanos() < REFUSAL_FRESH_NS

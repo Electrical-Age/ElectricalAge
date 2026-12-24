@@ -443,7 +443,7 @@ public final class RoutePlacer {
         String hint = ". " + (plan.waypoints.isEmpty() ? kit.cancelSentence() : kit.undoSentence());
         String from = plan.startJoin != null ? "from a " + k.noun + ", " : "";
         boolean again = again(plan, c);
-        String refused = startRefusal(plan, c, again, kit);
+        String refused = clickRefusal(plan, c, again, kit);
         if (refused != null) {
             KitPreview.note(player, refused);
             return true;
@@ -455,10 +455,6 @@ public final class RoutePlacer {
             return true;
         }
         if (!c.finish() && c.join() == null && !again) {
-            if (plan.waypoints.size() >= MAX_WAYPOINTS && !k.sneakMarksStops()) {
-                KitPreview.note(player, mods.eln.i18n.I18N.tr("A route takes at most %1$ waypoints", MAX_WAYPOINTS) + hint);
-                return true;
-            }
             if (mine != null && !k.endsAt(mine, plan.start, at)) mine = otherEnd(player);   // (found for another end: routed here)
             if (mine != null) {   // (the client's route to the new waypoint: replayed, not searched)
                 Routed<P> r = validateClient(k, level, player, plan, at, null, mine);
@@ -581,11 +577,13 @@ public final class RoutePlacer {
     }
 
     /**
-     * Why a click at c is refused for being back at the start spot (no waypoints yet: as the first waypoint, or as the
-     * finish; AdventurAgent: a socket clicked twice laid a loop from its pin back to the same pin), or null. The click and
-     * the preview both ask.
+     * Why a click at c is refused before any routing, or null: a waypoint too many (MAX_WAYPOINTS), or back at the start
+     * spot (no waypoints yet: as the first waypoint, or as the finish; AdventurAgent: a socket clicked twice laid a loop
+     * from its pin back to the same pin). The click and the preview both ask.
      */
-    static String startRefusal(Plan plan, Click c, boolean again, KitSupply kit) {
+    static String clickRefusal(Plan plan, Click c, boolean again, KitSupply kit) {
+        if (!again && !c.finish() && c.join() == null && plan.waypoints.size() >= MAX_WAYPOINTS && !plan.kind.sneakMarksStops())
+            return mods.eln.i18n.I18N.tr("A route takes at most %1$ waypoints", MAX_WAYPOINTS) + ". " + kit.undoSentence();
         if (again || !plan.waypoints.isEmpty() || !atStart(plan, c)) return null;
         return c.finish() || c.join() != null ? "That's the start. Finish elsewhere, or " + kit.cancelClause() + "."
             : "That's the start. Click elsewhere, or " + kit.cancelClause() + ".";

@@ -56,7 +56,7 @@ public final class SelfCrossCases {
     /** A cable route takes a waypoint for every block of a full kit and no more; the click past that says so. */
     static final class ManyWaypoints implements TestCase {
         int got;
-        String note = "";
+        String note = "", preview = "", client = "", again = "";
 
         public String id() {
             return "route_waypoints_at_most";
@@ -93,6 +93,11 @@ public final class SelfCrossCases {
                 }
                 got = RoutePlacer.waypoints(p.getUUID());
                 note = String.valueOf(KitPreview.lastNoteForTests(p.getUUID()));
+                int[] at = {80, 0, 72}, last = {72, 0, 72};   // (a new spot; the 64th waypoint's)
+                preview = String.valueOf(KitPreview.previewForTests(p, kit, Loop.on(c, at), Direction.UP, Loop.hit(c, at)));
+                KitPreview.Answer a = ClientRoutePreview.answerForTests(c.level(), p, Loop.on(c, at), Direction.UP, Loop.hit(c, at));
+                client = a == null ? "none" : a.ok() + " " + a.message();
+                again = String.valueOf(KitPreview.previewForTests(p, kit, Loop.on(c, last), Direction.UP, Loop.hit(c, last)));
             } finally {
                 RoutePlacer.forget(p.getUUID());
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
@@ -102,6 +107,8 @@ public final class SelfCrossCases {
         public void measure(TestContext c) {
             c.check(id() + ": 64 waypoints taken", got == 64, got + ", " + note);
             c.check(id() + ": the next is refused, saying why", note.contains("at most 64 waypoints"), note);
+            c.check(id() + ": the preview says the same, the client's too", preview.equals(note) && client.equals("false " + note), "preview: " + preview + "; client's: " + client);
+            c.check(id() + ": the route can still be ended at the last one", again.endsWith("open end"), again);
         }
     }
 
