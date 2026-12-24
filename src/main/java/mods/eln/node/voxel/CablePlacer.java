@@ -323,19 +323,9 @@ public final class CablePlacer {
     static RoutePlacer.Routed<List<CableRouter.Step>> validated(ServerLevel level, net.minecraft.world.entity.player.Player player, int tier, CableSpec spec,
                                                                 CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End end,
                                                                 long[] endJoin, List<CableRouter.Step> raw) {
-        if (raw == null || raw.isEmpty()) return new RoutePlacer.Routed<>(TR_NO_ROUTE, 0, null);
-        if (raw.size() > MAX_ROUTE_STEPS || new CableRouter.Result(raw, null).lengthLong() > KitItem.MAX) return new RoutePlacer.Routed<>(TR_TOO_LONG, 0, null);
-        // (every block within a block of a step, along each run: what the replay's queries reach)
-        for (int i = 0; i < raw.size(); i++) {
-            CableRouter.Step a = raw.get(i), b = raw.get(i == 0 ? 0 : i - 1);
-            long x0 = Math.floorDiv(Math.min(a.x(), b.x()), 16) - 1, x1 = Math.floorDiv(Math.max(a.x(), b.x()), 16) + 1;
-            long y0 = Math.floorDiv(Math.min(a.y(), b.y()), 16) - 1, y1 = Math.floorDiv(Math.max(a.y(), b.y()), 16) + 1;
-            long z0 = Math.floorDiv(Math.min(a.z(), b.z()), 16) - 1, z1 = Math.floorDiv(Math.max(a.z(), b.z()), 16) + 1;
-            for (long x = x0; x <= x1; x++)
-                for (long y = y0; y <= y1; y++)
-                    for (long z = z0; z <= z1; z++)
-                        if (!level.isLoaded(new BlockPos((int) x, (int) y, (int) z))) return new RoutePlacer.Routed<>(TR_NOT_LOADED, 0, null);
-        }
+        String no = RoutePlacer.unready(level, raw == null ? null : raw.stream().map(st -> new long[]{st.x(), st.y(), st.z()}).toList(), MAX_ROUTE_STEPS,
+            KitItem.MAX, TR_TOO_LONG);
+        if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
         RouteView view = RouteView.live(level);
         JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);
         JoinRun ej = endJoin == null ? null : JoinRun.cable(view, endJoin, end.attach(), tier, spec);
@@ -366,13 +356,11 @@ public final class CablePlacer {
             ok = r;
             break;
         }
-        if (ok == null) return new RoutePlacer.Routed<>(mods.eln.i18n.I18N.tr("the route doesn't fit there now (%1$)", why), 0, null);
-        // (the player may build in every block it lays in: spawn protection, claims, adventure mode)
-        for (CableRouter.Piece pc : CableRouter.pieces(ok.path(), t.width(), t.height())) {
-            BlockPos bp = new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz());
-            if (player != null && (!player.mayBuild() || !level.mayInteract(player, bp)))
-                return new RoutePlacer.Routed<>(mods.eln.i18n.I18N.tr("you may not build at %1$", bp.toShortString()), 0, null);
-        }
+        if (ok == null) return new RoutePlacer.Routed<>(RoutePlacer.doesntFit(why), 0, null);
+        List<BlockPos> at = new ArrayList<>();
+        for (CableRouter.Piece pc : CableRouter.pieces(ok.path(), t.width(), t.height())) at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
+        no = RoutePlacer.mayNotBuild(level, player, at);
+        if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
         return ok;
     }
 
@@ -388,9 +376,7 @@ public final class CablePlacer {
         return Laying.check(level, List.of(pos), List.of(part), joins);
     }
 
-    static final String TR_NO_ROUTE = mods.eln.i18n.I18N.tr("no route");
     static final String TR_TOO_LONG = mods.eln.i18n.I18N.tr("the route is longer than a full kit");
-    static final String TR_NOT_LOADED = mods.eln.i18n.I18N.tr("part of the route isn't loaded");
 
     /** A route to a fitting's pin that found no path, in place of the router's reason: and how to point the pin elsewhere
      *  (plan #653). Short: the kit's note is cut past about 60 characters. */

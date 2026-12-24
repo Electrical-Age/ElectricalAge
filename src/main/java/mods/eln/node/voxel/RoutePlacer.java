@@ -119,8 +119,9 @@ public final class RoutePlacer {
 
         /**
          * The server's gate in front of lay (G1): may this route be laid as it is, in the live world, by this player? The
-         * route to lay (its length recomputed for the kit's charge), or why not (error). The kind's own checks; by
-         * default none (pipes, tracks: routed by the server).
+         * route to lay (its length recomputed for the kit's charge), or why not (error). The kind's own checks
+         * (CablePlacer.validated, PipePlacer.validated), with those of every kind (unready, mayNotBuild); by default none
+         * (tracks: routed by the server).
          */
         Routed<P> validate(ServerLevel level, Player player, Plan plan, CableRouter.End end, long[] endJoin, Routed<P> r) {
             return r;
@@ -598,6 +599,51 @@ public final class RoutePlacer {
     static boolean atStart(Plan plan, Click c) {
         return sameSpot(plan.start, c.at());
     }
+
+    // --- the server's gate (Spec.validate): what it checks of every kind's route ---
+
+    /**
+     * Why a route (the points it was searched as) can't be looked at any further, or null: there is none, it has more than
+     * maxPoints points or maxLength voxels (tooLong), or a block within a block of it, all a replay asks about, isn't
+     * loaded (none is loaded to check it).
+     */
+    static String unready(Level level, List<long[]> pts, int maxPoints, long maxLength, String tooLong) {
+        if (pts == null || pts.isEmpty()) return TR_NO_ROUTE;
+        if (pts.size() > maxPoints) return tooLong;
+        double length = 0;   // (a route from a client may be anything: no sum of it may overflow)
+        for (int i = 1; i < pts.size(); i++)
+            for (int a = 0; a < 3; a++) length += Math.abs((double) pts.get(i)[a] - (double) pts.get(i - 1)[a]);
+        if (length > maxLength) return tooLong;
+        for (int i = 0; i < pts.size(); i++) {
+            long[] p = pts.get(i), q = pts.get(i == 0 ? 0 : i - 1), lo = new long[3], hi = new long[3];
+            for (int a = 0; a < 3; a++) {
+                lo[a] = Math.floorDiv(Math.min(p[a], q[a]), 16) - 1;
+                hi[a] = Math.floorDiv(Math.max(p[a], q[a]), 16) + 1;
+            }
+            for (long x = lo[0]; x <= hi[0]; x++)
+                for (long y = lo[1]; y <= hi[1]; y++)
+                    for (long z = lo[2]; z <= hi[2]; z++)
+                        if (!level.isLoaded(new BlockPos((int) x, (int) y, (int) z))) return TR_NOT_LOADED;
+        }
+        return null;
+    }
+
+    /** Why the player (null: nobody asks) may not lay a route's pieces in these blocks (spawn protection, claims,
+     *  adventure mode), or null. */
+    static String mayNotBuild(ServerLevel level, Player player, Iterable<BlockPos> blocks) {
+        if (player == null) return null;
+        for (BlockPos p : blocks)
+            if (!player.mayBuild() || !level.mayInteract(player, p)) return mods.eln.i18n.I18N.tr("you may not build at %1$", p.toShortString());
+        return null;
+    }
+
+    /** What a route that fails its replay is refused with, for the replay's reason. */
+    static String doesntFit(String why) {
+        return mods.eln.i18n.I18N.tr("the route doesn't fit there now (%1$)", why);
+    }
+
+    static final String TR_NO_ROUTE = mods.eln.i18n.I18N.tr("no route");
+    static final String TR_NOT_LOADED = mods.eln.i18n.I18N.tr("part of the route isn't loaded");
 
     /** Why a route lays nothing because it runs only inside the old cable or pipe it joins (wording: Neon, 2026-11-22). */
     static final String INSIDE = "That path is already laid";

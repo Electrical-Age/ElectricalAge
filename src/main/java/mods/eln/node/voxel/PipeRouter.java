@@ -74,6 +74,11 @@ public final class PipeRouter {
         return Router.free(space, RouteKind.pipe("pipe", bore), start, waypoints, end, budgetMs);
     }
 
+    /** Why a given route (route's points) breaks the rule route searches by, or null (Router.replayFree). */
+    static String replay(Space space, int bore, End start, List<End> waypoints, End end, List<long[]> pts) {
+        return Router.replayFree(space, RouteKind.pipe("pipe", bore), start, waypoints, end, pts);
+    }
+
     /** The face (CableRouter.DV) a step from a to b goes toward, by its first differing axis (x, y, z); -1 if none. */
     static int dirOf(long[] a, long[] b) {
         for (int i = 0; i < 3; i++) {

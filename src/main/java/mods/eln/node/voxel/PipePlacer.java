@@ -49,38 +49,20 @@ public final class PipePlacer {
         @Override
         RoutePlacer.Routed<List<long[]>> route(RouteView view, int tier, KitSpec kitSpec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                                                CableRouter.End end, long[] endJoin, long budgetMs) {
-            // (the two cubes are freed in either order alike: obstacles are boxes, so a box is blocked by what it overlaps
-            // outside both)
-            // (and through the old pipe itself near a join, JoinRun: a route running inside it is cut where it leaves it,
-            // and joins it there; todo #516)
             PipeSpec spec = pipe(kitSpec, tier);
-            JoinRun sj = startJoin == null ? null : JoinRun.pipe(view, startJoin);
-            JoinRun ej = endJoin == null ? null : JoinRun.pipe(view, endJoin);
-            RoutePlacer.Routed<List<long[]>> r = routeJoined(view, spec, start, startJoin, sj, wps, end, endJoin, ej, true, budgetMs);
-            // (back onto or across the old pipe away from its cut, as after a waypoint, which the freed voxels allowed:
-            // routed again without them, as before JoinRun; through the free cube round the join point it still can, and
-            // is refused, not laid through the old pipe)
-            if (crosses(r, sj, ej, spec)) {
-                r = routeJoined(view, spec, start, startJoin, sj, wps, end, endJoin, ej, false, budgetMs);
-                if (crosses(r, sj, ej, spec)) return new RoutePlacer.Routed<>("it crosses the pipe it joins", 0, null);
-            }
-            if (r.error() != null) return r;
-            // the junctions where the route meets the old pipes, checked now (the cut moves them off the click), so the
-            // preview and the click refuse alike, with the reason
-            for (long[] j : new long[][]{r.startJoin(), r.endJoin()}) {
-                // (the route passes through the joined pipe's block again, over or under the old pipe: it crosses it,
-                // as a cable route coming back across its cable; AdventurAgent read "doesn't end in the pipe's block")
-                if (j != null && piecesIn(r.path(), j) > 1) return new RoutePlacer.Routed<>("it crosses the pipe it joins", 0, null);
-                String err = j == null ? null : joinError(view, spec, r.path(), j);
-                if (err != null) return RoutePlacer.Routed.said("Can't join there: " + err);
-            }
-            return r;
+            return joined(view, spec, startJoin, endJoin, false, sp -> PipeRouter.route(sp, spec.grid(), end(start), ends(wps), end(end), budgetMs));
+        }
+
+        @Override
+        RoutePlacer.Routed<List<long[]>> validate(ServerLevel level, net.minecraft.world.entity.player.Player player, RoutePlacer.Plan plan, CableRouter.End end,
+                                                  long[] endJoin, RoutePlacer.Routed<List<long[]>> r) {
+            return validated(level, player, pipe(plan.spec, plan.tier), plan.start, plan.startJoin, plan.waypoints, end, endJoin, r.raw());
         }
 
         @Override
         String lay(Level level, int tier, KitSpec spec, RoutePlacer.Routed<List<long[]>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player) {
-            // (the joins where the route meets the old pipes: route() moves one to where the route leaves the old pipe)
+            // (the joins where the route meets the old pipes: the cut moves one to where the route leaves the old pipe, joined)
             List<long[]> joins = new ArrayList<>();
             if (r.startJoin() != null) joins.add(r.startJoin());
             if (r.endJoin() != null) joins.add(r.endJoin());
@@ -113,10 +95,95 @@ public final class PipePlacer {
         return spec instanceof PipeSpec p ? p : PipeSpec.ofTier(tier);
     }
 
-    /** One routing: free through the old pipe near the joins (free) or not, cut where it leaves them. */
-    static RoutePlacer.Routed<List<long[]>> routeJoined(RouteView view, PipeSpec spec, CableRouter.End start, long[] startJoin, JoinRun sj,
-                                                         List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, JoinRun ej, boolean free,
-                                                         long budgetMs) {
+    /** The most points and the greatest length (voxels) of a route the gate looks at. Against a client that sends anything:
+     *  no player's route comes near them (a full kit is 64 blocks; in creative as far as the search gets in its time). */
+    static final int MAX_POINTS = 4096, MAX_LENGTH = 1024 * 16;
+
+    /**
+     * The server's gate for a pipe route (CablePlacer.validated is a cable's): the raw route (start to end through the
+     * waypoints, as searched, before the cut at its joins) may be laid as it is, by this player, in the live world, now?
+     * Checked: its size, every block it reaches loaded, the route replayed by the router's own rule (PipeRouter.replay)
+     * from the plan's start, through its waypoints, to its end; the cut at its joins, and that it joins there and crosses
+     * neither old pipe, as a search's route is (joined); the player allowed to build in each block it lays in. The route to
+     * lay, its length recomputed from it (the kit's charge), or why not. Laying then checks each piece against what the
+     * blocks use (Laying.lay).
+     */
+    static RoutePlacer.Routed<List<long[]>> validated(ServerLevel level, net.minecraft.world.entity.player.Player player, PipeSpec spec, CableRouter.End start,
+                                                      long[] startJoin, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, List<long[]> raw) {
+        String no = RoutePlacer.unready(level, raw, MAX_POINTS, MAX_LENGTH, mods.eln.i18n.I18N.tr("the route is too long"));
+        if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
+        RoutePlacer.Routed<List<long[]>> r = joined(RouteView.live(level), spec, startJoin, endJoin, true, sp -> {
+            String why = PipeRouter.replay(sp, spec.grid(), end(start), ends(wps), end(end), raw);
+            return new PipeRouter.Result(why == null ? raw : null, why);
+        });
+        if (r.error() != null) return r.sentence() ? r : new RoutePlacer.Routed<>(RoutePlacer.doesntFit(r.error()), 0, null);
+        List<BlockPos> at = new ArrayList<>();
+        for (List<Long> b : PipeRouter.perBlock(r.path()).keySet()) at.add(new BlockPos(b.get(0).intValue(), b.get(1).intValue(), b.get(2).intValue()));
+        no = RoutePlacer.mayNotBuild(level, player, at);
+        return no == null ? r : new RoutePlacer.Routed<>(no, 0, null);
+    }
+
+    /** validated for GameTests: why the raw route may not be laid, or what would be laid (text). */
+    public static String validatedForTests(ServerLevel level, net.minecraft.world.entity.player.Player player, int tier, PipeRouter.End start, long[] startJoin,
+                                           List<PipeRouter.End> wps, PipeRouter.End end, long[] endJoin, List<long[]> raw) {
+        return text(validated(level, player, PipeSpec.ofTier(tier), end(start), startJoin, wps.stream().map(PipePlacer::end).toList(), end(end), endJoin, raw));
+    }
+
+    /** The search's own route in the live world for GameTests (text), its raw points put into raw. */
+    public static String routedForTests(Level level, int tier, PipeRouter.End start, long[] startJoin, List<PipeRouter.End> wps, PipeRouter.End end,
+                                        long[] endJoin, List<long[]> raw) {
+        var r = ROUTE.route(RouteView.live(level), tier, null, end(start), startJoin, wps.stream().map(PipePlacer::end).toList(), end(end), endJoin,
+            PipeRouter.TIME_BUDGET_MS);
+        raw.clear();
+        if (r.raw() != null) raw.addAll(r.raw());
+        return text(r);
+    }
+
+    /** "ok", the length, the points laid and the joins; or why not. */
+    private static String text(RoutePlacer.Routed<List<long[]>> r) {
+        return r.error() != null ? r.error() : "ok " + r.length() + " " + r.path().stream().map(java.util.Arrays::toString).toList() + " joins "
+            + java.util.Arrays.toString(r.startJoin()) + " " + java.util.Arrays.toString(r.endJoin());
+    }
+
+    /** What a route that crosses the old pipe it joins is refused with. */
+    private static final String CROSSES = "it crosses the pipe it joins";
+
+    /**
+     * A route joining old pipes at its ends (startJoin, endJoin, or null), its points from source (the search, or a given
+     * route replayed) over the world as such a route may use it. It may run through the old pipe itself near a join
+     * (JoinRun): it is cut where it leaves it, and joins it there (todo #516). One that comes back onto or across the old
+     * pipe away from its cut, as after a waypoint, which the freed voxels allowed, is taken from the source again without
+     * them; through the free cube round the join point it still can, and is refused, not laid through the old pipe. A given
+     * route (replay) that breaks the rule with the voxels freed is tried without them too: it may have been found so.
+     */
+    static RoutePlacer.Routed<List<long[]>> joined(RouteView view, PipeSpec spec, long[] startJoin, long[] endJoin, boolean replay,
+                                                   java.util.function.Function<PipeRouter.Space, PipeRouter.Result> source) {
+        JoinRun sj = startJoin == null ? null : JoinRun.pipe(view, startJoin);
+        JoinRun ej = endJoin == null ? null : JoinRun.pipe(view, endJoin);
+        RoutePlacer.Routed<List<long[]>> r = null, first = null;
+        for (boolean free : new boolean[]{true, false}) {
+            r = routeJoined(view, startJoin, sj, endJoin, ej, free, source);
+            boolean crosses = crosses(r, sj, ej, spec);
+            if (crosses) r = new RoutePlacer.Routed<>(CROSSES, 0, null);
+            if (first == null) first = r;
+            if (!crosses && (r.error() == null || r.sentence() || !replay)) break;
+        }
+        if (r.error() != null) return replay && !r.sentence() ? first : r;
+        // the junctions where the route meets the old pipes, checked now (the cut moves them off the click), so the
+        // preview and the click refuse alike, with the reason
+        for (long[] j : new long[][]{r.startJoin(), r.endJoin()}) {
+            // (the route passes through the joined pipe's block again, over or under the old pipe: it crosses it,
+            // as a cable route coming back across its cable; AdventurAgent read "doesn't end in the pipe's block")
+            if (j != null && piecesIn(r.path(), j) > 1) return new RoutePlacer.Routed<>(CROSSES, 0, null);
+            String err = j == null ? null : joinError(view, spec, r.path(), j);
+            if (err != null) return RoutePlacer.Routed.said("Can't join there: " + err);
+        }
+        return r;
+    }
+
+    /** One try: free through the old pipe near the joins (free) or not, cut where it leaves them. */
+    static RoutePlacer.Routed<List<long[]>> routeJoined(RouteView view, long[] startJoin, JoinRun sj, long[] endJoin, JoinRun ej, boolean free,
+                                                         java.util.function.Function<PipeRouter.Space, PipeRouter.Result> source) {
         RouteView v = view;
         if (free && sj != null) v = sj.freeing(v);
         if (free && ej != null) v = ej.freeing(v);
@@ -143,14 +210,14 @@ public final class PipePlacer {
                 }
             };
         }
-        PipeRouter.Result r = PipeRouter.route(sp, spec.grid(), end(start), ends(wps), end(end), budgetMs);
+        PipeRouter.Result r = source.apply(sp);
         if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
         List<long[]> pts = r.points;
         if (sj != null && pts != null) pts = sj.trimHead(pts);
         if (ej != null && pts != null) pts = ej.trimTail(pts);
         if (pts == null) return RoutePlacer.Routed.said(RoutePlacer.INSIDE);
         long[] from = startJoin == null ? null : joinAt(pts.get(0)), to = endJoin == null ? null : joinAt(pts.get(pts.size() - 1));
-        return new RoutePlacer.Routed<>(null, new PipeRouter.Result(pts, null).length(), pts, from, to);
+        return new RoutePlacer.Routed<>(null, new PipeRouter.Result(pts, null).length(), pts, from, to).withRaw(r.points);
     }
 
     /** Does a route found pass through the old pipe at either join away from its cut (JoinRun.crosses)? */
@@ -171,7 +238,7 @@ public final class PipePlacer {
     static String joinError(RouteView view, PipeSpec spec, List<long[]> pts, long[] j) {
         BlockPos b = new BlockPos((int) Math.floorDiv(j[0], 16), (int) Math.floorDiv(j[1], 16), (int) Math.floorDiv(j[2], 16));
         List<int[]> mine = PipeRouter.perBlock(pts).get(List.of((long) b.getX(), (long) b.getY(), (long) b.getZ()));
-        if (mine == null || mine.size() != 1) return "the route doesn't end in the pipe's block";   // (more than one: crosses, route())
+        if (mine == null || mine.size() != 1) return "the route doesn't end in the pipe's block";   // (more than one: crosses, joined)
         RouteView.Voxels vx = view.voxels(b);
         return VoxelNode.joinError(view.parts(b), vx == null ? null : vx.used(), new PipePart(spec, mine.get(0)), (int) (j[0] - b.getX() * 16L),
             (int) (j[1] - b.getY() * 16L), (int) (j[2] - b.getZ() * 16L));
@@ -440,7 +507,7 @@ public final class PipePlacer {
             BlockPos jb = new BlockPos((int) Math.floorDiv(join[0], 16), (int) Math.floorDiv(join[1], 16), (int) Math.floorDiv(join[2], 16));
             if (jbs.contains(jb)) return "it starts and ends on the same pipe block";
             List<int[]> mine = pieces.remove(List.of((long) jb.getX(), (long) jb.getY(), (long) jb.getZ()));
-            if (mine == null || mine.size() != 1) return "the route doesn't end in the pipe's block";   // (more than one: crosses, route())
+            if (mine == null || mine.size() != 1) return "the route doesn't end in the pipe's block";   // (more than one: crosses, joined)
             jbs.add(jb);
             js.add(new Laying.Join(jb, new PipePart(spec, mine.get(0)), (int) (join[0] - jb.getX() * 16L), (int) (join[1] - jb.getY() * 16L),
                 (int) (join[2] - jb.getZ() * 16L)));

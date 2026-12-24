@@ -723,6 +723,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     length is recomputed for the kit charge. Laying it checks each piece against every used voxel of the block
     (`VoxelNode.canAddRouted`: device bodies, plates, kept slots, what is left of an imitated block, other cables)
     except cables it joins at a route join. `RouteGateCases`.
+    A pipe route goes through the same gate (`PipePlacer.validated`; what it asks of both kinds is
+    `RoutePlacer.unready` and `mayNotBuild`), below; tracks have none.
   - The client's route view (for routing on the client): `RouteView.live`/`snapshot` over a client level read each voxel
     block from what it publishes (`VoxelNodeEntity.clientVoxels`: its parts, the slots' devices with their place, front
     and pins and the kept face slots, `VoxelNode.writeRouteSlots`, and the imitated block), as the server's node fills
@@ -741,7 +743,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     (`RouteSync.cell`), so every hit in a cell resolves to the same surface end. `RoutePlacer.use` takes it for that click only: for
     another plan or waypoint count, unreadable, or found for other ends than the server resolves, the server routes as
     before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
-    "Can't lay: ..."). Pipes and tracks send no path (`Spec.readPath` null): the server routes them. `RouteClientClickCases`.
+    "Can't lay: ..."). Pipes and tracks send no path (`Spec.readPath` null): the server routes them (a pipe's own route
+    then passes the gate too). `RouteClientClickCases`.
   - The cable preview runs on the client while a cable route is being laid (`ClientRoutePreview`, drawn by
     `client.RoutePreviewClient`): each tick the aim's end (above) and the client's copy of the plan go to the server's
     own preview job (`KitPreview.clientJob`: the placement's search, its `RouteCache`, the router) on the client's worker,
@@ -854,6 +857,16 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   a turning frame. Cables laid by the 11-12 jar keep their `hang` (drawn through the same path).
 - FREE kinds (pipes): lattice 4, `BEND` 6, unsupported steps cost more (`UNSUPPORTED`), off-lattice ports jog onto the
   lattice, waypoints as legs; gives up on the wall-clock budget (Baughn: it runs on the server thread).
+  - One rule for a lattice step, `Router.freeRefused` (no doubling back, no run in a block's face, nothing in the way): the
+    search asks it for every step, and `Router.replayFree` checks a given route with it in linear time (from the start,
+    along a port's direction or by the jog the search takes, through the waypoints in order, into the end the same way;
+    why not, or null). `PipeRoutePropertyTest`: it takes every route found and refuses each changed at one point; the
+    routes themselves are pinned there by a digest, with the states expanded.
+  - The server's gate for a pipe route (`PipePlacer.validated`): the route as searched is replayed from the plan's ends
+    in the live world, freed round its joins as a search is and then not, cut at its joins, checked there
+    (`PipePlacer.joined`, which the search's route goes through too), its length recomputed for the kit's charge; every
+    block near it loaded, the player allowed to build in each it lays in. Its size limit (1024 blocks, 4096 points) is
+    only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
 
 - Pipe junctions (Baughn 2026-11-11, LabAgent's review): where a route joins a pipe's body or another pipe's end,
   `VoxelNode.addJoined` cuts the pipe and adds a `JunctionPart` at the point: its own fluid node, never lumped, 3/4
