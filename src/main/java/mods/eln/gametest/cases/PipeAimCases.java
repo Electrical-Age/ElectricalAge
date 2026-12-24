@@ -47,6 +47,7 @@ public final class PipeAimCases {
         cases.add(new Aim("condenser"));
         cases.add(new Aim("blocked_port"));
         cases.add(new Aim("near_taken_port"));
+        cases.add(new Aim("just_laid"));
         cases.add(new Aim("on_pipe_near_port"));
         cases.add(new Aim("toolbag"));
     }
@@ -97,6 +98,7 @@ public final class PipeAimCases {
                     case "condenser" -> condenser(c);
                     case "blocked_port" -> blockedPort(c);
                     case "near_taken_port" -> nearTakenPort(c);
+                    case "just_laid" -> justLaid(c);
                     case "on_pipe_near_port" -> onPipe(c);
                     default -> c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(2, 1, 3)), 0, 0, () -> toolbag(c));
                 }
@@ -372,6 +374,21 @@ public final class PipeAimCases {
             Vec3 up = Vec3.atLowerCornerOf(wall).add(0.75, 0.4, 0);
             click(c, kit, 1, 1, 0.5, 0.5);
             ends("the other port of that face, free and in reach, is taken instead", String.valueOf(c.previewAt(p, kit, wall, Direction.NORTH, up)), CONNECTS + ": High side port");
+        }
+
+        /** Laid by a click beside the machine: the next port in reach there isn't named over the "Laid" line. */
+        void justLaid(TestContext c) {
+            tank(c);
+            KitSupply kit = iron();
+            BlockPos wall = c.at(4, 1, 4);
+            c.level().setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+            Vec3 up = Vec3.atLowerCornerOf(wall).add(0.75, 0.4, 0);
+            click(c, kit, 1, 1, 0.5, 0.5);
+            c.kitClick(c.player(), kit, wall, Direction.NORTH, up, false);
+            row("laid to the port", piped(c, Direction.WEST) + ", " + PipePlacer.active(c.player().getUUID()), "true, false");
+            row("still aimed there: nothing said", c.previewAt(c.player(), kit, wall, Direction.NORTH, up), null);
+            preview(c, kit, 1, 7, 0.5, 0.5);
+            row("aimed there again: the other port, by name", c.previewAt(c.player(), kit, wall, Direction.NORTH, up), "High side port");
         }
 
         void onPipe(TestContext c) {

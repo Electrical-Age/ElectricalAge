@@ -168,7 +168,7 @@ public final class KitPreview {
         if (plan == null) {   // (where it would start: at once)
             boxes.add(startMarker(k, c, kit.tier(), kit.spec()));
             send(p, true, boxes, c.port());
-            if (c.name() != null) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(c.name()));
+            if (c.name() != null && !quiet) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(c.name()));
             return;
         }
         // the route: on the preview thread, over a snapshot of the blocks round its ends (Baughn: the router on the server
@@ -354,7 +354,7 @@ public final class KitPreview {
         boolean quiet = quiet(p.getUUID(), pos, plan != null);
         RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan, false);
         if (c.at() == null) return quiet ? null : c.refusal();
-        return plan == null ? c.name() : job(p, level, kit, plan, c, false).answer().message;
+        return plan == null ? quiet ? null : c.name() : job(p, level, kit, plan, c, false).answer().message;
     }
 
     /** ... and the boxes it outlines (previewForTests' aim): where a click would start, or the route's; none where there is no end. */
