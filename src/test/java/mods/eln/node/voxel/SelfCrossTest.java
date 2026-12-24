@@ -263,4 +263,36 @@ public class SelfCrossTest {
             assertTrue(o.first.error == null && o.crossed && o.last == null, "a route is found, it crosses itself, and there is no other");
         });
     }
+
+    /** The gate goes over a route a few times at most, however many waypoints it has: a client's route is checked on the
+     *  server's thread (OwnLegs.replay tried every leg before the one that fails). */
+    @Test
+    void aRefusedRouteIsSoonRefused() {
+        with(true, () -> {
+            RestPreviewTest.World sw = new RestPreviewTest.World();
+            RestPreviewTest.floor(sw, -8, 14, -8, 14);
+            sw.solid.add(RestPreviewTest.World.key(9, 0, 0));   // (in the way of the last leg)
+            Dense w = new Dense(sw);
+            int[] made = {0};
+            OwnLegs.World counted = new OwnLegs.World() {
+                @Override
+                public Laying.Existing at(BlockPos p) {
+                    return w.at(p);
+                }
+
+                @Override
+                public CableRouter.Space with(Map<BlockPos, OwnLegs.Own> own) {
+                    if (!own.isEmpty()) made[0]++;
+                    return w.with(own);
+                }
+            };
+            List<CableRouter.End> wps = new ArrayList<>();
+            for (int i = 1; i <= 60; i++) wps.add(new CableRouter.End(4 * i - 100, 0, 8, 0, -1));
+            CableRouter.End a = new CableRouter.End(-100, 0, 8, 0, -1), b = new CableRouter.End(172, 0, 8, 0, -1);
+            OwnLegs gate = new OwnLegs(CablePart.tierOf("Low Voltage Cable"), null, a, wps, b).in(counted);
+            SurfaceRouter.Replay r = gate.replay(List.of(new CableRouter.Step(-100, 0, 8, 0, false), new CableRouter.Step(172, 0, 8, 0, false)));
+            assertTrue(!r.ok(), "refused");
+            assertTrue(made[0] <= 3, "worlds with the route's own legs made: " + made[0]);
+        });
+    }
 }

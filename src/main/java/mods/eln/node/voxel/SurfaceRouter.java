@@ -69,6 +69,8 @@ final class SurfaceRouter {
     /** Moves (legal()'s move argument). */
     static final int STEP = 0, INNER = 1, LIFT = 2, OUTER = 3;
 
+    static final String TOO_LONG = "too long in the air";
+
     /** Why a move is refused (legal() returns -1 - the index). Text for replay's report and the validator. */
     static final String[] WHY = {
         "not along the face it lies on",                  // 0
@@ -77,7 +79,7 @@ final class SurfaceRouter {
         "bends in the air",                               // 3
         "goes out of the area searched for a route",     // 4
         "runs along a block edge",                        // 5
-        "too long in the air",                            // 6
+        TOO_LONG,                                         // 6
         "something is in the way",                        // 7
         "two corners at one point",                       // 8
         "no wall there to turn up",                       // 9

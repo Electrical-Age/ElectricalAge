@@ -765,7 +765,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   a leg starts at, its own route is free, and holds nothing. A leg's own world is never put in the placement's
   `RouteCache`. If no way is found the first route stands, and the preview and the click say "the route crosses itself".
   The gate (`CablePlacer.validated`) replays a route in the plain world, and where it breaks the rule there with its
-  earlier legs in the world (`OwnLegs.replay`). With `cableRests` on, the lay is told where every route's legs end
+  earlier legs in the world (`OwnLegs.replay`), from the leg that breaks it on; if that leg is then too long in the air,
+  once more from the leg before it. At most three times over the route, however many legs it has: it is a client's route,
+  checked on the server's thread. With `cableRests` on, the lay is told where every route's legs end
   (`Routed.legs`), so whatever part of a later leg lies on an earlier one has its rest recorded and breaks with it, also
   where the route could cross the air there without it (`route_over_its_leg_in_a_trench`). In random
   scenes about nine in ten such routes find a way. Not solved: a thermal cable (4 high) over a cable 1 or 2 high: its

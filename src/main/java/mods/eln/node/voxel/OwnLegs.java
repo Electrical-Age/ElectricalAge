@@ -91,9 +91,9 @@ final class OwnLegs implements SurfaceRouter.Legs {
 
     /**
      * The route (as searched) by the router's rule (SurfaceRouter.replay): in the world as it is; where it breaks the rule
-     * so, from that leg on with the earlier legs in the world, on which it may rest (over), or from a leg before it (one
-     * that passed as an air run over an earlier leg, and leaves the next too little air). So a route a search with this
-     * found passes: its legs were found in one world or the other.
+     * so, from that leg on with the earlier legs in the world, on which it may rest (over). If that leg is then too long in
+     * the air, once more from the leg before it, which may have passed as an air run over an earlier leg and left it too
+     * little. Never more than three times over the route: this runs for a client's route on the server's thread.
      */
     SurfaceRouter.Replay replay(List<CableRouter.Step> raw) {
         CablePart.Tier t = CablePlacer.tierOf(tier, spec);
@@ -117,10 +117,14 @@ final class OwnLegs implements SurfaceRouter.Legs {
         };
         SurfaceRouter.Replay rp = SurfaceRouter.replay(plain, kind, start, wps, end, raw, legs);
         if (rp.ok() || last[0] == 0 || !Rests.enabled) return rp;
-        for (first = last[0]; first > 0; first--) {
-            SurfaceRouter.Replay again = SurfaceRouter.replay(plain, kind, start, wps, end, raw, legs);
-            if (again.ok()) return again;
+        first = last[0];
+        SurfaceRouter.Replay again = SurfaceRouter.replay(plain, kind, start, wps, end, raw, legs);
+        if (!again.ok() && first > 1 && last[0] == first && SurfaceRouter.TOO_LONG.equals(again.violation())) {
+            first--;
+            again = SurfaceRouter.replay(plain, kind, start, wps, end, raw, legs);
         }
+        if (again.ok()) return again;
+        first = 0;
         return rp;
     }
 
