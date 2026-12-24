@@ -120,7 +120,7 @@ public final class PipePlacer {
      */
     static RoutePlacer.Routed<List<long[]>> validated(ServerLevel level, net.minecraft.world.entity.player.Player player, PipeSpec spec, CableRouter.End start,
                                                       long[] startJoin, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, List<long[]> raw) {
-        String no = RoutePlacer.unready(level, raw, MAX_POINTS, MAX_LENGTH, mods.eln.i18n.I18N.tr("the route is too long"));
+        String no = RoutePlacer.unready(level, raw, MAX_POINTS, MAX_LENGTH, mods.eln.i18n.I18N.tr("the route is too long"), true);
         if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
         RoutePlacer.Routed<List<long[]>> r = joined(RouteView.live(level), spec, startJoin, endJoin, true, sp -> {
             String why = PipeRouter.replay(sp, spec.grid(), end(start), ends(wps), end(end), raw);

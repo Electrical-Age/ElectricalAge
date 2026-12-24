@@ -250,6 +250,20 @@ public final class RouteGateCases {
             c.level().setBlockAndUpdate(c.at(4, 1, 1), Blocks.STONE.defaultBlockState());
             rows.add(new String[]{"with a block on it since", gate(c, a, null, List.of(), b, null, raw), "the route doesn't fit there now (something is in the way)"});
 
+            // (what lies past the world's top and bottom is never loaded, and nothing a route needs)
+            for (boolean top : new boolean[]{true, false}) {
+                long y = (top ? c.level().getMaxY() : c.level().getMinY()) * 16L + 8;
+                PipeRouter.End ea = new PipeRouter.End(a.x(), y, a.z(), -1), eb = new PipeRouter.End(b.x(), y, b.z(), -1);
+                BlockPos in = BlockPos.containing(ea.x() / 16.0, y / 16.0, ea.z() / 16.0);
+                java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> was = new java.util.HashMap<>();
+                for (int x = 0; x <= 5; x++) {
+                    was.put(in.offset(x, 0, 0), c.level().getBlockState(in.offset(x, 0, 0)));
+                    c.level().setBlockAndUpdate(in.offset(x, 0, 0), Blocks.AIR.defaultBlockState());
+                }
+                rows.add(new String[]{"along the world's " + (top ? "top" : "bottom"), gate(c, ea, null, List.of(), eb, null, List.of(at(ea), at(eb))), "ok 80 ..."});
+                was.forEach((q, st) -> c.level().setBlockAndUpdate(q, st));
+            }
+
             // an old pipe along the floor at z 7, from block 1 to the middle of block 5
             PipeRouter.End o1 = floor(c, 1, 7, 0), o2 = floor(c, 5, 7, 0);
             rows.add(new String[]{"the old pipe", String.valueOf(PipePlacer.lay(c.level(), 0, List.of(at(o1), at(o2)), null)), "null"});

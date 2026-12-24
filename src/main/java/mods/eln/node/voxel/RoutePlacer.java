@@ -605,9 +605,10 @@ public final class RoutePlacer {
     /**
      * Why a route (the points it was searched as) can't be looked at any further, or null: there is none, it has more than
      * maxPoints points or maxLength voxels (tooLong), or a block within a block of it, all a replay asks about, isn't
-     * loaded (none is loaded to check it).
+     * loaded (none is loaded to check it). edges: past the world's top and bottom, where nothing is ever loaded, nothing is
+     * asked (pipes); else a route in the world's top or bottom block layer isn't loaded (cables).
      */
-    static String unready(Level level, List<long[]> pts, int maxPoints, long maxLength, String tooLong) {
+    static String unready(Level level, List<long[]> pts, int maxPoints, long maxLength, String tooLong, boolean edges) {
         if (pts == null || pts.isEmpty()) return TR_NO_ROUTE;
         if (pts.size() > maxPoints) return tooLong;
         double length = 0;   // (a route from a client may be anything: no sum of it may overflow)
@@ -622,8 +623,10 @@ public final class RoutePlacer {
             }
             for (long x = lo[0]; x <= hi[0]; x++)
                 for (long y = lo[1]; y <= hi[1]; y++)
-                    for (long z = lo[2]; z <= hi[2]; z++)
-                        if (!level.isLoaded(new BlockPos((int) x, (int) y, (int) z))) return TR_NOT_LOADED;
+                    for (long z = lo[2]; z <= hi[2]; z++) {
+                        BlockPos b = new BlockPos((int) x, (int) y, (int) z);
+                        if (!level.isLoaded(edges && level.isOutsideBuildHeight(b) ? b.atY(level.getMinY()) : b)) return TR_NOT_LOADED;
+                    }
         }
         return null;
     }
