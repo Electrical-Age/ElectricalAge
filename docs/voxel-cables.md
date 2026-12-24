@@ -656,6 +656,10 @@ items leave the creative tab (`ElnDeviceRegistry`: `addWithoutRegistry`). Device
 - Hub slots, the temperature probe's: `SlotSpec.cablePiece` (kind `CablePiece`) takes a block of a kit
   (`ElnSlot.safeInsert` for clicks, `ElnNodeMenu.quickMoveStack` for shift-clicks); the spec sets contacts, trip
   current and thermals.
+  Each such slot is one side's cable, not storage: the merging of kits as a screen closes or on a shift-click leaves it
+  alone (`KitItem.piece`; from 2026-11-28 to #872 closing a Hub's screen poured its kits into the lowest filled slot, so
+  only that side had a pin). A Hub that was merged so keeps the longer kit in that slot. GameTests `hub_kits_*`,
+  `hub_keeps_its_cables`.
 - Lamp supply: range + blocks (`AutoAcceptInventoryProxy.acceptCable`: a right click adds a block).
 - DC-DC converters: a kit's blocks are turns (as the items were one a turn); windings are the efficient way; the
   one-time rewind skips kits.

@@ -203,6 +203,12 @@ public interface KitItem extends Pourable {
         return !(slot.container instanceof net.minecraft.world.inventory.CraftingContainer) && !s.isEmpty() && k >= 0 && k < slot.container.getContainerSize() && slot.container.getItem(k) == s && slot.getItem() == s;
     }
 
+    /** A device's slot for one block of cable (a Hub's four sides): the kit piece in it is that side's cable, not kits
+     *  stored, so nothing merges it with the next slot's or tops it up by itself (#872). */
+    private static boolean piece(net.minecraft.world.inventory.Slot slot) {
+        return slot instanceof mods.eln.gui.ElnSlot s && mods.eln.gui.SlotSpec.CABLE_PIECE.equals(s.spec.kind());
+    }
+
     static boolean storage(net.minecraft.world.inventory.Slot slot) {
         for (Class<?> c = slot.getClass(); c != null; c = c.getSuperclass()) if (STORAGE_SLOTS.contains(c.getName())) return true;
         return false;
@@ -212,7 +218,7 @@ public interface KitItem extends Pourable {
      * Shift-click (AbstractContainerMenu.moveItemStackTo, KitMoveMixin): a kit that fits whole into the kits of its
      * kind among the target slots goes into them (true: all of it went). All or nothing: a caller that is told "not
      * moved" doesn't finish its take, so a part poured out of a crafting result would be a free one. Only into slots
-     * whose container owns the stack ({@link #owned}).
+     * whose container owns the stack ({@link #owned}), and not into a device's cable slot ({@link #piece}).
      */
     static boolean pourIntoSlots(ItemStack kit, java.util.List<net.minecraft.world.inventory.Slot> slots, int start, int end, boolean reverse) {
         if (!(kit.getItem() instanceof Pourable) || kit.getCount() != 1 || start < 0 || end > slots.size()) return false;
@@ -220,13 +226,13 @@ public interface KitItem extends Pourable {
         for (int i = start; i < end; i++) {
             var slot = slots.get(i);
             ItemStack o = slot.getItem();
-            if (o != kit && o.getCount() == 1 && Pourable.same(o, kit) && owned(slot) && slot.mayPlace(kit)) room += Pourable.room(o);
+            if (o != kit && o.getCount() == 1 && Pourable.same(o, kit) && owned(slot) && !piece(slot) && slot.mayPlace(kit)) room += Pourable.room(o);
         }
         if (room < Pourable.amount(kit)) return false;
         for (int k = 0; k < end - start && !kit.isEmpty(); k++) {
             var slot = slots.get(reverse ? end - 1 - k : start + k);
             ItemStack o = slot.getItem();
-            if (o == kit || o.getCount() != 1 || !Pourable.same(o, kit) || !owned(slot) || !slot.mayPlace(kit)) continue;
+            if (o == kit || o.getCount() != 1 || !Pourable.same(o, kit) || !owned(slot) || piece(slot) || !slot.mayPlace(kit)) continue;
             if (pour(kit, o) > 0) slot.setChanged();
         }
         return kit.isEmpty();
@@ -241,7 +247,7 @@ public interface KitItem extends Pourable {
      * A container closing (server): the kits in its own slots (a chest's, a backpack's; not the player's inventory,
      * which {@link #tick} keeps) merge. Only between slots of real storage: the container owns the stack
      * ({@link #owned}), or the slot's class is a known storage slot ({@link #STORAGE_SLOTS}), where each set is read
-     * back and undone if it didn't hold.
+     * back and undone if it didn't hold. Not a device's cable slots ({@link #piece}).
      */
     static void onClose(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close e) {
         var p = e.getEntity();
@@ -253,11 +259,11 @@ public interface KitItem extends Pourable {
     public static void closing(net.minecraft.world.entity.player.Player p, java.util.List<net.minecraft.world.inventory.Slot> slots) {
         for (int a = 0; a < slots.size(); a++) {
             var sa = slots.get(a);
-            if (sa.container == p.getInventory() || !(sa.getItem().getItem() instanceof Pourable)) continue;
+            if (sa.container == p.getInventory() || piece(sa) || !(sa.getItem().getItem() instanceof Pourable)) continue;
             for (int b = a + 1; b < slots.size(); b++) {
                 var sb = slots.get(b);
                 ItemStack into = sa.getItem(), from = sb.getItem();
-                if (sb.container == p.getInventory() || from == into || into.getCount() != 1 || !(from.getItem() instanceof Pourable) || !Pourable.same(from, into)
+                if (sb.container == p.getInventory() || piece(sb) || from == into || into.getCount() != 1 || !(from.getItem() instanceof Pourable) || !Pourable.same(from, into)
                     || !sa.mayPlace(into) || !sb.mayPlace(from) || !sa.mayPickup(p) || !sb.mayPickup(p)) continue;
                 if (owned(sa) && owned(sb)) {
                     if (pour(from, into) <= 0) continue;
