@@ -139,6 +139,8 @@ public final class SelfCrossCases {
                     click(c, p, kit, off);
                     click(c, p, kit, on);
                     check(!RoutePlacer.active(p.getUUID()), "the branch is laid");
+                    int branch = jointPath(c, clicks[0], off);
+                    check(branch >= 40 && branch <= 80, "the branch is joined to the first leg where it was laid onto it: its far end is " + branch + " voxels from the start");
                 }
                 if (!row.equals("no_way_round")) {
                     int s = jointPath(c, clicks[0], last);
@@ -265,6 +267,7 @@ public final class SelfCrossCases {
             if (row.equals("no_way_round")) {
                 c.check(id() + ": the preview says the route crosses itself", preview.startsWith("Can't lay: the route crosses itself"), preview);
                 c.check(id() + ": the click is refused the same way", after.startsWith("active true, Can't lay: the route crosses itself"), after);
+                if (client) c.check(id() + ": the client's preview says the same", sent.equals(preview), sent + " / " + preview);
                 for (String f : fails) c.check(id() + ": " + f, false, f);
                 return;
             }
