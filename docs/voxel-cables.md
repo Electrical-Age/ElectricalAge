@@ -1195,7 +1195,8 @@ simple to have continuity errors. `CableShape.of(steps, width, height, hangs)` g
   rings, below).
 - Straight runs lie as their boxes do (an odd width half a voxel to the high side of its across axis). A turn on a face
   or a foot of a climb is mitred (least rotation from one run's frame to the next). A corner over an edge is a quarter
-  turn of radius height/2 about it (6 links) where both runs have room, else mitred. A corner no ring can make (runs
+  turn of radius height/2 about it (6 links) where both runs have room, else mitred. (Over an edge: bending toward
+  the support. An inner corner the router marks outer, as the wall it turns up is missing, is mitred.) A corner no ring can make (runs
   too short for its mitres, or the cable must also roll about its length) is an axis-aligned corner box: both runs'
   sections at the corner; the chains end flush on its faces. Where the two sections lie in one plane (the cable rolls
   over an edge and goes on the same way) the box reaches half the width back or on along the edge, whichever is clear of

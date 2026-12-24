@@ -544,7 +544,9 @@ public final class CableShape {
             Seg a = in.get(k - 1), b = in.get(k);
             vtx[k] = meet(a, b);
             boxed[k] = vtx[k] == null || twisted(a, b);
-            radius[k] = !boxed[k] && b.convexBefore() && VoxelGeometry.dot(a.t(), b.t()) < 0.5 ? height / 2 : 0;
+            // (over an edge only where the cable bends toward its support: the router also marks an inner corner outer
+            // when the wall it turns up is missing, and there is no edge to go round there)
+            radius[k] = !boxed[k] && b.convexBefore() && VoxelGeometry.dot(a.n(), b.t()) < -0.5 ? height / 2 : 0;
         }
         // the centre line's ends on each segment, from the stretch's ends and the corners' meeting points
         double[] lo = new double[m], hi = new double[m];

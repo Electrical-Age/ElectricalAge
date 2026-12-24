@@ -492,8 +492,9 @@ public class CableContinuityTest {
     /** Rooms past the first ROOMS that found a fault once: a route's end off its wall half a voxel (1146), a hung span
      *  through a block's corner (1439, 1712, 2189, 2513), a cut on a knee's turn (1909), pieces parting a hair off a ring (2069,
      *  2419). One the checker was wrong about (282), and spans that hang only as the landing may dip a little
-     *  (1152, 1240, 2838) or from past a corner (1197, 1412, 1753, 2941). */
-    static final int[] FOUND = {282, 1146, 1152, 1197, 1240, 1412, 1439, 1712, 1753, 1909, 2069, 2189, 2419, 2513, 2838, 2941};
+     *  (1152, 1240, 2838) or from past a corner (1197, 1412, 1753, 2941). Corners marked
+     *  outer whose wall is missing, drawn round an edge that isn't there (10972, 12613, 16226, 22189). */
+    static final int[] FOUND = {282, 1146, 1152, 1197, 1240, 1412, 1439, 1712, 1753, 1909, 2069, 2189, 2419, 2513, 2838, 2941, 10972, 12613, 16226, 22189};
 
     /** The scenes the drawing tests run: the first n of scene, the rooms, and those that found a fault. */
     static int[] seeds(int n) {
