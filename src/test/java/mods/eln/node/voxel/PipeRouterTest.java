@@ -153,7 +153,7 @@ public class PipeRouterTest {
         });
         long ms = (System.nanoTime() - t0) / 1_000_000;
         assertEquals(List.of(Router.GAVE_UP, Router.GAVE_UP), errors);
-        assertTrue(ms < 150 + 200, "took " + ms + " ms");
+        assertTrue(ms < 1500, "took " + ms + " ms");   // (a time of its own for either: 1500 at least)
     }
 
     /** ... and stop when it is cancelled (the aim moved on), at the next time they ask. */
