@@ -604,16 +604,25 @@ public final class RoutePlacer {
 
     /**
      * Why a route (the points it was searched as) can't be looked at any further, or null: there is none, it has more than
-     * maxPoints points or maxLength voxels (tooLong), or a block within a block of it, all a replay asks about, isn't
-     * loaded (none is loaded to check it). edges: past the world's top and bottom, where nothing is ever loaded, nothing is
-     * asked (pipes); else a route in the world's top or bottom block layer isn't loaded (cables).
+     * maxPoints points or maxLength voxels (tooLong), a point out of the world, or a move along two axes; or a block within
+     * a block of it, all a replay asks about, isn't loaded (none is loaded to check it; past the world's top and bottom
+     * nothing ever is, and nothing is asked). In this order: a client may send anything, and only a route that passed the
+     * rest is short enough to walk block by block.
      */
-    static String unready(Level level, List<long[]> pts, int maxPoints, long maxLength, String tooLong, boolean edges) {
+    static String unready(Level level, List<long[]> pts, int maxPoints, long maxLength, String tooLong) {
         if (pts == null || pts.isEmpty()) return TR_NO_ROUTE;
         if (pts.size() > maxPoints) return tooLong;
-        double length = 0;   // (a route from a client may be anything: no sum of it may overflow)
-        for (int i = 1; i < pts.size(); i++)
-            for (int a = 0; a < 3; a++) length += Math.abs((double) pts.get(i)[a] - (double) pts.get(i - 1)[a]);
+        for (long[] p : pts) for (long v : p) if (v > RouteSync.MAX_COORD || v < -RouteSync.MAX_COORD) return TR_NOT_LOADED;
+        long length = 0;
+        for (int i = 1; i < pts.size(); i++) {
+            int axes = 0;
+            for (int a = 0; a < 3; a++) {
+                long d = Math.abs(pts.get(i)[a] - pts.get(i - 1)[a]);
+                length += d;
+                if (d != 0) axes++;
+            }
+            if (axes > 1) return doesntFit("a gap between steps");
+        }
         if (length > maxLength) return tooLong;
         for (int i = 0; i < pts.size(); i++) {
             long[] p = pts.get(i), q = pts.get(i == 0 ? 0 : i - 1), lo = new long[3], hi = new long[3];
@@ -625,7 +634,7 @@ public final class RoutePlacer {
                 for (long y = lo[1]; y <= hi[1]; y++)
                     for (long z = lo[2]; z <= hi[2]; z++) {
                         BlockPos b = new BlockPos((int) x, (int) y, (int) z);
-                        if (!level.isLoaded(edges && level.isOutsideBuildHeight(b) ? b.atY(level.getMinY()) : b)) return TR_NOT_LOADED;
+                        if (!level.isLoaded(level.isOutsideBuildHeight(b) ? b.atY(level.getMinY()) : b)) return TR_NOT_LOADED;
                     }
         }
         return null;

@@ -139,6 +139,22 @@ public final class RouteGateCases {
                 List.of(new CableRouter.Step(far.x(), y, z, 0, false), new CableRouter.Step(farB.x(), y, z, 0, false))), "part of the route isn't loaded"});
             c.inGameMode(p, GameType.ADVENTURE, () -> rows.add(new String[]{"by a player who may not build",
                 CablePlacer.validatedForTests(c.level(), p, LV, ea, List.of(), eb, straight), "you may not build"}));
+            // (a cable in the world's top block layer, on a floor; in its bottom one, along a wall: past them nothing is ever loaded)
+            for (boolean top : new boolean[]{true, false}) {
+                BlockPos in = new BlockPos(a.getX(), top ? c.level().getMaxY() : c.level().getMinY(), a.getZ());
+                java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> was = new java.util.LinkedHashMap<>();
+                for (int x = 0; x <= 2; x++)
+                    for (BlockPos q : new BlockPos[]{in.offset(x, 0, 0), top ? in.offset(x, -1, 0) : in.offset(x, 0, -1)}) {
+                        was.put(q, c.level().getBlockState(q));
+                        c.level().setBlockAndUpdate(q, (q.getY() == in.getY() && q.getZ() == in.getZ() ? Blocks.AIR : Blocks.STONE).defaultBlockState());
+                    }
+                int f = top ? 0 : 2;
+                long ty = in.getY() * 16L + (top ? 0 : 8), tz = in.getZ() * 16L + (top ? 8 : 0);
+                CableRouter.End ta = new CableRouter.End(ea.x(), ty, tz, f, -1), tb = new CableRouter.End(ea.x() + 32, ty, tz, f, -1);
+                rows.add(new String[]{"in the world's " + (top ? "top" : "bottom") + " block layer", CablePlacer.validatedForTests(c.level(), p, LV, ta, List.of(), tb,
+                    List.of(new CableRouter.Step(ta.x(), ty, tz, f, false), new CableRouter.Step(tb.x(), ty, tz, f, false))), "ok 32"});
+                was.forEach((q, st) -> c.level().setBlockAndUpdate(q, st));
+            }
             c.level().setBlockAndUpdate(c.at(4, 1, 1), Blocks.STONE.defaultBlockState());
             rows.add(new String[]{"through a block", CablePlacer.validatedForTests(c.level(), p, LV, ea, List.of(), eb, straight), "the route doesn't fit"});
             // laying: a stair imitated by a voxel block (a cable laid on its step), then a piece through its step
@@ -237,8 +253,14 @@ public final class RouteGateCases {
             long far = 16 * 100_000;
             PipeRouter.End fa = new PipeRouter.End(a.x() + far, a.y(), a.z(), -1), fb = new PipeRouter.End(b.x() + far, b.y(), b.z(), -1);
             rows.add(new String[]{"in an unloaded chunk", gate(c, fa, null, List.of(), fb, null, List.of(at(fa), at(fb))), "part of the route isn't loaded"});
+            // (what a client may send: each refused before its blocks are looked at one by one, which for the diagonal, were they loaded, are 39 million)
+            long f = 1L << 62;
             rows.add(new String[]{"to the far end of the world", gate(c, a, null, List.of(), b, null, List.of(at(a), new long[]{Long.MAX_VALUE, a.y(), a.z()},
-                new long[]{Long.MIN_VALUE, a.y(), a.z()})), "the route is too long"});
+                new long[]{Long.MIN_VALUE, a.y(), a.z()})), "part of the route isn't loaded"});
+            rows.add(new String[]{"far out, where a double can't tell its points apart", gate(c, a, null, List.of(), b, null, List.of(new long[]{f, f, f},
+                new long[]{f + 200, f + 200, f + 200})), "part of the route isn't loaded"});
+            rows.add(new String[]{"diagonally through 340 blocks each way", gate(c, a, null, List.of(), b, null, List.of(at(a), new long[]{a.x() + 5440, a.y() + 5440, a.z() + 5440})),
+                "the route doesn't fit there now (a gap between steps)"});
             c.inGameMode(p, GameType.ADVENTURE, () -> {
                 rows.add(new String[]{"by a player who may not build", gate(c, a, null, List.of(), b, null, raw), "you may not build at " + c.at(1, 1, 1).toShortString()});
                 rows.add(new String[]{"a click of a player who may not build", clicked(c), "Can't lay: you may not build at " + c.at(1, 1, 1).toShortString() + "..."});

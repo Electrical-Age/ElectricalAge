@@ -324,7 +324,7 @@ public final class CablePlacer {
                                                                 CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End end,
                                                                 long[] endJoin, List<CableRouter.Step> raw) {
         String no = RoutePlacer.unready(level, raw == null ? null : raw.stream().map(st -> new long[]{st.x(), st.y(), st.z()}).toList(), MAX_ROUTE_STEPS,
-            KitItem.MAX, TR_TOO_LONG, false);
+            KitItem.MAX, TR_TOO_LONG);
         if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
         RouteView view = RouteView.live(level);
         JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);

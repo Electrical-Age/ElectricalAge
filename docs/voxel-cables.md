@@ -865,7 +865,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   - The server's gate for a pipe route (`PipePlacer.validated`): the route as searched is replayed from the plan's ends
     in the live world, freed round its joins as a search is and then not, cut at its joins, checked there
     (`PipePlacer.joined`, which the search's route goes through too), its length recomputed for the kit's charge; every
-    block near it loaded, the player allowed to build in each it lays in. Its size limit (1024 blocks, 4096 points) is
+    block near it loaded (past the world's top and bottom nothing is asked), the player allowed to build in each it lays
+    in. Before any block is looked at, a point out of the world and a move along two axes are refused. Its size limit (1024 blocks, 4096 points) is
     only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
   - A pipe route's legs don't see each other: one led over its own earlier part (waypoints) is found, but refused, by
     the preview (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words:

@@ -106,7 +106,7 @@ public final class PipePlacer {
     }
 
     /** The most points and the greatest length (voxels) of a route the gate looks at. Against a client that sends anything:
-     *  no player's route comes near them (a full kit is 64 blocks; in creative as far as the search gets in its time). */
+     *  no player's route comes near them (it goes as far as the search gets in its time, at most 64 waypoints). */
     static final int MAX_POINTS = 4096, MAX_LENGTH = 1024 * 16;
 
     /**
@@ -120,7 +120,7 @@ public final class PipePlacer {
      */
     static RoutePlacer.Routed<List<long[]>> validated(ServerLevel level, net.minecraft.world.entity.player.Player player, PipeSpec spec, CableRouter.End start,
                                                       long[] startJoin, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, List<long[]> raw) {
-        String no = RoutePlacer.unready(level, raw, MAX_POINTS, MAX_LENGTH, mods.eln.i18n.I18N.tr("the route is too long"), true);
+        String no = RoutePlacer.unready(level, raw, MAX_POINTS, MAX_LENGTH, mods.eln.i18n.I18N.tr("the route is too long"));
         if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
         RoutePlacer.Routed<List<long[]>> r = joined(RouteView.live(level), spec, startJoin, endJoin, true, sp -> {
             String why = PipeRouter.replay(sp, spec.grid(), end(start), ends(wps), end(end), raw);
