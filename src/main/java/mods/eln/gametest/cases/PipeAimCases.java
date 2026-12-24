@@ -16,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ import java.util.List;
 
 /**
  * What a pipe kit does where it is aimed, as the cable kit (Baughn 2026-12-05): before a start a marker of the pipe's
- * size, the port cube only at a port.
+ * size, the port cube only at a port, and why where none can start.
  */
 public final class PipeAimCases {
     private PipeAimCases() {
@@ -31,9 +32,11 @@ public final class PipeAimCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new Aim("markers"));
+        cases.add(new Aim("no_room"));
     }
 
     static final Direction UP = Direction.UP;
+    static final String NO_ROOM = "No room for a pipe there";
 
     static final class Aim implements TestCase {
         final String what;
@@ -69,7 +72,8 @@ public final class PipeAimCases {
             forget(c);
             try {
                 switch (what) {
-                    default -> markers(c);
+                    case "markers" -> markers(c);
+                    default -> noRoom(c);
                 }
             } finally {
                 forget(c);
@@ -86,13 +90,25 @@ public final class PipeAimCases {
             rows.add(new String[]{what, String.valueOf(got), String.valueOf(expected)});
         }
 
+        static KitSupply iron() {
+            return KitSupply.of(PipeKitItem.kitVoxels(0, 16 * 64));
+        }
+
         /** A point on the top of floor block (x, 0, z), dx and dz (blocks) from its corner. */
         static Vec3 on(TestContext c, int x, int z, double dx, double dz) {
             return Vec3.atLowerCornerOf(c.at(x, 0, z)).add(dx, 1, dz);
         }
 
+        static String preview(TestContext c, KitSupply kit, int x, int z, double dx, double dz) {
+            return String.valueOf(c.previewAt(c.player(), kit, c.at(x, 0, z), UP, on(c, x, z, dx, dz)));
+        }
+
         static List<int[]> boxes(TestContext c, KitSupply kit, BlockPos on, Direction face, Vec3 hit) {
             return KitPreview.previewBoxesForTests(c.player(), kit, on, face, hit);
+        }
+
+        static void click(TestContext c, KitSupply kit, int x, int z, double dx, double dz) {
+            c.kitClick(c.player(), kit, c.at(x, 0, z), UP, on(c, x, z, dx, dz), false);
         }
 
         /** The cube of half voxels either way round a point. */
@@ -130,6 +146,25 @@ public final class PipeAimCases {
             KitSupply cable = KitSupply.of(CableKitItem.kit(CablePart.tierOf("Low Voltage Cable"), 256));
             List<int[]> small = boxes(c, cable, floor, UP, hit);
             row("a cable's start is marked as ever", small.size() + " " + (small.get(0)[3] - small.get(0)[0]), "1 2");
+        }
+
+        void noRoom(TestContext c) {
+            KitSupply kit = iron();
+            c.level().setBlockAndUpdate(c.at(2, 1, 2), Blocks.STONE.defaultBlockState());
+            row("the preview, no route started: why no pipe can start there", preview(c, kit, 2, 2, 0.5, 0.5), NO_ROOM);
+            row("and outlines nothing", text(boxes(c, kit, c.at(2, 0, 2), UP, on(c, 2, 2, 0.5, 0.5))), "[]");
+            click(c, kit, 2, 2, 0.5, 0.5);
+            row("a click there starts nothing", PipePlacer.active(c.player().getUUID()), false);
+            row("where one can, the preview says nothing", preview(c, kit, 4, 2, 0.5, 0.5), "null");
+            // (right after a lay, still aimed at the block it finished at, nothing is said: the cables' rule)
+            click(c, kit, 4, 2, 0.5, 0.5);
+            click(c, kit, 6, 2, 0.5, 0.5);
+            click(c, kit, 6, 2, 0.5, 0.5);
+            row("the route laid", PipePlacer.active(c.player().getUUID()), false);
+            c.level().setBlockAndUpdate(c.at(6, 1, 2), Blocks.STONE.defaultBlockState());
+            row("aimed at the block just laid to, nothing", preview(c, kit, 6, 2, 0.5, 0.5), "null");
+            preview(c, kit, 4, 4, 0.5, 0.5);
+            row("aimed away and back, why", preview(c, kit, 6, 2, 0.5, 0.5), NO_ROOM);
         }
 
         public void measure(TestContext c) {

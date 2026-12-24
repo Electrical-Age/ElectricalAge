@@ -41,8 +41,7 @@ public final class PipePlacer {
             long[] join = port == null ? joinPoint(level, pos, hit, eye) : null;
             PipeRouter.End surface = port == null && join == null ? surfacePoint(RouteView.obstacles(level), pos, face, hit, pipe(spec, tier).grid()) : null;
             PipeRouter.End at = port != null ? port : join != null ? new PipeRouter.End(join[0], join[1], join[2], -1) : surface;
-            // (the preview says nothing before a start: its outline is enough)
-            if (at == null) return RoutePlacer.Click.none(click || !start ? mods.eln.i18n.I18N.tr("No room for a pipe there") : null);
+            if (at == null) return RoutePlacer.Click.none(mods.eln.i18n.I18N.tr("No room for a pipe there"));
             return new RoutePlacer.Click(end(at), join, port != null, port != null, null);
         }
 
