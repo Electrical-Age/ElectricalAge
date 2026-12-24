@@ -29,8 +29,8 @@ import java.util.List;
 /**
  * What a pipe kit does where it is aimed, as the cable kit (Baughn 2026-12-05): before a start a marker of the pipe's
  * size, the port cube only at a port, and why where none can start; a point near a machine's free port is that port (it
- * starts or finishes there, with the port cube, and its name where the machine has several on that face), but not one near
- * a taken or blocked port, on a pipe, too far, or by the machine the route starts on; and the Toolbag starts from the
+ * starts or finishes there, with the port cube and its name), but not one near a taken or blocked port, on a pipe, fitting
+ * or device, too far, or by the machine the route starts on; and the Toolbag starts from the
  * ports of the block clicked only.
  */
 public final class PipeAimCases {
@@ -300,6 +300,10 @@ public final class PipeAimCases {
             downFrom(c, "a tank box's upper block", t.above(), t, Direction.WEST, 0.25);
             var coil = StillPotCases.coil(c, c.at(6, 1, 2));
             BlockPos cp = coil.node.coordonate.pos();
+            named(c, "a tank box's lower block", t, 5);
+            named(c, "a tank box's upper block", t.above(), 6);
+            named(c, "a condenser coil's lower cell", cp, 1);
+            named(c, "a condenser coil's upper cell", cp.above(), 2);
             downFrom(c, "a condenser coil's gas outlet, on its ghost cell", cp.above(), cp, coil.front.toEnumFacing(), 0.75);
             BlockPos b = c.at(5, 1, 7);
             var base = c.placeTransparent(Ids.transparent("Fractionating Column Base"), b);
@@ -313,6 +317,18 @@ public final class PipeAimCases {
             row("a stack of exchangers is one machine", low.group != null && low.machine() == high.machine(), true);
         }
 
+        /** Aimed at a wall beside each open port of the block at cell, at least that many: the preview names it. */
+        void named(TestContext c, String what, BlockPos cell, int atLeast) {
+            int n = 0;
+            for (var q : FluidPlacement.portsAt(c.level(), cell)) {
+                String got = PortLabelCases.snapped(c, q);
+                if (got == null) continue;
+                n++;
+                row(what + ": beside its port " + q.label() + " on " + Direction.from3DDataValue(q.face()), got, q.label());
+            }
+            row(what + ": open ports looked at, " + atLeast + " or more", n >= atLeast ? atLeast : n, atLeast);
+        }
+
         void condenser(TestContext c) {
             var e = c.placeTransparent(ShaftArtCases.PLANT_CONDENSER, c.at(5, 1, 4));
             e.front = mods.eln.misc.Direction.ZN;
@@ -324,7 +340,7 @@ public final class PipeAimCases {
             click(c, kit, 1, 1, 0.5, 0.5);
             ends("a line along the floor to its left side says it goes to the cooling water",
                 String.valueOf(c.previewAt(c.player(), kit, before, UP, Vec3.atLowerCornerOf(before).add(0.5, 1, 0.5))), CONNECTS + ": Cooling water inlet");
-            ends("at its front, one port, no name", String.valueOf(c.previewAt(c.player(), kit, beforeFront, UP, Vec3.atLowerCornerOf(beforeFront).add(0.5, 1, 0.5))), CONNECTS);
+            ends("at its front, one port, by name too", String.valueOf(c.previewAt(c.player(), kit, beforeFront, UP, Vec3.atLowerCornerOf(beforeFront).add(0.5, 1, 0.5))), CONNECTS + ": Condensate outlet");
             forget(c);
             downFrom(c, "the makeup inlet", at, at, left, 0.75);
         }

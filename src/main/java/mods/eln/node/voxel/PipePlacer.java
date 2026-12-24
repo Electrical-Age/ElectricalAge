@@ -128,7 +128,7 @@ public final class PipePlacer {
         return h;
     }
 
-    /** The port a click beside it goes to, and its name where the machine has others on that face (null: it has none). */
+    /** The port a click beside it goes to, and its name (FluidPort.label; null: it has none). */
     private record Snapped(PipeRouter.End at, String name) {
     }
 
@@ -157,12 +157,11 @@ public final class PipePlacer {
             if (device == null || device.machine() == started) continue;
             int toward = near.d().getOpposite().get3DDataValue();
             List<FluidDevice.FluidPort> ports = mods.eln.fluid.FluidPlacement.portsAt(level, near.at()).stream().filter(p -> p.face() == toward).toList();
-            boolean several = ports.size() > 1 || device.fluidPorts().stream().filter(p -> p.face() == toward).count() > 1;
             for (FluidDevice.FluidPort p : ports) {
                 PipeRouter.End e = endOf(near.at(), p);
                 double d = from.distanceTo(PortAt.pointOf(p));
                 if (d > bd || best != null && d == bd || mods.eln.fluid.FluidPlacement.coupled(level, p) || !PipeRouter.open(RouteView.obstacles(level), bore, e)) continue;
-                best = new Snapped(e, several ? PortAt.nameOf(p) : null);
+                best = new Snapped(e, p.label());
                 bd = d;
             }
         }

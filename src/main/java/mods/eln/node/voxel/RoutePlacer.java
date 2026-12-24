@@ -33,7 +33,7 @@ public final class RoutePlacer {
      * point on an old cable or pipe it joins (world voxels, or null); whether a click there finishes the route (a
      * machine's connector or port; a join always finishes); whether the preview marks it as a machine's port (with no
      * end: a port is there, refused for refusal: Click.refused). name: the port's, for the player to read, where the end
-     * went to one of several beside the point clicked (null: none). under: half the width (voxels) of the old pipe at the
+     * went to one beside the point clicked (null: none). under: half the width (voxels) of the old pipe at the
      * join, for a marker to show outside it (0: none).
      */
     record Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal, String name, int under) {

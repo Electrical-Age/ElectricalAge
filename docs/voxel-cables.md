@@ -1029,10 +1029,11 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   (`PipeRouter.open`, the search's own first step: an old pipe right in front); and every port of the machine the route
   starts on (a tank's high port brought down to the floor went to the same tank's low one). The machine is
   `FluidDevice.machine()` of `FluidPlacement.deviceAt`: a multiblock's device for its ghost cells, a box of tanks, a stack
-  of exchangers, a column. A cable beside its start's terminal is at the start ("That's the start"), as before. Where the
-  machine has more than one port on that face, the preview names the one it goes to, as pointing at it does
-  (`PortAt.nameOf`): "Pipe: 3 blocks — connects: Cooling water inlet", before a start the name alone. A click on a pipe, a fitting
-  or a machine's own port stays what it is, and a pipe's end or fitting in a voxel block beside the click isn't gone to.
+  of exchangers, a column. A cable beside its start's terminal is at the start ("That's the start"), as before. The preview
+  names the port it goes to by the device's name for it (`FluidPort.label`): "Pipe: 3 blocks — connects: Cooling water
+  inlet", before a start the name alone; every device's ports are looked at so in `port_labels_machines_*`. A click on a pipe, a
+  fitting, a device or a machine's own port stays what it is, and a pipe's end or fitting in a voxel block beside the click
+  isn't gone to. Tests: `PipeAimCases`.
   The Toolbag's question which kit fits the block clicked (`portStart`) doesn't see a neighbour's port, so a floor by a
   tank still offers every kit; the kit chosen then goes to the port.
 - The preview (`KitPreview.tick`, one for both): the start before a route (the port cube at a machine's port,

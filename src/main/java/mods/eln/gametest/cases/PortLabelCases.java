@@ -55,6 +55,33 @@ public final class PortLabelCases {
             cases.add(new Batch("port_labels_devices_" + i / PER_CASE, six.subList(i, Math.min(i + PER_CASE, six.size())), true));
     }
 
+    /**
+     * What a pipe kit's preview says the start would be, aimed at the walls beside the block in front of port p, at the spot
+     * nearest p on each: p's name if one gives it, else what the last said ("nothing": no port): PipePlacer.snapToPort. Null
+     * where p can't be gone to so: something in front of it, a pipe on it, the machine itself all round.
+     */
+    static String snapped(TestContext ctx, FluidDevice.FluidPort p) {
+        var face = net.minecraft.core.Direction.from3DDataValue(p.face());
+        BlockPos front = BlockPos.of(p.pos()).relative(face);
+        if (!ctx.level().getBlockState(front).isAir() || mods.eln.fluid.FluidPlacement.coupled(ctx.level(), p)) return null;
+        Vec3 port = PortAt.pointOf(p).add(face.getStepX() * 0.1, face.getStepY() * 0.1, face.getStepZ() * 0.1);
+        var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 256));
+        String said = null;
+        for (var d : net.minecraft.core.Direction.values()) {
+            BlockPos wall = front.relative(d);
+            if (d.getAxis() == face.getAxis() || mods.eln.fluid.FluidPlacement.deviceAt(ctx.level(), wall) != null) continue;
+            Vec3 on = new net.minecraft.world.phys.AABB(wall).getCenter().add(d.getStepX() * -0.5, d.getStepY() * -0.5, d.getStepZ() * -0.5);
+            on = switch (d.getAxis()) {
+                case X -> new Vec3(on.x, port.y, port.z);
+                case Y -> new Vec3(port.x, on.y, port.z);
+                default -> new Vec3(port.x, port.y, on.z);
+            };
+            said = java.util.Objects.requireNonNullElse(ctx.previewAt(ctx.player(), kit, wall, d.getOpposite(), on), "nothing");
+            if (said.equals(p.label())) return said;
+        }
+        return said;
+    }
+
     static final class Batch implements TestCase {
         final String id;
         final List<Integer> damages;
@@ -164,6 +191,8 @@ public final class PortLabelCases {
                     String got = aim(ctx, BlockPos.of(p.pos()), face, PortAt.pointOf(p));
                     ctx.check(dev + ": pointing at its flange " + p.label() + " names it", java.util.Objects.equals(got, p.label()), "" + got);
                     names.add("flange " + face + "=" + got);
+                    String snap = snapped(ctx, p);
+                    if (snap != null) ctx.check(dev + ": a pipe kit aimed at a wall beside its flange " + p.label() + " on " + face + " names it", snap.equals(p.label()), snap);
                 }
         }
 
