@@ -109,13 +109,13 @@
 (defn- step [f v]
   (set running f)
   (def stepped (get stepping f))
-  (def r (if (get stepping f) (probe-call 'probe/run f v) (ea/run f v)))
+  (def r (if (get stepping f) (probe-call 'probe/run f v) (ea/run f v (get system f))))
   (def status (fiber/status f))
   (case (if (and (get system f) (index-of status [:user8 :interrupted])) :kept status)
     :dead (finish f [:ok r])
     :error (finish f [:error r f])
-    # (Break came while the Shell itself was at work: that goes on where it was, and the Break stops the programs. It
-    # once ended here, and the Shell took no line again)
+    # (Break came just as a system task marked itself: it goes on. Later than that, ea/run keeps Break off it: the
+    # Shell's own work once ended here half done, and it took no line again)
     :kept (array/push ready [f nil])
     :user8 (do (set broke true) (finish f [:error "stopped by Break" f]))
     :interrupted (do (set broke true) (finish f [:error "stopped by Break" f]))
@@ -790,6 +790,7 @@
   (var taken false)
   (defn on-submit [text seq]
     (put system (fiber/current) true)   # the REPL's own machinery: Break stops what it runs, not it
+    (ea/keep)
     (when (= t 1) (close-notice))
     (while taken (sleep 0.05))   # one submission at a time, in order
     (set taken true)
