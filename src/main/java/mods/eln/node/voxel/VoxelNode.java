@@ -30,7 +30,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** Why a part doesn't fit, as a reason inside a sentence ("Can't fit valve: %1$"); a refusal on its own says
      *  SixNodeDescriptor.IN_THE_WAY. */
     static final String IN_THE_WAY = "something is in the way";
-    /** Why a burst pipe takes no join or valve (Baughn: players should fix burst pipes before reusing them): how one is mended. */
+    /** Why a burst pipe takes no join or fitting (Baughn: players should fix burst pipes before reusing them): how one is mended. */
     static final String BURST_THERE = "the pipe is burst; break it and lay a new one";
 
     public final List<VoxelPart> parts = new ArrayList<>();
@@ -304,6 +304,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             for (VoxelPart q : parts) if (q != stub) for (int[] b : q.taken()) fill(others, b);
             for (int[] b : a.boxes()) fill(want, b);
             if (stub == null) return "no pipe ends there";
+            if (stub.burst) return mods.eln.i18n.I18N.tr(BURST_THERE);
             if (want.intersects(others)) return IN_THE_WAY;
         } else if (p instanceof CablePart c) {   // (cables joined to it may overlap it where they meet)
             BitSet others = new BitSet(4096), want = new BitSet(4096);
@@ -1379,9 +1380,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return best;
     }
 
-    /** A fitting's refusal where the pipe clicked has no free straight point in the block. */
-    static String noStraightPoint() {
-        return mods.eln.i18n.I18N.tr("no free straight stretch of pipe here");
+    /** Why no fitting goes on pipe at the point picked for it (fittingPoint; null: none in the block), or null: burst, or
+     *  no free straight stretch. */
+    private String noFitting(PipePart pipe, int[] at) {
+        if (at == null ? pipe.burst : burstAt(parts, at[0], at[1], at[2])) return mods.eln.i18n.I18N.tr(BURST_THERE);
+        return at == null ? mods.eln.i18n.I18N.tr("no free straight stretch of pipe here") : null;
     }
 
     /** The pipe a safety valve sits on (the pipe passing through its point). */
@@ -1492,13 +1495,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (taken != null) return taken;
         if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
         int[] best = fittingPoint(pipe, hx, hy, hz, false);
-        if (best == null) return noStraightPoint();
+        String no = noFitting(pipe, best);
+        if (no != null) return no;
         // (the click is nearest the pipe's own end inside the block, the run's only arm there: the valve goes on the end;
         // where two pipes meet it is no end, a purge valve clicked there said "the pipe ends there")
         if (endsAt(pipe, best[0], best[1], best[2]) && armsAt(best[0], best[1], best[2]).size() == 1)
             return addSafetyValveOnEnd(pipe, best[0], best[1], best[2], mode, setPa);
         if (best[3] < 0) best = fittingPoint(pipe, hx, hy, hz, true);
-        if (best == null) return noStraightPoint();
+        no = noFitting(pipe, best);
+        if (no != null) return no;
         int axis = best[3];
         // outlet: the first way with room, toward the player first (Facing; Baughn 2026-12-02); with no player, up
         // if the pipe isn't vertical, then the sides, then down
@@ -1538,7 +1543,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (idx >= 0 && fittingThere(parts.get(idx)) != null) return fittingThere(parts.get(idx));
         if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
         int[] best = fittingPoint(pipe, hx, hy, hz, true);
-        return best == null ? noStraightPoint() : addValve(best[0], best[1], best[2], mode, eye);
+        String no = noFitting(pipe, best);
+        return no != null ? no : addValve(best[0], best[1], best[2], mode, eye);
     }
 
     public String addValve(int x, int y, int z) {
@@ -1984,7 +1990,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
         // (the nearest free point where the pipe runs straight: at a pipe's end it said "the pipe turns there")
         int[] best = fittingPoint(pipe, hx, hy, hz, true);
-        if (best == null) return noStraightPoint();
+        String no = noFitting(pipe, best);
+        if (no != null) return no;
         int axis = best[3];
         double scale = PipeSensorPart.defaultScale(sensing);
         if (pinned) {
@@ -2677,6 +2684,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         PipeSpec spec = part.spec;
         for (VoxelPart p : parts) if (p instanceof PipePart pp && pp.passes(x, y, z)) spec = PipeSpec.junctionOf(pp.spec, spec);
         return new JunctionPart(x, y, z, spec);
+    }
+
+    /** Is what the player looks at a burst pipe, or does one end at the middle of face f (an adapter there would open onto
+     *  it: AdapterItem)? */
+    boolean burstOn(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit, int f) {
+        int idx = met(eye, hit).what().part();
+        int[] end = AdapterPart.stub(f);
+        return idx >= 0 && parts.get(idx) instanceof PipePart p && p.burst || burstAt(parts, end[3], end[4], end[5]);
     }
 
     /** Is a pipe at (x, y, z), its ends included, burst? */

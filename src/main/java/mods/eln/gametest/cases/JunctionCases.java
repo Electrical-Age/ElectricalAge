@@ -26,6 +26,8 @@ public final class JunctionCases {
         cases.add(new EndJoinKeepsRunWater());
         cases.add(new PruneKeepsRunWater());
         for (BurstPipe.How h : BurstPipe.How.values()) cases.add(new BurstPipe(h));
+        cases.add(new BurstTakesNoFitting());
+        cases.add(new ReplaceBurst());
         cases.add(new PastBurst());
         for (WideJunction.Row r : WideJunction.Row.values()) cases.add(new WideJunction(r));
     }
@@ -305,12 +307,12 @@ public final class JunctionCases {
 
     /**
      * A burst pipe is mended by breaking it and laying a new one (Baughn: players should fix burst pipes before reusing
-     * them): a pipe joined to it, or a valve cut into it, is refused with that reason; a sensor or a safety valve on it
-     * leaves it as it was. Its middle, its end inside the block, its end at a junction, and by a kit, whose preview says
-     * what its click does; a kit's route started on it is refused as from its start. Laid anew it takes the join.
+     * them): a pipe joined to it, or a fitting on it, is refused with that reason. Its middle, its end inside the block, its
+     * end at a junction, and by a kit, whose preview says what its click does; a route on whose start burst since is refused
+     * as from its start (BURST_SINCE). Laid anew it takes the join or fitting.
      */
     static final class BurstPipe implements TestCase {
-        enum How {MIDDLE, END, JUNCTION, KIT, KIT_START, VALVE, SENSOR, SAFETY_VALVE}
+        enum How {MIDDLE, END, JUNCTION, KIT, KIT_START, KIT_START_END, BURST_SINCE, VALVE, SENSOR, SAFETY_VALVE, VALVE_ON_END, ADAPTER}
 
         final How how;
 
@@ -345,13 +347,20 @@ public final class JunctionCases {
                 case VALVE -> n.addValve(8, 4, 8);
                 case SENSOR -> n.addSensorNearForTests(0.5, 0.25, 0.5, mods.eln.node.voxel.PipeSensorPart.PRESSURE);
                 case SAFETY_VALVE -> n.addSafetyValveNear(0.5, 0.25, 0.5);
+                case VALVE_ON_END -> n.addSafetyValveNear(0.5, 0.5, 0.5);
+                case ADAPTER -> n.addPart(new mods.eln.node.voxel.AdapterPart(4));
                 default -> n.addJoined(new PipePart(0, new int[]{8, 4, 8, 8, 16, 8}), 8, 4, 8);
             };
         }
 
         public void measure(TestContext c) {
             BlockPos at = c.at(1, 1, 1);
-            int[] pts = how == How.END || how == How.JUNCTION ? new int[]{0, 4, 8, 8, 4, 8} : new int[]{0, 4, 8, 16, 4, 8};
+            int[] pts = switch (how) {
+                case END, JUNCTION -> new int[]{0, 4, 8, 8, 4, 8};
+                case VALVE_ON_END -> new int[]{8, 0, 8, 8, 8, 8};
+                case ADAPTER -> mods.eln.node.voxel.AdapterPart.stub(4);
+                default -> new int[]{0, 4, 8, 16, 4, 8};
+            };
             PipeCases.lay(c, at, 0, pts);
             VoxelNode n = c.voxelByEntity(at);
             if (how == How.JUNCTION) {
@@ -360,25 +369,40 @@ public final class JunctionCases {
             }
             PipePart old = null;
             for (VoxelPart p : n.parts) if (p instanceof PipePart q && java.util.Arrays.equals(q.points, pts)) old = q;
-            old.burst = true;   // (as VoxelNode.afterFluidStep bursts it)
-            old.burstDir = 1;
-            mods.eln.fluid.FluidWorld.changed(n);
+            var top = net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(0.5, 5 / 16.0 + 0.001, 0.5);
+            var maker = c.player();
+            if (how == How.BURST_SINCE) c.inGameMode(maker, net.minecraft.world.level.GameType.CREATIVE, () -> {
+                mods.eln.node.voxel.PipePlacer.forget(maker.getUUID());
+                // (near its end: a route out of a whole pipe runs on through it there, across the block's face)
+                c.kitClick(maker, iron(), at, net.minecraft.core.Direction.UP, top.add(0.25, 0, 0), false);
+            });
+            burst(n, old);
             String before = shape(n);
-            boolean refused = how != How.SENSOR && how != How.SAFETY_VALVE;
             if (how == How.KIT) {
                 String[] said = kitOnto(c, c.at(3, 0, 2), at, net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(0.5, 5 / 16.0 + 0.001, 0.5));
                 String want = "Can't join there: the pipe is burst; break it and lay a new one";
                 c.check(id() + ": the preview says why", want.equals(said[0]), "" + said[0]);
                 c.check(id() + ": the click says the same", said[1] != null && said[1].startsWith(want), "" + said[1]);
-            } else if (how == How.KIT_START) {
+            } else if (how == How.KIT_START || how == How.KIT_START_END) {
+                // (on its middle; on its free end in the block's face, which on a whole pipe is a port)
+                String want = "Can't join there: the pipe is burst; break it and lay a new one";
+                var face = how == How.KIT_START ? net.minecraft.core.Direction.UP : net.minecraft.core.Direction.EAST;
+                var on = how == How.KIT_START ? top : net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(1, 0.25, 0.5);
+                var p = c.listener();
+                p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                String said = c.previewAt(p, iron(), at, face, on);
+                c.check(id() + ": the preview says why, with no route on", want.equals(said), "" + said);
+                c.check(id() + ": and marks no start", mods.eln.node.voxel.KitPreview.previewBoxesForTests(p, iron(), at, face, on).isEmpty(), "");
+                c.kitClick(p, iron(), at, face, on, false);
+                c.check(id() + ": the click starts nothing and says the same", !mods.eln.node.voxel.PipePlacer.active(p.getUUID()) && want.equals(p.lastActionBar()), p.lastActionBar());
+                mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            } else if (how == How.BURST_SINCE) {
                 String want = "Can't join at the start: the pipe is burst; break it and lay a new one";
                 c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> {
                     var p = c.player();
-                    var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 16 * 16));
-                    mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
-                    c.kitClick(p, kit, at, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(0.5, 5 / 16.0 + 0.001, 0.5), false);
-                    c.check(id() + ": a route starts on it", mods.eln.node.voxel.PipePlacer.active(p.getUUID()), "");
-                    BlockPos floor = c.at(3, 0, 2);
+                    var kit = iron();
+                    c.check(id() + ": the route started before it burst", mods.eln.node.voxel.PipePlacer.active(p.getUUID()), "");
+                    BlockPos floor = c.at(3, 0, 1);
                     String said = c.previewAt(p, kit, floor, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5));
                     c.check(id() + ": aimed on, the preview says it is the start", want.equals(said), "" + said);
                     mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
@@ -389,23 +413,159 @@ public final class JunctionCases {
                 });
             } else {
                 String err = fit(n);
-                c.check(id() + ": " + (refused ? "refused, with what to do" : "fitted"), refused ? "the pipe is burst; break it and lay a new one".equals(err) : err == null, "" + err);
+                c.check(id() + ": refused, with what to do", "the pipe is burst; break it and lay a new one".equals(err), "" + err);
             }
-            if (refused) c.check(id() + ": the block is as it was", shape(n).equals(before), before + " ->" + shape(n));
-            else c.check(id() + ": the pipe is burst as it was, its jet too", n.parts.contains(old) && old.burst && old.burstDir == 1 && n.fluidVents().stream().anyMatch(v -> v.node == old(n)), shape(n));
-            if (!refused) return;
+            c.check(id() + ": the block is as it was", shape(n).equals(before), before + " ->" + shape(n));
             n.removePart(n.parts.indexOf(old), false);
             if (n.parts.isEmpty()) n.removeEmptyBlock();
             String laid = null;
             if (how == How.JUNCTION) laid = n.addJoined(new PipePart(0, pts), 8, 4, 8);   // (its other arm was left)
             else PipeCases.lay(c, at, 0, pts);
-            String err = laid != null ? laid : how == How.KIT || how == How.KIT_START ? c.voxelByEntity(at).addJoined(new PipePart(0, new int[]{8, 4, 8, 8, 16, 8}), 8, 4, 8) : fit(c.voxelByEntity(at));
+            String err = laid != null ? laid : how.name().startsWith("KIT") || how == How.BURST_SINCE ? c.voxelByEntity(at).addJoined(new PipePart(0, new int[]{8, 4, 8, 8, 16, 8}), 8, 4, 8) : fit(c.voxelByEntity(at));
             c.check(id() + ": broken and laid anew, it takes it", err == null, "" + err);
         }
 
-        static mods.eln.sim.fluid.FluidNode old(VoxelNode n) {
-            for (VoxelPart p : n.parts) if (p instanceof PipePart q && q.burst) return q.fluid;
-            return null;
+        /** Burst it, as VoxelNode.afterFluidStep does. */
+        static void burst(VoxelNode n, PipePart p) {
+            p.burst = true;
+            p.burstDir = 1;
+            mods.eln.fluid.FluidWorld.changed(n);
+        }
+
+        static mods.eln.node.voxel.KitSupply iron() {
+            return mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.PipeKitItem.kitVoxels(0, 16 * 16));
+        }
+    }
+
+    /**
+     * No fitting's item goes onto a burst pipe (Baughn: players should fix burst pipes before reusing them): every valve,
+     * the safety, purge and breather valves, every sensor and the adapter are refused by the click, in their own words, and
+     * nothing is placed. On a whole pipe each goes on.
+     */
+    static final class BurstTakesNoFitting implements TestCase {
+        public String id() {
+            return "pipe_burst_takes_no_fitting";
+        }
+
+        public int width() {
+            return 5;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        public void measure(TestContext c) {
+            var items = new java.util.LinkedHashMap<String, net.minecraft.world.item.Item>();
+            for (var e : net.minecraft.core.registries.BuiltInRegistries.ITEM.entrySet()) {
+                var i = e.getValue();
+                if (i instanceof mods.eln.node.voxel.ValveItem || i instanceof mods.eln.node.voxel.SafetyValveItem || i instanceof mods.eln.node.voxel.PipeSensorItem
+                    || i instanceof mods.eln.node.voxel.AdapterItem) items.put(e.getKey().identifier().getPath(), i);
+            }
+            c.check(id() + ": every fitting", items.size() == 12, items.keySet().toString());
+            var p = c.listener();
+            p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            BlockPos at = c.at(2, 1, 2);
+            for (var e : items.entrySet())
+                for (boolean burst : new boolean[]{true, false}) {
+                    boolean adapter = e.getValue() instanceof mods.eln.node.voxel.AdapterItem;
+                    PipeCases.lay(c, at, 0, 0, 8, 8, 16, 8, 8);
+                    VoxelNode n = c.voxelByEntity(at);
+                    if (burst) BurstPipe.burst(n, (PipePart) n.parts.get(0));
+                    // (the adapter on the pipe's end in the block's east face, the others on its top)
+                    var face = adapter ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.UP;
+                    var hit = net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(adapter ? 1 : 0.5, adapter ? 0.5 : 9 / 16.0, 0.5);
+                    int said = p.actionBar.size();
+                    var stack = new net.minecraft.world.item.ItemStack(e.getValue());
+                    stack.useOn(new net.minecraft.world.item.context.UseOnContext(c.level(), p, net.minecraft.world.InteractionHand.MAIN_HAND, stack,
+                        new net.minecraft.world.phys.BlockHitResult(hit, face, at, false)));
+                    String line = p.actionBar.size() > said ? p.lastActionBar() : null;
+                    boolean placed = n.parts.size() > 1 || c.voxelByEntity(at.east()) != null;
+                    if (burst) c.check(id() + ": " + e.getKey() + " refused", line != null && line.startsWith("Can't fit ") && line.endsWith(": the pipe is burst; break it and lay a new one")
+                        && !placed, line + ", placed " + placed);
+                    else c.check(id() + ": " + e.getKey() + " goes on a whole one", line == null && placed, line + ", placed " + placed);
+                    for (BlockPos b : new BlockPos[]{at, at.east()}) {
+                        VoxelNode m = c.voxelByEntity(b);
+                        if (m == null) continue;
+                        while (!m.parts.isEmpty()) m.removePart(0, false);
+                        m.removeEmptyBlock();
+                        c.level().removeBlock(b, false);
+                    }
+                }
+        }
+    }
+
+    /**
+     * The ways to replace a burst piece between two whole ones, all by a kit after breaking it: from one neighbour's freed
+     * end to the other's, from a neighbour's body, and from the floor beside it to a neighbour's end.
+     */
+    static final class ReplaceBurst implements TestCase {
+        public String id() {
+            return "pipe_burst_replaced";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        public void measure(TestContext c) {
+            var p = c.player();
+            c.inGameMode(p, net.minecraft.world.level.GameType.CREATIVE, () -> {
+                for (String way : new String[]{"end to end", "body to end", "floor to end"}) {
+                    for (int x = 1; x <= 3; x++) PipeCases.lay(c, c.at(x, 1, 1), 0, 0, 4, 8, 16, 4, 8);
+                    BlockPos a = c.at(1, 1, 1), mid = c.at(2, 1, 1), b = c.at(3, 1, 1);
+                    VoxelNode n = c.voxelByEntity(mid);
+                    BurstPipe.burst(n, (PipePart) n.parts.get(0));
+                    n.removePart(0, false);
+                    n.removeEmptyBlock();
+                    c.level().removeBlock(mid, false);
+                    mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+                    mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
+                    var corner = net.minecraft.world.phys.Vec3.atLowerCornerOf(a);
+                    switch (way) {
+                        case "end to end" -> c.kitClick(p, BurstPipe.iron(), a, net.minecraft.core.Direction.EAST, corner.add(1, 0.25, 0.5), false);
+                        case "body to end" -> c.kitClick(p, BurstPipe.iron(), a, net.minecraft.core.Direction.UP, corner.add(0.5, 5 / 16.0, 0.5), false);
+                        default -> c.kitClick(p, BurstPipe.iron(), mid.below(), net.minecraft.core.Direction.UP, corner.add(1.25, 0, 0.5), false);
+                    }
+                    c.kitClick(p, BurstPipe.iron(), b, net.minecraft.core.Direction.WEST, corner.add(2, 0.25, 0.5), false);
+                    boolean done = !mods.eln.node.voxel.PipePlacer.active(p.getUUID());
+                    VoxelNode m = c.voxelByEntity(mid);
+                    PipePart end = c.voxelByEntity(b).parts.stream().filter(q -> q instanceof PipePart).map(q -> (PipePart) q).findFirst().orElseThrow();
+                    PipePart start = c.voxelByEntity(a).parts.stream().filter(q -> q instanceof PipePart).map(q -> (PipePart) q).findFirst().orElseThrow();
+                    // (from the body it leaves by a junction there)
+                    boolean run = m != null && coupled(c, end) && (!way.startsWith("end") || coupled(c, start))
+                        && way.startsWith("body") == c.voxelByEntity(a).parts.stream().anyMatch(q -> q instanceof JunctionPart);
+                    c.check(id() + ": " + way, done && run, "done " + done + ", " + (m == null ? null : BurstPipe.shape(m)) + ", "
+                        + mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID()));
+                    mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+                    for (int x = 1; x <= 3; x++) {
+                        VoxelNode q = c.voxelByEntity(c.at(x, 1, 1));
+                        if (q == null) continue;
+                        while (!q.parts.isEmpty()) q.removePart(0, false);
+                        q.removeEmptyBlock();
+                        c.level().removeBlock(c.at(x, 1, 1), false);
+                    }
+                }
+            });
+        }
+
+        /** Does an end of it on a face couple to a pipe in the middle block? */
+        static boolean coupled(TestContext c, PipePart q) {
+            for (int x : new int[]{1, 3})
+                if (c.voxelByEntity(c.at(x, 1, 1)).parts.contains(q))
+                    for (var port : q.ports(c.at(x, 1, 1).asLong()))
+                        if (port.face() == (x == 1 ? 5 : 4)) return mods.eln.fluid.FluidPlacement.coupled(c.level(), port);
+            return false;
         }
     }
 

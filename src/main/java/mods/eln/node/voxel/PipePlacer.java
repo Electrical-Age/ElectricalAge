@@ -94,7 +94,7 @@ public final class PipePlacer {
 
     /** A click as a pipe's end: a port of the block clicked, a point on the pipe clicked, with snap a free port of a machine
      *  beside a surface clicked (snapToPort), else a point in the block in front. In a voxel block a port is a pipe's own free
-     *  end; one that is taken is a place on that pipe. */
+     *  end; one that is taken, or a burst pipe's, is a place on that pipe. No route starts on a burst pipe. */
     private static RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier,
                                            KitSpec spec, RoutePlacer.Plan plan, boolean snap) {
         FluidDevice.FluidPort fp = portNear(level, pos, face, hit);
@@ -106,11 +106,14 @@ public final class PipePlacer {
         boolean own = fp != null && level.getBlockEntity(pos) instanceof VoxelNodeEntity;
         if (taken && !own) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
         PipeRouter.End port = fp == null ? null : endOf(pos, fp);
-        if (own && taken) port = null;
+        boolean burst = own && burstAt(level, pos, new long[]{port.x(), port.y(), port.z()});
+        if (own && (taken || burst)) port = null;
         if (port == null && (port = devicePort(level, pos, hit, eye)) != null && portTaken(level, pos, hit, eye))
             return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
         if (port != null) return new RoutePlacer.Click(end(port), null, true, true, null);
         long[] join = joinPoint(level, pos, hit, eye);
+        // (a route's finish on one is refused with the route, joinError, as every join is)
+        if (join == null ? burst : plan == null && burstAt(level, pos, join)) return RoutePlacer.Click.none(CANT_JOIN + VoxelNode.BURST_THERE);
         if (join == null && taken) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));   // (nowhere on it to join: too short)
         if (join != null) return new RoutePlacer.Click(new CableRouter.End(join[0], join[1], join[2], -1, -1), join, false, false, null, null, under(level, pos, join));
         int bore = pipe(spec, tier).grid();
@@ -248,6 +251,15 @@ public final class PipePlacer {
             + java.util.Arrays.toString(r.startJoin()) + " " + java.util.Arrays.toString(r.endJoin());
     }
 
+    /** What a join is refused with, before why (VoxelNode.joinError): at the route's finish, and a click to start one; at the
+     *  start of a route already on. */
+    private static final String CANT_JOIN = "Can't join there: ", CANT_JOIN_START = "Can't join at the start: ";
+
+    /** Is a pipe at that point (world voxels) of the block at b burst? */
+    private static boolean burstAt(Level level, BlockPos b, long[] p) {
+        return VoxelNode.burstAt(RouteView.live(level).parts(b), (int) (p[0] - b.getX() * 16L), (int) (p[1] - b.getY() * 16L), (int) (p[2] - b.getZ() * 16L));
+    }
+
     /** What a route that crosses the old pipe it joins is refused with. */
     private static final String CROSSES = "it crosses the pipe it joins";
 
@@ -279,7 +291,7 @@ public final class PipePlacer {
             // as a cable route coming back across its cable; AdventurAgent read "doesn't end in the pipe's block")
             if (j != null && piecesIn(r.path(), j) > 1) return new RoutePlacer.Routed<>(CROSSES, 0, null);
             String err = j == null ? null : joinError(view, spec, r.path(), j);
-            if (err != null) return RoutePlacer.Routed.said((j == r.startJoin() ? "Can't join at the start: " : "Can't join there: ") + err);
+            if (err != null) return RoutePlacer.Routed.said((j == r.startJoin() ? CANT_JOIN_START : CANT_JOIN) + err);
         }
         return r;
     }

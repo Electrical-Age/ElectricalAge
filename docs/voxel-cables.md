@@ -889,12 +889,15 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   for a thin junction and laid a wide one).
   `FluidWorld` reports any node under `MIN_RELIABLE_VOLUME` (1e-6 m^3) once (Baughn). Tests: `JunctionCases`.
 - A burst pipe is mended by breaking it and laying a new one (Baughn: players should fix burst pipes before reusing them).
-  Until then no pipe joins it, at its middle, an end inside the block or a junction it ends at, and no valve is cut into
-  it: "the pipe is burst; break it and lay a new one" (`VoxelNode.burstAt`; a cut in its middle made two whole halves). A
-  route doesn't run on through one from a whole pipe (`JoinRun.pipe`). A route may start on one (it may leave through its end
-  across a block face); refused later for that join, it says "Can't join at the start: ...", at its finish "Can't join there: ...". A sensor or a safety valve fits on it and changes
-  nothing, and a pipe end meeting its end across a block face couples as ever (so a piece beside it can be replaced). Tests: `JunctionCases`
-  (`pipe_burst_not_reused_*`, `pipe_route_past_burst`; the junction's room: `pipe_wide_junction_*`).
+  Until then no pipe joins it, at its middle, an end inside the block or a junction it ends at, and no fitting goes onto it
+  (valves of every kind, sensors, the adapter: `VoxelNode.noFitting`, `burstOn`): "the pipe is burst; break it and lay a new
+  one" (`VoxelNode.burstAt`; a valve cut into its middle made two whole halves). A fitting on it since before stays. A
+  route doesn't run on through one from a whole pipe (`JoinRun.pipe`), and none starts or finishes on one, its free end in a
+  block's face included: "Can't join there: ...", for a start already in the preview (`PipePlacer.endAt`); where the pipe a
+  route started on burst since, "Can't join at the start: ...". Broken, its neighbours' ends are free
+  ports, which a route between them, or from anywhere, takes. A pipe end laid by other means against its end across a block
+  face couples as ever. Tests: `JunctionCases` (`pipe_burst_not_reused_*`, `pipe_burst_takes_no_fitting`,
+  `pipe_burst_replaced`, `pipe_route_past_burst`; the junction's room: `pipe_wide_junction_*`).
 
 ## Resting cables (`Rests`; config `[cables] cableRests`, default off)
 

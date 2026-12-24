@@ -6,7 +6,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
 
 /**
- * A pipe adapter: right-click the face of another mod's pipe or tank (or any block): it goes in the block in front,
+ * A pipe adapter: right-click the face of another mod's pipe or tank (or any block but a burst pipe): it goes in the block in front,
  * its flange against that face, with a stub of pipe (iron, half a block from a pipe kit the player carries) to the block's
  * middle, where routes can join it.
  */
@@ -29,7 +29,11 @@ public class AdapterItem extends Item implements PipeTool {
         PipePart stub = new PipePart(0, AdapterPart.stub(toward));
         boolean free = player != null && player.isCreative();
         KitSupply kit = free ? null : KitSupply.pipeCarried(player, stub.spec, stub.length());
-        String err = !free && kit == null
+        // (not onto a burst pipe, clicked or in the way of its stub, as no fitting goes on one: VoxelNode.BURST_THERE)
+        boolean burst = level.getBlockEntity(ctx.getClickedPos()) instanceof VoxelNodeEntity c && c.getNode() instanceof VoxelNode on
+            && on.burstOn(VoxelNode.eyeOf(player), ctx.getClickLocation(), face.get3DDataValue())
+            || level.getBlockEntity(pos) instanceof VoxelNodeEntity c2 && c2.getNode() instanceof VoxelNode in && VoxelNode.burstAt(in.parts, 8, 8, 8);
+        String err = burst ? mods.eln.i18n.I18N.tr(VoxelNode.BURST_THERE) : !free && kit == null
             ? mods.eln.i18n.I18N.tr("needs half a block of %1$ pipe in a pipe kit or Toolbag you carry", PipePart.TIER_NAME[0])
             : Laying.place(level, pos, stub, player);
         if (err == null && level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
