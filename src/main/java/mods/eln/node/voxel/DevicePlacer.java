@@ -40,9 +40,13 @@ public final class DevicePlacer {
         }
     }
 
-    /** Said when nothing near a cable fits. */
-    static final String HINT = "; aim along a matching cable, at its end, or beside it with a pin toward it; or place it"
-        + " first and lay cable to its pins";
+    /** Said when nothing near a cable fits (one line above the hotbar: short, or it runs off a small screen). */
+    private static final String HINT = "; aim at a matching cable or its end, or place it, then wire it";
+
+    /** ... unless the reason says itself what to do. */
+    private static String hinted(String err) {
+        return err != null && err.contains(": ") ? err : err + HINT;
+    }
 
     /** A straight piece of a cable on the device's face, near the click. */
     private record Seg(int part, CablePart c, int k, int axis, int s0, int s1, int[] line, double dist) {}
@@ -90,9 +94,9 @@ public final class DevicePlacer {
         if (onCable) {
             String err = v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front0);
             if (err == null) return new Plan(o[0], o[1], o[2], front0, null, null);
-            return Plan.no(why.isEmpty() ? err + HINT : why.get(0));
+            return Plan.no(why.isEmpty() ? hinted(err) : why.get(0));
         }
-        return Plan.no(why.isEmpty() ? v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front0) + HINT : why.get(0));
+        return Plan.no(why.isEmpty() ? hinted(v.placeErrorAt(stack, slot, face, o[0], o[1], o[2], front0)) : why.get(0));
     }
 
     /** The connection masks of the device turned to front, toward each edge (LRDU.toInt()). */
@@ -258,7 +262,7 @@ public final class DevicePlacer {
         int len = c.length(), la = pa == null ? 0 : pa.length(), lb = pb == null ? 0 : pb.length();
         int returned;
         if (c.paid < 0) returned = len - la - lb;   // (each keeps its length's worth)
-        else {   // (a converted cable paid for less than its length: its share goes with each piece)
+        else {   // (a converted cable, or a piece reaching over a corner, paid for less than its length: its share goes with each piece)
             if (pa != null) pa.paid = c.paid * la / len;
             if (pb != null) pb.paid = c.paid * lb / len;
             returned = c.paid - (pa == null ? 0 : pa.paid) - (pb == null ? 0 : pb.paid);

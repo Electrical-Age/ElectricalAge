@@ -135,7 +135,7 @@ public final class Laying {
         if (i > 0 && part instanceof CablePart c && !c.isKnuckle() && java.util.Arrays.equals(c.ends()[0], c.ends()[1])) {
             int[] p = c.ends()[0];
             long x = 16L * bp.getX() + p[0], y = 16L * bp.getY() + p[1], z = 16L * bp.getZ() + p[2];
-            out.add(new Cross(i - 1, i, new long[]{x - 1, y - 1, z - 1, x + 1, y + 1, z + 1}));
+            out.add(new Cross(i - 1, i, round(new long[]{x, y, z})));
         }
         for (int j = 0; j < i; j++) {
             if (!at.get(j).equals(bp)) continue;
@@ -178,8 +178,8 @@ public final class Laying {
         for (int j = first; j < i; j++) if (parts.get(j) instanceof CablePart k) between += k.length();
         if (endsOn(start, s, line(at.get(i), c), between, meet(f, c))) out.add(new Cross(first, i, round(start)));
         if (i != last) return;
-        between = 0;
-        for (int j = i; j >= first; j--) {
+        between = c.length();
+        for (int j = i - 1; j >= first; j--) {   // (an end on its own last piece isn't seen: docs/voxel-cables.md)
             if (!(parts.get(j) instanceof CablePart k) || k.isKnuckle()) continue;
             List<long[]> back = new ArrayList<>();   // (from the finish on: turned round)
             for (long[] q : line(at.get(j), k)) back.add(0, new long[]{q[3], q[4], q[5], q[0], q[1], q[2]});
@@ -231,10 +231,9 @@ public final class Laying {
         return m;
     }
 
-    /** The voxels round a point or a stretch ({x0, y0, z0, x1, y1, z1}, or a point's three). */
-    private static long[] round(long[] m) {
-        int b = m.length - 3;
-        return new long[]{m[0] - 1, m[1] - 1, m[2] - 1, m[b] + 1, m[b + 1] + 1, m[b + 2] + 1};
+    /** The voxels round a point. */
+    private static long[] round(long[] p) {
+        return new long[]{p[0] - 1, p[1] - 1, p[2] - 1, p[0] + 1, p[1] + 1, p[2] + 1};
     }
 
     /** Do the two pieces meet at their ends: an end of one within MEET voxels (each axis) of an end of the other (a

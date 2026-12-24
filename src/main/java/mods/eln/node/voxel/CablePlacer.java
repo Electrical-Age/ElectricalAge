@@ -1322,7 +1322,7 @@ public final class CablePlacer {
         }
         List<Object[]> run = burntRun(level, pos, n, c);
         int len = 0;
-        for (Object[] r : run) len += ((CablePart) r[1]).isKnuckle() ? 0 : ((CablePart) r[1]).length();
+        for (Object[] r : run) len += ((CablePart) r[1]).dropLength();   // (what breaking it gives back)
         boolean creative = player.isCreative();
         if (!creative && kit.length() < len) {
             player.sendOverlayMessage(Component.literal(KitPreview.shortage(len, ROUTE.noun, kit.holder(), kit.length())));
