@@ -1050,7 +1050,9 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   spot or a waypoint too many (`RoutePlacer.clickRefusal`), a pipe sensor's port that has a pipe. Right after a lay, while the aim stays on the
   block the route finished at with no route started, it says no "no end here" line (`KitPreview.laidAt`, `quiet`: aimed
   at a fitting's pin just taken it said "Not a place for a cable" over "Laid", todo #665; GameTests
-  `kit_lay_quiet_after_<floor|device>` and the `fitting_pin_kit_*` cases; a pipe's, `pipe_aim_no_room`). Slow steps go to the log (`KitPreview.slow`) and the
+  `kit_lay_quiet_after_<floor|device>` and the `fitting_pin_kit_*` cases; a pipe's, `pipe_aim_no_room`). Its line leaves the
+  action bar when the aim has none any more, unless a click has said something since (`KitPreview.say`; `pipe_aim_line_goes`;
+  a cable route's, drawn by the client: `RoutePreviewClient`). Slow steps go to the log (`KitPreview.slow`) and the
   route debug kit (`RouteDebug`, `/elnlab debugkit` on a cable or pipe kit; a pipe's replay token starts `p_`) reports
   each preview, for both kinds.
 - Breaking a pipe deletes what was in it (Baughn 2026-11-25), whichever way it goes (mined, the shears, `removePart`, the

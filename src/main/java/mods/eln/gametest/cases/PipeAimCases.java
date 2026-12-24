@@ -51,6 +51,7 @@ public final class PipeAimCases {
         cases.add(new Aim("on_pipe_near_port"));
         cases.add(new Aim("on_old_pipe"));
         cases.add(new Aim("on_device_near_port"));
+        cases.add(new Aim("line_goes"));
         cases.add(new Aim("toolbag"));
     }
 
@@ -104,6 +105,7 @@ public final class PipeAimCases {
                     case "on_pipe_near_port" -> onPipe(c);
                     case "on_old_pipe" -> onOldPipe(c);
                     case "on_device_near_port" -> onDeviceNearPort(c);
+                    case "line_goes" -> lineGoes(c);
                     default -> c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(2, 1, 3)), 0, 0, () -> toolbag(c));
                 }
             } finally {
@@ -509,6 +511,45 @@ public final class PipeAimCases {
             row("a chip on the wall there", w.placeAnywhere(mods.eln.Eln.sixNodeItem.getDescriptor(Wp9cCases.NOT).newItemStack(), mods.eln.misc.Direction.ZP, 0.5, 0.7, 1, c.player()), null);
             row("the aim is on the chip", w.aimed(null, onChip).element() >= 0, true);
             row("a start aimed at the chip isn't the port", text(boxes(c, kit, n, UP, onChip)).contains(port), false);
+        }
+
+        /**
+         * The preview's line goes from the action bar when the aim leaves what it was about (AdventurAgent: "No room for a
+         * pipe there" stood 3 s over good floor), for a pipe and a cable, onto another block, nothing, or with the kit put
+         * away; what a click said stays.
+         */
+        void lineGoes(TestContext c) {
+            var p = c.listener();
+            p.setGameMode(GameType.CREATIVE);
+            c.level().setBlockAndUpdate(c.at(2, 1, 2), Blocks.CHEST.defaultBlockState());
+            BlockPos t = c.at(6, 1, 2);
+            PlumbingCases.tank(c, PlumbingCases.IRON_TANK, t, mods.eln.misc.Direction.XP);
+            Vec3 bad = on(c, 2, 2, 0.03, 0.5), good = on(c, 2, 6, 0.5, 0.5), onTank = Vec3.atLowerCornerOf(t).add(0.5, 1, 0.5);
+            ItemStack pipe = PipeKitItem.kitVoxels(0, 16 * 16), cable = CableKitItem.kit(CablePart.tierOf("Low Voltage Cable"), 256);
+            row("a pipe kit by a chest", aim(c, p, pipe, bad), NO_ROOM);
+            row("then on good floor: the line goes", aim(c, p, pipe, good), "");
+            row("and nothing more is sent", aim(c, p, pipe, on(c, 3, 6, 0.5, 0.5)), "nothing");
+            aim(c, p, pipe, bad);
+            row("put away: the line goes", aim(c, p, ItemStack.EMPTY, bad), "");
+            String why = aim(c, p, cable, onTank);
+            row("a cable kit on a tank says why not", why.length() > 5, true);
+            row("then on good floor: the line goes too", aim(c, p, cable, good), "");
+            aim(c, p, pipe, bad);
+            c.kitClick(p, KitSupply.of(pipe), c.at(2, 0, 6), UP, good, false);
+            row("a click", p.lastActionBar(), "Pipe route started");
+            row("what it said stays, the aim gone to the sky", aim(c, p, pipe, null), "nothing");
+            RoutePlacer.forget(p.getUUID());
+            KitPreview.forget(p.getUUID());
+        }
+
+        /** What the preview's next tick puts on p's action bar with that in hand, looking down at a point (null: up at the
+         *  sky); "nothing" if no line. */
+        static String aim(TestContext c, mods.eln.gametest.ListeningPlayer p, ItemStack hand, Vec3 at) {
+            int n = p.actionBar.size();
+            p.setItemInHand(InteractionHand.MAIN_HAND, hand);
+            Vec3 feet = at == null ? on(c, 8, 8, 0.5, 0.5).add(0, 10, 0) : at.add(0, 0.5, 0);   // (over the plot's barrier ceiling)
+            c.withPlayerAt(p, feet, 0, at == null ? -90 : 90, () -> KitPreview.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p)));
+            return p.actionBar.size() == n ? "nothing" : p.lastActionBar();
         }
 
         void toolbag(TestContext c) {

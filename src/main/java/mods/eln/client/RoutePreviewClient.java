@@ -19,6 +19,8 @@ public final class RoutePreviewClient {
     }
 
     static boolean debug;
+    /** The route (plan and revision) whose line is on the action bar, or null. */
+    private static String said;
 
     static void tick() {
         Minecraft mc = Minecraft.getInstance();
@@ -37,7 +39,10 @@ public final class RoutePreviewClient {
         mods.eln.node.voxel.RoutePreviewDriver.Shown s = ClientRoutePreview.latest();
         if (s == null) return;
         mods.eln.client.render.KitOutline.show(!s.ok() ? 0 : s.port() ? 2 : 1, s.boxes());
-        if (s.message() != null) mc.player.sendOverlayMessage(Component.literal(s.message()));
+        // (aimed at nothing: the line of the aim before goes, unless a click has changed the route since and said so)
+        String of = s.plan() + "|" + s.revision();
+        if (s.message() != null || of.equals(said)) mc.player.sendOverlayMessage(Component.literal(s.message() == null ? "" : s.message()));
+        said = s.message() == null ? null : of;
         if (debug && s.aim() != null)
             mc.player.sendSystemMessage(Component.literal("[route debug] client preview " + (System.nanoTime() - s.aimedNanos()) / 1_000_000 + " ms after the aim (snapshot "
                 + s.snapMs() + " ms, route " + s.routeMs() + " ms" + (s.raw() == null ? "" : ", " + s.raw().size() + " steps") + "); end " + at(s.aim()) + " ("
