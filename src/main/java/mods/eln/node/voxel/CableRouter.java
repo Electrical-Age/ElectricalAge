@@ -71,6 +71,60 @@ public final class CableRouter {
         }
     }
 
+    /** World s, asked for everything: what differs is overridden. */
+    abstract static class Over implements Space {
+        final Space s;
+
+        Over(Space s) {
+            this.s = s;
+        }
+
+        @Override
+        public Space on(int face) {
+            return s.on(face);
+        }
+
+        @Override
+        public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.blocked(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.solid(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.hard(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.bare(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.ground(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.support(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.wires(x0, y0, z0, x1, y1, z1);
+        }
+
+        @Override
+        public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
+            return s.filled(x0, y0, z0, x1, y1, z1);
+        }
+    }
+
     /** A routing end: a point on a face plane, the face its cable lies against (3D value), and, for a device or cable
      *  end, the direction the cable must arrive along (or leave along, for a start); -1 for a free point. RoutePlacer's
      *  end for both kinds: a pipe's has attach -1 and its dir as a face too (PipePlacer.end adapts it). pin: a pin's tip

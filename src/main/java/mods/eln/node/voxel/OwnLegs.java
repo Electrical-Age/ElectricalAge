@@ -91,8 +91,9 @@ final class OwnLegs implements SurfaceRouter.Legs {
 
     /**
      * The route (as searched) by the router's rule (SurfaceRouter.replay): in the world as it is; where it breaks the rule
-     * so, from that leg on with the earlier legs in the world, on which it may rest (over). Any route a search with this
-     * found passes: the legs before that one were legal in the world as it is.
+     * so, from that leg on with the earlier legs in the world, on which it may rest (over), or from a leg before it (one
+     * that passed as an air run over an earlier leg, and leaves the next too little air). So a route a search with this
+     * found passes: its legs were found in one world or the other.
      */
     SurfaceRouter.Replay replay(List<CableRouter.Step> raw) {
         CablePart.Tier t = CablePlacer.tierOf(tier, spec);
@@ -116,12 +117,14 @@ final class OwnLegs implements SurfaceRouter.Legs {
         };
         SurfaceRouter.Replay rp = SurfaceRouter.replay(plain, kind, start, wps, end, raw, legs);
         if (rp.ok() || last[0] == 0 || !Rests.enabled) return rp;
-        first = last[0];
-        SurfaceRouter.Replay again = SurfaceRouter.replay(plain, kind, start, wps, end, raw, legs);
-        return again.ok() ? again : rp;
+        for (first = last[0]; first > 0; first--) {
+            SurfaceRouter.Replay again = SurfaceRouter.replay(plain, kind, start, wps, end, raw, legs);
+            if (again.ok()) return again;
+        }
+        return rp;
     }
 
-    /** Does the route last replayed rest on itself? */
+    /** Could the route last replayed only be with its own earlier legs to rest on? */
     boolean over() {
         return first > 0;
     }
@@ -189,22 +192,38 @@ final class OwnLegs implements SurfaceRouter.Legs {
     /**
      * For each piece of a route, the route's own earlier pieces it may rest on: those of the legs before its own, but for
      * the ones round the waypoint its leg starts at (as own has them). legs: where each leg but the last ends (voxels
-     * along steps).
+     * along steps). Only those near enough to lie on; null if there are none for any piece.
      */
     static List<List<VoxelPart>> holders(int tier, CableSpec spec, List<CableRouter.Step> steps, List<CableRouter.Piece> pieces, List<BlockPos> at,
                                          List<CablePart> cps, double[] legs) {
         int reach = reach(CablePlacer.tierOf(tier, spec));
         List<List<VoxelPart>> out = new ArrayList<>();
+        boolean any = false;
         for (int i = 0; i < cps.size(); i++) {
             int leg = legAt(pieces.get(i).hi(), legs);
             List<VoxelPart> l = new ArrayList<>();
             if (leg > 0) {
                 long[] w = pointAt(steps, legs[leg - 1]);
-                for (int j = 0; j < i; j++) if (legAt(pieces.get(j).hi(), legs) < leg && !near(cps.get(j), at.get(j), w, reach)) l.add(cps.get(j));
+                for (int j = 0; j < i; j++)
+                    if (beside(cps.get(i), at.get(i), cps.get(j), at.get(j)) && legAt(pieces.get(j).hi(), legs) < leg && !near(cps.get(j), at.get(j), w, reach)) l.add(cps.get(j));
             }
+            any |= !l.isEmpty();
             out.add(l);
         }
-        return out;
+        return any ? out : null;
+    }
+
+    /** Are two pieces (in blocks p and q) within 2 voxels of each other: a rest's pad and its support's grown edge reach less. */
+    private static boolean beside(CablePart a, BlockPos p, CablePart b, BlockPos q) {
+        int[] d = {16 * (q.getX() - p.getX()), 16 * (q.getY() - p.getY()), 16 * (q.getZ() - p.getZ())};
+        if (Math.max(Math.abs(d[0]), Math.max(Math.abs(d[1]), Math.abs(d[2]))) > 16) return false;
+        for (int[] x : a.boxes())
+            for (int[] y : b.boxes()) {
+                boolean in = true;
+                for (int k = 0; k < 3; k++) in &= y[k] + d[k] <= x[k + 3] + 2 && x[k] <= y[k + 3] + d[k] + 2;
+                if (in) return true;
+            }
+        return false;
     }
 
     /** The view with the pieces others of the route rest on in it (holders: per piece; its rests given): how its free
@@ -269,51 +288,23 @@ final class OwnLegs implements SurfaceRouter.Legs {
     }
 
     /** World s with boxes (world voxels) in the way. */
-    private record Barred(CableRouter.Space s, List<long[]> boxes) implements CableRouter.Space {
+    private static final class Barred extends CableRouter.Over {
+        private final List<long[]> boxes;
+
+        Barred(CableRouter.Space s, List<long[]> boxes) {
+            super(s);
+            this.boxes = boxes;
+        }
+
         @Override
         public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
             for (long[] b : boxes) if (b[0] < x1 && x0 < b[3] && b[1] < y1 && y0 < b[4] && b[2] < z1 && z0 < b[5]) return true;
-            return s.blocked(x0, y0, z0, x1, y1, z1);
+            return super.blocked(x0, y0, z0, x1, y1, z1);
         }
 
         @Override
         public CableRouter.Space on(int face) {
             return new Barred(s.on(face), boxes);
-        }
-
-        @Override
-        public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.solid(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.hard(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.bare(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.ground(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.support(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.wires(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.filled(x0, y0, z0, x1, y1, z1);
         }
     }
 
@@ -377,7 +368,7 @@ final class OwnLegs implements SurfaceRouter.Legs {
         List<CableRouter.Piece> pieces = CablePlacer.parts(tier, spec, path, at, cps);
         List<Laying.Cross> crossings = Laying.crossings(at, new ArrayList<>(cps));
         if (crossings.isEmpty()) return Next.FINE;
-        if (!replay(raw).ok()) return Next.NONE;   // (not expected: every route found replays)
+        if (!replay(raw).ok()) return Next.NONE;   // (rare: a leg found in one world, its air run counted on into the next leg's in the other)
         double[] legs = ends(head);
         int leg = Integer.MAX_VALUE;
         for (Laying.Cross c : crossings) leg = Math.min(leg, legAt(path, pieces.get(c.later()), c.box(), legs));

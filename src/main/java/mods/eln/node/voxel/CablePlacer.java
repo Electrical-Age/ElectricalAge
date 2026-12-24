@@ -275,8 +275,8 @@ public final class CablePlacer {
         // searches at most, and one for nearly every route)
         // (one that crosses itself, #687: again with its earlier legs in the way of its later ones, and what else OwnLegs
         // tries. None goes round: the route that crosses itself is the answer, and the preview and the lay say so. budgetMs
-        // is each search's: on the server's thread 200 ms, so the three with joins can take 600 ms, and with the three for a
-        // way round at most (OwnLegs.SEARCHES) 1.2 s; one of those that runs out of its time ends the tries)
+        // is each search's: on the server's thread 200 ms, all of one click's together 400 ms (RoutePlacer.CLICK_BUDGET_MS);
+        // a search for a way round, three at most (OwnLegs.SEARCHES), that runs out of its time ends the tries)
         CablePart.Tier ti = tierOf(tier, spec);
         while (true) {
             boolean crosses = crosses(r, sj, ej, ti);
@@ -284,8 +284,8 @@ public final class CablePlacer {
                 if (r.error() != null && crossed == null) break;
                 OwnLegs.Next next = r.error() != null ? own.none(r.error()) : own.next(r.raw(), r.path(), r.head());
                 if (next == OwnLegs.Next.FINE) {
-                    // (the lay is told of its legs by the gate's rule: only if one rests on an earlier one)
-                    if (r.legs() != null && !(own.replay(r.raw()).ok() && own.over())) r = r.withLegs(null, r.head());
+                    // (the lay is told where its legs end, as by the gate: one may lie on an earlier one, however found)
+                    if (Rests.enabled && !wps.isEmpty() && own.replay(r.raw()).ok()) r = r.withLegs(own.ends(r.head()), r.head());
                     break;
                 }
                 if (crossed == null) crossed = r;
@@ -358,7 +358,7 @@ public final class CablePlacer {
             CableRouter.Step last = steps.get(steps.size() - 1);
             long[] to = endJoin == null ? null : new long[]{last.x(), last.y(), last.z()};
             RoutePlacer.Routed<List<CableRouter.Step>> r = new RoutePlacer.Routed<>(null, new CableRouter.Result(steps, null).length(), steps, from, to).withRaw(raw);
-            if (own.over()) r = r.withLegs(own.ends(head), head);
+            if (Rests.enabled && !wps.isEmpty()) r = r.withLegs(own.ends(head), head);
             if (crosses(r, sj, ej, t) || overOld(view, r, tier, spec, startJoin, endJoin)) {
                 if (why == null) why = "it crosses the cable it joins";
                 continue;
@@ -543,7 +543,16 @@ public final class CablePlacer {
     }
 
     /** World s, with what is in the way (blocked) taken from by; on(face): from on[face] (6: no face), or s itself. */
-    private record BlockedOn(CableRouter.Space s, CableRouter.Space by, CableRouter.Space[] on) implements CableRouter.Space {
+    private static final class BlockedOn extends CableRouter.Over {
+        private final CableRouter.Space by;
+        private final CableRouter.Space[] on;
+
+        BlockedOn(CableRouter.Space s, CableRouter.Space by, CableRouter.Space[] on) {
+            super(s);
+            this.by = by;
+            this.on = on;
+        }
+
         @Override
         public CableRouter.Space on(int face) {
             return new BlockedOn(s, on[face < 0 ? 6 : face], on);
@@ -552,41 +561,6 @@ public final class CablePlacer {
         @Override
         public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
             return by.blocked(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean solid(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.solid(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean hard(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.hard(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean bare(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.bare(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean ground(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.ground(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean support(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.support(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean wires(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.wires(x0, y0, z0, x1, y1, z1);
-        }
-
-        @Override
-        public boolean filled(long x0, long y0, long z0, long x1, long y1, long z1) {
-            return s.filled(x0, y0, z0, x1, y1, z1);
         }
     }
 
@@ -1540,7 +1514,7 @@ public final class CablePlacer {
         return lay(level, tier, spec, steps, player, ends, joins, null);
     }
 
-    /** ... legs: where the route's legs but the last end, if a later one rests on an earlier one (Routed.legs), or null. */
+    /** ... legs: where the route's legs but the last end (Routed.legs: a later one may lie on an earlier one), or null. */
     static String lay(Level level, int tier, CableSpec spec, List<CableRouter.Step> steps, net.minecraft.world.entity.player.Player player,
                       List<CableRouter.End> ends, List<long[]> joins, double[] legs) {
         List<BlockPos> at = new ArrayList<>();

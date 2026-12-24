@@ -85,7 +85,7 @@ from the joints (below); the rules above only record them:
   `scopeSlot`: its old joints go first), a fitting fitted, turned or given its pin (`refit`, `applyPins`: the joints at
   its point go first), a pin whose kind changed (a Hub's slots: `scopePins`), a machine placed beside (EA's
   `NodeBase.onBlockPlacedBy` and a six-node element in a plain block: `neighbourPlaced`; a Machine API machine hosted
-  for the first time, no saved `eln:machine` state yet: `MachineNode.place`), any conductor holding a new piece, or the
+  for the first time, no saved `eln:machine` state yet: `MachineNode.place`), any conductor holding a new piece (its pins and fittings only), or the
   whole block if it never connected under stored links (`lk` absent). A joint a rule adds that touches none of these is
   contact no edit asked for: still linked under the rules, but marked (`CablePart.ruleOnly`) and reported (`Unwritten`:
   the log at most once a minute, the GameTest harness's `linksExplicit`), as is a stored joint the rules stop giving.
@@ -136,7 +136,8 @@ from the joints (below); the rules above only record them:
   `LinksCases`: `links_removal_forgets_<machine|device>_<path>`.
 - **A laid route records only its own joints:** while `CablePlacer.lay` lays a route its pieces carry the lay
   (`CablePart.lay`) and which of their ends are the route's start or finish (`layEnds`: within 4 voxels of them, a
-  knuckle's every port). Their record pass keeps a joint only between pieces of the lay, at a route end (the join, a
+  knuckle's every port). Their record pass keeps a joint only between pieces next to each other along the route (or two
+  apart, as in a climb: `CablePart.Lay.next`, what `CableLinks.laid` joins), at a route end (the join, a
   device, a pin, a fitting, a machine there), or touching something within `VoxelNode.ROUTE_END_REACH` (6) voxels of
   one (`midRouteOk`: a touch, a pin's or a fitting's contact); what the body merely touches on the way (a wide cable
   across a face, a pin's or fitting's contact passed over) is dropped. An old cable joins a kit's routed lay only at
@@ -147,7 +148,14 @@ from the joints (below); the rules above only record them:
   `links_lay_climb_over_cable_near_ends_no_link`), and one joined to a cable doesn't take the one beside it. A kit's
   route ended on the floor against an old cable's free end, not clicked on that cable, doesn't join it either. Placing
   a device or fitting, a block recorded whole record as before. An edit deferred for a neighbour out of the simulation loses the lay (it is not
-  saved) and records all it touches when the neighbour joins. GameTests `links_lay_*`.
+  saved) and records all it touches when the neighbour joins, but for its own route's other pieces (next). GameTests `links_lay_*`.
+- **A route isn't joined to its own earlier part** where it passes beside it, rests on it or ends against it, though they
+  touch across a block face: that would short the loop between (`VoxelNode.apart`; before, any two pieces of a lay that
+  touched were joined). Where the record waits for a block out of the simulation, the pairs to leave apart wait and are saved
+  with it (`VoxelNode.keepApart`, `Pending.apart`). A cable laid onto a piece later joins that piece; it doesn't join the
+  old pieces of that conductor to old ones they lie against (`scopedByEdit`: a joint between two cable pieces is an edit's only if one
+  of the two is new; pins and fittings are still read for the whole conductor). Loops made of several lays join at their
+  ends as ever. GameTests `route_beside_its_first_leg*`, `route_over_its_leg_in_a_trench*`.
 - **A cut joins nothing new:** the pieces a device's cut or trim leaves aren't new cable. They keep what the whole cable
   was joined to, are joined to the device, and record nothing else they touch (a cable they rest on or lie against, a
   pin they end at). Joints at its ends are handed on at once; those at its body (a pin on its side, a touch) are found
@@ -747,15 +755,20 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   leg before is kept on supports; else the places it crossed itself are barred to it, twice at most. Around the waypoint
   a leg starts at, its own route is free, and holds nothing. A leg's own world is never put in the placement's
   `RouteCache`. If no way is found the first route stands, and the preview and the click say "the route crosses itself".
-  The gate (`CablePlacer.validated`) replays such a route with the same worlds (`OwnLegs.replay`), and tells the lay where
-  its legs end (`Routed.legs`), so a later leg's rests on an earlier one are recorded and it breaks with it. In random
+  The gate (`CablePlacer.validated`) replays a route in the plain world, and where it breaks the rule there with its
+  earlier legs in the world (`OwnLegs.replay`). With `cableRests` on, the lay is told where every route's legs end
+  (`Routed.legs`), so whatever part of a later leg lies on an earlier one has its rest recorded and breaks with it, also
+  where the route could cross the air there without it (`route_over_its_leg_in_a_trench`). In random
   scenes about nine in ten such routes find a way. Not solved: a thermal cable (4 high) over a cable 1 or 2 high: its
   runs before and after the 2-voxel riser overlap, which the check calls a crossing (as before).
-  Each search has its own budget: on the server's thread (a click without the client's route) 200 ms, so at most
-  1.2 s with three searches for a way round (`OwnLegs.SEARCHES`) and three for a join's faults (below); in the preview
-  all share its 1500 ms, and one that runs out of it before a way is found says the route crosses itself.
+  At most three searches for a way round (`OwnLegs.SEARCHES`) and three for a join's faults (below). On the server's
+  thread (a click without the client's route) each has 200 ms and all of a click's 400 ms (`RoutePlacer.CLICK_BUDGET_MS`); in the
+  preview all share its 1500 ms. One that runs out of it before a way is found says the route crosses itself.
+  Not seen as crossing: a leg that runs straight back along its own line (after a waypoint in a dead end; its pieces meet at both
+  ends), which is laid twice in the same voxels, as before; and two legs that meet end to end at a block face, which look
+  like one cable there and aren't joined.
   `SelfCrossTest`, `RestPropertyTest`, GameTests `SelfCrossCases` (`route_hv_over_a_signal_cable`,
-  `route_over_its_first_leg`, `route_round_its_first_leg`, each also `_client`; `route_no_way_round`).
+  `route_over_its_first_leg`, `route_round_its_first_leg`, `route_no_way_round`, each also `_client`).
 - A device end (`End.dir` >= 0) is left straight out, or round an outer corner at the pin; it is reached arriving
   along `dir`, or round an outer corner at the pin from the face whose support lies toward `dir` (Baughn 2026-11-18,
   #514: a pin at the edge of a block on a pillar took routes from it, down the pillar's side, but none to it).

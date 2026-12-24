@@ -200,6 +200,7 @@ final class SurfaceRouter {
                 CableRouter.Space own = legs == null ? null : legs.of(leg, CableRouter.simplify(out));
                 World w = own == null ? shared : new World(own, own, null, kind, null, origin);
                 if (legs != null && legs.grounded(leg)) w = new World(w.space, w.base, w.near, kind.withAir(RouteKind.NO_AIR), null, origin);
+                w.own = own != null;
                 Leg l = new Leg(w, a, attach, lastDir, air[0], b, leg == 0, leg + 2 == stops.size());
                 List<CableRouter.Step> p;
                 FLOOD_COUNT.get()[0] = 0;
@@ -263,6 +264,7 @@ final class SurfaceRouter {
     static boolean deadEnd(World w, CableRouter.End end, CableRouter.End start, int startAttach, long[] lo, long[] hi, long deadline, BooleanSupplier cancel) {
         Budget bu = BUDGET.get();
         String key = end.x() + "," + end.y() + "," + end.z() + ">" + start.x() + "," + start.y() + "," + start.z() + " in " + Arrays.toString(lo) + Arrays.toString(hi);
+        if (w.own) bu = null;   // (a leg's own world, the route's earlier legs in it: what the job found in the plain one doesn't hold)
         if (bu != null && bu.notDead.contains(key)) {   // (this job's flood found it no dead end in this box already)
             FLOOD_COUNT.get()[0] = 0;
             return false;
@@ -955,6 +957,8 @@ final class SurfaceRouter {
         final RouteCache.Memo memo;
         long cost;
         final long[] origin;
+        /** A leg's own world (Legs.of), not the route's. */
+        boolean own;
         private long lastKey = -1;
         private int lastSlot;
         private static final int SLOTS = 1 << 14;

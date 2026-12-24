@@ -30,6 +30,8 @@ public final class SelfCrossCases {
 
     static final int LV = CablePart.tierOf("Low Voltage Cable"), HV = CablePart.tierOf("High Voltage Cable"), VHV = CablePart.tierOf("Very High Voltage Cable"), SIG = CablePart.tierOf("Signal Cable");
 
+    static final int SOUTH = Direction.SOUTH.get3DDataValue();
+
     public static void addTo(List<TestCase> cases) {
         for (boolean client : new boolean[]{false, true}) {
             // (the floor, the top of a signal cable, its top further on, the floor: a cable wider than the signal cable has
@@ -39,6 +41,11 @@ public final class SelfCrossCases {
             cases.add(new Loop("round_its_first_leg", client, LV, false, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
             cases.add(new Loop("no_way_round", client, LV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
         }
+        // (the last leg straight across a trench whose wall, right under the edge, the first runs along: it could cross the
+        // air there without it, but lies on it)
+        for (boolean client : new boolean[]{false, true})
+            cases.add(new Loop("over_its_leg_in_a_trench", client, VHV, true, false, new int[]{8, 14, 32, SOUTH}, new int[]{104, 14, 32, SOUTH}, new int[]{104, 16, 24},
+                new int[]{56, 16, 24}, new int[]{56, 16, 60}));
         // (the last leg flat against the first across a block face, z 48: the two bodies touch there, the route joins nothing)
         for (String when : new String[]{"", "_frozen", "_frozen_there", "_then_edited"})
             cases.add(new Loop("beside_its_first_leg" + when, false, VHV, false, false, new int[]{8, 0, 46}, new int[]{104, 0, 46}, new int[]{104, 0, 88},
@@ -51,7 +58,7 @@ public final class SelfCrossCases {
         final boolean client;
         final int tier;
         final boolean rests, signal;
-        final int[][] clicks;   // (voxels from block (1, 1, 1))
+        final int[][] clicks;   // (voxels from block (1, 1, 1), and the face clicked if not a top)
         String preview = "", sent = "", after = "", error = "";
         int charged;
         final List<String> fails = new ArrayList<>();
@@ -101,6 +108,8 @@ public final class SelfCrossCases {
             var kit = KitSupply.of(p.getMainHandItem());
             try {
                 if (signal) for (int z = 0; z <= 8; z++) RestCases.place(c, c.at(5, 1, z), new CablePart(SIG, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
+                if (row.endsWith("_trench"))
+                    for (int x = 0; x < 10; x++) for (int z : new int[]{1, 2, 4, 5}) c.level().setBlockAndUpdate(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                 for (int[] at : clicks) click(c, p, kit, at);
                 int[] last = clicks[clicks.length - 1];
                 Vec3 hit = hit(c, last);
@@ -137,6 +146,15 @@ public final class SelfCrossCases {
                 }
                 if (row.equals("no_way_round")) check(charged == 0 && laid(c).isEmpty(), "nothing charged or laid");
                 if (row.equals("over_its_first_leg")) overItself(c);
+                if (row.endsWith("_trench")) {
+                    BlockPos b = c.at(4, 1, 3), top = b.above();
+                    List<CablePart> under = RestCases.pieces(c, tier, b), over = RestCases.pieces(c, tier, top);
+                    check(under.size() == 1 && over.size() == 1 && over.get(0).resting(), "the last leg over the trench rests on the first: " + under.size() + ", "
+                        + over.stream().map(x -> java.util.Arrays.toString(x.points) + java.util.Arrays.toString(x.rests)).toList());
+                    VoxelNode v = c.voxelByEntity(b);
+                    if (!under.isEmpty()) v.playerAskToBreakPart(p, v.parts.indexOf((VoxelPart) under.get(0)));
+                    check(RestCases.pieces(c, tier, top).isEmpty(), "and falls with it");
+                }
                 if (row.equals("round_its_first_leg")) check(laid(c).stream().noneMatch(CablePart::resting), "no piece rests on another");
             } catch (RuntimeException | java.io.IOException e) {
                 error = String.valueOf(e);
@@ -154,11 +172,15 @@ public final class SelfCrossCases {
         }
 
         static BlockPos on(TestContext c, int[] at) {
-            return c.at(1 + at[0] / 16, at[1] == 0 ? 0 : 1, 1 + at[2] / 16);
+            return c.at(1 + at[0] / 16, at[1] == 0 ? 0 : 1, 1 + (face(at) == Direction.SOUTH ? at[2] - 1 : at[2]) / 16);
+        }
+
+        static Direction face(int[] at) {
+            return at.length > 3 ? Direction.from3DDataValue(at[3]) : Direction.UP;
         }
 
         static void click(TestContext c, net.minecraft.server.level.ServerPlayer p, KitSupply kit, int[] at) {
-            c.kitClick(p, kit, on(c, at), Direction.UP, hit(c, at), false);
+            c.kitClick(p, kit, on(c, at), face(at), hit(c, at), false);
         }
 
         /** Every piece of the cable laid. */

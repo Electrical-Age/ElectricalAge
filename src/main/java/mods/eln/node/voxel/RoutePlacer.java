@@ -48,8 +48,9 @@ public final class RoutePlacer {
     /**
      * A route found, or why not (error); its length (voxels) and its path in the kind's own form P (cable steps, pipe
      * points); where it joins old runs at its start and end (world voxels, or null): the join clicked, or where the route
-     * leaves the old run it ran inside near it (JoinRun). legs: null, or, for a cable route a later leg of which rests on
-     * an earlier one (OwnLegs), where each leg but the last ends (voxels along path): the lay needs to know. head: the
+     * leaves the old run it ran inside near it (JoinRun). legs: null, or, for a cable route with waypoints while
+     * cables rest on cables, where each leg but the last ends (voxels along path): a later leg may lie on an earlier one,
+     * and the lay records that (OwnLegs.holders). head: the
      * voxels cut off raw's start.
      */
     record Routed<P>(String error, int length, P path, long[] startJoin, long[] endJoin, boolean sentence, P raw, double[] legs, long head) {
@@ -605,6 +606,9 @@ public final class RoutePlacer {
         return r.sentence() ? r.error() : "Can't reach: " + r.error();
     }
 
+    /** What the searches for one click may take together on the server's thread (one: PipeRouter.TIME_BUDGET_MS). */
+    static final long CLICK_BUDGET_MS = 400;
+
     /** The plan's route to end (null: to its last waypoint), free round its start join and endJoin (or null), on the live world. */
     static <P> Routed<P> route(Spec<P> k, Level level, Plan plan, CableRouter.End end, long[] endJoin) {
         List<CableRouter.End> wps = new ArrayList<>(plan.waypoints);
@@ -613,7 +617,10 @@ public final class RoutePlacer {
             if (wps.isEmpty()) return new Routed<>(null, 0, null);
             last = wps.remove(wps.size() - 1);
         }
-        return k.route(RouteView.live(level), plan.tier, plan.spec, plan.start, plan.startJoin, wps, last, endJoin, PipeRouter.TIME_BUDGET_MS);
+        // (each search has its time, and all a cable route takes together at most CLICK_BUDGET_MS of the server's thread)
+        CableRouter.End to = last;
+        return SurfaceRouter.within(CLICK_BUDGET_MS, null, () -> k.route(RouteView.live(level), plan.tier, plan.spec, plan.start, plan.startJoin, wps, to,
+            endJoin, PipeRouter.TIME_BUDGET_MS));
     }
 
     /** The route as particles, for this player only. */
