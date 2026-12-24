@@ -19,6 +19,7 @@ public final class AmbientCases {
         cases.add(new TankBoxFollows());
         cases.add(new TankFollowsLater());
         cases.add(new TankBoxAcross());
+        cases.add(new TankBoxFrozen());
         cases.add(new BreatherAir());
         cases.add(new VentChoice());
         cases.add(new NewPipeAir());
@@ -342,8 +343,10 @@ public final class AmbientCases {
     }
 
     /**
-     * A box of ten tanks from a desert into snowy plains: its wall is at the mean of its blocks' own ambients, by the
-     * biomes; it settles there, formed anew it knows it at once, and Jade shows that mean at either end.
+     * A box of ten tanks from a desert into snowy plains, all at 90 C before: its wall goes to the mean of its blocks' own
+     * ambients, by the biomes; it settles there, formed anew it knows it at once, and Jade shows that mean at either end.
+     * How many blocks are desert depends on where the suite puts the test (a biome's cells are 4 blocks): from 90 C, no
+     * mean is where it started (four of ten made 20 C, the tests' own ambient).
      */
     static final class TankBoxAcross implements TestCase {
         final List<mods.eln.oil.TankElement> ts = new java.util.ArrayList<>();
@@ -367,6 +370,10 @@ public final class AmbientCases {
             var first = ts.get(0);
             ctx.check("tank box across: ten blocks are one vessel", first.group != null && first.group.members.size() == 10, "" + first.group);
             if (first.group == null) return;
+            holding(90.0, () -> {
+                for (var t : ts) t.beforeFluidStep(0.05);
+            });
+            ctx.check("tank box across: at 90 C everywhere its wall is at 90 C", Math.abs(first.vessel.wallT - mods.eln.sim.fluid.Water.T0 - 90) < 1e-9, first.vessel.wallT + " K");
             holding(null, () -> {
                 double sum = 0, lo = 1e9, hi = -1e9;
                 for (var t : ts) {
@@ -381,7 +388,7 @@ public final class AmbientCases {
                 for (var t : ts) t.beforeFluidStep(0.05);
                 ctx.check("tank box across: its wall is at its blocks' mean", Math.abs(n.wallT - mods.eln.sim.fluid.Water.T0 - mean) < 1e-9 && Math.abs(n.wallUA - 10) < 1e-9,
                     (n.wallT - mods.eln.sim.fluid.Water.T0) + " C, mean " + mean + "; " + n.wallUA + " W/K");
-                n.fill(0, 20e5, mods.eln.sim.fluid.Water.T_AMBIENT);
+                n.fill(0, 20e5, 90 + mods.eln.sim.fluid.Water.T0);
                 double tau = (n.energyAt(n.T() + 0.5) - n.energyAt(n.T() - 0.5)) / 10;
                 var net = mods.eln.fluid.FluidWorld.networkOf(n);
                 for (int i = 0; i < 10 * tau * 20; i++) net.step(0.05);
@@ -394,6 +401,57 @@ public final class AmbientCases {
                 ctx.check("tank box across: formed anew, its blocks not yet stepped, it is at the mean",
                     first.vessel != n && Math.abs(first.vessel.wallT - mods.eln.sim.fluid.Water.T0 - mean) < 1e-9, first.vessel.wallT + " K");
             });
+        }
+    }
+
+    /**
+     * A box with any one of its blocks out of the simulation (frozen by Stasis: it stays in the box) still follows its
+     * ambient, asked for once in each fluid step, by whichever block steps first.
+     */
+    static final class TankBoxFrozen implements TestCase {
+        final List<mods.eln.oil.TankElement> ts = new java.util.ArrayList<>();
+
+        public String id() {
+            return "ambient_tank_box_frozen_block";
+        }
+
+        public void build(TestContext ctx) {
+            for (int i = 0; i < 3; i++) ts.add(PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, ctx.at(i, 1, 1), mods.eln.misc.Direction.XN));
+        }
+
+        /** The box's blocks as a fluid step steps them (those in the simulation), at c, then its wall (C). */
+        double step(double c) {
+            holding(c, () -> {
+                for (var d : mods.eln.fluid.FluidWorld.devices()) if (ts.contains(d)) d.beforeFluidStep(0.05);
+            });
+            return ts.get(0).vessel.wallT - mods.eln.sim.fluid.Water.T0;
+        }
+
+        public void measure(TestContext ctx) {
+            var g = ts.get(0).group;
+            ctx.check("tank box frozen: three blocks are one vessel", g != null && g.members.size() == 3, "" + g);
+            if (g == null) return;
+            for (var t : List.copyOf(g.members)) {
+                String which = "block " + g.members.indexOf(t);
+                t.node.disconnect();   // (as Stasis freezes it)
+                try {
+                    ctx.check("tank box frozen: " + which + " steps no more but stays in the box", !mods.eln.fluid.FluidWorld.devices().contains(t) && t.group == g, "" + t.group);
+                    double hot = step(50), cold = step(10);
+                    ctx.check("tank box frozen: without " + which + " it follows its ambient, 50 then 10 C", Math.abs(hot - 50) < 1e-9 && Math.abs(cold - 10) < 1e-9, hot + ", " + cold + " C");
+                } finally {
+                    t.node.connect();
+                }
+                g = ts.get(0).group;   // (formed anew as it joins again)
+                ctx.check("tank box frozen: running again, one box", g != null && g.members.size() == 3, "" + g);
+                if (g == null) return;
+            }
+            var ms = g.members;
+            step(20);
+            holding(50.0, () -> ms.get(1).beforeFluidStep(0.05));
+            holding(10.0, () -> ms.get(0).beforeFluidStep(0.05));
+            holding(10.0, () -> ms.get(2).beforeFluidStep(0.05));
+            double once = ms.get(0).vessel.wallT - mods.eln.sim.fluid.Water.T0;
+            ctx.check("tank box frozen: asked for once in a step, by the first block to step", Math.abs(once - 50) < 1e-9, once + " C");
         }
     }
 
@@ -481,7 +539,7 @@ public final class AmbientCases {
     }
 
     /**
-     * A network with a breather in a desert and one on snowy plains draws its air at its lowest vent's block (by x), the
+     * A network with a breather in a desert and one on snowy plains draws its air at its first vent's block (by x, then y, then z), the
      * desert's, whichever joined first (it was the first to join: after a restart, any).
      */
     static final class VentChoice implements TestCase {

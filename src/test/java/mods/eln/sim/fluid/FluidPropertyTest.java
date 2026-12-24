@@ -150,7 +150,7 @@ public class FluidPropertyTest {
             // (turbine flows carry their enthalpy out; the work is part of it, so it isn't subtracted twice)
             double scale = Math.max(1e3, Math.abs(u0) + heatIn + Math.abs(outH));
             // (the wall's heat as the core booked it is its conductance times the temperature difference over the time, taken
-            // here from the nodes, midway between a step's start and end: to 5 % where a node's temperature turns within a step)
+            // here from the nodes, midway between a step's start and end: within 10 %, as a node's temperature may turn within a step; the most seen is 5 %)
             assertEquals(lossByT, loss, 0.1 * lossSize + 1, "wall loss, seed " + seed);
             lost += lossSize;
             assertEquals(u0 + heatIn - loss - outH, u1, 1e-7 * scale, "energy, seed " + seed + " work " + work);

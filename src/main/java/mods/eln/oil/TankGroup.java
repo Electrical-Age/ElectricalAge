@@ -58,8 +58,25 @@ public final class TankGroup {
         node.wallT = ua > 0 ? first + rise / ua : first;
     }
 
-    /** Every block's ambient asked for again, and their mean taken once if any changed (its first block's, before each step). */
-    void refreshWall() {
+    /** The step its blocks are in, numbered over all boxes (a block may come from another); 0: none yet. */
+    private long round;
+    private static long rounds;
+
+    /**
+     * Block m is about to step: the first to in each fluid step has the wall refreshed for all. The first is one that has
+     * stepped already since the last refresh, so it needs no particular block: one that Stasis froze stays in the box but
+     * steps no more (TankElement.disconnectJob).
+     */
+    void stepping(TankElement m) {
+        if (round == 0 || m.round == round) {
+            round = ++rounds;
+            refreshWall();
+        }
+        m.round = round;
+    }
+
+    /** Every block's ambient asked for again, a frozen one's too, and their mean taken once if any changed. */
+    private void refreshWall() {
         boolean changed = false;
         for (TankElement m : members) changed |= m.refreshWall();
         if (changed) wall();

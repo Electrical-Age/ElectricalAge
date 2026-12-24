@@ -70,6 +70,7 @@ public final class FluidWorld implements IProcess {
         INSTANCE.vents.clear();
         INSTANCE.links.clear();
         INSTANCE.flows.clear();
+        INSTANCE.airs.clear();
         INSTANCE.lumps.clear();
         INSTANCE.lumpOf.clear();
         INSTANCE.handedBack.clear();
@@ -751,8 +752,8 @@ public final class FluidWorld implements IProcess {
         public final List<FluidDevice.Vent> vents = new ArrayList<>();
         public final List<FluidDevice.Flow> flows = new ArrayList<>();
         /**
-         * Where each network with vents or flows meets the air, by its index: its vent (else its flow) at the lowest block
-         * (FluidNames' order: x, y, z), so not by the order the devices joined in, which a restart changes.
+         * Where each network with vents or flows meets the air, by its index: its first vent (else its first flow) by block,
+         * ordered by x, then y, then z (FluidNames), not by the order the devices joined in, which a restart changes.
          */
         final Map<Integer, Outside> outside = new HashMap<>();
         /** Each node's network (0.. in the order of the nodes' first appearance), and how many there are. */
@@ -773,7 +774,7 @@ public final class FluidWorld implements IProcess {
             return o == null ? Long.MIN_VALUE : FluidNames.blockOf(o.device());
         }
 
-        private void lowest(List<Outside> all) {
+        private void first(List<Outside> all) {
             Map<Integer, Outside> least = new HashMap<>();
             for (Outside o : all)
                 least.merge(networkOf(o.node()), o, (a, b) -> FluidNames.compare(b.device(), a.device()) < 0 ? b : a);
@@ -895,8 +896,8 @@ public final class FluidWorld implements IProcess {
             if (k == null) index.put(find(n, parent), k = plan.networkCount++);
             plan.network.put(n, k);
         }
-        plan.lowest(outlets);
-        plan.lowest(feeds);   // (a network with vents keeps its vent)
+        plan.first(outlets);
+        plan.first(feeds);   // (a network with vents keeps its vent)
         return plan;
     }
 
@@ -1106,7 +1107,7 @@ public final class FluidWorld implements IProcess {
         }
     }
 
-    /** A network's outside: air at 1 atm over the node its lowest vent is on, at the ambient there. */
+    /** A network's outside: air at 1 atm over the node its first vent (Plan.outside) is on, at the ambient there. */
     private static final class Air {
         final FluidNode node;
         /** The vent's block; null: none, or in no level (tests), where the air is at 20 C. */

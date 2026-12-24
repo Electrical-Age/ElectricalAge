@@ -188,16 +188,16 @@ class FluidWorldRebuildTest {
         }
     }
 
-    /** Where a network draws its outside air: its vent at the lowest block, whatever order the devices joined in. */
+    /** Where a network draws its outside air: its first vent by x, then y, then z, whatever order the devices joined in. */
     @Test
-    void aNetworksAirIsAtItsLowestVent() {
-        // (negative x: the lowest as a number, not as BlockPos packs it)
+    void aNetworksAirIsAtItsFirstVentByBlock() {
+        // (negative x: the least as a number, not as BlockPos packs it)
         FluidDevice p = new Vented(-3, EAST), q = new Vented(-2, WEST, EAST), r = new Vented(-1, WEST, EAST), plain = new Piece(0, WEST);
         long want = new BlockPos(-3, 64, 0).asLong();
         for (List<FluidDevice> order : List.of(List.of(p, q, r, plain), List.of(plain, r, q, p), List.of(q, p, plain, r), List.of(r, plain, p, q))) {
             FluidWorld.Plan plan = FluidWorld.plan(order);
             assertEquals(1, plan.networkCount, "one network");
-            assertEquals(want, plan.airBlock(0), "the lowest vent's block");
+            assertEquals(want, plan.airBlock(0), "the first vent's block");
         }
         assertEquals(Long.MIN_VALUE, FluidWorld.plan(List.of(plain)).airBlock(0), "no vent, no air");
     }

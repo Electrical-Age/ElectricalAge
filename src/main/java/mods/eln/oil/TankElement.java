@@ -155,6 +155,9 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         showWater();
     }
 
+    /** The round of its box's steps it last stepped in (TankGroup.stepping). */
+    long round;
+
     /** This block's wall to the ambient where it stands now (K; Ambient). True if that changed. */
     boolean refreshWall() {
         double k = mods.eln.sim.Ambient.kelvin(node.coordonate);
@@ -175,10 +178,9 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     @Override
     public void beforeFluidStep(double dt) {
         // (the ambient asked for before every step, as pipe walls' is: Ambient keeps it between, and the solve's threads
-        // only read the wall. A box's once, by its first block for all of them)
-        if (group != null) {
-            if (group.members.get(0) == this) group.refreshWall();
-        } else if (own != null) refreshWall();
+        // only read the wall. A box's once, by whichever block steps first, for all of them)
+        if (group != null) group.stepping(this);
+        else if (own != null) refreshWall();
         syncWater();
     }
 
