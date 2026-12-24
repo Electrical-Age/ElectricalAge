@@ -62,6 +62,9 @@ public class ComputerScreen extends ElnScreen {
     final Map<String, LineEdit> edits;
     final Map<String, Integer> scrolls = new HashMap<>();
     String hint = "";
+    /** The Christmas card, while it covers the screen; whether to show it is asked once, when the scene is here. */
+    ChristmasCard card;
+    boolean cardAsked, cardKey;
 
     /** A window being dragged (MOVE) or sized (SIZE) by this player: its new geometry so far. */
     static final int MOVE = 1, SIZE = 2;
@@ -364,6 +367,10 @@ public class ComputerScreen extends ElnScreen {
             placesSeen = render.places;
             if (dragMode != 0 && dragWin == render.placedWin) dragMode = 0;
         }
+        if (!cardAsked && render.operator && !render.usingCells && render.lit() && !scene().windows.isEmpty()) {
+            cardAsked = true;
+            card = ChristmasCard.take(scene(), java.time.LocalDate.now());
+        }
         syncEditors();
         for (List<Object> m; (m = render.replies.poll()) != null; ) {
             int t = (int) Form.num(m, 1, -1), id = (int) Form.num(m, 2, -1);
@@ -482,6 +489,23 @@ public class ComputerScreen extends ElnScreen {
             return ComputerScreen.clock(scene().clockHours);
         }
     };
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        super.extractRenderState(g, mouseX, mouseY, a);
+        if (card == null) return;
+        if (!render.lit()) {
+            card = null;
+            return;
+        }
+        g.nextStratum();   // (over the editors too)
+        int x0 = leftPos + AREA_X - 4, y0 = topPos + AREA_Y - 3;
+        g.fill(x0, y0, x0 + laidW * CELL + 8, y0 + laidH * LINE + 6, ChristmasCard.NIGHT);
+        int left = (laidW - ChristmasCard.CW) / 2, top = (laidH - ChristmasCard.CH) / 2;
+        var tex = render.pixmapTexture(ChristmasCard.picture());
+        if (tex != null) g.blit(tex, cx(left), cy(top), cx(left + ChristmasCard.CW), cy(top + ChristmasCard.CH), 0, 1, 0, 1);
+        card.sprites((x, y, s, colour) -> g.text(font, s, cx(left + x) + (CELL - font.width(s)) / 2, cy(top + y) + 1, colour, false));
+    }
 
     @Override
     protected void extractDevice(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
@@ -1023,6 +1047,10 @@ public class ComputerScreen extends ElnScreen {
     public boolean mouseClicked(MouseButtonEvent ev, boolean doubleClick) {
         Scene s = scene();
         double mx = ev.x(), my = ev.y();
+        if (card != null && onScreen(mx, my)) {
+            card = null;
+            return true;
+        }
         if (!render.operator && mx >= leftPos + AREA_X && my >= topPos + AREA_Y && mx < leftPos + AREA_X + s.w * CELL
             && my < topPos + AREA_Y + s.h * LINE) return true;   // (a watcher's clicks on the screen go nowhere)
         if (!render.lit() || !onScreen(mx, my)) {
@@ -1256,6 +1284,7 @@ public class ComputerScreen extends ElnScreen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (cardKey) return true;   // (the key that put the card away types nothing)
         if (!render.operator) return false;
         String ed = focusedEditor();
         if (ed != null) return menuOpen || editorWidgets.get(ed).charTyped(event);   // (hidden under a menu: nothing)
@@ -1284,6 +1313,10 @@ public class ComputerScreen extends ElnScreen {
 
     @Override
     public boolean keyReleased(KeyEvent ev) {
+        if (cardKey) {
+            cardKey = false;
+            return true;
+        }
         Scene.Window t = render.operator && !fieldHasKeys() ? activeWindow() : null;
         if (t != null && t.ask == null && !menuOpen && focusedRaw(t) != null) {   // (Wire 2: games hear keys let go)
             int mods = (ev.hasShiftDown() ? 1 : 0) | (ev.hasControlDown() ? 2 : 0) | (ev.hasAltDown() ? 4 : 0);
@@ -1298,6 +1331,11 @@ public class ComputerScreen extends ElnScreen {
 
     @Override
     public boolean keyPressed(KeyEvent ev) {
+        if (card != null) {
+            card = null;
+            cardKey = true;
+            return true;
+        }
         if (fieldHasKeys() || !render.operator) return super.keyPressed(ev);
         int k = ev.key();
         if (menuOpen && k == InputConstants.KEY_ESCAPE) {
