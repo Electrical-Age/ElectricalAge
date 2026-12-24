@@ -189,7 +189,10 @@ public final class DevicePlacer {
             unapply(v, cut, old);
         }
         String no = hangs ? HANGS : null;
-        for (var l : lost) if (no == null && !l.lost(l.piece() == cut.a() || l.piece() == cut.b() ? old : l.piece())) no = DROPS;
+        for (var l : lost) {
+            boolean own = l.piece() == cut.a() || l.piece() == cut.b();   // (a piece of the cable itself: nothing rests on it)
+            if (no == null && !l.lost(own ? old : l.piece())) no = own ? HANGS : DROPS;
+        }
         if (no != null) why.add(no);
         return no;
     }

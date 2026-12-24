@@ -34,7 +34,7 @@ public final class RestCases {
 
     static final String[] ROWS = {"lay_pipe", "lay_cross_cable", "lay_flush", "lay_flush_edge_high", "lay_flush_edge_low", "break_support_across", "break_whole_across", "lay_flush_past_edge", "off_no_rest", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe",
         "break_support_cable", "break_chain", "break_whole_block", "break_air_neighbour", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "cut_by_device",
-        "cut_across_on_solid", "cut_across_under_a_rest", "cut_across_in_the_air", "cut_across_holding_another", "cut_across_frozen", "cut_across_frozen_below", "cut_floor_holding_another", "cut_near_a_lost_rest", "cut_flush_inside",
+        "cut_across_on_solid", "cut_across_under_a_rest", "cut_across_in_the_air", "cut_across_holding_another", "cut_across_frozen", "cut_across_frozen_below", "cut_floor_holding_another", "cut_near_a_lost_rest", "cut_own_rest", "cut_flush_inside",
         "edge_turn_lv", "edge_turn_lv_north", "edge_turn_signal", "edge_turn_signal_north", "edge_turn_hv", "bend_past_cables"};
 
     public static void addTo(List<TestCase> cases) {
@@ -321,6 +321,25 @@ public final class RestCases {
                         check(err != null && err.contains("Another cable rests on this one"), "refused with the reason");
                         check(pieces(c, LV, p).equals(laid) && pieces(c, VHV, under).equals(List.of(hung)), "both cables stay as they were");
                         check(kits(c)[1] == 0, "no cable dropped");
+                    }
+                    case "cut_own_rest" -> {
+                        // an LV cable resting across the face on a VHV cable that is there only under the stretch a relay takes, not
+                        // under the piece the cut leaves of that rest: refused, for that piece's sake (nothing rests on the LV)
+                        BlockPos under = p.below();
+                        for (int x : new int[]{9, 11}) {
+                            String e = mods.eln.node.voxel.ChiselItem.carve(c.player(), c.level(), under, net.minecraft.world.phys.Vec3.atLowerCornerOf(under).add(x / 16.0, 15 / 16.0, 0),
+                                net.minecraft.core.Direction.NORTH, 2, mods.eln.node.voxel.ChiselBrush.Shape.TUNNEL, true);
+                            if (e != null) throw new IllegalStateException("carve: " + e);
+                        }
+                        place(c, under, new CablePart(VHV, null, 0, new int[]{10, 14, 0, 10, 14, 16}));
+                        CablePart over = new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8});
+                        over.rests = new int[]{8, -1, 7, 16, 0, 9, 0};
+                        place(c, p, over);
+                        check(pieces(c, LV, p).equals(List.of(over)) && over.resting(), "the LV rests on the VHV cable");
+                        String err = c.voxelByEntity(p).placeAnywhere(VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0.03, 0.5, c.player());
+                        note += err;
+                        check(err != null && err.contains("hang in the air"), "refused because the cable's own piece would hang");
+                        check(pieces(c, LV, p).equals(List.of(over)), "the cable is whole");
                     }
                     case "cut_near_a_lost_rest" -> {
                         // a signal cable beside whose rest had lost its support already (not settled yet) doesn't refuse a cut
