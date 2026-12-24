@@ -175,6 +175,20 @@ public final class PipeAimCases {
                 row(name + "a route to the port: its pipe, and the port cube", route.size() > 1 && text(route).contains(cube(port, half + 1)), true);
                 forget(c);
             }
+            // (a thin kit on a wide old pipe, 6 voxels: its marker shows outside it; aimed at the start again too)
+            BlockPos old = c.at(2, 1, 6);
+            PipeCases.lay(c, old, 2, 8, 8, 0, 8, 8, 16);
+            KitSupply thin = iron();
+            Vec3 onOld = Vec3.atLowerCornerOf(old).add(0.5, 11 / 16.0, 0.5);
+            String round = "[" + cube(new PipeRouter.End(old.getX() * 16L + 8, old.getY() * 16L + 8, old.getZ() * 16L + 8, -1), 4) + "]";
+            row("a start on a wide old pipe is marked outside it", text(boxes(c, thin, old, UP, onOld)), round);
+            c.kitClick(c.player(), thin, old, UP, onOld, false);
+            row("and aimed at again, as the start", text(boxes(c, thin, old, UP, onOld)), round);
+            forget(c);
+            KitSupply wide = KitSupply.of(PipeKitItem.kitVoxels(2, 16 * 16));
+            c.kitClick(c.player(), wide, floor, UP, hit, false);
+            row("a wide kit's start aimed at again is marked at the pipe's size", text(boxes(c, wide, floor, UP, hit)), "[" + cube(spot, 3) + "]");
+            forget(c);
             KitSupply cable = KitSupply.of(CableKitItem.kit(CablePart.tierOf("Low Voltage Cable"), 256));
             List<int[]> small = boxes(c, cable, floor, UP, hit);
             row("a cable's start is marked as ever", small.size() + " " + (small.get(0)[3] - small.get(0)[0]), "1 2");
@@ -373,7 +387,7 @@ public final class PipeAimCases {
             row("a cable goes on the wall beside the pipe", mods.eln.node.voxel.Laying.place(c.level(), n,
                 new CablePart(CablePart.tierOf("Low Voltage Cable"), CableCases.EAST, new int[]{16, 14, 0, 16, 14, 16}), null), null);
             row("a start aimed at the pipe is on the pipe", text(boxes(c, kit, n, UP, onPipe)),
-                "[" + cube(new PipeRouter.End(n.getX() * 16L + 8, n.getY() * 16L + 12, n.getZ() * 16L + 12, -1), 1) + "]");
+                "[" + cube(new PipeRouter.End(n.getX() * 16L + 8, n.getY() * 16L + 12, n.getZ() * 16L + 12, -1), 2) + "]");
             row("one aimed at the cable isn't the port", text(boxes(c, kit, n, UP, onCable)).contains(port), false);
             click(c, kit, 2, 2, 0.5, 0.5);
             String join = String.valueOf(c.previewAt(c.player(), kit, n, UP, onPipe));

@@ -1017,7 +1017,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   pipes with their junctions), the join rule (cables: the same tier or two power cables; pipes: any pipe tier, the
   junction takes the lower; Baughn 2026-11-21), the parts' outline for the preview (`boxes`), mending a burnt cable run
   by clicking it (cables; a pipe bursts), the particles' colour, what the start message names as a finish, and the
-  size of the preview's start marker (`half`: a pipe's bore, else small). A route's path is the spec's type (`Spec<P>`, `Routed<P>`).
+  size of the preview's markers, of a start and a waypoint (`half`: a pipe's bore, else small; on an old pipe a voxel
+  outside it, `Click.under`). A route's path is the spec's type (`Spec<P>`, `Routed<P>`).
   The placers' end is `CableRouter.End` for both (a pipe's: attach -1, dir as a face; `PipePlacer.end` adapts it,
   `PipeEndAdapterTest`); the routers and their direction orders are unchanged.
 - A pipe click or aim on a surface beside a machine goes to the machine's free port within 0.75 blocks of the point

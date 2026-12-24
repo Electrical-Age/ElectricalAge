@@ -105,14 +105,27 @@ public final class PipePlacer {
             return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
         if (port != null) return new RoutePlacer.Click(end(port), null, true, true, null);
         long[] join = joinPoint(level, pos, hit, eye);
-        if (join != null) return new RoutePlacer.Click(new CableRouter.End(join[0], join[1], join[2], -1, -1), join, false, false, null);
+        if (join != null) return new RoutePlacer.Click(new CableRouter.End(join[0], join[1], join[2], -1, -1), join, false, false, null, null, under(level, pos, join));
         int bore = pipe(spec, tier).grid();
         if (snap) {
             Snapped s = snapToPort(level, pos, face, hit, eye, bore, plan);
-            if (s != null) return new RoutePlacer.Click(end(s.at), null, true, true, null, s.name);
+            if (s != null) return new RoutePlacer.Click(end(s.at), null, true, true, null, s.name, 0);
         }
         PipeRouter.End at = surfacePoint(RouteView.obstacles(level), pos, face, hit, bore);
         return at == null ? RoutePlacer.Click.none(mods.eln.i18n.I18N.tr("No room for a pipe there")) : new RoutePlacer.Click(end(at), null, false, false, null);
+    }
+
+    /** Half the width of the pipe, or tee, at a join point in the block at pos (voxels). */
+    private static int under(Level level, BlockPos pos, long[] join) {
+        int h = 0;
+        if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
+            int x = (int) (join[0] - pos.getX() * 16L), y = (int) (join[1] - pos.getY() * 16L), z = (int) (join[2] - pos.getZ() * 16L);
+            for (VoxelPart p : n.parts) {
+                if (p instanceof PipePart q && q.passes(x, y, z)) h = Math.max(h, q.bore() / 2);
+                if (p instanceof JunctionPart q && q.x == x && q.y == y && q.z == z) h = Math.max(h, q.bore() / 2 + 1);
+            }
+        }
+        return h;
     }
 
     /** The port a click beside it goes to, and its name where the machine has others on that face (null: it has none). */

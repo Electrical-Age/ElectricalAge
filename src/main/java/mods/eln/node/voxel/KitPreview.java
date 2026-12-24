@@ -252,7 +252,7 @@ public final class KitPreview {
          * "Cable: 7.5 blocks \u2014 joins").
          */
         Answer answer() {
-            if (refused != null) return new Answer(false, new ArrayList<>(List.of(marker(to))), refused, null, START);
+            if (refused != null) return new Answer(false, new ArrayList<>(List.of(marker(k, c, tier, spec))), refused, null, START);
             // (one budget and one cancel for the whole job, however many searches it takes: SurfaceRouter.within)
             return SurfaceRouter.within(PREVIEW_BUDGET_MS, cancel, this::answerWithin);
         }
@@ -276,7 +276,7 @@ public final class KitPreview {
             if (a == null) a = KitPreview.answer(k, view, tier, spec, start, startJoin, wps, to, endJoin, have, holder);
             // (a waypoint still on the old run the route starts on: nothing laid yet, but the click takes it)
             if (!a.ok && RoutePlacer.INSIDE.equals(a.message) && !c.finish() && c.join() == null && !again)
-                return new Answer(true, new ArrayList<>(List.of(marker(to))), mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(0)) + suffix(false, false, false));
+                return new Answer(true, new ArrayList<>(List.of(marker(k, c, tier, spec))), mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(0)) + suffix(false, false, false));
             if (!a.ok) return a;
             List<int[]> bs = a.boxes;
             if (c.port()) {
@@ -514,10 +514,15 @@ public final class KitPreview {
         return cube(at, k.half(tier, spec) + 1);
     }
 
-    /** Before a start, where a click would start: at a machine's port the port cube, else a cube of the kind's size
-     *  (Spec.half: a pipe's, its bore). */
+    /** Where a click would start or put a waypoint: a cube of the kind's size (Spec.half: a pipe's, its bore), on an old
+     *  pipe one that shows outside it. */
+    private static int[] marker(RoutePlacer.Spec<?> k, RoutePlacer.Click c, int tier, KitSpec spec) {
+        return cube(c.at(), Math.max(k.half(tier, spec), c.under() + 1));
+    }
+
+    /** Before a start, where a click would start: at a machine's port the port cube, else its marker. */
     static int[] startMarker(RoutePlacer.Spec<?> k, RoutePlacer.Click c, int tier, KitSpec spec) {
-        return c.port() ? port(k, c.at(), tier, spec) : cube(c.at(), k.half(tier, spec));
+        return c.port() ? port(k, c.at(), tier, spec) : marker(k, c, tier, spec);
     }
 
     static void send(ServerPlayer p, boolean ok, List<int[]> boxes) {
