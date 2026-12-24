@@ -66,7 +66,7 @@ public final class ItemCapabilityCases {
         }
 
         public int width() {
-            return 15;
+            return 23;   // (floor_23x4x3: an existing structure)
         }
 
         public int ticks() {
@@ -74,8 +74,10 @@ public final class ItemCapabilityCases {
         }
 
         TransparentNodeElement macerator, incubator;
-        BlockPos hopper;
+        BlockPos hopper, ovenHopper;
         int in;
+        /** An Electrical Furnace, under a hopper. */
+        TransparentNodeElement oven;
 
         public void build(TestContext ctx) {
             macerator = ctx.placeTransparent(LabCommands.transparentId("48V Macerator"), ctx.at(1, 1, 1));
@@ -129,6 +131,23 @@ public final class ItemCapabilityCases {
                 ctx.check(name + ": no item handler on any face", open.length() == 0, "open: " + open);
             }
 
+            // the Electrical Furnace: what it heat-treats goes in too, not only what smelts (reported through Baughn 2026-12-24)
+            oven = ctx.placeTransparent(LabCommands.transparentId("Electrical Furnace"), ctx.at(16, 1, 1));
+            BlockPos o = oven.node.coordonate.pos();
+            ResourceHandler<ItemResource> ovenTop = cap(ctx, o, Direction.UP);
+            var treated = mods.eln.transparentnode.electricalfurnace.ElectricalFurnaceProcess.TREATMENTS;
+            StringBuilder refused = new StringBuilder();
+            for (var t : treated) if (ovenTop == null || insert(ovenTop, t.in().get(), false) != 1) refused.append(t.in().get()).append(' ');
+            ctx.check("electrical furnace: takes everything it heat-treats at the top", !treated.isEmpty() && refused.isEmpty(), "refused: " + refused);
+            ctx.check("electrical furnace: takes raw beef, not a stick, at the top", ovenTop != null
+                && insert(ovenTop, new ItemStack(Items.BEEF), false) == 1 && insert(ovenTop, new ItemStack(Items.STICK), false) == 0, "");
+            ovenHopper = o.above();
+            ctx.level().setBlock(ovenHopper, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN), 3);
+            if (ctx.level().getBlockEntity(ovenHopper) instanceof HopperBlockEntity h) {
+                h.setItem(0, new ItemStack(Items.STICK));
+                h.setItem(1, new ItemStack(mods.eln.registry.ElnRegistry.RUBBER_COMPOUND.get(), 3));
+            }
+
             // egg incubator: eggs only
             incubator = ctx.placeTransparent(LabCommands.transparentId("48V Egg Incubator"), ctx.at(13, 1, 1));
             ResourceHandler<ItemResource> eggs = cap(ctx, incubator.node.coordonate.pos(), Direction.EAST);
@@ -162,6 +181,10 @@ public final class ItemCapabilityCases {
                 "input " + inv.getItem(in));
             ctx.check("hopper: the stick stayed in the hopper", ctx.level().getBlockEntity(hopper) instanceof HopperBlockEntity h
                 && h.getItem(0).is(Items.STICK), "");
+            ItemStack cured = oven.getInventory().getItem(mods.eln.transparentnode.electricalfurnace.ElectricalFurnaceElement.inSlotId);
+            ctx.check("hopper: rubber compound went into the electrical furnace, the stick stayed",
+                cured.is(mods.eln.registry.ElnRegistry.RUBBER_COMPOUND.get()) && cured.getCount() == 3
+                    && ctx.level().getBlockEntity(ovenHopper) instanceof HopperBlockEntity h && h.getItem(0).is(Items.STICK), "input " + cured);
 
             // burnt: a cache held by a neighbour sees the handler go away, and come back on repair
             BlockPos m = macerator.node.coordonate.pos();

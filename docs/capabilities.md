@@ -87,7 +87,7 @@ inventories (`compat/ISidedInventoryCompat.java` maps `getSlotsForFace` / `canPl
 | Machine (inventory) | Top | Other faces (incl. bottom) | Insert valid only if |
 |---|---|---|---|
 | Macerator, compressor, magnetizer, plate machine (`transparentnode/electricalmachine/ElectricalMachineInventory.java`) | input slot, insert only | output slots, extract only | a recipe takes it (`hasRecipe`) |
-| Electrical furnace (`transparentnode/electricalfurnace/ElectricalFurnaceInventory.java`) | input, insert only | output, extract only | it has a smelting result |
+| Electrical furnace (`transparentnode/electricalfurnace/ElectricalFurnaceInventory.java`) | input, insert only | output, extract only | it has a smelting result or a heat treatment (`ElectricalFurnaceProcess.TREATMENTS`) |
 | Heat furnace (`transparentnode/heatfurnace/HeatFurnaceInventory.java`) | fuel slot | fuel slot | fuel (`Utils.getItemEnergie > 0`); never extract |
 | Egg incubator (`transparentnode/eggincubator/EggIncubatorInventory.java`) | egg slot | egg slot | `Items.EGG`; never extract |
 | Polymeriser (`transparentnode/polymeriser/PolymeriserInventory.java`) | soul dust input | sides: soul dust input; bottom: raw rubber output | `ElnRegistry.SOUL_DUST` (non-bottom) |
@@ -122,7 +122,7 @@ burn state, so it needs no invalidation on burn.
 - `wp12 forge energy` (`gametest/cases/Wp12Cases.java`): FE on the portable battery, aborted insert leaves energy,
   drill receive-only, no FE on plain items.
 - `item_capability` (`gametest/cases/ItemCapabilityCases.java`): macerator top/side/bottom slots, null side, refused
-  stick, aborted insert, hopper feed, closed devices (power capacitor, power inductor, DC-DC converter), egg incubator,
+  stick, aborted insert, hopper feed, electrical furnace (smeltables and heat treatments), closed devices (power capacitor, power inductor, DC-DC converter), egg incubator,
   burnt macerator clears a held `BlockCapabilityCache` and repair restores it.
 - `autominer_drop_capability`: autominer fills a macerator below; a refused stick stays queued.
 - `pipe_adapter_oil` (`PipeCases`): crude oil in and out through an adapter as crude; lava refused.

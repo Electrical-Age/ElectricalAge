@@ -27,9 +27,10 @@ public class ElectricalFurnaceInventory extends TransparentNodeElementInventory 
     public boolean canInsertItem(int slot, ItemStack stack, int side) {
         switch (Direction.fromIntMinecraftSide(side)) {
             case YP:
-                // only smeltable items, so a hopper can't jam the input
+                // only what it can make something of (smeltable or heat-treated, as its menu slot), so a hopper can't jam the input
                 return slot == ElectricalFurnaceElement.inSlotId && transparentNodeElement != null
-                    && !mods.eln.misc.Utils.smeltResult(transparentNodeElement.node.coordonate.world(), stack).isEmpty();
+                    && (ElectricalFurnaceProcess.treatmentFor(stack) != null
+                        || !mods.eln.misc.Utils.smeltResult(transparentNodeElement.node.coordonate.world(), stack).isEmpty());
             default:
                 return false;
         }
