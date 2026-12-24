@@ -25,6 +25,9 @@ class ChristmasCardTest {
         assertTrue(ChristmasCard.due(desk, eve.plusYears(1), eve));
         for (LocalDate no : new LocalDate[]{eve.minusDays(1), eve.plusDays(3), LocalDate.of(2026, 11, 25)}) assertFalse(ChristmasCard.due(desk, no, null), "" + no);
         assertFalse(ChristmasCard.due(lift, eve, null));
+        assertTrue(ChristmasCard.panel(lift) && !ChristmasCard.panel(desk));
+        assertTrue(ChristmasCard.started(desk));
+        assertFalse(ChristmasCard.started(scene("(window 0 0 0 80 24 \"Kernel\" [:close])")), "only its console: still booting");
     }
 
     @Test

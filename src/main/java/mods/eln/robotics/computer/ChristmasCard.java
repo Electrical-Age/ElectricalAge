@@ -47,10 +47,24 @@ final class ChristmasCard {
         return new ChristmasCard();
     }
 
-    /** Not over a machine's own full screen (a floppy's main.janet: an elevator's panel): that is there to be used. */
+    /** It wasn't seen after all: the next computer shows it. */
+    static void giveBack() {
+        shown = null;
+    }
+
+    /** Has the computer started: a window beside the console (0), which is there while it boots? */
+    static boolean started(Scene scene) {
+        return scene.windows.keySet().stream().anyMatch(id -> id != 0);
+    }
+
+    /** A machine's own full screen (a floppy's main.janet: an elevator's panel): it is there to be used, so no card. */
+    static boolean panel(Scene scene) {
+        return scene.windows.values().stream().anyMatch(w -> w.has("full"));
+    }
+
     static boolean due(Scene scene, LocalDate today, LocalDate shown) {
         return today.getMonth() == Month.DECEMBER && today.getDayOfMonth() >= 24 && today.getDayOfMonth() <= 26 && !today.equals(shown)
-            && scene.windows.values().stream().noneMatch(w -> w.has("full"));
+            && !panel(scene);
     }
 
     /** What moves on it: a character at a cell. */

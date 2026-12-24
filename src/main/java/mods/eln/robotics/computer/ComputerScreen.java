@@ -62,9 +62,11 @@ public class ComputerScreen extends ElnScreen {
     final Map<String, LineEdit> edits;
     final Map<String, Integer> scrolls = new HashMap<>();
     String hint = "";
-    /** The Christmas card, while it covers the screen; whether to show it is asked once, when the scene is here. */
+    /** The Christmas card, while it covers the screen; whether to show it is asked once, a second after it can be. */
     ChristmasCard card;
-    boolean cardAsked, cardKey;
+    int cardWait = 20;
+    /** The key that put the card away, until it is let go: it does nothing else (its repeats and character too); or -1. */
+    int cardKey = -1;
 
     /** A window being dragged (MOVE) or sized (SIZE) by this player: its new geometry so far. */
     static final int MOVE = 1, SIZE = 2;
@@ -360,16 +362,22 @@ public class ComputerScreen extends ElnScreen {
     protected void containerTick() {
         super.containerTick();
         if (render.scene.w != laidW || render.scene.h != laidH) {   // (the text mode changed: a screen of the new size)
-            minecraft.gui.setScreen(new ComputerScreen(menu, minecraft.player.getInventory(), title, render));
+            ComputerScreen next = new ComputerScreen(menu, minecraft.player.getInventory(), title, render);
+            next.card = card;
+            next.cardWait = cardWait;
+            next.cardKey = cardKey;
+            minecraft.gui.setScreen(next);
             return;
         }
         if (render.places != placesSeen) {   // (the spec: a program's place wins over a drag in progress)
             placesSeen = render.places;
             if (dragMode != 0 && dragWin == render.placedWin) dragMode = 0;
         }
-        if (!cardAsked && render.operator && !render.usingCells && render.lit() && !scene().windows.isEmpty()) {
-            cardAsked = true;
+        if (cardWait > 0 && render.operator && !render.usingCells && render.lit() && ChristmasCard.started(scene()) && --cardWait == 0)
             card = ChristmasCard.take(scene(), java.time.LocalDate.now());
+        if (card != null && ChristmasCard.panel(scene())) {   // (a machine's program started after all)
+            card = null;
+            ChristmasCard.giveBack();
         }
         syncEditors();
         for (List<Object> m; (m = render.replies.poll()) != null; ) {
@@ -1284,7 +1292,7 @@ public class ComputerScreen extends ElnScreen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (cardKey) return true;   // (the key that put the card away types nothing)
+        if (cardKey >= 0) return true;   // (the key that put the card away types nothing)
         if (!render.operator) return false;
         String ed = focusedEditor();
         if (ed != null) return menuOpen || editorWidgets.get(ed).charTyped(event);   // (hidden under a menu: nothing)
@@ -1313,8 +1321,8 @@ public class ComputerScreen extends ElnScreen {
 
     @Override
     public boolean keyReleased(KeyEvent ev) {
-        if (cardKey) {
-            cardKey = false;
+        if (ev.key() == cardKey) {
+            cardKey = -1;
             return true;
         }
         Scene.Window t = render.operator && !fieldHasKeys() ? activeWindow() : null;
@@ -1333,9 +1341,11 @@ public class ComputerScreen extends ElnScreen {
     public boolean keyPressed(KeyEvent ev) {
         if (card != null) {
             card = null;
-            cardKey = true;
+            cardKey = ev.key();
             return true;
         }
+        if (ev.key() == cardKey) return true;
+        cardKey = -1;   // (the next key counts, though the last is still down)
         if (fieldHasKeys() || !render.operator) return super.keyPressed(ev);
         int k = ev.key();
         if (menuOpen && k == InputConstants.KEY_ESCAPE) {
