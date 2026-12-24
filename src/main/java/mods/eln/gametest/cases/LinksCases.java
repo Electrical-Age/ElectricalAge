@@ -545,11 +545,17 @@ public final class LinksCases {
      * cut made, saved and loaded while its own block, or the one beside, is out of the simulation, then thawed; the two
      * joined there by an edit: still joined; laid against it in stopped land and cut before the thaw records it: joined, as
      * uncut; an LV cable meeting another end to end across the face, unjoined; an LV cable ending at a Voltage Probe's pin
-     * in the next block, unjoined, and one joined to it: still joined.
+     * in the next block, unjoined, and one joined to it: still joined. More rows (Scenes): "own_route", a route that ends
+     * against its own first leg across the face, cut there in running time, laid and cut while its blocks are out of the
+     * simulation, or laid while the first leg's is out: not joined to it; "touch", two cables side by side overlapping
+     * across the face, joined by a touch, a relay put on the one and then on the other (before the thaw): still joined; one of them burnt
+     * while the other is cut, then repaired: still joined.
      */
     static final class CutScope implements TestCase {
         static final String[] ROWS = {"beside_no_link", "beside_frozen_no_link", "beside_frozen_there_no_link", "beside_joined", "beside_laid_frozen",
-            "end_to_end_no_link", "at_pin_no_link", "at_pin_joined"};
+            "end_to_end_no_link", "at_pin_no_link", "at_pin_joined",
+            "own_route_no_link", "own_route_frozen_no_link", "own_route_frozen_there_no_link", "own_route_laid_frozen_no_link",
+            "touch_two_cuts", "touch_two_cuts_frozen", "touch_two_cuts_frozen_there", "touch_burnt"};
         final String row;
         String err = "", joints = "";
         boolean before, after, relay;
@@ -564,11 +570,106 @@ public final class LinksCases {
         }
 
         public int width() {
-            return 6;
+            return row.startsWith("own_route") ? 9 : 6;
+        }
+
+        public int height() {
+            return row.startsWith("own_route") ? 7 : TestCase.super.height();
+        }
+
+        public int depth() {
+            return row.startsWith("own_route") ? 7 : TestCase.super.depth();
+        }
+
+        public int floorDepth() {
+            return row.startsWith("own_route") ? 7 : TestCase.super.floorDepth();
+        }
+
+        /** The rows of a scene of its own. */
+        void scene(TestContext c, BlockPos a, BlockPos b) {
+            var veto = mods.eln.node.NodeBase.simulationVeto;
+            int vhv = CablePart.tierOf("Very High Voltage Cable");
+            boolean there = row.contains("_there"), frozen = row.contains("frozen");
+            Runnable stop = () -> {
+                mods.eln.node.NodeBase.simulationVeto = there ? n -> n.coordonate.pos().equals(b) : n -> true;
+                for (BlockPos q : there ? new BlockPos[]{b} : new BlockPos[]{a, b}) if (c.voxelByEntity(q) != null) c.voxelByEntity(q).reconnect();
+            };
+            if (row.startsWith("own_route")) {
+                // (from the block's side of the face, x 18, round to the face, x 16: its end lies against its first leg)
+                if (row.contains("laid") || there) stop.run();
+                List<CableRouter.Step> steps = new ArrayList<>();
+                long x = a.getX() * 16L, y = a.getY() * 16L, z = a.getZ() * 16L;
+                for (int[] q : new int[][]{{18, 2}, {18, 30}, {-10, 30}, {-10, 8}, {16, 8}}) steps.add(new CableRouter.Step(x + q[0], y, z + q[1], 0, false));
+                String e = CablePlacer.lay(c.level(), vhv, steps, null);
+                if (e != null) throw new IllegalStateException("lay: " + e);
+                if (frozen) stop.run();
+            } else {
+                CableCases.voxel(c, a, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8})));
+                CableCases.voxel(c, b, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{0, 0, 10, 16, 0, 10})));
+                if (frozen) stop.run();
+            }
+            before = joinedTo(c, a, vhv, false);
+            VoxelNode vb = c.voxelByEntity(b);
+            CablePart other = (CablePart) vb.parts.get(0);
+            if (row.equals("touch_burnt")) vb.burnableOf(other).burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
+            relay(c, a, 0.5);
+            if (row.contains("two_cuts")) relay(c, b, 10 / 16.0);
+            if (row.equals("touch_burnt")) vb.burnableOf(other).repair();
+            if (frozen) {
+                List<BlockPos> all = new ArrayList<>();
+                for (int x = 0; x < 4; x++) for (int z = 0; z < 5; z++) if (c.voxelByEntity(c.at(x, 1, z)) != null) all.add(c.at(x, 1, z));
+                for (BlockPos q : all) c.reload(q);
+                mods.eln.node.NodeBase.simulationVeto = veto;
+                for (BlockPos q : all) c.voxelByEntity(q).reconnect();   // (the thaw)
+            }
+        }
+
+        static void relay(TestContext c, BlockPos p, double z) {
+            String e = c.voxelByEntity(p).placeAnywhere(VoxelDeviceCases.desc("Very High Voltage Relay").newItemStack(), Direction.YN, 0.5, 0.03, z, c.player());
+            if (e != null) throw new IllegalStateException("relay: " + e);
+        }
+
+        /** Is j a joint to a cable piece with this id? */
+        static boolean leadsTo(int[] j, int id) {
+            return (CableLinks.kind(j) == CableLinks.CONT || CableLinks.kind(j) == CableLinks.SPLICE || CableLinks.kind(j) == CableLinks.TOUCH) && j[5] == id;
+        }
+
+        /** Both halves of the cable in a, joined to the cable in b (the joint on both sides)? */
+        static boolean bypassed(TestContext c, BlockPos a, BlockPos b) {
+            int n = 0;
+            for (var p : c.voxelByEntity(a).parts)
+                if (p instanceof CablePart k)
+                    for (var q : c.voxelByEntity(b).parts) if (q instanceof CablePart o && k.joints.stream().anyMatch(j -> leadsTo(j, o.id) && j[2] == 1)) n++;
+            return n > 1;
         }
 
         public void build(TestContext c) {
             BlockPos a = c.at(1, 1, 1), b = c.at(2, 1, 1), n0 = a.north();
+            if (row.startsWith("own_route") || row.startsWith("touch")) {
+                var veto = mods.eln.node.NodeBase.simulationVeto;
+                boolean was = VoxelNode.linksFrozen;
+                VoxelNode.linksFrozen = true;
+                try {
+                    scene(c, a, b);
+                    after = joinedTo(c, a, CablePart.tierOf("Very High Voltage Cable"), false) && !bypassed(c, a, b);
+                    int slot = c.voxelByEntity(a).lastSlotForTests();
+                    relay = true;
+                    for (var p : c.voxelByEntity(a).parts)
+                        if (p instanceof CablePart k) {
+                            pieces++;
+                            relay &= k.joints.stream().anyMatch(j -> CableLinks.kind(j) == CableLinks.TERM_ELEMENT && j[5] == slot);
+                        }
+                    for (BlockPos q : new BlockPos[]{a, b})
+                        for (var p : c.voxelByEntity(q).parts)
+                            if (p instanceof CablePart k) joints += (q == a ? "a" : "b") + k.id + " " + java.util.Arrays.toString(k.points) + k.joints.stream().map(CableLinks::describe).toList() + "; ";
+                } catch (RuntimeException e) {
+                    err = String.valueOf(e);
+                } finally {
+                    mods.eln.node.NodeBase.simulationVeto = veto;
+                    VoxelNode.linksFrozen = was;
+                }
+                return;
+            }
             boolean was = VoxelNode.linksFrozen, beside = row.startsWith("beside"), pin = row.startsWith("at_pin"), joined = !row.endsWith("no_link");
             var veto = mods.eln.node.NodeBase.simulationVeto;
             VoxelNode.linksFrozen = true;
@@ -641,7 +742,8 @@ public final class LinksCases {
                 if (p instanceof CablePart k && k.tier == tier && mine(k))
                     for (int[] j : k.joints)
                         if (pin ? CableLinks.kind(j) == CableLinks.TERM_ELEMENT && j[4] == -1
-                            : (CableLinks.kind(j) == CableLinks.TOUCH || CableLinks.kind(j) == CableLinks.CONT) && j[2] == 1) return true;
+                            : (CableLinks.kind(j) == CableLinks.TOUCH || CableLinks.kind(j) == CableLinks.CONT) && j[2] == 1
+                                && c.voxelByEntity(a.east()).partById(j[5]) instanceof CablePart o && o.joints.stream().anyMatch(i -> leadsTo(i, k.id) && i[2] == -1)) return true;
             return false;
         }
 

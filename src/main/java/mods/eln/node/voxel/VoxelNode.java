@@ -743,12 +743,26 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (!pieces.contains(id)) cuts.computeIfAbsent(id, i -> new ArrayList<>()).addAll(held);
         }
 
-        /** Piece n was cut from piece old: it waits for what old waited for. */
+        /** Piece n was cut from piece old: it waits for what old waited for, and stays apart from what old did. */
         void inherit(int old, int n) {
+            if (apart.containsKey(old)) apart.computeIfAbsent(n, i -> new ArrayList<>()).addAll(apart.get(old));
             if (pieces.contains(old)) {
                 pieces.add(n);
                 cuts.remove(n);
             } else if (cuts.containsKey(old)) addCut(n, cuts.get(old));
+        }
+
+        /** What is noted here of piece old in the block at (dx, dy, dz) holds for piece n, cut from it, too. */
+        void alsoNames(int old, int n, int dx, int dy, int dz) {
+            for (List<int[]> l : apart.values())
+                for (int[] a : List.copyOf(l)) if (a[0] == dx && a[1] == dy && a[2] == dz && a[3] == old) l.add(new int[]{dx, dy, dz, n});
+            for (List<int[]> l : cuts.values())
+                for (int[] j : List.copyOf(l))
+                    if (CableLinks.target(j) == old && j[2] == dx && j[3] == dy && j[4] == dz) {
+                        int[] m = j.clone();
+                        m[5] = n;
+                        l.add(m);
+                    }
         }
 
         /** Was the whole cable that piece id was cut from joined to what j names (j as that piece would hold it)? */
@@ -2504,7 +2518,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /**
      * The pieces of a cable just cut for a device (applied): their ids, and what the next connects record for them, here
      * and toward neighbours out of the simulation (saved while they wait): what the whole cable was joined to, nothing else
-     * they touch. What the whole cable still waited to have recorded (laid while time stood still), they wait for.
+     * they touch. What the whole cable still waited to have recorded (laid while time stood still), they wait for; where
+     * a list waiting here or beside names the whole cable, it names them too.
      */
     private void noteCut(CablePart old, DevicePlacer.Cut cut) {
         List<int[]> held = CableLinks.held(this, old);
@@ -2517,6 +2532,14 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             pending.inherit(old.id, n.id);
             if (pendingAtBoot != null) pendingAtBoot.inherit(old.id, n.id);
             for (Pending p : deferred.values()) p.inherit(old.id, n.id);
+            for (int f = -1; f < 6; f++) {
+                int[] d = f < 0 ? new int[3] : CableRouter.DV[f];
+                VoxelNode v = f < 0 ? this : at(d[0], d[1], d[2]);
+                if (v == null) continue;
+                v.pending.alsoNames(old.id, n.id, -d[0], -d[1], -d[2]);
+                if (v.pendingAtBoot != null) v.pendingAtBoot.alsoNames(old.id, n.id, -d[0], -d[1], -d[2]);
+                for (Pending p : v.deferred.values()) p.alsoNames(old.id, n.id, -d[0], -d[1], -d[2]);
+            }
         }
     }
 

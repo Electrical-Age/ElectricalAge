@@ -283,10 +283,14 @@ public final class CableLinks {
     /** a and b (b in the block (dx, dy, dz) from a's), pieces of one lay, touching across the face between them: a
      *  TOUCH flagged OWN on both (CableMarks draws no band for it). */
     private static void ownTouch(CablePart a, CablePart b, int dx, int dy, int dz) {
-        int axis = dx != 0 ? 0 : dy != 0 ? 1 : 2, plane = dx + dy + dz > 0 ? 16 : 0;
-        if (!VoxelNode.touchAcross(a, b, axis, plane)) return;
+        if (!touching(a, b, dx, dy, dz)) return;
         add(a, joint(TOUCH | OWN, -1, dx, dy, dz, b.id));
         add(b, joint(TOUCH | OWN, -1, -dx, -dy, -dz, a.id));
+    }
+
+    /** Does a's body touch b's (in the block (dx, dy, dz) from a's) across the face between them? */
+    private static boolean touching(CablePart a, CablePart b, int dx, int dy, int dz) {
+        return VoxelNode.touchAcross(a, b, dx != 0 ? 0 : dy != 0 ? 1 : 2, dx + dy + dz > 0 ? 16 : 0);
     }
 
     /** Joint j of piece c (a fresh continuation an edit's record pass wrote) joins c, or the piece it names (other),
@@ -339,9 +343,10 @@ public final class CableLinks {
     /**
      * A device was put on a cable (DevicePlacer): the piece old was replaced by a and b (either null; a trim leaves one).
      * Each of old's ends that a new piece still has keeps its joints there, and the joints others had on that end follow
-     * it; a splice onto old moves to the piece whose line holds its point. The editors' joints only: the implied ones and
-     * those at the body (a pin on its side, a touch) are recorded afresh as the block reconnects, for the pieces that still
-     * reach what old was joined to (held, VoxelNode.noteCut). Joints at ends the device now takes are dropped.
+     * it; a splice onto old moves to the piece whose line holds its point; a touch goes to each piece that still touches
+     * the other (also a burnt one, or one in a block out of the simulation, which no record pass would find). The editors'
+     * joints only: the implied ones and a pin on its side are recorded afresh as the block reconnects, for the pieces that
+     * still reach what old was joined to (held, VoxelNode.noteCut). Joints at ends the device now takes are dropped.
      */
     static void cut(VoxelNode node, CablePart old, CablePart a, CablePart b) {
         int[][] oe = old.ends();
@@ -357,6 +362,8 @@ public final class CableLinks {
                 }
             }
         for (int[] j : old.joints) {
+            if (!implied(j) && kind(j) == TOUCH && node.targetBlock(j) instanceof VoxelNode t && t.partById(j[5]) instanceof CablePart o)
+                for (CablePart n : new CablePart[]{a, b}) if (n != null && touching(n, o, j[2], j[3], j[4])) carry(old, j, n, j.clone());
             if (implied(j) || j[1] < 0 || to[j[1]] == null) continue;
             int[] c = j.clone();
             c[1] = toEnd[j[1]];
@@ -380,6 +387,13 @@ public final class CableLinks {
                         m[5] = to[j[6]].id;
                         m[6] = toEnd[j[6]];
                         moved.add(new int[][]{j, m});
+                    } else if (kind(j) == TOUCH) {
+                        for (CablePart n : new CablePart[]{a, b})
+                            if (n != null && touching(c, n, dx, dy, dz)) {
+                                int[] m = j.clone();
+                                m[5] = n.id;
+                                moved.add(new int[][]{j, m});
+                            }
                     } else if (kind(j) == SPLICE)
                         for (CablePart n : new CablePart[]{a, b})
                             if (n != null && n.passes(j[6], j[7], j[8])) {

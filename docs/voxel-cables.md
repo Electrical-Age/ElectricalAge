@@ -158,10 +158,13 @@ from the joints (below); the rules above only record them:
   ends as ever. GameTests `route_beside_its_first_leg*`, `route_over_its_leg_in_a_trench*`.
 - **A cut joins nothing new:** the pieces a device's cut or trim leaves aren't new cable. They keep what the whole cable
   was joined to, are joined to the device, and record nothing else they touch (a cable they rest on or lie against, a
-  pin they end at). Joints at its ends are handed on at once; those at its body (a pin on its side, a touch) are found
+  pin they end at). Joints at its ends, and touches where a piece still touches, are handed on at once (also to a burnt
+  cable, or into stopped land); a pin on its side is found
   again by the record pass, which takes only what the whole cable was joined to (`Pending.cuts`, `CableLinks.held`).
   That list waits and is saved with the edit, so a cut made in stopped land, or beside it, joins no more on the thaw than
-  one made in running time. A cable cut before its own laying was recorded waits for all it touches, as uncut. GameTests
+  one made in running time. A cable cut before its own laying was recorded waits for all it touches, as uncut, but stays
+  apart from its own route's pieces as uncut (next). Where a waiting list, here or in a block beside, names the whole cable,
+  it names the pieces too (`Pending.alsoNames`). GameTests
   `links_cut_*`, `rest_cut_across_frozen*`.
 - **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
   that isn't in the simulation (Stasis), or isn't there yet but may come without being placed (no node, and its chunk
