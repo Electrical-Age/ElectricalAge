@@ -30,6 +30,22 @@ public final class VoxelProbe {
     public static java.util.function.BiFunction<mods.eln.node.voxel.VoxelNodeEntity, net.minecraft.world.phys.Vec3, VoxelNode.Aimed> clientAimed =
         (v, hit) -> v.aimed(null, hit);
 
+    /** The game's own crosshair result, set with clientAimed. Unset: none. */
+    public static java.util.function.Supplier<net.minecraft.world.phys.HitResult> clientSight = () -> null;
+
+    /**
+     * Jade traces its own ray, which stops at the first outline it touches: where that is a voxel block and the game's
+     * crosshair (game) is on another one behind it (SightLine), the game's hit, so the tooltip is of what is outlined;
+     * else null, Jade's own.
+     */
+    public static net.minecraft.world.phys.BlockHitResult sight(net.minecraft.world.level.BlockGetter level,
+                                                                net.minecraft.world.phys.BlockHitResult jade, net.minecraft.world.phys.HitResult game) {
+        return game instanceof net.minecraft.world.phys.BlockHitResult g && g.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+            && !g.getBlockPos().equals(jade.getBlockPos())
+            && level.getBlockEntity(jade.getBlockPos()) instanceof mods.eln.node.voxel.VoxelNodeEntity
+            && level.getBlockEntity(g.getBlockPos()) instanceof mods.eln.node.voxel.VoxelNodeEntity ? g : null;
+    }
+
     /** The entries, under this key of the server data: a list of compounds. */
     public static final String KEY = "elnParts";
     /**

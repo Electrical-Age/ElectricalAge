@@ -60,6 +60,13 @@ public class ElnJadePlugin implements IWailaPlugin {
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(Client.INSTANCE, NodeBlock.class);
+        // (a voxel block Jade's own ray only brushed: the one the crosshair is on behind it, as outlined)
+        registration.addRayTraceCallback((hit, acc, original) -> {
+            if (!(acc instanceof BlockAccessor b)) return acc;
+            var on = VoxelProbe.sight(b.getLevel(), b.getHitResult(), VoxelProbe.clientSight.get());
+            return on == null ? acc : registration.blockAccessor().from(b).hit(on).blockState(b.getLevel().getBlockState(on.getBlockPos()))
+                .blockEntity(b.getLevel().getBlockEntity(on.getBlockPos())).requireVerification().build();
+        });
         registration.registerBlockComponent(Client.INSTANCE, mods.eln.ghost.GhostBlock.class);
         registration.registerBlockComponent(MachineClient.INSTANCE, Block.class);
         registration.registerBlockComponent(Client.INSTANCE, mods.eln.oil.TankStationBlock.class);

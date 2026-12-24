@@ -106,7 +106,7 @@ public final class KitPreview {
         KitSupply kit = KitSupply.held(p);
         ItemStack hand = p.getMainHandItem();
         boolean bag = hand.getItem() instanceof ToolbagItem;
-        HitResult h = kit != null || bag ? p.pick(p.blockInteractionRange(), 1f, false) : null;
+        HitResult h = kit != null || bag ? SightLine.pick(p, p.blockInteractionRange()) : null;
         // (the bag with no route on: the kind a click there would start from, whatever was chosen last, or the click's
         // refusal, said as the click says it; ToolbagItem.fitAt)
         if (bag && !RoutePlacer.active(p.getUUID()) && !p.isSecondaryUseActive() && h instanceof BlockHitResult bh0 && h.getType() == HitResult.Type.BLOCK) {

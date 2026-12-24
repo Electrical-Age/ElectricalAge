@@ -1116,6 +1116,27 @@ first.
   every part (`VoxelNodeBlock.outlineOf`), so seen at an angle the ray stops on one cable's outline while the crosshair
   is drawn over the next. The line runs from the hit point on (nothing of the block is in front of it), from the eye
   through the hit, to where it leaves the block or meets the imitated block.
+- **Which block** (`SightLine`, #661): the game's ray stops at the first outline it touches, so a pipe it only brushed was
+  picked over a cable behind it looked at squarely. So where the ray enters no part, device or imitated block of the
+  voxel block it stopped on (`VoxelPick.touch`: the pick's own first pass), it goes on, past any more voxel blocks it only
+  brushes, and the first voxel block in which it enters a part or device is the one aimed at: within reach, and before
+  any other block's outline (stone, glass, a machine, grass: whatever a crosshair stops at), an imitated block or an
+  entity. Else the first block stays, so a thin cable on a wall or floor is as easy to hit as ever. The hit is on that
+  block's outline, traced from the eye, as if the brushed block were not there; the pick in the block is unchanged.
+  - The client's crosshair: `mixin/client/LocalPlayerMixin` on `LocalPlayer.raycastHitResult`'s result, so the outline,
+    clicks and breaking follow it. Optional, and it leaves alone a hit that isn't on the camera entity's own line
+    (another mod's camera). Jade traces for itself: `VoxelProbe.sight`, by Jade's ray trace callback, gives it the
+    crosshair's block instead.
+  - Server traces that must find the block themselves use `SightLine.pick`: the kit and Toolbag preview (`KitPreview`), the
+    device preview and its wrench key (`DevicePreview`), the port label (`PortAt`), the shears' span (`ToolbagShears.tick`),
+    `ValveItem.lookedAt`; on the client the route search's long look (`RoutePreviewClient`).
+  - Where the client named the block but sent no ray (breaking, its speed and tool, middle-click: `VoxelNodeBlock.aimedBy`;
+    the chisel's and shears' left click) `SightLine.pickIn` finds the player's ray in that block, past voxel blocks only:
+    the client has applied the rule, and a lagging eye asked again might choose the other block.
+  - Not by it: `NodeBlock` and `SixNodeBlock` (the rule never moves an aim onto or off a block that isn't a voxel block),
+    and the rays that aim at no block (the lamp beam, bikes, quadcopters).
+  - A trace costs a few microseconds more, only while the crosshair is on a voxel block. GameTests `sight_*`
+    (`SightLineCases`); the mixin's target: `LocalPlayerMixinTest`.
 - The eye is the one the ray was traced from. Client: the camera entity's at the frame's partial tick
   (`VoxelOutline.aimed`, for the outline and Jade's tooltip alike; the eye at the tick's end is up to a tick's walk
   away, and the line swung between neighbouring cables while the player moved). Server: `VoxelNode.eyeOf(player)`, a

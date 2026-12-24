@@ -69,7 +69,7 @@ public final class DevicePreview {
     static Shown compute(ServerPlayer p, int turn) {
         if (!(p.level() instanceof ServerLevel level)) return Shown.NONE;
         if (p.getMainHandItem().getItem() instanceof SixNodeItem item && previews(item) && CableConverter.convertOnLoad
-            && p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
+            && SightLine.pick(p, p.blockInteractionRange()) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             var face = bh.getDirection();
             BlockPos pos = bh.getBlockPos().relative(face);
             var h = bh.getLocation();
@@ -168,7 +168,7 @@ public final class DevicePreview {
     public static void wrenchPressed(Player pl) {
         if (!(pl instanceof ServerPlayer p) || !(p.getMainHandItem().getItem() instanceof SixNodeItem item) || !previews(item)
             || !CableConverter.convertOnLoad) return;
-        if (p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
+        if (SightLine.pick(p, p.blockInteractionRange()) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = bh.getBlockPos();
             var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, p.level()));
             if (n instanceof VoxelNode v) {

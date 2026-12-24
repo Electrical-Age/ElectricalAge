@@ -122,8 +122,8 @@ public class ChiselItem extends Item implements PipeTool {
         e.setCanceled(true);
         if (e.getAction() != net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.Action.START) return;
         if (!(e.getEntity() instanceof ServerPlayer sp) || !(e.getLevel() instanceof ServerLevel sl)) return;
-        var pick = sp.pick(sp.blockInteractionRange(), 1f, false);
-        if (!(pick instanceof BlockHitResult bh) || !bh.getBlockPos().equals(e.getPos()) || !strokeReady(sp, sl)) return;
+        BlockHitResult bh = SightLine.pickIn(sp, sp.blockInteractionRange(), e.getPos());
+        if (bh == null || !strokeReady(sp, sl)) return;
         tell(sp, carve(sp, sl, e.getPos(), bh.getLocation(), bh.getDirection(), size(s), shape(s), true));
     }
 

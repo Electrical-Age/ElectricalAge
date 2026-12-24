@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "GameRendererMixin",
-    "HumanoidModelMixin"
+    "HumanoidModelMixin",
+    "LocalPlayerMixin"
   ],
   "injectors": {
     "defaultRequire": 0

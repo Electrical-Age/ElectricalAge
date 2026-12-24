@@ -62,7 +62,7 @@ public final class PortAt {
      *  player told when its name changes. */
     public static void tick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post ev) {
         if (!(ev.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) || (p.tickCount & 1) != 0) return;
-        var h = p.pick(p.blockInteractionRange(), 1f, false);
+        var h = SightLine.pick(p, p.blockInteractionRange());
         String label = null;
         if (h instanceof net.minecraft.world.phys.BlockHitResult bh && h.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
             Vec3 l = bh.getLocation();

@@ -28,7 +28,7 @@ public final class RoutePreviewClient {
         // (the end only while a route of the kit in hand is being laid: not every tick for any aim)
         RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.endFor(bh, ps.tier());
         if (end != null || ClientRoutePreview.active()) {   // (where the player looks, far: the search grows that way between aims)
-            var far = mc.player.pick(ClientRoutePreview.LEAN_REACH, 1f, false);
+            var far = mods.eln.node.voxel.SightLine.pick(mc.player, ClientRoutePreview.LEAN_REACH);
             // (nothing within reach: the point at reach along the look; the search's box bounds where it goes anyway)
             ClientRoutePreview.lean(far == null ? null : far.getLocation());
         }

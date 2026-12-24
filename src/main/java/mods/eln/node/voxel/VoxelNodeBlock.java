@@ -183,7 +183,8 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
 
     /**
      * What the player's crosshair is on in this block (VoxelNodeEntity.aimed, from the player's own line of sight,
-     * traced here: the server is not sent the ray a player mines along); null if it is on another block or nothing.
+     * traced here: the server is not sent the ray a player mines along); null if it is on another block or nothing. The
+     * client named this block, by SightLine's rule: it may lie behind another voxel block whose outline the ray brushes.
      * A ray that ran out of reach inside this block's cell (a miss whose position is this block: the server's eye
      * lagging a player at the end of its reach) counts: the line goes on from where it ended. A ray that stopped on
      * the outline always gives a part or device, or with an imitated block maybe neither (GameTest
@@ -191,8 +192,8 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
      * and then breaking takes nothing (onDestroyedByPlayer: not the cable that happens to be left in the block).
      */
     static VoxelNode.Aimed aimedBy(VoxelNodeEntity e, BlockPos pos, net.minecraft.world.entity.player.Player player) {
-        var pick = player.pick(player.blockInteractionRange() + 1, 1f, false);
-        if (!(pick instanceof net.minecraft.world.phys.BlockHitResult bh) || !bh.getBlockPos().equals(pos)) return null;
+        var bh = SightLine.pickIn(player, player.blockInteractionRange() + 1, pos);
+        if (bh == null) return null;
         return e.aimed(player.getEyePosition(1f), bh.getLocation());   // (the eye pick traced from)
     }
 

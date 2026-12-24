@@ -71,7 +71,7 @@ public class ValveItem extends Item implements PipeTool {
     static net.minecraft.world.phys.BlockHitResult lookedAt(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
                                                            net.minecraft.world.entity.player.Player player) {
         if (level.getBlockEntity(pos) instanceof VoxelNodeEntity || player == null) return null;
-        return player.pick(player.blockInteractionRange(), 1f, false) instanceof net.minecraft.world.phys.BlockHitResult bh
+        return SightLine.pick(player, player.blockInteractionRange()) instanceof net.minecraft.world.phys.BlockHitResult bh
             && level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ? bh : null;
     }
 

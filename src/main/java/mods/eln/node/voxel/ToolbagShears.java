@@ -70,8 +70,8 @@ public final class ToolbagShears {
         e.setCanceled(true);
         if (e.getAction() != net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.Action.START) return;
         if (!(e.getEntity() instanceof ServerPlayer sp) || !(e.getLevel() instanceof ServerLevel sl)) return;
-        var pick = sp.pick(sp.blockInteractionRange(), 1f, false);
-        Vec3 hit = pick instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK && bh.getBlockPos().equals(e.getPos()) ? bh.getLocation() : null;
+        BlockHitResult bh = SightLine.pickIn(sp, sp.blockInteractionRange(), e.getPos());
+        Vec3 hit = bh != null && bh.getType() == HitResult.Type.BLOCK ? bh.getLocation() : null;
         leftClick(sp, sl, bag, e.getPos(), hit, VoxelNode.eyeOf(sp));
     }
 
@@ -111,7 +111,7 @@ public final class ToolbagShears {
             cancel(p, mods.eln.i18n.I18N.tr("Cut cancelled"));
             return false;
         }
-        if (p.pick(p.blockInteractionRange(), 1f, false) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK)
+        if (SightLine.pick(p, p.blockInteractionRange()) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK)
             aim(p, level, bh.getBlockPos(), bh.getLocation(), VoxelNode.eyeOf(p));
         return true;
     }

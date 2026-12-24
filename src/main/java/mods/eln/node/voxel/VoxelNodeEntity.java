@@ -309,6 +309,11 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
         return VoxelPick.pick(scene(), worldPosition, eye, hit);
     }
 
+    /** Does the ray from eye that stopped at hit enter anything here, or only brush the outline (SightLine)? */
+    VoxelPick.Touch touch(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 hit) {
+        return VoxelPick.touch(scene(), worldPosition, eye, hit);
+    }
+
     /** The boxes outlined for what is aimed at: a part's, fattened as the block's outline is; a device's own. None: null. */
     public List<int[]> outline(VoxelNode.Aimed a) {
         if (a.element() >= 0) return slotBoxes(a.element());
