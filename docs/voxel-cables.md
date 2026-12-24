@@ -960,7 +960,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
 - Both kits are one flow, `RoutePlacer` (Baughn 2026-11-11: one kit UX; 2026-11-21: cables have the better UX, pipes
   move onto it): start at a port, on an old run (a branch) or any surface; waypoints are points on clicked surfaces
   (pipes: in the block in front, as near the face as the lattice allows, `PipePlacer.surfacePoint`); finish at a port,
-  on a run, or by clicking the last waypoint again (the run ends there, a pipe capped); never back at the start spot,
+  or on a surface near one (within `CablePlacer.PORT_REACH`, 0.75 blocks; both kits' `snapToPort`), on a run, or by clicking the last waypoint again (the run ends there, a pipe capped); never back at the start spot,
   neither as the first waypoint nor as the finish; a cable's or pipe's route takes at most 64 waypoints
   (`RoutePlacer.MAX_WAYPOINTS`, one a block over a full kit; not a track's); sneak-click takes back a waypoint (and draws the route left as
   particles) or cancels; a failed click's note says how to cancel the route; a route lapses (`RoutePlacer.lapse`: another
@@ -1011,6 +1011,14 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   size of the preview's start marker (`half`: a pipe's bore, else small). A route's path is the spec's type (`Spec<P>`, `Routed<P>`).
   The placers' end is `CableRouter.End` for both (a pipe's: attach -1, dir as a face; `PipePlacer.end` adapts it,
   `PipeEndAdapterTest`); the routers and their direction orders are unchanged.
+- A pipe click or aim on a surface beside a machine goes to the machine's free port within 0.75 blocks of the point
+  clicked, to start or to finish (`PipePlacer.snapToPort`, Baughn 2026-12-05: as cables go to a terminal). The neighbours
+  are the cables' (`CablePlacer.nearPorts`); the port on a neighbour's face is the one a click there would take
+  (`portNear`). A taken port is passed over: the click is a point on the surface as before. Beside the port the route
+  started at, the click is the start ("That's the start"), as a cable's is beside its start's terminal. A click on a pipe, a fitting
+  or a machine's own port stays what it is, and a pipe's end or fitting in a voxel block beside the click isn't gone to.
+  The Toolbag's question which kit fits the block clicked (`portStart`) doesn't see a neighbour's port, so a floor by a
+  tank still offers every kit; the kit chosen then goes to the port.
 - The preview (`KitPreview.tick`, one for both): the start before a route (the port cube at a machine's port,
   else a cube of `Spec.half`; where none can be, why, for both kinds), then the route to the aim, with the port cube where
   it ends at a port, on the preview
@@ -1031,7 +1039,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
 - Tests: `RouteLeakCases` (lay/break/re-lay rounds leave nothing in the simulator or fluid world),
   `PipeCases` (`pipe_laying_all_or_nothing`, `pipe_kit_starts_anywhere_and_caps` with the start-spot refusal,
   `pipe_kit_branches_pipe_to_pipe`, `kit_preview_says_what_the_click_does`, `pipe_kit_refuses_a_taken_port`),
-  `PipeAimCases` (`pipe_aim_*`: the markers' size, no room said before a start),
+  `PipeAimCases` (`pipe_aim_*`: the markers' size, no room said before a start, going to a port beside the click),
   `HandbookFixCases` (a cable route can't end where it started), `CableRouteLapseTest`, `JoinRouteCases` (routes started
   or finished on an old cable or pipe near its end, at its end, from the side: no piece over it, no dead stub, one
   network; rows logged unchecked for routes along it past its end and an MV kit on an LV run), `RouteJoinCases`
