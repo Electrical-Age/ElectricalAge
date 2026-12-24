@@ -2082,7 +2082,8 @@ public final class PlumbingCases {
 
     /**
      * Two crossing pipe pieces and their junction, saved with a NaN energy, heal on load at the ambient where they stand
-     * (#608: at 20 C, whatever the biome): here a desert's 50 C.
+     * (#608: at 20 C, whatever the biome): here 50 C, held by Ambient.fixedC. So this shows that they ask Ambient, not
+     * that the biome's own value is found while a world loads (fixedC answers before any lookup).
      */
     static final class PipeHealsAtLocalAmbient implements TestCase {
         static final double AMBIENT_C = 50;
