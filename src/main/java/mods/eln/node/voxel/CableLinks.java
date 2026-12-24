@@ -415,7 +415,7 @@ public final class CableLinks {
     }
 
     /** What piece old, just cut out of node, was joined to: its joints, and the others' onto it (a splice is the branch's
-     *  only), as old would hold them, without the rules' own finds. A cable joint's target counts, not its kind. */
+     *  only), as old would hold them, without the rules' own finds. */
     static List<int[]> held(VoxelNode node, CablePart old) {
         List<int[]> out = new java.util.ArrayList<>();
         for (int[] j : old.joints) if (!old.ruleOnly.contains(j)) out.add(j.clone());
@@ -436,10 +436,12 @@ public final class CableLinks {
         return new int[]{kind(j), -1, -j[2], -j[3], -j[4], id};
     }
 
-    /** Do two joints of one cable lead to the same thing: the same piece (whatever the kind), device pin, machine edge or
-     *  fitting (whichever end)? */
+    /** Does joint b of a piece left by a cut lead where a, held by the whole cable, did: the same piece, device pin, machine
+     *  edge or fitting (whichever end)? A touch only if a is one: the cable may go on into a piece that comes back against
+     *  its other half, and joined there too the current would go round the device. */
     static boolean sameTarget(int[] a, int[] b) {
         boolean cable = target(a) >= 0;
+        if (kind(b) == TOUCH && kind(a) != TOUCH) return false;
         if (cable != target(b) >= 0 || !cable && (kind(a) != kind(b) || a.length != b.length)) return false;
         for (int i = 2; i < (cable ? 6 : a.length); i++) if (a[i] != b[i]) return false;
         return true;

@@ -549,13 +549,14 @@ public final class LinksCases {
      * against its own first leg across the face, cut there in running time, laid and cut while its blocks are out of the
      * simulation, or laid while the first leg's is out: not joined to it; "touch", two cables side by side overlapping
      * across the face, joined by a touch, a relay put on the one and then on the other (before the thaw): still joined; one of them burnt
-     * while the other is cut, then repaired: still joined.
+     * while the other is cut, then repaired: still joined; "doubles_back", a cable that goes on into one that comes back
+     * against its other half: the relay between isn't bypassed.
      */
     static final class CutScope implements TestCase {
         static final String[] ROWS = {"beside_no_link", "beside_frozen_no_link", "beside_frozen_there_no_link", "beside_joined", "beside_laid_frozen",
             "end_to_end_no_link", "at_pin_no_link", "at_pin_joined",
             "own_route_no_link", "own_route_frozen_no_link", "own_route_frozen_there_no_link", "own_route_laid_frozen_no_link",
-            "touch_two_cuts", "touch_two_cuts_frozen", "touch_two_cuts_frozen_there", "touch_burnt"};
+            "touch_two_cuts", "touch_two_cuts_frozen", "touch_two_cuts_frozen_there", "touch_burnt", "doubles_back"};
         final String row;
         String err = "", joints = "";
         boolean before, after, relay;
@@ -603,16 +604,19 @@ public final class LinksCases {
                 String e = CablePlacer.lay(c.level(), vhv, steps, null);
                 if (e != null) throw new IllegalStateException("lay: " + e);
                 if (frozen) stop.run();
-            } else {
+            } else if (row.startsWith("touch")) {
                 CableCases.voxel(c, a, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8})));
                 CableCases.voxel(c, b, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{0, 0, 10, 16, 0, 10})));
                 if (frozen) stop.run();
+            } else {
+                CableCases.voxel(c, a, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{16, 0, 10, 0, 0, 10, 0, 0, 2, 16, 0, 2})));
+                CableCases.voxel(c, b, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{0, 0, 10, 2, 0, 10, 2, 0, 0})));
             }
             before = joinedTo(c, a, vhv, false);
             VoxelNode vb = c.voxelByEntity(b);
             CablePart other = (CablePart) vb.parts.get(0);
             if (row.equals("touch_burnt")) vb.burnableOf(other).burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
-            relay(c, a, 0.5);
+            relay(c, a, row.equals("doubles_back") ? 10 / 16.0 : 0.5);
             if (row.contains("two_cuts")) relay(c, b, 10 / 16.0);
             if (row.equals("touch_burnt")) vb.burnableOf(other).repair();
             if (frozen) {
@@ -645,7 +649,7 @@ public final class LinksCases {
 
         public void build(TestContext c) {
             BlockPos a = c.at(1, 1, 1), b = c.at(2, 1, 1), n0 = a.north();
-            if (row.startsWith("own_route") || row.startsWith("touch")) {
+            if (row.startsWith("own_route") || row.startsWith("touch") || row.equals("doubles_back")) {
                 var veto = mods.eln.node.NodeBase.simulationVeto;
                 boolean was = VoxelNode.linksFrozen;
                 VoxelNode.linksFrozen = true;
@@ -733,7 +737,7 @@ public final class LinksCases {
 
         /** Is the piece the cable under test (or part of it)? */
         static boolean mine(CablePart k) {
-            return k.points[0] == 8 || k.points[2] == 8;
+            return k.points[0] == 8 || k.points[2] == 8 || k.points[2] == 10;
         }
 
         /** Is the cable in a joined to the one beside, or to the probe in the block north? */
