@@ -243,19 +243,22 @@ public final class CableHang {
         double[] bestP = null;
         for (double pa = 0; pa <= maxA + 1e-9; pa += 2)
             for (double pb = 0; pb <= maxB + 1e-9; pb += 2) {
-                double chord = VoxelGeometry.dist(r.at(a - pa), r.at(b + pb));
+                double chord = VoxelGeometry.dist(r.at(a - pa), r.at(b + pb)), peel = E_PEEL * (pa + pb);
+                // (the rest of the stretch as routed: on its surfaces, at their height)
+                double rest = routed(r, from0, a - pa, y0) + routed(r, b + pb, to0, y0);
                 for (double ha : HANDLES)
                     for (double hb : HANDLES)
                         for (double sag : SAGS) {
-                            double e = score(space, seen, r, a - pa, b + pb, ha * chord, hb * chord, sag, from0, to0, height, width, y0);
-                            if (e + E_PEEL * (pa + pb) < best && clear(space, seen, r, a - pa, b + pb, ha * chord, hb * chord, sag, height, width)) {
-                                best = e + E_PEEL * (pa + pb);
+                            double e = score(space, seen, r, a - pa, b + pb, ha * chord, hb * chord, sag, height, width, y0, rest, best - peel);
+                            if (e + peel < best && clear(space, seen, r, a - pa, b + pb, ha * chord, hb * chord, sag, height, width)) {
+                                best = e + peel;
                                 bestP = new double[]{pa, pb, ha * chord, hb * chord, sag};
                             }
                         }
             }
         if (bestP == null) return null;
         // refine the curve's three shape numbers round the best (the peels stay)
+        double peel = E_PEEL * (bestP[0] + bestP[1]), rest = routed(r, from0, a - bestP[0], y0) + routed(r, b + bestP[1], to0, y0);
         double[] step = {0, 0, Math.max(0.5, bestP[2] / 4), Math.max(0.5, bestP[3] / 4), 0.5};
         for (int round = 0; round < 24; round++) {
             boolean better = false;
@@ -263,7 +266,7 @@ public final class CableHang {
                 for (int sign = -1; sign <= 1; sign += 2) {
                     double[] t = bestP.clone();
                     t[q] = Math.max(q == 4 ? 0 : 0.1, t[q] + sign * step[q]);
-                    double e = score(space, seen, r, a - t[0], b + t[1], t[2], t[3], t[4], from0, to0, height, width, y0) + E_PEEL * (t[0] + t[1]);
+                    double e = score(space, seen, r, a - t[0], b + t[1], t[2], t[3], t[4], height, width, y0, rest, best - 1e-9 - peel) + peel;
                     if (e < best - 1e-9 && clear(space, seen, r, a - t[0], b + t[1], t[2], t[3], t[4], height, width)) {
                         best = e;
                         bestP = t;
@@ -458,34 +461,17 @@ public final class CableHang {
         return curve(r, from, to, ha, hb, sag, tan, n);
     }
 
-    /** The energy of a candidate over route arc [from0, to0] (see solve), or MAX_VALUE if it touches a blocked voxel,
-     *  bends tighter than the cable's thickness (toward its body) or half its width, or is longer than the route it replaces. */
+    /** The energy of a candidate with the routed rest of its stretch (rest; see solve), or MAX_VALUE if that comes to
+     *  limit or more, or it touches a blocked voxel, bends tighter than the cable's thickness (toward its body) or half
+     *  its width, or is longer than the route it replaces. */
     static double score(CableRouter.Space space, java.util.Map<Long, Boolean> seen, Route r, double from, double to, double ha, double hb, double sag,
-                        double from0, double to0, double height, double width, double y0) {
+                        double height, double width, double y0, double rest, double limit) {
         List<double[]> tan = new ArrayList<>();
         List<double[]> c = curve(r, from, to, ha, hb, sag, tan);
         int n = c.size() - 1;
-        // no tighter than the cable is thick: the line is its bottom, so bent toward its body round less than its
-        // thickness, or sideways round less than half its width (an odd width's far side half a voxel more), its inner
-        // side folds through itself; bent both ways at once the two add up, at the corner on the inside of both; bent
-        // away from the body its inner side is the line itself
-        // (the curve's own curvature, at its ends and twice per link: a short handle bends it hard right where it leaves
-        // or lands, which the turn between coarse points averaged away and the finely drawn curve then folded at)
-        double side = width / 2 + (Math.round(width) % 2 == 1 ? 0.5 : 0);
         double len = 0;
         for (int i = 1; i <= n; i++) len += VoxelGeometry.dist(c.get(i - 1), c.get(i));
         if (len > (to - from) * (1 + SLACK) + 1e-6) return Double.MAX_VALUE;   // (a little more than the route laid)
-        double[][] ends = ends(r, from, to);
-        // (the cross-section as it will be drawn: the route's own normals turn at its corners, not where the curve does,
-        // and judged by them a curve bending onto a floor was let through too tight for the cable's body, which folded)
-        List<double[]> nrm = frames(r, from, to, c, tan);
-        for (int i = 0; i <= 2 * n; i++) {
-            double[] k = curvature(ends, ha, hb, sag, (double) i / (2 * n));
-            double[] nr = i % 2 == 0 ? nrm.get(i / 2) : VoxelGeometry.unit(VoxelGeometry.lerp(nrm.get(i / 2), nrm.get(i / 2 + 1), 0.5));
-            double kn = VoxelGeometry.dot(k, nr), kk = VoxelGeometry.dot(k, k);
-            double kb = Math.sqrt(Math.max(0, kk - kn * kn));
-            if (Math.max(0, kn) * height + kb * side > TIGHTEST) return Double.MAX_VALUE;
-        }
         double e = 0;
         for (int i = 1; i <= n; i++) {
             double[] p = c.get(i - 1), q = c.get(i);
@@ -498,6 +484,27 @@ public final class CableHang {
             double turn = Math.acos(cos), ds = (VoxelGeometry.dist(c.get(i), c.get(i - 1)) + VoxelGeometry.dist(c.get(i + 1), c.get(i))) / 2;
             e += E_BEND * turn * turn / Math.max(ds, 0.1);
         }
+        // (it needs no frames so far; most candidates end here)
+        e += rest;
+        if (e >= limit) return Double.MAX_VALUE;
+        // no tighter than the cable is thick: the line is its bottom, so bent toward its body round less than its
+        // thickness, or sideways round less than half its width (an odd width's far side half a voxel more), its inner
+        // side folds through itself; bent both ways at once the two add up, at the corner on the inside of both; bent
+        // away from the body its inner side is the line itself
+        // (the curve's own curvature, at its ends and twice per link: a short handle bends it hard right where it leaves
+        // or lands, which the turn between coarse points averaged away and the finely drawn curve then folded at)
+        double side = width / 2 + (Math.round(width) % 2 == 1 ? 0.5 : 0);
+        double[][] ends = ends(r, from, to);
+        // (the cross-section as it will be drawn: the route's own normals turn at its corners, not where the curve does,
+        // and judged by them a curve bending onto a floor was let through too tight for the cable's body, which folded)
+        List<double[]> nrm = frames(r, from, to, c, tan);
+        for (int i = 0; i <= 2 * n; i++) {
+            double[] k = curvature(ends, ha, hb, sag, (double) i / (2 * n));
+            double[] nr = i % 2 == 0 ? nrm.get(i / 2) : VoxelGeometry.unit(VoxelGeometry.lerp(nrm.get(i / 2), nrm.get(i / 2 + 1), 0.5));
+            double kn = VoxelGeometry.dot(k, nr), kk = VoxelGeometry.dot(k, k);
+            double kb = Math.sqrt(Math.max(0, kk - kn * kn));
+            if (Math.max(0, kn) * height + kb * side > TIGHTEST) return Double.MAX_VALUE;
+        }
         // its cable stays clear of blocks: the body above the line, SINK above its bottom and near its top, at its middle and near
         // both its sides (an odd width's far side half a voxel more: probed on both)
         double across = Math.max(0, side - 0.25);
@@ -509,8 +516,6 @@ public final class CableHang {
                     if (blockedAt(space, seen, new double[]{p[0] + nr[0] * f + bt[0] * g, p[1] + nr[1] * f + bt[1] * g, p[2] + nr[2] * f + bt[2] * g}))
                         return Double.MAX_VALUE;
         }
-        // the rest of [from0, to0] as routed: on its surfaces, at their height
-        e += routed(r, from0, from, y0) + routed(r, to, to0, y0);
         return e;
     }
 
