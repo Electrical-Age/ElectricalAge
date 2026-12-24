@@ -151,21 +151,21 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     /** The vessel takes what a bucket or a pipe put in or took out since the last step, then shows its liquid again. */
     public void syncWater() {
         if (vessel == null) return;
-        water.sync(vessel, airK());   // (at the ambient)
+        water.sync(vessel, own.wallT);   // (at the ambient)
         showWater();
     }
 
-    /**
-     * The ambient where this block stands (K), which its wall, or its box's, is at from the next fluid step on: asked for
-     * before every step, as pipe walls' is (Ambient keeps it between; the solve's threads only read the wall).
-     */
-    private double airK() {
+    /** This block's wall to the ambient where it stands now (K; Ambient). True if that changed. */
+    boolean refreshWall() {
         double k = mods.eln.sim.Ambient.kelvin(node.coordonate);
-        if (own != null && own.wallT != k) {
-            own.wallT = k;
-            if (group != null) group.wall();
-        }
-        return k;
+        if (own.wallT == k) return false;
+        own.wallT = k;
+        return true;
+    }
+
+    /** The ambient (K) its vessel's wall is at: where it stands, or its box's blocks' mean. */
+    public double ambientK() {
+        return vessel == null ? mods.eln.sim.Ambient.kelvin(node.coordonate) : vessel.wallT;
     }
 
     public void showWater() {
@@ -174,6 +174,11 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
 
     @Override
     public void beforeFluidStep(double dt) {
+        // (the ambient asked for before every step, as pipe walls' is: Ambient keeps it between, and the solve's threads
+        // only read the wall. A box's once, by its first block for all of them)
+        if (group != null) {
+            if (group.members.get(0) == this) group.refreshWall();
+        } else if (own != null) refreshWall();
         syncWater();
     }
 

@@ -414,6 +414,7 @@ public final class FluidWorld implements IProcess {
             e.getKey().wallUA = ua;
             e.getKey().wallT = ua > 0 ? uat / ua : 0;
         }
+        refreshAir();
         for (FluidDevice.Vent v : vents) {
             v.edge.open = v.open;
             if (v.edge.kind == FluidEdge.Kind.REGULATOR) v.edge.setPa = v.setPa;   // (a safety valve's slider)
@@ -749,14 +750,34 @@ public final class FluidWorld implements IProcess {
         public final List<FluidDevice.Link> links = new ArrayList<>();
         public final List<FluidDevice.Vent> vents = new ArrayList<>();
         public final List<FluidDevice.Flow> flows = new ArrayList<>();
-        /** The device each vent and flow belongs to (where it meets the air). */
-        final Map<Object, FluidDevice> owner = new IdentityHashMap<>();
+        /**
+         * Where each network with vents or flows meets the air, by its index: its vent (else its flow) at the lowest block
+         * (FluidNames' order: x, y, z), so not by the order the devices joined in, which a restart changes.
+         */
+        final Map<Integer, Outside> outside = new HashMap<>();
         /** Each node's network (0.. in the order of the nodes' first appearance), and how many there are. */
         final Map<FluidNode, Integer> network = new IdentityHashMap<>();
         public int networkCount;
 
         Plan(java.util.Collection<FluidDevice> devices) {
             this.devices = new ArrayList<>(devices);
+        }
+
+        /** A place a network meets the air: the device, and the node its vent or flow is on. */
+        record Outside(FluidDevice device, FluidNode node) {
+        }
+
+        /** The block network k draws its air at (Plan.outside), Long.MIN_VALUE if it has no vent or flow, or that no block. */
+        public long airBlock(int k) {
+            Outside o = outside.get(k);
+            return o == null ? Long.MIN_VALUE : FluidNames.blockOf(o.device());
+        }
+
+        private void lowest(List<Outside> all) {
+            Map<Integer, Outside> least = new HashMap<>();
+            for (Outside o : all)
+                least.merge(networkOf(o.node()), o, (a, b) -> FluidNames.compare(b.device(), a.device()) < 0 ? b : a);
+            least.forEach(outside::putIfAbsent);
         }
 
         /** The network index of a node of the plan. */
@@ -821,18 +842,19 @@ public final class FluidWorld implements IProcess {
         // union-find over nodes, for the networks: every node once
         Map<FluidNode, FluidNode> parent = new IdentityHashMap<>();
         List<FluidNode> all = plan.nodes;
+        List<Plan.Outside> outlets = new ArrayList<>(), feeds = new ArrayList<>();
         for (int i = 0; i < plan.devices.size(); i++) {
             FluidDevice d = plan.devices.get(i);
             for (FluidDevice.FluidPort p : portsOf.get(i)) addNode(p.node(), parent, all);
             for (FluidDevice.Vent v : d.fluidVents()) {
                 addNode(v.node, parent, all);
                 plan.vents.add(v);
-                plan.owner.put(v, d);
+                outlets.add(new Plan.Outside(d, v.node));
             }
             for (FluidDevice.Flow f : d.fluidFlows()) {
                 addNode(f.node, parent, all);
                 plan.flows.add(f);
-                plan.owner.put(f, d);
+                feeds.add(new Plan.Outside(d, f.node));
             }
             for (FluidDevice.Link l : d.fluidLinks()) {
                 addNode(l.a, parent, all);
@@ -873,6 +895,8 @@ public final class FluidWorld implements IProcess {
             if (k == null) index.put(find(n, parent), k = plan.networkCount++);
             plan.network.put(n, k);
         }
+        plan.lowest(outlets);
+        plan.lowest(feeds);   // (a network with vents keeps its vent)
         return plan;
     }
 
@@ -903,6 +927,7 @@ public final class FluidWorld implements IProcess {
         vents.clear();
         links.clear();
         flows.clear();
+        airs.clear();
         lumps.clear();
         lumpOf.clear();
         // (Baughn 2026-11-12, after the junction volume near-miss: a node too small to compute reliably is an error. By
@@ -1047,7 +1072,7 @@ public final class FluidWorld implements IProcess {
         for (FluidDevice.Vent v : plan.vents) {
             FluidNode vn = repr.apply(v.node);   // (a burst pipe vents its whole run)
             FluidNetwork net = netOf.get(vn);
-            FluidNode atm = air.computeIfAbsent(net, k -> k.add(FluidNode.atmosphere(vn.z + vn.height, airK(plan.owner.get(v)))));
+            FluidNode atm = air.computeIfAbsent(net, k -> k.add(outside(plan, v.node, repr)));
             FluidEdge was = v.edge;
             v.edge = v.inward ? net.connect(atm, 0, vn, drawOn(vn, v.node, v.draw), v.k).kind(FluidEdge.Kind.CHECK)
                 : net.connect(vn, drawOn(vn, v.node, v.draw), atm, 0, v.k);
@@ -1073,7 +1098,7 @@ public final class FluidWorld implements IProcess {
         for (FluidDevice.Flow f : plan.flows) {
             FluidNode fn = repr.apply(f.node);   // (into a pipe: its run's lump)
             FluidNetwork net = netOf.get(fn);
-            FluidNode atm = air.computeIfAbsent(net, k -> k.add(FluidNode.atmosphere(fn.z + fn.height, airK(plan.owner.get(f)))));
+            FluidNode atm = air.computeIfAbsent(net, k -> k.add(outside(plan, f.node, repr)));
             double dr = drawOn(fn, f.node, f.draw);
             f.edge = (f.in ? net.connect(atm, 0, fn, dr, 0) : net.connect(fn, dr, atm, 0, 0)).kind(FluidEdge.Kind.FLOW);
             settings(f);
@@ -1081,16 +1106,48 @@ public final class FluidWorld implements IProcess {
         }
     }
 
+    /** A network's outside: air at 1 atm over the node its lowest vent is on, at the ambient there. */
+    private static final class Air {
+        final FluidNode node;
+        /** The vent's block; null: none, or in no level (tests), where the air is at 20 C. */
+        final mods.eln.misc.Coordonate at;
+        double kelvin;
+
+        Air(FluidNode under, FluidDevice d) {
+            long pos = FluidNames.blockOf(d);
+            BlockPos b = pos == Long.MIN_VALUE ? null : BlockPos.of(pos);
+            at = b != null && d.fluidLevel() instanceof Integer dim ? new mods.eln.misc.Coordonate(b.getX(), b.getY(), b.getZ(), dim) : null;
+            kelvin = now();
+            node = FluidNode.atmosphere(under.z + under.height, kelvin);
+        }
+
+        double now() {
+            return at == null ? mods.eln.sim.fluid.Water.T_AMBIENT : mods.eln.sim.Ambient.kelvin(at);
+        }
+    }
+
+    /** Every network's outside air, of those with vents or flows. */
+    private final List<Air> airs = new ArrayList<>();
+
+    /** The outside of the network n is in (one for all its vents and flows: Plan.outside), kept for refreshAir. */
+    private FluidNode outside(Plan plan, FluidNode n, java.util.function.Function<FluidNode, FluidNode> repr) {
+        Plan.Outside o = plan.outside.get(plan.networkOf(n));
+        Air a = new Air(repr.apply(o.node()), o.device());   // (a burst pipe's: over its whole run)
+        airs.add(a);
+        return a.node;
+    }
+
     /**
-     * The temperature (K) of the air outside a device: the ambient at its block (Ambient; on the server thread, as every
-     * rebuild), 20 C for one with no block or in no level (tests). A network has one air node, so its first vent's counts
-     * for all of them, as when it was last built.
+     * Every network's outside air to the ambient where it is now (Ambient, on the server thread), before each step, as the
+     * walls': one built while its chunk was unloaded had the world generator's until the next rebuild.
      */
-    private static double airK(FluidDevice d) {
-        long pos = FluidNames.blockOf(d);
-        if (pos == Long.MIN_VALUE || !(d.fluidLevel() instanceof Integer dim)) return mods.eln.sim.fluid.Water.T_AMBIENT;
-        BlockPos b = BlockPos.of(pos);
-        return mods.eln.sim.Ambient.kelvin(new mods.eln.misc.Coordonate(b.getX(), b.getY(), b.getZ(), dim));
+    public static void refreshAir() {
+        for (Air a : INSTANCE.airs) {
+            double k = a.now();
+            if (k == a.kelvin) continue;
+            a.kelvin = k;
+            a.node.fill(0, mods.eln.sim.fluid.Water.P_ATM, k);
+        }
     }
 
     /** A flow's settings onto its edge (before each step). */

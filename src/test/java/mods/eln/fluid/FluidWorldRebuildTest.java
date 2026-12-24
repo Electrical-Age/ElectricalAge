@@ -164,4 +164,41 @@ class FluidWorldRebuildTest {
         var apart = FluidWorld.plan(List.of(a, new Piece(1, EAST), far)).dump(all);
         assertNotEquals(one, apart, "b turned away from a: another topology");
     }
+
+    /** A piece with a vent (or none), as a pipe with a breather. */
+    static final class Vented implements FluidDevice {
+        final Piece piece;
+        final List<Vent> vents;
+
+        Vented(int x, int... faces) {
+            piece = new Piece(x, faces);
+            vents = List.of(new Vent(piece.node, 0.5, 1e-6));
+        }
+
+        public Object fluidLevel() {
+            return LEVEL;
+        }
+
+        public List<FluidPort> fluidPorts() {
+            return piece.ports;
+        }
+
+        public List<Vent> fluidVents() {
+            return vents;
+        }
+    }
+
+    /** Where a network draws its outside air: its vent at the lowest block, whatever order the devices joined in. */
+    @Test
+    void aNetworksAirIsAtItsLowestVent() {
+        // (negative x: the lowest as a number, not as BlockPos packs it)
+        FluidDevice p = new Vented(-3, EAST), q = new Vented(-2, WEST, EAST), r = new Vented(-1, WEST, EAST), plain = new Piece(0, WEST);
+        long want = new BlockPos(-3, 64, 0).asLong();
+        for (List<FluidDevice> order : List.of(List.of(p, q, r, plain), List.of(plain, r, q, p), List.of(q, p, plain, r), List.of(r, plain, p, q))) {
+            FluidWorld.Plan plan = FluidWorld.plan(order);
+            assertEquals(1, plan.networkCount, "one network");
+            assertEquals(want, plan.airBlock(0), "the lowest vent's block");
+        }
+        assertEquals(Long.MIN_VALUE, FluidWorld.plan(List.of(plain)).airBlock(0), "no vent, no air");
+    }
 }

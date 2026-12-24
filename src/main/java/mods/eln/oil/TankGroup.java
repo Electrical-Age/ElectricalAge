@@ -48,7 +48,7 @@ public final class TankGroup {
      * Its wall from its blocks': their conductances summed, at their mean ambient (a tall or long box stands in several).
      * The mean as an offset from the first block's, so blocks at one ambient give exactly that.
      */
-    void wall() {
+    private void wall() {
         double ua = 0, rise = 0, first = members.get(0).own.wallT;
         for (TankElement m : members) {
             ua += m.own.wallUA;
@@ -56,6 +56,13 @@ public final class TankGroup {
         }
         node.wallUA = ua;
         node.wallT = ua > 0 ? first + rise / ua : first;
+    }
+
+    /** Every block's ambient asked for again, and their mean taken once if any changed (its first block's, before each step). */
+    void refreshWall() {
+        boolean changed = false;
+        for (TankElement m : members) changed |= m.refreshWall();
+        if (changed) wall();
     }
 
     /** The block at its lowest corner: it draws the whole tank. */

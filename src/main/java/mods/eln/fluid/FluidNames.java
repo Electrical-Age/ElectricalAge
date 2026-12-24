@@ -25,10 +25,7 @@ final class FluidNames {
         public int compareTo(Key o) {
             int c = level.compareTo(o.level);
             if (c != 0) return c;
-            if ((pos == Long.MIN_VALUE) != (o.pos == Long.MIN_VALUE)) return pos == Long.MIN_VALUE ? 1 : -1;
-            BlockPos a = BlockPos.of(pos), b = BlockPos.of(o.pos);
-            c = pos == Long.MIN_VALUE ? 0 : a.getX() != b.getX() ? Integer.compare(a.getX(), b.getX())
-                : a.getY() != b.getY() ? Integer.compare(a.getY(), b.getY()) : Integer.compare(a.getZ(), b.getZ());
+            c = compareBlocks(pos, o.pos);
             if (c != 0) return c;
             return kind != o.kind ? Integer.compare(kind, o.kind) : Integer.compare(num, o.num);
         }
@@ -37,6 +34,20 @@ final class FluidNames {
         public String toString() {
             return level + " " + xyz(pos) + (kind == 0 ? " #" : " n") + num;
         }
+    }
+
+    /** Two blocks in order: by x, then y, then z (none, Long.MIN_VALUE, last). */
+    private static int compareBlocks(long p, long q) {
+        if (p == Long.MIN_VALUE || q == Long.MIN_VALUE) return Boolean.compare(p == Long.MIN_VALUE, q == Long.MIN_VALUE);
+        BlockPos a = BlockPos.of(p), b = BlockPos.of(q);
+        return a.getX() != b.getX() ? Integer.compare(a.getX(), b.getX())
+            : a.getY() != b.getY() ? Integer.compare(a.getY(), b.getY()) : Integer.compare(a.getZ(), b.getZ());
+    }
+
+    /** Two devices in order, by level and the block naming them. */
+    static int compare(FluidDevice a, FluidDevice b) {
+        int c = String.valueOf(a.fluidLevel()).compareTo(String.valueOf(b.fluidLevel()));
+        return c != 0 ? c : compareBlocks(blockOf(a), blockOf(b));
     }
 
     private final Map<FluidNode, Key> key = new IdentityHashMap<>();

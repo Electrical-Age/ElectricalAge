@@ -62,13 +62,14 @@ public record TankContents(double water, double air, double energy, Map<String, 
 
     /** Liquid below this (m^3: half a mB of water) counts as none (EaUnits shows it as 0 mB). */
     static final double NO_LIQUID_M3 = 0.5 * EaUnits.KG_PER_MB_WATER / Water.RHO_L;
-    /** Gas up to this pressure (Pa) is not pressurised: a fresh tank's air, warmed a little. */
+    /** Gas up to this pressure (Pa) is not pressurised: a fresh tank's air, warmed a little (its air as at 20 C: atMild). */
     static final double NOT_PRESSURISED_PA = 1.1 * Water.P_ATM;
 
     /**
      * Whether n holds what a fresh tank does, so it drops as a plain, stackable tank (Baughn 2026-11-25: a tank holding
      * nothing but air and water vapour). Our reading of that: no liquid and no species but water and air, each under half
-     * a mB, and its gas not over 1.1 atm, so a hot pressurised gas, steam included, is kept.
+     * a mB, and its gas not over 1.1 atm, so a hot pressurised gas, steam included, is kept. A tank sealed at 1 atm in a
+     * mild place and standing in a hot one is at the ambient there (1.10 atm at 50 C, 1.24 in the Nether): atMild.
      */
     public static boolean empty(FluidNode n) {
         // (a species under half a mB, as liquid, counts as none either: a tank drained of oil keeps a trace, and Jade lists none)
@@ -76,7 +77,19 @@ public record TankContents(double water, double air, double energy, Map<String, 
             SpeciesRegistry reg = SpeciesRegistry.get();
             for (int i = 0; i < n.extra.length; i++) if (n.extra[i] / reg.byId(i + 2).rhoL >= NO_LIQUID_M3) return false;
         }
-        return n.liquidVolume() < NO_LIQUID_M3 && n.P() <= NOT_PRESSURISED_PA;
+        return n.liquidVolume() < NO_LIQUID_M3 && atMild(n) <= NOT_PRESSURISED_PA;
+    }
+
+    /** The overworld's hottest ambient (C): a desert's surface. */
+    private static final double DESERT_C = 2 * mods.eln.sim.Ambient.C_PER_UNIT;
+
+    /**
+     * n's pressure (Pa) with its air brought from the ambient of a hot place back to 20 C: of what heating adds, only as
+     * much as the hottest ambient there is (the Nether's by default) accounts for, and only the air's; vapour counts in full.
+     */
+    private static double atMild(FluidNode n) {
+        double hot = Math.min(n.T(), Math.max(DESERT_C, mods.eln.sim.Ambient.netherC) + Water.T0);
+        return hot <= Water.T_AMBIENT ? n.P() : n.P() - n.mAir * Water.R_AIR * n.T() / n.volume * (1 - Water.T_AMBIENT / hot);
     }
 
     /** n's contents (n updated), in full precision. */

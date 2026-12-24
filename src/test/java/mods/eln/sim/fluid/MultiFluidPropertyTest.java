@@ -69,13 +69,14 @@ public class MultiFluidPropertyTest {
     @Test
     void openNetworksKeepTheBooks() {
         List<Long> cut = new ArrayList<>();
+        double lost = 0;
         for (long seed = 1; seed <= CASES; seed++) {
             FluidPropertyTest.Case c = random(seed, false);
             int nb = bound(c.free());
             double[] m0 = new double[nb], out = new double[nb];
             for (int i = 0; i < nb; i++) m0[i] = speciesSum(c.free(), i);
             double u0 = FluidPropertyTest.sum(c.free(), n -> n.energy);
-            double heatIn = 0, outH = 0, loss = 0;
+            double heatIn = 0, outH = 0, loss = 0, lossByT = 0, lossSize = 0;
             List<FluidEdge> leaving = new ArrayList<>(c.turbines());
             leaving.addAll(c.vents());
             for (int s = 0; s < 400; s++) {
@@ -85,10 +86,16 @@ public class MultiFluidPropertyTest {
                     n.heat = c.heat()[i];
                     heat += c.heat()[i];
                 }
+                double[] rate = FluidPropertyTest.lossRates(c.free());
                 c.net().step(DT);
                 double covered = c.net().core.net.done;
                 heatIn += heat * covered;
                 for (FluidNode n : c.free()) loss -= n.wallJ;
+                double[] after = FluidPropertyTest.lossRates(c.free());
+                for (int i = 0; i < rate.length; i++) {
+                    lossByT += (rate[i] + after[i]) / 2 * covered;
+                    lossSize += Math.abs(rate[i] + after[i]) / 2 * covered;
+                }
                 for (FluidEdge e : leaving) {
                     outH += e.fEnthalpy * DT;
                     if (e.fSpecies != null) for (int i = 0; i < Math.min(nb, e.fSpecies.length); i++) out[i] += e.fSpecies[i] * DT;
@@ -105,8 +112,13 @@ public class MultiFluidPropertyTest {
                 assertEquals(m0[i] - out[i], speciesSum(c.free(), i), 1e-9 * Math.max(0.1, m0[i]), SpeciesRegistry.get().byId(i).key + ", seed " + seed);
             double u1 = FluidPropertyTest.sum(c.free(), n -> n.energy);
             double scale = Math.max(1e3, Math.abs(u0) + heatIn + Math.abs(outH));
+            // (the wall's heat as the core booked it is its conductance times the temperature difference over the time, taken
+            // here from the nodes, midway between a step's start and end: to 5 % where a node's temperature turns within a step)
+            assertEquals(lossByT, loss, 0.1 * lossSize + 1, "wall loss, seed " + seed);
+            lost += lossSize;
             assertEquals(u0 + heatIn - loss - outH, u1, 1e-7 * scale, "energy, seed " + seed);
         }
+        assertTrue(lost > 1e4, "the cases lose heat through their walls: " + lost + " J");
         assertTrue(cut.isEmpty(), "steps cut short: seeds " + cut);
     }
 

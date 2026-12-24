@@ -149,7 +149,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   temperature and pressure); placed against a box of its tier it joins it, the contents summed. A block of a box drops
   its share by layer (`TankGroup.share`) and the rest keeps the rest. Filled tanks don't stack; one holding nothing but
   air and water vapour (Baughn) drops plain and stacks, its air and vapour gone. Our thresholds for that: no liquid and
-  no species but water and air, each under half a mB, and not over 1.1 atm (a hot pressurised gas stays, as Baughn
+  no species but water and air, each under half a mB, and not over 1.1 atm, its air taken as at 20 C if an ambient's heat explains it (sealed at 1 atm it is at 1.24 in the Nether: `TankContents.atMild`) (a hot pressurised gas stays, as Baughn
   asked). A tank over its burst pressure as it breaks (the neighbours a box's burst blasts apart) vents and drops plain.
   Placing refuses past the build height, outside the world border and where the player may not build, before the node
   exists (it used to make a node with no block there and use up the item). A filled tank is no recipe ingredient (a component

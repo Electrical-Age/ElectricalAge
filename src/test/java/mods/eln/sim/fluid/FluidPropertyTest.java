@@ -76,6 +76,13 @@ public class FluidPropertyTest {
         return s;
     }
 
+    /** What each node's wall should lose now (W): its conductance times its own temperature over the ambient. */
+    static double[] lossRates(List<FluidNode> ns) {
+        double[] w = new double[ns.size()];
+        for (int i = 0; i < w.length; i++) w[i] = ns.get(i).wallUA * (ns.get(i).T() - Water.T_AMBIENT);
+        return w;
+    }
+
     static void sane(Case c, long seed, int step) {
         for (FluidNode n : c.free) {
             String at = "seed " + seed + " step " + step + " node V " + n.volume;
@@ -99,10 +106,11 @@ public class FluidPropertyTest {
     @Test
     void openNetworksKeepTheBooks() {
         List<Long> cut = new ArrayList<>();
+        double lost = 0;
         for (long seed = 1; seed <= CASES; seed++) {
             Case c = random(seed, false);
             double w0 = sum(c.free, n -> n.mWater), a0 = sum(c.free, n -> n.mAir), u0 = sum(c.free, n -> n.energy);
-            double heatIn = 0, work = 0, outW = 0, outA = 0, outH = 0, loss = 0;
+            double heatIn = 0, work = 0, outW = 0, outA = 0, outH = 0, loss = 0, lossByT = 0, lossSize = 0;
             for (int s = 0; s < 400; s++) {
                 double heat = 0;
                 for (int i = 0; i < c.free.size(); i++) {
@@ -110,10 +118,16 @@ public class FluidPropertyTest {
                     n.heat = c.heat[i];
                     heat += c.heat[i];
                 }
+                double[] rate = lossRates(c.free);
                 c.net.step(DT);
                 double covered = c.net.core.net.done;
                 heatIn += heat * covered;
                 for (FluidNode n : c.free) loss -= n.wallJ;
+                double[] after = lossRates(c.free);
+                for (int i = 0; i < rate.length; i++) {
+                    lossByT += (rate[i] + after[i]) / 2 * covered;
+                    lossSize += Math.abs(rate[i] + after[i]) / 2 * covered;
+                }
                 for (FluidEdge e : c.turbines) {
                     work += e.power * DT;
                     outW += (e.fLiquid + e.fVapour) * DT;
@@ -135,9 +149,14 @@ public class FluidPropertyTest {
             assertEquals(a0 - outA, a1, 1e-9 * Math.max(0.1, a0), "air, seed " + seed);
             // (turbine flows carry their enthalpy out; the work is part of it, so it isn't subtracted twice)
             double scale = Math.max(1e3, Math.abs(u0) + heatIn + Math.abs(outH));
+            // (the wall's heat as the core booked it is its conductance times the temperature difference over the time, taken
+            // here from the nodes, midway between a step's start and end: to 5 % where a node's temperature turns within a step)
+            assertEquals(lossByT, loss, 0.1 * lossSize + 1, "wall loss, seed " + seed);
+            lost += lossSize;
             assertEquals(u0 + heatIn - loss - outH, u1, 1e-7 * scale, "energy, seed " + seed + " work " + work);
             assertTrue(work >= 0, "turbines don't take power, seed " + seed);
         }
+        assertTrue(lost > 1e4, "the cases lose heat through their walls: " + lost + " J");
         assertTrue(cut.isEmpty(), "steps cut short: seeds " + cut);
     }
 

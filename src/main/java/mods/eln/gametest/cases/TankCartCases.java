@@ -548,12 +548,7 @@ public final class TankCartCases {
             AmbientCases.DesertAndSnow.fillBiome(ctx, p.offset(-2, -2, -2), p.offset(2, 2, 2), net.minecraft.world.level.biome.Biomes.DESERT);
             ctx.level().setBlock(p, Blocks.RAIL.defaultBlockState(), 3);
             c = cart(ctx, p, false);
-            mods.eln.sim.Ambient.fixedC = null;
-            try {
-                ambient = c.vessel().ambientK();   // (read where it stands; it reads it again only once it moves)
-            } finally {
-                mods.eln.sim.Ambient.fixedC = 20.0;
-            }
+            AmbientCases.holding(null, () -> ambient = c.vessel().ambientK());   // (read where it stands; it reads it again only once it moves)
             FluidNode n = c.node();
             PlumbingCases.fill(n, 0.5 * n.volume * Water.RHO_L, Water.P_ATM, 293.15);
             t0 = n.T();

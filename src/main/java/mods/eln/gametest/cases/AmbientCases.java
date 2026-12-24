@@ -17,7 +17,12 @@ public final class AmbientCases {
         cases.add(new Refresh());
         for (TankFollows.Row r : TankFollows.Row.values()) cases.add(new TankFollows(r));
         cases.add(new TankBoxFollows());
+        cases.add(new TankFollowsLater());
+        cases.add(new TankBoxAcross());
         cases.add(new BreatherAir());
+        cases.add(new VentChoice());
+        cases.add(new NewPipeAir());
+        cases.add(new SealedAirWarmed());
     }
 
     /** The GameTests hold the ambient at 20 C (their world's biomes vary), so every other case keeps its numbers. */
@@ -276,8 +281,7 @@ public final class AmbientCases {
     }
 
     /**
-     * A box of tanks trades heat through every block (2 W/K for two) with the mean of its blocks' ambients; formed anew it
-     * knows them at once. An ambient asked for in a chunk that isn't loaded doesn't load it.
+     * A box of tanks trades heat through every block (2 W/K for two) with the ambient. An ambient asked for in a chunk that isn't loaded doesn't load it.
      */
     static final class TankBoxFollows implements TestCase {
         mods.eln.oil.TankElement a, b;
@@ -307,27 +311,117 @@ public final class AmbientCases {
                 net.step(0.05);
             }
             ctx.checkValue("tank box ambient: 20 s at 30 K under it, through two blocks' 2 W/K [J]", n.energy - u0, 2 * 30 * 20);
-            // one block in a hot place, one in a cold one
-            holding(50.0, () -> a.beforeFluidStep(0.05));
-            holding(10.0, () -> b.beforeFluidStep(0.05));
-            n.fill(0, 20e5, T0);
-            for (int i = 0; i < 4000; i++) net.step(0.05);
-            ctx.check("tank box ambient: blocks at 50 and 10 C settle at 30 C", Math.abs(n.T() - T0 - 10) < 0.05,
-                String.format("%.3f C", n.T() - mods.eln.sim.fluid.Water.T0));
-            mods.eln.oil.TankGroup.regroup(List.of(a, b), null);
-            var m = a.vessel;
-            var again = mods.eln.fluid.FluidWorld.networkOf(m);
-            for (int i = 0; i < 400; i++) again.step(0.05);
-            ctx.check("tank box ambient: formed anew, its blocks not yet stepped, it stays there", m != n && Math.abs(m.T() - T0 - 10) < 0.05,
-                String.format("%.3f C", m.T() - mods.eln.sim.fluid.Water.T0));
             var far = ctx.at(0, 1, 0).offset(100_000, 0, 100_000);
             holding(null, () -> mods.eln.sim.Ambient.celsius(ctx.level(), far));
             ctx.check("ambient: asking in an unloaded chunk doesn't load it", !ctx.level().hasChunk(far.getX() >> 4, far.getZ() >> 4), far.toShortString());
         }
     }
 
-    /** The air a network's vents draw in is at the ambient where they stand (it was at 20 C): a breather on a pipe, at 50 and at 20 C. */
+    /** A tank follows its ambient when that changes later (its chunk loads, a player changes the biome): 50 C, then 10 C. */
+    static final class TankFollowsLater implements TestCase {
+        mods.eln.oil.TankElement t;
+
+        public String id() {
+            return "ambient_tank_later_change";
+        }
+
+        public void build(TestContext ctx) {
+            t = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, ctx.at(1, 1, 1), mods.eln.misc.Direction.XN);
+        }
+
+        public void measure(TestContext ctx) {
+            var n = t.vessel;
+            n.fill(0, 20e5, mods.eln.sim.fluid.Water.T_AMBIENT);
+            double tau = n.energyAt(n.T() + 0.5) - n.energyAt(n.T() - 0.5);
+            for (double c : new double[]{50, 10}) {
+                run(t, c, 10 * tau);
+                ctx.check("tank ambient: settled where the ambient is now " + c + " C", Math.abs(n.T() - mods.eln.sim.fluid.Water.T0 - c) < 0.05,
+                    String.format("%.3f C", n.T() - mods.eln.sim.fluid.Water.T0));
+            }
+        }
+    }
+
+    /**
+     * A box of ten tanks from a desert into snowy plains: its wall is at the mean of its blocks' own ambients, by the
+     * biomes; it settles there, formed anew it knows it at once, and Jade shows that mean at either end.
+     */
+    static final class TankBoxAcross implements TestCase {
+        final List<mods.eln.oil.TankElement> ts = new java.util.ArrayList<>();
+
+        public String id() {
+            return "ambient_tank_box_across_biomes";
+        }
+
+        public int width() {
+            return 14;
+        }
+
+        public void build(TestContext ctx) {
+            var p = ctx.at(2, 1, 1);
+            DesertAndSnow.fillBiome(ctx, p.offset(-2, -2, -2), p.offset(4, 2, 2), net.minecraft.world.level.biome.Biomes.DESERT);
+            DesertAndSnow.fillBiome(ctx, p.offset(5, -2, -2), p.offset(11, 2, 2), net.minecraft.world.level.biome.Biomes.SNOWY_PLAINS);
+            for (int i = 0; i < 10; i++) ts.add(PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, p.offset(i, 0, 0), mods.eln.misc.Direction.XN));
+        }
+
+        public void measure(TestContext ctx) {
+            var first = ts.get(0);
+            ctx.check("tank box across: ten blocks are one vessel", first.group != null && first.group.members.size() == 10, "" + first.group);
+            if (first.group == null) return;
+            holding(null, () -> {
+                double sum = 0, lo = 1e9, hi = -1e9;
+                for (var t : ts) {
+                    double c = mods.eln.sim.Ambient.celsius(ctx.level(), t.node.coordonate.pos());
+                    sum += c;
+                    lo = Math.min(lo, c);
+                    hi = Math.max(hi, c);
+                }
+                double mean = sum / 10;
+                ctx.check("tank box across: its ends stand at 50 and 0 C", hi == 50 && lo == 0, lo + " .. " + hi);
+                var n = first.vessel;
+                for (var t : ts) t.beforeFluidStep(0.05);
+                ctx.check("tank box across: its wall is at its blocks' mean", Math.abs(n.wallT - mods.eln.sim.fluid.Water.T0 - mean) < 1e-9 && Math.abs(n.wallUA - 10) < 1e-9,
+                    (n.wallT - mods.eln.sim.fluid.Water.T0) + " C, mean " + mean + "; " + n.wallUA + " W/K");
+                n.fill(0, 20e5, mods.eln.sim.fluid.Water.T_AMBIENT);
+                double tau = (n.energyAt(n.T() + 0.5) - n.energyAt(n.T() - 0.5)) / 10;
+                var net = mods.eln.fluid.FluidWorld.networkOf(n);
+                for (int i = 0; i < 10 * tau * 20; i++) net.step(0.05);
+                ctx.check("tank box across: it settles at that mean", Math.abs(n.T() - mods.eln.sim.fluid.Water.T0 - mean) < 0.05, (n.T() - mods.eln.sim.fluid.Water.T0) + " C, mean " + mean);
+                double shownHot = mods.eln.compat.jade.VoxelProbe.ambient(ctx.level(), ts.get(0).node.coordonate.pos()) + 20;
+                double shownCold = mods.eln.compat.jade.VoxelProbe.ambient(ctx.level(), ts.get(9).node.coordonate.pos()) + 20;
+                ctx.check("tank box across: Jade shows the mean at both ends", Math.abs(shownHot - mean) < 1e-6 && Math.abs(shownCold - mean) < 1e-6,
+                    shownHot + " and " + shownCold + " C, mean " + mean);
+                mods.eln.oil.TankGroup.regroup(ts, null);
+                ctx.check("tank box across: formed anew, its blocks not yet stepped, it is at the mean",
+                    first.vessel != n && Math.abs(first.vessel.wallT - mods.eln.sim.fluid.Water.T0 - mean) < 1e-9, first.vessel.wallT + " K");
+            });
+        }
+    }
+
+    /** body with the ambient held at c, every network's outside air with it, then both back, also on a throw. */
+    static void holdingAir(Double c, Runnable body) {
+        try {
+            holding(c, () -> {
+                mods.eln.fluid.FluidWorld.refreshAir();
+                body.run();
+            });
+        } finally {
+            mods.eln.fluid.FluidWorld.refreshAir();
+        }
+    }
+
+    /** The outside air of n's network (its fixed node). */
+    static mods.eln.sim.fluid.FluidNode outside(mods.eln.sim.fluid.FluidNode n) {
+        for (var m : mods.eln.fluid.FluidWorld.networkOf(n).nodes) if (m.fixed) return m;
+        throw new IllegalStateException("no outside air");
+    }
+
+    /**
+     * The air a network's vents draw in is at the ambient where they stand (it was at 20 C), also once that changes with
+     * no rebuild: a tank at half an atmosphere breathes in at 50, 0 and 20 C, and what comes in brings the enthalpy of air
+     * at that temperature. A test that fails in between leaves no other network's air changed.
+     */
     static final class BreatherAir implements TestCase {
+        mods.eln.oil.TankElement t;
         net.minecraft.core.BlockPos p;
         String err;
 
@@ -336,28 +430,175 @@ public final class AmbientCases {
         }
 
         public void build(TestContext ctx) {
-            p = ctx.at(1, 1, 1);
+            t = PlumbingCases.tank(ctx, PlumbingCases.IRON_TANK, ctx.at(1, 1, 1), mods.eln.misc.Direction.XN);
+            p = ctx.at(1, 2, 1);
             err = PlumbingCases.Breather.stub(ctx, p);
         }
 
-        double air(TestContext ctx, double c) {
+        /** What a kilogram drawn in at c brings with it (J). */
+        double drawn(TestContext ctx, double c) {
             var v = ctx.voxelByEntity(p);
-            double[] out = {Double.NaN};
-            holding(c, () -> {
-                mods.eln.fluid.FluidWorld.changed(v);   // (the networks are built anew at this ambient)
-                for (var part : v.parts)
-                    if (part instanceof mods.eln.node.voxel.PipePart pipe)
-                        for (var n : mods.eln.fluid.FluidWorld.networkOf(pipe.fluid).nodes) if (n.fixed) out[0] = n.T();
+            var net = mods.eln.fluid.FluidWorld.networkOf(t.vessel);
+            double[] sum = {0, 0};
+            holdingAir(c, () -> {
+                t.vessel.fill(0, 0.5e5, mods.eln.sim.fluid.Water.T_AMBIENT);
+                for (int i = 0; i < 20; i++) {
+                    v.beforeFluidStep(0.05);
+                    for (var vent : v.fluidVents()) vent.edge.open = vent.open;
+                    net.step(0.05);
+                    for (var vent : v.fluidVents()) if (vent.inward) {
+                        sum[0] += vent.edge.fAir;
+                        sum[1] += vent.edge.fEnthalpy;
+                    }
+                }
             });
-            return out[0];
+            ctx.check("breather air: it draws air in at " + c + " C", sum[0] > 1e-6, sum[0] * 0.05 + " kg");
+            return sum[1] / sum[0];
         }
 
         public void measure(TestContext ctx) {
             ctx.check("breather air: the breather is on its pipe", err == null, "" + err);
-            double hot = air(ctx, 50);
-            double mild = air(ctx, 20);   // (last: every network of the test world is back at 20 C)
-            ctx.check("breather air: at 50 C it draws air at 50 C", Math.abs(hot - mods.eln.sim.fluid.Water.T0 - 50) < 1e-6, hot + " K");
-            ctx.check("breather air: at 20 C exactly as before", mild == mods.eln.sim.fluid.Water.T_AMBIENT, mild + " K");
+            var air = outside(t.vessel);
+            double[] kg = {drawn(ctx, 50), drawn(ctx, 0), drawn(ctx, 20)};
+            ctx.check("breather air: no rebuild in between", outside(t.vessel) == air, "" + air);
+            double cp = mods.eln.sim.fluid.Water.CV_AIR + mods.eln.sim.fluid.Water.R_AIR;
+            ctx.checkValue("breather air: at 50 C a kilogram brings 30 K more than at 20 C [J]", kg[0] - kg[2], 30 * cp);
+            ctx.checkValue("breather air: at 0 C, 20 K less [J]", kg[1] - kg[2], -20 * cp);
+            ctx.check("breather air: at 20 C exactly as before", air.T() == mods.eln.sim.fluid.Water.T_AMBIENT, air.T() + " K");
+            double[] held = {0};
+            try {
+                holdingAir(50.0, () -> {
+                    held[0] = air.T();
+                    throw new IllegalStateException("on purpose");
+                });
+            } catch (IllegalStateException e) {
+                // (expected)
+            }
+            ctx.check("breather air: a failure while it is held at 50 C puts the ambient and the air back",
+                Math.abs(held[0] - mods.eln.sim.fluid.Water.T0 - 50) < 1e-6 && Double.valueOf(20).equals(mods.eln.sim.Ambient.fixedC) && air.T() == mods.eln.sim.fluid.Water.T_AMBIENT,
+                held[0] + " K held, then " + mods.eln.sim.Ambient.fixedC + " C, " + air.T() + " K");
+        }
+    }
+
+    /**
+     * A network with a breather in a desert and one on snowy plains draws its air at its lowest vent's block (by x), the
+     * desert's, whichever joined first (it was the first to join: after a restart, any).
+     */
+    static final class VentChoice implements TestCase {
+        net.minecraft.core.BlockPos p, q;
+        String errP, errQ;
+
+        public String id() {
+            return "ambient_breather_choice";
+        }
+
+        public int width() {
+            return 14;
+        }
+
+        public void build(TestContext ctx) {
+            p = ctx.at(2, 1, 1);
+            q = p.offset(9, 0, 0);
+            DesertAndSnow.fillBiome(ctx, p.offset(-2, -2, -2), p.offset(2, 2, 2), net.minecraft.world.level.biome.Biomes.DESERT);
+            DesertAndSnow.fillBiome(ctx, q.offset(-2, -2, -2), q.offset(2, 2, 2), net.minecraft.world.level.biome.Biomes.SNOWY_PLAINS);
+            for (int i = 0; i < 10; i++) PipeCases.lay(ctx, p.offset(i, 0, 0), 0, 0, 8, 8, 16, 8, 8);
+            errQ = ctx.voxelByEntity(q).addSafetyValveNear(8 / 16.0, 8 / 16.0, 8 / 16.0, mods.eln.node.voxel.SafetyValvePart.BREATHER);
+            errP = ctx.voxelByEntity(p).addSafetyValveNear(8 / 16.0, 8 / 16.0, 8 / 16.0, mods.eln.node.voxel.SafetyValvePart.BREATHER);
+        }
+
+        public void measure(TestContext ctx) {
+            ctx.check("vent choice: both breathers are on the pipe", errP == null && errQ == null, errP + ", " + errQ);
+            var a = ctx.voxelByEntity(p);
+            var b = ctx.voxelByEntity(q);
+            var pipe = (mods.eln.node.voxel.PipePart) a.parts.stream().filter(x -> x instanceof mods.eln.node.voxel.PipePart).findFirst().orElseThrow();
+            for (var last : List.of(a, b)) {
+                mods.eln.fluid.FluidWorld.remove(last);
+                mods.eln.fluid.FluidWorld.add(last);   // (the other joined first now)
+                double[] c = new double[2];
+                holding(null, () -> c[0] = outside(pipe.fluid).T() - mods.eln.sim.fluid.Water.T0);   // (built here, at the biomes')
+                var built = outside(pipe.fluid);
+                mods.eln.fluid.FluidWorld.refreshAir();
+                c[1] = built.T() - mods.eln.sim.fluid.Water.T0;
+                ctx.check("vent choice: air at the desert's 50 C with the " + (last == a ? "desert" : "snowy") + " breather joined last", Math.abs(c[0] - 50) < 1e-6, c[0] + " C");
+                ctx.check("vent choice: refreshed, back at 20 C", outside(pipe.fluid) == built && Math.abs(c[1] - 20) < 1e-9, c[1] + " C");
+            }
+            holdingAir(20.0, () -> {   // (every network of the test world, built at the biomes' above, back at 20 C)
+            });
+        }
+    }
+
+    /** A pipe from a save without contents holds new air at the ambient where it is; one with contents keeps them. */
+    static final class NewPipeAir implements TestCase {
+        net.minecraft.core.BlockPos p;
+
+        public String id() {
+            return "ambient_new_pipe_air";
+        }
+
+        public void build(TestContext ctx) {
+            p = ctx.at(1, 1, 1);
+            PipeCases.lay(ctx, p, 0, 0, 8, 8, 16, 8, 8);
+        }
+
+        static double load(mods.eln.node.voxel.VoxelNode from, net.minecraft.nbt.CompoundTag tag) {
+            double[] T = {Double.NaN};
+            mods.eln.fluid.FluidSaves.loading(() -> from.coordonate);   // (as NodeManager loads a node)
+            try {
+                holding(50.0, () -> {
+                    var v = new mods.eln.node.voxel.VoxelNode();
+                    v.readFromNBT(tag);
+                    for (var part : v.parts) if (part instanceof mods.eln.node.voxel.PipePart pipe) {
+                        pipe.fluid.update();
+                        T[0] = pipe.fluid.T() - mods.eln.sim.fluid.Water.T0;
+                    }
+                });
+            } finally {
+                mods.eln.fluid.FluidSaves.loading(null);
+            }
+            return T[0];
+        }
+
+        public void measure(TestContext ctx) {
+            var v = ctx.voxelByEntity(p);
+            var tag = new net.minecraft.nbt.CompoundTag();
+            v.writeToNBT(tag);
+            double kept = load(v, tag.copy());
+            for (int i = 0; i < v.parts.size(); i++) tag.getCompoundOrEmpty("p" + i).remove("w");
+            double fresh = load(v, tag);
+            ctx.check("new pipe air: saved contents keep their 20 C at an ambient of 50 C", Math.abs(kept - 20) < 0.01, kept + " C");
+            ctx.check("new pipe air: without contents, air at the ambient's 50 C", Math.abs(fresh - 50) < 0.01, fresh + " C");
+        }
+    }
+
+    /**
+     * A tank sealed at 1 atm and 20 C still drops plain once a hot place has warmed it (1.10 atm at 50 C, 1.24 at the
+     * Nether's 90 C); one that holds more than a fresh tank's air, steam, or air hotter than any ambient keeps it.
+     */
+    static final class SealedAirWarmed implements TestCase {
+        public String id() {
+            return "ambient_empty_tank_drops_plain";
+        }
+
+        public void build(TestContext ctx) {
+        }
+
+        static boolean plain(double pa20, double c, double steamPa) {
+            var n = new mods.eln.sim.fluid.FluidNode(1, 0, 1, false);
+            n.fill(0, pa20, mods.eln.sim.fluid.Water.T_AMBIENT);
+            double T = c + mods.eln.sim.fluid.Water.T0;
+            n.mWater = steamPa / (mods.eln.sim.fluid.Water.R_V * T) * n.volume;
+            n.energy = n.energyAt(T);
+            n.update();
+            return mods.eln.oil.TankContents.empty(n);
+        }
+
+        public void measure(TestContext ctx) {
+            double atm = mods.eln.sim.fluid.Water.P_ATM;
+            for (double c : new double[]{0, 20, 50, 90}) ctx.check("sealed at 1 atm and 20 C, now at " + c + " C: plain", plain(atm, c, 0), "");
+            for (double c : new double[]{20, 50, 90}) ctx.check("1.15 atm at 20 C, now at " + c + " C: keeps its gas", !plain(1.15 * atm, c, 0), "");
+            ctx.check("1 atm of air at 20 C, heated to 200 C (1.6 atm): keeps it", !plain(atm, 200, 0), "");
+            ctx.check("1.2 atm of steam at 120 C: keeps it", !plain(0, 120, 1.2 * atm), "");
+            ctx.check("half an atmosphere of air, 0.65 of steam, at 90 C: keeps it", !plain(0.5 * atm, 90, 0.65 * atm), "");
         }
     }
 }

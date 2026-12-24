@@ -162,4 +162,11 @@ public final class VoxelProbe {
         }
         return whole;
     }
+
+    /** The ambient (K over 20 C) of the block at pos; a tank's as its wall has it (a box follows its blocks' mean). */
+    public static double ambient(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof mods.eln.node.NodeBlockEntity be && be.getNode() instanceof mods.eln.node.transparent.TransparentNode t
+            && t.element instanceof mods.eln.oil.TankElement tank) return tank.ambientK() - mods.eln.sim.PhysicalConstant.Tref;
+        return mods.eln.sim.Ambient.relative(level, pos);
+    }
 }
