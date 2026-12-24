@@ -165,7 +165,7 @@ from the joints (below); the rules above only record them:
   again by the record pass, which takes only what the whole cable was joined to (`Pending.cuts`, `CableLinks.held`).
   That list waits and is saved with the edit, so a cut made in stopped land, or beside it, joins no more on the thaw than
   one made in running time. A cable cut before its own laying was recorded waits for all it touches, as uncut, but stays
-  apart from its own route's pieces as uncut (next). Where a waiting list, here or in a block beside, names the whole cable,
+  apart from its own route's pieces as uncut (above). Where a waiting list, here or in a block beside, names the whole cable,
   it names the pieces too (`Pending.alsoNames`). GameTests
   `links_cut_*`, `rest_cut_across_frozen*`.
 - **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
