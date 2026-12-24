@@ -551,13 +551,14 @@ public final class LinksCases {
      * simulation, or laid while the first leg's is out: not joined to it; "touch", two cables side by side overlapping
      * across the face, joined by a touch, a relay put on the one and then on the other (before the thaw): still joined; one of them burnt
      * while the other is cut, then repaired: still joined; "doubles_back", a cable that goes on into one that comes back
-     * against its other half: the relay between isn't bypassed.
+     * against its other half: the relay between isn't bypassed; "own_route_relaid", the
+     * first leg broken and another cable laid in its place, in stopped land: that one is joined.
      */
     static final class CutScope implements TestCase {
         static final String[] ROWS = {"beside_no_link", "beside_frozen_no_link", "beside_frozen_there_no_link", "beside_joined", "beside_laid_frozen",
             "end_to_end_no_link", "at_pin_no_link", "at_pin_joined",
             "own_route_no_link", "own_route_frozen_no_link", "own_route_frozen_there_no_link", "own_route_laid_frozen_no_link",
-            "touch_two_cuts", "touch_two_cuts_frozen", "touch_two_cuts_frozen_there", "touch_burnt", "doubles_back"};
+            "touch_two_cuts", "touch_two_cuts_frozen", "touch_two_cuts_frozen_there", "touch_burnt", "doubles_back", "own_route_relaid_frozen"};
         final String row;
         String err = "", joints = "";
         boolean before, after, relay;
@@ -605,6 +606,14 @@ public final class LinksCases {
                 String e = CablePlacer.lay(c.level(), vhv, steps, null);
                 if (e != null) throw new IllegalStateException("lay: " + e);
                 if (frozen) stop.run();
+                if (row.contains("relaid")) {
+                    VoxelNode w = c.voxelByEntity(b);
+                    int id = w.parts.get(0).id;
+                    c.level().destroyBlock(b, false);
+                    if (c.voxelByEntity(b) != null) throw new IllegalStateException("the block beside isn't gone");
+                    CableCases.voxel(c, b, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{2, 0, 0, 2, 0, 16})));
+                    if (c.voxelByEntity(b).parts.get(0).id != id) throw new IllegalStateException("another id");
+                }
             } else if (row.startsWith("touch")) {
                 CableCases.voxel(c, a, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8})));
                 CableCases.voxel(c, b, List.of(new CablePart(vhv, CableCases.DOWN, new int[]{0, 0, 10, 16, 0, 10})));
@@ -624,6 +633,7 @@ public final class LinksCases {
                 List<BlockPos> all = new ArrayList<>();
                 for (int x = 0; x < 4; x++) for (int z = 0; z < 5; z++) if (c.voxelByEntity(c.at(x, 1, z)) != null) all.add(c.at(x, 1, z));
                 for (BlockPos q : all) c.reload(q);
+                if (row.contains("relaid")) java.util.Collections.reverse(all);   // (the block beside first: its record pass, then this one's)
                 mods.eln.node.NodeBase.simulationVeto = veto;
                 for (BlockPos q : all) c.voxelByEntity(q).reconnect();   // (the thaw)
             }
@@ -756,7 +766,7 @@ public final class LinksCases {
             boolean joined = !row.endsWith("no_link");
             c.check(id() + ": built", err.isEmpty(), err + " " + joints);
             c.check(id() + ": the cable cut in two, both pieces joined to the relay", pieces == 2 && relay, pieces + " pieces: " + joints);
-            c.check(id() + ": before the cut " + (joined ? "joined" : "not joined") + " to what it touches", row.equals("beside_laid_frozen") || before == joined, joints);
+            c.check(id() + ": before the cut " + (joined ? "joined" : "not joined") + " to what it touches", row.equals("beside_laid_frozen") || row.contains("relaid") || before == joined, joints);
             c.check(id() + ": after it, the same", after == joined, joints);
         }
     }

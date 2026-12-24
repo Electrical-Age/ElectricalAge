@@ -167,7 +167,8 @@ from the joints (below); the rules above only record them:
   That list waits and is saved with the edit, so a cut made in stopped land, or beside it, joins no more on the thaw than
   one made in running time. A cable cut before its own laying was recorded waits for all it touches, as uncut, but stays
   apart from its own route's pieces as uncut (above). Where a waiting list, here or in a block beside, names the whole cable,
-  it names the pieces too (`Pending.alsoNames`). GameTests
+  it names the pieces too (`Pending.alsoNames`). A piece or block that goes is dropped from these lists, here and beside
+  (`VoxelNode.forgetWaiting`): a new block counts its pieces from 1 again, and would be taken for it. GameTests
   `links_cut_*`, `rest_cut_across_frozen*`.
 - **Edits beside a block out of the simulation:** an edit's frozen record pass can't record contacts with a neighbour
   that isn't in the simulation (Stasis), or isn't there yet but may come without being placed (no node, and its chunk

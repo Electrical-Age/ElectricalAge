@@ -306,6 +306,7 @@ public final class CableLinks {
     /** A piece of node (by id) goes: every joint pointing at it, in its block and the face neighbours, goes too. */
     static void forgetPiece(VoxelNode node, int id) {
         if (id < 0) return;
+        node.forgetWaiting(id);
         for (int f = 0; f < 6; f++) {
             int[] d = CableRouter.DV[f];
             VoxelNode v = node.at(d[0], d[1], d[2]);
@@ -506,6 +507,7 @@ public final class CableLinks {
     /** The block of `node` goes (broken, or reverted to a six-node block): drop its voxel neighbours' joints into it
      *  (whatever takes its place records its own links when it connects). */
     static void forget(VoxelNode node) {
+        node.forgetWaiting(-1);
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             if (!(node.getNeighbor(mods.eln.misc.Direction.fromEnumFacing(d)) instanceof VoxelNode v)) continue;
             int dx = -d.getStepX(), dy = -d.getStepY(), dz = -d.getStepZ();

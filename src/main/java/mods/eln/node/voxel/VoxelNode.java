@@ -752,6 +752,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             } else if (cuts.containsKey(old)) addCut(n, cuts.get(old));
         }
 
+        /** What is noted here of piece id (-1: of any piece) in the block at (dx, dy, dz), which went, goes: another piece may
+         *  have its id later (a new block there counts from 1 again). */
+        void forgetNamed(int id, int dx, int dy, int dz) {
+            for (List<int[]> l : apart.values()) l.removeIf(a -> a[0] == dx && a[1] == dy && a[2] == dz && (id < 0 || a[3] == id));
+            apart.values().removeIf(List::isEmpty);
+            for (List<int[]> l : cuts.values())
+                l.removeIf(j -> CableLinks.target(j) >= 0 && (id < 0 || j[5] == id) && j[2] == dx && j[3] == dy && j[4] == dz);
+        }
+
         /** What is noted here of piece old in the block at (dx, dy, dz) holds for piece n, cut from it, too. */
         void alsoNames(int old, int n, int dx, int dy, int dz) {
             for (List<int[]> l : apart.values())
@@ -2529,18 +2538,30 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (n == null) continue;
             n.id = nextPartId++;
             pending.addCut(n.id, held);
-            pending.inherit(old.id, n.id);
-            if (pendingAtBoot != null) pendingAtBoot.inherit(old.id, n.id);
-            for (Pending p : deferred.values()) p.inherit(old.id, n.id);
+            for (Pending p : waiting()) p.inherit(old.id, n.id);
             for (int f = -1; f < 6; f++) {
                 int[] d = f < 0 ? new int[3] : CableRouter.DV[f];
                 VoxelNode v = f < 0 ? this : at(d[0], d[1], d[2]);
-                if (v == null) continue;
-                v.pending.alsoNames(old.id, n.id, -d[0], -d[1], -d[2]);
-                if (v.pendingAtBoot != null) v.pendingAtBoot.alsoNames(old.id, n.id, -d[0], -d[1], -d[2]);
-                for (Pending p : v.deferred.values()) p.alsoNames(old.id, n.id, -d[0], -d[1], -d[2]);
+                if (v != null) for (Pending p : v.waiting()) p.alsoNames(old.id, n.id, -d[0], -d[1], -d[2]);
             }
         }
+    }
+
+    /** Piece id of this block (-1: the whole block) went: what waits to be recorded here and beside names it no more. */
+    void forgetWaiting(int id) {
+        for (int f = -1; f < 6; f++) {
+            int[] d = f < 0 ? new int[3] : CableRouter.DV[f];
+            VoxelNode v = f < 0 ? this : at(d[0], d[1], d[2]);
+            if (v != null) for (Pending p : v.waiting()) p.forgetNamed(id, -d[0], -d[1], -d[2]);
+        }
+    }
+
+    /** Every list of what waits to be recorded here. */
+    private List<Pending> waiting() {
+        List<Pending> l = new ArrayList<>(deferred.values());
+        l.add(pending);
+        if (pendingAtBoot != null) l.add(pendingAtBoot);
+        return l;
     }
 
     /** The front of the device being placed by placeAnywhere (its plan), else null: the player's facing. */
