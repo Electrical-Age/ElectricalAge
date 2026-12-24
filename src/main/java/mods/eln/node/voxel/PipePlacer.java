@@ -62,11 +62,13 @@ public final class PipePlacer {
         @Override
         String lay(Level level, int tier, KitSpec spec, RoutePlacer.Routed<List<long[]>> r, long[] startJoin, long[] endJoin,
                    net.minecraft.world.entity.player.Player player) {
-            // (the joins where the route meets the old pipes: the cut moves one to where the route leaves the old pipe, joined)
-            List<long[]> joins = new ArrayList<>();
-            if (r.startJoin() != null) joins.add(r.startJoin());
-            if (r.endJoin() != null) joins.add(r.endJoin());
-            return layJoined(level, pipe(spec, tier), r.path(), joins, player);
+            return layJoined(level, pipe(spec, tier), r.path(), joins(r), player);
+        }
+
+        @Override
+        String layCheck(RoutePlacer.Routed<List<long[]>> r, int tier, KitSpec spec) {
+            Pieces p = pieces(pipe(spec, tier), r.path(), joins(r));
+            return p.error() != null ? p.error() : Laying.checkAlone(p.at(), p.parts());
         }
 
         @Override
@@ -93,6 +95,14 @@ public final class PipePlacer {
     /** The pipe a plan lays: its spec (a pipe kit's: KitSupply.spec), or the old tier's (callers without one). */
     static PipeSpec pipe(KitSpec spec, int tier) {
         return spec instanceof PipeSpec p ? p : PipeSpec.ofTier(tier);
+    }
+
+    /** The joins where the route meets old pipes (the cut moves one to where the route leaves the old pipe: joined). */
+    private static List<long[]> joins(RoutePlacer.Routed<?> r) {
+        List<long[]> joins = new ArrayList<>();
+        if (r.startJoin() != null) joins.add(r.startJoin());
+        if (r.endJoin() != null) joins.add(r.endJoin());
+        return joins;
     }
 
     /** The most points and the greatest length (voxels) of a route the gate looks at. Against a client that sends anything:
@@ -500,22 +510,31 @@ public final class PipePlacer {
      * and every other piece is checked before anything is laid).
      */
     public static String layJoined(Level level, PipeSpec spec, List<long[]> points, List<long[]> joins, net.minecraft.world.entity.player.Player player) {
+        Pieces p = pieces(spec, points, joins);
+        return p.error() != null ? p.error() : Laying.lay(level, p.at(), p.parts(), p.joins(), player);   // (all or nothing, the junctions too)
+    }
+
+    /** A route cut into what is laid: a junction with its piece in each join's block, and the other pieces (parts, each in
+     *  the block at the same index of at); or why it can't be (error). */
+    private record Pieces(String error, List<Laying.Join> joins, List<BlockPos> at, List<VoxelPart> parts) {
+    }
+
+    private static Pieces pieces(PipeSpec spec, List<long[]> points, List<long[]> joins) {
         var pieces = PipeRouter.perBlock(points);
         List<Laying.Join> js = new ArrayList<>();
-        List<BlockPos> jbs = new ArrayList<>();
+        List<BlockPos> jbs = new ArrayList<>(), at = new ArrayList<>();
+        List<VoxelPart> parts = new ArrayList<>();
         for (long[] join : joins) {
             BlockPos jb = new BlockPos((int) Math.floorDiv(join[0], 16), (int) Math.floorDiv(join[1], 16), (int) Math.floorDiv(join[2], 16));
-            if (jbs.contains(jb)) return "it starts and ends on the same pipe block";
+            if (jbs.contains(jb)) return new Pieces("it starts and ends on the same pipe block", js, at, parts);
             List<int[]> mine = pieces.remove(List.of((long) jb.getX(), (long) jb.getY(), (long) jb.getZ()));
-            if (mine == null || mine.size() != 1) return "the route doesn't end in the pipe's block";   // (more than one: crosses, joined)
+            if (mine == null || mine.size() != 1) return new Pieces("the route doesn't end in the pipe's block", js, at, parts);   // (more than one: crosses, joined)
             jbs.add(jb);
             js.add(new Laying.Join(jb, new PipePart(spec, mine.get(0)), (int) (join[0] - jb.getX() * 16L), (int) (join[1] - jb.getY() * 16L),
                 (int) (join[2] - jb.getZ() * 16L)));
         }
-        List<BlockPos> at = new ArrayList<>();
-        List<VoxelPart> parts = new ArrayList<>();
         pieceParts(spec, pieces, at, parts);
-        return Laying.lay(level, at, parts, js, player);   // (all or nothing, the junctions too)
+        return new Pieces(null, js, at, parts);
     }
 
     /** Lay the route: one pipe part per block piece; all or nothing. */

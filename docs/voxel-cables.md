@@ -867,6 +867,10 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     (`PipePlacer.joined`, which the search's route goes through too), its length recomputed for the kit's charge; every
     block near it loaded, the player allowed to build in each it lays in. Its size limit (1024 blocks, 4096 points) is
     only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
+  - A pipe route's legs don't see each other: one led over its own earlier part (waypoints) is found, but refused, by
+    the preview (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words:
+    "Can't lay: the route crosses itself at ...". `SelfCrossCases` (`pipe_route_over_its_first_leg`,
+    `_onto_its_first_leg`, `_beside_its_first_leg`).
 
 - Pipe junctions (Baughn 2026-11-11, LabAgent's review): where a route joins a pipe's body or another pipe's end,
   `VoxelNode.addJoined` cuts the pipe and adds a `JunctionPart` at the point: its own fluid node, never lumped, 3/4

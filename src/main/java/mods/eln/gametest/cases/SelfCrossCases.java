@@ -8,6 +8,7 @@ import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.ClientRoutePreview;
 import mods.eln.node.voxel.KitPreview;
 import mods.eln.node.voxel.KitSupply;
+import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.RoutePlacer;
 import mods.eln.node.voxel.Rests;
 import mods.eln.node.voxel.VoxelNode;
@@ -23,6 +24,7 @@ import java.util.List;
  * Cable routes that come back over their own earlier part (OwnLegs, #687): clicked with a kit as a player does, the route
  * goes over or round it, joined only along itself (not to an earlier part it touches), and what the preview says is what the click lays and charges, routed by the server or sent by the
  * client. One with no way round is refused as before: "the route crosses itself".
+ * And pipe routes that do (PipeLoop): the router looks for no way round there, and the preview says so as the click does.
  */
 public final class SelfCrossCases {
     private SelfCrossCases() {
@@ -47,6 +49,10 @@ public final class SelfCrossCases {
             cases.add(new Loop("no_way_round_signal", client, SIG, true, false, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 72}, new int[]{40, 0, 72}, new int[]{40, 0, 40}));
             cases.add(new Loop("no_way_round_edge", client, HV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{50, 0, 88}, new int[]{50, 0, 40}));
         }
+        String itself = "Can't lay: the route crosses itself at ";
+        cases.add(new PipeLoop("over_its_first_leg", itself, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
+        cases.add(new PipeLoop("onto_its_first_leg", itself, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
+        cases.add(new PipeLoop("beside_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 56}, new int[]{8, 0, 56}));
         // (the last leg straight across a trench whose wall, right under the edge, the first runs along: it could cross the
         // air there without it, but lies on it)
         for (boolean client : new boolean[]{false, true})
@@ -197,6 +203,88 @@ public final class SelfCrossCases {
         public void measure(TestContext c) {
             c.check(id() + ": laid", charged > 0, "charged " + charged);
             c.check(id() + ": all of it comes back", back == charged, "charged " + charged + ", back " + back + ": " + note);
+        }
+    }
+
+    /**
+     * A pipe route the click refuses for what it is, whatever the world, is refused so in the preview already, with the
+     * click's words: one that crosses its own first leg, one that ends on it. Before, it was shown as a route to
+     * lay. A route coming back beside its first leg is one, and lays.
+     */
+    static final class PipeLoop implements TestCase {
+        final String row;
+        /** What the preview says, ahead of the block it names. */
+        final String says;
+        final int[][] clicks;   // (voxels from block (1, 1, 1), on the floor)
+        String aim = "", again = "", after = "", error = "";
+        int charged, blocks;
+
+        PipeLoop(String row, String says, int[]... clicks) {
+            this.row = row;
+            this.says = says;
+            this.clicks = clicks;
+        }
+
+        public String id() {
+            return "pipe_route_" + row;
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            var p = c.player();
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            RoutePlacer.forget(p.getUUID());
+            KitPreview.forget(p.getUUID());
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(0, 1024));
+            var kit = KitSupply.of(p.getMainHandItem());
+            try {
+                int[] last = clicks[clicks.length - 1];
+                for (int i = 0; i + 1 < clicks.length; i++) Loop.click(c, p, kit, clicks[i]);
+                aim = preview(c, kit, last);
+                KitPreview.clearNoteForTests(p.getUUID());
+                int before = kit.length();
+                Loop.click(c, p, kit, last);   // (a waypoint; there again, the finish)
+                again = preview(c, kit, last);
+                Loop.click(c, p, kit, last);
+                after = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
+                charged = before - kit.length();
+                blocks = Loop.blocks(c).size();
+            } catch (RuntimeException e) {
+                error = String.valueOf(e);
+            } finally {
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.forget(p.getUUID());
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+
+        static String preview(TestContext c, KitSupply kit, int[] at) {
+            return String.valueOf(c.previewAt(c.player(), kit, Loop.on(c, at), Direction.UP, Loop.hit(c, at)));
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": built", error.isEmpty(), error);
+            c.check(id() + ": the preview at the last point", aim.startsWith(says), aim);
+            c.check(id() + ": the preview there again", again.startsWith(says), again);
+            if (says.startsWith("Can't")) {
+                c.check(id() + ": the click is refused in the same words", after.startsWith("active true, " + again + ". "), after + " / " + again);
+                c.check(id() + ": nothing charged or laid", charged == 0 && blocks == 0, charged + " voxels, " + blocks + " blocks");
+            } else c.check(id() + ": the click lays it", after.equals("active false, null") && charged > 0 && blocks > 0, after + ", " + charged + " voxels, " + blocks + " blocks");
         }
     }
 
