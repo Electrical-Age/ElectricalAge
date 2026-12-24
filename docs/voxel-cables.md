@@ -868,11 +868,18 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     block near it loaded (past the world's top and bottom nothing is asked), the player allowed to build in each it lays
     in. Before any block is looked at, a point out of the world and a move along two axes are refused. Its size limit (1024 blocks, 4096 points) is
     only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
-  - A pipe route's legs don't see each other: one led over its own earlier part (waypoints) is found, but refused, by
-    the preview (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words:
-    "Can't lay: the route crosses itself at ...". Of either kind, such a route's last point isn't taken as a waypoint
-    (`RoutePlacer.refusedAlone`): every finish after it would be refused. `SelfCrossCases` (`pipe_route_over_its_first_leg`,
-    `_onto_its_first_leg`, `_beside_its_first_leg`).
+  - A pipe route that crosses itself (waypoints) is searched once more (`PipeLegs`, asked by `JoinLoop`): from the first leg
+    that crosses an earlier one on, the pieces of the legs before are in each leg's way, but for a cube of the pipe's width round
+    the waypoint it starts at (`Router.Legs`); the legs before it stay as they are. A stop on the route's own earlier part is told
+    without a search (`Router.shut`). It rests on nothing of its own, so nothing is new to the gate: its replay is in the
+    plain world. In the random scenes three in four such routes find a way (`PipeSelfCrossTest`: 634 of 839); most of the others have
+    a waypoint on their own earlier leg. If none is found the first route stands, and is refused by the preview
+    (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words: "Can't lay: the
+    route crosses itself at ...". Of either kind, such a route's last point isn't taken as a waypoint (`RoutePlacer.refusedAlone`):
+    every finish after it would be refused. At most three searches for a pipe: this one, and one without the joined pipe's
+    voxels. `SelfCrossCases` (`pipe_route_over_its_first_leg*`, `_onto_its_first_leg`, `_beside_its_first_leg`).
+  - `RouteWorldCases` has a digest of whole kits' routes of both kinds in random little worlds, joins, waypoints and refusals
+    included (`RouteWorlds`): a change meant to change no route changes none there.
 
 - Pipe junctions (Baughn 2026-11-11, LabAgent's review): where a route joins a pipe's body or another pipe's end,
   `VoxelNode.addJoined` cuts the pipe and adds a `JunctionPart` at the point: its own fluid node, never lumped, 3/4

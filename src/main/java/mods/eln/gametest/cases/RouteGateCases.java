@@ -241,6 +241,7 @@ public final class RouteGateCases {
             PipeRouter.End a = floor(c, 1, 1, 0), b = floor(c, 6, 1, 0), w = floor(c, 3, 3, 0);
             List<long[]> raw = found(c, "along the floor", "ok 80 ", a, null, List.of(), b, null);
             List<long[]> by = found(c, "by a waypoint", "ok 144 ", a, null, List.of(w), b, null);
+            found(c, "over its own first leg", "ok 248 ", a, null, List.of(b, floor(c, 6, 4, 0), floor(c, 3, 4, 0)), floor(c, 3, 0, 0), null);
             rows.add(new String[]{"past its waypoint", gate(c, a, null, List.of(w), b, null, raw), "the route doesn't fit there now (misses waypoint 1)"});
             rows.add(new String[]{"with a waypoint taken back since", gate(c, a, null, List.of(), b, null, by), by.isEmpty() ? "" : "ok 144 ..."});
             rows.add(new String[]{"ending elsewhere than the plan's end", gate(c, a, null, List.of(), floor(c, 7, 1, 0), null, raw), "the route doesn't fit there now (doesn't reach the end)"});

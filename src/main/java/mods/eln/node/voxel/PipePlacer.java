@@ -55,7 +55,7 @@ public final class PipePlacer {
             return new Joined(view, spec, startJoin, endJoin) {
                 @Override
                 PipeRouter.Result over(PipeRouter.Space s) {
-                    return PipeRouter.route(s, spec.grid(), end(start), ends(wps), end(end), budgetMs);
+                    return PipeRouter.route(s, spec.grid(), end(start), ends(wps), end(end), budgetMs, own);
                 }
             }.search();
         }
@@ -199,7 +199,7 @@ public final class PipePlacer {
     }
 
     /** The joins where the route meets old pipes (the cut moves one to where the route leaves the old pipe: joined). */
-    private static List<long[]> joins(RoutePlacer.Routed<?> r) {
+    static List<long[]> joins(RoutePlacer.Routed<?> r) {
         List<long[]> joins = new ArrayList<>();
         if (r.startJoin() != null) joins.add(r.startJoin());
         if (r.endJoin() != null) joins.add(r.endJoin());
@@ -295,9 +295,15 @@ public final class PipePlacer {
         private final PipeSpec spec;
         private final long[] startJoin, endJoin;
         private final JoinRun sj, ej;
+        final PipeLegs own;
 
         Joined(RouteView view, PipeSpec spec, long[] startJoin, long[] endJoin) {
-            super("pipe", false, r -> Next.FINE);
+            this(view, spec, startJoin, endJoin, new PipeLegs(spec));
+        }
+
+        private Joined(RouteView view, PipeSpec spec, long[] startJoin, long[] endJoin, PipeLegs own) {
+            super("pipe", false, own);
+            this.own = own;
             this.view = view;
             this.spec = spec;
             this.startJoin = startJoin;
@@ -650,10 +656,10 @@ public final class PipePlacer {
 
     /** A route cut into what is laid: a junction with its piece in each join's block, and the other pieces (parts, each in
      *  the block at the same index of at); or why it can't be (error). */
-    private record Pieces(String error, List<Laying.Join> joins, List<BlockPos> at, List<VoxelPart> parts) {
+    record Pieces(String error, List<Laying.Join> joins, List<BlockPos> at, List<VoxelPart> parts) {
     }
 
-    private static Pieces pieces(PipeSpec spec, List<long[]> points, List<long[]> joins) {
+    static Pieces pieces(PipeSpec spec, List<long[]> points, List<long[]> joins) {
         var pieces = PipeRouter.perBlock(points);
         List<Laying.Join> js = new ArrayList<>();
         List<BlockPos> jbs = new ArrayList<>(), at = new ArrayList<>();

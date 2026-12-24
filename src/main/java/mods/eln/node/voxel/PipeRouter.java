@@ -74,6 +74,11 @@ public final class PipeRouter {
         return Router.free(space, RouteKind.pipe("pipe", bore), start, waypoints, end, budgetMs);
     }
 
+    /** ... each leg after the first in the space legs makes for it. */
+    static Result route(Space space, int bore, End start, List<End> waypoints, End end, long budgetMs, Router.Legs legs) {
+        return Router.free(space, RouteKind.pipe("pipe", bore), start, waypoints, end, budgetMs, legs);
+    }
+
     /** Can a pipe of this bore leave (or reach) port e: is the first step straight out of it free, by the search's own rule? */
     static boolean open(Space space, int bore, End e) {
         return Router.open(space, RouteKind.pipe("pipe", bore), e);

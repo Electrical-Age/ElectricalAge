@@ -401,11 +401,23 @@ public final class Router {
      *  budgetMs, and within the budget and cancel of the job it is part of, if any (SurfaceRouter.within). */
     static PipeRouter.Result free(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
                                   PipeRouter.End end, long budgetMs) {
+        return free(space, kind, start, waypoints, end, budgetMs, (s, before) -> s);
+    }
+
+    /** What the legs after the first of a free route read (PipeLegs: a route's own earlier legs in the way). */
+    interface Legs {
+        /** s as the leg that goes on from the end of before (the route so far, from its start) reads it. */
+        PipeRouter.Space of(PipeRouter.Space s, List<long[]> before);
+    }
+
+    /** ... each leg after the first in the space legs makes for it. (The jogs are the space's own: replayFree has them so.) */
+    static PipeRouter.Result free(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
+                                  PipeRouter.End end, long budgetMs, Legs legs) {
         long deadline = SurfaceRouter.deadline(budgetMs);
         try {
             Jogs j = jogs(space, kind, start, end);
             List<long[]> head = j.head, tail = j.tail;
-            PipeRouter.Result inner = freeLegs(space, kind, j.start, waypoints, j.end, deadline);
+            PipeRouter.Result inner = freeLegs(space, kind, j.start, waypoints, j.end, deadline, head, legs);
             if (inner.error != null || head == null && tail == null) return inner;
             List<long[]> pts = new ArrayList<>();
             if (head != null) pts.addAll(head.subList(0, head.size() - 1));
@@ -484,6 +496,13 @@ public final class Router {
         return freeRefused(space, kind, p, -1, e.dir()) == null;
     }
 
+    /** Is every step into a leg's end refused (a port's: the one straight into it)? */
+    private static boolean shut(PipeRouter.Space space, RouteKind kind, PipeRouter.End e) {
+        long[] p = {e.x(), e.y(), e.z()};
+        for (int d = 0; d < 6; d++) if ((e.dir() < 0 || d == e.dir()) && freeRefused(space, kind, p, -1, d) == null) return false;   // (a step in, seen from the end)
+        return true;
+    }
+
     /** Does a run of this bore along the straight segment a..b hit anything (across the bore; along it, the segment)? */
     static boolean segmentBlocked(PipeRouter.Space space, RouteKind kind, long[] a, long[] b) {
         if (java.util.Arrays.equals(a, b)) return false;
@@ -498,8 +517,9 @@ public final class Router {
         return space.blocked(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
-    static PipeRouter.Result freeLegs(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
-                                      PipeRouter.End end, long deadline) {
+    /** The legs from start to end, one after another; head: the jog before start, or null. */
+    private static PipeRouter.Result freeLegs(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
+                                              PipeRouter.End end, long deadline, List<long[]> head, Legs legs) {
         List<PipeRouter.End> stops = stops(start, waypoints, end);
         List<long[]> pts = new ArrayList<>();
         int arriveDir = -1;
@@ -508,7 +528,14 @@ public final class Router {
             // leave a port along its direction; a waypoint continues the way the last leg arrived (no forced bend)
             int leaveDir = leg == 0 ? a.dir() : -1;
             int arrive = arrive(stops, leg);
-            List<long[]> p = freeLeg(space, kind, a, b, leaveDir, arriveDir, arrive, deadline);
+            PipeRouter.Space s = space;
+            if (leg > 0) {
+                List<long[]> before = new ArrayList<>(head == null ? List.of() : head.subList(0, head.size() - 1));
+                before.addAll(pts);
+                s = legs.of(space, before);
+            }
+            // (a stop on the route's own earlier part is told at once: in the open the search would go on to its limits)
+            List<long[]> p = s != space && !at(new long[]{a.x(), a.y(), a.z()}, b) && shut(s, kind, b) ? null : freeLeg(s, kind, a, b, leaveDir, arriveDir, arrive, deadline);
             if (p == null) return new PipeRouter.Result(null, leg == 0 && stops.size() == 2 ? "no path" : "no path on leg " + (leg + 1));
             int steps = p.size() - 1;
             if (!pts.isEmpty()) p.remove(0);

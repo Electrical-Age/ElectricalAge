@@ -28,9 +28,9 @@ public final class RouteWorldCases {
         cases.add(new Routes(RouteWorlds.Group.CABLE_NO_RESTS, "", "24 routed, 1 across themselves, 216c18213a3401fb"));
         cases.add(new Routes(RouteWorlds.Group.CABLE_PREVIEW, "", "27 routed, 2 across themselves, c37c506548402bf9"));
         cases.add(new Routes(RouteWorlds.Group.PIPE_FREE, "58ce2221a81fb3b57630bbcd452bb1fa85570d",
-            "139 routed, 76 across themselves, 0aa888a5fefc12b6 and c175c2f074d14203"));
+            "139 routed, 22 across themselves, 0aa888a5fefc12b6 and 9ca2825ef070f08a"));
         cases.add(new Routes(RouteWorlds.Group.PIPE_JOINED, "54130012848000100212400528c0040008084449109000002020014a0002044001014a8080821a29008c4f02",
-            "175 routed, 66 across themselves, d0e1cdef48bd0c67 and f03736971ba851ea"));
+            "175 routed, 12 across themselves, d0e1cdef48bd0c67 and 0519a0a3e187c7ac"));
     }
 
     private record Routes(RouteWorlds.Group group, String crossing, String golden) implements TestCase {

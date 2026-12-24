@@ -24,7 +24,8 @@ import java.util.List;
  * Cable routes that come back over their own earlier part (OwnLegs, #687): clicked with a kit as a player does, the route
  * goes over or round it, joined only along itself (not to an earlier part it touches), and what the preview says is what the click lays and charges, routed by the server or sent by the
  * client. One with no way round is refused as before: "the route crosses itself".
- * And pipe routes that do (PipeLoop): the router looks for no way round there, and the preview says so as the click does.
+ * And pipe routes that do (PipeLegs), clicked too: over or round their first leg, or refused where there is no way
+ * (PipeLoop).
  */
 public final class SelfCrossCases {
     private SelfCrossCases() {
@@ -49,9 +50,10 @@ public final class SelfCrossCases {
             cases.add(new Loop("no_way_round_signal", client, SIG, true, false, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 72}, new int[]{40, 0, 72}, new int[]{40, 0, 40}));
             cases.add(new Loop("no_way_round_edge", client, HV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{50, 0, 88}, new int[]{50, 0, 40}));
         }
-        String itself = "Can't lay: the route crosses itself at ";
-        cases.add(new PipeLoop("over_its_first_leg", itself, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
-        cases.add(new PipeLoop("onto_its_first_leg", itself, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
+        cases.add(new PipeLoop("over_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
+        cases.add(new PipeLoop("over_its_first_leg_and_on", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8},
+            new int[]{120, 0, 8}));
+        cases.add(new PipeLoop("onto_its_first_leg", "Can't lay: the route crosses itself at ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
         cases.add(new PipeLoop("beside_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 56}, new int[]{8, 0, 56}));
         // (the last leg straight across a trench whose wall, right under the edge, the first runs along: it could cross the
         // air there without it, but lies on it)
@@ -213,9 +215,9 @@ public final class SelfCrossCases {
     }
 
     /**
-     * A pipe route the lay refuses for what it is, whatever the world (one that crosses its own first leg, one that ends
-     * on it), is refused at its last point already: by the preview, and by the click in the same words, which takes no
-     * waypoint there, so the route can still be ended. A route coming back beside its first leg is one, and lays.
+     * A pipe route led over its own first leg goes round it: its last point is a waypoint, the route goes on from it, and
+     * what the preview says is what is laid. One that ends on its first leg has no way, and is refused at that point already:
+     * by the preview, and by the click in the same words, which takes no waypoint there, so the route can still be ended.
      */
     static final class PipeLoop implements TestCase {
         final String row;
@@ -300,6 +302,7 @@ public final class SelfCrossCases {
             } else c.check(id() + ": the click there is a waypoint", first.equals("null") && taken == 1, first + ", " + taken + " taken");
             c.check(id() + ": the route can be ended at its last point", again.startsWith("Pipe: ") && again.endsWith("open end"), again);
             c.check(id() + ": and lays", after.startsWith("active false") && charged > 0 && blocks > 0, after + ", " + charged + " voxels, " + blocks + " blocks");
+            c.check(id() + ": as long as the preview said", again.startsWith("Pipe: " + (charged % 16 == 0 ? "" + charged / 16 : "" + charged / 16.0) + " blocks"), again + ", " + charged + " voxels");
         }
     }
 
