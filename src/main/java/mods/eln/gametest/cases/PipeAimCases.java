@@ -50,6 +50,7 @@ public final class PipeAimCases {
         cases.add(new Aim("just_laid"));
         cases.add(new Aim("on_pipe_near_port"));
         cases.add(new Aim("on_old_pipe"));
+        cases.add(new Aim("on_device_near_port"));
         cases.add(new Aim("toolbag"));
     }
 
@@ -102,6 +103,7 @@ public final class PipeAimCases {
                     case "just_laid" -> justLaid(c);
                     case "on_pipe_near_port" -> onPipe(c);
                     case "on_old_pipe" -> onOldPipe(c);
+                    case "on_device_near_port" -> onDeviceNearPort(c);
                     default -> c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(2, 1, 3)), 0, 0, () -> toolbag(c));
                 }
             } finally {
@@ -480,6 +482,33 @@ public final class PipeAimCases {
             BlockPos t = c.at(4, 1, 1);
             PlumbingCases.tank(c, PlumbingCases.IRON_TANK, t, mods.eln.misc.Direction.XP);
             row("a tank's port with this pipe on it stays refused", String.valueOf(c.previewAt(p, kit, t, Direction.SOUTH, Vec3.atLowerCornerOf(t).add(0.5, 0.25, 1))), "Port already connected");
+        }
+
+        /** What a fitting or a device in a voxel block beside a port is aimed at for: not the port. The same spot on a solid
+         *  block goes to it. */
+        void onDeviceNearPort(TestContext c) {
+            tank(c);
+            KitSupply kit = iron();
+            BlockPos n = c.at(5, 0, 2);
+            String port = cube(PipePlacer.portAtForTests(c.level(), c.at(5, 1, 3), Direction.NORTH, Vec3.atLowerCornerOf(c.at(5, 1, 3)).add(0.5, 0.3, 0)), 2);
+            // (a ball valve on a pipe along the block's top, clear of the way out of the port)
+            Vec3 onValve = Vec3.atLowerCornerOf(n).add(8 / 16.0, 13 / 16.0, 12 / 16.0), onChip = Vec3.atLowerCornerOf(n).add(8 / 16.0, 13 / 16.0, 15 / 16.0);
+            for (Vec3 hit : List.of(onValve, onChip)) row("the solid block there: the port", text(boxes(c, kit, n, UP, hit)), "[" + port + "]");
+            c.level().setBlockAndUpdate(n, Blocks.AIR.defaultBlockState());
+            PipeCases.lay(c, n, 0, 0, 8, 12, 16, 8, 12);
+            var v = c.voxelByEntity(n);
+            row("a valve on a pipe there", v.addValve(8, 8, 12), null);
+            var at = v.aimed(null, onValve);
+            row("the aim is on the valve", at.part() >= 0 && v.parts.get(at.part()) instanceof mods.eln.node.voxel.ValvePart, true);
+            row("a start aimed at the valve isn't the port", text(boxes(c, kit, n, UP, onValve)).contains(port), false);
+            while (!v.parts.isEmpty()) v.removePart(0, false);
+            v.removeEmptyBlock();
+            c.level().setBlockAndUpdate(n, Blocks.AIR.defaultBlockState());
+            PipeCases.lay(c, n, 0, 0, 4, 4, 16, 4, 4);   // (a voxel block, its pipe out of the way)
+            var w = c.voxelByEntity(n);
+            row("a chip on the wall there", w.placeAnywhere(mods.eln.Eln.sixNodeItem.getDescriptor(Wp9cCases.NOT).newItemStack(), mods.eln.misc.Direction.ZP, 0.5, 0.7, 1, c.player()), null);
+            row("the aim is on the chip", w.aimed(null, onChip).element() >= 0, true);
+            row("a start aimed at the chip isn't the port", text(boxes(c, kit, n, UP, onChip)).contains(port), false);
         }
 
         void toolbag(TestContext c) {
