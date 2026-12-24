@@ -166,7 +166,7 @@ public final class KitPreview {
             return;
         }
         if (plan == null) {   // (where it would start: at once)
-            boxes.add(k.bigStartMarker || c.port() ? port(c.at()) : marker(c.at()));
+            boxes.add(startMarker(k, c, kit.tier(), kit.spec()));
             send(p, true, boxes, c.port());
             return;
         }
@@ -278,9 +278,9 @@ public final class KitPreview {
                 return new Answer(true, new ArrayList<>(List.of(marker(to))), mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(0)) + suffix(false, false, false));
             if (!a.ok) return a;
             List<int[]> bs = a.boxes;
-            if (k.portCube && c.port()) {
+            if (c.port()) {
                 bs = new ArrayList<>(bs);
-                bs.add(port(to));
+                bs.add(port(k, to, tier, spec));
             }
             return new Answer(true, bs, a.message + k.suffix(again, c.join() != null, c.finish()), a.raw);
         }
@@ -354,6 +354,16 @@ public final class KitPreview {
         RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan == null, false);
         if (c.at() == null) return quiet ? null : c.refusal();
         return plan == null ? null : job(p, level, kit, plan, c, false).answer().message;
+    }
+
+    /** ... and the boxes it outlines (previewForTests' aim): where a click would start, or the route's; none where there is no end. */
+    public static List<int[]> previewBoxesForTests(ServerPlayer p, KitSupply kit, BlockPos pos, net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit) {
+        ServerLevel level = (ServerLevel) p.level();
+        RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
+        RoutePlacer.Spec<?> k = RoutePlacer.of(kit);
+        RoutePlacer.Click c = k.endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan == null, false);
+        if (c.at() == null) return List.of();
+        return plan == null ? List.of(startMarker(k, c, kit.tier(), kit.spec())) : job(p, level, kit, plan, c, false).answer().boxes;
     }
 
     /** What the bag's preview aimed at hit says with no route on (tick's bag branch): fitAt's refusal, else the
@@ -489,12 +499,24 @@ public final class KitPreview {
 
     /** A small cube round an end point (world voxels). */
     static int[] marker(CableRouter.End at) {
-        return new int[]{(int) at.x() - 1, (int) at.y() - 1, (int) at.z() - 1, (int) at.x() + 1, (int) at.y() + 1, (int) at.z() + 1};
+        return cube(at, 1);
     }
 
-    /** A machine's port: a bigger cube centred on where the cable meets it. */
-    static int[] port(CableRouter.End at) {
-        return new int[]{(int) at.x() - 2, (int) at.y() - 2, (int) at.z() - 2, (int) at.x() + 2, (int) at.y() + 2, (int) at.z() + 2};
+    /** A cube round it, half voxels either way. */
+    private static int[] cube(CableRouter.End at, int half) {
+        return new int[]{(int) at.x() - half, (int) at.y() - half, (int) at.z() - half, (int) at.x() + half, (int) at.y() + half, (int) at.z() + half};
+    }
+
+    /** A machine's port: a cube centred on where the cable or pipe meets it, a voxel bigger every way than the kind's start
+     *  marker (a thick pipe would hide a small one). */
+    static int[] port(RoutePlacer.Spec<?> k, CableRouter.End at, int tier, KitSpec spec) {
+        return cube(at, k.half(tier, spec) + 1);
+    }
+
+    /** Before a start, where a click would start: at a machine's port the port cube, else a cube of the kind's size
+     *  (Spec.half: a pipe's, its bore). */
+    static int[] startMarker(RoutePlacer.Spec<?> k, RoutePlacer.Click c, int tier, KitSpec spec) {
+        return c.port() ? port(k, c.at(), tier, spec) : cube(c.at(), k.half(tier, spec));
     }
 
     static void send(ServerPlayer p, boolean ok, List<int[]> boxes) {

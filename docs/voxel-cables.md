@@ -1008,10 +1008,12 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   pipes with their junctions), the join rule (cables: the same tier or two power cables; pipes: any pipe tier, the
   junction takes the lower; Baughn 2026-11-21), the parts' outline for the preview (`boxes`), mending a burnt cable run
   by clicking it (cables; a pipe bursts), the particles' colour, what the start message names as a finish, and the
-  preview's markers (a pipe's start always the port cube). A route's path is the spec's type (`Spec<P>`, `Routed<P>`).
+  size of the preview's start marker (`half`: a pipe's bore, else small). A route's path is the spec's type (`Spec<P>`, `Routed<P>`).
   The placers' end is `CableRouter.End` for both (a pipe's: attach -1, dir as a face; `PipePlacer.end` adapts it,
   `PipeEndAdapterTest`); the routers and their direction orders are unchanged.
-- The preview (`KitPreview.tick`, one for both): the start before a route, then the route to the aim on the preview
+- The preview (`KitPreview.tick`, one for both): the start before a route (the port cube at a machine's port,
+  else a cube of `Spec.half`), then the route to the aim, with the port cube where
+  it ends at a port, on the preview
   thread over a snapshot (`KitPreview.Job`, one `KitPreview.answer` through the spec: "Can't reach: ...", "Too long:
   ...", or "Cable: 7.5 blocks") ending with what the click would do: " — connects" at a machine or a fitting's pin, " — joins", " — open
   end" at the last waypoint, or " — waypoint" (wording: Neon). It shows the click's refusals too: back at the start
@@ -1029,6 +1031,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
 - Tests: `RouteLeakCases` (lay/break/re-lay rounds leave nothing in the simulator or fluid world),
   `PipeCases` (`pipe_laying_all_or_nothing`, `pipe_kit_starts_anywhere_and_caps` with the start-spot refusal,
   `pipe_kit_branches_pipe_to_pipe`, `kit_preview_says_what_the_click_does`, `pipe_kit_refuses_a_taken_port`),
+  `PipeAimCases` (`pipe_aim_*`: the markers' size),
   `HandbookFixCases` (a cable route can't end where it started), `CableRouteLapseTest`, `JoinRouteCases` (routes started
   or finished on an old cable or pipe near its end, at its end, from the side: no piece over it, no dead stub, one
   network; rows logged unchecked for routes along it past its end and an MV kit on an LV run), `RouteJoinCases`

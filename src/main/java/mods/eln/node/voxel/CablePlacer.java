@@ -25,7 +25,7 @@ public final class CablePlacer {
     }
 
     /** The cable kit in RoutePlacer's one flow (a route's path: the router's steps). */
-    static final RoutePlacer.Spec<List<CableRouter.Step>> ROUTE = new RoutePlacer.Spec<>("cable", "a device or cable", 0xFFB040, 0.7f, false, true) {
+    static final RoutePlacer.Spec<List<CableRouter.Step>> ROUTE = new RoutePlacer.Spec<>("cable", "a device or cable", 0xFFB040, 0.7f) {
         @Override
         RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click) {
             long[][] join = new long[1][];

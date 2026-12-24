@@ -140,7 +140,12 @@ public final class TrackPlacer {
     }
 
     /** The spec on the shared placer. */
-    static final RoutePlacer.Spec<Track> ROUTE = new RoutePlacer.Spec<>("track", "the last point again", 0x8090A0, 1.2f, true, false) {
+    static final RoutePlacer.Spec<Track> ROUTE = new RoutePlacer.Spec<>("track", "the last point again", 0x8090A0, 1.2f) {
+        @Override
+        int half(int tier, KitSpec spec) {
+            return 2;
+        }
+
         @Override
         RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click) {
             if (start) {

@@ -90,18 +90,12 @@ public final class RoutePlacer {
         /** The route's particles (show): colour and size. */
         final int particle;
         final float particleSize;
-        /** Before a start, the preview marks any end with the port cube (else only a machine's port). */
-        final boolean bigStartMarker;
-        /** The preview of a route to a machine's port adds the port cube at it. */
-        final boolean portCube;
 
-        Spec(String noun, String finishAt, int particle, float particleSize, boolean bigStartMarker, boolean portCube) {
+        Spec(String noun, String finishAt, int particle, float particleSize) {
             this.noun = noun;
             this.finishAt = finishAt;
             this.particle = particle;
             this.particleSize = particleSize;
-            this.bigStartMarker = bigStartMarker;
-            this.portCube = portCube;
         }
 
         /** "Cable" or "Pipe". */
@@ -145,6 +139,11 @@ public final class RoutePlacer {
 
         /** The parts a route found by route would lay, as boxes in world voxels (the preview's outline). */
         abstract List<int[]> boxes(Routed<P> r, int tier, KitSpec spec);
+
+        /** Half the size (voxels) of the cube the preview marks a start with (KitPreview.startMarker). By default the small one. */
+        int half(int tier, KitSpec spec) {
+            return 1;
+        }
 
         /** The route's polyline for its particles: {x, y, z} in world voxels, then the offset (blocks) of the leg ending there. */
         abstract List<double[]> trace(Routed<P> r);

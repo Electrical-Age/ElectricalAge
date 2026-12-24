@@ -26,7 +26,7 @@ public final class PipePlacer {
     }
 
     /** The pipe kit in RoutePlacer's one flow (a route's path: the router's points). */
-    static final RoutePlacer.Spec<List<long[]>> ROUTE = new RoutePlacer.Spec<>("pipe", "a port or pipe", 0x55C8FF, 0.8f, true, false) {
+    static final RoutePlacer.Spec<List<long[]>> ROUTE = new RoutePlacer.Spec<>("pipe", "a port or pipe", 0x55C8FF, 0.8f) {
         @Override
         RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, KitSpec spec,
                                 boolean start, boolean click) {
@@ -44,6 +44,11 @@ public final class PipePlacer {
             // (the preview says nothing before a start: its outline is enough)
             if (at == null) return RoutePlacer.Click.none(click || !start ? mods.eln.i18n.I18N.tr("No room for a pipe there") : null);
             return new RoutePlacer.Click(end(at), join, port != null, port != null, null);
+        }
+
+        @Override
+        int half(int tier, KitSpec spec) {
+            return pipe(spec, tier).grid() / 2;
         }
 
         @Override
