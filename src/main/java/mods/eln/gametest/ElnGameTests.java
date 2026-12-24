@@ -448,7 +448,7 @@ public final class ElnGameTests {
         "links_cut_beside_no_link", "links_cut_beside_frozen_no_link", "links_cut_beside_frozen_there_no_link", "links_cut_end_to_end_no_link", "links_cut_at_pin_no_link",
         "links_cut_own_route_no_link", "links_cut_own_route_frozen_no_link", "links_cut_own_route_frozen_there_no_link", "links_cut_own_route_laid_frozen_no_link", "links_cut_doubles_back",
         // (cable or a device added to a cable that lies against another, unjoined: those two still no link)
-        "links_edit_joins_branch", "links_edit_joins_extend", "links_edit_joins_against_end", "links_edit_joins_burnt_end", "links_edit_joins_burnt_branch", "links_edit_joins_frozen_end", "links_edit_joins_tap",
+        "links_edit_joins_branch", "links_edit_joins_extend", "links_edit_joins_against_end", "links_edit_joins_burnt_end", "links_edit_joins_burnt_branch", "links_edit_joins_frozen_end", "links_edit_joins_tap", "links_edit_joins_burnt_tap",
         // (a route lying against its own first leg across a face: joined only along itself)
         "route_beside_its_first_leg", "route_beside_its_first_leg_frozen", "route_beside_its_first_leg_frozen_there", "route_beside_its_first_leg_then_edited");
 

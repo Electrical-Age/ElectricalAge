@@ -3901,7 +3901,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         List<Pin> all = new ArrayList<>();
         for (int i = 6; i < SLOTS; i++) if (sideElementList[i] != null) all.addAll(pins(sideElementList[i]));
         for (Pin p : all) {
-            for (Taking t : nonCableOnly ? List.<Taking>of() : cableTaking(this, p.contact, 0))
+            for (Taking t : nonCableOnly ? List.<Taking>of() : cableTaking(this, p.contact, 0, true))
                 for (CablePart at : t.all()) CableLinks.add(at, CableLinks.implied(CableLinks.TERM_ELEMENT, -1, 0, 0, 0, p.slot, p.lrdu.toInt(), 0));
             for (Pin q : recordOnly ? List.<Pin>of() : all) {
                 if (q.slot <= p.slot || !meet(p, q) || !compareConnectionMask(p.mask, q.mask)) continue;
@@ -3928,8 +3928,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * (Baughn: a pin touching a cable is connected to it; every cable it touches, Q4).
      */
     static List<Taking> cableTaking(VoxelNode b, int[] contact, int mask) {
+        return cableTaking(b, contact, mask, false);
+    }
+
+    /** ... burnt ones too if burntToo (a record pass: ends(true)). */
+    private static List<Taking> cableTaking(VoxelNode b, int[] contact, int mask, boolean burntToo) {
         List<Taking> out = new ArrayList<>();
-        for (CableNet.Conductor k : b.cables.live()) {
+        for (CableNet.Conductor k : burntToo ? b.cables.valid() : b.cables.live()) {
             if (mask != 0 && !compareConnectionMask(mask, k.mask())) continue;
             List<CablePart> all = new ArrayList<>();
             for (CablePart c : k.parts)
@@ -4053,7 +4058,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             List<Taking> to = new ArrayList<>();
             if (pin != null) {
                 if (!SignalFitting.across(pin))   // (a tip on the face: connectFittingsAcross)
-                    for (Taking t : cableTaking(this, pin[2], f.pinMask())) if (fittingTakes(f, t.k())) to.add(t);
+                    for (Taking t : cableTaking(this, pin[2], f.pinMask(), true)) if (fittingTakes(f, t.k())) to.add(t);
             } else if (!f.busPin()) {
                 // (an old pinless fitting: no rule picks a cable for it any more, Baughn 2026-12-02: "no way to make them
                 // sensible", they are listed for replacing, /elnlab oldfittings. A link it has as a stored joint stays.)
@@ -4120,7 +4125,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (fittingLoad(p) == null && fittingBus(p) == null || !(p instanceof SignalFitting f) || f.head() != face) continue;
             int[][] pin = f.pin();
             if (pin == null || !SignalFitting.across(pin)) continue;
-            for (Taking t : cableTaking(b, shifted(pin[2], dir, 1), f.pinMask())) {
+            for (Taking t : cableTaking(b, shifted(pin[2], dir, 1), f.pinMask(), true)) {
                 if (!fittingTakes(f, t.k())) continue;
                 for (CablePart at : t.all())
                     CableLinks.add(at, CableLinks.implied(CableLinks.TERM_FITTING, -1, f.x(), f.y(), f.z(), back.getStepX(), back.getStepY(), back.getStepZ()));
@@ -4130,7 +4135,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     /** Hosted elements and cable ends meeting at a point in this block (on the element's face, or an inner corner). */
     private void connectElementsToCables() {
-        List<End> all = ends();
+        List<End> all = ends(recordOnly);
         for (End a : all) {
             if (a.elSide < 0) continue;
             for (End b : all) {
@@ -4182,7 +4187,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
 
     private void pinToCables(Direction dir, VoxelNode a, Pin p, VoxelNode b, int[] contact) {
         var step = dir.getInverse().toEnumFacing();   // (from b's block to a's)
-        for (Taking t : cableTaking(b, contact, 0))
+        for (Taking t : cableTaking(b, contact, 0, true))
             for (CablePart at : t.all())
                 CableLinks.add(at, CableLinks.implied(CableLinks.TERM_ELEMENT, -1, step.getStepX(), step.getStepY(), step.getStepZ(), p.slot, p.lrdu.toInt(), 0));
     }
@@ -4391,7 +4396,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         if (other instanceof mods.eln.node.FacePins fp)   // an edge with several pins: only by pin (connectPeerPins)
             for (var pin : fp.facePins(side.getInverse()))
                 if (side.getInverse().applyLRDU(pin.lrdu()).toEnumFacing().get3DDataValue() == a) return null;
-        for (CableNet.Conductor k : cables.live())
+        for (CableNet.Conductor k : recordOnly ? cables.valid() : cables.live())   // (recorded on a burnt one: ends(true))
             for (CablePart c : k.parts) {
                 List<CablePart.Port> ps = c.cablePorts();
                 for (CablePart.Port p : ps) {
@@ -4425,7 +4430,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             int a = dir.getInverse().applyLRDU(pin.lrdu()).toEnumFacing().get3DDataValue();
             int along = 8 + pin.leftward() * (lx != 0 ? lx : lz);
             boolean byJoint = linksFrozen && !recordOnly;   // (frozen: the pins its stored joints name)
-            for (CableNet.Conductor k : cables.live()) {
+            for (CableNet.Conductor k : recordOnly ? cables.valid() : cables.live()) {
                 if (!byJoint && k.face != a) continue;
                 CablePart at = null;
                 CablePart.Port atPort = null;

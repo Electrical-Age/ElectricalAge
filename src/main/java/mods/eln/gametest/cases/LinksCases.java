@@ -768,10 +768,11 @@ public final class LinksCases {
      * from A's side; A's end laid on from; a route ended on A's end, clicked; the same with B away and A's end at the face,
      * from the next block; the first, the third and the fourth while A is burnt, then A repaired; the same in stopped land, then thawed; a Voltage Probe
      * with its pin on A's side (LV cables, end to end); A and B joined, A burnt, B given a branch, A repaired: still joined, the branch too; B laid against A
-     * while A is burnt, then A repaired: joined.
+     * while A is burnt, then A repaired: joined; a probe, a machine and a machine with face pins (signal cable) placed
+     * against A while it is burnt: joined.
      */
     static final class EditJoins implements TestCase {
-        static final String[] ROWS = {"branch", "extend", "against_end", "end_at_face", "burnt_end", "burnt_branch", "burnt_face", "burnt_touch", "frozen_end", "tap", "repaired"};
+        static final String[] ROWS = {"branch", "extend", "against_end", "end_at_face", "burnt_end", "burnt_branch", "burnt_face", "burnt_touch", "burnt_tap", "burnt_machine", "burnt_machine_pin", "frozen_end", "tap", "repaired"};
         static final int VHV = CablePart.tierOf("Very High Voltage Cable");
         final String row;
         String err = "", note = "";
@@ -814,17 +815,20 @@ public final class LinksCases {
             var kit = mods.eln.node.voxel.KitSupply.of(p.getMainHandItem());
             try {
                 // (tapped: LV cables meeting end to end, a VHV one leaves a probe no room beside it)
-                boolean tap = row.equals("tap"), face = row.endsWith("_face");
-                int tier = tap ? CableCases.LV : VHV, za = tap ? 12 : 8, zb = tap ? 12 : 10;
+                boolean tap = row.endsWith("tap"), machine = row.contains("machine"), pin = row.endsWith("_pin"), face = row.endsWith("_face");
+                boolean burntTap = row.equals("burnt_tap");
+                int tier = burntTap ? VHV : pin ? CablePart.tierOf("Signal Cable") : tap || machine ? CableCases.LV : VHV, za = burntTap ? 14 : tap ? 12 : pin ? 4 : 8, zb = tap ? 12 : 10;
                 CablePart ka = new CablePart(tier, CableCases.DOWN, new int[]{6, 0, za, 16, 0, za}), kb = new CablePart(tier, CableCases.DOWN, new int[]{0, 0, zb, 16, 0, zb});
                 CableCases.voxel(c, a, List.of(ka));
-                boolean later = row.equals("burnt_touch");
+                boolean later = row.equals("burnt_touch") || machine;
                 if (!face && !later) CableCases.voxel(c, b, List.of(kb));
                 if (!row.equals("repaired") && !face && !later)
                     for (int i = 0; i < 2; i++) for (BlockPos q : new BlockPos[]{a, b}) if (i == 0) c.voxelByEntity(q).clearJointsForTests(); else c.voxelByEntity(q).reconnect();
                 VoxelNode va = c.voxelByEntity(a);
                 if (row.startsWith("burnt") || row.equals("repaired")) va.burnableOf(ka).burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
-                if (later) CableCases.voxel(c, b, List.of(kb));
+                if (later && !machine) CableCases.voxel(c, b, List.of(kb));
+                if (machine && !pin) Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), b, Direction.XN);
+                if (pin && ShaftArtCases.placeLooking(c, mods.eln.robotics.Robotics.DRIVE_ID, b, ShaftArtCases.SOUTH) == null) throw new IllegalStateException("no drive");
                 if (row.startsWith("frozen")) mods.eln.node.NodeBase.simulationVeto = n -> true;
                 if (row.startsWith("frozen")) for (BlockPos q : new BlockPos[]{a, b}) c.voxelByEntity(q).reconnect();
                 // (clicks in voxels from block (1, 1, 1): A x 38..48, z 40; B x 48..64, z 42; tops at 2)
@@ -833,13 +837,14 @@ public final class LinksCases {
                     case "extend" -> new int[][]{{38, 2, 40}, {12, 0, 40}, {12, 0, 40}};
                     case "end_at_face", "burnt_face" -> new int[][]{{70, 0, 40}, {47, 2, 40}};
                     case "repaired" -> new int[][]{{58, 0, 70}, {58, 2, 42}};
-                    case "tap", "burnt_touch" -> new int[0][];
+                    case "tap", "burnt_tap", "burnt_touch", "burnt_machine", "burnt_machine_pin" -> new int[0][];
                     default -> new int[][]{{12, 0, 40}, {39, 2, 40}};
                 };
                 for (int[] at : clicks) SelfCrossCases.Loop.click(c, p, kit, at);
                 note += "charged " + (1024 - kit.length()) + ", active " + mods.eln.node.voxel.RoutePlacer.active(p.getUUID()) + "; ";
-                if (row.equals("tap")) {
-                    String e = va.placeAnywhere(VoxelDeviceCases.desc("Voltage Probe").newItemStack(), Direction.YN, 11 / 16.0, 0.03, 0.65, p);
+                if (tap) {
+                    // (a burnt cable isn't aimed at: the probe set down where its pin touches it)
+                    String e = va.placeAnywhere(VoxelDeviceCases.desc("Voltage Probe").newItemStack(), Direction.YN, 11 / 16.0, 0.03, burntTap ? 0.5 : 0.65, p);
                     if (e != null) throw new IllegalStateException("probe: " + e);
                 }
                 if (row.startsWith("burnt") || row.equals("repaired")) va.burnableOf(ka).repair();
@@ -858,7 +863,8 @@ public final class LinksCases {
                         note += q.subtract(c.at(0, 0, 0)).toShortString() + " #" + k.id + " " + java.util.Arrays.toString(k.points) + k.joints.stream().map(CableLinks::describe).toList() + "; ";
                         boolean old = k.id == 1 && (q.equals(a) || q.equals(b) && !face);
                         for (int[] j : k.joints) {
-                            if (CableLinks.kind(j) == CableLinks.TERM_ELEMENT) joined |= row.equals("tap") && q.equals(a);
+                            if (CableLinks.kind(j) == CableLinks.TERM_ELEMENT) joined |= tap && q.equals(a);
+                            if (CableLinks.kind(j) == CableLinks.TERM_NEIGHBOUR) joined |= machine && (pin == (j[4] == CableLinks.TERM_PIN));
                             if (CableLinks.kind(j) != CableLinks.CONT && CableLinks.kind(j) != CableLinks.SPLICE && CableLinks.kind(j) != CableLinks.TOUCH) continue;
                             BlockPos t = q.offset(j[2], j[3], j[4]);
                             boolean toOld = j[5] == 1 && (t.equals(a) || t.equals(b) && !face);
