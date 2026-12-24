@@ -12,7 +12,7 @@ import static mods.eln.i18n.I18N.tr;
 public class SixNodeDescriptor extends GenericItemBlockUsingDamageDescriptor {
     /** Placement refusals, one wording each for six-node, transparent and voxel placing (keys: tr() them where shown). */
     public static final String NO_SPACE = "Not enough space for this block";
-    /** ... the face clicked has no solid block behind it (SixNodeBlock.getIfOtherBlockIsSolid). */
+    /** ... the face clicked has no solid block behind it (Support). */
     public static final String NO_SUPPORT = "Needs a solid block behind that face";
     /** ... the block to place into holds something that isn't replaceable. */
     public static final String IN_THE_WAY = "Something is in the way";

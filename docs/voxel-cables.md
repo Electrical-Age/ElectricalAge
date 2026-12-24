@@ -19,6 +19,7 @@ unless a path says otherwise. Fluid physics and the MNA itself: see simulation.m
 | `RoutePlacer`, `CablePlacer`, `PipePlacer`, `KitPreview` | server | Kit UX, one flow for both kinds: `RoutePlacer` holds the route (start, waypoints, finish, undo, lapse); `CablePlacer.ROUTE` and `PipePlacer.ROUTE` are the kinds' specs (where a click ends, routing, laying, the preview's answer); `KitPreview` one preview through the spec, outlines sent as `Eln.packetKitPreview`; a failed click's reason (no route, can't reach a waypoint, can't lay) as `Eln.packetRouteNote`, drawn by client `RouteNoteHud` above the action bar for 3 s, since the preview's length line takes the action bar at once (Baughn 2026-11-18, #521) |
 | `PortAt` | server | What the port the player points at is for (client `PortHud`): the port a kit clicked there would take (`PipePlacer.portNear`, `CablePlacer.endAt` / `deviceEnd` / `fittingEnd`, a shaft end), the nearer of a flange and a terminal within 0.75 block of the aim; named by `FluidPort.label`, the element's `portLabel`, a fitting's `SignalFitting.portLabel`, else its kind (`node/PortLabels.generic`). Not for old six-node blocks (servers with voxel cables convert them on load) |
 | `KitItem`, `KitRecipes`, `CableKitItem`, `PipeKitItem`, `CableKitRecipes`, `PipeKitRecipes` | both | Kits: length in custom data "kitLen" (1024 voxels max). One shared fill/unroll code for both kinds (`KitRecipes`): coils or plates into a kit, a lone kit back to one block of coil or plates, kits merge up to a full kit with the rest left in the grid. A craft takes one unit a slot. Kits of a kind merge wherever they meet (`KitItem.pour`: `tick` in a player's inventory, the Toolbag's slots, `KitMoveMixin` on shift-click, `onClose` in containers, `onPickup`, kit clicked on kit) |
+| `Support` (`node`), `DeviceTarget` | server | What holds a device; which block and face a click with one means (see Chisel) |
 | `Mimic`, `ChiselItem`, `ChiselBrush` | server (`ChiselBrush`: both, pure) | Imitate passive decorative blocks (stairs, slabs, fences, walls, panes, bars, carpets); carve plain blocks (see Chisel) |
 | `CableConverter` | server | Six-node block -> voxel node and back |
 | `VoxelGeometry` | both (pure) | Parts -> textured quads; no client classes |
@@ -1183,6 +1184,16 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   preview (`KitPreview` is kits only).
 - Stored in the stack's custom data: `"brush"` (size, the pre-shape key) and `"shape"` (`ChiselBrush.Shape` ordinal,
   missing = cube). The name shows both: "Chisel (4, flat)" (`item.eln.chisel.shape.*`).
+- Devices on a chiselled block (Baughn: ground cables and breakers couldn't be placed on one). `DeviceTarget.of` says
+  what a click with a small device means, for the click and its preview: a voxel block takes it itself, on the face
+  behind the click, but a click on the outer face of the block it imitates (on the block's own plane, on no part or
+  device by `VoxelPick`) puts it in front, as on a plain block. `Support` is the one rule for what holds a device, small
+  or big: a full face (`SupportType.FULL`); a voxel block imitating something holds where that does, by the voxels of it
+  that are left, so a stair or fence with a cable in it holds what it holds without, and taking the cable out drops
+  nothing. To place (`Support.holds`): at least one voxel left right behind the device's body (a big machine: anywhere
+  on that face). To stay (`Support.keeps`): any of the block left; so chiselling behind a device doesn't drop it, and
+  the last of the block going does (`VoxelNode.clearHost` and the chisel tell the neighbours: a cable in the block keeps
+  its block state). `ChiselledSupportCases`.
 - Chosen in a radial menu: the wrench key (`key.eln.wrench`, C) with a chisel in the main hand opens
   `client/ChiselRadial` (inner ring sizes, outer ring shapes, centre = the brush so far) instead of reporting the
   wrench key to the server. Release the key over a segment (or click; clicks while held pick without closing; a click

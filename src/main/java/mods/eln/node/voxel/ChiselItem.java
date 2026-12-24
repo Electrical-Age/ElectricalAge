@@ -198,6 +198,7 @@ public class ChiselItem extends Item implements PipeTool {
             node.host = null;
             node.removeEmptyBlock();
         } else if (node.carved.isEmpty() && node.isEmptyNode()) node.removeEmptyBlock();   // (whole again: the plain block)
+        else if (left.isEmpty()) node.notifyNeighbor();   // (cables keep the voxel block; what leant on it drops: Support.keeps)
         return null;
     }
 }

@@ -120,9 +120,9 @@ public abstract class NodeBase {
             net.minecraft.world.level.block.state.BlockState bs = world.getBlockState(np);
             Block b = bs.getBlock();
             // 1.12 port, known bug fixed: 1.7.10 had `if (b.isSolidRender()) ;` (empty statement), so every neighbour
-            // counted as opaque and TransparentNodeElement.checkCanStay never removed unsupported devices. Same rule as
-            // TransparentNodeDescriptor.holds (a full face toward this block; a hopper counts as a floor).
-            if (bs.isFaceSturdy(world, np, direction.getInverse().toEnumFacing(), net.minecraft.world.level.block.SupportType.FULL)
+            // counted as opaque and TransparentNodeElement.checkCanStay never removed unsupported devices. A full
+            // face toward this block (a hopper counts as a floor), as for small devices.
+            if (Support.keeps(world, coordonate.pos(), direction)
                 || (direction == Direction.YN && b instanceof net.minecraft.world.level.block.HopperBlock))
                 neighborOpaque |= 1 << direction.getInt();
             if (isBlockWrappable(bs, world, np))

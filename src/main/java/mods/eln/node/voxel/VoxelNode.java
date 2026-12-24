@@ -54,11 +54,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     /** What's left of the imitated block, as boxes (none without one). */
     public List<int[]> hostBoxes() {
         if (host == null || coordonate.world() == null) return List.of();
-        List<int[]> boxes = Mimic.boxes(host, coordonate.world(), coordonate.pos());
-        if (carved == null || carved.isEmpty()) return boxes;
-        BitSet s = Mimic.voxels(boxes);
-        s.andNot(carved);
-        return Mimic.boxes(s);
+        if (carved == null || carved.isEmpty()) return Mimic.boxes(host, coordonate.world(), coordonate.pos());
+        return Mimic.boxes(hostVoxels());
+    }
+
+    /** What's left of the imitated block, as voxels (none without one). */
+    public BitSet hostVoxels() {
+        if (host == null || coordonate.world() == null) return new BitSet();
+        BitSet s = Mimic.voxels(Mimic.boxes(host, coordonate.world(), coordonate.pos()));
+        if (carved != null) s.andNot(carved);
+        return s;
     }
 
     /** The cables' conductors and their loads (server). */
@@ -91,7 +96,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /** Are the boxes' voxels all clear of taken? */
-    private static boolean free(List<int[]> boxes, BitSet taken) {
+    public static boolean free(List<int[]> boxes, BitSet taken) {
         BitSet want = new BitSet(4096);
         for (int[] b : boxes) fill(want, b);
         return !want.intersects(taken);
@@ -109,6 +114,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         markUsed();
         setNeedPublish(true);
         if (isEmptyNode()) removeEmptyBlock();
+        else notifyNeighbor();   // (the block state stays, what leant on the imitated block drops: Support.keeps)
     }
 
     /** Nothing of ours is left: the block becomes what it imitated again, or air. */
@@ -2483,6 +2489,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         // where it goes, in line on a cable, on a cable's end or beside one (DevicePlacer)
         var plan = DevicePlacer.plan(this, stack, slot, face, new double[]{hx, hy, hz}, player);
         if (plan.err() != null) return plan.err();
+        if (mods.eln.node.Support.carvedBehind(coordonate.world(), coordonate.pos(), face, bodyBox(d, face, plan.front(), plan.ox(), plan.oy(), plan.oz())))
+            return mods.eln.i18n.I18N.tr(mods.eln.node.six.SixNodeDescriptor.NO_SUPPORT);
         var cut = plan.cut();
         CablePart old = cut == null ? null : (CablePart) parts.get(cut.index());
         if (cut != null) DevicePlacer.apply(this, cut);

@@ -4,7 +4,6 @@ import mods.eln.Eln;
 import mods.eln.misc.Direction;
 import mods.eln.misc.LRDU;
 import mods.eln.network.ElnNet;
-import mods.eln.node.six.SixNodeBlock;
 import mods.eln.node.six.SixNodeItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -70,15 +69,10 @@ public final class DevicePreview {
         if (!(p.level() instanceof ServerLevel level)) return Shown.NONE;
         if (p.getMainHandItem().getItem() instanceof SixNodeItem item && previews(item) && CableConverter.convertOnLoad
             && SightLine.pick(p, p.blockInteractionRange()) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
-            var face = bh.getDirection();
-            BlockPos pos = bh.getBlockPos().relative(face);
             var h = bh.getLocation();
-            Direction side = Direction.fromIntMinecraftSide(face.get3DDataValue()).getInverse();
-            if (level.getBlockState(bh.getBlockPos()).getBlock() instanceof VoxelNodeBlock) {
-                pos = bh.getBlockPos();
-                if (level.getBlockEntity(pos) instanceof VoxelNodeEntity ve && ve.getNode() instanceof VoxelNode v)
-                    side = v.placeFace(face, v.aimed(VoxelNode.eyeOf(p), h));
-            }
+            DeviceTarget to = DeviceTarget.of(level, bh.getBlockPos(), bh.getDirection(), h, VoxelNode.eyeOf(p));
+            BlockPos pos = to.pos();
+            Direction side = to.side();
             var front = turned(item.descriptor.getFrontFromPlace(side, p), turn);
             int[] o = VoxelNode.snap(item.descriptor, side, front, h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ());
             var st = level.getBlockState(pos);
@@ -101,7 +95,7 @@ public final class DevicePreview {
                 } else show = false;
             } else if (!st.isAir() && !st.canBeReplaced()) show = false;
             if (show && err == null && !item.descriptor.allowedOnSide(side)) err = "side";
-            if (show && err == null && !SixNodeBlock.get().getIfOtherBlockIsSolid(level, pos, side)) err = "no support";
+            if (show && err == null && !mods.eln.node.Support.holds(level, pos, side, VoxelNode.bodyBox(item.descriptor, side, front, o[0], o[1], o[2]))) err = "no support";
             if (show) {
                 String key = pos.toShortString() + side + o[0] + "," + o[1] + "," + o[2] + front + item.descriptor.parentItemDamage + (err == null);
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -128,6 +122,12 @@ public final class DevicePreview {
     /** The front the preview shows for p now, or null if it shows nothing (GameTests). */
     public static LRDU previewFrontForTests(ServerPlayer p) {
         return compute(p, turn(p, p.getMainHandItem())).front();
+    }
+
+    /** What the preview shows for p now, as "block side ox,oy,oz front id ok" without spaces between ("" for nothing;
+     *  GameTests: the click puts it there). */
+    public static String previewKeyForTests(ServerPlayer p) {
+        return compute(p, turn(p, p.getMainHandItem())).key();
     }
 
     // ---- turning the device before it is placed (Baughn 2026-11-18, #513) ----

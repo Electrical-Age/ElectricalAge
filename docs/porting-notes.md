@@ -992,7 +992,8 @@ Stored links; persistence.md (`lf`, `ld`).
   steam's heat (~500 mB/s at full speed; the rest vents as a plume); hoppers: sides in, bottom out. Model
   `mods.eln.cad.models.SteamOven`. Test `steam_oven_cooks_with_steam`.
 - Devices (transparent and six-node) can be placed against any full face, not only opaque cubes (Baughn): a top
-  slab, the underside of a bottom slab or stair, a stair's back, glass (`TransparentSupportCases`).
+  slab, the underside of a bottom slab or stair, a stair's back, glass (`TransparentSupportCases`); a chiselled block by what is left of it (`Support`; voxel-cables.md,
+  Chisel).
 - Egg incubator: its windows are glass (the 1.7.10 texture left them fully transparent, so the model looked like a bare
   frame; Baughn), and the egg sits higher and larger in the nest (it was half sunk in the bowl).
 - Boiler: a feedwater pipe flange at the centre of its right flank (`front.right()`), into the vessel through a check

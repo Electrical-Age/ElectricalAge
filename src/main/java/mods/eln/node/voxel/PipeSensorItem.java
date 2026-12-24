@@ -84,19 +84,16 @@ public class PipeSensorItem extends Item implements PipeTool {
     public static String placeDeviceForTests(Level level, BlockPos at, net.minecraft.core.Direction clicked, Vec3 hit, int sensing, Player player) {
         mods.eln.node.six.SixNodeDescriptor d = device(sensing);
         if (d == null) return mods.eln.i18n.I18N.tr("Can't place that");
-        BlockPos pos = at.relative(clicked);
-        mods.eln.misc.Direction face = mods.eln.misc.Direction.fromIntMinecraftSide(clicked.get3DDataValue()).getInverse();
-        VoxelNode v = null;
         if (level.getBlockEntity(at) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
-            VoxelNode.Aimed aimed = n.aimed(VoxelNode.eyeOf(player), hit);   // (by the player's line of sight: VoxelPick)
-            int part = aimed.part();
+            int part = n.aimed(VoxelNode.eyeOf(player), hit).part();   // (by the player's line of sight: VoxelPick)
             if (part >= 0 && !(n.parts.get(part) instanceof CablePart))
                 return mods.eln.i18n.I18N.tr("Must be placed on a solid face");
-            pos = at;
-            face = n.placeFace(clicked, aimed);
-            v = n;
-        } else if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) v = n;
-        if (!mods.eln.node.six.SixNodeBlock.get().getIfOtherBlockIsSolid(level, pos, face)) return mods.eln.i18n.I18N.tr(mods.eln.node.six.SixNodeDescriptor.NO_SUPPORT);
+        }
+        DeviceTarget to = DeviceTarget.of(level, at, clicked, hit, VoxelNode.eyeOf(player));
+        BlockPos pos = to.pos();
+        mods.eln.misc.Direction face = to.side();
+        VoxelNode v = level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? n : null;
+        if (!mods.eln.node.Support.holds(level, pos, face, null)) return mods.eln.i18n.I18N.tr(mods.eln.node.six.SixNodeDescriptor.NO_SUPPORT);
         boolean fresh = v == null;
         if (fresh) {
             var old = level.getBlockState(pos);

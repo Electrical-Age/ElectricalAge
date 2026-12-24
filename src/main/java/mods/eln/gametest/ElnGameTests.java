@@ -162,6 +162,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.HostedMachineCases.addTo(l);
         mods.eln.gametest.cases.LowLevelCases.addTo(l);
         mods.eln.gametest.cases.HubSlotCases.addTo(l);
+        mods.eln.gametest.cases.ChiselledSupportCases.addTo(l);
         return l;
     }
 

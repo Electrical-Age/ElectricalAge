@@ -42,7 +42,6 @@ public class SixNodeItem extends Item implements IDescriptorItem {
         // sensor items do (plan #653 step 2, Baughn 2026-11-29, option b: no new devices on a face)
         if (descriptor instanceof mods.eln.sixnode.pipetransmitter.PipeTransmitterDescriptor t)
             return mods.eln.node.voxel.PipeSensorItem.fitByClick(ctx, mods.eln.node.voxel.VoxelNode.eyeOf(ctx.getPlayer()), t.sensing);
-        // the block in front of the clicked face, and the element faces back toward the clicked block
         // once cables are voxel cables (ElnConfig [cables] convertOnLoad), the old cable items are coils: ingredients and
         // device parts, not placed (Baughn 2026-10-18); a cable kit lays cable
         if (mods.eln.node.voxel.CableConverter.convertOnLoad && (descriptor instanceof mods.eln.sixnode.electricalcable.ElectricalCableDescriptor
@@ -61,16 +60,10 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                 return InteractionResult.FAIL;
             }
         }
-        BlockPos pos = ctx.getClickedPos().relative(ctx.getClickedFace());
-        Direction direction = Direction.fromIntMinecraftSide(ctx.getClickedFace().get3DDataValue()).getInverse();
-        // clicking a voxel block (its cables or pipes): the device goes into that block, on the face behind the click
         net.minecraft.world.phys.Vec3 h = ctx.getClickLocation();
-        if (world.getBlockState(ctx.getClickedPos()).getBlock() instanceof mods.eln.node.voxel.VoxelNodeBlock) {
-            pos = ctx.getClickedPos();
-            if (world.getBlockEntity(pos) instanceof mods.eln.node.voxel.VoxelNodeEntity ve && ve.getNode() instanceof mods.eln.node.voxel.VoxelNode v)
-                direction = v.placeFace(ctx.getClickedFace(), v.aimed(mods.eln.node.voxel.VoxelNode.eyeOf(ctx.getPlayer()), h));
-        }
-        boolean ok = placeAt(ctx.getItemInHand(), ctx.getPlayer(), world, pos, direction,
+        var to = mods.eln.node.voxel.DeviceTarget.of(world, ctx.getClickedPos(), ctx.getClickedFace(), h, mods.eln.node.voxel.VoxelNode.eyeOf(ctx.getPlayer()));
+        BlockPos pos = to.pos();
+        boolean ok = placeAt(ctx.getItemInHand(), ctx.getPlayer(), world, pos, to.side(),
             new double[]{h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ()});
         if (ok && ctx.getPlayer() != null && !ctx.getPlayer().isCreative()) ctx.getItemInHand().shrink(1);
         if (ok && ctx.getPlayer() != null) LAST_PLACED.put(ctx.getPlayer().getUUID(), new Placed(pos, world.getGameTime()));
@@ -94,6 +87,8 @@ public class SixNodeItem extends Item implements IDescriptorItem {
         SixNodeBlock block = SixNodeBlock.get();
         boolean anywhere = at != null && descriptor.placeAnywhere() && mods.eln.node.voxel.CableConverter.convertOnLoad;
         BlockState old = world.getBlockState(pos);
+        // (one that goes anywhere: by its place, once that is planned; here only whether the face holds anything)
+        int[] box = anywhere ? null : descriptor.footprintBox(direction.getInt());
         if (old.isAir() || old.canBeReplaced()) {
             Coordonate coord = new Coordonate(pos, world);
             String error;
@@ -103,7 +98,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                 if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(error));
                 return false;
             }
-            if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
+            if (!mods.eln.node.Support.holds(world, pos, direction, box)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
             GhostGroup ghostgroup = descriptor.getGhostGroup(direction, LRDU.Up);
             if (ghostgroup != null) ghostgroup.plot(coord, coord, descriptor.getGhostGroupUuid());
 
@@ -133,7 +128,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             if (!(world.getBlockEntity(pos) instanceof mods.eln.node.voxel.VoxelNodeEntity ve) || !(ve.getNode() instanceof mods.eln.node.voxel.VoxelNode v))
                 return refuse(player, "That block isn't ready yet: try again");
             if (anywhere) {
-                if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
+                if (!mods.eln.node.Support.holds(world, pos, direction, box)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
                 String err = v.placeAnywhere(stack, direction, at[0], at[1], at[2], player);
                 if (err != null && player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(err));
                 return err == null;
@@ -143,7 +138,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                 if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(mods.eln.i18n.I18N.tr("No room on that face")));
                 return false;
             }
-            if (!block.getIfOtherBlockIsSolid(world, pos, direction)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
+            if (!mods.eln.node.Support.holds(world, pos, direction, box)) return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
             String error = descriptor.checkCanPlace(new Coordonate(pos, world), direction, LRDU.Up);
             if (error != null) {
                 if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(error));
@@ -163,7 +158,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                 world.removeBlock(pos, false);
                 return refuse(player, mods.eln.i18n.I18N.tr("Cleared empty block; try again"));
             }
-            if (!sixNode.getSideEnable(direction) && block.getIfOtherBlockIsSolid(world, pos, direction)) {
+            if (!sixNode.getSideEnable(direction) && mods.eln.node.Support.holds(world, pos, direction, box)) {
                 sixNode.createSubBlock(stack, direction, player);
                 return true;
             }

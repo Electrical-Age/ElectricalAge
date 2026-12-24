@@ -244,8 +244,8 @@ public class SixNode extends Node {
     }
 
     /**
-     * A device whose wall went (its face toward this block isn't full any more: SixNodeBlock.getIfOtherBlockIsSolid,
-     * the placement rule) drops with its contents (Baughn: six nodes need support too). A plain six-node block with
+     * A device whose wall went (Support.keeps: its face toward this block isn't full any more, or nothing of a
+     * chiselled one is left) drops with its contents (Baughn: six nodes need support too). A plain six-node block with
      * nothing left goes; a voxel block decides for itself (afterSubBlockDeleted).
      */
     protected void dropUnsupported() {
@@ -255,7 +255,7 @@ public class SixNode extends Node {
         boolean dropped = false;
         for (int i = 0; i < SLOTS; i++) {
             SixNodeElement e = sideElementList[i];
-            if (e != null && !SixNodeBlock.get().getIfOtherBlockIsSolid(w, pos, e.side)) {
+            if (e != null && !mods.eln.node.Support.keeps(w, pos, e.side)) {
                 deleteSlot(null, i);
                 dropped = true;
             }

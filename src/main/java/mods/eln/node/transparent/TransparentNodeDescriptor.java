@@ -8,7 +8,6 @@ import mods.eln.misc.*;
 import mods.eln.node.transparent.TransparentNode.FrontType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HopperBlock;
-import net.minecraft.world.level.block.SupportType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.ItemStack;
@@ -101,14 +100,11 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
     }
 
     /**
-     * Does the block next to coord, toward to, hold a device on its face toward it? Any full face does (Baughn): a full
-     * block, the top of a slab or of an upside-down stair, the back of a stair, glass. 1.12 asked for a whole opaque
-     * cube.
+     * Does the block next to coord, toward to, hold a device on its face toward it? As for small devices (Support); of
+     * a chiselled one any voxel left on that face will do.
      */
     public static boolean holds(Coordonate coord, Direction to) {
-        Level w = coord.world();
-        var pos = coord.pos().relative(to.toEnumFacing());
-        return w.getBlockState(pos).isFaceSturdy(w, pos, to.getInverse().toEnumFacing(), SupportType.FULL);
+        return mods.eln.node.Support.holds(coord.world(), coord.pos(), to, null);
     }
 
     /**

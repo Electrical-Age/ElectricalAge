@@ -111,10 +111,9 @@ public final class TransparentSupportCases {
             // a stair facing east: its full back is its east face, its west face is the step
             BlockPos s = ctx.at(5, 2, 3);
             level.setBlockAndUpdate(s, stair);
-            var sb = mods.eln.node.six.SixNodeBlock.get();
-            six = "back " + sb.getIfOtherBlockIsSolid(level, s.east(), mods.eln.misc.Direction.XN)
-                + ", step side " + sb.getIfOtherBlockIsSolid(level, s.west(), mods.eln.misc.Direction.XP)
-                + ", under " + sb.getIfOtherBlockIsSolid(level, s.below(), mods.eln.misc.Direction.YP);
+            six = "back " + mods.eln.node.Support.holds(level, s.east(), mods.eln.misc.Direction.XN, null)
+                + ", step side " + mods.eln.node.Support.holds(level, s.west(), mods.eln.misc.Direction.XP, null)
+                + ", under " + mods.eln.node.Support.holds(level, s.below(), mods.eln.misc.Direction.YP, null);
         }
 
         public int ticks() {
