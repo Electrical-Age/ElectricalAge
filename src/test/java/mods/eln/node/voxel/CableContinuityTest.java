@@ -134,7 +134,10 @@ public class CableContinuityTest {
 
     /**
      * The drawn cable cut square across each hung span, a hair either side of each point of its curve: both cuts hold the
-     * whole cross-section, where the span is and turned as it is. What is wrong (the first two of a span).
+     * whole cross-section, where the span is and turned as it is, each of its four sides drawn all along. What is wrong
+     * (the first two of a span). It can't see the last ENDS voxels at either end (the joints there are mitred, not
+     * square: shapesHoldTogether checks their rings), a step under JOG or a gap in a side under
+     * twice that (what a hard bend's lean comes to), a caved-in side, or a face too many inside.
      */
     static List<String> sections(Object[] sc, List<CableRouter.Step> steps, List<CableHang.Hang> hangs, List<double[]> faces) {
         List<String> bad = new ArrayList<>();
@@ -144,12 +147,14 @@ public class CableContinuityTest {
         for (CableHang.Hang hg : hangs) {
             int n = 0;
             for (CableShape.Ring r : shape.rings()) {
-                if (r.kind() != CableShape.SMOOTH || r.s() < hg.from() + 0.3 || r.s() > hg.to() - 0.3) continue;
+                if (r.kind() != CableShape.SMOOTH || r.s() < hg.from() + ENDS || r.s() > hg.to() - ENDS) continue;
                 double[] dir = CableShape.ringDir(r);
                 for (double off : new double[]{-0.05, 0.05}) {
                     double[] at = VoxelGeometry.axpy(r.c(), dir, off), lo = {9, 9}, hi = {-9, -9};
+                    List<double[]> cuts = new ArrayList<>();   // (each face's cut, u0 v0 u1 v1)
                     for (double[] q : faces) {
                         int m = (int) q[0];
+                        double[] first = null;
                         for (int i = 0; i < m; i++) {
                             int j = (i + 1) % m;
                             double[] a = {q[1 + 3 * i] - at[0], q[2 + 3 * i] - at[1], q[3 + 3 * i] - at[2]}, b = {q[1 + 3 * j] - at[0], q[2 + 3 * j] - at[1], q[3 + 3 * j] - at[2]};
@@ -157,6 +162,8 @@ public class CableContinuityTest {
                             if ((pa < 0) == (pb < 0)) continue;
                             double[] x = VoxelGeometry.lerp(a, b, pa / (pa - pb));
                             double[] uv = {VoxelGeometry.dot(x, r.b()), VoxelGeometry.dot(x, r.n())};
+                            if (first == null) first = uv;
+                            else cuts.add(new double[]{first[0], first[1], uv[0], uv[1]});
                             // (past it: another leg of the route, or the bend's far side, its middle hardly further off)
                             if (Math.abs(uv[0]) > w + JOG || Math.abs(uv[1]) > h + JOG) continue;
                             for (int c = 0; c < 2; c++) {
@@ -168,10 +175,34 @@ public class CableContinuityTest {
                     double miss = Math.max(Math.max(Math.abs(lo[0] + w), Math.abs(hi[0] - w)), Math.max(Math.abs(lo[1] + h), Math.abs(hi[1] - h)));
                     if (miss > JOG && n++ < 2)
                         bad.add(String.format("hung span's section off by %.2f px at %s [%.2f,%.2f..%.2f,%.2f]", miss, CableShapeTest.p(r.c()), lo[0], lo[1], hi[0], hi[1]));
+                    for (int e = 0; e < 4 && miss <= JOG; e++) {
+                        double open = open(cuts, e / 2, (e % 2 == 0 ? -1 : 1) * (e < 2 ? w : h), e < 2 ? h : w);
+                        if (open > 2 * JOG && n++ < 2)
+                            bad.add(String.format("hung span's %s side open over %.2f px at %s", e == 0 ? "-b" : e == 1 ? "+b" : e == 2 ? "under" : "top", open, CableShapeTest.p(r.c())));
+                    }
                 }
             }
         }
         return bad;
+    }
+
+    /** The voxels at a hung span's ends that sections can't look at. */
+    static final double ENDS = 0.3;
+
+    /** How much of a section's side (at at on axis, half long either way along the other) no cut lies on (a hard bend's
+     *  sides lean a little off it a hair from the ring). */
+    private static double open(List<double[]> cuts, int axis, double at, double half) {
+        List<double[]> on = new ArrayList<>();
+        for (double[] c : cuts)
+            if (Math.abs(c[axis] - at) < 2 * JOG && Math.abs(c[2 + axis] - at) < 2 * JOG) on.add(new double[]{Math.min(c[1 - axis], c[3 - axis]), Math.max(c[1 - axis], c[3 - axis])});
+        on.sort(java.util.Comparator.comparingDouble(q -> q[0]));
+        double reach = -half, open = 0;
+        for (double[] q : on) {
+            if (q[1] < -half || q[0] > half) continue;   // (another leg of the route)
+            open += Math.max(0, q[0] - reach);
+            reach = Math.max(reach, q[1]);
+        }
+        return open + Math.max(0, half - reach);
     }
 
     /** -Dcable.continuity.pictures=DIR: each finding's scene drawn close round it, from two sides (the first 24). */
@@ -460,8 +491,9 @@ public class CableContinuityTest {
 
     /** Rooms past the first ROOMS that found a fault once: a route's end off its wall half a voxel (1146), a hung span
      *  through a block's corner (1439, 1712, 2189, 2513), a cut on a knee's turn (1909), pieces parting a hair off a ring (2069,
-     *  2419). */
-    static final int[] FOUND = {1146, 1439, 1712, 1909, 2069, 2189, 2419, 2513};
+     *  2419). One the checker was wrong about (282), and spans that hang only as the landing may dip a little
+     *  (1152, 1240, 2838) or from past a corner (1197, 1412, 1753, 2941). */
+    static final int[] FOUND = {282, 1146, 1152, 1197, 1240, 1412, 1439, 1712, 1753, 1909, 2069, 2189, 2419, 2513, 2838, 2941};
 
     /** The scenes the drawing tests run: the first n of scene, the rooms, and those that found a fault. */
     static int[] seeds(int n) {

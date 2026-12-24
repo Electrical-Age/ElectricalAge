@@ -24,7 +24,7 @@ public class CableShapeTest {
     void shapesHoldTogether() throws Exception {
         List<String> found = new ArrayList<>();
         int routed = 0, rings = 0, spans = 0, hung = 0, knees = 0;
-        List<String> unhung = new ArrayList<>();
+        List<String> unhung = new ArrayList<>(), cornered = new ArrayList<>();
         int[] seeds = CableContinuityTest.seeds(SCENES);
         for (int seed : seeds) {
             Object[] sc = CableContinuityTest.scene(seed);
@@ -45,17 +45,18 @@ public class CableShapeTest {
             Rests.enabled = rests;
             CableShape.Shape shape;
             List<CableHang.Hang> hangs;
-            List<double[]> air;
             try {
                 hangs = CableHang.hangs(w, kind, steps);
                 // (free spans the solver found no curve for: drawn straight through the air)
                 CableHang.Route r = CableHang.route(w, kind, steps);
-                air = CableHang.spans(r);
-                for (double[] sp : air) {
+                for (double[] sp : CableHang.spans(r)) {
                     if (CableHang.shortDrop(r, sp)) continue;
                     spans++;
-                    boolean got = false;
-                    for (CableHang.Hang h : hangs) got |= h.from() <= sp[0] + 1e-6 && h.to() >= sp[1] - 1e-6;
+                    boolean got = false, whole = false;
+                    double[] in = CableHang.pastCorners(r, sp, kind.height(), kind.width());   // (a corner there drawn as routed)
+                    for (CableHang.Hang h : hangs) got |= h.from() <= in[0] + 1e-6 && h.to() >= in[1] - 1e-6;
+                    for (CableHang.Hang h : hangs) whole |= h.from() <= sp[0] + 1e-6 && h.to() >= sp[1] - 1e-6;
+                    if (got && !whole) cornered.add("seed " + seed + " span " + sp[0] + ".." + sp[1]);
                     if (got) hung++;
                     else unhung.add("seed " + seed + " span " + sp[0] + ".." + sp[1]);
                 }
@@ -104,16 +105,22 @@ public class CableShapeTest {
                 found.addAll(cutKeepsShape(c, name, rnd));
             }
             for (String bad : checked((RestPreviewTest.World) l[0], cps)) found.add(name + ": " + bad);
-            knees += knees(shape, steps, hangs, air, name, found);
+            knees += knees(shape, steps, hangs, name, found);
         }
-        StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d rings, %d findings; %d of %d free spans hung, %d round knees%n",
-            seeds.length, routed, rings, found.size(), hung, spans, knees));
+        StringBuilder rep = new StringBuilder(String.format("%d scenes, %d routed, %d rings, %d findings; %d of %d free spans hung, %d of them from past a corner, %d round knees%n",
+            seeds.length, routed, rings, found.size(), hung, spans, cornered.size(), knees));
         System.out.print("CableShapeTest: " + rep);
         for (String u : unhung) rep.append("(not hung: ").append(u).append(")\n");
+        for (String u : cornered) rep.append("(hung from past a corner: ").append(u).append(")\n");
         for (String f : found) rep.append(f).append('\n');
         String out = System.getProperty("cable.shape");
         if (out != null) Files.writeString(Path.of(out), rep);
         org.junit.jupiter.api.Assertions.assertTrue(found.isEmpty(), rep.substring(0, Math.min(rep.length(), 4000)));
+        // (a span no curve is found for is drawn straight, with a square corner in the air: 8 of 679 in 300 scenes and 2000
+        // rooms, 2026-12-24; a check in CableHang too strict by a tenth of a voxel had made it 70, unseen)
+        org.junit.jupiter.api.Assertions.assertTrue(unhung.size() <= 1 + spans / 70, unhung.size() + " of " + spans + " free spans drawn straight: " + unhung);
+        // (and those hung only from past a corner, that corner drawn square in the air: 21 of the 679)
+        org.junit.jupiter.api.Assertions.assertTrue(cornered.size() <= 4 + spans / 35, cornered.size() + " of " + spans + " free spans hung from past a corner: " + cornered);
     }
 
     /**
@@ -301,10 +308,25 @@ public class CableShapeTest {
             Set<String> old = new java.util.HashSet<>();
             for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(e.getValue().stream().filter(q -> !mine.contains(q)).toList(), null)))
                 old.add(is.rule());
-            for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(old.isEmpty() ? e.getValue() : e.getValue().stream().filter(mine::contains).toList(), null)))
-                out.add("checker, block " + e.getKey() + ": " + is.toString().replaceAll("@[0-9a-f]+", ""));
+            List<VoxelPart> parts = old.isEmpty() ? e.getValue() : e.getValue().stream().filter(mine::contains).toList();
+            for (org.erisia.cad.Checker.Issue is : org.erisia.cad.Checker.check(VoxelGeometry.model(parts, null)))
+                // (a short riser's foot lies in the corner box its neighbour draws, and its glue against that box: the
+                // checker looks for what holds the glue within one piece)
+                if (!is.rule().equals("connected") || !is.toString().contains("rest pad") || !gluedToRoute(parts, mine))
+                    out.add("checker, block " + e.getKey() + ": " + is.toString().replaceAll("@[0-9a-f]+", ""));
         }
         return out;
+    }
+
+    /** Does every rest pad of the route in a block lie against something else of the route, whichever piece draws it? */
+    private static boolean gluedToRoute(List<VoxelPart> parts, Set<Object> mine) {
+        List<org.erisia.cad.Solid> route = VoxelGeometry.model(parts, null).solids.stream().filter(q -> mine.contains(q.body)).toList();
+        for (org.erisia.cad.Solid q : route) q.body = mine;
+        return route.stream().filter(q -> "rest pad".equals(q.name)).allMatch(pad -> route.stream().filter(q -> !"rest pad".equals(q.name)).anyMatch(q -> {
+            org.erisia.cad.Model two = new org.erisia.cad.Model();
+            two.solids.addAll(List.of(pad, q));
+            return org.erisia.cad.Checker.check(two).stream().noneMatch(is -> is.rule().equals("connected"));
+        }));
     }
 
     /**
@@ -313,7 +335,7 @@ public class CableShapeTest {
      * long as the cable is thick, or half as wide (a climb over a cable of its own size: Baughn 2026-12-03, the stripes
      * curve round the knee), no span hangs within twice the cable's size, and the turn is a bend alone. Returns how many there were.
      */
-    static int knees(CableShape.Shape shape, List<CableRouter.Step> steps, List<CableHang.Hang> hangs, List<double[]> air, String name, List<String> found) {
+    static int knees(CableShape.Shape shape, List<CableRouter.Step> steps, List<CableHang.Hang> hangs, String name, List<String> found) {
         List<CableShape.Seg> segs = CableShape.segments(steps, shape.width(), shape.height());
         double room = 2 * Math.max(shape.width(), shape.height()), least = Math.max(shape.height(), shape.width() / 2);
         int n = 0;
@@ -321,9 +343,8 @@ public class CableShapeTest {
             CableShape.Seg a = segs.get(i - 1), b = segs.get(i);
             double s = b.s0();
             if (!b.convexBefore() || a.s1() - a.s0() < least - 1e-9 || b.s1() - b.s0() < least - 1e-9) continue;
-            if (Math.abs(VoxelGeometry.dot(a.t(), b.t())) > 0.5 || VoxelGeometry.dist(a.t(), b.n()) > 1e-6) continue;
+            if (Math.abs(VoxelGeometry.dot(a.t(), b.t())) > 0.5 || VoxelGeometry.dist(a.t(), b.n()) > 1e-6 || VoxelGeometry.dot(a.n(), b.t()) > -0.5) continue;
             if (hangs.stream().anyMatch(h -> h.from() < s + room && h.to() > s - room)) continue;
-            if (air.stream().anyMatch(q -> q[0] < s + room && q[1] > s - room)) continue;
             List<CableShape.Ring> at = new ArrayList<>();
             for (List<CableShape.Ring> c : shape.chains()) for (CableShape.Ring r : c) if (Math.abs(r.s() - s) < 1e-9) at.add(r);
             // (the next corner's box, a roll's, holds this one too)
