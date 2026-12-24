@@ -304,7 +304,7 @@ public interface RouteView {
                 if (x == null || x.used() == null || f == null) return x;
                 BitSet used = (BitSet) x.used().clone();
                 used.andNot(f);
-                return new Voxels(used, x.partBoxes(), x.hostBoxes(), x.wireBoxes(), x.parts());
+                return new Voxels(used, x.partBoxes(), x.hostBoxes(), x.wireBoxes(), x.parts(), x.loose);
             }
 
             @Override
@@ -319,6 +319,52 @@ public interface RouteView {
         };
     }
 
+    /** The view with a cable route's own earlier pieces in it (OwnLegs), its later leg's obstacles and supports. */
+    static RouteView with(RouteView v, Map<BlockPos, OwnLegs.Own> own) {
+        if (own.isEmpty()) return v;
+        Map<BlockPos, Voxels> made = new HashMap<>();   // (each block's once: the router asks many times)
+        return new RouteView() {
+            @Override
+            public boolean loaded(BlockPos p) {
+                return v.loaded(p);
+            }
+
+            @Override
+            public BlockState state(BlockPos p) {
+                return own.containsKey(p) ? mods.eln.registry.ElnRegistry.VOXEL_NODE_BLOCK.get().defaultBlockState() : v.state(p);
+            }
+
+            @Override
+            public Voxels voxels(BlockPos p) {
+                OwnLegs.Own o = own.get(p);
+                return o == null ? v.voxels(p) : made.computeIfAbsent(p, k -> added(v, k, o));
+            }
+
+            @Override
+            public BlockGetter shapes() {
+                return v.shapes();
+            }
+
+            @Override
+            public List<VoxelPart> parts(BlockPos p) {
+                return v.parts(p);
+            }
+        };
+    }
+
+    /** The block at p with a route's own pieces: a voxel block's data and them; else what a lay makes of the block there. */
+    private static Voxels added(RouteView v, BlockPos p, OwnLegs.Own o) {
+        Voxels x = kind(v.state(p)) == Kind.VOXEL ? v.voxels(p) : null;
+        List<int[]> host = x != null ? x.hostBoxes() : kind(v.state(p)) == Kind.MIMIC ? Mimic.boxes(v.state(p), v.shapes(), p) : List.of();
+        BitSet used = x != null && x.used() != null ? (BitSet) x.used().clone() : new BitSet(4096);
+        if (x != null && x.used() == null) for (int[] b : x.partBoxes()) VoxelNode.fill(used, b);
+        for (int[] b : host) VoxelNode.fill(used, b);
+        used.or(o.taken());
+        List<VoxelPart> parts = new java.util.ArrayList<>(x == null || x.parts() == null ? List.of() : x.parts());
+        parts.addAll(o.holds());
+        return new Voxels(used, List.of(), host, x == null ? List.of() : x.wireBoxes(), parts, o.loose());
+    }
+
     /**
      * A voxel node block: used voxels if it has a node (else null), its parts' boxes if not, the host block's boxes, the
      * wire boxes (cables, pin contacts), and its parts (null: none known). From those, worked out when first asked and
@@ -329,6 +375,8 @@ public interface RouteView {
         private final BitSet used;
         private final List<int[]> partBoxes, hostBoxes, wireBoxes;
         private final List<VoxelPart> parts;
+        /** Cable pieces in the way that hold nothing (a route's own at the waypoint its next leg starts from: OwnLegs). */
+        private final List<VoxelPart> loose;
         private volatile BitSet bare, ground, support;
 
         Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes) {
@@ -336,6 +384,11 @@ public interface RouteView {
         }
 
         Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes, List<int[]> wireBoxes, List<VoxelPart> parts) {
+            this(used, partBoxes, hostBoxes, wireBoxes, parts, List.of());
+        }
+
+        Voxels(BitSet used, List<int[]> partBoxes, List<int[]> hostBoxes, List<int[]> wireBoxes, List<VoxelPart> parts, List<VoxelPart> loose) {
+            this.loose = loose;
             this.used = used;
             this.partBoxes = partBoxes;
             this.hostBoxes = hostBoxes;
@@ -370,6 +423,7 @@ public interface RouteView {
                 b = (BitSet) used.clone();
                 BitSet cable = new BitSet(4096);
                 for (VoxelPart p : parts) if (p instanceof CablePart) for (int[] x : p.taken()) VoxelNode.fill(cable, x);
+                for (VoxelPart p : loose) for (int[] x : p.taken()) VoxelNode.fill(cable, x);
                 b.andNot(cable);
                 bare = b;
             }

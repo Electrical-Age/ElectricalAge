@@ -48,25 +48,32 @@ public final class RoutePlacer {
     /**
      * A route found, or why not (error); its length (voxels) and its path in the kind's own form P (cable steps, pipe
      * points); where it joins old runs at its start and end (world voxels, or null): the join clicked, or where the route
-     * leaves the old run it ran inside near it (JoinRun).
+     * leaves the old run it ran inside near it (JoinRun). legs: null, or, for a cable route a later leg of which rests on
+     * an earlier one (OwnLegs), where each leg but the last ends (voxels along path): the lay needs to know. head: the
+     * voxels cut off raw's start.
      */
-    record Routed<P>(String error, int length, P path, long[] startJoin, long[] endJoin, boolean sentence, P raw) {
+    record Routed<P>(String error, int length, P path, long[] startJoin, long[] endJoin, boolean sentence, P raw, double[] legs, long head) {
         Routed(String error, int length, P path) {
-            this(error, length, path, null, null, false, path);
+            this(error, length, path, null, null, false, path, null, 0);
         }
 
         Routed(String error, int length, P path, long[] startJoin, long[] endJoin) {
-            this(error, length, path, startJoin, endJoin, false, path);
+            this(error, length, path, startJoin, endJoin, false, path, null, 0);
         }
 
         /** No route, for a reason the player reads as it is (sentence), not after "Can't reach:". */
         static <P> Routed<P> said(String sentence) {
-            return new Routed<>(sentence, 0, null, null, null, true, null);
+            return new Routed<>(sentence, 0, null, null, null, true, null, null, 0);
         }
 
         /** This route, its path as searched before any cut at its joins (raw: the server's gate replays it, Spec.validate). */
         Routed<P> withRaw(P r) {
-            return new Routed<>(error, length, path, startJoin, endJoin, sentence, r);
+            return new Routed<>(error, length, path, startJoin, endJoin, sentence, r, legs, head);
+        }
+
+        /** ... where its legs end (legs, or null) and what was cut off its start (head). */
+        Routed<P> withLegs(double[] ends, long cut) {
+            return new Routed<>(error, length, path, startJoin, endJoin, sentence, raw, ends, cut);
         }
     }
 

@@ -13,14 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * supports has, for every stretch it rests on a support (held by ground, not solid), a rest recorded by the lay
  * (Rests.of through Laying.restsFor) under that stretch, so taking the support away breaks it; none overlaps, nor is
  * any laid as if its support were gone already (it would break at once), nor
- * does a piece cross the next.
+ * does a piece cross another of its route (searched again if it does, as CablePlacer.route does: SelfCrossTest.route).
  */
 public class RestPropertyTest {
     static final int[] TIERS = {CablePart.tierOf("Low Voltage Cable"), CablePart.tierOf("Signal Cable"), CablePart.tierOf("Very High Voltage Cable")};
 
     @Test
     void everyRestStretchIsRecorded() {
-        int routes = 0, stretches = 0;
+        int routes = 0, stretches = 0, again = 0;
         List<String> bad = new ArrayList<>();
         for (int seed = 0; seed < 300 && bad.size() < 5; seed++) {
             Random r = new Random(seed);
@@ -65,21 +65,25 @@ public class RestPropertyTest {
             try {
                 CablePart.Tier ti = CablePlacer.tierOf(tier, null);
                 RouteKind kind = RouteKind.cable("cable/" + ti.name(), ti.width(), ti.height());
-                CableRouter.Result res = SurfaceRouter.route(w, kind, new CableRouter.End(a[0], a[1], a[2], 0, -1), List.of(),
-                    new CableRouter.End(b[0], b[1], b[2], 0, -1), 2000, null, null);
-                if (res.error != null) continue;
-                // (no piece crosses the next: a corner is no crossing, and its two pieces are joined. A route may still
-                // cross itself further on, seed 42: a 2-high cable down a 2-voxel gap and up its other side; todo #687)
+                SelfCrossTest.Out found = SelfCrossTest.route(w, new SelfCrossTest.Dense(w), tier, new CableRouter.End(a[0], a[1], a[2], 0, -1), List.of(),
+                    new CableRouter.End(b[0], b[1], b[2], 0, -1), 2000);
+                if (found.first().error != null) continue;
+                if (found.crossed()) again++;
+                CableRouter.Result res = found.last();
+                if (res == null) {
+                    bad.add("seed " + seed + ": it crosses itself, and no way round is found after " + found.again() + " searches: " + found.first().steps);
+                    continue;
+                }
+                // (no piece crosses another; consecutive ones are joined: a corner is no crossing)
                 List<net.minecraft.core.BlockPos> at = new ArrayList<>();
                 List<CablePart> cps = new ArrayList<>();
                 CablePlacer.parts(tier, null, res.steps, at, cps);
-                for (int i = 1; i < cps.size(); i++) {
-                    if (!at.get(i).equals(at.get(i - 1))) continue;
-                    String cross = Laying.checkAlone(at.subList(i - 1, i + 1), new ArrayList<>(cps.subList(i - 1, i + 1)));
-                    if (cross != null || !cps.get(i).touches(cps.get(i - 1)))
-                        bad.add("seed " + seed + ": " + java.util.Arrays.toString(cps.get(i - 1).points) + " and " + java.util.Arrays.toString(cps.get(i).points) + ": " + (cross != null ? cross : "not joined"));
-                }
-                Object[] laid = RestPreviewTest.laid(w, tier, a, b, true);
+                String cross = Laying.checkAlone(at, new ArrayList<>(cps));
+                if (cross != null) bad.add("seed " + seed + ": " + cross + ": " + res.steps);
+                for (int i = 1; i < cps.size(); i++)
+                    if (at.get(i).equals(at.get(i - 1)) && !cps.get(i).touches(cps.get(i - 1)))
+                        bad.add("seed " + seed + ": " + java.util.Arrays.toString(cps.get(i - 1).points) + " and " + java.util.Arrays.toString(cps.get(i).points) + ": not joined");
+                Object[] laid = RestPreviewTest.laid(w, tier, res);
                 RestPreviewTest.World out = (RestPreviewTest.World) laid[0];
                 // the laid rests, world voxels
                 List<int[]> rests = new ArrayList<>();
@@ -127,7 +131,8 @@ public class RestPropertyTest {
                 Rests.enabled = was;
             }
         }
-        System.out.println(routes + " routes, " + stretches + " rest stretches");
+        System.out.println(routes + " routes, " + stretches + " rest stretches, " + again + " searched again");
+        assertTrue(again > 0, "none crossed itself at first (seed 42 did: a 2-high cable down a 2-voxel gap and up its other side)");
         assertTrue(routes > 20, "too few routes: " + routes);
         assertTrue(bad.isEmpty(), String.join("\n", bad));
     }

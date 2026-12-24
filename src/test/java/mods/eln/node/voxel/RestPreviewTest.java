@@ -139,28 +139,35 @@ public class RestPreviewTest {
             // (an end's attach face: a 4th entry, else lying on -y)
             CableRouter.Result r = SurfaceRouter.route(w, kind, new CableRouter.End(a[0], a[1], a[2], a.length > 3 ? (int) a[3] : 0, -1), List.of(),
                 new CableRouter.End(b[0], b[1], b[2], b.length > 3 ? (int) b[3] : 0, -1), budgetMs, null, null);
-            World out = w.copy();
-            if (r.error != null) return new Object[]{out, "no route: " + r.error};
-            List<BlockPos> at = new ArrayList<>();
-            List<CablePart> cps = new ArrayList<>();
-            List<CableRouter.Piece> pieces = CablePlacer.parts(tier, null, r.steps, at, cps);
-            CablePlacer.shapeParts(cps, pieces, r.steps, w, kind);
-            List<VoxelPart> parts = new ArrayList<>(cps);
-            Laying.restsFor(at, parts, p -> {
-                List<Long> k = World.key(p.getX(), p.getY(), p.getZ());
-                if (!w.blocks.containsKey(k)) return null;
-                return new Laying.Existing(w.maps(k)[2], w.blocks.get(k), List.of());
-            });
-            int pads = 0, len = 0;
-            for (int i = 0; i < cps.size(); i++) {
-                out.at(at.get(i).getX(), at.get(i).getY(), at.get(i).getZ()).add(cps.get(i));
-                pads += cps.get(i).pads().size();
-                len += cps.get(i).length();
-            }
-            return new Object[]{out, String.format("%.1f blocks, %d pads", len / 16.0, pads), r.steps, cps};
+            return laid(w, tier, r);
         } finally {
             Rests.enabled = was;
         }
+    }
+
+    /** ... this route laid (Rests.enabled as it is). */
+    static Object[] laid(World w, int tier, CableRouter.Result r) {
+        World out = w.copy();
+        if (r.error != null) return new Object[]{out, "no route: " + r.error};
+        CablePart.Tier t = CablePlacer.tierOf(tier, null);
+        RouteKind kind = RouteKind.cable("cable/" + t.name(), t.width(), t.height());
+        List<BlockPos> at = new ArrayList<>();
+        List<CablePart> cps = new ArrayList<>();
+        List<CableRouter.Piece> pieces = CablePlacer.parts(tier, null, r.steps, at, cps);
+        CablePlacer.shapeParts(cps, pieces, r.steps, w, kind);
+        List<VoxelPart> parts = new ArrayList<>(cps);
+        Laying.restsFor(at, parts, p -> {
+            List<Long> k = World.key(p.getX(), p.getY(), p.getZ());
+            if (!w.blocks.containsKey(k)) return null;
+            return new Laying.Existing(w.maps(k)[2], w.blocks.get(k), List.of());
+        });
+        int pads = 0, len = 0;
+        for (int i = 0; i < cps.size(); i++) {
+            out.at(at.get(i).getX(), at.get(i).getY(), at.get(i).getZ()).add(cps.get(i));
+            pads += cps.get(i).pads().size();
+            len += cps.get(i).length();
+        }
+        return new Object[]{out, String.format("%.1f blocks, %d pads", len / 16.0, pads), r.steps, cps};
     }
 
     static CableLookPreviewTest.Scene scene(World w, double[] fit) {

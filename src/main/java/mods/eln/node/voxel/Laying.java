@@ -110,6 +110,25 @@ public final class Laying {
 
     /** Does the route's part i overlap one of its own earlier parts in its block (not just touch it end to end)? */
     private static String crossing(List<BlockPos> at, List<VoxelPart> parts, int i) {
+        List<Cross> c = new ArrayList<>();
+        crossings(at, parts, i, c);
+        return c.isEmpty() ? null : "the route crosses itself at " + at.get(i).toShortString();
+    }
+
+    /** Where a route crosses itself: its pieces earlier and later (indices), and the voxels (world, {x0, y0, z0, x1, y1, z1})
+     *  they share. */
+    record Cross(int earlier, int later, long[] box) {
+    }
+
+    /** Everywhere the route's parts cross each other, by the later part. */
+    static List<Cross> crossings(List<BlockPos> at, List<VoxelPart> parts) {
+        List<Cross> out = new ArrayList<>();
+        for (int i = 0; i < parts.size(); i++) crossings(at, parts, i, out);
+        return out;
+    }
+
+    /** ... the route's part i, and those before it. */
+    private static void crossings(List<BlockPos> at, List<VoxelPart> parts, int i, List<Cross> out) {
         VoxelPart part = parts.get(i);
         BlockPos bp = at.get(i);
         for (int j = 0; j < i; j++) {
@@ -121,10 +140,17 @@ public final class Laying {
             // (as the voxel block takes them, an end of one on the other: VoxelNode.canAdd; and there near an end of it)
             if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a)) && meetAtEnds(a, b)) continue;
             for (int[] x : part.taken())
-                for (int[] y : other.taken())
-                    if (VoxelNode.overlaps(x, y)) return "the route crosses itself at " + bp.toShortString();
+                for (int[] y : other.taken()) {
+                    if (!VoxelNode.overlaps(x, y)) continue;
+                    long[] box = new long[6];
+                    for (int a = 0; a < 3; a++) {
+                        long o = 16L * new int[]{bp.getX(), bp.getY(), bp.getZ()}[a];
+                        box[a] = o + Math.max(x[a], y[a]);
+                        box[a + 3] = o + Math.min(x[a + 3], y[a + 3]);
+                    }
+                    out.add(new Cross(j, i, box));
+                }
         }
-        return null;
     }
 
     /** Do the two pieces meet at their ends: an end of one within MEET voxels (each axis) of an end of the other (a
@@ -193,12 +219,18 @@ public final class Laying {
 
     /** ... cableJoins: a routed cable's join points (strict check), or null. */
     static String lay(Level level, List<BlockPos> at, List<VoxelPart> parts, List<Join> joins, Player player, List<long[]> cableJoins) {
+        return lay(level, at, parts, joins, player, cableJoins, null);
+    }
+
+    /** ... own: the route's own earlier pieces each may rest on (restsFor), or null. */
+    static String lay(Level level, List<BlockPos> at, List<VoxelPart> parts, List<Join> joins, Player player, List<long[]> cableJoins,
+                      List<List<VoxelPart>> own) {
         for (Join j : joins) {
             if (!(level.getBlockEntity(j.pos()) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode n)) return "the pipe is gone";
             String err = n.joinError(j.part(), j.x(), j.y(), j.z());
             if (err != null) return err;
         }
-        restsFor(level, at, parts);
+        restsFor(level, at, parts, own);
         String err = check(level, at, parts, cableJoins);
         if (err != null) return err;
         // (each block the lay makes or changes, as it was: offered to claims and protections as a placement, below)
@@ -244,7 +276,16 @@ public final class Laying {
      * aren't in yet.
      */
     static void restsFor(Level level, List<BlockPos> at, List<VoxelPart> parts) {
+        restsFor(level, at, parts, null);
+    }
+
+    /** ... but own: per part, the earlier ones it may rest on (a later leg over an earlier one: OwnLegs), or null. */
+    static void restsFor(Level level, List<BlockPos> at, List<VoxelPart> parts, List<List<VoxelPart>> own) {
         if (!Rests.enabled) return;
+        if (own != null) {
+            restsFor(at, parts, OwnLegs.existing(RouteView.live(level)), own);
+            return;
+        }
         // (a block beside the lay is asked only if loaded: it is never loaded for this)
         restsFor(at, parts, p -> level.isLoaded(p) && level.getBlockEntity(p) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n
             ? new Existing(n.groundCopy(), n.parts, n.hostBoxes()) : null);
@@ -256,19 +297,43 @@ public final class Laying {
 
     /** restsFor over blocks as given (null: no voxel block there yet). */
     static void restsFor(List<BlockPos> at, List<VoxelPart> parts, java.util.function.Function<BlockPos, Existing> blocks) {
+        restsFor(at, parts, blocks, null);
+    }
+
+    /** The block as it is (n; null: none) with the route's own pieces own in it. */
+    private static Existing withOwn(Existing n, List<VoxelPart> own) {
+        if (own.isEmpty()) return n;
+        List<VoxelPart> all = new ArrayList<>(n == null ? List.of() : n.parts());
+        all.addAll(own);
+        List<int[]> host = n == null ? List.of() : n.hostBoxes();
+        java.util.BitSet used = new java.util.BitSet(4096);
+        for (VoxelPart p : all) for (int[] b : p.taken()) VoxelNode.fill(used, b);
+        for (int[] b : host) VoxelNode.fill(used, b);
+        java.util.BitSet ground = Rests.ground(own, used, host);
+        if (n != null && n.ground() != null) ground.or(n.ground());
+        return new Existing(ground, all, host);
+    }
+
+    /** ... own: per part, the route's own earlier pieces it may rest on too (OwnLegs.holders: a later leg over an earlier
+     *  one), or null for none. */
+    static void restsFor(List<BlockPos> at, List<VoxelPart> parts, java.util.function.Function<BlockPos, Existing> blocks, List<List<VoxelPart>> own) {
+        java.util.Map<VoxelPart, BlockPos> where = new java.util.IdentityHashMap<>();
+        if (own != null) for (int i = 0; i < parts.size(); i++) where.put(parts.get(i), at.get(i));
         // (the route's own pieces and the pads given so far, per block: two pieces meeting at a corner over a support may
         // both want its corner voxel for a pad; the first keeps it, the later pad goes)
         java.util.Map<BlockPos, java.util.BitSet> taken = new java.util.HashMap<>();
         for (int i = 0; i < parts.size(); i++)
             for (int[] b : parts.get(i).boxes()) VoxelNode.fill(taken.computeIfAbsent(at.get(i), k -> new java.util.BitSet(4096)), b);
         for (int i = 0; i < parts.size(); i++) {
-            Existing n = parts.get(i) instanceof CablePart ? blocks.apply(at.get(i)) : null;
+            List<VoxelPart> mine = own == null ? List.of() : own.get(i);
+            java.util.function.Function<BlockPos, Existing> there = mine.isEmpty() ? blocks : p -> withOwn(blocks.apply(p), mine.stream().filter(q -> where.get(q).equals(p)).toList());
+            Existing n = parts.get(i) instanceof CablePart ? there.apply(at.get(i)) : null;
             // (a piece on a block face in a new block may still rest on a support across that face)
             if (n == null && parts.get(i) instanceof CablePart cf && cf.onBlockFace()) n = new Existing(new java.util.BitSet(4096), List.of(), List.of());
             if (n != null) {
                 CablePart c = (CablePart) parts.get(i);
                 BlockPos here = at.get(i);
-                int[] r = Rests.of(c, n.ground(), n.parts(), n.hostBoxes(), f -> blocks.apply(here.relative(net.minecraft.core.Direction.from3DDataValue(f))));
+                int[] r = Rests.of(c, n.ground(), n.parts(), n.hostBoxes(), f -> there.apply(here.relative(net.minecraft.core.Direction.from3DDataValue(f))));
                 java.util.BitSet t = taken.get(at.get(i));
                 List<Integer> keep = new ArrayList<>();
                 for (int k = 0; k + CablePart.REST <= r.length; k += CablePart.REST) {

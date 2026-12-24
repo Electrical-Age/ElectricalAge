@@ -100,12 +100,13 @@ public final class RouteClientClickCases {
     /**
      * A route the preview shows is one the click lays (AdventurAgent pass 3: "8.1 blocks \u2014 connects", then "Can't
      * lay: the route crosses itself"): start, a waypoint past the furnace's side, then aimed at the furnace's port on
-     * the side the first leg passes (the last leg coming back over it). Whatever the preview says, a preview of a
-     * route (connects) must lay; one that can't says so.
+     * the side the first leg passes (the last leg coming back over it: it goes round since #687, and one that can't is
+     * SelfCrossCases' route_no_way_round). Whatever the preview says, a preview of a route (connects) must lay; one that
+     * can't says so.
      */
     static final class LayableCase implements TestCase {
         /** The first leg made to turn down the furnace's column (stone beside it), which the last comes back up: the
-         *  route crosses itself; else the plain route, which lays. */
+         *  shortest route crosses itself, the one laid goes round; else the plain route. */
         final boolean crossing;
         String preview = "", after = "", withRefusal = "";
 
@@ -180,14 +181,10 @@ public final class RouteClientClickCases {
         }
 
         public void measure(TestContext c) {
-            if (crossing) {
-                c.check(id() + ": the preview says the route crosses itself", preview.startsWith("Can't lay: the route crosses itself"), preview);
+            if (crossing)
                 c.check(id() + ": a click with the preview's refusal is refused in its words, nothing laid", withRefusal.startsWith("active true, " + SHOWN), withRefusal);
-                c.check(id() + ": a click the server routes is refused the same way", after.startsWith("active true, Can't lay: the route crosses itself"), after);
-            } else {
-                c.check(id() + ": the preview shows a route to the port", preview.startsWith("Cable:") && preview.contains("connects"), preview);
-                c.check(id() + ": the click lays it", after.startsWith("active false"), after);
-            }
+            c.check(id() + ": the preview shows a route to the port", preview.startsWith("Cable:") && preview.contains("connects"), preview);
+            c.check(id() + ": the click lays it", after.startsWith("active false"), after);
         }
     }
 

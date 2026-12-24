@@ -113,6 +113,41 @@ final class SurfaceRouter {
     static CableRouter.Result route(CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteKind kind, CableRouter.End start,
                                     List<CableRouter.End> waypoints, CableRouter.End end, long budgetMs, RouteCache cache, BooleanSupplier cancel,
                                     boolean fallback) {
+        return route(space, base, near, kind, start, waypoints, end, budgetMs, cache, cancel, fallback, null);
+    }
+
+    /** The world of each leg of a route whose legs don't all read the same one (OwnLegs: a route's own earlier legs in the
+     *  way of its later ones). */
+    interface Legs {
+        /** What leg (0: the first) reads, before being the route up to its start (simplified; empty for the first leg), or
+         *  null for the route's own space. */
+        CableRouter.Space of(int leg, List<CableRouter.Step> before);
+
+        /** The leg a search begins at: the legs before it are as start has them. */
+        default int from() {
+            return 0;
+        }
+
+        /** The route up to leg from and the state it goes on from (from > 0). */
+        default OwnLegs.Start start() {
+            return null;
+        }
+
+        /** Must this leg stay on supports (no air)? */
+        default boolean grounded(int leg) {
+            return false;
+        }
+
+        /** Told by a replay: leg (1 up) starts here. */
+        default void at(int leg, List<CableRouter.Step> before, int dir, int air) {
+        }
+    }
+
+    /** ... legs: each leg's own world, or null (all read space). A leg's own world is asked directly: it depends on the
+     *  route, so its answers never go into the placement's cache. */
+    static CableRouter.Result route(CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteKind kind, CableRouter.End start,
+                                    List<CableRouter.End> waypoints, CableRouter.End end, long budgetMs, RouteCache cache, BooleanSupplier cancel,
+                                    boolean fallback, Legs legs) {
         long deadline = deadline(budgetMs);
         if (cancel == null && BUDGET.get() != null) cancel = BUDGET.get().cancel;
         Router.Trace trace = Router.TRACE.get();
@@ -128,34 +163,43 @@ final class SurfaceRouter {
         // time the other needs)
         if (fallback && kind.airLimit() > 0 && end.attach() >= 0 && start.attach() >= 0) {
             if (trace != null) trace.pass(false);
-            CableRouter.Result onSupport = until(space, base, near, kind.withAir(RouteKind.NO_AIR), start, waypoints, end, deadline, cache, cancel, trace);
+            CableRouter.Result onSupport = until(space, base, near, kind.withAir(RouteKind.NO_AIR), start, waypoints, end, deadline, cache, cancel, trace, legs);
             int exp = Router.LAST_EXPANSIONS.get();
             long cost = LAST_COST.get();
             if (trace != null) trace.pass(true);
-            CableRouter.Result withAir = until(space, base, near, kind, start, waypoints, end, deadline, cache, cancel, trace);
+            CableRouter.Result withAir = until(space, base, near, kind, start, waypoints, end, deadline, cache, cancel, trace, legs);
             Router.LAST_EXPANSIONS.set(Router.LAST_EXPANSIONS.get() + exp);
             if (withAir.error == null || onSupport.error != null) return withAir;
             LAST_COST.set(cost);
             return onSupport;
         }
         if (trace != null) trace.pass(true);
-        return until(space, base, near, kind, start, waypoints, end, deadline, cache, cancel, trace);
+        return until(space, base, near, kind, start, waypoints, end, deadline, cache, cancel, trace, legs);
     }
 
     /** One search over all legs, until deadline (nanoTime). */
     private static CableRouter.Result until(CableRouter.Space space, CableRouter.Space base, List<long[]> near, RouteKind kind, CableRouter.End start,
                                             List<CableRouter.End> waypoints, CableRouter.End end, long deadline, RouteCache cache, BooleanSupplier cancel,
-                                            Router.Trace trace) {
-        World w = new World(space, base, near, kind, cache, new long[]{start.x(), start.y(), start.z()});
+                                            Router.Trace trace, Legs legs) {
+        long[] origin = {start.x(), start.y(), start.z()};
+        World shared = new World(space, base, near, kind, cache, origin);
         List<CableRouter.End> stops = stops(start, waypoints, end);
         List<CableRouter.Step> out = new ArrayList<>();
         int lastDir = -1;   // (an end has no direction, Baughn 2026-11-30: a device's port is left any way the geometry allows)
         int[] air = {0};   // (voxels off a support at the end of the last leg: a waypoint in mid-air doesn't reset it)
-        int expansions = 0;
+        int expansions = 0, from = legs == null ? 0 : legs.from();
+        if (from > 0) {   // (the legs before are kept as they are)
+            out.addAll(legs.start().before());
+            lastDir = legs.start().dir();
+            air[0] = legs.start().air();
+        }
         try {
-            for (int leg = 0; leg + 1 < stops.size(); leg++) {
+            for (int leg = from; leg + 1 < stops.size(); leg++) {
                 CableRouter.End a = stops.get(leg), b = stops.get(leg + 1);
                 int attach = out.isEmpty() ? a.attach() : out.get(out.size() - 1).attach();
+                CableRouter.Space own = legs == null ? null : legs.of(leg, CableRouter.simplify(out));
+                World w = own == null ? shared : new World(own, own, null, kind, null, origin);
+                if (legs != null && legs.grounded(leg)) w = new World(w.space, w.base, w.near, kind.withAir(RouteKind.NO_AIR), null, origin);
                 Leg l = new Leg(w, a, attach, lastDir, air[0], b, leg == 0, leg + 2 == stops.size());
                 List<CableRouter.Step> p;
                 FLOOD_COUNT.get()[0] = 0;
@@ -165,7 +209,7 @@ final class SurfaceRouter {
                     p = l.search(air, deadline, cancel, trace, FLOOD);
                     if (p == CAPPED && deadEnd(w, b, a, attach, l.lo, l.hi, deadline, cancel)) p = null;
                     if (p == CAPPED) p = l.search(air, deadline, cancel, trace, 0);
-                    if (p != null) w.cost += l.cost;
+                    if (p != null) shared.cost += l.cost;
                 } finally {
                     expansions += l.expansions + FLOOD_COUNT.get()[0];
                 }
@@ -182,7 +226,7 @@ final class SurfaceRouter {
             return new CableRouter.Result(null, kind.airLimit() > 0 ? Router.GAVE_UP + "; " + Router.maxGap(kind.airLimit()) : Router.GAVE_UP);
         } finally {
             Router.LAST_EXPANSIONS.set(expansions);
-            LAST_COST.set(w.cost);
+            LAST_COST.set(shared.cost);
             LAST_AIR.set(air[0]);
             LAST_DIR.set(lastDir);
         }
@@ -783,6 +827,12 @@ final class SurfaceRouter {
      */
     static Replay replay(CableRouter.Space space, RouteKind kind, CableRouter.End start, List<CableRouter.End> waypoints, CableRouter.End end,
                          List<CableRouter.Step> steps) {
+        return replay(space, kind, start, waypoints, end, steps, null);
+    }
+
+    /** ... legs: each leg's own world, as the search had it (route), or null. */
+    static Replay replay(CableRouter.Space space, RouteKind kind, CableRouter.End start, List<CableRouter.End> waypoints, CableRouter.End end,
+                         List<CableRouter.Step> steps, Legs legs) {
         if (steps == null || steps.isEmpty()) return new Replay("no steps", 0, 0);
         World w = new World(space, space, null, kind, null, new long[]{start.x(), start.y(), start.z()});
         List<CableRouter.End> stops = stops(start, waypoints, end);
@@ -797,13 +847,13 @@ final class SurfaceRouter {
             if (st.attach() < 0 || st.attach() > 5) return new Replay("a step on no face", i, 0);
         }
         try {
-            return replaySteps(w, kind, stops, steps);
+            return replaySteps(w, kind, stops, steps, legs);
         } catch (PipeRouter.GaveUp e) {
             return new Replay("its ends are too far apart", 0, 0);
         }
     }
 
-    private static Replay replaySteps(World w, RouteKind kind, List<CableRouter.End> stops, List<CableRouter.Step> steps) {
+    private static Replay replaySteps(World w, RouteKind kind, List<CableRouter.End> stops, List<CableRouter.Step> steps, Legs legs) {
         int lattice = kind.lattice();
         CableRouter.Step s0 = steps.get(0);
         long[] p = {s0.x(), s0.y(), s0.z()};
@@ -856,7 +906,15 @@ final class SurfaceRouter {
                         if (left > 0) return new Replay("runs on past the end", i, cost);
                     } else {
                         CableRouter.End a = stops.get(leg), b = stops.get(leg + 1);
-                        l = replayLeg(w, a, attach, dir, air, b, false, leg + 2 == stops.size());
+                        CableRouter.Space own = null;
+                        if (legs != null) {   // (the route so far: the steps before this one, and the point reached)
+                            List<CableRouter.Step> before = new ArrayList<>(steps.subList(0, i));
+                            before.add(moves == 0 ? n : new CableRouter.Step(p[0], p[1], p[2], attach, false));
+                            before = CableRouter.simplify(before);
+                            legs.at(leg, before, dir, air);
+                            own = legs.of(leg, before);
+                        }
+                        l = replayLeg(own == null ? w : new World(own, own, null, kind, null, w.origin), a, attach, dir, air, b, false, leg + 2 == stops.size());
                         k0 = true;
                     }
                 }
@@ -896,6 +954,7 @@ final class SurfaceRouter {
         final RouteCache cache;
         final RouteCache.Memo memo;
         long cost;
+        final long[] origin;
         private long lastKey = -1;
         private int lastSlot;
         private static final int SLOTS = 1 << 14;
@@ -918,6 +977,7 @@ final class SurfaceRouter {
             this.near = near == null || near.isEmpty() ? null : near;
             this.kind = kind;
             this.cache = cache;
+            this.origin = origin;
             memo = cache == null ? null : cache.memo(kind, origin);
         }
 
