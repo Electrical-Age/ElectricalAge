@@ -455,6 +455,10 @@ public final class RoutePlacer {
             return true;
         }
         if (!c.finish() && c.join() == null && !again) {
+            if (plan.waypoints.size() >= MAX_WAYPOINTS && !k.sneakMarksStops()) {
+                KitPreview.note(player, mods.eln.i18n.I18N.tr("A route takes at most %1$ waypoints", MAX_WAYPOINTS) + hint);
+                return true;
+            }
             if (mine != null && !k.endsAt(mine, plan.start, at)) mine = otherEnd(player);   // (found for another end: routed here)
             if (mine != null) {   // (the client's route to the new waypoint: replayed, not searched)
                 Routed<P> r = validateClient(k, level, player, plan, at, null, mine);
@@ -605,6 +609,10 @@ public final class RoutePlacer {
     static String unrouted(Routed<?> r) {
         return r.sentence() ? r.error() : "Can't reach: " + r.error();
     }
+
+    /** The most waypoints of a cable or pipe route: one a block over a full kit's length. Each adds to what checking the
+     *  route takes on the server's thread. */
+    static final int MAX_WAYPOINTS = KitItem.MAX / 16;
 
     /** What the searches for one click may take together on the server's thread (one: PipeRouter.TIME_BUDGET_MS). */
     static final long CLICK_BUDGET_MS = 400;

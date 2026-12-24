@@ -929,7 +929,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   move onto it): start at a port, on an old run (a branch) or any surface; waypoints are points on clicked surfaces
   (pipes: in the block in front, as near the face as the lattice allows, `PipePlacer.surfacePoint`); finish at a port,
   on a run, or by clicking the last waypoint again (the run ends there, a pipe capped); never back at the start spot,
-  neither as the first waypoint nor as the finish; sneak-click takes back a waypoint (and draws the route left as
+  neither as the first waypoint nor as the finish; a cable's or pipe's route takes at most 64 waypoints
+  (`RoutePlacer.MAX_WAYPOINTS`, one a block over a full kit; not a track's); sneak-click takes back a waypoint (and draws the route left as
   particles) or cancels; a failed click's note says how to cancel the route; a route lapses (`RoutePlacer.lapse`: another
   dimension or item, a minute idle, too far), checked each tick and on each click. A player has one route, of either
   kind. The pipe kit's old one-straight-block click is gone (Baughn). A pipe route may start and end on pipes

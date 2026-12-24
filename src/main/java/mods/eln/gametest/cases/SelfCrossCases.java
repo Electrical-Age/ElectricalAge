@@ -33,6 +33,7 @@ public final class SelfCrossCases {
     static final int SOUTH = Direction.SOUTH.get3DDataValue();
 
     public static void addTo(List<TestCase> cases) {
+        cases.add(new ManyWaypoints());
         for (boolean client : new boolean[]{false, true}) {
             // (the floor, the top of a signal cable, its top further on, the floor: a cable wider than the signal cable has
             // no hold along its top, and one crossing it in the air can't turn there)
@@ -50,6 +51,58 @@ public final class SelfCrossCases {
         for (String when : new String[]{"", "_frozen", "_frozen_there", "_then_edited"})
             cases.add(new Loop("beside_its_first_leg" + when, false, VHV, false, false, new int[]{8, 0, 46}, new int[]{104, 0, 46}, new int[]{104, 0, 88},
                 new int[]{72, 0, 88}, new int[]{72, 0, 50}, new int[]{8, 0, 50}));
+    }
+
+    /** A cable route takes a waypoint for every block of a full kit and no more; the click past that says so. */
+    static final class ManyWaypoints implements TestCase {
+        int got;
+        String note = "";
+
+        public String id() {
+            return "route_waypoints_at_most";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            var p = c.player();
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            RoutePlacer.forget(p.getUUID());
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CableKitItem.kit(SIG, 1024));
+            var kit = KitSupply.of(p.getMainHandItem());
+            try {
+                // (up and down the floor, 8 voxels a click)
+                for (int i = 0; i < 68; i++) {
+                    int line = i / 14, x = 8 + 8 * (line % 2 == 0 ? i % 14 : 13 - i % 14);
+                    KitPreview.clearNoteForTests(p.getUUID());
+                    Loop.click(c, p, kit, new int[]{x, 0, 8 + 16 * line});
+                }
+                got = RoutePlacer.waypoints(p.getUUID());
+                note = String.valueOf(KitPreview.lastNoteForTests(p.getUUID()));
+            } finally {
+                RoutePlacer.forget(p.getUUID());
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": 64 waypoints taken", got == 64, got + ", " + note);
+            c.check(id() + ": the next is refused, saying why", note.contains("at most 64 waypoints"), note);
+        }
     }
 
     static final class Loop implements TestCase {
