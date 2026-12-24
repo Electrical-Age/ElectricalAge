@@ -198,9 +198,29 @@ public final class CableHang {
             // (nor back past where the span before it landed: two hangs over one stretch would run backwards)
             if (!out.isEmpty()) lo = Math.max(lo, out.get(out.size() - 1).to());
             Hang h = solve(space, seen, r, sp.get(k)[0], sp.get(k)[1], lo, hi, kind.height(), kind.width());
+            if (h == null) {
+                // (a corner of the route at an end of the span may leave no curve: the corner drawn as routed, from past it)
+                double[] q = pastCorners(r, sp.get(k), kind.height(), kind.width());
+                if (q[1] - q[0] > 1 && (q[0] > sp.get(k)[0] || q[1] < sp.get(k)[1]))
+                    h = solve(space, seen, r, q[0], q[1], q[0] > sp.get(k)[0] ? q[0] : lo, q[1] < sp.get(k)[1] ? q[1] : hi, kind.height(), kind.width());
+            }
             if (h != null) out.add(h);
         }
         return out;
+    }
+
+    /** Span sp with each end that lies at a corner of the route moved into it, past what the corner is drawn over (its
+     *  turn, mitre or box, and half as much again). */
+    static double[] pastCorners(Route r, double[] sp, double height, double width) {
+        double by = 1.5 * Math.max(height, width / 2 + 0.5);
+        return new double[]{cornerAt(r, sp[0]) ? sp[0] + by : sp[0], cornerAt(r, sp[1]) ? sp[1] - by : sp[1]};
+    }
+
+    /** Does the route turn, or change faces, at arc s? */
+    private static boolean cornerAt(Route r, double s) {
+        if (s < 1e-9 || s > r.length() - 1e-9) return false;
+        double[] in = sub(r.at(s), r.at(s - 0.5)), on = sub(r.at(s + 0.5), r.at(s));
+        return VoxelGeometry.dist(in, on) > 1e-6 || VoxelGeometry.dist(r.normal(s), r.normalAfter(s)) > 1e-6;
     }
 
     /**
@@ -397,6 +417,10 @@ public final class CableHang {
      *  two of score's samples bends a little harder than at them. */
     static final double TIGHTEST = 0.95;
 
+    /** How far a hung cable's bottom may dip into a blocked voxel (score, clear): landing, its frame still rolls a little
+     *  a link before the end, and its corner dips up to a tenth of a voxel into the surface it lands on. */
+    static final double SINK = 0.22;
+
     /** Turn between kept points of the drawn curve (radians), and the most voxels between them. */
     static final double FINE_TURN = Math.toRadians(8), FINE_STEP = 1;
 
@@ -474,14 +498,13 @@ public final class CableHang {
             double turn = Math.acos(cos), ds = (VoxelGeometry.dist(c.get(i), c.get(i - 1)) + VoxelGeometry.dist(c.get(i + 1), c.get(i))) / 2;
             e += E_BEND * turn * turn / Math.max(ds, 0.1);
         }
-        // its cable stays clear of blocks: the body above the line, just above its bottom (not sunk into a floor it
-        // lands on) and near its top, at its middle and near
+        // its cable stays clear of blocks: the body above the line, SINK above its bottom and near its top, at its middle and near
         // both its sides (an odd width's far side half a voxel more: probed on both)
         double across = Math.max(0, side - 0.25);
         for (int i = 1; i < n; i++) {
             double[] nr = nrm.get(i), p = c.get(i);
             double[] bt = VoxelGeometry.unit(VoxelGeometry.cross(tan.get(i), nr), new double[3]);
-            for (double f : new double[]{0.05, Math.max(0.5, height - 0.25)})
+            for (double f : new double[]{SINK, Math.max(0.5, height - 0.25)})
                 for (double g : across > 0 ? new double[]{0, -across, across} : new double[]{0})
                     if (blockedAt(space, seen, new double[]{p[0] + nr[0] * f + bt[0] * g, p[1] + nr[1] * f + bt[1] * g, p[2] + nr[2] * f + bt[2] * g}))
                         return Double.MAX_VALUE;
@@ -506,7 +529,7 @@ public final class CableHang {
             double[] n = nrm.get(i), b = VoxelGeometry.unit(VoxelGeometry.cross(tan.get(i), n), new double[3]);
             double[][] now = new double[6][];
             for (int k = 0; k < 6; k++)
-                now[k] = VoxelGeometry.axpy(VoxelGeometry.axpy(c.get(i), n, k < 3 ? 0.22 : height * 0.97), b, (k % 3 - 1) * side);
+                now[k] = VoxelGeometry.axpy(VoxelGeometry.axpy(c.get(i), n, k < 3 ? SINK : height * 0.97), b, (k % 3 - 1) * side);
             if (last != null)
                 for (int k = 0; k < 6; k++)
                     for (double u = 0.25; u < (i + 1 < c.size() ? 1.1 : 0.9); u += 0.25)

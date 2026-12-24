@@ -814,7 +814,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   bending (turn squared per voxel), tension per voxel of length (so a short slant wins over a vertical drop and a
   right angle; length may exceed the route's by 5 %, so a straight bridge can sag), and a cost per voxel peeled;
   candidates whose cable would touch a blocked voxel are out (none fits: drawn as routed; a would-be best is checked
-  along the curve as drawn, `CableHang.clear`, as probes a link apart missed a block's corner). Coarse grid, then a local
+  along the curve as drawn, `CableHang.clear`, as probes a link apart missed a block's corner; the bottom may dip `SINK`, 0.22 voxel, as the frame still rolls a little
+  just before it lands). Where nothing fits and the route turns right at an end of the span, that corner is drawn as
+  routed and the span hangs from past it (`CableHang.pastCorners`). Coarse grid, then a local
   search. A candidate is also out where it bends tighter than the cable (toward its body, a radius under its
   height; across, under half its width, an odd width's far side half a voxel more; bent both ways at once the two shares
   add up; `TIGHTEST` keeps 5 % off that): the
@@ -1203,8 +1205,8 @@ simple to have continuity errors. `CableShape.of(steps, width, height, hangs)` g
   reaches into the next run's support (hidden in a solid block; the pieces' corner stubs fill the square beside both).
 - Hung spans come from `CableHang`, their bottom line raised to the section's middle, an odd width's shift carried from
   the run before to the run after (at the route's own end, the shift of the segment there, `CableShape.endShift`);
-  mitred onto the runs they leave and land on, or, two meeting at one point, onto each
-  other.
+  mitred onto the runs they leave and land on, or, two meeting at one point (an
+  even width, on one face), onto each other.
 
 Slicing (`CableShape.slices`): `CableRouter.pieces` gives each piece the route arcs it was cut from (`Piece.lo`/`hi`; a
 knuckle or a corner's stub has `lo == hi`). A piece takes each chain from arc `lo` to `hi`, with a SEAM ring where no ring
@@ -1227,7 +1229,9 @@ Edits: a device's cut or trim (`DevicePlacer`) keeps each new piece's share of t
 (`CablePart.shapeUnder`, `CableShape.clip`). The rings are placed along the piece's line in order (`arcsAlong`: a
 hairpin's return leg stays on its own leg). Where a cut falls between two rings, an END ring (capped) goes in on the
 cut's plane, square across the run; a ring left at a cut end becomes END; a box goes with its centre. The new piece is
-drawn from its boxes instead if the cut lands on a mitre, a knee's turn or a corner box's end (its cap would lie askew), in a hung span
+drawn from its boxes instead if the cut lands on a mitre, a knee's turn or a corner box's end (its cap would lie askew; also when a chunk
+is meshed and an unjoined end drawn short, `drawnSlice`, so a cable laid before 2026-12-24 whose short end falls on a
+knee's turn is drawn at full length now), in a hung span
 (the cable sags there, the device stands on the line), or nothing of the slice is left. Shears and dropped pieces remove
 whole pieces, so their neighbours' slices stand. A piece with an empty slice that loses a joint to a removed piece drops
 it and is drawn from its boxes (`CableLinks.dropTargeting`; it may then overlap a neighbour still drawing that stretch).
@@ -1331,7 +1335,7 @@ previews `CableLookPreviewTest`.
 - `CableShapeTest`: the same scenes' shapes (no fold, no kink at a smooth ring, frames square, mitres within their cap,
   supported stretches inside the laid boxes, hung ones and corner boxes clear of blocks, corner boxes with volume (or
   flat where the runs' ends on them share an area) and the chains' whole sections on their faces, the route covered, deterministic; free spans the solver found no curve for
-  are counted; a knee over an edge with room for it is a round quarter turn), the CAD checker over every block laid
+  are counted, and more than a few fail, `CableHang` having got too strict; a knee over an edge with room for it is a round quarter turn), the CAD checker over every block laid
   through, a device cut at a random place out of each straight stretch, and the pieces' stored slices put back together: ring for ring the shape, every box once, sound as
   stored. `outerCornersOnABlockBoundary` checks OuterCornerBoundaryTest's corners, every tier's size, against the layers
   that test keeps clear; `aHangLandingJustBeforeABoxedCorner` a box that takes a hang's landing. `-PcableShape=FILE`,

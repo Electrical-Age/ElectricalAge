@@ -842,7 +842,9 @@ public final class CableShape {
             Ring first = rings.get(0);
             if (VoxelGeometry.dist(last.c(), first.c()) < 1e-6) {
                 double[] t2 = VoxelGeometry.unit(tan.get(0));
-                // (the other span's own direction and frame at its end: at a corner the run before runs another way)
+                // (the other span's own direction and frame at its end: at a corner the run before runs another way. Only
+                // where both centres lie at one point, as checked above: on one face, an even width; else the two spans'
+                // ends, each raised off its own face or shifted its own way, are joined as they are)
                 double[] t1 = onHang ? ringDir(last) : before.t(), n1 = onHang ? last.n() : before.n(), b1 = onHang ? last.b() : before.b();
                 out.cur.set(out.cur.size() - 1, mitre(last.s(), last.c(), t1, n1, b1, t2, first.n(), first.b()));
                 rings.remove(0);
