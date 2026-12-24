@@ -139,9 +139,9 @@ public class SelfCrossTest {
         for (int n = 0; ; n++) {
             CableRouter.Result r = SurfaceRouter.route(s, s, null, kind, a, wps, b, budget, null, null, true, own.on() ? own : null);
             if (first == null) first = r;
-            OwnLegs.Next next = r.error != null ? n == 0 ? OwnLegs.Next.FINE : own.none(r.error) : own.next(r.steps, r.steps, 0);
-            if (next == OwnLegs.Next.AGAIN) continue;
-            return new Out(first, next == OwnLegs.Next.FINE && r.error == null ? r : null, n > 0 || next == OwnLegs.Next.NONE, n);
+            JoinLoop.Next next = r.error != null ? n == 0 ? JoinLoop.Next.FINE : own.none(r.error) : own.next(new RoutePlacer.Routed<>(null, r.length(), r.steps));
+            if (next == JoinLoop.Next.AGAIN) continue;
+            return new Out(first, next == JoinLoop.Next.FINE && r.error == null ? r : null, n > 0 || next == JoinLoop.Next.NONE, n);
         }
     }
 

@@ -11,13 +11,13 @@ import java.util.function.Function;
 
 /**
  * A cable route's own earlier legs (the stretches between two clicks) in the way of its later ones: a route that crossed
- * itself is searched again so (CablePlacer.route; #687). For each later leg the pieces the legs before it lay stand in the
+ * itself is searched again so (JoinLoop; #687). For each later leg the pieces the legs before it lay stand in the
  * world as old cables would: in the way, and, with cables resting on supports ([cables] cableRests), climbed over. Round
  * the waypoint a leg starts at the piece it goes on from is free, and holds nothing. The search, the server's gate
  * (CablePlacer.validated's replay) and the lay (Laying.restsFor) take the pieces and what may rest on what from here.
  * Besides: boxes a leg may not take (bar), where it crossed itself.
  */
-final class OwnLegs implements SurfaceRouter.Legs {
+final class OwnLegs implements JoinLoop.Own<List<CableRouter.Step>>, SurfaceRouter.Legs {
     /** The world without the route. */
     interface World {
         /** The voxel block at p as a lay finds it, or null (OwnLegs.existing). */
@@ -319,9 +319,6 @@ final class OwnLegs implements SurfaceRouter.Legs {
     /** Searches with boxes barred at most (each bars where the one before still crossed itself). */
     static final int BARS = 2;
 
-    /** What to do about a route found: lay it (it doesn't cross itself), search again with this as its legs, or give up. */
-    enum Next { FINE, AGAIN, NONE }
-
     private final List<Bar> bars = new ArrayList<>();
     private boolean on;
     private int from, searches, barred, grounded = -1, wasGrounded = -1;
@@ -348,17 +345,16 @@ final class OwnLegs implements SurfaceRouter.Legs {
         return leg == grounded;
     }
 
-    /** The world changed (the joins read otherwise): search the whole route again. */
-    void afresh() {
+    @Override
+    public void afresh() {
         from = 0;
         grounded = -1;
         bars.clear();
     }
 
     /**
-     * What to do about the route found (raw: as searched; path: as laid, head voxels cut off its start). One that crosses
-     * itself, by the lay's own rule, is searched again from the first leg that comes over an earlier part; the legs before
-     * stay as they are:
+     * One that crosses itself, by the lay's own rule, is searched again from the first leg that comes over an earlier part;
+     * the legs before stay as they are:
      * <ul>
      * <li>over an earlier leg: with the earlier legs in the way (of);</li>
      * <li>over its own beginning, having started in mid-air, where a cable can't turn (a wide cable along the top of a thin
@@ -366,14 +362,16 @@ final class OwnLegs implements SurfaceRouter.Legs {
      * <li>else, over itself: with the places where it did barred to it.</li>
      * </ul>
      */
-    Next next(List<CableRouter.Step> raw, List<CableRouter.Step> path, long head) {
+    @Override
+    public JoinLoop.Next next(RoutePlacer.Routed<List<CableRouter.Step>> r) {
+        List<CableRouter.Step> path = r.path();
         List<BlockPos> at = new ArrayList<>();
         List<CablePart> cps = new ArrayList<>();
         List<CableRouter.Piece> pieces = CablePlacer.parts(tier, spec, path, at, cps);
         List<Laying.Cross> crossings = Laying.crossings(at, new ArrayList<>(cps));
-        if (crossings.isEmpty()) return Next.FINE;
-        if (!replay(raw).ok()) return Next.NONE;   // (rare: a leg found in one world, its air run counted on into the next leg's in the other)
-        double[] legs = ends(head);
+        if (crossings.isEmpty()) return JoinLoop.Next.FINE;
+        if (!replay(r.raw()).ok()) return JoinLoop.Next.NONE;   // (rare: a leg found in one world, its air run counted on into the next leg's in the other)
+        double[] legs = ends(r.head());
         int leg = Integer.MAX_VALUE;
         for (Laying.Cross c : crossings) leg = Math.min(leg, legAt(path, pieces.get(c.later()), c.box(), legs));
         boolean over = false;
@@ -398,16 +396,17 @@ final class OwnLegs implements SurfaceRouter.Legs {
 
     /** What to do when the search found no route (error): if the leg before was to end on a support, let it be and bar the
      *  places; else give up. */
-    Next none(String error) {
-        if (grounded < 0 || error.startsWith(Router.GAVE_UP)) return Next.NONE;
+    @Override
+    public JoinLoop.Next none(String error) {
+        if (grounded < 0 || error.startsWith(Router.GAVE_UP)) return JoinLoop.Next.NONE;
         grounded = -1;
         return bar();
     }
 
     /** Bars the places the route crossed itself to the leg. The next time also what lies beyond them, the way the crossing
      *  moved: in a long narrow gap it would only move a little further along each time. */
-    private Next bar() {
-        if (crossed.isEmpty() || barred++ >= BARS) return Next.NONE;
+    private JoinLoop.Next bar() {
+        if (crossed.isEmpty() || barred++ >= BARS) return JoinLoop.Next.NONE;
         from = crossed.get(0).leg;
         List<Bar> before = List.copyOf(bars);
         for (Bar c : crossed) {
@@ -423,7 +422,7 @@ final class OwnLegs implements SurfaceRouter.Legs {
         return again();
     }
 
-    private Next again() {
-        return searches++ < SEARCHES ? Next.AGAIN : Next.NONE;
+    private JoinLoop.Next again() {
+        return searches++ < SEARCHES ? JoinLoop.Next.AGAIN : JoinLoop.Next.NONE;
     }
 }

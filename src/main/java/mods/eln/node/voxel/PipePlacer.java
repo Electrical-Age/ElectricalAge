@@ -52,7 +52,12 @@ public final class PipePlacer {
             RoutePlacer.Routed<List<long[]>> burst = burstStart(view, start);
             if (burst != null) return burst;
             PipeSpec spec = pipe(kitSpec, tier);
-            return joined(view, spec, startJoin, endJoin, false, sp -> PipeRouter.route(sp, spec.grid(), end(start), ends(wps), end(end), budgetMs));
+            return new Joined(view, spec, startJoin, endJoin) {
+                @Override
+                PipeRouter.Result over(PipeRouter.Space s) {
+                    return PipeRouter.route(s, spec.grid(), end(start), ends(wps), end(end), budgetMs);
+                }
+            }.search();
         }
 
         @Override
@@ -232,11 +237,13 @@ public final class PipePlacer {
                                                   long[] endJoin, List<long[]> raw) {
         RoutePlacer.Routed<List<long[]>> burst = burstStart(view, start);
         if (burst != null) return burst;
-        RoutePlacer.Routed<List<long[]>> r = joined(view, spec, startJoin, endJoin, true, sp -> {
-            String why = PipeRouter.replay(sp, spec.grid(), end(start), ends(wps), end(end), raw);
-            return new PipeRouter.Result(why == null ? raw : null, why);
-        });
-        return r.error() == null || r.sentence() ? r : new RoutePlacer.Routed<>(RoutePlacer.doesntFit(r.error()), 0, null);
+        return new Joined(view, spec, startJoin, endJoin) {
+            @Override
+            PipeRouter.Result over(PipeRouter.Space s) {
+                String why = PipeRouter.replay(s, spec.grid(), end(start), ends(wps), end(end), raw);
+                return new PipeRouter.Result(why == null ? raw : null, why);
+            }
+        }.given();
     }
 
     /** validated for GameTests: why the raw route may not be laid, or what would be laid (text). */
@@ -282,60 +289,55 @@ public final class PipePlacer {
         return new BlockPos((int) Math.floorDiv(port.x() - out[0], 16), (int) Math.floorDiv(port.y() - out[1], 16), (int) Math.floorDiv(port.z() - out[2], 16));
     }
 
-    /** What a route that crosses the old pipe it joins is refused with. */
-    private static final String CROSSES = "it crosses the pipe it joins";
+    /** A pipe route with its joins on old pipes (or none): what the tries (JoinLoop) ask of it. */
+    private abstract static class Joined extends JoinLoop<List<long[]>> {
+        private final RouteView view;
+        private final PipeSpec spec;
+        private final long[] startJoin, endJoin;
+        private final JoinRun sj, ej;
 
-    /**
-     * A route joining old pipes at its ends (startJoin, endJoin, or null), its points from source (the search, or a given
-     * route replayed) over the world as such a route may use it. It may run through the old pipe itself near a join
-     * (JoinRun): it is cut where it leaves it, and joins it there (todo #516). One that comes back onto or across the old
-     * pipe away from its cut, as after a waypoint, which the freed voxels allowed, is taken from the source again without
-     * them; through the free cube round the join point it still can, and is refused, not laid through the old pipe. A given
-     * route (replay) that breaks the rule with the voxels freed is tried without them too: it may have been found so.
-     */
-    static RoutePlacer.Routed<List<long[]>> joined(RouteView view, PipeSpec spec, long[] startJoin, long[] endJoin, boolean replay,
-                                                   java.util.function.Function<PipeRouter.Space, PipeRouter.Result> source) {
-        JoinRun sj = startJoin == null ? null : JoinRun.pipe(view, startJoin);
-        JoinRun ej = endJoin == null ? null : JoinRun.pipe(view, endJoin);
-        RoutePlacer.Routed<List<long[]>> r = null, first = null;
-        for (boolean free : new boolean[]{true, false}) {
-            r = routeJoined(view, startJoin, sj, endJoin, ej, free, source);
-            boolean crosses = crosses(r, sj, ej, spec);
-            if (crosses) r = new RoutePlacer.Routed<>(CROSSES, 0, null);
-            if (first == null) first = r;
-            if (!crosses && (r.error() == null || r.sentence() || !replay)) break;
+        Joined(RouteView view, PipeSpec spec, long[] startJoin, long[] endJoin) {
+            super("pipe", false, r -> Next.FINE);
+            this.view = view;
+            this.spec = spec;
+            this.startJoin = startJoin;
+            this.endJoin = endJoin;
+            sj = startJoin == null ? null : JoinRun.pipe(view, startJoin);
+            ej = endJoin == null ? null : JoinRun.pipe(view, endJoin);
         }
-        if (r.error() != null) return replay && !r.sentence() ? first : r;
-        // the junctions where the route meets the old pipes, checked now (the cut moves them off the click), so the
-        // preview and the click refuse alike, with the reason
-        for (long[] j : new long[][]{r.startJoin(), r.endJoin()}) {
-            // (the route passes through the joined pipe's block again, over or under the old pipe: it crosses it,
-            // as a cable route coming back across its cable; AdventurAgent read "doesn't end in the pipe's block")
-            if (j != null && piecesIn(r.path(), j) > 1) return new RoutePlacer.Routed<>(CROSSES, 0, null);
-            String err = j == null ? null : joinError(view, spec, r.path(), j);
-            if (err != null) return RoutePlacer.Routed.said((j == r.startJoin() ? CANT_JOIN_START : CANT_JOIN) + err);
-        }
-        return r;
-    }
 
-    /** One try: free through the old pipe near the joins (free) or not, cut where it leaves them. */
-    static RoutePlacer.Routed<List<long[]>> routeJoined(RouteView view, long[] startJoin, JoinRun sj, long[] endJoin, JoinRun ej, boolean free,
-                                                         java.util.function.Function<PipeRouter.Space, PipeRouter.Result> source) {
-        RouteView v = view;
-        if (free && sj != null) v = sj.freeing(v);
-        if (free && ej != null) v = ej.freeing(v);
-        // (the two cubes are freed in either order alike: obstacles are boxes, so a box is blocked by what it overlaps
-        // outside both)
-        PipeRouter.Space sp = RouteView.obstacles(v);
-        if (startJoin != null) sp = RouteView.freeAround(sp, startJoin, PipePart.JOIN_CLEAR);
-        if (endJoin != null) sp = RouteView.freeAround(sp, endJoin, PipePart.JOIN_CLEAR);
-        // (and it doesn't rest against the old pipe it joins, near the join: the soft support drew it along beside it)
-        if (sj != null || ej != null) {
+        /** The route over the world s as it may use it: a search's, or a given one if it keeps the router's rule. */
+        abstract PipeRouter.Result over(PipeRouter.Space s);
+
+        @Override
+        final RoutePlacer.Routed<List<long[]>> route(boolean free, boolean onFace, boolean again) {
+            PipeRouter.Result r = over(space(free));
+            if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
+            List<long[]> pts = r.points;
+            if (sj != null && pts != null) pts = sj.trimHead(pts);
+            if (ej != null && pts != null) pts = ej.trimTail(pts);
+            if (pts == null) return RoutePlacer.Routed.said(RoutePlacer.INSIDE);
+            long[] from = startJoin == null ? null : joinAt(pts.get(0)), to = endJoin == null ? null : joinAt(pts.get(pts.size() - 1));
+            return new RoutePlacer.Routed<>(null, new PipeRouter.Result(pts, null).length(), pts, from, to).withRaw(r.points);
+        }
+
+        /** The world as such a route reads it: free through the old pipe near the joins (free) or not, and round the joins. */
+        private PipeRouter.Space space(boolean free) {
+            RouteView v = view;
+            if (free && sj != null) v = sj.freeing(v);
+            if (free && ej != null) v = ej.freeing(v);
+            // (the two cubes are freed in either order alike: obstacles are boxes, so a box is blocked by what it overlaps
+            // outside both)
+            PipeRouter.Space sp = RouteView.obstacles(v);
+            if (startJoin != null) sp = RouteView.freeAround(sp, startJoin, PipePart.JOIN_CLEAR);
+            if (endJoin != null) sp = RouteView.freeAround(sp, endJoin, PipePart.JOIN_CLEAR);
+            if (sj == null && ej == null) return sp;
+            // (and it doesn't rest against the old pipe it joins, near the join: the soft support drew it along beside it)
             RouteView rv = view;
             if (sj != null) rv = sj.unresting(rv);
             if (ej != null) rv = ej.unresting(rv);
             PipeRouter.Space blocked = sp, rest = RouteView.obstacles(rv);
-            sp = new PipeRouter.Space() {
+            return new PipeRouter.Space() {
                 @Override
                 public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
                     return blocked.blocked(x0, y0, z0, x1, y1, z1);
@@ -347,22 +349,27 @@ public final class PipePlacer {
                 }
             };
         }
-        PipeRouter.Result r = source.apply(sp);
-        if (r.error != null) return new RoutePlacer.Routed<>(r.error, 0, null);
-        List<long[]> pts = r.points;
-        if (sj != null && pts != null) pts = sj.trimHead(pts);
-        if (ej != null && pts != null) pts = ej.trimTail(pts);
-        if (pts == null) return RoutePlacer.Routed.said(RoutePlacer.INSIDE);
-        long[] from = startJoin == null ? null : joinAt(pts.get(0)), to = endJoin == null ? null : joinAt(pts.get(pts.size() - 1));
-        return new RoutePlacer.Routed<>(null, new PipeRouter.Result(pts, null).length(), pts, from, to).withRaw(r.points);
-    }
 
-    /** Does a route found pass through the old pipe at either join away from its cut (JoinRun.crosses)? */
-    static boolean crosses(RoutePlacer.Routed<List<long[]>> r, JoinRun sj, JoinRun ej, PipeSpec spec) {
-        if (r.error() != null) return false;
-        int h = spec.grid() / 2;   // (a pipe's box: its centre line grown by half its bore)
-        boolean s = sj != null, e = ej != null;
-        return s && sj.crosses(r.path(), null, s, e, h, h, 0) || e && ej.crosses(r.path(), null, s, e, h, h, 0);
+        @Override
+        final boolean crosses(RoutePlacer.Routed<List<long[]>> r) {
+            int h = spec.grid() / 2;   // (a pipe's box: its centre line grown by half its bore)
+            boolean s = sj != null, e = ej != null;
+            return s && sj.crosses(r.path(), null, s, e, h, h, 0) || e && ej.crosses(r.path(), null, s, e, h, h, 0);
+        }
+
+        /** The junctions where the route meets the old pipes, checked now (the cut moves them off the click), so the preview
+         *  and the click refuse alike, with the reason. */
+        @Override
+        final RoutePlacer.Routed<List<long[]>> joining(RoutePlacer.Routed<List<long[]>> r) {
+            for (long[] j : new long[][]{r.startJoin(), r.endJoin()}) {
+                // (the route passes through the joined pipe's block again, over or under the old pipe: it crosses it,
+                // as a cable route coming back across its cable; AdventurAgent read "doesn't end in the pipe's block")
+                if (j != null && piecesIn(r.path(), j) > 1) return new RoutePlacer.Routed<>(crosses, 0, null);
+                String err = j == null ? null : joinError(view, spec, r.path(), j);
+                if (err != null) return RoutePlacer.Routed.said((j == r.startJoin() ? CANT_JOIN_START : CANT_JOIN) + err);
+            }
+            return r;
+        }
     }
 
     /** How many pieces of the route lie in join j's block. */

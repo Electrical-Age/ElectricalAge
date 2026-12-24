@@ -766,8 +766,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   down the block's face, laid no knuckle, and its first piece began in the block diagonal to the device and took no link
   (Baughn 2026-12-03, a data logger at 211 72 212; GameTest `cable_from_a_logger_port_on_a_block`, and
   `cable_up_the_back_to_a_device_*`).
-- A route that crosses itself (`Laying.crossings`, the lay's own check) is searched again (`OwnLegs`, from
-  `CablePlacer.route`'s loop; #687, the owner's choice: only then, and its later legs give way). From the first leg that
+- A route that crosses itself (`Laying.crossings`, the lay's own check) is searched again (`OwnLegs`, asked by
+  `JoinLoop`; #687, the owner's choice: only then, and its later legs give way). From the first leg that
   comes over an earlier part, the legs before stay as they are and stand in its way as old cables do (`RouteView.with`):
   it goes round them, or over them with `cableRests` on. A leg that crosses its own line (nothing earlier to avoid): if it
   started in mid-air, where a cable can't turn (a cable wider than a signal cable, along its top, isn't held there), the
@@ -864,7 +864,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     routes themselves are pinned there by a digest, with the states expanded.
   - The server's gate for a pipe route (`PipePlacer.validated`): the route as searched is replayed from the plan's ends
     in the live world, freed round its joins as a search is and then not, cut at its joins, checked there
-    (`PipePlacer.joined`, which the search's route goes through too), its length recomputed for the kit's charge; every
+    (`JoinLoop`, which the search's route goes through too), its length recomputed for the kit's charge; every
     block near it loaded (past the world's top and bottom nothing is asked), the player allowed to build in each it lays
     in. Before any block is looked at, a point out of the world and a move along two axes are refused. Its size limit (1024 blocks, 4096 points) is
     only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
