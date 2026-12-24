@@ -319,6 +319,8 @@ final class OwnLegs implements SurfaceRouter.Legs {
 
     // --- searching again ---
 
+    /** Searches for a way round at most (of some 500 random routes that found one, none took more). */
+    static final int SEARCHES = 3;
     /** Searches with boxes barred at most (each bars where the one before still crossed itself). */
     static final int BARS = 2;
 
@@ -327,7 +329,7 @@ final class OwnLegs implements SurfaceRouter.Legs {
 
     private final List<Bar> bars = new ArrayList<>();
     private boolean on;
-    private int from, barred, grounded = -1, wasGrounded = -1;
+    private int from, searches, barred, grounded = -1, wasGrounded = -1;
     private Start[] starts;
     private List<Bar> crossed = List.of();
 
@@ -390,11 +392,11 @@ final class OwnLegs implements SurfaceRouter.Legs {
         on = true;
         if (over && !avoided) {
             from = leg;
-            return Next.AGAIN;
+            return again();
         }
         if (leg > 0 && starts[leg].air > 0 && wasGrounded != leg - 1) {
             from = grounded = wasGrounded = leg - 1;
-            return Next.AGAIN;
+            return again();
         }
         return bar();
     }
@@ -423,6 +425,10 @@ final class OwnLegs implements SurfaceRouter.Legs {
                     }
             bars.add(new Bar(c.leg, x));
         }
-        return Next.AGAIN;
+        return again();
+    }
+
+    private Next again() {
+        return searches++ < SEARCHES ? Next.AGAIN : Next.NONE;
     }
 }

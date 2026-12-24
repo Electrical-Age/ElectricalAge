@@ -275,15 +275,19 @@ public final class CablePlacer {
         // searches at most, and one for nearly every route)
         // (one that crosses itself, #687: again with its earlier legs in the way of its later ones, and what else OwnLegs
         // tries. None goes round: the route that crosses itself is the answer, and the preview and the lay say so. budgetMs
-        // is each search's: three with joins can take 600 ms on the server thread; a search for a way round that runs out
-        // of it ends the tries)
+        // is each search's: on the server's thread 200 ms, so the three with joins can take 600 ms, and with the three for a
+        // way round at most (OwnLegs.SEARCHES) 1.2 s; one of those that runs out of its time ends the tries)
         CablePart.Tier ti = tierOf(tier, spec);
         while (true) {
             boolean crosses = crosses(r, sj, ej, ti);
             if (!crosses && !overOld(view, r, tier, spec, startJoin, endJoin)) {
                 if (r.error() != null && crossed == null) break;
                 OwnLegs.Next next = r.error() != null ? own.none(r.error()) : own.next(r.raw(), r.path(), r.head());
-                if (next == OwnLegs.Next.FINE) break;
+                if (next == OwnLegs.Next.FINE) {
+                    // (the lay is told of its legs by the gate's rule: only if one rests on an earlier one)
+                    if (r.legs() != null && !(own.replay(r.raw()).ok() && own.over())) r = r.withLegs(null, r.head());
+                    break;
+                }
                 if (crossed == null) crossed = r;
                 if (next == OwnLegs.Next.NONE) return crossed;
             } else {

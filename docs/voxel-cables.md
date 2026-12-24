@@ -751,8 +751,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   its legs end (`Routed.legs`), so a later leg's rests on an earlier one are recorded and it breaks with it. In random
   scenes about nine in ten such routes find a way. Not solved: a thermal cable (4 high) over a cable 1 or 2 high: its
   runs before and after the 2-voxel riser overlap, which the check calls a crossing (as before).
-  Each search has its own budget: on the server's thread (a click without the client's route) 200 ms, so a route with
-  such faults, or with a join's (below), may take 600 ms and, rarely, more; in the preview all share its 1500 ms.
+  Each search has its own budget: on the server's thread (a click without the client's route) 200 ms, so at most
+  1.2 s with three searches for a way round (`OwnLegs.SEARCHES`) and three for a join's faults (below); in the preview
+  all share its 1500 ms, and one that runs out of it before a way is found says the route crosses itself.
   `SelfCrossTest`, `RestPropertyTest`, GameTests `SelfCrossCases` (`route_hv_over_a_signal_cable`,
   `route_over_its_first_leg`, `route_round_its_first_leg`, each also `_client`; `route_no_way_round`).
 - A device end (`End.dir` >= 0) is left straight out, or round an outer corner at the pin; it is reached arriving
