@@ -1033,7 +1033,9 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   names the port it goes to by the device's name for it (`FluidPort.label`): "Pipe: 3 blocks — connects: Cooling water
   inlet", before a start the name alone; every device's ports are looked at so in `port_labels_machines_*`. A click on a pipe, a
   fitting, a device or a machine's own port stays what it is, and a pipe's end or fitting in a voxel block beside the click
-  isn't gone to. Tests: `PipeAimCases`.
+  isn't gone to. A pipe's own end on a block's face is a port only while free: where it meets the next pipe (the outline, wider
+  than the pipe, shows its face there to a slanting look) the click is a place on that pipe, to join or start from; a machine's
+  port with a pipe on it stays "Port already connected". Tests: `PipeAimCases`.
   The Toolbag's question which kit fits the block clicked (`portStart`) doesn't see a neighbour's port, so a floor by a
   tank still offers every kit; the kit chosen then goes to the port.
 - The preview (`KitPreview.tick`, one for both): the start before a route (the port cube at a machine's port,

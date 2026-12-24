@@ -93,18 +93,25 @@ public final class PipePlacer {
     };
 
     /** A click as a pipe's end: a port of the block clicked, a point on the pipe clicked, with snap a free port of a machine
-     *  beside a surface clicked (snapToPort), else a point in the block in front. */
+     *  beside a surface clicked (snapToPort), else a point in the block in front. In a voxel block a port is a pipe's own free
+     *  end; one that is taken is a place on that pipe. */
     private static RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier,
                                            KitSpec spec, RoutePlacer.Plan plan, boolean snap) {
         FluidDevice.FluidPort fp = portNear(level, pos, face, hit);
         // (a port coupled already, to a pipe's end or another device's flange, is one a new pipe couldn't join:
         // AdventurAgent saw a second route to a tank's piped port "give up" instead of saying so)
-        if (fp != null && mods.eln.fluid.FluidPlacement.coupled(level, fp)) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
+        boolean taken = fp != null && mods.eln.fluid.FluidPlacement.coupled(level, fp);
+        // (an old pipe seen along its length at a block's border: the outline, wider than the pipe, shows its end's face there.
+        // AdventurAgent: "Port already connected", one aim in seven on a plain pipe)
+        boolean own = fp != null && level.getBlockEntity(pos) instanceof VoxelNodeEntity;
+        if (taken && !own) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
         PipeRouter.End port = fp == null ? null : endOf(pos, fp);
+        if (own && taken) port = null;
         if (port == null && (port = devicePort(level, pos, hit, eye)) != null && portTaken(level, pos, hit, eye))
             return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
         if (port != null) return new RoutePlacer.Click(end(port), null, true, true, null);
         long[] join = joinPoint(level, pos, hit, eye);
+        if (join == null && taken) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));   // (nowhere on it to join: too short)
         if (join != null) return new RoutePlacer.Click(new CableRouter.End(join[0], join[1], join[2], -1, -1), join, false, false, null, null, under(level, pos, join));
         int bore = pipe(spec, tier).grid();
         if (snap) {

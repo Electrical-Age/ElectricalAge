@@ -49,6 +49,7 @@ public final class PipeAimCases {
         cases.add(new Aim("near_taken_port"));
         cases.add(new Aim("just_laid"));
         cases.add(new Aim("on_pipe_near_port"));
+        cases.add(new Aim("on_old_pipe"));
         cases.add(new Aim("toolbag"));
     }
 
@@ -100,6 +101,7 @@ public final class PipeAimCases {
                     case "near_taken_port" -> nearTakenPort(c);
                     case "just_laid" -> justLaid(c);
                     case "on_pipe_near_port" -> onPipe(c);
+                    case "on_old_pipe" -> onOldPipe(c);
                     default -> c.withPlayerAt(c.player(), Vec3.atBottomCenterOf(c.at(2, 1, 3)), 0, 0, () -> toolbag(c));
                 }
             } finally {
@@ -425,6 +427,59 @@ public final class PipeAimCases {
             click(c, kit, 2, 2, 0.5, 0.5);
             String join = String.valueOf(c.previewAt(c.player(), kit, n, UP, onPipe));
             row("a route aimed at the pipe joins it", join.endsWith(" \u2014 joins") ? "joins" : join, "joins");
+        }
+
+        /**
+         * An old pipe along the floor, a branch up from it, looked at from beside it and at a slant every few centimetres:
+         * wherever the crosshair is on it a route starts, and one started elsewhere joins, also where it meets the outline's
+         * face at a block's border (AdventurAgent: "Port already connected" there). Its free end is a port, a tank's taken
+         * one refused.
+         */
+        void onOldPipe(TestContext c) {
+            for (int z = 2; z <= 6; z++) PipeCases.lay(c, c.at(4, 1, z), 0, 8, 4, 0, 8, 4, 16);
+            String branch = c.voxelByEntity(c.at(4, 1, 4)).addJoined(new mods.eln.node.voxel.PipePart(0, new int[]{8, 4, 8, 8, 16, 8}), 8, 4, 8);
+            row("a branch up from it", branch, null);
+            KitSupply kit = iron();
+            var p = c.player();
+            var spots = new java.util.TreeMap<String, Integer>();
+            List<net.minecraft.world.phys.BlockHitResult> borders = new ArrayList<>();
+            // (from 1.5 blocks west of it and from 3 east, looking along it)
+            for (double x : new double[]{3, 7.5})
+                for (double z = 2.05; z < 7; z += 0.05) {
+                    Vec3 feet = Vec3.atLowerCornerOf(c.at(0, 1, 0)).add(x, 0, 1), to = Vec3.atLowerCornerOf(c.at(4, 1, 0)).add(0.5, 0.25, z);
+                    Vec3 d = to.subtract(feet.add(0, p.getEyeHeight(), 0));
+                    float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)), pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+                    c.withPlayerAt(p, feet, yaw, pitch, () -> {
+                        if (!(mods.eln.node.voxel.SightLine.pick(p, 8) instanceof net.minecraft.world.phys.BlockHitResult bh)
+                            || !(c.level().getBlockEntity(bh.getBlockPos()) instanceof mods.eln.node.voxel.VoxelNodeEntity)) return;
+                        if (bh.getDirection() == Direction.NORTH && bh.getBlockPos().getZ() > c.at(4, 1, 2).getZ()) borders.add(bh);
+                        spots.merge(String.valueOf(KitPreview.previewForTests(p, kit, bh.getBlockPos(), bh.getDirection(), bh.getLocation())), 1, Integer::sum);
+                    });
+                }
+            row("aimed along it, a start is refused nowhere", spots.keySet(), "[null]");
+            row("some of those aims are on a face at a border", borders.size() > 5, true);
+            click(c, kit, 7, 8, 0.5, 0.5);
+            var ends = new java.util.TreeSet<String>();
+            for (var bh : borders) {
+                String s = String.valueOf(c.previewAt(p, kit, bh.getBlockPos(), Direction.NORTH, bh.getLocation()));
+                ends.add(s.endsWith(" \u2014 joins") ? "joins" : s);
+            }
+            row("and there a route from elsewhere joins", ends, "[joins]");
+            forget(c);
+            var bh = borders.get(0);
+            c.kitClick(p, kit, bh.getBlockPos(), Direction.NORTH, bh.getLocation(), false);
+            row("a click there starts one", PipePlacer.active(p.getUUID()), true);
+            for (int k = 0; k < 2; k++) click(c, kit, 7, 8, 0.5, 0.5);
+            row("which joins the pipe it was clicked on", PipePlacer.active(p.getUUID()) + " " + c.voxelByEntity(bh.getBlockPos()).parts.stream()
+                .filter(q -> q instanceof mods.eln.node.voxel.JunctionPart).count(), "false " + (bh.getBlockPos().equals(c.at(4, 1, 4)) ? 2 : 1));
+            // its two ends: free, a port with its cube
+            BlockPos end = c.at(4, 1, 2);
+            Vec3 onEnd = Vec3.atLowerCornerOf(end).add(0.5, 0.25, 0);
+            row("its free end is a port", text(boxes(c, kit, end, Direction.NORTH, onEnd)), "[" + cube(new PipeRouter.End(end.getX() * 16L + 8, end.getY() * 16L + 4, end.getZ() * 16L, 2), 2) + "]");
+            // a tank on that end: its own port there is taken, refused as ever
+            BlockPos t = c.at(4, 1, 1);
+            PlumbingCases.tank(c, PlumbingCases.IRON_TANK, t, mods.eln.misc.Direction.XP);
+            row("a tank's port with this pipe on it stays refused", String.valueOf(c.previewAt(p, kit, t, Direction.SOUTH, Vec3.atLowerCornerOf(t).add(0.5, 0.25, 1))), "Port already connected");
         }
 
         void toolbag(TestContext c) {
