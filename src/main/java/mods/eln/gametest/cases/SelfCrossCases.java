@@ -39,8 +39,12 @@ public final class SelfCrossCases {
             // no hold along its top, and one crossing it in the air can't turn there)
             cases.add(new Loop("hv_over_a_signal_cable", client, HV, true, true, new int[]{48, 0, 21}, new int[]{72, 3, 21}, new int[]{72, 3, 50}, new int[]{96, 0, 50}));
             cases.add(new Loop("over_its_first_leg", client, LV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
+            cases.add(new Loop("over_its_first_leg_signal", client, SIG, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
             cases.add(new Loop("round_its_first_leg", client, LV, false, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
             cases.add(new Loop("no_way_round", client, LV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
+            // (a one-voxel cable comes down flat against its first leg; and an end near a block's edge)
+            cases.add(new Loop("no_way_round_signal", client, SIG, true, false, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 72}, new int[]{40, 0, 72}, new int[]{40, 0, 40}));
+            cases.add(new Loop("no_way_round_edge", client, HV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{50, 0, 88}, new int[]{50, 0, 40}));
         }
         // (the last leg straight across a trench whose wall, right under the edge, the first runs along: it could cross the
         // air there without it, but lies on it)
@@ -202,12 +206,12 @@ public final class SelfCrossCases {
                     int branch = jointPath(c, clicks[0], off);
                     check(branch >= 40 && branch <= 80, "the branch is joined to the first leg where it was laid onto it: its far end is " + branch + " voxels from the start");
                 }
-                if (!row.equals("no_way_round")) {
+                if (!row.startsWith("no_way_round")) {
                     int s = jointPath(c, clicks[0], last);
                     check(s >= 0.9 * charged || row.endsWith("_then_edited") && s >= 0.9 * 288, "joined only along itself: from its start to its end over joints " + s + " voxels, charged " + charged);
                 }
-                if (row.equals("no_way_round")) check(charged == 0 && laid(c).isEmpty(), "nothing charged or laid");
-                if (row.equals("over_its_first_leg")) overItself(c);
+                if (row.startsWith("no_way_round")) check(charged == 0 && laid(c).isEmpty(), "nothing charged or laid");
+                if (row.startsWith("over_its_first_leg")) overItself(c);
                 if (row.endsWith("_trench")) {
                     BlockPos b = c.at(4, 1, 3), top = b.above();
                     List<CablePart> under = RestCases.pieces(c, tier, b), over = RestCases.pieces(c, tier, top);
@@ -324,7 +328,7 @@ public final class SelfCrossCases {
 
         public void measure(TestContext c) {
             c.check(id() + ": built", error.isEmpty(), error);
-            if (row.equals("no_way_round")) {
+            if (row.startsWith("no_way_round")) {
                 c.check(id() + ": the preview says the route crosses itself", preview.startsWith("Can't lay: the route crosses itself"), preview);
                 c.check(id() + ": the click is refused the same way", after.startsWith("active true, Can't lay: the route crosses itself"), after);
                 if (client) c.check(id() + ": the client's preview says the same", sent.equals(preview), sent + " / " + preview);

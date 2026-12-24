@@ -782,12 +782,14 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   thread (a click without the client's route) each has 200 ms and all of a click's 400 ms (`RoutePlacer.CLICK_BUDGET_MS`); in the
   preview all share its 1500 ms. One that runs out of it before a way is found says the route crosses itself.
   A piece that turns round inside a block and ends where it began is a crossing too: the pieces before and after it meet
-  at that point, and what is put on it would be bypassed.
+  at that point, and what is put on it would be bypassed. So is an end of the route on another piece of it (`Laying.ends`),
+  also flat against it (a one-voxel cable climbing over comes down on the line), near a block's edge or in the next block.
   Not seen as crossing: a leg that runs straight back along its own line (after a waypoint in a dead end; its pieces meet at both
-  ends), which is laid twice in the same voxels, as before; and two legs that meet end to end at a block face, which look
+  ends), which is laid twice in the same voxels, as before; legs that go through one another within 3 voxels of where both
+  are cut at a block's edge, or in one piece (`meetAtEnds`; about 1 in 40 routes of the random scenes); and two legs that meet end to end at a block face, which look
   like one cable there and aren't joined.
   `SelfCrossTest`, `RestPropertyTest`, GameTests `SelfCrossCases` (`route_hv_over_a_signal_cable`,
-  `route_over_its_first_leg`, `route_round_its_first_leg`, `route_no_way_round`, each also `_client`).
+  `route_over_its_first_leg`, `route_round_its_first_leg`, `route_no_way_round*`, each also `_client`).
 - A device end (`End.dir` >= 0) is left straight out, or round an outer corner at the pin; it is reached arriving
   along `dir`, or round an outer corner at the pin from the face whose support lies toward `dir` (Baughn 2026-11-18,
   #514: a pin at the edge of a block on a pillar took routes from it, down the pillar's side, but none to it).

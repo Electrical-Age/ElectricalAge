@@ -304,4 +304,51 @@ public class SelfCrossTest {
         for (long[] p : new long[][]{{4, 24}, {4, 8}, {10, 8}, {10, 12}, {4, 12}, {4, 24}}) steps.add(new CableRouter.Step(p[0], 0, p[1], 0, false));
         assertTrue(Laying.checkAlone(CablePart.tierOf("1kV Cable"), null, steps) != null, "crosses itself");
     }
+
+    /** A route's end on its own first run is refused for every cable, whichever way the end comes to it (along its face, or
+     *  over it and down, where a one-voxel cable lies flat against the run and takes none of its voxels), however near a
+     *  block's edge (where the run's pieces end), on the edge (from the next block), and on every face; so is its start. */
+    @Test
+    void anEndOnTheRoutesOwnRunCrosses() {
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++) {
+            int h = CablePart.TIERS[tier].height();
+            for (int face = 0; face < 6; face++)
+                for (int x : new int[]{64, 66, 72, 78, 80}) {
+                    // (run along u at v 40, back at v 72 and to it at u x: u, v along the face, w off it)
+                    int up = h + (h & 1), z = 40;
+                    long[][] flat = {{36, z, 0, 0}, {104, z, 0, 0}, {104, z + 32, 0, 0}, {x, z + 32, 0, 0}, {x, z, 0, 0}};
+                    // (over it and down its far side; on a block's edge the run down the face u 0 of the next block)
+                    long[][] down = {{36, z, 0, 0}, {104, z, 0, 0}, {104, z + 32, 0, 0}, {x, z + 32, 0, 0}, {x, z + 8, 0, 0}, {x, z + 8, 0, 1}, {x, z + 8, up, 1}, {x, z + 8, up, 0}, {x, z, up, 0},
+                        {x, z, up, 2}, {x, z, 0, 2}};
+                    long[][] edge = {{36, z, 0, 0}, {104, z, 0, 0}, {104, z + 32, 0, 0}, {x, z + 32, 0, 0}, {x, z + 32, 0, 3}, {x, z + 32, up, 3}, {x, z, up, 3}, {x, z, 0, 3}};
+                    boolean onEdge = x % 16 == 0;
+                    for (long[][] way : onEdge ? new long[][][]{edge} : new long[][][]{flat, down}) {
+                        List<CableRouter.Step> steps = new ArrayList<>();
+                        for (long[] q : way) steps.add(turned(q, face));
+                        String what = CablePart.TIERS[tier].name() + ", face " + face + ", at " + x + (way == flat ? ", along the face" : way == down ? ", from above" : ", down the edge");
+                        String why = Laying.checkAlone(tier, null, steps);
+                        assertTrue(why != null && why.startsWith("the route crosses itself"), what + ": " + why);
+                        java.util.Collections.reverse(steps);
+                        why = Laying.checkAlone(tier, null, steps);
+                        assertTrue(why != null && why.startsWith("the route crosses itself"), what + ", backwards: " + why);
+                        // (the same without its last stretch is no crossing)
+                        java.util.Collections.reverse(steps);
+                        assertNull(Laying.checkAlone(tier, null, steps.subList(0, 4)), what + ", stopped short");
+                    }
+                }
+        }
+    }
+
+    /** u, v, w (off the face) and which way the cable lies there (0 on the face, 1 toward -v, 2 toward +v, 3 toward -u) as
+     *  a step on a face of the block. */
+    private static CableRouter.Step turned(long[] q, int face) {
+        int n = CableRouter.axis(face), u = (n + 1) % 3, v = (n + 2) % 3;
+        long[] p = new long[3];
+        p[u] = q[0];
+        p[v] = q[1];
+        p[n] = face % 2 == 0 ? q[2] : 16 - q[2];
+        int[] minus = {4, 0, 2};   // (the face toward - of x, y, z)
+        int attach = q[3] == 0 ? face : q[3] == 1 ? minus[v] : q[3] == 2 ? minus[v] + 1 : minus[u];
+        return new CableRouter.Step(p[0], p[1], p[2], attach, false);
+    }
 }

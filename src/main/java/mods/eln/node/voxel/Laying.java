@@ -157,6 +157,84 @@ public final class Laying {
                     out.add(new Cross(j, i, box));
                 }
         }
+        ends(at, parts, i, out);
+    }
+
+    /**
+     * A free end of the route (its start, its finish) that lies on another piece of it, wherever that piece's own ends are
+     * (near a block's edge they are near: meetAtEnds) and in the next block too. Not: two free ends that meet; an end
+     * that lies along the other piece (a leg run back over itself). By the later piece i.
+     */
+    private static void ends(List<BlockPos> at, List<VoxelPart> parts, int i, List<Cross> out) {
+        int first = 0, last = parts.size() - 1;
+        while (first < last && parts.get(first) instanceof CablePart k && k.isKnuckle()) first++;
+        while (last > first && parts.get(last) instanceof CablePart k && k.isKnuckle()) last--;
+        if (i <= first || i > last || !(parts.get(i) instanceof CablePart c) || c.isKnuckle()) return;
+        if (!(parts.get(first) instanceof CablePart f) || !(parts.get(last) instanceof CablePart l) || f.isKnuckle() || l.isKnuckle()) return;
+        long[] s = line(at.get(first), f).get(0), e = line(at.get(last), l).get(l.points.length / 3 - 2);
+        long[] start = {s[0], s[1], s[2]}, end = {e[3], e[4], e[5]};
+        if (java.util.Arrays.equals(start, end)) return;
+        long between = 0;
+        for (int j = first; j < i; j++) if (parts.get(j) instanceof CablePart k) between += k.length();
+        if (endsOn(start, s, line(at.get(i), c), between, meet(f, c))) out.add(new Cross(first, i, round(start)));
+        if (i != last) return;
+        between = 0;
+        for (int j = i; j >= first; j--) {
+            if (!(parts.get(j) instanceof CablePart k) || k.isKnuckle()) continue;
+            List<long[]> back = new ArrayList<>();   // (from the finish on: turned round)
+            for (long[] q : line(at.get(j), k)) back.add(0, new long[]{q[3], q[4], q[5], q[0], q[1], q[2]});
+            if (endsOn(end, e, back, between, meet(k, c))) out.add(new Cross(j, i, round(end)));
+            between += k.length();
+        }
+    }
+
+    /** Does the route's end p (of its segment s) lie on a line, more than near voxels along the route from it, and not
+     *  along it? The line's segments lead away from p; between: the voxels between p and the first. */
+    private static boolean endsOn(long[] p, long[] s, List<long[]> line, long between, int near) {
+        boolean on = false;
+        for (long[] q : line) {
+            if (shared(new long[]{p[0], p[1], p[2], p[0], p[1], p[2]}, q) != null) {
+                if (along(s, q)) return false;
+                on |= between + Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > near;
+            }
+            between += Math.abs(q[3] - q[0]) + Math.abs(q[4] - q[1]) + Math.abs(q[5] - q[2]);
+        }
+        return on;
+    }
+
+    /** Do two segments lie along each other for a voxel or more? */
+    private static boolean along(long[] s, long[] q) {
+        long[] m = shared(s, q);
+        return m != null && (m[0] < m[3] || m[1] < m[4] || m[2] < m[5]);
+    }
+
+    /** A piece's line in world voxels, a segment {x0, y0, z0, x1, y1, z1} each. */
+    private static List<long[]> line(BlockPos bp, CablePart c) {
+        long[] o = {16L * bp.getX(), 16L * bp.getY(), 16L * bp.getZ()};
+        List<long[]> l = new ArrayList<>();
+        for (int k = 3; k + 3 <= c.points.length; k += 3) {
+            long[] s = new long[6];
+            for (int a = 0; a < 6; a++) s[a] = o[a % 3] + c.points[k - 3 + a];
+            l.add(s);
+        }
+        return l;
+    }
+
+    /** Where two segments meet, or null. */
+    private static long[] shared(long[] s, long[] q) {
+        long[] m = new long[6];
+        for (int a = 0; a < 3; a++) {
+            m[a] = Math.max(Math.min(s[a], s[a + 3]), Math.min(q[a], q[a + 3]));
+            m[a + 3] = Math.min(Math.max(s[a], s[a + 3]), Math.max(q[a], q[a + 3]));
+            if (m[a] > m[a + 3]) return null;
+        }
+        return m;
+    }
+
+    /** The voxels round a point or a stretch ({x0, y0, z0, x1, y1, z1}, or a point's three). */
+    private static long[] round(long[] m) {
+        int b = m.length - 3;
+        return new long[]{m[0] - 1, m[1] - 1, m[2] - 1, m[b] + 1, m[b + 1] + 1, m[b + 2] + 1};
     }
 
     /** Do the two pieces meet at their ends: an end of one within MEET voxels (each axis) of an end of the other (a
