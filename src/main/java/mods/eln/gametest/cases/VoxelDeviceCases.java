@@ -817,7 +817,7 @@ public final class VoxelDeviceCases {
                 Wp9cCases.within(c, "tap: it reads the run's 50 V [V]", u(volt, f), mods.eln.Eln.SVU, 0.1);
             }
             c.check("tap: a receiver (no pin of the cable's kind) clicked on the run is refused, told what to do",
-                rxErr.contains("place it first and lay cable to its pins"), rxErr);
+                rxErr.contains("or place it, then wire it"), rxErr);
             c.check("tap: a power socket above a wall cable gets its pin onto it", socket != null && linked(socket, Direction.YN), socketErr
                 + (socket == null ? "" : ", mask " + socket.slotMask.mask));
         }
