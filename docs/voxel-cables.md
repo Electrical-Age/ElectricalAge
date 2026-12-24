@@ -1144,6 +1144,9 @@ first.
   - Not by it: `NodeBlock` and `SixNodeBlock` (the rule never moves an aim onto or off a block that isn't a voxel block),
     the rays that aim at no block (the lamp beam, bikes, quadcopters), and other mods' items that trace neither by the
     crosshair nor by `getPlayerPOVHitResult`.
+  - Known limits: only a block in the main hand turns the rule off, so one placed from the off hand past a pipe's edge, or a
+    fluid that can't waterlog (lava), finds no room between the pipe and a cable right behind it, and nothing happens. The
+    voxel around a device's pin counts as the device, also in the block looked on to.
   - A trace costs a few microseconds more, only while the crosshair is on a voxel block. GameTests `sight_*`
     (`SightLineCases`); the mixin's target: `LocalPlayerMixinTest`.
 - The eye is the one the ray was traced from. Client: the camera entity's at the frame's partial tick
