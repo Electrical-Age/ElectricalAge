@@ -125,6 +125,22 @@ public class PipeRouterTest {
         };
     }
 
+    /** A search that fails is the answer; a given route that breaks the rule with the joined pipes freed is replayed without
+     *  them freed too (it may have been found so: a port's jog goes by what is free), and refused for the first reason. */
+    @Test
+    void aGivenRouteIsTriedWithTheJoinsFreedAndNot() {
+        List<long[]> route = List.of(new long[]{8, 8, 8}, new long[]{24, 8, 8});
+        for (boolean replay : new boolean[]{false, true})
+            for (boolean second : new boolean[]{false, true}) {
+                int[] tries = {0};   // (no joins: the world is never asked)
+                var r = PipePlacer.joined(null, PipeSpec.ofTier(0), null, null, replay,
+                    sp -> ++tries[0] == 1 ? new PipeRouter.Result(null, "first") : second ? new PipeRouter.Result(route, null) : new PipeRouter.Result(null, "second"));
+                assertEquals(replay ? 2 : 1, tries[0]);
+                assertEquals(replay && second ? null : "first", r.error());
+                if (replay && second) assertEquals(route, r.path());
+            }
+    }
+
     /** A preview's searches share its one budget (SurfaceRouter.within): the two a pipe joining an old one may take don't
      *  have their own time each. */
     @Test
