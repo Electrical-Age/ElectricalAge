@@ -117,16 +117,46 @@ public class PipeRouterTest {
         assertTrue(ms < PipeRouter.TIME_BUDGET_MS + 150, "took " + ms + " ms: " + r.error);
     }
 
-    @Test
-    void aSlowWorldRunsOutOfTime() {
-        // every look at the world costs 50 us: a long route can't finish within the budget, and says so
-        PipeRouter.Space slow = (x0, y0, z0, x1, y1, z1) -> {
+    private static PipeRouter.Space slow() {
+        return (x0, y0, z0, x1, y1, z1) -> {
             long until = System.nanoTime() + 50_000;
             while (System.nanoTime() < until) Thread.onSpinWait();
             return false;
         };
+    }
+
+    /** A preview's searches share its one budget (SurfaceRouter.within): the two a pipe joining an old one may take don't
+     *  have their own time each. */
+    @Test
+    void theSearchesOfOneJobShareItsBudget() {
         long t0 = System.nanoTime();
-        var r = PipeRouter.route(slow, 4, face(0, 0, 0, 1), List.of(), face(60, 20, 40, 0), 100);
+        List<String> errors = SurfaceRouter.within(150, null, () -> {
+            List<String> e = new java.util.ArrayList<>();
+            for (int i = 0; i < 2; i++) e.add(PipeRouter.route(slow(), 4, face(0, 0, 0, 1), List.of(), face(60, 20, 40, 0), 1500).error);
+            return e;
+        });
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        assertEquals(List.of(Router.GAVE_UP, Router.GAVE_UP), errors);
+        assertTrue(ms < 150 + 200, "took " + ms + " ms");
+    }
+
+    /** ... and stop when it is cancelled (the aim moved on), at the next time they ask. */
+    @Test
+    void aSearchStopsWhenItsJobIsCancelled() {
+        int[] asked = {0};
+        // (into a sealed cube: the search never ends by itself before its budget)
+        String e = SurfaceRouter.within(60_000, () -> ++asked[0] == 3,
+            () -> PipeRouter.route(solid(sealedCube()), 4, face(12, 0, 0, 0), List.of(), face(0, 0, 0, 1), 60_000).error);
+        assertEquals(Router.GAVE_UP, e);
+        assertEquals(3, asked[0]);
+        assertEquals(3 * 256, Router.LAST_EXPANSIONS.get());
+    }
+
+    @Test
+    void aSlowWorldRunsOutOfTime() {
+        // every look at the world costs 50 us: a long route can't finish within the budget, and says so
+        long t0 = System.nanoTime();
+        var r = PipeRouter.route(slow(), 4, face(0, 0, 0, 1), List.of(), face(60, 20, 40, 0), 100);
         long ms = (System.nanoTime() - t0) / 1_000_000;
         assertNotNull(r.error);
         assertEquals(Router.GAVE_UP, r.error);

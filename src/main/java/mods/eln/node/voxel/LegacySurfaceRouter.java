@@ -210,7 +210,7 @@ final class LegacySurfaceRouter {
                     Router.SKey nk = new Router.SKey(p[0], p[1], p[2], CableRouter.reverse(e), -1, k.air());
                     if (push.push(k, nk, g0 + kind.bend())) outer.put(nk, true);
                 }
-            }, from, surfaceLimit, deadline);
+            }, from, surfaceLimit, deadline, null);
         if (goal == null) return null;
         air[0] = goal.air();
         List<CableRouter.Step> path = new ArrayList<>();

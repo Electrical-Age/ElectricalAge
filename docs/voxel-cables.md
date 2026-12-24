@@ -687,7 +687,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
 - SURFACE kinds (cables): `SurfaceRouter` (router study, 2026-11-30, Baughn 1576958980779937895; `Router.surface`
   calls it). Lattice 2 voxels, states (point, attach face, last dir), moves along a face / inner corner / lift-off /
   outer corner (knuckle); `BEND` 4, `BLOCK_ENTERED` 1, up to 800000 expansions a leg (`SurfaceRouter.MAX_EXPANSIONS`),
-  budget `PipeRouter.TIME_BUDGET_MS` (200 ms) for a click, `KitPreview.PREVIEW_BUDGET_MS` (1500) for the preview.
+  budget `PipeRouter.TIME_BUDGET_MS` (200 ms) for a click, `KitPreview.PREVIEW_BUDGET_MS` (1500) for the preview: all
+  searches of one preview together, cables' and pipes' (`SurfaceRouter.within`), and they stop when the aim moves on.
   - What the pieces add at a turn is checked with the turn (`Leg.legal`, so the search, the replay and the preview
     alike): the run before a corner reaching on along its edge, the run after it reaching back (a state right after a
     corner remembers the edge's axis, `Leg.afterCorner`, in a direction code no run on that face uses), a bend's outer

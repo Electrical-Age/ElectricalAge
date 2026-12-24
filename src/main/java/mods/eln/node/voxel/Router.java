@@ -53,9 +53,11 @@ public final class Router {
 
     /**
      * A* from k0 until goal; the goal state, its predecessors in `from`, or null if there is none. Throws
-     * PipeRouter.GaveUp past the expansion limit or the deadline.
+     * PipeRouter.GaveUp past the expansion limit or the deadline, or when cancel (null: never; asked every 256 expansions)
+     * says so.
      */
-    static <K> K search(K k0, Heuristic<K> h, Goal<K> goal, Expander<K> expander, Map<K, K> from, int maxExpansions, long deadline) {
+    static <K> K search(K k0, Heuristic<K> h, Goal<K> goal, Expander<K> expander, Map<K, K> from, int maxExpansions, long deadline,
+                        java.util.function.BooleanSupplier cancel) {
         PriorityQueue<Open<K>> open = new PriorityQueue<>();
         Map<K, Long> best = new HashMap<>();
         best.put(k0, 0L);
@@ -76,7 +78,7 @@ public final class Router {
         boolean gaveUp = false;
         try {
         while (!open.isEmpty()) {
-            if (++expansions > maxExpansions || System.nanoTime() > deadline) {
+            if (++expansions > maxExpansions || System.nanoTime() > deadline || (expansions & 255) == 0 && cancel != null && cancel.getAsBoolean()) {
                 gaveUp = true;
                 throw new PipeRouter.GaveUp();
             }
@@ -395,10 +397,11 @@ public final class Router {
 
     // --- FREE kinds (pipes): directions are faces, as the cables' (CableRouter.DV, axis) ---
 
-    /** A route through the middle of blocks from start through the waypoints to end; off-lattice ports jog onto it. */
+    /** A route through the middle of blocks from start through the waypoints to end; off-lattice ports jog onto it. Within
+     *  budgetMs, and within the budget and cancel of the job it is part of, if any (SurfaceRouter.within). */
     static PipeRouter.Result free(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
                                   PipeRouter.End end, long budgetMs) {
-        long deadline = System.nanoTime() + budgetMs * 1_000_000;
+        long deadline = SurfaceRouter.deadline(budgetMs);
         try {
             Jogs j = jogs(space, kind, start, end);
             List<long[]> head = j.head, tail = j.tail;
@@ -559,7 +562,7 @@ public final class Router {
                         || Math.floorDiv(q[2], 16) != Math.floorDiv(p[2], 16) ? kind.blockEntered() : 0);
                     push.push(k, new FKey(q[0], q[1], q[2], d), g);
                 }
-            }, from, PipeRouter.MAX_EXPANSIONS, deadline);
+            }, from, PipeRouter.MAX_EXPANSIONS, deadline, SurfaceRouter.cancel());
         if (goal == null) return null;
         List<long[]> path = new ArrayList<>();
         for (FKey c = goal; c != null; c = from.get(c)) path.add(0, new long[]{c.x(), c.y(), c.z()});

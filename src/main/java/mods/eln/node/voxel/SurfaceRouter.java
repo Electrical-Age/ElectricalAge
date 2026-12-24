@@ -151,7 +151,7 @@ final class SurfaceRouter {
                                     List<CableRouter.End> waypoints, CableRouter.End end, long budgetMs, RouteCache cache, BooleanSupplier cancel,
                                     boolean fallback, Legs legs) {
         long deadline = deadline(budgetMs);
-        if (cancel == null && BUDGET.get() != null) cancel = BUDGET.get().cancel;
+        if (cancel == null) cancel = cancel();
         Router.Trace trace = Router.TRACE.get();
         // (a pin whose line meets a part before anything a cable could come from: no route can reach it; say so at once
         // rather than search everything: a client test's valve had an old floor cable right under its pin)
@@ -487,6 +487,12 @@ final class SurfaceRouter {
         long d = System.nanoTime() + budgetMs * 1_000_000;
         Budget b = BUDGET.get();
         return b == null ? d : Math.min(d, b.deadline);
+    }
+
+    /** The cancel of a search's job (within), or null. */
+    static BooleanSupplier cancel() {
+        Budget b = BUDGET.get();
+        return b == null ? null : b.cancel;
     }
 
     /** An end used the other way round: a direction to leave along becomes one to arrive along. */
