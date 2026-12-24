@@ -326,11 +326,23 @@ public final class CablePlacer {
         String no = RoutePlacer.unready(level, raw == null ? null : raw.stream().map(st -> new long[]{st.x(), st.y(), st.z()}).toList(), MAX_ROUTE_STEPS,
             KitItem.MAX, TR_TOO_LONG);
         if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
-        RouteView view = RouteView.live(level);
+        RoutePlacer.Routed<List<CableRouter.Step>> ok = given(RouteView.live(level), tier, spec, start, startJoin, wps, end, endJoin, raw);
+        if (ok.error() != null) return ok;
+        CablePart.Tier t = tierOf(tier, spec);
+        List<BlockPos> at = new ArrayList<>();
+        for (CableRouter.Piece pc : CableRouter.pieces(ok.path(), t.width(), t.height())) at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
+        no = RoutePlacer.mayNotBuild(level, player, at);
+        if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
+        return ok;
+    }
+
+    /** The gate's look at a given route (raw) by itself, over view: by the router's rule, cut at its joins, clear of the old
+     *  cables there; the route to lay, or why not (validated). */
+    static RoutePlacer.Routed<List<CableRouter.Step>> given(RouteView view, int tier, CableSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
+                                                            CableRouter.End end, long[] endJoin, List<CableRouter.Step> raw) {
         JoinRun sj = startJoin == null ? null : JoinRun.cable(view, startJoin, start.attach(), tier, spec);
         JoinRun ej = endJoin == null ? null : JoinRun.cable(view, endJoin, end.attach(), tier, spec);
         CablePart.Tier t = tierOf(tier, spec);
-        RoutePlacer.Routed<List<CableRouter.Step>> ok = null;
         String why = null;
         for (boolean free : new boolean[]{true, false}) {
             OwnLegs own = new OwnLegs(tier, spec, start, wps, end).in(own(view, v -> joinSpace(v, sj, ej, startJoin, endJoin, free)));
@@ -353,15 +365,9 @@ public final class CablePlacer {
                 if (why == null) why = "it crosses the cable it joins";
                 continue;
             }
-            ok = r;
-            break;
+            return r;
         }
-        if (ok == null) return new RoutePlacer.Routed<>(RoutePlacer.doesntFit(why), 0, null);
-        List<BlockPos> at = new ArrayList<>();
-        for (CableRouter.Piece pc : CableRouter.pieces(ok.path(), t.width(), t.height())) at.add(new BlockPos((int) pc.bx(), (int) pc.by(), (int) pc.bz()));
-        no = RoutePlacer.mayNotBuild(level, player, at);
-        if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
-        return ok;
+        return new RoutePlacer.Routed<>(RoutePlacer.doesntFit(why), 0, null);
     }
 
     /** validated for GameTests: why the raw route may not be laid, or "ok <length>". */

@@ -218,17 +218,25 @@ public final class PipePlacer {
                                                       long[] startJoin, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, List<long[]> raw) {
         String no = RoutePlacer.unready(level, raw, MAX_POINTS, MAX_LENGTH, mods.eln.i18n.I18N.tr("the route is too long"));
         if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
-        RoutePlacer.Routed<List<long[]>> burst = burstStart(RouteView.live(level), start);
-        if (burst != null) return burst;
-        RoutePlacer.Routed<List<long[]>> r = joined(RouteView.live(level), spec, startJoin, endJoin, true, sp -> {
-            String why = PipeRouter.replay(sp, spec.grid(), end(start), ends(wps), end(end), raw);
-            return new PipeRouter.Result(why == null ? raw : null, why);
-        });
-        if (r.error() != null) return r.sentence() ? r : new RoutePlacer.Routed<>(RoutePlacer.doesntFit(r.error()), 0, null);
+        RoutePlacer.Routed<List<long[]>> r = given(RouteView.live(level), spec, start, startJoin, wps, end, endJoin, raw);
+        if (r.error() != null) return r;
         List<BlockPos> at = new ArrayList<>();
         for (List<Long> b : PipeRouter.perBlock(r.path()).keySet()) at.add(new BlockPos(b.get(0).intValue(), b.get(1).intValue(), b.get(2).intValue()));
         no = RoutePlacer.mayNotBuild(level, player, at);
         return no == null ? r : new RoutePlacer.Routed<>(no, 0, null);
+    }
+
+    /** The gate's look at a given route (raw) by itself, over view: by the router's rule, cut at its joins and joining there;
+     *  the route to lay, or why not (validated). */
+    static RoutePlacer.Routed<List<long[]>> given(RouteView view, PipeSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps, CableRouter.End end,
+                                                  long[] endJoin, List<long[]> raw) {
+        RoutePlacer.Routed<List<long[]>> burst = burstStart(view, start);
+        if (burst != null) return burst;
+        RoutePlacer.Routed<List<long[]>> r = joined(view, spec, startJoin, endJoin, true, sp -> {
+            String why = PipeRouter.replay(sp, spec.grid(), end(start), ends(wps), end(end), raw);
+            return new PipeRouter.Result(why == null ? raw : null, why);
+        });
+        return r.error() == null || r.sentence() ? r : new RoutePlacer.Routed<>(RoutePlacer.doesntFit(r.error()), 0, null);
     }
 
     /** validated for GameTests: why the raw route may not be laid, or what would be laid (text). */
