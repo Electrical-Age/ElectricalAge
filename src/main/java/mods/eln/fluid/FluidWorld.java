@@ -749,6 +749,8 @@ public final class FluidWorld implements IProcess {
         public final List<FluidDevice.Link> links = new ArrayList<>();
         public final List<FluidDevice.Vent> vents = new ArrayList<>();
         public final List<FluidDevice.Flow> flows = new ArrayList<>();
+        /** The device each vent and flow belongs to (where it meets the air). */
+        final Map<Object, FluidDevice> owner = new IdentityHashMap<>();
         /** Each node's network (0.. in the order of the nodes' first appearance), and how many there are. */
         final Map<FluidNode, Integer> network = new IdentityHashMap<>();
         public int networkCount;
@@ -825,10 +827,12 @@ public final class FluidWorld implements IProcess {
             for (FluidDevice.Vent v : d.fluidVents()) {
                 addNode(v.node, parent, all);
                 plan.vents.add(v);
+                plan.owner.put(v, d);
             }
             for (FluidDevice.Flow f : d.fluidFlows()) {
                 addNode(f.node, parent, all);
                 plan.flows.add(f);
+                plan.owner.put(f, d);
             }
             for (FluidDevice.Link l : d.fluidLinks()) {
                 addNode(l.a, parent, all);
@@ -1043,7 +1047,7 @@ public final class FluidWorld implements IProcess {
         for (FluidDevice.Vent v : plan.vents) {
             FluidNode vn = repr.apply(v.node);   // (a burst pipe vents its whole run)
             FluidNetwork net = netOf.get(vn);
-            FluidNode atm = air.computeIfAbsent(net, k -> k.add(FluidNode.atmosphere(vn.z + vn.height)));
+            FluidNode atm = air.computeIfAbsent(net, k -> k.add(FluidNode.atmosphere(vn.z + vn.height, airK(plan.owner.get(v)))));
             FluidEdge was = v.edge;
             v.edge = v.inward ? net.connect(atm, 0, vn, drawOn(vn, v.node, v.draw), v.k).kind(FluidEdge.Kind.CHECK)
                 : net.connect(vn, drawOn(vn, v.node, v.draw), atm, 0, v.k);
@@ -1069,12 +1073,24 @@ public final class FluidWorld implements IProcess {
         for (FluidDevice.Flow f : plan.flows) {
             FluidNode fn = repr.apply(f.node);   // (into a pipe: its run's lump)
             FluidNetwork net = netOf.get(fn);
-            FluidNode atm = air.computeIfAbsent(net, k -> k.add(FluidNode.atmosphere(fn.z + fn.height)));
+            FluidNode atm = air.computeIfAbsent(net, k -> k.add(FluidNode.atmosphere(fn.z + fn.height, airK(plan.owner.get(f)))));
             double dr = drawOn(fn, f.node, f.draw);
             f.edge = (f.in ? net.connect(atm, 0, fn, dr, 0) : net.connect(fn, dr, atm, 0, 0)).kind(FluidEdge.Kind.FLOW);
             settings(f);
             flows.add(f);
         }
+    }
+
+    /**
+     * The temperature (K) of the air outside a device: the ambient at its block (Ambient; on the server thread, as every
+     * rebuild), 20 C for one with no block or in no level (tests). A network has one air node, so its first vent's counts
+     * for all of them, as when it was last built.
+     */
+    private static double airK(FluidDevice d) {
+        long pos = FluidNames.blockOf(d);
+        if (pos == Long.MIN_VALUE || !(d.fluidLevel() instanceof Integer dim)) return mods.eln.sim.fluid.Water.T_AMBIENT;
+        BlockPos b = BlockPos.of(pos);
+        return mods.eln.sim.Ambient.kelvin(new mods.eln.misc.Coordonate(b.getX(), b.getY(), b.getZ(), dim));
     }
 
     /** A flow's settings onto its edge (before each step). */

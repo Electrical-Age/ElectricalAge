@@ -36,7 +36,7 @@ public final class DeviceOutlet {
     /**
      * The vessel's wall to the air (W/K): a lagged steel vessel's, about one block of iron pipe. At bare steel's 1 a
      * steam-flooded well's crude lost about a fifth of its heat here. A wall in the core's implicit step at the local
-     * air, not FluidNode.lossWPerK: the solve must see it. Without any, a pump drawing an oil pump's vessel to vacuum
+     * air, not heat set before the step: the solve must see it. Without any, a pump drawing an oil pump's vessel to vacuum
      * chilled it by evaporation to 226 K, and the cold vessel's thin gasoline vapour made each new lot's draw a hard step
      * for the solver (Baughn 2026-12-21); the pump's sump prevents that vacuum now.
      */

@@ -79,17 +79,16 @@ public class MultiFluidPropertyTest {
             List<FluidEdge> leaving = new ArrayList<>(c.turbines());
             leaving.addAll(c.vents());
             for (int s = 0; s < 400; s++) {
-                double heat = 0, lossRate = 0;
+                double heat = 0;
                 for (int i = 0; i < c.free().size(); i++) {
                     FluidNode n = c.free().get(i);
                     n.heat = c.heat()[i];
                     heat += c.heat()[i];
-                    lossRate += n.lossWPerK * (n.T() - Water.T_AMBIENT);
                 }
                 c.net().step(DT);
                 double covered = c.net().core.net.done;
                 heatIn += heat * covered;
-                loss += lossRate * covered;
+                for (FluidNode n : c.free()) loss -= n.wallJ;
                 for (FluidEdge e : leaving) {
                     outH += e.fEnthalpy * DT;
                     if (e.fSpecies != null) for (int i = 0; i < Math.min(nb, e.fSpecies.length); i++) out[i] += e.fSpecies[i] * DT;

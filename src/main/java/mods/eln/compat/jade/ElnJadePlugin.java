@@ -100,11 +100,12 @@ public class ElnJadePlugin implements IWailaPlugin {
         return null;
     }
 
-    /** Does the device under the crosshair have thermal loads (so its ambient matters)? */
+    /** Does the device under the crosshair have thermal loads, or is it a tank (so its ambient matters)? */
     static boolean hasHeat(BlockAccessor acc) {
         if (!(acc.getBlockEntity() instanceof NodeBlockEntity be)) return false;
         var node = be.getNode();
-        if (node instanceof mods.eln.node.transparent.TransparentNode t) return t.element != null && !t.element.thermalLoadList.isEmpty();
+        if (node instanceof mods.eln.node.transparent.TransparentNode t) return t.element != null
+            && (!t.element.thermalLoadList.isEmpty() || t.element instanceof mods.eln.oil.TankElement);
         if (node instanceof mods.eln.node.six.SixNode s) {
             for (var e : s.sideElementList) if (e != null && !e.thermalLoadList.isEmpty()) return true;
         }

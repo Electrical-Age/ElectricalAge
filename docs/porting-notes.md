@@ -165,8 +165,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   drops a minecart and the tank item with its contents by the tank's rule (`TankDescriptor.dropStack`: plain if it
   holds what a fresh tank does or is over its burst pressure). Its contents are one fluid node the cart holds for its
   whole life, saved as the tank item saves them (persistence.md). It trades heat with the ambient where it stands
-  (Ambient, read again when it moves to another block) through the tank's 1 W/K, docked or not (a placed tank loses
-  its heat in the fluid core towards a fixed 20 C instead). Over its burst pressure it bursts through the tank's
+  (Ambient, read again when it moves to another block) through the tank's 1 W/K, docked or not (a placed tank
+  does so in the fluid core's step, since 2026-12-24; towards a fixed 20 C before). Over its burst pressure it bursts through the tank's
   failure (`Failure.pressureVessel`; checked in its tick and, docked, after each fluid step): the explosion, the cart
   destroyed, only the minecart dropped (explosions off: it burns out). Removed for good any other way (broken, killed by
   a command, discarded) it drops its tank, as a chest minecart drops its contents. Jade shows its

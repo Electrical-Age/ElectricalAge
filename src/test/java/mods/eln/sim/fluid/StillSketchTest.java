@@ -220,7 +220,8 @@ class StillSketchTest {
         Breather[] br = new Breather[nr];
         for (int i = 0; i < nr; i++) {
             recv[i] = net.add(FluidNode.air(32 * B, -2, 2));
-            recv[i].lossWPerK = 0.5;
+            recv[i].wallUA = 0.5;
+            recv[i].wallT = Water.T_AMBIENT;
             liq[i] = net.connect(coil, 0, recv[i], 1.0, K_LIQ);
             gas[i] = net.connect(coil, 1.0, recv[i], 1.0, K_VAP);
             br[i] = new Breather(net, recv[i], atm);

@@ -76,9 +76,7 @@ public final class TankVessel {
     }
 
     private FluidNode newNode(double z) {
-        FluidNode n = new FluidNode(volume, z, height, false);
-        n.lossWPerK = 0;   // (its heat goes by exchangeHeat, to the ambient where it is, docked or not)
-        return n;
+        return new FluidNode(volume, z, height, false);   // (no wall: its heat goes by exchangeHeat, docked or not)
     }
 
     /**
@@ -127,8 +125,8 @@ public final class TankVessel {
 
     /**
      * dt seconds of heat to the ambient where it stands, through the tank's loss coefficient (TankElement.LOSS_W_PER_K),
-     * never past it. A tank in the fluid world loses its heat in the core towards a fixed 20 C; a vessel on a vehicle
-     * goes to the local ambient instead, which it reads where it is.
+     * never past it. A placed tank does the same inside the fluid core's step (TankElement.airK); a vessel on a vehicle is
+     * in no network while undocked.
      */
     public void exchangeHeat(double dt) {
         FluidNode n = node();

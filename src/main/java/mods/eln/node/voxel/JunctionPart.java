@@ -101,7 +101,8 @@ public final class JunctionPart extends VoxelPart {
         int[] a = t.getIntArray("at").orElse(new int[]{8, 8, 8, 0});
         if (a.length < 4) return null;
         JunctionPart j = new JunctionPart(a[0], a[1], a[2], PipeSpec.read(t, a[3]));
-        j.makeNode(blockY, Water.T_AMBIENT, PipePart.savedContents(t));
+        double[] saved = PipePart.savedContents(t);
+        j.makeNode(blockY, PipePart.newAirK(saved), saved);
         return j;
     }
 

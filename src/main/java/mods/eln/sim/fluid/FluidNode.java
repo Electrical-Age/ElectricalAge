@@ -20,12 +20,11 @@ public final class FluidNode {
     public double resistance;
     /** Game tick this piece burst (not saved; a run that just burst is venting: its other pieces wait). */
     public long burstTick = Long.MIN_VALUE / 2;
-    /** Heat loss to the surroundings (W/K) towards Water.T_AMBIENT; 0 = insulated. */
-    public double lossWPerK;
     /**
      * A heat link through its wall, inside the fluid core's implicit step (Network.Node.wallUA): conductance (W/K) to a
-     * wall at wallT (K), both set before each step by the device; wallJ the heat that passed in over the last step (J, +
-     * in), for the device to take from (or give to) its thermal load after the step.
+     * wall at wallT (K), both set before each step by the device (on the server thread; the solve only reads them); wallJ
+     * the heat that passed in over the last step (J, + in), for the device to take from (or give to) its thermal load
+     * after the step. A bare vessel's loss to the air is one too, its wall at the local ambient (a tank, DeviceOutlet).
      */
     public double wallUA, wallT, wallJ;
     /**
@@ -56,10 +55,15 @@ public final class FluidNode {
         return n;
     }
 
-    /** The atmosphere: air at 1 atm and ambient temperature, never changing. */
+    /** The atmosphere: air at 1 atm and 20 C, never changing. */
     public static FluidNode atmosphere(double z) {
+        return atmosphere(z, Water.T_AMBIENT);
+    }
+
+    /** The same at T (K; the local ambient). */
+    public static FluidNode atmosphere(double z, double T) {
         FluidNode n = new FluidNode(1e6, z, 1, true);
-        n.fill(0, Water.P_ATM, Water.T_AMBIENT);
+        n.fill(0, Water.P_ATM, T);
         return n;
     }
 

@@ -660,7 +660,7 @@ public final class CoreStep {
             for (int j = 2; j < c.m.length; j++) c.m[j] = n.extra != null && ids[j] - 2 < n.extra.length ? n.extra[ids[j] - 2] : 0;
             c.U = n.energy;
             // (devices add their heat (W) every tick: over the ticks since the last step began, their mean)
-            c.heat = n.fixed ? 0 : n.heat / ticks - n.lossWPerK * (n.T() - Water.T_AMBIENT);
+            c.heat = n.fixed ? 0 : n.heat / ticks;
             heat0[i] = n.heat;
             n.heat = 0;
             c.wallUA = n.fixed ? 0 : n.wallUA;

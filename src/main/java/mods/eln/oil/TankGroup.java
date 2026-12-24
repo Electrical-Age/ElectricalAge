@@ -35,16 +35,27 @@ public final class TankGroup {
         this.sx = sx;
         this.sy = sy;
         this.sz = sz;
-        double volume = 0, loss = 0;
-        for (TankElement m : members) {
-            volume += m.own.volume;
-            loss += m.own.lossWPerK;
-        }
+        double volume = 0;
+        for (TankElement m : members) volume += m.own.volume;
         node = new FluidNode(volume, y0, sy, false);
         for (TankElement m : members) node.addShareOf(m.own, 1);   // (every species: the blocks' contents summed)
         written = stamp();
-        node.lossWPerK = loss;
+        wall();
         node.update();
+    }
+
+    /**
+     * Its wall from its blocks': their conductances summed, at their mean ambient (a tall or long box stands in several).
+     * The mean as an offset from the first block's, so blocks at one ambient give exactly that.
+     */
+    void wall() {
+        double ua = 0, rise = 0, first = members.get(0).own.wallT;
+        for (TankElement m : members) {
+            ua += m.own.wallUA;
+            rise += m.own.wallUA * (m.own.wallT - first);
+        }
+        node.wallUA = ua;
+        node.wallT = ua > 0 ? first + rise / ua : first;
     }
 
     /** The block at its lowest corner: it draws the whole tank. */

@@ -272,13 +272,19 @@ public final class PipePart extends VoxelPart {
         return out;
     }
 
+    /** The temperature (K) of the new air in a piece loaded without contents (a save from before pipes held any): the
+     *  ambient where it is (FluidSaves.loadingAmbientK), asked for only then. */
+    static double newAirK(double[] saved) {
+        return saved == null ? mods.eln.fluid.FluidSaves.loadingAmbientK() : Water.T_AMBIENT;
+    }
+
     static PipePart read(CompoundTag t, int blockY) {
         PipeSpec spec = PipeSpec.read(t, t.getIntOr("tier", 0));
         PipePart p = new PipePart(spec, t.getIntArray("pts").orElse(new int[0]));
         p.burst = t.getBooleanOr("burst", false);
         p.burstDir = t.getIntOr("burstDir", -1);
         double[] saved = savedContents(t);
-        boolean healed = p.makeNode(blockY, Water.T_AMBIENT, saved);
+        boolean healed = p.makeNode(blockY, newAirK(saved), saved);
         double v0 = saved == null ? 0 : t.getDoubleOr("v", Math.max(1e-7, p.length() / 16.0 * OLD_VOLUME_PER_BLOCK[p.tier]));   // (no "v": saved before sizes, so one of the old three)
         // (a legacy solver's save: the temperature its Flash found for these contents, in the volume they were saved in)
         double tLegacy = Double.NaN;

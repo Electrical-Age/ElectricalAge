@@ -34,7 +34,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     }
     /** Its ports' conductance (m^3): made for a large alloy pipe (they take any; the pipe's own end limits a smaller one). */
     public static final double PORT_K = mods.eln.node.voxel.PipePart.LARGE_END_K;
-    /** Heat it loses to the air (W/K): a bare steel vessel's. */
+    /** Heat it trades with the air where it stands (W/K; its node's wall link, FluidNode.wallUA): a bare steel vessel's. */
     static final double LOSS_W_PER_K = 1.0;
     /** The low (liquid) and high (vapour) side ports' heights (voxels, on the pipe lattice). */
     public static final int LOW = 4, HIGH = 12;
@@ -151,8 +151,21 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     /** The vessel takes what a bucket or a pipe put in or took out since the last step, then shows its liquid again. */
     public void syncWater() {
         if (vessel == null) return;
-        water.sync(vessel, mods.eln.sim.Ambient.kelvin(node.coordonate));   // (at the ambient)
+        water.sync(vessel, airK());   // (at the ambient)
         showWater();
+    }
+
+    /**
+     * The ambient where this block stands (K), which its wall, or its box's, is at from the next fluid step on: asked for
+     * before every step, as pipe walls' is (Ambient keeps it between; the solve's threads only read the wall).
+     */
+    private double airK() {
+        double k = mods.eln.sim.Ambient.kelvin(node.coordonate);
+        if (own != null && own.wallT != k) {
+            own.wallT = k;
+            if (group != null) group.wall();
+        }
+        return k;
     }
 
     public void showWater() {
@@ -413,11 +426,12 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     @Override
     public void initialize() {
         own = new FluidNode(desc.volume, node.coordonate.y, 1.0, false);
-        own.lossWPerK = LOSS_W_PER_K;
+        own.wallUA = LOSS_W_PER_K;
+        own.wallT = mods.eln.sim.Ambient.kelvin(node.coordonate);
         if (loaded != null) {
-            mods.eln.fluid.FluidSaves.restore(own, loaded, mods.eln.sim.Ambient.kelvin(node.coordonate), node.coordonate);
+            mods.eln.fluid.FluidSaves.restore(own, loaded, own.wallT, node.coordonate);
             own.update();
-        } else own.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        } else own.fill(0, Water.P_ATM, own.wallT);
         vessel = own;
         remakePorts();
         connect();

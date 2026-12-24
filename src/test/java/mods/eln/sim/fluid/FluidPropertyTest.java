@@ -39,7 +39,8 @@ public class FluidPropertyTest {
             double liquid = r.nextDouble() < 0.6 ? r.nextDouble() * 0.9 * V * Water.RHO_L : 0;
             double p = r.nextDouble() < 0.3 ? 0 : 0.5e5 + 15e5 * r.nextDouble();
             FluidNode node = net.add(new FluidNode(V, z, h, false).fill(liquid, p, T));
-            node.lossWPerK = closed ? 0 : (r.nextBoolean() ? 0 : r.nextDouble() * 2);
+            node.wallT = Water.T_AMBIENT;
+            node.wallUA = closed ? 0 : (r.nextBoolean() ? 0 : r.nextDouble() * 2);
             free.add(node);
         }
         // a spanning tree plus a few extra edges
@@ -103,17 +104,16 @@ public class FluidPropertyTest {
             double w0 = sum(c.free, n -> n.mWater), a0 = sum(c.free, n -> n.mAir), u0 = sum(c.free, n -> n.energy);
             double heatIn = 0, work = 0, outW = 0, outA = 0, outH = 0, loss = 0;
             for (int s = 0; s < 400; s++) {
-                double heat = 0, lossRate = 0;
+                double heat = 0;
                 for (int i = 0; i < c.free.size(); i++) {
                     FluidNode n = c.free.get(i);
                     n.heat = c.heat[i];
                     heat += c.heat[i];
-                    lossRate += n.lossWPerK * (n.T() - Water.T_AMBIENT);
                 }
                 c.net.step(DT);
                 double covered = c.net.core.net.done;
                 heatIn += heat * covered;
-                loss += lossRate * covered;
+                for (FluidNode n : c.free) loss -= n.wallJ;
                 for (FluidEdge e : c.turbines) {
                     work += e.power * DT;
                     outW += (e.fLiquid + e.fVapour) * DT;
