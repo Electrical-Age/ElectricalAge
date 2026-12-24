@@ -334,6 +334,11 @@ public class HeatExchangerElement extends TransparentNodeElement implements Flui
         return ports;
     }
 
+    @Override
+    public Object machine() {
+        return head();
+    }
+
     /** Its UA (W/K): a block's, times the blocks in its stack. */
     public double ua() {
         return desc.ua * (group == null ? 1 : group.members.size());

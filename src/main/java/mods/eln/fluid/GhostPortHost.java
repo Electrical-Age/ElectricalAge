@@ -10,6 +10,11 @@ import java.util.List;
  * for its ports, and a multiblock's other blocks have none of their own).
  */
 public interface GhostPortHost {
+    /** The multiblock's device (a ghost node's: the one it is part of). */
+    default Object host() {
+        return this;
+    }
+
     /** Its ports on block pos (BlockPos.asLong): a fluid device's own ports there (a ghost node overrides it). */
     default List<FluidDevice.FluidPort> portsAt(long pos) {
         List<FluidDevice.FluidPort> out = new java.util.ArrayList<>();

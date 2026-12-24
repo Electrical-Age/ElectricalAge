@@ -43,7 +43,7 @@ public final class PortAt {
         FluidDevice.FluidPort p = PipePlacer.portNear(level, pos, face, hit);
         if (p != null) {
             Vec3 at = pointOf(p);
-            best = nearer(best, new Named(p.label() != null ? p.label() : PortLabels.PIPE, at.x, at.y, at.z), hit);
+            best = nearer(best, new Named(nameOf(p), at.x, at.y, at.z), hit);
         }
         if (n != null) {
             best = nearer(best, edge(level, n, pos, face, hit, eye), hit);
@@ -97,6 +97,11 @@ public final class PortAt {
     /** What the player was last told (GameTests). */
     public static String sentForTests(java.util.UUID player) {
         return SENT.getOrDefault(player, "");
+    }
+
+    /** A fluid port's name: the device's, else its kind. */
+    static String nameOf(FluidDevice.FluidPort p) {
+        return p.label() != null ? p.label() : PortLabels.PIPE;
     }
 
     /** A fluid port's point on its face (world, blocks). */

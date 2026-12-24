@@ -33,6 +33,17 @@ public class ColumnSegmentElement extends TransparentNodeElement implements mods
         return java.util.List.of(drawOff.port(node.coordonate.pos().asLong(), face, TankElement.sideSpot(face, 8)));
     }
 
+    /** The column's base, under it; itself with none there. */
+    @Override
+    public Object machine() {
+        for (int i = 1; i <= ColumnDescriptor.MAX_SEGMENTS; i++) {
+            if (!(mods.eln.node.NodeManager.instance.getNodeFromCoordonate(node.coordonate.newWithOffset(0, -i, 0)) instanceof TransparentNode t)) break;
+            if (t.element instanceof ColumnBaseElement b) return b;
+            if (!(t.element instanceof ColumnSegmentElement)) break;
+        }
+        return this;
+    }
+
     @Override
     public void beforeFluidStep(double dt) {
         drawOff.step(tank, dt, mods.eln.sim.Ambient.kelvin(node.coordonate));

@@ -15,6 +15,11 @@ public interface FluidDevice {
 
     List<FluidPort> fluidPorts();
 
+    /** The machine it is part of, one object for all its blocks: a box of tanks, a stack, a column; by default itself. */
+    default Object machine() {
+        return this;
+    }
+
     /**
      * Its block (BlockPos.asLong), naming its nodes in the world's topology plan (FluidWorld.Plan) whatever order the
      * devices joined in; Long.MIN_VALUE: the world finds one (a machine's node block, else its lowest port's block).

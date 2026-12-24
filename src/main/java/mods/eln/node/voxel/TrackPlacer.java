@@ -147,8 +147,8 @@ public final class TrackPlacer {
         }
 
         @Override
-        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click) {
-            if (start) {
+        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, RoutePlacer.Plan plan, boolean click) {
+            if (plan == null) {
                 LinearServoDriveElement d = LinearServoDriveElement.at(level, pos);
                 // (the preview says nothing off a drive: it overwrote "Laid ... of track"; a click says where to start)
                 if (d == null) return RoutePlacer.Click.none(click ? tr("Start a track at a Linear Servo Drive") : null);

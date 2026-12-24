@@ -29,15 +29,15 @@ public final class PipePlacer {
     static final RoutePlacer.Spec<List<long[]>> ROUTE = new RoutePlacer.Spec<>("pipe", "a port or pipe", 0x55C8FF, 0.8f) {
         @Override
         RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, KitSpec spec,
-                                boolean start, boolean click) {
-            return PipePlacer.endAt(level, pos, face, hit, eye, tier, spec, true);
+                                RoutePlacer.Plan plan, boolean click) {
+            return PipePlacer.endAt(level, pos, face, hit, eye, tier, spec, plan, true);
         }
 
         /** A port of the block clicked, never the one beside it that endAt goes to: the Toolbag asks every kind whether
          *  it has a port there. */
         @Override
         RoutePlacer.Click portStart(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, KitSpec spec) {
-            RoutePlacer.Click c = PipePlacer.endAt(level, pos, face, hit, eye, tier, spec, false);
+            RoutePlacer.Click c = PipePlacer.endAt(level, pos, face, hit, eye, tier, spec, null, false);
             return c.port() ? c : null;
         }
 
@@ -95,7 +95,7 @@ public final class PipePlacer {
     /** A click as a pipe's end: a port of the block clicked, a point on the pipe clicked, with snap a free port of a machine
      *  beside a surface clicked (snapToPort), else a point in the block in front. */
     private static RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier,
-                                           KitSpec spec, boolean snap) {
+                                           KitSpec spec, RoutePlacer.Plan plan, boolean snap) {
         FluidDevice.FluidPort fp = portNear(level, pos, face, hit);
         // (a port coupled already, to a pipe's end or another device's flange, is one a new pipe couldn't join:
         // AdventurAgent saw a second route to a tank's piped port "give up" instead of saying so)
@@ -103,22 +103,32 @@ public final class PipePlacer {
         PipeRouter.End port = fp == null ? null : endOf(pos, fp);
         if (port == null && (port = devicePort(level, pos, hit, eye)) != null && portTaken(level, pos, hit, eye))
             return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
-        long[] join = port == null ? joinPoint(level, pos, hit, eye) : null;
-        if (snap && port == null && join == null) port = snapToPort(level, pos, face, hit, eye);
-        PipeRouter.End at = port != null ? port : join != null ? new PipeRouter.End(join[0], join[1], join[2], -1)
-            : surfacePoint(RouteView.obstacles(level), pos, face, hit, pipe(spec, tier).grid());
-        if (at == null) return RoutePlacer.Click.none(mods.eln.i18n.I18N.tr("No room for a pipe there"));
-        return new RoutePlacer.Click(end(at), join, port != null, port != null, null);
+        if (port != null) return new RoutePlacer.Click(end(port), null, true, true, null);
+        long[] join = joinPoint(level, pos, hit, eye);
+        if (join != null) return new RoutePlacer.Click(new CableRouter.End(join[0], join[1], join[2], -1, -1), join, false, false, null);
+        int bore = pipe(spec, tier).grid();
+        if (snap) {
+            Snapped s = snapToPort(level, pos, face, hit, eye, bore, plan);
+            if (s != null) return new RoutePlacer.Click(end(s.at), null, true, true, null, s.name);
+        }
+        PipeRouter.End at = surfacePoint(RouteView.obstacles(level), pos, face, hit, bore);
+        return at == null ? RoutePlacer.Click.none(mods.eln.i18n.I18N.tr("No room for a pipe there")) : new RoutePlacer.Click(end(at), null, false, false, null);
+    }
+
+    /** The port a click beside it goes to, and its name where the machine has others on that face (null: it has none). */
+    private record Snapped(PipeRouter.End at, String name) {
     }
 
     /**
      * A click on a surface near a machine beside it: the machine's free port within CablePlacer.PORT_REACH of the point
      * clicked, the nearest, as a cable's click goes to a terminal (CablePlacer.snapToPort; the same neighbours: nearPorts).
-     * On each neighbour's face toward the click it is the port a click there would take (portNear); one that is taken is
-     * passed over, and the click stays a point on the surface. Not a pipe's own end in a voxel block, and not for a click
-     * on a part or device of one. Null if there is none.
+     * Of the ports on each neighbour's face toward the click. Passed over, so that the click stays a point on the surface:
+     * a port that is taken, one a pipe of this bore can't leave (PipeRouter.open: an old pipe in front of it), and every
+     * port of the machine the route starts on (from a tank's high port down to the floor, it is not the low one that is
+     * meant). Not a pipe's own end in a voxel block, and not for a click on a part or device of one. Null if there is none.
      */
-    static PipeRouter.End snapToPort(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye) {
+    private static Snapped snapToPort(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int bore,
+                                      RoutePlacer.Plan plan) {
         if (hit == null) return null;
         if (level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
             VoxelNode.Aimed on = n.met(eye, hit).what();
@@ -126,19 +136,34 @@ public final class PipePlacer {
         }
         // (measured from the hit's cell, as a surface end's point is: the preview and a click in one cell go to one port)
         var from = new net.minecraft.world.phys.Vec3(CablePlacer.snapHit(hit.x) / 16.0, CablePlacer.snapHit(hit.y) / 16.0, CablePlacer.snapHit(hit.z) / 16.0);
-        PipeRouter.End best = null;
+        Object started = plan == null ? null : startMachine(level, plan);
+        Snapped best = null;
         double bd = CablePlacer.PORT_REACH;
         for (CablePlacer.Near near : CablePlacer.nearPorts(pos, face, from.x - pos.getX(), from.y - pos.getY(), from.z - pos.getZ())) {
-            if (mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(near.at(), level)) instanceof VoxelNode) continue;
-            FluidDevice.FluidPort p = portNear(level, near.at(), near.d().getOpposite(), from);
-            if (p == null || mods.eln.fluid.FluidPlacement.coupled(level, p)) continue;
-            PipeRouter.End e = endOf(near.at(), p);
-            double d = from.distanceTo(new net.minecraft.world.phys.Vec3(e.x() / 16.0, e.y() / 16.0, e.z() / 16.0));
-            if (d > bd) continue;
-            best = e;
-            bd = d;
+            FluidDevice device = mods.eln.fluid.FluidPlacement.deviceAt(level, near.at());
+            if (device == null || device.machine() == started) continue;
+            int toward = near.d().getOpposite().get3DDataValue();
+            List<FluidDevice.FluidPort> ports = mods.eln.fluid.FluidPlacement.portsAt(level, near.at()).stream().filter(p -> p.face() == toward).toList();
+            boolean several = ports.size() > 1 || device.fluidPorts().stream().filter(p -> p.face() == toward).count() > 1;
+            for (FluidDevice.FluidPort p : ports) {
+                PipeRouter.End e = endOf(near.at(), p);
+                double d = from.distanceTo(PortAt.pointOf(p));
+                if (d > bd || best != null && d == bd || mods.eln.fluid.FluidPlacement.coupled(level, p) || !PipeRouter.open(RouteView.obstacles(level), bore, e)) continue;
+                best = new Snapped(e, several ? PortAt.nameOf(p) : null);
+                bd = d;
+            }
         }
         return best;
+    }
+
+    /** The machine (FluidDevice.machine) whose port the route starts at, or null. */
+    private static Object startMachine(Level level, RoutePlacer.Plan plan) {
+        CableRouter.End s = plan.start;
+        if (s.dir() < 0) return null;
+        int[] out = CableRouter.DV[s.dir()];   // (its point is on the machine's face: a voxel back is in its block)
+        FluidDevice d = mods.eln.fluid.FluidPlacement.deviceAt(level,
+            new BlockPos((int) Math.floorDiv(s.x() - out[0], 16), (int) Math.floorDiv(s.y() - out[1], 16), (int) Math.floorDiv(s.z() - out[2], 16)));
+        return d == null ? null : d.machine();
     }
 
     /** The pipe a plan lays: its spec (a pipe kit's: KitSupply.spec), or the old tier's (callers without one). */

@@ -84,6 +84,11 @@ public final class GhostCells {
         }
 
         @Override
+        public Object host() {
+            return host;
+        }
+
+        @Override
         public List<FluidPort> portsAt(long pos) {
             return host.portsAt(pos);
         }

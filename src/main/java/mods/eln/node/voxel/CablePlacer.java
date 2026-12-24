@@ -27,10 +27,10 @@ public final class CablePlacer {
     /** The cable kit in RoutePlacer's one flow (a route's path: the router's steps). */
     static final RoutePlacer.Spec<List<CableRouter.Step>> ROUTE = new RoutePlacer.Spec<>("cable", "a device or cable", 0xFFB040, 0.7f) {
         @Override
-        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click) {
+        RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, RoutePlacer.Plan plan, boolean click) {
             long[][] join = new long[1][];
             // (an old pinless fitting: the end is where its pin will be; it gets the pin only when the route lays, lay)
-            CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, eye, start, join, tier);
+            CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, eye, plan == null, join, tier);
             if (at == null) {
                 String why = portRefusal(level, pos, hit, eye);
                 return why != null ? RoutePlacer.Click.refused(why) : RoutePlacer.Click.none(noEnd(level, pos));
@@ -47,7 +47,7 @@ public final class CablePlacer {
         RoutePlacer.Click portStart(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
             RoutePlacer.Click c = super.portStart(level, pos, face, hit, eye, tier, spec);
             if (c == null || c.at() == null) return c;
-            RoutePlacer.Click any = endAt(level, pos, face, hit, eye, -1, null, true, false);
+            RoutePlacer.Click any = endAt(level, pos, face, hit, eye, -1, null, null, false);
             if (any.at() == null || !RoutePlacer.sameSpot(any.at(), c.at())) return null;
             return tierFits(levelAt(level, pos, hit, eye), tier) ? c : null;
         }

@@ -154,7 +154,7 @@ public final class KitPreview {
             if (!clientDraws) send(p, true, boxes);
             return;
         }
-        RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan == null, false);
+        RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan, false);
         // (the client's end for this aim, when it previews the route itself: G3, G4)
         if (clientDraws) {
             RouteSync.sendAim(p, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), plan, c);
@@ -168,6 +168,7 @@ public final class KitPreview {
         if (plan == null) {   // (where it would start: at once)
             boxes.add(startMarker(k, c, kit.tier(), kit.spec()));
             send(p, true, boxes, c.port());
+            if (c.name() != null) p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(c.name()));
             return;
         }
         // the route: on the preview thread, over a snapshot of the blocks round its ends (Baughn: the router on the server
@@ -282,7 +283,7 @@ public final class KitPreview {
                 bs = new ArrayList<>(bs);
                 bs.add(port(k, to, tier, spec));
             }
-            return new Answer(true, bs, a.message + k.suffix(again, c.join() != null, c.finish()), a.raw);
+            return new Answer(true, bs, a.message + k.suffix(again, c.join() != null, c.finish()) + (c.name() == null ? "" : ": " + c.name()), a.raw);
         }
     }
 
@@ -344,16 +345,16 @@ public final class KitPreview {
 
     /**
      * The preview's action-bar line for the player aiming at hit on face of pos with kit, worked out at once (GameTests):
-     * why there is no end there, the route's line, or null (no route started and nothing to say).
+     * why there is no end there, the route's line, or, with no route started, the port a start beside it goes to or null.
      */
     public static String previewForTests(ServerPlayer p, KitSupply kit, BlockPos pos, net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit) {
         ServerLevel level = (ServerLevel) p.level();
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         if (plan != null && plan.kind != RoutePlacer.of(kit)) plan = null;
         boolean quiet = quiet(p.getUUID(), pos, plan != null);
-        RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan == null, false);
+        RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan, false);
         if (c.at() == null) return quiet ? null : c.refusal();
-        return plan == null ? null : job(p, level, kit, plan, c, false).answer().message;
+        return plan == null ? c.name() : job(p, level, kit, plan, c, false).answer().message;
     }
 
     /** ... and the boxes it outlines (previewForTests' aim): where a click would start, or the route's; none where there is no end. */
@@ -361,7 +362,7 @@ public final class KitPreview {
         ServerLevel level = (ServerLevel) p.level();
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         RoutePlacer.Spec<?> k = RoutePlacer.of(kit);
-        RoutePlacer.Click c = k.endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan == null, false);
+        RoutePlacer.Click c = k.endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan, false);
         if (c.at() == null) return List.of();
         return plan == null ? List.of(startMarker(k, c, kit.tier(), kit.spec())) : job(p, level, kit, plan, c, false).answer().boxes;
     }

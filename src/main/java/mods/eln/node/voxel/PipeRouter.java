@@ -74,6 +74,11 @@ public final class PipeRouter {
         return Router.free(space, RouteKind.pipe("pipe", bore), start, waypoints, end, budgetMs);
     }
 
+    /** Can a pipe of this bore leave (or reach) port e: is the first step straight out of it free, by the search's own rule? */
+    static boolean open(Space space, int bore, End e) {
+        return Router.open(space, RouteKind.pipe("pipe", bore), e);
+    }
+
     /** Why a given route (route's points) breaks the rule route searches by, or null (Router.replayFree). */
     static String replay(Space space, int bore, End start, List<End> waypoints, End end, List<long[]> pts) {
         return Router.replayFree(space, RouteKind.pipe("pipe", bore), start, waypoints, end, pts);

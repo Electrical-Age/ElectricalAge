@@ -1022,9 +1022,14 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   `PipeEndAdapterTest`); the routers and their direction orders are unchanged.
 - A pipe click or aim on a surface beside a machine goes to the machine's free port within 0.75 blocks of the point
   clicked, to start or to finish (`PipePlacer.snapToPort`, Baughn 2026-12-05: as cables go to a terminal). The neighbours
-  are the cables' (`CablePlacer.nearPorts`); the port on a neighbour's face is the one a click there would take
-  (`portNear`). A taken port is passed over: the click is a point on the surface as before. Beside the port the route
-  started at, the click is the start ("That's the start"), as a cable's is beside its start's terminal. A click on a pipe, a fitting
+  are the cables' (`CablePlacer.nearPorts`), and of the ports on a neighbour's face the nearest free one is taken. Passed
+  over, so that the click is a point on the surface as before: a taken port; one a pipe of the kit's bore can't leave
+  (`PipeRouter.open`, the search's own first step: an old pipe right in front); and every port of the machine the route
+  starts on (a tank's high port brought down to the floor went to the same tank's low one). The machine is
+  `FluidDevice.machine()` of `FluidPlacement.deviceAt`: a multiblock's device for its ghost cells, a box of tanks, a stack
+  of exchangers, a column. A cable beside its start's terminal is at the start ("That's the start"), as before. Where the
+  machine has more than one port on that face, the preview names the one it goes to, as pointing at it does
+  (`PortAt.nameOf`): "Pipe: 3 blocks — connects: Cooling water inlet", before a start the name alone. A click on a pipe, a fitting
   or a machine's own port stays what it is, and a pipe's end or fitting in a voxel block beside the click isn't gone to.
   The Toolbag's question which kit fits the block clicked (`portStart`) doesn't see a neighbour's port, so a floor by a
   tank still offers every kit; the kit chosen then goes to the port.

@@ -32,9 +32,14 @@ public final class RoutePlacer {
      * A click (or the aim) as a route end (Spec.endAt): the end, or null with why not (refusal; null: say nothing); the
      * point on an old cable or pipe it joins (world voxels, or null); whether a click there finishes the route (a
      * machine's connector or port; a join always finishes); whether the preview marks it as a machine's port (with no
-     * end: a port is there, refused for refusal: Click.refused).
+     * end: a port is there, refused for refusal: Click.refused). name: the port's, for the player to read, where the end
+     * went to one of several beside the point clicked (null: none).
      */
-    record Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal) {
+    record Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal, String name) {
+        Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal) {
+            this(at, join, finish, port, refusal, null);
+        }
+
         static Click none(String refusal) {
             return new Click(null, null, false, false, refusal);
         }
@@ -103,9 +108,9 @@ public final class RoutePlacer {
             return Character.toUpperCase(noun.charAt(0)) + noun.substring(1);
         }
 
-        /** A click (click) or the preview's aim at hit on face of pos, for a kit of tier; start: no route yet. eye: the
+        /** A click (click) or the preview's aim at hit on face of pos, for a kit of tier; plan: the route on (null: none yet). eye: the
          *  player's (VoxelNode.eyeOf), by which the part or device meant is picked; null: by the point hit alone. */
-        abstract Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean start, boolean click);
+        abstract Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, Plan plan, boolean click);
 
         /** The route from start over the waypoints to end, free round the joins (or null), over view, within budgetMs. */
         abstract Routed<P> route(RouteView view, int tier, KitSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
@@ -186,7 +191,7 @@ public final class RoutePlacer {
          * port. By default endAt's port ends.
          */
         Click portStart(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
-            Click c = endAt(level, pos, face, hit, eye, tier, spec, true, false);
+            Click c = endAt(level, pos, face, hit, eye, tier, spec, null, false);
             return c.port() ? c : null;
         }
 
@@ -401,7 +406,7 @@ public final class RoutePlacer {
                 : "[route debug] no client route came with this click (" + (sent != null ? "unreadable" : RouteSync.LAST_DROP.getOrDefault(player.getUUID(), "none"))
                 + "): the server routes it"));
         if (sneak && k.sneakMarksStops() && plan != null) {   // (the Track Kit: a stop there, unless it is the last point)
-            Click c = k.endAt(level, pos, face, hit, eye, tier, spec, false, true);
+            Click c = k.endAt(level, pos, face, hit, eye, tier, spec, plan, true);
             if (c.at() != null && !sameSpot(plan.last(), c.at())) {
                 if (!CablePlacer.reachable(player, pos, hit)) {
                     KitPreview.note(player, mods.eln.i18n.I18N.tr("Out of reach"));
@@ -426,7 +431,7 @@ public final class RoutePlacer {
             return true;
         }
         if (plan == null && k.repair(player, level, pos, hit, eye, kit)) return true;
-        Click c = k.endAt(level, pos, face, hit, eye, tier, spec, plan == null, true);
+        Click c = k.endAt(level, pos, face, hit, eye, tier, spec, plan, true);
         if (c.at() == null) {
             if (c.refusal() != null) player.sendOverlayMessage(Component.literal(c.refusal()));
             return true;

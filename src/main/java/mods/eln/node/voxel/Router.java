@@ -477,6 +477,13 @@ public final class Router {
         return null;
     }
 
+    /** May a run leave port e (or, the other way, arrive in it): the search's first step straight out, or its jog? */
+    static boolean open(PipeRouter.Space space, RouteKind kind, PipeRouter.End e) {
+        long[] p = {e.x(), e.y(), e.z()};
+        for (long v : p) if (Math.floorMod(v, kind.lattice()) != 0) return jog(space, kind, e) != null;
+        return freeRefused(space, kind, p, -1, e.dir()) == null;
+    }
+
     /** Does a run of this bore along the straight segment a..b hit anything (across the bore; along it, the segment)? */
     static boolean segmentBlocked(PipeRouter.Space space, RouteKind kind, long[] a, long[] b) {
         if (java.util.Arrays.equals(a, b)) return false;

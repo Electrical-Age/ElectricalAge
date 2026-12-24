@@ -199,6 +199,11 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         return ports;
     }
 
+    @Override
+    public Object machine() {
+        return group == null ? this : group;
+    }
+
     /** A side face's port spot at height y (voxels): the face's other axes in x, y, z order (FluidPort.at). */
     public static int sideSpot(int face, int y) {
         return face <= 3 ? 8 * 17 + y : y * 17 + 8;   // (north/south: x then y; west/east: y then z)

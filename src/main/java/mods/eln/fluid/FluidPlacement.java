@@ -86,6 +86,15 @@ public final class FluidPlacement {
         java.util.List<FluidDevice.FluidPort> placementPorts();
     }
 
+    /** The fluid device a block is, or is a cell of (a multiblock's ghost); null for none, and for a voxel block. */
+    public static FluidDevice deviceAt(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        Object n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
+        if (n == null && level.isLoaded(pos)) n = level.getBlockEntity(pos);
+        if (n instanceof mods.eln.node.transparent.TransparentNode t) n = t.element;
+        if (n instanceof GhostPortHost g) n = g.host();
+        return n instanceof FluidDevice d && !(n instanceof mods.eln.node.voxel.VoxelNode) ? d : null;
+    }
+
     /** The fluid ports on a block: a voxel block's pipe ends, a device's ports, a multiblock's ports on that block, a PortBlockEntity's. */
     public static java.util.List<FluidDevice.FluidPort> portsAt(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         java.util.List<FluidDevice.FluidPort> ports = new java.util.ArrayList<>();
