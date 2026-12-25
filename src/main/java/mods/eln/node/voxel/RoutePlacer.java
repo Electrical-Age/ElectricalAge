@@ -433,7 +433,8 @@ public final class RoutePlacer {
         return use(player, level, pos, face, kit, hit, eye, sneak, false);
     }
 
-    /** ... reached: a click the player made within reach before (a route's start, laid again as another kind). */
+    /** ... reached: a click the player made within reach before (a route's start, laid again as another kind): it only starts
+     *  a route, it mends nothing. */
     static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, Vec3 eye, boolean sneak, boolean reached) {
         boolean r = use(of(kit), player, level, pos, face, kit, hit, eye, sneak, reached);
         KitPreview.spoke(player.getUUID());
@@ -493,7 +494,7 @@ public final class RoutePlacer {
             KitPreview.note(player, mods.eln.i18n.I18N.tr("Out of reach"));
             return true;
         }
-        if (plan == null && k.repair(player, level, pos, hit, eye, kit)) return true;
+        if (plan == null && !reached && k.repair(player, level, pos, hit, eye, kit)) return true;
         Click c = k.endAt(level, pos, face, hit, eye, tier, spec, plan, true);
         if (c.at() == null) {
             if (c.refusal() != null) KitPreview.note(player, c.refusal());

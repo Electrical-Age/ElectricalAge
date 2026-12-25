@@ -122,13 +122,50 @@ public final class ToolbagCases {
                 row(c, pl, "a cable's size", thin, thick, "true 1 CableSpec[mm2=5, colour=12], Switched to 48 V, 4 mm\u00b2, brown (waypoints kept), null");
                 row(c, pl, "a cable for a pipe", iron, thin, "true 0 CableSpec[mm2=4, colour=12], Restarted as 48 V, 2.5 mm\u00b2, brown, null");
                 row(c, pl, "a cable, from a tank's port", null, thin, "false -1 null, Pipe route cancelled, No cable port on that face");
+                String far = "false -1 null, Pipe route cancelled (too far), null";
+                gone = 70;
+                row(c, pl, "a cable for a pipe, more than a kit's length from its start", iron, thin, far);
+                gone = 14;
+                BlockPos there = c.at(1, 1, 1).offset(100_000, 0, 0);
+                notLoaded = there;
+                int loaded = c.level().getChunkSource().getLoadedChunksCount();
+                row(c, pl, "a pipe for a cable, its start not loaded", thin, iron, far.replace("Pipe", "Cable"));
+                notLoaded = null;
+                rows.add(new String[]{"... and not loaded for it", c.level().hasChunkAt(there) + " " + (c.level().getChunkSource().getLoadedChunksCount() - loaded), "false 0"});
+                burnt(c, pl, thick, thin);
             } finally {
                 clean(pl);
                 mods.eln.node.voxel.KitPreview.loggedOut(pl.getUUID());
             }
         }
 
-        /** A route begun as kind a with a waypoint, then b chosen from 14 blocks off (a null: a pipe's, begun at a tank's port). */
+        /** How far off the player is when another kind is chosen (blocks); and a place the start is moved to, or null. */
+        int gone = 14;
+        BlockPos notLoaded;
+
+        /** A route begun on a cable, which burns; the size it is mended with chosen from afar begins the route there again and mends nothing. */
+        void burnt(TestContext c, mods.eln.gametest.ListeningPlayer pl, int[] first, int[] its) {
+            clean(pl);
+            mods.eln.node.voxel.KitPreview.clearNoteForTests(pl.getUUID());
+            var lv = mods.eln.node.voxel.CableSpec.preset(LV);
+            BlockPos at = c.at(10, 1, 2);
+            var part = new CablePart(LV, CableCases.DOWN, new int[]{0, 0, 8, 16, 0, 8});
+            mods.eln.node.voxel.Laying.place(c.level(), at, part, null);
+            ItemStack bag = bag(CableKitItem.kit(LV, 16 * 60), CableKitItem.kit(LV, new mods.eln.node.voxel.CableSpec(lv.mm2() + 1, lv.colour()), 16 * 60));
+            pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
+            pl.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 1.5, 0, 0);
+            ToolbagItem.click(pl, c.level(), bag, at, Direction.UP, Vec3.atLowerCornerOf(at).add(0.5, 0.5 / 16, 0.5), false);
+            radial(pl, ToolbagItem.CHOOSE, first);
+            boolean on = CablePlacer.active(pl.getUUID());
+            var bu = c.voxelByEntity(at).burnableOf(part);
+            bu.burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
+            boolean burnt = part.burnt != null;
+            pl.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 14.5, 0, 0);
+            radial(pl, ToolbagItem.CHOOSE, its);
+            rows.add(new String[]{"begun on a cable burnt since: not mended from afar", on + " " + burnt + " " + c.voxelByEntity(at).parts.stream().anyMatch(q -> q instanceof CablePart cp && cp.burnt != null) + ", " + pl.lastActionBar(), "true true true, Switched to 48 V, 2.5 mm\u00b2, brown"});
+        }
+
+        /** A route begun as kind a with a waypoint, then b chosen from gone blocks off (a null: a pipe's, begun at a tank's port). */
         void row(TestContext c, mods.eln.gametest.ListeningPlayer pl, String what, int[] a, int[] b, String want) {
             clean(pl);
             mods.eln.node.voxel.KitPreview.clearNoteForTests(pl.getUUID());
@@ -146,7 +183,8 @@ public final class ToolbagCases {
             if (a != null || ToolbagItem.pendingForTests(pl.getUUID())) radial(pl, ToolbagItem.CHOOSE, a != null ? a : new int[]{1, 0, 2, 0});
             pl.snapTo(w.getX() + 0.5, w.getY(), w.getZ() + 1.5, 0, 0);
             floorClick(c, pl, bag, w);
-            pl.snapTo(s.getX() + 14.5, s.getY(), s.getZ() + 0.5, 0, 0);
+            if (notLoaded != null) ToolbagItem.startedAtForTests(pl.getUUID(), notLoaded);
+            pl.snapTo(s.getX() + gone + 0.5, s.getY(), s.getZ() + 0.5, 0, 0);
             radial(pl, ToolbagItem.CHOOSE, b);
             var plan = mods.eln.node.voxel.RouteSync.stateForTests(pl.getUUID());
             rows.add(new String[]{what, plan.active() + " " + mods.eln.node.voxel.RoutePlacer.waypoints(pl.getUUID()) + " " + plan.spec() + ", " + pl.lastActionBar() + ", "

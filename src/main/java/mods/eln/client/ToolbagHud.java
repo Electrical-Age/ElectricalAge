@@ -23,6 +23,6 @@ public final class ToolbagHud {
         int voxels = sup == null ? 0 : sup.length();
         String text = k.label() + " (" + mods.eln.node.voxel.KitItem.blocksShort(voxels) + ")";
         int w = mc.font.width(text);
-        g.text(mc.font, text, (g.guiWidth() - w) / 2, g.guiHeight() - 68 - 4 - 24, 0xC0D0D0D0, true);
+        g.text(mc.font, text, (g.guiWidth() - w) / 2, g.guiHeight() - 68 - 4 - 24 - RouteNoteHud.raised(g), 0xC0D0D0D0, true);
     }
 }

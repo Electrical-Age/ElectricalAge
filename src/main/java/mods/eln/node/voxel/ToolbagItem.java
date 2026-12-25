@@ -287,6 +287,11 @@ public class ToolbagItem extends Item implements PipeTool {
         return PENDING.containsKey(p);
     }
 
+    /** The player's route as if begun at pos (GameTests). */
+    public static void startedAtForTests(UUID p, BlockPos pos) {
+        STARTED.computeIfPresent(p, (id, c) -> new Click(c.dim(), pos, c.face(), Vec3.atCenterOf(pos), c.eye(), c.time()));
+    }
+
     public static void forget(UUID p) {
         PENDING.remove(p);
         STARTED.remove(p);
@@ -638,11 +643,20 @@ public class ToolbagItem extends Item implements PipeTool {
                 KitPreview.note(p, mods.eln.i18n.I18N.tr("Route reset (%1$)", kind.label()));
                 return;
             }
-            RoutePlacer.use(p, level, start.pos(), start.face(), s, start.hit(), start.eye(), false, true);
-            if (!RoutePlacer.active(p.getUUID())) {   // (it can't start there: a note says why)
-                KitPreview.tell(p, mods.eln.i18n.I18N.tr("%1$ route cancelled", old.kind.title()));
-            } else if (old.kind == RoutePlacer.of(s)) {
-                RoutePlacer.addWaypoints(p.getUUID(), old.waypoints);
+            boolean same = old.kind == RoutePlacer.of(s);
+            String why = mods.eln.i18n.I18N.tr("too far");
+            RoutePlacer.Plan plan = null;
+            if (level.hasChunksAt(start.pos().offset(-2, -2, -2), start.pos().offset(2, 2, 2))) {   // (what a click looks at; nothing is loaded for it)
+                RoutePlacer.use(p, level, start.pos(), start.face(), s, start.hit(), start.eye(), false, true);
+                if (same) RoutePlacer.addWaypoints(p.getUUID(), old.waypoints);
+                plan = RoutePlacer.plan(p.getUUID());
+                why = plan == null ? null : RoutePlacer.lapse(plan, level.getGameTime(), true, true, p.position());
+            }
+            if (plan == null || why != null) {   // (it can't start there: a note says why; or it would lapse on the next tick)
+                RoutePlacer.drop(p.getUUID());
+                KitPreview.tell(p, why == null ? mods.eln.i18n.I18N.tr("%1$ route cancelled", old.kind.title())
+                    : mods.eln.i18n.I18N.tr("%1$ route cancelled (%2$)", old.kind.title(), why));
+            } else if (same) {
                 KitPreview.tell(p, mods.eln.i18n.I18N.tr(old.waypoints.isEmpty() ? "Switched to %1$" : "Switched to %1$ (waypoints kept)", kind.label()));
             } else KitPreview.tell(p, mods.eln.i18n.I18N.tr("Restarted as %1$", kind.label()));
             return;

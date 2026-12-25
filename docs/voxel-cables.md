@@ -1170,7 +1170,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   `RoutePlacer.relay`), another cable with a cable's from its start click (`STARTED`, replayed wherever the player is by
   now), its waypoints kept ("Switched to ... (waypoints kept)"); between the two only the start click is ("Restarted as
   ...": a cable's face points and a pipe's block-middle points don't carry over). Where the new kind can't start there a
-  note says why, and "... route cancelled".
+  note says why, and "... route cancelled"; so too, with "(too far)", where the start isn't loaded or the route would lapse.
 - Client `ToolbagHud`: the chosen kind and a terse usage line above the route note while the bag is in hand.
 - A kit or bag click must be within reach, its point on or in the clicked block (`CablePlacer.reachable`; else "Out
   of reach"; the player's reach plus `REACH_SLACK` 0.25, where the server itself takes a block more): AdventurAgent's
