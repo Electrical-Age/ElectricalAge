@@ -126,7 +126,8 @@ public final class PourCases {
         }
     }
 
-    /** Each bucket emptied into air, tall grass and water, in pits a block wide, and filled again from there. */
+    /** Each bucket emptied into air, tall grass and water, in pits a block wide, and filled again from there; and drained and
+     *  filled through its fluid handler, as another mod's tank does. */
     static final class Buckets extends Room {
         static final String[] INTO = {"air", "grass", "water"};
         final StringBuilder wrong = new StringBuilder();
@@ -137,7 +138,9 @@ public final class PourCases {
 
         public void build(TestContext c) {
             stone(c, 0, 1, 0, 12, 1, 6);
-            for (Liquid l : Liquid.values())
+            for (Liquid l : Liquid.values()) {
+                String tank = roundTrip((BucketItem) l.bucket()), id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(l.bucket()).toString();
+                if (!tank.equals("drained 1000: 1 minecraft:bucket, filled 1000: 1 " + id)) wrong.append(l).append(" with a tank: ").append(tank).append("; ");
                 for (int i = 0; i < 3; i++) {
                     BlockPos p = c.at(1 + 2 * l.ordinal(), 1, 1 + 2 * i);
                     if (i == 1) c.level().setBlock(p.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 3);
@@ -151,6 +154,25 @@ public final class PourCases {
                     if (!got.is(b)) wrong.append(what).append("filled with ").append(got).append("; ");
                     if (!at(c, p).isAir()) wrong.append(what).append("left ").append(at(c, p)).append("; ");
                 }
+            }
+        }
+
+        /** What moved and what is in the slot after each: 1000 mB drained from the bucket, then filled again with them. */
+        static String roundTrip(BucketItem item) {
+            var slot = new net.minecraft.world.SimpleContainer(new ItemStack(item));
+            var fluid = net.neoforged.neoforge.transfer.fluid.FluidResource.of(item.getContent());
+            String did = "";
+            for (boolean drain : new boolean[]{true, false}) {
+                var h = net.neoforged.neoforge.transfer.access.ItemAccess.forHandlerIndexStrict(net.neoforged.neoforge.transfer.item.VanillaContainerWrapper.of(slot), 0)
+                    .getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.ITEM);
+                if (h == null) return did + "no handler";
+                try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                    did += (drain ? "drained " + h.extract(fluid, 1000, tx) : ", filled " + h.insert(fluid, 1000, tx));
+                    tx.commit();
+                }
+                did += ": " + slot.getItem(0);
+            }
+            return did;
         }
 
         public void measure(TestContext c) {
