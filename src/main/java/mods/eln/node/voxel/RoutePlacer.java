@@ -202,7 +202,8 @@ public final class RoutePlacer {
         }
 
         /** Is a placement's search kept from aim to aim and grown between them for this kind (PlacementPreview)? By default
-         *  no: each aim is routed by itself. */
+         *  no: each aim is routed by itself. Cables' alone so far: where it is asked (KitPreview.Job, RoutePreviewDriver)
+         *  the search is CablePlacer.route's over a CableSpec; a second kind that grows makes that a hook. */
         boolean grows() {
             return false;
         }

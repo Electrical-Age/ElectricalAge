@@ -757,7 +757,7 @@ public final class RouteClientPipeCases {
         }
     }
 
-    /** Another pipe set on the kit, with a route on. */
+    /** Another kit, or another pipe set on the kit, with a route on. */
     static final class SwitchCase implements TestCase {
         final List<String[]> rows = new ArrayList<>();
 
@@ -792,6 +792,8 @@ public final class RouteClientPipeCases {
                 radial(c, p);
                 ClickCase.clear(c);
                 wider(c, p);
+                ClickCase.clear(c);
+                worker(c, p);
             } finally {
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.loggedOut(p.getUUID());
@@ -844,6 +846,36 @@ public final class RouteClientPipeCases {
                 for (int i = 0; i < 2; i++) c.kitClick(p, KitSupply.held(p), f.to, Direction.UP, top(f.to), false);
                 VoxelNode b = c.voxelByEntity(f.to.above());
                 row("to XL, from " + f.what, kept.contains("(route kept)") + "; " + (b == null ? KitPreview.lastNoteForTests(p.getUUID()) : p.lastActionBar() + ", XL: " + ((PipePart) b.parts.get(0)).spec.equals(xl)), "true; " + f.want);
+            }
+        }
+
+        /** From a cable to a pipe with the cable's search still to begin on the client's worker: it doesn't. */
+        void worker(TestContext c, mods.eln.gametest.ListeningPlayer p) {
+            var q = new RouteClientGrowthCases.Queue();
+            RoutePreviewDriver d = RoutePreviewDriver.forTests(java.util.UUID.randomUUID(), q);
+            BlockPos s = c.at(1, 0, 2), w = c.at(6, 0, 2), e = c.at(6, 0, 7);
+            var hit = new BlockHitResult(top(e), Direction.UP, e, false);
+            try {
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.node.voxel.CableKitItem.kit(RouteClientClickCases.LV, 1024));
+                c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
+                c.kitClick(p, KitSupply.held(p), w, Direction.UP, top(w), false);   // (a leg to route before the search begins)
+                RouteSync.PlanState cable = RouteSync.stateForTests(p.getUUID());
+                d.tick(c.level(), p, null, cable, null, 100);
+                row("the cable's search waits for the worker", q.jobs.size(), 1);
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(0, 1024));
+                RoutePlacer.forget(p.getUUID());
+                c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
+                RouteSync.PlanState pipe = RouteSync.stateForTests(p.getUUID());
+                d.tick(c.level(), p, hit, pipe, RouteSync.clickAt(null, pipe, c.level(), hit, null), 101);
+                String was = PipePlacer.routedForTests(c.level(), 0, new mods.eln.node.voxel.PipeRouter.End(over(s)[0], over(s)[1], over(s)[2], -1), null, List.of(),
+                    new mods.eln.node.voxel.PipeRouter.End(over(s)[0] + 4, over(s)[1], over(s)[2], -1), null, new ArrayList<>());
+                int before = mods.eln.node.voxel.Router.lastExpansionsForTests();
+                q.runOne();
+                row("begun no more once a pipe's route is on (" + was + ")", mods.eln.node.voxel.Router.lastExpansionsForTests() - before, 0);
+                while (d.latest() == null && q.runOne()) ;
+                row("the driver runs on", d.failures + " " + d.treeStates(), "0 0");
+            } finally {
+                d.close();
             }
         }
 

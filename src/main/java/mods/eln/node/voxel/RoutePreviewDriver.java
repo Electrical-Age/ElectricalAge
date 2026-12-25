@@ -150,6 +150,7 @@ public final class RoutePreviewDriver {
             plan = new RoutePlacer.Plan(RouteSync.kindOf(ps.kind()), ps.tier(), ps.spec(), ps.start(), ps.startJoin(), level.dimension());
             planId = ps.id();
             cache = plan.kind.grows() ? new RouteCache() : null;
+            WARM.incrementAndGet();   // (the old plan's search grows no more: with a kind that has none, no warm-up says so)
             PlacementPreview.forget(key);
             AROUND.clear();
             MEMO.clear();

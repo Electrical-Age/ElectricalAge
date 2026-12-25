@@ -741,13 +741,13 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     where only the server knows: devices, machines, fittings, a surface near a port it may snap to; for a pipe any voxel
     block, and a machine or station beside the place, `PipePlacer.localEnd`); the server's
     answer replaces it (`client.RouteClient`). A click may bring the route the client found (`packetRouteClick`: plan
-    id, waypoint count, the kind's path: cable steps, at most a full kit's, or a pipe's points, at most
+    id and revision (`RoutePlacer.Plan.revision`: every change of its waypoints), the kind's path: cable steps, at most a full kit's, or a pipe's points, at most
     `PipePlacer.MAX_POINTS`, both as zigzag-varint moves, `writeMove`), sent just before the
     click (both come through the server's one packet queue in order, and EA's payload handler runs at once on the server
     thread: `ServerPacketHandler`). An aim's cell (`RoutePlacer.Spec.cell`) is an eighth of a block, cut where the kind's nearest
     surface end changes: for a cable rounded as its lattice point is, for a pipe (ends 4 voxels apart) from 2 voxels to the
     next 2 across the face; so every hit in a cell resolves to the same surface end. `RoutePlacer.use` takes it for that click only: for
-    another plan or waypoint count, unreadable, or found for other ends than the server resolves, the server routes as
+    another plan or revision, unreadable, or found for other ends than the server resolves, the server routes as
     before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
     "Can't lay: ..."). Tracks send no path (`Spec.readPath` null): the server routes them. (The server's own pipe route
     passes the gate too.) `RouteClientClickCases`, `RouteClientPipeCases`.
@@ -765,7 +765,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     the preview writes; `/elnc routedebug` puts it in the chat too), and the note lets the preview go on, held since the
     click. A server's own search that ran out of time (`PipeRouter.TIME_BUDGET_MS`, less than the client's) adds that a
     route the preview shows can be clicked again. What differs between the
-    kinds is in their `Spec`, nothing else asks which kind it is.
+    kinds is in their `Spec`, nothing else asks which kind it is, but for the growing search (`Spec.grows`), cables' alone.
     The server still resolves every aim's end and draws the start marker, and previews on its worker: tracks; a route
     whose start or a waypoint lies where the player's client has no chunks (`RouteSync.sees`: a wall to its router; told in
     the plan packet); and with `-Deln.serverCablePreview=true` on the server cables and pipes too, as before G4.
