@@ -879,7 +879,11 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words: "Can't lay: the
     route crosses itself at ...". Of either kind, such a route's last point isn't taken as a waypoint (`RoutePlacer.refusedAlone`):
     every finish after it would be refused. At most three searches for a pipe: this one, and one without the joined pipe's
-    voxels. `SelfCrossCases` (`pipe_route_over_its_first_leg*`, `_onto_its_first_leg`, `_beside_its_first_leg`).
+    voxels. Not solved: a route that crosses itself and also the pipe it joins, with that pipe's voxels in its way too, is
+    refused for the join, with no search for a way round itself; and an extra-large pipe's way round may be found and
+    then refused as crossing again, as the sweep of a step leaves out the outer corner of a bend (`Router.freeStepBlocked`),
+    which the piece laid has.
+    `SelfCrossCases` (`pipe_route_over_its_first_leg*`, `_onto_its_first_leg`, `_beside_its_first_leg`).
   - `RouteWorldCases` has a digest of whole kits' routes of both kinds in random little worlds, joins, waypoints and refusals
     included (`RouteWorlds`): a change meant to change no route changes none there.
 
