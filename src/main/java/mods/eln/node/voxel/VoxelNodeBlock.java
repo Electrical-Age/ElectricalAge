@@ -70,6 +70,9 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
             if (h != v.host && !h.isAir()) {
                 v.host = h;
                 v.elementsChanged();
+                // (this block's state stays, so the game tells nobody; what stood on a corner stair's full side drops. It
+                // can't go round: a block's shape follows its neighbours' states, which this doesn't change)
+                v.notifyNeighbor();
             }
         }
         return super.updateShape(state, level, ticks, pos, dir, neighbourPos, neighbour, random);
@@ -101,7 +104,7 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
     }
 
     /** A pipe or cable kit in hand lays against a pipe as against any block (no sneaking: AdventurAgent); a six-node
-     *  item goes onto a free face of the block (SixNodeItem). */
+     *  item goes onto a free face of the block, or in front of it (DeviceTarget). */
     @Override
     protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
             net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {

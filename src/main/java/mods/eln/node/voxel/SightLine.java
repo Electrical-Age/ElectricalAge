@@ -66,7 +66,8 @@ public final class SightLine {
             eye.distanceToSqr(next.getLocation())) == null ? next : first;
     }
 
-    /** An item that places a whole block (a six-node device goes into a voxel block instead). */
+    /** An item that places a whole block (a six-node device goes into a voxel block, but for
+     *  the outside of what it imitates, which the ray never passes: DeviceTarget). */
     private static boolean isBlock(Item item) {
         return item instanceof BlockItem || item instanceof mods.eln.node.transparent.TransparentNodeItem;
     }

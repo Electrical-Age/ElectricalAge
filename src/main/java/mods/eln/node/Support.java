@@ -28,7 +28,7 @@ public final class Support {
     public static boolean keeps(Level level, BlockPos pos, Direction side) {
         if (!fullFace(level, pos, side)) return false;
         VoxelNode v = host(level, pos.relative(side.toEnumFacing()));
-        return v == null || !v.hostVoxels().isEmpty();
+        return v == null || !v.keepsCarving() || !v.hostVoxels().isEmpty();
     }
 
     /** Is nothing left of a chiselled neighbour right behind box (as in holds)? False beside any other block. */
