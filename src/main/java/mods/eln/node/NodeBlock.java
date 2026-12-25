@@ -72,6 +72,13 @@ public abstract class NodeBlock extends Block implements EntityBlock, BreakTool.
         return true;
     }
 
+    /** A bucket never empties over a node block: the game lets a fluid replace any block that isn't solid, and one with a
+     *  live shape counts as none (lava clicked in front of a cable destroyed it). Water still goes into it (waterlogged). */
+    @Override
+    protected boolean canBeReplaced(BlockState state, net.minecraft.world.level.material.Fluid fluid) {
+        return false;
+    }
+
     @Override
     protected boolean isSignalSource(BlockState state) {
         return true;

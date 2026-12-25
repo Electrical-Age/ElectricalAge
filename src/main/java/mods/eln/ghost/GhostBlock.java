@@ -66,6 +66,12 @@ public class GhostBlock extends Block implements mods.eln.node.BreakTool.Mined {
         return mods.eln.node.BreakTool.Kind.PICKAXE.reference();
     }
 
+    /** As NodeBlock: a bucket emptied into a floor or ladder cell took the machine's block away. */
+    @Override
+    protected boolean canBeReplaced(BlockState state, net.minecraft.world.level.material.Fluid fluid) {
+        return false;
+    }
+
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;

@@ -88,6 +88,8 @@ public final class VoxelClickCases {
         cases.add(new ClickCase("clicks a voxel block uses", USED));
         cases.add(new HandsCase());
         cases.add(new BucketCase());
+        cases.add(new KeptCase());
+        cases.add(new FlowCase());
     }
 
     static ItemStack stack(String held) {
@@ -146,7 +148,7 @@ public final class VoxelClickCases {
 
     /** The voxel block at p as it is: its state, parts and devices, and what is left of the block it imitates. */
     static String kept(TestContext c, BlockPos p) {
-        if (!(c.nodeAt(p) instanceof VoxelNode v)) return at(c, p);
+        if (!(c.nodeAt(p) instanceof VoxelNode v)) return at(c, p) + " " + c.level().getBlockState(p);
         return c.level().getBlockState(p) + " " + v.parts.size() + " " + ChiselledSupportCases.devices(c, p) + v.host + " " + v.hostBoxes().size();
     }
 
@@ -319,6 +321,141 @@ public final class VoxelClickCases {
         public void measure(TestContext c) {
             String want = "minecraft:bucket wet; minecraft:water_bucket dry; minecraft:bucket dry, fluid above; ";
             c.check("water into the block and out of it, lava in front", got.toString().equals(want + want), got.toString());
+        }
+    }
+
+    /** A bucket emptied into a cell that holds one of EA's blocks: refused, the block as it was (vanilla lets a fluid
+     *  replace any block that isn't solid); water goes into a node's block. */
+    static final class KeptCase implements TestCase {
+        static final String[] CELLS = {"a cable", "a chiselled block", "a device", "an old six-node block", "a tank", "a ghost floor", "a ghost ladder", "a ghost cube"};
+        static final int NODES = 5;
+        final StringBuilder[] got = new StringBuilder[CELLS.length];
+        String clicked;
+
+        public String name() {
+            return "a bucket never replaces a node block";
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        static List<net.minecraft.world.item.Item> buckets() {
+            return List.of(Items.LAVA_BUCKET, mods.eln.oil.Oil.CRUDE_BUCKET.get(), mods.eln.oil.Latex.BUCKET.get(), Items.WATER_BUCKET);
+        }
+
+        static BlockPos cell(TestContext c, int i) {
+            BlockPos p = c.at(1 + 3 * (i % 4), 2, 1 + 4 * (i / 4));
+            switch (i) {
+                case 0 -> VoxelClickCases.build(c, Scene.CABLE, p);
+                case 1 -> VoxelClickCases.build(c, Scene.CHISELLED, p);
+                case 2 -> VoxelClickCases.build(c, Scene.GROUND, p.below());
+                case 3 -> {
+                    c.floor(p.below());
+                    c.placeSix(LabCommands.sixId("Ground Cable"), p);
+                }
+                case 4 -> {
+                    c.floor(p.below());
+                    c.placeTransparent(LabCommands.transparentId(TANK), p);
+                }
+                default -> Eln.ghostManager.createGhost(new mods.eln.misc.Coordonate(p, c.level()), new mods.eln.misc.Coordonate(p, c.level()), 1, Eln.ghostBlock,
+                    i == 5 ? mods.eln.ghost.GhostBlock.tFloor : i == 6 ? mods.eln.ghost.GhostBlock.tLadder : mods.eln.ghost.GhostBlock.tCube);
+            }
+            return p;
+        }
+
+        public void build(TestContext c) {
+            for (int i = 0; i < CELLS.length; i++) {
+                got[i] = new StringBuilder();
+                for (var item : buckets()) {
+                    // (once more for each: the one before may have destroyed it)
+                    if (c.level().getBlockState(c.at(1 + 3 * (i % 4), 2, 1 + 4 * (i / 4))).isAir() || got[i].isEmpty()) cell(c, i);
+                    BlockPos p = c.at(1 + 3 * (i % 4), 2, 1 + 4 * (i / 4));
+                    String was = kept(c, p);
+                    boolean emptied = ((net.minecraft.world.item.BucketItem) item).emptyContents(null, c.level(), p, null, null);
+                    boolean wet = c.level().getFluidState(p).is(net.minecraft.world.level.material.Fluids.WATER);
+                    got[i].append(emptied ? "emptied" : "full").append(kept(c, p).equals(was) ? ", kept; " : wet && c.nodeAt(p) != null ? ", wet; " : ", " + at(c, p) + "; ");
+                }
+                if (i >= NODES) Eln.ghostManager.removeGhostAndBlock(new mods.eln.misc.Coordonate(c.at(1 + 3 * (i % 4), 2, 1 + 4 * (i / 4)), c.level()));
+            }
+            // the click itself, on a chiselled block with a cable in the block in front
+            BlockPos p = VoxelClickCases.build(c, Scene.CABLE_ABOVE, c.at(1, 2, 12));
+            String was = kept(c, p) + kept(c, p.above());
+            clicked = "";
+            for (var item : buckets().subList(0, 3)) clicked += BucketCase.click(c, item, p).split(" ")[0].equals(BuiltInRegistries.ITEM.getKey(item).toString()) ? "full " : "emptied ";
+            clicked += (kept(c, p) + kept(c, p.above())).equals(was) ? "kept" : at(c, p) + " under " + at(c, p.above());
+        }
+
+        public void measure(TestContext c) {
+            for (int i = 0; i < CELLS.length; i++) {
+                String want = "full, kept; full, kept; full, kept; " + (i < NODES ? "emptied, wet; " : "full, kept; ");
+                c.check("into " + CELLS[i] + ": lava, oil, latex, water", got[i].toString().equals(want), got[i].toString());
+            }
+            c.check("clicked on the block behind a cable: lava, oil, latex", clicked.equals("full full full kept"), clicked);
+        }
+    }
+
+    /** Water and lava flowing beside a cable, a chiselled block and a ghost floor: they stay, and flowing water doesn't
+     *  fill them. */
+    static final class FlowCase implements TestCase {
+        final BlockPos[][] cell = new BlockPos[2][3];
+        final String[][] was = new String[2][3];
+
+        public String name() {
+            return "fluids flow past node blocks";
+        }
+
+        public int ticks() {
+            return 80;
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public void build(TestContext c) {
+            for (int f = 0; f < 2; f++)
+                for (int i = 0; i < 3; i++) {
+                    // (a basin 4 long: the source, a cell it flows into, the block, a cell behind it)
+                    BlockPos o = c.at(1 + 7 * i, 2, 2 + 5 * f);
+                    for (int x = -1; x <= 4; x++)
+                        for (int z = -1; z <= 1; z++) {
+                            c.floor(o.offset(x, -1, z));
+                            if (x == -1 || x == 4 || z != 0) c.floor(o.offset(x, 0, z));
+                        }
+                    BlockPos p = cell[f][i] = o.offset(2, 0, 0);
+                    if (i == 2) Eln.ghostManager.createGhost(new mods.eln.misc.Coordonate(p, c.level()), new mods.eln.misc.Coordonate(p, c.level()), 1, Eln.ghostBlock, mods.eln.ghost.GhostBlock.tFloor);
+                    else VoxelClickCases.build(c, i == 0 ? Scene.CABLE : Scene.CHISELLED, p);
+                    was[f][i] = kept(c, p);
+                    c.level().setBlockAndUpdate(o, (f == 0 ? net.minecraft.world.level.block.Blocks.WATER : net.minecraft.world.level.block.Blocks.LAVA).defaultBlockState());
+                }
+        }
+
+        public void measure(TestContext c) {
+            for (int f = 0; f < 2; f++)
+                for (int i = 0; i < 3; i++) {
+                    BlockPos p = cell[f][i];
+                    String what = (f == 0 ? "water" : "lava") + " beside " + (i == 0 ? "a cable" : i == 1 ? "a chiselled block" : "a ghost floor");
+                    c.check(what + ": it got there", !c.level().getFluidState(p.west()).isEmpty(), "" + c.level().getFluidState(p.west()));
+                    c.check(what + ": as it was", kept(c, p).equals(was[f][i]), was[f][i] + " -> " + kept(c, p));
+                    if (i == 2) Eln.ghostManager.removeGhostAndBlock(new mods.eln.misc.Coordonate(p, c.level()));
+                }
         }
     }
 }
