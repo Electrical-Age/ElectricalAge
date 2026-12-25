@@ -111,18 +111,19 @@ public class RouteSyncStepsTest {
                 java.util.Map<Object, String> ends = new java.util.HashMap<>();
                 net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(-3, 5, 2);
                 int n = f.getAxis().ordinal();
-                for (int i = 0; i < 20_000; i++) {
+                for (int i = 0; i < 100_000; i++) {
                     double[] h = {pos.getX() + r.nextDouble(), pos.getY() + r.nextDouble(), pos.getZ() + r.nextDouble()};
                     // (the face, give or take what a ray's rounding does)
                     double[] face = {pos.getX(), pos.getY(), pos.getZ()};
-                    h[n] = face[n] + (f.getAxisDirection() == net.minecraft.core.Direction.AxisDirection.POSITIVE ? 1 : 0) + (r.nextInt(3) - 1) * 1e-12;
+                    // (a slab's face, a carpet's: on any voxel plane)
+                    h[n] = face[n] + r.nextInt(17) / 16.0 + (r.nextInt(3) - 1) * 1e-12;
                     var hit = new net.minecraft.world.phys.Vec3(h[0], h[1], h[2]);
-                    String end = k == PipePlacer.ROUTE ? PipePlacer.surfacePoint((x0, y0, z0, x1, y1, z1) -> false, pos, f, hit, 4).toString()
+                    String end = k == PipePlacer.ROUTE ? List.of(2, 6).stream().map(b -> PipePlacer.surfacePoint((x0, y0, z0, x1, y1, z1) -> false, pos, f, hit, b)).toList().toString()
                         : CablePlacer.surface(pos, f, h[0] - pos.getX(), h[1] - pos.getY(), h[2] - pos.getZ()).toString();
                     String was = ends.putIfAbsent(k.cell(hit, f), end);
                     if (was != null) assertEquals(was, end, k.noun + " " + f + " at " + hit);
                 }
-                assertTrue(ends.size() <= 81, k.noun + " " + f + ": " + ends.size() + " cells of a face, the ray's rounding none more");
+                assertTrue(ends.size() <= 17 * 81, k.noun + " " + f + ": " + ends.size() + " cells of 17 faces, the ray's rounding none more");
             }
     }
 }

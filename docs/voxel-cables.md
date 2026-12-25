@@ -746,7 +746,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     click (both come through the server's one packet queue in order, and EA's payload handler runs at once on the server
     thread: `ServerPacketHandler`). An aim's cell (`RoutePlacer.Spec.cell`) is an eighth of a block, cut where the kind's nearest
     surface end changes: for a cable rounded as its lattice point is, for a pipe (ends 4 voxels apart) from 2 voxels to the
-    next 2 across the face; so every hit in a cell resolves to the same surface end. `RoutePlacer.use` takes it for that click only: for
+    next 2 across the face, and the face's own voxel along its normal; so every hit in a cell resolves to the same surface end. `RoutePlacer.use` takes it for that click only: for
     another plan or revision, unreadable, or found for other ends than the server resolves, the server routes as
     before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
     "Can't lay: ..."). Tracks send no path (`Spec.readPath` null): the server routes them. (The server's own pipe route

@@ -139,7 +139,7 @@ public final class PipePlacer {
     };
 
     /** A click as a pipe's end: a port of the block clicked, a point on the pipe clicked, with snap a free port of a machine
-     *  beside a surface clicked (snapToPort), else a point in the block in front. In a voxel block a port is a pipe's own free
+     *  beside a surface clicked (snapToPort), else a point on that surface (surfacePoint). In a voxel block a port is a pipe's own free
      *  end; one that is taken, or a burst pipe's, is a place on that pipe. No route starts on a burst pipe. */
     private static RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier,
                                            KitSpec spec, RoutePlacer.Plan plan, boolean snap) {
@@ -170,7 +170,7 @@ public final class PipePlacer {
         return surfaceClick(level, pos, face, hit, bore);
     }
 
-    /** A click as a point in the block in front of the surface clicked. */
+    /** A click as a point on the surface clicked (surfacePoint). */
     private static RoutePlacer.Click surfaceClick(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, int bore) {
         PipeRouter.End at = surfacePoint(RouteView.obstacles(level), pos, face, hit, bore);
         return at == null ? RoutePlacer.Click.none(mods.eln.i18n.I18N.tr("No room for a pipe there")) : new RoutePlacer.Click(end(at), null, false, false, null);
@@ -211,12 +211,17 @@ public final class PipePlacer {
     /**
      * A pipe's cell of a hit on face (Spec.cell): two voxels wide across the face, cut where the nearest of a surface end's
      * points changes (surfacePoint: halfway between two, at 4 m + 2 voxels), which a cable's cells straddle. Along the face's
-     * normal rounded: the face itself lies on a whole voxel, and a hit a hair either side of it is one cell.
+     * normal the nearest voxel, which surfacePoint goes by: a hit a hair either side of the face is one cell, and faces a
+     * voxel apart are two.
      */
     static net.minecraft.core.Vec3i cell(net.minecraft.world.phys.Vec3 hit, Direction face) {
         int n = face.getAxis().ordinal();
-        return new net.minecraft.core.Vec3i(n == 0 ? RoutePlacer.Spec.near(hit.x) : across(hit.x), n == 1 ? RoutePlacer.Spec.near(hit.y) : across(hit.y),
-            n == 2 ? RoutePlacer.Spec.near(hit.z) : across(hit.z));
+        return new net.minecraft.core.Vec3i(n == 0 ? voxel(hit.x) : across(hit.x), n == 1 ? voxel(hit.y) : across(hit.y), n == 2 ? voxel(hit.z) : across(hit.z));
+    }
+
+    /** The voxel plane a face hit at v (blocks) lies on. */
+    private static int voxel(double v) {
+        return (int) Math.round(v * 16);
     }
 
     private static int across(double v) {
@@ -229,8 +234,8 @@ public final class PipePlacer {
     private static net.minecraft.world.phys.Vec3 middle(net.minecraft.world.phys.Vec3 hit, Direction face) {
         net.minecraft.core.Vec3i c = cell(hit, face);
         int n = face.getAxis().ordinal();
-        return new net.minecraft.world.phys.Vec3((c.getX() + (n == 0 ? 0 : 0.5)) * CELL / 16, (c.getY() + (n == 1 ? 0 : 0.5)) * CELL / 16,
-            (c.getZ() + (n == 2 ? 0 : 0.5)) * CELL / 16);
+        return new net.minecraft.world.phys.Vec3(n == 0 ? c.getX() / 16.0 : (c.getX() + 0.5) * CELL / 16, n == 1 ? c.getY() / 16.0 : (c.getY() + 0.5) * CELL / 16,
+            n == 2 ? c.getZ() / 16.0 : (c.getZ() + 0.5) * CELL / 16);
     }
 
     /** The port a click beside it goes to, and its name (FluidPort.label; null: it has none). */
@@ -537,7 +542,7 @@ public final class PipePlacer {
         }
         long r = bore / 2, inFront = p[n];
         // (the first lattice point off the face itself where the pipe is clear of it, if there is room: not in a chest's block)
-        p[n] = out * Math.ceilDiv(out * Math.round(h[n]) + r, (long) lattice) * lattice;
+        p[n] = out * Math.ceilDiv(out * (long) voxel(h[n] / 16) + r, (long) lattice) * lattice;
         if (Math.floorMod(p[n], 16) == 0 || out * (inFront - p[n]) < 0 || space.blocked(p[0] - r, p[1] - r, p[2] - r, p[0] + r, p[1] + r, p[2] + r)) p[n] = inFront;
         if (space.blocked(p[0] - r, p[1] - r, p[2] - r, p[0] + r, p[1] + r, p[2] + r)) return null;
         return new PipeRouter.End(p[0], p[1], p[2], -1);
