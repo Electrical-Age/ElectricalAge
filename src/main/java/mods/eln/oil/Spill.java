@@ -260,7 +260,7 @@ public final class Spill {
             }
             // (its flames last: a fire on the floor would keep the rest from lying over it)
             if (parts.isEmpty() || waits != null) {
-                for (BlockPos p : hot) if (level.getBlockState(p).getBlock() instanceof FuelBlock f) f.light(level, p, null);
+                for (BlockPos p : hot) if (level.getBlockState(p).getBlock() instanceof FuelBlock f) f.lightItself(level, p);
                 hot.clear();
             }
             return placed;

@@ -86,7 +86,7 @@ public final class PourCases {
             if (l != Liquid.LATEX) cases.add(new Burn(l, true));
         }
         cases.add(new Lava());
-        for (Liquid l : Liquid.values()) if (l.burns > 0) cases.add(new BurnsOn(l));
+        for (Liquid l : Liquid.values()) if (l.burns > 0) for (int deep = 1; deep <= 2; deep++) cases.add(new BurnsOn(l, deep));
         cases.add(new Ledge());
         cases.add(new Under());
         cases.add(new Refused());
@@ -706,15 +706,18 @@ public final class PourCases {
      *  it stood on: a third of the gasoline pools lit in a client went out with 8 of 9 blocks left.) */
     static final class BurnsOn extends Room {
         final Liquid l;
+        /** Blocks of fuel over each other, in a basin. */
+        final int deep;
         final int[] out = new int[9], left = new int[9], dark = new int[9];
 
-        BurnsOn(Liquid l) {
+        BurnsOn(Liquid l, int deep) {
+            this.deep = deep;
             this.l = l;
             java.util.Arrays.fill(out, -1);
         }
 
         public String id() {
-            return "poured_" + l.id() + "_lit_once_burns_on";
+            return "poured_" + l.id() + "_lit_once_burns_on" + (deep > 1 ? "_two_deep" : "");
         }
 
         public boolean fires() {
@@ -731,15 +734,15 @@ public final class PourCases {
 
         int count(TestContext c, int i, java.util.function.Predicate<BlockState> what) {
             int n = 0;
-            for (BlockPos p : BlockPos.betweenClosed(corner(c, i).offset(-1, 0, -1), corner(c, i).offset(3, 1, 3))) if (what.test(at(c, p))) n++;
+            for (BlockPos p : BlockPos.betweenClosed(corner(c, i).offset(-1, 0, -1), corner(c, i).offset(3, deep, 3))) if (what.test(at(c, p))) n++;
             return n;
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 20, 1, 20);
+            stone(c, 0, 1, 0, 20, deep, 20);
             for (int i = 0; i < 9; i++) {
-                for (BlockPos p : BlockPos.betweenClosed(corner(c, i), corner(c, i).offset(2, 0, 2))) c.level().setBlock(p, l.source(), 2);
-                c.level().setBlock(corner(c, i).above(), Blocks.FIRE.defaultBlockState(), 3);
+                for (BlockPos p : BlockPos.betweenClosed(corner(c, i), corner(c, i).offset(2, deep - 1, 2))) c.level().setBlock(p, l.source(), 2);
+                c.level().setBlock(corner(c, i).above(deep), Blocks.FIRE.defaultBlockState(), 3);
             }
             for (int t = 5; t < ticks(); t += 5) {
                 int now = t;

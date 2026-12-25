@@ -1,5 +1,6 @@
 package mods.eln.oil;
 
+import mods.eln.oil.mixin.FireBlockInvoker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -61,7 +62,7 @@ public final class FuelBlock extends LiquidBlock {
 
     @Override
     public int getFireSpreadSpeed(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
-        return canBurn() ? pour.catches() : 0;
+        return !canBurn() ? 0 : asking ? Math.max(1, pour.catches()) : pour.catches();
     }
 
     @Override
@@ -87,9 +88,24 @@ public final class FuelBlock extends LiquidBlock {
         return super.onCaughtFire(state, level, pos, side, igniter, item);
     }
 
+    /** Set while spreads asks: heavy oil and residue, which fire doesn't spread to, count too then. */
+    private static boolean asking;
+
+    /** Whether fire may come to the air at p by itself: vanilla's own question before it spreads there, which is where
+     *  claims mods stop it (they don't refuse a place event without a player). */
+    private static boolean spreads(Level level, BlockPos p) {
+        asking = true;
+        try {
+            return ((FireBlockInvoker) Blocks.FIRE).eln$getIgniteOdds(level, p) > 0;
+        } finally {
+            asking = false;
+        }
+    }
+
     /** The flame over a block dies with it, and a pool lit once went out with most of it left. So other fuel, a source up to
      *  two blocks away with nothing solid between, else what flows beside pos, looks a tick later, when pos is fire or air,
-     *  whether the pool still burns there. */
+     *  whether the pool still burns there. Only fuel that has room for a flame, and where fire may spread; what is under pos
+     *  has pos. */
     private void passOn(Level level, BlockPos pos) {
         BlockPos to = null;
         boolean source = false;
@@ -104,6 +120,8 @@ public final class FuelBlock extends LiquidBlock {
                 if (!still || !level.getBlockState(mid).getCollisionShape(level, mid).isEmpty()) continue;
             }
             if (source && !still) continue;
+            BlockPos room = p.equals(pos.below()) ? pos : room(level, p);
+            if (room == null || room != pos && !spreads(level, room)) continue;
             if (still && !source) seen = 0;
             source = still;
             if (level.getRandom().nextInt(++seen) == 0) to = p.immutable();
@@ -122,7 +140,7 @@ public final class FuelBlock extends LiquidBlock {
                 && level.getBlockState(p.above()).is(BlockTags.FIRE)) return;
         }
         BlockPos p = room(level, pos);
-        if (p != null && !level.isRainingAt(p)) flame(level, p, null);
+        if (p != null && !level.isRainingAt(p) && spreads(level, p)) flame(level, p, null);
     }
 
     /** The most blocks followed upstream: a fall of the world's height with a pool at each end is less. */
@@ -183,7 +201,7 @@ public final class FuelBlock extends LiquidBlock {
             if (s.getFluidState().is(FluidTags.LAVA)) lava = n;
         }
         BlockPos p = lava == null ? null : room(level, pos);
-        if (p == null || level.isRainingAt(p)) return;
+        if (p == null || level.isRainingAt(p) || !spreads(level, p)) return;
         BlockState fire = EventHooks.fireFluidPlaceBlockEvent(level, p, lava, BaseFireBlock.getState(level, p));
         if (fire != level.getBlockState(p)) level.setBlock(p, fire, 11);
     }
@@ -211,6 +229,12 @@ public final class FuelBlock extends LiquidBlock {
     public boolean light(Level level, BlockPos pos, @Nullable Entity by) {
         BlockPos p = canBurn() ? room(level, pos) : null;
         return p != null && flame(level, p, by);
+    }
+
+    /** The fuel at pos lights itself, if fire may spread to where its flame would stand. */
+    boolean lightItself(Level level, BlockPos pos) {
+        BlockPos p = canBurn() ? room(level, pos) : null;
+        return p != null && spreads(level, p) && flame(level, p, null);
     }
 
     /** A flint and steel's or a fire charge's right-click passes through a liquid to the bed, where fire has no room: the

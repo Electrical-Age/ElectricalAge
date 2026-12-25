@@ -1,0 +1,120 @@
+package mods.eln.gametest.cases;
+
+import mods.eln.gametest.TestCase;
+import mods.eln.gametest.TestContext;
+import mods.eln.oil.Oil;
+import mods.eln.oil.Spill;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/**
+ * Fuel, its fire and spills against somebody else's claim, with Open Parties and Claims itself: its veto on fire's spread
+ * is a mixin on vanilla's code, no event a test could stand in for. Registered only with that mod, which nothing here
+ * brings: put its jar in run/mods and run {@code -PelnGameTests=claims_*} (AdventurAgent 2026-12-25: a pool's fire crossed).
+ */
+public final class ClaimsCases {
+    private ClaimsCases() {
+    }
+
+    public static void addTo(List<TestCase> cases) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("openpartiesandclaims")) return;
+        for (var l : PourCases.Liquid.values()) if (l.burns > 0) cases.add(new Border(l));
+    }
+
+    /** The chunk of p claimed for a player who isn't there. */
+    static void claim(TestContext c, BlockPos p) {
+        try {
+            Class<?> api = Class.forName("xaero.pac.common.server.api.OpenPACServerAPI");
+            Object claims = api.getMethod("getServerClaimsManager").invoke(api.getMethod("get", net.minecraft.server.MinecraftServer.class).invoke(null, c.level().getServer()));
+            Class.forName("xaero.pac.common.server.claims.api.IServerClaimsManagerAPI")
+                .getMethod("claim", net.minecraft.resources.Identifier.class, UUID.class, int.class, int.class, int.class, boolean.class)
+                .invoke(claims, c.level().dimension().identifier(), new UUID(1, 2), -1, p.getX() >> 4, p.getZ() >> 4, false);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A pool across the border, lit outside: no flame inside, ever. Fuel beside lava inside doesn't catch at once. A tank burst against the
+     *  border spills outside only. */
+    static final class Border implements TestCase {
+        final PourCases.Liquid l;
+        int first = -1, border, spilled, crossed;
+        boolean lit;
+
+        Border(PourCases.Liquid l) {
+            this.l = l;
+        }
+
+        public String id() {
+            return "claims_stop_" + l.id();
+        }
+
+        public int width() {
+            return 58;
+        }
+
+        public int depth() {
+            return 42;
+        }
+
+        public int floorDepth() {
+            return 42;
+        }
+
+        public boolean fires() {
+            return true;
+        }
+
+        public int ticks() {
+            return 6000;
+        }
+
+        /** Blocks in the claim's columns, or in those west of it. */
+        int count(TestContext c, boolean inside, Predicate<BlockState> what) {
+            int n = 0;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(inside ? border : c.at(0, 0, 0).getX(), c.at(0, 0, 0).getY(), c.at(0, 0, 0).getZ()),
+                new BlockPos(inside ? border + 15 : border - 1, c.at(0, 4, 0).getY(), c.at(0, 0, 41).getZ()))) if (what.test(c.level().getBlockState(p))) n++;
+            return n;
+        }
+
+        public void build(TestContext c) {
+            var level = c.level();
+            border = (c.at(10, 0, 0).getX() + 15) & ~15;
+            int k = border - c.at(0, 0, 0).getX();
+            for (int z = 0; z <= 41; z++) claim(c, new BlockPos(border, 1, c.at(0, 0, z).getZ()));
+            // the spill first, looked at at once
+            new Spill(List.of(SpillCases.residue(30))).pour(level, List.of(c.at(k - 1, 1, 34)));
+            spilled = count(c, false, s -> s.is(Oil.Cut.RESIDUE.block.get()));
+            crossed = count(c, true, s -> s.is(Oil.Cut.RESIDUE.block.get()));
+            for (BlockPos p : BlockPos.betweenClosed(c.at(0, 1, 26), c.at(57, 1, 41))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            // a pool 8 x 3 across the border; one block with lava beside it, inside
+            for (BlockPos p : BlockPos.betweenClosed(c.at(k - 5, 1, 8), c.at(k + 4, 1, 12))) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos p : BlockPos.betweenClosed(c.at(k - 4, 1, 9), c.at(k + 3, 1, 11))) level.setBlock(p, l.source(), 2);
+            level.setBlock(c.at(k - 3, 2, 10), Blocks.FIRE.defaultBlockState(), 3);
+            for (BlockPos p : BlockPos.betweenClosed(c.at(k + 4, 1, 19), c.at(k + 7, 1, 21))) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(c.at(k + 5, 1, 20), Blocks.LAVA.defaultBlockState(), 2);
+            level.setBlock(c.at(k + 6, 1, 20), l.source(), 3);
+            lit = count(c, true, s -> s.is(Blocks.FIRE)) > 0;
+            // (gone again: vanilla's own lava lights what is beside it in a claim too, in time)
+            level.setBlock(c.at(k + 5, 1, 20), Blocks.STONE.defaultBlockState(), 2);
+            for (int t = 1; t < ticks(); t += 2) {
+                int now = t;
+                c.after(t, () -> {
+                    if (first < 0 && count(c, true, s -> s.is(Blocks.FIRE)) > 0) first = now;
+                });
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.line(l + ": sources left outside " + count(c, false, s -> l.in(s.getFluidState()) && s.getFluidState().isSource()) + ", flames there " + count(c, false, s -> s.is(Blocks.FIRE)));
+            c.check("no flame inside", first < 0, "tick " + first);
+            c.check("nor beside lava there at once", !lit, "");
+            c.check("the spill stays outside", spilled == 30 && crossed == 0, spilled + " outside, " + crossed + " inside");
+        }
+    }
+}

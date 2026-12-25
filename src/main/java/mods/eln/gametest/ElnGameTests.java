@@ -167,6 +167,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.VoxelClickCases.addTo(l);
         mods.eln.gametest.cases.PourCases.addTo(l);
         mods.eln.gametest.cases.SpillCases.addTo(l);
+        mods.eln.gametest.cases.ClaimsCases.addTo(l);
         return l;
     }
 
