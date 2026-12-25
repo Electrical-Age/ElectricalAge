@@ -1166,9 +1166,11 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   then colour, only what it holds; a pick that leaves no choice beyond, or the centre, sends `packetToolbagChoice`.
   The click that opened it is kept (`PENDING`, 30 s, same dimension, within 10 blocks) and replayed as the route's
   start once the kind is chosen. With a route on the radial adds Undo and Cancel (the bag's sneak-click is the radial),
-  and a new kind restarts the route from its start click (`STARTED`), its waypoints kept where they fit: a cable's for
-  another cable kind, a pipe's for another pipe kind (a cable's face points and a pipe's block-middle points don't carry
-  over between the two; "Restarted as ... — waypoints cleared"; within a family "Now ...; waypoints kept.").
+  and a new kind goes on with the route: another pipe with a pipe's as it is ("Switched to ... (route kept)",
+  `RoutePlacer.relay`), another cable with a cable's from its start click (`STARTED`, replayed wherever the player is by
+  now), its waypoints kept ("Switched to ... (waypoints kept)"); between the two only the start click is ("Restarted as
+  ...": a cable's face points and a pipe's block-middle points don't carry over). Where the new kind can't start there a
+  note says why, and "... route cancelled".
 - Client `ToolbagHud`: the chosen kind and a terse usage line above the route note while the bag is in hand.
 - A kit or bag click must be within reach, its point on or in the clicked block (`CablePlacer.reachable`; else "Out
   of reach"; the player's reach plus `REACH_SLACK` 0.25, where the server itself takes a block more): AdventurAgent's

@@ -628,15 +628,20 @@ public class ToolbagItem extends Item implements PipeTool {
         KitSupply s = supply(bag, kind);
         if (routing(p)) {
             if (kind.equals(was)) return;
+            if (kind.pipe() && was != null && was.pipe() && RoutePlacer.relay(p.getUUID(), supply(bag, was), s)) {   // (as the pipe kit's own radial)
+                KitPreview.tell(p, mods.eln.i18n.I18N.tr("Switched to %1$ (route kept)", kind.label()));
+                return;
+            }
             Click start = STARTED.get(p.getUUID());
             RoutePlacer.Plan old = RoutePlacer.drop(p.getUUID());
             if (start == null || start.dim() != level.dimension()) {
                 KitPreview.note(p, mods.eln.i18n.I18N.tr("Route reset (%1$)", kind.label()));
                 return;
             }
-            lay(p, level, s, start);
-            if (old.kind == RoutePlacer.of(s)) {
-                if (!RoutePlacer.active(p.getUUID())) return;
+            RoutePlacer.use(p, level, start.pos(), start.face(), s, start.hit(), start.eye(), false, true);
+            if (!RoutePlacer.active(p.getUUID())) {   // (it can't start there: a note says why)
+                KitPreview.tell(p, mods.eln.i18n.I18N.tr("%1$ route cancelled", old.kind.title()));
+            } else if (old.kind == RoutePlacer.of(s)) {
                 RoutePlacer.addWaypoints(p.getUUID(), old.waypoints);
                 KitPreview.tell(p, mods.eln.i18n.I18N.tr(old.waypoints.isEmpty() ? "Switched to %1$" : "Switched to %1$ (waypoints kept)", kind.label()));
             } else KitPreview.tell(p, mods.eln.i18n.I18N.tr("Restarted as %1$", kind.label()));

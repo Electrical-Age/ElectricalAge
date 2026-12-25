@@ -430,14 +430,19 @@ public final class RoutePlacer {
     /** ... with the eye the click was traced from (the Toolbag replays a kept click later, when the player has moved:
      *  with the eye of now it started from another part of the block). */
     public static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, Vec3 eye, boolean sneak) {
-        boolean r = use(of(kit), player, level, pos, face, kit, hit, eye, sneak);
+        return use(player, level, pos, face, kit, hit, eye, sneak, false);
+    }
+
+    /** ... reached: a click the player made within reach before (a route's start, laid again as another kind). */
+    static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, Vec3 eye, boolean sneak, boolean reached) {
+        boolean r = use(of(kit), player, level, pos, face, kit, hit, eye, sneak, reached);
         KitPreview.spoke(player.getUUID());
         RouteSync.syncPlan(player);   // (the client's plan follows each click at once)
         return r;
     }
 
     private static <P> boolean use(Spec<P> k, ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit,
-                                   Vec3 eye, boolean sneak) {
+                                   Vec3 eye, boolean sneak, boolean reached) {
         int tier = kit.tier();
         KitSpec spec = kit.spec();
         UUID id = player.getUUID();
@@ -484,7 +489,7 @@ public final class RoutePlacer {
             }
         }
         if (sneak) return undo(player, level);
-        if (!CablePlacer.reachable(player, pos, hit)) {
+        if (!reached && !CablePlacer.reachable(player, pos, hit)) {
             KitPreview.note(player, mods.eln.i18n.I18N.tr("Out of reach"));
             return true;
         }

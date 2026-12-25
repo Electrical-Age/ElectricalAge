@@ -37,6 +37,7 @@ public final class ToolbagCases {
         cases.add(new LayCase());
         cases.add(new ReachSneakUndoCase());
         cases.add(new ShearsCase());
+        cases.add(new SwitchCase());
         for (String row : new String[]{"sensor_after_pipe", "tank_port", "ghost_port", "power_terminal", "nothing_fits", "pipe_size_kept", "taken_port",
             "transmitter"}) cases.add(new PortCase(row));
     }
@@ -87,6 +88,74 @@ public final class ToolbagCases {
         CablePlacer.forget(pl.getUUID());
         PipePlacer.forget(pl.getUUID());
         ToolbagItem.forget(pl.getUUID());
+    }
+
+    /** Another kind chosen with a route on and its start out of reach by now: a size of pipe, a size of cable, the other of
+     *  the two; and one that can't start there. */
+    static final class SwitchCase implements TestCase {
+        final List<String[]> rows = new ArrayList<>();
+
+        public String id() {
+            return "toolbag_switch";
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public void build(TestContext c) {
+            for (int x = 0; x < 24; x++) for (int z = 0; z < 4; z++) c.floor(c.at(x, 0, z));
+            var pl = new mods.eln.gametest.ListeningPlayer(c.level(), "toolbag_switch");
+            pl.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            var lv = mods.eln.node.voxel.CableSpec.preset(LV);
+            int[] iron = {1, 0, 2, 0}, xl = {1, 0, 6, 0}, thin = {0, LV, lv.mm2(), lv.colour()}, thick = {0, LV, lv.mm2() + 1, lv.colour()};
+            try {
+                row(c, pl, "a pipe's size", iron, xl, "true 1 PipeSpec[size=6.0, alloy=false, light=false], Switched to Iron pipe, XL, standard wall (route kept), null");
+                row(c, pl, "a cable's size", thin, thick, "true 1 CableSpec[mm2=5, colour=12], Switched to 48 V, 4 mm\u00b2, brown (waypoints kept), null");
+                row(c, pl, "a cable for a pipe", iron, thin, "true 0 CableSpec[mm2=4, colour=12], Restarted as 48 V, 2.5 mm\u00b2, brown, null");
+                row(c, pl, "a cable, from a tank's port", null, thin, "false -1 null, Pipe route cancelled, No cable port on that face");
+            } finally {
+                clean(pl);
+                mods.eln.node.voxel.KitPreview.loggedOut(pl.getUUID());
+            }
+        }
+
+        /** A route begun as kind a with a waypoint, then b chosen from 14 blocks off (a null: a pipe's, begun at a tank's port). */
+        void row(TestContext c, mods.eln.gametest.ListeningPlayer pl, String what, int[] a, int[] b, String want) {
+            clean(pl);
+            mods.eln.node.voxel.KitPreview.clearNoteForTests(pl.getUUID());
+            var lv = mods.eln.node.voxel.CableSpec.preset(LV);
+            ItemStack bag = bag(PipeKitItem.kitVoxels(0, 16 * 60), CableKitItem.kit(LV, 16 * 60), CableKitItem.kit(LV, new mods.eln.node.voxel.CableSpec(lv.mm2() + 1, lv.colour()), 16 * 60));
+            pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
+            BlockPos s = c.at(1, 1, 1), w = c.at(6, 1, 1);
+            pl.snapTo(s.getX() + 0.5, s.getY(), s.getZ() + 1.5, 0, 0);
+            if (a == null) {
+                PipeAimCases.Aim.tank(c);
+                BlockPos tank = c.at(5, 1, 3);
+                pl.snapTo(tank.getX() - 1.5, tank.getY(), tank.getZ() + 0.5, 0, 0);
+                ToolbagItem.click(pl, c.level(), bag, tank, Direction.WEST, Vec3.atLowerCornerOf(tank).add(0, 0.3, 0.5), false);
+            } else floorClick(c, pl, bag, s);
+            if (a != null || ToolbagItem.pendingForTests(pl.getUUID())) radial(pl, ToolbagItem.CHOOSE, a != null ? a : new int[]{1, 0, 2, 0});
+            pl.snapTo(w.getX() + 0.5, w.getY(), w.getZ() + 1.5, 0, 0);
+            floorClick(c, pl, bag, w);
+            pl.snapTo(s.getX() + 14.5, s.getY(), s.getZ() + 0.5, 0, 0);
+            radial(pl, ToolbagItem.CHOOSE, b);
+            var plan = mods.eln.node.voxel.RouteSync.stateForTests(pl.getUUID());
+            rows.add(new String[]{what, plan.active() + " " + mods.eln.node.voxel.RoutePlacer.waypoints(pl.getUUID()) + " " + plan.spec() + ", " + pl.lastActionBar() + ", "
+                + mods.eln.node.voxel.KitPreview.lastNoteForTests(pl.getUUID()), want});
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
+        }
     }
 
     /** Its kit slots take cable and pipe kits only; its shears slot vanilla shears only. */
