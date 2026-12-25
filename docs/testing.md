@@ -176,7 +176,9 @@ the slot its screen shows at a place; the pin is on the side of the world seen t
 ceiling; the pure table is `HubSlotsTest`).
 `ChiselledSupportCases` (`on_a_chiselled_block_*`, `on_a_stair_slab_or_fence_with_a_cable_in_it`, ...: devices clicked onto
 chiselled and imitated blocks by a player looking at the point, against the same clicks on stone, the preview with
-them; what stays when a block is carved behind a device, and what drops).
+them; what stays when a block is carved behind a device, and what drops). `VoxelClickCases`
+(`ordinary_items_on_voxel_blocks`, `clicks_a_voxel_block_uses`, `an_off_hand_torch_on_a_chiselled_block`: plain clicks
+through the game's own order, the block first and then the item, and what the client says first).
 `GuiPacketFuzzCases` (`gui_packets_reject_bad_values_<element>`: one case per six-node and transparent element class
 that has its own `networkUnserialize`, found by enumerating the registries, so a new handler is covered unlisted;
 packet ids -128..127 with NaN, infinite, huge and negative numbers, out-of-range index bytes and a 3000-character

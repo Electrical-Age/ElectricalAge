@@ -2117,12 +2117,28 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return null;
     }
 
+    /**
+     * May player's right-click on what is aimed at (a, in these parts) be this block's own: with the wrench, on a device,
+     * a valve or a sensor, a brush or a meter on a part. The client asks too (VoxelNodeBlock.useItemOn), and what this
+     * says no to, onBlockActivated never uses.
+     */
+    public static boolean mayUse(Aimed a, List<VoxelPart> parts, Player player) {
+        if (a.element() >= 0 || mods.eln.misc.Utils.isPlayerUsingWrench(player)) return true;
+        if (a.part() < 0 || a.part() >= parts.size()) return false;
+        VoxelPart p = parts.get(a.part());
+        if (!(p instanceof CablePart || p instanceof PipePart || p instanceof JunctionPart)) return true;
+        ItemStack held = player.getMainHandItem();
+        return !held.isEmpty() && (mods.eln.node.MeterItems.isMultiMeter(held) || mods.eln.node.MeterItems.isThermometer(held)
+            || mods.eln.node.MeterItems.isAllMeter(held) || mods.eln.item.BrushDescriptor.getDescriptor(held) instanceof mods.eln.item.BrushDescriptor);
+    }
+
     /** A right-click on a valve (empty hand) turns it. */
     @Override
     public boolean onBlockActivated(Player player, Direction side, float vx, float vy, float vz) {
         // a six-node element hosted here: as in a six-node block (its own use, GUI, repair, meters)
         Aimed a = aimed(eyeOf(player), new net.minecraft.world.phys.Vec3(coordonate.x + (double) vx, coordonate.y + (double) vy, coordonate.z + (double) vz));
         int el = a.element(), pi = a.part();
+        if (!mayUse(a, parts, player)) return false;
         if (el >= 0) return onSlotActivated(player, el, vx, vy, vz);
         if (pi >= 0 && parts.get(pi) instanceof CablePart c && c.spec != null && recolour(player, pi, c)) return true;
         // the wrench on a fitting turns its head (as TransparentNode's wrench, before the empty hand's use; a pipe tool

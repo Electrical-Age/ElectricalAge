@@ -21,6 +21,8 @@ public final class PlayerKeys {
     /** The quadcopter's flight mode key (Baughn 2026-12-20: DJI's Normal, Sport, Cruise): a press steps to the next. */
     public static final int FLIGHT_MODE = 3;
     static final Set<UUID> WRENCH_DOWN = ConcurrentHashMap.newKeySet();
+    /** The client's own wrench key, as last sent (ClientKeys): only the server knows other players'. */
+    public static volatile boolean clientWrench;
 
     public static void set(Player p, int key, boolean down) {
         if (key == HEADLAMP) {
@@ -40,7 +42,7 @@ public final class PlayerKeys {
 
     /** 1.12 Utils.isPlayerUsingWrench: the wrench key, or an item called a wrench in hand. */
     public static boolean usingWrench(Player p) {
-        if (WRENCH_DOWN.contains(p.getUUID())) return true;
+        if (p.level().isClientSide() ? clientWrench : WRENCH_DOWN.contains(p.getUUID())) return true;
         var stack = p.getMainHandItem();
         return !stack.isEmpty() && stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT).contains("wrench");
     }

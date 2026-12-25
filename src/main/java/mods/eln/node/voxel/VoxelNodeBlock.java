@@ -103,13 +103,21 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
         return new VoxelNodeEntity(pos, state);
     }
 
-    /** A pipe or cable kit in hand lays against a pipe as against any block (no sneaking: AdventurAgent); a six-node
-     *  item goes onto a free face of the block, or in front of it (DeviceTarget). */
+    /**
+     * A pipe or cable kit in hand lays against a pipe as against any block (no sneaking: AdventurAgent); a six-node
+     * item goes onto a free face of the block, or in front of it (DeviceTarget). Any other item gets its own use if the
+     * block has none for the click (AdventurAgent: a stone or an incubator clicked on a chiselled block did nothing): a
+     * block goes in front of the face clicked, by the game's own rules. The client passes only what the server's node
+     * can't use (VoxelNode.mayUse), so it shows the block placed, and food, a shield or the other hand have their turn.
+     */
     @Override
     protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
             net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
-        if (stack.getItem() instanceof PipeTool || stack.getItem() instanceof mods.eln.node.six.SixNodeItem) return net.minecraft.world.InteractionResult.PASS;
-        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        if (stack.getItem() instanceof PipeTool || stack.getItem() instanceof mods.eln.node.six.SixNodeItem
+            || hand != net.minecraft.world.InteractionHand.MAIN_HAND) return net.minecraft.world.InteractionResult.PASS;
+        if (level.isClientSide() && level.getBlockEntity(pos) instanceof VoxelNodeEntity e
+            && !VoxelNode.mayUse(mods.eln.compat.jade.VoxelProbe.clientAimed.apply(e, hit.getLocation()), e.parts(), player)) return net.minecraft.world.InteractionResult.PASS;
+        return activate(level, pos, player, hit, true);
     }
 
     static VoxelShape shapeOf(java.util.List<VoxelPart> parts) {

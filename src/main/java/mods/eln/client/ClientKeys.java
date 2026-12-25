@@ -84,7 +84,7 @@ public final class ClientKeys {
 
     static void syncWrench(boolean down) {
         if (down == wrenchDown) return;
-        wrenchDown = down;
+        wrenchDown = mods.eln.server.PlayerKeys.clientWrench = down;
         send(mods.eln.server.PlayerKeys.WRENCH, down);
     }
 
