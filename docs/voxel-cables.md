@@ -750,18 +750,26 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
     "Can't lay: ..."). Tracks send no path (`Spec.readPath` null): the server routes them. (The server's own pipe route
     passes the gate too.) `RouteClientClickCases`, `RouteClientPipeCases`.
-  - The cable preview runs on the client while a cable route is being laid (`ClientRoutePreview`, drawn by
-    `client.RoutePreviewClient`): each tick the aim's end (above) and the client's copy of the plan go to the server's
-    own preview job (`KitPreview.clientJob`: the placement's search, its `RouteCache`, the router) on the client's worker,
-    over a snapshot the client takes of its own world (reused for half a second while it covers the ends; each job's
+  - The preview runs on the client while a cable or pipe route is being laid (`RoutePreviewDriver`; the client's one:
+    `ClientRoutePreview`, drawn by `client.RoutePreviewClient`): each tick the aim's end (above) and the client's copy of
+    the plan go to the server's own preview job (`KitPreview.build`: the kind's router; for a cable the placement's search
+    and its `RouteCache` too, `Spec.grows`) on the client's worker, over a snapshot the client takes of its own world
+    (reused for two seconds while it covers the ends, the blocks under the route shown watched meanwhile; each job's
     snapshot diffed with the last, as on the server). The search and cache are kept under the client's own key (in a
     single-player game the integrated server shares those maps). The outline and the action-bar line are drawn by the
     client (server outlines still on their way are dropped); a right-click sends the route of the answer for the end
-    clicked (its route as searched, `Answer.raw`) just before the click, else nothing (the server routes it). The server
-    still resolves every aim's end and draws the start marker, and previews pipes and tracks on its worker as before
-    (`-Deln.serverCablePreview=true` on the server: it previews cables too, as before G4, and tells the client so in the plan packet). `/elnc routedebug`
-    says how long each answer took from the aim. `RouteClientClickCases.PreviewCase` runs the client's job over the test
-    world and clicks with its route.
+    clicked (its route as searched, `Answer.raw`) just before the click, else nothing (the server routes it). A pipe's ends
+    only the server knows (a taken port, a burst pipe): the preview shows the server's last answer while the next is on
+    its way (`RouteSync.previewAt`), and a click before it came goes without a route (`clickAt`). What differs between the
+    kinds is in their `Spec`, nothing else asks which kind it is.
+    The server still resolves every aim's end and draws the start marker, and previews on its worker: tracks; a route
+    whose start or a waypoint lies where the player's client has no chunks (`RouteSync.sees`: a wall to its router; told in
+    the plan packet); and with `-Deln.serverCablePreview=true` on the server cables and pipes too, as before G4.
+    `/elnc routedebug` says how long each answer took from the aim. `RouteClientClickCases.PreviewCase` and
+    `RouteClientPipeCases` run the client's job over the test world and click with its route, late ones and slow lines too.
+    A pipe search over the floor takes 1 to 10 ms to 10 blocks off, 80 to 130 from 16 on, half a second where it gives up:
+    it was the server's one preview thread that did it for everybody, and its main thread at the click (up to 200 ms); the
+    click's replay takes 0.3 ms.
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
     `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
     202 cases, before pin leads: it has none, so pin chains may differ now).
@@ -1067,7 +1075,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   port with a pipe on it stays "Port already connected". Tests: `PipeAimCases`.
   The Toolbag's question which kit fits the block clicked (`portStart`) doesn't see a neighbour's port, so a floor by a
   tank still offers every kit; the kit chosen then goes to the port.
-- The preview (`KitPreview.tick`, one for both): the start before a route (the port cube at a machine's port,
+- The preview (`KitPreview.tick`, one for both; once a route is on, the client's: `RoutePreviewDriver`, above, with the
+  same job): the start before a route (the port cube at a machine's port,
   else a cube of `Spec.half`; where none can be, why, for both kinds), then the route to the aim, with the port cube where
   it ends at a port, on the preview
   thread over a snapshot (`KitPreview.Job`, one `KitPreview.answer` through the spec: "Can't reach: ...", "Too long:
@@ -1078,7 +1087,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   at a fitting's pin just taken it said "Not a place for a cable" over "Laid", todo #665; GameTests
   `kit_lay_quiet_after_<floor|device>` and the `fitting_pin_kit_*` cases; a pipe's, `pipe_aim_no_room`). Its line leaves the
   action bar when the aim has none any more, for the 3 s it shows and unless a click, a lapsed route or the Toolbag's choice
-  has said something since (`KitPreview.say`, `spoke`; `pipe_aim_line_goes`, `pipe_aim_line_late`; a cable route's, drawn by
+  has said something since (`KitPreview.say`, `spoke`; `pipe_aim_line_goes`, `pipe_aim_line_late`; a route's drawn by
   the client: `RoutePreviewClient`). Slow steps go to the log (`KitPreview.slow`) and the
   route debug kit (`RouteDebug`, `/elnlab debugkit` on a cable or pipe kit; a pipe's replay token starts `p_`) reports
   each preview, for both kinds.

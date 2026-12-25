@@ -10,7 +10,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /**
- * The cable route preview drawn by the client (router study G4, node.voxel.ClientRoutePreview): each tick the aim and
+ * The cable and pipe route preview drawn by the client (router study G4, node.voxel.ClientRoutePreview): each tick the aim and
  * its end (RouteClient) go to the preview; its answers are drawn here (KitOutline, the action bar); a right-click sends
  * the route previewed for the end clicked, just before the click itself (RouteSync). `/elnc routedebug` says, per
  * answer, how long it took from the aim.
@@ -30,8 +30,8 @@ public final class RoutePreviewClient {
         RouteSync.PlanState ps = RouteClient.plan();
         BlockHitResult bh = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
         // (the end only while a route of the kit in hand is being laid: not every tick for any aim)
-        RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.endFor(bh);
-        if (end != null || ClientRoutePreview.active()) {   // (where the player looks, far: the search grows that way between aims)
+        RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.previewFor(bh);
+        if (ps.grows() && (end != null || ClientRoutePreview.active())) {   // (where the player looks, far: the search grows that way between aims)
             var far = mods.eln.node.voxel.SightLine.pick(mc.player, ClientRoutePreview.LEAN_REACH);
             // (nothing within reach: the point at reach along the look; the search's box bounds where it goes anyway)
             ClientRoutePreview.lean(far == null ? null : far.getLocation());
@@ -50,7 +50,7 @@ public final class RoutePreviewClient {
         saidAt = now;
         if (debug && s.aim() != null)
             mc.player.sendSystemMessage(Component.literal("[route debug] client preview " + (System.nanoTime() - s.aimedNanos()) / 1_000_000 + " ms after the aim (snapshot "
-                + s.snapMs() + " ms, route " + s.routeMs() + " ms" + (s.raw() == null ? "" : ", " + s.raw().size() + " steps") + "); end " + at(s.aim()) + " ("
+                + s.snapMs() + " ms, route " + s.routeMs() + " ms" + (s.points() == null ? "" : ", " + s.points().size() + " points") + "); end " + at(s.aim()) + " ("
                 + (end != null && end.server() ? "the server's" : "the client's") + "), start " + (ps.active() ? at(ps.start()) : "-")
                 + (s.note() == null ? "" : "; " + s.note())));
     }

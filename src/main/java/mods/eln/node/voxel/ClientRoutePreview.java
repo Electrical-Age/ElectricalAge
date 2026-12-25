@@ -7,7 +7,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import java.util.UUID;
 
 /**
- * The cable route preview on the client (router study G4): one RoutePreviewDriver on the client's own worker thread,
+ * The cable and pipe route preview on the client (router study G4): one RoutePreviewDriver on the client's own worker thread,
  * under the client's key. No client classes (client.RoutePreviewClient draws).
  */
 public final class ClientRoutePreview {

@@ -12,6 +12,7 @@ import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipePart;
 import mods.eln.node.voxel.PipePlacer;
 import mods.eln.node.voxel.RoutePlacer;
+import mods.eln.node.voxel.RouteSync;
 import mods.eln.node.voxel.Rests;
 import mods.eln.node.voxel.VoxelNode;
 import mods.eln.node.voxel.VoxelPart;
@@ -52,22 +53,24 @@ public final class SelfCrossCases {
             cases.add(new Loop("no_way_round_signal", client, SIG, true, false, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 72}, new int[]{40, 0, 72}, new int[]{40, 0, 40}));
             cases.add(new Loop("no_way_round_edge", client, HV, true, false, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{50, 0, 88}, new int[]{50, 0, 40}));
         }
-        cases.add(new PipeLoop("over_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
-        cases.add(new PipeLoop("over_its_first_leg_and_on", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8},
-            new int[]{120, 0, 8}));
-        cases.add(new PipeLoop("over_its_first_leg_xl", "Pipe: ", 2, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
-        // (from an oil pump's flange, half a step off the lattice: an extra-large pipe hops over its stub there with no gap between)
-        cases.add(new PipeLoop("over_its_port_xl", "Pipe: ", 2, new int[]{16, 6, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{20, 0, 88}, new int[]{20, 0, 8}));
-        // (a click a quarter block back, in the block of the last: it would turn round there and end on itself, all one piece)
-        for (int tier : new int[]{0, 2})
-            cases.add(new PipeLoop("back_in_its_block" + (tier == 2 ? "_xl" : ""), "Can't lay: the route crosses itself at ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{68, 0, 40}));
-        // (... in the block of the old pipe it starts on)
-        cases.add(new PipeLoop("back_in_its_joins_block", "Can't lay: the route crosses itself at ", new int[]{72, 5, 40}, new int[]{72, 0, 44}, new int[]{76, 0, 44}, new int[]{72, 0, 44}));
-        // (a waypoint a quarter block on, then back: beside that step, not over it)
-        for (int tier : new int[]{0, 2})
-            cases.add(new PipeLoop("back_past_a_step" + (tier == 2 ? "_xl" : ""), "Pipe: ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 44}, new int[]{72, 0, 8}));
-        cases.add(new PipeLoop("onto_its_first_leg", "Can't lay: the route crosses itself at ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
-        cases.add(new PipeLoop("beside_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 56}, new int[]{8, 0, 56}));
+        for (boolean client : new boolean[]{false, true}) {
+            cases.add(new PipeLoop(client, "over_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
+            cases.add(new PipeLoop(client, "over_its_first_leg_and_on", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8},
+                new int[]{120, 0, 8}));
+            cases.add(new PipeLoop(client, "over_its_first_leg_xl", "Pipe: ", 2, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
+            // (from an oil pump's flange, half a step off the lattice: an extra-large pipe hops over its stub there with no gap between)
+            cases.add(new PipeLoop(client, "over_its_port_xl", "Pipe: ", 2, new int[]{16, 6, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{20, 0, 88}, new int[]{20, 0, 8}));
+            // (a click a quarter block back, in the block of the last: it would turn round there and end on itself, all one piece)
+            for (int tier : new int[]{0, 2})
+                cases.add(new PipeLoop(client, "back_in_its_block" + (tier == 2 ? "_xl" : ""), "Can't lay: the route crosses itself at ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{68, 0, 40}));
+            // (... in the block of the old pipe it starts on)
+            cases.add(new PipeLoop(client, "back_in_its_joins_block", "Can't lay: the route crosses itself at ", new int[]{72, 5, 40}, new int[]{72, 0, 44}, new int[]{76, 0, 44}, new int[]{72, 0, 44}));
+            // (a waypoint a quarter block on, then back: beside that step, not over it)
+            for (int tier : new int[]{0, 2})
+                cases.add(new PipeLoop(client, "back_past_a_step" + (tier == 2 ? "_xl" : ""), "Pipe: ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 44}, new int[]{72, 0, 8}));
+            cases.add(new PipeLoop(client, "onto_its_first_leg", "Can't lay: the route crosses itself at ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
+            cases.add(new PipeLoop(client, "beside_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 56}, new int[]{8, 0, 56}));
+        }
         // (the last leg straight across a trench whose wall, right under the edge, the first runs along: it could cross the
         // air there without it, but lies on it)
         for (boolean client : new boolean[]{false, true})
@@ -236,6 +239,8 @@ public final class SelfCrossCases {
         final String row;
         /** What the preview says, ahead of the block it names. */
         final String says;
+        /** The last clicks come with what the client's preview says there: its route, or its refusal (else the server routes them). */
+        final boolean client;
         final int tier;
         final int[][] clicks;   // (voxels from block (1, 1, 1), on the floor)
         String aim = "", first = "", again = "", after = "", error = "";
@@ -244,11 +249,12 @@ public final class SelfCrossCases {
         String legs = "", over = "";
         boolean flat, whole, cut;
 
-        PipeLoop(String row, String says, int[]... clicks) {
-            this(row, says, 0, clicks);
+        PipeLoop(boolean client, String row, String says, int[]... clicks) {
+            this(client, row, says, 0, clicks);
         }
 
-        PipeLoop(String row, String says, int tier, int[]... clicks) {
+        PipeLoop(boolean client, String row, String says, int tier, int[]... clicks) {
+            this.client = client;
             this.tier = tier;
             this.row = row;
             this.says = says;
@@ -256,7 +262,7 @@ public final class SelfCrossCases {
         }
 
         public String id() {
-            return "pipe_route_" + row;
+            return "pipe_route_" + row + (client ? "_client" : "");
         }
 
         public int width() {
@@ -300,6 +306,7 @@ public final class SelfCrossCases {
                 }
                 for (int i = port() ? 1 : 0; i + 1 < clicks.length; i++) Loop.click(c, p, kit, clicks[i]);
                 aim = preview(c, kit, last);
+                send(c, last, aim);
                 KitPreview.clearNoteForTests(p.getUUID());
                 int before = kit.length();
                 int had = RoutePlacer.waypoints(p.getUUID());
@@ -309,19 +316,28 @@ public final class SelfCrossCases {
                 // (the finish: there again, or, that point refused, at the last one taken)
                 int[] end = taken > 0 ? last : clicks[clicks.length - 2];
                 again = preview(c, kit, end);
+                send(c, end, again);
                 Loop.click(c, p, kit, end);
                 after = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
                 charged = before - kit.length();
                 blocks = Loop.blocks(c).size();
                 for (BlockPos b : Loop.blocks(c)) for (VoxelPart q : c.voxelByEntity(b).parts) if (q instanceof PipePart k && doublesBack(k.points)) over += java.util.Arrays.toString(k.points);
                 if (port()) overPort(c);
-            } catch (RuntimeException e) {
+                if (client && RouteSync.lastDropForTests(p.getUUID()) != null) error = "the last click without the client's route: " + RouteSync.lastDropForTests(p.getUUID());
+            } catch (java.io.IOException | RuntimeException e) {
                 error = String.valueOf(e);
             } finally {
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.forget(p.getUUID());
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
+        }
+
+        /** The client's preview there, which says what the server's (line) does, sent for the next click. */
+        void send(TestContext c, int[] at, String line) throws java.io.IOException {
+            if (!client) return;
+            String mine = RouteClientPipeCases.clientSends(c, Loop.on(c, at), Direction.UP, Loop.hit(c, at));
+            if (!line.equals(mine)) throw new IllegalStateException("the client's preview says " + mine + ", the server's " + line);
         }
 
         /** Does a piece turn straight back at one of its points? */

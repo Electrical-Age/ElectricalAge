@@ -185,14 +185,30 @@ public final class RoutePlacer {
             return (int) (CablePlacer.snapHit(v) / CableRouter.LATTICE);
         }
 
-        /** The click on hit during a route from the client's world alone, or null where only the server knows (by default
-         *  everywhere; RouteSync.localEnd). */
+        /** Does the client know some ends of this kind by itself (localEnd)? By default no. */
+        boolean localEnds() {
+            return false;
+        }
+
+        /** The click on hit during a route from the client's world alone, or null where only the server knows
+         *  (RouteSync.clickAt). */
         Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier) {
             return null;
         }
 
         /** Do clients preview this kind's routes and send them with their clicks (RoutePreviewDriver)? By default no. */
         boolean clientRoutes() {
+            return false;
+        }
+
+        /** The points a path runs through (world voxels), of the kinds clients route (clientRoutes). */
+        List<long[]> points(P path) {
+            return List.of();
+        }
+
+        /** Is a placement's search kept from aim to aim and grown between them for this kind (PlacementPreview)? By default
+         *  no: each aim is routed by itself. */
+        boolean grows() {
             return false;
         }
 

@@ -11,7 +11,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** With a cable kit in hand: the server's preview of the next click (node.voxel.KitPreview), green if it would work. */
+/** With a cable or pipe kit in hand: the preview of the next click (node.voxel.KitPreview), green if it would work. */
 public final class KitOutline {
     private KitOutline() {
     }
@@ -24,7 +24,7 @@ public final class KitOutline {
         int n = in.readShort();
         List<int[]> l = new ArrayList<>(n);
         for (int i = 0; i < n; i++) l.add(new int[]{in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt()});
-        // (a cable route being laid is previewed by the client itself, G4: a server outline still on its way is old;
+        // (a cable or pipe route being laid is previewed by the client itself, G4: a server outline still on its way is old;
         // decided by the plan and kit now, not the preview's last tick: after a lay the server's outline is current)
         var p = Minecraft.getInstance().player;
         if (p != null && mods.eln.node.voxel.ClientRoutePreview.owns(p, mods.eln.client.RouteClient.plan())) return;

@@ -22,10 +22,10 @@ import java.util.UUID;
 /**
  * What the next click with a cable or pipe kit would do (RoutePlacer, through the kit's spec), shown as outlines (Baughn 2026-10-18: no preview of where it goes;
  * like the chisel's): before a route starts, the end it would start at; during one, the whole route to where the
- * player aims, worked out when the aim or the plan changes. Pipes and tracks: on the server's preview worker, sent as
- * an EA packet (Eln.packetKitPreview: ok, then boxes in world voxels) and drawn by client.render.KitOutline. A cable
- * route being laid: the server resolves each aim's end for the client (RouteSync) and the client previews it itself
- * with the same job (clientJob, ClientRoutePreview).
+ * player aims, worked out when the aim or the plan changes. Tracks (and any route its client can't see all of:
+ * RouteSync.syncPlan): on the server's preview worker, sent as an EA packet (Eln.packetKitPreview: ok, then boxes in world
+ * voxels) and drawn by client.render.KitOutline. A cable or pipe route being laid: the server resolves each aim's end for
+ * the client (RouteSync) and the client previews it itself with the same job (build, ClientRoutePreview).
  */
 public final class KitPreview {
     private KitPreview() {
@@ -136,14 +136,14 @@ public final class KitPreview {
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         // (a route of another kit is no route here; the lapse check above has dropped it already)
         if (plan != null && (plan.kind != k || plan.tier != kit.tier() || !java.util.Objects.equals(plan.spec, kit.spec()) || plan.dim != level.dimension())) plan = null;
-        // (a cable route being laid: the client previews it itself, G4; the server still resolves each aim's end for it)
-        boolean clientDraws = CLIENT_PREVIEW && plan != null && k == CablePlacer.ROUTE;
+        // (a route the client previews itself, G4, as it was told with the plan: the server still resolves each aim's end)
+        boolean clientDraws = plan != null && RouteSync.clientDraws(p.getUUID());
         String key = h instanceof BlockHitResult bh && h.getType() == HitResult.Type.BLOCK
             ? bh.getBlockPos().toShortString() + bh.getDirection() + k.cell(bh.getLocation(), bh.getDirection())
             // (and what the line of sight is on there: it changes with the eye while the crosshair stays in one cell)
             + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(VoxelNode.eyeOf(p), bh.getLocation()).toString() : "") : "none";
         key = k.noun + "|" + key + "|" + kit.tier() + "|" + kit.spec() + "|" + kit.length() + "|"
-            + (plan == null ? "-" : plan.start + "" + plan.waypoints.size() + plan.touched) + "|" + p.isSecondaryUseActive();
+            + (plan == null ? "-" : plan.start + "" + plan.waypoints.size() + plan.touched) + "|" + p.isSecondaryUseActive() + "|" + clientDraws;
         if (last != null && last.key.equals(key)) return;
         LAST.put(p.getUUID(), new Last(key, false));
         long gen = GEN.merge(p.getUUID(), 1L, Long::sum);
@@ -299,7 +299,7 @@ public final class KitPreview {
             // to aim and grown while the worker is idle; Baughn 2026-12-01)
             // (a start on a cable too: the route frees and cuts round its join as ever, CablePlacer.route, the placement's
             // search over the freed world in the router's place)
-            if (k == CablePlacer.ROUTE && player != null && view.cache() != null && endJoin == null && !again) {
+            if (k.grows() && player != null && view.cache() != null && endJoin == null && !again) {
                 RouteCache cache = view.cache();
                 CableSpec cs = (CableSpec) spec;
                 RoutePlacer.Routed<List<CableRouter.Step>> r = CablePlacer.route(view, tier, cs, start, startJoin, wps, to, null, PREVIEW_BUDGET_MS,
@@ -325,13 +325,13 @@ public final class KitPreview {
     /** ... for the preview's worker: with the placement's search, stopped when the player aims elsewhere (gen). */
     static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c, long gen) {
         UUID id = p.getUUID();
-        return build(plan, plan.revision(), c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), plan.kind == CablePlacer.ROUTE ? cacheFor(id, plan) : null, id,
+        return build(plan, plan.revision(), c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), plan.kind.grows() ? cacheFor(id, plan) : null, id,
             () -> GEN.getOrDefault(id, 0L) != gen);
     }
 
     /** ... cached: with the placement's world cache (the preview's worker only: the cache is not thread-safe). */
     static Job job(ServerPlayer p, ServerLevel level, KitSupply kit, RoutePlacer.Plan plan, RoutePlacer.Click c, boolean cached) {
-        return build(plan, plan.revision(), c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), cached && plan.kind == CablePlacer.ROUTE ? cacheFor(p.getUUID(), plan) : null,
+        return build(plan, plan.revision(), c, kit, p.isCreative(), ends -> snapshotAround(p, level, ends), cached && plan.kind.grows() ? cacheFor(p.getUUID(), plan) : null,
             null, null);
     }
 
@@ -500,9 +500,9 @@ public final class KitPreview {
         return new Answer(true, boxes, mods.eln.i18n.I18N.tr("%1$: %2$", k.title(), KitItem.blocksText(len)), r.raw());
     }
 
-    /** Cable routes being laid are previewed by the client (G4: ClientRoutePreview), not here; off: as before. The
-     *  server's setting (-Deln.serverCablePreview=true on the server turns it off); the client follows what the plan
-     *  packet says (RouteSync.PlanState.clientPreview). */
+    /** Cable and pipe routes being laid are previewed by the client (G4: ClientRoutePreview), not here; off: all here. The
+     *  server's setting (-Deln.serverCablePreview=true on the server turns it off, pipes too); the client follows what the
+     *  plan packet says (RouteSync.PlanState.clientPreview). */
     public static volatile boolean CLIENT_PREVIEW = !Boolean.getBoolean("eln.serverCablePreview");
 
     /** The preview thread's time for one route (more than the click's: it doesn't hold up the server). */
@@ -518,6 +518,15 @@ public final class KitPreview {
         t.setDaemon(true);
         return t;
     });
+
+    /** Wait for the previews asked for so far (GameTests). */
+    public static void awaitForTests() {
+        try {
+            WORKER.submit(() -> {}).get();
+        } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     /** Per player: its snapshots round its route's ends (RouteView.Around), each reused for a second. */
     private static final Map<UUID, RouteView.Around> SNAPS = new java.util.concurrent.ConcurrentHashMap<>();

@@ -1293,7 +1293,7 @@ public final class ServoCases {
         }
 
         Shaft s, railed;
-        String refusal;
+        String refusal, previewed;
         int kitBefore, kitAfter;
         mods.eln.node.voxel.TrackPlacer.Track laid, reloaded;
 
@@ -1326,6 +1326,9 @@ public final class ServoCases {
                 s.drive(ctx).readFromNBT(nbt);
                 reloaded = s.drive(ctx).track();
             }
+            ctx.kitClick(p, supply, s.head, false);   // (a new track from there: its route previewed by the server, not the client)
+            var plan = mods.eln.node.voxel.RouteSync.stateForTests(p.getUUID());
+            previewed = plan.active() + " " + plan.clientPreview();
             mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
             var rk = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.TrackKitItem.kit(64 * 16));
             ctx.kitClick(p, rk, railed.head, false);
@@ -1335,6 +1338,7 @@ public final class ServoCases {
 
         public void measure(TestContext ctx) {
             ctx.check("track kit: the drive keeps the track laid", laid != null, "none");
+            ctx.check("track kit: its route is previewed by the server", "true false".equals(previewed), previewed);
             if (laid == null) return;
             ctx.line("track kit: points " + laid.points() + ", stops " + java.util.Arrays.toString(laid.stops()) + ", length " + laid.path().length());
             ctx.check("track kit: start, corner, stop, end", laid.points().size() == 4

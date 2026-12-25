@@ -2,17 +2,20 @@ package mods.eln.gametest.cases;
 
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.voxel.ClientRoutePreview;
 import mods.eln.node.voxel.KitPreview;
 import mods.eln.node.voxel.KitSupply;
 import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipePart;
 import mods.eln.node.voxel.PipePlacer;
 import mods.eln.node.voxel.RoutePlacer;
+import mods.eln.node.voxel.RoutePreviewDriver;
 import mods.eln.node.voxel.RouteSync;
 import mods.eln.node.voxel.VoxelNode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -21,7 +24,8 @@ import java.util.List;
 /**
  * Pipe routes a client sends with its clicks (RouteSync, PipePlacer's gate), as RouteClientClickCases has them for cables:
  * a route the server's rule allows is taken as it is and charged its own length, one that breaks it is refused with why,
- * and a click with none that is for it is routed by the server.
+ * and a click with none that is for it is routed by the server. And the client's preview of pipe routes up to that click;
+ * for cables too: a click on a slow line, and who previews.
  */
 public final class RouteClientPipeCases {
     private RouteClientPipeCases() {
@@ -29,6 +33,9 @@ public final class RouteClientPipeCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new ClickCase());
+        cases.add(new PreviewCase());
+        for (boolean pipe : new boolean[]{false, true}) cases.add(new LateCase(pipe));
+        cases.add(new WhoCase());
     }
 
     /** A pipe end over the middle of floor block p, in world voxels, as a click there ends (PipePlacer.surfacePoint). */
@@ -92,10 +99,14 @@ public final class RouteClientPipeCases {
         /** The click on p with kit: whether the client's route was looked at (else why not), the waypoints or "laid", what
          *  was said on refusing, the voxels charged. */
         static String click(TestContext c, KitSupply kit, BlockPos p, Vec3 hit) {
+            return click(c, kit, p, Direction.UP, hit);
+        }
+
+        static String click(TestContext c, KitSupply kit, BlockPos p, Direction face, Vec3 hit) {
             var who = c.player();
             int before = kit.length();
             KitPreview.clearNoteForTests(who.getUUID());
-            c.kitClick(who, kit, p, Direction.UP, hit, false);
+            c.kitClick(who, kit, p, face, hit, false);
             String drop = RouteSync.lastDropForTests(who.getUUID()), note = KitPreview.lastNoteForTests(who.getUUID());
             return (drop == null ? "client" : "server (" + drop.replaceAll("\\d+", "n") + ")") + ", "
                 + (RoutePlacer.active(who.getUUID()) ? RoutePlacer.waypoints(who.getUUID()) + " waypoints" : "laid") + ", " + (before - kit.length())
@@ -225,6 +236,448 @@ public final class RouteClientPipeCases {
         public void measure(TestContext c) {
             for (String[] r : rows)
                 c.check(id() + ": " + r[0], r[2].endsWith("...") ? r[1].startsWith(r[2].substring(0, r[2].length() - 3)) : r[1].equals(r[2]), r[1] + " / " + r[2]);
+        }
+    }
+
+    /** p's click with what the client's preview says there sent first, as a client does (its route, or its refusal): the
+     *  preview's line, whether the server took the route, and what the click did (ClickCase.click). */
+    static String previewed(TestContext c, KitSupply kit, BlockPos on, Direction face, Vec3 hit) throws java.io.IOException {
+        return clientSends(c, on, face, hit) + " | " + ClickCase.click(c, kit, on, face, hit);
+    }
+
+    /** A client's driver aimed there with the kit in p's hand till its preview is done, and what goes with a click then sent
+     *  to the server: the preview's line. */
+    static String clientSends(TestContext c, BlockPos on, Direction face, Vec3 hit) throws java.io.IOException {
+        var p = c.player();
+        var q = new RouteClientGrowthCases.Queue();
+        RoutePreviewDriver d = RoutePreviewDriver.forTests(java.util.UUID.randomUUID(), q);
+        try {
+            RouteSync.PlanState ps = RouteSync.wireForTests(RouteSync.stateForTests(p.getUUID()));
+            BlockHitResult bh = new BlockHitResult(hit, face, on, false);
+            RouteSync.Aim aim = RouteSync.serverAimForTests(c.level(), p, bh, KitSupply.held(p));
+            d.tick(c.level(), p, bh, ps, RouteSync.previewAt(aim, ps, c.level(), bh, null), 100);
+            while (q.runOne() && d.treeStates() == 0) ;
+            RoutePreviewDriver.Shown s = d.latest();
+            RoutePlacer.Click k = RouteSync.clickAt(aim, ps, c.level(), bh, null);
+            byte[] b = d.clickBytes(ps, k == null ? null : k.at(), 101);
+            if (b != null) RouteSync.receiveForTests(p, java.util.Arrays.copyOfRange(b, 1, b.length));
+            return s == null ? "no preview" : s.message();
+        } finally {
+            d.close();
+        }
+    }
+
+    /**
+     * The client's preview of a pipe route (RoutePreviewDriver, over a snapshot of the test's world as a client takes one):
+     * the line and the outline the server's preview has at every aim (floor, an old pipe, a port aimed at, one beside the
+     * point, the start, a place with no room, a taken port), and its route taken by the click and charged as it said; a
+     * route the world changed under is refused, and worked out again.
+     */
+    static final class PreviewCase implements TestCase {
+        final List<String[]> rows = new ArrayList<>();
+
+        public String id() {
+            return "route_client_preview_pipe";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        void row(String what, Object got, String want) {
+            rows.add(new String[]{what, String.valueOf(got), want});
+        }
+
+        static String text(List<int[]> boxes) {
+            return boxes.stream().map(java.util.Arrays::toString).toList().toString();
+        }
+
+        /** The aim there: the server's line, "" if the client's and its outline are the same, else both. */
+        static String both(TestContext c, KitSupply kit, BlockPos on, Direction face, Vec3 hit) {
+            var p = c.player();
+            KitPreview.Answer a = ClientRoutePreview.answerForTests(c.level(), p, on, face, hit);
+            String line = KitPreview.previewForTests(p, kit, on, face, hit), mine = a == null ? "no preview" : a.message();
+            List<int[]> server = KitPreview.previewBoxesForTests(p, kit, on, face, hit);
+            boolean same = String.valueOf(line).equals(mine) && text(server).equals(text(a.boxes()));
+            return line + (same ? "" : " BUT THE CLIENT: " + mine + " " + server.size() + " / " + (a == null ? 0 : a.boxes().size()) + " boxes");
+        }
+
+        public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> {
+                var p = c.player();
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.forget(p.getUUID());
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(0, 1024));
+                try {
+                    aims(c, KitSupply.of(p.getMainHandItem()));
+                } catch (java.io.IOException e) {
+                    row("the wire", e, "no exception");
+                } finally {
+                    RoutePlacer.forget(p.getUUID());
+                    KitPreview.forget(p.getUUID());
+                    p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+            });
+        }
+
+        void aims(TestContext c, KitSupply kit) throws java.io.IOException {
+            var up = Direction.UP;
+            var level = c.level();
+            // a tank with one low port taken, a chest, an old pipe
+            BlockPos t = c.at(5, 1, 3);
+            PipeAimCases.Aim.tank(c);
+            level.setBlockAndUpdate(c.at(2, 1, 6), Blocks.CHEST.defaultBlockState());
+            BlockPos o1 = c.at(1, 0, 8), o2 = c.at(8, 0, 8);
+            PipePlacer.lay(level, 0, List.of(over(o1), over(o2)), null);
+            BlockPos a = c.at(1, 0, 1), b = c.at(8, 0, 1);
+            row("with no route on, the preview is the server's", ClientRoutePreview.answerForTests(level, c.player(), a, up, top(a)), "null");
+            ClickCase.start(c, kit, a, top(a));
+            row("the start", both(c, kit, a, up, top(a)), "That's the start. Click elsewhere, or ...");
+            row("the floor", both(c, kit, b, up, top(b)), "Pipe: 7 blocks \u2014 waypoint");
+            row("behind the tank", both(c, kit, c.at(8, 0, 4), up, top(c.at(8, 0, 4))), "Pipe: ...");
+            row("beside the tank: its port, by name", both(c, kit, c.at(4, 0, 3), up, top(c.at(4, 0, 3)).add(0.3, 0, 0)), "Pipe: ... \u2014 connects: Low side port");
+            Vec3 port = Vec3.atLowerCornerOf(t).add(0, 0.3, 0.5);
+            row("the port itself", both(c, kit, t, Direction.WEST, port), "Pipe: ... \u2014 connects");
+            row("the old pipe", both(c, kit, c.at(4, 1, 8), up, onPipe(c.at(4, 0, 8))), "Pipe: ... \u2014 joins");
+            row("against the chest", both(c, kit, c.at(2, 0, 6), up, top(c.at(2, 0, 6)).add(-0.47, 0, 0)), "No room for a pipe there");
+            for (int i = 0; i < 24; i++) {   // (all over the floor, off the blocks' middles)
+                BlockPos f = c.at(1 + i * 7 % 8, 0, 1 + i * 3 % 7);
+                row("the floor at " + f.subtract(c.at(0, 0, 0)).toShortString() + " " + i, both(c, kit, f, up, Vec3.atLowerCornerOf(f).add(0.05 + i * 0.037, 1, 0.95 - i * 0.033)), "...");
+            }
+
+            // taken with the click: a waypoint, the preview from there, laid at a click there again, a port, a join
+            row("a waypoint", previewed(c, kit, b, up, top(b)), "Pipe: 7 blocks \u2014 waypoint | client, 1 waypoints, 0");
+            row("on from the waypoint", both(c, kit, c.at(8, 0, 6), up, top(c.at(8, 0, 6))), "Pipe: 12 blocks \u2014 waypoint");
+            row("there again: laid", previewed(c, kit, b, up, top(b)), "Pipe: 7 blocks \u2014 open end | client, laid, 112");
+            ClickCase.start(c, kit, c.at(1, 0, 3), top(c.at(1, 0, 3)));
+            String said = previewed(c, kit, t, Direction.WEST, port);
+            int cost = said.contains("laid, ") ? Integer.parseInt(said.substring(said.indexOf("laid, ") + 6)) : -1;
+            row("into the port: charged as it said", said.startsWith("Pipe: " + mods.eln.node.voxel.KitItem.blocksText(cost) + " \u2014 connects | client, laid") + " " + said, "true ...");
+            ClickCase.start(c, kit, c.at(1, 0, 5), top(c.at(1, 0, 5)));
+            row("the port, taken now", both(c, kit, t, Direction.WEST, port), "Port already connected");
+            said = previewed(c, kit, c.at(4, 1, 8), up, onPipe(c.at(4, 0, 8)));
+            row("onto the old pipe", said.contains(" \u2014 joins | client, laid, ") + " " + said, "true ...");
+            ClickCase.start(c, kit, c.at(6, 1, 8), onPipe(c.at(6, 0, 8)));
+            row("from the old pipe", previewed(c, kit, c.at(6, 0, 6), up, top(c.at(6, 0, 6))), "Pipe: 2 blocks \u2014 waypoint | client, 1 waypoints, 0");
+            RoutePlacer.forget(c.player().getUUID());
+
+            // the world changed under the route shown: seen by the client's watch; clicked before that, refused
+            ClickCase.clear(c);
+            BlockPos s = c.at(1, 0, 5), e = c.at(6, 0, 5);
+            ClickCase.start(c, kit, s, top(s));
+            boolean far = ClientRoutePreview.seesChangeForTests(level, c.player(), e, up, top(e), () -> level.setBlockAndUpdate(c.at(9, 1, 0), Blocks.STONE.defaultBlockState()));
+            boolean on = ClientRoutePreview.seesChangeForTests(level, c.player(), e, up, top(e), () -> level.setBlockAndUpdate(c.at(3, 1, 5), Blocks.STONE.defaultBlockState()));
+            row("a block put far off the route shown isn't seen, one on it is", far + " " + on, "false true");
+            level.setBlockAndUpdate(c.at(3, 1, 5), Blocks.AIR.defaultBlockState());
+            KitPreview.Answer was = ClientRoutePreview.answerForTests(level, c.player(), e, up, top(e));
+            level.setBlockAndUpdate(c.at(3, 1, 5), Blocks.STONE.defaultBlockState());
+            RouteSync.sendClickForTests(c.player(), (List<?>) was.raw(), 0);
+            row("a block put on it before the click", ClickCase.click(c, kit, e), "client, 0 waypoints, 0: Can't add the waypoint: the route doesn't fit there now (something is in the way). ...");
+            said = previewed(c, kit, e, up, top(e));
+            row("previewed again: round it", said.endsWith(" \u2014 waypoint | client, 1 waypoints, 0") && !said.startsWith("Pipe: 5 blocks") ? "ok" : said, "ok");
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) {
+                int d = r[2].indexOf("...");
+                boolean ok = d < 0 ? r[1].equals(r[2]) : r[1].startsWith(r[2].substring(0, d)) && r[1].endsWith(r[2].substring(d + 3)) && !r[1].contains("BUT THE CLIENT");
+                c.check(id() + ": " + r[0], ok, r[1] + " / " + r[2]);
+            }
+        }
+    }
+
+    /**
+     * A click just after the aim moved, on a slow line (the server's answers and the client's packets ticks late, the
+     * driver's worker run by hand): what the click does is what the server makes of that click by itself; the route shown
+     * for the aim before is never laid at the new one.
+     */
+    static final class LateCase implements TestCase {
+        final boolean pipe;
+        final List<String[]> rows = new ArrayList<>();
+        int failures;
+
+        LateCase(boolean pipe) {
+            this.pipe = pipe;
+        }
+
+        public String id() {
+            return "route_client_late_click_" + (pipe ? "pipe" : "cable");
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        /** Half the way there and back: 150 ms. */
+        static final int LATE = 3;
+
+        /** A client: its aim, its copy of the plan and the server's last answer, each LATE ticks old. */
+        final class Client {
+            final TestContext c;
+            final KitSupply kit;
+            final RouteClientGrowthCases.Queue q = new RouteClientGrowthCases.Queue();
+            final RoutePreviewDriver d = RoutePreviewDriver.forTests(java.util.UUID.randomUUID(), q);
+            final java.util.ArrayDeque<RouteSync.Aim> aims = new java.util.ArrayDeque<>();
+            RouteSync.PlanState ps;
+            RouteSync.Aim got;
+            BlockPos at;
+            long tick = 100;
+            /** The lines of the routes shown. */
+            final List<String> shown = new ArrayList<>();
+
+            Client(TestContext c, KitSupply kit) {
+                this.c = c;
+                this.kit = kit;
+                ps = RouteSync.stateForTests(c.player().getUUID());
+            }
+
+            BlockHitResult hit() {
+                return new BlockHitResult(top(at), Direction.UP, at, false);
+            }
+
+            RoutePlacer.Click click() {
+                return RouteSync.clickAt(got, ps, c.level(), hit(), null);
+            }
+
+            /** n ticks aimed at p: the server hears of the aim and its answer comes back, LATE ticks in all; the worker keeps up (work) or not. */
+            void look(BlockPos p, int n, boolean work) {
+                at = p;
+                for (int i = 0; i < n; i++) {
+                    aims.add(RouteSync.serverAimForTests(c.level(), c.player(), hit(), kit));
+                    if (aims.size() > LATE) got = aims.poll();
+                    d.tick(c.level(), c.player(), hit(), ps, RouteSync.previewAt(got, ps, c.level(), hit(), null), tick++);
+                    for (int k = 0; work && k < 5 && q.runOne(); k++) ;
+                    RoutePreviewDriver.Shown s = d.latest();
+                    if (s != null && s.ok()) shown.add(s.message());
+                }
+            }
+
+            /** The click there now: what goes with it, and what it does. */
+            String press() throws java.io.IOException {
+                RoutePlacer.Click k = click();
+                byte[] b = d.clickBytes(ps, k == null ? null : k.at(), tick);
+                if (b != null) RouteSync.receiveForTests(c.player(), java.util.Arrays.copyOfRange(b, 1, b.length));
+                String did = ClickCase.click(c, kit, at);
+                ps = RouteSync.stateForTests(c.player().getUUID());
+                return (b == null ? "nothing sent" : "sent") + ", " + did + (ps.active() && !ps.waypoints().isEmpty() ? " at " + (Math.floorDiv(ps.waypoints().getLast().x(), 16) - c.at(0, 0, 0).getX()) : "");
+            }
+        }
+
+        public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> {
+                var p = c.player();
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.forget(p.getUUID());
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pipe ? PipeKitItem.kitVoxels(0, 1024) : mods.eln.node.voxel.CableKitItem.kit(RouteClientClickCases.LV, 1024));
+                try {
+                    clicks(c, KitSupply.of(p.getMainHandItem()));
+                } catch (java.io.IOException e) {
+                    rows.add(new String[]{"the wire", e.toString(), "no exception"});
+                } finally {
+                    RoutePlacer.forget(p.getUUID());
+                    KitPreview.forget(p.getUUID());
+                    p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+            });
+        }
+
+        String press(TestContext c, KitSupply kit, java.util.function.Consumer<Client> look) throws java.io.IOException {
+            ClickCase.start(c, kit, c.at(1, 0, 2), top(c.at(1, 0, 2)));
+            Client l = new Client(c, kit);
+            try {
+                look.accept(l);
+                return l.press();
+            } finally {
+                failures += l.d.failures;
+                l.d.close();
+            }
+        }
+
+        void clicks(TestContext c, KitSupply kit) throws java.io.IOException {
+            BlockPos a = c.at(5, 0, 2), b = c.at(7, 0, 2);
+            rows.add(new String[]{"the aim held: its route goes and is taken", press(c, kit, l -> l.look(a, 8, true)), "sent, client, 1 waypoints, 0 at 5"});
+            // (a cable's end on a plain floor the client knows by itself: it may have its route already)
+            rows.add(new String[]{"moved on this tick", press(c, kit, l -> {
+                l.look(a, 8, true);
+                l.at = b;
+            }), "nothing sent, server (none), 1 waypoints, 0 at 7"});
+            rows.add(new String[]{"moved on two ticks ago", press(c, kit, l -> {
+                l.look(a, 8, true);
+                l.look(b, 2, true);
+            }), pipe ? "nothing sent, server (none), 1 waypoints, 0 at 7" : "sent, client, 1 waypoints, 0 at 7"});
+            rows.add(new String[]{"moved on long enough for the end, not yet for the route", press(c, kit, l -> {
+                l.look(a, 8, true);
+                l.look(b, 5, false);
+            }), "nothing sent, server (none), 1 waypoints, 0 at 7"});
+            rows.add(new String[]{"moved on long enough for both", press(c, kit, l -> {
+                l.look(a, 8, true);
+                l.look(b, 5, true);
+            }), "sent, client, 1 waypoints, 0 at 7"});
+            rows.add(new String[]{"there and back", press(c, kit, l -> {
+                l.look(a, 8, true);
+                l.look(b, 2, true);
+                l.look(a, 1, true);
+            }), "..., 1 waypoints, 0 at 5"});
+            // the crosshair on the move, a block a tick: the preview follows, and a click then is the server's
+            int[] seen = new int[1];
+            rows.add(new String[]{"on the move", press(c, kit, l -> {
+                for (int i = 0; i < 12; i++) l.look(c.at(3 + (i < 6 ? i : 11 - i), 0, 2), 1, true);
+                seen[0] = l.shown.size();
+            }), pipe ? "nothing sent, server (none), 1 waypoints, 0 at 3" : "..., 1 waypoints, 0 at 3"});
+            rows.add(new String[]{"... the preview kept up", seen[0] >= 12 - 1 - LATE - 1 ? "yes" : seen[0] + " routes shown in 12 ticks", "yes"});
+            // clicked twice faster than the plan comes back: the second click is the open end, its route for a plan before it
+            ClickCase.start(c, kit, c.at(1, 0, 2), top(c.at(1, 0, 2)));
+            Client l = new Client(c, kit);
+            try {
+                l.look(a, 8, true);
+                RouteSync.PlanState before = l.ps;
+                rows.add(new String[]{"a click", l.press(), "sent, client, 1 waypoints, 0 at 5"});
+                l.ps = before;   // (the new plan is still on its way)
+                rows.add(new String[]{"and at once another there: laid, by the server's route", l.press(), "sent, server (revision n, now n), laid, 64"});
+            } finally {
+                l.d.close();
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check(id() + ": no job of the client's worker failed", failures == 0, String.valueOf(failures));
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[2].startsWith("...") ? r[1].endsWith(r[2].substring(3)) : r[1].equals(r[2]), r[1] + " / " + r[2]);
+        }
+    }
+
+    /**
+     * Who previews a route: its client, once it has the world round the route's start and waypoints (RouteSync.sees); the
+     * server for any other, and for all with -Deln.serverCablePreview (KitPreview.CLIENT_PREVIEW off): then
+     * the client's driver leaves it alone, the server says and draws it, and the clicks go as before.
+     */
+    static final class WhoCase implements TestCase {
+        final List<String[]> rows = new ArrayList<>();
+
+        public String id() {
+            return "route_client_who_previews";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        /** What the server puts on p's action bar for its next tick aimed there ("nothing" if no line). */
+        static String says(TestContext c, mods.eln.gametest.ListeningPlayer p, net.minecraft.world.item.ItemStack kit, Vec3 at) {
+            int n = p.actionBar.size();
+            PipeAimCases.Aim.aim(c, p, kit, at);
+            KitPreview.awaitForTests();
+            return p.actionBar.size() == n ? "nothing" : p.lastActionBar();
+        }
+
+        public void build(TestContext c) {
+            var p = new mods.eln.gametest.ListeningPlayer(c.level(), "who_previews");
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            boolean was = KitPreview.CLIENT_PREVIEW;
+            BlockPos s = c.at(1, 0, 2), e = c.at(5, 0, 2);
+            var near = net.minecraft.server.level.ChunkTrackingView.of(net.minecraft.world.level.ChunkPos.containing(s), 6);
+            var away = net.minecraft.server.level.ChunkTrackingView.of(new net.minecraft.world.level.ChunkPos((s.getX() >> 4) + 20, s.getZ() >> 4), 6);
+            try {
+                for (boolean pipe : new boolean[]{false, true}) {
+                    String kind = pipe ? "a pipe: " : "a cable: ", line = (pipe ? "Pipe" : "Cable") + ": 4 blocks \u2014 waypoint";
+                    var kit = pipe ? PipeKitItem.kitVoxels(0, 1024) : mods.eln.node.voxel.CableKitItem.kit(RouteClientClickCases.LV, 1024);
+                    for (boolean on : new boolean[]{true, false}) {
+                        KitPreview.CLIENT_PREVIEW = on;
+                        String set = kind + (on ? "" : "the client's preview off, ");
+                        RoutePlacer.forget(p.getUUID());
+                        KitPreview.loggedOut(p.getUUID());
+                        p.setChunkTrackingView(near);
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, kit);
+                        c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
+                        rows.add(new String[]{set + "its chunks there: the server says", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
+                            on ? "nothing true" : line + " false"});
+                        // (the player far off since: the start's chunks gone from its view; the aim still the same)
+                        p.setChunkTrackingView(away);
+                        rows.add(new String[]{set + "the start out of its view", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
+                            (on ? line : "nothing") + " false"});
+                        p.setChunkTrackingView(near);
+                        rows.add(new String[]{set + "and in it again", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
+                            "nothing " + on});
+                        // the client's side of it: its driver takes the route or leaves it
+                        var q = new RouteClientGrowthCases.Queue();
+                        RoutePreviewDriver d = RoutePreviewDriver.forTests(java.util.UUID.randomUUID(), q);
+                        try {
+                            RouteSync.PlanState ps = RouteSync.wireForTests(RouteSync.stateForTests(p.getUUID()));
+                            BlockHitResult hit = new BlockHitResult(top(e), Direction.UP, e, false);
+                            RoutePlacer.Click k = RouteSync.serverAimForTests(c.level(), p, hit, KitSupply.held(p)).click();
+                            d.tick(c.level(), p, hit, ps, k, 100);
+                            while (d.latest() == null && q.runOne()) ;
+                            byte[] b = d.clickBytes(ps, k.at(), 101);
+                            rows.add(new String[]{set + "the client's driver", RoutePreviewDriver.owns(p, ps) + " " + d.active() + " " + (b != null), on + " " + on + " " + on});
+                        } finally {
+                            d.close();
+                        }
+                        c.kitClick(p, KitSupply.held(p), e, Direction.UP, top(e), false);
+                        c.kitClick(p, KitSupply.held(p), e, Direction.UP, top(e), false);
+                        rows.add(new String[]{set + "clicked with no route sent", p.lastActionBar(), "Laid 4 blocks of " + (pipe ? "pipe" : "cable")});
+                        ClickCase.clear(c);
+                    }
+                }
+                // every pipe a kit can hold: the client knows the plan it is sent for the kit's own
+                KitPreview.CLIENT_PREVIEW = true;
+                int own = 0, of = 0;
+                double[] sizes = java.util.Arrays.copyOf(mods.eln.node.voxel.PipeSpec.SIZES, mods.eln.node.voxel.PipeSpec.SIZES.length + 1);
+                sizes[sizes.length - 1] = mods.eln.node.voxel.PipeSpec.XL;
+                for (double size : sizes)
+                    for (int w = 0; w < 4; w++) {
+                        RoutePlacer.forget(p.getUUID());
+                        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.forPipe(new mods.eln.node.voxel.PipeSpec(size, (w & 1) != 0, (w & 2) != 0), 1024));
+                        c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
+                        of++;
+                        if (RoutePreviewDriver.owns(p, RouteSync.wireForTests(RouteSync.stateForTests(p.getUUID())))) own++;
+                    }
+                rows.add(new String[]{"every size and wall of pipe is the client's own", own + " of " + of, "28 of 28"});
+            } catch (java.io.IOException x) {
+                rows.add(new String[]{"the wire", x.toString(), "no exception"});
+            } finally {
+                KitPreview.CLIENT_PREVIEW = was;
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.loggedOut(p.getUUID());
+            }
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
         }
     }
 }

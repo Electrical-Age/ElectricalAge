@@ -103,6 +103,16 @@ public final class PipePlacer {
         }
 
         @Override
+        boolean clientRoutes() {
+            return true;
+        }
+
+        @Override
+        List<long[]> points(List<long[]> path) {
+            return path;
+        }
+
+        @Override
         int maxPathBytes() {
             return 16 * MAX_POINTS + 64;
         }

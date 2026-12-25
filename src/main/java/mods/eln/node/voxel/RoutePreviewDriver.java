@@ -9,15 +9,15 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The cable route preview's scheduling (router study G4), apart from the client: ClientRoutePreview runs one on the
+ * The cable and pipe route preview's scheduling (router study G4), apart from the client: ClientRoutePreview runs one on the
  * client's worker thread; a test runs one on a queue it drains by hand, with its own tick count. The server's preview
- * job (KitPreview.Job: the placement's search, RouteCache, the router), run on the worker over a snapshot of the
+ * job (KitPreview.Job: a cable's placement search and RouteCache, the kind's router), run on the worker over a snapshot of the
  * client's world (RouteView over what blocks publish, G2), for the client's copy of the plan and the end its aim
  * resolves to (RouteSync, G3).
  * The answer (outline, line, the route as searched) is picked up on the client thread (latest) and drawn there; a click
- * sends the route of the answer for the aim clicked (clickBytes), which the server replays and lays (G1). Pipes and
- * tracks stay with the server's preview. Client thread, but for the worker; no client classes (client.RoutePreviewClient
- * draws).
+ * sends the route of the answer for the aim clicked (clickBytes), which the server replays and lays (G1). What differs
+ * between the kinds is their Spec (RoutePlacer.Spec: grows, points, the path on the wire); tracks stay with the server's
+ * preview. Client thread, but for the worker; no client classes (client.RoutePreviewClient draws).
  */
 public final class RoutePreviewDriver {
     /** Where the driver's jobs and growth run: the client's one worker thread, or a test's queue run by hand. */
@@ -51,6 +51,14 @@ public final class RoutePreviewDriver {
         BY_KEY.remove(key, this);
     }
 
+    /** Jobs that ended in an exception (tests: none may). */
+    public volatile int failures;
+
+    private void failed(String what, RuntimeException ex) {
+        failures++;
+        Eln.LOG.warn("{} (client) failed", what, ex);
+    }
+
     /** The states its placement search has taken (tests). */
     public int treeStates() {
         return PlacementPreview.states(key);
@@ -67,10 +75,10 @@ public final class RoutePreviewDriver {
     }
 
     /** What the preview shows: ok, its boxes, a machine's port, the line; for which plan, revision and aimed end;
-     *  the route as searched (null: none to send); when the aim came and how long its snapshot and route took; the
+     *  the route as searched (the kind's path; null: none to send) and the points it runs through; when the aim came and how long its snapshot and route took; the
      *  snapshot it was worked out over (null: none). */
     public record Shown(boolean ok, List<int[]> boxes, boolean port, String message, int plan, int revision, CableRouter.End aim,
-                        List<CableRouter.Step> raw, long aimedNanos, long snapMs, long routeMs, RouteView snap, String memoKey, String note, int why,
+                        Object raw, List<long[]> points, long aimedNanos, long snapMs, long routeMs, RouteView snap, String memoKey, String note, int why,
                         boolean finishing) {}
 
     private volatile Shown latest;
@@ -141,7 +149,7 @@ public final class RoutePreviewDriver {
         if (plan == null || planId != ps.id() || plan.tier != ps.tier() || !java.util.Objects.equals(plan.spec, ps.spec())) {
             plan = new RoutePlacer.Plan(RouteSync.kindOf(ps.kind()), ps.tier(), ps.spec(), ps.start(), ps.startJoin(), level.dimension());
             planId = ps.id();
-            cache = new RouteCache();
+            cache = plan.kind.grows() ? new RouteCache() : null;
             PlacementPreview.forget(key);
             AROUND.clear();
             MEMO.clear();
@@ -155,9 +163,9 @@ public final class RoutePreviewDriver {
         return plan;
     }
 
-    /** The preview is the client's now: a cable kit in hand, its plan active, of that kit. */
+    /** The preview is the client's now: the server leaves it to it, and the kit in hand is its plan's. */
     static boolean ours(KitSupply kit, RouteSync.PlanState ps) {
-        return ps.clientPreview() && kit != null && ps.active() && RoutePlacer.of(kit) == CablePlacer.ROUTE && ps.kind() == RouteSync.kindId(CablePlacer.ROUTE)
+        return ps.clientPreview() && kit != null && ps.active() && ps.kind() == RouteSync.kindId(RoutePlacer.of(kit))
             && ps.tier() == kit.tier() && java.util.Objects.equals(ps.spec(), kit.spec());
     }
 
@@ -207,7 +215,7 @@ public final class RoutePreviewDriver {
         }
         if (ps.id() == holdPlan && ps.revision() == holdRev && nowTick < holdUntil && nowTick >= holdUntil - HOLD_TICKS) return;
         // (the search grows from the start before the first aim, and from the last waypoint before the next)
-        if (warmedPlan != ps.id() || warmedRev != ps.revision()) warm(level, kit, player.isCreative(), ps);
+        if (RouteSync.kindOf(ps.kind()).grows() && (warmedPlan != ps.id() || warmedRev != ps.revision())) warm(level, kit, player.isCreative(), ps);
         // (the route drawn: the world changed on or near it, a block put there, a part published: work it out again)
         if (nowTick % 2 == 0 && nowTick - lastWatchFire >= WATCH_GAP) {
             it.unimi.dsi.fastutil.longs.LongSet changed = changedUnder(level, ps);
@@ -223,7 +231,7 @@ public final class RoutePreviewDriver {
             if (!"none".equals(lastKey)) {
                 lastKey = "none";
                 GEN.incrementAndGet();
-                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null, KitPreview.FINE, false));
+                show(new Shown(true, List.of(), false, null, ps.id(), ps.revision(), null, null, null, aimed, 0, 0, null, null, null, KitPreview.FINE, false));
             }
             return;
         }
@@ -233,7 +241,7 @@ public final class RoutePreviewDriver {
         long gen = GEN.incrementAndGet();
         CableRouter.End at = c == null ? null : c.at();
         if (at == null) {   // (no end here: why, if the server said; else wait for its answer)
-            if (c != null && c.refusal() != null) show(new Shown(false, List.of(), false, c.refusal(), ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null, KitPreview.ROUTE, false));
+            if (c != null && c.refusal() != null) show(new Shown(false, List.of(), false, c.refusal(), ps.id(), ps.revision(), null, null, null, aimed, 0, 0, null, null, null, KitPreview.ROUTE, false));
             return;
         }
         RoutePlacer.Plan p = planFor(ps, level);
@@ -245,14 +253,14 @@ public final class RoutePreviewDriver {
             + (view instanceof RouteView.Snapshot sn ? sn.seq : -1) + "|" + kit.length() + "|" + kit.tier() + "|" + player.isCreative();
         Shown known = MEMO.get(memoKey);
         if (known != null) {
-            show(new Shown(known.ok(), known.boxes(), known.port(), known.message(), known.plan(), known.revision(), known.aim(), known.raw(), aimed, snapMs, 0,
+            show(new Shown(known.ok(), known.boxes(), known.port(), known.message(), known.plan(), known.revision(), known.aim(), known.raw(), known.points(), aimed, snapMs, 0,
                 known.snap(), memoKey, "as before", known.why(), known.finishing()));
             return;
         }
         KitPreview.Job job = KitPreview.build(p, ps.revision(), c, kit, player.isCreative(), e -> view, cache, key, () -> GEN.get() != gen);
         int id = ps.id(), rev = ps.revision();
         // (the route debug kit: how far the warm-up grew before this aim; only then: it reads the worker's search)
-        String treeAtAim = debug ? PlacementPreview.stats(key) + ", " + growthRates() : null;
+        String treeAtAim = debug && p.kind.grows() ? PlacementPreview.stats(key) + ", " + growthRates() : null;
         boolean finishing = c.finish() || c.join() != null || job.again();
         worker.execute(() -> {
             if (GEN.get() != gen) {   // (stale: growth goes on)
@@ -264,18 +272,24 @@ public final class RoutePreviewDriver {
             try {
                 a = job.answer();
             } catch (RuntimeException ex) {
-                Eln.LOG.warn("cable route preview (client) failed", ex);
+                failed(p.kind.noun + " route preview", ex);
                 return;
             }
             if (GEN.get() != gen) {   // (stale: growth goes on)
                 kickGrowth();
                 return;
             }
-            @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.ok() && a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
-            show(new Shown(a.ok(), a.boxes(), c.port() && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap(),
+            Object raw = a.ok() ? a.raw() : null;
+            show(new Shown(a.ok(), a.boxes(), c.port() && a.ok(), a.message(), id, rev, at, raw, pointsOf(p.kind, raw), aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap(),
                 memoKey, treeAtAim == null ? null : "search at the aim: " + treeAtAim + "; after: " + PlacementPreview.stats(key), a.why(), finishing));
             kickGrowth();
         });
+    }
+
+    /** The points of a path of kind k (null: none). */
+    @SuppressWarnings("unchecked")
+    private static <P> List<long[]> pointsOf(RoutePlacer.Spec<P> k, Object raw) {
+        return raw == null ? null : k.points((P) raw);
     }
 
     /**
@@ -316,11 +330,9 @@ public final class RoutePreviewDriver {
      *  box, two blocks round its steps, by what the router reads: RouteView.Snapshot.changed)? */
     private it.unimi.dsi.fastutil.longs.LongSet changedUnder(Level level, RouteSync.PlanState ps) {
         Shown s = drawn;
-        if (s == null || s.raw() == null || s.raw().isEmpty() || !(s.snap() instanceof RouteView.Snapshot was) || s.plan() != ps.id() || s.revision() != ps.revision())
+        if (s == null || s.points() == null || s.points().isEmpty() || !(s.snap() instanceof RouteView.Snapshot was) || s.plan() != ps.id() || s.revision() != ps.revision())
             return null;
-        List<long[]> pts = new java.util.ArrayList<>();
-        for (CableRouter.Step st : s.raw()) pts.add(new long[]{st.x(), st.y(), st.z()});
-        int[] b = RouteView.Around.blockBox(pts, 2, 2);
+        int[] b = RouteView.Around.blockBox(s.points(), 2, 2);
         if ((long) (b[3] - b[0] + 1) * (b[4] - b[1] + 1) * (b[5] - b[2] + 1) > WATCH_MAX) return null;
         RouteView now = RouteView.snapshot(level, b[0], b[1], b[2], b[3], b[4], b[5]);
         return RouteView.Snapshot.changed(was, (RouteView.Snapshot) now);
@@ -368,7 +380,7 @@ public final class RoutePreviewDriver {
                     return null;
                 });
             } catch (RuntimeException ex) {
-                Eln.LOG.warn("cable placement search warm-up (client) failed", ex);
+                failed("cable placement search warm-up", ex);
                 return;
             }
             kickGrowth();
@@ -416,7 +428,8 @@ public final class RoutePreviewDriver {
      * along the line to the next point) ended it until the next job, so a second's look grew ~10000 states.
      */
     private void kickGrowth() {
-        if (!GROWING.compareAndSet(false, true)) return;
+        RoutePlacer.Plan p = plan;
+        if (p == null || !p.kind.grows() || !GROWING.compareAndSet(false, true)) return;
         long token = WARM.get();
         int rev = serverRev;
         worker.execute(() -> {
@@ -431,7 +444,7 @@ public final class RoutePreviewDriver {
                 grownCpuNanos += CPU.getCurrentThreadCpuTime() - c0;
                 grownStates += Math.max(0, PlacementPreview.states(key) - before);
             } catch (RuntimeException ex) {
-                Eln.LOG.warn("cable placement search growth (client) failed", ex);
+                failed("cable placement search growth", ex);
                 return;
             }
             if (more) kickGrowth();
@@ -478,20 +491,27 @@ public final class RoutePreviewDriver {
         RouteSync.PlanState ps = RouteSync.stateOf(RoutePlacer.plan(player.getUUID()));
         KitSupply kit = KitSupply.held(player);
         if (!ours(kit, ps)) return false;
-        long[][] join = new long[1][];
-        CableRouter.End at = CablePlacer.localEnd(level, pos, face, hit, null, false, join, kit.tier());
-        if (at == null) return false;
+        RoutePlacer.Click c = clickForTests(level, player, pos, face, hit, ps, kit);
+        if (c.at() == null) return false;
         RoutePlacer.Plan p = planFor(ps, level);
-        KitPreview.Job job = KitPreview.build(p, ps.revision(), new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null), kit, player.isCreative(),
+        KitPreview.Job job = KitPreview.build(p, ps.revision(), c, kit, player.isCreative(),
             ends -> AROUND.take(level, ends, true), cache, key, null);
         KitPreview.Answer a = job.answer();
-        @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
-        drawn = new Shown(a.ok(), a.boxes(), false, a.message(), ps.id(), ps.revision(), at, raw, 0, 0, 0, job.snap(), null, null, a.why(), false);
+        drawn = new Shown(a.ok(), a.boxes(), false, a.message(), ps.id(), ps.revision(), c.at(), a.raw(), pointsOf(p.kind, a.raw()), 0, 0, 0, job.snap(), null, null, a.why(), false);
         change.run();
         var ch = changedUnder(level, ps);
         boolean seen = ch != null && !ch.isEmpty();
         drawn = null;
         return seen;
+    }
+
+    /** The click at the aim as the client has it in the end: the server's, by the wire (RouteSync.Aim). */
+    static RoutePlacer.Click clickForTests(Level level, Player player, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction face,
+                                           net.minecraft.world.phys.Vec3 hit, RouteSync.PlanState ps, KitSupply kit) {
+        BlockHitResult bh = new BlockHitResult(hit, face, pos, false);
+        RouteSync.Aim a = RouteSync.serverAimForTests(level, player, bh, kit);
+        if (!a.of(ps, bh)) throw new IllegalStateException("the aim's answer isn't its own: " + a);
+        return a.click();
     }
 
     /**
@@ -504,11 +524,10 @@ public final class RoutePreviewDriver {
         RouteSync.PlanState ps = RouteSync.stateOf(RoutePlacer.plan(player.getUUID()));
         KitSupply kit = KitSupply.held(player);
         if (!ours(kit, ps)) return null;
-        long[][] join = new long[1][];
-        CableRouter.End at = CablePlacer.localEnd(level, pos, face, hit, null, false, join, kit.tier());
-        if (at == null) return null;
+        RoutePlacer.Click c = clickForTests(level, player, pos, face, hit, ps, kit);
+        if (c.at() == null) return new KitPreview.Answer(false, List.of(), c.refusal());
         RoutePlacer.Plan p = planFor(ps, level);
-        return KitPreview.build(p, ps.revision(), new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null), kit, player.isCreative(), ends -> AROUND.take(level, ends, true), cache, key,
+        return KitPreview.build(p, ps.revision(), c, kit, player.isCreative(), ends -> AROUND.take(level, ends, true), cache, key,
             null).answer();
     }
 }

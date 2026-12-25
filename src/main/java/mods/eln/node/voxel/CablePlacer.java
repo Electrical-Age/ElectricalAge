@@ -111,6 +111,11 @@ public final class CablePlacer {
         }
 
         @Override
+        boolean localEnds() {
+            return true;
+        }
+
+        @Override
         RoutePlacer.Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier) {
             long[][] join = new long[1][];
             CableRouter.End at = CablePlacer.localEnd(level, pos, face, hit, eye, false, join, tier);
@@ -120,6 +125,18 @@ public final class CablePlacer {
         @Override
         boolean clientRoutes() {
             return true;
+        }
+
+        @Override
+        boolean grows() {
+            return true;
+        }
+
+        @Override
+        List<long[]> points(List<CableRouter.Step> path) {
+            List<long[]> pts = new ArrayList<>(path.size());
+            for (CableRouter.Step s : path) pts.add(new long[]{s.x(), s.y(), s.z()});
+            return pts;
         }
 
         @Override

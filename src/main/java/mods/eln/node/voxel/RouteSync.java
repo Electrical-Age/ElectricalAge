@@ -80,9 +80,8 @@ public final class RouteSync {
 
     // ---- the plan (S -> C) ----
 
-    /** The plan as the client holds it (id 0: none). */
-    /** clientPreview: the server leaves cable routes' preview to the client (KitPreview.CLIENT_PREVIEW, the server's
-     *  setting: one side decides). */
+    /** The plan as the client holds it (id 0: none). clientPreview: the server leaves this route's preview to the client
+     *  (the server's setting, KitPreview.CLIENT_PREVIEW, and syncPlan: one side decides). */
     public record PlanState(int id, int revision, int kind, int tier, KitSpec spec, CableRouter.End start, long[] startJoin, List<CableRouter.End> waypoints,
                             boolean clientPreview) {
         public static final PlanState NONE = new PlanState(0, 0, 0, 0, null, null, null, List.of(), false);
@@ -90,11 +89,21 @@ public final class RouteSync {
         public boolean active() {
             return id != 0;
         }
+
+        /** Is a search kept and grown between the aims for its kind (RoutePlacer.Spec.grows)? */
+        public boolean grows() {
+            return active() && kindOf(kind).grows();
+        }
+
+        /** ... previewed by the server. */
+        PlanState byServer() {
+            return new PlanState(id, revision, kind, tier, spec, start, startJoin, waypoints, false);
+        }
     }
 
     static PlanState stateOf(RoutePlacer.Plan p) {
         return p == null ? PlanState.NONE : new PlanState(p.id, p.revision(), kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints),
-            KitPreview.CLIENT_PREVIEW);
+            KitPreview.CLIENT_PREVIEW && p.kind.clientRoutes());
     }
 
     static byte[] planBytes(PlanState s) {
@@ -161,9 +170,30 @@ public final class RouteSync {
     /** Per player: the plan last sent (its id and waypoints). */
     private static final Map<UUID, PlanState> SENT = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Send the player's plan if it changed since the last sent (every tick, and after each click: RoutePlacer.use). */
+    /** Did p's client get a plan it previews itself (as last sent)? */
+    static boolean clientDraws(UUID player) {
+        PlanState s = SENT.get(player);
+        return s != null && s.clientPreview();
+    }
+
+    /**
+     * Has p's client the world a route of this plan runs in: the chunks round its start and waypoints, as far round as the
+     * routers search? A chunk it hasn't is a wall in its preview, so a long route whose start lies out of its view would be
+     * shown as impossible. (Round the aim it has them: the player stands there.)
+     */
+    static boolean sees(ServerPlayer p, RoutePlacer.Plan plan) {
+        int[] b = RouteView.Around.box(KitPreview.endsOf(plan, null), RouteView.Around.MARGIN_BLOCKS);
+        var chunks = ((net.minecraft.server.level.ServerLevel) p.level()).getChunkSource().chunkMap;
+        for (int x = b[0] >> 4; x <= b[3] >> 4; x++) for (int z = b[2] >> 4; z <= b[5] >> 4; z++) if (!chunks.isChunkTracked(p, x, z)) return false;
+        return true;
+    }
+
+    /** Send the player's plan if it changed since the last sent (every tick, and after each click: RoutePlacer.use), its
+     *  preview left to the client only while that has the world round it (sees). */
     static void syncPlan(ServerPlayer p) {
-        PlanState now = stateOf(RoutePlacer.plan(p.getUUID()));
+        RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
+        PlanState now = stateOf(plan);
+        if (now.clientPreview() && !sees(p, plan)) now = now.byServer();
         PlanState was = SENT.get(p.getUUID());
         // (the first state goes whatever it is, none included: a client that reconnected mid-route drops its old plan)
         if (was != null && was.id() == now.id() && was.revision() == now.revision() && was.tier() == now.tier()
@@ -242,11 +272,21 @@ public final class RouteSync {
         return new Aim(hit.getBlockPos().immutable(), hit.getDirection().get3DDataValue(), plan.kind.cell(hit.getLocation(), hit.getDirection()), plan.id, c);
     }
 
-    /** The client's own click at the aim hit (seen from eye) for the plan ps, till the server's comes (Spec.localEnd);
-     *  null: only the server knows. */
-    public static RoutePlacer.Click localEnd(PlanState ps, net.minecraft.world.level.Level level, net.minecraft.world.phys.BlockHitResult hit,
-                                             net.minecraft.world.phys.Vec3 eye) {
+    /** The click at the aim hit (seen from eye) as the client has it now, for the plan ps: the server's if its last answer
+     *  (aim; null: none yet) is this aim's, else the client's own (Spec.localEnd); null: only the server knows, wait. */
+    public static RoutePlacer.Click clickAt(Aim aim, PlanState ps, net.minecraft.world.level.Level level, net.minecraft.world.phys.BlockHitResult hit,
+                                            net.minecraft.world.phys.Vec3 eye) {
+        if (aim != null && aim.of(ps, hit)) return aim.click();
         return ps.active() ? kindOf(ps.kind()).localEnd(level, hit.getBlockPos(), hit.getDirection(), hit.getLocation(), eye, ps.tier()) : null;
+    }
+
+    /** The click to preview at the aim: clickAt's; while that waits, for a kind whose ends only the server knows (a pipe's),
+     *  the server's last answer, for the aim a moment ago: the outline follows a moving crosshair as closely as the line
+     *  allows, not only once it rests. A click goes by clickAt alone. */
+    public static RoutePlacer.Click previewAt(Aim aim, PlanState ps, net.minecraft.world.level.Level level, net.minecraft.world.phys.BlockHitResult hit,
+                                              net.minecraft.world.phys.Vec3 eye) {
+        RoutePlacer.Click c = clickAt(aim, ps, level, hit, eye);
+        return c == null && aim != null && aim.plan() == ps.id() && !kindOf(ps.kind()).localEnds() ? aim.click() : c;
     }
 
     // ---- the click (C -> S) ----
@@ -531,6 +571,30 @@ public final class RouteSync {
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         byte[] b = refusalBytes(plan == null ? 0 : plan.id, plan == null ? 0 : plan.revision(), at, why);
         receiveClick(p, new DataInputStream(new java.io.ByteArrayInputStream(b, 1, b.length - 1)));
+    }
+
+    /** The server's answer to the player's aim at hit with a kit in hand, by the wire (GameTests: what its client gets). */
+    public static Aim serverAimForTests(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player,
+                                        net.minecraft.world.phys.BlockHitResult hit, KitSupply kit) {
+        RoutePlacer.Plan plan = RoutePlacer.plan(player.getUUID());
+        RoutePlacer.Click c = plan.kind.endAt(level, hit.getBlockPos(), hit.getDirection(), hit.getLocation(), VoxelNode.eyeOf(player), kit.tier(), kit.spec(), plan, false);
+        byte[] b = aimBytes(aimOf(hit, plan, c));
+        try {
+            return readAim(new DataInputStream(new java.io.ByteArrayInputStream(b, 1, b.length - 1)));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Did the player's client get a plan it previews itself, as last sent (GameTests)? */
+    public static boolean clientDrawsForTests(UUID player) {
+        return clientDraws(player);
+    }
+
+    /** The plan as its client reads it (GameTests). */
+    public static PlanState wireForTests(PlanState s) throws IOException {
+        byte[] b = planBytes(s);
+        return readPlan(new DataInputStream(new java.io.ByteArrayInputStream(b, 1, b.length - 1)));
     }
 
     /** The plan state the server would send p now (GameTests: a client's view of it). */

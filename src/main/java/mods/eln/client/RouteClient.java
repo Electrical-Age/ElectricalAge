@@ -11,7 +11,7 @@ import java.io.IOException;
 /**
  * The client's side of routing (router study G3, node.voxel.RouteSync): the player's route plan as the server last sent
  * it, the server's end for the last aim, and the end for the aim now: the server's if it is for this aim's cell and
- * this plan, else the client's own where the kind has one (a cable's at a plain surface or a branch: RouteSync.localEnd),
+ * this plan, else the client's own where the kind has one (a cable's at a plain surface or a branch: RouteSync.clickAt),
  * else none yet.
  */
 public final class RouteClient {
@@ -47,12 +47,23 @@ public final class RouteClient {
      *  own). */
     public record End(RoutePlacer.Click click, boolean server) {}
 
-    /** The end for the aim hit (a block), for the plan. */
+    /** The end for the aim hit (a block), for the plan: a click's. */
     public static End endFor(BlockHitResult hit) {
+        return at(hit, false);
+    }
+
+    /** ... to preview (RouteSync.previewAt: maybe the aim of a moment ago). */
+    static End previewFor(BlockHitResult hit) {
+        return at(hit, true);
+    }
+
+    private static End at(BlockHitResult hit, boolean preview) {
         RouteSync.Aim a = aim;
         RouteSync.PlanState p = plan;
-        if (a != null && a.of(p, hit)) return new End(a.click(), true);
         var mc = Minecraft.getInstance();
-        return new End(mc.level == null || mc.player == null ? null : RouteSync.localEnd(p, mc.level, hit, mc.player.getEyePosition()), false);
+        if (mc.level == null || mc.player == null) return new End(null, false);
+        var eye = mc.player.getEyePosition();
+        RoutePlacer.Click c = preview ? RouteSync.previewAt(a, p, mc.level, hit, eye) : RouteSync.clickAt(a, p, mc.level, hit, eye);
+        return new End(c, a != null && c == a.click());
     }
 }

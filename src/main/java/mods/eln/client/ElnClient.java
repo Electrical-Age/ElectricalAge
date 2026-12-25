@@ -157,7 +157,7 @@ public final class ElnClient {
             mods.eln.node.voxel.ClientRoutePreview.reset();
             PortHud.clear();
         });
-        // (router study G4: the cable route preview runs on the client)
+        // (router study G4: the cable and pipe route preview runs on the client)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> RoutePreviewClient.tick());
         // (router study G2: the client's route view round the player against the server's, `/elnc spacecheck [r]`)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent.class, e -> e.getDispatcher().register(
