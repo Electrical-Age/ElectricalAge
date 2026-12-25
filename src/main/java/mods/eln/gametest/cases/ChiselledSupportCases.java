@@ -356,7 +356,8 @@ public final class ChiselledSupportCases {
      * refusal, and the same red ghost in the block above, whatever is under the block or left beside the hollow.
      */
     static final class HalfwayCase implements TestCase {
-        static final String[] SCENES = {"a slab", "half carved, on a block", "half carved, in the air", "a pocket 8 deep", "a ledge over a hollow", "an imitated slab with a cable"};
+        static final String[] SCENES = {"a slab", "half carved, on a block", "half carved, in the air", "a pocket 8 deep", "a ledge over a hollow", "an imitated slab with a cable",
+            "half carved, a cable in the block above"};
         static final String[] DEVICES = {"Ground Cable", "Low Voltage Switch"};
         final String[][] got = new String[SCENES.length][DEVICES.length];
 
@@ -384,7 +385,8 @@ public final class ChiselledSupportCases {
                     if (i == 0 || i == 5) c.level().setBlockAndUpdate(p, Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
                     else c.floor(p);
                     if (i == 5) cable(c, p, 0, 0, 16, 8, 2);
-                    if (i == 1 || i == 2 || i == 4) for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) carve(c, p, 8, x, 8, z);
+                    if (i == 6) CableCases.voxel(c, p.above(), List.of(new CablePart(VoxelDeviceCases.SIGNAL, 1, new int[]{0, 16, 2, 16, 16, 2})));
+                    if (i == 1 || i == 2 || i == 4 || i == 6) for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) carve(c, p, 8, x, 8, z);
                     if (i == 3) carve(c, p, 8, 8, 8, 8);
                     if (i == 4) for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) carve(c, p, 4, x, 0, z);
                     ItemStack held = VoxelDeviceCases.desc(DEVICES[k]).newItemStack();

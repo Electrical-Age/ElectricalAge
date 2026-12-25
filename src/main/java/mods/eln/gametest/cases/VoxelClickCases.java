@@ -87,6 +87,7 @@ public final class VoxelClickCases {
         cases.add(new ClickCase("ordinary items on voxel blocks", PLACED));
         cases.add(new ClickCase("clicks a voxel block uses", USED));
         cases.add(new HandsCase());
+        cases.add(new BucketCase());
     }
 
     static ItemStack stack(String held) {
@@ -270,6 +271,54 @@ public final class VoxelClickCases {
         public void measure(TestContext c) {
             c.check("placed", off.equals("torch"), off);
             c.check("not where the click turned a switch", offUsed.equals("air"), offUsed);
+        }
+    }
+
+    /** Buckets on a chiselled block and on a cable: as the game has it for a block that holds water (a stair), into the
+     *  block clicked and out of it again; lava goes in front. */
+    static final class BucketCase implements TestCase {
+        static final Scene[] SCENES = {Scene.CHISELLED, Scene.CABLE};
+        final StringBuilder got = new StringBuilder();
+
+        public String name() {
+            return "buckets on voxel blocks";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        /** A click as the client gives it: the block's turn, then the item's own use by the player's line of sight. */
+        static String click(TestContext c, net.minecraft.world.item.Item item, BlockPos p) {
+            var player = c.listener();
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+            Vec3 hit = hit(c, p, UP, false);
+            return c.inGameMode(player, GameType.SURVIVAL, () -> c.withPlayerAt(player, hit.add(0, 1 - player.getEyeHeight(), 0), 0, 90, () -> {
+                if (c.rightClick(player, p, UP, hit).consumesAction()) return "taken ";
+                player.gameMode.useItem(player, c.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+                return player.getMainHandItem().getItem() + (c.level().getFluidState(p).isEmpty() ? " dry" : " wet") + (c.level().getFluidState(p.above()).isEmpty() ? "; " : ", fluid above; ");
+            }));
+        }
+
+        public void build(TestContext c) {
+            for (int i = 0; i < SCENES.length; i++) {
+                BlockPos p = VoxelClickCases.build(c, SCENES[i], c.at(2 + 5 * i, 2, 2));
+                for (var item : new net.minecraft.world.item.Item[]{Items.WATER_BUCKET, Items.BUCKET, Items.LAVA_BUCKET}) got.append(click(c, item, p));
+                c.level().setBlockAndUpdate(p.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+        }
+
+        public void measure(TestContext c) {
+            String want = "minecraft:bucket wet; minecraft:water_bucket dry; minecraft:bucket dry, fluid above; ";
+            c.check("water into the block and out of it, lava in front", got.toString().equals(want + want), got.toString());
         }
     }
 }

@@ -76,14 +76,14 @@ public final class DevicePreview {
             var front = turned(item.descriptor.getFrontFromPlace(side, p), turn);
             int[] o = VoxelNode.snap(item.descriptor, side, front, h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ());
             var st = level.getBlockState(pos);
-            String err = to.buried() ? "no support" : null;
+            String err = null;
             boolean show = true;
-            if (err == null && st.getBlock() instanceof VoxelNodeBlock) {
+            if (st.getBlock() instanceof VoxelNodeBlock) {
                 if (level.getBlockEntity(pos) instanceof VoxelNodeEntity ve && ve.getNode() instanceof VoxelNode v) {
                     int slot = v.freeSlot();
                     if (slot < 0) err = "full";
                     else if (!item.descriptor.allowedOnSide(side)) err = "side";
-                    else {
+                    else if (!to.buried()) {
                         // where the click would put it: in line on a cable, at its end, beside it, or at the click
                         var plan = DevicePlacer.plan(v, p.getMainHandItem(), slot, side, new double[]{h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ()}, p, turn);
                         err = plan.err();
@@ -94,6 +94,7 @@ public final class DevicePreview {
                     }
                 } else show = false;
             } else if (!st.isAir() && !st.canBeReplaced()) show = false;
+            if (to.buried()) err = "no support";
             if (show && err == null && !item.descriptor.allowedOnSide(side)) err = "side";
             if (show && err == null && !mods.eln.node.BuildRights.may(p, level, pos, side, p.getMainHandItem())) err = "may not build";
             if (show && err == null && !mods.eln.node.Support.holds(level, pos, side, VoxelNode.bodyBox(item.descriptor, side, front, o[0], o[1], o[2]))) err = "no support";

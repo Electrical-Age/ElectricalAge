@@ -1185,9 +1185,9 @@ In the port:
   go in front of the face clicked, beside a cable or pipe too, by the game's own rules: a standing torch needs the
   middle of the face whole, a wall torch all of it. What the block uses comes first and never places anything: a
   device's screen or switch, the wrench key, a meter or a brush on a cable, an empty hand on a valve. The client knows
-  the same rule (`VoxelNode.mayUse`), so food, a shield, a bucket and the other hand work there as on any block; on a
-  device, a valve or a sensor it waits for the server (there a block is still placed, but food isn't eaten). GameTests
-  `ordinary_items_on_voxel_blocks`, `clicks_a_voxel_block_uses`, `an_off_hand_torch_on_a_chiselled_block`.
+  the same rule (`VoxelNode.mayUse`), so food, a shield, a bucket and the other hand have their turn (a water bucket fills the block clicked, as a
+  stair: voxel blocks hold water); on a device, a valve or a sensor it waits for the server (there a block is still placed, but food isn't eaten). GameTests
+  `ordinary_items_on_voxel_blocks`, `clicks_a_voxel_block_uses`, `an_off_hand_torch_on_a_chiselled_block`, `buckets_on_voxel_blocks`.
 - **The 230V Oil Pump no longer burns its cable** (lashtear 2026-12-07). It drew 4 kW on the 3 kW Medium Voltage Cable
   (1.2 x is its most), so at its rated voltage the cable overheated and burnt. Baughn: 1 kW, pumping a quarter as fast
   (same energy per mB); the 48V Oil Pump halved to 500 W (Baughn 2026-12-08, it ran its Low Voltage Cable at its full
