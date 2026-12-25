@@ -576,8 +576,7 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
         info.headline(I18N.tr("Temperature"), mods.eln.api.Meters.celsius(vessel.T() - Water.T0));
         Object[] b = boiling();
         if (b != null) info.headline(I18N.tr("Boiling now"), String.format(I18N.tr("mostly %s (%s)"), b[0], Utils.plotPercent((Double) b[1])));
-        info.headline(I18N.tr("Liquid"), EaUnits.volume(vessel.liquidVolume() * Water.RHO_L / EaUnits.KG_PER_MB_WATER) + ", "
-            + Utils.plotPercent(vessel.liquidVolume() / VOLUME));
+        info.headline(I18N.tr("Liquid"), EaUnits.liquidLine(vessel));
         if (!highP) info.detail(I18N.tr("Pressure"), pStr);
         info.detail(I18N.tr("Shell"), mods.eln.api.Meters.celsius(thermal.Tc + PhysicalConstant.Tref - Water.T0));
         info.detail(I18N.tr("Contents"), EaUnits.composition(vessel, EaUnits.TRACE_MB));

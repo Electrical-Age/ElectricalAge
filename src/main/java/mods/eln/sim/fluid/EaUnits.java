@@ -103,9 +103,31 @@ public final class EaUnits {
 
     /**
      * The least liquid (mB) a container with a Liquid line names in its Contents (composition(n, TRACE_MB)): tanks, the
-     * Still Pot, a tank's item. Under it the Liquid line still counts it (it shows to 0.001 mB).
+     * Still Pot, a tank's item. Under it the Liquid line names it as a trace (liquidLine).
      */
     public static final double TRACE_MB = 0.1;
+
+    /**
+     * A container's Liquid line: "2.0 B, 50 %", or "trace of residue" where no liquid makes the TRACE_MB its Contents
+     * names from (Baughn 2026-12-25: a hot tank read "Liquid: 0.014 mB" of nothing named, and looked like water that
+     * wouldn't boil away).
+     */
+    public static String liquidLine(FluidNode n) {
+        SpeciesRegistry reg = SpeciesRegistry.get();
+        double all = 0, most = 0;
+        int main = -1;
+        for (int id = 0; id < n.speciesBound(); id++) {
+            double mb = n.state.liquid(id) / reg.byId(id).rhoL * Water.RHO_L / KG_PER_MB_WATER;
+            all += mb;
+            if (mb > most) {
+                most = mb;
+                main = id;
+            }
+        }
+        if (most < TRACE_MB && all >= 0.0005)   // (less reads 0.000 mB)
+            return mods.eln.i18n.I18N.tr("trace of %1$", reg.byId(main).displayName());
+        return volume(all) + ", " + mods.eln.misc.Utils.plotPercent(Math.min(1, n.liquidVolume() / n.volume));
+    }
 
     /**
      * As composition(n), and also every liquid of at least minLiquidMb (mB) however small its share: a tank's Contents

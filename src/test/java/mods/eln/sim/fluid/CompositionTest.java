@@ -51,6 +51,19 @@ public class CompositionTest {
     }
 
     @Test
+    void aFilmReadsAsATrace() {
+        // Baughn's tank 2026-12-25: 0.014 mB of residue, which never boils, in hot air
+        TestSpecies.defineAll();
+        int residue = TestSpecies.id("residue");
+        double V = 12000 * EaUnits.KG_PER_MB_WATER / Water.RHO_L, kgPerMb = EaUnits.KG_PER_MB_WATER / Water.RHO_L * SpeciesRegistry.get().byId(residue).rhoL;
+        assertEquals("trace of residue", EaUnits.liquidLine(TestSpecies.node(V, 0, 1, 440, 1.5e5, residue, 0.014 * kgPerMb)));
+        String some = EaUnits.liquidLine(TestSpecies.node(V, 0, 1, 440, 1.5e5, residue, 24 * kgPerMb));
+        assertTrue(some.matches("2[34](\\.[0-9]+)? mB, .*%"), some);
+        String none = EaUnits.liquidLine(new FluidNode(V, 0, 1, false).fill(0, 1.5e5, 440));
+        assertTrue(none.startsWith("0.000 mB, 0"), none);
+    }
+
+    @Test
     void otherSpeciesAlphabetically() {
         TestSpecies.defineAll();
         int oil = TestSpecies.id("diesel");
