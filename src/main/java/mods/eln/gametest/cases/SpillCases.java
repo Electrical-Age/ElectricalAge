@@ -705,6 +705,13 @@ public final class SpillCases {
                 c.check("it holds it still, saved and loaded", again != e && again.isBurnt() && Math.abs(vessel(again).liquidVolume() - m3) < 1e-6 * m3, vessel(again).liquidVolume() + " of " + m3 + " m3");
                 var said = mods.eln.compat.jade.VoxelProbe.lines(again.getWaila(), again, 3);
                 c.line(v + ": " + said);
+                var trace = new FluidNode(mods.eln.oil.TankDescriptor.bucketsVolume(12), 0, 1, false);
+                load(trace, COLD, 1e5, "eln:diesel", 0.04);
+                var none = new FluidNode(1, 0, 1, false);
+                none.fill(0, 1e5, COLD);
+                String both = mods.eln.compat.jade.VoxelProbe.held(List.of(vessel(again), trace, none));
+                c.check("all its vessels in one line, a trace too", both.startsWith(said.getOrDefault("Still holds", "?")) && both.contains(" + ") && both.contains("mB diesel")
+                    && mods.eln.compat.jade.VoxelProbe.held(List.of(none)).isEmpty(), both);
                 c.check("Jade says so", said.getOrDefault("Still holds", "").contains(v == Vessel.BOILER_COLD ? "water" : v == Vessel.STILL_POT ? "residue" : "heavy oil"), said.toString());
                 again.repair();
                 c.check("and repaired", !again.isBurnt() && Math.abs(vessel(again).liquidVolume() - m3) < 1e-6 * m3, vessel(again).liquidVolume() + " of " + m3 + " m3");

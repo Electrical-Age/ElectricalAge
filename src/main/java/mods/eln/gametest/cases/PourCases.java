@@ -87,6 +87,7 @@ public final class PourCases {
         }
         cases.add(new Lava());
         for (Liquid l : Liquid.values()) if (l.burns > 0) for (int deep = 1; deep <= 2; deep++) cases.add(new BurnsOn(l, deep));
+        cases.add(new Refilled());
         cases.add(new Ledge());
         cases.add(new Under());
         cases.add(new Refused());
@@ -762,6 +763,42 @@ public final class PourCases {
             int fizzled = 0;
             for (int n : left) if (n > 0) fizzled++;
             c.check("no pool went out with fuel left", fizzled == 0, fizzled + " of 9: " + java.util.Arrays.toString(left));
+        }
+    }
+
+    /** The burnt block over deeper fuel is filled again by its neighbour before the flame has gone on to what is under it: it
+     *  goes on over what flowed there. */
+    static final class Refilled implements TestCase {
+        int early, late;
+
+        public String id() {
+            return "poured_fuel_burns_on_when_refilled";
+        }
+
+        public boolean fires() {
+            return true;
+        }
+
+        public int ticks() {
+            return 20;
+        }
+
+        public void build(TestContext c) {
+            stone(c, 0, 1, 0, 4, 4, 2);
+            BlockPos top = c.at(1, 3, 1);
+            for (BlockPos p : new BlockPos[]{top.below(), top, top.east()}) c.level().setBlock(p, Liquid.GASOLINE.source(), 2);
+            c.level().setBlock(top.above(), Blocks.AIR.defaultBlockState(), 2);
+            c.after(10, () -> {
+                BlockState s = at(c, top);
+                s.onCaughtFire(c.level(), top, Direction.UP, null, net.minecraft.world.item.ItemStack.EMPTY);
+                c.level().setBlock(top, s.setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 2), 3);
+                early = count(c, 5, 6, 3, x -> x.is(Blocks.FIRE));
+            });
+            c.after(13, () -> late = count(c, 5, 6, 3, x -> x.is(Blocks.FIRE)));
+        }
+
+        public void measure(TestContext c) {
+            c.check("a flame over the refilled block", early == 0 && late == 1, early + ", then " + late);
         }
     }
 

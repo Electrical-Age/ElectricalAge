@@ -106,7 +106,13 @@ public final class FuelBlock extends LiquidBlock {
      *  two blocks away with nothing solid between, else what flows beside pos, looks a tick later, when pos is fire or air,
      *  whether the pool still burns there. Only fuel that has room for a flame, and where fire may spread; what is under pos
      *  has pos. */
-    private void passOn(Level level, BlockPos pos) {
+    private static void passOn(Level level, BlockPos pos) {
+        BlockPos to = beside(level, pos, true);
+        if (to != null) level.scheduleTick(to, level.getBlockState(to).getBlock(), 1);
+    }
+
+    /** The fuel by pos that a flame there goes on to, or null. burnt: pos has just burnt away. */
+    private static @Nullable BlockPos beside(Level level, BlockPos pos, boolean burnt) {
         BlockPos to = null;
         boolean source = false;
         int seen = 0;
@@ -120,16 +126,17 @@ public final class FuelBlock extends LiquidBlock {
                 if (!still || !level.getBlockState(mid).getCollisionShape(level, mid).isEmpty()) continue;
             }
             if (source && !still) continue;
-            BlockPos room = p.equals(pos.below()) ? pos : room(level, p);
+            BlockPos room = burnt && p.equals(pos.below()) ? pos : room(level, p);
             if (room == null || room != pos && !spreads(level, room)) continue;
             if (still && !source) seen = 0;
             source = still;
             if (level.getRandom().nextInt(++seen) == 0) to = p.immutable();
         }
-        if (to != null) level.scheduleTick(to, level.getBlockState(to).getBlock(), 1);
+        return to;
     }
 
-    /** (from passOn) Lit, unless a flame stands on it or on fuel beside it, or it rains on it. For a source,
+    /** (from passOn) Lit, unless a flame stands on it or on fuel beside it, or it rains on it; if other fuel has flowed over
+     *  it since, that or what is beside it, once. For a source,
      *  only a flame on a source counts: what flows may dry up under the other. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
@@ -140,6 +147,10 @@ public final class FuelBlock extends LiquidBlock {
                 && level.getBlockState(p.above()).is(BlockTags.FIRE)) return;
         }
         BlockPos p = room(level, pos);
+        if (p == null) {
+            BlockPos next = beside(level, pos, false);
+            p = next == null ? null : room(level, next);
+        }
         if (p != null && !level.isRainingAt(p) && spreads(level, p)) flame(level, p, null);
     }
 
