@@ -736,7 +736,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     hashes the client's view round the player and has `/elnlab spacecheck` compare the server's.
   - Ends and clicks between client and server (`RouteSync`): the server sends the player's plan after every change
     (`packetRoutePlan`: id, kind, tier, spec, start, waypoints; the first state always, none included) and, for every
-    new aim, the click it resolves there (`packetRouteAim`: the aimed cell and `RoutePlacer.Click`: the end, its join,
+    new aim, the click it resolves there (`packetRouteAim`: the aimed cell, the plan and its revision, and `RoutePlacer.Click`: the end, its join,
     finish, port and its name, or why none). Until that answer comes the client resolves plain surfaces, and branches of a cable, itself (`Spec.localEnd`, null
     where only the server knows: devices, machines, fittings, a surface near a port it may snap to; for a pipe any voxel
     block, and a machine or station beside the place, `PipePlacer.localEnd`); the server's

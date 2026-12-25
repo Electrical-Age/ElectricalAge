@@ -17,7 +17,7 @@ import java.util.UUID;
 /**
  * Routing on the client, the server deciding (router study G3). The server tells the client the player's route plan
  * after every change (packetRoutePlan: its id, kind, tier, spec, start and waypoints) and, for every aim, the end it
- * resolves there (packetRouteAim: the aimed cell, the end, its join, whether a click there finishes, a machine's port,
+ * resolves there (packetRouteAim: the aimed cell, the plan and its revision, the end, its join, whether a click there finishes, a machine's port,
  * or why there is no end); the client resolves plain surfaces and branches itself until that answer comes
  * (CablePlacer.localEnd), which then replaces its own. A click sends the plan's id and the route the client found
  * (packetRouteClick, before the click itself: the server takes them in order); RoutePlacer.use replays it by the
