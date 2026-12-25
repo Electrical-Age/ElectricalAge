@@ -118,10 +118,10 @@ public final class RouteClientGrowthCases {
                 long tick = 100;
                 // the start's own aim ("That's the start"), then looking at nothing: aims that change with no job
                 BlockHitResult atStart = new BlockHitResult(hs, up, branch ? s.above() : s, false);
-                d.tick(level, p, atStart, ps, ps.start(), ps.startJoin(), false, false, null, tick++);
+                d.tick(level, p, atStart, ps, new RoutePlacer.Click(ps.start(), ps.startJoin(), false, false, null), tick++);
                 List<Integer> seen = new ArrayList<>();
                 for (int i = 0; i < 16; i++) {
-                    if (i % 3 == 1) d.tick(level, p, null, ps, null, null, false, false, null, tick++);   // (a miss: no job)
+                    if (i % 3 == 1) d.tick(level, p, null, ps, null, tick++);   // (a miss: no job)
                     if (!q.runOne()) break;
                     seen.add(d.treeStates());
                 }
@@ -136,7 +136,7 @@ public final class RouteClientGrowthCases {
                 Vec3 hf = Vec3.atLowerCornerOf(far).add(0.5, 1, 0.5);
                 long[][] join = new long[1][];
                 CableRouter.End at = CablePlacer.endAtForTests(level, far, up, hf, false, join, LV);
-                d.tick(level, p, new BlockHitResult(hf, up, far, false), ps, at, null, false, false, null, tick++);
+                d.tick(level, p, new BlockHitResult(hf, up, far, false), ps, new RoutePlacer.Click(at, null, false, false, null), tick++);
                 RoutePreviewDriver.Shown shown = null;
                 for (int i = 0; i < 40 && shown == null; i++) {
                     if (!q.runOne()) break;

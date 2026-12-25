@@ -235,13 +235,15 @@ public class PipeRoutePropertyTest {
         return new long[]{p[0] + v[0] * (long) n, p[1] + v[1] * (long) n, p[2] + v[2] * (long) n};
     }
 
-    /** The replay (Router.replayFree) takes every route the search finds. */
+    /** The replay (Router.replayFree) takes every route the search finds, and it comes back from the wire as it went (a
+     *  client's click: RouteSync.readPoints). */
     @Test
-    void theReplayTakesEveryRouteFound() {
+    void theReplayTakesEveryRouteFound() throws java.io.IOException {
         int n = 0, jogs = 0, shortLegs = 0;
         for (Found f : found()) {
             Scene s = f.s();
             assertNull(Router.replayFree(s.sp(), kind(s), s.start(), s.waypoints(), s.end(), f.r().points), () -> "case " + f.c() + " " + s.text(f.r()));
+            assertEquals(RouteSyncStepsTest.text(f.r().points), RouteSyncStepsTest.text(RouteSyncStepsTest.pipeBack(f.r().points)));
             n++;
             if (Router.jog(s.sp(), kind(s), s.start()) != null || Router.jog(s.sp(), kind(s), s.end()) != null) jogs++;
             for (int i = 1; i < s.waypoints().size(); i++) {

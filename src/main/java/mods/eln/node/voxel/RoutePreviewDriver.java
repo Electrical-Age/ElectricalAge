@@ -172,17 +172,15 @@ public final class RoutePreviewDriver {
     }
 
     /**
-     * Each client tick: the preview for the aim hit (null: none, or sneaking) with the end it resolves to (at; null:
-     * none known yet, or none: refusal), worked out on the worker when the aim, the plan or the kit changed.
+     * Each client tick: the preview for the aim hit (null: none, or sneaking) with the click there (c; null: not known yet;
+     * its end, or why none), worked out on the worker when the aim, the plan or the kit changed.
      */
-    public void tick(Level level, Player player, BlockHitResult hit, RouteSync.PlanState ps, CableRouter.End at, long[] join, boolean finish,
-                            boolean port, String refusal) {
-        tick(level, player, hit, ps, at, join, finish, port, refusal, level.getGameTime());
+    public void tick(Level level, Player player, BlockHitResult hit, RouteSync.PlanState ps, RoutePlacer.Click c) {
+        tick(level, player, hit, ps, c, level.getGameTime());
     }
 
     /** ... at game tick nowTick (a test's clock). */
-    public void tick(Level level, Player player, BlockHitResult hit, RouteSync.PlanState ps, CableRouter.End at, long[] join, boolean finish,
-                     boolean port, String refusal, long nowTick) {
+    public void tick(Level level, Player player, BlockHitResult hit, RouteSync.PlanState ps, RoutePlacer.Click c, long nowTick) {
         KitSupply kit = KitSupply.held(player);
         boolean now = ours(kit, ps);
         if (!now) {
@@ -229,13 +227,13 @@ public final class RoutePreviewDriver {
             }
             return;
         }
-        String aimKey = ps.id() + "|" + ps.revision() + "|" + (at == null ? "-" + refusal : at + java.util.Arrays.toString(join) + finish + port) + "|"
-            + kit.length() + "|" + player.isCreative();
+        String aimKey = ps.id() + "|" + ps.revision() + "|" + (c == null ? "-" : c.key()) + "|" + kit.length() + "|" + player.isCreative();
         if (aimKey.equals(lastKey)) return;
         lastKey = aimKey;
         long gen = GEN.incrementAndGet();
+        CableRouter.End at = c == null ? null : c.at();
         if (at == null) {   // (no end here: why, if the server said; else wait for its answer)
-            if (refusal != null) show(new Shown(false, List.of(), false, refusal, ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null, KitPreview.ROUTE, false));
+            if (c != null && c.refusal() != null) show(new Shown(false, List.of(), false, c.refusal(), ps.id(), ps.revision(), null, null, aimed, 0, 0, null, null, null, KitPreview.ROUTE, false));
             return;
         }
         RoutePlacer.Plan p = planFor(ps, level);
@@ -243,7 +241,7 @@ public final class RoutePreviewDriver {
         RouteView view = AROUND.take(level, KitPreview.endsOf(p, at), false);
         long snapMs = (System.nanoTime() - t0) / 1_000_000;
         // (this end, plan and revision answered over this very snapshot with this kit already: shown again, no job)
-        String memoKey = ps.id() + "|" + ps.revision() + "|" + at + "|" + java.util.Arrays.toString(join) + finish + port + "|"
+        String memoKey = ps.id() + "|" + ps.revision() + "|" + c.key() + "|"
             + (view instanceof RouteView.Snapshot sn ? sn.seq : -1) + "|" + kit.length() + "|" + kit.tier() + "|" + player.isCreative();
         Shown known = MEMO.get(memoKey);
         if (known != null) {
@@ -251,12 +249,11 @@ public final class RoutePreviewDriver {
                 known.snap(), memoKey, "as before", known.why(), known.finishing()));
             return;
         }
-        RoutePlacer.Click c = new RoutePlacer.Click(at, join, finish, port, null);
         KitPreview.Job job = KitPreview.build(p, ps.revision(), c, kit, player.isCreative(), e -> view, cache, key, () -> GEN.get() != gen);
         int id = ps.id(), rev = ps.revision();
         // (the route debug kit: how far the warm-up grew before this aim; only then: it reads the worker's search)
         String treeAtAim = debug ? PlacementPreview.stats(key) + ", " + growthRates() : null;
-        boolean finishing = finish || join != null || job.again();
+        boolean finishing = c.finish() || c.join() != null || job.again();
         worker.execute(() -> {
             if (GEN.get() != gen) {   // (stale: growth goes on)
                 kickGrowth();
@@ -275,7 +272,7 @@ public final class RoutePreviewDriver {
                 return;
             }
             @SuppressWarnings("unchecked") List<CableRouter.Step> raw = a.ok() && a.raw() instanceof List<?> l ? (List<CableRouter.Step>) l : null;
-            show(new Shown(a.ok(), a.boxes(), port && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap(),
+            show(new Shown(a.ok(), a.boxes(), c.port() && a.ok(), a.message(), id, rev, at, raw, aimed, snapMs, (System.nanoTime() - tr) / 1_000_000, job.snap(),
                 memoKey, treeAtAim == null ? null : "search at the aim: " + treeAtAim + "; after: " + PlacementPreview.stats(key), a.why(), finishing));
             kickGrowth();
         });
@@ -310,7 +307,7 @@ public final class RoutePreviewDriver {
             && (s.why() == KitPreview.START || s.why() == KitPreview.LAY || s.why() == KitPreview.KIT && s.finishing()))
             return RouteSync.refusalBytes(ps.id(), ps.revision(), at, s.message());
         if (!s.ok() || s.raw() == null) return null;
-        return RouteSync.cableClickBytes(ps.id(), ps.revision(), s.raw());
+        return RouteSync.clickBytes(ps.kind(), ps.id(), ps.revision(), s.raw());
     }
 
     // ---- the world under the route drawn ----

@@ -139,8 +139,7 @@ public final class KitPreview {
         // (a cable route being laid: the client previews it itself, G4; the server still resolves each aim's end for it)
         boolean clientDraws = CLIENT_PREVIEW && plan != null && k == CablePlacer.ROUTE;
         String key = h instanceof BlockHitResult bh && h.getType() == HitResult.Type.BLOCK
-            ? bh.getBlockPos().toShortString() + bh.getDirection() + RouteSync.cell(bh.getLocation().x) + "," + RouteSync.cell(bh.getLocation().y)
-            + "," + RouteSync.cell(bh.getLocation().z)
+            ? bh.getBlockPos().toShortString() + bh.getDirection() + k.cell(bh.getLocation(), bh.getDirection())
             // (and what the line of sight is on there: it changes with the eye while the crosshair stays in one cell)
             + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(VoxelNode.eyeOf(p), bh.getLocation()).toString() : "") : "none";
         key = k.noun + "|" + key + "|" + kit.tier() + "|" + kit.spec() + "|" + kit.length() + "|"
@@ -163,7 +162,7 @@ public final class KitPreview {
         RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan, false);
         // (the client's end for this aim, when it previews the route itself: G3, G4)
         if (clientDraws) {
-            RouteSync.sendAim(p, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), plan, c);
+            RouteSync.sendAim(p, bh, plan, c);
             return;
         }
         if (c.at() == null) {
@@ -252,8 +251,8 @@ public final class KitPreview {
      */
     private static ToolbagItem.Fit bagFit(ServerPlayer p, ServerLevel level, ItemStack bag, BlockHitResult bh) {
         Vec3 eye = VoxelNode.eyeOf(p);
-        String key = bh.getBlockPos().toShortString() + bh.getDirection() + RouteSync.cell(bh.getLocation().x) + "," + RouteSync.cell(bh.getLocation().y)
-            + "," + RouteSync.cell(bh.getLocation().z) + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(eye, bh.getLocation()).toString() : "")
+        String key = bh.getBlockPos().toShortString() + bh.getDirection() + CablePlacer.ROUTE.cell(bh.getLocation(), bh.getDirection())
+            + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(eye, bh.getLocation()).toString() : "")
             + "|" + ToolbagItem.kinds(bag) + "|" + ToolbagItem.selected(bag) + "|" + level.getGameTime() / 20;
         Object[] last = BAG_AIM.get(p.getUUID());
         if (last != null && last[0].equals(key)) return (ToolbagItem.Fit) last[1];

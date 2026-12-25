@@ -329,9 +329,8 @@ public final class RouteClientClickCases {
             }
         }
 
-        @SuppressWarnings("unchecked")
         static void send(net.minecraft.server.level.ServerPlayer p, KitPreview.Answer a) throws java.io.IOException {
-            RouteSync.sendClickForTests(p, (List<CableRouter.Step>) a.raw(), 0);
+            RouteSync.sendClickForTests(p, (List<?>) a.raw(), 0);
         }
 
         public void measure(TestContext c) {

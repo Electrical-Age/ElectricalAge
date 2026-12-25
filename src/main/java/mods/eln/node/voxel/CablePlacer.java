@@ -111,6 +111,23 @@ public final class CablePlacer {
         }
 
         @Override
+        RoutePlacer.Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier) {
+            long[][] join = new long[1][];
+            CableRouter.End at = CablePlacer.localEnd(level, pos, face, hit, eye, false, join, tier);
+            return at == null ? null : new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null);
+        }
+
+        @Override
+        boolean clientRoutes() {
+            return true;
+        }
+
+        @Override
+        int maxPathBytes() {
+            return 16 * RouteSync.MAX_STEPS + 64;
+        }
+
+        @Override
         void writePath(List<CableRouter.Step> path, java.io.DataOutputStream out) throws java.io.IOException {
             RouteSync.writeSteps(path, out);
         }
@@ -1176,7 +1193,7 @@ public final class CablePlacer {
     }
 
     /** The one snapping of a hit coordinate (blocks) to the lattice (world voxels): the click's hit and the aim's alike
-     *  (surface; RouteSync.cell is its cell), so one crosshair spot is one end on both sides. */
+     *  (surface; RoutePlacer.Spec.cell is its cell), so one crosshair spot is one end on both sides. */
     static long snapHit(double v) {
         return Math.round(v * 16 / CableRouter.LATTICE) * CableRouter.LATTICE;
     }

@@ -2,6 +2,7 @@ package mods.eln.client;
 
 import mods.eln.network.ElnNet;
 import mods.eln.node.voxel.ClientRoutePreview;
+import mods.eln.node.voxel.RoutePlacer;
 import mods.eln.node.voxel.RouteSync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -29,14 +30,13 @@ public final class RoutePreviewClient {
         RouteSync.PlanState ps = RouteClient.plan();
         BlockHitResult bh = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
         // (the end only while a route of the kit in hand is being laid: not every tick for any aim)
-        RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.endFor(bh, ps.tier());
+        RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.endFor(bh);
         if (end != null || ClientRoutePreview.active()) {   // (where the player looks, far: the search grows that way between aims)
             var far = mods.eln.node.voxel.SightLine.pick(mc.player, ClientRoutePreview.LEAN_REACH);
             // (nothing within reach: the point at reach along the look; the search's box bounds where it goes anyway)
             ClientRoutePreview.lean(far == null ? null : far.getLocation());
         }
-        ClientRoutePreview.tick(mc.level, mc.player, bh, ps, end == null ? null : end.at(), end == null ? null : end.join(), end != null && end.finish(),
-            end != null && end.port(), end == null ? null : end.refusal());
+        ClientRoutePreview.tick(mc.level, mc.player, bh, ps, end == null ? null : end.click());
         mods.eln.node.voxel.RoutePreviewDriver.Shown s = ClientRoutePreview.latest();
         if (s == null) return;
         mods.eln.client.render.KitOutline.show(!s.ok() ? 0 : s.port() ? 2 : 1, s.boxes());
@@ -65,7 +65,8 @@ public final class RoutePreviewClient {
         if (mc.player == null || mc.level == null || !ClientRoutePreview.active()) return;
         if (!(mc.hitResult instanceof BlockHitResult bh) || bh.getType() != HitResult.Type.BLOCK || mc.player.isSecondaryUseActive()) return;
         RouteSync.PlanState ps = RouteClient.plan();
-        byte[] b = ClientRoutePreview.clickBytes(ps, RouteClient.endFor(bh, ps.tier()).at(), mc.level.getGameTime());
+        RoutePlacer.Click c = RouteClient.endFor(bh).click();
+        byte[] b = ClientRoutePreview.clickBytes(ps, c == null ? null : c.at(), mc.level.getGameTime());
         if (b != null) ElnNet.sendToServer(b);
         else if (debug) mc.player.sendSystemMessage(Component.literal("[route debug] no previewed route for this click (" + ClientRoutePreview.noSend()
             + "): the server routes it"));

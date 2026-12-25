@@ -36,8 +36,8 @@ public final class RoutePlacer {
      * went to one beside the point clicked (null: none). under: half the width (voxels) of the old pipe at the
      * join, for a marker to show outside it (0: none).
      */
-    record Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal, String name, int under) {
-        Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal) {
+    public record Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal, String name, int under) {
+        public Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal) {
             this(at, join, finish, port, refusal, null, 0);
         }
 
@@ -48,6 +48,11 @@ public final class RoutePlacer {
         /** A port there that this kind can't take now, and why (a pin whose cable runs on, a port already piped). */
         static Click refused(String refusal) {
             return new Click(null, null, false, true, refusal);
+        }
+
+        /** The click in text, the same for equal clicks. */
+        String key() {
+            return at + java.util.Arrays.toString(join) + finish + port + refusal + name + under;
         }
     }
 
@@ -169,8 +174,35 @@ public final class RoutePlacer {
             return false;
         }
 
-        /** A route's path on the wire (a client's route for a click, RouteSync): by default the kind has none (pipes,
-         *  tracks: the server routes them). */
+        /** The cell of the crosshair's hit on face for this kind: every hit in one cell is one surface end, so the aim is
+         *  resolved once a cell (KitPreview.tick) and the client knows the server's answer by it (RouteSync.Aim). By default
+         *  eighths of a block, rounded as a cable's surface end is (CablePlacer.snapHit). */
+        net.minecraft.core.Vec3i cell(Vec3 hit, Direction face) {
+            return new net.minecraft.core.Vec3i(near(hit.x), near(hit.y), near(hit.z));
+        }
+
+        static int near(double v) {
+            return (int) (CablePlacer.snapHit(v) / CableRouter.LATTICE);
+        }
+
+        /** The click on hit during a route from the client's world alone, or null where only the server knows (by default
+         *  everywhere; RouteSync.localEnd). */
+        Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier) {
+            return null;
+        }
+
+        /** Do clients preview this kind's routes and send them with their clicks (RoutePreviewDriver)? By default no. */
+        boolean clientRoutes() {
+            return false;
+        }
+
+        /** The most bytes a client's path of this kind takes (more is refused unread: RouteSync.receiveClick). */
+        int maxPathBytes() {
+            return 0;
+        }
+
+        /** A route's path on the wire (a client's route for a click, RouteSync): by default the kind has none (tracks: the
+         *  server routes them). */
         void writePath(P path, java.io.DataOutputStream out) throws java.io.IOException {
             throw new UnsupportedOperationException(noun + " routes are found by the server");
         }
@@ -402,11 +434,10 @@ public final class RoutePlacer {
         if (plan != null) plan.touched = now;
         // (the route the client found for this click, if it sent one: replayed and laid as it is, G3)
         RouteSync.Pending sent = RouteSync.takePending(player, plan, now);
-        P mine = RouteSync.read(k, sent);
-        if (plan != null && mine == null && k == CablePlacer.ROUTE && !sneak && RouteDebug.on(player))
+        P mine = RouteSync.read(k, player, sent);
+        if (plan != null && mine == null && k.clientRoutes() && !sneak && RouteDebug.on(player))
             player.sendSystemMessage(Component.literal(sent != null && sent.refusal() != null ? "[route debug] the client's preview refused this click: \"" + sent.refusal() + "\""
-                : "[route debug] no client route came with this click (" + (sent != null ? "unreadable" : RouteSync.LAST_DROP.getOrDefault(player.getUUID(), "none"))
-                + "): the server routes it"));
+                : "[route debug] no client route came with this click (" + RouteSync.LAST_DROP.getOrDefault(player.getUUID(), "none") + "): the server routes it"));
         if (sneak && k.sneakMarksStops() && plan != null) {   // (the Track Kit: a stop there, unless it is the last point)
             Click c = k.endAt(level, pos, face, hit, eye, tier, spec, plan, true);
             if (c.at() != null && !sameSpot(plan.last(), c.at())) {
@@ -566,6 +597,7 @@ public final class RoutePlacer {
 
     /** A client's route found for other ends than the click resolves to: not taken (null; the route debug kit says so). */
     private static <P> P otherEnd(ServerPlayer player) {
+        RouteSync.LAST_DROP.put(player.getUUID(), "another end");
         if (RouteDebug.on(player))
             player.sendSystemMessage(Component.literal("[route debug] the client's route was for another end: the server routes this click"));
         return null;
@@ -615,7 +647,7 @@ public final class RoutePlacer {
      * Is the click c at the plan's start: the same spot (within a voxel)? Any other point is an end, a stub of a voxel or
      * two included (Baughn 2026-12-01: players must be able to place any valid cable, a stub to a probe too). A click
      * and an aim at one spot resolve to one point (a surface end snapped from the hit as the aim's cell is:
-     * CablePlacer.surface, RouteSync.cell), so the start's spot says "That's the start" without more.
+     * CablePlacer.surface, Spec.cell), so the start's spot says "That's the start" without more.
      */
     static boolean atStart(Plan plan, Click c) {
         return sameSpot(plan.start, c.at());

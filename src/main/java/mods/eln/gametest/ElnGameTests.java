@@ -110,6 +110,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.RouteGateCases.addTo(l);
         mods.eln.gametest.cases.RouteClientViewCases.addTo(l);
         mods.eln.gametest.cases.RouteClientClickCases.addTo(l);
+        mods.eln.gametest.cases.RouteClientPipeCases.addTo(l);
         mods.eln.gametest.cases.SelfCrossCases.addTo(l);
         mods.eln.gametest.cases.RouteWorldCases.addTo(l);
         mods.eln.gametest.cases.RouteClientGrowthCases.addTo(l);

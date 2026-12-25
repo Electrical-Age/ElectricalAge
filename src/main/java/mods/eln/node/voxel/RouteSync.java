@@ -21,8 +21,9 @@ import java.util.UUID;
  * or why there is no end); the client resolves plain surfaces and branches itself until that answer comes
  * (CablePlacer.localEnd), which then replaces its own. A click sends the plan's id and the route the client found
  * (packetRouteClick, before the click itself: the server takes them in order); RoutePlacer.use replays it by the
- * router's rule (Spec.validate, G1) and lays it, or refuses with the reason. No route (pipes, tracks, a client that
- * found none, a stale plan): the server routes as before.
+ * router's rule (Spec.validate, G1) and lays it, or refuses with the reason. No route (tracks, a client that found none,
+ * a stale plan): the server routes as before. The path is written by its kind (Spec.writePath): a cable's steps, a pipe's
+ * points, both as moves (writeMove).
  */
 public final class RouteSync {
     private RouteSync() {
@@ -174,21 +175,15 @@ public final class RouteSync {
     // ---- the aim (S -> C) ----
 
     /**
-     * The server's end for an aim: the cell aimed at (block, face, the hit in eighths of a block), the plan it was
-     * resolved for (0: none, a start), and the click there (RoutePlacer.Click: its end or why none).
+     * The server's end for an aim: the cell aimed at (block, face, the hit's cell for the plan's kind: Spec.cell), the plan
+     * it was resolved for (0: none, a start), and the click there (its end or why none).
      */
-    public record Aim(BlockPos pos, int face, int cx, int cy, int cz, int plan, CableRouter.End at, long[] join, boolean finish, boolean port, String refusal) {
-        /** Is this the answer for that aim (the same cell)? */
-        public boolean of(BlockPos p, int f, net.minecraft.world.phys.Vec3 hit) {
-            return pos.equals(p) && face == f && cx == cell(hit.x) && cy == cell(hit.y) && cz == cell(hit.z);
+    public record Aim(BlockPos pos, int face, net.minecraft.core.Vec3i cell, int plan, RoutePlacer.Click click) {
+        /** Is this the answer for that aim (the same cell) with the plan ps on? */
+        public boolean of(PlanState ps, net.minecraft.world.phys.BlockHitResult hit) {
+            return plan == ps.id() && pos.equals(hit.getBlockPos()) && face == hit.getDirection().get3DDataValue()
+                && cell.equals(kindOf(ps.kind()).cell(hit.getLocation(), hit.getDirection()));
         }
-    }
-
-    /** The cell of a hit coordinate (blocks): eighths of a block, rounded as a surface end's lattice point is
-     *  (CablePlacer.surface, snap: 2 voxels; one snapping for the click's hit and the aim's), so every hit in one cell
-     *  resolves to the same surface end. */
-    static int cell(double v) {
-        return (int) (CablePlacer.snapHit(v) / CableRouter.LATTICE);
     }
 
     static byte[] aimBytes(Aim a) {
@@ -199,38 +194,59 @@ public final class RouteSync {
             out.writeInt(a.pos().getY());
             out.writeInt(a.pos().getZ());
             out.writeByte(a.face());
-            out.writeInt(a.cx());
-            out.writeInt(a.cy());
-            out.writeInt(a.cz());
+            out.writeInt(a.cell().getX());
+            out.writeInt(a.cell().getY());
+            out.writeInt(a.cell().getZ());
             out.writeInt(a.plan());
-            out.writeBoolean(a.at() != null);
-            if (a.at() != null) writeEnd(out, a.at());
-            writePoint(out, a.join());
-            out.writeBoolean(a.finish());
-            out.writeBoolean(a.port());
-            String r = a.refusal() == null ? "" : a.refusal();
-            out.writeUTF(r.length() > 300 ? r.substring(0, 300) : r);
+            RoutePlacer.Click c = a.click();
+            out.writeBoolean(c.at() != null);
+            if (c.at() != null) writeEnd(out, c.at());
+            writePoint(out, c.join());
+            out.writeBoolean(c.finish());
+            out.writeBoolean(c.port());
+            writeText(out, c.refusal());
+            writeText(out, c.name());
+            out.writeByte(c.under());
         } catch (IOException ignored) {
         }
         return bos.toByteArray();
     }
 
+    /** A line of text or null, 300 characters at most. */
+    private static void writeText(DataOutputStream out, String s) throws IOException {
+        out.writeUTF(s == null ? "" : s.length() > 300 ? s.substring(0, 300) : s);
+    }
+
+    private static String readText(DataInputStream in) throws IOException {
+        String s = in.readUTF();
+        return s.isEmpty() ? null : s;
+    }
+
     /** packetRouteAim's body (after its type byte). */
     public static Aim readAim(DataInputStream in) throws IOException {
         BlockPos pos = new BlockPos(in.readInt(), in.readInt(), in.readInt());
-        int face = in.readByte(), cx = in.readInt(), cy = in.readInt(), cz = in.readInt(), plan = in.readInt();
+        int face = in.readByte();
+        var cell = new net.minecraft.core.Vec3i(in.readInt(), in.readInt(), in.readInt());
+        int plan = in.readInt();
         CableRouter.End at = in.readBoolean() ? readEnd(in) : null;
         long[] join = readPoint(in);
-        boolean finish = in.readBoolean(), port = in.readBoolean();
-        String r = in.readUTF();
-        return new Aim(pos, face, cx, cy, cz, plan, at, join, finish, port, r.isEmpty() ? null : r);
+        return new Aim(pos, face, cell, plan, new RoutePlacer.Click(at, join, in.readBoolean(), in.readBoolean(), readText(in), readText(in), in.readByte()));
     }
 
     /** Tell the player the end its aim resolves to (KitPreview.tick, on every new aim). */
-    static void sendAim(ServerPlayer p, BlockPos pos, net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit, RoutePlacer.Plan plan,
-                        RoutePlacer.Click c) {
-        send(p, aimBytes(new Aim(pos.immutable(), face.get3DDataValue(), cell(hit.x), cell(hit.y), cell(hit.z), plan == null ? 0 : plan.id, c.at(), c.join(),
-            c.finish(), c.at() != null && c.port(), c.refusal())));   // (a refused port: a refusal like any to the client)
+    static void sendAim(ServerPlayer p, net.minecraft.world.phys.BlockHitResult hit, RoutePlacer.Plan plan, RoutePlacer.Click c) {
+        send(p, aimBytes(aimOf(hit, plan, c)));
+    }
+
+    static Aim aimOf(net.minecraft.world.phys.BlockHitResult hit, RoutePlacer.Plan plan, RoutePlacer.Click c) {
+        return new Aim(hit.getBlockPos().immutable(), hit.getDirection().get3DDataValue(), plan.kind.cell(hit.getLocation(), hit.getDirection()), plan.id, c);
+    }
+
+    /** The client's own click at the aim hit (seen from eye) for the plan ps, till the server's comes (Spec.localEnd);
+     *  null: only the server knows. */
+    public static RoutePlacer.Click localEnd(PlanState ps, net.minecraft.world.level.Level level, net.minecraft.world.phys.BlockHitResult hit,
+                                             net.minecraft.world.phys.Vec3 eye) {
+        return ps.active() ? kindOf(ps.kind()).localEnd(level, hit.getBlockPos(), hit.getDirection(), hit.getLocation(), eye, ps.tier()) : null;
     }
 
     // ---- the click (C -> S) ----
@@ -277,9 +293,10 @@ public final class RouteSync {
         return bos.toByteArray();
     }
 
-    /** The cable kind's packetRouteClick bytes (the client's preview). */
-    public static byte[] cableClickBytes(int plan, int revision, List<CableRouter.Step> path) {
-        return clickBytes(CablePlacer.ROUTE, plan, revision, path);
+    /** ... for the path of the kind with that number (the client's preview: KitPreview.Answer.raw). */
+    @SuppressWarnings("unchecked")
+    static byte[] clickBytes(int kind, int plan, int revision, Object path) {
+        return clickBytes((RoutePlacer.Spec<Object>) kindOf(kind), plan, revision, path);
     }
 
     /** packetRouteClick from p's client (its body after the type byte): kept for p's next click. */
@@ -295,7 +312,7 @@ public final class RouteSync {
             return;
         }
         int n = in.readInt();
-        if (n < 0 || n > 16 * MAX_STEPS + 64 || mine == null || mine.id != plan || kindId(mine.kind) != kind) {
+        if (mine == null || mine.id != plan || kindId(mine.kind) != kind || n < 0 || n > mine.kind.maxPathBytes()) {
             PENDING.remove(p.getUUID());
             DROPPED.put(p.getUUID(), "dropped on arrival: " + (mine == null ? "no plan" : mine.id != plan ? "plan " + plan + ", now " + mine.id
                 : kindId(mine.kind) != kind ? "another kind" : n + " bytes"));
@@ -304,14 +321,6 @@ public final class RouteSync {
         byte[] b = new byte[n];
         in.readFully(b);
         PENDING.put(p.getUUID(), new Pending(plan, rev, b, p.level().getGameTime(), null, null));
-    }
-
-    /**
-     * The route p's client sent for this click of plan, read by the kind (taken: it serves one click), or null: none,
-     * another plan or another revision of its waypoints than now (the client's plan was stale: an undo, a waypoint), too old, unreadable.
-     */
-    static <P> P take(RoutePlacer.Spec<P> k, ServerPlayer p, RoutePlacer.Plan plan, long now) {
-        return read(k, takePending(p, plan, now));
     }
 
     /** What p's client sent for this click of plan (taken), or null: none, stale, too old. */
@@ -334,13 +343,20 @@ public final class RouteSync {
     static final Map<UUID, String> LAST_DROP = new java.util.concurrent.ConcurrentHashMap<>(), DROPPED = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A pending route's path, read by the kind; null: none (a refusal), unreadable. */
-    static <P> P read(RoutePlacer.Spec<P> k, Pending pd) {
+    static <P> P read(RoutePlacer.Spec<P> k, ServerPlayer p, Pending pd) {
         if (pd == null || pd.path() == null) return null;
         try {
             return k.readPath(new DataInputStream(new java.io.ByteArrayInputStream(pd.path())));
         } catch (IOException | RuntimeException e) {
+            LAST_DROP.put(p.getUUID(), "unreadable");
             return null;
         }
+    }
+
+    /** Why p's last click was not taken with its client's route (none came, stale, unreadable, for another end); null: it
+     *  was looked at as it came (GameTests). */
+    public static String lastDropForTests(UUID player) {
+        return LAST_DROP.get(player);
     }
 
     public static void forget(UUID player) {
@@ -350,28 +366,59 @@ public final class RouteSync {
         DROPPED.remove(player);
     }
 
-    // ---- cable steps on the wire ----
+    // ---- a route's path on the wire ----
+
+    /** A path's next point p: the first (from null) whole, then its move from the one before, from (zigzag varints). */
+    private static void writeMove(DataOutputStream out, long[] p, long[] from) throws IOException {
+        for (int k = 0; k < 3; k++) if (from == null) out.writeLong(p[k]); else varint(out, p[k] - from[k]);
+    }
+
+    /**
+     * ... read back, bounded (a client's bytes): the first point not out of the world, each move along one axis (or none:
+     * p is from again) and no longer than most, so that no sum can overflow.
+     */
+    private static long[] readMove(DataInputStream in, long[] from, long most) throws IOException {
+        long[] p = new long[3];
+        int axes = 0;
+        for (int k = 0; k < 3; k++) {
+            long d = from == null ? in.readLong() : unvarint(in);
+            if (from == null && (d > MAX_COORD || d < -MAX_COORD)) throw new IOException("a step out of the world");
+            if (from != null && (d > most || d < -most)) throw new IOException("a step too long");
+            if (d != 0) axes++;
+            p[k] = from == null ? d : from[k] + d;
+        }
+        if (from != null && axes > 1) throw new IOException("a step along two axes");
+        return p;
+    }
+
+    /** A pipe route's points, compact: the count, then its moves. */
+    static void writePoints(List<long[]> pts, DataOutputStream out) throws IOException {
+        out.writeShort(pts.size());
+        for (int i = 0; i < pts.size(); i++) writeMove(out, pts.get(i), i == 0 ? null : pts.get(i - 1));
+    }
+
+    static List<long[]> readPoints(DataInputStream in) throws IOException {
+        int n = in.readUnsignedShort();
+        if (n > PipePlacer.MAX_POINTS) throw new IOException("route too long: " + n + " points");
+        List<long[]> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            long[] from = i == 0 ? null : out.get(i - 1), p = readMove(in, from, PipePlacer.MAX_LENGTH);
+            if (from != null && java.util.Arrays.equals(p, from)) throw new IOException("a repeated point");
+            out.add(p);
+        }
+        return out;
+    }
 
     /** A cable route's steps, compact: the count, the first point whole, then each step's move from the one before
      *  (zigzag varints) and its face (+1: -1 for none) and outer flag in a byte. */
     static void writeSteps(List<CableRouter.Step> steps, DataOutputStream out) throws IOException {
         out.writeShort(steps.size());
-        long px = 0, py = 0, pz = 0;
-        for (int i = 0; i < steps.size(); i++) {
-            CableRouter.Step s = steps.get(i);
-            if (i == 0) {
-                out.writeLong(s.x());
-                out.writeLong(s.y());
-                out.writeLong(s.z());
-            } else {
-                varint(out, s.x() - px);
-                varint(out, s.y() - py);
-                varint(out, s.z() - pz);
-            }
+        long[] from = null;
+        for (CableRouter.Step s : steps) {
+            long[] p = {s.x(), s.y(), s.z()};
+            writeMove(out, p, from);
             out.writeByte((s.attach() + 1) & 7 | (s.outer() ? 8 : 0));
-            px = s.x();
-            py = s.y();
-            pz = s.z();
+            from = p;
         }
     }
 
@@ -379,34 +426,19 @@ public final class RouteSync {
         int n = in.readUnsignedShort();
         if (n > MAX_STEPS) throw new IOException("route too long: " + n + " steps");
         List<CableRouter.Step> out = new ArrayList<>(n);
-        long px = 0, py = 0, pz = 0;
+        long[] from = null;
         int lastAttach = -1;
         for (int i = 0; i < n; i++) {
-            long dx = 0, dy = 0, dz = 0;
-            if (i == 0) {
-                px = in.readLong();
-                py = in.readLong();
-                pz = in.readLong();
-                if (Math.abs(px) > MAX_COORD || Math.abs(py) > MAX_COORD || Math.abs(pz) > MAX_COORD) throw new IOException("a step out of the world");
-            } else {
-                dx = unvarint(in);
-                dy = unvarint(in);
-                dz = unvarint(in);
-                // (a move along one axis at a time, no longer than a full kit: no sum can overflow)
-                if (Math.abs(dx) > KitItem.MAX || Math.abs(dy) > KitItem.MAX || Math.abs(dz) > KitItem.MAX) throw new IOException("a step too long");
-                if ((dx != 0 ? 1 : 0) + (dy != 0 ? 1 : 0) + (dz != 0 ? 1 : 0) > 1) throw new IOException("a step along two axes");
-                px += dx;
-                py += dy;
-                pz += dz;
-            }
+            long[] p = readMove(in, from, KitItem.MAX);   // (no longer than a full kit)
             int b = in.readUnsignedByte();
             int attach = (b & 7) - 1;
-            boolean outer = (b & 8) != 0, moved = dx != 0 || dy != 0 || dz != 0;
+            boolean outer = (b & 8) != 0, moved = from != null && !java.util.Arrays.equals(p, from);
             if (b > 15 || attach < 0 || attach > 5) throw new IOException("bad step byte " + b);
             if (outer && moved) throw new IOException("an outer corner on a run");
             if (i > 0 && !moved && attach == lastAttach) throw new IOException("a repeated step");
             lastAttach = attach;
-            out.add(new CableRouter.Step(px, py, pz, attach, outer));
+            from = p;
+            out.add(new CableRouter.Step(p[0], p[1], p[2], attach, outer));
         }
         return out;
     }
@@ -453,26 +485,27 @@ public final class RouteSync {
             KitSpec back2 = readPlan(new DataInputStream(new java.io.ByteArrayInputStream(qb, 1, qb.length - 1))).spec();
             if (!java.util.Objects.equals(ks, back2)) return "spec " + ks + " came back " + back2;
         }
-        Aim a = new Aim(new BlockPos(1, -2, 3), 4, 9, -17, 30, 7, end, join, true, false, "why");
+        Aim a = new Aim(new BlockPos(1, -2, 3), 4, new net.minecraft.core.Vec3i(9, -17, 30), 7, new RoutePlacer.Click(end, join, true, false, "why", "IN", 5));
         byte[] ab = aimBytes(a);
         Aim aa = readAim(new DataInputStream(new java.io.ByteArrayInputStream(ab, 1, ab.length - 1)));
-        if (!aa.pos().equals(a.pos()) || aa.face() != 4 || aa.cx() != 9 || aa.cy() != -17 || aa.cz() != 30 || aa.plan() != 7 || !end.equals(aa.at())
-            || !java.util.Arrays.equals(join, aa.join()) || !aa.finish() || aa.port() || !"why".equals(aa.refusal())) return "aim " + a + " came back " + aa;
+        if (!aa.pos().equals(a.pos()) || aa.face() != 4 || !aa.cell().equals(a.cell()) || aa.plan() != 7 || !end.equals(aa.click().at())
+            || !java.util.Arrays.equals(join, aa.click().join()) || !aa.click().key().equals(a.click().key())) return "aim " + a + " came back " + aa;
         return "ok: " + bos.size() + " bytes for " + steps.size() + " steps";
     }
 
-    /** As if p's client sent this route for its next click: for its plan now (planDelta 0), or another (GameTests). */
-    public static void sendClickForTests(ServerPlayer p, List<CableRouter.Step> path, int planDelta) throws IOException {
+    /** As if p's client sent this route (cable steps or pipe points, as its plan's kind has) for its next click: for its
+     *  plan now (planDelta 0), or another (GameTests). */
+    public static void sendClickForTests(ServerPlayer p, List<?> path, int planDelta) throws IOException {
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
-        byte[] b = cableClickBytes(plan == null ? 0 : plan.id + planDelta, plan == null ? 0 : plan.revision(), path);
+        byte[] b = clickBytes(plan == null ? 0 : kindId(plan.kind), plan == null ? 0 : plan.id + planDelta, plan == null ? 0 : plan.revision(), path);
         receiveClick(p, new DataInputStream(new java.io.ByteArrayInputStream(b, 1, b.length - 1)));
     }
 
     /** The packetRouteClick bytes (without the type byte) a client would send now for this route (GameTests: sent later,
      *  receiveForTests, as a stale client's). */
-    public static byte[] clickBytesForTests(ServerPlayer p, List<CableRouter.Step> path) {
+    public static byte[] clickBytesForTests(ServerPlayer p, List<?> path) {
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
-        byte[] b = cableClickBytes(plan == null ? 0 : plan.id, plan == null ? 0 : plan.revision(), path);
+        byte[] b = clickBytes(plan == null ? 0 : kindId(plan.kind), plan == null ? 0 : plan.id, plan == null ? 0 : plan.revision(), path);
         return java.util.Arrays.copyOfRange(b, 1, b.length);
     }
 
@@ -487,7 +520,7 @@ public final class RouteSync {
         DataOutputStream out = new DataOutputStream(bos);
         out.writeInt(plan == null ? 0 : plan.id);
         out.writeInt(plan == null ? 0 : plan.revision());
-        out.writeByte(0);
+        out.writeByte(plan == null ? 0 : kindId(plan.kind));
         out.writeInt(path.length);
         out.write(path);
         receiveClick(p, new DataInputStream(new java.io.ByteArrayInputStream(bos.toByteArray())));

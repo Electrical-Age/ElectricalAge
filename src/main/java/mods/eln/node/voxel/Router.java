@@ -659,7 +659,7 @@ public final class Router {
         return w.dir() < 0 ? null : "runs on past the end";
     }
 
-    private static boolean at(long[] p, PipeRouter.End e) {
+    static boolean at(long[] p, PipeRouter.End e) {
         return p[0] == e.x() && p[1] == e.y() && p[2] == e.z();
     }
 

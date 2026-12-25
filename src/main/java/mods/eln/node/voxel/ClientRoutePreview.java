@@ -57,9 +57,8 @@ public final class ClientRoutePreview {
         return CLIENT.active();
     }
 
-    public static void tick(Level level, Player player, BlockHitResult hit, RouteSync.PlanState ps, CableRouter.End at, long[] join, boolean finish,
-                            boolean port, String refusal) {
-        CLIENT.tick(level, player, hit, ps, at, join, finish, port, refusal);
+    public static void tick(Level level, Player player, BlockHitResult hit, RouteSync.PlanState ps, RoutePlacer.Click c) {
+        CLIENT.tick(level, player, hit, ps, c);
     }
 
     public static byte[] clickBytes(RouteSync.PlanState ps, CableRouter.End at, long gameTime) {

@@ -96,6 +96,31 @@ public final class PipePlacer {
             for (long[] q : r.path()) out.add(new double[]{q[0], q[1], q[2], 0, 0, 0});
             return out;
         }
+
+        @Override
+        net.minecraft.core.Vec3i cell(net.minecraft.world.phys.Vec3 hit, Direction face) {
+            return PipePlacer.cell(hit, face);
+        }
+
+        @Override
+        int maxPathBytes() {
+            return 16 * MAX_POINTS + 64;
+        }
+
+        @Override
+        void writePath(List<long[]> path, java.io.DataOutputStream out) throws java.io.IOException {
+            RouteSync.writePoints(path, out);
+        }
+
+        @Override
+        List<long[]> readPath(java.io.DataInputStream in) throws java.io.IOException {
+            return RouteSync.readPoints(in);
+        }
+
+        @Override
+        boolean endsAt(List<long[]> path, CableRouter.End a, CableRouter.End b) {
+            return !path.isEmpty() && Router.at(path.get(0), end(a)) && Router.at(path.get(path.size() - 1), end(b));
+        }
     };
 
     /** A click as a pipe's end: a port of the block clicked, a point on the pipe clicked, with snap a free port of a machine
@@ -144,6 +169,31 @@ public final class PipePlacer {
         return h;
     }
 
+    /**
+     * A pipe's cell of a hit on face (Spec.cell): two voxels wide across the face, cut where the nearest of a surface end's
+     * points changes (surfacePoint: halfway between two, at 4 m + 2 voxels), which a cable's cells straddle. Along the face's
+     * normal rounded: the face itself lies on a whole voxel, and a hit a hair either side of it is one cell.
+     */
+    static net.minecraft.core.Vec3i cell(net.minecraft.world.phys.Vec3 hit, Direction face) {
+        int n = face.getAxis().ordinal();
+        return new net.minecraft.core.Vec3i(n == 0 ? RoutePlacer.Spec.near(hit.x) : across(hit.x), n == 1 ? RoutePlacer.Spec.near(hit.y) : across(hit.y),
+            n == 2 ? RoutePlacer.Spec.near(hit.z) : across(hit.z));
+    }
+
+    private static int across(double v) {
+        return (int) Math.floor(v * 16 / CELL);
+    }
+
+    private static final int CELL = PipeRouter.LATTICE / 2;
+
+    /** The middle of a hit's cell (blocks). */
+    private static net.minecraft.world.phys.Vec3 middle(net.minecraft.world.phys.Vec3 hit, Direction face) {
+        net.minecraft.core.Vec3i c = cell(hit, face);
+        int n = face.getAxis().ordinal();
+        return new net.minecraft.world.phys.Vec3((c.getX() + (n == 0 ? 0 : 0.5)) * CELL / 16, (c.getY() + (n == 1 ? 0 : 0.5)) * CELL / 16,
+            (c.getZ() + (n == 2 ? 0 : 0.5)) * CELL / 16);
+    }
+
     /** The port a click beside it goes to, and its name (FluidPort.label; null: it has none). */
     private record Snapped(PipeRouter.End at, String name) {
     }
@@ -164,7 +214,7 @@ public final class PipePlacer {
             if (on.part() >= 0 || on.element() >= 0) return null;
         }
         // (measured from the hit's cell, as a surface end's point is: the preview and a click in one cell go to one port)
-        var from = new net.minecraft.world.phys.Vec3(CablePlacer.snapHit(hit.x) / 16.0, CablePlacer.snapHit(hit.y) / 16.0, CablePlacer.snapHit(hit.z) / 16.0);
+        var from = middle(hit, face);
         Object started = plan == null ? null : startMachine(level, plan);
         Snapped best = null;
         double bd = CablePlacer.PORT_REACH;
