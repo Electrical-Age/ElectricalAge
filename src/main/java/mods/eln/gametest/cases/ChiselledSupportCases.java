@@ -15,6 +15,9 @@ import mods.eln.sixnode.resistor.ResistorElement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -43,8 +46,12 @@ public final class ChiselledSupportCases {
         cases.add(new RefusedCase());
         cases.add(new HollowCase());
         cases.add(new SeenCase());
+        cases.add(new ChannelCase());
+        cases.add(new RightsCase());
+        cases.add(new BuildLimitCase());
         cases.add(new ImitatedCase());
         cases.add(new StaysCase());
+        cases.add(new ReshapedCase());
         cases.add(new MachineCase());
         cases.add(new CableCase());
         cases.add(new PinOverHoleCase());
@@ -86,7 +93,11 @@ public final class ChiselledSupportCases {
 
     /** The device used by a player whose eye is 0.9 blocks from at, straight in front of face d there. */
     static Clicked click(TestContext c, String device, Direction d, Vec3 at) {
-        return c.inVoxelBlocks(() -> c.holding(VoxelDeviceCases.desc(device).newItemStack(), p -> {
+        return click(c, VoxelDeviceCases.desc(device).newItemStack(), d, at);
+    }
+
+    static Clicked click(TestContext c, ItemStack held, Direction d, Vec3 at) {
+        return c.inVoxelBlocks(() -> c.holding(held, p -> {
             Vec3 eye = at.add(d.getStepX() * 0.9, d.getStepY() * 0.9, d.getStepZ() * 0.9);
             float yaw = d.getAxis() == Direction.Axis.Y ? 0 : d.getOpposite().toYRot(), pitch = d == Direction.UP ? 90 : d == Direction.DOWN ? -90 : 0;
             return c.withPlayerAt(p, eye.subtract(0, p.getEyeHeight(), 0), yaw, pitch, () -> {
@@ -366,14 +377,21 @@ public final class ChiselledSupportCases {
             for (int i = 0; i < ROWS.length; i++) {
                 Row r = ROWS[i];
                 Vec3 hit = Vec3.atLowerCornerOf(p).add(r.x / 16, r.y / 16, r.z / 16);
-                Vec3 out = Vec3.atLowerCornerOf(BlockPos.ZERO.relative(r.face)).scale(1.5);
-                // (at an angle: from a little up and south, so it still looks in at the opening)
-                Vec3[] eyes = {null, hit.add(out), hit.add(out).add(r.face == Direction.UP ? 1 : 0, 0.1, 0.1)};
-                for (int k = 0; k < 3; k++) {
-                    var to = mods.eln.node.voxel.DeviceTarget.of(c.level(), p, r.face, hit, eyes[k]);
-                    got[i][k] = (to.pos().equals(p) ? "in it" : to.pos().equals(p.relative(r.face)) ? "in front" : to.pos().toShortString()) + " " + to.side();
-                }
+                got[i] = seen(c, p, r.face, hit);
             }
+        }
+
+        /** What a click at hit on face of the block at p means ("in it" or "in front", and the side), by the point alone,
+         *  seen straight on and at an angle (from a little up and south: it still looks in at the opening). */
+        static String[] seen(TestContext c, BlockPos p, Direction face, Vec3 hit) {
+            Vec3 out = Vec3.atLowerCornerOf(BlockPos.ZERO.relative(face)).scale(1.5);
+            Vec3[] eyes = {null, hit.add(out), hit.add(out).add(face == Direction.UP ? 1 : 0, 0.1, 0.1)};
+            String[] got = new String[3];
+            for (int k = 0; k < 3; k++) {
+                var to = mods.eln.node.voxel.DeviceTarget.of(c.level(), p, face, hit, eyes[k]);
+                got[k] = (to.pos().equals(p) ? "in it" : to.pos().equals(p.relative(face)) ? "in front" : to.pos().toShortString()) + " " + to.side();
+            }
+            return got;
         }
 
         public void measure(TestContext c) {
@@ -381,6 +399,197 @@ public final class ChiselledSupportCases {
                 String want = (ROWS[i].outside ? "in front " : "in it ") + ROWS[i].side;
                 c.check(ROWS[i].what + ": " + want, got[i][0].equals(want) && got[i][1].equals(want) && got[i][2].equals(want), String.join(", ", got[i]));
             }
+        }
+    }
+
+    /**
+     * The chisel's commonest use: a 4-voxel tunnel through a block with a cable in it. The stone right beside the cable's
+     * mouth is the outside of the block, though the cable's outline reaches over it: a breaker clicked there goes in
+     * front, as on stone. The cable's end, and its outline over the open tunnel, are the cable. The same beside a device
+     * standing in a hollow at the block's edge.
+     */
+    static final class ChannelCase implements TestCase {
+        record Row(String what, double y, double z, boolean outside) {
+        }
+
+        static final Row[] ROWS = {new Row("stone 1 voxel beside the cable", 1, 12.5, true), new Row("stone 1 voxel beside it, the other side", 1, 7.5, true),
+            new Row("the cable's end", 1, 10, false), new Row("its outline over the tunnel", 2.5, 10, false)};
+        static final String[] DEVICES = {"Electrical Breaker", "Low Voltage Switch"};
+        final String[][] got = new String[ROWS.length][], clicked = new String[DEVICES.length][2], shown = new String[DEVICES.length][2];
+        String[] besideDevice;
+        String inHollow;
+
+        public String name() {
+            return "on a chiselled block: beside the cable that comes out of it";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            for (int i = 0; i < DEVICES.length; i++)
+                for (int k = 0; k < 2; k++) {
+                    BlockPos p = c.at(1 + 4 * k, 1, 1 + 4 * i);
+                    c.floor(p);
+                    if (k == 1) {
+                        for (int x = 0; x < 16; x += 4) carve(c, p, 4, x, 0, 8);
+                        cable(c, p, 0, 0, 16, 0, 10);
+                        if (i == 0) for (int j = 0; j < ROWS.length; j++) got[j] = SeenCase.seen(c, p, Direction.EAST, on(p, Direction.EAST, ROWS[j].y, ROWS[j].z));
+                    }
+                    String preview = click(c, DEVICES[i], Direction.EAST, on(p, Direction.EAST, 1, 12.5)).preview;
+                    clicked[i][k] = devices(c, p.east());
+                    shown[i][k] = VoxelDeviceCases.desc(DEVICES[i]).placeAnywhere() ? preview + " / " + asPreviewed(c, p.east()) : "";
+                }
+            BlockPos p = c.at(8, 2, 1);
+            c.floor(p);
+            c.floor(p.below());
+            carve(c, p, 8, 8, 0, 8);
+            click(c, "Ground Cable", Direction.UP, on(p.below(), Direction.UP, 12, 12));
+            inHollow = devices(c, p);
+            besideDevice = SeenCase.seen(c, p, Direction.EAST, on(p, Direction.EAST, 1, 7.5));
+        }
+
+        public void measure(TestContext c) {
+            for (int i = 0; i < ROWS.length; i++) {
+                String want = ROWS[i].outside ? "in front XN" : "in it YN";
+                c.check(ROWS[i].what + ": " + want, java.util.Arrays.stream(got[i]).allMatch(want::equals), String.join(", ", got[i]));
+            }
+            for (int i = 0; i < DEVICES.length; i++) {
+                c.check(DEVICES[i] + ": in front, as on stone", clicked[i][1].contains(DEVICES[i]) && clicked[i][1].equals(clicked[i][0]), clicked[i][1] + " / stone: " + clicked[i][0]);
+                if (!shown[i][1].isEmpty()) c.check(DEVICES[i] + ": where the preview showed it", shown[i][1].split(" / ")[0].equals(shown[i][1].split(" / ")[1]), shown[i][1]);
+            }
+            c.check("stone beside a device in a hollow: in front", inHollow.contains("Ground Cable") && java.util.Arrays.stream(besideDevice).allMatch("in front XN"::equals),
+                String.join(", ", besideDevice) + "; in it " + inHollow);
+        }
+    }
+
+    /** A player who may not build where the device would go: refused, in the preview too, on stone, on a chiselled block and
+     *  into a voxel block; the same place takes it from one who may. */
+    static final class RightsCase implements TestCase {
+        static final String[] WHERE = {"stone", "a chiselled block", "a voxel block"}, DEVICES = {"Low Voltage Relay", "Low Voltage Switch"};
+        final StringBuilder may = new StringBuilder(), mayNot = new StringBuilder(), previews = new StringBuilder(), old = new StringBuilder(), canPlaceOn = new StringBuilder();
+
+        public String name() {
+            return "a device where the player may not build";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            ServerPlayer p = c.player();
+            for (int d = 0; d < DEVICES.length; d++)
+                for (int k = 0; k < WHERE.length; k++) {
+                    BlockPos b = c.at(1 + 3 * k, 1, 2 + 4 * d), front = b.above();
+                    c.floor(b);
+                    if (k == 1) carve(c, b, 4, 0, 0, 0);
+                    if (k == 2) c.inVoxelBlocks(() -> VoxelDeviceCases.block(c, front));
+                    ItemStack held = VoxelDeviceCases.desc(DEVICES[d]).newItemStack();
+                    boolean one = c.inVoxelBlocks(() -> c.inGameMode(p, GameType.ADVENTURE, () -> {
+                        // (straight to the item: vanilla's own ItemStack.useOn stops an adventure player first, and not spawn protection's)
+                        if (VoxelDeviceCases.desc(DEVICES[0]).newItemStack().is(held.getItem())) previews.append(click(c, held, Direction.UP, on(b, Direction.UP, 8.5, 8.5)).preview.endsWith("false") ? "refused " : "fits ");
+                        return place(c, held, front);
+                    }));
+                    mayNot.append(one).append(' ').append(devices(c, front)).append("; ");
+                    boolean two = c.inVoxelBlocks(() -> place(c, held, front));
+                    may.append(two).append("; ");
+                }
+            // (the six-node block of a server without voxel cables)
+            BlockPos b = c.at(9, 1, 8);
+            c.floor(b);
+            ItemStack held = VoxelDeviceCases.desc(DEVICES[0]).newItemStack();
+            boolean one = c.inGameMode(p, GameType.ADVENTURE, () -> place(c, held, b.above()));
+            old.append(one).append(' ').append(c.level().getBlockState(b.above()).isAir()).append(' ')
+                .append(place(c, held, b.above()));
+            // (an adventure map's item that may be placed on stone: judged by the block clicked)
+            for (Block on : new Block[]{Blocks.STONE, Blocks.DIRT}) {
+                BlockPos at = c.at(on == Blocks.STONE ? 4 : 7, 1, 8);
+                c.level().setBlockAndUpdate(at, on.defaultBlockState());
+                ItemStack s = VoxelDeviceCases.desc(DEVICES[0]).newItemStack();
+                s.set(net.minecraft.core.component.DataComponents.CAN_PLACE_ON, new net.minecraft.world.item.AdventureModePredicate(List.of(
+                    net.minecraft.advancements.predicates.BlockPredicate.Builder.block().of(c.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK), Blocks.STONE).build())));
+                boolean took = c.inVoxelBlocks(() -> c.inGameMode(p, GameType.ADVENTURE, () -> c.holding(s, q -> c.useOn(q, at, Direction.UP, on(at, Direction.UP, 8.5, 8.5)).consumesAction())));
+                canPlaceOn.append(took).append(' ').append(devices(c, at.above()).contains("Relay")).append("; ");
+            }
+        }
+
+        static boolean place(TestContext c, ItemStack held, BlockPos at) {
+            return c.holding(held, p -> ((mods.eln.node.six.SixNodeItem) held.getItem()).placeAt(held, p, c.level(), at, mods.eln.misc.Direction.YN, new double[]{8.5 / 16, 0, 8.5 / 16}));
+        }
+
+        public void measure(TestContext c) {
+            c.check("may not: refused, nothing there", mayNot.toString().equals("false -; ".repeat(6)), mayNot.toString());
+            c.check("the preview says so", previews.toString().equals("refused refused refused "), previews.toString());
+            c.check("may: placed", may.toString().equals("true; ".repeat(6)), may.toString());
+            c.check("adventure mode, may be placed on stone: on stone, not on dirt", canPlaceOn.toString().equals("true true; false false; "), canPlaceOn.toString());
+            c.check("a six-node block: refused, air, then placed", old.toString().equals("false true true"), old.toString());
+        }
+    }
+
+    /** On the top of a block at the build limit: refused, in the preview too, the item kept and no node made. */
+    static final class BuildLimitCase implements TestCase {
+        static final String[] DEVICES = {"Ground Cable", "Low Voltage Switch"};
+        final StringBuilder got = new StringBuilder(), previews = new StringBuilder();
+
+        public String name() {
+            return "a device past the build limit";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            for (int d = 0; d < DEVICES.length; d++)
+                for (int k = 0; k < 3; k++) {   // (on stone; on a chiselled block; as a six-node block)
+                    BlockPos q = c.at(1 + 3 * k, 1, 1 + 3 * d), top = new BlockPos(q.getX(), c.level().getMaxY(), q.getZ());
+                    c.level().setBlockAndUpdate(top, Blocks.STONE.defaultBlockState());
+                    if (k == 1) carve(c, top, 4, 0, 0, 0);
+                    ItemStack held = VoxelDeviceCases.desc(DEVICES[d]).newItemStack();
+                    if (k < 2) {
+                        Clicked r = click(c, held, Direction.UP, on(top, Direction.UP, 8.5, 8.5));
+                        got.append(r.took);
+                        if (d == 0) previews.append(r.preview.endsWith("false") ? "refused " : "fits ");
+                    } else {
+                        boolean took = c.holding(held, p -> c.useOn(p, top, Direction.UP, on(top, Direction.UP, 8.5, 8.5)).consumesAction());
+                        got.append(took);
+                    }
+                    got.append(' ').append(held.getCount()).append(c.nodeAt(top.above()) == null ? "; " : " a node; ");
+                    if (c.nodeAt(top.above()) != null) c.nodeAt(top.above()).removeUnplaced();
+                    if (c.voxelAt(top) != null) c.voxelAt(top).onBreakBlock();
+                    c.level().setBlockAndUpdate(top, Blocks.AIR.defaultBlockState());
+                }
+        }
+
+        public void measure(TestContext c) {
+            c.check("refused, the item kept, no node", got.toString().equals("false 1; ".repeat(6)), got.toString());
+            c.check("the preview says so", previews.toString().equals("refused refused "), previews.toString());
         }
     }
 
@@ -500,6 +709,54 @@ public final class ChiselledSupportCases {
                 c.check(ENDS[i] + ": nothing of the block is left", host[i].equals(i == 0 ? "air" : "1 part, left 0"), host[i]);
                 c.check(ENDS[i] + ": the relay is gone", end[i].equals("- air"), end[i]);
             }
+        }
+    }
+
+    /** An inner corner stair becomes a straight one when the stair in front of it goes: a device on the side that was full
+     *  drops at once with a cable in the stair (without one, at the next change beside it: vanilla tells nobody). */
+    static final class ReshapedCase implements TestCase {
+        final String[] before = new String[2], after = new String[2];
+        final StringBuilder shapes = new StringBuilder();
+
+        public String name() {
+            return "a stair with a cable in it changes shape";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            for (int k = 0; k < 2; k++) {
+                BlockPos s = c.at(4, 2, 2 + 4 * k), corner = s.west();
+                c.floor(s.below());
+                c.level().setBlockAndUpdate(corner, ImitatedCase.STAIR.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+                c.level().setBlockAndUpdate(s, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(ImitatedCase.STAIR, c.level(), s));
+                Direction side = c.level().getBlockState(s).isFaceSturdy(c.level(), s, Direction.NORTH, net.minecraft.world.level.block.SupportType.FULL) ? Direction.NORTH : Direction.SOUTH;
+                BlockState was = c.level().getBlockState(s);
+                if (k == 1) cable(c, s, 0, 0, 4, 0, side == Direction.NORTH ? 12 : 4);
+                click(c, "Ground Cable", side, on(s, side, 8, 8));
+                before[k] = devices(c, s.relative(side));
+                c.level().setBlockAndUpdate(corner, Blocks.AIR.defaultBlockState());
+                BlockState now = k == 0 ? c.level().getBlockState(s) : c.voxelAt(s) == null ? null : c.voxelAt(s).host;
+                shapes.append(was.getValue(BlockStateProperties.STAIRS_SHAPE)).append(' ').append(now == null ? "?" : now.getValue(BlockStateProperties.STAIRS_SHAPE)).append("; ");
+                if (k == 0) c.level().updateNeighborsAt(s, Blocks.STONE_STAIRS);
+                after[k] = devices(c, s.relative(side));
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check("the corner stairs become straight", shapes.toString().equals("inner_left straight; inner_left straight; "), shapes.toString());
+            c.check("a plain stair: the device drops at the next change", before[0].contains("Ground Cable") && after[0].equals("-"), before[0] + " / " + after[0]);
+            c.check("with a cable in it: the device drops at once", before[1].contains("Ground Cable") && after[1].equals("-"), before[1] + " / " + after[1]);
         }
     }
 
@@ -637,11 +894,12 @@ public final class ChiselledSupportCases {
     }
 
     /**
-     * A resistor on a block's top with a hole (its edge, or its middle) under the pin a cable kit goes to: the kit gives
-     * the same answer whether the block was carved before the device was placed or after.
+     * A resistor on a block's top with a hole (its edge, or its middle) under the pin a cable kit goes to: over the hole's
+     * edge the kit is refused, over the hole it is laid, whether the block was carved before the device was placed or after.
      */
     static final class PinOverHoleCase implements TestCase {
-        static final String[] HOLES = {"the hole's edge under the pin", "the pin over the hole"};
+        static final String[] HOLES = {"the hole's edge under the pin", "the pin over the hole"},
+            ANSWERS = {"still open: Can't reach: something blocks the line to the pin", "null"};
         final String[][] err = new String[2][2], where = new String[2][2];
 
         public String name() {
@@ -679,7 +937,7 @@ public final class ChiselledSupportCases {
         public void measure(TestContext c) {
             for (int h = 0; h < 2; h++) {
                 c.check(HOLES[h] + ": the resistor stands there, carved before or after", where[h][0].contains("Power Resistor") && where[h][0].equals(where[h][1]), String.join(" / ", where[h]));
-                c.check(HOLES[h] + ": the kit answers the same", err[h][0].equals(err[h][1]), String.join(" / ", err[h]));
+                c.check(HOLES[h] + ": the kit answers \"" + ANSWERS[h] + "\", carved before or after", err[h][0].equals(ANSWERS[h]) && err[h][1].equals(ANSWERS[h]), String.join(" / ", err[h]));
             }
         }
     }
