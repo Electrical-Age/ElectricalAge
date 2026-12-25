@@ -494,10 +494,10 @@ public final class CableCases {
             var a = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(0, 1, 1), net.minecraft.core.Direction.EAST, hitS, true, j);
             var b = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(7, 1, 1), net.minecraft.core.Direction.WEST, hitR, false, j);
             err = mods.eln.node.voxel.CablePlacer.routeAndLayForTests(c.level(), LV, a, b);
-            // a click on the floor half a block from the device's port snaps to it (AdventurAgent, Baughn: never looks
+            // a start on the floor half a block from the device's port snaps to it (during a route: pipe_aim_near_port_cable; AdventurAgent, Baughn: never looks
             // connected without being so)
             var floorHit = net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(6, 0, 1)).add(0.8, 1.0, 0.5);
-            var snapped = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(6, 0, 1), net.minecraft.core.Direction.UP, floorHit, false, new long[1][]);
+            var snapped = mods.eln.node.voxel.CablePlacer.endAtForTests(c.level(), c.at(6, 0, 1), net.minecraft.core.Direction.UP, floorHit, true, new long[1][]);
             snapInfo = snapped == null ? "none" : snapped + "";
             snapOk = snapped != null && snapped.dir() >= 0 && snapped.x() == b.x() && snapped.z() == b.z();
             // and a click in the middle of the floor cell beside a six-node source (in-world, hosted in a VoxelNode)
@@ -561,7 +561,7 @@ public final class CableCases {
             c.check("device end: a lug at a terminal plate (3 boxes), a ferrule without one", lugged == 3 && plain == 1, "ferrule " + plain + ", lug boxes " + lugged);
             c.check("device end: a turbine takes cables on its front, back and left (signal) only", endsOk, ends);
             c.check("device end: a click anywhere on a hosted trimmer ends at its front connector (16,8)", trimOk, trimEnds);
-            c.check("device end: a floor click beside the device's port snaps to it", snapOk, snapInfo);
+            c.check("device end: a start on the floor beside the device's port snaps to it", snapOk, snapInfo);
             double i = current(r);
             c.check("device end: the circuit conducts", Math.abs(i) > 1, String.format("%.4f A", i));
         }

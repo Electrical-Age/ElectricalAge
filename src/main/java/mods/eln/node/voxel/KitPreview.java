@@ -301,7 +301,7 @@ public final class KitPreview {
             // to aim and grown while the worker is idle; Baughn 2026-12-01)
             // (a start on a cable too: the route frees and cuts round its join as ever, CablePlacer.route, the placement's
             // search over the freed world in the router's place)
-            if (k.grows() && player != null && view.cache() != null && endJoin == null && !again) {
+            if (k.grows() && player != null && view.cache() != null && endJoin == null && !again && !c.last()) {
                 RouteCache cache = view.cache();
                 CableSpec cs = (CableSpec) spec;
                 RoutePlacer.Routed<List<CableRouter.Step>> r = CablePlacer.route(view, tier, cs, start, startJoin, wps, to, null, PREVIEW_BUDGET_MS,
@@ -350,6 +350,7 @@ public final class KitPreview {
         // (aimed at the last waypoint: the route ends there, as the click would)
         boolean again = RoutePlacer.again(plan, c);
         if (again) to = wps.remove(wps.size() - 1);
+        else if (c.last()) wps.remove(wps.size() - 1);   // (its port in its place)
         String refused = RoutePlacer.clickRefusal(plan, c, again, kit);
         RouteView view = null, snap = null;
         if (refused == null) {

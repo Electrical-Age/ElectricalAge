@@ -1015,7 +1015,10 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
 - Both kits are one flow, `RoutePlacer` (Baughn 2026-11-11: one kit UX; 2026-11-21: cables have the better UX, pipes
   move onto it): start at a port, on an old run (a branch) or any surface; waypoints are points on clicked surfaces
   (pipes: as near the face as the lattice allows, `PipePlacer.surfacePoint`); finish at a port,
-  or on a surface near one (within `CablePlacer.PORT_REACH`, 0.75 blocks; both kits' `snapToPort`), on a run, or by clicking the last waypoint again (the run ends there, a pipe capped); never back at the start spot,
+  on a run, or by clicking the last waypoint again: the run ends there, a pipe capped, or, with a port near it (within
+  `CablePlacer.PORT_REACH`, 0.75 blocks; both kits' `snapToPort`), at that port in the waypoint's place
+  (`RoutePlacer.nearPort`, `Click.last`; Baughn 2026-12-25: a floor click by a machine used to finish at once, so no
+  waypoint could be set near one); never back at the start spot,
   neither as the first waypoint nor as the finish; a cable's or pipe's route takes at most 64 waypoints
   (`RoutePlacer.MAX_WAYPOINTS`, one a block over a full kit; not a track's); sneak-click takes back a waypoint (and draws the route left as
   particles) or cancels; a failed click's note says how to cancel the route; a route lapses (`RoutePlacer.lapse`: another
@@ -1067,14 +1070,14 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   outside it, `Click.under`). A route's path is the spec's type (`Spec<P>`, `Routed<P>`).
   The placers' end is `CableRouter.End` for both (a pipe's: attach -1, dir as a face; `PipePlacer.end` adapts it,
   `PipeEndAdapterTest`); the routers and their direction orders are unchanged.
-- A pipe click or aim on a surface beside a machine goes to the machine's free port within 0.75 blocks of the point
-  clicked, to start or to finish (`PipePlacer.snapToPort`, Baughn 2026-12-05: as cables go to a terminal). The neighbours
+- A pipe's start on a surface beside a machine, or its last waypoint there clicked again, goes to the machine's free port
+  within 0.75 blocks of the point clicked (`PipePlacer.snapToPort`, Baughn 2026-12-05: as cables go to a terminal). The neighbours
   are the cables' (`CablePlacer.nearPorts`), and of the ports on a neighbour's face the nearest free one is taken. Passed
   over, so that the click is a point on the surface as before: a taken port; one a pipe of the kit's bore can't leave
   (`PipeRouter.open`, the search's own first step: an old pipe right in front); and every port of the machine the route
   starts on (a tank's high port brought down to the floor went to the same tank's low one). The machine is
   `FluidDevice.machine()` of `FluidPlacement.deviceAt`: a multiblock's device for its ghost cells, a box of tanks, a stack
-  of exchangers, a column. A cable beside its start's terminal is at the start ("That's the start"), as before. The preview
+  of exchangers, a column. A cable goes to any terminal but the one it starts at. The preview
   names the port it goes to by the device's name for it (`FluidPort.label`): "Pipe: 3 blocks — connects: Cooling water
   inlet", before a start the name alone; every device's ports are looked at so in `port_labels_machines_*`. A click on a pipe, a
   fitting, a device or a machine's own port stays what it is, and a pipe's end or fitting in a voxel block beside the click

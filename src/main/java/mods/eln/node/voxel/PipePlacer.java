@@ -30,7 +30,7 @@ public final class PipePlacer {
         @Override
         RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, KitSpec spec,
                                 RoutePlacer.Plan plan, boolean click) {
-            return PipePlacer.endAt(level, pos, face, hit, eye, tier, spec, plan, true);
+            return RoutePlacer.nearPort(plan, snap -> PipePlacer.endAt(level, pos, face, hit, eye, tier, spec, plan, snap));
         }
 
         /** A port of the block clicked, never the one beside it that endAt goes to: the Toolbag asks every kind whether

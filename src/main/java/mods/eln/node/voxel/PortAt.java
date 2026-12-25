@@ -124,7 +124,7 @@ public final class PortAt {
 
     /** A machine's terminal on the face aimed at (the edge a kit would take: CablePlacer.endAt), named. */
     static Named edge(Level level, NodeBase n, BlockPos pos, Direction face, Vec3 hit, Vec3 eye) {
-        CableRouter.End e = CablePlacer.endAt(level, pos, face, hit, eye, true, new long[1][], -1);
+        CableRouter.End e = CablePlacer.endAt(level, pos, face, hit, eye, true, true, new long[1][], -1);
         if (e == null || e.attach() < 0 || e.attach() == face.get3DDataValue() || e.attach() == (face.get3DDataValue() ^ 1)) return null;
         var side = mods.eln.misc.Direction.fromEnumFacing(face);
         LRDU lrdu = side.getLRDUGoingTo(mods.eln.misc.Direction.fromEnumFacing(Direction.from3DDataValue(e.attach())));

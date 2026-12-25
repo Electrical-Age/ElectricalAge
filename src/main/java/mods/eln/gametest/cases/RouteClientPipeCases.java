@@ -363,7 +363,11 @@ public final class RouteClientPipeCases {
             row("the start", both(c, kit, a, up, top(a)), "That's the start. Click elsewhere, or ...");
             row("the floor", both(c, kit, b, up, top(b)), "Pipe: 7 blocks \u2014 waypoint");
             row("behind the tank", both(c, kit, c.at(8, 0, 4), up, top(c.at(8, 0, 4))), "Pipe: ...");
-            row("beside the tank: its port, by name", both(c, kit, c.at(4, 0, 3), up, top(c.at(4, 0, 3)).add(0.3, 0, 0)), "Pipe: ... \u2014 connects: Low side port");
+            Vec3 beside = top(c.at(4, 0, 3)).add(0.3, 0, 0);
+            row("beside the tank: a waypoint", both(c, kit, c.at(4, 0, 3), up, beside), "Pipe: ... \u2014 waypoint");
+            c.kitClick(c.player(), kit, c.at(4, 0, 3), up, beside, false);
+            row("there again: its port, by name", both(c, kit, c.at(4, 0, 3), up, beside), "Pipe: ... \u2014 connects: Low side port");
+            RoutePlacer.undo(c.player(), level);
             Vec3 port = Vec3.atLowerCornerOf(t).add(0, 0.3, 0.5);
             row("the port itself", both(c, kit, t, Direction.WEST, port), "Pipe: ... \u2014 connects");
             row("the old pipe", both(c, kit, c.at(4, 1, 8), up, onPipe(c.at(4, 0, 8))), "Pipe: ... \u2014 joins");

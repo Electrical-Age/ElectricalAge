@@ -28,8 +28,8 @@ import java.util.List;
 
 /**
  * What a pipe kit does where it is aimed, as the cable kit (Baughn 2026-12-05): before a start a marker of the pipe's
- * size, the port cube only at a port, and why where none can start; a point near a machine's free port is that port (it
- * starts or finishes there, with the port cube and its name), but not one near a taken or blocked port, on a pipe, fitting
+ * size, the port cube only at a port, and why where none can start; a start near a machine's free port is that port, and so
+ * is a route's last waypoint there clicked again (with the port cube and its name; a cable's too), but not one near a taken or blocked port, on a pipe, fitting
  * or device, too far, or by the machine the route starts on; and the Toolbag starts from the
  * ports of the block clicked only.
  */
@@ -41,6 +41,7 @@ public final class PipeAimCases {
         cases.add(new Aim("markers"));
         cases.add(new Aim("no_room"));
         cases.add(new Aim("near_port"));
+        cases.add(new Aim("near_port_cable"));
         cases.add(new Aim("near_start_port"));
         cases.add(new Aim("from_high_port"));
         cases.add(new Aim("from_multiblock"));
@@ -136,6 +137,7 @@ public final class PipeAimCases {
                     case "markers" -> markers(c);
                     case "no_room" -> noRoom(c);
                     case "near_port" -> nearPort(c);
+                    case "near_port_cable" -> nearPortCable(c);
                     case "near_start_port" -> nearStartPort(c);
                     case "from_high_port" -> fromHighPort(c);
                     case "from_multiblock" -> fromMultiblock(c);
@@ -272,12 +274,14 @@ public final class PipeAimCases {
             row("and the preview names it", preview(c, kit, 4, 3, 0.5, 0.5), "Low side port");
             row("one further off isn't", text(boxes(c, kit, beside, UP, on(c, 4, 3, 0.3, 0.8))).equals("[" + cube + "]"), false);
             click(c, kit, 1, 3, 0.5, 0.5);
-            String far = preview(c, kit, 4, 3, 0.3, 0.8), near = preview(c, kit, 4, 3, 0.5, 0.5);
-            row("a route aimed further off adds a waypoint", far.endsWith(WAYPOINT) ? WAYPOINT : far, WAYPOINT);
-            row("beside the port it connects, and says to which of the face's two", near.endsWith(LOW) ? LOW : near, LOW);
+            ends("a route aimed further off adds a waypoint", preview(c, kit, 4, 3, 0.3, 0.8), WAYPOINT);
+            ends("beside the port too", preview(c, kit, 4, 3, 0.5, 0.5), WAYPOINT);
+            click(c, kit, 4, 3, 0.5, 0.5);
+            row("the click adds it", RoutePlacer.waypoints(c.player().getUUID()), 1);
+            ends("there again it connects, and says to which of the face's two", preview(c, kit, 4, 3, 0.5, 0.5), LOW);
             row("and has the port cube", text(boxes(c, kit, beside, UP, on(c, 4, 3, 0.5, 0.5))).contains(cube), true);
             click(c, kit, 4, 3, 0.5, 0.5);
-            row("the click finishes it there", PipePlacer.active(c.player().getUUID()) + ", piped " + piped(c, Direction.WEST), "false, piped true");
+            row("the second click finishes it there", PipePlacer.active(c.player().getUUID()) + ", piped " + piped(c, Direction.WEST), "false, piped true");
             // from a click beside another port, to the floor
             click(c, kit, 5, 2, 0.5, 0.6);
             click(c, kit, 1, 1, 0.5, 0.5);
@@ -285,23 +289,59 @@ public final class PipeAimCases {
             row("a route started beside a port starts at it", PipePlacer.active(c.player().getUUID()) + ", piped " + piped(c, Direction.NORTH), "false, piped true");
         }
 
-        /** A route started at a port, aimed at and clicked on the floor beside that port: for a pipe a waypoint; for a cable
-         *  the start. */
+        /**
+         * A cable led on over waypoints right beside the terminals of two sources (Dysnomia: none could be set there), then
+         * finished by its last waypoint clicked again, wherever beside the terminal that is: laid to it, over the others.
+         */
+        void nearPortCable(TestContext c) {
+            var p = c.player();
+            for (int x : new int[]{1, 5}) c.inVoxelBlocks(() -> c.source(Wp9aCases.SOURCE, c.at(x, 1, 7), 50));
+            KitSupply kit = KitSupply.of(CableKitItem.kit(CablePart.tierOf("Low Voltage Cable"), 16 * 64));
+            // (in front of the second's terminal; past it, either way; and right up to it)
+            for (double[] w : new double[][]{{0.5, 0.5}, {0.5, 0.9}, {0.5, 0.1}, {0.9, 0.9}, {0.9, 0.5}}) {
+                String at = w[0] + "," + w[1] + ": ";
+                c.kitClick(p, kit, c.at(1, 1, 7), UP, Vec3.atLowerCornerOf(c.at(1, 1, 7)).add(0.65, 0.1, 0.5), false);
+                click(c, kit, 2, 7, 0.5, 0.5);
+                row(at + "a waypoint beside the terminal it starts at", RoutePlacer.waypoints(p.getUUID()), 1);
+                click(c, kit, 2, 4, 0.5, 0.5);
+                ends(at + "beside the other's: a waypoint", preview(c, kit, 4, 7, w[0], w[1]), WAYPOINT);
+                click(c, kit, 4, 7, w[0], w[1]);
+                row(at + "set", RoutePlacer.waypoints(p.getUUID()), 3);
+                ends(at + "there again: the terminal", preview(c, kit, 4, 7, w[0], w[1]), CONNECTS);
+                click(c, kit, 4, 7, w[0], w[1]);
+                BlockPos end = c.at(4, 1, 7), way = c.at(2, 1, 4);
+                row(at + "laid over the waypoint to the terminal", RoutePlacer.active(p.getUUID()) + ", " + cableAt(c, way, -1) + ", " + cableAt(c, end, 5), "false, true, true");
+                forget(c);
+                for (BlockPos b : BlockPos.betweenClosed(c.at(2, 1, 1), c.at(4, 1, 9)))
+                    if (c.level().getBlockEntity(b) instanceof mods.eln.node.voxel.VoxelNodeEntity) c.level().setBlockAndUpdate(b, Blocks.AIR.defaultBlockState());
+            }
+            // the start's own terminal isn't an end: the cable ends open beside it
+            c.kitClick(p, kit, c.at(1, 1, 7), UP, Vec3.atLowerCornerOf(c.at(1, 1, 7)).add(0.65, 0.1, 0.5), false);
+            click(c, kit, 2, 7, 0.5, 0.5);
+            ends("beside the start's terminal again: an open end", preview(c, kit, 2, 7, 0.5, 0.5), " \u2014 open end");
+        }
+
+        /** Is there a cable in block b, with an end at the middle of its side face (-1: any)? */
+        static boolean cableAt(TestContext c, BlockPos b, int face) {
+            return c.level().getBlockEntity(b) instanceof mods.eln.node.voxel.VoxelNodeEntity e && e.getNode() instanceof mods.eln.node.voxel.VoxelNode n
+                && n.parts.stream().anyMatch(q -> q instanceof CablePart cp && (face < 0 || cp.cablePorts().stream().anyMatch(o -> o.face() == face && o.z() == 8)));
+        }
+
+        /** A route started at a port, aimed at and clicked on the floor beside that port: a waypoint. */
         void nearStartPort(TestContext c) {
             tank(c);
             c.inVoxelBlocks(() -> c.source(Wp9aCases.SOURCE, c.at(1, 1, 7), 50));
-            startThere(c, "pipe", iron(), c.at(5, 1, 3), Direction.WEST, new Vec3(0, 0.3, 0.5), 4, 3, WAYPOINT, 1);
-            startThere(c, "cable", KitSupply.of(CableKitItem.kit(CablePart.tierOf("Low Voltage Cable"), 256)), c.at(1, 1, 7), UP, new Vec3(0.65, 0.1, 0.5), 2, 7,
-                "That's the start. Finish elsewhere, or sneak-click to cancel.", 0);
+            startThere(c, "pipe", iron(), c.at(5, 1, 3), Direction.WEST, new Vec3(0, 0.3, 0.5), 4, 3);
+            startThere(c, "cable", KitSupply.of(CableKitItem.kit(CablePart.tierOf("Low Voltage Cable"), 256)), c.at(1, 1, 7), UP, new Vec3(0.65, 0.1, 0.5), 2, 7);
         }
 
-        void startThere(TestContext c, String kind, KitSupply kit, BlockPos device, Direction face, Vec3 in, int x, int z, String says, int waypoints) {
+        void startThere(TestContext c, String kind, KitSupply kit, BlockPos device, Direction face, Vec3 in, int x, int z) {
             var p = c.player();
             c.kitClick(p, kit, device, face, Vec3.atLowerCornerOf(device).add(in), false);
             row(kind + ": started at the port", RoutePlacer.active(p.getUUID()), true);
-            ends(kind + ": aimed at the floor beside it", preview(c, kit, x, z, 0.5, 0.5), says);
+            ends(kind + ": aimed at the floor beside it", preview(c, kit, x, z, 0.5, 0.5), WAYPOINT);
             click(c, kit, x, z, 0.5, 0.5);
-            row(kind + ": the route is on, waypoints after a click there", RoutePlacer.active(p.getUUID()) + " " + RoutePlacer.waypoints(p.getUUID()), "true " + waypoints);
+            row(kind + ": the route is on, waypoints after a click there", RoutePlacer.active(p.getUUID()) + " " + RoutePlacer.waypoints(p.getUUID()), "true 1");
             forget(c);
         }
 
@@ -337,6 +377,7 @@ public final class PipeAimCases {
             // (the tank itself still takes one from elsewhere)
             KitSupply kit = iron();
             click(c, kit, 5, 0, 0.5, 0.5);
+            click(c, kit, 5, 2, 0.5, 0.5);
             ends("from the floor to its north side", preview(c, kit, 5, 2, 0.5, 0.5), LOW);
         }
 
@@ -385,8 +426,10 @@ public final class PipeAimCases {
             KitSupply kit = iron();
             BlockPos before = at.relative(left).below(), beforeFront = at.relative(front).below();
             click(c, kit, 1, 1, 0.5, 0.5);
-            ends("a line along the floor to its left side says it goes to the cooling water",
+            c.kitClick(c.player(), kit, before, UP, Vec3.atLowerCornerOf(before).add(0.5, 1, 0.5), false);
+            ends("a line along the floor to its left side, clicked again, says it goes to the cooling water",
                 String.valueOf(c.previewAt(c.player(), kit, before, UP, Vec3.atLowerCornerOf(before).add(0.5, 1, 0.5))), CONNECTS + ": Cooling water inlet");
+            c.kitClick(c.player(), kit, beforeFront, UP, Vec3.atLowerCornerOf(beforeFront).add(0.5, 1, 0.5), false);
             ends("at its front, one port, by name too", String.valueOf(c.previewAt(c.player(), kit, beforeFront, UP, Vec3.atLowerCornerOf(beforeFront).add(0.5, 1, 0.5))), CONNECTS + ": Condensate outlet");
             forget(c);
             downFrom(c, "the makeup inlet", at, at, left, 0.75);
@@ -436,10 +479,11 @@ public final class PipeAimCases {
             c.level().setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
             Vec3 up = Vec3.atLowerCornerOf(wall).add(0.75, 0.4, 0);
             click(c, kit, 1, 1, 0.5, 0.5);
-            ends("the other port of that face, free and in reach, is taken instead", String.valueOf(c.previewAt(p, kit, wall, Direction.NORTH, up)), CONNECTS + ": High side port");
+            c.kitClick(p, kit, wall, Direction.NORTH, up, false);
+            ends("clicked again, the other port of that face, free and in reach, is taken instead", String.valueOf(c.previewAt(p, kit, wall, Direction.NORTH, up)), CONNECTS + ": High side port");
         }
 
-        /** Laid by a click beside the machine: the next port in reach there isn't named over the "Laid" line. */
+        /** Laid by a waypoint clicked again beside the machine: the next port in reach there isn't named over the "Laid" line. */
         void justLaid(TestContext c) {
             tank(c);
             KitSupply kit = iron();
@@ -447,7 +491,7 @@ public final class PipeAimCases {
             c.level().setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
             Vec3 up = Vec3.atLowerCornerOf(wall).add(0.75, 0.4, 0);
             click(c, kit, 1, 1, 0.5, 0.5);
-            c.kitClick(c.player(), kit, wall, Direction.NORTH, up, false);
+            for (int k = 0; k < 2; k++) c.kitClick(c.player(), kit, wall, Direction.NORTH, up, false);
             row("laid to the port", piped(c, Direction.WEST) + ", " + PipePlacer.active(c.player().getUUID()), "true, false");
             row("still aimed there: nothing said", c.previewAt(c.player(), kit, wall, Direction.NORTH, up), null);
             preview(c, kit, 1, 7, 0.5, 0.5);

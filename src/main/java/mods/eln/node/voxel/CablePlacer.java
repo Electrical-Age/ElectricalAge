@@ -28,9 +28,13 @@ public final class CablePlacer {
     static final RoutePlacer.Spec<List<CableRouter.Step>> ROUTE = new RoutePlacer.Spec<>("cable", "a device or cable", 0xFFB040, 0.7f) {
         @Override
         RoutePlacer.Click endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, RoutePlacer.Plan plan, boolean click) {
+            return RoutePlacer.nearPort(plan, snap -> clickAt(level, pos, face, hit, eye, tier, plan == null, snap));
+        }
+
+        private RoutePlacer.Click clickAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, boolean start, boolean snap) {
             long[][] join = new long[1][];
             // (an old pinless fitting: the end is where its pin will be; it gets the pin only when the route lays, lay)
-            CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, eye, plan == null, join, tier);
+            CableRouter.End at = CablePlacer.endAt(level, pos, face, hit, eye, start, snap, join, tier);
             if (at == null) {
                 String why = portRefusal(level, pos, hit, eye);
                 return why != null ? RoutePlacer.Click.refused(why) : RoutePlacer.Click.none(noEnd(level, pos));
@@ -796,13 +800,14 @@ public final class CablePlacer {
     /** A click as a routing end: on a device, its face's nearest edge; on a cable, a point of it; else a point on the
      *  face clicked. join (out) gets the junction point for a cable. */
     static CableRouter.End endAt(Level level, BlockPos pos, Direction face, Vec3 hit, boolean start, long[][] join) {
-        return endAt(level, pos, face, hit, null, start, join, -1);
+        return endAt(level, pos, face, hit, null, start, start, join, -1);
     }
 
     /** The same for a kit of that tier (-1: any): a device off centre ends at its nearest pin of the kit's kind. What
      *  is clicked: VoxelPick, by the line of sight from eye (null: the point hit alone); where on it (the pin, the
-     *  branch point): nearest where that line met it (VoxelPick.Met), not the hit, which may be on another part's outline. */
-    static CableRouter.End endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, boolean start, long[][] join, int tier) {
+     *  branch point): nearest where that line met it (VoxelPick.Met), not the hit, which may be on another part's outline.
+     *  snap: a surface near a device's port is that port (snapToPort; when: RoutePlacer.nearPort). */
+    static CableRouter.End endAt(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, boolean start, boolean snap, long[][] join, int tier) {
         var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, level));
         double hx = hit.x - pos.getX(), hy = hit.y - pos.getY(), hz = hit.z - pos.getZ();
         if (n instanceof VoxelNode v) {
@@ -875,7 +880,7 @@ public final class CablePlacer {
             }
             return new CableRouter.End(p[0], p[1], p[2], edge, start ? f : CableRouter.reverse(f));
         }
-        CableRouter.End snapped = snapToPort(level, pos, face, hx, hy, hz, start, join, tier);
+        CableRouter.End snapped = snap ? snapToPort(level, pos, face, hx, hy, hz, start, join, tier) : null;
         if (snapped != null) return snapped;
         return surface(pos, face, hx, hy, hz);
     }
@@ -1132,7 +1137,8 @@ public final class CablePlacer {
      * A click on the surface within three quarters of a block of a machine beside it (so anywhere from the middle of the
      * next cell on), where the machine has a connector on that edge: the end goes to its port, as if the machine had
      * been clicked (AdventurAgent: a run laid from the floor next to a Signal Source stopped short of it, looked
-     * connected and wasn't; Baughn: a cable must never look connected without being so). The machine is a transparent
+     * connected and wasn't; Baughn: a cable must never look connected without being so). During a route only the last
+     * waypoint clicked again goes there (RoutePlacer.nearPort). The machine is a transparent
      * node, or a six-node device on the same surface (hosted in a VoxelNode). Null if there's no such machine.
      */
     static CableRouter.End snapToPort(Level level, BlockPos pos, Direction face, double hx, double hy, double hz, boolean start, long[][] join, int tier) {
@@ -1160,7 +1166,7 @@ public final class CablePlacer {
                 // the machine's face toward the cable, low on the edge the cable lies along
                 Vec3 hit = Vec3.atCenterOf(nb).add(-d.getStepX() * 0.5, -d.getStepY() * 0.5, -d.getStepZ() * 0.5)
                     .add(-face.getStepX() * 0.45, -face.getStepY() * 0.45, -face.getStepZ() * 0.45);
-                e = endAt(level, nb, d.getOpposite(), hit, null, start, join, tier);
+                e = endAt(level, nb, d.getOpposite(), hit, null, start, false, join, tier);
                 if (e == null) continue;   // (no connector on that edge)
             }
             best = e;
@@ -1221,12 +1227,12 @@ public final class CablePlacer {
     }
 
     public static CableRouter.End endAtForTests(Level level, BlockPos pos, Direction face, Vec3 hit, boolean start, long[][] join, int tier) {
-        return endAt(level, pos, face, hit, null, start, join, tier);
+        return endAt(level, pos, face, hit, null, start, start, join, tier);
     }
 
     /** ... as a real player's click, traced from eye. */
     public static CableRouter.End endAtForTests(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, boolean start, long[][] join, int tier) {
-        return endAt(level, pos, face, hit, eye, start, join, tier);
+        return endAt(level, pos, face, hit, eye, start, start, join, tier);
     }
 
     /**

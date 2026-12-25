@@ -34,9 +34,14 @@ public final class RoutePlacer {
      * machine's connector or port; a join always finishes); whether the preview marks it as a machine's port (with no
      * end: a port is there, refused for refusal: Click.refused). name: the port's, for the player to read, where the end
      * went to one beside the point clicked (null: none). under: half the width (voxels) of the old pipe at the
-     * join, for a marker to show outside it (0: none).
+     * join, for a marker to show outside it (0: none). last: this port takes the place of the last waypoint, clicked
+     * again beside it (nearPort).
      */
-    public record Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal, String name, int under) {
+    public record Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal, String name, int under, boolean last) {
+        public Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal, String name, int under) {
+            this(at, join, finish, port, refusal, name, under, false);
+        }
+
         public Click(CableRouter.End at, long[] join, boolean finish, boolean port, String refusal) {
             this(at, join, finish, port, refusal, null, 0);
         }
@@ -52,7 +57,7 @@ public final class RoutePlacer {
 
         /** The click in text, the same for equal clicks. */
         public String key() {
-            return at + java.util.Arrays.toString(join) + finish + port + refusal + name + under;
+            return at + java.util.Arrays.toString(join) + finish + port + refusal + name + under + last;
         }
     }
 
@@ -553,10 +558,11 @@ public final class RoutePlacer {
             }
             return true;
         }
-        // finish: at a machine, a cable or pipe, or the last waypoint (taken off for the route, and put back unless the
-        // route is laid, however the click ends)
-        CableRouter.End end = again ? plan.waypoints.remove(plan.waypoints.size() - 1) : at;
-        boolean putBack = again;
+        // finish: at a machine, a cable or pipe, or the last waypoint or the port beside it (the waypoint taken off for the
+        // route, and put back unless the route is laid, however the click ends)
+        CableRouter.End last = again || c.last() ? plan.waypoints.remove(plan.waypoints.size() - 1) : null;
+        CableRouter.End end = again ? last : at;
+        boolean putBack = last != null;
         try {
             Routed<P> r = null;
             if (mine != null && !k.endsAt(mine, plan.start, end)) mine = otherEnd(player);   // (found for another end: routed here)
@@ -596,7 +602,7 @@ public final class RoutePlacer {
             player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Laid %1$ of %2$", KitItem.blocksText(len), k.noun)));
             return true;
         } finally {
-            if (putBack) plan.waypoints.add(end);
+            if (putBack) plan.waypoints.add(last);
         }
     }
 
@@ -654,6 +660,21 @@ public final class RoutePlacer {
     private static <P> void redraw(Spec<P> k, ServerPlayer player, ServerLevel level, Plan plan) {
         Routed<P> r = route(k, level, plan, null, null);
         if (r.error() == null) show(player, level, k, r);
+    }
+
+    /**
+     * A click's end by endAt (given whether a surface goes to a machine's port near it, snapToPort). A start goes there.
+     * With a route on, a click on a surface is a waypoint however near a port (Dysnomia couldn't lead a cable out from
+     * between two devices; Baughn 1586140601773068341), and that waypoint clicked again goes to the port, so a route still
+     * can't end beside one and only look connected. The port then takes the waypoint's place (Click.last): over a waypoint
+     * just past the port the route would come back across itself. Not to the port the route starts at: the end is open there.
+     */
+    static Click nearPort(Plan plan, java.util.function.Function<Boolean, Click> endAt) {
+        Click c = endAt.apply(plan == null);
+        if (plan == null || !again(plan, c)) return c;
+        Click port = endAt.apply(true);
+        return port.finish() && !sameSpot(plan.start, port.at())
+            ? new Click(port.at(), port.join(), true, port.port(), port.refusal(), port.name(), port.under(), true) : c;
     }
 
     /** Is the aim c at the plan's last waypoint again (a plain surface click there: the route ends there)? */

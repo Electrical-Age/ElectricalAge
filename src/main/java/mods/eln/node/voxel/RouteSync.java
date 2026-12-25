@@ -237,6 +237,7 @@ public final class RouteSync {
             writeText(out, c.refusal());
             writeText(out, c.name());
             out.writeByte(c.under());
+            out.writeBoolean(c.last());
         } catch (IOException ignored) {
         }
         return bos.toByteArray();
@@ -260,7 +261,7 @@ public final class RouteSync {
         int plan = in.readInt();
         CableRouter.End at = in.readBoolean() ? readEnd(in) : null;
         long[] join = readPoint(in);
-        return new Aim(pos, face, cell, plan, new RoutePlacer.Click(at, join, in.readBoolean(), in.readBoolean(), readText(in), readText(in), in.readByte()));
+        return new Aim(pos, face, cell, plan, new RoutePlacer.Click(at, join, in.readBoolean(), in.readBoolean(), readText(in), readText(in), in.readByte(), in.readBoolean()));
     }
 
     /** Tell the player the end its aim resolves to (KitPreview.tick, on every new aim). */
@@ -516,7 +517,7 @@ public final class RouteSync {
             KitSpec back2 = readPlan(new DataInputStream(new java.io.ByteArrayInputStream(qb, 1, qb.length - 1))).spec();
             if (!java.util.Objects.equals(ks, back2)) return "spec " + ks + " came back " + back2;
         }
-        Aim a = new Aim(new BlockPos(1, -2, 3), 4, new net.minecraft.core.Vec3i(9, -17, 30), 7, new RoutePlacer.Click(end, join, true, false, "why", "IN", 5));
+        Aim a = new Aim(new BlockPos(1, -2, 3), 4, new net.minecraft.core.Vec3i(9, -17, 30), 7, new RoutePlacer.Click(end, join, true, false, "why", "IN", 5, true));
         byte[] ab = aimBytes(a);
         Aim aa = readAim(new DataInputStream(new java.io.ByteArrayInputStream(ab, 1, ab.length - 1)));
         if (!aa.pos().equals(a.pos()) || aa.face() != 4 || !aa.cell().equals(a.cell()) || aa.plan() != 7 || !end.equals(aa.click().at())
