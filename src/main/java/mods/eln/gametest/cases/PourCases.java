@@ -917,6 +917,10 @@ public final class PourCases {
                     for (int x : new int[]{1, 5}) {
                         got += level.isRainingAt(c.at(x, 2, 1)) ? "rain, " : "dry, ";
                         level.setBlock(c.at(x, 1, 1), Liquid.GASOLINE.source(), 3);
+                        // (a flame handed on to it: FuelBlock.tick)
+                        at(c, c.at(x, 1, 1)).tick(level, c.at(x, 1, 1), level.getRandom());
+                        got += (fire(c, c.at(x, 2, 1)) ? "handed on" : "out") + ", ";
+                        level.setBlock(c.at(x, 2, 1), Blocks.AIR.defaultBlockState(), 2);
                         level.setBlock(c.at(x + (x == 1 ? 1 : -1), 1, 1), Blocks.LAVA.defaultBlockState(), 3);
                         got += (fire(c, c.at(x, 2, 1)) ? "lit" : "dark") + "; ";
                     }
@@ -927,7 +931,7 @@ public final class PourCases {
         }
 
         public void measure(TestContext c) {
-            c.check("dark in the rain, lit under a roof", got.equals("rain, dark; dry, lit; "), got);
+            c.check("dark in the rain, lit under a roof", got.equals("rain, out, dark; dry, handed on, lit; "), got);
         }
     }
 
