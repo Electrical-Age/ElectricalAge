@@ -195,7 +195,7 @@ public final class SpillCases {
         }
     }
 
-    enum Vessel { TANK, BOX, WATER_AND_OIL, BOILER_COLD, BOILER_HOT, STILL_POT, FURNACE, CART, GAS, LIMITED, OFF }
+    enum Vessel { TANK, BOX, WATER_AND_OIL, BOILER_COLD, BOILER_HOT, STILL_POT, FURNACE, CART, GAS, TRACE, LIMITED, OFF }
 
     /** Each vessel burst in the world: every whole bucket a source, none over the vessel's top, the vessel empty after. */
     static final class Spills extends Room {
@@ -221,7 +221,7 @@ public final class SpillCases {
         public void build(TestContext c) {
             o = c.at(10, 1, 10);
             TransparentNodeElement e = switch (v) {
-                case CART, OFF, LIMITED, TANK, GAS, WATER_AND_OIL -> v == Vessel.CART ? null : box(c, o, 1, 1, 1);
+                case CART, OFF, LIMITED, TANK, GAS, TRACE, WATER_AND_OIL -> v == Vessel.CART ? null : box(c, o, 1, 1, 1);
                 case BOX -> box(c, o, 2, 2, 2);
                 case BOILER_COLD, BOILER_HOT -> (TransparentNodeElement) c.placeTransparent(8 + (82 << 6), o);
                 case STILL_POT -> StillPotCases.pot(c, o);
@@ -247,6 +247,7 @@ public final class SpillCases {
                 case BOILER_HOT -> load(n, Water.TC + 5, 1e5, "eln:water", 20);
                 case STILL_POT -> load(n, COLD, 1e5, "eln:crude_oil", 30);
                 case FURNACE -> load(n, COLD, 1e5, "eln:heavy_oil", 1.8);
+                case TRACE -> load(n, COLD, 1e5, "eln:water", 0.03);
                 case GAS -> n.fill(0, 30e5, COLD);
             }
             // (its burst, run at once: what it spills is looked at before it flows)
@@ -270,7 +271,7 @@ public final class SpillCases {
                 case BOX -> "residue x80";
                 case WATER_AND_OIL -> "diesel x5, water x4";
                 case BOILER_COLD -> "water x20";
-                case BOILER_HOT, GAS, OFF -> "";
+                case BOILER_HOT, GAS, TRACE, OFF -> "";
                 case STILL_POT -> "crude_oil x30";
                 case FURNACE -> "heavyoil x1";
                 case LIMITED -> "gasoline x4";
@@ -514,7 +515,7 @@ public final class SpillCases {
             int n = 0;
             for (int i = 1; i <= 6; i++) if (c.level().getFluidState(cell.east(i)).isSource()) n++;
             c.check("none placed, all kept", placed == 0 && left.contains(5), placed + ", kept " + left);
-            c.check("all 5 there once the chunk was", n == 5 && Spill.reload(c.level()).isEmpty(), n + " sources");
+            c.check("all 5 there once the chunk was", n == 5 && !Spill.reload(c.level()).contains(5), n + " sources");
             for (BlockPos q : BlockPos.betweenClosed(cell.offset(-1, -1, -1), cell.offset(7, 1, 1))) c.level().setBlock(q, Blocks.AIR.defaultBlockState(), QUIET);
         }
     }

@@ -148,6 +148,9 @@ public final class Spill {
     /** The most sources a spill places in a tick, and the most blocks it looks at for them (about 5 ms, measured). */
     static final int PER_TICK = 512, LOOKS_PER_TICK = 8192;
 
+    /** Less than this many buckets leaves no puddle (the water in a turbine's steam). */
+    static final double LEAST = 0.05;
+
     /** Put it into the world round the vessel's blocks cells. Returns the source blocks placed at once. */
     public int pour(ServerLevel level, Collection<BlockPos> cells) {
         if (limit == 0 || cells.isEmpty()) return 0;
@@ -167,7 +170,7 @@ public final class Spill {
             room -= n;
         }
         if (parts.isEmpty()) {
-            out.stream().max(Comparator.comparingDouble(Liquid::buckets)).ifPresent(l -> puddle(level, new Flood(level, cells, 0), l.fluid));
+            out.stream().filter(l -> l.buckets >= LEAST).max(Comparator.comparingDouble(Liquid::buckets)).ifPresent(l -> puddle(level, new Flood(level, cells, 0), l.fluid));
             return 0;
         }
         Rest rest = new Rest(List.copyOf(cells), parts, parts.stream().mapToInt(Part::buckets).sum());
@@ -185,12 +188,14 @@ public final class Spill {
         Rests all = level.getDataStorage().get(Rests.TYPE);
         if (all == null || all.list.isEmpty()) return;
         // (one a tick, in turn: big bursts at once don't add up)
-        Rest r = all.list.removeFirst();
-        if (r.ready(level)) {
+        for (Rest r : all.list) {
+            if (!r.ready(level)) continue;
+            all.list.remove(r);
             r.place(level);
+            if (!r.parts.isEmpty()) all.list.add(r);
             all.setDirty();
+            return;
         }
-        if (!r.parts.isEmpty()) all.list.add(r);
     }
 
     /** Sources of fluid still to place. */
@@ -239,8 +244,10 @@ public final class Spill {
                 Part l = parts.poll();
                 BlockPos p = flood.place(l.fluid, 8);
                 if (p == null) {
-                    if (flood.looks <= 0 || flood.unloaded != null) parts.addFirst(l);
-                    if (flood.looks > 0) {
+                    if (flood.left <= 0) flood.unloaded = null;   // (it has looked far enough)
+                    boolean later = flood.looks <= 0 && flood.left > 0;
+                    if (later || flood.unloaded != null) parts.addFirst(l);
+                    if (!later) {
                         if (flood.unloaded == null) parts.clear();
                         waits = flood.unloaded;
                         flood = null;

@@ -109,7 +109,8 @@ Tank Minecart and a pressure tank car too, puts a source block into the world fo
 bottom layer first, after the blast. A burst pipe doesn't, nor anything with explosions off. What is over its boiling point at 1 atm
 boils away first, the lightest first, on the liquid's own heat: water at 379 C is all steam, hot crude comes out as
 residue. A layer pours out as crude if it still is one, else as its main liquid, a blend as the heaviest that is a tenth of
-it. Under a bucket in all, a puddle that dries up in one to four seconds. It lies where it would flow: down first, then the nearest free
+it. Under a bucket in all, a puddle that dries up in one to four seconds; under a twentieth, nothing (steam turbines
+burst too, but hold steam). It lies where it would flow: down first, then the nearest free
 block, over liquids that lie there already, up to the vessel's top, and only by steps the game lets the fluid
 make (`FlowingFluid.canMaybePassThrough`, where claims mods stop fluids). It looks at 4096 blocks and 16 a bucket at
 most; only what finds no place in those is lost. 512 blocks a tick; the rest, and what would go on into a chunk that isn't loaded,
