@@ -113,7 +113,7 @@ class PipeSelfCrossTest {
         String found = routes + " routes, " + crossed + " crossed themselves, " + round + " of them went round; the others: " + not;
         System.out.printf("pipe self-crossing: %s; first search %.1f ms, second %.1f ms, %.1f at most%n", found, first / 1e6 / crossed, second / 1e6 / crossed, most / 1e6);
         // (a change meant to alter pipe routes records the new line here)
-        assertEquals("5691 routes, 839 crossed themselves, 634 of them went round; the others: {crosses again=23, no path on leg N=182}", found);
+        assertEquals("5691 routes, 953 crossed themselves, 619 of them went round; the others: {crosses again=23, no path on leg N=310, one leg=1}", found);
     }
 
     private static List<String> points(List<long[]> pts) {

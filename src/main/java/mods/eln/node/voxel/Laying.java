@@ -115,8 +115,8 @@ public final class Laying {
         return c.isEmpty() ? null : "the route crosses itself at " + at.get(i).toShortString();
     }
 
-    /** Where a route crosses itself: its pieces earlier and later (indices), and the voxels (world, {x0, y0, z0, x1, y1, z1})
-     *  they share. */
+    /** Where a route crosses itself: its pieces earlier and later (indices; the same: a pipe's piece over itself), and the
+     *  voxels (world, {x0, y0, z0, x1, y1, z1}) they share. */
     record Cross(int earlier, int later, long[] box) {
     }
 
@@ -137,6 +137,7 @@ public final class Laying {
             long x = 16L * bp.getX() + p[0], y = 16L * bp.getY() + p[1], z = 16L * bp.getZ() + p[2];
             out.add(new Cross(i - 1, i, round(new long[]{x, y, z})));
         }
+        if (part instanceof PipePart p) loops(p, bp, i, out);
         for (int j = 0; j < i; j++) {
             if (!at.get(j).equals(bp)) continue;
             VoxelPart other = parts.get(j);
@@ -158,6 +159,29 @@ public final class Laying {
                 }
         }
         ends(at, parts, i, out);
+    }
+
+    /**
+     * Where a pipe's piece (the route's part i) runs over itself, having turned round inside its block: the middles of two
+     * of its runs meet, other than at a bend between them. Not where only their walls do (a wide pipe's way from a port to
+     * one close beside it), nor where it goes a step back the way it came (from a port off the lattice: Router.jog).
+     */
+    private static void loops(PipePart p, BlockPos bp, int i, List<Cross> out) {
+        List<long[]> line = new ArrayList<>();   // (its points, without the steps it takes back)
+        for (int k = 0; k < p.points.length; k += 3) {
+            long[] q = {p.points[k], p.points[k + 1], p.points[k + 2]};
+            while (line.size() > 1 && PipeRouter.dirOf(line.getLast(), q) == (PipeRouter.dirOf(line.get(line.size() - 2), line.getLast()) ^ 1)) line.removeLast();
+            if (line.isEmpty() || !java.util.Arrays.equals(line.getLast(), q)) line.add(q);
+        }
+        List<long[]> runs = new ArrayList<>();
+        for (int k = 1; k < line.size(); k++) {
+            long[] a = line.get(k - 1), b = line.get(k), run = {a[0], a[1], a[2], b[0], b[1], b[2]};
+            for (int j = 0; j < k - 2; j++) {
+                long[] m = shared(runs.get(j), run);
+                if (m != null) out.add(new Cross(i, i, round(new long[]{16L * bp.getX() + m[0], 16L * bp.getY() + m[1], 16L * bp.getZ() + m[2]})));
+            }
+            runs.add(run);
+        }
     }
 
     /**

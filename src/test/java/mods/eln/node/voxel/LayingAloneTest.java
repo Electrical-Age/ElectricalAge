@@ -95,4 +95,30 @@ public class LayingAloneTest {
         assertNotNull(why);
         assertTrue(why.startsWith("the route crosses itself"), why);
     }
+
+    private static String pipe(PipeSpec spec, long[]... pts) {
+        PipePlacer.Pieces p = PipePlacer.pieces(spec, List.of(pts), List.of());
+        assertEquals(1, p.parts().size(), "all in one block");
+        return Laying.checkAlone(p.at(), p.parts());
+    }
+
+    private static long[] p(long x, long y, long z) {
+        return new long[]{x, y, z};
+    }
+
+    /** A pipe turning round inside one block is one piece: over itself it is refused like two; its bends lie over none. */
+    @Test
+    void aPipesLoopInsideABlockIsRefused() {
+        String why = pipe(PipeSpec.IRON, p(4, 4, 8), p(12, 4, 8), p(12, 4, 12), p(8, 4, 12), p(8, 4, 4));
+        assertEquals("the route crosses itself at 0, 0, 0", why);
+        for (PipeSpec spec : List.of(PipeSpec.IRON, PipeSpec.LARGE_ALLOY)) {
+            assertNotNull(pipe(spec, p(4, 4, 8), p(12, 4, 8), p(12, 4, 12), p(8, 4, 12), p(8, 4, 8)));   // (ends on itself)
+            assertNull(pipe(spec, p(4, 4, 8), p(12, 4, 8), p(12, 4, 12), p(4, 4, 12)));   // (back beside itself)
+            assertNull(pipe(spec, p(0, 4, 8), p(4, 4, 8), p(4, 4, 9), p(0, 4, 9)));   // (to a port beside its own)
+            assertNull(pipe(spec, p(9, 0, 7), p(9, 4, 7), p(9, 4, 8), p(8, 4, 8), p(12, 4, 8), p(12, 4, 12)));   // (a jog, and back over it)
+        }
+        assertNull(pipe(PipeSpec.LARGE_ALLOY, p(4, 4, 8), p(8, 4, 8), p(8, 4, 12), p(12, 4, 12)));
+        assertNull(pipe(PipeSpec.LARGE_ALLOY, p(4, 4, 4), p(8, 4, 4), p(8, 4, 8), p(12, 4, 8), p(12, 4, 12)));
+        assertNull(pipe(PipeSpec.LARGE_ALLOY, p(4, 4, 4), p(8, 4, 4), p(8, 8, 4), p(8, 8, 8), p(12, 8, 8)));
+    }
 }

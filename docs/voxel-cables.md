@@ -874,15 +874,16 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     (`Router.LegStart`): a click's has 200 ms, and a long route's first legs may take most of that. If it runs out of time the
     answer is that ("too far or tangled"), not that the route crosses itself. A stop on the route's own earlier part is told
     without a search (`Router.shut`). It rests on nothing of its own, so nothing is new to the gate: its replay is in the
-    plain world. In the random scenes three in four such routes find a way (`PipeSelfCrossTest`: 634 of 839); most of the others have
+    plain world. In the random scenes two in three such routes find a way (`PipeSelfCrossTest`: 619 of 953); most of the others have
     a waypoint on their own earlier leg. If none is found the first route stands, and is refused by the preview
     (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words: "Can't lay: the
     route crosses itself at ...". Of either kind, such a route's last point isn't taken as a waypoint (`RoutePlacer.refusedAlone`):
-    every finish after it would be refused. At most three searches for a pipe: this one, and one without the joined pipe's
+    every finish after it would be refused. A loop inside one block, all one piece, is a crossing too (`Laying.loops`: the
+    middles of two of its runs meet; a step back along itself, as from a port off the lattice, is none). At most three searches for a pipe: this one, and one without the joined pipe's
     voxels. Not solved: a route that crosses itself and also the pipe it joins, with that pipe's voxels in its way too, is
     refused for the join, with no search for a way round itself; and an extra-large pipe's way round may be found and
     then refused as crossing again, as the sweep of a step leaves out the outer corner of a bend (`Router.freeStepBlocked`),
-    which the piece laid has.
+    which the piece laid has. A loop inside the block of the joined pipe isn't seen (the check is of the pieces beside it).
     `SelfCrossCases` (`pipe_route_over_its_first_leg*`, `_onto_its_first_leg`, `_beside_its_first_leg`).
   - `RouteWorldCases` has a digest of whole kits' routes of both kinds in random little worlds, joins, waypoints and refusals
     included (`RouteWorlds`): a change meant to change no route changes none there.
