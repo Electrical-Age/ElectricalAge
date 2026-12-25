@@ -35,8 +35,13 @@ public final class RouteNoteHud {
         if (text == null || left <= 0 || mc.player == null) return;
         int alpha = (int) (255 * Math.min(1.0, left / (double) FADE_MS));
         if (alpha < 8) return;   // (near 0 the font draws it opaque)
-        // (the action bar's line is centred 68 px above the bottom; this one a line above it)
-        int w = mc.font.width(text);
-        g.text(mc.font, text, (g.guiWidth() - w) / 2, g.guiHeight() - 68 - 4 - 12, (alpha << 24) | 0xFF9090, true);
+        // (the action bar's line is centred 68 px above the bottom; this one a line above it, one too wide for the screen in
+        // as many lines as it takes, upward)
+        var lines = mc.font.split(net.minecraft.network.chat.Component.literal(text), g.guiWidth() - 16);
+        int y = g.guiHeight() - 68 - 4 - 12 - 10 * (lines.size() - 1);
+        for (var line : lines) {
+            g.text(mc.font, line, (g.guiWidth() - mc.font.width(line)) / 2, y, (alpha << 24) | 0xFF9090, true);
+            y += 10;
+        }
     }
 }

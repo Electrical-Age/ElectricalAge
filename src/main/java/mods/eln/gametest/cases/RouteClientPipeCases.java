@@ -221,7 +221,7 @@ public final class RouteClientPipeCases {
             start(c, few, ka, top(ka));
             click(c, few, kb);
             RouteSync.sendClickForTests(p, List.of(k, plus(k, 0, 16), plus(l, 0, 16), l), 0);
-            row("a kit too short for the detour (112): nothing laid or taken", click(c, few, kb) + " " + c.level().getBlockState(c.at(3, 1, 8)).isAir(), "client, 1 waypoints, 0: Need 7 blocks of pipe (this kit has 6.25 blocks). Sneak-click to undo. true");
+            row("a kit too short for the detour (112): nothing laid or taken", click(c, few, kb) + " " + c.level().getBlockState(c.at(3, 1, 8)).isAir(), "client, 1 waypoints, 0: Need 7 blocks of pipe (this kit has 6.25 blocks) true");
             RoutePlacer.forget(p.getUUID());
 
             // an old pipe along lane 8: from it to a waypoint, onto it, along inside it, and burst since
@@ -636,7 +636,7 @@ public final class RouteClientPipeCases {
             ClickCase.start(c, few, c.at(1, 0, 8), top(c.at(1, 0, 8)));
             ClickCase.click(c, few, c.at(6, 0, 8));
             rows.add(new String[]{"a finish the kit is too short for", ClickCase.click(c, few, c.at(6, 0, 8)),
-                "server (none), 1 waypoints, 0: Need 5 blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks). Sneak-click to undo."});
+                "server (none), 1 waypoints, 0: Need 5 blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks)"});
         }
 
         public void measure(TestContext c) {
@@ -815,6 +815,14 @@ public final class RouteClientPipeCases {
             VoxelNode a = c.voxelByEntity(s.above()), b = c.voxelByEntity(e.above());
             row("laid from its start through its waypoint, in that size", p.lastActionBar() + " " + (a == null || b == null ? null : List.of(((PipePart) a.parts.get(0)).spec.equals(two),
                 ((PipePart) b.parts.get(0)).spec.equals(two), c.voxelByEntity(w.above()) != null)), "Laid 10 blocks of pipe [true, true, true]");
+            // (a cable's route still on in the tick the pipe kit comes to hand: not made a pipe's)
+            p.setItemInHand(hand, mods.eln.node.voxel.CableKitItem.kit(RouteClientClickCases.LV, 1024));
+            c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(c.at(1, 0, 5)).add(0, 0, -3), false);
+            p.setItemInHand(hand, PipeKitItem.kitVoxels(0, 1024));
+            mods.eln.node.voxel.ToolbagItem.choice(p, mods.eln.node.voxel.ToolbagItem.CHOOSE, mods.eln.node.voxel.ToolbagItem.Kind.pipe(two));
+            RouteSync.PlanState on = RouteSync.stateForTests(p.getUUID());
+            row("another kit's route is left alone", p.lastActionBar() + " " + on.active() + " " + (on.spec() instanceof mods.eln.node.voxel.PipeSpec), "Pipe kit: Iron pipe, 2, standard wall true false");
+            RoutePlacer.forget(p.getUUID());
             mods.eln.node.voxel.ToolbagItem.choice(p, mods.eln.node.voxel.ToolbagItem.CHOOSE, mods.eln.node.voxel.ToolbagItem.Kind.pipe(mods.eln.node.voxel.PipeSpec.IRON));
             row("with no route on, as ever", RoutePlacer.active(p.getUUID()) + " " + p.lastActionBar(), "false Pipe kit: Iron pipe, 1, standard wall");
         }
@@ -913,19 +921,26 @@ public final class RouteClientPipeCases {
             var p = new mods.eln.gametest.ListeningPlayer(c.level(), "out_of_time");
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             boolean was = KitPreview.CLIENT_PREVIEW;
-            BlockPos s = c.at(2, 0, 2), in = c.at(20, 1, 20);
+            BlockPos s = c.at(2, 0, 2), in = c.at(20, 1, 20), island = c.at(20, 3, 20);
             for (Direction f : Direction.values()) c.level().setBlockAndUpdate(in.relative(f), Blocks.STONE.defaultBlockState());
             try {
                 p.setChunkTrackingView(net.minecraft.server.level.ChunkTrackingView.of(net.minecraft.world.level.ChunkPos.containing(s), 6));
-                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(0, 1024));
-                for (boolean on : new boolean[]{true, false}) {
-                    KitPreview.CLIENT_PREVIEW = on;
-                    RoutePlacer.forget(p.getUUID());
-                    KitPreview.loggedOut(p.getUUID());
-                    c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
-                    c.kitClick(p, KitSupply.held(p), in.below(), Direction.UP, top(in.below()), false);
-                    rows.add(new String[]{on ? "the client previewing" : "the server previewing", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
-                        "0 Can't reach: too far or tangled. " + (on ? "If the preview shows a route, click again. " : "") + "Sneak-click to cancel."});
+                for (boolean pipe : new boolean[]{true, false}) {
+                    if (!pipe)   // (half a block too far off the ground for a cable to cross to, which only a search of everything finds)
+                        for (BlockPos b : BlockPos.betweenClosed(c.at(0, 3, 0), c.at(23, 3, 23))) c.level().setBlockAndUpdate(b, Blocks.STONE_SLAB.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP));
+                    BlockPos to = pipe ? in.below() : island;
+                    p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pipe ? PipeKitItem.kitVoxels(0, 1024) : mods.eln.node.voxel.CableKitItem.kit(RouteClientClickCases.LV, 1024));
+                    for (boolean on : new boolean[]{true, false}) {
+                        KitPreview.CLIENT_PREVIEW = on;
+                        RoutePlacer.forget(p.getUUID());
+                        KitPreview.loggedOut(p.getUUID());
+                        c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
+                        c.kitClick(p, KitSupply.held(p), to, Direction.UP, top(to), false);
+                        rows.add(new String[]{(pipe ? "a pipe, " : "a cable, ") + (on ? "the client previewing" : "the server previewing"),
+                            RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
+                            "0 Can't reach: too far or tangled" + (on ? ". If previewed, click again." : (pipe ? "" : "; max gap 2 blocks") + ". Sneak-click to cancel.")});
+                    }
                 }
             } finally {
                 KitPreview.CLIENT_PREVIEW = was;

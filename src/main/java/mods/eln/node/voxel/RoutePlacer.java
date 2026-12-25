@@ -367,11 +367,12 @@ public final class RoutePlacer {
         return end(player);
     }
 
-    /** The kit the player's route is laid with lays another pipe now (its radial): the route goes on in that one, from the
-     *  same start through the same waypoints. False: no route. */
-    static boolean relay(UUID player, KitSupply kit) {
-        Plan old = end(player);
-        if (old == null) return false;
+    /** The kit the player's route is laid with (was, before) lays another pipe now (its radial): the route goes on in that
+     *  one, from the same start through the same waypoints. False: no route, or another kit's (it lapses: checkLapse). */
+    static boolean relay(UUID player, KitSupply was, KitSupply kit) {
+        Plan old = PLANS.get(player);
+        if (old == null || !old.laidBy(was)) return false;
+        end(player);
         Plan p = new Plan(old.kind, kit.tier(), kit.spec(), old.start, old.startJoin, old.dim);
         p.waypoints.addAll(old.waypoints);
         p.touched = old.touched;
@@ -538,7 +539,7 @@ public final class RoutePlacer {
             KitPreview.slow("waypoint route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
             if (r.error() != null && !INSIDE.equals(r.error())) {
                 plan.waypoints.remove(plan.waypoints.size() - 1);
-                KitPreview.note(player, unroutedClick(player, r) + hint);
+                KitPreview.note(player, unroutedClick(player, r, hint));
             } else if (refusedAlone(k, player, plan, r, hint)) plan.waypoints.remove(plan.waypoints.size() - 1);
             else {
                 player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$)", plan.waypoints.size(), KitItem.blocksText(r.length()))));
@@ -561,7 +562,7 @@ public final class RoutePlacer {
                 r = route(k, level, plan, end, c.join());
                 KitPreview.slow("click route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
                 if (r.error() != null) {
-                    KitPreview.note(player, unroutedClick(player, r) + hint);
+                    KitPreview.note(player, unroutedClick(player, r, hint));
                     return true;
                 }
                 r = k.validate(level, player, plan, end, c.join(), r);   // (the server's own route through the same gate)
@@ -573,7 +574,7 @@ public final class RoutePlacer {
             int len = r.length();
             boolean creative = player.isCreative();
             if (!creative && kit.length() < len) {
-                KitPreview.note(player, KitPreview.shortage(len, k.noun, kit.holder(), kit.length()) + hint);
+                KitPreview.note(player, KitPreview.shortage(len, k.noun, kit.holder(), kit.length()));
                 show(player, level, k, r);
                 return true;
             }
@@ -743,10 +744,13 @@ public final class RoutePlacer {
         return r.sentence() ? r.error() : "Can't reach: " + r.error();
     }
 
-    /** ... at a click the server routed itself. The player's client looks longer (KitPreview.PREVIEW_BUDGET_MS over
-     *  PipeRouter.TIME_BUDGET_MS) and may be at it still: one that ran out of time here isn't out of reach yet. */
-    private static String unroutedClick(ServerPlayer player, Routed<?> r) {
-        return unrouted(r) + (Router.GAVE_UP.equals(r.error()) && RouteSync.clientDraws(player.getUUID()) ? ". " + mods.eln.i18n.I18N.tr("If the preview shows a route, click again") : "");
+    /** ... at a click the server routed itself, and what to do then (hint, the undo). The player's client looks longer
+     *  (KitPreview.PREVIEW_BUDGET_MS over PipeRouter.TIME_BUDGET_MS) and may be at it still: one that ran out of time here
+     *  isn't out of reach yet, and is told so instead (short, without a cable's "max gap": the note is one line). */
+    private static String unroutedClick(ServerPlayer player, Routed<?> r, String hint) {
+        if (r.error().startsWith(Router.GAVE_UP) && RouteSync.clientDraws(player.getUUID()))
+            return "Can't reach: " + Router.GAVE_UP + ". " + mods.eln.i18n.I18N.tr("If previewed, click again.");
+        return unrouted(r) + hint;
     }
 
     /** The most waypoints of a cable or pipe route: one a block over a full kit's length. Each adds to what checking the

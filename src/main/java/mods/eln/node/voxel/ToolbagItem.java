@@ -601,10 +601,10 @@ public class ToolbagItem extends Item implements PipeTool {
         // (a pipe kit's own radial: the pipe it lays, of its metal)
         if (bag.getItem() instanceof PipeKitItem k && action == CHOOSE && kind != null && kind.pipe() && kind.tier() == k.metalTier()) {
             PipeSpec spec = kind.pipeSpec();
-            boolean other = !spec.equals(PipeKitItem.specOf(bag));
+            KitSupply was = KitSupply.of(bag);
             PipeKitItem.setSpec(bag, spec);
             // (a route on goes on as the new pipe, as the bag's does)
-            boolean route = other && RoutePlacer.relay(p.getUUID(), KitSupply.of(bag));
+            boolean route = !spec.equals(was.spec()) && RoutePlacer.relay(p.getUUID(), was, KitSupply.of(bag));
             KitPreview.tell(p, mods.eln.i18n.I18N.tr(route ? "Pipe kit: %1$ (route kept)" : "Pipe kit: %1$", kind.label()));
             return;
         }

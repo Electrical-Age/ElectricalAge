@@ -763,8 +763,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     only the server knows the end, the outline before stays till its answer comes, and a click before that goes without a
     route. A click refused for any reason says why in a note (`KitPreview.note`: a line of its own over the action bar, which
     the preview writes; `/elnc routedebug` puts it in the chat too), and the note lets the preview go on, held since the
-    click. A server's own search that ran out of time (`PipeRouter.TIME_BUDGET_MS`, less than the client's) adds that a
-    route the preview shows can be clicked again. What differs between the
+    click. A server's own search that ran out of time (`PipeRouter.TIME_BUDGET_MS`, less than the client's) says that,
+    and "If previewed, click again."; a note wider than the screen goes on several lines (`RouteNoteHud`). What differs between the
     kinds is in their `Spec`, nothing else asks which kind it is, but for the growing search (`Spec.grows`), cables' alone.
     The server still resolves every aim's end and draws the start marker, and previews on its worker: tracks; a route
     whose start or a waypoint lies where the player's client has no chunks (`RouteSync.sees`: a wall to its router; told in
