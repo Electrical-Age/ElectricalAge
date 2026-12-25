@@ -339,7 +339,9 @@ public class ToolbagItem extends Item implements PipeTool {
         Click c = new Click(level.dimension(), pos, face, hit, eye, level.getGameTime());
         boolean routing = routing(p), reach = CablePlacer.reachable(p, pos, hit);
         if (sneak) {   // (always the radial, a route on or not)
-            openRadial(p, bag, routing || !reach ? null : c);
+            Fit fit = routing || !reach ? Fit.NONE : fitAt(level, bag, pos, face, hit, eye, true);
+            // (all it holds; at a port, one that starts there preselected, the kind its preview marks)
+            openRadial(p, bag, routing || !reach ? null : c, kinds(bag), fit.kind() != null ? fit.kind() : selected(bag));
             return;
         }
         if (!reach) {
@@ -423,8 +425,8 @@ public class ToolbagItem extends Item implements PipeTool {
      * filtered to the bag's kinds that fit it, even one (Baughn 2026-12-10). Preferred, and preselected: the kind
      * chosen last, then the one last chosen in its family (a pipe's size and wall kept per metal), then slot order. A
      * port refused (a pin whose cable runs on, a port already piped) gives its kind's reason; a port nothing in the bag
-     * fits names the kit missing; a bare surface (a floor by a machine too) has no port. sneak: for the preview of a
-     * sneak-click, whose radial offers all the bag holds: a power cable of any voltage fits.
+     * fits names the kit missing; a bare surface (a floor by a machine too) has no port. sneak: for a sneak-click
+     * and its preview, as its radial offers all the bag holds: a power cable of any voltage fits.
      */
     static Fit fitAt(Level level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye, boolean sneak) {
         Kind on = kindAt(level, pos, hit, eye);

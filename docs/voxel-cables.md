@@ -1163,7 +1163,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
     and no radial opens. The no-route preview shows the same kind or refusal (`KitPreview.bagFit`, cached by aim, bag
     and second: no world state in its key).
   Anywhere else with no route on (a floor beside a machine too), or sneaking, opens the radial of all the bag holds
-  (sneaking bypasses the choice by port: 11kV cable on any machine; the preview marks the port as without sneaking)
+  (sneaking bypasses the choice by port: 11kV cable on any machine; the preview marks the port for any voltage held and
+  says no refusal; a kind that starts there is preselected)
   (`packetToolbagRadial` -> client `ToolbagRadial`, `RadialMenu` with `stayOpen`): kind or voltage, then cross-section,
   then colour, only what it holds; a pick that leaves no choice beyond, or the centre, sends `packetToolbagChoice`.
   The click that opened it is kept (`PENDING`, 30 s, same dimension, within 10 blocks) and replayed as the route's
