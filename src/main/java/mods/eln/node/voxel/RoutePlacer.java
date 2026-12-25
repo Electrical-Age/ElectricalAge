@@ -482,7 +482,7 @@ public final class RoutePlacer {
         if (plan == null && k.repair(player, level, pos, hit, eye, kit)) return true;
         Click c = k.endAt(level, pos, face, hit, eye, tier, spec, plan, true);
         if (c.at() == null) {
-            if (c.refusal() != null) player.sendOverlayMessage(Component.literal(c.refusal()));
+            if (c.refusal() != null) KitPreview.note(player, c.refusal());
             return true;
         }
         CableRouter.End at = c.at();
@@ -530,7 +530,7 @@ public final class RoutePlacer {
             KitPreview.slow("waypoint route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
             if (r.error() != null && !INSIDE.equals(r.error())) {
                 plan.waypoints.remove(plan.waypoints.size() - 1);
-                KitPreview.note(player, unrouted(r) + hint);
+                KitPreview.note(player, unroutedClick(player, r) + hint);
             } else if (refusedAlone(k, player, plan, r, hint)) plan.waypoints.remove(plan.waypoints.size() - 1);
             else {
                 player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Waypoint %1$ (%2$)", plan.waypoints.size(), KitItem.blocksText(r.length()))));
@@ -553,7 +553,7 @@ public final class RoutePlacer {
                 r = route(k, level, plan, end, c.join());
                 KitPreview.slow("click route (server thread)", tRoute, from + Router.LAST_EXPANSIONS.get() + " expansions");
                 if (r.error() != null) {
-                    KitPreview.note(player, unrouted(r) + hint);
+                    KitPreview.note(player, unroutedClick(player, r) + hint);
                     return true;
                 }
                 r = k.validate(level, player, plan, end, c.join(), r);   // (the server's own route through the same gate)
@@ -565,7 +565,7 @@ public final class RoutePlacer {
             int len = r.length();
             boolean creative = player.isCreative();
             if (!creative && kit.length() < len) {
-                player.sendOverlayMessage(Component.literal(KitPreview.shortage(len, k.noun, kit.holder(), kit.length())));
+                KitPreview.note(player, KitPreview.shortage(len, k.noun, kit.holder(), kit.length()) + hint);
                 show(player, level, k, r);
                 return true;
             }
@@ -733,6 +733,12 @@ public final class RoutePlacer {
      *  own as it is (Routed.said: INSIDE, whose ends are plainly reachable; a junction refused). */
     static String unrouted(Routed<?> r) {
         return r.sentence() ? r.error() : "Can't reach: " + r.error();
+    }
+
+    /** ... at a click the server routed itself. The player's client looks longer (KitPreview.PREVIEW_BUDGET_MS over
+     *  PipeRouter.TIME_BUDGET_MS) and may be at it still: one that ran out of time here isn't out of reach yet. */
+    private static String unroutedClick(ServerPlayer player, Routed<?> r) {
+        return unrouted(r) + (Router.GAVE_UP.equals(r.error()) && RouteSync.clientDraws(player.getUUID()) ? ". " + mods.eln.i18n.I18N.tr("If the preview shows a route, click again") : "");
     }
 
     /** The most waypoints of a cable or pipe route: one a block over a full kit's length. Each adds to what checking the

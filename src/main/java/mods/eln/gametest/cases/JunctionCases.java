@@ -412,7 +412,8 @@ public final class JunctionCases {
                 c.check(id() + ": the preview says why, with no route on", want.equals(said), "" + said);
                 c.check(id() + ": and marks no start", mods.eln.node.voxel.KitPreview.previewBoxesForTests(p, iron(), at, face, on).isEmpty(), "");
                 c.kitClick(p, iron(), at, face, on, false);
-                c.check(id() + ": the click starts nothing and says the same", !mods.eln.node.voxel.PipePlacer.active(p.getUUID()) && want.equals(p.lastActionBar()), p.lastActionBar());
+                c.check(id() + ": the click starts nothing and says the same", !mods.eln.node.voxel.PipePlacer.active(p.getUUID()) && want.equals(mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID())),
+                    "" + mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID()));
                 mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
             } else if (how == How.BURST_SINCE || how == How.BURST_SINCE_END) {
                 String want = "Can't join at the start: the pipe is burst; break it and lay a new one";

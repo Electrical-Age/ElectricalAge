@@ -36,6 +36,7 @@ public final class RouteClientPipeCases {
         cases.add(new PreviewCase());
         for (boolean pipe : new boolean[]{false, true}) cases.add(new LateCase(pipe));
         cases.add(new WhoCase());
+        cases.add(new OutOfTimeCase());
     }
 
     /** A pipe end over the middle of floor block p, in world voxels, as a click there ends (PipePlacer.surfacePoint). */
@@ -219,7 +220,7 @@ public final class RouteClientPipeCases {
             start(c, few, ka, top(ka));
             click(c, few, kb);
             RouteSync.sendClickForTests(p, List.of(k, plus(k, 0, 16), plus(l, 0, 16), l), 0);
-            row("a kit too short for the detour (112): nothing laid or taken", click(c, few, kb) + " " + c.level().getBlockState(c.at(3, 1, 8)).isAir(), "client, 1 waypoints, 0 true");
+            row("a kit too short for the detour (112): nothing laid or taken", click(c, few, kb) + " " + c.level().getBlockState(c.at(3, 1, 8)).isAir(), "client, 1 waypoints, 0: Need 7 blocks of pipe (this kit has 6.25 blocks). Sneak-click to undo. true");
             RoutePlacer.forget(p.getUUID());
 
             // an old pipe along lane 8: from it to a waypoint, onto it, along inside it, and burst since
@@ -575,6 +576,24 @@ public final class RouteClientPipeCases {
             } finally {
                 l.d.close();
             }
+            // a click that can't be done says so on its own line, which the preview's next doesn't take away
+            ClickCase.clear(c);
+            PipeAimCases.Aim.tank(c);
+            c.level().setBlockAndUpdate(c.at(2, 1, 6), Blocks.CHEST.defaultBlockState());
+            BlockPos no = pipe ? c.at(2, 0, 6) : c.at(5, 1, 3);
+            Vec3 there = pipe ? top(no).add(-0.47, 0, 0) : top(no);
+            String why = pipe ? "No room for a pipe there" : "No cable port on that face";
+            RoutePlacer.forget(c.player().getUUID());
+            KitPreview.clearNoteForTests(c.player().getUUID());
+            c.kitClick(c.player(), kit, no, Direction.UP, there, false);
+            rows.add(new String[]{"a start where there is none", RoutePlacer.active(c.player().getUUID()) + " " + KitPreview.lastNoteForTests(c.player().getUUID()), "false " + why});
+            ClickCase.start(c, kit, c.at(1, 0, 2), top(c.at(1, 0, 2)));
+            rows.add(new String[]{"a click where there is no end", ClickCase.click(c, kit, no, there), "server (none), 0 waypoints, 0: " + why});
+            KitSupply few = KitSupply.of(pipe ? PipeKitItem.kitVoxels(0, 40) : mods.eln.node.voxel.CableKitItem.kit(RouteClientClickCases.LV, 40));
+            ClickCase.start(c, few, c.at(1, 0, 8), top(c.at(1, 0, 8)));
+            ClickCase.click(c, few, c.at(6, 0, 8));
+            rows.add(new String[]{"a finish the kit is too short for", ClickCase.click(c, few, c.at(6, 0, 8)),
+                "server (none), 1 waypoints, 0: Need 5 blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks). Sneak-click to undo."});
         }
 
         public void measure(TestContext c) {
@@ -683,6 +702,61 @@ public final class RouteClientPipeCases {
                 rows.add(new String[]{"every size and wall of pipe is the client's own", own + " of " + of, "28 of 28"});
             } catch (java.io.IOException x) {
                 rows.add(new String[]{"the wire", x.toString(), "no exception"});
+            } finally {
+                KitPreview.CLIENT_PREVIEW = was;
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.loggedOut(p.getUUID());
+            }
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
+        }
+    }
+
+    /** A click the server's own search runs out of time for (into a closed box, across much open air) says so; where the
+     *  client looks longer than the server does, that is no last word. */
+    static final class OutOfTimeCase implements TestCase {
+        final List<String[]> rows = new ArrayList<>();
+
+        public String id() {
+            return "route_client_out_of_time";
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public int floorDepth() {
+            return 24;
+        }
+
+        public void build(TestContext c) {
+            var p = new mods.eln.gametest.ListeningPlayer(c.level(), "out_of_time");
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            boolean was = KitPreview.CLIENT_PREVIEW;
+            BlockPos s = c.at(2, 0, 2), in = c.at(20, 1, 20);
+            for (Direction f : Direction.values()) c.level().setBlockAndUpdate(in.relative(f), Blocks.STONE.defaultBlockState());
+            try {
+                p.setChunkTrackingView(net.minecraft.server.level.ChunkTrackingView.of(net.minecraft.world.level.ChunkPos.containing(s), 6));
+                p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(0, 1024));
+                for (boolean on : new boolean[]{true, false}) {
+                    KitPreview.CLIENT_PREVIEW = on;
+                    RoutePlacer.forget(p.getUUID());
+                    KitPreview.loggedOut(p.getUUID());
+                    c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
+                    c.kitClick(p, KitSupply.held(p), in.below(), Direction.UP, top(in.below()), false);
+                    rows.add(new String[]{on ? "the client previewing" : "the server previewing", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
+                        "0 Can't reach: too far or tangled. " + (on ? "If the preview shows a route, click again. " : "") + "Sneak-click to cancel."});
+                }
             } finally {
                 KitPreview.CLIENT_PREVIEW = was;
                 RoutePlacer.forget(p.getUUID());

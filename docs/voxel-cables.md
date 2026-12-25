@@ -760,7 +760,10 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     client (server outlines still on their way are dropped); a right-click sends the route of the answer for the end
     clicked (its route as searched, `Answer.raw`) just before the click, else nothing (the server routes it). A pipe's ends
     only the server knows (a taken port, a burst pipe): the preview shows the server's last answer while the next is on
-    its way (`RouteSync.previewAt`), and a click before it came goes without a route (`clickAt`). What differs between the
+    its way (`RouteSync.previewAt`), and a click before it came goes without a route (`clickAt`). A click refused for any reason says why in a note (`KitPreview.note`: a line of its own over the action bar, which
+    the preview writes; `/elnc routedebug` puts it in the chat too), and the note lets the preview go on, held since the
+    click. A server's own search that ran out of time (`PipeRouter.TIME_BUDGET_MS`, less than the client's) adds that a
+    route the preview shows can be clicked again. What differs between the
     kinds is in their `Spec`, nothing else asks which kind it is.
     The server still resolves every aim's end and draws the start marker, and previews on its worker: tracks; a route
     whose start or a waypoint lies where the player's client has no chunks (`RouteSync.sees`: a wall to its router; told in

@@ -23,6 +23,9 @@ public final class RouteNoteHud {
     public static void read(DataInputStream stream) throws IOException {
         text = stream.readUTF();
         until = System.currentTimeMillis() + SHOW_MS;
+        var player = Minecraft.getInstance().player;
+        if (RoutePreviewClient.debug && player != null)   // (what a click said, in the log with the previews: the line itself is gone in seconds)
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("[route debug] note: " + text));
         mods.eln.node.voxel.ClientRoutePreview.release();   // (a refused click: the preview goes on at once)
     }
 
