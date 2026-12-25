@@ -89,6 +89,8 @@ public class SixNodeItem extends Item implements IDescriptorItem {
         BlockState old = world.getBlockState(pos);
         // (one that goes anywhere: by its place, once that is planned; here only whether the face holds anything)
         int[] box = anywhere ? null : descriptor.footprintBox(direction.getInt());
+        // (before any node exists: past the build height one was made with no block, and the item was used up)
+        if (!mods.eln.node.BuildRights.ask(player, world, pos, direction, stack)) return false;
         if (old.isAir() || old.canBeReplaced()) {
             Coordonate coord = new Coordonate(pos, world);
             String error;
@@ -115,14 +117,12 @@ public class SixNodeItem extends Item implements IDescriptorItem {
                         return false;
                     }
                 } else v.createSubBlock(stack, direction, player);
-                world.setBlock(pos, mods.eln.registry.ElnRegistry.VOXEL_NODE_BLOCK.get().stateFor(world, pos), 3);
-                return true;
+                return putBlock(world, pos, mods.eln.registry.ElnRegistry.VOXEL_NODE_BLOCK.get().stateFor(world, pos), v, ghostgroup, coord);
             }
             SixNode sixNode = new SixNode();
             sixNode.onBlockPlacedBy(new Coordonate(pos, world), direction, player, stack);
             sixNode.createSubBlock(stack, direction, player);
-            world.setBlock(pos, block.stateFor(world, pos), 3);
-            return true;
+            return putBlock(world, pos, block.stateFor(world, pos), sixNode, ghostgroup, coord);
         } else if (old.getBlock() instanceof mods.eln.node.voxel.VoxelNodeBlock) {
             // a voxel block: on a free face whose plate is clear of its cables and pipes
             if (!(world.getBlockEntity(pos) instanceof mods.eln.node.voxel.VoxelNodeEntity ve) || !(ve.getNode() instanceof mods.eln.node.voxel.VoxelNode v))
@@ -166,6 +166,15 @@ public class SixNodeItem extends Item implements IDescriptorItem {
             return refuse(player, sixNode.getSideEnable(direction) ? mods.eln.i18n.I18N.tr("Face already occupied") : mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT));
         }
         return refuse(player, mods.eln.i18n.I18N.tr(SixNodeDescriptor.IN_THE_WAY));
+    }
+
+    /** The block of a node just made at pos. If it didn't go in after all, the node goes, without drops: the item is kept. */
+    private static boolean putBlock(Level world, BlockPos pos, BlockState state, SixNode node, GhostGroup ghosts, Coordonate coord) {
+        if (world.setBlock(pos, state, 3)) return true;
+        if (ghosts != null) ghosts.erase(coord);
+        node.unload();   // (its elements out of their registries)
+        node.removeUnplaced();
+        return false;
     }
 
     /** Every refusal says why, on the action bar (AdventurAgent: a click that did nothing and said nothing). */

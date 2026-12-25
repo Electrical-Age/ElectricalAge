@@ -46,12 +46,6 @@ public class TransparentNodeItem extends Item implements IDescriptorItem {
         return ok ? InteractionResult.SUCCESS : InteractionResult.FAIL;
     }
 
-    /** Whether the device may take pos: in the build height and the world border, and the player may build there. */
-    static boolean mayBuild(Player player, Level world, BlockPos pos, Direction direction, ItemStack stack) {
-        if (world.isOutsideBuildHeight(pos) || !world.getWorldBorder().isWithinBounds(pos)) return false;
-        return player == null || world.mayInteract(player, pos) && player.mayUseItemAt(pos, direction.toEnumFacing(), stack);
-    }
-
     /** 1.12 placeBlockAt; returns the node, or null if it can't be placed. */
     public TransparentNode placeAt(ItemStack stack, Player player, Level world, BlockPos pos, Direction direction) {
         Direction front = descriptor.getFrontFromPlace(direction, player);
@@ -61,15 +55,11 @@ public class TransparentNodeItem extends Item implements IDescriptorItem {
         if (!world.getBlockState(at).canBeReplaced()) return null;
         // (where the block can't go, refused before the node exists: past the build height a node was made, holding what
         // the item carried, with no block, and the item was used up)
-        if (world.isOutsideBuildHeight(at)) {
-            if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("build.tooHigh", world.getMaxY()));
-            return null;
-        }
-        if (!mayBuild(player, world, at, direction, stack)) return null;
+        if (!mods.eln.node.BuildRights.ask(player, world, at, direction, stack)) return null;
         Coordonate coord = new Coordonate(at, world);
         // (and its ghosts' cells: checkCanPlace sees their room and the build height, not the player's rights)
         GhostGroup ghostgroup = descriptor.getGhostGroup(front);
-        if (ghostgroup != null) for (BlockPos g : ghostgroup.positions(coord)) if (!mayBuild(player, world, g, direction, stack)) return null;
+        if (ghostgroup != null) for (BlockPos g : ghostgroup.positions(coord)) if (!mods.eln.node.BuildRights.ask(player, world, g, direction, stack)) return null;
 
         String error;
         if ((error = descriptor.checkCanPlace(coord, front)) != null) {

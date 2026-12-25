@@ -95,6 +95,7 @@ public final class DevicePreview {
                 } else show = false;
             } else if (!st.isAir() && !st.canBeReplaced()) show = false;
             if (show && err == null && !item.descriptor.allowedOnSide(side)) err = "side";
+            if (show && err == null && !mods.eln.node.BuildRights.may(p, level, pos, side, p.getMainHandItem())) err = "may not build";
             if (show && err == null && !mods.eln.node.Support.holds(level, pos, side, VoxelNode.bodyBox(item.descriptor, side, front, o[0], o[1], o[2]))) err = "no support";
             if (show) {
                 String key = pos.toShortString() + side + o[0] + "," + o[1] + "," + o[2] + front + item.descriptor.parentItemDamage + (err == null);
