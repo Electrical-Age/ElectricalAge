@@ -69,6 +69,12 @@ public class SolarPanelDescriptor extends TransparentNodeDescriptor {
     }
 
 
+    /** None: panels are wired in series, so its own voltage doesn't say which cable is wanted (Baughn 2026-12-25). */
+    @Override
+    public VoltageLevelColor voltageLevel() {
+        return VoltageLevelColor.None;
+    }
+
     public void setParent(net.minecraft.world.item.Item item, int damage) {
         super.setParent(item, damage);
         Data.addEnergy(newItemStack());

@@ -42,14 +42,14 @@ public final class CablePlacer {
 
         /** A cable kind's port is the connector nearest the click of any kind's (tier -1), if it takes that one: on a
          *  face with power and signal edges, only the kind of the edge clicked near starts there; a power cable only
-         *  of the device's voltage (tierFits). */
+         *  of the device's voltage (tierFits), unless anyVoltage. */
         @Override
-        RoutePlacer.Click portStart(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
-            RoutePlacer.Click c = super.portStart(level, pos, face, hit, eye, tier, spec);
+        RoutePlacer.Click portStart(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean anyVoltage) {
+            RoutePlacer.Click c = super.portStart(level, pos, face, hit, eye, tier, spec, anyVoltage);
             if (c == null || c.at() == null) return c;
             RoutePlacer.Click any = endAt(level, pos, face, hit, eye, -1, null, null, false);
             if (any.at() == null || !RoutePlacer.sameSpot(any.at(), c.at())) return null;
-            return tierFits(levelAt(level, pos, hit, eye), tier) ? c : null;
+            return anyVoltage || tierFits(levelAt(level, pos, hit, eye), tier) ? c : null;
         }
 
         @Override

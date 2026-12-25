@@ -233,9 +233,9 @@ public final class RoutePlacer {
         /**
          * A start at a machine's or fitting's port there for a kit of tier and spec (the Toolbag's choice,
          * ToolbagItem.fitAt): the click (its end, port), a port refused (Click.refused), or null where this kind has no
-         * port. By default endAt's port ends.
+         * port. By default endAt's port ends. anyVoltage: a power cable of another voltage than the device's too.
          */
-        Click portStart(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
+        Click portStart(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec, boolean anyVoltage) {
             Click c = endAt(level, pos, face, hit, eye, tier, spec, null, false);
             return c.port() ? c : null;
         }

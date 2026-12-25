@@ -347,7 +347,7 @@ public class ToolbagItem extends Item implements PipeTool {
             return;
         }
         if (!routing) {
-            Fit fit = fitAt(level, bag, pos, face, hit, eye);
+            Fit fit = fitAt(level, bag, pos, face, hit, eye, false);
             if (fit.kind() == null && fit.refusal() == null) {   // (no port, cable or pipe there: which kind to lay from here?)
                 openRadial(p, bag, c);
                 return;
@@ -423,9 +423,10 @@ public class ToolbagItem extends Item implements PipeTool {
      * filtered to the bag's kinds that fit it, even one (Baughn 2026-12-10). Preferred, and preselected: the kind
      * chosen last, then the one last chosen in its family (a pipe's size and wall kept per metal), then slot order. A
      * port refused (a pin whose cable runs on, a port already piped) gives its kind's reason; a port nothing in the bag
-     * fits names the kit missing; a bare surface (a floor by a machine too) has no port.
+     * fits names the kit missing; a bare surface (a floor by a machine too) has no port. sneak: for the preview of a
+     * sneak-click, whose radial offers all the bag holds: a power cable of any voltage fits.
      */
-    static Fit fitAt(Level level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye) {
+    static Fit fitAt(Level level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye, boolean sneak) {
         Kind on = kindAt(level, pos, hit, eye);
         if (on != null)
             return kinds(bag).containsKey(on.stock()) ? new Fit(on, null) : new Fit(null, mods.eln.i18n.I18N.tr("No %1$ kit in toolbag", on.label()));
@@ -437,7 +438,7 @@ public class ToolbagItem extends Item implements PipeTool {
         double bestD = Double.MAX_VALUE;
         String refused = null;
         for (Kind k : candidates(bag)) {
-            RoutePlacer.Click c = portStart(level, bag, k, pos, face, hit, eye);
+            RoutePlacer.Click c = portStart(level, bag, k, pos, face, hit, eye, sneak);
             if (c == null) continue;
             if (c.at() == null) {
                 if (refused == null) refused = c.refusal();
@@ -466,7 +467,7 @@ public class ToolbagItem extends Item implements PipeTool {
         Map<String, List<Kind>> missing = new LinkedHashMap<>(), family = new LinkedHashMap<>();
         for (Kind k : FAMILIES) {
             family.computeIfAbsent(k.family(), f -> new ArrayList<>()).add(k);
-            RoutePlacer.Click c = portStart(level, bag, k, pos, face, hit, eye);
+            RoutePlacer.Click c = portStart(level, bag, k, pos, face, hit, eye, sneak);
             if (c == null) continue;
             if (c.at() == null) refused = refused == null ? c.refusal() : refused;
             else missing.computeIfAbsent(k.family(), f -> new ArrayList<>()).add(k);
@@ -511,9 +512,9 @@ public class ToolbagItem extends Item implements PipeTool {
     }
 
     /** Kind k's start at a port there (its spec's portStart: an end, a port refused), or null. */
-    static RoutePlacer.Click portStart(Level level, ItemStack bag, Kind k, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye) {
+    static RoutePlacer.Click portStart(Level level, ItemStack bag, Kind k, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, Vec3 eye, boolean anyVoltage) {
         KitSupply s = supply(bag, k);
-        return RoutePlacer.of(s).portStart(level, pos, face, hit, eye, s.tier(), s.spec());
+        return RoutePlacer.of(s).portStart(level, pos, face, hit, eye, s.tier(), s.spec(), anyVoltage);
     }
 
     // ---- the radial: the server sends the kinds it holds, the client sends the choice back

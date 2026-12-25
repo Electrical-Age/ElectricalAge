@@ -138,6 +138,12 @@ public class BatteryDescriptor extends TransparentNodeDescriptor {
         voltageLevelColor = VoltageLevelColor.fromVoltage(electricalU);
     }
 
+    /** None: batteries are wired in series, so its own voltage doesn't say which cable is wanted (Baughn 2026-12-25). */
+    @Override
+    public VoltageLevelColor voltageLevel() {
+        return VoltageLevelColor.None;
+    }
+
     @Override
     public void setParent(Item item, int damage) {
         super.setParent(item, damage);

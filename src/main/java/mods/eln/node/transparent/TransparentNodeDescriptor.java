@@ -32,7 +32,8 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
     public Class ElementClass, RenderClass;
     protected VoltageLevelColor voltageLevelColor = VoltageLevelColor.None;
 
-    /** Its voltage level (the item's colour mark): which power cables its terminals take (the Toolbag's menu). */
+    /** The voltage level of the power cables the Toolbag's menu offers at its terminals: its own (the item's colour mark);
+     *  None offers them all. */
     public VoltageLevelColor voltageLevel() {
         return voltageLevelColor;
     }

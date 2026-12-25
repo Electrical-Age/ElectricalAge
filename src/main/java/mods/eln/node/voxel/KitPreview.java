@@ -109,11 +109,13 @@ public final class KitPreview {
         boolean bag = hand.getItem() instanceof ToolbagItem;
         HitResult h = kit != null || bag ? SightLine.pick(p, p.blockInteractionRange()) : null;
         // (the bag with no route on: the kind a click there would start from, whatever was chosen last, or the click's
-        // refusal, said as the click says it; ToolbagItem.fitAt)
-        if (bag && !RoutePlacer.active(p.getUUID()) && !p.isSecondaryUseActive() && h instanceof BlockHitResult bh0 && h.getType() == HitResult.Type.BLOCK) {
-            ToolbagItem.Fit fit = bagFit(p, level, hand, bh0);
+        // refusal, said as the click says it; ToolbagItem.fitAt. Sneaking too: that click's radial starts there as well,
+        // with any kind held, so the port stays marked and nothing is refused; Baughn 2026-12-25)
+        boolean sneak = p.isSecondaryUseActive(), sneakStart = sneak && bag && !RoutePlacer.active(p.getUUID());
+        if (bag && !RoutePlacer.active(p.getUUID()) && h instanceof BlockHitResult bh0 && h.getType() == HitResult.Type.BLOCK) {
+            ToolbagItem.Fit fit = bagFit(p, level, hand, bh0, sneak);
             if (fit.kind() != null) kit = ToolbagItem.supply(hand, fit.kind());
-            else if (fit.refusal() != null) {
+            else if (fit.refusal() != null && !sneak) {
                 String key = "bag|" + fit.refusal() + "|" + bh0.getBlockPos().toShortString();
                 if (last == null || !last.key.equals(key)) {
                     LAST.put(p.getUUID(), new Last(key, false));
@@ -143,7 +145,7 @@ public final class KitPreview {
             // (and what the line of sight is on there: it changes with the eye while the crosshair stays in one cell)
             + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(VoxelNode.eyeOf(p), bh.getLocation()).toString() : "") : "none";
         key = k.noun + "|" + key + "|" + kit.tier() + "|" + kit.spec() + "|" + kit.length() + "|"
-            + (plan == null ? "-" : plan.start + "" + plan.waypoints.size() + plan.touched) + "|" + p.isSecondaryUseActive() + "|" + clientDraws;
+            + (plan == null ? "-" : plan.start + "" + plan.waypoints.size() + plan.touched) + "|" + sneak + "|" + clientDraws;
         if (last != null && last.key.equals(key)) return;
         LAST.put(p.getUUID(), new Last(key, false));
         long gen = GEN.merge(p.getUUID(), 1L, Long::sum);
@@ -152,7 +154,7 @@ public final class KitPreview {
         List<int[]> boxes = new ArrayList<>();
         boolean onBlock = h instanceof BlockHitResult && h.getType() == HitResult.Type.BLOCK;
         boolean quiet = quiet(p.getUUID(), onBlock ? ((BlockHitResult) h).getBlockPos() : null, plan != null);
-        if (!(h instanceof BlockHitResult bh) || !onBlock || p.isSecondaryUseActive()) {
+        if (!(h instanceof BlockHitResult bh) || !onBlock || sneak && !sneakStart) {
             if (!clientDraws) {
                 send(p, true, boxes);
                 say(p, null);
@@ -167,7 +169,7 @@ public final class KitPreview {
         }
         if (c.at() == null) {
             send(p, false, boxes);
-            say(p, quiet ? null : c.refusal());
+            say(p, quiet || sneak ? null : c.refusal());
             return;
         }
         if (plan == null) {   // (where it would start: at once)
@@ -249,14 +251,14 @@ public final class KitPreview {
      * second on. The key holds no world state: a device placed, turned or piped, or a pin's cable laid, under a steady
      * crosshair shows the old answer for up to a second. The click itself always asks fitAt afresh.
      */
-    private static ToolbagItem.Fit bagFit(ServerPlayer p, ServerLevel level, ItemStack bag, BlockHitResult bh) {
+    private static ToolbagItem.Fit bagFit(ServerPlayer p, ServerLevel level, ItemStack bag, BlockHitResult bh, boolean sneak) {
         Vec3 eye = VoxelNode.eyeOf(p);
         String key = bh.getBlockPos().toShortString() + bh.getDirection() + CablePlacer.ROUTE.cell(bh.getLocation(), bh.getDirection())
             + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(eye, bh.getLocation()).toString() : "")
-            + "|" + ToolbagItem.kinds(bag) + "|" + ToolbagItem.selected(bag) + "|" + level.getGameTime() / 20;
+            + "|" + ToolbagItem.kinds(bag) + "|" + ToolbagItem.selected(bag) + "|" + level.getGameTime() / 20 + "|" + sneak;
         Object[] last = BAG_AIM.get(p.getUUID());
         if (last != null && last[0].equals(key)) return (ToolbagItem.Fit) last[1];
-        ToolbagItem.Fit f = ToolbagItem.fitAt(level, bag, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), eye);
+        ToolbagItem.Fit f = ToolbagItem.fitAt(level, bag, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), eye, sneak);
         BAG_AIM.put(p.getUUID(), new Object[]{key, f});
         return f;
     }
@@ -404,9 +406,14 @@ public final class KitPreview {
     /** What the bag's preview aimed at hit says with no route on (tick's bag branch): fitAt's refusal, else the
      *  preview of the kind it picks (previewForTests), else null. GameTests: the preview and the click agree. */
     public static String bagPreviewForTests(ServerPlayer p, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit) {
-        ToolbagItem.Fit fit = ToolbagItem.fitAt(p.level(), bag, pos, face, hit, VoxelNode.eyeOf(p));
+        ToolbagItem.Fit fit = ToolbagItem.fitAt(p.level(), bag, pos, face, hit, VoxelNode.eyeOf(p), false);
         if (fit.kind() == null) return fit.refusal();
         return previewForTests(p, ToolbagItem.supply(bag, fit.kind()), pos, face, hit);
+    }
+
+    /** The kind whose start the bag's preview marks there with no route on (sneaking or not), or null. GameTests. */
+    public static ToolbagItem.Kind bagStartForTests(ServerPlayer p, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, boolean sneak) {
+        return ToolbagItem.fitAt(p.level(), bag, pos, face, hit, VoxelNode.eyeOf(p), sneak).kind();
     }
 
     /** Why a kit can't lay or mend a run: it is short. "Need 12 blocks of cable (this kit has 5 blocks)", the one

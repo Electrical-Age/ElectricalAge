@@ -36,7 +36,8 @@ public final class PipePlacer {
         /** A port of the block clicked, never the one beside it that endAt goes to: the Toolbag asks every kind whether
          *  it has a port there. */
         @Override
-        RoutePlacer.Click portStart(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, KitSpec spec) {
+        RoutePlacer.Click portStart(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, KitSpec spec,
+                                    boolean anyVoltage) {
             RoutePlacer.Click c = PipePlacer.endAt(level, pos, face, hit, eye, tier, spec, null, false);
             return c.port() ? c : null;
         }
