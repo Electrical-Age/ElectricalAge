@@ -14,6 +14,7 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue CONVERT_CABLES;
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
     static final ModConfigSpec.BooleanValue WRECKS_REPAIRABLE;
+    static final ModConfigSpec.BooleanValue POOL_FIRES;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
     static final ModConfigSpec.DoubleValue CABLE_REST_COST;
     static final ModConfigSpec.BooleanValue CABLE_RESTS;
@@ -46,6 +47,9 @@ public final class ElnConfig {
             .defineInRange("minFire", 0.15, 0.0, 1.0);
         COAL_KINDLE = b.comment("Seconds to relight a cold coal fire in a Stone Heat Furnace.").defineInRange("coalKindleSeconds", 30.0, 0.0, 3600.0);
         OIL_LIGHT = b.comment("Seconds to light an oil burner in a Fuel Heat Furnace.").defineInRange("oilLightSeconds", 3.0, 0.0, 3600.0);
+        POOL_FIRES = b.comment("Fuel and crude oil poured into the world burn: fire, lava and a flint and steel light them. Off: nothing does.",
+                "Oil lakes and ponds never burn.")
+            .define("poolFires", true);
         b.pop();
         b.push("ambient");
         DEPTH_C = b.comment("Base underground ambient temperature (°C) before geothermal gradient.",
@@ -177,6 +181,7 @@ public final class ElnConfig {
         mods.eln.sim.Fire.COAL.kindle = COAL_KINDLE.get();
         mods.eln.sim.Fire.OIL.kindle = OIL_LIGHT.get();
         mods.eln.sim.Fire.minFire = MIN_FIRE.get();
+        mods.eln.oil.Pour.fires = POOL_FIRES.get();
         mods.eln.sim.Ambient.depthC = DEPTH_C.get();
         mods.eln.sim.Ambient.depthPerBlock = DEPTH_PER_BLOCK.get();
         mods.eln.sim.Ambient.netherC = NETHER_C.get();

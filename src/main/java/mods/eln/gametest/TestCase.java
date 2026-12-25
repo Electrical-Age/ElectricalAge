@@ -47,6 +47,12 @@ public interface TestCase {
         return true;
     }
 
+    /** Does it need fire to burn and spread: that only happens near a player, and there is none. These run in a batch of
+     *  their own with the rule lifted, so that no other test's fire does. */
+    default boolean fires() {
+        return false;
+    }
+
     void build(TestContext ctx);
 
     void measure(TestContext ctx);

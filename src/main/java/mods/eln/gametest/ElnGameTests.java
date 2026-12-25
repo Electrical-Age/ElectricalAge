@@ -165,6 +165,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.HubSlotCases.addTo(l);
         mods.eln.gametest.cases.ChiselledSupportCases.addTo(l);
         mods.eln.gametest.cases.VoxelClickCases.addTo(l);
+        mods.eln.gametest.cases.PourCases.addTo(l);
         return l;
     }
 
@@ -321,6 +322,9 @@ public final class ElnGameTests {
         mods.eln.fluid.FluidWorld.watchAll = true;
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(
             Identifier.fromNamespaceAndPath(Eln.MODID, "default"), new TestEnvironmentDefinition.AllOf(List.of()));
+        Holder<TestEnvironmentDefinition<?>> fires = event.registerEnvironment(
+            Identifier.fromNamespaceAndPath(Eln.MODID, "fires"), new TestEnvironmentDefinition.SetGameRules(
+                new net.minecraft.world.level.gamerules.GameRuleMap.Builder().set(net.minecraft.world.level.gamerules.GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, -1).build()));
         // (-Deln.gametests=a,b,...: only the cases whose ids are listed, or start with what comes before a trailing *; for
         // re-running a handful while working)
         String only = System.getProperty("eln.gametests");
@@ -332,7 +336,7 @@ public final class ElnGameTests {
             Identifier structure = Identifier.fromNamespaceAndPath(Eln.MODID,
                 "floor_" + c.width() + "x" + c.height() + "x" + c.depth());
             ResourceKey<Consumer<GameTestHelper>> fn = ResourceKey.create(Registries.TEST_FUNCTION, id);
-            event.registerTest(id, new FunctionGameTestInstance(fn, new TestData<>(env, net.minecraft.world.level.Level.OVERWORLD,
+            event.registerTest(id, new FunctionGameTestInstance(fn, new TestData<>(c.fires() ? fires : env, net.minecraft.world.level.Level.OVERWORLD,
                 structure, c.ticks() + 40, 0, true, net.minecraft.world.level.block.Rotation.NONE, false, 1, 1, false, PADDING)));
         }
     }

@@ -301,6 +301,7 @@ public class ElnLang extends LanguageProvider {
         add("fluid.eln.latex", "Latex");
         add("fluid_type.eln.latex", "Latex");
         add("item.eln.latex_bucket", "Latex Bucket");
+        add("block.eln.latex", "Latex");
         add("fluid.eln.butadiene", "Butadiene");
         add("fluid_type.eln.butadiene", "Butadiene");
         add("fluid.eln.butadiene_gas", "Butadiene Vapour");
@@ -314,6 +315,7 @@ public class ElnLang extends LanguageProvider {
             add("fluid.eln." + c.id, c.display);
             add("fluid_type.eln." + c.id, c.display);
             if (c.bucket) add("item.eln." + c.id + "_bucket", c.display + " Bucket");
+            if (c.bucket) add(c.block.get(), c.display);
         }
     }
 

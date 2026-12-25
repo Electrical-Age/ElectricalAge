@@ -51,13 +51,17 @@ public final class ElnClient {
             // the column's cuts: water's (greyscale) textures tinted, so each bucket differs from crude and the others
             var wStill = new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.withDefaultNamespace("block/water_still"));
             var wFlow = new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.withDefaultNamespace("block/water_flow"));
+            // (the thick ones and latex: crude's in greys, opaque, tinted; tools/textures/pour_grey.py)
+            var gStill = new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "block/pour_still"));
+            var gFlow = new net.minecraft.client.resources.model.sprite.Material(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "block/pour_flow"));
             for (var c : mods.eln.oil.Oil.Cut.values()) {
                 var t = net.neoforged.neoforge.client.fluid.FluidTintSources.constant(c.color);
-                e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null, t), c.source, c.flowing);
+                boolean opaque = c == mods.eln.oil.Oil.Cut.HEAVYOIL || c == mods.eln.oil.Oil.Cut.RESIDUE;
+                e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(opaque ? gStill : wStill, opaque ? gFlow : wFlow, null, t), c.source, c.flowing);
             }
             e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null,
                 net.neoforged.neoforge.client.fluid.FluidTintSources.constant(0xFFE8ECF0)), mods.eln.oil.Oil.STEAM, mods.eln.oil.Oil.STEAM_FLOWING);
-            e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null,
+            e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(gStill, gFlow, null,
                 net.neoforged.neoforge.client.fluid.FluidTintSources.constant(mods.eln.oil.Latex.COLOR)), mods.eln.oil.Latex.SOURCE, mods.eln.oil.Latex.FLOWING);
             var butadiene = net.neoforged.neoforge.client.fluid.FluidTintSources.constant(mods.eln.oil.Butadiene.COLOR);
             e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null, butadiene), mods.eln.oil.Butadiene.SOURCE, mods.eln.oil.Butadiene.FLOWING);

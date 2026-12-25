@@ -108,7 +108,7 @@ public class ElnModels implements DataProvider {
                 }
                 out.add(DataProvider.saveStable(cache, obj("variants", variants), assets.resolve("blockstates/" + name + ".json")));
                 continue;
-            } else if (id.getPath().equals("crude_oil") || id.getPath().equals("reservoir_oil") || id.getPath().equals("tar_sand") || id.getPath().equals("well_casing")) {
+            } else if (b instanceof mods.eln.oil.FuelBlock || id.getPath().equals("reservoir_oil") || id.getPath().equals("tar_sand") || id.getPath().equals("well_casing")) {
                 continue;   // oil: hand-written in src/main/resources (fluids)
             } else if (id.getPath().startsWith("rubber_")) {
                 continue;   // rubber trees: hand-written in src/main/resources
