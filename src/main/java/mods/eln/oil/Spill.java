@@ -6,6 +6,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import mods.eln.Eln;
 import mods.eln.fluid.FluidSpecies;
 import mods.eln.fluid.PortBridge;
+import mods.eln.misc.Coordonate;
+import mods.eln.node.NodeManager;
+import mods.eln.node.transparent.TransparentNode;
 import mods.eln.oil.mixin.FlowingFluidInvoker;
 import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.FluidNode;
@@ -175,7 +178,7 @@ public final class Spill {
             room -= n;
         }
         if (parts.isEmpty()) {
-            out.stream().filter(l -> l.buckets >= LEAST).max(Comparator.comparingDouble(Liquid::buckets)).ifPresent(l -> puddle(level, new Flood(level, cells, null, 0), l.fluid));
+            out.stream().filter(l -> l.buckets >= LEAST).max(Comparator.comparingDouble(Liquid::buckets)).ifPresent(l -> puddle(level, new Flood(level, cells, null, 0, new HashSet<>()), l.fluid));
             return 0;
         }
         Set<Block> was = new HashSet<>();
@@ -223,14 +226,21 @@ public final class Spill {
             BuiltInRegistries.BLOCK.byNameCodec().listOf().fieldOf("was").forGetter(r -> r.was),
             Part.CODEC.listOf().fieldOf("parts").forGetter(r -> List.copyOf(r.parts)),
             Codec.INT.fieldOf("all").forGetter(r -> r.all),
-            Codec.LONG.fieldOf("since").forGetter(r -> r.since)
-        ).apply(i, Rest::new));
+            Codec.LONG.fieldOf("since").forGetter(r -> r.since),
+            BlockPos.CODEC.listOf().optionalFieldOf("own", List.of()).forGetter(r -> List.copyOf(r.own))
+        ).apply(i, (cells, was, parts, all, since, own) -> {
+            Rest r = new Rest(cells, was, parts, all, since);
+            r.own.addAll(own);
+            return r;
+        }));
 
         final List<BlockPos> cells;
         final List<Block> was;
         final ArrayDeque<Part> parts;
         final int all;
         final long since;
+        /** The water it placed: that is no lake. */
+        final Set<BlockPos> own = new HashSet<>();
         /** Where it has got to; not saved: a new one goes on over what lies there. */
         private Flood flood;
         /** An unloaded block it could go on to: it waits for that. */
@@ -253,9 +263,9 @@ public final class Spill {
         /** Places what is left of the tick's budget; what finds no place at all is lost. Returns the sources placed. */
         int place(ServerLevel level, Rests budget) {
             if (budget.spent(level)) return 0;
-            if (flood == null) flood = new Flood(level, cells, was, all);
-            Flood f = flood;
+            if (flood == null) flood = new Flood(level, cells, was, all, own);
             waits = null;
+            Flood f = flood;
             f.looks = budget.looks;
             int placed = 0;
             while (!parts.isEmpty() && placed < budget.sources) {
@@ -265,16 +275,18 @@ public final class Spill {
                     if (f.left <= 0) f.unloaded = null;   // (it has looked far enough)
                     boolean later = f.looks <= 0 && f.left > 0;
                     if (later || f.unloaded != null) parts.addFirst(l);
-                    if (!later) {
-                        if (f.unloaded == null) parts.clear();
-                        waits = f.unloaded;
-                        flood = null;
-                    }
-                    break;
+                    if (later) break;
+                    flood = null;
+                    waits = f.unloaded;
+                    // (no place for this liquid: water runs into a lake, the oil that comes after it lies on that)
+                    if (waits != null || parts.isEmpty()) break;
+                    flood = f = f.anew(level, all);
+                    continue;
                 }
                 if (l.alight) hot.add(p);
                 placed++;
                 if (l.buckets > 1) parts.addFirst(new Part(l.fluid, l.buckets - 1, l.alight));
+                else flood = f = f.anew(level, all);   // (the next liquid may lie where this one didn't)
             }
             budget.sources -= placed;
             budget.looks = f.looks;
@@ -361,17 +373,25 @@ public final class Spill {
         final Collection<BlockPos> cells;
         /** What may stand in the cells; null: anything. */
         final Collection<Block> was;
-        /** The water it placed. */
-        final Set<BlockPos> own = new HashSet<>();
+        /** The water the spill placed. */
+        final Set<BlockPos> own;
         int top = Integer.MIN_VALUE, left, looks = LOOKS_PER_TICK, order;
         BlockPos unloaded;
 
-        Flood(ServerLevel level, Collection<BlockPos> cells, Collection<Block> was, int buckets) {
+        Flood(ServerLevel level, Collection<BlockPos> cells, Collection<Block> was, int buckets, Set<BlockPos> own) {
             this.level = level;
             this.cells = cells;
             this.was = was;
+            this.own = own;
             left = 4096 + 16 * buckets;
             for (BlockPos c : cells) top = Math.max(top, c.getY());
+        }
+
+        /** One from the start again, within the same tick's looks. */
+        Flood anew(ServerLevel level, int buckets) {
+            Flood f = new Flood(level, cells, was, buckets, own);
+            f.looks = looks;
+            return f;
         }
 
         /** The next place for fluid, filled with it (amount as Pour.place); null if there is none. */
@@ -384,7 +404,7 @@ public final class Spill {
                     }
                     BlockState s = level.getBlockState(c);
                     if (Pour.takes(s, fluid)) add(c, 0);   // (a vehicle's own block)
-                    else if (was == null || was.contains(s.getBlock()) || lies(s, c)) spread(fluid, c, -1);
+                    else if (was == null || was.contains(s.getBlock()) && !works(c) || lies(s, c)) spread(fluid, c, -1);
                 }
             while (left > 0 && looks > 0) {
                 Cell c = edge.poll();
@@ -444,6 +464,11 @@ public final class Spill {
             if (lies(s, to)) s = Blocks.AIR.defaultBlockState();
             else if (!Pour.takes(s, fluid)) return false;
             return ((FlowingFluidInvoker) fluid).eln$canMaybePassThrough(level, from, Blocks.AIR.defaultBlockState(), d, to, s, Fluids.EMPTY.defaultFluidState());
+        }
+
+        /** A machine that isn't burnt stands there: not the wreck, though its block is the same. */
+        private boolean works(BlockPos c) {
+            return NodeManager.instance.getNodeFromCoordonate(new Coordonate(c, level)) instanceof TransparentNode t && t.element != null && !t.element.isBurnt();
         }
 
         /** A liquid that lies there: also a lake's surface, and kelp and seagrass in it; not a fence full of water, nor lava. */

@@ -40,6 +40,7 @@ public final class SpillCases {
         for (Waits.Row w : Waits.Row.values()) cases.add(new Waits(w));
         cases.add(new Unreadable());
         cases.add(new Lakes());
+        cases.add(new OwnPool());
         cases.add(new Nether());
         for (Vessel v : List.of(Vessel.STILL_POT, Vessel.BOILER_COLD, Vessel.FURNACE)) cases.add(new Overheated(v));
     }
@@ -605,6 +606,24 @@ public final class SpillCases {
             int on = sources(c, 6, 2, 0, 13, 8, Blocks.WATER), beside = sources(c, 0, 2, 0, 20, 20, Blocks.WATER) - on;
             c.check("20 of water on the shore, none on the lake", put == 20 && on == 0 && beside == 20, put + ", " + on + " on it, " + beside + " beside");
             set(c, 0, 0, 20, 20, 2, Blocks.AIR.defaultBlockState());
+            // a mixed tank on an island: the water runs into the lake, the oil lies on it
+            set(c, 0, 0, 20, 20, 2, Blocks.STONE.defaultBlockState());
+            set(c, 6, 0, 13, 8, 2, Blocks.AIR.defaultBlockState());
+            c.floor(c.at(9, 1, 4));
+            c.floor(c.at(9, 2, 4));
+            var mixed = new FluidNode(mods.eln.oil.TankDescriptor.bucketsVolume(12), 0, 1, false);
+            load(mixed, COLD, 1e5, "eln:water", 3, "eln:crude_oil", 4);
+            Spill.Rests.anew(c.level());
+            new Spill(List.of(mixed)).pour(c.level(), List.of(c.at(9, 2, 4)));
+            int crude = sources(c, 6, 2, 0, 13, 8, Oil.CRUDE_BLOCK.get()), wet = sources(c, 6, 2, 0, 13, 8, Blocks.WATER);
+            c.check("water and crude on an island: the crude on the lake", crude == 4 && wet == 0, crude + " crude, " + wet + " water");
+            set(c, 0, 0, 20, 20, 2, Blocks.AIR.defaultBlockState());
+            c.level().setBlock(c.at(9, 1, 4), water, 2 | 16);
+            // nothing comes out through a machine that works
+            var works = box(c, c.at(17, 2, 17), 1, 1, 1);
+            Spill.Rests.anew(c.level());
+            int through = new Spill(List.of(residue(3))).pour(c.level(), List.of(c.at(17, 2, 17)));
+            c.check("none through a working machine", through == 0 && !works.isBurnt(), through + "");
             // oil on that lake lies on it
             Spill.Rests.anew(c.level());
             int oil = new Spill(List.of(residue(20))).pour(c.level(), List.of(c.at(5, 2, 4)));
@@ -700,6 +719,67 @@ public final class SpillCases {
         }
 
         public void measure(TestContext c) {
+        }
+    }
+
+    /** Water two deep in a pit, a save and a load in the middle of the second layer: the first is still its own, no lake. */
+    static final class OwnPool implements TestCase {
+        int first, all;
+
+        public String id() {
+            return "spill_own_pool_through_a_save";
+        }
+
+        public int width() {
+            return 58;
+        }
+
+        public int depth() {
+            return 42;
+        }
+
+        public int floorDepth() {
+            return 42;
+        }
+
+        public boolean fires() {
+            return true;
+        }
+
+        public int ticks() {
+            return 20;
+        }
+
+        int water(TestContext c) {
+            return PourCases.count(c, 58, 4, 42, s -> s.is(Blocks.WATER) && s.getFluidState().isSource());
+        }
+
+        public void build(TestContext c) {
+            PourCases.stone(c, 0, 1, 0, 57, 3, 0);
+            PourCases.stone(c, 0, 1, 41, 57, 3, 41);
+            PourCases.stone(c, 0, 1, 0, 0, 3, 41);
+            PourCases.stone(c, 57, 1, 0, 57, 3, 41);
+            // 5 x 5, the vessel in its middle: 24 a layer
+            PourCases.stone(c, 2, 1, 2, 8, 3, 8);
+            for (BlockPos p : BlockPos.betweenClosed(c.at(3, 1, 3), c.at(7, 3, 7))) c.level().setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            for (int y = 1; y <= 2; y++) c.floor(c.at(5, y, 5));
+            c.floor(c.at(30, 1, 20));
+            c.after(10, () -> {
+                var n = new FluidNode(mods.eln.oil.TankDescriptor.bucketsVolume(44), 0, 1, false);
+                load(n, COLD, 1e5, "eln:water", 40);
+                Spill.Rests.anew(c.level());
+                // (leaves 30 of the tick's 512)
+                new Spill(List.of(residue(482))).pour(c.level(), List.of(c.at(30, 1, 20)));
+                new Spill(List.of(n)).pour(c.level(), List.of(c.at(5, 1, 5), c.at(5, 2, 5)));
+                first = water(c);
+                reload(c);
+            });
+            // (before it flows: two sources make a third)
+            c.after(12, () -> all = water(c));
+        }
+
+        public void measure(TestContext c) {
+            c.check("30 at once, 40 in the end", first == 30 && all == 40, first + ", then " + all);
         }
     }
 
