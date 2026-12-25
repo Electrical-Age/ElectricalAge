@@ -192,6 +192,20 @@ public final class RouteClientPipeCases {
             RouteSync.sendClickForTests(p, List.of(g, plus(g, 0, up), plus(h, 0, up), h), 0);
             row("through blocks not loaded", click(c, kit, gb), "client, 0 waypoints, 0: Can't add the waypoint: part of the route isn't loaded. ...");
 
+            // round and round a spot of the first block, four thousand turns, then on: refused at the first
+            List<long[]> round = new ArrayList<>();
+            for (int i = 0; i < 4062; i++) round.add(plus(g, (i + 1) / 2 % 2 * 4, -(i / 2 % 2 * 4)));
+            round.add(new long[]{round.getLast()[0], g[1], g[2] + 16});
+            round.add(plus(h, 0, 16));
+            round.add(h);
+            RouteSync.sendClickForTests(p, round, 0);
+            var mem = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+            long before = mem.getCurrentThreadAllocatedBytes();
+            row("as long as a route may be, round and round one spot", click(c, kit, gb), "client, 0 waypoints, 0: Can't lay: the route crosses itself at ...");
+            // (what it takes, in the memory it goes through; it was 700 MB)
+            long mb = mem.getCurrentThreadAllocatedBytes() - before >> 20;
+            row("... looked at in proportion to its length", mb < 100 ? "yes" : mb + " MB", "yes");
+
             // another size in hand than at the preview: that route is over, the click starts one of the new size
             RouteSync.sendClickForTests(p, through, 0);
             var alloy = KitSupply.of(PipeKitItem.kitVoxels(1, 1024));

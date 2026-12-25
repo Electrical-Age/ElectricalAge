@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Laying a routed run, all or nothing, for cables and pipes alike (Baughn 2026-11-11: no free cable or pipe on a refused
@@ -74,6 +75,7 @@ public final class Laying {
      * cables included except where it joins them; null for the old check (any touching cable may overlap).
      */
     static String check(Level level, List<BlockPos> at, List<VoxelPart> parts, List<long[]> cableJoins) {
+        Map<BlockPos, List<Integer>> inBlock = byBlock(at);
         for (int i = 0; i < parts.size(); i++) {
             VoxelPart part = parts.get(i);
             BlockPos bp = at.get(i);
@@ -95,7 +97,7 @@ public final class Laying {
                 } else why = existing.canAdd(part);
                 if (why != null) return why + " at " + bp.toShortString();
             }
-            String self = crossing(at, parts, i);
+            String self = crossing(at, parts, inBlock, i);
             if (self != null) return self;
         }
         return null;
@@ -109,11 +111,22 @@ public final class Laying {
     }
 
     /** Does the route's part i overlap one of its own earlier parts in its block (not just touch it end to end)? */
-    private static String crossing(List<BlockPos> at, List<VoxelPart> parts, int i) {
+    private static String crossing(List<BlockPos> at, List<VoxelPart> parts, Map<BlockPos, List<Integer>> inBlock, int i) {
         List<Cross> c = new ArrayList<>();
-        crossings(at, parts, i, c);
+        crossings(at, parts, inBlock, i, c);
         return c.isEmpty() ? null : crossesAt(at.get(i));
     }
+
+    /** The parts in each block, by index, ascending. */
+    private static Map<BlockPos, List<Integer>> byBlock(List<BlockPos> at) {
+        Map<BlockPos, List<Integer>> m = new java.util.HashMap<>();
+        for (int i = 0; i < at.size(); i++) m.computeIfAbsent(at.get(i), k -> new ArrayList<>()).add(i);
+        return m;
+    }
+
+    /** How many pairs of pieces, runs or boxes this thread has compared to find where routes cross themselves (tests: the work is
+     *  bounded, whatever a client sends). */
+    static final ThreadLocal<long[]> COMPARED = ThreadLocal.withInitial(() -> new long[1]);
 
     static String crossesAt(BlockPos b) {
         return "the route crosses itself at " + b.toShortString();
@@ -127,12 +140,13 @@ public final class Laying {
     /** Everywhere the route's parts cross each other, by the later part. */
     static List<Cross> crossings(List<BlockPos> at, List<VoxelPart> parts) {
         List<Cross> out = new ArrayList<>();
-        for (int i = 0; i < parts.size(); i++) crossings(at, parts, i, out);
+        Map<BlockPos, List<Integer>> inBlock = byBlock(at);
+        for (int i = 0; i < parts.size(); i++) crossings(at, parts, inBlock, i, out);
         return out;
     }
 
-    /** ... the route's part i, and those before it. */
-    private static void crossings(List<BlockPos> at, List<VoxelPart> parts, int i, List<Cross> out) {
+    /** ... the route's part i, and those before it in its block (inBlock: byBlock). */
+    private static void crossings(List<BlockPos> at, List<VoxelPart> parts, Map<BlockPos, List<Integer>> inBlock, int i, List<Cross> out) {
         VoxelPart part = parts.get(i);
         BlockPos bp = at.get(i);
         // (a loop inside a block that comes back to the very point it left from: whatever is put on it is bypassed there)
@@ -141,17 +155,25 @@ public final class Laying {
             long x = 16L * bp.getX() + p[0], y = 16L * bp.getY() + p[1], z = 16L * bp.getZ() + p[2];
             out.add(new Cross(i - 1, i, round(new long[]{x, y, z})));
         }
-        if (part instanceof PipePart p) loops(p, bp, i, out);
-        for (int j = 0; j < i; j++) {
-            if (!at.get(j).equals(bp)) continue;
+        if (part instanceof PipePart p) {
+            long[] over = loop(p);
+            if (over != null) out.add(new Cross(i, i, round(new long[]{16L * bp.getX() + over[0], 16L * bp.getY() + over[1], 16L * bp.getZ() + over[2]})));
+        }
+        long[] compared = COMPARED.get();
+        List<int[]> mine = part.taken();
+        for (int j : inBlock.get(bp)) {
+            if (j >= i) break;
+            compared[0]++;
             VoxelPart other = parts.get(j);
             // (pieces of the route meeting at their ends, as it turns, enters a block or rounds a corner with a knuckle,
             // overlap at their meeting; any other overlap, a run over another or one ending on another's middle, is the
             // route over itself)
             // (as the voxel block takes them, an end of one on the other: VoxelNode.canAdd; and there near an end of it)
             if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a)) && meetAtEnds(a, b)) continue;
-            for (int[] x : part.taken())
-                for (int[] y : other.taken()) {
+            List<int[]> its = other.taken();
+            for (int[] x : mine)
+                for (int[] y : its) {
+                    compared[0]++;
                     if (!VoxelNode.overlaps(x, y)) continue;
                     long[] box = new long[6];
                     for (int a = 0; a < 3; a++) {
@@ -166,26 +188,30 @@ public final class Laying {
     }
 
     /**
-     * Where a pipe's piece (the route's part i) runs over itself, having turned round inside its block: the middles of two
-     * of its runs meet, other than at a bend between them. Not where only their walls do (a wide pipe's way from a port to
-     * one close beside it), nor where it goes a step back the way it came (from a port off the lattice: Router.jog).
+     * Where a pipe's piece first runs over itself, having turned round inside its block (block-local voxels; null: nowhere):
+     * the middles of two of its runs meet, other than at a bend between them. Not where only their walls do (a wide pipe's
+     * way from a port to one close beside it), nor where it goes a step back the way it came (from a port off the lattice:
+     * Router.jog). The first place only: runs that don't meet are few in a block, those of a piece that does may be thousands.
      */
-    static void loops(PipePart p, BlockPos bp, int i, List<Cross> out) {
+    static long[] loop(PipePart p) {
         List<long[]> line = new ArrayList<>();   // (its points, without the steps it takes back)
         for (int k = 0; k < p.points.length; k += 3) {
             long[] q = {p.points[k], p.points[k + 1], p.points[k + 2]};
             while (line.size() > 1 && PipeRouter.dirOf(line.getLast(), q) == (PipeRouter.dirOf(line.get(line.size() - 2), line.getLast()) ^ 1)) line.removeLast();
             if (line.isEmpty() || !java.util.Arrays.equals(line.getLast(), q)) line.add(q);
         }
+        long[] compared = COMPARED.get();
         List<long[]> runs = new ArrayList<>();
         for (int k = 1; k < line.size(); k++) {
             long[] a = line.get(k - 1), b = line.get(k), run = {a[0], a[1], a[2], b[0], b[1], b[2]};
             for (int j = 0; j < k - 2; j++) {
+                compared[0]++;
                 long[] m = shared(runs.get(j), run);
-                if (m != null) out.add(new Cross(i, i, round(new long[]{16L * bp.getX() + m[0], 16L * bp.getY() + m[1], 16L * bp.getZ() + m[2]})));
+                if (m != null) return m;
             }
             runs.add(run);
         }
+        return null;
     }
 
     /**
@@ -296,10 +322,11 @@ public final class Laying {
     /** What check refuses of the route's parts by themselves, whatever the world: a bad piece, the route crossing
      *  itself (the preview asks it, so a route it shows is one a lay takes: KitPreview.answerOf). */
     static String checkAlone(List<BlockPos> at, List<VoxelPart> parts) {
+        Map<BlockPos, List<Integer>> inBlock = byBlock(at);
         for (int i = 0; i < parts.size(); i++) {
             VoxelPart part = parts.get(i);
             if (part instanceof PipePart pp && !pp.valid() || part instanceof CablePart cp && !cp.valid()) return "a piece of the route doesn't fit its block at " + at.get(i).toShortString();
-            String self = crossing(at, parts, i);
+            String self = crossing(at, parts, inBlock, i);
             if (self != null) return self;
         }
         return null;

@@ -723,23 +723,17 @@ public final class PipePlacer {
     /** A route cut into what is laid: a junction with its piece in each join's block, and the other pieces (parts, each in
      *  the block at the same index of at); or why it can't be (error). */
     record Pieces(String error, List<Laying.Join> joins, List<BlockPos> at, List<VoxelPart> parts) {
-        /** Everywhere they cross each other or themselves, a join's piece too (the only one of the route in its block). */
-        List<Laying.Cross> crossings() {
-            List<Laying.Cross> out = Laying.crossings(at, parts);
-            for (Laying.Join j : joins) Laying.loops(j.part(), j.pos(), -1, out);
-            return out;
+        /** Where they first cross each other or themselves, as the lay says it, or null; a join's piece too (the only one of
+         *  the route in its block). */
+        String crossing() {
+            String why = Laying.checkAlone(at, parts);
+            for (Laying.Join j : joins) if (why == null && Laying.loop(j.part()) != null) why = Laying.crossesAt(j.pos());
+            return why;
         }
 
         /** What a lay refuses of them by themselves, whatever the world (Laying.checkAlone), or null. */
         String alone() {
-            if (error != null) return error;
-            String why = Laying.checkAlone(at, parts);
-            for (Laying.Join j : joins) {
-                List<Laying.Cross> over = new ArrayList<>();
-                Laying.loops(j.part(), j.pos(), -1, over);
-                if (why == null && !over.isEmpty()) why = Laying.crossesAt(j.pos());
-            }
-            return why;
+            return error != null ? error : crossing();
         }
     }
 

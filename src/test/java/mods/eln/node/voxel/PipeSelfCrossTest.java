@@ -284,4 +284,48 @@ class PipeSelfCrossTest {
     private static PipeRouter.End at(long x, long y, long z) {
         return new PipeRouter.End(x, y, z, -1);
     }
+
+    /** A route a client may send: n points round a square of a voxel lattice step (side voxels), then on to end. */
+    private static List<long[]> circling(long x, long z, int side, int n, long[] end) {
+        List<long[]> pts = new ArrayList<>();
+        for (int i = 0; i < n; i++) pts.add(new long[]{x + ((i + 1) / 2 % 2) * side, 4, z + (i / 2 % 2) * side});
+        long[] l = pts.getLast();
+        pts.add(new long[]{l[0], 4, end[2]});
+        pts.add(end);
+        return pts;
+    }
+
+    /**
+     * A route as long as the wire takes that goes round and round one spot, by the router's rule: refused as one that crosses
+     * itself, at the first place it does, not after comparing every turn with every other (millions: half a second of the
+     * server's thread a click). One of as many pieces that doesn't cross itself is looked at block by block.
+     */
+    @Test
+    void theLookForCrossingsIsBounded() {
+        PipeRouter.Space open = (x0, y0, z0, x1, y1, z1) -> false;
+        long[] end = {40, 4, 72};
+        Map<String, List<long[]>> routes = new TreeMap<>();
+        routes.put("inside a block", circling(4, 4, 4, 4062, end));
+        routes.put("round the edge four blocks share", circling(12, 12, 8, 2000, end));
+        for (var e : routes.entrySet()) {
+            List<long[]> pts = e.getValue();
+            long[] a = pts.getFirst();
+            assertTrue(pts.size() <= PipePlacer.MAX_POINTS && new PipeRouter.Result(pts, null).length() <= PipePlacer.MAX_LENGTH, e.getKey());
+            assertNull(PipeRouter.replay(open, 2, new PipeRouter.End(a[0], a[1], a[2], -1), List.of(), new PipeRouter.End(end[0], end[1], end[2], -1), pts), e.getKey());
+            // (cut at a join at its start too: the join's piece is looked at apart)
+            for (List<long[]> joins : List.of(List.<long[]>of(), List.of(a))) {
+                if (!joins.isEmpty() && e.getKey().startsWith("round")) continue;   // (more pieces than one in the join's block: refused before)
+                Laying.COMPARED.get()[0] = 0;
+                String why = PipePlacer.pieces(PipeSpec.IRON, pts, joins).alone();
+                assertTrue(why != null && why.startsWith("the route crosses itself at "), e.getKey() + ": " + why);
+                assertTrue(Laying.COMPARED.get()[0] <= 100, e.getKey() + ": " + Laying.COMPARED.get()[0] + " pairs");
+            }
+        }
+        // (a staircase over a thousand blocks: no two of its pieces meet but at their ends)
+        List<long[]> stairs = new ArrayList<>(List.of(new long[]{4, 4, 4}));
+        for (int i = 0; i < 2000; i++) stairs.add(new long[]{4 + (i / 2 + 1) * 8L, 4, 4 + (i + 1) / 2 * 8L});
+        Laying.COMPARED.get()[0] = 0;
+        assertNull(PipePlacer.pieces(PipeSpec.IRON, stairs, List.of()).alone());
+        assertTrue(Laying.COMPARED.get()[0] <= 20L * stairs.size(), Laying.COMPARED.get()[0] + " pairs");
+    }
 }

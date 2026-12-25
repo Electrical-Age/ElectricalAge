@@ -30,7 +30,7 @@ final class PipeLegs implements JoinLoop.Own<List<long[]>>, Router.Legs {
     @Override
     public JoinLoop.Next next(RoutePlacer.Routed<List<long[]>> r) {
         PipePlacer.Pieces p = PipePlacer.pieces(spec, r.path(), PipePlacer.joins(r));
-        if (p.error() != null || p.crossings().isEmpty()) return JoinLoop.Next.FINE;
+        if (p.error() != null || p.crossing() == null) return JoinLoop.Next.FINE;
         if (on || starts.isEmpty()) return JoinLoop.Next.NONE;
         on = true;
         int leg = 1;
@@ -57,8 +57,7 @@ final class PipeLegs implements JoinLoop.Own<List<long[]>>, Router.Legs {
 
     /** Does the route so far (uncut) cross itself? */
     private boolean crosses(List<long[]> route) {
-        PipePlacer.Pieces p = PipePlacer.pieces(spec, PipeRouter.simplify(route), List.of());
-        return !p.crossings().isEmpty();
+        return PipePlacer.pieces(spec, PipeRouter.simplify(route), List.of()).crossing() != null;
     }
 
     @Override
