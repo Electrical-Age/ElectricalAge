@@ -669,8 +669,9 @@ public final class CombustionCases {
                 mainP.fill(0, Water.P_ATM + FuelHeatFurnaceElement.DAMPER_DP, 293.15);
                 if (tick == 100) {
                     maxOpen = maxPiped = 0;
-                    open.putFuel(net.minecraft.world.level.material.Fluids.WATER, 300);
-                    piped.putFuel(net.minecraft.world.level.material.Fluids.WATER, 300);
+                    // (more than they flash, so they stay out)
+                    open.putFuel(net.minecraft.world.level.material.Fluids.WATER, 600);
+                    piped.putFuel(net.minecraft.world.level.material.Fluids.WATER, 600);
                 }
             });
         }
@@ -683,7 +684,7 @@ public final class CombustionCases {
             String what = String.format("steamed %.1f g / %.1f g; firebox peak %.0f Pa unpiped, %.0f Pa piped; water left in them %.3f g / %.3f g; on %b / %b",
                 open.getSteamedKg() * 1000, piped.getSteamedKg() * 1000, maxOpen, maxPiped, fo.mWater * 1000, fp.mWater * 1000, open.switchedOn(), piped.switchedOn());
             ctx.line("drown: " + what);
-            ctx.check("drown: both fires go out and flash steam", open.getSteamedKg() > 1e-3 && piped.getSteamedKg() > 1e-3 && !open.switchedOn() && !piped.switchedOn(), what);
+            ctx.check("drown: both fires go out and flash steam, still switched on", open.getSteamedKg() > 1e-3 && piped.getSteamedKg() > 1e-3 && open.getFire().level == 0 && piped.getFire().level == 0 && open.switchedOn() && piped.switchedOn(), what);
             ctx.check("drown: unpiped, the steam goes up its stack (its firebox under 0.05 bar)", maxOpen < 5e3, what);
             ctx.check("drown: piped, up its flue's pipe (its firebox under 1 bar, under the choke)", maxPiped < 1e5, what);
             ctx.check("drown: the steam leaves both fireboxes (under 1 g of the 19 g left: piped, what condenses lies under its flue)", fo.mWater < 1e-3 && fp.mWater < 1e-3, what);

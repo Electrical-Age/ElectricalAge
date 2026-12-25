@@ -1395,18 +1395,20 @@ public final class OilCases {
      * 2026-11-11): residue cokes faster than crude, heavy oil slower than crude but still cokes, and diesel clears a
      * coked burner as it burns ("the ash gets pulled out with the smoke eventually");</li>
      * <li>water_drowns_fire: water poured into a burning furnace sinks to its burner and puts the fire out (Baughn
-     * 2026-11-11): a flash of steam, its switch drops, no more heat; switched on again with the water there it stays out;
-     * the water drained, switched on, it burns again;</li>
+     * 2026-11-11): a flash of steam and no more heat while the water is there; its switch stays on (Baughn 2026-12-25), so
+     * the water drained, it burns again;</li>
+     * <li>wet_fuel: a film of water at the burner (wet fuel's, on Incognito 2026-12-25: 12 mg put a fire out) boils off at
+     * the flame's cost and the fire stays lit, also from cold; a stream past what the flame can boil drowns it;</li>
      * <li>legacy_tank: an old save's 2-bucket tank of crude loads into the vessel, as crude's cuts.</li>
      * </ul>
      */
     static final class FuelBySpecies implements TestCase {
-        static final String[] VARIANTS = {"mixed_fuel", "coke_balance", "water_drowns_fire", "legacy_tank", "idle_breather", "overfill"};
+        static final String[] VARIANTS = {"mixed_fuel", "coke_balance", "water_drowns_fire", "wet_fuel", "legacy_tank", "idle_breather", "overfill"};
         final String variant;
         mods.eln.transparentnode.FuelHeatFurnaceElement a, b, c, d;
         double kg0, perKg0, perKgGasoline, perKgDiesel, heatEarly = -1, heatDrowned = -1, heatWet = -1;
         int atBurnerEarly = -9;
-        boolean litBefore, switchAfter = true, litWet = true;
+        boolean litBefore, switchAfter, litWet = true;
         String legacy = "";
 
         FuelBySpecies(String variant) {
@@ -1428,6 +1430,12 @@ public final class OilCases {
                 case "overfill" -> 600;
                 default -> 200;
             };
+        }
+
+        /** Kilograms of water into f's tank every tick from tick `from` on. */
+        static void wet(TestContext ctx, mods.eln.transparentnode.FuelHeatFurnaceElement f, int from, double kg) {
+            for (int t = from; t < 190; t++) ctx.after(t, () -> mods.eln.sim.fluid.EaUnits.add(f.getVessel(),
+                mods.eln.sim.fluid.SpeciesRegistry.WATER, kg, f.getVessel().T(), false));
         }
 
         static mods.eln.transparentnode.FuelHeatFurnaceElement lit(TestContext ctx, int x) {
@@ -1469,6 +1477,16 @@ public final class OilCases {
                     d = lit(ctx, 6);
                     d.putFuel(Oil.Cut.HEAVYOIL.source.get(), 1500);
                 }
+                case "wet_fuel" -> {
+                    a = lit(ctx, 0);
+                    b = lit(ctx, 2);
+                    c = lit(ctx, 4);
+                    d = lit(ctx, 6);
+                    for (var f : new mods.eln.transparentnode.FuelHeatFurnaceElement[]{a, b, c, d}) f.putFuel(Oil.Cut.DIESEL.source.get(), 1000);
+                    mods.eln.sim.fluid.EaUnits.add(b.getVessel(), mods.eln.sim.fluid.SpeciesRegistry.WATER, 12e-6, b.getVessel().T(), false);
+                    wet(ctx, a, 1, 1e-5);
+                    wet(ctx, c, 100, 1e-3);
+                }
                 case "water_drowns_fire" -> {
                     a = lit(ctx, 1);
                     a.putFuel(Oil.Cut.GASOLINE.source.get(), 1000);
@@ -1480,7 +1498,6 @@ public final class OilCases {
                         atBurnerEarly = a.getAtBurner();
                         heatEarly = a.getHeatGivenJ();
                         switchAfter = a.switchedOn();
-                        a.networkUnserialize(ctx.stream(o -> o.writeByte(mods.eln.transparentnode.FuelHeatFurnaceElement.Companion.getMainSwitchToggleEvent())));
                     });
                     ctx.after(240, () -> {
                         heatWet = a.getHeatGivenJ() - heatEarly;
@@ -1488,7 +1505,6 @@ public final class OilCases {
                         var v = a.getVessel();
                         mods.eln.sim.fluid.EaUnits.drainLiquid(v, mods.eln.sim.fluid.SpeciesRegistry.WATER, v.liquid(mods.eln.sim.fluid.SpeciesRegistry.WATER));
                         v.update();
-                        if (!a.switchedOn()) a.networkUnserialize(ctx.stream(o -> o.writeByte(mods.eln.transparentnode.FuelHeatFurnaceElement.Companion.getMainSwitchToggleEvent())));
                         heatDrowned = a.getHeatGivenJ();
                     });
                 }
@@ -1609,13 +1625,29 @@ public final class OilCases {
                         String.format("heavy oil %.5f, crude %.5f", d.getCoke(), b.getCoke()));
                     ctx.check("fuel furnace: diesel clears a coked burner as it burns", c.getCoke() < 0.2 && c.heatPower() > 0, c.getCoke() + ", " + c.heatPower() + " W");
                 }
+                case "wet_fuel" -> {
+                    String what = String.format("0.2 g/s: on %b, steamed %.2f g, flame %.0f J; 12 mg from cold: on %b, steamed %.1f mg, flame %.0f J; 20 g/s: on %b, steamed %.2f g; dry: flame %.0f J",
+                        a.switchedOn(), a.getSteamedKg() * 1e3, a.getFlameJ(), b.switchedOn(), b.getSteamedKg() * 1e6, b.getFlameJ(),
+                        c.switchedOn(), c.getSteamedKg() * 1e3, d.getFlameJ());
+                    ctx.check("fuel furnace: 12 mg of water under its fuel doesn't stop it lighting, and boils off",
+                        b.switchedOn() && b.getFire().level > 0 && b.getSteamedKg() > 5e-6 && b.getVessel().liquid(mods.eln.sim.fluid.SpeciesRegistry.WATER) < 1e-6 && b.getFlameJ() > 0.99 * d.getFlameJ(), what);
+                    ctx.check("fuel furnace: a trickle of water boils off and the fire stays lit", a.switchedOn() && a.getFire().level > 0 && a.getSteamedKg() > 1e-3, what);
+                    double cost = d.getFlameJ() - a.getFlameJ(), boiled = a.getSteamedKg() * mods.eln.transparentnode.FuelHeatFurnaceElement.WATER_BOIL_J_PER_KG;
+                    ctx.check("fuel furnace: the trickle costs the flame the heat that boils it", Math.abs(cost - boiled) < 0.15 * boiled,
+                        String.format("%.0f J less, %.0f J to boil; %s", cost, boiled, what));
+                    ctx.check("fuel furnace: more water than the flame can boil drowns it", c.getFire().level == 0 && c.getFlameJ() > 0, what);
+                    String state = mods.eln.i18n.I18N.tr("State"), off = mods.eln.i18n.I18N.tr("Switched off");
+                    d.networkUnserialize(ctx.stream(o -> o.writeByte(mods.eln.transparentnode.FuelHeatFurnaceElement.Companion.getMainSwitchToggleEvent())));
+                    ctx.check("fuel furnace: Jade says it's switched off, and only then", off.equals(d.getWaila().get(state)) && !a.getWaila().containsKey(state),
+                        d.getWaila() + " / " + a.getWaila());
+                }
                 case "water_drowns_fire" -> {
-                    String what = String.format("lit before %b; at burner %d, switch after %b, steamed %.4f kg; switched on wet: +%.0f J, lit %b; drained: +%.0f J; %s",
+                    String what = String.format("lit before %b; at burner %d, switch after %b, steamed %.4f kg; wet: +%.0f J, lit %b; drained: +%.0f J; %s",
                         litBefore, atBurnerEarly, switchAfter, a.getSteamedKg(), heatWet, litWet, a.getHeatGivenJ() - heatDrowned, a.getWaila());
-                    ctx.check("fuel furnace: water poured into it burning sinks to its burner and drowns the fire (steam, switch off)",
-                        litBefore && atBurnerEarly == mods.eln.sim.fluid.SpeciesRegistry.WATER && !switchAfter && a.getSteamedKg() > 0, what);
-                    ctx.check("fuel furnace: switched on with the water still there, it stays out", !litWet && heatWet == 0, what);
-                    ctx.check("fuel furnace: the water drained and switched on, it burns again", a.getHeatGivenJ() > heatDrowned && a.getFire().level > 0, what);
+                    ctx.check("fuel furnace: water poured into it burning sinks to its burner and drowns the fire (steam, its switch still on)",
+                        litBefore && atBurnerEarly == mods.eln.sim.fluid.SpeciesRegistry.WATER && switchAfter && a.getSteamedKg() > 0, what);
+                    ctx.check("fuel furnace: the water still there, it stays out", !litWet && heatWet == 0, what);
+                    ctx.check("fuel furnace: the water drained, it burns again by itself", a.getHeatGivenJ() > heatDrowned && a.getFire().level > 0, what);
                 }
                 case "legacy_tank" -> ctx.check("fuel furnace: an old save's tank of crude loads into its vessel as crude's cuts", legacy.isEmpty(), legacy);
                 case "idle_breather" -> {
