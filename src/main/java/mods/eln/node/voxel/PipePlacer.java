@@ -304,7 +304,13 @@ public final class PipePlacer {
     /** The search's own route in the live world for GameTests (text), its raw points put into raw. */
     public static String routedForTests(Level level, int tier, PipeRouter.End start, long[] startJoin, List<PipeRouter.End> wps, PipeRouter.End end,
                                         long[] endJoin, List<long[]> raw) {
-        var r = ROUTE.route(RouteView.live(level), tier, null, end(start), startJoin, wps.stream().map(PipePlacer::end).toList(), end(end), endJoin,
+        return routedForTests(RouteView.live(level), tier, start, startJoin, wps, end, endJoin, raw);
+    }
+
+    /** ... over view. */
+    public static String routedForTests(RouteView view, int tier, PipeRouter.End start, long[] startJoin, List<PipeRouter.End> wps, PipeRouter.End end,
+                                        long[] endJoin, List<long[]> raw) {
+        var r = ROUTE.route(view, tier, null, end(start), startJoin, wps.stream().map(PipePlacer::end).toList(), end(end), endJoin,
             PipeRouter.TIME_BUDGET_MS);
         raw.clear();
         if (r.raw() != null) raw.addAll(r.raw());

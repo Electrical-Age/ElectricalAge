@@ -194,7 +194,8 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
     /**
      * Test hook (router study G2): the client's route view of the voxel block at pos against the server's. The node's
      * publish is read into a fresh entity, as a client reads it, and its clientVoxels compared with what the server's
-     * route view takes (RouteView.voxelsOf): used voxels, host boxes, wire boxes. Null if they agree, else what differs.
+     * route view takes (RouteView.voxelsOf): used voxels, host boxes, wire boxes; and its parts, by what each publishes (a
+     * pipe's points, spec and whether it is burst: its joins are searched by them). Null if they agree, else what differs.
      */
     public static String clientViewCheckForTests(net.minecraft.server.level.ServerLevel level, BlockPos pos) throws IOException {
         if (!(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode)) return "no voxel node at " + pos;
@@ -213,7 +214,19 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
         if (!java.util.Objects.equals(cv.ground(), sv.ground())) out.append("ground differs; ");
         if (!boxSet(cv.hostBoxes()).equals(boxSet(sv.hostBoxes()))) out.append("host boxes ").append(boxSet(cv.hostBoxes())).append(" vs ").append(boxSet(sv.hostBoxes())).append("; ");
         if (!boxSet(cv.wireBoxes()).equals(boxSet(sv.wireBoxes()))) out.append("wire boxes ").append(boxSet(cv.wireBoxes())).append(" vs ").append(boxSet(sv.wireBoxes())).append("; ");
+        List<VoxelPart> sp = e.parts();
+        if (sp.size() != c.clientParts.size()) out.append(c.clientParts.size()).append(" parts vs ").append(sp.size()).append("; ");
+        else for (int i = 0; i < sp.size(); i++) {
+            byte[] a = published(c.clientParts.get(i)), b = published(sp.get(i));
+            if (!java.util.Arrays.equals(a, b)) out.append("part ").append(i).append(' ').append(java.util.Arrays.toString(a)).append(" vs ").append(java.util.Arrays.toString(b)).append("; ");
+        }
         return out.isEmpty() ? null : out.toString();
+    }
+
+    private static byte[] published(VoxelPart p) throws IOException {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        p.serialize(new java.io.DataOutputStream(b));
+        return b.toByteArray();
     }
 
     /** A fresh entity that has read the node's publish at pos as a client reads it (no level: nothing of the server's). */
@@ -233,16 +246,24 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
      */
     public static String clientSpaceCheckForTests(net.minecraft.server.level.ServerLevel level, int x0, int y0, int z0, int x1, int y1, int z1)
         throws IOException {
-        RouteView snap = RouteView.snapshot(level, x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1);
+        return SpaceCheck.compare(CablePlacer.space(clientRouteViewForTests(level, x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1)),
+            CablePlacer.space(RouteView.snapshot(level, x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1)), x0, y0, z0, x1, y1, z1);
+    }
+
+    /** Test hook: the box of blocks [x0, x1] etc. as a client's route view has it: every voxel block's data from its
+     *  publish, as a client reads it. */
+    public static RouteView clientRouteViewForTests(net.minecraft.server.level.ServerLevel level, int x0, int y0, int z0, int x1, int y1, int z1)
+        throws IOException {
+        RouteView snap = RouteView.snapshot(level, x0, y0, z0, x1, y1, z1);
         java.util.Map<BlockPos, RouteView.Voxels> voxels = new java.util.HashMap<>();
         java.util.Map<BlockPos, List<VoxelPart>> parts = new java.util.HashMap<>();
-        for (BlockPos p : BlockPos.betweenClosed(x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1))
+        for (BlockPos p : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1))
             if (level.getBlockEntity(p) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode) {
                 VoxelNodeEntity c = asClientReads(level, p);
                 voxels.put(p.immutable(), clientVoxels(c.clientParts, c.clientKept, c.clientSlots, hostBoxesOf(c.clientHost, c.clientCarved, level, p)));
                 parts.put(p.immutable(), c.clientParts);
             }
-        RouteView client = new RouteView() {
+        return new RouteView() {
             public boolean loaded(BlockPos p) {
                 return snap.loaded(p);
             }
@@ -263,7 +284,6 @@ public class VoxelNodeEntity extends mods.eln.node.six.SixNodeEntity {
                 return parts.getOrDefault(p, List.of());
             }
         };
-        return SpaceCheck.compare(CablePlacer.space(client), CablePlacer.space(snap), x0, y0, z0, x1, y1, z1);
     }
 
     private static java.util.Set<String> boxSet(List<int[]> boxes) {
