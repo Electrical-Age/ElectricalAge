@@ -884,7 +884,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     refused for the join, with no search for a way round itself; and an extra-large pipe's way round may be found and
     then refused as crossing again, as the sweep of a step leaves out the outer corner of a bend (`Router.freeStepBlocked`),
     which the piece laid has. A loop inside the block of the joined pipe isn't seen (the check is of the pieces beside it).
-    `SelfCrossCases` (`pipe_route_over_its_first_leg*`, `_onto_its_first_leg`, `_beside_its_first_leg`).
+    `SelfCrossCases` (`pipe_route_over_its_first_leg*`, `_onto_its_first_leg`, `_beside_its_first_leg`,
+    `_back_in_its_block*`).
   - `RouteWorldCases` has a digest of whole kits' routes of both kinds in random little worlds, joins, waypoints and refusals
     included (`RouteWorlds`): a change meant to change no route changes none there.
 

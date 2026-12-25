@@ -53,6 +53,10 @@ public final class SelfCrossCases {
         cases.add(new PipeLoop("over_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
         cases.add(new PipeLoop("over_its_first_leg_and_on", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8},
             new int[]{120, 0, 8}));
+        cases.add(new PipeLoop("over_its_first_leg_xl", "Pipe: ", 2, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
+        // (a click a quarter block back, in the block of the last: it would turn round there and end on itself, all one piece)
+        for (int tier : new int[]{0, 2})
+            cases.add(new PipeLoop("back_in_its_block" + (tier == 2 ? "_xl" : ""), "Can't lay: the route crosses itself at ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{68, 0, 40}));
         cases.add(new PipeLoop("onto_its_first_leg", "Can't lay: the route crosses itself at ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
         cases.add(new PipeLoop("beside_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 56}, new int[]{8, 0, 56}));
         // (the last leg straight across a trench whose wall, right under the edge, the first runs along: it could cross the
@@ -223,11 +227,17 @@ public final class SelfCrossCases {
         final String row;
         /** What the preview says, ahead of the block it names. */
         final String says;
+        final int tier;
         final int[][] clicks;   // (voxels from block (1, 1, 1), on the floor)
         String aim = "", first = "", again = "", after = "", error = "";
         int taken, charged, blocks;
 
         PipeLoop(String row, String says, int[]... clicks) {
+            this(row, says, 0, clicks);
+        }
+
+        PipeLoop(String row, String says, int tier, int[]... clicks) {
+            this.tier = tier;
             this.row = row;
             this.says = says;
             this.clicks = clicks;
@@ -261,7 +271,7 @@ public final class SelfCrossCases {
             var p = c.player();
             RoutePlacer.forget(p.getUUID());
             KitPreview.forget(p.getUUID());
-            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(0, 1024));
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(tier, 1024));
             var kit = KitSupply.of(p.getMainHandItem());
             try {
                 int[] last = clicks[clicks.length - 1];
