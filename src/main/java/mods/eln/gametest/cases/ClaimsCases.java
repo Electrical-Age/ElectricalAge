@@ -88,6 +88,7 @@ public final class ClaimsCases {
             int k = border - c.at(0, 0, 0).getX();
             for (int z = 0; z <= 41; z++) claim(c, new BlockPos(border, 1, c.at(0, 0, z).getZ()));
             // the spill first, looked at at once
+            Spill.Rests.anew(level);
             new Spill(List.of(SpillCases.residue(30))).pour(level, List.of(c.at(k - 1, 1, 34)));
             spilled = count(c, false, s -> s.is(Oil.Cut.RESIDUE.block.get()));
             crossed = count(c, true, s -> s.is(Oil.Cut.RESIDUE.block.get()));

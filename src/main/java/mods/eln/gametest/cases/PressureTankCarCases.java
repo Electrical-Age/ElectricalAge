@@ -494,6 +494,7 @@ public final class PressureTankCarCases {
                 for (int x = 0; x <= 10; x++) for (int z = 0; z <= 6; z++) ctx.floor(ctx.at(x, 1, z));
                 SpillCases.load(node(c), 293.15, 1e5, "eln:diesel", 12);
                 of(c).saveContents();
+                mods.eln.oil.Spill.Rests.anew(ctx.level());
                 of(c).queueBurst().destructImpl();
                 for (BlockPos q : BlockPos.betweenClosed(ctx.at(-8, -3, -8), ctx.at(19, 6, 15)))
                     if (ctx.level().getBlockState(q).is(mods.eln.oil.Oil.Cut.DIESEL.block.get()) && ctx.level().getFluidState(q).isSource()) spilled++;

@@ -318,6 +318,11 @@ public final class Spill {
             return list.stream().map(r -> r.parts.stream().mapToInt(Part::buckets).sum()).toList();
         }
 
+        /** (for tests that look at a spill at once) This tick's budget again: other tests share the level. */
+        public static void anew(ServerLevel level) {
+            level.getDataStorage().computeIfAbsent(TYPE).tick = -1;
+        }
+
         /** (for tests) Goes on with other's. */
         public void takeOver(Rests other) {
             list.clear();

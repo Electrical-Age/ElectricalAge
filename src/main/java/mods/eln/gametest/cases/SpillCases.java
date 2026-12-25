@@ -266,6 +266,7 @@ public final class SpillCases {
             int was = Spill.limit;
             Spill.limit = v == Vessel.LIMITED ? 4 : v == Vessel.OFF ? 0 : -1;
             try {
+                Spill.Rests.anew(c.level());
                 f.destructImpl();
             } finally {
                 Spill.limit = was;
@@ -348,6 +349,7 @@ public final class SpillCases {
             var n = new FluidNode(mods.eln.oil.TankDescriptor.bucketsVolume(12), 0, 1, false);
             load(n, COLD, 1e5, "eln:residue", buckets);
             c.floor(p);
+            Spill.Rests.anew(c.level());
             int placed = new Spill(List.of(n)).pour(c.level(), List.of(p));
             return placed + "";
         }
@@ -418,6 +420,7 @@ public final class SpillCases {
             floats = floats == null || what.length > 2 ? new Spill(List.of(t.vessel)).toString() : floats;
             Failure f = new Failure(t).pressureVessel(() -> 0);
             f.fail(FailureCause.OVERPRESSURE, 45e5);
+            Spill.Rests.anew(c.level());
             f.destructImpl();
             return PourCases.count(c, 21, 4, 21, s -> s.is(Blocks.FIRE));
         }
@@ -596,11 +599,13 @@ public final class SpillCases {
             c.floor(c.at(5, 2, 4));
             var n = new FluidNode(mods.eln.oil.TankDescriptor.bucketsVolume(24), 0, 1, false);
             load(n, COLD, 1e5, "eln:water", 20);
+            Spill.Rests.anew(c.level());
             int put = new Spill(List.of(n)).pour(c.level(), List.of(c.at(5, 2, 4)));
             int on = sources(c, 6, 2, 0, 13, 8, Blocks.WATER), beside = sources(c, 0, 2, 0, 20, 20, Blocks.WATER) - on;
             c.check("20 of water on the shore, none on the lake", put == 20 && on == 0 && beside == 20, put + ", " + on + " on it, " + beside + " beside");
             set(c, 0, 0, 20, 20, 2, Blocks.AIR.defaultBlockState());
             // oil on that lake lies on it
+            Spill.Rests.anew(c.level());
             int oil = new Spill(List.of(residue(20))).pour(c.level(), List.of(c.at(5, 2, 4)));
             int over = sources(c, 6, 2, 0, 13, 8, Oil.Cut.RESIDUE.block.get());
             c.check("oil lies on the water too", oil == 20 && over > 0, oil + ", " + over + " on it");
@@ -616,6 +621,7 @@ public final class SpillCases {
                 // (a lake's surface with its own liquid: no source goes into that)
                 var six = new FluidNode(mods.eln.oil.TankDescriptor.bucketsVolume(8), 0, 1, false);
                 load(six, COLD, 1e5, i == 0 ? "eln:water" : i == 1 ? "eln:crude_oil" : "eln:residue", 6);
+                Spill.Rests.anew(c.level());
                 int got = new Spill(List.of(six)).pour(c.level(), List.of(c.at(x, 2, z)));
                 int ring = 0;
                 for (BlockPos p : BlockPos.betweenClosed(c.at(x - 1, 2, z - 1), c.at(x + 1, 2, z + 1))) if (at(c, p).is(rings[i].getBlock())) ring++;
@@ -651,6 +657,7 @@ public final class SpillCases {
                 nether.setBlock(q, (q.getY() == 60 && q.distChessboard(p) < 4 && !q.equals(p) ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2);
             var n = new FluidNode(mods.eln.oil.TankDescriptor.bucketsVolume(12), 0, 1, false);
             load(n, COLD, 1e5, "eln:water", 4, "eln:residue", 5);
+            Spill.Rests.anew(nether);
             int put = new Spill(List.of(n)).pour(nether, List.of(p));
             int water = 0, oil = 0;
             for (BlockPos q : BlockPos.betweenClosed(p.offset(-3, 0, -3), p.offset(3, 0, 3))) {
