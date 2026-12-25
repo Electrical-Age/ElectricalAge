@@ -495,8 +495,11 @@ public final class SpillCases {
 
         public void build(TestContext c) {
             var level = c.level();
-            BlockPos o = c.at(0, 0, 0), p = new BlockPos(o.getX(), 200, (o.getZ() & ~15) + 8);
-            while (level.isLoaded(p.east())) p = p.east();
+            // (far from the other tests, whose chunks come and go: a forced chunk keeps two more loaded round it)
+            BlockPos o = c.at(0, 0, 0).offset(-3000, 0, 0), p = new BlockPos((o.getX() & ~15) + 47, 200, (o.getZ() & ~15) + 8);
+            level.setChunkForced(o.getX() >> 4, o.getZ() >> 4, true);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
+            c.check("the edge of the loaded chunks", level.isLoaded(p) && !level.isLoaded(p.east()), "");
             cell = p;
             for (Direction d : Direction.values()) if (d != Direction.EAST) level.setBlock(p.relative(d), Blocks.STONE.defaultBlockState(), QUIET);
             level.setBlock(p, Blocks.STONE.defaultBlockState(), QUIET);
@@ -504,6 +507,7 @@ public final class SpillCases {
             left = Spill.reload(level);
             c.after(10, () -> {
                 BlockPos e = cell.east();
+                c.check("still waiting", !level.isLoaded(e) && Spill.reload(level).contains(5), level.isLoaded(e) + ", kept " + Spill.reload(level));
                 level.setChunkForced(e.getX() >> 4, e.getZ() >> 4, true);
                 level.getChunk(e);
                 for (BlockPos q : BlockPos.betweenClosed(e.offset(0, -1, -1), e.offset(6, 1, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), QUIET);
