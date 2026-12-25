@@ -90,6 +90,7 @@ public final class VoxelClickCases {
         cases.add(new BucketCase());
         cases.add(new KeptCase());
         cases.add(new FlowCase());
+        cases.add(new WaterCase());
     }
 
     static ItemStack stack(String held) {
@@ -456,6 +457,65 @@ public final class VoxelClickCases {
                     c.check(what + ": as it was", kept(c, p).equals(was[f][i]), was[f][i] + " -> " + kept(c, p));
                     if (i == 2) Eln.ghostManager.removeGhostAndBlock(new mods.eln.misc.Coordonate(p, c.level()));
                 }
+        }
+    }
+
+    /** A stair with a cable in it, or carved, whose water changed meanwhile: the plain stair that comes back is as wet as
+     *  the block was, not as when it was taken over. */
+    static final class WaterCase implements TestCase {
+        static final String[] HOW = {"its cable broken by a player", "its cable taken out", "carved and put back"};
+        final String[][] got = new String[HOW.length][4];
+
+        public String name() {
+            return "a stair keeps its water when it is plain again";
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public void build(TestContext c) {
+            var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+            for (int h = 0; h < HOW.length; h++)
+                for (int k = 0; k < 4; k++) {
+                    BlockPos p = c.at(2 + 5 * k, 2, 2 + 5 * h);
+                    c.floor(p.below());
+                    // (upside down: its open half is to the west, low)
+                    c.level().setBlockAndUpdate(p, ChiselledSupportCases.ImitatedCase.STAIR.setValue(wet, k / 2 == 1));
+                    if (h == 2) ChiselledSupportCases.carve(c, p, 4, 13, 13, 1);
+                    else ChiselledSupportCases.cable(c, p, 0, 0, 4, 0, 8);
+                    var st = c.level().getBlockState(p);
+                    String was = at(c, p);
+                    c.level().setBlockAndUpdate(p, st.setValue(wet, k % 2 == 1));
+                    if (h == 0) {
+                        var player = c.listener();
+                        Vec3 eye = Vec3.atLowerCornerOf(p).add(-1, 1 / 16.0, 0.5);
+                        c.inGameMode(player, GameType.CREATIVE, () -> c.withPlayerAt(player, eye.subtract(0, player.getEyeHeight(), 0), -90, 0, () -> player.gameMode.destroyBlock(p)));
+                    } else if (h == 1) {
+                        VoxelNode v = c.voxelAt(p);
+                        if (v.removePart(0, false)) v.lastPartGone();
+                    } else {
+                        String err = mods.eln.node.voxel.ChiselItem.carve(c.player(), c.level(), p, Vec3.atLowerCornerOf(p).add(13.5 / 16, 12 / 16.0, 1.5 / 16), UP, 4, false);
+                        if (err != null) throw new IllegalStateException(err);
+                    }
+                    st = c.level().getBlockState(p);
+                    got[h][k] = was + " to " + at(c, p) + " " + st.getOptionalValue(wet).map(w -> w ? "wet" : "dry").orElse("-");
+                }
+        }
+
+        public void measure(TestContext c) {
+            for (int h = 0; h < HOW.length; h++)
+                for (int k = 0; k < 4; k++)
+                    c.check((k / 2 == 1 ? "wet" : "dry") + ", then " + (k % 2 == 1 ? "wet" : "dry") + ", " + HOW[h],
+                        got[h][k].equals("voxel_node to stone_stairs " + (k % 2 == 1 ? "wet" : "dry")), got[h][k]);
         }
     }
 }

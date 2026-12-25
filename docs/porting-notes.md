@@ -1194,6 +1194,9 @@ In the port:
   cable destroyed it. The bucket stays full; water still waterlogs a node block. Flowing fluids ask something else (they
   wash away only tagged blocks) and never harmed them. GameTests `a_bucket_never_replaces_a_node_block`,
   `fluids_flow_past_node_blocks`.
+- A stair, slab, fence or wall that comes back when its last cable goes, or its carving is filled, is as wet as the
+  voxel block was then, not as when it was taken over (`VoxelNode.removeEmptyBlock`): water taken out came back, water
+  added was lost. GameTest `a_stair_keeps_its_water_when_it_is_plain_again`.
 - **The 230V Oil Pump no longer burns its cable** (lashtear 2026-12-07). It drew 4 kW on the 3 kW Medium Voltage Cable
   (1.2 x is its most), so at its rated voltage the cable overheated and burnt. Baughn: 1 kW, pumping a quarter as fast
   (same energy per mB); the 48V Oil Pump halved to 500 W (Baughn 2026-12-08, it ran its Low Voltage Cable at its full

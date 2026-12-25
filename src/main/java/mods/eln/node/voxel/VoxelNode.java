@@ -117,11 +117,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         else notifyNeighbor();   // (the block state stays, what leant on the imitated block drops: Support.keeps)
     }
 
-    /** Nothing of ours is left: the block becomes what it imitated again, or air. */
+    /** Nothing of ours is left: the block becomes what it imitated again, as wet as this one is now, or air. */
     public void removeEmptyBlock() {
         var level = coordonate.world();
         var pos = coordonate.pos();
         var h = host;
+        var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        if (h != null) h = h.trySetValue(wet, level.getBlockState(pos).getValueOrElse(wet, h.getValueOrElse(wet, false)));
         onBreakBlock();
         if (h != null) level.setBlock(pos, h, 3);
         else level.removeBlock(pos, false);
