@@ -366,6 +366,18 @@ public final class RoutePlacer {
         return end(player);
     }
 
+    /** The kit the player's route is laid with lays another pipe now (its radial): the route goes on in that one, from the
+     *  same start through the same waypoints. False: no route. */
+    static boolean relay(UUID player, KitSupply kit) {
+        Plan old = end(player);
+        if (old == null) return false;
+        Plan p = new Plan(old.kind, kit.tier(), kit.spec(), old.start, old.startJoin, old.dim);
+        p.waypoints.addAll(old.waypoints);
+        p.touched = old.touched;
+        PLANS.put(player, p);
+        return true;
+    }
+
     /** Add waypoints to the player's route (a Toolbag's new kind keeps them). */
     static void addWaypoints(UUID player, List<CableRouter.End> wps) {
         Plan p = PLANS.get(player);

@@ -1120,7 +1120,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   `kitLen` is stock: voxels of size-1 standard pipe of its metal, up to `PipeKitItem.CAPACITY` 16384 (`KitItem.capacityOf`;
   cable and track kits keep `KitItem.MAX`). The pipe it lays is a setting (`pipeSize`, `pipeLight`: `PipeKitItem.specOf`,
   default its metal's old pipe), set by its own radial (sneak-right-click in the air: `ToolbagItem.openKitRadial`, the
-  Toolbag's radial with one metal). A voxel laid takes `PipeSpec.stockPerVoxel` (size^2 x 0.4 for a light wall):
+  Toolbag's radial with one metal); a route on goes on in the new pipe, from its start through its waypoints
+  (`RoutePlacer.relay`). A voxel laid takes `PipeSpec.stockPerVoxel` (size^2 x 0.4 for a light wall):
   `KitSupply` gives the placer voxels (`KitSupply.PipeStock`). Iron plates put a block of iron pipe in by hand
   (`PipeKitRecipes.stockPerBlock`: 16 voxels; alloy plates make no kit by hand since 2026-12-06: alloy pipe comes only
   from the 230V Pipe Bender, `PipeKitRecipes.handPlateTier`); a kit unrolls a plate for what a plate puts in on a pipe bender

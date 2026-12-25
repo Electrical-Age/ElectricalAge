@@ -36,6 +36,7 @@ public final class RouteClientPipeCases {
         cases.add(new PreviewCase());
         for (boolean pipe : new boolean[]{false, true}) cases.add(new LateCase(pipe));
         cases.add(new WhoCase());
+        cases.add(new SwitchCase());
         cases.add(new OutOfTimeCase());
     }
 
@@ -748,6 +749,101 @@ public final class RouteClientPipeCases {
                 KitPreview.CLIENT_PREVIEW = was;
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.loggedOut(p.getUUID());
+            }
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
+        }
+    }
+
+    /** Another pipe set on the kit, with a route on. */
+    static final class SwitchCase implements TestCase {
+        final List<String[]> rows = new ArrayList<>();
+
+        public String id() {
+            return "route_client_switch";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        void row(String what, Object got, Object want) {
+            rows.add(new String[]{what, String.valueOf(got), String.valueOf(want)});
+        }
+
+        public void build(TestContext c) {
+            var p = new mods.eln.gametest.ListeningPlayer(c.level(), "route_switch");
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            try {
+                radial(c, p);
+                ClickCase.clear(c);
+                wider(c, p);
+            } finally {
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.loggedOut(p.getUUID());
+            }
+        }
+
+        /** The kit's own radial: the route goes on in the pipe chosen. */
+        void radial(TestContext c, mods.eln.gametest.ListeningPlayer p) {
+            var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+            var two = new mods.eln.node.voxel.PipeSpec(2, false, false);
+            BlockPos s = c.at(1, 0, 2), w = c.at(6, 0, 2), e = c.at(6, 0, 7);
+            p.setItemInHand(hand, PipeKitItem.kitVoxels(0, 16 * 200));
+            c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
+            c.kitClick(p, KitSupply.held(p), w, Direction.UP, top(w), false);
+            mods.eln.node.voxel.ToolbagItem.choice(p, mods.eln.node.voxel.ToolbagItem.CHOOSE, mods.eln.node.voxel.ToolbagItem.Kind.pipe(two));
+            row("a size chosen: the route stays, and the player is told", RoutePlacer.waypoints(p.getUUID()) + " " + p.lastActionBar(), "1 Pipe kit: Iron pipe, 2, standard wall (route kept)");
+            row("... previewed by the client as before", RoutePreviewDriver.owns(p, RouteSync.stateForTests(p.getUUID())), true);
+            for (int i = 0; i < 2; i++) c.kitClick(p, KitSupply.held(p), e, Direction.UP, top(e), false);
+            VoxelNode a = c.voxelByEntity(s.above()), b = c.voxelByEntity(e.above());
+            row("laid from its start through its waypoint, in that size", p.lastActionBar() + " " + (a == null || b == null ? null : List.of(((PipePart) a.parts.get(0)).spec.equals(two),
+                ((PipePart) b.parts.get(0)).spec.equals(two), c.voxelByEntity(w.above()) != null)), "Laid 10 blocks of pipe [true, true, true]");
+            mods.eln.node.voxel.ToolbagItem.choice(p, mods.eln.node.voxel.ToolbagItem.CHOOSE, mods.eln.node.voxel.ToolbagItem.Kind.pipe(mods.eln.node.voxel.PipeSpec.IRON));
+            row("with no route on, as ever", RoutePlacer.active(p.getUUID()) + " " + p.lastActionBar(), "false Pipe kit: Iron pipe, 1, standard wall");
+        }
+
+        /** ... to XL, three times as thick on the grid: from beside a wall, off an old pipe and from a port the route is laid in
+         *  it; where it has no room at the start, the click says so. */
+        void wider(TestContext c, mods.eln.gametest.ListeningPlayer p) {
+            var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+            var xl = new mods.eln.node.voxel.PipeSpec(mods.eln.node.voxel.PipeSpec.XL, false, false);
+            PipeAimCases.Aim.tank(c);
+            c.level().setBlockAndUpdate(c.at(1, 1, 8), Blocks.STONE.defaultBlockState());
+            for (int z : new int[]{1, 9}) {   // (old pipes: a thin one, an XL one)
+                p.setItemInHand(hand, PipeKitItem.kitVoxels(0, 16 * 1000));
+                if (z == 9) PipeKitItem.setSpec(p.getMainHandItem(), xl);
+                for (BlockPos f : List.of(c.at(1, 0, z), c.at(8, 0, z), c.at(8, 0, z))) c.kitClick(p, KitSupply.held(p), f, Direction.UP, top(f), false);
+            }
+            record From(String what, BlockPos at, Direction face, Vec3 hit, BlockPos to, String want) {}
+            for (From f : List.of(
+                new From("a wall", c.at(2, 0, 8), Direction.UP, top(c.at(2, 0, 8)).add(-0.45, 0, 0), c.at(7, 0, 8), "Laid 5.25 blocks of pipe, XL: true"),
+                new From("an old pipe", c.at(3, 1, 1), Direction.UP, top(c.at(3, 0, 1)).add(0, 0.3, 0), c.at(3, 0, 5), "Laid 4 blocks of pipe, XL: true"),
+                new From("a port", c.at(5, 1, 3), Direction.WEST, Vec3.atLowerCornerOf(c.at(5, 1, 3)).add(0, 0.3, 0.5), c.at(1, 0, 4), "Laid 8 blocks of pipe, XL: true"),
+                new From("close beside an old XL pipe", c.at(6, 0, 9), Direction.UP, top(c.at(6, 0, 9)).add(0, 0, -0.25), c.at(8, 0, 5), "Can't reach: no path. Sneak-click to cancel."))) {
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.clearNoteForTests(p.getUUID());
+                p.setItemInHand(hand, PipeKitItem.kitVoxels(0, 16 * 1000));
+                c.kitClick(p, KitSupply.held(p), f.at, f.face, f.hit, false);
+                mods.eln.node.voxel.ToolbagItem.choice(p, mods.eln.node.voxel.ToolbagItem.CHOOSE, mods.eln.node.voxel.ToolbagItem.Kind.pipe(xl));
+                String kept = p.lastActionBar();
+                for (int i = 0; i < 2; i++) c.kitClick(p, KitSupply.held(p), f.to, Direction.UP, top(f.to), false);
+                VoxelNode b = c.voxelByEntity(f.to.above());
+                row("to XL, from " + f.what, kept.contains("(route kept)") + "; " + (b == null ? KitPreview.lastNoteForTests(p.getUUID()) : p.lastActionBar() + ", XL: " + ((PipePart) b.parts.get(0)).spec.equals(xl)), "true; " + f.want);
             }
         }
 
