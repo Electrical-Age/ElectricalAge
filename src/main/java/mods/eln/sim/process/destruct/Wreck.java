@@ -92,7 +92,7 @@ public final class Wreck {
     }
 
     /** The failure value in its unit, or "" where it isn't kept or has no plain unit. */
-    static String valueText(FailureCause cause, double v) {
+    public static String valueText(FailureCause cause, double v) {
         if (Double.isNaN(v)) return "";
         return switch (cause) {
             case OVERPRESSURE -> v > 2e4 ? mods.eln.sim.fluid.EaUnits.bar(v) : "";

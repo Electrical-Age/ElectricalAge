@@ -4,6 +4,7 @@ import mods.eln.node.voxel.JunctionPart;
 import mods.eln.node.voxel.VoxelNode;
 import mods.eln.node.voxel.VoxelPart;
 import mods.eln.sim.process.destruct.IBurnable;
+import mods.eln.sim.process.destruct.Wreck;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -61,7 +62,8 @@ public final class VoxelProbe {
     public static final int MAX = 64;
 
     /**
-     * A device's or part's lines as they are sent: burnt out, only the cause and the repair in the headline; a powered
+     * A device's or part's lines as they are sent: burnt out, only the cause, the repair
+     * and what liquid a vessel still holds in the headline; wrecked, the cause and what is left to do; a powered
      * device without power (node/PoweredDevice), "State: No power" first, over any state of its own.
      */
     public static ProbeLines lines(Map<String, String> m, IBurnable b, int headline) {
@@ -71,9 +73,21 @@ public final class VoxelProbe {
             return p;
         }
         ProbeLines burnt = ProbeLines.of();
+        if (b.isWrecked()) {
+            String at = Wreck.valueText(b.getBurnt(), b.getBurntValue());
+            burnt.headline(mods.eln.i18n.I18N.tr("Wrecked"), at.isEmpty() ? b.getBurnt().text : mods.eln.i18n.I18N.tr("%1$ at %2$", b.getBurnt().text, at));
+            if (Wreck.repairable) burnt.headline(mods.eln.i18n.I18N.tr("Rebuild with"), "1 " + mods.eln.sim.process.destruct.Repair.partName(b));
+            else burnt.headline(mods.eln.i18n.I18N.tr("Left"), mods.eln.i18n.I18N.tr("break it for scrap"));
+            burnt.addAllDetail(p);
+            return burnt;
+        }
         burnt.headline(mods.eln.i18n.I18N.tr("Burnt out"), b.getBurnt().text);
         burnt.headline(mods.eln.i18n.I18N.tr("Repair with"), b.getBurntKind() == mods.eln.sim.process.destruct.Failure.Kind.CABLE
             ? mods.eln.i18n.I18N.tr("matching cable kit") : "1 " + mods.eln.sim.process.destruct.Repair.partName(b));
+        // (overheated, a vessel isn't torn open: what it held is there once it is repaired)
+        if (b instanceof mods.eln.node.transparent.TransparentNodeElement t)
+            for (var n : t.burstVessels())
+                if (n.liquidVolume() > 0.01 * n.volume) burnt.headline(mods.eln.i18n.I18N.tr("Still holds"), mods.eln.sim.fluid.EaUnits.composition(n, mods.eln.sim.fluid.EaUnits.TRACE_MB));
         burnt.addAllDetail(p);
         return burnt;
     }

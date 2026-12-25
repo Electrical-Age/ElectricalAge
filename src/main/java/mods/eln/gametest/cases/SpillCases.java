@@ -41,6 +41,7 @@ public final class SpillCases {
         cases.add(new Unreadable());
         cases.add(new Lakes());
         cases.add(new Nether());
+        for (Vessel v : List.of(Vessel.STILL_POT, Vessel.BOILER_COLD, Vessel.FURNACE)) cases.add(new Overheated(v));
     }
 
     static final double COLD = Water.T_AMBIENT, OVER_IRON = 45e5;
@@ -629,6 +630,73 @@ public final class SpillCases {
             }
             set(c, 0, 1, 20, 20, 2, Blocks.AIR.defaultBlockState());
             set(c, 6, 0, 13, 8, 1, Blocks.STONE.defaultBlockState());
+        }
+
+        public void measure(TestContext c) {
+        }
+    }
+
+    /** Overheated, a vessel burns out and isn't torn open: nothing spills, and what it held is still there after a save, in
+     *  Jade's lines, and once it is repaired. Burst, its Jade lines ask for no part. */
+    static final class Overheated extends Room {
+        final Vessel v;
+
+        Overheated(Vessel v) {
+            this.v = v;
+        }
+
+        public String id() {
+            return "overheated_keeps_its_liquid_" + v.name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public int ticks() {
+            return 20;
+        }
+
+        static TransparentNodeElement at(TestContext c, BlockPos p) {
+            return ((mods.eln.node.transparent.TransparentNode) c.nodeAt(p)).element;
+        }
+
+        static FluidNode vessel(TransparentNodeElement e) {
+            return switch (e) {
+                case mods.eln.oil.BoilerElement b -> b.vessel;
+                case mods.eln.oil.StillPotElement p -> p.vessel;
+                case mods.eln.transparentnode.FuelHeatFurnaceElement f -> f.getVessel();
+                default -> throw new IllegalStateException();
+            };
+        }
+
+        public void build(TestContext c) {
+            BlockPos o = c.at(10, 1, 10);
+            TransparentNodeElement e = switch (v) {
+                case STILL_POT -> StillPotCases.pot(c, o);
+                case BOILER_COLD -> (TransparentNodeElement) c.placeTransparent(8 + (82 << 6), o);
+                default -> (TransparentNodeElement) c.placeTransparent(Wp10bCases.FUEL_HEAT_FURNACE, o);
+            };
+            load(vessel(e), COLD, 1e5, v == Vessel.BOILER_COLD ? "eln:water" : v == Vessel.STILL_POT ? "eln:crude_oil" : "eln:heavy_oil", v == Vessel.FURNACE ? 1.8 : 20);
+            double m3 = vessel(e).liquidVolume();
+            Failure f = new Failure(e).machine();
+            f.fail(FailureCause.OVERHEAT, 900);
+            f.destructImpl();
+            c.after(5, () -> {
+                BlockPos at = e.coordonate().pos();
+                c.check("burnt out, not wrecked, nothing on the floor", e.isBurnt() && !e.isWrecked() && lies(c, 21, 20, 21).isEmpty(), lies(c, 21, 20, 21));
+                c.reload(at);
+                var again = at(c, at);
+                c.check("it holds it still, saved and loaded", again != e && again.isBurnt() && Math.abs(vessel(again).liquidVolume() - m3) < 1e-6 * m3, vessel(again).liquidVolume() + " of " + m3 + " m3");
+                var said = mods.eln.compat.jade.VoxelProbe.lines(again.getWaila(), again, 3);
+                c.line(v + ": " + said);
+                c.check("Jade says so", said.getOrDefault("Still holds", "").contains(v == Vessel.BOILER_COLD ? "water" : v == Vessel.STILL_POT ? "residue" : "heavy oil"), said.toString());
+                again.repair();
+                c.check("and repaired", !again.isBurnt() && Math.abs(vessel(again).liquidVolume() - m3) < 1e-6 * m3, vessel(again).liquidVolume() + " of " + m3 + " m3");
+                Failure burst = new Failure(again).pressureVessel(() -> 0);
+                burst.fail(FailureCause.OVERPRESSURE, 31e5);
+                burst.destructImpl();
+                said = mods.eln.compat.jade.VoxelProbe.lines(again.getWaila(), again, 3);
+                c.line(v + " burst: " + said);
+                c.check("burst: no part to repair it with", said.containsKey("Wrecked") && !said.containsKey("Repair with") && !said.containsKey("Still holds")
+                    && said.values().stream().noneMatch(x -> x.contains("?")), said.toString());
+            });
         }
 
         public void measure(TestContext c) {

@@ -108,7 +108,8 @@ tinted; heavy oil, residue and latex a grey made from crude's (`tools/textures/p
 
 Burst vessels spill (Baughn 2026-12-25; `oil/Spill`): a tank, tank box, boiler, Still Pot or Fuel Heat Furnace that bursts, a
 Tank Minecart and a pressure tank car too, puts a source block into the world for each whole bucket of liquid it held, the
-bottom layer first, after the blast. A burst pipe doesn't, nor anything with explosions off. What is over its boiling point at 1 atm
+bottom layer first, after the blast. A burst pipe doesn't, nor anything with explosions off. An overheated Still Pot, boiler or furnace
+burns out without a hole: it keeps what it holds (Jade: "Still holds") until it is repaired, and loses it if it is broken, as a working one does. What is over its boiling point at 1 atm
 boils away first, the lightest first, on the liquid's own heat: water at 379 C is all steam, hot crude comes out as
 residue. A layer pours out as crude if it still is one, else as its main liquid, a blend as the heaviest that is a tenth of
 it. Under a bucket in all, a puddle that dries up in one to four seconds; under a twentieth, nothing (steam turbines
