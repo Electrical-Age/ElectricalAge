@@ -1326,7 +1326,11 @@ public final class CablePlacer {
         return true;
     }
 
-    /** The burnt pieces joined to c (same cable, through mirrored ports), as {node, piece} pairs, c's first. */
+    /**
+     * The burnt pieces joined to c (same cable, through mirrored ports), as {node, piece} pairs, c's first, in at most
+     * REPAIR_MAX_BLOCKS blocks: every burnt piece of each conductor reached, as a conductor is mended whole
+     * (VoxelNode.repairCable), also one the walk stopped short of.
+     */
     static List<Object[]> burntRun(Level level, BlockPos pos, VoxelNode n, CablePart c) {
         List<Object[]> out = new ArrayList<>();
         java.util.Set<CablePart> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -1358,6 +1362,12 @@ public final class CablePlacer {
                         todo.add(new Object[]{nn, o, np});
                     }
             }
+        }
+        java.util.Set<CablePart> in = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Object[] r : out) in.add((CablePart) r[1]);
+        for (Object[] r : List.copyOf(out)) {
+            CableNet.Conductor k = ((VoxelNode) r[0]).conductorOf((CablePart) r[1]);
+            if (k != null) for (CablePart q : k.parts) if (q.burnt != null && in.add(q)) out.add(new Object[]{r[0], q});
         }
         return out;
     }

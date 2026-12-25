@@ -610,6 +610,8 @@ Conductor watchdogs (`ThermalLoadWatchDog`, `VoltageStateWatchDog`, both in one 
 others, including voxel nodes via `VoxelNode.slowProcesses()`) -> `Conductor.burn`: disconnect, mark every piece
 `burnt`, reconnect (burnt conductors drop out of `live()`, i.e. an open circuit). Burnt pieces render brown
 (`VoxelGeometry`) and drop nothing when broken. `Conductor.repair()` is called by `VoxelNode.repairCable` (repairing a burnt cable with a kit, Baughn 2026-11-11).
+It mends the whole conductor, so `CablePlacer.burntRun` counts every burnt piece of each conductor it reaches, in at most
+`REPAIR_MAX_BLOCKS` blocks.
 
 ## Persistence (`VoxelNode.writeToNBT` / `readFromNBT`)
 

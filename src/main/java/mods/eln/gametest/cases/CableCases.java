@@ -40,6 +40,7 @@ public final class CableCases {
         cases.add(new DeviceEndCase());
         cases.add(new WaypointEndCase());
         cases.add(new BurntRepairCase());
+        cases.add(new LongBurntRepairCase());
         cases.add(new PreviewSnapshotCase());
         cases.add(new HostedCase());
         cases.add(new FootprintCase());
@@ -726,6 +727,98 @@ public final class CableCases {
             c.check("burnt repair: a kit of another kind refuses", handledWrong && burntAfterWrong == burntBefore, handledWrong + ", " + burntAfterWrong);
             c.check("burnt repair: the matching kit mends the whole burnt run", handled && burntAfter == 0, burntAfter + " still burnt");
             c.check("burnt repair: it costs the burnt length", kitBefore - kitAfter == laidLen, (kitBefore - kitAfter) + " voxels taken, " + laidLen + " burnt");
+        }
+    }
+
+    /**
+     * A burnt run longer than one click mends (512 blocks), two pieces in each block, clicked at its end: all that is
+     * mended is paid for, also the last block's other piece (a conductor is mended whole).
+     */
+    static final class LongBurntRepairCase implements TestCase {
+        static final int ACROSS = 24, ROWS = 22;
+        boolean handled;
+        int burnt, blocks, mended, taken;
+
+        public String name() {
+            return "a burnt run longer than a mend is paid for as mended";
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        /** The k-th block of the run: to and fro in rows. */
+        static BlockPos block(TestContext c, int k) {
+            int z = k / ACROSS, x = k % ACROSS;
+            return c.at(z % 2 == 0 ? x : ACROSS - 1 - x, 1, z);
+        }
+
+        /** The middle of the floor edge between block k and the next or last one (to), in block k's voxels. */
+        static int[] edge(TestContext c, int k, int to) {
+            BlockPos d = to < 0 ? new BlockPos(-1, 0, 0) : block(c, to).subtract(block(c, k));
+            return new int[]{8 + 8 * d.getX(), 0, 8 + 8 * d.getZ()};
+        }
+
+        public void build(TestContext c) {
+            int n = ACROSS * ROWS;
+            for (int k = 0; k < n; k++) {
+                int[] a = edge(c, k, k - 1), b = k == n - 1 ? new int[]{8, 0, 12} : edge(c, k, k + 1);
+                voxel(c, block(c, k), List.of(new CablePart(LV, 0, new int[]{a[0], 0, a[2], 8, 0, 8}), new CablePart(LV, 0, new int[]{8, 0, 8, b[0], 0, b[2]})));
+            }
+            for (int k = 0; k < n; k++)
+                for (var p : List.copyOf(c.voxelAt(block(c, k)).parts)) {
+                    var bu = c.voxelAt(block(c, k)).burnableOf((CablePart) p);
+                    if (bu != null) bu.burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
+                }
+            for (int k = 0; k < n; k++) for (var p : c.voxelAt(block(c, k)).parts) if (((CablePart) p).burnt != null) burnt++;
+            // (as a Toolbag gives its kits, taken as one: a kit alone holds 64 blocks)
+            var one = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16));
+            var kit = new mods.eln.node.voxel.KitSupply() {
+                public boolean pipe() {
+                    return false;
+                }
+
+                public int tier() {
+                    return one.tier();
+                }
+
+                public mods.eln.node.voxel.KitSpec spec() {
+                    return one.spec();
+                }
+
+                public int length() {
+                    return 16 * 600 - taken;
+                }
+
+                public void take(int len) {
+                    taken += len;
+                }
+            };
+            handled = c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> c.kitClick(c.player(), kit, block(c, 0), net.minecraft.core.Direction.UP,
+                net.minecraft.world.phys.Vec3.atLowerCornerOf(block(c, 0)).add(0.2, 2 / 16.0, 0.5), false));
+            for (int k = 0; k < n; k++) {
+                boolean any = false;
+                for (var p : c.voxelAt(block(c, k)).parts)
+                    if (((CablePart) p).burnt == null) {
+                        mended += ((CablePart) p).dropLength();
+                        any = true;
+                    }
+                if (any) blocks++;
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check("all burnt, two pieces a block", burnt == 2 * ACROSS * ROWS, burnt + " pieces in " + ACROSS * ROWS + " blocks");
+            c.check("a click mends 512 blocks", handled && blocks == 512, blocks + " blocks");
+            c.check("the kit gives what is mended", taken == mended && mended == 512 * 16, taken + " voxels taken, " + mended + " mended");
         }
     }
 
