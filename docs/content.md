@@ -89,16 +89,20 @@ Poured out (Baughn 2026-12-25): crude, gasoline, diesel, heavy oil, residue and 
 `gasoline`, `diesel`, `heavyoil`, `residue`, `latex`: the fluids' ids), each with its numbers in `oil/Pour`: how far and
 fast it flows (gasoline 7 blocks at 5 ticks each, diesel 3 at 10, crude and latex 3 at 30, heavy oil 2 at 40, residue 1
 at 60), how it burns and how one swims in it. No two sources make a third. They stop at water, lava, each other and fire
-(`Pour.stops`). To put one into the world from code, use `Pour.place(level, pos, fluid, amount)` (8 a source, 1-7 a
+(`Pour.stops`); over a lake's cells they spread as on a floor. A ledge near enough (gasoline 4 blocks, residue 1, the
+others 2) draws the flow to it, as water's (`reservoir/mixin/FlowingFluidMixin`). To put one into the world from code, use `Pour.place(level, pos, fluid, amount)` (8 a source, 1-7 a
 flowing block, which dries up at its first flow tick without a source). `oil/FuelBlock` is the block: vanilla's fire
 spreads to it (gasoline and crude at once, diesel as planks do; heavy oil and residue only burn where a flame touches),
-and burns it away: a burnt source goes, a burnt flowing block takes its source with it by `Pour.usesUp`. A bucket burns
+and burns it away: a burnt source goes, a burnt flowing block takes its source with it by `Pour.usesUp`, wherever that is (a flame outside
+a claim can use up a source inside it), and the flame goes on to the fuel beside it, so a pool lit once burns until nothing
+is left (`FuelBlock.passOn`; not in the rain). A bucket burns
 for about 15 s (gasoline), 30 s (crude), 45 s (diesel), 1 min (heavy oil), 2 min (residue), measured with a player near
 (vanilla's fire neither spreads nor burns anything out with none within 128 blocks). Lava beside it, a flint and steel, a fire
-charge or a dispenser lights it; a torch doesn't. Config `fire.poolFires` (true) turns all of it off. Latex doesn't
+charge or a dispenser lights it; a torch doesn't. A mod may refuse the flame (NeoForge's place event, for lava the fluid
+place event). Config `fire.poolFires` (true) turns all of it off. Latex doesn't
 burn. The lakes' own oil (`ReservoirOilBlock`) never burns, and a bucket of anything else taken out of a lake's cell isn't
 counted off the lake (`Reservoirs.bucket`). Fog in each: `client/LiquidFog`. Textures: gasoline and diesel water's,
-tinted; heavy oil, residue and latex a grey made from it (`tools/textures/pour_grey.py`). Tests: `gametest/cases/PourCases`.
+tinted; heavy oil, residue and latex a grey made from crude's (`tools/textures/pour_grey.py`). Tests: `gametest/cases/PourCases`.
 
 Oil survey maps (todo #470): loot function `eln:oil_survey_map` (`oil/OilSurveyMapFunction`) turns a
 filled map into one centred on an oil lake picked at random among those `min_distance`..`max_distance` blocks (600-3000)

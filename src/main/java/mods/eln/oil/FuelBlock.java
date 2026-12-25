@@ -7,7 +7,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -27,13 +29,15 @@ import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A poured fluid's block (Pour): a liquid that vanilla's fire spreads to, stands on and burns away. Vanilla alone never
  * uses a liquid up (what fire removes is written back as the liquid it held), so a burnt source goes here, and a burnt
- * flowing block takes its source with it by Pour.usesUp. Fuel against lava catches at once, and a flint and steel or a
+ * flowing block takes its source with it by Pour.usesUp; the flame goes on to the fuel beside it. Fuel against lava catches at once, and a flint and steel or a
  * fire charge used on it lights its surface. Latex is one too, that doesn't burn. Lakes and ponds are another block
  * (ReservoirOilBlock) and never burn.
  */
@@ -74,12 +78,51 @@ public final class FuelBlock extends LiquidBlock {
      *  and steel, which sends what it can't put a fire in here), it is only lit. */
     @Override
     public boolean onCaughtFire(BlockState state, Level level, BlockPos pos, @Nullable Direction side, @Nullable LivingEntity igniter, ItemStack item) {
-        if (!item.isEmpty()) return !level.isClientSide() && light(level, pos);
+        if (!item.isEmpty()) return !level.isClientSide() && light(level, pos, null);
         if (!level.isClientSide() && canBurn()) {
             BlockPos source = state.getFluidState().isSource() ? pos : level.getRandom().nextDouble() < pour.usesUp() ? source(level, pos) : null;
             if (source != null) level.setBlock(source, Blocks.AIR.defaultBlockState(), 3);
+            passOn(level, pos);
         }
         return super.onCaughtFire(state, level, pos, side, igniter, item);
+    }
+
+    /** The flame over a block dies with it, and a pool lit once went out with most of it left. So other fuel, a source up to
+     *  two blocks away with nothing solid between, else what flows beside pos, looks a tick later, when pos is fire or air,
+     *  whether the pool still burns there. */
+    private void passOn(Level level, BlockPos pos) {
+        BlockPos to = null;
+        boolean source = false;
+        int seen = 0;
+        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
+            if (p.equals(pos) || !level.isLoaded(p)) continue;
+            BlockState s = level.getBlockState(p);
+            if (!(s.getBlock() instanceof FuelBlock f) || !f.canBurn()) continue;
+            boolean still = s.getFluidState().isSource();
+            if (p.distChessboard(pos) > 1) {
+                BlockPos mid = pos.offset((p.getX() - pos.getX()) / 2, 0, (p.getZ() - pos.getZ()) / 2);
+                if (!still || !level.getBlockState(mid).getCollisionShape(level, mid).isEmpty()) continue;
+            }
+            if (source && !still) continue;
+            if (still && !source) seen = 0;
+            source = still;
+            if (level.getRandom().nextInt(++seen) == 0) to = p.immutable();
+        }
+        if (to != null) level.scheduleTick(to, level.getBlockState(to).getBlock(), 1);
+    }
+
+    /** (from passOn) Lit, unless a flame stands on it or on fuel beside it, or it rains on it. For a source,
+     *  only a flame on a source counts: what flows may dry up under the other. */
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!canBurn() || !level.canSpreadFireAround(pos)) return;
+        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
+            BlockState on = level.getBlockState(p);
+            if (on.getBlock() instanceof FuelBlock && (on.getFluidState().isSource() || !state.getFluidState().isSource())
+                && level.getBlockState(p.above()).is(BlockTags.FIRE)) return;
+        }
+        BlockPos p = room(level, pos);
+        if (p != null && !level.isRainingAt(p)) flame(level, p, null);
     }
 
     /** The most blocks followed upstream: a fall of the world's height with a pool at each end is less. */
@@ -129,26 +172,45 @@ public final class FuelBlock extends LiquidBlock {
         catchFromLava(level, pos);
     }
 
-    /** (Vanilla's lava alone lights what is beside it about once a minute.) */
+    /** (Vanilla's lava alone lights what is beside it about once a minute.) Not in the rain. */
     private void catchFromLava(Level level, BlockPos pos) {
         if (!canBurn() || !(level instanceof ServerLevel sl) || !sl.canSpreadFireAround(pos)) return;
-        boolean lava = false;
+        BlockPos lava = null;
         for (Direction d : Direction.values()) {
-            BlockState s = level.getBlockState(pos.relative(d));
+            BlockPos n = pos.relative(d);
+            BlockState s = level.getBlockState(n);
             if (s.is(BlockTags.FIRE)) return;   // (it burns already)
-            lava |= s.getFluidState().is(FluidTags.LAVA);
+            if (s.getFluidState().is(FluidTags.LAVA)) lava = n;
         }
-        if (lava) light(level, pos);
+        BlockPos p = lava == null ? null : room(level, pos);
+        if (p == null || level.isRainingAt(p)) return;
+        BlockState fire = EventHooks.fireFluidPlaceBlockEvent(level, p, lava, BaseFireBlock.getState(level, p));
+        if (fire != level.getBlockState(p)) level.setBlock(p, fire, 11);
     }
 
-    /** A flame on the fuel at pos: over it, else beside it, where there is air. False if there is none or it can't burn. */
-    public boolean light(Level level, BlockPos pos) {
-        if (!canBurn()) return false;
+    /** Where a flame on the fuel at pos stands: over it, else beside it, where there is air. Null if there is none. */
+    private static @Nullable BlockPos room(Level level, BlockPos pos) {
         for (Direction d : new Direction[]{Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST}) {
             BlockPos p = pos.relative(d);
-            if (level.isInWorldBounds(p) && level.getBlockState(p).isAir()) return level.setBlock(p, BaseFireBlock.getState(level, p), 11);
+            if (level.isInWorldBounds(p) && level.getBlockState(p).isAir()) return p;
         }
+        return null;
+    }
+
+    /** A flame at p, unless a listener of the place event refuses it (a claims mod, for by: the player, or null). */
+    private static boolean flame(Level level, BlockPos p, @Nullable Entity by) {
+        BlockSnapshot was = BlockSnapshot.create(level.dimension(), level, p);
+        if (!level.setBlock(p, BaseFireBlock.getState(level, p), 11)) return false;
+        if (!EventHooks.onBlockPlace(by, was, Direction.UP)) return true;
+        was.restore(11);
         return false;
+    }
+
+    /** A flame on the fuel at pos, lit by a player or by nobody (null). False if there is no room for one, it can't burn or
+     *  the place event refuses it. */
+    public boolean light(Level level, BlockPos pos, @Nullable Entity by) {
+        BlockPos p = canBurn() ? room(level, pos) : null;
+        return p != null && flame(level, p, by);
     }
 
     /** A flint and steel's or a fire charge's right-click passes through a liquid to the bed, where fire has no room: the
@@ -183,7 +245,7 @@ public final class FuelBlock extends LiquidBlock {
         if (!(level.getBlockState(pos).getBlock() instanceof FuelBlock fuel) || !fuel.canBurn()) return false;
         if (!level.mayInteract(player, pos) || !player.mayUseItemAt(pos.above(), Direction.UP, stack)) return false;
         if (level.isClientSide()) return true;
-        if (!fuel.light(level, pos)) return true;
+        if (!fuel.light(level, pos, player)) return true;
         level.playSound(null, pos, charge ? SoundEvents.FIRECHARGE_USE : SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1f,
             level.getRandom().nextFloat() * 0.4f + 0.8f);
         level.gameEvent(player, GameEvent.BLOCK_PLACE, pos);

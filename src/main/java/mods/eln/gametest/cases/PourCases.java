@@ -86,6 +86,11 @@ public final class PourCases {
             if (l != Liquid.LATEX) cases.add(new Burn(l, true));
         }
         cases.add(new Lava());
+        for (Liquid l : Liquid.values()) if (l.burns > 0) cases.add(new BurnsOn(l));
+        cases.add(new Ledge());
+        cases.add(new Under());
+        cases.add(new Refused());
+        cases.add(new Rain());
         cases.add(new Unlit());
     }
 
@@ -311,12 +316,15 @@ public final class PourCases {
             got.append(Pour.place(c.level(), full, Oil.Cut.GASOLINE.source.get(), 4)).append("; ");
             got.append(Pour.place(c.level(), two, Oil.Cut.GASOLINE.source.get(), 2)).append(" ").append(c.level().getFluidState(two).getAmount()).append("; ");
             got.append(Pour.place(c.level(), two, Oil.Cut.GASOLINE.source.get(), 5)).append(" ").append(c.level().getFluidState(two).getAmount()).append("; ");
-            got.append(Pour.place(c.level(), two, Oil.Cut.NATURALGAS.source.get(), 8));
+            got.append(Pour.place(c.level(), two, Oil.Cut.NATURALGAS.source.get(), 8)).append("; ");
+            got.append(Pour.place(c.level(), c.at(6, 2, 1), Oil.Cut.GASOLINE.source.get(), 0)).append("; ");
+            BlockPos away = c.at(0, 1, 1).east(100000);
+            got.append(Pour.place(c.level(), away, Oil.Cut.GASOLINE.source.get(), 8)).append(c.level().isLoaded(away) ? " and loaded it" : "");
         }
 
         public void measure(TestContext c) {
-            c.check("a source into air, water, fire, stone; flowing over the source; into air at 2, over it at 5; a gas",
-                got.toString().equals("true; false kept; false kept; false kept; false; true 2; true 5; false"), got.toString());
+            c.check("a source into air, water, fire, stone; flowing over the source; into air at 2, over it at 5; a gas; none; far off",
+                got.toString().equals("true; false kept; false kept; false kept; false; true 2; true 5; false; false; false"), got.toString());
             FluidState f = c.level().getFluidState(c.at(1, 1, 1));
             c.check("the source stays", f.isSource() && Liquid.GASOLINE.in(f), "" + f);
             c.check("the flowing block dried up", at(c, c.at(4, 2, 1)).isAir(), at(c, c.at(4, 2, 1)) + "");
@@ -383,7 +391,7 @@ public final class PourCases {
                 Pour.fires = false;
                 try {
                     ask(c, l, l.source(), 0, 0, " switched off");
-                    if (((FuelBlock) l.source().getBlock()).light(c.level(), c.at(1, 1, 1))) wrong.append(l).append(" lit though switched off; ");
+                    if (((FuelBlock) l.source().getBlock()).light(c.level(), c.at(1, 1, 1), null)) wrong.append(l).append(" lit though switched off; ");
                 } finally {
                     Pour.fires = true;
                 }
@@ -691,6 +699,235 @@ public final class PourCases {
         public void measure(TestContext c) {
             c.check("gasoline and residue at once, latex not", lit[0] == 1 && lit[1] == 1 && lit[2] < 0, java.util.Arrays.toString(lit));
             c.check("a lake's oil isn't lit", !fire(c, c.at(10, 2, 1)) && at(c, c.at(10, 1, 1)).is(Oil.RESERVOIR_BLOCK.get()), at(c, c.at(10, 1, 1)) + "");
+        }
+    }
+
+    /** Pools of 3 x 3 sources, each lit once over a corner: they burn on until nothing is left. (The flame died with the block
+     *  it stood on: a third of the gasoline pools lit in a client went out with 8 of 9 blocks left.) */
+    static final class BurnsOn extends Room {
+        final Liquid l;
+        final int[] out = new int[9], left = new int[9], dark = new int[9];
+
+        BurnsOn(Liquid l) {
+            this.l = l;
+            java.util.Arrays.fill(out, -1);
+        }
+
+        public String id() {
+            return "poured_" + l.id() + "_lit_once_burns_on";
+        }
+
+        public boolean fires() {
+            return true;
+        }
+
+        public int ticks() {
+            return 12000;
+        }
+
+        BlockPos corner(TestContext c, int i) {
+            return c.at(2 + 7 * (i % 3), 1, 2 + 7 * (i / 3));
+        }
+
+        int count(TestContext c, int i, java.util.function.Predicate<BlockState> what) {
+            int n = 0;
+            for (BlockPos p : BlockPos.betweenClosed(corner(c, i).offset(-1, 0, -1), corner(c, i).offset(3, 1, 3))) if (what.test(at(c, p))) n++;
+            return n;
+        }
+
+        public void build(TestContext c) {
+            stone(c, 0, 1, 0, 20, 1, 20);
+            for (int i = 0; i < 9; i++) {
+                for (BlockPos p : BlockPos.betweenClosed(corner(c, i), corner(c, i).offset(2, 0, 2))) c.level().setBlock(p, l.source(), 2);
+                c.level().setBlock(corner(c, i).above(), Blocks.FIRE.defaultBlockState(), 3);
+            }
+            for (int t = 5; t < ticks(); t += 5) {
+                int now = t;
+                c.after(t, () -> {
+                    for (int i = 0; i < 9; i++)
+                        // (dark for a second: the flame goes on a tick after its block has burnt away)
+                        if (out[i] < 0 && (dark[i] = count(c, i, s -> s.is(Blocks.FIRE)) == 0 ? dark[i] + 1 : 0) == 4) {
+                            out[i] = now;
+                            left[i] = count(c, i, s -> l.in(s.getFluidState()) && s.getFluidState().isSource());   // (the last one's flow dries up)
+                        }
+                });
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.line(l + ": out after " + java.util.Arrays.toString(out) + " ticks, left " + java.util.Arrays.toString(left));
+            int fizzled = 0;
+            for (int n : left) if (n > 0) fizzled++;
+            c.check("no pool went out with fuel left", fizzled == 0, fizzled + " of 9: " + java.util.Arrays.toString(left));
+        }
+    }
+
+    /** Off a ledge: gasoline (water's flow) runs for it as water does, and doesn't spread behind it; crude too, within its two
+     *  blocks. */
+    static final class Ledge extends Room {
+        public String id() {
+            return "poured_fuel_runs_for_a_ledge";
+        }
+
+        public int ticks() {
+            return 200;
+        }
+
+        BlockPos spot(TestContext c, int i) {
+            return c.at(new int[]{3, 10, 17}[i], 3, i == 2 ? 8 : 7);
+        }
+
+        public void build(TestContext c) {
+            // three floors 7 wide, two blocks up, that end at z = 10
+            stone(c, 0, 1, 0, 20, 2, 10);
+            for (int x : new int[]{0, 6, 7, 13, 14, 20}) stone(c, x, 3, 0, x, 3, 10);
+            c.level().setBlock(spot(c, 0), Blocks.WATER.defaultBlockState(), 3);
+            c.level().setBlock(spot(c, 1), Liquid.GASOLINE.source(), 3);
+            c.level().setBlock(spot(c, 2), Liquid.CRUDE.source(), 3);
+        }
+
+        /** The wet blocks of its floor, from the source. */
+        String wet(TestContext c, int i) {
+            StringBuilder s = new StringBuilder();
+            for (int z = -7; z <= 3; z++)
+                for (int x = -2; x <= 2; x++)
+                    if (!c.level().getFluidState(spot(c, i).offset(x, 0, z)).isEmpty()) s.append(x).append(',').append(z).append(' ');
+            return s.toString();
+        }
+
+        public void measure(TestContext c) {
+            String water = wet(c, 0), gasoline = wet(c, 1), crude = wet(c, 2);
+            c.check("water runs straight for it", water.equals("0,0 0,1 0,2 0,3 "), water);
+            c.check("gasoline as water", gasoline.equals(water), gasoline);
+            c.check("crude straight for it", crude.equals("0,0 0,1 0,2 0,3 "), crude);
+        }
+    }
+
+    /** Water and lava falling on each: the liquid under them stays. */
+    static final class Under implements TestCase {
+        public String id() {
+            return "poured_fuel_stays_under_water_and_lava";
+        }
+
+        public int width() {
+            return 13;
+        }
+
+        public int height() {
+            return 4;
+        }
+
+        public int ticks() {
+            return 200;
+        }
+
+        public void build(TestContext c) {
+            stone(c, 0, 1, 0, 12, 2, 2);
+            for (int i = 0; i < 6; i++) {
+                c.level().setBlock(c.at(1 + 2 * i, 1, 1), Liquid.values()[i / 2 * 2 + 1].source(), 3);
+                c.level().setBlock(c.at(1 + 2 * i, 2, 1), (i % 2 == 0 ? Blocks.WATER : Blocks.LAVA).defaultBlockState(), 3);
+            }
+        }
+
+        public void measure(TestContext c) {
+            StringBuilder gone = new StringBuilder();
+            for (int i = 0; i < 6; i++) {
+                BlockState s = at(c, c.at(1 + 2 * i, 1, 1));
+                if (!s.equals(Liquid.values()[i / 2 * 2 + 1].source())) gone.append(i).append(": ").append(s).append("; ");
+            }
+            c.check("gasoline, heavy oil, latex, each under water and lava, stay", gone.isEmpty(), gone.toString());
+        }
+    }
+
+    /** A claims mod refuses the flame a player lights (the place event) and the one lava lights (the fluid place event): no
+     *  flame, and the flint and steel isn't worn. */
+    static final class Refused implements TestCase {
+        final StringBuilder got = new StringBuilder();
+
+        public String id() {
+            return "poured_fuel_flame_can_be_refused";
+        }
+
+        public boolean fires() {
+            return true;
+        }
+
+        public int width() {
+            return 9;
+        }
+
+        public void build(TestContext c) {
+            stone(c, 0, 1, 0, 8, 1, 2);
+            BlockPos pool = c.at(1, 1, 1), hot = c.at(5, 1, 1);
+            java.util.function.Consumer<net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent> no = e -> {
+                if (e.getPos().equals(pool.above())) {
+                    got.append(e.getEntity() != null ? "asked for the player" : "asked for nobody").append(e.getPlacedBlock().is(Blocks.FIRE) ? " " : " no fire ");
+                    e.setCanceled(true);
+                }
+            };
+            java.util.function.Consumer<net.neoforged.neoforge.event.level.BlockEvent.FluidPlaceBlockEvent> noLava = e -> {
+                if (e.getPos().distManhattan(hot) == 1) {
+                    got.append("asked for lava at ").append(e.getLiquidPos().equals(hot.east()) ? "it " : e.getLiquidPos() + " ");
+                    e.setNewState(e.getOriginalState());
+                }
+            };
+            var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+            bus.addListener(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent.class, no);
+            bus.addListener(net.neoforged.neoforge.event.level.BlockEvent.FluidPlaceBlockEvent.class, noLava);
+            try {
+                c.level().setBlock(pool, Liquid.GASOLINE.source(), 3);
+                got.append(new Strike().use(c, 1, Items.FLINT_AND_STEEL));
+                c.level().setBlock(hot, Liquid.GASOLINE.source(), 3);
+                c.level().setBlock(hot.east(), Blocks.LAVA.defaultBlockState(), 3);
+                got.append(fire(c, hot.above()) ? "lit" : "dark");
+            } finally {
+                bus.unregister(no);
+                bus.unregister(noLava);
+            }
+        }
+
+        public void measure(TestContext c) {
+            c.check("refused twice", got.toString().equals("asked for the player dark, worn 0; asked for lava at it dark"), got.toString());
+        }
+    }
+
+    /** In the rain lava lights no fuel; under a roof it does. */
+    static final class Rain implements TestCase {
+        String got = "";
+
+        public String id() {
+            return "poured_fuel_not_lit_by_lava_in_the_rain";
+        }
+
+        public boolean fires() {
+            return true;
+        }
+
+        public void build(TestContext c) {
+            stone(c, 0, 1, 0, 6, 1, 2);
+            c.floor(c.at(5, 3, 1));
+            AmbientCases.DesertAndSnow.fillBiome(c, c.at(-1, 0, -1), c.at(7, 4, 3), net.minecraft.world.level.biome.Biomes.PLAINS);
+            c.after(30, () -> {   // (the sky's light is there by then)
+                var level = c.level();
+                float was = level.getRainLevel(1);
+                level.setRainLevel(1);
+                // (the test's lid of barriers keeps the rain off)
+                level.setBlock(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, c.at(1, 2, 1)).below(), Blocks.AIR.defaultBlockState(), 3);
+                try {
+                    for (int x : new int[]{1, 5}) {
+                        got += level.isRainingAt(c.at(x, 2, 1)) ? "rain, " : "dry, ";
+                        level.setBlock(c.at(x, 1, 1), Liquid.GASOLINE.source(), 3);
+                        level.setBlock(c.at(x + (x == 1 ? 1 : -1), 1, 1), Blocks.LAVA.defaultBlockState(), 3);
+                        got += (fire(c, c.at(x, 2, 1)) ? "lit" : "dark") + "; ";
+                    }
+                } finally {
+                    level.setRainLevel(was);
+                }
+            });
+        }
+
+        public void measure(TestContext c) {
+            c.check("dark in the rain, lit under a roof", got.equals("rain, dark; dry, lit; "), got);
         }
     }
 

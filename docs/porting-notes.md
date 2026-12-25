@@ -1545,6 +1545,7 @@ on 1.7.10) onto 26.x.
   A panel's and a charge controller's two terminals are solved as one port, so a circuit without ground settles at once.
 - Fuel and latex can be poured out (Baughn 2026-12-25; content.md, Oil). The column's cuts and latex had buckets but no
   block (1.12's too), so their buckets did nothing on the ground. New blocks `eln:gasoline`, `diesel`, `heavyoil`,
-  `residue`, `latex`. Crude's block changes: it stops at water, lava and fire (it washed fires out), and poured crude burns.
+  `residue`, `latex`. Crude's block changes: it stops at water, lava and fire (it washed fires out), and poured crude burns: any beside
+  lava in an old world lights when something beside it changes.
   Vanilla's fire never uses up a liquid, so the blocks do it (`FuelBlock.onCaughtFire`), and NeoForge asks "does fire
   spread to it" where a fire wants to know if it may stay, so heavy oil and residue answer for themselves (`isFlammable`).
