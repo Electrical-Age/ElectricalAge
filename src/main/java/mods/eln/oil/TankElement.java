@@ -337,6 +337,11 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
      */
     int[] wreckBox;
 
+    @Override
+    public java.util.Collection<mods.eln.sim.fluid.FluidNode> burstVessels() {
+        return vessel == null ? List.of() : List.of(vessel);
+    }
+
     /**
      * A burst tank holds air (TransparentNodeElement.onWrecked). A box bursts whole (Baughn 2026-12-04: one tear for the
      * box): every block of it is wrecked with this one, by the one blast this one's failure made, and remembers the box.

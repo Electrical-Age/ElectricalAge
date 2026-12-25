@@ -233,6 +233,16 @@ public final class TankVessel {
         Failure f = new Failure(target, null, hostAt(), what)
             .pressureVessel(() -> TankElement.flashEnergy(n));
         if (blastProof) f.burnsAfterExplosion();
+        f.spills(() -> {
+            Spill s = new Spill(java.util.List.of(n));
+            n.fill(0, Water.P_ATM, ambientK());
+            java.util.List<BlockPos> cells = new java.util.ArrayList<>();
+            var box = host.getBoundingBox().deflate(0.1);
+            for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()), BlockPos.containing(box.getMaxPosition()))) cells.add(p.immutable());
+            return () -> {
+                if (host.level() instanceof net.minecraft.server.level.ServerLevel sl) s.pour(sl, cells);
+            };
+        });
         burst = f;
         f.fail(FailureCause.OVERPRESSURE, n.P());
         return f;

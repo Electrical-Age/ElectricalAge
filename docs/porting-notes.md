@@ -1549,3 +1549,7 @@ on 1.7.10) onto 26.x.
   lava in an old world lights when something beside it changes.
   Vanilla's fire never uses up a liquid, so the blocks do it (`FuelBlock.onCaughtFire`), and NeoForge asks "does fire
   spread to it" where a fire wants to know if it may stay, so heavy oil and residue answer for themselves (`isFlammable`).
+- A burst tank, boiler, pot, furnace, Tank Minecart or pressure tank car spills its liquid (Baughn 2026-12-25; content.md, Oil);
+  before, it was gone. Its blast changes too: it counted all of the oil's heat over 0 C, so a cold 3 x 3 x 3 box of gasoline or
+  residue went off at TNT's 4.0; now only what flashes to vapour counts, and it bursts at the least strength, 1.0. Hot water,
+  gasoline and crude well over their boiling points are as strong as before.

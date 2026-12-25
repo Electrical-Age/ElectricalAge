@@ -562,11 +562,15 @@ public abstract class TransparentNodeElement implements GhostObserver, IPlayer, 
      * and keep what the run holds; a tank box bursts whole (TankElement.onWrecked).
      */
     protected void onWrecked() {
-        if (!(this instanceof mods.eln.sim.fluid.FluidDevice fd)) return;
-        java.util.Set<mods.eln.sim.fluid.FluidNode> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (var p : fd.fluidPorts())
-            if (p.node() != null && !p.node().fixed && !p.node().lumpable && seen.add(p.node()))
-                p.node().fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        for (var n : burstVessels()) n.fill(0, mods.eln.sim.fluid.Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+    }
+
+    /** What its burst lets out and spills (oil/Spill): a fluid device's own port nodes. */
+    public java.util.Collection<mods.eln.sim.fluid.FluidNode> burstVessels() {
+        java.util.Set<mods.eln.sim.fluid.FluidNode> own = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        if (this instanceof mods.eln.sim.fluid.FluidDevice fd)
+            for (var p : fd.fluidPorts()) if (p.node() != null && !p.node().fixed && !p.node().lumpable) own.add(p.node());
+        return own;
     }
 
     /** Whether other was wrecked with it as one machine (a tank box burst whole), so its blast spares other's block too. */

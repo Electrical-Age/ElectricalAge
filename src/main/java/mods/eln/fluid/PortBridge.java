@@ -159,7 +159,7 @@ public final class PortBridge {
     }
 
     /** How close (EaUnits.layerOverlap) a run's layer must be to a mixture alias's proportions to be taken as it. */
-    static final double ALIAS_OVERLAP = 0.8;
+    public static final double ALIAS_OVERLAP = 0.8;
 
     private int pull(ResourceHandler<FluidResource> tank, FluidNode run, int budget) {
         int moved = 0;

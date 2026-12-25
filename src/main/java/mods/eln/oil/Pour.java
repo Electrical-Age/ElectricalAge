@@ -68,15 +68,17 @@ public record Pour(int drop, int slope, int ticks, int catches, int burns, doubl
         if (amount <= 0 || !level.isLoaded(pos)) return false;
         FluidState f = amount >= 8 ? fluid.getSource(false) : fluid.getFlowing(amount, false);
         BlockState want = f.createLegacyBlock(), there = level.getBlockState(pos);
-        if (want.isAir() || !level.isInWorldBounds(pos) || stops(there, fluid)) return false;
-        FluidState now = there.getFluidState();
-        if (!now.isEmpty()) {
-            if (now.isSource() || now.getAmount() >= f.getAmount() && !f.isSource()) return false;
-        } else if (!there.isAir()) {
-            if (!there.is(BlockTags.WASHED_AWAY_BY_FLUIDS)) return false;
-            level.destroyBlock(pos, true);
-        }
+        if (want.isAir() || !level.isInWorldBounds(pos) || !takes(there, fluid)) return false;
+        if (there.getFluidState().getAmount() >= f.getAmount() && !f.isSource()) return false;
+        if (there.getFluidState().isEmpty() && !there.isAir()) level.destroyBlock(pos, true);
         return level.setBlock(pos, want, 3);
+    }
+
+    /** Whether a source of fluid can go where there is: air, what a liquid washes away, or its own flow. */
+    static boolean takes(BlockState there, Fluid fluid) {
+        if (stops(there, fluid)) return false;
+        FluidState now = there.getFluidState();
+        return now.isEmpty() ? there.isAir() || there.is(BlockTags.WASHED_AWAY_BY_FLUIDS) : !now.isSource();
     }
 
     /** Does what is there stop a poured fluid: fire (it would put it out; it catches instead) or another liquid. */

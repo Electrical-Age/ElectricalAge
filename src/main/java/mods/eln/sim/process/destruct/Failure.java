@@ -153,6 +153,14 @@ public class Failure implements IDestructable {
         return this;
     }
 
+    private java.util.function.Supplier<Runnable> spills;
+
+    /** A vehicle's tank: before the blast it is emptied, and what is returned spills its liquid (oil/Spill) after it. */
+    public Failure spills(java.util.function.Supplier<Runnable> emptied) {
+        spills = emptied;
+        return this;
+    }
+
     /** A pressure vessel that holds more than the usual: its burst may be stronger than TNT, up to cap. */
     public Failure strengthCap(float cap) {
         strengthCap = cap;
@@ -283,16 +291,21 @@ public class Failure implements IDestructable {
             case EXPLODE:
                 // a machine stays as a wreck, its blocks spared by the blast (Baughn 2026-12-02; Wreck)
                 if (target instanceof TransparentNodeElement t && node instanceof mods.eln.node.transparent.TransparentNode) {
+                    var spill = kind == Kind.PRESSURE_VESSEL ? new mods.eln.oil.Spill(t.burstVessels()) : null;
                     t.wreck(cause, kind, value);
                     particles(w, pos, ParticleTypes.LARGE_SMOKE, 12, 0.3);
+                    var cells = Wreck.cells(w, c);
                     Wreck.explode(w, c, strength);
+                    if (spill != null && w instanceof ServerLevel sl) spill.pour(sl, cells);
                     return;
                 }
                 if (node != null) {
                     node.physicalSelfDestruction(strength);
                 } else {
+                    Runnable after = spills == null ? null : spills.get();
                     w.explode(null, c.x + .5, c.y + .5, c.z + .5, strength, Level.ExplosionInteraction.BLOCK);
                     if (burnAfterExplosion && target != null) target.burn(cause, kind);
+                    if (after != null) after.run();
                 }
                 return;
             case POP:

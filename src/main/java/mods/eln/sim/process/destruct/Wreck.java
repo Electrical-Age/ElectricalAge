@@ -51,6 +51,23 @@ public final class Wreck {
         w.explode(null, null, spare, c.x + .5, c.y + .5, c.z + .5, strength, false, Level.ExplosionInteraction.BLOCK);
     }
 
+    /** The device's block at c, its ghosts and the blocks wrecked with it (a tank box). */
+    static java.util.Set<BlockPos> cells(Level w, Coordonate c) {
+        java.util.Set<BlockPos> cells = new java.util.LinkedHashSet<>(List.of(c.pos()));
+        var next = new java.util.ArrayDeque<>(cells);
+        while (!next.isEmpty()) {
+            BlockPos p = next.poll();
+            for (var d : net.minecraft.core.Direction.values()) {
+                BlockPos q = p.relative(d);
+                if (!cells.contains(q) && ownBlock(w, c, c.pos(), q)) {
+                    cells.add(q);
+                    next.add(q);
+                }
+            }
+        }
+        return cells;
+    }
+
     /** Is pos the device at c's block, one of its ghosts, or a block wrecked with it (TransparentNodeElement.wreckedWith)? */
     static boolean ownBlock(Level w, Coordonate c, BlockPos own, BlockPos pos) {
         if (pos.equals(own)) return true;

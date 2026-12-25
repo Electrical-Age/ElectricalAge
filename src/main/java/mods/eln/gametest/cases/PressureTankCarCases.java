@@ -438,9 +438,11 @@ public final class PressureTankCarCases {
      * it, each a train of its own.
      */
     static final class Bursts implements TestCase {
-        enum Row {EXPLOSIONS, EXPLOSIONS_OFF, STATION_QUEUED, MIDDLE_OF_THREE}
+        enum Row {EXPLOSIONS, EXPLOSIONS_OFF, STATION_QUEUED, MIDDLE_OF_THREE, FULL}
 
         final Row row;
+        /** FULL: the sources of diesel it spilled. */
+        int spilled;
         Entity c, a, b;
         BlockPos p;
         final StringBuilder bad = new StringBuilder();
@@ -488,6 +490,15 @@ public final class PressureTankCarCases {
                 });
                 return;
             } else c = car(ctx, p, false, EAST);
+            if (row == Row.FULL) {
+                for (int x = 0; x <= 10; x++) for (int z = 0; z <= 6; z++) ctx.floor(ctx.at(x, 1, z));
+                SpillCases.load(node(c), 293.15, 1e5, "eln:diesel", 12);
+                of(c).saveContents();
+                of(c).queueBurst().destructImpl();
+                for (BlockPos q : BlockPos.betweenClosed(ctx.at(-8, -3, -8), ctx.at(19, 6, 15)))
+                    if (ctx.level().getBlockState(q).is(mods.eln.oil.Oil.Cut.DIESEL.block.get()) && ctx.level().getFluidState(q).isSource()) spilled++;
+                return;
+            }
             PlumbingCases.fill(node(c), 0, 50e5, 293.15);
             of(c).saveContents();
             if (row != Row.EXPLOSIONS_OFF) return;
@@ -504,6 +515,7 @@ public final class PressureTankCarCases {
             List<ItemStack> got = ctx.drops(p, 7);
             boolean left = got.stream().anyMatch(PressureTankCarCases::carOrTank);
             ctx.line("pressure tank car burst " + row + ": removed " + c.isRemoved() + ", dropped " + got);
+            if (row == Row.FULL) ctx.check("pressure tank car: what it held is spilled", spilled == 12, spilled + " sources of diesel");
             ctx.check("pressure tank car: bursts over its burst pressure, the car destroyed", c.isRemoved(), "");
             ctx.check("pressure tank car: a burst car leaves no car and no tank", !left, got.toString());
             ctx.check("pressure tank car: its failure burns it out, without its own tick", bad.isEmpty(), bad.toString());

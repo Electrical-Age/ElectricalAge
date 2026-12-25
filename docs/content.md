@@ -40,7 +40,7 @@ architecture.md.
   full jar into run/mods, `-PelnNoTrainmod` runs without it). One vessel of 32 B (`oil/TankVessel`,
   `TankDescriptor.bucketsVolume(32)`, the Iron or Alloy Tank's ratings), 3.0 blocks long, docked by the Tank Loading Station (`oil/DockedTank`) when the
   whole train stands still with the car's centre over it; the station doesn't hold trains. Broken, its item carries its
-  contents (trainmod's state); a burst leaves nothing. Recipe (a placeholder): trainmod's Flatcar and four empty tanks of
+  contents (trainmod's state); a burst leaves nothing but its liquid. Recipe (a placeholder): trainmod's Flatcar and four empty tanks of
   the tier, with a `neoforge:mod_loaded` condition (datagen needs trainmod loaded). Model: the checked library's
   (src/cadmodels `TankCartParts.car`, item models `models/item/<name>`, the Tank Minecart's tank in two sections with
   the middle clear for the station's post and hose arm); both item definitions (`items/<name>.json`, and
@@ -103,6 +103,21 @@ place event). Config `fire.poolFires` (true) turns all of it off. Latex doesn't
 burn. The lakes' own oil (`ReservoirOilBlock`) never burns, and a bucket of anything else taken out of a lake's cell isn't
 counted off the lake (`Reservoirs.bucket`). Fog in each: `client/LiquidFog`. Textures: gasoline and diesel water's,
 tinted; heavy oil, residue and latex a grey made from crude's (`tools/textures/pour_grey.py`). Tests: `gametest/cases/PourCases`.
+
+Burst vessels spill (Baughn 2026-12-25; `oil/Spill`): a tank, tank box, boiler, Still Pot or Fuel Heat Furnace that bursts, a
+Tank Minecart and a pressure tank car too, puts a source block into the world for each whole bucket of liquid it held, the
+bottom layer first, after the blast. A burst pipe doesn't, nor anything with explosions off. What is over its boiling point at 1 atm
+boils away first, the lightest first, on the liquid's own heat: water at 379 C is all steam, hot crude comes out as
+residue. A layer pours out as crude if it still is one, else as its main liquid, a blend as the heaviest that is a tenth of
+it. Under a bucket in all, a puddle that dries up in one to four seconds. It lies where it would flow: down first, then the nearest free
+block, over liquids that lie there already, up to the vessel's top, and only by steps the game lets the fluid
+make (`FlowingFluid.canMaybePassThrough`, where claims mods stop fluids). It looks at 4096 blocks and 16 a bucket at
+most; only what finds no place in those is lost. 512 blocks a tick; the rest, and what would go on into a chunk that isn't loaded,
+is kept with the level (persistence.md) and follows. It lights itself only if a tenth of a layer is over its
+autoignition temperature (a leak's rule), else fire or lava must reach it. Water in the Nether is gone at once.
+Config `failure.spilledBuckets`: the most a burst spills, -1 (default) all, 0 none. The blast counts only the heat that
+flashes something to vapour (`TankElement.flashEnergy`), so cold oil bursts weakly however much there is. Tests:
+`gametest/cases/SpillCases`.
 
 Oil survey maps (todo #470): loot function `eln:oil_survey_map` (`oil/OilSurveyMapFunction`) turns a
 filled map into one centred on an oil lake picked at random among those `min_distance`..`max_distance` blocks (600-3000)
@@ -370,7 +385,7 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
 ## Config
 
 Not "none": `src/main/java/mods/eln/ElnConfig.java` is a SYNCED `ModConfigSpec` (`config/eln-synced.toml`):
-`balancing.batteryLifeFactor` (25), `balancing.heatFurnaceFuelFactor` (2.5), `balancing.autominerRange` (24), `fire.*` lags and kindle times and `fire.poolFires` (true: poured fuel burns), `ambient.*`, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md), `failure.wrecksRepairable` (false),
+`balancing.batteryLifeFactor` (25), `balancing.heatFurnaceFuelFactor` (2.5), `balancing.autominerRange` (24), `fire.*` lags and kindle times and `fire.poolFires` (true: poured fuel burns), `ambient.*`, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md), `failure.wrecksRepairable` (false), `failure.spilledBuckets` (-1: a burst spills all it held),
 `probe.details`, `introspect.remote` (false), `bike.*` (the electric bike's tunables, [bike.md](bike.md)), `anvil.*` and `capacitorBank.*` (the electrical anvil's and the capacitor bank's, [anvil.md](anvil.md)), `oilLakes.*`. It is registered in the `Eln` constructor and copied into statics on load and reload. Every other
 1.12 config value is a plain static with its 1.12 default in `Eln.java` (power factors, lamp lives, ranges,
 `xRayScannerRange` 7.5...).

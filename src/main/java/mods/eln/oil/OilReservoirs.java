@@ -87,7 +87,10 @@ public final class OilReservoirs {
     /** Main thread, each tick: pending lakes made; old saves upgraded once. */
     static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) {
         try {
-            for (ServerLevel level : e.getServer().getAllLevels()) upgrade(level);
+            for (ServerLevel level : e.getServer().getAllLevels()) {
+                upgrade(level);
+                Spill.tick(level);
+            }
             for (Object[] p; (p = PENDING.poll()) != null; ) {
                 Reservoir r = make((ServerLevel) p[0], (LakeShape) p[1]);
                 Reservoirs.refresh((ServerLevel) p[0], r);

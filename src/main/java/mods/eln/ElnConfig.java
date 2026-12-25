@@ -15,6 +15,7 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue LINKS_FROZEN;
     static final ModConfigSpec.BooleanValue WRECKS_REPAIRABLE;
     static final ModConfigSpec.BooleanValue POOL_FIRES;
+    static final ModConfigSpec.IntValue SPILLED_BUCKETS;
     static final ModConfigSpec.DoubleValue CABLE_AIR_COST;
     static final ModConfigSpec.DoubleValue CABLE_REST_COST;
     static final ModConfigSpec.BooleanValue CABLE_RESTS;
@@ -81,6 +82,8 @@ public final class ElnConfig {
         WRECKS_REPAIRABLE = b.comment("A machine wrecked by its own explosion (a burst tank or boiler, a blown battery) can be rebuilt in place with",
                 "one of the same machine. Off: a wreck only gives scrap when broken.")
             .define("wrecksRepairable", false);
+        SPILLED_BUCKETS = b.comment("A burst tank, boiler or pot spills its liquid, a source block for each whole bucket. The most it spills; -1: all of it, 0: none.")
+            .defineInRange("spilledBuckets", -1, -1, Integer.MAX_VALUE);
         b.pop();
         b.push("bike");
         BIKE_POWERED = b.comment("Electric Bike top speed under battery power, in blocks per second (an average horse is ~9.5).")
@@ -174,6 +177,7 @@ public final class ElnConfig {
         mods.eln.node.voxel.CableConverter.convertOnLoad = CONVERT_CABLES.get();
         mods.eln.node.voxel.VoxelNode.linksFrozen = LINKS_FROZEN.get();
         mods.eln.sim.process.destruct.Wreck.repairable = WRECKS_REPAIRABLE.get();
+        mods.eln.oil.Spill.limit = SPILLED_BUCKETS.get();
         mods.eln.node.voxel.RouteKind.cableAirCost = CABLE_AIR_COST.get();
         mods.eln.node.voxel.RouteKind.cableRestCost = CABLE_REST_COST.get();
         mods.eln.node.voxel.Rests.enabled = CABLE_RESTS.get();
