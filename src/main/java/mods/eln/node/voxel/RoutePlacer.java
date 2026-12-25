@@ -350,7 +350,7 @@ public final class RoutePlacer {
         String why = lapse(plan, now, plan.laidBy(KitSupply.held(p)), plan.dim == p.level().dimension(), p.position());
         if (why == null) return;
         end(p.getUUID());
-        p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route cancelled (%2$)", plan.kind.title(), why)));
+        KitPreview.tell(p, mods.eln.i18n.I18N.tr("%1$ route cancelled (%2$)", plan.kind.title(), why));
     }
 
     static boolean sameSpot(CableRouter.End a, CableRouter.End b) {
@@ -374,6 +374,7 @@ public final class RoutePlacer {
      *  with the eye of now it started from another part of the block). */
     public static boolean use(ServerPlayer player, ServerLevel level, BlockPos pos, Direction face, KitSupply kit, Vec3 hit, Vec3 eye, boolean sneak) {
         boolean r = use(of(kit), player, level, pos, face, kit, hit, eye, sneak);
+        KitPreview.spoke(player.getUUID());
         RouteSync.syncPlan(player);   // (the client's plan follows each click at once)
         return r;
     }

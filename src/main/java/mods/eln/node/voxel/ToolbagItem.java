@@ -593,7 +593,7 @@ public class ToolbagItem extends Item implements PipeTool {
 
     /** Tells the player what the Toolbag now lays. */
     private static void noteChosen(ServerPlayer p, Kind kind) {
-        p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Toolbag: %1$", kind.label())));
+        KitPreview.tell(p, mods.eln.i18n.I18N.tr("Toolbag: %1$", kind.label()));
     }
 
     public static void choice(ServerPlayer p, int action, Kind kind) {
@@ -603,7 +603,7 @@ public class ToolbagItem extends Item implements PipeTool {
             PipeSpec spec = kind.pipeSpec();
             if (!spec.equals(PipeKitItem.specOf(bag))) RoutePlacer.drop(p.getUUID());   // (a route of the old pipe ends)
             PipeKitItem.setSpec(bag, spec);
-            p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Pipe kit: %1$", kind.label())));
+            KitPreview.tell(p, mods.eln.i18n.I18N.tr("Pipe kit: %1$", kind.label()));
             return;
         }
         if (!(bag.getItem() instanceof ToolbagItem) || !(p.level() instanceof ServerLevel level)) return;
@@ -636,8 +636,8 @@ public class ToolbagItem extends Item implements PipeTool {
             if (old.kind == RoutePlacer.of(s)) {
                 if (!RoutePlacer.active(p.getUUID())) return;
                 RoutePlacer.addWaypoints(p.getUUID(), old.waypoints);
-                p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr(old.waypoints.isEmpty() ? "Switched to %1$" : "Switched to %1$ (waypoints kept)", kind.label())));
-            } else p.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("Restarted as %1$", kind.label())));
+                KitPreview.tell(p, mods.eln.i18n.I18N.tr(old.waypoints.isEmpty() ? "Switched to %1$" : "Switched to %1$ (waypoints kept)", kind.label()));
+            } else KitPreview.tell(p, mods.eln.i18n.I18N.tr("Restarted as %1$", kind.label()));
             return;
         }
         if (pending == null) {

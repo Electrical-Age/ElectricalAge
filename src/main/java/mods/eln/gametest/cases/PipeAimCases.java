@@ -52,11 +52,52 @@ public final class PipeAimCases {
         cases.add(new Aim("on_old_pipe"));
         cases.add(new Aim("on_device_near_port"));
         cases.add(new Aim("line_goes"));
+        cases.add(new LineLate());
         cases.add(new Aim("toolbag"));
     }
 
     static final Direction UP = Direction.UP;
     static final String NO_ROOM = "No room for a pipe there", CONNECTS = " \u2014 connects", LOW = CONNECTS + ": Low side port", WAYPOINT = " \u2014 waypoint";
+
+    /** The preview takes back its line only while it can still be the one on the action bar: later another's stands there. */
+    static final class LineLate implements TestCase {
+        private mods.eln.gametest.ListeningPlayer p;
+        private String said, then;
+
+        public String id() {
+            return "pipe_aim_line_late";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int ticks() {
+            return KitPreview.LINE_TICKS + 1;
+        }
+
+        public void build(TestContext c) {
+            for (int x = 0; x < 10; x++) for (int z = 0; z < 10; z++) c.floor(c.at(x, 0, z));
+            c.level().setBlockAndUpdate(c.at(2, 1, 2), Blocks.CHEST.defaultBlockState());
+            p = new mods.eln.gametest.ListeningPlayer(c.level(), "line_late");
+            said = Aim.aim(c, p, PipeKitItem.kitVoxels(0, 256), Aim.on(c, 2, 2, 0.03, 0.5));
+        }
+
+        public void measure(TestContext c) {
+            then = Aim.aim(c, p, PipeKitItem.kitVoxels(0, 256), Aim.on(c, 2, 6, 0.5, 0.5));
+            KitPreview.forget(p.getUUID());
+            c.check(id() + ": a line", said.equals(NO_ROOM), said);
+            c.check(id() + ": gone by itself, nothing is sent to clear it", then.equals("nothing"), then);
+        }
+    }
 
     static final class Aim implements TestCase {
         final String what;
@@ -516,7 +557,7 @@ public final class PipeAimCases {
         /**
          * The preview's line goes from the action bar when the aim leaves what it was about (AdventurAgent: "No room for a
          * pipe there" stood 3 s over good floor), for a pipe and a cable, onto another block, nothing, or with the kit put
-         * away; what a click said stays.
+         * away; what a click said stays, and how a route ended with the kit put away or used up.
          */
         void lineGoes(TestContext c) {
             var p = c.listener();
@@ -538,6 +579,20 @@ public final class PipeAimCases {
             c.kitClick(p, KitSupply.of(pipe), c.at(2, 0, 6), UP, good, false);
             row("a click", p.lastActionBar(), "Pipe route started");
             row("what it said stays, the aim gone to the sky", aim(c, p, pipe, null), "nothing");
+            row("a route on, by the chest again", aim(c, p, pipe, bad), NO_ROOM);
+            row("the kit put away: the route's end stays", aim(c, p, ItemStack.EMPTY, bad), "Pipe route cancelled (kit unequipped)");
+            // (a kit of just the route's length: the finishing click uses it up)
+            p.setGameMode(GameType.SURVIVAL);
+            ItemStack last = PipeKitItem.kitVoxels(0, 32);
+            aim(c, p, last, good);
+            Vec3 to = on(c, 4, 6, 0.5, 0.5);
+            c.kitClick(p, KitSupply.held(p), c.at(2, 0, 6), UP, good, false);
+            c.kitClick(p, KitSupply.held(p), c.at(4, 0, 6), UP, to, false);
+            row("a route of the whole kit on, by the chest", aim(c, p, p.getMainHandItem(), bad), NO_ROOM);
+            c.kitClick(p, KitSupply.held(p), c.at(4, 0, 6), UP, to, false);
+            row("the click that finishes it", p.lastActionBar(), "Laid 2 blocks of pipe");
+            row("uses it up", KitSupply.held(p), null);
+            row("what it said stays", aim(c, p, p.getMainHandItem(), to), "nothing");
             RoutePlacer.forget(p.getUUID());
             KitPreview.forget(p.getUUID());
         }

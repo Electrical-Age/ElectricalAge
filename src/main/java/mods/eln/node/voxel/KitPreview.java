@@ -31,9 +31,8 @@ public final class KitPreview {
     private KitPreview() {
     }
 
-    /** Per player: what was last computed (key) and sent; the kit held (or the bag's choice) and the route on then (of), and
-     *  whether that aim put a line on the action bar (said). */
-    private record Last(String key, boolean sentEmpty, String of, boolean said) {}
+    /** Per player: what was last computed (key) and sent. */
+    private record Last(String key, boolean sentEmpty) {}
 
     private static final Map<UUID, Last> LAST = new HashMap<>();
 
@@ -87,6 +86,7 @@ public final class KitPreview {
         GEN.remove(player);
         LAST_NOTE.remove(player);
         BAG_AIM.remove(player);
+        SAID.remove(player);
     }
 
     /** The player logged out: everything of its previews goes, the placement's and what its client was sent too. */
@@ -108,9 +108,6 @@ public final class KitPreview {
         ItemStack hand = p.getMainHandItem();
         boolean bag = hand.getItem() instanceof ToolbagItem;
         HitResult h = kit != null || bag ? SightLine.pick(p, p.blockInteractionRange()) : null;
-        RoutePlacer.Plan on = RoutePlacer.plan(p.getUUID());
-        String of = (bag ? "bag " + ToolbagItem.selected(hand) : kit == null ? "" : kit.tier() + " " + kit.spec() + " " + kit.length())
-            + "|" + (on == null ? "" : on.id + " " + on.waypoints.size() + " " + on.touched);
         // (the bag with no route on: the kind a click there would start from, whatever was chosen last, or the click's
         // refusal, said as the click says it; ToolbagItem.fitAt)
         if (bag && !RoutePlacer.active(p.getUUID()) && !p.isSecondaryUseActive() && h instanceof BlockHitResult bh0 && h.getType() == HitResult.Type.BLOCK) {
@@ -119,17 +116,19 @@ public final class KitPreview {
             else if (fit.refusal() != null) {
                 String key = "bag|" + fit.refusal() + "|" + bh0.getBlockPos().toShortString();
                 if (last == null || !last.key.equals(key)) {
+                    LAST.put(p.getUUID(), new Last(key, false));
                     send(p, false, List.of());
-                    say(p, key, of, last, quiet(p.getUUID(), bh0.getBlockPos(), false) ? null : fit.refusal());
+                    say(p, quiet(p.getUUID(), bh0.getBlockPos(), false) ? null : fit.refusal());
                 }
                 return;
             }
         }
         if (kit == null) {
             if (last != null && !last.sentEmpty) {
+                GEN.merge(p.getUUID(), 1L, Long::sum);   // (a route still being worked out isn't shown any more)
                 send(p, true, List.of());
-                say(p, "", last.of, last, null);
-                LAST.put(p.getUUID(), new Last("", true, "", false));
+                say(p, null);
+                LAST.put(p.getUUID(), new Last("", true));
             }
             return;
         }
@@ -147,8 +146,7 @@ public final class KitPreview {
         key = k.noun + "|" + key + "|" + kit.tier() + "|" + kit.spec() + "|" + kit.length() + "|"
             + (plan == null ? "-" : plan.start + "" + plan.waypoints.size() + plan.touched) + "|" + p.isSecondaryUseActive();
         if (last != null && last.key.equals(key)) return;
-        // (a route's line comes from the worker, later: taken as said)
-        LAST.put(p.getUUID(), new Last(key, false, of, plan != null && !clientDraws));
+        LAST.put(p.getUUID(), new Last(key, false));
         long gen = GEN.merge(p.getUUID(), 1L, Long::sum);
         long tAim = System.nanoTime();
         boolean debug = RouteDebug.on(p);
@@ -158,7 +156,7 @@ public final class KitPreview {
         if (!(h instanceof BlockHitResult bh) || !onBlock || p.isSecondaryUseActive()) {
             if (!clientDraws) {
                 send(p, true, boxes);
-                say(p, key, of, last, null);
+                say(p, null);
             }
             return;
         }
@@ -170,13 +168,13 @@ public final class KitPreview {
         }
         if (c.at() == null) {
             send(p, false, boxes);
-            say(p, key, of, last, quiet ? null : c.refusal());
+            say(p, quiet ? null : c.refusal());
             return;
         }
         if (plan == null) {   // (where it would start: at once)
             boxes.add(startMarker(k, c, kit.tier(), kit.spec()));
             send(p, true, boxes, c.port());
-            say(p, key, of, last, quiet ? null : c.name());
+            say(p, quiet ? null : c.name());
             return;
         }
         // the route: on the preview thread, over a snapshot of the blocks round its ends (Baughn: the router on the server
@@ -210,20 +208,38 @@ public final class KitPreview {
                 RouteDebug.report(p, (System.nanoTime() - tAim) / 1_000_000, snapMs, waitMs, routeMs, exp, job.startJoin() != null ? k.noun : null,
                     RouteDebug.token(k, job.tier(), job.start(), job.startJoin(), job.wps(), job.to(), job.endJoin()));
             // (always a line: a "can't reach" left over from a moment ago read as if the route drawn now were wrong)
-            p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(a.message));
+            say(p, a.message);
             growLater(id);
         });
     }
 
+    /** Per player: when (game time) the preview put its own line on the action bar, while that is what stands there. */
+    private static final Map<UUID, Long> SAID = new java.util.concurrent.ConcurrentHashMap<>();
+    /** How long the game shows an action-bar line (ticks). */
+    public static final int LINE_TICKS = 60;
+
     /**
-     * The action-bar line of the aim key (null: none; then the line of the aim before goes, which else stays 3 s and reads as
-     * this one's: AdventurAgent). Only the preview's own line goes: with the same kit and route on as then (of), no click
-     * has said anything since.
+     * The action-bar line of the aim (null: none; then the line of the aim before goes, which else stays 3 s and reads as
+     * this one's: AdventurAgent). Only the preview's own line goes, not a click's (spoke), and only while it still shows:
+     * what stands there later is another's.
      */
-    private static void say(ServerPlayer p, String key, String of, Last last, String text) {
-        LAST.put(p.getUUID(), new Last(key, false, of, text != null));
-        if (text == null && (last == null || !last.said || !last.of.equals(of))) return;
+    private static void say(ServerPlayer p, String text) {
+        long now = p.level().getGameTime();
+        Long said = SAID.remove(p.getUUID());
+        if (text == null && (said == null || now - said >= LINE_TICKS)) return;
+        if (text != null) SAID.put(p.getUUID(), now);
         p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(text == null ? "" : text));
+    }
+
+    /** What a click did, or how a route ended, is on the player's action bar: not the preview's to take back. */
+    static void spoke(UUID player) {
+        SAID.remove(player);
+    }
+
+    /** ... text goes there now. */
+    static void tell(ServerPlayer p, String text) {
+        spoke(p.getUUID());
+        p.sendOverlayMessage(net.minecraft.network.chat.Component.literal(text));
     }
 
     /** Per player: the bag's aim (block, face, cell, part, contents, chosen kind, second) and what fitAt gave for it. */

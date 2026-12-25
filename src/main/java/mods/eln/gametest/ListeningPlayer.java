@@ -12,7 +12,12 @@ public final class ListeningPlayer extends net.neoforged.neoforge.common.util.Fa
     public final List<String> chat = new ArrayList<>(), actionBar = new ArrayList<>();
 
     public ListeningPlayer(ServerLevel level) {
-        super(level, new com.mojang.authlib.GameProfile(UUID.nameUUIDFromBytes("eln-listener".getBytes()), "eln_listener"));
+        this(level, "listener");
+    }
+
+    /** ... one of its own by name: what is kept per player for longer than a tick isn't another test's. */
+    public ListeningPlayer(ServerLevel level, String name) {
+        super(level, new com.mojang.authlib.GameProfile(UUID.nameUUIDFromBytes(("eln-" + name).getBytes()), "eln_" + name));
     }
 
     @Override
