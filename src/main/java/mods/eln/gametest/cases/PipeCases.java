@@ -62,6 +62,7 @@ public final class PipeCases {
         cases.add(new ValveByPlayer());
         cases.add(new KitPickupMerges());
         cases.add(new PipeRoutePreview());
+        cases.add(new OnSlabs());
         cases.add(new KitLengthNotDamage());
         cases.add(new LiquidStaysIncompressible());
         cases.add(new FlowSourceSurvivesRebuild());
@@ -1067,6 +1068,80 @@ public final class PipeCases {
             ctx.check("pipe kit: it lies low along the floor", lowest == 4, "lowest point y " + lowest);
             ctx.check("pipe kit: the kit pays its length", kitBefore - kitAfter >= 4 * 16, (kitBefore - kitAfter) + " voxels");
             ctx.check("pipe kit: surface starts are on the lattice, never in a face plane", validStarts, bad);
+        }
+    }
+
+    /** A route along slabs lies on them from end to end: its ends as low as its run, no stubs up into the block above. */
+    static final class OnSlabs implements TestCase {
+        final List<String[]> rows = new java.util.ArrayList<>();
+
+        public String id() {
+            return "pipe_kit_on_slabs";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public void build(TestContext ctx) {
+            var up = net.minecraft.core.Direction.UP;
+            var slab = net.minecraft.world.level.block.Blocks.STONE_SLAB.defaultBlockState();
+            for (int size = 0; size < 2; size++) {
+                int z = 1 + 3 * size;
+                for (int x = 0; x < 9; x++) {
+                    ctx.floor(ctx.at(x, 0, z));
+                    ctx.level().setBlockAndUpdate(ctx.at(x, 1, z), slab);
+                }
+                var kit = PipeKitItem.kitVoxels(0, 16 * 400);
+                if (size == 1) PipeKitItem.setSpec(kit, new PipeSpec(PipeSpec.XL, false, false));
+                mods.eln.node.voxel.PipePlacer.forget(ctx.player().getUUID());
+                for (int x : new int[]{1, 5, 5}) ctx.kitClick(ctx.player(), kit, ctx.at(x, 1, z), up, net.minecraft.world.phys.Vec3.atLowerCornerOf(ctx.at(x, 1, z)).add(0.5, 0.5, 0.5));
+                java.util.Set<Integer> heights = new java.util.TreeSet<>();
+                int above = 0;
+                for (int x = 0; x < 9; x++) {
+                    if (ctx.voxelByEntity(ctx.at(x, 2, z)) != null) above++;
+                    VoxelNode n = ctx.voxelByEntity(ctx.at(x, 1, z));
+                    if (n != null) for (VoxelPart part : n.parts) if (part instanceof PipePart pp) for (int i = 1; i < pp.points.length; i += 3) heights.add(pp.points[i]);
+                }
+                rows.add(new String[]{size == 0 ? "iron" : "XL", "heights " + heights + ", blocks above " + above, "heights [12], blocks above 0"});
+            }
+            // (where a click's point lies off the face: a slab, one under the ceiling, a stair's step, a carpet, a chest, a full block)
+            BlockPos at = ctx.at(4, 3, 3);
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            var chest = net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState();
+            var stair = net.minecraft.world.level.block.Blocks.STONE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.EAST);
+            var top = slab.setValue(net.minecraft.world.level.block.SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP);
+            point(ctx, at, "a slab", slab, up, 0.5, 0.5, "[8, 12, 8]", "[8, 12, 8]");
+            point(ctx, at, "under a top slab", top, net.minecraft.core.Direction.DOWN, 0.5, 0.5, "[8, 4, 8]", "[8, 4, 8]");
+            point(ctx, at, "a stair's upright", stair, net.minecraft.core.Direction.WEST, 0.5, 0.75, "[4, 12, 8]", "[4, 12, 8]");
+            point(ctx, at, "a chest", chest, up, 0.875, 0.5, "[8, 20, 8]", "[8, 20, 8]");
+            point(ctx, at, "a block", stone, up, 1, 0.5, "[8, 20, 8]", "[8, 20, 8]");
+            point(ctx, at, "a block's side", stone, net.minecraft.core.Direction.WEST, 0, 0.5, "[-4, 8, 8]", "[-4, 8, 8]");
+            ctx.level().setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+
+        /** The ends a click on the face gives an iron and an XL pipe, from the block's corner; plane: how far up or across it lies,
+         *  y: the height of a click on a side. */
+        void point(TestContext ctx, BlockPos at, String what, net.minecraft.world.level.block.state.BlockState s, net.minecraft.core.Direction f, double plane, double y, String... want) {
+            ctx.level().setBlockAndUpdate(at, s);
+            boolean side = f.getAxis().isHorizontal();
+            var hit = net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(side ? plane : 0.5, side ? y : plane, 0.5);
+            for (int k = 0; k < 2; k++) {
+                var e = mods.eln.node.voxel.PipePlacer.surfacePointForTests(ctx.level(), at, f, hit, k == 0 ? 2 : 6);
+                rows.add(new String[]{what + (k == 0 ? "" : ", XL"), e == null ? "none" : java.util.Arrays.toString(new long[]{e.x() - at.getX() * 16L, e.y() - at.getY() * 16L, e.z() - at.getZ() * 16L}), want[k]});
+            }
+        }
+
+        public void measure(TestContext ctx) {
+            for (String[] r : rows) ctx.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
         }
     }
 

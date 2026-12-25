@@ -516,25 +516,29 @@ public final class PipePlacer {
     }
 
     /**
-     * The point a pipe of this bore would start, pass or end at for a click on a block's face: in the block in front of
-     * the face, on the pipe lattice, as near the face as the lattice allows (it lies along the floor or wall clicked)
-     * and nearest the clicked point across it; never in a face plane. Null if a pipe there would hit something.
+     * The point a pipe of this bore would start, pass or end at for a click on a block's face: on the pipe lattice, as near
+     * the face as the lattice allows (it lies along the floor or wall clicked: in the block in front, or on a slab, a stair's
+     * step in the block itself, where a run along it lies too) and nearest the clicked point across it; never in a face
+     * plane. Null if a pipe there would hit something.
      */
     static PipeRouter.End surfacePoint(PipeRouter.Space space, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, int bore) {
         BlockPos at = pos.relative(face);
         long[] base = {at.getX() * 16L, at.getY() * 16L, at.getZ() * 16L};
         double[] h = {hit.x * 16, hit.y * 16, hit.z * 16};
-        int n = face.getAxis().ordinal();   // (X 0, Y 1, Z 2)
+        int n = face.getAxis().ordinal(), out = face.getAxisDirection().getStep();   // (X 0, Y 1, Z 2)
         long[] p = new long[3];
         int lattice = PipeRouter.LATTICE;
         for (int a = 0; a < 3; a++) {
-            if (a == n) p[a] = base[a] + (face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? lattice : 16 - lattice);
+            if (a == n) p[a] = base[a] + (out > 0 ? lattice : 16 - lattice);
             else {
                 long v = Math.round((h[a] - base[a]) / lattice) * lattice;
                 p[a] = base[a] + Math.max(lattice, Math.min(16 - lattice, v));
             }
         }
-        long r = bore / 2;
+        long r = bore / 2, inFront = p[n];
+        // (the first lattice point off the face itself where the pipe is clear of it, if there is room: not in a chest's block)
+        p[n] = out * Math.ceilDiv(out * Math.round(h[n]) + r, (long) lattice) * lattice;
+        if (Math.floorMod(p[n], 16) == 0 || out * (inFront - p[n]) < 0 || space.blocked(p[0] - r, p[1] - r, p[2] - r, p[0] + r, p[1] + r, p[2] + r)) p[n] = inFront;
         if (space.blocked(p[0] - r, p[1] - r, p[2] - r, p[0] + r, p[1] + r, p[2] + r)) return null;
         return new PipeRouter.End(p[0], p[1], p[2], -1);
     }

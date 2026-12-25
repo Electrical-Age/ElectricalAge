@@ -875,7 +875,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
 - FREE kinds (pipes): lattice 4, `BEND` 6, steps with nothing within reach of the pipe's side cost more (`UNSUPPORTED`;
   the reach, `RouteKind.rest`, is 3 voxels, 4 for the 2-voxel pipes, all sizes but XL: they lie 3 off the floor on the
   lattice's lowest line, and from 2026-10-29, when they became that thin, to 2026-12-25 a floor held none of them: they ran
-  through the air as gladly, and a search along a floor spread every way), off-lattice ports jog onto the
+  through the air as gladly, and a search along a floor spread every way), an end clicked on a slab or a stair's step lies as
+  near that face as a run along it does (`PipePlacer.surfacePoint`), off-lattice ports jog onto the
   lattice, waypoints as legs; gives up on the wall-clock budget (Baughn: it runs on the server thread).
   - One rule for a lattice step, `Router.freeRefused` (no doubling back, no run in a block's face, nothing in the way): the
     search asks it for every step, and `Router.replayFree` checks a given route with it in linear time (from the start,
@@ -1013,7 +1014,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   after the pieces (`addJoined`), and a refused one takes the pieces back.
 - Both kits are one flow, `RoutePlacer` (Baughn 2026-11-11: one kit UX; 2026-11-21: cables have the better UX, pipes
   move onto it): start at a port, on an old run (a branch) or any surface; waypoints are points on clicked surfaces
-  (pipes: in the block in front, as near the face as the lattice allows, `PipePlacer.surfacePoint`); finish at a port,
+  (pipes: as near the face as the lattice allows, `PipePlacer.surfacePoint`); finish at a port,
   or on a surface near one (within `CablePlacer.PORT_REACH`, 0.75 blocks; both kits' `snapToPort`), on a run, or by clicking the last waypoint again (the run ends there, a pipe capped); never back at the start spot,
   neither as the first waypoint nor as the finish; a cable's or pipe's route takes at most 64 waypoints
   (`RoutePlacer.MAX_WAYPOINTS`, one a block over a full kit; not a track's); sneak-click takes back a waypoint (and draws the route left as
