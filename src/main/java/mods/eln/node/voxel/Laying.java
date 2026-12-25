@@ -124,10 +124,6 @@ public final class Laying {
         return m;
     }
 
-    /** How many pairs of pieces, runs or boxes this thread has compared to find where routes cross themselves (tests: the work is
-     *  bounded, whatever a client sends). */
-    static final ThreadLocal<long[]> COMPARED = ThreadLocal.withInitial(() -> new long[1]);
-
     static String crossesAt(BlockPos b) {
         return "the route crosses itself at " + b.toShortString();
     }
@@ -159,11 +155,9 @@ public final class Laying {
             long[] over = loop(p);
             if (over != null) out.add(new Cross(i, i, round(new long[]{16L * bp.getX() + over[0], 16L * bp.getY() + over[1], 16L * bp.getZ() + over[2]})));
         }
-        long[] compared = COMPARED.get();
         List<int[]> mine = part.taken();
         for (int j : inBlock.get(bp)) {
             if (j >= i) break;
-            compared[0]++;
             VoxelPart other = parts.get(j);
             // (pieces of the route meeting at their ends, as it turns, enters a block or rounds a corner with a knuckle,
             // overlap at their meeting; any other overlap, a run over another or one ending on another's middle, is the
@@ -173,7 +167,6 @@ public final class Laying {
             List<int[]> its = other.taken();
             for (int[] x : mine)
                 for (int[] y : its) {
-                    compared[0]++;
                     if (!VoxelNode.overlaps(x, y)) continue;
                     long[] box = new long[6];
                     for (int a = 0; a < 3; a++) {
@@ -200,12 +193,10 @@ public final class Laying {
             while (line.size() > 1 && PipeRouter.dirOf(line.getLast(), q) == (PipeRouter.dirOf(line.get(line.size() - 2), line.getLast()) ^ 1)) line.removeLast();
             if (line.isEmpty() || !java.util.Arrays.equals(line.getLast(), q)) line.add(q);
         }
-        long[] compared = COMPARED.get();
         List<long[]> runs = new ArrayList<>();
         for (int k = 1; k < line.size(); k++) {
             long[] a = line.get(k - 1), b = line.get(k), run = {a[0], a[1], a[2], b[0], b[1], b[2]};
             for (int j = 0; j < k - 2; j++) {
-                compared[0]++;
                 long[] m = shared(runs.get(j), run);
                 if (m != null) return m;
             }

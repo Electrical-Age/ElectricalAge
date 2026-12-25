@@ -303,6 +303,7 @@ class PipeSelfCrossTest {
     @Test
     void theLookForCrossingsIsBounded() {
         PipeRouter.Space open = (x0, y0, z0, x1, y1, z1) -> false;
+        var mem = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
         long[] end = {40, 4, 72};
         Map<String, List<long[]>> routes = new TreeMap<>();
         routes.put("inside a block", circling(4, 4, 4, 4062, end));
@@ -315,17 +316,32 @@ class PipeSelfCrossTest {
             // (cut at a join at its start too: the join's piece is looked at apart)
             for (List<long[]> joins : List.of(List.<long[]>of(), List.of(a))) {
                 if (!joins.isEmpty() && e.getKey().startsWith("round")) continue;   // (more pieces than one in the join's block: refused before)
-                Laying.COMPARED.get()[0] = 0;
-                String why = PipePlacer.pieces(PipeSpec.IRON, pts, joins).alone();
+                PipePlacer.Pieces cut = PipePlacer.pieces(PipeSpec.IRON, pts, joins);
+                long before = mem.getCurrentThreadAllocatedBytes();
+                String why = cut.alone();
+                long kb = mem.getCurrentThreadAllocatedBytes() - before >> 10;
                 assertTrue(why != null && why.startsWith("the route crosses itself at "), e.getKey() + ": " + why);
-                assertTrue(Laying.COMPARED.get()[0] <= 100, e.getKey() + ": " + Laying.COMPARED.get()[0] + " pairs");
+                // (each meeting found takes memory: with all of them hundreds of MB)
+                assertTrue(kb < 4096, e.getKey() + ": " + kb + " KB");
             }
         }
         // (a staircase over a thousand blocks: no two of its pieces meet but at their ends)
         List<long[]> stairs = new ArrayList<>(List.of(new long[]{4, 4, 4}));
         for (int i = 0; i < 2000; i++) stairs.add(new long[]{4 + (i / 2 + 1) * 8L, 4, 4 + (i + 1) / 2 * 8L});
-        Laying.COMPARED.get()[0] = 0;
-        assertNull(PipePlacer.pieces(PipeSpec.IRON, stairs, List.of()).alone());
-        assertTrue(Laying.COMPARED.get()[0] <= 20L * stairs.size(), Laying.COMPARED.get()[0] + " pairs");
+        PipePlacer.Pieces cut = PipePlacer.pieces(PipeSpec.IRON, stairs, List.of());
+        long[] asked = {0};
+        assertNull(Laying.checkAlone(new java.util.AbstractList<>() {
+            @Override
+            public net.minecraft.core.BlockPos get(int i) {
+                asked[0]++;
+                return cut.at().get(i);
+            }
+
+            @Override
+            public int size() {
+                return cut.at().size();
+            }
+        }, cut.parts()));
+        assertTrue(cut.at().size() > 900 && asked[0] <= 10L * cut.at().size(), asked[0] + " looks at the blocks of " + cut.at().size() + " pieces");
     }
 }
