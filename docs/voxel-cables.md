@@ -891,13 +891,15 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
 - A burst pipe is mended by breaking it and laying a new one (Baughn: players should fix burst pipes before reusing them).
   Until then no pipe joins it, at its middle, an end inside the block or a junction it ends at, and no fitting goes onto it
   (valves of every kind, sensors, the adapter: `VoxelNode.noFitting`, `burstOn`): "the pipe is burst; break it and lay a new
-  one" (`VoxelNode.burstAt`; a valve cut into its middle made two whole halves). A fitting on it since before stays. A
+  one" (`VoxelNode.burstAt`; a valve cut into its middle made two whole halves); on a whole arm of a tee they do, clicked by
+  the middle too. A fitting on it since before stays. A
   route doesn't run on through one from a whole pipe (`JoinRun.pipe`), and none starts or finishes on one, its free end in a
   block's face included: "Can't join there: ...", for a start already in the preview (`PipePlacer.endAt`); where the pipe a
-  route started on burst since, "Can't join at the start: ...". Broken, its neighbours' ends are free
+  route started on burst since, "Can't join at the start: ..." (its free end too: `PipePlacer.burstStart`), at each click and
+  at the lay. Broken, its neighbours' ends are free
   ports, which a route between them, or from anywhere, takes. A pipe end laid by other means against its end across a block
   face couples as ever. Tests: `JunctionCases` (`pipe_burst_not_reused_*`, `pipe_burst_takes_no_fitting`,
-  `pipe_burst_replaced`, `pipe_route_past_burst`; the junction's room: `pipe_wide_junction_*`).
+  `pipe_burst_arm_of_a_tee`, `pipe_burst_replaced`, `pipe_route_past_burst`; the junction's room: `pipe_wide_junction_*`).
 
 ## Resting cables (`Rests`; config `[cables] cableRests`, default off)
 

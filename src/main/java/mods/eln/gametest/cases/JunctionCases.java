@@ -310,11 +310,11 @@ public final class JunctionCases {
     /**
      * A burst pipe is mended by breaking it and laying a new one (Baughn: players should fix burst pipes before reusing
      * them): a pipe joined to it, or a fitting on it, is refused with that reason. Its middle, its end inside the block, its
-     * end at a junction, and by a kit, whose preview says what its click does; a route on whose start burst since is refused
-     * as from its start (BURST_SINCE). Laid anew it takes the join or fitting.
+     * end at a junction, and by a kit, whose preview says what its click does; a route on whose start burst since, on the pipe or
+     * its free end, is refused as from its start (BURST_SINCE), at a waypoint and at the finish. Laid anew it takes the join or fitting.
      */
     static final class BurstPipe implements TestCase {
-        enum How {MIDDLE, END, JUNCTION, KIT, KIT_START, KIT_START_END, BURST_SINCE, VALVE, SENSOR, SAFETY_VALVE, VALVE_ON_END, ADAPTER}
+        enum How {MIDDLE, END, JUNCTION, KIT, KIT_START, KIT_START_END, BURST_SINCE, BURST_SINCE_END, VALVE, SENSOR, SAFETY_VALVE, VALVE_ON_END, ADAPTER}
 
         final How how;
 
@@ -378,7 +378,23 @@ public final class JunctionCases {
                 // (near its end: a route out of a whole pipe runs on through it there, across the block's face)
                 c.kitClick(maker, iron(), at, net.minecraft.core.Direction.UP, top.add(0.25, 0, 0), false);
             });
+            if (how == How.BURST_SINCE_END) c.inGameMode(maker, net.minecraft.world.level.GameType.CREATIVE, () -> {
+                mods.eln.node.voxel.PipePlacer.forget(maker.getUUID());
+                c.kitClick(maker, iron(), at, net.minecraft.core.Direction.EAST, net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(1, 0.25, 0.5), false);
+                c.check(id() + ": it starts at the free end", mods.eln.node.voxel.RoutePlacer.startJoinForTests(maker.getUUID()) == null, "");
+                c.kitClick(maker, iron(), c.at(3, 0, 1), false);
+                c.check(id() + ": a waypoint", mods.eln.node.voxel.RoutePlacer.waypoints(maker.getUUID()) == 1, "" + mods.eln.node.voxel.RoutePlacer.waypoints(maker.getUUID()));
+            });
+            // (a route a client found from the free end before it burst)
+            var end = new mods.eln.node.voxel.PipeRouter.End(at.getX() * 16L + 16, at.getY() * 16L + 4, at.getZ() * 16L + 8, 5);
+            var to = new mods.eln.node.voxel.PipeRouter.End(at.getX() * 16L + 40, at.getY() * 16L + 4, at.getZ() * 16L + 8, -1);
+            List<long[]> found = new java.util.ArrayList<>();
+            if (how == How.BURST_SINCE_END) mods.eln.node.voxel.PipePlacer.routedForTests(c.level(), 0, end, null, List.of(), to, null, found);
             burst(n, old);
+            if (how == How.BURST_SINCE_END) {
+                String gate = mods.eln.node.voxel.PipePlacer.validatedForTests(c.level(), null, 0, end, null, List.of(), to, null, found);
+                c.check(id() + ": the gate refuses a client's route", !found.isEmpty() && "Can't join at the start: the pipe is burst; break it and lay a new one".equals(gate), gate);
+            }
             String before = shape(n);
             if (how == How.KIT) {
                 String[] said = kitOnto(c, c.at(3, 0, 2), at, net.minecraft.world.phys.Vec3.atLowerCornerOf(at).add(0.5, 5 / 16.0 + 0.001, 0.5));
@@ -398,19 +414,22 @@ public final class JunctionCases {
                 c.kitClick(p, iron(), at, face, on, false);
                 c.check(id() + ": the click starts nothing and says the same", !mods.eln.node.voxel.PipePlacer.active(p.getUUID()) && want.equals(p.lastActionBar()), p.lastActionBar());
                 mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
-            } else if (how == How.BURST_SINCE) {
+            } else if (how == How.BURST_SINCE || how == How.BURST_SINCE_END) {
                 String want = "Can't join at the start: the pipe is burst; break it and lay a new one";
                 c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> {
                     var p = c.player();
                     var kit = iron();
                     c.check(id() + ": the route started before it burst", mods.eln.node.voxel.PipePlacer.active(p.getUUID()), "");
-                    BlockPos floor = c.at(3, 0, 1);
-                    String said = c.previewAt(p, kit, floor, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5));
-                    c.check(id() + ": aimed on, the preview says it is the start", want.equals(said), "" + said);
-                    mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
-                    c.kitClick(p, kit, floor, false);
-                    String note = mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID());
-                    c.check(id() + ": the click says the same", note != null && note.startsWith(want), "" + note);
+                    // (the waypoint it has again, the finish; then a new one)
+                    for (BlockPos floor : how == How.BURST_SINCE ? new BlockPos[]{c.at(3, 0, 1)} : new BlockPos[]{c.at(3, 0, 1), c.at(3, 0, 2)}) {
+                        String said = c.previewAt(p, kit, floor, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5));
+                        c.check(id() + ": aimed on, the preview says it is the start", want.equals(said), "" + said);
+                        mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
+                        c.kitClick(p, kit, floor, false);
+                        String note = mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID());
+                        c.check(id() + ": the click says the same", note != null && note.startsWith(want), "" + note);
+                    }
+                    c.check(id() + ": nothing laid", c.voxelByEntity(c.at(2, 1, 1)) == null && c.voxelByEntity(c.at(3, 1, 1)) == null, "");
                     mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
                 });
             } else {
@@ -423,7 +442,7 @@ public final class JunctionCases {
             String laid = null;
             if (how == How.JUNCTION) laid = n.addJoined(new PipePart(0, pts), 8, 4, 8);   // (its other arm was left)
             else PipeCases.lay(c, at, 0, pts);
-            String err = laid != null ? laid : how.name().startsWith("KIT") || how == How.BURST_SINCE ? c.voxelByEntity(at).addJoined(new PipePart(0, new int[]{8, 4, 8, 8, 16, 8}), 8, 4, 8) : fit(c.voxelByEntity(at));
+            String err = laid != null ? laid : how.name().startsWith("KIT") || how.name().startsWith("BURST_SINCE") ? c.voxelByEntity(at).addJoined(new PipePart(0, new int[]{8, 4, 8, 8, 16, 8}), 8, 4, 8) : fit(c.voxelByEntity(at));
             c.check(id() + ": broken and laid anew, it takes it", err == null, "" + err);
         }
 

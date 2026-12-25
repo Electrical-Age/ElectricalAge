@@ -49,6 +49,8 @@ public final class PipePlacer {
         @Override
         RoutePlacer.Routed<List<long[]>> route(RouteView view, int tier, KitSpec kitSpec, CableRouter.End start, long[] startJoin, List<CableRouter.End> wps,
                                                CableRouter.End end, long[] endJoin, long budgetMs) {
+            RoutePlacer.Routed<List<long[]>> burst = burstStart(view, start);
+            if (burst != null) return burst;
             PipeSpec spec = pipe(kitSpec, tier);
             return joined(view, spec, startJoin, endJoin, false, sp -> PipeRouter.route(sp, spec.grid(), end(start), ends(wps), end(end), budgetMs));
         }
@@ -106,14 +108,14 @@ public final class PipePlacer {
         boolean own = fp != null && level.getBlockEntity(pos) instanceof VoxelNodeEntity;
         if (taken && !own) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
         PipeRouter.End port = fp == null ? null : endOf(pos, fp);
-        boolean burst = own && burstAt(level, pos, new long[]{port.x(), port.y(), port.z()});
+        boolean burst = own && burstAt(RouteView.live(level), pos, new long[]{port.x(), port.y(), port.z()});
         if (own && (taken || burst)) port = null;
         if (port == null && (port = devicePort(level, pos, hit, eye)) != null && portTaken(level, pos, hit, eye))
             return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));
         if (port != null) return new RoutePlacer.Click(end(port), null, true, true, null);
         long[] join = joinPoint(level, pos, hit, eye);
         // (a route's finish on one is refused with the route, joinError, as every join is)
-        if (join == null ? burst : plan == null && burstAt(level, pos, join)) return RoutePlacer.Click.none(CANT_JOIN + VoxelNode.BURST_THERE);
+        if (join == null ? burst : plan == null && burstAt(RouteView.live(level), pos, join)) return RoutePlacer.Click.none(CANT_JOIN + VoxelNode.BURST_THERE);
         if (join == null && taken) return RoutePlacer.Click.refused(mods.eln.i18n.I18N.tr(PORT_TAKEN));   // (nowhere on it to join: too short)
         if (join != null) return new RoutePlacer.Click(new CableRouter.End(join[0], join[1], join[2], -1, -1), join, false, false, null, null, under(level, pos, join));
         int bore = pipe(spec, tier).grid();
@@ -182,9 +184,7 @@ public final class PipePlacer {
     private static Object startMachine(Level level, RoutePlacer.Plan plan) {
         CableRouter.End s = plan.start;
         if (s.dir() < 0) return null;
-        int[] out = CableRouter.DV[s.dir()];   // (its point is on the machine's face: a voxel back is in its block)
-        FluidDevice d = mods.eln.fluid.FluidPlacement.deviceAt(level,
-            new BlockPos((int) Math.floorDiv(s.x() - out[0], 16), (int) Math.floorDiv(s.y() - out[1], 16), (int) Math.floorDiv(s.z() - out[2], 16)));
+        FluidDevice d = mods.eln.fluid.FluidPlacement.deviceAt(level, behind(s));
         return d == null ? null : d.machine();
     }
 
@@ -218,6 +218,8 @@ public final class PipePlacer {
                                                       long[] startJoin, List<CableRouter.End> wps, CableRouter.End end, long[] endJoin, List<long[]> raw) {
         String no = RoutePlacer.unready(level, raw, MAX_POINTS, MAX_LENGTH, mods.eln.i18n.I18N.tr("the route is too long"));
         if (no != null) return new RoutePlacer.Routed<>(no, 0, null);
+        RoutePlacer.Routed<List<long[]>> burst = burstStart(RouteView.live(level), start);
+        if (burst != null) return burst;
         RoutePlacer.Routed<List<long[]>> r = joined(RouteView.live(level), spec, startJoin, endJoin, true, sp -> {
             String why = PipeRouter.replay(sp, spec.grid(), end(start), ends(wps), end(end), raw);
             return new PipeRouter.Result(why == null ? raw : null, why);
@@ -256,8 +258,20 @@ public final class PipePlacer {
     private static final String CANT_JOIN = "Can't join there: ", CANT_JOIN_START = "Can't join at the start: ";
 
     /** Is a pipe at that point (world voxels) of the block at b burst? */
-    private static boolean burstAt(Level level, BlockPos b, long[] p) {
-        return VoxelNode.burstAt(RouteView.live(level).parts(b), (int) (p[0] - b.getX() * 16L), (int) (p[1] - b.getY() * 16L), (int) (p[2] - b.getZ() * 16L));
+    private static boolean burstAt(RouteView view, BlockPos b, long[] p) {
+        return VoxelNode.burstAt(view.parts(b), (int) (p[0] - b.getX() * 16L), (int) (p[1] - b.getY() * 16L), (int) (p[2] - b.getZ() * 16L));
+    }
+
+    /** Why no route goes on from start, or null: a pipe's free end that has burst since (a join there: joinError). */
+    private static RoutePlacer.Routed<List<long[]>> burstStart(RouteView view, CableRouter.End start) {
+        if (start.dir() < 0 || !burstAt(view, behind(start), new long[]{start.x(), start.y(), start.z()})) return null;
+        return RoutePlacer.Routed.said(CANT_JOIN_START + VoxelNode.BURST_THERE);
+    }
+
+    /** The block a port is on: its point is on the block's face, a voxel back is in it. */
+    private static BlockPos behind(CableRouter.End port) {
+        int[] out = CableRouter.DV[port.dir()];
+        return new BlockPos((int) Math.floorDiv(port.x() - out[0], 16), (int) Math.floorDiv(port.y() - out[1], 16), (int) Math.floorDiv(port.z() - out[2], 16));
     }
 
     /** What a route that crosses the old pipe it joins is refused with. */
