@@ -47,23 +47,12 @@ public final class RouteClient {
      *  own). */
     public record End(RoutePlacer.Click click, boolean server) {}
 
-    /** The end for the aim hit (a block), for the plan: a click's. */
+    /** The end for the aim hit (a block), for the plan. */
     public static End endFor(BlockHitResult hit) {
-        return at(hit, false);
-    }
-
-    /** ... to preview (RouteSync.previewAt: maybe the aim of a moment ago). */
-    static End previewFor(BlockHitResult hit) {
-        return at(hit, true);
-    }
-
-    private static End at(BlockHitResult hit, boolean preview) {
         RouteSync.Aim a = aim;
-        RouteSync.PlanState p = plan;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return new End(null, false);
-        var eye = mc.player.getEyePosition();
-        RoutePlacer.Click c = preview ? RouteSync.previewAt(a, p, mc.level, hit, eye) : RouteSync.clickAt(a, p, mc.level, hit, eye);
+        RoutePlacer.Click c = RouteSync.clickAt(a, plan, mc.level, hit, mc.player.getEyePosition());
         return new End(c, a != null && c == a.click());
     }
 }

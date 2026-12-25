@@ -51,7 +51,7 @@ public final class RoutePlacer {
         }
 
         /** The click in text, the same for equal clicks. */
-        String key() {
+        public String key() {
             return at + java.util.Arrays.toString(join) + finish + port + refusal + name + under;
         }
     }
@@ -185,14 +185,9 @@ public final class RoutePlacer {
             return (int) (CablePlacer.snapHit(v) / CableRouter.LATTICE);
         }
 
-        /** Does the client know some ends of this kind by itself (localEnd)? By default no. */
-        boolean localEnds() {
-            return false;
-        }
-
         /** The click on hit during a route from the client's world alone, or null where only the server knows
-         *  (RouteSync.clickAt). */
-        Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier) {
+         *  (RouteSync.clickAt). By default it never does. */
+        Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
             return null;
         }
 

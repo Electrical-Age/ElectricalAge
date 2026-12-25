@@ -103,6 +103,11 @@ public final class PipePlacer {
         }
 
         @Override
+        RoutePlacer.Click localEnd(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye, int tier, KitSpec spec) {
+            return PipePlacer.localEnd(level, pos, face, hit, pipe(spec, tier).grid());
+        }
+
+        @Override
         boolean clientRoutes() {
             return true;
         }
@@ -162,8 +167,32 @@ public final class PipePlacer {
             Snapped s = snapToPort(level, pos, face, hit, eye, bore, plan);
             if (s != null) return new RoutePlacer.Click(end(s.at), null, true, true, null, s.name, 0);
         }
+        return surfaceClick(level, pos, face, hit, bore);
+    }
+
+    /** A click as a point in the block in front of the surface clicked. */
+    private static RoutePlacer.Click surfaceClick(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, int bore) {
         PipeRouter.End at = surfacePoint(RouteView.obstacles(level), pos, face, hit, bore);
         return at == null ? RoutePlacer.Click.none(mods.eln.i18n.I18N.tr("No room for a pipe there")) : new RoutePlacer.Click(end(at), null, false, false, null);
+    }
+
+    /**
+     * endAt from the client's world alone (Spec.localEnd): on a plain block with no machine where endAt looks for one beside
+     * it (snapToPort). Null on a voxel block, a machine, its ghost blocks or a station, where a port, an old pipe or a sensor
+     * may take the click, and beside all but the first: the server knows.
+     */
+    private static RoutePlacer.Click localEnd(Level level, BlockPos pos, Direction face, net.minecraft.world.phys.Vec3 hit, int bore) {
+        if (mayPort(level, pos)) return null;
+        for (CablePlacer.Near near : CablePlacer.nearPorts(pos, face, hit.x - pos.getX(), hit.y - pos.getY(), hit.z - pos.getZ()))
+            if (mayPort(level, near.at()) && !(level.getBlockState(near.at()).getBlock() instanceof VoxelNodeBlock)) return null;
+        return surfaceClick(level, pos, face, hit, bore);
+    }
+
+    /** May the block have a port or a pipe (what FluidPlacement.portsAt finds on the server)? */
+    private static boolean mayPort(Level level, BlockPos pos) {
+        var b = level.getBlockState(pos).getBlock();
+        return b instanceof mods.eln.node.NodeBlock || b instanceof mods.eln.ghost.GhostBlock
+            || level.getBlockEntity(pos) instanceof mods.eln.fluid.FluidPlacement.PortBlockEntity;
     }
 
     /** Half the width of the pipe, or tee, at a join point in the block at pos (voxels). */

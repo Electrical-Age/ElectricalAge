@@ -111,12 +111,7 @@ public final class CablePlacer {
         }
 
         @Override
-        boolean localEnds() {
-            return true;
-        }
-
-        @Override
-        RoutePlacer.Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier) {
+        RoutePlacer.Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
             long[][] join = new long[1][];
             CableRouter.End at = CablePlacer.localEnd(level, pos, face, hit, eye, false, join, tier);
             return at == null ? null : new RoutePlacer.Click(at, join[0], at.dir() >= 0, false, null);

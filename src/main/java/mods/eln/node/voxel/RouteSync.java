@@ -277,16 +277,7 @@ public final class RouteSync {
     public static RoutePlacer.Click clickAt(Aim aim, PlanState ps, net.minecraft.world.level.Level level, net.minecraft.world.phys.BlockHitResult hit,
                                             net.minecraft.world.phys.Vec3 eye) {
         if (aim != null && aim.of(ps, hit)) return aim.click();
-        return ps.active() ? kindOf(ps.kind()).localEnd(level, hit.getBlockPos(), hit.getDirection(), hit.getLocation(), eye, ps.tier()) : null;
-    }
-
-    /** The click to preview at the aim: clickAt's; while that waits, for a kind whose ends only the server knows (a pipe's),
-     *  the server's last answer, for the aim a moment ago: the outline follows a moving crosshair as closely as the line
-     *  allows, not only once it rests. A click goes by clickAt alone. */
-    public static RoutePlacer.Click previewAt(Aim aim, PlanState ps, net.minecraft.world.level.Level level, net.minecraft.world.phys.BlockHitResult hit,
-                                              net.minecraft.world.phys.Vec3 eye) {
-        RoutePlacer.Click c = clickAt(aim, ps, level, hit, eye);
-        return c == null && aim != null && aim.plan() == ps.id() && !kindOf(ps.kind()).localEnds() ? aim.click() : c;
+        return ps.active() ? kindOf(ps.kind()).localEnd(level, hit.getBlockPos(), hit.getDirection(), hit.getLocation(), eye, ps.tier(), ps.spec()) : null;
     }
 
     // ---- the click (C -> S) ----

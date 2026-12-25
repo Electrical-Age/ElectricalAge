@@ -30,7 +30,7 @@ public final class RoutePreviewClient {
         RouteSync.PlanState ps = RouteClient.plan();
         BlockHitResult bh = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
         // (the end only while a route of the kit in hand is being laid: not every tick for any aim)
-        RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.previewFor(bh);
+        RouteClient.End end = bh == null || !ClientRoutePreview.owns(mc.player, ps) ? null : RouteClient.endFor(bh);
         if (ps.grows() && (end != null || ClientRoutePreview.active())) {   // (where the player looks, far: the search grows that way between aims)
             var far = mods.eln.node.voxel.SightLine.pick(mc.player, ClientRoutePreview.LEAN_REACH);
             // (nothing within reach: the point at reach along the look; the search's box bounds where it goes anyway)

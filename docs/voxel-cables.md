@@ -737,8 +737,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   - Ends and clicks between client and server (`RouteSync`): the server sends the player's plan after every change
     (`packetRoutePlan`: id, kind, tier, spec, start, waypoints; the first state always, none included) and, for every
     new aim, the click it resolves there (`packetRouteAim`: the aimed cell and `RoutePlacer.Click`: the end, its join,
-    finish, port and its name, or why none). Until that answer comes the client resolves plain surfaces and branches itself (`CablePlacer.localEnd`, null
-    where only the server knows: devices, machines, fittings, a surface near a port it may snap to); the server's
+    finish, port and its name, or why none). Until that answer comes the client resolves plain surfaces, and branches of a cable, itself (`Spec.localEnd`, null
+    where only the server knows: devices, machines, fittings, a surface near a port it may snap to; for a pipe any voxel
+    block, and a machine or station beside the place, `PipePlacer.localEnd`); the server's
     answer replaces it (`client.RouteClient`). A click may bring the route the client found (`packetRouteClick`: plan
     id, waypoint count, the kind's path: cable steps, at most a full kit's, or a pipe's points, at most
     `PipePlacer.MAX_POINTS`, both as zigzag-varint moves, `writeMove`), sent just before the
@@ -758,9 +759,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     snapshot diffed with the last, as on the server). The search and cache are kept under the client's own key (in a
     single-player game the integrated server shares those maps). The outline and the action-bar line are drawn by the
     client (server outlines still on their way are dropped); a right-click sends the route of the answer for the end
-    clicked (its route as searched, `Answer.raw`) just before the click, else nothing (the server routes it). A pipe's ends
-    only the server knows (a taken port, a burst pipe): the preview shows the server's last answer while the next is on
-    its way (`RouteSync.previewAt`), and a click before it came goes without a route (`clickAt`). A click refused for any reason says why in a note (`KitPreview.note`: a line of its own over the action bar, which
+    clicked (its route as searched, `Answer.raw`) just before the click, else nothing (the server routes it). Where
+    only the server knows the end, the outline before stays till its answer comes, and a click before that goes without a
+    route. A click refused for any reason says why in a note (`KitPreview.note`: a line of its own over the action bar, which
     the preview writes; `/elnc routedebug` puts it in the chat too), and the note lets the preview go on, held since the
     click. A server's own search that ran out of time (`PipeRouter.TIME_BUDGET_MS`, less than the client's) adds that a
     route the preview shows can be clicked again. What differs between the
