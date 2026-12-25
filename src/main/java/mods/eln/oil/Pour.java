@@ -62,10 +62,11 @@ public record Pour(int drop, int slope, int ticks, int catches, int burns, doubl
      * The one way to put a poured fluid into the world other than its bucket (a spill): at pos a source (level 8) or a
      * flowing block of level 1-7, which dries up at its next flow tick unless something feeds it. Only where it would flow
      * by itself: into air and what a liquid washes away (which drops), over a lower level of the same fluid; never over
-     * fire, another liquid or a block. False: nothing placed.
+     * fire, another liquid or a block, and in a loaded chunk. False: nothing placed.
      */
     public static boolean place(ServerLevel level, BlockPos pos, FlowingFluid fluid, int amount) {
-        FluidState f = amount >= 8 ? fluid.getSource(false) : fluid.getFlowing(Math.max(1, amount), false);
+        if (amount <= 0 || !level.isLoaded(pos)) return false;
+        FluidState f = amount >= 8 ? fluid.getSource(false) : fluid.getFlowing(amount, false);
         BlockState want = f.createLegacyBlock(), there = level.getBlockState(pos);
         if (want.isAir() || !level.isInWorldBounds(pos) || stops(there, fluid)) return false;
         FluidState now = there.getFluidState();
