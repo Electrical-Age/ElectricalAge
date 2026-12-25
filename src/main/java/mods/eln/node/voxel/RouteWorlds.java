@@ -39,7 +39,8 @@ public final class RouteWorlds {
         CABLE_JOINED(false, true, true),
         /** The same, cables not resting on others ([cables] cableRests off). */
         CABLE_NO_RESTS(false, false, true),
-        /** As the preview asks: with a placement's world cache, and its search in the first one's place. */
+        /** As the preview asks: with a placement's world cache, and a searcher in the first search's place. It is the router's
+         *  one search, not the placement's own (PlacementPreview.search: it needs a player's plan). */
         CABLE_PREVIEW(false, true, true),
         /** Pipes between ports and points, most with waypoints. */
         PIPE_FREE(true, true, false),

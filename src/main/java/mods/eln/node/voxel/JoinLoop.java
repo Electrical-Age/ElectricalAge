@@ -9,8 +9,8 @@ package mods.eln.node.voxel;
  * its cut, as after a waypoint, was let by the freed voxels: searched again without them it goes round; through the free
  * cube round the join point it still can, and is refused, not laid over the old run. One with a piece the lay would refuse
  * there (overOld: a riser inside a wide cable beside its line) is searched again with only runs on the old run's own face
- * free to run inside it (onFace; a pipe lies on no face). Each fault is tried once: three searches more at most, a pipe's
- * one, and none for nearly every route.
+ * free to run inside it (onFace; a pipe lies on no face). Each fault is tried once: two searches more at most (three in all), a
+ * pipe's one, and none for nearly every route.
  * <p>
  * One that crosses itself is searched again as its kind has it (Own: three times at most for a cable, once for a pipe).
  * If none goes round, the route that crosses itself is the answer, and the preview and the lay say so (Laying.checkAlone).
