@@ -39,6 +39,7 @@ public final class ChiselledSupportCases {
 
     public static void addTo(List<TestCase> cases) {
         for (String d : new String[]{"Low Voltage Relay", "Ground Cable", "Electrical Breaker", "Low Voltage Switch"}) cases.add(new PlacedCase(d));
+        cases.add(new PairCase());
         cases.add(new RefusedCase());
         cases.add(new HollowCase());
         cases.add(new SeenCase());
@@ -46,6 +47,7 @@ public final class ChiselledSupportCases {
         cases.add(new StaysCase());
         cases.add(new MachineCase());
         cases.add(new CableCase());
+        cases.add(new PinOverHoleCase());
     }
 
     /** Take away the size-voxel cube of the block at p that holds voxel (x, y, z), with the chisel. */
@@ -201,6 +203,49 @@ public final class ChiselledSupportCases {
                         c.check(what + "where the preview showed it", clicks[f][h].preview.equals(shown[f][h]), clicks[f][h].preview + " / " + shown[f][h]);
                     c.check(what + "stays after neighbour updates and a reload", got[f][h].contains(device) && all.contains(got[f][h]), all);
                 }
+        }
+    }
+
+    /** Two Ground Cables on one face of a partly carved block, a click each, as on stone: the second into the voxel block
+     *  the first made. */
+    static final class PairCase implements TestCase {
+        final String[][] got = new String[FACES.length][2];
+
+        public String name() {
+            return "on a chiselled block: two devices on one face";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            for (int f = 0; f < FACES.length; f++)
+                for (int k = 0; k < 2; k++) {
+                    BlockPos p = c.at(1 + 3 * f, 2, 1 + 4 * k);
+                    c.floor(p);
+                    if (k == 1) carve(c, p, 8, under(FACES[f], 0, 0, 0));
+                    click(c, "Ground Cable", FACES[f], on(p, FACES[f], 12.5, 4));
+                    int fi = f, ki = k;
+                    // (later: a click on the block just placed in is taken for the use key held, SixNodeItem.REPEAT_TICKS)
+                    c.after(10, () -> {
+                        click(c, "Ground Cable", FACES[fi], on(p, FACES[fi], 4, 12.5));
+                        got[fi][ki] = devices(c, p.relative(FACES[fi]));
+                    });
+                }
+        }
+
+        public void measure(TestContext c) {
+            for (int f = 0; f < FACES.length; f++)
+                c.check(FACES[f] + ": both, as on stone", got[f][1].equals(got[f][0]) && got[f][1].split("Ground Cable").length == 3, got[f][1] + " / stone: " + got[f][0]);
         }
     }
 
@@ -587,6 +632,54 @@ public final class ChiselledSupportCases {
                 String what = ROWS[k] + ": ";
                 c.check(what + "the cable is laid", err[k] == null, String.valueOf(err[k]));
                 c.check(what + "round the corner it feeds the resistor", Math.abs(u - 50) < 2, u + " V");
+            }
+        }
+    }
+
+    /**
+     * A resistor on a block's top with a hole (its edge, or its middle) under the pin a cable kit goes to: the kit gives
+     * the same answer whether the block was carved before the device was placed or after.
+     */
+    static final class PinOverHoleCase implements TestCase {
+        static final String[] HOLES = {"the hole's edge under the pin", "the pin over the hole"};
+        final String[][] err = new String[2][2], where = new String[2][2];
+
+        public String name() {
+            return "cable to a pin over a chiselled hole";
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public void build(TestContext c) {
+            for (int h = 0; h < 2; h++)
+                for (int after = 0; after < 2; after++) {
+                    BlockPos q = c.at(2 + 8 * h, 2, 4 + 10 * after), start = q.south(3);
+                    for (int z = 0; z <= 3; z++) c.floor(q.south(z));
+                    for (int step = 0; step < 2; step++) {
+                        if (step == after) {
+                            if (h == 0) carve(c, q, 8, 0, 8, 8);
+                            else for (int x : new int[]{4, 8}) for (int z : new int[]{8, 12}) carve(c, q, 4, x, 12, z);
+                        } else click(c, "Power Resistor", Direction.UP, on(q, Direction.UP, 8.5, 6.5));
+                    }
+                    where[h][after] = devices(c, q.above());
+                    err[h][after] = String.valueOf(CableCase.lay(c, start, on(start, Direction.UP, 8, 8), Direction.UP, q.above(), on(q, Direction.UP, 8, 12).add(0, 1 / 16.0, 0), Direction.UP));
+                }
+        }
+
+        public void measure(TestContext c) {
+            for (int h = 0; h < 2; h++) {
+                c.check(HOLES[h] + ": the resistor stands there, carved before or after", where[h][0].contains("Power Resistor") && where[h][0].equals(where[h][1]), String.join(" / ", where[h]));
+                c.check(HOLES[h] + ": the kit answers the same", err[h][0].equals(err[h][1]), String.join(" / ", err[h]));
             }
         }
     }

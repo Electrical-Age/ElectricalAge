@@ -1193,7 +1193,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   nothing. To place (`Support.holds`): at least one voxel left right behind the device's body (a big machine: anywhere
   on that face). To stay (`Support.keeps`): any of the block left; so chiselling behind a device doesn't drop it, and
   the last of the block going does (`VoxelNode.clearHost` and the chisel tell the neighbours: a cable in the block keeps
-  its block state). `ChiselledSupportCases`.
+  its block state). A cable kit still can't reach a pin with a hole's edge right under it (half the cable would hang over
+  the hole, too near the stone beside it), carved before or after the device was placed. `ChiselledSupportCases`.
 - Chosen in a radial menu: the wrench key (`key.eln.wrench`, C) with a chisel in the main hand opens
   `client/ChiselRadial` (inner ring sizes, outer ring shapes, centre = the brush so far) instead of reporting the
   wrench key to the server. Release the key over a segment (or click; clicks while held pick without closing; a click
