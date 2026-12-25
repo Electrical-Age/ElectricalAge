@@ -116,7 +116,7 @@ class PipeSelfCrossTest {
         String found = routes + " routes, " + crossed + " crossed themselves, " + round + " of them went round; the others: " + not;
         System.out.printf("pipe self-crossing: %s; first search %.1f ms, second %.1f ms, %.1f at most%n", found, first / 1e6 / crossed, second / 1e6 / crossed, most / 1e6);
         // (a change meant to alter pipe routes records the new line here)
-        assertEquals("5628 routes, 943 crossed themselves, 635 of them went round; the others: {crosses again=23, no path on leg N=284, one leg=1}", found);
+        assertEquals("5628 routes, 1017 crossed themselves, 729 of them went round; the others: {crosses again=23, no path on leg N=264, one leg=1}", found);
     }
 
     /** Does a route run back over itself, a lattice step or more? (A port's jog may go back less.) */

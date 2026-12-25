@@ -16,7 +16,8 @@ import java.util.PriorityQueue;
 public final class PipeRouter {
     public static final int LATTICE = 4;
     static final int BEND = 6, BLOCK_ENTERED = 1;
-    /** A step whose pipe rests against nothing (no block or part within REST voxels of its side) costs this much more:
+    /** A step whose pipe rests against nothing (no block or part within REST voxels of its side; for the thinnest a voxel
+     *  more, RouteKind.pipe) costs this much more:
      *  runs follow walls and floors rather than hang in the air (Baughn), even when a little longer. */
     static final int UNSUPPORTED = 5, REST = 3;
     /** Search limits: expansions, and how far outside the legs' box it may wander (voxels). */

@@ -216,8 +216,8 @@ public class PipeRoutePropertyTest {
     @Test
     void theSearchFindsTheSameRoutes() throws Exception {
         String tops = Scenes.TOPS.digest(), ports = Scenes.PORTS.digest();
-        assertAll(() -> assertEquals("2226 found, 27504544 expanded, 0aac5c99864b3188edd29cbf", tops, "ports on tops and free points"),
-            () -> assertEquals("2821 found, 26328580 expanded, 814ed4c5d8d3b28ec231f085", ports, "machines' ports, off the lattice too"));
+        assertAll(() -> assertEquals("2226 found, 15046799 expanded, ff367fb7ea121c61b88af256", tops, "ports on tops and free points"),
+            () -> assertEquals("2821 found, 9052703 expanded, 8827ac1c61dd2ecb7d199a38", ports, "machines' ports, off the lattice too"));
     }
 
     static RouteKind kind(Scene s) {

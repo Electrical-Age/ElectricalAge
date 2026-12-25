@@ -79,10 +79,12 @@ public record RouteKind(String id, Placement placement, int width, int height, i
         return cable("cable/" + t.name(), t.width(), t.height());
     }
 
-    /** A pipe of this bore, with today's pipe routing constants. */
+    /** A pipe of this bore, with today's pipe routing constants. It rests on a block's face from the lattice point nearest
+     *  that, whatever its bore: a 2-voxel one lies 3 off it there, and with PipeRouter.REST alone every way along a floor
+     *  cost what hanging in the air does. */
     public static RouteKind pipe(String id, int bore) {
         return new RouteKind(id, Placement.FREE, bore, bore, PipeRouter.LATTICE, PipeRouter.BEND, PipeRouter.BLOCK_ENTERED, 0,
-            PipeRouter.MARGIN, PipeRouter.UNSUPPORTED, PipeRouter.REST, NO_AIR);
+            PipeRouter.MARGIN, PipeRouter.UNSUPPORTED, Math.max(PipeRouter.REST, PipeRouter.LATTICE - bore / 2 + 1), NO_AIR);
     }
 
     /** A pipe tier (PipeSpec.ofTier). */

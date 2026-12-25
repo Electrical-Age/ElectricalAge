@@ -73,11 +73,27 @@ public class PipeRouterTest {
         // at the block's middle height floats 8 voxels above the floor; the router drops to the lane next to it
         java.util.Set<List<Long>> floor = new java.util.HashSet<>();
         for (long x = -2; x <= 8; x++) for (long z = -2; z <= 2; z++) floor.add(List.of(x, -1L, z));
-        var r = PipeRouter.route(solid(floor), 4, face(0, 0, 0, 1), List.of(), face(6, 0, 0, 0));
-        assertNull(r.error);
-        long low = Long.MAX_VALUE;
-        for (long[] p : r.points) low = Math.min(low, p[1]);
-        assertEquals(4, low, "the run drops to y 4 voxels (resting on the floor): " + PipeRouter.perBlock(r.points).keySet());
+        for (int bore : new int[]{2, 4, 6}) {
+            var r = PipeRouter.route(solid(floor), bore, face(0, 0, 0, 1), List.of(), face(6, 0, 0, 0));
+            assertNull(r.error);
+            long low = Long.MAX_VALUE;
+            for (long[] p : r.points) low = Math.min(low, p[1]);
+            assertEquals(4, low, "bore " + bore + ": the run drops to y 4 voxels (resting on the floor): " + PipeRouter.perBlock(r.points).keySet());
+        }
+    }
+
+    /** A leg along an open floor is found at once, however long and whatever the pipe's size: the steps along it cost no more
+     *  than the least there can be, so the search goes straight on (a thin pipe's didn't count as resting on the floor: a
+     *  straight leg of 24 blocks took a quarter of a million steps, and one 8 blocks to the side of that was given up). */
+    @Test
+    void aLongLegAlongTheFloorIsFoundAtOnce() {
+        for (int bore : new int[]{2, 6})
+            for (long[] to : new long[][]{{388, 4, 8}, {388, 4, 12}, {388, 4, 136}, {388, 36, 8}}) {
+                var r = PipeRouter.route((x0, y0, z0, x1, y1, z1) -> y0 < 0, bore, new PipeRouter.End(4, 4, 8, -1), List.of(), new PipeRouter.End(to[0], to[1], to[2], -1), 60_000);
+                assertNull(r.error);
+                assertEquals(384 + to[1] - 4 + to[2] - 8, r.length());
+                assertTrue(Router.LAST_EXPANSIONS.get() < 20_000, "bore " + bore + " to " + java.util.Arrays.toString(to) + ": " + Router.LAST_EXPANSIONS.get());
+            }
     }
 
     @Test

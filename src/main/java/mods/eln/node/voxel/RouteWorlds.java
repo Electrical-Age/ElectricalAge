@@ -252,7 +252,12 @@ public final class RouteWorlds {
         List<VoxelPart> parts = new ArrayList<>();
         if (pipe) {
             PipeSpec ps = PipePlacer.pipe(s, t);
-            PipeRouter.Result found = PipeRouter.route(RouteView.obstacles(w), ps.grid(), PipePlacer.end(a), List.of(), PipePlacer.end(b), MS);
+            // (as pipes were laid when these worlds were recorded, a thin one not resting on the floor it lies along: the cables'
+            // worlds stay the same when the pipes' routes change)
+            RouteKind k = RouteKind.pipe("pipe", ps.grid());
+            RouteKind then = new RouteKind(k.id(), k.placement(), k.width(), k.height(), k.lattice(), k.bend(), k.blockEntered(), k.clearance(), k.margin(), k.unsupported(),
+                PipeRouter.REST, k.airTiers());
+            PipeRouter.Result found = Router.free(RouteView.obstacles(w), then, PipePlacer.end(a), List.of(), PipePlacer.end(b), MS);
             if (found.error != null) return;
             PipePlacer.pieceParts(ps, PipeRouter.perBlock(found.points), at, parts);
         } else {

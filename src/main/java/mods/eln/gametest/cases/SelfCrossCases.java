@@ -63,8 +63,8 @@ public final class SelfCrossCases {
             // (a click a quarter block back, in the block of the last: it would turn round there and end on itself, all one piece)
             for (int tier : new int[]{0, 2})
                 cases.add(new PipeLoop(client, "back_in_its_block" + (tier == 2 ? "_xl" : ""), "Can't lay: the route crosses itself at ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{68, 0, 40}));
-            // (... in the block of the old pipe it starts on)
-            cases.add(new PipeLoop(client, "back_in_its_joins_block", "Can't lay: the route crosses itself at ", new int[]{72, 5, 40}, new int[]{72, 0, 44}, new int[]{76, 0, 44}, new int[]{72, 0, 44}));
+            // (... in the block of the old pipe it starts on: along the floor it comes back over that pipe)
+            cases.add(new PipeLoop(client, "back_in_its_joins_block", "Can't reach: it crosses the pipe it joins", new int[]{72, 5, 40}, new int[]{72, 0, 44}, new int[]{76, 0, 44}, new int[]{72, 0, 44}));
             // (a waypoint a quarter block on, then back: beside that step, not over it)
             for (int tier : new int[]{0, 2})
                 cases.add(new PipeLoop(client, "back_past_a_step" + (tier == 2 ? "_xl" : ""), "Pipe: ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 44}, new int[]{72, 0, 8}));

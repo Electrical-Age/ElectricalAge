@@ -767,9 +767,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     the plan packet); and with `-Deln.serverCablePreview=true` on the server cables and pipes too, as before G4.
     `/elnc routedebug` says how long each answer took from the aim. `RouteClientClickCases.PreviewCase` and
     `RouteClientPipeCases` run the client's job over the test world and click with its route, late ones and slow lines too.
-    A pipe search over the floor takes 1 to 10 ms to 10 blocks off, 80 to 130 from 16 on, half a second where it gives up:
-    it was the server's one preview thread that did it for everybody, and its main thread at the click (up to 200 ms); the
-    click's replay takes 0.3 ms.
+    A pipe search along a floor takes 2 to 4 ms to 28 blocks off, 30 at most; one across open air can take its whole time. It was the
+    server's one preview thread that did it for everybody, and its main thread at the click (up to 200 ms); the click's
+    replay takes 0.3 ms.
   - `LegacySurfaceRouter` is the router before it (two passes, air counter), FOR REMOVAL: kept only for
     `/elnlab routecompare` and the route lab's comparison (`SurfaceRouterLabTest`: the same reachability and costs on
     202 cases, before pin leads: it has none, so pin chains may differ now).
@@ -868,7 +868,10 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   replaces, the curve's points, normals and tangents; NBT `hang2`, its own stream slot after the old `hang` slot).
   `VoxelGeometry.cable` draws the boxes outside those ranges and `sweep` carries the cross-section along the curve with
   a turning frame. Cables laid by the 11-12 jar keep their `hang` (drawn through the same path).
-- FREE kinds (pipes): lattice 4, `BEND` 6, unsupported steps cost more (`UNSUPPORTED`), off-lattice ports jog onto the
+- FREE kinds (pipes): lattice 4, `BEND` 6, steps with nothing within reach of the pipe's side cost more (`UNSUPPORTED`;
+  the reach, `RouteKind.rest`, is 3 voxels, 4 for the 2-voxel pipes, all sizes but XL: they lie 3 off the floor on the
+  lattice's lowest line, and from 2026-10-29, when they became that thin, to 2026-12-25 a floor held none of them: they ran
+  through the air as gladly, and a search along a floor spread every way), off-lattice ports jog onto the
   lattice, waypoints as legs; gives up on the wall-clock budget (Baughn: it runs on the server thread).
   - One rule for a lattice step, `Router.freeRefused` (no doubling back, no run in a block's face, nothing in the way): the
     search asks it for every step, and `Router.replayFree` checks a given route with it in linear time (from the start,
