@@ -4,6 +4,7 @@ import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.JunctionPart;
 import mods.eln.node.voxel.PipePart;
+import mods.eln.node.voxel.SafetyValvePart;
 import mods.eln.node.voxel.VoxelNode;
 import mods.eln.node.voxel.VoxelPart;
 import mods.eln.sim.fluid.Water;
@@ -27,6 +28,7 @@ public final class JunctionCases {
         cases.add(new PruneKeepsRunWater());
         for (BurstPipe.How h : BurstPipe.How.values()) cases.add(new BurstPipe(h));
         cases.add(new BurstTakesNoFitting());
+        cases.add(new BurstArm());
         cases.add(new ReplaceBurst());
         cases.add(new PastBurst());
         for (WideJunction.Row r : WideJunction.Row.values()) cases.add(new WideJunction(r));
@@ -495,6 +497,48 @@ public final class JunctionCases {
                         c.level().removeBlock(b, false);
                     }
                 }
+        }
+    }
+
+    /**
+     * At a tee with a burst arm a valve goes on a whole arm, clicked nearer the tee's middle than any other place for one
+     * too; clicked on the burst arm there it is refused.
+     */
+    static final class BurstArm implements TestCase {
+        public String id() {
+            return "pipe_burst_arm_of_a_tee";
+        }
+
+        public int width() {
+            return 3;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        public void measure(TestContext c) {
+            for (int mode : new int[]{SafetyValvePart.SAFETY, SafetyValvePart.PURGE, SafetyValvePart.BREATHER}) {
+                BlockPos at = c.at(1, 1, 1);
+                PipeCases.lay(c, at, 0, 0, 8, 8, 16, 8, 8);
+                VoxelNode n = c.voxelByEntity(at);
+                String err = n.addJoined(new PipePart(0, new int[]{8, 8, 8, 8, 8, 16}), 8, 8, 8);
+                c.check(id() + ": the tee laid", err == null, "" + err);
+                PipePart west = null;
+                for (VoxelPart p : n.parts) if (p instanceof PipePart q && q.passes(2, 8, 8) && !q.passes(14, 8, 8)) west = q;
+                c.check(id() + ": the arm to the west is a piece of its own", west != null, BurstPipe.shape(n));
+                if (west == null) return;
+                BurstPipe.burst(n, west);
+                String burst = n.addSafetyValveNear(6 / 16.0, 9 / 16.0, 0.5, mode), whole = n.addSafetyValveNear(10 / 16.0, 9 / 16.0, 0.5, mode);
+                c.check(id() + ": on the burst arm refused", "the pipe is burst; break it and lay a new one".equals(burst), "" + burst);
+                c.check(id() + ": on a whole arm by the middle it fits", whole == null, "" + whole);
+                while (!n.parts.isEmpty()) n.removePart(0, false);
+                n.removeEmptyBlock();
+                c.level().removeBlock(at, false);
+            }
         }
     }
 

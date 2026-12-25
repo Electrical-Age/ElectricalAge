@@ -1494,15 +1494,16 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         String taken = safetyValveTaken();
         if (taken != null) return taken;
         if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
+        // (only the pipe clicked yet: the point nearest may be a tee's middle, where a burst arm ends too)
+        if (pipe.burst) return mods.eln.i18n.I18N.tr(BURST_THERE);
         int[] best = fittingPoint(pipe, hx, hy, hz, false);
-        String no = noFitting(pipe, best);
-        if (no != null) return no;
+        if (best == null) return noFitting(pipe, null);
         // (the click is nearest the pipe's own end inside the block, the run's only arm there: the valve goes on the end;
         // where two pipes meet it is no end, a purge valve clicked there said "the pipe ends there")
         if (endsAt(pipe, best[0], best[1], best[2]) && armsAt(best[0], best[1], best[2]).size() == 1)
             return addSafetyValveOnEnd(pipe, best[0], best[1], best[2], mode, setPa);
         if (best[3] < 0) best = fittingPoint(pipe, hx, hy, hz, true);
-        no = noFitting(pipe, best);
+        String no = noFitting(pipe, best);
         if (no != null) return no;
         int axis = best[3];
         // outlet: the first way with room, toward the player first (Facing; Baughn 2026-12-02); with no player, up
