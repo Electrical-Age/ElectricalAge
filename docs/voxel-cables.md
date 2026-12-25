@@ -1147,8 +1147,8 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   a pin whose cable runs on, a socket in Lamp Supply mode, a port already piped). A cable kind counts only at the
   connector nearest the click of any kind's (tier -1), so a face with power and signal edges gives the one clicked near;
   a power cable only of the device's voltage (`CablePlacer.tierFits` by the descriptor's `VoltageLevelColor`: a 230V
-  machine takes 230V cable, a high-voltage one 400V and 1kV, a neutral one (resistor, transformer) any; so do batteries and
-  solar panels, wired in series: `voltageLevel()`, Baughn 2026-12-25). The port is the
+  machine takes 230V cable, a high-voltage one 400V and 1kV, a neutral one (resistor, transformer) any; so do batteries,
+  solar panels and the Capacitor Bank, wired in series: `voltageLevel()`, Baughn 2026-12-25). The port is the
   end nearest where the line of sight met what it picked (`VoxelNode.met`).
   - A signal pin or port, a bus or thermal connector starts at once with its kit (one obvious kit).
   - A pipe port or power terminal (`Kind.asks`) opens the radial filtered to the bag's kits that start at that port

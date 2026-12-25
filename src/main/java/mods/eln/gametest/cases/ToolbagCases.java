@@ -39,7 +39,7 @@ public final class ToolbagCases {
         cases.add(new ShearsCase());
         cases.add(new SwitchCase());
         for (String row : new String[]{"sensor_after_pipe", "tank_port", "ghost_port", "power_terminal", "nothing_fits", "pipe_size_kept", "taken_port",
-            "transmitter", "series_battery", "series_solar", "sneak_any_voltage"}) cases.add(new PortCase(row));
+            "transmitter", "series_battery", "series_solar", "series_capacitor", "sneak_any_voltage"}) cases.add(new PortCase(row));
     }
 
     static final int SIGNAL = CablePart.tierOf("Signal Cable"), LV = CablePart.tierOf("Low Voltage Cable"), MV = CablePart.tierOf("Medium Voltage Cable"),
@@ -698,7 +698,7 @@ public final class ToolbagCases {
      * signal picked at a pin: a tank's port preselects the chosen pipe), taken_port (a tank port already piped: the
      * preview and the click both say so; no radial), transmitter (a voxel-hosted pipe sensor device, its port and
      * signal pin both fit: clicked from above near its pin, signal at once; over its port, the pipe radial; by where the
-     * line of sight met it), series_battery and series_solar (wired in series: every power cable held is offered, 11 kV
+     * line of sight met it), series_battery, series_solar and series_capacitor (wired in series: every power cable held is offered, 11 kV
      * starts), sneak_any_voltage (a sneak-click on the 230V turbine's terminal: all the bag holds, a power cable
      * preselected though signal was chosen last, 11 kV starts; Baughn 2026-12-25).
      */
@@ -857,11 +857,15 @@ public final class ToolbagCases {
                         ok = waiting && offered.equals(List.of(mv)) && mv.equals(pre) && chosenOn && mv.equals(chosen) && flankOn && !flankAsked && flank != null
                             && !flank.pipe() && flank.tier() == SIGNAL;
                     }
-                    case "series_battery", "series_solar", "sneak_any_voltage" -> {
-                        // (a 48 V battery, a panel: every power cable held; a 230 V turbine: only when sneaking)
+                    case "series_battery", "series_solar", "series_capacitor", "sneak_any_voltage" -> {
+                        // (a 48 V battery, a panel, a capacitor bank: every power cable held; a 230 V turbine: only when sneaking)
                         boolean sneak = row.startsWith("sneak");
                         BlockPos tp = c.at(4, 1, 3);
-                        var d = c.placeTransparent(sneak ? TURBINE_230V : Ids.transparent(row.endsWith("solar") ? "Small Solar Panel" : "Cost Oriented Battery"), tp);
+                        var d = c.placeTransparent(sneak ? TURBINE_230V : Ids.transparent(switch (row) {
+                            case "series_solar" -> "Small Solar Panel";
+                            case "series_capacitor" -> "Capacitor Bank";
+                            default -> "Cost Oriented Battery";
+                        }), tp);
                         int[] tiers0 = mods.eln.node.voxel.CableSpec.POWER_TIERS;
                         int vhv = tiers0[tiers0.length - 1];   // (11 kV: they are in voltage order)
                         ItemStack bag = bag(CableKitItem.kit(SIGNAL, 300), CableKitItem.kit(LV, 300), CableKitItem.kit(HV, 300), CableKitItem.kit(vhv, 300));
@@ -998,7 +1002,7 @@ public final class ToolbagCases {
                 case "tank_port" -> "a tank's port offers the radial of both pipe metals only; the choice starts there";
                 case "ghost_port" -> "a multiblock's port on a ghost cell offers the pipe radial; the choice starts there";
                 case "power_terminal" -> "a 230 V terminal offers only 230 V cable on the radial; its signal flank takes signal at once";
-                case "series_battery", "series_solar" -> "wired in series, it offers every power cable held, and 11 kV starts there";
+                case "series_battery", "series_solar", "series_capacitor" -> "wired in series, it offers every power cable held, and 11 kV starts there";
                 case "sneak_any_voltage" -> "sneaking, a 230 V terminal offers every cable held, with a power cable preselected, and 11 kV starts there";
                 case "pipe_size_kept" -> "the radial's pipe size and wall outlive a signal pick: preselected at a tank's port";
                 case "taken_port" -> "a port already piped says so, in the preview and on the click, and opens no radial";

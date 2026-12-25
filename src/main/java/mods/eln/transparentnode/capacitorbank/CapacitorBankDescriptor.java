@@ -34,6 +34,12 @@ public class CapacitorBankDescriptor extends TransparentNodeDescriptor implement
         cableTerminals = mods.eln.cable.CableTerminals.FLANKS;
     }
 
+    /** None: banks may be wired in series, as batteries are (Baughn 1586131598766772367): the Toolbag offers every power cable. */
+    @Override
+    public mods.eln.misc.VoltageLevelColor voltageLevel() {
+        return mods.eln.misc.VoltageLevelColor.None;
+    }
+
     /** Energy it holds at this voltage (J). */
     public static double energyAt(double u) {
         return 0.5 * farads * u * u;
