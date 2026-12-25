@@ -538,8 +538,9 @@ public final class Router {
             int leaveDir = leg == 0 ? a.dir() : -1;
             int arrive = arrive(stops, leg);
             PipeRouter.Space s = leg == 0 ? space : legs.of(space, new LegStart(leg, List.copyOf(pts), arriveDir));
-            // (a stop on the route's own earlier part is told at once: in the open the search would go on to its limits)
-            List<long[]> p = s != space && !at(new long[]{a.x(), a.y(), a.z()}, b) && shut(s, kind, b) ? null : freeLeg(s, kind, a, b, leaveDir, arriveDir, arrive, deadline);
+            // (a stop with no way in, on the route's own earlier part or in a gap too narrow for this pipe, is told at once:
+            // in the open the search would go on to its limits)
+            List<long[]> p = !at(new long[]{a.x(), a.y(), a.z()}, b) && shut(s, kind, b) ? null : freeLeg(s, kind, a, b, leaveDir, arriveDir, arrive, deadline);
             if (p == null) return new PipeRouter.Result(null, leg == 0 && stops.size() == 2 ? "no path" : "no path on leg " + (leg + 1));
             int steps = p.size() - 1;
             if (leg > 0) p.remove(0);

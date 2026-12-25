@@ -82,6 +82,18 @@ public class PipeRouterTest {
         }
     }
 
+    /** A waypoint in a gap too narrow for the pipe (one set for a thinner one) is told at once, not after a search of the open
+     *  round it to its limits. */
+    @Test
+    void aStopWithNoRoomIsToldAtOnce() {
+        PipeRouter.Space slot = (x0, y0, z0, x1, y1, z1) -> y0 < 0 || x0 < 80 && x1 > 64 && y0 < 16 && (z0 < 10 && z1 > 0 || z0 < 32 && z1 > 14);   // (4 voxels wide, at z 10 to 14)
+        for (int bore : new int[]{2, 6}) {
+            var r = PipeRouter.route(slot, bore, new PipeRouter.End(4, 4, 12, -1), List.of(new PipeRouter.End(72, 4, 12, -1)), new PipeRouter.End(132, 4, 12, -1), 60_000);
+            assertEquals(bore == 2 ? null : "no path on leg 1", r.error);
+            assertTrue(Router.LAST_EXPANSIONS.get() < 1000, "bore " + bore + ": " + Router.LAST_EXPANSIONS.get());
+        }
+    }
+
     /** A leg along an open floor is found at once, however long and whatever the pipe's size: the steps along it cost no more
      *  than the least there can be, so the search goes straight on (a thin pipe's didn't count as resting on the floor: a
      *  straight leg of 24 blocks took a quarter of a million steps, and one 8 blocks to the side of that was given up). */
