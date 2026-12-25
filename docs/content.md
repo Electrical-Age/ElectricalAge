@@ -95,7 +95,9 @@ flowing block, which dries up at its first flow tick without a source). `oil/Fue
 spreads to it (gasoline and crude at once, diesel as planks do; heavy oil and residue only burn where a flame touches),
 and burns it away: a burnt source goes, a burnt flowing block takes its source with it by `Pour.usesUp`, wherever that is (a flame outside
 a claim can use up a source inside it), and the flame goes on to the fuel beside it, so a pool lit once burns until nothing
-is left (`FuelBlock.passOn`; not in the rain). A bucket burns
+is left (`FuelBlock.passOn`; not in the rain). A flame no player lights (passed on, by lava, a hot spill) first asks vanilla's own spread
+test (`oil/mixin/FireBlockInvoker`), where claims mods stop fire: none crosses into a protected claim, and a pool inside one
+hardly burns, like wood there. A dispenser's flint and steel in a claim still lights fuel in it. A bucket burns
 for about 15 s (gasoline), 30 s (crude), 45 s (diesel), 1 min (heavy oil), 2 min (residue), measured with a player near
 (vanilla's fire neither spreads nor burns anything out with none within 128 blocks). Lava beside it, a flint and steel, a fire
 charge or a dispenser lights it; a torch doesn't. A mod may refuse the flame (NeoForge's place event, for lava the fluid
@@ -111,14 +113,17 @@ boils away first, the lightest first, on the liquid's own heat: water at 379 C i
 residue. A layer pours out as crude if it still is one, else as its main liquid, a blend as the heaviest that is a tenth of
 it. Under a bucket in all, a puddle that dries up in one to four seconds; under a twentieth, nothing (steam turbines
 burst too, but hold steam). It lies where it would flow: down first, then the nearest free
-block, over liquids that lie there already, up to the vessel's top, and only by steps the game lets the fluid
+block, over liquids that lie there already (a lake's surface, kelp and seagrass too), up to the vessel's top, and only by steps the game lets the fluid
 make (`FlowingFluid.canMaybePassThrough`, where claims mods stop fluids). It looks at 4096 blocks and 16 a bucket at
-most; only what finds no place in those is lost. 512 blocks a tick; the rest, and what would go on into a chunk that isn't loaded,
-is kept with the level (persistence.md) and follows. It lights itself only if a tenth of a layer is over its
+most; only what finds no place in those is lost. 512 blocks a tick for all of a level's spills; the rest, and what would go on into a chunk that isn't loaded,
+is kept with the level (persistence.md) and follows, for a day of game time (24000 ticks), then it is lost, as it is once something else solid stands
+where the vessel did. Water doesn't stay on top of a lake or sea, it runs into it; on a floor vanilla's rule (two sources make a third)
+fills a spill of water out to about twice its buckets. After a crash a spilled pool and its full vessel can both be there: chunks and
+EA's own file aren't saved in one moment. It lights itself only if a tenth of a layer is over its
 autoignition temperature (a leak's rule), else fire or lava must reach it. Water in the Nether is gone at once.
 Config `failure.spilledBuckets`: the most a burst spills, -1 (default) all, 0 none. The blast counts only the heat that
 flashes something to vapour (`TankElement.flashEnergy`), so cold oil bursts weakly however much there is. Tests:
-`gametest/cases/SpillCases`.
+`gametest/cases/SpillCases`; with the claims mod's jar in run/mods, `ClaimsCases`.
 
 Oil survey maps (todo #470): loot function `eln:oil_survey_map` (`oil/OilSurveyMapFunction`) turns a
 filled map into one centred on an oil lake picked at random among those `min_distance`..`max_distance` blocks (600-3000)

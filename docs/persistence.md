@@ -15,7 +15,7 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 | Oil & water reservoirs | vanilla SavedData `eln:reservoirs` (codec keys `next_id`, `reservoirs`, `keys`); `eln:oil_reservoirs` (`oil/OilReservoirs.OLD_TYPE`) is migration-only | `reservoir/ReservoirData` |
 | Oil recovery | vanilla SavedData `eln:oil_recovery` (codec keys `boost`, `seep_time`) | `oil/OilRecovery` |
 | Oil ponds done | vanilla SavedData `eln:oil_ponds` (codec key `lakes`: the oil lakes whose pond was placed or skipped) | `oil/OilPonds` |
-| Spills still coming out | vanilla SavedData `eln:spills` (codec key `spills`: each its vessel's `cells`, the `parts` still to place, `all` its buckets) | `oil/Spill` |
+| Spills still coming out | vanilla SavedData `eln:spills` (codec key `spills`: each its vessel's `cells`, the blocks that stood there (`was`), the game time it burst (`since`), the `parts` still to place, `all` its buckets) | `oil/Spill` |
 | Tutorial sign texts | `<world>/EA/tutorialSign.txt`, read only (the `.xml` reader is commented out) | `sixnode/tutorialsign/TutorialSignElement` via `Utils.readMapFile` |
 | Block entities | nothing persistent | `node/NodeBlockEntity` |
 | Tank Minecart contents | the entity's own data, key `tank` (in the chunk) | `oil/TankCart` |

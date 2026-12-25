@@ -1,7 +1,9 @@
 package mods.eln.oil;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import mods.eln.Eln;
 import mods.eln.fluid.FluidSpecies;
 import mods.eln.fluid.PortBridge;
 import mods.eln.oil.mixin.FlowingFluidInvoker;
@@ -19,10 +21,11 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -145,8 +148,10 @@ public final class Spill {
 
     /** A flame on every so many sources of a spill that ignites by itself. */
     static final int FLAME_EVERY = 8;
-    /** The most sources a spill places in a tick, and the most blocks it looks at for them (about 5 ms, measured). */
+    /** The most sources a level's spills place in a tick together, and the most blocks they look at for them (about 5 ms, measured). */
     static final int PER_TICK = 512, LOOKS_PER_TICK = 8192;
+    /** The game time a spill that can't go on is kept for: a day. */
+    static final int KEPT = 24000;
 
     /** Less than this many buckets leaves no puddle (the water in a turbine's steam). */
     static final double LEAST = 0.05;
@@ -170,120 +175,153 @@ public final class Spill {
             room -= n;
         }
         if (parts.isEmpty()) {
-            out.stream().filter(l -> l.buckets >= LEAST).max(Comparator.comparingDouble(Liquid::buckets)).ifPresent(l -> puddle(level, new Flood(level, cells, 0), l.fluid));
+            out.stream().filter(l -> l.buckets >= LEAST).max(Comparator.comparingDouble(Liquid::buckets)).ifPresent(l -> puddle(level, new Flood(level, cells, null, 0), l.fluid));
             return 0;
         }
-        Rest rest = new Rest(List.copyOf(cells), parts, parts.stream().mapToInt(Part::buckets).sum());
-        int placed = rest.place(level);
+        Set<Block> was = new HashSet<>();
+        for (BlockPos c : cells) was.add(level.getBlockState(c).getBlock());
+        Rest rest = new Rest(List.copyOf(cells), List.copyOf(was), parts, parts.stream().mapToInt(Part::buckets).sum(), level.getGameTime());
+        Rests all = level.getDataStorage().computeIfAbsent(Rests.TYPE);
+        int placed = rest.place(level, all);
         if (!rest.parts.isEmpty()) {
-            Rests all = level.getDataStorage().computeIfAbsent(Rests.TYPE);
             all.list.add(rest);
             all.setDirty();
         }
         return placed;
     }
 
-    /** Main thread, from OilReservoirs.tick: the next blocks of the spills that aren't all out yet. */
+    /** Main thread, from OilReservoirs.tick: the next blocks of the spills that aren't all out yet, in turn. */
     static void tick(ServerLevel level) {
         Rests all = level.getDataStorage().get(Rests.TYPE);
         if (all == null || all.list.isEmpty()) return;
-        // (one a tick, in turn: big bursts at once don't add up)
-        for (Rest r : all.list) {
+        if (all.list.removeIf(r -> level.getGameTime() - r.since > KEPT)) all.setDirty();
+        for (Rest r : List.copyOf(all.list)) {
+            if (all.spent(level)) return;
             if (!r.ready(level)) continue;
             all.list.remove(r);
-            r.place(level);
+            r.place(level, all);
             if (!r.parts.isEmpty()) all.list.add(r);
             all.setDirty();
-            return;
         }
     }
 
     /** Sources of fluid still to place. */
     record Part(FlowingFluid fluid, int buckets, boolean alight) {
         static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
-            BuiltInRegistries.FLUID.byNameCodec().fieldOf("fluid").forGetter(Part::fluid),
+            BuiltInRegistries.FLUID.byNameCodec().comapFlatMap(f -> f instanceof FlowingFluid l ? DataResult.success(l) : DataResult.error(() -> "no liquid: " + f), f -> f)
+                .fieldOf("fluid").forGetter(Part::fluid),
             Codec.INT.fieldOf("buckets").forGetter(Part::buckets),
             Codec.BOOL.fieldOf("alight").forGetter(Part::alight)
-        ).apply(i, (f, n, a) -> new Part((FlowingFluid) f, n, a)));
+        ).apply(i, Part::new));
     }
 
-    /** What is still to come of a spill of all buckets from the vessel at cells. */
+    /** What is still to come of a spill of all buckets from the vessel at cells, which burst at game time since. was: what
+     *  stood in the cells then (its wreck); where something else solid stands now, nothing comes out. */
     static final class Rest {
         static final Codec<Rest> CODEC = RecordCodecBuilder.create(i -> i.group(
             BlockPos.CODEC.listOf().fieldOf("cells").forGetter(r -> r.cells),
+            BuiltInRegistries.BLOCK.byNameCodec().listOf().fieldOf("was").forGetter(r -> r.was),
             Part.CODEC.listOf().fieldOf("parts").forGetter(r -> List.copyOf(r.parts)),
-            Codec.INT.fieldOf("all").forGetter(r -> r.all)
+            Codec.INT.fieldOf("all").forGetter(r -> r.all),
+            Codec.LONG.fieldOf("since").forGetter(r -> r.since)
         ).apply(i, Rest::new));
 
         final List<BlockPos> cells;
+        final List<Block> was;
         final ArrayDeque<Part> parts;
         final int all;
+        final long since;
         /** Where it has got to; not saved: a new one goes on over what lies there. */
         private Flood flood;
         /** An unloaded block it could go on to: it waits for that. */
         private BlockPos waits;
+        /** The sources placed that light themselves. */
         private final List<BlockPos> hot = new ArrayList<>();
 
-        Rest(List<BlockPos> cells, List<Part> parts, int all) {
+        Rest(List<BlockPos> cells, List<Block> was, List<Part> parts, int all, long since) {
             this.cells = cells;
+            this.was = was;
             this.parts = new ArrayDeque<>(parts);
             this.all = all;
+            this.since = since;
         }
 
         boolean ready(ServerLevel level) {
             return level.isLoaded(waits != null ? waits : cells.getFirst());
         }
 
-        /** Places what a tick allows; what finds no place at all is lost. Returns the sources placed. */
-        int place(ServerLevel level) {
-            if (flood == null) flood = new Flood(level, cells, all);
+        /** Places what is left of the tick's budget; what finds no place at all is lost. Returns the sources placed. */
+        int place(ServerLevel level, Rests budget) {
+            if (budget.spent(level)) return 0;
+            if (flood == null) flood = new Flood(level, cells, was, all);
+            Flood f = flood;
             waits = null;
-            flood.looks = LOOKS_PER_TICK;
+            f.looks = budget.looks;
             int placed = 0;
-            while (!parts.isEmpty() && placed < PER_TICK) {
+            while (!parts.isEmpty() && placed < budget.sources) {
                 Part l = parts.poll();
-                BlockPos p = flood.place(l.fluid, 8);
+                BlockPos p = f.place(l.fluid, 8);
                 if (p == null) {
-                    if (flood.left <= 0) flood.unloaded = null;   // (it has looked far enough)
-                    boolean later = flood.looks <= 0 && flood.left > 0;
-                    if (later || flood.unloaded != null) parts.addFirst(l);
+                    if (f.left <= 0) f.unloaded = null;   // (it has looked far enough)
+                    boolean later = f.looks <= 0 && f.left > 0;
+                    if (later || f.unloaded != null) parts.addFirst(l);
                     if (!later) {
-                        if (flood.unloaded == null) parts.clear();
-                        waits = flood.unloaded;
+                        if (f.unloaded == null) parts.clear();
+                        waits = f.unloaded;
                         flood = null;
                     }
                     break;
                 }
-                if (l.alight && placed % FLAME_EVERY == 0) hot.add(p);
+                if (l.alight) hot.add(p);
                 placed++;
                 if (l.buckets > 1) parts.addFirst(new Part(l.fluid, l.buckets - 1, l.alight));
             }
-            // (its flames last: a fire on the floor would keep the rest from lying over it)
+            budget.sources -= placed;
+            budget.looks = f.looks;
+            // (its flames last: a fire on the floor would keep the rest from lying over it; one that has no room, under
+            // more of it, goes to the next)
             if (parts.isEmpty() || waits != null) {
-                for (BlockPos p : hot) if (level.getBlockState(p).getBlock() instanceof FuelBlock f) f.lightItself(level, p);
+                int n = 0;
+                for (BlockPos p : hot) if (n % FLAME_EVERY != 0 || level.getBlockState(p).getBlock() instanceof FuelBlock b && b.lightItself(level, p)) n++;
                 hot.clear();
             }
             return placed;
         }
     }
 
-    /** For tests: the level's spills that aren't all out yet, saved and read back; the buckets still to come of each. */
-    public static List<Integer> reload(ServerLevel level) {
-        Rests all = level.getDataStorage().computeIfAbsent(Rests.TYPE);
-        var saved = Rests.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, all).getOrThrow();
-        all.list.clear();
-        all.list.addAll(Rests.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, saved).getOrThrow().list);
-        return all.list.stream().map(r -> r.parts.stream().mapToInt(Part::buckets).sum()).toList();
-    }
-
-    /** A level's spills that aren't all out yet, saved with it. */
-    static final class Rests extends SavedData {
-        static final Codec<Rests> CODEC = Rest.CODEC.listOf().fieldOf("spills").xmap(Rests::new, r -> List.copyOf(r.list)).codec();
-        static final SavedDataType<Rests> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath("eln", "spills"), () -> new Rests(List.of()), CODEC);
+    /** A level's spills that aren't all out yet, saved with it, and what they may still do in this tick together. */
+    public static final class Rests extends SavedData {
+        // (what can't be read is left out, the rest kept)
+        public static final Codec<Rests> CODEC = Rest.CODEC.listOf().promotePartial(e -> Eln.LOG.warn("Spills: {}", e)).fieldOf("spills")
+            .xmap(Rests::new, r -> List.copyOf(r.list)).codec();
+        public static final SavedDataType<Rests> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath("eln", "spills"), () -> new Rests(List.of()), CODEC);
         final List<Rest> list;
+        private int tick = -1, sources, looks;
 
         Rests(List<Rest> list) {
             this.list = new ArrayList<>(list);
+        }
+
+        /** Whether this tick's PER_TICK or LOOKS_PER_TICK is used up. */
+        private boolean spent(ServerLevel level) {
+            int now = level.getServer().getTickCount();
+            if (now != tick) {
+                tick = now;
+                sources = PER_TICK;
+                looks = LOOKS_PER_TICK;
+            }
+            return sources <= 0 || looks <= 0;
+        }
+
+        /** The buckets still to come of each. */
+        public List<Integer> buckets() {
+            return list.stream().map(r -> r.parts.stream().mapToInt(Part::buckets).sum()).toList();
+        }
+
+        /** (for tests) Goes on with other's. */
+        public void takeOver(Rests other) {
+            list.clear();
+            list.addAll(other.list);
         }
     }
 
@@ -316,12 +354,17 @@ public final class Spill {
         final PriorityQueue<Cell> edge = new PriorityQueue<>(Comparator.<Cell>comparingInt(c -> c.pos.getY()).thenComparingInt(Cell::steps).thenComparingInt(Cell::order));
         final Set<BlockPos> seen = new HashSet<>();
         final Collection<BlockPos> cells;
+        /** What may stand in the cells; null: anything. */
+        final Collection<Block> was;
+        /** The water it placed. */
+        final Set<BlockPos> own = new HashSet<>();
         int top = Integer.MIN_VALUE, left, looks = LOOKS_PER_TICK, order;
         BlockPos unloaded;
 
-        Flood(ServerLevel level, Collection<BlockPos> cells, int buckets) {
+        Flood(ServerLevel level, Collection<BlockPos> cells, Collection<Block> was, int buckets) {
             this.level = level;
             this.cells = cells;
+            this.was = was;
             left = 4096 + 16 * buckets;
             for (BlockPos c : cells) top = Math.max(top, c.getY());
         }
@@ -330,9 +373,13 @@ public final class Spill {
         BlockPos place(FlowingFluid fluid, int amount) {
             if (seen.isEmpty())
                 for (BlockPos c : cells) {
-                    if (!level.isLoaded(c)) unloaded = c;
-                    else if (Pour.takes(level.getBlockState(c), fluid)) add(c, 0);   // (a vehicle's own block)
-                    else spread(fluid, c, -1);
+                    if (!level.isLoaded(c)) {
+                        unloaded = c;
+                        continue;
+                    }
+                    BlockState s = level.getBlockState(c);
+                    if (Pour.takes(s, fluid)) add(c, 0);   // (a vehicle's own block)
+                    else if (was == null || was.contains(s.getBlock()) || lies(s, c)) spread(fluid, c, -1);
                 }
             while (left > 0 && looks > 0) {
                 Cell c = edge.poll();
@@ -341,7 +388,7 @@ public final class Spill {
                 looks--;
                 BlockState s = level.getBlockState(c.pos);
                 if (!Pour.takes(s, fluid)) {
-                    if (lies(s)) spread(fluid, c.pos, c.steps);
+                    if (lies(s, c.pos)) spread(fluid, c.pos, c.steps);
                     continue;
                 }
                 BlockPos below = c.pos.below();
@@ -353,6 +400,12 @@ public final class Spill {
                         edge.add(c);
                     }
                     continue;
+                }
+                if (fluid.isSame(Fluids.WATER)) {
+                    // (over a lake or a sea it runs into that; no slab of it stays on top)
+                    BlockState b = level.getBlockState(below);
+                    if (!own.contains(below) && lies(b, below) && fluid.isSame(b.getFluidState().getType())) continue;
+                    own.add(c.pos);
                 }
                 if (!Pour.place(level, c.pos, fluid, amount)) continue;
                 spread(fluid, c.pos, c.steps);
@@ -383,14 +436,15 @@ public final class Spill {
                 return false;
             }
             BlockState s = level.getBlockState(to);
-            if (lies(s)) s = Blocks.AIR.defaultBlockState();
+            if (lies(s, to)) s = Blocks.AIR.defaultBlockState();
             else if (!Pour.takes(s, fluid)) return false;
             return ((FlowingFluidInvoker) fluid).eln$canMaybePassThrough(level, from, Blocks.AIR.defaultBlockState(), d, to, s, Fluids.EMPTY.defaultFluidState());
         }
 
-        /** A liquid that lies there. */
-        private static boolean lies(BlockState s) {
-            return s.getBlock() instanceof LiquidBlock && !s.getFluidState().is(FluidTags.LAVA);
+        /** A liquid that lies there: also a lake's surface, and kelp and seagrass in it; not a fence full of water, nor lava. */
+        private boolean lies(BlockState s, BlockPos p) {
+            FluidState f = s.getFluidState();
+            return !f.isEmpty() && !f.is(FluidTags.LAVA) && s.getCollisionShape(level, p).isEmpty();
         }
     }
 }
