@@ -67,6 +67,13 @@ public final class ElnClient {
             e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null, butadiene), mods.eln.oil.Butadiene.SOURCE, mods.eln.oil.Butadiene.FLOWING);
             e.register(new net.minecraft.client.renderer.block.FluidModel.Unbaked(wStill, wFlow, null, butadiene), mods.eln.oil.Butadiene.GAS, mods.eln.oil.Butadiene.GAS_FLOWING);
         });
+        // under a poured liquid's surface (and a lake's): its colour, near and thick, as deep as one sees in it
+        modBus.addListener(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent.class, e -> {
+            e.registerFluidType(new LiquidFog(0xFF1F160F, 1.5f), mods.eln.oil.Oil.CRUDE_TYPE.get());
+            e.registerFluidType(new LiquidFog(mods.eln.oil.Latex.COLOR, 1.5f), mods.eln.oil.Latex.TYPE.get());
+            for (var c : mods.eln.oil.Oil.Cut.values())
+                if (c.bucket) e.registerFluidType(new LiquidFog(c.color, c == mods.eln.oil.Oil.Cut.GASOLINE ? 16 : c == mods.eln.oil.Oil.Cut.DIESEL ? 8 : 1), c.type.get());
+        });
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class, e -> {
             e.registerBlockEntityRenderer(ElnRegistry.SIX_NODE_ENTITY.get(), ctx -> new SixNodeRender<>());
             e.registerBlockEntityRenderer(ElnRegistry.TRANSPARENT_NODE_ENTITY.get(), ctx -> new TransparentNodeRender());
