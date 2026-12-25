@@ -94,7 +94,7 @@ inventories (`compat/ISidedInventoryCompat.java` maps `getSlotsForFace` / `canPl
 | Smelter (`transparentnode/smelter/SmelterInventory.java`) | input, insert only | sides: input, insert only; bottom: output, extract only | it has a smelting result (non-bottom) |
 | Wire drawing (`transparentnode/wiredrawing/WireDrawingInventory.java`) | copper, rubber, core, output | same (all faces) | copper/rubber/core in own slots; extract output |
 | Pipe bender (`transparentnode/pipebender/PipeBenderInventory.java`) | plates, output | same (all faces) | `bender.takes(stack)`; extract output |
-| Steam oven (`oil/SteamOvenInventory.java`) | input, insert only | sides: input, insert only; bottom: output, extract only | charrable + has smelting result (non-bottom) |
+| Steam oven (`oil/SteamOvenInventory.java`) | input, insert only | sides: input, insert only; bottom: output, extract only | food with a smelting result (non-bottom), as its menu slot |
 | Electrical anvil (`anvil/ElectricalAnvilInventory.java`) | material slot | material slot | `materialMayGo(stack)`; never extract |
 
 Everything else uses `node/transparent/TransparentNodeElementInventory.java` (no slots on any face), so capacitors,

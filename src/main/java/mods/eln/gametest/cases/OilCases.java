@@ -3645,8 +3645,8 @@ public final class OilCases {
         mods.eln.oil.SteamOvenElement oven, unfed;
         mods.eln.oil.BoilerElement b1, b2;
         mods.eln.sim.IProcess fire;
-        String hoppers;
-        boolean hoppersOk;
+        String hoppers, byHand;
+        boolean hoppersOk, byHandOk;
 
         public String id() {
             return "steam_oven_cooks_with_steam";
@@ -3689,6 +3689,14 @@ public final class OilCases {
             boolean out = inv.canExtractItem(1, new ItemStack(Items.COOKED_BEEF), down);
             hoppers = "side takes beef " + beef + ", raw iron " + ore + "; bottom gives out " + out;
             hoppersOk = beef && !ore && out;
+            // by hand, the same: the menu's slot takes what the oven can cook and nothing else (raw iron used to sit in it)
+            var spec = mods.eln.gui.MenuSpecs.of(oven.transparentNodeDescriptor).slots().stream()
+                .filter(s -> s.index() == mods.eln.oil.SteamOvenElement.inSlotId).findFirst().orElseThrow();
+            var slot = new mods.eln.gui.ElnSlot(oven.getInventory(), spec, ctx.level());
+            boolean beefByHand = slot.mayPlace(new ItemStack(Items.BEEF)), oreByHand = slot.mayPlace(new ItemStack(Items.RAW_IRON)),
+                bread = slot.mayPlace(new ItemStack(Items.BREAD));
+            byHand = "beef " + beefByHand + ", raw iron " + oreByHand + ", bread " + bread;
+            byHandOk = beefByHand && !oreByHand && !bread;
         }
 
         static int cooked(mods.eln.oil.SteamOvenElement o) {
@@ -3703,6 +3711,7 @@ public final class OilCases {
             ctx.check("steam oven: no fan (no 50 V), no cooking", cooked(unfed) == 0, "" + cooked(unfed));
             ctx.check("steam oven: never faster than 280 W (3.6 s an item)", cooked(oven) <= 30 / 3.57 + 1, "" + cooked(oven));
             ctx.check("steam oven: hoppers feed only food, the bottom empties", hoppersOk, hoppers);
+            ctx.check("steam oven: its slot takes only food it can cook", byHandOk, byHand);
         }
     }
 

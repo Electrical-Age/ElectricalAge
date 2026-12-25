@@ -24,9 +24,14 @@ public class ElnSlot extends Slot {
     @Override
     public boolean mayPlace(ItemStack stack) {
         if ("Smeltable".equals(spec.kind()))
-            return level == null || spec.filter().test(stack)
-                || level.recipeAccess().propertySet(net.minecraft.world.item.crafting.RecipePropertySet.FURNACE_INPUT).test(stack);
+            return level == null || spec.filter().test(stack) || smelts(stack);
+        if (SlotSpec.SMELTABLE_FOOD.equals(spec.kind())) return spec.filter().test(stack) && (level == null || smelts(stack));
         return spec.filter().test(stack);
+    }
+
+    /** Would a vanilla furnace smelt it? (Known on both sides.) */
+    private boolean smelts(ItemStack stack) {
+        return level.recipeAccess().propertySet(net.minecraft.world.item.crafting.RecipePropertySet.FURNACE_INPUT).test(stack);
     }
 
     /** A cable-piece slot takes a block (16 voxels) of a cable kit, leaving the rest with the player (Baughn 2026-11-07). */

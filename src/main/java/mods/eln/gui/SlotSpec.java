@@ -48,6 +48,13 @@ public record SlotSpec(String kind, int index, int x, int y, int limit, Predicat
         return new SlotSpec("Smeltable", index, x, y, 64, also, skin, comment);
     }
 
+    /** An input for food only (the Steam Oven): what a furnace would smelt, if it is also food. */
+    public static SlotSpec smeltableFood(int index, int x, int y, String skin, String... comment) {
+        return new SlotSpec(SMELTABLE_FOOD, index, x, y, 64, mods.eln.transparentnode.electricalfurnace.ElectricalFurnaceProcess::charrable, skin, comment);
+    }
+
+    public static final String SMELTABLE_FOOD = "SmeltableFood";
+
     /** 1.12 GenericItemUsingDamageSlot: shared items only, descriptor class or a subclass. */
     public static SlotSpec descriptor(int index, int x, int y, int limit, Class<?>[] classes, String skin, String... comment) {
         return new SlotSpec("GenericItemUsingDamageSlot", index, x, y, limit, s -> descriptorIs(s, classes), skin, comment);

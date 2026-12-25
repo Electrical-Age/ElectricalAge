@@ -196,7 +196,7 @@ public final class MenuSpecs {
         });
         put(mods.eln.oil.SteamOvenDescriptor.class, d -> MenuSpec.of(
             SlotSpec.output(mods.eln.oil.SteamOvenElement.outSlotId, 86, 25, BIG),
-            SlotSpec.smeltable(mods.eln.oil.SteamOvenElement.inSlotId, 28, 25, MEDIUM, tr("Input"))).publishing(1).inventoryAt(122));
+            SlotSpec.smeltableFood(mods.eln.oil.SteamOvenElement.inSlotId, 28, 25, MEDIUM, tr("Input"))).publishing(1).inventoryAt(122));
         put(mods.eln.transparentnode.smelter.SmelterDescriptor.class, d -> {
             int out = mods.eln.transparentnode.smelter.SmelterElement.outSlotId, n = mods.eln.transparentnode.smelter.SmelterElement.OUT_SLOTS;
             SlotSpec[] s = new SlotSpec[1 + n];
