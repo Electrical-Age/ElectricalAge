@@ -872,7 +872,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     in. Before any block is looked at, a point out of the world and a move along two axes are refused. Its size limit (1024 blocks, 4096 points) is
     only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
   - A pipe leg never sets off back over the last step of the one before, however short that was (a waypoint one lattice step
-    on: `Router.freeLegs`, and the gate's `replayFree`): it goes round, and where the only way on is back it is refused ("no path
+    on: `Router.freeLegs`, and the gate's `replayFree`; only a port's jog onto the lattice, less than a step, may be gone back
+    over: `Router.jog`): it goes round, and where the only way on is back it is refused ("no path
     on leg 3"). `pipe_route_back_past_a_step*`, `PipeSelfCrossTest`.
   - A pipe route that crosses itself (waypoints) is searched once more (`PipeLegs`, asked by `JoinLoop`): from the first leg
     that crosses an earlier one on, the pieces of the legs before are in each leg's way, but for a cube of the pipe's width round
@@ -885,11 +886,11 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words: "Can't lay: the
     route crosses itself at ...". Of either kind, such a route's last point isn't taken as a waypoint (`RoutePlacer.refusedAlone`):
     every finish after it would be refused. A loop inside one block, all one piece, is a crossing too (`Laying.loops`: the
-    middles of two of its runs meet; a step back along itself, as from a port off the lattice, is none). At most three searches for a pipe: this one, and one without the joined pipe's
+    middles of two of its runs meet, in the block of a pipe it joins too: `PipePlacer.Pieces`; a step back along itself, as from a port off the lattice, is none). At most three searches for a pipe: this one, and one without the joined pipe's
     voxels. Not solved: a route that crosses itself and also the pipe it joins, with that pipe's voxels in its way too, is
     refused for the join, with no search for a way round itself; and an extra-large pipe's way round may be found and
     then refused as crossing again, as the sweep of a step leaves out the outer corner of a bend (`Router.freeStepBlocked`),
-    which the piece laid has. A loop inside the block of the joined pipe isn't seen (the check is of the pieces beside it).
+    which the piece laid has.
     `SelfCrossCases` (`pipe_route_over_its_first_leg*`, `_onto_its_first_leg`, `_beside_its_first_leg`,
     `_over_its_port_xl`: with no gap, `_back_in_its_block*`).
   - `RouteWorldCases` has a digest of whole kits' routes of both kinds in random little worlds, joins, waypoints and refusals

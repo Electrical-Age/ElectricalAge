@@ -10,6 +10,7 @@ import mods.eln.node.voxel.KitPreview;
 import mods.eln.node.voxel.KitSupply;
 import mods.eln.node.voxel.PipeKitItem;
 import mods.eln.node.voxel.PipePart;
+import mods.eln.node.voxel.PipePlacer;
 import mods.eln.node.voxel.RoutePlacer;
 import mods.eln.node.voxel.Rests;
 import mods.eln.node.voxel.VoxelNode;
@@ -60,6 +61,8 @@ public final class SelfCrossCases {
         // (a click a quarter block back, in the block of the last: it would turn round there and end on itself, all one piece)
         for (int tier : new int[]{0, 2})
             cases.add(new PipeLoop("back_in_its_block" + (tier == 2 ? "_xl" : ""), "Can't lay: the route crosses itself at ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{68, 0, 40}));
+        // (... in the block of the old pipe it starts on)
+        cases.add(new PipeLoop("back_in_its_joins_block", "Can't lay: the route crosses itself at ", new int[]{72, 5, 40}, new int[]{72, 0, 44}, new int[]{76, 0, 44}, new int[]{72, 0, 44}));
         // (a waypoint a quarter block on, then back: beside that step, not over it)
         for (int tier : new int[]{0, 2})
             cases.add(new PipeLoop("back_past_a_step" + (tier == 2 ? "_xl" : ""), "Pipe: ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 44}, new int[]{72, 0, 8}));
@@ -289,6 +292,11 @@ public final class SelfCrossCases {
                     for (int z = 0; z < 10; z++) for (int y = 1; y < 4; y++) c.level().setBlockAndUpdate(c.at(0, y, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                     OilCases.pumpFacingEast(c, 0 + (81 << 6), pump(c));
                     c.kitClick(p, kit, pump(c), Direction.EAST, Loop.hit(c, clicks[0]), false);
+                }
+                if (row.equals("back_in_its_joins_block")) {
+                    BlockPos b = c.at(1, 1, 1);
+                    long x = b.getX() * 16L, y = b.getY() * 16L + 4, z = b.getZ() * 16L + 40;
+                    RouteClientClickCases.req(PipePlacer.lay(c.level(), tier, List.of(new long[]{x + 40, y, z}, new long[]{x + 104, y, z}), null));
                 }
                 for (int i = port() ? 1 : 0; i + 1 < clicks.length; i++) Loop.click(c, p, kit, clicks[i]);
                 aim = preview(c, kit, last);

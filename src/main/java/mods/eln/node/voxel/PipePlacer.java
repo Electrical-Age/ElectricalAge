@@ -74,8 +74,7 @@ public final class PipePlacer {
 
         @Override
         String layCheck(RoutePlacer.Routed<List<long[]>> r, int tier, KitSpec spec) {
-            Pieces p = pieces(pipe(spec, tier), r.path(), joins(r));
-            return p.error() != null ? p.error() : Laying.checkAlone(p.at(), p.parts());
+            return pieces(pipe(spec, tier), r.path(), joins(r)).alone();
         }
 
         @Override
@@ -651,12 +650,31 @@ public final class PipePlacer {
      */
     public static String layJoined(Level level, PipeSpec spec, List<long[]> points, List<long[]> joins, net.minecraft.world.entity.player.Player player) {
         Pieces p = pieces(spec, points, joins);
-        return p.error() != null ? p.error() : Laying.lay(level, p.at(), p.parts(), p.joins(), player);   // (all or nothing, the junctions too)
+        String no = p.alone();
+        return no != null ? no : Laying.lay(level, p.at(), p.parts(), p.joins(), player);   // (all or nothing, the junctions too)
     }
 
     /** A route cut into what is laid: a junction with its piece in each join's block, and the other pieces (parts, each in
      *  the block at the same index of at); or why it can't be (error). */
     record Pieces(String error, List<Laying.Join> joins, List<BlockPos> at, List<VoxelPart> parts) {
+        /** Everywhere they cross each other or themselves, a join's piece too (the only one of the route in its block). */
+        List<Laying.Cross> crossings() {
+            List<Laying.Cross> out = Laying.crossings(at, parts);
+            for (Laying.Join j : joins) Laying.loops(j.part(), j.pos(), -1, out);
+            return out;
+        }
+
+        /** What a lay refuses of them by themselves, whatever the world (Laying.checkAlone), or null. */
+        String alone() {
+            if (error != null) return error;
+            String why = Laying.checkAlone(at, parts);
+            for (Laying.Join j : joins) {
+                List<Laying.Cross> over = new ArrayList<>();
+                Laying.loops(j.part(), j.pos(), -1, over);
+                if (why == null && !over.isEmpty()) why = Laying.crossesAt(j.pos());
+            }
+            return why;
+        }
     }
 
     static Pieces pieces(PipeSpec spec, List<long[]> points, List<long[]> joins) {

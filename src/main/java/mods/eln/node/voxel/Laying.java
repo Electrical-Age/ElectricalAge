@@ -112,7 +112,11 @@ public final class Laying {
     private static String crossing(List<BlockPos> at, List<VoxelPart> parts, int i) {
         List<Cross> c = new ArrayList<>();
         crossings(at, parts, i, c);
-        return c.isEmpty() ? null : "the route crosses itself at " + at.get(i).toShortString();
+        return c.isEmpty() ? null : crossesAt(at.get(i));
+    }
+
+    static String crossesAt(BlockPos b) {
+        return "the route crosses itself at " + b.toShortString();
     }
 
     /** Where a route crosses itself: its pieces earlier and later (indices; the same: a pipe's piece over itself), and the
@@ -166,7 +170,7 @@ public final class Laying {
      * of its runs meet, other than at a bend between them. Not where only their walls do (a wide pipe's way from a port to
      * one close beside it), nor where it goes a step back the way it came (from a port off the lattice: Router.jog).
      */
-    private static void loops(PipePart p, BlockPos bp, int i, List<Cross> out) {
+    static void loops(PipePart p, BlockPos bp, int i, List<Cross> out) {
         List<long[]> line = new ArrayList<>();   // (its points, without the steps it takes back)
         for (int k = 0; k < p.points.length; k += 3) {
             long[] q = {p.points[k], p.points[k + 1], p.points[k + 2]};

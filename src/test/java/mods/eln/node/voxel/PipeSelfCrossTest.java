@@ -182,6 +182,25 @@ class PipeSelfCrossTest {
         assertTrue(t.answer.length() > t.searches.getFirst().length());
     }
 
+    /** A loop inside the block of an old pipe it joins, at its start or its finish, is a crossing too: searched again, and
+     *  refused if that is the route. */
+    @Test
+    void aLoopInAJoinsBlockIsACrossing() {
+        List<long[]> loop = List.of(new long[]{8, 4, 4}, new long[]{8, 4, 12}, new long[]{12, 4, 12}, new long[]{12, 4, 8}, new long[]{4, 4, 8}, new long[]{4, 4, 40});
+        List<long[]> plain = List.of(loop.get(0), loop.get(1), new long[]{4, 4, 12}, loop.get(5));
+        for (boolean finish : new boolean[]{false, true}) {
+            long[] join = loop.get(0);
+            for (List<long[]> pts : List.of(loop, plain)) {
+                var r = new RoutePlacer.Routed<>(null, 0, finish ? pts.reversed() : pts, finish ? null : join, finish ? join : null);
+                PipeLegs own = new PipeLegs(PipeSpec.IRON);
+                own.of((x0, y0, z0, x1, y1, z1) -> false, new Router.LegStart(1, List.of(join), 5));
+                assertEquals(pts == loop ? JoinLoop.Next.AGAIN : JoinLoop.Next.FINE, own.next(r));
+                assertEquals(pts == loop ? "the route crosses itself at 0, 0, 0" : null, PipePlacer.ROUTE.layCheck(r, 0, PipeSpec.IRON));
+                assertEquals(pts == loop ? "the route crosses itself at 0, 0, 0" : null, PipePlacer.pieces(PipeSpec.IRON, r.path(), PipePlacer.joins(r)).alone());
+            }
+        }
+    }
+
     /** A search whose route was left for a fault at a join (JoinLoop) counts no more: the legs that give way are the next's. */
     @Test
     void theLegsOfASearchBeforeAFaultAreForgotten() {
