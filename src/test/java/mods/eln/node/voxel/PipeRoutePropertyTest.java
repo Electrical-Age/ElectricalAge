@@ -211,13 +211,13 @@ public class PipeRoutePropertyTest {
         static final Batch TOPS = Batch.of(PipeRoutePropertyTest::scene, 1111, CASES), PORTS = Batch.of(PipeRoutePropertyTest::portScene, 2222, CASES);
     }
 
-    /** The search finds the very routes it found when this was recorded (2026-12-24), with as
+    /** The search finds the very routes it found when this was recorded (2026-12-25), with as
      *  many states expanded. A change meant to alter pipe routes records the new lines here. */
     @Test
     void theSearchFindsTheSameRoutes() throws Exception {
         String tops = Scenes.TOPS.digest(), ports = Scenes.PORTS.digest();
         assertAll(() -> assertEquals("2226 found, 27504544 expanded, 0aac5c99864b3188edd29cbf", tops, "ports on tops and free points"),
-            () -> assertEquals("2851 found, 26565964 expanded, 681aed17ebb520c520ffc991", ports, "machines' ports, off the lattice too"));
+            () -> assertEquals("2821 found, 26328580 expanded, 814ed4c5d8d3b28ec231f085", ports, "machines' ports, off the lattice too"));
     }
 
     static RouteKind kind(Scene s) {

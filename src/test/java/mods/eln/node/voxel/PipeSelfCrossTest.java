@@ -9,6 +9,7 @@ import java.util.Random;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -81,6 +82,7 @@ class PipeSelfCrossTest {
             if (t.alone(a.path()) == null) {
                 assertEquals(1, t.searches.size(), what);
                 assertSame(a.path(), t.answer.path(), what);
+                assertFalse(doublesBack(a.path()), what);
                 continue;
             }
             crossed++;
@@ -105,6 +107,7 @@ class PipeSelfCrossTest {
             round++;
             what += " now " + s.text(new PipeRouter.Result(t.answer.path(), null));
             assertNull(t.alone(t.answer.path()), what);
+            assertFalse(doublesBack(t.answer.path()), what);
             assertNull(PipeRouter.replay(s.sp(), s.bore(), s.start(), s.waypoints(), s.end(), t.answer.path()), what);
             // (the first leg is as it was)
             PipeRouter.End w = s.waypoints().getFirst();
@@ -113,7 +116,37 @@ class PipeSelfCrossTest {
         String found = routes + " routes, " + crossed + " crossed themselves, " + round + " of them went round; the others: " + not;
         System.out.printf("pipe self-crossing: %s; first search %.1f ms, second %.1f ms, %.1f at most%n", found, first / 1e6 / crossed, second / 1e6 / crossed, most / 1e6);
         // (a change meant to alter pipe routes records the new line here)
-        assertEquals("5691 routes, 953 crossed themselves, 619 of them went round; the others: {crosses again=23, no path on leg N=310, one leg=1}", found);
+        assertEquals("5628 routes, 943 crossed themselves, 635 of them went round; the others: {crosses again=23, no path on leg N=284, one leg=1}", found);
+    }
+
+    /** Does a route run back over itself, a lattice step or more? (A port's jog may go back less.) */
+    private static boolean doublesBack(List<long[]> pts) {
+        for (int i = 2; i < pts.size(); i++) {
+            long[] a = pts.get(i - 2), b = pts.get(i - 1), c = pts.get(i);
+            if (PipeRouter.dirOf(b, c) == (PipeRouter.dirOf(a, b) ^ 1) && Math.min(length(a, b), length(b, c)) >= 4) return true;
+        }
+        return false;
+    }
+
+    private static long length(long[] a, long[] b) {
+        return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    }
+
+    /** A waypoint one lattice step from the last: the route goes round, not back over that step, and the gate refuses one
+     *  that does. */
+    @Test
+    void aStepToAWaypointIsNotRunBackOver() {
+        PipeRouter.Space open = (x0, y0, z0, x1, y1, z1) -> y0 < 0;
+        PipeRouter.End start = at(8, 4, 40), end = at(72, 4, 8);
+        List<PipeRouter.End> wps = List.of(at(72, 4, 40), at(72, 4, 44));
+        for (PipeSpec spec : List.of(PipeSpec.IRON, PipeSpec.LARGE_ALLOY)) {
+            PipeRouter.Result r = PipeRouter.route(open, spec.grid(), start, wps, end, PipeRoutePropertyTest.NO_BUDGET);
+            assertNull(r.error);
+            assertFalse(doublesBack(r.points), points(r.points).toString());
+            assertNull(PipeRouter.replay(open, spec.grid(), start, wps, end, r.points));
+            List<long[]> back = List.of(new long[]{8, 4, 40}, new long[]{72, 4, 40}, new long[]{72, 4, 44}, new long[]{72, 4, 8});
+            assertEquals("doubles back", PipeRouter.replay(open, spec.grid(), start, wps, end, back));
+        }
     }
 
     private static List<String> points(List<long[]> pts) {

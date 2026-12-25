@@ -416,7 +416,7 @@ public final class Router {
     }
 
     /** Where a leg after the first begins: its number (1 up), the route before it (from its start, a port's jog too; at
-     *  least a point) and the direction it may not double back on (carries). */
+     *  least a point) and the direction it may not double back on: the last step's, however short the leg it was on. */
     record LegStart(int leg, List<long[]> before, int dir) {
     }
 
@@ -544,7 +544,7 @@ public final class Router {
             int steps = p.size() - 1;
             if (leg > 0) p.remove(0);
             pts.addAll(p);
-            if (carries(leg, steps)) arriveDir = PipeRouter.dirOf(pts.get(pts.size() - 2), pts.get(pts.size() - 1));
+            if (steps > 0) arriveDir = PipeRouter.dirOf(pts.get(pts.size() - 2), pts.get(pts.size() - 1));
         }
         return new PipeRouter.Result(PipeRouter.simplify(pts), null);
     }
@@ -561,12 +561,6 @@ public final class Router {
     private static int arrive(List<PipeRouter.End> stops, int leg) {
         PipeRouter.End b = stops.get(leg + 1);
         return leg + 2 == stops.size() && b.dir() >= 0 ? b.dir() ^ 1 : -1;
-    }
-
-    /** Does the next leg go on in this one's last direction (it may not double back on it)? After a leg of no steps, or
-     *  a later leg of one, it goes on in the direction before that. */
-    private static boolean carries(int leg, int steps) {
-        return steps >= (leg == 0 ? 1 : 2);
     }
 
     /** A free search state: the point and the last move. */
@@ -655,7 +649,7 @@ public final class Router {
                 dir = d;
                 steps++;
             }
-            if (carries(leg, steps)) last = dir;
+            if (steps > 0) last = dir;
         }
         if (j.tail != null) {
             List<long[]> in = new ArrayList<>(j.tail);

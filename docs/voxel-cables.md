@@ -868,13 +868,16 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     block near it loaded (past the world's top and bottom nothing is asked), the player allowed to build in each it lays
     in. Before any block is looked at, a point out of the world and a move along two axes are refused. Its size limit (1024 blocks, 4096 points) is
     only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
+  - A pipe leg never sets off back over the last step of the one before, however short that was (a waypoint one lattice step
+    on: `Router.freeLegs`, and the gate's `replayFree`): it goes round, and where the only way on is back it is refused ("no path
+    on leg 3"). `pipe_route_back_past_a_step*`, `PipeSelfCrossTest`.
   - A pipe route that crosses itself (waypoints) is searched once more (`PipeLegs`, asked by `JoinLoop`): from the first leg
     that crosses an earlier one on, the pieces of the legs before are in each leg's way, but for a cube of the pipe's width round
     the waypoint it starts at (`Router.Legs`); the legs before it stay as they are, and the search begins where they end
     (`Router.LegStart`): a click's has 200 ms, and a long route's first legs may take most of that. If it runs out of time the
     answer is that ("too far or tangled"), not that the route crosses itself. A stop on the route's own earlier part is told
     without a search (`Router.shut`). It rests on nothing of its own, so nothing is new to the gate: its replay is in the
-    plain world. In the random scenes two in three such routes find a way (`PipeSelfCrossTest`: 619 of 953); most of the others have
+    plain world. In the random scenes two in three such routes find a way (`PipeSelfCrossTest`: 635 of 943); most of the others have
     a waypoint on their own earlier leg. If none is found the first route stands, and is refused by the preview
     (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words: "Can't lay: the
     route crosses itself at ...". Of either kind, such a route's last point isn't taken as a waypoint (`RoutePlacer.refusedAlone`):

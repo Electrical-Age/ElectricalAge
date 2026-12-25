@@ -60,6 +60,9 @@ public final class SelfCrossCases {
         // (a click a quarter block back, in the block of the last: it would turn round there and end on itself, all one piece)
         for (int tier : new int[]{0, 2})
             cases.add(new PipeLoop("back_in_its_block" + (tier == 2 ? "_xl" : ""), "Can't lay: the route crosses itself at ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{68, 0, 40}));
+        // (a waypoint a quarter block on, then back: beside that step, not over it)
+        for (int tier : new int[]{0, 2})
+            cases.add(new PipeLoop("back_past_a_step" + (tier == 2 ? "_xl" : ""), "Pipe: ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{72, 0, 44}, new int[]{72, 0, 8}));
         cases.add(new PipeLoop("onto_its_first_leg", "Can't lay: the route crosses itself at ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 40}));
         cases.add(new PipeLoop("beside_its_first_leg", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 56}, new int[]{8, 0, 56}));
         // (the last leg straight across a trench whose wall, right under the edge, the first runs along: it could cross the
@@ -235,7 +238,7 @@ public final class SelfCrossCases {
         String aim = "", first = "", again = "", after = "", error = "";
         int taken, charged, blocks;
         /** Over a port: the two legs there, and whether they are one run, before and after the route is cut between them. */
-        String legs = "";
+        String legs = "", over = "";
         boolean flat, whole, cut;
 
         PipeLoop(String row, String says, int[]... clicks) {
@@ -302,6 +305,7 @@ public final class SelfCrossCases {
                 after = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
                 charged = before - kit.length();
                 blocks = Loop.blocks(c).size();
+                for (BlockPos b : Loop.blocks(c)) for (VoxelPart q : c.voxelByEntity(b).parts) if (q instanceof PipePart k && doublesBack(k.points)) over += java.util.Arrays.toString(k.points);
                 if (port()) overPort(c);
             } catch (RuntimeException e) {
                 error = String.valueOf(e);
@@ -310,6 +314,16 @@ public final class SelfCrossCases {
                 KitPreview.forget(p.getUUID());
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
+        }
+
+        /** Does a piece turn straight back at one of its points? */
+        static boolean doublesBack(int[] p) {
+            for (int i = 6; i < p.length; i += 3) {
+                int dot = 0;
+                for (int a = 0; a < 3; a++) dot += (p[i + a] - p[i + a - 3]) * (p[i + a - 3] - p[i + a - 6]);
+                if (dot < 0) return true;
+            }
+            return false;
         }
 
         static BlockPos pump(TestContext c) {
@@ -349,6 +363,7 @@ public final class SelfCrossCases {
             } else c.check(id() + ": the click there is a waypoint", first.equals("null") && taken == 1, first + ", " + taken + " taken");
             c.check(id() + ": the route can be ended at its last point", again.startsWith("Pipe: ") && again.endsWith("open end"), again);
             c.check(id() + ": and lays", after.startsWith("active false") && charged > 0 && blocks > 0, after + ", " + charged + " voxels, " + blocks + " blocks");
+            c.check(id() + ": no piece runs back over itself", over.isEmpty(), over);
             if (port()) {
                 c.line(id() + ": preview " + again + "; at the port " + legs);
                 c.check(id() + ": the last leg lies flat on the stub at the port", flat, legs);
