@@ -9,6 +9,7 @@ import mods.eln.node.voxel.ClientRoutePreview;
 import mods.eln.node.voxel.KitPreview;
 import mods.eln.node.voxel.KitSupply;
 import mods.eln.node.voxel.PipeKitItem;
+import mods.eln.node.voxel.PipePart;
 import mods.eln.node.voxel.RoutePlacer;
 import mods.eln.node.voxel.Rests;
 import mods.eln.node.voxel.VoxelNode;
@@ -54,6 +55,8 @@ public final class SelfCrossCases {
         cases.add(new PipeLoop("over_its_first_leg_and_on", "Pipe: ", new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8},
             new int[]{120, 0, 8}));
         cases.add(new PipeLoop("over_its_first_leg_xl", "Pipe: ", 2, new int[]{8, 0, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{56, 0, 88}, new int[]{56, 0, 8}));
+        // (from an oil pump's flange, half a step off the lattice: an extra-large pipe hops over its stub there with no gap between)
+        cases.add(new PipeLoop("over_its_port_xl", "Pipe: ", 2, new int[]{16, 6, 40}, new int[]{104, 0, 40}, new int[]{104, 0, 88}, new int[]{20, 0, 88}, new int[]{20, 0, 8}));
         // (a click a quarter block back, in the block of the last: it would turn round there and end on itself, all one piece)
         for (int tier : new int[]{0, 2})
             cases.add(new PipeLoop("back_in_its_block" + (tier == 2 ? "_xl" : ""), "Can't lay: the route crosses itself at ", tier, new int[]{8, 0, 40}, new int[]{72, 0, 40}, new int[]{68, 0, 40}));
@@ -231,6 +234,9 @@ public final class SelfCrossCases {
         final int[][] clicks;   // (voxels from block (1, 1, 1), on the floor)
         String aim = "", first = "", again = "", after = "", error = "";
         int taken, charged, blocks;
+        /** Over a port: the two legs there, and whether they are one run, before and after the route is cut between them. */
+        String legs = "";
+        boolean flat, whole, cut;
 
         PipeLoop(String row, String says, int[]... clicks) {
             this(row, says, 0, clicks);
@@ -275,7 +281,13 @@ public final class SelfCrossCases {
             var kit = KitSupply.of(p.getMainHandItem());
             try {
                 int[] last = clicks[clicks.length - 1];
-                for (int i = 0; i + 1 < clicks.length; i++) Loop.click(c, p, kit, clicks[i]);
+                if (port()) {
+                    // (against a wall: it would go round behind the pump, along the floor)
+                    for (int z = 0; z < 10; z++) for (int y = 1; y < 4; y++) c.level().setBlockAndUpdate(c.at(0, y, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    OilCases.pumpFacingEast(c, 0 + (81 << 6), pump(c));
+                    c.kitClick(p, kit, pump(c), Direction.EAST, Loop.hit(c, clicks[0]), false);
+                }
+                for (int i = port() ? 1 : 0; i + 1 < clicks.length; i++) Loop.click(c, p, kit, clicks[i]);
                 aim = preview(c, kit, last);
                 KitPreview.clearNoteForTests(p.getUUID());
                 int before = kit.length();
@@ -290,6 +302,7 @@ public final class SelfCrossCases {
                 after = "active " + RoutePlacer.active(p.getUUID()) + ", " + KitPreview.lastNoteForTests(p.getUUID());
                 charged = before - kit.length();
                 blocks = Loop.blocks(c).size();
+                if (port()) overPort(c);
             } catch (RuntimeException e) {
                 error = String.valueOf(e);
             } finally {
@@ -297,6 +310,30 @@ public final class SelfCrossCases {
                 KitPreview.forget(p.getUUID());
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
+        }
+
+        static BlockPos pump(TestContext c) {
+            return c.at(1, 1, 3);
+        }
+
+        boolean port() {
+            return row.startsWith("over_its_port");
+        }
+
+        /** The stub at the port and the leg over it: flat against each other, and one run only by way of the route. */
+        void overPort(TestContext c) {
+            List<PipePart> here = new ArrayList<>();
+            for (VoxelPart q : c.voxelByEntity(pump(c).east()).parts) if (q instanceof PipePart k) here.add(k);
+            legs = here.stream().map(k -> java.util.Arrays.toString(k.points)).toList().toString();
+            PipePart stub = here.stream().filter(k -> k.points[0] == 0 && k.points[1] == 6).findFirst().orElse(null), over = here.stream().filter(k -> k != stub).findFirst().orElse(null);
+            if (here.size() != 2 || stub == null) return;
+            for (int[] a : stub.boxes()) for (int[] b : over.boxes()) flat |= a[4] == b[1] && a[0] < b[3] && b[0] < a[3] && a[2] < b[5] && b[2] < a[5];
+            whole = mods.eln.fluid.FluidWorld.nodeFor(stub.fluid) == mods.eln.fluid.FluidWorld.nodeFor(over.fluid);
+            VoxelNode far = c.voxelByEntity(c.at(7, 1, 5));
+            far.playerAskToBreakPart(c.player(), 0);
+            var under = mods.eln.fluid.FluidWorld.nodeFor(stub.fluid);
+            var top = mods.eln.fluid.FluidWorld.nodeFor(over.fluid);
+            cut = under != top && mods.eln.fluid.FluidWorld.edgesOf(under).stream().noneMatch(e -> e.a == top || e.b == top);
         }
 
         static String preview(TestContext c, KitSupply kit, int[] at) {
@@ -312,7 +349,12 @@ public final class SelfCrossCases {
             } else c.check(id() + ": the click there is a waypoint", first.equals("null") && taken == 1, first + ", " + taken + " taken");
             c.check(id() + ": the route can be ended at its last point", again.startsWith("Pipe: ") && again.endsWith("open end"), again);
             c.check(id() + ": and lays", after.startsWith("active false") && charged > 0 && blocks > 0, after + ", " + charged + " voxels, " + blocks + " blocks");
-            c.check(id() + ": as long as the preview said", again.startsWith("Pipe: " + (charged % 16 == 0 ? "" + charged / 16 : "" + charged / 16.0) + " blocks"), again + ", " + charged + " voxels");
+            if (port()) {
+                c.line(id() + ": preview " + again + "; at the port " + legs);
+                c.check(id() + ": the last leg lies flat on the stub at the port", flat, legs);
+                c.check(id() + ": and is joined to it by the route alone", whole && cut, "one run " + whole + ", two once the route is cut " + cut);
+            }
+            c.check(id() + ": as long as the preview said", again.startsWith("Pipe: " + (charged % 16 == 0 ? "" + charged / 16 : "" + Math.round(charged * 6.25) / 100.0) + " blocks"), again + ", " + charged + " voxels");
         }
     }
 
