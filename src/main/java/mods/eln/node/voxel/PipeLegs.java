@@ -16,10 +16,12 @@ import java.util.Map;
  */
 final class PipeLegs implements JoinLoop.Own<List<long[]>>, Router.Legs {
     private final PipeSpec spec;
-    /** The route up to the start of each leg but the first, of the search on or last made. */
-    private final List<List<long[]>> starts = new ArrayList<>();
-    /** The first leg (0: the route's first) with those before it in its way; 0: none yet. */
-    private int from;
+    /** Where each leg but the first began in the search on or last made, until the legs give way. */
+    private final List<Router.LegStart> starts = new ArrayList<>();
+    /** Have the legs searched those before them in their way? */
+    private boolean on;
+    /** Where the first of them begins, the legs before it as they were; null: at the route's start. */
+    private Router.LegStart start;
 
     PipeLegs(PipeSpec spec) {
         this.spec = spec;
@@ -29,17 +31,28 @@ final class PipeLegs implements JoinLoop.Own<List<long[]>>, Router.Legs {
     public JoinLoop.Next next(RoutePlacer.Routed<List<long[]>> r) {
         PipePlacer.Pieces p = PipePlacer.pieces(spec, r.path(), PipePlacer.joins(r));
         if (p.error() != null || Laying.crossings(p.at(), p.parts()).isEmpty()) return JoinLoop.Next.FINE;
-        if (from > 0 || starts.isEmpty()) return JoinLoop.Next.NONE;
-        from = 1;
-        while (from < starts.size() && !crosses(starts.get(from))) from++;
-        starts.clear();
+        if (on || starts.isEmpty()) return JoinLoop.Next.NONE;
+        on = true;
+        int leg = 1;
+        while (leg < starts.size() && !crosses(starts.get(leg).before())) leg++;
+        start = starts.get(leg - 1);
         return JoinLoop.Next.AGAIN;
     }
 
     @Override
+    public JoinLoop.Next none(String error) {
+        return error.startsWith(Router.GAVE_UP) ? JoinLoop.Next.UNKNOWN : JoinLoop.Next.NONE;
+    }
+
+    @Override
     public void afresh() {
-        if (from > 0) from = 1;
+        start = null;
         starts.clear();
+    }
+
+    @Override
+    public Router.LegStart start() {
+        return start;
     }
 
     /** Does the route so far (uncut) cross itself? */
@@ -49,9 +62,12 @@ final class PipeLegs implements JoinLoop.Own<List<long[]>>, Router.Legs {
     }
 
     @Override
-    public PipeRouter.Space of(PipeRouter.Space s, List<long[]> before) {
-        starts.add(before);
-        if (from == 0 || starts.size() < from) return s;
+    public PipeRouter.Space of(PipeRouter.Space s, Router.LegStart at) {
+        if (!on) {
+            starts.add(at);
+            return s;
+        }
+        List<long[]> before = at.before();
         PipePlacer.Pieces laid = PipePlacer.pieces(spec, PipeRouter.simplify(before), List.of());
         Map<BlockPos, List<long[]>> own = new HashMap<>();
         for (int i = 0; i < laid.parts().size(); i++) {

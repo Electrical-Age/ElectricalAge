@@ -13,14 +13,16 @@ package mods.eln.node.voxel;
  * pipe's one, and none for nearly every route.
  * <p>
  * One that crosses itself is searched again as its kind has it (Own: three times at most for a cable, once for a pipe).
- * If none goes round, the route that crosses itself is the answer, and the preview and the lay say so (Laying.checkAlone).
+ * If none goes round, the route that crosses itself is the answer, and the preview and the lay say so (Laying.checkAlone);
+ * for a pipe, not if the search for a way round ran out of time: then the answer is that.
  * <p>
  * Each search has its own time and all share their job's (SurfaceRouter.within: a click's RoutePlacer.CLICK_BUDGET_MS); one
  * that runs out of it ends the tries.
  */
 abstract class JoinLoop<P> {
-    /** What to do about a route found: lay it (it doesn't cross itself), search again, or give up. */
-    enum Next { FINE, AGAIN, NONE }
+    /** What to do about a route found: lay it (it doesn't cross itself), search again, or give up; UNKNOWN: give up too,
+     *  but as the search ended before it could tell whether there is a way round, with its error for the answer. */
+    enum Next { FINE, AGAIN, NONE, UNKNOWN }
 
     /** A route's own earlier legs (the stretches between two clicks) in the way of its later ones. */
     interface Own<P> {
@@ -89,6 +91,7 @@ abstract class JoinLoop<P> {
             if (r.error() != null && crossed == null) return r;
             Next next = r.error() != null ? own.none(r.error()) : own.next(r);
             if (next == Next.FINE) return found(r);
+            if (next == Next.UNKNOWN) return r;
             if (crossed == null) crossed = r;
             if (next == Next.NONE) return crossed;
         }

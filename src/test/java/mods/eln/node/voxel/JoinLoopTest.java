@@ -38,6 +38,11 @@ class JoinLoopTest {
                 public Next next(RoutePlacer.Routed<String> r) {
                     return !r.path().startsWith("s") ? Next.FINE : left-- > 0 ? Next.AGAIN : Next.NONE;
                 }
+
+                @Override
+                public Next none(String error) {
+                    return error.equals("no time") ? Next.UNKNOWN : Next.NONE;
+                }
             });
             this.gives = gives;
             this.afresh = afresh;
@@ -114,6 +119,7 @@ class JoinLoopTest {
         assertEquals("s1 [f-, f-]", pipe("s1", "s2"));
         assertEquals("s1 [f-, f-]", pipe("s1", "none"));
         assertEquals("s1 [f-, f-]", pipe("s1", "j"));
+        assertEquals("no time [f-, f-]", pipe("s1", "no time"));
         assertEquals("s1 [f-, f-, --]", pipe("s1", "x", "x"));
         assertEquals("a [f-, f-, --]", pipe("s1", "x", "a"));
         assertEquals("s1 [f-, f-, --, -F]", cable("s1", "x", "o", "o"));

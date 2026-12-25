@@ -870,7 +870,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     only against a client that sends anything. `RouteGateCases` (`route_gate_pipes`).
   - A pipe route that crosses itself (waypoints) is searched once more (`PipeLegs`, asked by `JoinLoop`): from the first leg
     that crosses an earlier one on, the pieces of the legs before are in each leg's way, but for a cube of the pipe's width round
-    the waypoint it starts at (`Router.Legs`); the legs before it stay as they are. A stop on the route's own earlier part is told
+    the waypoint it starts at (`Router.Legs`); the legs before it stay as they are, and the search begins where they end
+    (`Router.LegStart`): a click's has 200 ms, and a long route's first legs may take most of that. If it runs out of time the
+    answer is that ("too far or tangled"), not that the route crosses itself. A stop on the route's own earlier part is told
     without a search (`Router.shut`). It rests on nothing of its own, so nothing is new to the gate: its replay is in the
     plain world. In the random scenes three in four such routes find a way (`PipeSelfCrossTest`: 634 of 839); most of the others have
     a waypoint on their own earlier leg. If none is found the first route stands, and is refused by the preview

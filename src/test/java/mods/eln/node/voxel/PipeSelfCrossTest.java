@@ -89,6 +89,12 @@ class PipeSelfCrossTest {
                 first += t.ns.get(0);
                 second += t.ns.get(1);
                 most = Math.max(most, t.ns.get(1));
+                // (only the legs that give way are searched again: the route is the one the whole of it would come to)
+                int leg = t.own.start().leg();
+                PipeRouter.Result all = PipeRouter.route(s.sp(), s.bore(), s.start(), s.waypoints(), s.end(), PipeRoutePropertyTest.NO_BUDGET,
+                    (sp, at) -> at.leg() < leg ? sp : t.own.of(sp, at));
+                assertEquals(all.error, t.searches.get(1).error(), what);
+                if (all.error == null) assertEquals(points(all.points), points(t.searches.get(1).path()), what);
             }
             assertNull(t.answer.error(), what);
             if (t.answer.path() == a.path()) {   // (no way round: the first stands, and the lay refuses it)
@@ -108,6 +114,10 @@ class PipeSelfCrossTest {
         System.out.printf("pipe self-crossing: %s; first search %.1f ms, second %.1f ms, %.1f at most%n", found, first / 1e6 / crossed, second / 1e6 / crossed, most / 1e6);
         // (a change meant to alter pipe routes records the new line here)
         assertEquals("5691 routes, 839 crossed themselves, 634 of them went round; the others: {crosses again=23, no path on leg N=182}", found);
+    }
+
+    private static List<String> points(List<long[]> pts) {
+        return pts.stream().map(java.util.Arrays::toString).toList();
     }
 
     /** The points of a route up to the first time it is at e. */
@@ -147,14 +157,49 @@ class PipeSelfCrossTest {
         List<long[]> two = List.of(one.get(0), one.get(1), new long[]{104, 4, 88});
         List<long[]> back = List.of(one.get(0), one.get(1), two.get(2), new long[]{56, 4, 88}, new long[]{56, 4, 8});
         PipeLegs own = new PipeLegs(PipeSpec.IRON);
-        own.of(open, one);
-        own.of(open, back);
+        Router.LegStart first = new Router.LegStart(1, one, 5), second = new Router.LegStart(2, two, 3);
+        own.of(open, first);
+        own.of(open, new Router.LegStart(2, back, 2));
         own.afresh();
-        assertSame(open, own.of(open, one));
-        assertSame(open, own.of(open, two));
+        assertSame(open, own.of(open, first));
+        assertSame(open, own.of(open, second));
+        assertNull(own.start());
         assertEquals(JoinLoop.Next.AGAIN, own.next(new RoutePlacer.Routed<>(null, 0, back)));
-        assertSame(open, own.of(open, one));   // (the leg after it crossed nothing)
-        assertNotSame(open, own.of(open, two));
+        assertSame(second, own.start());   // (the leg after the first crossed nothing)
+        assertNotSame(open, own.of(open, second));
+        // (the world changed: every leg again)
+        own.afresh();
+        assertNull(own.start());
+        assertNotSame(open, own.of(open, first));
+    }
+
+    /** An extra-large pipe sixty blocks out in a tunnel one block high, and back over itself: the search for a way round
+     *  leaves the long legs before the crossing alone (a click's has 200 ms), and one that runs out of time says that. */
+    @Test
+    void aLongRoutesLegsThatStayAreNotSearchedAgain() {
+        long[] asked = {0};
+        PipeRouter.Space tunnel = (x0, y0, z0, x1, y1, z1) -> {
+            asked[0]++;
+            return y0 < 0 || y1 > 16;
+        };
+        List<PipeRouter.End> wps = List.of(at(968, 4, 40), at(968, 4, 88), at(488, 4, 88));
+        PipeRouter.End start = at(8, 4, 40), end = at(488, 4, 8);
+        PipeLegs own = new PipeLegs(PipeSpec.LARGE_ALLOY);
+        int bore = PipeSpec.LARGE_ALLOY.grid();
+        long t0 = System.nanoTime();
+        PipeRouter.Result a = PipeRouter.route(tunnel, bore, start, wps, end, PipeRoutePropertyTest.NO_BUDGET, own);
+        long t1 = System.nanoTime();
+        long first = asked[0];
+        assertEquals(JoinLoop.Next.AGAIN, own.next(new RoutePlacer.Routed<>(null, a.length(), a.points)));
+        asked[0] = 0;
+        long t2 = System.nanoTime();
+        PipeRouter.Result b = PipeRouter.route(tunnel, bore, start, wps, end, PipeRoutePropertyTest.NO_BUDGET, own);
+        System.out.printf("long pipe: first %d asked %.1f ms, second %d asked %.1f ms%n", first, (t1 - t0) / 1e6, asked[0], (System.nanoTime() - t2) / 1e6);
+        assertNull(b.error);
+        assertEquals(JoinLoop.Next.FINE, own.next(new RoutePlacer.Routed<>(null, b.length(), b.points)));
+        assertEquals(upTo(a.points, wps.get(2)), upTo(b.points, wps.get(2)));
+        assertTrue(asked[0] < first / 4, asked[0] + " of " + first);
+        assertEquals(JoinLoop.Next.UNKNOWN, own.none(PipeRouter.route(tunnel, bore, start, wps, end, 0, own).error));
     }
 
     /** A port's jog onto the lattice is part of the route's first leg, in the way as the rest of it. */
@@ -162,8 +207,8 @@ class PipeSelfCrossTest {
     void theJogFromAPortIsInTheWay() {
         PipeRouter.Space open = (x0, y0, z0, x1, y1, z1) -> x0 < 0;
         List<List<long[]>> befores = new ArrayList<>();
-        PipeRouter.route(open, 4, new PipeRouter.End(16, 22, 24, 5), List.of(at(56, 24, 24)), at(56, 24, 88), PipeRoutePropertyTest.NO_BUDGET, (s, before) -> {
-            befores.add(before);
+        PipeRouter.route(open, 4, new PipeRouter.End(16, 22, 24, 5), List.of(at(56, 24, 24)), at(56, 24, 88), PipeRoutePropertyTest.NO_BUDGET, (s, at) -> {
+            befores.add(at.before());
             return s;
         });
         assertEquals(1, befores.size());
