@@ -59,22 +59,18 @@ final class PipeLegs implements JoinLoop.Own<List<long[]>>, Router.Legs {
             long x = b.getX() * 16L, y = b.getY() * 16L, z = b.getZ() * 16L;
             for (int[] v : laid.parts().get(i).boxes()) own.computeIfAbsent(b, k -> new ArrayList<>()).add(new long[]{x + v[0], y + v[1], z + v[2], x + v[3], y + v[4], z + v[5]});
         }
-        long[] p = before.get(before.size() - 1);
-        int h = spec.grid() / 2;
+        PipeRouter.Space legs = RouteView.freeAround((x0, y0, z0, x1, y1, z1) -> {
+            for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
+                for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
+                    for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++)
+                        for (long[] o : own.getOrDefault(new BlockPos((int) bx, (int) by, (int) bz), List.of()))
+                            if (o[0] < x1 && x0 < o[3] && o[1] < y1 && y0 < o[4] && o[2] < z1 && z0 < o[5]) return true;
+            return false;
+        }, before.get(before.size() - 1), spec.grid() / 2);
         return new PipeRouter.Space() {
             @Override
             public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
-                for (long bx = Math.floorDiv(x0, 16); bx <= Math.floorDiv(x1 - 1, 16); bx++)
-                    for (long by = Math.floorDiv(y0, 16); by <= Math.floorDiv(y1 - 1, 16); by++)
-                        for (long bz = Math.floorDiv(z0, 16); bz <= Math.floorDiv(z1 - 1, 16); bz++)
-                            for (long[] o : own.getOrDefault(new BlockPos((int) bx, (int) by, (int) bz), List.of())) {
-                                long ax = Math.max(x0, o[0]), ay = Math.max(y0, o[1]), az = Math.max(z0, o[2]);
-                                long cx = Math.min(x1, o[3]), cy = Math.min(y1, o[4]), cz = Math.min(z1, o[5]);
-                                if (ax >= cx || ay >= cy || az >= cz) continue;
-                                boolean round = ax >= p[0] - h && ay >= p[1] - h && az >= p[2] - h && cx <= p[0] + h && cy <= p[1] + h && cz <= p[2] + h;
-                                if (!round) return true;
-                            }
-                return s.blocked(x0, y0, z0, x1, y1, z1);
+                return legs.blocked(x0, y0, z0, x1, y1, z1) || s.blocked(x0, y0, z0, x1, y1, z1);
             }
 
             @Override
