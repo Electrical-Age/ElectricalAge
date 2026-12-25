@@ -326,8 +326,9 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   ~0.6x); under it the burner clears as it burns ("the ash gets pulled out with the smoke eventually"). Water at
   a burning burner drowns it (Baughn 2026-11-11): a flash of steam up its stack (into its flue pipe if any), the fire
   out; it won't light while water is at the burner, but does by itself once drained (buckets take the top layer, or its
-  flange): its switch stays as set (Baughn 2026-12-25). A film the burner can boil (`DROWN_FLASH_S` of its fire's heat)
-  doesn't drown it but boils off at the flame's cost (12 mg from wet fuel used to put it out; `fuel_furnace_wet_fuel`). Other mods' fuels with no species no longer go in (none
+  flange): its switch stays as set (Baughn 2026-12-25). A film the burner can boil (`FILM_S`, a second of its rating)
+  doesn't drown it but boils off at the flame's cost (12 mg from wet fuel used to put it out;
+  `fuel_furnace_wet_fuel`). Other mods' fuels with no species no longer go in (none
   on Incognito). `fuel_furnace_mixed_fuel`, `fuel_furnace_coke_balance`, `fuel_furnace_water_drowns_fire`,
   `fuel_furnace_legacy_tank`.
 - Fuel heat furnace under pressure (Baughn 2026-11-11, todo #399/#400; the pressure-fed burner is superseded by the

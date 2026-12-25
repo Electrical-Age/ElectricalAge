@@ -1483,16 +1483,18 @@ public final class OilCases {
                     c = lit(ctx, 4);
                     d = lit(ctx, 6);
                     for (var f : new mods.eln.transparentnode.FuelHeatFurnaceElement[]{a, b, c, d}) f.putFuel(Oil.Cut.DIESEL.source.get(), 1000);
-                    mods.eln.sim.fluid.EaUnits.add(b.getVessel(), mods.eln.sim.fluid.SpeciesRegistry.WATER, 12e-6, b.getVessel().T(), false);
+                    mods.eln.sim.fluid.EaUnits.add(b.getVessel(), mods.eln.sim.fluid.SpeciesRegistry.WATER, 3e-3, b.getVessel().T(), false);
                     wet(ctx, a, 1, 1e-5);
-                    wet(ctx, c, 100, 1e-3);
+                    ctx.after(100, () -> ((mods.eln.sim.ThermalLoad) TestContext.field(c, "thermalLoad")).Tc = 200);
+                    wet(ctx, c, 101, 4e-4);
+                    ctx.after(150, () -> heatWet = c.getFlameJ());
                 }
                 case "water_drowns_fire" -> {
                     a = lit(ctx, 1);
                     a.putFuel(Oil.Cut.GASOLINE.source.get(), 1000);
                     ctx.after(100, () -> {
                         litBefore = a.getFire().level > 0 && a.getHeatGivenJ() > 0;
-                        a.putFuel(net.minecraft.world.level.material.Fluids.WATER, 300);
+                        a.putFuel(net.minecraft.world.level.material.Fluids.WATER, 600);   // (more than it flashes)
                     });
                     ctx.after(140, () -> {
                         atBurnerEarly = a.getAtBurner();
@@ -1626,16 +1628,16 @@ public final class OilCases {
                     ctx.check("fuel furnace: diesel clears a coked burner as it burns", c.getCoke() < 0.2 && c.heatPower() > 0, c.getCoke() + ", " + c.heatPower() + " W");
                 }
                 case "wet_fuel" -> {
-                    String what = String.format("0.2 g/s: on %b, steamed %.2f g, flame %.0f J; 12 mg from cold: on %b, steamed %.1f mg, flame %.0f J; 20 g/s: on %b, steamed %.2f g; dry: flame %.0f J",
-                        a.switchedOn(), a.getSteamedKg() * 1e3, a.getFlameJ(), b.switchedOn(), b.getSteamedKg() * 1e6, b.getFlameJ(),
-                        c.switchedOn(), c.getSteamedKg() * 1e3, d.getFlameJ());
-                    ctx.check("fuel furnace: 12 mg of water under its fuel doesn't stop it lighting, and boils off",
-                        b.switchedOn() && b.getFire().level > 0 && b.getSteamedKg() > 5e-6 && b.getVessel().liquid(mods.eln.sim.fluid.SpeciesRegistry.WATER) < 1e-6 && b.getFlameJ() > 0.99 * d.getFlameJ(), what);
+                    String what = String.format("0.2 g/s: on %b, steamed %.2f g, flame %.0f J; 3 g from cold: on %b, steamed %.2f g, flame %.0f J; 8 g/s, hot: on %b, steamed %.2f g, flame %.0f J of it late; dry: flame %.0f J",
+                        a.switchedOn(), a.getSteamedKg() * 1e3, a.getFlameJ(), b.switchedOn(), b.getSteamedKg() * 1e3, b.getFlameJ(),
+                        c.switchedOn(), c.getSteamedKg() * 1e3, c.getFlameJ() - heatWet, d.getFlameJ());
+                    ctx.check("fuel furnace: 3 g of water under its fuel doesn't stop it lighting cold, and boils off at the flame's cost",
+                        b.switchedOn() && b.getFire().level > 0 && b.getSteamedKg() > 2.5e-3 && b.getVessel().liquid(mods.eln.sim.fluid.SpeciesRegistry.WATER) < 1e-6 && b.getFlameJ() < d.getFlameJ() - 6e3, what);
                     ctx.check("fuel furnace: a trickle of water boils off and the fire stays lit", a.switchedOn() && a.getFire().level > 0 && a.getSteamedKg() > 1e-3, what);
                     double cost = d.getFlameJ() - a.getFlameJ(), boiled = a.getSteamedKg() * mods.eln.transparentnode.FuelHeatFurnaceElement.WATER_BOIL_J_PER_KG;
                     ctx.check("fuel furnace: the trickle costs the flame the heat that boils it", Math.abs(cost - boiled) < 0.15 * boiled,
                         String.format("%.0f J less, %.0f J to boil; %s", cost, boiled, what));
-                    ctx.check("fuel furnace: more water than the flame can boil drowns it", c.getFire().level == 0 && c.getFlameJ() > 0, what);
+                    ctx.check("fuel furnace: twice the water its flame can boil drowns it, hot as it is", c.getFire().level == 0 && heatWet > 0 && c.getFlameJ() == heatWet, what);
                     String state = mods.eln.i18n.I18N.tr("State"), off = mods.eln.i18n.I18N.tr("Switched off");
                     d.networkUnserialize(ctx.stream(o -> o.writeByte(mods.eln.transparentnode.FuelHeatFurnaceElement.Companion.getMainSwitchToggleEvent())));
                     ctx.check("fuel furnace: Jade says it's switched off, and only then", off.equals(d.getWaila().get(state)) && !a.getWaila().containsKey(state),

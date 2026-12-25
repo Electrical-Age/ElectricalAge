@@ -216,8 +216,8 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         const val FUEL_CP = 2000.0
         /** Drowned, the hot burner flashes this many seconds of its fire's heat of the water to steam out of its stack. */
         const val DROWN_FLASH_S = 5.0
-        /** The least share of its fire's heat that flash goes by: its igniter dries a film off a cold burner. */
-        const val IGNITER_SHARE = 0.05
+        /** The most water its burner boils off and stays lit: what this many seconds of its rating can (Big: 3.8 g, 57 mB). */
+        const val FILM_S = 1.0
     }
 
     private val thermalLoad = NbtThermalLoad("thermalLoad")
@@ -263,14 +263,14 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
 
     /**
      * Heat drawn from the fuel and not yet given (J, after heatFurnaceFuelFactor): the burner takes fuel out of the vessel
-     * between fluid steps (beforeFluidStep), the control process spends it.
+     * between fluid steps (beforeFluidStep), the control process spends it. Under 0: what its flame still owes for water it boiled off (boilFilm).
      */
     private var bank = 0.0
     /** The heat the control process wanted over the last fluid step (J): what the next draw refills. */
     private var wanted = 0.0
     /** The coking index of what it burnt last (residue 1 ... light cuts 0). */
     private var cokingIndex = 0.0
-    /** What is at the burner, as of the last fluid step: a fuel's species, water (it boils off), or -1 for nothing. */
+    /** What is at the burner, as of the last fluid step: a fuel's species, water (more than it can boil off), or -1 for nothing. */
     var atBurner = -1
         private set
     /** Meters (not saved): fuel the burner drew (kg) and heat it gave (J), since it was loaded. */
@@ -365,7 +365,10 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
     }
 
     /** Its burner's rating (W; 0 with none, or switched off). */
-    private fun nominalW(): Double = if (!mainSwitch) 0.0 else
+    private fun nominalW(): Double = if (!mainSwitch) 0.0 else fittedW()
+
+    /** The rating of the burner in it (W; 0 with none), switched on or off. */
+    private fun fittedW(): Double =
         FuelBurnerDescriptor.getDescriptor(inventory_.getItem(FuelHeatFurnaceContainer.FuelBurnerSlot))?.producedHeatPower ?: 0.0
 
     /** The air the setting its draught and damper went by over the last step needed (kg/s). */
@@ -452,14 +455,11 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
     }
 
     /**
-     * The water its burner can flash to steam and stay lit (kg): DROWN_FLASH_S of its fire's heat, or of its own if the
-     * fire just went out, less what it still owes for water boiled before (bank under 0). More than this drowns it.
+     * The water its burner can boil off and stay lit (kg): FILM_S of its rating, less what its flame still owes for water
+     * boiled before (bank under 0). More than this drowns it. By its rating, hot or cold, on or off, so a film that
+     * settled while it stood idle doesn't keep it from lighting.
      */
-    private fun boilableKg(): Double {
-        val nominal = FuelBurnerDescriptor.getDescriptor(inventory_.getItem(FuelHeatFurnaceContainer.FuelBurnerSlot))?.producedHeatPower ?: 0.0
-        val hot = Math.max(fire.level, Math.max(IGNITER_SHARE, Math.min(1.0, thermalLoad.Tc / 400)))
-        return Math.max(0.0, bank + hot * nominal * DROWN_FLASH_S) / WATER_BOIL_J_PER_KG
-    }
+    private fun boilableKg() = Math.max(0.0, Math.min(0.0, bank) + fittedW() * FILM_S) / WATER_BOIL_J_PER_KG
 
     /**
      * A firing burner boils off a film of water under its fuel (wet fuel's, settling out) at the flame's cost: its heat
@@ -482,7 +482,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
      * share). A film of water there has boiled off (boilFilm); more drowns the fire.
      */
     private fun burnFuel(v: mods.eln.sim.fluid.FluidNode) {
-        if (burnerLayer(v) == mods.eln.sim.fluid.SpeciesRegistry.WATER) {
+        if (drowning || burnerLayer(v) == mods.eln.sim.fluid.SpeciesRegistry.WATER) {
             drown(v)
             wanted = 0.0
             return
@@ -526,8 +526,11 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
      * again by itself once the water is out of the tank (buckets take the top layer, or its flange).
      */
     private fun drown(v: mods.eln.sim.fluid.FluidNode) {
-        if (fire.level <= 0 && delivered <= 0 && bank <= 0) return   // (already out and quenched)
-        val kg = mods.eln.sim.fluid.EaUnits.drainLiquid(v, boilableKg())
+        if (!drowning && fire.level <= 0 && delivered <= 0 && bank <= 0) return   // (already out and quenched)
+        drowning = false
+        // (the hot burner flashes it: by its fire, or by its heat if the fire just went out for want of fuel)
+        val hot = Math.max(fire.level, Math.max(0.0, Math.min(1.0, thermalLoad.Tc / 400)))
+        val kg = mods.eln.sim.fluid.EaUnits.drainLiquid(v, (bank + hot * fittedW() * DROWN_FLASH_S) / WATER_BOIL_J_PER_KG)
         if (kg > 0) flue.addSteam(kg)   // (up its stack, or its flue's pipe)
         steamedKg += kg
         fire.set(0.0)
@@ -540,9 +543,11 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
     /** Is its main switch on? */
     fun switchedOn() = mainSwitch
 
-    /** Water flashed to steam by drowning its fire (kg, since loaded); client ticks of steam puff left. */
+    /** Water its burner boiled off, a film or drowning its fire (kg, since loaded); client ticks of steam puff left. */
     var steamedKg = 0.0
     private var steamPuff = 0
+    /** Water just put its fire out: the next fluid step quenches the burner (drown). */
+    private var drowning = false
 
     /** The coking index of the layer species id is in: its species' `coking` by their shares. */
     private fun layerCoking(v: mods.eln.sim.fluid.FluidNode, id: Int): Double {
@@ -664,8 +669,9 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
             // lighting time, which held it under its set point)
             fire.hot = delivered > HOT_SHARE * nominalPower
             // (water at the burner: no fuel, it won't light, Baughn 2026-11-11)
+            if (fire.level > 0 && atBurner == mods.eln.sim.fluid.SpeciesRegistry.WATER) drowning = true
             fire.step(heaterControlValue, nominalPower > 0 && (atBurner >= 0 && atBurner != mods.eln.sim.fluid.SpeciesRegistry.WATER || bank > 0), time)
-            if (fire.level <= 0 && bank < 0) bank = 0.0   // (gone out, it owes nothing for water boiled: that heat came out of the burner)
+            if (fire.level <= 0 && bank < 0) bank = 0.0   // (gone out: what it owes for boiled water, FILM_S at most, is let go)
             // (each kg gives heatFurnaceFuelFactor times its heating value: Baughn 2026-10-26, with turbines by the
             // expansion; the burner draws it into the bank between fluid steps)
             val want = fire.level * nominalPower * (1 - coke) * airFactor() * time
@@ -998,7 +1004,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         if (coke > 0.01 && coke <= 0.25 && !waterAtBurner) info.detail(I18N.tr("Burner"), String.format(I18N.tr("%.0f %% coked (%.0f %% output)"), coke * 100, (1 - coke) * 100))
         if (air != null && !airStarved) info.detail(I18N.tr("Air"), air)
         info.detail(I18N.tr("Flue"), flue.jade())
-        if (!mainSwitch && !isBurnt()) info.headlineFirst(I18N.tr("State"), I18N.tr("Switched off"))
+        if (!mainSwitch && fittedW() > 0 && !isBurnt()) info.headlineFirst(I18N.tr("State"), I18N.tr("Switched off"))
         return info
     }
 
