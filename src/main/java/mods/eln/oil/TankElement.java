@@ -96,7 +96,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         slowProcessList.add(time -> {
             if (vessel == null) return;
             if (vessel.P() > desc.burstPa)
-                new mods.eln.sim.process.destruct.Failure(TankElement.this).pressureVessel(() -> vessel.energy - vessel.mWater * Water.uLiquid(Water.TB))
+                new mods.eln.sim.process.destruct.Failure(TankElement.this).pressureVessel(() -> flashEnergy(vessel))
                     .fail(mods.eln.sim.process.destruct.FailureCause.OVERPRESSURE, vessel.P());
             if (Math.abs(fill() - shownFill) > 0.02 || steamy() != shownSteam || layerSignature() != shownLayers) needPublish();
             // a lone tank whose neighbours fill a box with it re-forms the box (AdventurAgent 2026-10-29: a 2 x 2 x 2 iron
@@ -113,6 +113,20 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
                 refreshCoupled();
             }
         });
+    }
+
+    /**
+     * What n's contents set free flashing to 1 atm (J), of a tank or a tank vehicle: the blast of its burst. Their energy
+     * over what stays as liquid there: at its boiling point at the most, so cold liquid sets nothing free.
+     */
+    public static double flashEnergy(mods.eln.sim.fluid.FluidNode n) {
+        var reg = mods.eln.sim.fluid.SpeciesRegistry.get();
+        double T = n.T(), e = n.energy;
+        for (int id = 0; id < n.speciesBound(); id++) {
+            var s = reg.byId(id);
+            if (!s.gas()) e -= n.mass(id) * s.uLiquid(s.condensable() ? Math.min(T, s.tb) : T);
+        }
+        return e;
     }
 
     /** Recompute coupled port bitmask and connected pipe specs, publishing on any change. Returns true if republished. */

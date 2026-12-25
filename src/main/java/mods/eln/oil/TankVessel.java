@@ -231,7 +231,7 @@ public final class TankVessel {
         bursting = true;
         FluidNode n = node();
         Failure f = new Failure(target, null, hostAt(), what)
-            .pressureVessel(() -> n.energy - n.mWater * Water.uLiquid(Water.TB));
+            .pressureVessel(() -> TankElement.flashEnergy(n));
         if (blastProof) f.burnsAfterExplosion();
         burst = f;
         f.fail(FailureCause.OVERPRESSURE, n.P());
