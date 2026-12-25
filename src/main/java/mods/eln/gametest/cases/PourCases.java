@@ -79,6 +79,7 @@ public final class PourCases {
         cases.add(new Odds());
         cases.add(new Upstream());
         cases.add(new Strike());
+        cases.add(new Dispensed());
         for (Liquid l : Liquid.values()) cases.add(new Swim(l));
         for (Liquid l : Liquid.values()) {
             cases.add(new Burn(l, false));
@@ -453,6 +454,50 @@ public final class PourCases {
         public void measure(TestContext c) {
             c.check("gasoline, residue with a fire charge, latex, crude switched off",
                 got.toString().equals("lit, worn 1; lit, used up; dark, worn 0; dark, worn 0; "), got.toString());
+        }
+    }
+
+    /** A dispenser with a flint and steel, facing a pool: the surface is lit and the fuel stays; not latex, and nothing
+     *  with the fuel under a roof. (The game's dispenser "catches fire" the block before it, which here is burning it up.) */
+    static final class Dispensed implements TestCase {
+        static final Liquid[] IN = {Liquid.GASOLINE, Liquid.HEAVYOIL, Liquid.LATEX, Liquid.GASOLINE};
+
+        public String id() {
+            return "poured_fuel_lit_by_a_dispenser";
+        }
+
+        public int width() {
+            return 16;
+        }
+
+        public int ticks() {
+            return 6;
+        }
+
+        public void build(TestContext c) {
+            stone(c, 0, 1, 0, 15, 1, 2);
+            c.floor(c.at(14, 2, 1));
+            for (int i = 0; i < 4; i++) {
+                BlockPos p = c.at(1 + 4 * i, 1, 1);
+                c.level().setBlock(p.east(), IN[i].source(), 3);
+                c.level().setBlock(p, Blocks.DISPENSER.defaultBlockState().setValue(net.minecraft.world.level.block.DispenserBlock.FACING, Direction.EAST), 3);
+                ((net.minecraft.world.level.block.entity.DispenserBlockEntity) c.level().getBlockEntity(p)).setItem(0, new ItemStack(Items.FLINT_AND_STEEL));
+                c.level().setBlock(p.above(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+            }
+        }
+
+        public void measure(TestContext c) {
+            StringBuilder got = new StringBuilder();
+            for (int i = 0; i < 4; i++) {
+                BlockPos p = c.at(1 + 4 * i, 1, 1);
+                var stack = ((net.minecraft.world.level.block.entity.DispenserBlockEntity) c.level().getBlockEntity(p)).getItem(0);
+                got.append(fire(c, p.east().above()) ? "lit" : "dark").append(IN[i].in(c.level().getFluidState(p.east())) ? "" : ", gone");
+                // (the game's dispenser wears its tool on anything that doesn't burn, latex too: not looked at)
+                if (IN[i].burns > 0) got.append(", worn ").append(stack.getDamageValue());
+                got.append("; ");
+            }
+            c.check("gasoline, heavy oil, latex, gasoline under stone",
+                got.toString().equals("lit, worn 1; lit, worn 1; dark; dark, worn 0; "), got.toString());
         }
     }
 

@@ -70,9 +70,11 @@ public final class FuelBlock extends LiquidBlock {
         return canBurn();
     }
 
-    /** A flame burnt this block: it, or with luck the source it flows from, is used up. */
+    /** A flame burnt this block: it, or with luck the source it flows from, is used up. With an item (a dispenser's flint
+     *  and steel, which sends what it can't put a fire in here), it is only lit. */
     @Override
     public boolean onCaughtFire(BlockState state, Level level, BlockPos pos, @Nullable Direction side, @Nullable LivingEntity igniter, ItemStack item) {
+        if (!item.isEmpty()) return !level.isClientSide() && light(level, pos);
         if (!level.isClientSide() && canBurn()) {
             BlockPos source = state.getFluidState().isSource() ? pos : level.getRandom().nextDouble() < pour.usesUp() ? source(level, pos) : null;
             if (source != null) level.setBlock(source, Blocks.AIR.defaultBlockState(), 3);
