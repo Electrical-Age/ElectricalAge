@@ -90,7 +90,7 @@ Poured out (Baughn 2026-12-25): crude, gasoline, diesel, heavy oil, residue and 
 fast it flows (gasoline 7 blocks at 5 ticks each, diesel 3 at 10, crude and latex 3 at 30, heavy oil 2 at 40, residue 1
 at 60), how it burns and how one swims in it. No two sources make a third. They stop at water, lava, each other and fire
 (`Pour.stops`); over a lake's cells they spread as on a floor. A ledge near enough (gasoline 4 blocks, residue 1, the
-others 2) draws the flow to it, as water's (`reservoir/mixin/FlowingFluidMixin`). To put one into the world from code, use `Pour.place(level, pos, fluid, amount)` (8 a source, 1-7 a
+others 2) draws the flow to it, as water's (`oil/mixin/FlowingFluidMixin`). To put one into the world from code, use `Pour.place(level, pos, fluid, amount)` (8 a source, 1-7 a
 flowing block, which dries up at its first flow tick without a source). `oil/FuelBlock` is the block: vanilla's fire
 spreads to it (gasoline and crude at once, diesel as planks do; heavy oil and residue only burn where a flame touches),
 and burns it away: a burnt source goes, a burnt flowing block takes its source with it by `Pour.usesUp`, wherever that is (a flame outside

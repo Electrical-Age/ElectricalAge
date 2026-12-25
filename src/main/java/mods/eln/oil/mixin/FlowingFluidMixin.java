@@ -1,4 +1,4 @@
-package mods.eln.reservoir.mixin;
+package mods.eln.oil.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;

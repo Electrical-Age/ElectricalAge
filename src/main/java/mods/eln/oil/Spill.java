@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import mods.eln.fluid.FluidSpecies;
 import mods.eln.fluid.PortBridge;
-import mods.eln.reservoir.mixin.FlowingFluidInvoker;
+import mods.eln.oil.mixin.FlowingFluidInvoker;
 import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.fluid.Species;

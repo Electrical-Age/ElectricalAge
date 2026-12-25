@@ -4,8 +4,6 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "LiquidBlockMixin",
-    "FlowingFluidInvoker",
-    "FlowingFluidMixin",
     "WaterFluidMixin"
   ],
   "injectors": {

@@ -1,4 +1,4 @@
-package mods.eln.reservoir.mixin;
+package mods.eln.oil.mixin;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

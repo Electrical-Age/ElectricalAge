@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "mods.eln.oil.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "FireBlockInvoker",
+    "FlowingFluidInvoker",
+    "FlowingFluidMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

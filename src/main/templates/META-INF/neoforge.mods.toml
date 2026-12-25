@@ -48,6 +48,9 @@ Electrical Age: electrical and mechanical simulation (MNA solver), ported to Min
 [[mixins]]
 config="${mod_id}.mixins.json"
 
+[[mixins]]
+config="${mod_id}.oil.mixins.json"
+
 # Machine API (required): block entities joining a server level are offered to the host of machines at other mods' blocks.
 [[mixins]]
 config="${mod_id}.api.mixins.json"
