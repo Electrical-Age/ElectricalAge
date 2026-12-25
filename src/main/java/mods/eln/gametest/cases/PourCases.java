@@ -6,6 +6,7 @@ import mods.eln.oil.FuelBlock;
 import mods.eln.oil.Latex;
 import mods.eln.oil.Oil;
 import mods.eln.oil.Pour;
+import mods.eln.reservoir.Reservoir;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -74,6 +75,7 @@ public final class PourCases {
         for (Liquid l : Liquid.values()) cases.add(new Flow(l));
         cases.add(new Stops());
         cases.add(new Placed());
+        cases.add(new Lakes());
         cases.add(new Odds());
         cases.add(new Upstream());
         cases.add(new Strike());
@@ -295,6 +297,39 @@ public final class PourCases {
             FluidState f = c.level().getFluidState(c.at(1, 1, 1));
             c.check("the source stays", f.isSource() && Liquid.GASOLINE.in(f), "" + f);
             c.check("the flowing block dried up", at(c, c.at(4, 2, 1)).isAir(), at(c, c.at(4, 2, 1)) + "");
+        }
+    }
+
+    /** A bucket of fuel (and of crude, and of water in an oil lake) emptied into a lake's cell and filled there again: the
+     *  lake holds what it held. */
+    static final class Lakes extends OilCases.Base {
+        final StringBuilder wrong = new StringBuilder();
+
+        public String id() {
+            return "poured_fuel_in_a_lake_is_its_own";
+        }
+
+        public void build(TestContext c) {
+            r = OilCases.lake(c);
+            long was = r.amount();
+            BlockPos p = c.at(3, 2, 1);
+            for (Item b : new Item[]{Liquid.GASOLINE.bucket(), Liquid.LATEX.bucket(), Items.WATER_BUCKET, Liquid.CRUDE.bucket()})
+                for (boolean swept : new boolean[]{false, true}) {
+                    if (swept && b == Liquid.CRUDE.bucket()) continue;   // (swept, the lake has taken it in: oil_lake_buckets)
+                    ((BucketItem) b).emptyContents(null, c.level(), p, null, null);
+                    if (swept) OilCases.sweepAll(c, r);
+                    BlockState s = at(c, p);
+                    ItemStack got = s.getBlock() instanceof net.minecraft.world.level.block.BucketPickup from ? from.pickupBlock(null, c.level(), p, s) : ItemStack.EMPTY;
+                    if (!got.is(b) || r.amount() != was)
+                        wrong.append(b).append(swept ? " swept" : "").append(": ").append(got).append(", ").append(r.amount() - was).append(" mB; ");
+                    OilCases.sweepAll(c, r);
+                }
+            if (OilCases.level(c, 3, 2, 1) == 0) wrong.append("the cell isn't the lake's again: ").append(at(c, p));
+        }
+
+        public void measure(TestContext c) {
+            c.check("each bucket back, the lake's record as it was", wrong.isEmpty(), wrong.toString());
+            OilCases.cleanup(c, r);
         }
     }
 

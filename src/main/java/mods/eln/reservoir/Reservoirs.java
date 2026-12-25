@@ -167,6 +167,14 @@ public final class Reservoirs {
         return true;
     }
 
+    /** bucket, for a liquid block found at pos: only the reservoir's own fluid is charged to it (not a fuel poured into
+     *  the cell, nor crude poured back that the record doesn't count yet). */
+    public static boolean bucket(ServerLevel level, BlockPos pos, BlockState found) {
+        Reservoir r = ReservoirData.get(level).at(level, pos);
+        ReservoirKind kind = r == null ? null : KINDS.get(r.kind);
+        return kind == null || !kind.ours(found) || bucket(level, pos);
+    }
+
     static void chunkLoad(ChunkEvent.Load e) {
         if (!(e.getLevel() instanceof ServerLevel level) || !level.getServer().isSameThread()) return;
         ChunkPos cp = e.getChunk().getPos();
