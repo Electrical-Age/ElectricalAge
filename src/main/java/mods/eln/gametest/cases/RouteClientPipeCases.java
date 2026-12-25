@@ -641,6 +641,41 @@ public final class RouteClientPipeCases {
             ClickCase.click(c, few, c.at(6, 0, 8));
             rows.add(new String[]{"a finish the kit is too short for", ClickCase.click(c, few, c.at(6, 0, 8)),
                 "server (none), 1 waypoints, 0: Need 5 blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks)"});
+            nearPort(c, kit, few);
+        }
+
+        /** A waypoint beside a device's port, then clicked again: that finishes at the port (RoutePlacer.nearPort), in the
+         *  client's preview too, but for no moment once the waypoint is taken back, on a slow line. */
+        void nearPort(TestContext c, KitSupply kit, KitSupply few) throws java.io.IOException {
+            if (!pipe) c.inVoxelBlocks(() -> c.source(Wp9aCases.SOURCE, c.at(5, 1, 5), 50));
+            BlockPos start = c.at(1, 0, pipe ? 3 : 5), by = c.at(4, 0, pipe ? 3 : 5);
+            ClickCase.start(c, few, start, top(start));
+            ClickCase.click(c, few, by);
+            String said = ClickCase.click(c, few, by);
+            rows.add(new String[]{"beside a port again, the kit too short: the waypoint stays", said.replaceAll("[0-9.]+ blocks of", "n blocks of"),
+                "server (none), 1 waypoints, 0: Need n blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks)"});
+            rows.add(new String[]{"... where it was", String.valueOf(Math.floorDiv(RouteSync.stateForTests(c.player().getUUID()).waypoints().getLast().x(), 16) - by.getX()), "0"});
+            ClickCase.start(c, kit, start, top(start));
+            Client l = new Client(c, kit);
+            try {
+                l.look(by, 8, true);
+                rows.add(new String[]{"beside a port: a waypoint", l.press(), "sent, client, 1 waypoints, 0 at 4"});
+                l.said.clear();
+                l.look(by, 8, true);
+                rows.add(new String[]{"then only what a click there would do", l.said.toString().replaceAll("[0-9.]+ blocks", "n blocks"),
+                    pipe ? "[Pipe: n blocks \u2014 connects: Low side port]" : "[Cable: n blocks \u2014 connects]"});
+                RoutePlacer.undo(c.player(), (net.minecraft.server.level.ServerLevel) c.level());
+                l.ps = RouteSync.stateForTests(c.player().getUUID());   // (the new plan before the new aim)
+                l.said.clear();
+                l.look(by, 8, true);
+                rows.add(new String[]{"taken back: only the waypoint", l.said.toString().replaceAll("[0-9.]+ blocks", "n blocks"), "[" + (pipe ? "Pipe" : "Cable") + ": n blocks \u2014 waypoint]"});
+                l.press();
+                l.look(by, 8, true);
+                rows.add(new String[]{"set and clicked again: the client's route to the port is laid", l.press().replaceAll("[0-9]+$", "n"), "sent, client, laid, n"});
+            } finally {
+                failures += l.d.failures;
+                l.d.close();
+            }
         }
 
         public void measure(TestContext c) {

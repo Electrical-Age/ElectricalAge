@@ -145,7 +145,7 @@ public final class KitPreview {
             // (and what the line of sight is on there: it changes with the eye while the crosshair stays in one cell)
             + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(VoxelNode.eyeOf(p), bh.getLocation()).toString() : "") : "none";
         key = k.noun + "|" + key + "|" + kit.tier() + "|" + kit.spec() + "|" + kit.length() + "|"
-            + (plan == null ? "-" : plan.start + "" + plan.waypoints.size() + plan.touched) + "|" + sneak + "|" + clientDraws;
+            + (plan == null ? "-" : plan.start + "" + plan.revision() + "," + plan.touched) + "|" + sneak + "|" + clientDraws;
         if (last != null && last.key.equals(key)) return;
         LAST.put(p.getUUID(), new Last(key, false));
         long gen = GEN.merge(p.getUUID(), 1L, Long::sum);
@@ -350,7 +350,7 @@ public final class KitPreview {
         // (aimed at the last waypoint: the route ends there, as the click would)
         boolean again = RoutePlacer.again(plan, c);
         if (again) to = wps.remove(wps.size() - 1);
-        else if (c.last()) wps.remove(wps.size() - 1);   // (its port in its place)
+        else if (c.last() && !wps.isEmpty()) wps.remove(wps.size() - 1);   // (its port in its place)
         String refused = RoutePlacer.clickRefusal(plan, c, again, kit);
         RouteView view = null, snap = null;
         if (refused == null) {

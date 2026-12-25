@@ -667,13 +667,13 @@ public final class RoutePlacer {
      * With a route on, a click on a surface is a waypoint however near a port (Dysnomia couldn't lead a cable out from
      * between two devices; Baughn 1586140601773068341), and that waypoint clicked again goes to the port, so a route still
      * can't end beside one and only look connected. The port then takes the waypoint's place (Click.last): over a waypoint
-     * just past the port the route would come back across itself. Not to the port the route starts at: the end is open there.
+     * just past the port the route would come back across itself. Never the port the route starts at (each kind's snapToPort).
      */
     static Click nearPort(Plan plan, java.util.function.Function<Boolean, Click> endAt) {
         Click c = endAt.apply(plan == null);
         if (plan == null || !again(plan, c)) return c;
         Click port = endAt.apply(true);
-        return port.finish() && !sameSpot(plan.start, port.at())
+        return port.finish()
             ? new Click(port.at(), port.join(), true, port.port(), port.refusal(), port.name(), port.under(), true) : c;
     }
 

@@ -206,12 +206,13 @@ public final class RouteSync {
 
     /**
      * The server's end for an aim: the cell aimed at (block, face, the hit's cell for the plan's kind: Spec.cell), the plan
-     * it was resolved for (0: none, a start), and the click there (its end or why none).
+     * it was resolved for (0: none, a start) and its revision then (a waypoint more or less, and the last waypoint clicked
+     * again is another: RoutePlacer.nearPort), and the click there (its end or why none).
      */
-    public record Aim(BlockPos pos, int face, net.minecraft.core.Vec3i cell, int plan, RoutePlacer.Click click) {
+    public record Aim(BlockPos pos, int face, net.minecraft.core.Vec3i cell, int plan, int revision, RoutePlacer.Click click) {
         /** Is this the answer for that aim (the same cell) with the plan ps on? */
         public boolean of(PlanState ps, net.minecraft.world.phys.BlockHitResult hit) {
-            return plan == ps.id() && pos.equals(hit.getBlockPos()) && face == hit.getDirection().get3DDataValue()
+            return plan == ps.id() && revision == ps.revision() && pos.equals(hit.getBlockPos()) && face == hit.getDirection().get3DDataValue()
                 && cell.equals(kindOf(ps.kind()).cell(hit.getLocation(), hit.getDirection()));
         }
     }
@@ -228,6 +229,7 @@ public final class RouteSync {
             out.writeInt(a.cell().getY());
             out.writeInt(a.cell().getZ());
             out.writeInt(a.plan());
+            out.writeInt(a.revision());
             RoutePlacer.Click c = a.click();
             out.writeBoolean(c.at() != null);
             if (c.at() != null) writeEnd(out, c.at());
@@ -258,10 +260,10 @@ public final class RouteSync {
         BlockPos pos = new BlockPos(in.readInt(), in.readInt(), in.readInt());
         int face = in.readByte();
         var cell = new net.minecraft.core.Vec3i(in.readInt(), in.readInt(), in.readInt());
-        int plan = in.readInt();
+        int plan = in.readInt(), revision = in.readInt();
         CableRouter.End at = in.readBoolean() ? readEnd(in) : null;
         long[] join = readPoint(in);
-        return new Aim(pos, face, cell, plan, new RoutePlacer.Click(at, join, in.readBoolean(), in.readBoolean(), readText(in), readText(in), in.readByte(), in.readBoolean()));
+        return new Aim(pos, face, cell, plan, revision, new RoutePlacer.Click(at, join, in.readBoolean(), in.readBoolean(), readText(in), readText(in), in.readByte(), in.readBoolean()));
     }
 
     /** Tell the player the end its aim resolves to (KitPreview.tick, on every new aim). */
@@ -270,7 +272,7 @@ public final class RouteSync {
     }
 
     static Aim aimOf(net.minecraft.world.phys.BlockHitResult hit, RoutePlacer.Plan plan, RoutePlacer.Click c) {
-        return new Aim(hit.getBlockPos().immutable(), hit.getDirection().get3DDataValue(), plan.kind.cell(hit.getLocation(), hit.getDirection()), plan.id, c);
+        return new Aim(hit.getBlockPos().immutable(), hit.getDirection().get3DDataValue(), plan.kind.cell(hit.getLocation(), hit.getDirection()), plan.id, plan.revision(), c);
     }
 
     /** The click at the aim hit (seen from eye) as the client has it now, for the plan ps: the server's if its last answer
@@ -517,10 +519,10 @@ public final class RouteSync {
             KitSpec back2 = readPlan(new DataInputStream(new java.io.ByteArrayInputStream(qb, 1, qb.length - 1))).spec();
             if (!java.util.Objects.equals(ks, back2)) return "spec " + ks + " came back " + back2;
         }
-        Aim a = new Aim(new BlockPos(1, -2, 3), 4, new net.minecraft.core.Vec3i(9, -17, 30), 7, new RoutePlacer.Click(end, join, true, false, "why", "IN", 5, true));
+        Aim a = new Aim(new BlockPos(1, -2, 3), 4, new net.minecraft.core.Vec3i(9, -17, 30), 7, 4, new RoutePlacer.Click(end, join, true, false, "why", "IN", 5, true));
         byte[] ab = aimBytes(a);
         Aim aa = readAim(new DataInputStream(new java.io.ByteArrayInputStream(ab, 1, ab.length - 1)));
-        if (!aa.pos().equals(a.pos()) || aa.face() != 4 || !aa.cell().equals(a.cell()) || aa.plan() != 7 || !end.equals(aa.click().at())
+        if (!aa.pos().equals(a.pos()) || aa.face() != 4 || !aa.cell().equals(a.cell()) || aa.plan() != 7 || aa.revision() != 4 || !end.equals(aa.click().at())
             || !java.util.Arrays.equals(join, aa.click().join()) || !aa.click().key().equals(a.click().key())) return "aim " + a + " came back " + aa;
         return "ok: " + bos.size() + " bytes for " + steps.size() + " steps";
     }

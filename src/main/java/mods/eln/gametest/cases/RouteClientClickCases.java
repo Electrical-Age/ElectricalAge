@@ -464,7 +464,7 @@ public final class RouteClientClickCases {
                 level.setBlockAndUpdate(c.at(8, 1, 1), Blocks.STONE_STAIRS.defaultBlockState());
                 req(Laying.place(level, c.at(8, 1, 1), new CablePart(LV, 0, new int[]{0, 8, 4, 16, 8, 4}), null));
                 CableCases.host(c, Wp9cCases.NOT, c.at(8, 1, 3), Direction.YN);
-                c.placeSix(Wp9aCases.SOURCE, c.at(8, 1, 6));   // (a device on the floor: its ports, snapToPort)
+                c.placeSix(Wp9aCases.SOURCE, c.at(8, 1, 6));   // (a device on the floor: beside its ports the client waits for the server's)
                 req(Laying.place(level, c.at(9, 1, 9), new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null));
                 level.setBlockAndUpdate(c.at(9, 1, 4), Blocks.STONE.defaultBlockState());
                 int local = 0, same = 0, branch = 0;

@@ -29,7 +29,7 @@ import java.util.List;
 /**
  * What a pipe kit does where it is aimed, as the cable kit (Baughn 2026-12-05): before a start a marker of the pipe's
  * size, the port cube only at a port, and why where none can start; a start near a machine's free port is that port, and so
- * is a route's last waypoint there clicked again (with the port cube and its name; a cable's too), but not one near a taken or blocked port, on a pipe, fitting
+ * is a route's last waypoint there clicked again (with the port cube and its name; a cable goes to a terminal so too), but not one near a taken or blocked port, on a pipe, fitting
  * or device, too far, or by the machine the route starts on; and the Toolbag starts from the
  * ports of the block clicked only.
  */
@@ -42,6 +42,7 @@ public final class PipeAimCases {
         cases.add(new Aim("no_room"));
         cases.add(new Aim("near_port"));
         cases.add(new Aim("near_port_cable"));
+        cases.add(new Aim("cable_reach"));
         cases.add(new Aim("near_start_port"));
         cases.add(new Aim("from_high_port"));
         cases.add(new Aim("from_multiblock"));
@@ -138,6 +139,7 @@ public final class PipeAimCases {
                     case "no_room" -> noRoom(c);
                     case "near_port" -> nearPort(c);
                     case "near_port_cable" -> nearPortCable(c);
+                    case "cable_reach" -> cableReach(c);
                     case "near_start_port" -> nearStartPort(c);
                     case "from_high_port" -> fromHighPort(c);
                     case "from_multiblock" -> fromMultiblock(c);
@@ -319,6 +321,31 @@ public final class PipeAimCases {
             c.kitClick(p, kit, c.at(1, 1, 7), UP, Vec3.atLowerCornerOf(c.at(1, 1, 7)).add(0.65, 0.1, 0.5), false);
             click(c, kit, 2, 7, 0.5, 0.5);
             ends("beside the start's terminal again: an open end", preview(c, kit, 2, 7, 0.5, 0.5), " \u2014 open end");
+        }
+
+        /** A cable's reach to a terminal is by the cell aimed at, not the point in it: a waypoint clicked again elsewhere in its
+         *  cell does what the preview said. And with the start's own terminal the nearer, it goes to the other. */
+        void cableReach(TestContext c) {
+            var p = c.player();
+            KitSupply kit = KitSupply.of(CableKitItem.kit(CablePart.tierOf("Low Voltage Cable"), 16 * 64));
+            for (int x : new int[]{5, 7}) c.inVoxelBlocks(() -> c.source(Wp9aCases.SOURCE, c.at(x, 1, 7), 50));
+            // (the terminal is at x = 5; the cell round 0.25 is the last in reach)
+            for (double[] w : new double[][]{{0.2, 0.3, 1}, {0.3, 0.2, 1}, {0.1, 0.15, 0}}) {
+                click(c, kit, 1, 7, 0.5, 0.5);
+                click(c, kit, 4, 7, w[0], 0.5);
+                String said = preview(c, kit, 4, 7, w[0], 0.5);
+                ends("a waypoint " + w[0] + " into the block, aimed at again", said, w[2] > 0 ? CONNECTS : " \u2014 open end");
+                click(c, kit, 4, 7, w[1], 0.5);
+                row("... clicked at " + w[1] + ": laid to the terminal", RoutePlacer.active(p.getUUID()) + ", " + cableAt(c, c.at(4, 1, 7), 5), "false, " + (w[2] > 0));
+                forget(c);
+                for (BlockPos b : BlockPos.betweenClosed(c.at(1, 1, 7), c.at(4, 1, 7)))
+                    if (c.level().getBlockEntity(b) instanceof mods.eln.node.voxel.VoxelNodeEntity) c.level().setBlockAndUpdate(b, Blocks.AIR.defaultBlockState());
+            }
+            c.kitClick(p, kit, c.at(5, 1, 7), UP, Vec3.atLowerCornerOf(c.at(5, 1, 7)).add(0.65, 0.1, 0.5), false);
+            click(c, kit, 6, 7, 0.4, 0.5);
+            ends("between two devices, nearer the one it starts at: to the other", preview(c, kit, 6, 7, 0.4, 0.5), CONNECTS);
+            click(c, kit, 6, 7, 0.4, 0.5);
+            row("laid from one to the other", RoutePlacer.active(p.getUUID()) + ", " + cableAt(c, c.at(6, 1, 7), 4) + ", " + cableAt(c, c.at(6, 1, 7), 5), "false, true, true");
         }
 
         /** Is there a cable in block b, with an end at the middle of its side face (-1: any)? */

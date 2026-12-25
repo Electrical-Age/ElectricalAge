@@ -176,7 +176,7 @@ public final class RouteBench {
         net.minecraft.world.phys.Vec3 hit = new net.minecraft.world.phys.Vec3(e.x() / 16.0, e.y() / 16.0, e.z() / 16.0);
         net.minecraft.world.phys.Vec3 eye = hit.add(-d[0] * 1.6, -d[1] * 1.6, -d[2] * 1.6);
         long t0 = System.nanoTime();
-        CablePlacer.endAt(level, pos, net.minecraft.core.Direction.from3DDataValue(e.attach() ^ 1), hit, eye, false, false, new long[1][], 1);
+        CablePlacer.endAt(level, pos, net.minecraft.core.Direction.from3DDataValue(e.attach() ^ 1), hit, eye, false, false, null, new long[1][], 1);
         return (System.nanoTime() - t0) / 1e6;
     }
 
