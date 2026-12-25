@@ -45,6 +45,7 @@ public final class ChiselledSupportCases {
         cases.add(new PairCase());
         cases.add(new RefusedCase());
         cases.add(new HollowCase());
+        cases.add(new HalfwayCase());
         cases.add(new SeenCase());
         cases.add(new ChannelCase());
         cases.add(new RightsCase());
@@ -351,6 +352,70 @@ public final class ChiselledSupportCases {
     }
 
     /**
+     * A device clicked onto stone halfway up the block, where there is nothing to hang on: as on a slab's top. The same
+     * refusal, and the same red ghost in the block above, whatever is under the block or left beside the hollow.
+     */
+    static final class HalfwayCase implements TestCase {
+        static final String[] SCENES = {"a slab", "half carved, on a block", "half carved, in the air", "a pocket 8 deep", "a ledge over a hollow", "an imitated slab with a cable"};
+        static final String[] DEVICES = {"Ground Cable", "Low Voltage Switch"};
+        final String[][] got = new String[SCENES.length][DEVICES.length];
+
+        public String name() {
+            return "on a chiselled block: halfway up";
+        }
+
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public void build(TestContext c) {
+            for (int i = 0; i < SCENES.length; i++)
+                for (int k = 0; k < DEVICES.length; k++) {
+                    BlockPos p = c.at(1 + 3 * i, 3, 1 + 4 * k);
+                    if (i != 2) c.floor(p.below());
+                    if (i == 0 || i == 5) c.level().setBlockAndUpdate(p, Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
+                    else c.floor(p);
+                    if (i == 5) cable(c, p, 0, 0, 16, 8, 2);
+                    if (i == 1 || i == 2 || i == 4) for (int x : new int[]{0, 8}) for (int z : new int[]{0, 8}) carve(c, p, 8, x, 8, z);
+                    if (i == 3) carve(c, p, 8, 8, 8, 8);
+                    if (i == 4) for (int x = 0; x < 16; x += 4) for (int z = 0; z < 16; z += 4) carve(c, p, 4, x, 0, z);
+                    ItemStack held = VoxelDeviceCases.desc(DEVICES[k]).newItemStack();
+                    Vec3 at = Vec3.atLowerCornerOf(p).add(0.7, 0.5, 0.7);
+                    var player = c.listener();
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, held);
+                    String was = at(c, p);
+                    got[i][k] = c.inVoxelBlocks(() -> c.withPlayerAt(player, at.add(0, 0.9 - player.getEyeHeight(), 0), 0, 90, () -> {
+                        String shown = DevicePreview.previewKeyForTests(player).replace(p.above().toShortString(), "above ");
+                        var bh = (BlockHitResult) mods.eln.node.voxel.SightLine.pick(player, player.blockInteractionRange());
+                        boolean took = c.rightClick(player, bh.getBlockPos(), bh.getDirection(), bh.getLocation()).consumesAction();
+                        return shown + "; " + (bh.getBlockPos().equals(p) ? "" : "clicked " + bh.getBlockPos()) + (took ? "placed" : "refused") + ", " + player.lastActionBar();
+                    })) + (at(c, p).equals(was) ? "" : ", in it " + at(c, p));
+                }
+        }
+
+        /** What stands in the block at p and the ones above and under it. */
+        static String at(TestContext c, BlockPos p) {
+            return devices(c, p) + devices(c, p.above()) + devices(c, p.below());
+        }
+
+        public void measure(TestContext c) {
+            for (int k = 0; k < DEVICES.length; k++) {
+                c.check(DEVICES[k] + " on a slab: refused", got[0][k].endsWith("; refused, " + mods.eln.node.six.SixNodeDescriptor.NO_SUPPORT)
+                    && got[0][k].startsWith(k == 0 ? "above YN" : "; "), got[0][k]);
+                for (int i = 1; i < SCENES.length; i++) c.check(DEVICES[k] + " on " + SCENES[i] + ": as on a slab", got[i][k].equals(got[0][k]), got[i][k] + " / " + got[0][k]);
+            }
+        }
+    }
+
+    /**
      * What a click means, by the point hit alone and seen straight on and at an angle: stone with a hollow in its lower
      * south-east, open to the east, a cable on the hollow's floor coming out there. Stone on the outer faces, above and
      * beside the hollow: in front of the block; the cable's end, and through the opening the hollow's back wall: in it.
@@ -453,7 +518,9 @@ public final class ChiselledSupportCases {
             c.floor(p);
             c.floor(p.below());
             carve(c, p, 8, 8, 0, 8);
-            click(c, "Ground Cable", Direction.UP, on(p.below(), Direction.UP, 12, 12));
+            // (on the floor under the hollow, as seen through its open side: from click's eye the stone over it is in the way)
+            c.inVoxelBlocks(() -> c.holding(VoxelDeviceCases.desc("Ground Cable").newItemStack(),
+                player -> c.useOn(player, p.below(), Direction.UP, on(p.below(), Direction.UP, 12, 12))));
             inHollow = devices(c, p);
             besideDevice = SeenCase.seen(c, p, Direction.EAST, on(p, Direction.EAST, 1, 7.5));
         }

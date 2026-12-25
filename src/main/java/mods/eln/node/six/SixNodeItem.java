@@ -63,7 +63,7 @@ public class SixNodeItem extends Item implements IDescriptorItem {
         net.minecraft.world.phys.Vec3 h = ctx.getClickLocation();
         var to = mods.eln.node.voxel.DeviceTarget.of(world, ctx.getClickedPos(), ctx.getClickedFace(), h, mods.eln.node.voxel.VoxelNode.eyeOf(ctx.getPlayer()));
         BlockPos pos = to.pos();
-        boolean ok = placeAt(ctx.getItemInHand(), ctx.getPlayer(), world, pos, to.side(),
+        boolean ok = to.buried() ? refuse(ctx.getPlayer(), mods.eln.i18n.I18N.tr(SixNodeDescriptor.NO_SUPPORT)) : placeAt(ctx.getItemInHand(), ctx.getPlayer(), world, pos, to.side(),
             new double[]{h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ()});
         if (ok && ctx.getPlayer() != null && !ctx.getPlayer().isCreative()) ctx.getItemInHand().shrink(1);
         if (ok && ctx.getPlayer() != null) LAST_PLACED.put(ctx.getPlayer().getUUID(), new Placed(pos, world.getGameTime()));

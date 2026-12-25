@@ -71,14 +71,14 @@ public final class DevicePreview {
             && SightLine.pick(p, p.blockInteractionRange()) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             var h = bh.getLocation();
             DeviceTarget to = DeviceTarget.of(level, bh.getBlockPos(), bh.getDirection(), h, VoxelNode.eyeOf(p));
-            BlockPos pos = to.pos();
+            BlockPos pos = to.buried() ? bh.getBlockPos().relative(bh.getDirection()) : to.pos();   // (seen in front, as on a slab)
             Direction side = to.side();
             var front = turned(item.descriptor.getFrontFromPlace(side, p), turn);
             int[] o = VoxelNode.snap(item.descriptor, side, front, h.x - pos.getX(), h.y - pos.getY(), h.z - pos.getZ());
             var st = level.getBlockState(pos);
-            String err = null;
+            String err = to.buried() ? "no support" : null;
             boolean show = true;
-            if (st.getBlock() instanceof VoxelNodeBlock) {
+            if (err == null && st.getBlock() instanceof VoxelNodeBlock) {
                 if (level.getBlockEntity(pos) instanceof VoxelNodeEntity ve && ve.getNode() instanceof VoxelNode v) {
                     int slot = v.freeSlot();
                     if (slot < 0) err = "full";

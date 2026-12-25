@@ -1188,8 +1188,9 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   what a click with a small device means, for the click and its preview: a voxel block takes it itself, on the face
   behind the click, but a click on the outer face of the block it imitates (on the block's own plane, on a voxel left
   of it: also right beside a cable's mouth, where `VoxelPick` goes by the cable's outline) puts it in front, as on a
-  plain block. `Support` is the one rule for what holds a device, small
-  or big: a full face (`SupportType.FULL`); a voxel block imitating something holds where that does, by the voxels of it
+  plain block. On the block's own material inside it (a hollow's floor halfway up, a ledge) there is nothing to hang on:
+  refused as on a slab's top, the red ghost in the block in front (`DeviceTarget.buried`).
+  `Support` is the one rule for what holds a device, small or big: a full face (`SupportType.FULL`); a voxel block imitating something holds where that does, by the voxels of it
   that are left, so a stair or fence with a cable in it holds what it holds without, and taking the cable out drops
   nothing. To place (`Support.holds`): at least one voxel left right behind the device's body (a big machine: anywhere
   on that face). To stay (`Support.keeps`): any of the block left; so chiselling behind a device doesn't drop it, and
