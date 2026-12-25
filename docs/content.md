@@ -73,7 +73,7 @@ architecture.md.
 
 ## Oil (`src/main/java/mods/eln/oil/`)
 
-The 26.x oil chain. Fluids in `oil/Oil.java`: crude oil (bucket), reservoir oil (the still fluid of underground lakes,
+The 26.x oil chain. Fluids in `oil/Oil.java`: crude oil, reservoir oil (the still fluid of underground lakes,
 a view of a `Reservoir`'s pooled volume), steam, and the fractions in `Oil.Cut` (natural gas, gasoline, diesel, heavy
 oil, residue). `oil/OilWorldgen.java` registers the oil lake structure and its piece (`OilLakeStructure`,
 `OilLakePiece`; data `worldgen/structure/oil_lake.json`, `structure_set/oil_lakes.json`), tar sand (placed by the
@@ -84,6 +84,21 @@ fractionating column, flare stack, electric heater, steam generator) are registe
 Over half the lakes (a fixed roll on the lake's key) a small surface pond, its own reservoir `oil-pond:<lake>`, rimmed
 with tar sand, is dug once the chunks over the lake's middle are loaded, in new and old worlds alike (`oil/OilPonds`,
 Baughn 2026-10-28; none where the ground isn't flat, dry and natural). Tests: `gametest/cases/OilCases`.
+
+Poured out (Baughn 2026-12-25): crude, gasoline, diesel, heavy oil, residue and latex are liquid blocks (`eln:crude_oil`,
+`gasoline`, `diesel`, `heavyoil`, `residue`, `latex`: the fluids' ids), each with its numbers in `oil/Pour`: how far and
+fast it flows (gasoline 7 blocks at 5 ticks each, diesel 3 at 10, crude and latex 3 at 30, heavy oil 2 at 40, residue 1
+at 60), how it burns and how one swims in it. No two sources make a third. They stop at water, lava, each other and fire
+(`Pour.stops`). To put one into the world from code, use `Pour.place(level, pos, fluid, amount)` (8 a source, 1-7 a
+flowing block, which dries up at its first flow tick without a source). `oil/FuelBlock` is the block: vanilla's fire
+spreads to it (gasoline and crude at once, diesel as planks do; heavy oil and residue only burn where a flame touches),
+and burns it away: a burnt source goes, a burnt flowing block takes its source with it by `Pour.usesUp`. A bucket burns
+for about 15 s (gasoline), 30 s (crude), 45 s (diesel), 1 min (heavy oil), 2 min (residue), measured with a player near
+(vanilla's fire neither spreads nor burns anything out with none within 128 blocks). Lava beside it, a flint and steel, a fire
+charge or a dispenser lights it; a torch doesn't. Config `fire.poolFires` (true) turns all of it off. Latex doesn't
+burn. The lakes' own oil (`ReservoirOilBlock`) never burns, and a bucket of anything else taken out of a lake's cell isn't
+counted off the lake (`Reservoirs.bucket`). Fog in each: `client/LiquidFog`. Textures: gasoline and diesel water's,
+tinted; heavy oil, residue and latex a grey made from it (`tools/textures/pour_grey.py`). Tests: `gametest/cases/PourCases`.
 
 Oil survey maps (todo #470): loot function `eln:oil_survey_map` (`oil/OilSurveyMapFunction`) turns a
 filled map into one centred on an oil lake picked at random among those `min_distance`..`max_distance` blocks (600-3000)
@@ -351,7 +366,7 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
 ## Config
 
 Not "none": `src/main/java/mods/eln/ElnConfig.java` is a SYNCED `ModConfigSpec` (`config/eln-synced.toml`):
-`balancing.batteryLifeFactor` (25), `balancing.heatFurnaceFuelFactor` (2.5), `balancing.autominerRange` (24), `fire.*` lags and kindle times, `ambient.*`, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md), `failure.wrecksRepairable` (false),
+`balancing.batteryLifeFactor` (25), `balancing.heatFurnaceFuelFactor` (2.5), `balancing.autominerRange` (24), `fire.*` lags and kindle times and `fire.poolFires` (true: poured fuel burns), `ambient.*`, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md), `failure.wrecksRepairable` (false),
 `probe.details`, `introspect.remote` (false), `bike.*` (the electric bike's tunables, [bike.md](bike.md)), `anvil.*` and `capacitorBank.*` (the electrical anvil's and the capacitor bank's, [anvil.md](anvil.md)), `oilLakes.*`. It is registered in the `Eln` constructor and copied into statics on load and reload. Every other
 1.12 config value is a plain static with its 1.12 default in `Eln.java` (power factors, lamp lives, ranges,
 `xRayScannerRange` 7.5...).

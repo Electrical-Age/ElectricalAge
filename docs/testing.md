@@ -115,6 +115,9 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
      discarded, the API's hosted nodes retired at once), and any EA node still in the bounds fails the case. The test
      server keeps every earlier batch's structures and EA simulates unloaded chunks, so without it every device built
      kept running to the end of the suite (70 min; 9 with it, 2026-11-20).
+- Fire: vanilla's fire neither spreads nor burns anything out without a player near, and the test server has none. A case
+  whose `fires()` is true runs in a batch of its own (environment `eln:fires`) with that game rule lifted; in every other
+  case a fire just stands there.
 - Structures: `src/main/resources/data/eln/structure/floor_WxHxD.nbt`, made by `script/gen_test_structures.py WxHxD ...`
   (empty box, stone floor). A case's size must name an existing file.
 
