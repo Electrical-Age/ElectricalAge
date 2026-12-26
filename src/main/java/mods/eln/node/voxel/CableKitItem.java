@@ -76,18 +76,10 @@ public class CableKitItem extends KitItemBase {
      * cables): click a stack of them onto the kit, or the kit onto them. As many go in as fit (16 voxels each).
      */
     @Override
-    public boolean overrideOtherStackedOnMe(ItemStack self, ItemStack other, net.minecraft.world.inventory.Slot slot,
-                                            net.minecraft.world.inventory.ClickAction action, net.minecraft.world.entity.player.Player player,
-                                            net.minecraft.world.entity.SlotAccess carried) {
+    protected boolean fill(ItemStack kit, ItemStack units, java.util.function.IntConsumer take, net.minecraft.world.inventory.Slot slot,
+                           net.minecraft.world.inventory.ClickAction action, net.minecraft.world.entity.player.Player player) {
         // (coils are preset cable: they only go into a preset kit)
-        return KitRecipes.clicked(self, isPreset(self) ? tier : -2, other, CableKitRecipes.coilTier(other), 1, other::shrink, slot, action, player);
-    }
-
-    @Override
-    public boolean overrideStackedOnOther(ItemStack self, net.minecraft.world.inventory.Slot slot, net.minecraft.world.inventory.ClickAction action,
-                                          net.minecraft.world.entity.player.Player player) {
-        ItemStack coils = slot.getItem();
-        return KitRecipes.clicked(self, isPreset(self) ? tier : -2, coils, CableKitRecipes.coilTier(coils), 1, n -> slot.safeTake(n, n, player), slot, action, player);
+        return KitRecipes.clicked(kit, isPreset(kit) ? tier : -2, units, CableKitRecipes.coilTier(units), 1, take, slot, action, player);
     }
 
     @Override

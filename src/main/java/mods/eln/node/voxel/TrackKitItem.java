@@ -38,17 +38,9 @@ public class TrackKitItem extends KitItemBase {
 
     /** Servo Rails into the kit, as plates go into a pipe kit: click a stack onto the kit, or the kit onto them. */
     @Override
-    public boolean overrideOtherStackedOnMe(ItemStack self, ItemStack other, net.minecraft.world.inventory.Slot slot,
-                                            net.minecraft.world.inventory.ClickAction action, Player player,
-                                            net.minecraft.world.entity.SlotAccess carried) {
-        return KitRecipes.clicked(self, 0, other, railTier(other), PER_BLOCK, other::shrink, slot, action, player);
-    }
-
-    @Override
-    public boolean overrideStackedOnOther(ItemStack self, net.minecraft.world.inventory.Slot slot, net.minecraft.world.inventory.ClickAction action,
-                                          Player player) {
-        ItemStack rails = slot.getItem();
-        return KitRecipes.clicked(self, 0, rails, railTier(rails), PER_BLOCK, n -> slot.safeTake(n, n, player), slot, action, player);
+    protected boolean fill(ItemStack kit, ItemStack units, java.util.function.IntConsumer take, net.minecraft.world.inventory.Slot slot,
+                           net.minecraft.world.inventory.ClickAction action, Player player) {
+        return KitRecipes.clicked(kit, 0, units, railTier(units), PER_BLOCK, take, slot, action, player);
     }
 
     @Override
