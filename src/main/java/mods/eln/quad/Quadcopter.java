@@ -8,6 +8,7 @@ import mods.eln.sim.fluid.FuelQuality;
 import mods.eln.sim.fluid.Species;
 import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sound.ElnSounds;
+import mods.eln.vehicle.PaintPick;
 import mods.eln.vehicle.RiddenVehicle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -20,7 +21,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
@@ -146,13 +146,9 @@ public class Quadcopter extends RiddenVehicle {
     /** Client, every tick: the engine's sound (ElnClient sets it). */
     public static java.util.function.Consumer<Quadcopter> clientSound = q -> {
     };
-    /** Client: tell the server the rider ran into something (ElnClient sends BikeCrash). */
-    public static java.util.function.Consumer<Quadcopter> clientCrash = q -> {
-    };
 
     public Quadcopter(EntityType<? extends Quadcopter> type, Level level) {
         super(type, level);
-        this.blocksBuilding = true;
     }
 
     @Override
@@ -216,21 +212,6 @@ public class Quadcopter extends RiddenVehicle {
     @Override
     protected double getDefaultGravity() {
         return 0.08;
-    }
-
-    @Override
-    protected InterpolationHandler createInterpolationHandler() {
-        return net.minecraft.world.entity.LinearInterpolationHandler.create(this, 3);
-    }
-
-    @Override
-    public boolean isPushable() {
-        return false;
-    }
-
-    @Override
-    protected Entity.MovementEmission getMovementEmission() {
-        return Entity.MovementEmission.EVENTS;
     }
 
     // ---------------------------------------------------------------- fuel
@@ -423,8 +404,6 @@ public class Quadcopter extends RiddenVehicle {
 
     @Override
     public void tick() {
-        if (getHurtTime() > 0) setHurtTime(getHurtTime() - 1);
-        if (getDamage() > 0) setDamage(getDamage() - 1);
         super.tick();
         if (isLocalInstanceAuthoritative()) drive();
         else setDeltaMovement(Vec3.ZERO);
@@ -719,12 +698,6 @@ public class Quadcopter extends RiddenVehicle {
         return seatAt(swing.back, swing.left);
     }
 
-    @Override
-    protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
-        super.positionRider(passenger, moveFunction);
-        if (passenger instanceof LivingEntity l) l.setYBodyRot(getYRot());
-    }
-
     /** Off the swing: where the rider sits, as the swing hangs over open space (Baughn: in the air, you fall). */
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
@@ -745,14 +718,11 @@ public class Quadcopter extends RiddenVehicle {
     @Override
     protected int paintGroupAt(Player player) {
         // the look ray in the copter's frame (blocks: side, up, back as QuadShape's x, y, z)
-        float yr = getYRot() * Mth.DEG_TO_RAD;
-        double fx = -Mth.sin(yr), fz = Mth.cos(yr);
-        Vec3 d = player.getEyePosition().subtract(position()), dir = player.getViewVector(1);
-        return QuadShape.pick(new double[]{d.x * fz - d.z * fx, d.y, -(d.x * fx + d.z * fz)},
-            new double[]{dir.x * fz - dir.z * fx, dir.y, -(dir.x * fx + dir.z * fz)}, state().tall() ? 1 : 0);
+        double[] o = PaintPick.inFrame(player.getEyePosition().subtract(position()), getYRot()), r = PaintPick.inFrame(player.getViewVector(1), getYRot());
+        o[2] = -o[2];
+        r[2] = -r[2];
+        return QuadShape.pick(o, r, state().tall() ? 1 : 0);
     }
-
-
 
     // ---------------------------------------------------------------- saving
 

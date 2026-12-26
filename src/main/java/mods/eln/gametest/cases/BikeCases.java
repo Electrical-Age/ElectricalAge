@@ -83,14 +83,14 @@ public final class BikeCases {
                 int red = net.minecraft.world.item.DyeColor.RED.getTextureDiffuseColor() & 0xFFFFFF;
                 paint(p, bike, 0, 0.7, 2.0, 180, 0, Items.DYE.red());   // from in front, at the fork
                 ctx.check("red dye on the fork paints the fork, nothing else, and uses one dye",
-                    bike.color(mods.eln.bike.BikeColors.FORK) == red && bike.color(mods.eln.bike.BikeColors.FRAME) == mods.eln.bike.BikeColors.DEFAULT
+                    bike.color(mods.eln.bike.BikeColors.FORK) == red && bike.color(mods.eln.bike.BikeColors.FRAME) == mods.eln.vehicle.RiddenVehicle.DEFAULT_COLOR
                         && p.getMainHandItem().getCount() == 1, java.util.Arrays.toString(bike.colors()) + ", dye left " + p.getMainHandItem().getCount());
                 paint(p, bike, 0, 0.7, 2.0, 180, 0, Items.DYE.red());
                 ctx.check("the same colour again uses no dye", p.getMainHandItem().getCount() == 1, "" + p.getMainHandItem().getCount());
                 // a dye aimed past the bike paints nothing, uses nothing, and doesn't put the player on it
                 p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DYE.blue(), 2));
                 paint(p, bike, 1.5, 0.9, 2.0, 180, 0, Items.DYE.blue());   // (along the bike, a block and a half to its side)
-                ctx.check("a dye aimed past it: no paint, no dye used, not mounted", bike.color(mods.eln.bike.BikeColors.TRUNK) == mods.eln.bike.BikeColors.DEFAULT
+                ctx.check("a dye aimed past it: no paint, no dye used, not mounted", bike.color(mods.eln.bike.BikeColors.TRUNK) == mods.eln.vehicle.RiddenVehicle.DEFAULT_COLOR
                     && p.getMainHandItem().getCount() == 2 && p.getVehicle() == null, p.getMainHandItem().getCount() + " " + p.getVehicle());
                 paint(p, bike, 0, 0.9, -2.0, 0, 0, Items.DYE.blue());   // from behind, at the trunk
                 paint(p, bike, 0, 2.5, -0.2, 0, 90, Items.DYE.white());   // from above, at the saddle
@@ -106,8 +106,8 @@ public final class BikeCases {
                 // picked up (broken up) and put down again
                 bike.hurtServer(ctx.level(), ctx.level().damageSources().generic(), 100);
                 ItemStack item = ctx.drops(bike.blockPosition(), 3).stream().filter(s -> s.is(ElnRegistry.ELECTRIC_BIKE.get())).findFirst().orElse(ItemStack.EMPTY);
-                ctx.check("the dropped bike item carries the paint", java.util.Arrays.equals(mods.eln.bike.BikeColors.of(item), want),
-                    java.util.Arrays.toString(mods.eln.bike.BikeColors.of(item)));
+                ctx.check("the dropped bike item carries the paint", java.util.Arrays.equals(ElectricBike.paintOf(item), want),
+                    java.util.Arrays.toString(ElectricBike.paintOf(item)));
                 p.setItemInHand(InteractionHand.MAIN_HAND, item);
                 BlockPos floor = ctx.at(2, 0, 1);
                 java.util.Set<Integer> before = new java.util.HashSet<>();
@@ -140,7 +140,7 @@ public final class BikeCases {
                         !mine.isCanceled() && theirs.isCanceled() && old.isCanceled(), mine.isCanceled() + "," + theirs.isCanceled() + "," + old.isCanceled());
                 }
                 ctx.check("a plain bike's item carries no paint data", !new ItemStack(ElnRegistry.ELECTRIC_BIKE.get()).has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
-                    && java.util.Arrays.equals(mods.eln.bike.BikeColors.of(new ItemStack(ElnRegistry.ELECTRIC_BIKE.get())), new int[]{-1, -1, -1, -1}), "");
+                    && java.util.Arrays.equals(ElectricBike.paintOf(new ItemStack(ElnRegistry.ELECTRIC_BIKE.get())), new int[]{-1, -1, -1, -1}), "");
             } finally {
                 bike.discard();
                 if (placed != null) placed.discard();

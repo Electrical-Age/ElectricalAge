@@ -139,13 +139,12 @@ public final class ElnClient {
             }
         });
         mods.eln.bike.ElectricBike.clientSound = mods.eln.client.entity.BikeSound::tick;
-        mods.eln.bike.ElectricBike.clientCrash = b -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.bike.BikeCrash(b.getId()));
+        mods.eln.vehicle.RiddenVehicle.clientCrash = v -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.vehicle.VehicleCrash(v.getId()));
         mods.eln.quad.Quadcopter.clientSound = mods.eln.client.entity.QuadSound::tick;
         // a quadcopter's rider leans with the swing (RiderPose: pushed before the rider is drawn, popped after)
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
             net.neoforged.neoforge.client.event.RenderLivingEvent.Pre.class, mods.eln.client.entity.RiderPose::tiltPre);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderLivingEvent.Post.class, mods.eln.client.entity.RiderPose::tiltPost);
-        mods.eln.quad.Quadcopter.clientCrash = q -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.bike.BikeCrash(q.getId()));
         // the quadcopter's rider: W/S forward, A/D sideways, jump up, the sprint key down (shift gets off, as on any mount)
         mods.eln.quad.Quadcopter.clientInput = () -> {
             var mc = Minecraft.getInstance();

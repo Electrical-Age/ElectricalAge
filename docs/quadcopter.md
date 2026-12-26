@@ -23,7 +23,7 @@ The owner, trunk, paint and item are shared with the bikes, in `vehicle/` (see [
 | Running dry, stalling | It just stops: the rider comes off and both fall (Baughn: "that's their own fault"). On the ground it is OFF. |
 | Swing | A damped pendulum per axis from the swing bar (`QuadSwing`; Baughn 2026-12-20). It lags the copter's acceleration and is pushed back by the rider's drag, so at steady speed it hangs back at tan θ = k v²/g: 12.5° at 12 b/s, 25° at 18 (sideways, 0.7 of that); the bar's acceleration drives it at half a real pendulum's (Baughn: about half the swing looked better). Damping 0.9/s, at most 40°. Every side runs it from the copter's motion (acceleration measured in the world, so a turn swings it out), with no sync. Other players see the frame tilt as the measured motion implies (acceleration plus drag, `QuadPhysics.tilt`). The rider's client draws the physics' own tilt. Both bank in turns. The rider sits on the swung seat (`seatAt`) and leans with the chains (`RiderPose.tiltPre`/`tiltPost`, a RenderLivingEvent push/pop). |
 | Hopping off | On the ground it waits, running. In the air it sinks at 2 b/s and stops when it lands. |
-| Crash | Running into a wall faster than 6 b/s throws the rider off (`BikeCrash`, sent by the rider's client). |
+| Crash | Running into a wall faster than 6 b/s throws the rider off (`VehicleCrash`, sent by the rider's client). |
 | Authority | The rider's client moves it, as with the boat. |
 
 ## States (`Quadcopter.State`, synced)

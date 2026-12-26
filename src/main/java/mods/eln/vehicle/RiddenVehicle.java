@@ -16,6 +16,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HasCustomInventoryScreen;
+import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
@@ -54,6 +55,7 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
 
     protected RiddenVehicle(EntityType<? extends RiddenVehicle> type, Level level) {
         super(type, level);
+        blocksBuilding = true;
     }
 
     @Override
@@ -173,11 +175,15 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
 
     // ---------------------------------------------------------------- riding
 
-    /** The rider's client says they ran into something fast (BikeCrash): what this vehicle does then (server). */
+    /** Client: tell the server the rider ran into something (ElnClient sets it to send VehicleCrash; nothing on a server). */
+    public static java.util.function.Consumer<RiddenVehicle> clientCrash = v -> {
+    };
+
+    /** The rider's client says they ran into something fast (VehicleCrash): what this vehicle does then (server). */
     protected void crashed() {
     }
 
-    /** BikeCrash from a client: only the vehicle's rider can throw themself off. */
+    /** VehicleCrash from a client: only the vehicle's rider can throw themself off. */
     public static void onCrash(ServerPlayer player, int entityId) {
         if (player.level().getEntity(entityId) instanceof RiddenVehicle v && v.getControllingPassenger() == player) v.crashed();
     }
@@ -203,9 +209,42 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
         return getFirstPassenger() instanceof Player p ? p : null;
     }
 
+    /** The rider faces the way the vehicle does. */
+    @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
+        super.positionRider(passenger, moveFunction);
+        if (passenger instanceof LivingEntity l) l.setYBodyRot(getYRot());
+    }
+
     @Override
     public boolean isPickable() {
         return !isRemoved();
+    }
+
+    // ---------------------------------------------------------------- moving
+
+    /** The hit's rock dies down (as a boat's); the subclass moves after it. */
+    @Override
+    public void tick() {
+        if (getHurtTime() > 0) setHurtTime(getHurtTime() - 1);
+        if (getDamage() > 0) setDamage(getDamage() - 1);
+        super.tick();
+    }
+
+    /** It stays where it was left: nobody pushes it about (Baughn: on its block until moved). */
+    @Override
+    public boolean isPushable() {
+        return false;
+    }
+
+    @Override
+    protected InterpolationHandler createInterpolationHandler() {
+        return net.minecraft.world.entity.LinearInterpolationHandler.create(this, 3);
+    }
+
+    @Override
+    protected Entity.MovementEmission getMovementEmission() {
+        return Entity.MovementEmission.EVENTS;
     }
 
     // ---------------------------------------------------------------- the trunk

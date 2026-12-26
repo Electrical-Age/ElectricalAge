@@ -59,8 +59,8 @@ GameTest `bike_recipe` crafts it.
   applies).
 - **Ridden, stopped**: below 0.05 b/s for 5 s, then each second a 10% chance it goes over with its rider (server,
   `serverTick`).
-- **Crash**: the controlling client sees a horizontal collision above 3 b/s and sends `BikeCrash(entityId)`
-  (`bike/BikeCrash`, C2S payload `eln:bike_crash` on EA's channel); the server checks the sender rides it, then `fall()`.
+- **Crash**: the controlling client sees a horizontal collision above 3 b/s and sends `VehicleCrash(entityId)`
+  (`vehicle/VehicleCrash`, C2S payload `eln:bike_crash` on EA's channel); the server checks the sender rides it, then `fall()`.
 - **Deep water**: water more than 0.5 deep at the bike (over the hubs) throws the rider off and it goes down (server).
   Shallower water just slows it to 30%.
 - **Fallen**: lies on its side; nobody can get on; a right-click stands it up (PARKED).

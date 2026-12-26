@@ -17,7 +17,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PlayerRideableJumping;
@@ -35,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
  * The electric bike (Baughn 2026-10-28: "Not a motorcycle"). Ridden like a horse, but the rider's client moves it
  * (the boat's way: whoever controls it simulates it and the server takes its moves); BikePhysics has the rules. Off
  * the bike it stands on its kickstand where it was left; stopped too long with you on it, it falls over with you; run
- * into a full block or a wall fast and you're thrown (the client says so with BikeCrash). A trunk on the back holds a
+ * into a full block or a wall fast and you're thrown (the client says so with VehicleCrash). A trunk on the back holds a
  * battery and three things; shift-right-click (or the inventory key while riding) opens it.
  */
 public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements PlayerRideableJumping {
@@ -83,9 +82,6 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
     /** Client, every tick: the bike's motor sound (ElnClient sets it; nothing on a server). */
     public static java.util.function.Consumer<ElectricBike> clientSound = b -> {
     };
-    /** Client: tell the server the rider ran into something (ElnClient sets it to send BikeCrash). */
-    public static java.util.function.Consumer<ElectricBike> clientCrash = b -> {
-    };
 
     /** Which bike this is (electric or terrain), from its entity type. */
     public final BikeType bikeType;
@@ -97,7 +93,6 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
     public ElectricBike(EntityType<? extends ElectricBike> type, Level level) {
         super(type, level);
         this.bikeType = BikeType.of(type);
-        this.blocksBuilding = true;
     }
 
     @Override
@@ -138,7 +133,6 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
         return bikeType.item();
     }
 
-
     @Override
     public float maxUpStep() {
         return bikeType.stepHeight();
@@ -149,28 +143,10 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
         return BikePhysics.GRAVITY;
     }
 
-    @Override
-    protected InterpolationHandler createInterpolationHandler() {
-        return net.minecraft.world.entity.LinearInterpolationHandler.create(this, 3);
-    }
-
-    /** It stands where it was left: nobody pushes it about (Baughn: on its block until moved). */
-    @Override
-    public boolean isPushable() {
-        return false;
-    }
-
-    @Override
-    protected Entity.MovementEmission getMovementEmission() {
-        return Entity.MovementEmission.EVENTS;
-    }
-
     // ---------------------------------------------------------------- ticking
 
     @Override
     public void tick() {
-        if (getHurtTime() > 0) setHurtTime(getHurtTime() - 1);
-        if (getDamage() > 0) setDamage(getDamage() - 1);
         super.tick();
         if (jumpCooldown > 0) jumpCooldown--;
         if (isLocalInstanceAuthoritative()) drive();
@@ -318,7 +294,7 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
         playSound(ElnSounds.event("eln:bike_crash_chain"), 0.8f, 0.9f);
     }
 
-    /** Its rider ran into something fast (BikeCrash): it goes over. */
+    /** Its rider ran into something fast (VehicleCrash): it goes over. */
     @Override
     protected void crashed() {
         fall();
@@ -336,7 +312,6 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
     public float getPickRadius() {
         return 0.45f;
     }
-
 
     // ---------------------------------------------------------------- riding
 
@@ -402,12 +377,6 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
      * pedals; RiderPose takes its geometry from these).
      */
     public static final double SEAT_Y = 0.87, SEAT_Z = -0.22;
-
-    @Override
-    protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
-        super.positionRider(passenger, moveFunction);
-        if (passenger instanceof LivingEntity l) l.setYBodyRot(getYRot());
-    }
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {

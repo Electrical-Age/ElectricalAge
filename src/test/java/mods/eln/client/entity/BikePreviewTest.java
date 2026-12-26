@@ -30,7 +30,7 @@ public class BikePreviewTest {
             int tint = 0xFFFFFFFF;
             if (g != null && !g.toString().equals("LAMP")) {
                 int i = List.of("FRAME", "FORK", "TRUNK", "SADDLE").indexOf(g.toString());
-                if (i >= 0) tint = 0xFF000000 | mods.eln.bike.BikeColors.tint(type, i, mods.eln.bike.BikeColors.DEFAULT);
+                if (i >= 0) tint = 0xFF000000 | mods.eln.bike.BikeColors.tint(type, i, mods.eln.vehicle.RiddenVehicle.DEFAULT_COLOR);
             }
             if (fighting.contains(f) && ((int) (u * 256 + v * 256) & 1) == 0) return 0xFFFF00FF;
             return Raster.tint(tex[y * 64 + x], tint);
