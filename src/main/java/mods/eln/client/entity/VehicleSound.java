@@ -53,8 +53,10 @@ abstract class VehicleSound<V extends RiddenVehicle> extends AbstractTickableSou
         if (vehicle.level() != level) return;   // (a vehicle in some preview's level)
         // (dropped too: one the engine no longer plays, after F3+T or a change of audio device, or never could: tried again
         // once a second)
-        sounds.values().removeIf(s -> s.isStopped() || s.gone()
-            || level.getGameTime() - s.since > 20 && !Minecraft.getInstance().getSoundManager().isActive(s));
+        sounds.values().removeIf(s -> {
+            if (level.getGameTime() - s.since > 20 && !Minecraft.getInstance().getSoundManager().isActive(s)) s.stop();   // (should another mod's wrapper still play it)
+            return s.isStopped() || s.gone();
+        });
         if (sounds.containsKey(vehicle) || !running) return;
         var e = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.fromNamespaceAndPath("eln", event));
         if (e == null) return;
