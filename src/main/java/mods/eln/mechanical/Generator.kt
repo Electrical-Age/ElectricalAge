@@ -81,7 +81,8 @@ class GeneratorDescriptor(
 
     override fun addInformation(stack: ItemStack, player: Player?, list: MutableList<String>, par4: Boolean) {
         list.add("Shaft-driven electrical generator.")
-        val showV = !Utils.nameShowsVoltage(getName(stack), nominalU.toDouble())
+        // (the name players see, "400 V Generator": the descriptor's, "Generator", keys saves; ElnLang.SHOWN)
+        val showV = !Utils.nameShowsVoltage(newItemStack().hoverName.string, nominalU.toDouble())
         val rating = (if (showV) Utils.plotVolt("", nominalU.toDouble()).trim() + ", " else "") +
             Utils.plotPower("", nominalP.toDouble()).trim() + " at " + Utils.plotRads("", nominalRads.toDouble()).trim()
         list.add("Output: " + rating + ".")

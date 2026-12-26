@@ -164,10 +164,10 @@ public final class PowerCapacitorCore {
         return withVoltage ? Utils.plotVolt("U", Math.abs(capacitor.getU())) + current : current;
     }
 
-    /** The Jade lines: capacity and charge, and the voltage and current in easy mode. */
+    /** The Jade lines: capacitance and charge, and the voltage and current in easy mode. */
     public Map<String, String> waila() {
         return mods.eln.compat.jade.ProbeLines.of()
-            .headline(I18N.tr("Capacity"), Meters.of(capacitor.getC(), "F"))
+            .headline(I18N.tr("Capacitance"), Meters.of(capacitor.getC(), "F"))
             .headline(I18N.tr("Charge"), Utils.plotEnergy("", capacitor.getE()))
             .detail(I18N.tr("Voltage drop"), Utils.plotVolt("", Math.abs(capacitor.getU())))
             .detail(I18N.tr("Current"), Utils.plotAmpere("", Math.abs(capacitor.getCurrent())));
