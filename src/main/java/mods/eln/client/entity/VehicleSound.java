@@ -16,7 +16,8 @@ import java.util.function.BiFunction;
  * motor runs, stopped after a while quiet or with the vehicle.
  */
 abstract class VehicleSound<V extends RiddenVehicle> extends AbstractTickableSoundInstance {
-    static final java.util.Map<RiddenVehicle, VehicleSound<?>> PLAYING = new java.util.WeakHashMap<>();
+    /** What plays, by the sound's kind: entities are equal by their id alone, so a bike and a copter could be taken for each other. */
+    private static final java.util.Map<String, java.util.Map<RiddenVehicle, VehicleSound<?>>> PLAYING = new java.util.HashMap<>();
     final V vehicle;
     /** Quiet for more ticks than this, it stops. */
     final int quietTicks;
@@ -41,12 +42,13 @@ abstract class VehicleSound<V extends RiddenVehicle> extends AbstractTickableSou
 
     /** Each client tick of a vehicle: start its sound (made by make from EA's sound event) if its motor runs and none plays. */
     static <V extends RiddenVehicle> void start(V vehicle, boolean running, String event, BiFunction<V, SoundEvent, VehicleSound<V>> make) {
-        VehicleSound<?> playing = PLAYING.get(vehicle);
+        var sounds = PLAYING.computeIfAbsent(event, k -> new java.util.WeakHashMap<>());
+        VehicleSound<?> playing = sounds.get(vehicle);
         if (playing != null && !playing.isStopped() || !running) return;
         var e = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.fromNamespaceAndPath("eln", event));
         if (e == null) return;
         VehicleSound<V> s = make.apply(vehicle, e);
-        PLAYING.put(vehicle, s);
+        sounds.put(vehicle, s);
         Minecraft.getInstance().getSoundManager().play(s);
     }
 

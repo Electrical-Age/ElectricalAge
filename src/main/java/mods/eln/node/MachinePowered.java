@@ -5,15 +5,15 @@ import mods.eln.sim.ElectricalLoad;
 
 /** A powered device on the machine API: its supply is its machine's power terminal, its voltage the spec's nominal. */
 public interface MachinePowered extends PoweredDevice {
-    ElementMachine machine();
+    ElementMachine elementMachine();
 
     @Override
     default ElectricalLoad powerLoad() {
-        return machine().powerLoad();
+        return elementMachine().powerLoad();
     }
 
     @Override
     default double nominalVolts() {
-        return machine().spec().nominalVolts();
+        return elementMachine().spec().nominalVolts();
     }
 }

@@ -138,7 +138,7 @@ public final class PipeSensorFitCases {
             afterCreative = lp.getMainHandItem().getCount();
             lp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             count = sensors(n).size();
-            c.useOn(lp, floor, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5));
+            c.useOn(lp, floor, net.minecraft.core.Direction.UP, TestContext.top(floor));
             offPipe = lp.lastActionBar();
             c.useOn(lp, v, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(v).add(0.5, 0.5, 0.5));
             onValve = lp.lastActionBar();
@@ -148,7 +148,7 @@ public final class PipeSensorFitCases {
             Vec3 lookAt = Vec3.atCenterOf(look);
             lp.snapTo(lookAt.x, lookAt.y - 0.6 - lp.getEyeHeight(), lookAt.z - 2.5, 0, -13.5f);   // (yaw 0: south; looking up at the pipe)
             BlockPos under = look.below(2);
-            c.useOn(lp, under, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(under).add(0.5, 1, 0.5));
+            c.useOn(lp, under, net.minecraft.core.Direction.UP, TestContext.top(under));
             lookedAtSensors = sensors(c.voxelByEntity(look)).size();
             // broken by a player: its item, once; the block broken whole: one for each sensor left
             var breaker = c.player();
@@ -401,7 +401,7 @@ public final class PipeSensorFitCases {
             lp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(d.parentItem, 2));
             c.useOn(lp, a, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(a).add(0.5, 9 / 16.0, 0.5));
             fitted = sensors(c.voxelByEntity(a)).size();
-            c.useOn(lp, floor, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5));
+            c.useOn(lp, floor, net.minecraft.core.Direction.UP, TestContext.top(floor));
             onFloor = lp.lastActionBar();
             faceBlock = !c.level().getBlockState(floor.above()).isAir();
         }

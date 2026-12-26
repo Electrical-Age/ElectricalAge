@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * A case's rows: what was looked at, what was got and what is wanted, added as the case runs and checked in its measure.
- * The text got must be the one wanted, exactly; a "..." in the one wanted stands for any text: "Pipe: ..." says how it
+ * The text got must be the one wanted, exactly; one "..." in the one wanted stands for any text: "Pipe: ..." says how it
  * begins, "... waypoint" how it ends, "Pipe: ... waypoint" both.
  */
 final class Rows {

@@ -321,7 +321,7 @@ public class PipeBenderElement extends TransparentNodeElement implements mods.el
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 }

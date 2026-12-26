@@ -319,7 +319,7 @@ public class PolymeriserElement extends TransparentNodeElement implements mods.e
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 

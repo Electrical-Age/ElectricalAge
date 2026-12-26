@@ -329,7 +329,7 @@ public class SteamCrackerElement extends TransparentNodeElement implements mods.
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 

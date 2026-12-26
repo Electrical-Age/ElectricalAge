@@ -1064,7 +1064,7 @@ public class LinearServoDriveElement extends TransparentNodeElement implements m
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 }

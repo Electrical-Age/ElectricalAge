@@ -229,7 +229,7 @@ public class ElectricalMachineElement extends TransparentNodeElement implements 
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 

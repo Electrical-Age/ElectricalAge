@@ -272,7 +272,7 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement imp
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 }

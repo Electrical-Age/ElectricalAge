@@ -187,7 +187,7 @@ public final class FluidBusSensorCases {
             var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(mods.eln.node.voxel.CablePart.BUS, 16 * 16));
             BlockPos start = ctx.at(5, 0, 2);
             try {
-                boolean a = ctx.kitClick(p, supply, start, Direction.UP, Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5), false);
+                boolean a = ctx.kitClick(p, supply, start, Direction.UP, TestContext.top(start), false);
                 double[] h = FittingPinCases.headMiddle(lowS);
                 boolean b = ctx.kitClick(p, supply, tp.east(), Direction.UP, Vec3.atLowerCornerOf(tp.east()).add(h[0] / 16, h[1] / 16, h[2] / 16), false);
                 laid = a + " " + b;

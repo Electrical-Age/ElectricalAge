@@ -531,11 +531,11 @@ public final class EaUnits {
         return overlap;
     }
 
-    /** The layer species id is in, as kg by species id (0 for what isn't in it; water apart, as layerLiquid). */
+    /** The layer species id is in, as kg by species id (0 for what isn't in it); water too, where it's in that layer. */
     static double[] layerKg(FluidNode n, int id) {
         double[] kg = new double[n.speciesBound()];
         int layer = id < 0 ? -1 : n.layerOf(id);
-        for (int j = 2; j < kg.length; j++) if (n.liquid(j) > 0 && n.layerOf(j) == layer) kg[j] = n.liquid(j);
+        for (int j = 0; j < kg.length; j++) if (n.liquid(j) > 0 && n.layerOf(j) == layer) kg[j] = n.liquid(j);
         return kg;
     }
 

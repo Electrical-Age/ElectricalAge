@@ -746,7 +746,7 @@ public class ComputerElement extends TransparentNodeElement implements mods.eln.
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 

@@ -253,7 +253,7 @@ public class IndustrialResinCollectorElement extends TransparentNodeElement impl
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 

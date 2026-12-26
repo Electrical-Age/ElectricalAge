@@ -368,7 +368,7 @@ public class WireDrawingElement extends TransparentNodeElement implements mods.e
     }
 
     @Override
-    public ElementMachine machine() {
+    public ElementMachine elementMachine() {
         return machine;
     }
 }
