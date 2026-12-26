@@ -1534,11 +1534,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return addFitted(v);
     }
 
-    /** Fit a valve where the pipe under the click runs straight: the lattice point on it nearest the click. */
-    public String addValveNear(double hx, double hy, double hz) {
-        return addValveNear(hx, hy, hz, ValvePart.ON_OFF);
-    }
-
     /** A valve of a kind (ValvePart.ON_OFF, CONTROL, THROTTLE) at the lattice point on the pipe nearest the click. */
     public String addValveNear(double hx, double hy, double hz, int mode) {
         return addValveNear(partAt(hx, hy, hz), hx, hy, hz, mode, null);

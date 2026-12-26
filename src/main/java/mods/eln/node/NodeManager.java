@@ -66,10 +66,6 @@ public class NodeManager {
         return n;
     }
 
-    public HashMap<Coordonate, NodeBase> getNodeArray() {
-        return nodesMap;
-    }
-
     public ArrayList<NodeBase> getNodes() {
         return nodes;
     }
@@ -143,16 +139,6 @@ public class NodeManager {
         Utils.println("NodeManager has " + nodesMap.size() + "node");
     }
 
-    public void removeCoordonate(Coordonate c) {
-        // nodeArray.remove(node);
-        NodeBase n = nodesMap.remove(c);
-        if (n != null) nodes.remove(n);
-        Utils.println("NodeManager has " + nodesMap.size() + "node");
-    }
-
-
-
-
     public NodeBase getNodeFromCoordonate(Coordonate nodeCoordonate) {
         int idx = 0;
         idx++;
@@ -172,14 +158,6 @@ public class NodeManager {
         }
         return null;
     }
-
-    Random rand = new Random();
-
-    public NodeBase getRandomNode() {
-        if (nodes.isEmpty()) return null;
-        return nodes.get(rand.nextInt(nodes.size()));
-    }
-
 
     /** Loads a node file without a dimension (tests): orphans are kept under Integer.MIN_VALUE. */
     public void loadFromNbt(CompoundTag nbt) {

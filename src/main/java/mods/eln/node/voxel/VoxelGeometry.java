@@ -1638,21 +1638,6 @@ public final class VoxelGeometry {
         return (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]);
     }
 
-    /** Add quad a b c d to mesh wound to face away from the box's centre line (along axis through centre). */
-    static void quadOut(Mesh mesh, double[] centre, int along, double[] a, double[] b, double[] c, double[] d) {
-        double[] e1 = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2 = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
-        double[] nrm = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
-        double[] mid = {(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2};
-        double[] out = {mid[0] - centre[0], mid[1] - centre[1], mid[2] - centre[2]};
-        // (sides: away from the centre line, so not along it; the end caps: along it, away from the middle)
-        boolean cap = a[along] == b[along] && b[along] == c[along];
-        if (!cap) out[along] = 0;
-        else for (int i = 0; i < 3; i++) if (i != along) out[i] = 0;
-        double dot = nrm[0] * out[0] + nrm[1] * out[1] + nrm[2] * out[2];
-        if (dot >= 0) mesh.poly(a, b, c, d);
-        else mesh.poly(d, c, b, a);
-    }
-
     /**
      * A cable box cut back along its length where an earlier cable box in the block covers its whole cross-section
      * there (a bend's corner, a branch's root): their tops overlapped, each with its own strip of texture, and z-fought.

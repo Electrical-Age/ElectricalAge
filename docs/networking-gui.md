@@ -79,7 +79,7 @@ Header: `NodeBlockEntity.preparePacketForServer` writes `packetPublishForNode, x
 
 Helpers (client, on the render): six-node `clientSetFloat` (1 or 2 floats), `clientSetDouble`, `clientSetString`,
 `clientSetInt`, `clientSetByte`, `clientSend(id)`; transparent `clientSendBoolean`, `clientSendId`,
-`clientSendString`, `clientSendFloat`, `clientSendInt`, `clientSetGrounded`. Kotlin screens use the private `send()`
+`clientSendString`, `clientSendFloat`, `clientSendInts`, `clientSetGrounded`. Kotlin screens use the private `send()`
 in `src/main/java/mods/eln/client/gui/KotlinDeviceScreens.kt`. `NodeBlockEntity.sendPacketToServer` does nothing off
 the client (tests' stand-in entities).
 

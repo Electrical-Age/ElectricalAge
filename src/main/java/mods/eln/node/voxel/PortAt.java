@@ -94,11 +94,6 @@ public final class PortAt {
         AIM.remove(player);
     }
 
-    /** What the player was last told (GameTests). */
-    public static String sentForTests(java.util.UUID player) {
-        return SENT.getOrDefault(player, "");
-    }
-
     /** A fluid port's name: the device's, else its kind. */
     static String nameOf(FluidDevice.FluidPort p) {
         return p.label() != null ? p.label() : PortLabels.PIPE;

@@ -618,13 +618,6 @@ public abstract class NodeBase {
         return needPublish;
     }
 
-    private boolean isINodeProcess(IProcess process) {
-        for (Class c : process.getClass().getInterfaces()) {
-            if (c == INBTTReady.class) return true;
-        }
-        return false;
-    }
-
     boolean needNotify = false;
 
     public void publishSerialize(DataOutputStream stream) {

@@ -1285,12 +1285,6 @@ public final class CablePlacer {
         return new CableRouter.End(p[0], p[1], p[2], face ^ 1, -1);
     }
 
-    /** A lattice coordinate inside the block (not on its edge). */
-    static int snap(double v) {
-        int s = (int) Math.round(v / CableRouter.LATTICE) * CableRouter.LATTICE;
-        return Math.max(CableRouter.LATTICE, Math.min(16 - CableRouter.LATTICE, s));
-    }
-
     static double sq(double v) {
         return v * v;
     }
