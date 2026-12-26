@@ -125,6 +125,7 @@ public class EnergyMeterRender extends SixNodeElementRender {
                     error = stream.readDouble() - energyStack;
                 }
                 power = stream.readDouble();
+                timerCouter = stream.readDouble(); // the client counts on by its own clock, which a slow server falls behind
                 serverPowerIdTimer = 0;
                 break;
             default:
