@@ -136,8 +136,25 @@ public final class FluidViewCases {
             return "fluid_view_" + kind.replace("Element", "").toLowerCase();
         }
 
+        /** Do its blocks reach out of a small room (it had passed only where a neighbour test's room made way)? */
+        boolean large() {
+            return kind.equals("LargeBoilerElement") || kind.equals("StillPotElement");
+        }
+
         public int width() {
-            return 5;
+            return large() ? 10 : 5;
+        }
+
+        public int height() {
+            return large() ? 5 : 4;
+        }
+
+        public int depth() {
+            return large() ? 10 : 3;
+        }
+
+        public int floorDepth() {
+            return depth();
         }
 
         public int ticks() {
@@ -145,7 +162,7 @@ public final class FluidViewCases {
         }
 
         public void build(TestContext ctx) {
-            BlockPos p = ctx.at(2, 1, 2);
+            BlockPos p = large() ? ctx.at(4, 1, 4) : ctx.at(2, 1, 2);
             try {
                 try {
                     // (a submersible pump stands in water)
