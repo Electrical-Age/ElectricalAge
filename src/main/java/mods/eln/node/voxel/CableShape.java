@@ -490,6 +490,23 @@ public final class CableShape {
         return new Shape(out.chains, out.boxes, width, height);
     }
 
+    /** The shape of a route (steps) whose ends are joined where it starts (Laying.closing), turning there on one face: they meet
+     *  in a mitre, as at any other turn, not each square at the point with the corner's outside missing. */
+    static void close(Shape shape, List<CableRouter.Step> steps) {
+        List<Seg> segs = segments(steps, shape.width(), shape.height());
+        if (segs.isEmpty() || shape.chains().isEmpty()) return;
+        List<Ring> first = shape.chains().getFirst(), last = shape.chains().getLast();
+        Seg in = segs.get(segs.size() - 1), on = segs.get(0);
+        Ring end = last.get(last.size() - 1), start = first.get(0);
+        if (start.kind() != END || end.kind() != END || !java.util.Arrays.equals(in.p1(), on.p0()) || VoxelGeometry.dot(in.n(), on.n()) < 0.5
+            || Math.abs(VoxelGeometry.dot(in.t(), on.t())) > 0.5) return;
+        Ring m = mitre(0, meet(in, on), in.t(), in.n(), in.b(), on.t(), on.n(), on.b());
+        double reach = reach(m, on.t(), shape.width(), shape.height());
+        if (in.s1() - in.s0() < 2 * reach || on.s1() - on.s0() < 2 * reach) return;   // (too short for it: left square)
+        first.set(0, m);
+        last.set(last.size() - 1, new Ring(end.s(), m.c(), m.n(), m.b(), MITRE));
+    }
+
     static Ring kindOf(Ring r, int kind) {
         return new Ring(r.s(), r.c(), r.n(), r.b(), kind);
     }

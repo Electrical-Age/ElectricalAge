@@ -810,7 +810,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   block, a single piece, is refused as a loop): a leg that crosses another where both are cut at a block's edge, or that runs back along its own line, is a crossing
   (before, 3 to 6 in 100 routes with waypoints in random scenes were laid so, in the same voxels).
   The two ends of a ring are joined where it closes, as any two pieces one after the other (`Laying.closing`: `CableLinks.laid`,
-  `CablePart.Lay.next`; GameTest `cable_ring_in_one_route`; not a hairpin of three pieces back to its start). Their boxes still
+  `CablePart.Lay.next`; GameTest `cable_ring_in_one_route`; not a hairpin of three pieces back to its start), and drawn as one mitred corner if it turns there (`CableShape.close`). Their boxes still
   end square at the point, as two routes' do that meet there.
   Not seen as crossing: two legs that meet end to end at a block face, which look like one cable there and aren't joined.
   Broken, a route gives back what it cost: a piece that reaches over a corner is longer than its stretch of the route and

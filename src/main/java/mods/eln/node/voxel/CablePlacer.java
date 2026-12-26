@@ -619,7 +619,9 @@ public final class CablePlacer {
         for (int i = 0; i < cps.size(); i++) if (!cps.get(i).isKnuckle()) cps.get(i).hang2 = CableHang.encode(pieces.get(i), hung.route(), hung.hangs());
         List<CableShape.Slice> slices;
         try {
-            slices = CableShape.slices(CableShape.of(steps, kind.width(), kind.height(), hung.hangs(), space), pieces);
+            CableShape.Shape shape = CableShape.of(steps, kind.width(), kind.height(), hung.hangs(), space);
+            if (Laying.closing(pieces.stream().map(q -> new BlockPos((int) q.bx(), (int) q.by(), (int) q.bz())).toList(), cps) != null) CableShape.close(shape, steps);
+            slices = CableShape.slices(shape, pieces);
         } catch (RuntimeException e) {
             // (no shape: the pieces are drawn from their boxes, as before)
             mods.eln.Eln.LOG.warn("Electrical Age: no cable shape for a route of {} steps", steps.size(), e);

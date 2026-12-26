@@ -5,6 +5,7 @@ import mods.eln.gametest.TestContext;
 import mods.eln.node.voxel.CableKitItem;
 import mods.eln.node.voxel.CableLinks;
 import mods.eln.node.voxel.CablePart;
+import mods.eln.node.voxel.CableShape;
 import mods.eln.node.voxel.ClientRoutePreview;
 import mods.eln.node.voxel.KitPreview;
 import mods.eln.node.voxel.KitSupply;
@@ -629,7 +630,7 @@ public final class SelfCrossCases {
 
     /**
      * A cable laid round in a ring, its finish on its own start: its two ends are joined there (they weren't: the ring was open
-     * at that point). From a corner, from the middle of a side,
+     * at that point), and drawn as one corner where it turns there, no outside missing. From a corner, from the middle of a side,
      * and from a block's edge there (the two ends in two blocks).
      */
     static final class CableRing implements TestCase {
@@ -656,11 +657,12 @@ public final class SelfCrossCases {
         }
 
         public void build(TestContext c) {
-            for (String cable : new String[]{"Signal Cable", "Low Voltage Cable", "High Voltage Cable", "Very High Voltage Cable"}) {
+            // (the last stays: what the client draws of it is checked later)
+            for (String cable : new String[]{"Signal Cable", "Low Voltage Cable", "Very High Voltage Cable", "High Voltage Cable"}) {
                 int tier = CablePart.tierOf(cable);
-                ring(c, tier, cable + ", from a corner", 24, 24);
                 ring(c, tier, cable + ", from a side's middle", 56, 24);
                 ring(c, tier, cable + ", from a block's edge", 64, 24);
+                ring(c, tier, cable + ", from a corner", 24, 24);
             }
         }
 
@@ -689,13 +691,14 @@ public final class SelfCrossCases {
             return c.voxelByEntity(c.at(5, 1, 3)) != null;
         }
 
-        /** Every piece's two ends joined; else what isn't. */
+        /** Every piece's two ends joined, and at a point inside a block the two ends drawn alike there; else what isn't. */
         private String ends(TestContext c) {
             int pieces = 0;
             for (int bx = 0; bx < width(); bx++)
                 for (int bz = 0; bz < depth(); bz++) {
                     VoxelNode n = c.voxelByEntity(c.at(bx, 1, bz));
                     if (n == null) continue;
+                    List<double[]> corner = new ArrayList<>();
                     for (VoxelPart q : n.parts) {
                         if (!(q instanceof CablePart k)) continue;
                         pieces++;
@@ -703,13 +706,27 @@ public final class SelfCrossCases {
                             int end = e;
                             if (k.joints.stream().noneMatch(j -> CableLinks.kind(j) == CableLinks.CONT && j[1] == end)) return "end " + e + " of " + java.util.Arrays.toString(k.points) + " open";
                         }
+                        if (n.parts.size() < 2) continue;
+                        var chains = CableShape.decode(k.shape).chains();
+                        for (var r : List.of(chains.getFirst().getFirst(), chains.getLast().getLast()))
+                            if (r.c()[0] > 0.1 && r.c()[0] < 15.9 && r.c()[2] > 0.1 && r.c()[2] < 15.9) corner.add(new double[]{r.c()[0], r.c()[2], Math.abs(r.b()[0]), Math.abs(r.b()[2])});
                     }
+                    boolean turns = n.parts.size() == 2 && bx == 1 && bz == 1;
+                    if (turns && (corner.size() != 2 || !java.util.Arrays.equals(corner.get(0), corner.get(1)) || corner.get(0)[2] < 0.99 || corner.get(0)[3] < 0.99))
+                        return "its corner: " + corner.stream().map(java.util.Arrays::toString).toList();
                 }
             return pieces < 16 ? "only " + pieces + " pieces" : "joined";
         }
 
         public void measure(TestContext c) {
             for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1]);
+            var parts = c.voxelByEntity(c.at(1, 1, 1)).parts;
+            for (VoxelPart q : parts) {
+                CablePart k = (CablePart) q;
+                var drawn = CableShape.encode(mods.eln.node.voxel.VoxelGeometry.drawnSlice(k, parts), 0, 0, 0);
+                c.check(id() + ": drawn to its corner, not short of it: " + java.util.Arrays.toString(k.points), k.endsJoined == 3 && java.util.Arrays.equals(drawn, k.shape),
+                    "ends joined " + k.endsJoined + ", " + java.util.Arrays.toString(drawn));
+            }
         }
     }
 }
