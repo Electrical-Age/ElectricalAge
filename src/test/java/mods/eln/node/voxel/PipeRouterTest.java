@@ -94,6 +94,20 @@ public class PipeRouterTest {
         }
     }
 
+    /** The same where a step leads out of the waypoint, but no further: a slot 5 voxels wide between stone and a cobblestone
+     *  wall, open at the top, where the pipe can move toward the stone's block but not into it (a client's: 0.7 to 0.9 s). */
+    @Test
+    void aStopWithRoomForAStepOnlyIsToldAtOnce() {
+        PipeRouter.Space slot = (x0, y0, z0, x1, y1, z1) -> y0 < 0 || x0 < 96 && x1 > 48 && (y0 < 16 && z0 < 16 && z1 > 0 || y0 < 14 && z0 < 27 && z1 > 21);
+        for (int x : new int[]{68, 72, 76})
+            for (int y : new int[]{4, 8, 12})
+                for (int bore : new int[]{2, 6}) {
+                    var r = PipeRouter.route(slot, bore, new PipeRouter.End(4, 4, 24, -1), List.of(new PipeRouter.End(x, y, 20, -1)), new PipeRouter.End(140, 4, 24, -1), 60_000);
+                    assertEquals(bore == 2 ? null : "no path on leg 1", r.error);
+                    assertTrue(Router.LAST_EXPANSIONS.get() < 1000, "bore " + bore + ": " + Router.LAST_EXPANSIONS.get());
+                }
+    }
+
     /** A leg along an open floor is found at once, however long and whatever the pipe's size: the steps along it cost no more
      *  than the least there can be, so the search goes straight on (a thin pipe's didn't count as resting on the floor: a
      *  straight leg of 24 blocks took a quarter of a million steps, and one 8 blocks to the side of that was given up). */

@@ -897,8 +897,8 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     that crosses an earlier one on, the pieces of the legs before are in each leg's way, but for a cube of the pipe's width round
     the waypoint it starts at (`Router.Legs`); the legs before it stay as they are, and the search begins where they end
     (`Router.LegStart`): a click's has 200 ms, and a long route's first legs may take most of that. If it runs out of time the
-    answer is that ("too far or tangled"), not that the route crosses itself. A stop on the route's own earlier part is told
-    without a search (`Router.shut`). It rests on nothing of its own, so nothing is new to the gate: its replay is in the
+    answer is that ("too far or tangled"), not that the route crosses itself. A stop on the route's own earlier part, or in a
+    gap too narrow for the pipe (every way back from it ends within a few lattice steps), is told without a search (`Router.shut`). It rests on nothing of its own, so nothing is new to the gate: its replay is in the
     plain world. In the random scenes two in three such routes find a way (`PipeSelfCrossTest`: 635 of 943); most of the others have
     a waypoint on their own earlier leg. If none is found the first route stands, and is refused by the preview
     (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words: "Can't lay: the

@@ -504,10 +504,29 @@ public final class Router {
         return freeRefused(space, kind, p, -1, e.dir()) == null;
     }
 
-    /** Is every step into a leg's end refused (a port's: the one straight into it)? */
-    private static boolean shut(PipeRouter.Space space, RouteKind kind, PipeRouter.End e) {
-        long[] p = {e.x(), e.y(), e.z()};
-        for (int d = 0; d < 6; d++) if ((e.dir() < 0 || d == e.dir()) && freeRefused(space, kind, p, -1, d) == null) return false;   // (a step in, seen from the end)
+    /** Lattice points shut looks at from a leg's end: more than a pocket a pipe doesn't fit out of has, few to a search. */
+    private static final int POCKET = 64;
+
+    /**
+     * Is a leg's end b shut in from its start a: every step into it refused (a port's: the one straight into it), or every
+     * way back from there at its end within POCKET points? Any direction is taken from each point, doubling back too, so what
+     * the search finds is never refused; one it isn't sure of is left to it.
+     */
+    private static boolean shut(PipeRouter.Space space, RouteKind kind, PipeRouter.End a, PipeRouter.End b) {
+        List<PipeRouter.End> found = new ArrayList<>(List.of(b));
+        java.util.Set<PipeRouter.End> seen = new java.util.HashSet<>();
+        for (int i = 0; i < found.size(); i++) {
+            PipeRouter.End e = found.get(i);
+            long[] p = {e.x(), e.y(), e.z()};
+            if (at(p, a)) return false;
+            for (int d = 0; d < 6; d++) {
+                if (e.dir() >= 0 && d != e.dir() || freeRefused(space, kind, p, -1, d) != null) continue;   // (a step in, seen from the end)
+                int[] v = CableRouter.DV[d];
+                PipeRouter.End q = new PipeRouter.End(p[0] + v[0] * kind.lattice(), p[1] + v[1] * kind.lattice(), p[2] + v[2] * kind.lattice(), -1);
+                if (seen.add(q)) found.add(q);
+            }
+            if (found.size() > POCKET) return false;
+        }
         return true;
     }
 
@@ -538,9 +557,9 @@ public final class Router {
             int leaveDir = leg == 0 ? a.dir() : -1;
             int arrive = arrive(stops, leg);
             PipeRouter.Space s = leg == 0 ? space : legs.of(space, new LegStart(leg, List.copyOf(pts), arriveDir));
-            // (a stop with no way in, on the route's own earlier part or in a gap too narrow for this pipe, is told at once:
-            // in the open the search would go on to its limits)
-            List<long[]> p = !at(new long[]{a.x(), a.y(), a.z()}, b) && shut(s, kind, b) ? null : freeLeg(s, kind, a, b, leaveDir, arriveDir, arrive, deadline);
+            // (a stop with no way in, on the route's own earlier part or in a gap too narrow for this pipe, also one it could
+            // move a step or two in, is told at once: in the open the search would go on to its limits)
+            List<long[]> p = shut(s, kind, a, b) ? null : freeLeg(s, kind, a, b, leaveDir, arriveDir, arrive, deadline);
             if (p == null) return new PipeRouter.Result(null, leg == 0 && stops.size() == 2 ? "no path" : "no path on leg " + (leg + 1));
             int steps = p.size() - 1;
             if (leg > 0) p.remove(0);
