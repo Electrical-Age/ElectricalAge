@@ -165,6 +165,39 @@ public final class FuelQuality {
         return foulRate(coking, ENGINE_BALANCE) * 3600 / (FOUL_SECONDS * ENGINE_SLOWER);
     }
 
+    /** From this fouling a readout says so without sneaking; under the trace, not at all. */
+    private static final double FOUL_LOUD = 0.25, FOUL_TRACE = 0.01;
+
+    /** An engine's Fouling line in Jade ("12 % fouled (88 % power)"): see the general form. */
+    public static void putFouling(mods.eln.compat.jade.ProbeLines info, double foul, boolean loud) {
+        putFouling(info, mods.eln.i18n.I18N.tr("Fouling"), mods.eln.i18n.I18N.tr("%.0f %% fouled (%.0f %% power)"), foul, loud);
+    }
+
+    /**
+     * A fouling line under key, format taking the percent fouled and the percent left: a headline if it is past
+     * FOUL_LOUD, else a detail. Called twice, with loud where the headline goes and without where the detail goes.
+     */
+    public static void putFouling(mods.eln.compat.jade.ProbeLines info, String key, String format, double foul, boolean loud) {
+        if (!(foul > FOUL_TRACE) || foul > FOUL_LOUD != loud) return;
+        String line = String.format(format, foul * 100, (1 - foul) * 100);
+        if (loud) info.headline(key, line);
+        else info.detail(key, line);
+    }
+
+    /**
+     * An engine's Fuel quality line in Jade: how the liquid layer species id is in suits the window lo..hi, how fast it
+     * fouls (not if it chokes the engine, which then burns none of it) and its viscosity. gasOnly: say of a choking
+     * liquid that the engine runs on the gas beside it.
+     */
+    public static String qualityLine(FluidNode v, int id, double lo, double hi, double choke, boolean gasOnly) {
+        Rating q = rate(v, id, lo, hi);
+        String visc = EaUnits.viscosityText(layerViscosity(v, id));
+        if (q.choked(choke)) return describe(q, choke) + (gasOnly ? " " + mods.eln.i18n.I18N.tr("(burning gas only)") : "") + "; " + visc;
+        double perHour = engineFoulPerHour(q.coking());
+        return String.format("%s; %s; %s", describe(q, choke),
+            perHour > 0 ? String.format(mods.eln.i18n.I18N.tr("fouls ~%.0f %%/h"), perHour * 100) : mods.eln.i18n.I18N.tr("burns clean"), visc);
+    }
+
     /** The viscosity (Pa s) of the liquid layer species id is in at the node's temperature: a log mix by mass (Arrhenius). */
     public static double layerViscosity(FluidNode n, int id) {
         double total = id < 0 ? 0 : EaUnits.layerLiquid(n, id);

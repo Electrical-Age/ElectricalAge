@@ -499,21 +499,17 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
         var info = mods.eln.compat.jade.ProbeLines.of();
         double rads = getShaft().getRads();
         info.headline(I18N.tr("State"), status());
-        if (foul > 0.25) info.headline(I18N.tr("Fouling"), String.format(I18N.tr("%.0f %% fouled (%.0f %% power)"), foul * 100, (1 - foul) * 100));
+        FuelQuality.putFouling(info, foul, true);
         info.headline(I18N.tr("Speed"), Utils.plotRads("", rads));
         info.headline(I18N.tr("Shaft power"), Utils.plotPower("", shaftW));
         info.detail(I18N.tr("Fuel"), fuelIn.vessel == null ? I18N.tr("Empty") : EaUnits.composition(fuelIn.vessel) + ", "
             + EaUnits.barReading(fuelIn.vessel.P()) + ", " + mods.eln.api.Meters.watts(fuelW));
         if (fuelIn.vessel != null && fuelIn.feedId() >= 0) {
-            var q = FuelQuality.rate(fuelIn.vessel, fuelIn.feedId(), FuelQuality.TURBINE_LO, FuelQuality.TURBINE_HI);
-            double rate = FuelQuality.foulRate(q.coking(), FuelQuality.ENGINE_BALANCE);
-            String visc = EaUnits.viscosityText(FuelQuality.layerViscosity(fuelIn.vessel, fuelIn.feedId()));
-            // (choked: no fouling clause, it burns none; a choking liquid beside fuel gas: it burns the gas only)
-            info.detail(I18N.tr("Fuel quality"), q.choked(FuelQuality.TURBINE_CHOKE) ? FuelQuality.describe(q, FuelQuality.TURBINE_CHOKE) + (choked() ? "" : " " + I18N.tr("(burning gas only)")) + "; " + visc : String.format("%s; %s; %s", FuelQuality.describe(q, FuelQuality.TURBINE_CHOKE),
-                rate > 0 ? String.format(I18N.tr("fouls ~%.0f %%/h"), FuelQuality.engineFoulPerHour(q.coking()) * 100) : I18N.tr("burns clean"),
-                visc));
+            // (a choking liquid beside fuel gas: it burns the gas only)
+            info.detail(I18N.tr("Fuel quality"), FuelQuality.qualityLine(fuelIn.vessel, fuelIn.feedId(),
+                FuelQuality.TURBINE_LO, FuelQuality.TURBINE_HI, FuelQuality.TURBINE_CHOKE, !choked()));
         }
-        if (foul > 0.01 && foul <= 0.25) info.detail(I18N.tr("Fouling"), String.format(I18N.tr("%.0f %% fouled (%.0f %% power)"), foul * 100, (1 - foul) * 100));
+        FuelQuality.putFouling(info, foul, false);
         info.detail(I18N.tr("Exhaust"), exhaustPiped ? mods.eln.api.Meters.celsius(exhaust == null ? 0 : exhaust.T() - Water.T0) + ", " + I18N.tr("piped") : I18N.tr("Venting"));
         info.detail(I18N.tr("Fuel valve"), tripped ? I18N.tr("Tripped (overspeed)") : String.format("%.0f %%%s", gate * 100, manual() ? " (" + I18N.tr("manual") + ")" : ""));
         return info;

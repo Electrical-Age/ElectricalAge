@@ -990,7 +990,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         val waterAtBurner = v != null && atBurner == mods.eln.sim.fluid.SpeciesRegistry.WATER
         if (gasEscapingKgS > GAS_FIRE_KG_S) info.headline(I18N.tr("Relief"), I18N.tr("Venting fuel gas!"))
         if (waterAtBurner) info.headline(I18N.tr("Burner"), I18N.tr("Water at burner (fire out)"))
-        else if (coke > 0.25) info.headline(I18N.tr("Burner"), String.format(I18N.tr("%.0f %% coked (%.0f %% output)"), coke * 100, (1 - coke) * 100))
+        else mods.eln.sim.fluid.FuelQuality.putFouling(info, I18N.tr("Burner"), I18N.tr("%.0f %% coked (%.0f %% output)"), coke, true)
         val air = airJade()
         val airStarved = airAskKgS > 0 && airRatio < 0.9
         if (air != null && airStarved) info.headline(I18N.tr("Air"), air)
@@ -1001,7 +1001,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
             info.headline(I18N.tr("Fuel"), if (mb < 0.5) I18N.tr("Empty") else mods.eln.sim.fluid.EaUnits.tank(mb, TANK_MB))
             if (mb >= 0.5) info.detail(I18N.tr("Contents"), mods.eln.sim.fluid.EaUnits.composition(v))
         }
-        if (coke > 0.01 && coke <= 0.25 && !waterAtBurner) info.detail(I18N.tr("Burner"), String.format(I18N.tr("%.0f %% coked (%.0f %% output)"), coke * 100, (1 - coke) * 100))
+        if (!waterAtBurner) mods.eln.sim.fluid.FuelQuality.putFouling(info, I18N.tr("Burner"), I18N.tr("%.0f %% coked (%.0f %% output)"), coke, false)
         if (air != null && !airStarved) info.detail(I18N.tr("Air"), air)
         info.detail(I18N.tr("Flue"), flue.jade())
         if (!mainSwitch && fittedW() > 0 && !isBurnt()) info.headlineFirst(I18N.tr("State"), I18N.tr("Switched off"))

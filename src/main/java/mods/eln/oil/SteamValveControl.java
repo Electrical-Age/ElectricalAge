@@ -1,5 +1,6 @@
 package mods.eln.oil;
 
+import mods.eln.i18n.I18N;
 import mods.eln.misc.Utils;
 import mods.eln.network.ClientValues;
 import mods.eln.node.transparent.TransparentNodeElement;
@@ -84,6 +85,12 @@ public final class SteamValveControl {
     public double limit() {
         limit = controlExternal ? control.getNormalized() : hasRegulator() ? regulated : throttle;
         return limit;
+    }
+
+    /** Jade's Control line: external, the regulator or the throttle, with what it is set to; limit: the valve's limit now. */
+    public void putControl(mods.eln.compat.jade.ProbeLines info, double limit) {
+        info.detail(I18N.tr("Control"), controlExternal ? I18N.tr("External (%1$)", Utils.plotPercent(limit))
+            : hasRegulator() ? String.format(I18N.tr("Regulator (%.1f bar)"), targetBar) : I18N.tr("Throttle (%1$)", Utils.plotPercent(throttle)));
     }
 
     /** A screen event; true if it was one of these (the element then publishes). */
