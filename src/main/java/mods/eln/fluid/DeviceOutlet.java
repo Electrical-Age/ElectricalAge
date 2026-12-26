@@ -76,11 +76,6 @@ public final class DeviceOutlet {
     /** mB taken out of the vessel into the block on the flange (unpiped), for tests. */
     public long exported;
 
-    /**
-     * outletKey: the old PortBridge's save key (its stub's contents load as the outlet's); vesselMb: the old tank's size;
-     * mbPerS and headPa: the old push's rate (mB/s of crude) and the pressure it pushed against; open: a basin that
-     * breathes, else sealed with a gas line; live: crude made is live.
-     */
     /** What its port is for, as the player reads it pointing at it (node.voxel.PortAt; null: not named, PortLabelCases fails). */
     String label;
 
@@ -90,6 +85,11 @@ public final class DeviceOutlet {
         return this;
     }
 
+    /**
+     * outletKey: the old PortBridge's save key (its stub's contents load as the outlet's); vesselMb: the old tank's size;
+     * mbPerS and headPa: the old push's rate (mB/s of crude) and the pressure it pushed against; open: a basin that
+     * breathes, else sealed with a gas line; live: crude made is live.
+     */
     public DeviceOutlet(String outletKey, double vesselMb, double mbPerS, double headPa, boolean open, boolean live) {
         this.outletKey = outletKey;
         this.vesselM3 = vesselMb * EaUnits.KG_PER_MB_WATER / Water.RHO_L;
@@ -108,11 +108,7 @@ public final class DeviceOutlet {
      */
     public DeviceOutlet only(Fluid fluid) {
         only = fluid;
-        spec.liquids(id -> {
-            var ph = FluidSpecies.of(only);
-            return ph != null && ph.id() == id;
-        });
-        return this;
+        return takes(fluid);
     }
 
     /** Its save keys, for a device with more than one vessel: the vessel's, and the old fluid tank's (read()). */

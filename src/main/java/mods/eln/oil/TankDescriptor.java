@@ -292,15 +292,7 @@ public class TankDescriptor extends TransparentNodeDescriptor {
 
     /** A part of the window's whole height, scaled in y by `share` about `about` (px). */
     void drawScaled(String name, float about, float share) {
-        var l = obj == null ? null : obj.getPart(name);
-        if (l == null) return;
-        float at = about / 16f - 0.5f;
-        mods.eln.gl.GL11.glPushMatrix();
-        mods.eln.gl.GL11.glTranslatef(0, at, 0);
-        mods.eln.gl.GL11.glScalef(1, share, 1);
-        mods.eln.gl.GL11.glTranslatef(0, -at, 0);
-        l.draw();
-        mods.eln.gl.GL11.glPopMatrix();
+        mods.eln.anim.Fill.drawAbout(obj == null ? null : obj.getPart(name), about / 16f - 0.5f, share);
     }
 
     @Override
