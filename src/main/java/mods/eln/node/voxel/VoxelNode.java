@@ -1359,10 +1359,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     /**
-     * The free lattice point (4, 8, 12 each way) on pipe nearest the block-local point (hx, hy, hz; 0..1) for a fitting:
-     * {x, y, z, axis}, the pipe's axis there (-1 where it doesn't run straight 2 voxels either way: an end, a bend), or
-     * null. straight: only where it runs straight. Points a valve, safety valve or sensor already holds are skipped (a
-     * click beside a sensor fitted the valve on the sensor's point, and said there was no room for its pin).
+     * The free lattice point (4, 8, 12 each way) on pipe nearest the block-local point (hx, hy, hz; 0..1) for a fitting or
+     * a route's join (PipePlacer.joinPoint): {x, y, z, axis}, the pipe's axis there (PipePart.straightAt), or null.
+     * straight: only where it runs straight. Points a valve, safety valve or sensor already holds are skipped (a click
+     * beside a sensor fitted the valve on the sensor's point, and said there was no room for its pin).
      */
     int[] fittingPoint(PipePart pipe, double hx, double hy, double hz, boolean straight) {
         int[] best = null;
@@ -1371,13 +1371,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             for (int y = 4; y <= 12; y += 4)
                 for (int z = 4; z <= 12; z += 4) {
                     if (!pipe.passes(x, y, z) || fittingAt(x, y, z)) continue;
-                    int axis = -1;
-                    for (int a = 0; a < 3; a++) {
-                        int[] lo = {x, y, z}, hi = {x, y, z};
-                        lo[a] -= 2;
-                        hi[a] += 2;
-                        if (pipe.passes(lo[0], lo[1], lo[2]) && pipe.passes(hi[0], hi[1], hi[2])) axis = a;
-                    }
+                    int axis = pipe.straightAt(x, y, z);
                     if (straight && axis < 0) continue;
                     double d = (x - hx * 16) * (x - hx * 16) + (y - hy * 16) * (y - hy * 16) + (z - hz * 16) * (z - hz * 16);
                     if (d < bd) {
@@ -1589,13 +1583,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         }
         for (int i = 0; i < parts.size(); i++) {
             if (!(parts.get(i) instanceof PipePart pipe) || !pipe.passes(x, y, z)) continue;
-            int axis = -1;
-            for (int a = 0; a < 3; a++) {
-                int[] lo = {x, y, z}, hi = {x, y, z};
-                lo[a] -= 2;
-                hi[a] += 2;
-                if (pipe.passes(lo[0], lo[1], lo[2]) && pipe.passes(hi[0], hi[1], hi[2])) axis = a;
-            }
+            int axis = pipe.straightAt(x, y, z);
             if (axis < 0) return mods.eln.i18n.I18N.tr("must fit on a straight pipe");
             BitSet others = new BitSet(4096), want = new BitSet(4096);
             for (int j = 0; j < parts.size(); j++) if (j != i) for (int[] b : parts.get(j).taken()) fill(others, b);

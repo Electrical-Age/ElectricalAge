@@ -725,22 +725,10 @@ public final class PipePlacer {
     static long[] joinPoint(Level level, BlockPos pos, net.minecraft.world.phys.Vec3 hit, net.minecraft.world.phys.Vec3 eye) {
         if (hit == null || !(level.getBlockEntity(pos) instanceof VoxelNodeEntity e) || !(e.getNode() instanceof VoxelNode n)) return null;
         VoxelPick.Met met = n.met(eye, hit);   // (the pipe by the line of sight, and where that line met it)
-        double hx = met.x() * 16, hy = met.y() * 16, hz = met.z() * 16;
         int idx = met.what().part();
         if (idx < 0 || !(n.parts.get(idx) instanceof PipePart pipe)) return null;
-        long[] best = null;
-        double bd = Double.MAX_VALUE;
-        for (int x = 4; x <= 12; x += 4)
-            for (int y = 4; y <= 12; y += 4)
-                for (int z = 4; z <= 12; z += 4) {
-                    if (!pipe.passes(x, y, z) || n.fittingAt(x, y, z)) continue;
-                    double d = (x - hx) * (x - hx) + (y - hy) * (y - hy) + (z - hz) * (z - hz);
-                    if (d < bd) {
-                        bd = d;
-                        best = new long[]{pos.getX() * 16L + x, pos.getY() * 16L + y, pos.getZ() * 16L + z};
-                    }
-                }
-        return best;
+        int[] at = n.fittingPoint(pipe, met.x(), met.y(), met.z(), false);
+        return at == null ? null : new long[]{pos.getX() * 16L + at[0], pos.getY() * 16L + at[1], pos.getZ() * 16L + at[2]};
     }
 
     /** Lay a route that ends joining a pipe at join (world voxels): the last block's piece goes in as a junction. */

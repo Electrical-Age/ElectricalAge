@@ -354,6 +354,18 @@ public final class PipePart extends VoxelPart {
         return false;
     }
 
+    /** The axis the centre line runs straight along at (x, y, z), 2 voxels either way, or -1 (an end, a bend). */
+    int straightAt(int x, int y, int z) {
+        int axis = -1;
+        for (int a = 0; a < 3; a++) {
+            int[] lo = {x, y, z}, hi = {x, y, z};
+            lo[a] -= 2;
+            hi[a] += 2;
+            if (passes(lo[0], lo[1], lo[2]) && passes(hi[0], hi[1], hi[2])) axis = a;
+        }
+        return axis;
+    }
+
     /** Split at a point on the centre line into two pipes ending there (null if it's not inside the line). Not for a burst
      *  one: the halves would be whole (VoxelNode.BURST_THERE refuses it first). */
     public PipePart[] splitAt(int x, int y, int z) {
