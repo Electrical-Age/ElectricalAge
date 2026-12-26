@@ -35,14 +35,14 @@ class SteamTurbineDescriptor(baseName: String, obj: Obj3D, val spec: SteamTurbin
     override fun addInformation(stack: ItemStack, player: Player?, list: MutableList<String>, par4: Boolean) {
         val p = spec.nominalPa / 1e5
         if (spec.wetBraking) {
-            list.add(Utils.plotPower("Low-pressure shaft steam turbine: up to ", spec.nominalP).trim() + String.format(" at %.1f bar.", p))
+            list.add(Utils.plotPower("Low-pressure shaft steam turbine: up to", spec.nominalP).trim() + String.format(" at %.1f bar.", p))
             list.add(String.format("Casing bursts over %.0f bar.", spec.burstPa / 1e5))
             mods.eln.client.ItemTooltips.detail(list,
                 "Requires vacuum exhaust (Plant Steam Condenser); wet steam brakes and damages blades.",
                 Utils.plotRads("Governor: rated ", ShaftSteamTurbineElement.RATED_RADS).trim() + " (shuts at +5 %, trips over +10 %).",
                 "Screen: throttle or inlet pressure regulator. Front signal overrides governor & trip.")
         } else {
-            list.add(Utils.plotPower("High-pressure shaft steam turbine: up to ", spec.nominalP).trim() + String.format(" at %.0f bar.", p))
+            list.add(Utils.plotPower("High-pressure shaft steam turbine: up to", spec.nominalP).trim() + String.format(" at %.0f bar.", p))
             list.add(String.format("Casing bursts over %.0f bar. Dry steam only.", spec.burstPa / 1e5))
             list.add("Might want a boiler with that.")   // (Baughn)
             mods.eln.client.ItemTooltips.detail(list,
@@ -100,7 +100,7 @@ class GasTurbineDescriptor(basename: String, obj: Obj3D) :
     override val rotating = arrayOf(obj.getPart("rotor"))
 
     override fun addInformation(stack: ItemStack, player: Player?, list: MutableList<String>, par4: Boolean) {
-        list.add(Utils.plotPower("Fast-response shaft turbine: up to ", GasTurbineElement.NOMINAL_P).trim() + String.format(" (%.0f %% efficiency).", GasTurbineElement.ETA * 100))
+        list.add(Utils.plotPower("Fast-response shaft turbine: up to", GasTurbineElement.NOMINAL_P).trim() + String.format(" (%.0f %% efficiency).", GasTurbineElement.ETA * 100))
         list.add(String.format("Burns gasoline, natural gas, or diesel. Needs spin-up over %.0f rad/s to ignite.",
             GasTurbineElement.CUTOFF * GasTurbineElement.RATED_RADS))
         list.add(String.format("Exhaust: %.0f °C.", GasTurbineElement.EXHAUST_T - 273.15))

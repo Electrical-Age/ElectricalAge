@@ -25,14 +25,15 @@ public final class LogGraph {
         g.fill(x, y, x + w, y + h, BACKGROUND);
         int gy = y + 5, gh = h - 5 - 11;
         if (gh < 8 || w < 20) return;
+        int left = x + 2; // where the time axis starts
         switch (log.mode) {
             case Logger.STACKED -> stacked(g, f, x, gy, w, gh, log, colour, compact);
             case Logger.LANES -> lanes(g, f, x, gy, w, gh, log, colour);
-            default -> lines(g, f, x, gy, w, gh, log, colour, compact);
+            default -> left = lines(g, f, x, gy, w, gh, log, colour, compact);
         }
         int n = log.size();
         String span = "-" + Utils.plotTimeSpan(n * log.samplingPeriod), now = "0";
-        g.text(f, span, x + 2, gy + gh + 2, TEXT, false);
+        g.text(f, span, left, gy + gh + 2, TEXT, false);
         g.text(f, now, x + w - 2 - f.width(now), gy + gh + 2, TEXT, false);
     }
 
@@ -40,7 +41,8 @@ public final class LogGraph {
         return DataLogs.format(v, s.unit).trim();
     }
 
-    static void lines(GuiGraphicsExtractor g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour, boolean compact) {
+    /** Returns the graph's left edge, right of the first axis' labels. */
+    static int lines(GuiGraphicsExtractor g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour, boolean compact) {
         var axes = LogAxes.layout(log.channelList());
         int ticksMax = compact ? 2 : Math.max(2, gh / 12 + 1);
         String[][] labels = new String[axes.size()][];
@@ -81,6 +83,7 @@ public final class LogGraph {
                 g.text(f, labels[i][t], tx, Math.max(gy - 4, Math.min(gy + gh - 4, ly)), textColour, false);
             }
         }
+        return gx;
     }
 
     /** Channel c's band and line over (gx, gy, gw, gh), signal lo..hi mapped to the bottom..top. */

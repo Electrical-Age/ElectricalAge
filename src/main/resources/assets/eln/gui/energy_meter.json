@@ -14,7 +14,7 @@
      "button": "password",
      "sample": [
       "Change password",
-      "Try password"
+      "Unlock"
      ],
      "fill": true
     }
@@ -26,8 +26,8 @@
     {
      "button": "state",
      "sample": [
-      "is off",
-      "is on"
+      "Output: Off",
+      "Output: On"
      ]
     },
     {
@@ -60,7 +60,7 @@
     {
      "button": "eunit",
      "sample": [
-      "KJ",
+      "kJ",
       "MJ",
       "GJ"
      ]
@@ -68,8 +68,8 @@
     {
      "button": "tunit",
      "sample": [
-      "H",
-      "D"
+      "h",
+      "d"
      ]
     },
     {
