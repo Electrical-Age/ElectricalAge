@@ -254,7 +254,7 @@ public final class CableAirCases {
                 hit = Vec3.atCenterOf(end).add(face.getStepX() * 0.5, -0.4, face.getStepZ() * 0.5);
                 BlockPos op = other.node.coordonate.pos();
                 var back = other.front.back().toEnumFacing();
-                started = c.kitClick(player, kit, a, up, Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+                started = c.kitClick(player, kit, a, up, TestContext.top(a), false);
                 before = c.previewAt(player, kit, end, face, hit);
                 laid = c.kitClick(player, kit, end, face, hit, false) && !mods.eln.node.voxel.RoutePlacer.active(player.getUUID());
                 after = c.previewAt(player, kit, end, face, hit);
@@ -262,8 +262,8 @@ public final class CableAirCases {
             } else {
                 end = c.at(5, 0, 4);
                 face = up;
-                hit = Vec3.atLowerCornerOf(end).add(0.5, 1, 0.5);
-                started = c.kitClick(player, kit, a, up, Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+                hit = TestContext.top(end);
+                started = c.kitClick(player, kit, a, up, TestContext.top(a), false);
                 c.kitClick(player, kit, end, face, hit, false);   // (a waypoint, then again there: the route ends)
                 laid = c.kitClick(player, kit, end, face, hit, false) && !mods.eln.node.voxel.RoutePlacer.active(player.getUUID());
                 after = c.previewAt(player, kit, end, face, hit);

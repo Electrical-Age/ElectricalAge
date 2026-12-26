@@ -408,14 +408,14 @@ public final class ToolbagCases {
                 ToolbagItem.select(bag, ToolbagItem.Kind.cable(LV, null));
                 pl.setItemInHand(InteractionHand.MAIN_HAND, bag);
                 BlockPos farFloor = c.at(8, 0, 3);
-                ToolbagItem.click(pl, level, bag, farFloor, Direction.UP, Vec3.atLowerCornerOf(farFloor).add(0.5, 1, 0.5), false);
+                ToolbagItem.click(pl, level, bag, farFloor, Direction.UP, TestContext.top(farFloor), false);
                 boolean farBag = CablePlacer.active(pl.getUUID()) || ToolbagItem.pendingForTests(pl.getUUID());
                 BlockPos near = c.at(2, 0, 3);
                 ToolbagItem.click(pl, level, bag, near, Direction.UP, Vec3.atLowerCornerOf(near).add(0.5, 2.5, 0.5), false);
                 boolean airBag = CablePlacer.active(pl.getUUID()) || ToolbagItem.pendingForTests(pl.getUUID());
                 ItemStack kit = CableKitItem.kit(LV, 600);
                 pl.setItemInHand(InteractionHand.MAIN_HAND, kit);
-                CablePlacer.use(pl, level, farFloor, Direction.UP, kit, Vec3.atLowerCornerOf(farFloor).add(0.5, 1, 0.5));
+                CablePlacer.use(pl, level, farFloor, Direction.UP, kit, TestContext.top(farFloor));
                 boolean farKit = CablePlacer.active(pl.getUUID());
                 CablePlacer.use(pl, level, near, Direction.UP, kit, Vec3.atLowerCornerOf(near).add(0.5, 2.5, 0.5));
                 boolean airKit = CablePlacer.active(pl.getUUID());
@@ -424,12 +424,12 @@ public final class ToolbagCases {
                 pl.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
                 BlockPos past = c.at(6, 0, 3);
                 var ctx = new net.minecraft.world.item.context.UseOnContext(pl, InteractionHand.MAIN_HAND,
-                    new net.minecraft.world.phys.BlockHitResult(Vec3.atLowerCornerOf(past).add(0.5, 1, 0.5), Direction.UP, past, false));
+                    new net.minecraft.world.phys.BlockHitResult(TestContext.top(past), Direction.UP, past, false));
                 kit.getItem().useOn(ctx);
                 boolean pastKit = CablePlacer.active(pl.getUUID());
                 BlockPos in = c.at(4, 0, 3);
                 kit.getItem().useOn(new net.minecraft.world.item.context.UseOnContext(pl, InteractionHand.MAIN_HAND,
-                    new net.minecraft.world.phys.BlockHitResult(Vec3.atLowerCornerOf(in).add(0.5, 1, 0.5), Direction.UP, in, false)));
+                    new net.minecraft.world.phys.BlockHitResult(TestContext.top(in), Direction.UP, in, false)));
                 boolean inKit = CablePlacer.active(pl.getUUID());
                 reach = String.format("route or pending: bag far %b, bag mid-air %b, kit far %b, kit mid-air %b, kit just past reach %b; within reach %b",
                     farBag, airBag, farKit, airKit, pastKit, inKit);
@@ -918,7 +918,7 @@ public final class ToolbagCases {
                         Vec3 portHit = Vec3.atLowerCornerOf(tp).add(0, 0.3, 0.5);
                         var ks = mods.eln.node.voxel.KitSupply.of(PipeKitItem.kitVoxels(0, 16 * 16));
                         BlockPos s1 = c.at(1, 0, 0);
-                        PipePlacer.use(pl, level, s1, Direction.UP, ks, Vec3.atLowerCornerOf(s1).add(0.5, 1, 0.5), false);
+                        PipePlacer.use(pl, level, s1, Direction.UP, ks, TestContext.top(s1), false);
                         PipePlacer.use(pl, level, tp, Direction.WEST, ks, portHit, false);
                         boolean piped = !PipePlacer.active(uuid) && c.voxelByEntity(c.at(3, 1, 1)) != null;
                         ItemStack bag = bag(CableKitItem.kit(SIGNAL, 300), PipeKitItem.kitVoxels(0, 600));

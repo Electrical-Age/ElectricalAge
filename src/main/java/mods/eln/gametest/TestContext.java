@@ -179,9 +179,14 @@ public interface TestContext {
         return kitClick(p, mods.eln.node.voxel.KitSupply.of(kit), on, face, hit, p.isSecondaryUseActive());
     }
 
+    /** The middle of block p's top face: where a click on the floor lands. */
+    static net.minecraft.world.phys.Vec3 top(BlockPos p) {
+        return net.minecraft.world.phys.Vec3.atLowerCornerOf(p).add(0.5, 1, 0.5);
+    }
+
     /** {@link #kitClick} on the middle of on's top face. */
     default boolean kitClick(net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply kit, BlockPos on, boolean sneak) {
-        return kitClick(p, kit, on, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(on).add(0.5, 1, 0.5), sneak);
+        return kitClick(p, kit, on, net.minecraft.core.Direction.UP, top(on), sneak);
     }
 
     /**

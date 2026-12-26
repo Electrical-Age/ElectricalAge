@@ -74,7 +74,7 @@ public final class RouteClientClickCases {
                     KitPreview.forget(p.getUUID());
                     var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 4));
                     BlockPos b = c.at(2 + 4 * i++, 0, 1);
-                    Vec3 mid = ClickCase.hitTop(b), off2 = Vec3.atLowerCornerOf(b).add(0.5 + off / 16.0, 1, 0.5);
+                    Vec3 mid = TestContext.top(b), off2 = Vec3.atLowerCornerOf(b).add(0.5 + off / 16.0, 1, 0.5);
                     c.kitClick(p, kit, b, up, mid, false);
                     String atStart = String.valueOf(KitPreview.previewForTests(p, kit, b, up, mid));
                     String stub = String.valueOf(KitPreview.previewForTests(p, kit, b, up, off2));
@@ -154,8 +154,8 @@ public final class RouteClientClickCases {
                 if (crossing)
                     for (int x = 1; x <= 3; x++) for (int z = 5; z <= 7; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                 BlockPos s = c.at(2, 0, 4), w = c.at(4, 0, 7);
-                c.kitClick(p, kit, s, up, ClickCase.hitTop(s), false);
-                c.kitClick(p, kit, w, up, ClickCase.hitTop(w), false);
+                c.kitClick(p, kit, s, up, TestContext.top(s), false);
+                c.kitClick(p, kit, w, up, TestContext.top(w), false);
                 var south = net.minecraft.core.Direction.SOUTH;
                 Vec3 hit = Vec3.atLowerCornerOf(furnace).add(0.5, 0.1, 1);
                 preview = String.valueOf(KitPreview.previewForTests(p, kit, furnace, south, hit));
@@ -217,14 +217,14 @@ public final class RouteClientClickCases {
             BlockPos fa = c.at(1, 0, 0), fb = c.at(6, 0, 0);
             long[] a = ClickCase.top(fa), b = ClickCase.top(fb);
             try {
-                c.kitClick(p, kit, fa, up, ClickCase.hitTop(fa), false);
-                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
+                c.kitClick(p, kit, fa, up, TestContext.top(fa), false);
+                c.kitClick(p, kit, fb, up, TestContext.top(fb), false);
                 byte[] stale = RouteSync.clickBytesForTests(p, ClickCase.path(a, new long[]{a[0], a[1], a[2] + 32}, new long[]{b[0], b[1], b[2] + 32}, b));
-                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), true);   // (undo)
-                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);   // (the waypoint again: one waypoint, a new revision)
+                c.kitClick(p, kit, fb, up, TestContext.top(fb), true);   // (undo)
+                c.kitClick(p, kit, fb, up, TestContext.top(fb), false);   // (the waypoint again: one waypoint, a new revision)
                 int before = kit.length();
                 RouteSync.receiveForTests(p, stale);
-                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
+                c.kitClick(p, kit, fb, up, TestContext.top(fb), false);
                 got = "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length());
             } catch (java.io.IOException e) {
                 got = e.toString();
@@ -279,44 +279,44 @@ public final class RouteClientClickCases {
             var kit = KitSupply.of(p.getMainHandItem());
             try {
                 BlockPos fa = c.at(1, 0, 1), fb = c.at(6, 0, 1);
-                c.kitClick(p, kit, fa, up, ClickCase.hitTop(fa), false);
-                KitPreview.Answer a = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, ClickCase.hitTop(fb));
+                c.kitClick(p, kit, fa, up, TestContext.top(fa), false);
+                KitPreview.Answer a = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, TestContext.top(fb));
                 rows.add("the client's preview to a waypoint", a == null ? "none" : a.ok() + " " + a.message() + " " + (a.raw() != null), "true Cable: 5 blocks...");
                 if (a != null && a.raw() != null) send(p, a);
-                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
+                c.kitClick(p, kit, fb, up, TestContext.top(fb), false);
                 rows.add("its route taken with the click: a waypoint", RoutePlacer.waypoints(p.getUUID()), "1");
                 int before = kit.length();
-                KitPreview.Answer b = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, ClickCase.hitTop(fb));
+                KitPreview.Answer b = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, TestContext.top(fb));
                 rows.add("the preview there again: the open end", b == null ? "none" : b.ok() + " " + b.message(), "true Cable: 5 blocks \u2014 open end");
                 if (b != null && b.raw() != null) send(p, b);
-                c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
+                c.kitClick(p, kit, fb, up, TestContext.top(fb), false);
                 rows.add("laid, charged what the preview said", "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()),
                     "active false, charged 80");
 
                 // the client's watch on the route drawn (lane 8, nothing laid there): a block far off it changes nothing
                 // seen, a block put on it is seen (the preview is worked out again then)
                 BlockPos wa = c.at(1, 0, 8), wb = c.at(6, 0, 8);
-                c.kitClick(p, kit, wa, up, ClickCase.hitTop(wa), false);
-                boolean far = mods.eln.node.voxel.ClientRoutePreview.seesChangeForTests(level, p, wb, up, ClickCase.hitTop(wb),
+                c.kitClick(p, kit, wa, up, TestContext.top(wa), false);
+                boolean far = mods.eln.node.voxel.ClientRoutePreview.seesChangeForTests(level, p, wb, up, TestContext.top(wb),
                     () -> level.setBlockAndUpdate(c.at(9, 1, 3), Blocks.STONE.defaultBlockState()));
-                boolean on = mods.eln.node.voxel.ClientRoutePreview.seesChangeForTests(level, p, wb, up, ClickCase.hitTop(wb),
+                boolean on = mods.eln.node.voxel.ClientRoutePreview.seesChangeForTests(level, p, wb, up, TestContext.top(wb),
                     () -> level.setBlockAndUpdate(c.at(3, 1, 8), Blocks.STONE.defaultBlockState()));
                 rows.add("the client's watch: a block far off the route drawn unseen, one on it seen", far + " " + on, "false true");
                 RoutePlacer.forget(p.getUUID());
 
                 // lane 5: previewed, then a block put into the path before the click
                 BlockPos ga = c.at(1, 0, 5), gb = c.at(6, 0, 5);
-                c.kitClick(p, kit, ga, up, ClickCase.hitTop(ga), false);
-                KitPreview.Answer d = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, gb, up, ClickCase.hitTop(gb));
+                c.kitClick(p, kit, ga, up, TestContext.top(ga), false);
+                KitPreview.Answer d = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, gb, up, TestContext.top(gb));
                 level.setBlockAndUpdate(c.at(3, 1, 5), Blocks.STONE.defaultBlockState());
                 KitPreview.clearNoteForTests(p.getUUID());
                 if (d != null && d.raw() != null) send(p, d);
-                c.kitClick(p, kit, gb, up, ClickCase.hitTop(gb), false);
+                c.kitClick(p, kit, gb, up, TestContext.top(gb), false);
                 rows.add("a block put into the previewed path: the click refused", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
                     "0 Can't add the waypoint: the route doesn't fit there now...");
-                KitPreview.Answer e = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, gb, up, ClickCase.hitTop(gb));
+                KitPreview.Answer e = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, gb, up, TestContext.top(gb));
                 if (e != null && e.raw() != null) send(p, e);
-                c.kitClick(p, kit, gb, up, ClickCase.hitTop(gb), false);
+                c.kitClick(p, kit, gb, up, TestContext.top(gb), false);
                 rows.add("the preview again goes round it: taken", (e != null && e.ok()) + " " + (e == null ? "" : e.message()) + ", " + RoutePlacer.waypoints(p.getUUID()) + " waypoint(s)",
                     "true Cable: ...");
                 rows.add("(... and the click added the waypoint)", RoutePlacer.waypoints(p.getUUID()), "1");
@@ -378,10 +378,6 @@ public final class RouteClientClickCases {
             return out;
         }
 
-        static Vec3 hitTop(BlockPos p) {
-            return Vec3.atLowerCornerOf(p).add(0.5, 1, 0.5);
-        }
-
         public void build(TestContext c) {
             var level = c.level();
             var p = c.player();
@@ -404,39 +400,39 @@ public final class RouteClientClickCases {
                 long[] a = top(fa), b = top(fb);
                 List<CableRouter.Step> detour = path(a, new long[]{a[0], a[1], a[2] + 32}, new long[]{b[0], b[1], b[2] + 32}, b);
                 int before = kit.length();
-                c.kitClick(p, kit, fa, up, hitTop(fa), false);
+                c.kitClick(p, kit, fa, up, TestContext.top(fa), false);
                 RouteSync.sendClickForTests(p, detour, 0);
-                c.kitClick(p, kit, fb, up, hitTop(fb), false);
+                c.kitClick(p, kit, fb, up, TestContext.top(fb), false);
                 rows.add("the client's route to a waypoint is taken", RoutePlacer.waypoints(p.getUUID()), "1");
                 RouteSync.sendClickForTests(p, detour, 0);
-                c.kitClick(p, kit, fb, up, hitTop(fb), false);
+                c.kitClick(p, kit, fb, up, TestContext.top(fb), false);
                 rows.add("again there: laid, charged the detour's 144 voxels (the server's route: 80)",
                     "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()), "active false, charged 144");
 
                 // lane 5: a waypoint whose route runs through the stone: refused with the reason
                 BlockPos ga = c.at(1, 0, 5), gb = c.at(6, 0, 5);
-                c.kitClick(p, kit, ga, up, hitTop(ga), false);
+                c.kitClick(p, kit, ga, up, TestContext.top(ga), false);
                 KitPreview.clearNoteForTests(p.getUUID());
                 RouteSync.sendClickForTests(p, path(a5, b5), 0);
-                c.kitClick(p, kit, gb, up, hitTop(gb), false);
+                c.kitClick(p, kit, gb, up, TestContext.top(gb), false);
                 rows.add("a waypoint through a block: refused", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
                     "0 Can't add the waypoint: the route doesn't fit there now...");
                 // ... for another plan: not taken, the server routes round the stone
                 RouteSync.sendClickForTests(p, path(a5, b5), 1);
-                c.kitClick(p, kit, gb, up, hitTop(gb), false);
+                c.kitClick(p, kit, gb, up, TestContext.top(gb), false);
                 rows.add("a route for another plan: the server routes", RoutePlacer.waypoints(p.getUUID()), "1");
                 RouteSync.dropForTests(p);
                 RoutePlacer.forget(p.getUUID());
                 // ... to another end: not taken, the server routes
-                c.kitClick(p, kit, ga, up, hitTop(ga), false);
+                c.kitClick(p, kit, ga, up, TestContext.top(ga), false);
                 RouteSync.sendClickForTests(p, path(a5, new long[]{b5[0] + 16, b5[1], b5[2]}), 0);
-                c.kitClick(p, kit, gb, up, hitTop(gb), false);
+                c.kitClick(p, kit, gb, up, TestContext.top(gb), false);
                 rows.add("a route to another end: the server routes", RoutePlacer.waypoints(p.getUUID()), "1");
                 RoutePlacer.forget(p.getUUID());
                 // ... bytes that don't read: not taken, the server routes
-                c.kitClick(p, kit, ga, up, hitTop(ga), false);
+                c.kitClick(p, kit, ga, up, TestContext.top(ga), false);
                 RouteSync.sendBytesForTests(p, new byte[]{1, 2, 3});
-                c.kitClick(p, kit, gb, up, hitTop(gb), false);
+                c.kitClick(p, kit, gb, up, TestContext.top(gb), false);
                 rows.add("bytes that don't read: the server routes", RoutePlacer.waypoints(p.getUUID()), "1");
                 RoutePlacer.forget(p.getUUID());
 
@@ -449,7 +445,7 @@ public final class RouteClientClickCases {
                 BlockPos ja = c.at(1, 0, 8);
                 long[] a8 = top(ja);
                 int before8 = kit.length();
-                c.kitClick(p, kit, ja, up, hitTop(ja), false);
+                c.kitClick(p, kit, ja, up, TestContext.top(ja), false);
                 if (je != null) {
                     List<CableRouter.Step> toJoin = path(a8, new long[]{a8[0], a8[1], a8[2] - 32}, new long[]{je.x(), a8[1], a8[2] - 32}, new long[]{je.x(), je.y(), je.z()});
                     RouteSync.sendClickForTests(p, toJoin, 0);

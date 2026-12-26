@@ -1030,14 +1030,14 @@ public final class PipeCases {
             kitBefore = PipeKitItem.voxelsOf(kit);
             BlockPos a = ctx.at(1, 0, 1), b = ctx.at(5, 0, 1);
             var up = net.minecraft.core.Direction.UP;
-            started = ctx.kitClick(p, kit, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5));
-            boolean handled = ctx.kitClick(p, kit, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5));
+            started = ctx.kitClick(p, kit, a, up, TestContext.top(a));
+            boolean handled = ctx.kitClick(p, kit, a, up, TestContext.top(a));
             int wps = mods.eln.node.voxel.RoutePlacer.waypoints(p.getUUID());
             boolean on = mods.eln.node.voxel.PipePlacer.active(p.getUUID());
             startRefused = handled && wps == 0 && on;
             startSpot = "handled " + handled + ", waypoints " + wps + ", route on " + on;
-            waypoint = ctx.kitClick(p, kit, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5));
-            finished = ctx.kitClick(p, kit, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5));
+            waypoint = ctx.kitClick(p, kit, b, up, TestContext.top(b));
+            finished = ctx.kitClick(p, kit, b, up, TestContext.top(b));
             kitAfter = PipeKitItem.voxelsOf(kit);
             for (int x = 0; x < width(); x++) {
                 VoxelNode n = ctx.voxelByEntity(ctx.at(x, 1, 1));
@@ -1198,18 +1198,18 @@ public final class PipeCases {
             };
             BlockPos a = ctx.at(1, 0, 1), b = ctx.at(5, 0, 1);
             var up = net.minecraft.core.Direction.UP;
-            ctx.kitClick(p, wide, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
+            ctx.kitClick(p, wide, a, up, TestContext.top(a), false);
             var first = mods.eln.node.voxel.RouteSync.stateForTests(p.getUUID());
             // (the plain kit clicked now: another spec, so a new route from here, not this one's waypoint)
-            ctx.kitClick(p, plain, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5), false);
+            ctx.kitClick(p, plain, b, up, TestContext.top(b), false);
             var second = mods.eln.node.voxel.RouteSync.stateForTests(p.getUUID());
             restarted = first.active() && WIDE.equals(first.spec()) && second.active() && second.id() != first.id()
                 && mods.eln.node.voxel.PipeSpec.IRON.equals(second.spec()) && second.waypoints().isEmpty();
             specs = "first " + first.spec() + ", then " + second.spec() + "; ";
             mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
-            ctx.kitClick(p, wide, a, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), false);
-            ctx.kitClick(p, wide, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5), false);
-            ctx.kitClick(p, wide, b, up, net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5), false);
+            ctx.kitClick(p, wide, a, up, TestContext.top(a), false);
+            ctx.kitClick(p, wide, b, up, TestContext.top(b), false);
+            ctx.kitClick(p, wide, b, up, TestContext.top(b), false);
             int pipes = 0, wideOnes = 0;
             for (int x = 0; x < width(); x++) {
                 VoxelNode n = ctx.voxelByEntity(ctx.at(x, 1, 1));
@@ -1327,8 +1327,8 @@ public final class PipeCases {
             var p = ctx.player();
             var up = net.minecraft.core.Direction.UP;
             BlockPos start = ctx.at(1, 0, 1), floor = ctx.at(4, 0, 1);
-            var startHit = net.minecraft.world.phys.Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5);
-            var floorHit = net.minecraft.world.phys.Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5);
+            var startHit = TestContext.top(start);
+            var floorHit = TestContext.top(floor);
             double x = p.getX(), y = p.getY(), z = p.getZ();
             p.snapTo(startHit.x, startHit.y + 0.5, startHit.z, 0, 90);
             try {
@@ -1401,13 +1401,13 @@ public final class PipeCases {
                 var ks = mods.eln.node.voxel.KitSupply.of(kit);
                 // a route from the floor to the free port: laid
                 BlockPos s1 = ctx.at(1, 0, 0);
-                mods.eln.node.voxel.PipePlacer.use(p, level, s1, up, ks, net.minecraft.world.phys.Vec3.atLowerCornerOf(s1).add(0.5, 1, 0.5), false);
+                mods.eln.node.voxel.PipePlacer.use(p, level, s1, up, ks, TestContext.top(s1), false);
                 mods.eln.node.voxel.PipePlacer.use(p, level, tp, west, ks, portHit, false);
                 laid = !mods.eln.node.voxel.PipePlacer.active(p.getUUID()) && ctx.voxelByEntity(ctx.at(3, 1, 1)) != null;
                 first = "route laid " + laid;
                 // a second route to it: refused, the route still on, nothing laid
                 BlockPos s2 = ctx.at(1, 0, 2);
-                mods.eln.node.voxel.PipePlacer.use(p, level, s2, up, ks, net.minecraft.world.phys.Vec3.atLowerCornerOf(s2).add(0.5, 1, 0.5), false);
+                mods.eln.node.voxel.PipePlacer.use(p, level, s2, up, ks, TestContext.top(s2), false);
                 preview = mods.eln.node.voxel.KitPreview.previewForTests(p, ks, tp, west, portHit);
                 var v = ctx.voxelByEntity(ctx.at(3, 1, 1));
                 int before = v == null ? -1 : v.parts.size();

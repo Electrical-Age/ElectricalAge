@@ -318,7 +318,7 @@ public final class FittingPinCases {
             var supply = mods.eln.node.voxel.KitSupply.of(kit);
             var upFace = net.minecraft.core.Direction.UP;
             try {
-                started = c.kitClick(player, supply, start, upFace, Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5), false);
+                started = c.kitClick(player, supply, start, upFace, TestContext.top(start), false);
                 double[] h = headMiddle(f);
                 Vec3 hit = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
                 preview = c.previewAt(player, supply, p, upFace, hit);
@@ -409,7 +409,7 @@ public final class FittingPinCases {
             var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
             var upFace = net.minecraft.core.Direction.UP;
             try {
-                c.kitClick(player, supply, start, upFace, Vec3.atLowerCornerOf(start).add(0.5, 1, 0.5), false);
+                c.kitClick(player, supply, start, upFace, TestContext.top(start), false);
                 double[] h = headMiddle(f);
                 Vec3 hit = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
                 preview = mods.eln.node.voxel.KitPreview.previewForTests(player, supply, p, upFace, hit);
@@ -876,7 +876,7 @@ public final class FittingPinCases {
                         if (e != null) err = "cables: " + e;
                         double[] h = headMiddle(v);
                         Vec3 head = Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16);
-                        boolean a = c.kitClick(player, supply, west, up, Vec3.atLowerCornerOf(west).add(0.5, 1, 0.5), false);
+                        boolean a = c.kitClick(player, supply, west, up, TestContext.top(west), false);
                         boolean b = c.kitClick(player, supply, p, up, head, false);   // (a waypoint on the floor under it)
                         boolean d = c.kitClick(player, supply, p, up, head, false);   // (again: the route ends there)
                         laid = "clicks " + a + " " + b + " " + d + "; note " + mods.eln.node.voxel.KitPreview.lastNoteForTests(player.getUUID());
@@ -888,8 +888,8 @@ public final class FittingPinCases {
                         String e = Laying.place(c.level(), p, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 8, 0, 8}), null);
                         if (e != null) err = "floor cable: " + e;
                         boolean a = c.kitClick(player, supply, p, up, Vec3.atLowerCornerOf(p).add(7.5 / 16, 1 / 16.0, 0.5), false);
-                        boolean b = c.kitClick(player, supply, east, up, Vec3.atLowerCornerOf(east).add(0.5, 1, 0.5), false);
-                        boolean d = c.kitClick(player, supply, east, up, Vec3.atLowerCornerOf(east).add(0.5, 1, 0.5), false);
+                        boolean b = c.kitClick(player, supply, east, up, TestContext.top(east), false);
+                        boolean d = c.kitClick(player, supply, east, up, TestContext.top(east), false);
                         laid = "clicks " + a + " " + b + " " + d + "; note " + mods.eln.node.voxel.KitPreview.lastNoteForTests(player.getUUID());
                     }
                     case "not_aimed" -> {
@@ -1023,7 +1023,7 @@ public final class FittingPinCases {
             var up = net.minecraft.core.Direction.UP;
             var level = c.level();
             BlockPos startBlock = north.above();
-            Vec3 startHit = Vec3.atLowerCornerOf(north).add(0.5, 1, 0.5);
+            Vec3 startHit = TestContext.top(north);
             if (from.equals("cable")) {
                 String e = Laying.place(level, startBlock, new CablePart(SIGNAL, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
                 if (e != null) {
@@ -1330,8 +1330,8 @@ public final class FittingPinCases {
                         BlockPos east = c.at(5, 0, 3);
                         try {
                             c.kitClick(player, supply, p, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(p).add(h[0] / 16, h[1] / 16, h[2] / 16), false);
-                            c.kitClick(player, supply, east, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(east).add(0.5, 1, 0.5), false);
-                            c.kitClick(player, supply, east, net.minecraft.core.Direction.UP, Vec3.atLowerCornerOf(east).add(0.5, 1, 0.5), false);
+                            c.kitClick(player, supply, east, net.minecraft.core.Direction.UP, TestContext.top(east), false);
+                            c.kitClick(player, supply, east, net.minecraft.core.Direction.UP, TestContext.top(east), false);
                         } finally {
                             mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
                         }

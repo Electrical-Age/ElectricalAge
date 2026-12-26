@@ -107,7 +107,7 @@ public final class RouteClientGrowthCases {
                 // a wall across the floor with a gap at its far end, so the far aim isn't straight on
                 for (int z = 0; z < 20; z++) for (int y = 1; y <= 2; y++) level.setBlockAndUpdate(c.at(10, y, z), Blocks.STONE.defaultBlockState());
                 BlockPos s = c.at(3, 0, 3);
-                Vec3 hs = Vec3.atLowerCornerOf(s).add(0.5, 1, 0.5);
+                Vec3 hs = TestContext.top(s);
                 if (branch) {   // (an old cable along x through the start's block: the start is a branch, on its join)
                     Laying.place(level, s.above(), new CablePart(LV, 0, new int[]{0, 0, 8, 16, 0, 8}), null);
                     hs = Vec3.atLowerCornerOf(s.above()).add(0.5, 1.01 / 16, 0.5);
@@ -133,7 +133,7 @@ public final class RouteClientGrowthCases {
                     "true...");
                 // a far aim, past the wall
                 BlockPos far = c.at(16, 0, 6);
-                Vec3 hf = Vec3.atLowerCornerOf(far).add(0.5, 1, 0.5);
+                Vec3 hf = TestContext.top(far);
                 long[][] join = new long[1][];
                 CableRouter.End at = CablePlacer.endAtForTests(level, far, up, hf, false, join, LV);
                 d.tick(level, p, new BlockHitResult(hf, up, far, false), ps, new RoutePlacer.Click(at, null, false, false, null), tick++);

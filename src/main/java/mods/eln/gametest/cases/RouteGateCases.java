@@ -72,7 +72,7 @@ public final class RouteGateCases {
             mods.eln.node.voxel.KitPreview.forget(p.getUUID());
             var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
             BlockPos a = c.at(1, 0, 1), b = c.at(6, 0, 1);
-            net.minecraft.world.phys.Vec3 ha = net.minecraft.world.phys.Vec3.atLowerCornerOf(a).add(0.5, 1, 0.5), hb = net.minecraft.world.phys.Vec3.atLowerCornerOf(b).add(0.5, 1, 0.5);
+            net.minecraft.world.phys.Vec3 ha = TestContext.top(a), hb = TestContext.top(b);
             try {
                 refuseAt = c.at(3, 1, 1);
                 mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
@@ -319,7 +319,7 @@ public final class RouteGateCases {
             PipePlacer.forget(p.getUUID());
             mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
             try {
-                for (int x : new int[]{1, 6, 6}) c.kitClick(p, kit, c.at(x, 0, 1), up, net.minecraft.world.phys.Vec3.atLowerCornerOf(c.at(x, 0, 1)).add(0.5, 1, 0.5), false);
+                for (int x : new int[]{1, 6, 6}) c.kitClick(p, kit, c.at(x, 0, 1), up, TestContext.top(c.at(x, 0, 1)), false);
                 return String.valueOf(mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID()));
             } finally {
                 PipePlacer.forget(p.getUUID());

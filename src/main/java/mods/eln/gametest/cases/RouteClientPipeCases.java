@@ -21,6 +21,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 
+import static mods.eln.gametest.TestContext.top;
+
 /**
  * Pipe routes a client sends with its clicks (RouteSync, PipePlacer's gate), as RouteClientClickCases has them for cables:
  * a route the server's rule allows is taken as it is and charged its own length, one that breaks it is refused with why,
@@ -47,10 +49,6 @@ public final class RouteClientPipeCases {
 
     static long[] plus(long[] p, long x, long z) {
         return new long[]{p[0] + x, p[1], p[2] + z};
-    }
-
-    static Vec3 top(BlockPos p) {
-        return Vec3.atLowerCornerOf(p).add(0.5, 1, 0.5);
     }
 
     /** The middle of the top of an iron pipe lying along the floor over block p. */
@@ -319,17 +317,13 @@ public final class RouteClientPipeCases {
         /** What stands between the server's answer and the client's where they differ (both). */
         static final String BUT = " BUT THE CLIENT: ";
 
-        static String text(List<int[]> boxes) {
-            return boxes.stream().map(java.util.Arrays::toString).toList().toString();
-        }
-
         /** The aim there: the server's line, "" if the client's and its outline are the same, else both. */
         static String both(TestContext c, KitSupply kit, BlockPos on, Direction face, Vec3 hit) {
             var p = c.player();
             KitPreview.Answer a = ClientRoutePreview.answerForTests(c.level(), p, on, face, hit);
             String line = KitPreview.previewForTests(p, kit, on, face, hit), mine = a == null ? "no preview" : a.message();
             List<int[]> server = KitPreview.previewBoxesForTests(p, kit, on, face, hit);
-            boolean same = String.valueOf(line).equals(mine) && text(server).equals(text(a.boxes()));
+            boolean same = String.valueOf(line).equals(mine) && PipeAimCases.Aim.text(server).equals(PipeAimCases.Aim.text(a.boxes()));
             return line + (same ? "" : BUT + mine + " " + server.size() + " / " + (a == null ? 0 : a.boxes().size()) + " boxes");
         }
 

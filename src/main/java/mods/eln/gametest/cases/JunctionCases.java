@@ -423,7 +423,7 @@ public final class JunctionCases {
                     c.check(id() + ": the route started before it burst", mods.eln.node.voxel.PipePlacer.active(p.getUUID()), "");
                     // (the waypoint it has again, the finish; then a new one)
                     for (BlockPos floor : how == How.BURST_SINCE ? new BlockPos[]{c.at(3, 0, 1)} : new BlockPos[]{c.at(3, 0, 1), c.at(3, 0, 2)}) {
-                        String said = c.previewAt(p, kit, floor, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5));
+                        String said = c.previewAt(p, kit, floor, net.minecraft.core.Direction.UP, TestContext.top(floor));
                         c.check(id() + ": aimed on, the preview says it is the start", want.equals(said), "" + said);
                         mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
                         c.kitClick(p, kit, floor, false);

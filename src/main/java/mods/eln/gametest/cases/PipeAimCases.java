@@ -385,7 +385,7 @@ public final class PipeAimCases {
             row(what + ": it has a port there", from != null && Math.abs(from.y() - (upper.getY() + y) * 16) < 1, true);
             c.kitClick(p, kit, upper, side, port, false);
             BlockPos floor = low.relative(side).below();
-            Vec3 hit = Vec3.atLowerCornerOf(floor).add(0.5, 1, 0.5);
+            Vec3 hit = TestContext.top(floor);
             ends(what + ": aimed at the floor before it, a waypoint", String.valueOf(c.previewAt(p, kit, floor, UP, hit)), WAYPOINT);
             for (int k = 0; k < 2; k++) c.kitClick(p, kit, floor, UP, hit, false);
             var ports = FluidPlacement.portsAt(c.level(), low).stream().filter(q -> q.face() == side.get3DDataValue()).toList();
@@ -452,11 +452,11 @@ public final class PipeAimCases {
             KitSupply kit = iron();
             BlockPos before = at.relative(left).below(), beforeFront = at.relative(front).below();
             click(c, kit, 1, 1, 0.5, 0.5);
-            c.kitClick(c.player(), kit, before, UP, Vec3.atLowerCornerOf(before).add(0.5, 1, 0.5), false);
+            c.kitClick(c.player(), kit, before, UP, TestContext.top(before), false);
             ends("a line along the floor to its left side, clicked again, says it goes to the cooling water",
-                String.valueOf(c.previewAt(c.player(), kit, before, UP, Vec3.atLowerCornerOf(before).add(0.5, 1, 0.5))), CONNECTS + ": Cooling water inlet");
-            c.kitClick(c.player(), kit, beforeFront, UP, Vec3.atLowerCornerOf(beforeFront).add(0.5, 1, 0.5), false);
-            ends("at its front, one port, by name too", String.valueOf(c.previewAt(c.player(), kit, beforeFront, UP, Vec3.atLowerCornerOf(beforeFront).add(0.5, 1, 0.5))), CONNECTS + ": Condensate outlet");
+                String.valueOf(c.previewAt(c.player(), kit, before, UP, TestContext.top(before))), CONNECTS + ": Cooling water inlet");
+            c.kitClick(c.player(), kit, beforeFront, UP, TestContext.top(beforeFront), false);
+            ends("at its front, one port, by name too", String.valueOf(c.previewAt(c.player(), kit, beforeFront, UP, TestContext.top(beforeFront))), CONNECTS + ": Condensate outlet");
             forget(c);
             downFrom(c, "the makeup inlet", at, at, left, 0.75);
         }
@@ -635,7 +635,7 @@ public final class PipeAimCases {
             c.level().setBlockAndUpdate(c.at(2, 1, 2), Blocks.CHEST.defaultBlockState());
             BlockPos t = c.at(6, 1, 2);
             PlumbingCases.tank(c, PlumbingCases.IRON_TANK, t, mods.eln.misc.Direction.XP);
-            Vec3 bad = on(c, 2, 2, 0.03, 0.5), good = on(c, 2, 6, 0.5, 0.5), onTank = Vec3.atLowerCornerOf(t).add(0.5, 1, 0.5);
+            Vec3 bad = on(c, 2, 2, 0.03, 0.5), good = on(c, 2, 6, 0.5, 0.5), onTank = TestContext.top(t);
             ItemStack pipe = PipeKitItem.kitVoxels(0, 16 * 16), cable = CableKitItem.kit(CablePart.tierOf("Low Voltage Cable"), 256);
             row("a pipe kit by a chest", aim(c, p, pipe, bad), NO_ROOM);
             row("then on good floor: the line goes", aim(c, p, pipe, good), "");

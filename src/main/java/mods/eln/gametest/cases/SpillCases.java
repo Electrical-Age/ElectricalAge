@@ -23,6 +23,8 @@ import net.minecraft.world.level.material.FluidState;
 import java.util.ArrayList;
 import java.util.List;
 
+import static mods.eln.gametest.cases.PourCases.at;
+
 /** Burst vessels: how strong the blast is, and what they spill (oil/Spill; Baughn 2026-12-25). */
 public final class SpillCases {
     private SpillCases() {
@@ -89,7 +91,7 @@ public final class SpillCases {
      * much of it (a cold 3 x 3 x 3 of gasoline went off like TNT: its heat over 0 C was counted), and for hot oil what is
      * over its boiling point.
      */
-    static final class Blast extends Room {
+    static final class Blast extends PourCases.Room {
         static final Object[][] ROWS = {
             // liquid, buckets a tank, C, blocks along each side, least and most strength
             {"eln:gasoline", 11, 20, 1, 1.0, 1.0}, {"eln:gasoline", 11, 20, 2, 1.0, 1.0}, {"eln:gasoline", 11, 20, 3, 1.0, 1.0},
@@ -140,28 +142,6 @@ public final class SpillCases {
         }
     }
 
-    static BlockState at(TestContext c, BlockPos p) {
-        return c.level().getBlockState(p);
-    }
-
-    abstract static class Room implements TestCase {
-        public int width() {
-            return 21;
-        }
-
-        public int height() {
-            return 20;
-        }
-
-        public int depth() {
-            return 21;
-        }
-
-        public int floorDepth() {
-            return 21;
-        }
-    }
-
     /** The liquids of the room: "fluid xN" for sources and "fluid ~N" for flowing blocks, by name. */
     static String lies(TestContext c, int w, int h, int d) {
         var n = new java.util.TreeMap<String, Integer>();
@@ -208,7 +188,7 @@ public final class SpillCases {
     enum Vessel { TANK, BOX, WATER_AND_OIL, BOILER_COLD, BOILER_HOT, STILL_POT, FURNACE, CART, GAS, TRACE, LIMITED, OFF }
 
     /** Each vessel burst in the world: every whole bucket a source, none over the vessel's top, the vessel empty after. */
-    static final class Spills extends Room {
+    static final class Spills extends PourCases.Room {
         final Vessel v;
         /** Every tank of the box. */
         final List<TankElement> tanks = new ArrayList<>();
@@ -298,7 +278,7 @@ public final class SpillCases {
     }
 
     /** Half a bucket: seen, and gone by itself. */
-    static final class Puddle extends Room {
+    static final class Puddle extends PourCases.Room {
         final PourCases.Liquid l;
         int blocks, gone = -1;
 
@@ -338,7 +318,7 @@ public final class SpillCases {
 
     /** Where 11 buckets come to lie: down a shaft; in a sealed cell, no more than fit; over a pool of the same; not over fire
      *  or lava, nor through a fence full of water; grass goes and drops. */
-    static final class Where extends Room {
+    static final class Where extends PourCases.Room {
         public String id() {
             return "spill_where_it_lies";
         }
@@ -404,7 +384,7 @@ public final class SpillCases {
     }
 
     /** A box of diesel burst at 270 C burns by itself, a cold one doesn't. */
-    static final class Fires extends Room {
+    static final class Fires extends PourCases.Room {
         int hot, cold, floating;
         String floats;
 
@@ -573,7 +553,7 @@ public final class SpillCases {
 
     /** Beside water: a tank of water on a shore leaves none on the lake; oil gets over a lake's surface and through kelp and
      *  seagrass to the floor beyond, and floats on water. */
-    static final class Lakes extends Room {
+    static final class Lakes extends PourCases.Room {
         public String id() {
             return "spill_beside_and_over_water";
         }
@@ -657,7 +637,7 @@ public final class SpillCases {
 
     /** Overheated, a vessel burns out and isn't torn open: nothing spills, and what it held is still there after a save, in
      *  Jade's lines, and once it is repaired. Burst, its Jade lines ask for no part. */
-    static final class Overheated extends Room {
+    static final class Overheated extends PourCases.Room {
         final Vessel v;
 
         Overheated(Vessel v) {
