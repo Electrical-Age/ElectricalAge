@@ -98,6 +98,15 @@ public class EnergyMeterRender extends SixNodeElementRender {
         return mods.eln.registry.ElnDeviceRegistry.lowVoltageCableDescriptor.render; // built-in cable
     }
 
+    /** The server's time: the client counts on by its own clock, which a slow server falls behind. Far off (a reset, a meter
+     *  just come near) it is shown at once. */
+    private void serverTime(double time) {
+        timeError = time - timerCouter;
+        if (Math.abs(timeError) <= 72 * 5) return;
+        timerCouter = time;
+        timeError = 0;
+    }
+
     @Override
     public void publishUnserialize(DataInputStream stream) {
         super.publishUnserialize(stream);
@@ -106,8 +115,7 @@ public class EnergyMeterRender extends SixNodeElementRender {
             switchState = stream.readBoolean();
             password = stream.readUTF();
             mod = Mod.valueOf(stream.readUTF());
-            timerCouter = stream.readDouble();
-            timeError = 0;
+            serverTime(stream.readDouble());
             // energyStack = stream.readDouble();
 
             energyUnit = stream.readByte();
@@ -130,11 +138,7 @@ public class EnergyMeterRender extends SixNodeElementRender {
                     error = stream.readDouble() - energyStack;
                 }
                 power = stream.readDouble();
-                timeError = stream.readDouble() - timerCouter; // the client counts on by its own clock, which a slow server falls behind
-                if (Math.abs(timeError) > 72 * 5) { // (seconds of it, and one just come near)
-                    timerCouter += timeError;
-                    timeError = 0;
-                }
+                serverTime(stream.readDouble());
                 serverPowerIdTimer = 0;
                 break;
             default:

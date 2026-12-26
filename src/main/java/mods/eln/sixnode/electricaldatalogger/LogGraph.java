@@ -62,6 +62,12 @@ public final class LogGraph {
         return DataLogs.format(v, s.unit).trim();
     }
 
+    /** Where a value of a scale stands in the graph. */
+    static int tickY(int gy, int gh, double value, LogChannel s) {
+        float frac = s.max == s.min ? 0 : (float) ((value - s.min) / (s.max - s.min));
+        return gy + gh - Math.round(frac * gh);
+    }
+
     /** Returns the graph's left and right edges, between the axes' labels. */
     static int[] lines(GuiGraphicsExtractor g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour, boolean compact) {
         var axes = LogAxes.layout(log.channelList());
@@ -86,16 +92,21 @@ public final class LogGraph {
             if (!compact) right += widths[i] + 4;
         }
         int gx = x + left, gw = w - left - right;
-        // the data first, the axes' labels over it
+        // the grid, the data over it, and the axes' labels over that
+        if (!axes.isEmpty()) {
+            LogChannel s = axes.get(0).scale();
+            for (double t : ticks[0]) {
+                int ty = tickY(gy, gh, t, s);
+                g.fill(gx, ty, gx + gw, ty + 1, t == 0 ? AXIS : GRID);
+            }
+        }
         g.fill(gx, gy + gh, gx + gw, gy + gh + 1, AXIS);
         for (int c = 0; c < log.channelCount(); c++) series(g, gx, gy, gw, gh, log, c, colour.applyAsInt(c), 0, 1);
         for (int i = 0; i < axes.size(); i++) {
             LogChannel s = axes.get(i).scale();
             int textColour = axes.size() == 1 ? TEXT : colour.applyAsInt(axes.get(i).channels().get(0));
             for (int t = 0; t < ticks[i].length; t++) {
-                float frac = s.max == s.min ? 0 : (float) ((ticks[i][t] - s.min) / (s.max - s.min));
-                int ty = gy + gh - Math.round(frac * gh);
-                if (i == 0) g.fill(gx, ty, gx + gw, ty + 1, ticks[i][t] == 0 ? AXIS : GRID);
+                int ty = tickY(gy, gh, ticks[i][t], s);
                 // compact: the ends of the first two axes, inside the graph (lanes show every channel's scale)
                 if (compact && i > 1) continue;
                 int lw = f.width(labels[i][t]);
