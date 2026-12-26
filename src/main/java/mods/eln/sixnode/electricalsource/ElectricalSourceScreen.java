@@ -22,7 +22,7 @@ public class ElectricalSourceScreen extends ElnScreen {
     @Override
     protected void init() {
         super.init();
-        text("now", () -> tr("Output voltage") + "  (" + tr("now %1$", Utils.plotVolt("", render.voltage)) + ")");
+        text("now", () -> tr("Output voltage") + " (" + tr("now %1$", mods.eln.api.Meters.volts(render.voltage)) + ")");
         text("unit", () -> "V");
         EaField f = field("voltage", () -> num(render.voltage), v -> {
             float x = EaField.parse(v);

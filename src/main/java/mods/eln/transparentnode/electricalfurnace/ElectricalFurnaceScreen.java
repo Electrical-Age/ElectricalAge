@@ -63,7 +63,7 @@ public class ElectricalFurnaceScreen extends ElnScreen {
     Component supplyText() {
         double u = nominalU();
         if (u <= 0) return Component.literal(tr("No heating element"));
-        return Component.literal(Utils.plotVolt("", render.voltage) + " / " + Utils.plotVolt("", u) + "  " + Utils.plotPower("", render.heatingCorpResistorP));
+        return Component.literal(mods.eln.api.Meters.volts(render.voltage) + " / " + mods.eln.api.Meters.volts(u) + ", " + mods.eln.api.Meters.watts(render.heatingCorpResistorP));
     }
 
     @Override

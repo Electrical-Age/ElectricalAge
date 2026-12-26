@@ -23,7 +23,7 @@ public class ElectricalMachineScreen extends ElnScreen {
     protected void init() {
         super.init();
         progress("process", () -> render.processState);
-        var g = gauge("supply", () -> render.UFactor, () -> Component.literal(Utils.plotVolt("", render.UFactor * render.descriptor.nominalU)
-            + " / " + Utils.plotVolt("", render.descriptor.nominalU) + "  " + Utils.plotPower("", render.powerFactor * render.descriptor.nominalP)), 1.05, 1.2);
+        var g = gauge("supply", () -> render.UFactor, () -> Component.literal(mods.eln.api.Meters.volts(render.UFactor * render.descriptor.nominalU)
+            + " / " + mods.eln.api.Meters.volts(render.descriptor.nominalU) + ", " + mods.eln.api.Meters.watts(render.powerFactor * render.descriptor.nominalP)), 1.05, 1.2);
     }
 }
