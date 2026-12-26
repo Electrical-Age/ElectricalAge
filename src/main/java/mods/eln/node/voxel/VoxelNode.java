@@ -1388,6 +1388,23 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         return best;
     }
 
+    /** Why no fitting goes on the part clicked (its index, -1: none), or null if it is a pipe: a fitting is there already,
+     *  the block takes no more of its kind (taken; null: it does), or it is no pipe. */
+    private String notOnPipe(int idx, String taken) {
+        String there = idx < 0 ? null : fittingThere(parts.get(idx));
+        if (there != null) return there;
+        if (taken != null) return taken;
+        return idx >= 0 && parts.get(idx) instanceof PipePart ? null : mods.eln.i18n.I18N.tr("must fit on a pipe");
+    }
+
+    /** A fitting whose place is found and checked goes in: null, as fitted. */
+    private String addFitted(VoxelPart fitting) {
+        parts.add(fitting);
+        markUsed();
+        changed();
+        return null;
+    }
+
     /** Why no fitting goes on pipe at the point picked for it (fittingPoint; null: none in the block), or null: burst, or
      *  no free straight stretch. */
     private String noFitting(PipePart pipe, int[] at) {
@@ -1491,17 +1508,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         int[] b = v.boxes().get(0);
         // (cut off by the block's top, or something there)
         if (b[4] - b[1] < SafetyValvePart.endHeight(pipe.bore()) || !fits(v)) return mods.eln.i18n.I18N.tr("no room over the pipe's end");
-        parts.add(v);
-        markUsed();
-        changed();
-        return null;
+        return addFitted(v);
     }
 
     private String addSafetyValveNear(int idx, double hx, double hy, double hz, int mode, double setPa, net.minecraft.world.phys.Vec3 eye) {
-        if (idx >= 0 && fittingThere(parts.get(idx)) != null) return fittingThere(parts.get(idx));
-        String taken = safetyValveTaken();
-        if (taken != null) return taken;
-        if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
+        String why = notOnPipe(idx, safetyValveTaken());
+        if (why != null) return why;
+        PipePart pipe = (PipePart) parts.get(idx);
         // (only the pipe clicked yet: the point nearest may be a tee's middle, where a burst arm ends too)
         if (pipe.burst) return mods.eln.i18n.I18N.tr(BURST_THERE);
         int[] best = fittingPoint(pipe, hx, hy, hz, false);
@@ -1524,10 +1537,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
         if (outlet < 0) return "no room around the pipe there";
         var v = new SafetyValvePart(best[0], best[1], best[2], outlet, pipe.bore(), Double.isNaN(setPa) ? firstSetPa(pipe, mode) : setPa, mode);
-        parts.add(v);
-        markUsed();
-        changed();
-        return null;
+        return addFitted(v);
     }
 
     /** Fit a valve where the pipe under the click runs straight: the lattice point on it nearest the click. */
@@ -1549,8 +1559,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     }
 
     private String addValveNear(int idx, double hx, double hy, double hz, int mode, net.minecraft.world.phys.Vec3 eye) {
-        if (idx >= 0 && fittingThere(parts.get(idx)) != null) return fittingThere(parts.get(idx));
-        if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
+        String why = notOnPipe(idx, null);
+        if (why != null) return why;
+        PipePart pipe = (PipePart) parts.get(idx);
         int[] best = fittingPoint(pipe, hx, hy, hz, true);
         String no = noFitting(pipe, best);
         return no != null ? no : addValve(best[0], best[1], best[2], mode, eye);
@@ -1615,10 +1626,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 hp.makeNode(coordonate.y, mods.eln.sim.Ambient.kelvin(coordonate), saved, share);
                 parts.add(hp);
             }
-            parts.add(fitted);
-            markUsed();
-            changed();
-            return null;
+            return addFitted(fitted);
         }
         return mods.eln.i18n.I18N.tr("no pipe runs there");
     }
@@ -1995,8 +2003,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      * if fitted, else why not.
      */
     private String addSensor(int idx, double hx, double hy, double hz, int sensing, boolean pinned, net.minecraft.world.phys.Vec3 eye) {
-        if (idx >= 0 && fittingThere(parts.get(idx)) != null) return fittingThere(parts.get(idx));
-        if (idx < 0 || !(parts.get(idx) instanceof PipePart pipe)) return mods.eln.i18n.I18N.tr("must fit on a pipe");
+        String why = notOnPipe(idx, null);
+        if (why != null) return why;
+        PipePart pipe = (PipePart) parts.get(idx);
         // (the nearest free point where the pipe runs straight: at a pipe's end it said "the pipe turns there")
         int[] best = fittingPoint(pipe, hx, hy, hz, true);
         String no = noFitting(pipe, best);
@@ -2009,21 +2018,13 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             int way = headFor(s, axis, aroundFitting(s), Facing.toEye(eye, coordonate, best[0], best[1], best[2]));
             if (way < 0) return mods.eln.i18n.I18N.tr("no room for its pin");
             s.outlet = way;
-            parts.add(s);
-            markUsed();
-            changed();
-            return null;
+            return addFitted(s);
         }
         for (int d : axis == 1 ? new int[]{2, 3, 4, 5} : new int[]{1, 2, 3, 4, 5, 0}) {
             var s = new PipeSensorPart(best[0], best[1], best[2], d, pipe.bore(), sensing, scale);
             int[] b = s.boxes().get(0);
             if (b[3] - b[0] < 3 || b[4] - b[1] < 3 || b[5] - b[2] < 3) continue;   // (cut off by the block's edge)
-            if (free(s.taken(), aroundFitting(s))) {   // (the pipe under it aside: the fluid bus sensor's sleeve is round it)
-                parts.add(s);
-                markUsed();
-                changed();
-                return null;
-            }
+            if (free(s.taken(), aroundFitting(s))) return addFitted(s);   // (the pipe under it aside: the fluid bus sensor's sleeve is round it)
         }
         return mods.eln.i18n.I18N.tr("no room around the pipe there");
     }
