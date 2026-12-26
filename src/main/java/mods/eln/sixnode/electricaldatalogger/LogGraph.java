@@ -31,7 +31,7 @@ public final class LogGraph {
             default -> lines(g, f, x, gy, w, gh, log, colour, compact);
         }
         int n = log.size();
-        String span = "-" + Utils.plotTime(n * log.samplingPeriod).trim(), now = "0";
+        String span = "-" + Utils.plotTimeSpan(n * log.samplingPeriod), now = "0";
         g.text(f, span, x + 2, gy + gh + 2, TEXT, false);
         g.text(f, now, x + w - 2 - f.width(now), gy + gh + 2, TEXT, false);
     }

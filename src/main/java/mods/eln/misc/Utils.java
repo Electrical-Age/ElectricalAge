@@ -322,6 +322,11 @@ public class Utils {
         return b.toString().trim();
     }
 
+    /** A graph's time span, short enough for its axis: from an hour on, to the nearest minute ("1 h 25 min"). */
+    public static String plotTimeSpan(double value) {
+        return plotTime(value < 3600 ? value : Math.round(value / 60) * 60.0);
+    }
+
     public static String plotTime(String header, double value) {
         if (!header.equals(""))
             header += " ";

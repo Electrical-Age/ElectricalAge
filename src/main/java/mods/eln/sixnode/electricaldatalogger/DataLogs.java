@@ -295,7 +295,7 @@ public class DataLogs {
         UtilsClient.drawString(textHeader + " " + getYstring(1f, ch.max, ch.min, ch.unit), (int) (margeX / scale), 0, 0);
         UtilsClient.drawString(textHeader + " " + getYstring(0.5f, ch.max, ch.min, ch.unit), (int) (margeX / scale), (int) ((margeY / 2 - 0.05f) / scale), 0);
         UtilsClient.drawString(textHeader + " " + getYstring(0.0f, ch.max, ch.min, ch.unit), (int) (margeX / scale), (int) ((margeY - 0.08f) / scale), 0);
-        UtilsClient.drawString(textHeader + Utils.plotTime(size * samplingPeriod), 0, (int) ((margeY + 0.03) / scale), 0);
+        UtilsClient.drawString(textHeader + Utils.plotTimeSpan(size * samplingPeriod), 0, (int) ((margeY + 0.03) / scale), 0);
         UtilsClient.drawString(textHeader + Utils.plotTime(0), (int) ((margeX - 0.05) / scale), (int) ((margeY + 0.03) / scale), 0);
         GL11.glPopMatrix();
     }

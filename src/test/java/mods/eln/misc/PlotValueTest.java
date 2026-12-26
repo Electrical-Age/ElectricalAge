@@ -38,6 +38,9 @@ public class PlotValueTest {
         assertEquals("1 h 2 min 3 s", Utils.plotTime(3723));
         assertEquals("2 h 5 s", Utils.plotTime(7205));
         assertEquals("Time: 1 h", Utils.plotTime("Time:", 3600));
+        assertEquals("2 min 8 s", Utils.plotTimeSpan(128));
+        assertEquals("1 h 25 min", Utils.plotTimeSpan(256 * 20));
+        assertEquals("2 h", Utils.plotTimeSpan(7199));
     }
 
     /** Temperatures: the Tc scale is kelvin above 20 °C; the padded meter form is the bare one with its header. */
