@@ -3,6 +3,7 @@ package mods.eln.gametest.cases;
 import mods.eln.Eln;
 import mods.eln.fluid.FluidWorld;
 import mods.eln.fluid.NodeFluidView;
+import mods.eln.fluid.PortBridge;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
@@ -224,6 +225,31 @@ public final class FluidViewCases {
             free = freeMb(t.vessel);
             took = takesAtOnce(ctx, t.node.coordonate.pos());
             ctx.check("tank layers: the capability takes no more than the free volume", took <= free + 1, took + " mB taken, " + free + " mB free");
+            // crude without its residue is still crude, whichever of its cuts the mixture names first (its layer was looked up
+            // by the first alone, in an order that changed with every start)
+            var reg = SpeciesRegistry.get();
+            int crude = reg.id("eln:crude_oil"), residue = reg.id("eln:residue");
+            double[][] mix = reg.mixture(crude, true);
+            t.vessel.fill(0, Water.P_ATM, Water.T_AMBIENT);
+            for (int i = 0; i < mix[0].length; i++)
+                if (mix[0][i] != residue) EaUnits.add(t.vessel, (int) mix[0][i], 0.3 * v * 850 * mix[1][i], Water.T_AMBIENT, false);
+            t.showWater();
+            StringBuilder overlaps = new StringBuilder();
+            boolean same = true;
+            for (int first = 0; first < mix[0].length; first++) {
+                double[] ids = new double[mix[0].length], shares = new double[ids.length];
+                for (int i = 0; i < ids.length; i++) {
+                    ids[i] = mix[0][(first + i) % ids.length];
+                    shares[i] = mix[1][(first + i) % ids.length];
+                }
+                double o = EaUnits.layerOverlap(t.vessel, ids, shares);
+                same &= o > PortBridge.ALIAS_OVERLAP && o < 0.9;
+                overlaps.append(String.format(" %.3f", o));
+            }
+            ctx.check("tank layers: crude short of its residue matches crude the same in every order of its cuts", same, overlaps.toString());
+            var shown = t.getFluidHandler() instanceof NodeFluidView view ? view.getResource(NodeFluidView.LIQUID).getFluid() : null;
+            ctx.check("tank layers: and other mods see it as crude", shown == mods.eln.fluid.FluidSpecies.fluid(crude, false), "" + shown);
+            t.vessel.fill(0.75 * v * Water.RHO_L, Water.P_ATM, Water.T_AMBIENT);
             // (the thermometer added the 20 °C reference to a temperature already in °C: water at 20 °C read 40 °C)
             String thermo = t.thermoMeterString(Direction.XN).trim();
             ctx.check("tank layers: the thermometer reads its contents' temperature in °C", Math.abs(t.vessel.T() - Water.T_AMBIENT) < 1

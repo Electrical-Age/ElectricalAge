@@ -245,7 +245,9 @@ public class NodeFluidView extends FluidStacksResourceHandler {
         int layer = n.layerOf(id);
         for (int a = 2; a < reg.size(); a++) {
             double[][] mix = reg.mixture(a, true);
-            if (mix == null || FluidSpecies.fluid(a, false) == null || n.layerOf((int) mix[0][0]) != layer) continue;
+            if (mix == null || FluidSpecies.fluid(a, false) == null) continue;
+            int main = EaUnits.mixtureMain(n, mix[0]);
+            if (main < 0 || n.layerOf(main) != layer) continue;
             if (EaUnits.layerOverlap(n, mix[0], mix[1]) >= PortBridge.ALIAS_OVERLAP) return a;
         }
         return -1;

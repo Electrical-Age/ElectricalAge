@@ -82,7 +82,7 @@ public final class SpeciesRegistry {
     /** Set (or clear, with null) the mixture a species stands for in nodes. */
     public synchronized void setMixture(String key, Map<String, Double> shares) {
         if (shares == null) mixtures.remove(key);
-        else mixtures.put(key, Map.copyOf(shares));
+        else mixtures.put(key, new java.util.TreeMap<>(shares));   // (in one order, whatever the start)
     }
 
     /**

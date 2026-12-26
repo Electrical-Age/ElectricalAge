@@ -170,7 +170,8 @@ public final class PortBridge {
             double[][] mix = reg.mixture(id, true);
             var f = mix == null ? null : FluidSpecies.fluid(id, false);
             if (f == null) continue;
-            int part = (int) mix[0][0];
+            int part = EaUnits.mixtureMain(run, mix[0]);
+            if (part < 0) continue;
             // only a layer still close to the alias's own proportions counts as it, so residue or a refined cut piped
             // into the column isn't distilled into crude's cuts
             if (EaUnits.layerOverlap(run, mix[0], mix[1]) < ALIAS_OVERLAP) continue;

@@ -510,12 +510,22 @@ public final class EaUnits {
     }
 
     /**
-     * How much of the layer species ids[0] is in matches the shares given for ids (1 - total variation distance, 0..1):
+     * How much of the layer ids are in (mixtureMain's) matches the shares given for ids (1 - total variation distance, 0..1):
      * 1 for a layer in exactly those proportions, the matching share for a layer of one of them, less for anything else
      * in it.
      */
     public static double layerOverlap(FluidNode n, double[] ids, double[] shares) {
-        return overlap(layerKg(n, (int) ids[0]), ids, shares);
+        return overlap(layerKg(n, mixtureMain(n, ids)), ids, shares);
+    }
+
+    /**
+     * The one of a mixture's species n has the most liquid of, whose layer is the one to compare with it, or -1 for none (not
+     * just the first of them: with that one missing, crude short of only its residue was no crude).
+     */
+    public static int mixtureMain(FluidNode n, double[] ids) {
+        int best = -1;
+        for (double id : ids) if (n.liquid((int) id) > (best < 0 ? 0 : n.liquid(best))) best = (int) id;
+        return best;
     }
 
     /** layerOverlap for a liquid given as kg by species id (Spill: what is left of a layer once it has boiled); 0 for none. */
