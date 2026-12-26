@@ -115,10 +115,7 @@ public final class FuelQuality {
     public static Rating rate(FluidNode n, int id, double lo, double hi) {
         double total = id < 0 ? 0 : EaUnits.layerLiquid(n, id);
         if (total <= 0) return Rating.CLEAN;
-        int layer = n.layerOf(id);
-        double[] liquid = new double[n.speciesBound()];
-        for (int j = 2; j < liquid.length; j++) if (n.liquid(j) > 0 && n.layerOf(j) == layer) liquid[j] = n.liquid(j);
-        return rate(liquid, total, lo, hi);
+        return rate(EaUnits.layerKg(n, id), total, lo, hi);
     }
 
     /** Rate a mix of liquids, by species id (any amounts: only their shares count), for the window lo..hi (K). */

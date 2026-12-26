@@ -65,12 +65,11 @@ public final class Spill {
             n.update();
             double[] left = unboiled(n);
             for (int layer = 0; layer < n.layers(); layer++) {
-                List<Integer> ids = new ArrayList<>();
-                for (int id = 0; id < left.length; id++) if (left[id] > 0 && n.layerOf(id) == layer) ids.add(id);
-                int as = pours(ids, left);
-                if (as < 0) continue;
+                double[] in = new double[left.length];
                 double kg = 0;
-                for (int id : ids) kg += left[id];
+                for (int id = 0; id < left.length; id++) if (left[id] > 0 && n.layerOf(id) == layer) kg += in[id] = left[id];
+                int as = pours(in, kg);
+                if (as < 0) continue;
                 liquids.add(new Liquid(fluid(as), kg / FluidSpecies.kgPerMb(as, false) / 1000, ignites(n, layer)));
             }
         }
@@ -104,24 +103,19 @@ public final class Spill {
     }
 
     /**
-     * The species a layer of these pours out as: a mixture's (crude) if it still looks like one, its main species'
+     * The species a layer of kg by species id, all in total, pours out as: a mixture's (crude) if it still looks like one, its main species'
      * if that is nearly all of it, else that of the heaviest that is a tenth of it: a blend never comes out as something
      * lighter and dearer. -1 if none of it has a block.
      */
-    static int pours(List<Integer> ids, double[] kg) {
+    static int pours(double[] kg, double all) {
         SpeciesRegistry reg = SpeciesRegistry.get();
-        double all = 0;
-        for (int id : ids) all += kg[id];
-        for (int a = 2; a < reg.size() && all > 0; a++) {
+        for (int a = 2; a < reg.size(); a++) {
             double[][] mix = reg.mixture(a, true);
-            if (mix == null || fluid(a) == null) continue;
-            double same = 0;
-            for (int i = 0; i < mix[0].length; i++) if (ids.contains((int) mix[0][i])) same += Math.min(kg[(int) mix[0][i]] / all, mix[1][i]);
-            if (same >= PortBridge.ALIAS_OVERLAP) return a;
+            if (mix != null && fluid(a) != null && EaUnits.overlap(kg, mix[0], mix[1]) >= PortBridge.ALIAS_OVERLAP) return a;
         }
         int best = -1;
-        for (int id : ids) {
-            if (fluid(id) == null || kg[id] < 0.1 * all) continue;
+        for (int id = 0; id < kg.length; id++) {
+            if (kg[id] <= 0 || fluid(id) == null || kg[id] < 0.1 * all) continue;
             if (kg[id] >= EaUnits.PURE_SHARE * all) return id;
             if (best < 0 || reg.byId(id).rhoL > reg.byId(best).rhoL) best = id;
         }

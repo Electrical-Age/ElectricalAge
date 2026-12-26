@@ -510,17 +510,28 @@ public final class EaUnits {
      * in it.
      */
     public static double layerOverlap(FluidNode n, double[] ids, double[] shares) {
-        int first = (int) ids[0];
-        double total = layerLiquid(n, first);
+        return overlap(layerKg(n, (int) ids[0]), ids, shares);
+    }
+
+    /** layerOverlap for a liquid given as kg by species id (Spill: what is left of a layer once it has boiled); 0 for none. */
+    public static double overlap(double[] kg, double[] ids, double[] shares) {
+        double total = 0;
+        for (double m : kg) total += m;
         if (total <= 0) return 0;
-        int layer = n.layerOf(first);
         double overlap = 0;
         for (int i = 0; i < ids.length; i++) {
             int id = (int) ids[i];
-            double own = n.layerOf(id) == layer ? n.liquid(id) / total : 0;
-            overlap += Math.min(own, shares[i]);
+            if (id < kg.length) overlap += Math.min(kg[id] / total, shares[i]);
         }
         return overlap;
+    }
+
+    /** The layer species id is in, as kg by species id (0 for what isn't in it; water apart, as layerLiquid). */
+    static double[] layerKg(FluidNode n, int id) {
+        double[] kg = new double[n.speciesBound()];
+        int layer = id < 0 ? -1 : n.layerOf(id);
+        for (int j = 2; j < kg.length; j++) if (n.liquid(j) > 0 && n.layerOf(j) == layer) kg[j] = n.liquid(j);
+        return kg;
     }
 
     /** Take up to m kg of species id's vapour out of n, with its enthalpy. */
