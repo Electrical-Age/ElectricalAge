@@ -95,6 +95,9 @@ public final class PowerCapacitorCore {
         electricalLoads.add(negativeLoad);
         electricalComponents.add(capacitor);
         electricalComponents.add(dischargeResistor);
+        // (1 Gohm to ground: with none, the solver sets the pair at any height above it, up to kV, or empties the capacitor)
+        electricalComponents.add(new Resistor(positiveLoad, null).pullDown());
+        electricalComponents.add(new Resistor(negativeLoad, null).pullDown());
         electricalProcesses.add(punkProcess);
         slowProcesses.add(watchdog);
     }

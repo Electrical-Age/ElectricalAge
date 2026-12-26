@@ -53,6 +53,9 @@ public class CapacitorBankElement extends TransparentNodeElement {
         electricalComponentList.add(capacitor);
         electricalComponentList.add(esr);
         electricalComponentList.add(leak);
+        // (1 Gohm to ground: with none, the solver sets the pair at any height above it, up to kV, or empties the capacitor)
+        electricalComponentList.add(new Resistor(positiveLoad, null).pullDown());
+        electricalComponentList.add(new Resistor(negativeLoad, null).pullDown());
         thermalLoadList.add(thermal);
         thermalFastProcessList.add(t -> thermal.movePowerTo(Math.abs(esr.getP()) + Math.abs(leak.getP())));
         Failure failure = new Failure(this).capacitorBank(this::energy);

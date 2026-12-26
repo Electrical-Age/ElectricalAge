@@ -32,6 +32,7 @@ public final class CapacitorBankCases {
         cases.add(new Hammered());
         cases.add(new Burst());
         cases.add(new PowerCapacitorLeak());
+        cases.add(new Floating());
     }
 
     /**
@@ -73,6 +74,81 @@ public final class CapacitorBankCases {
                 String.format("RC %.1f s", cap.core.dischargeResistor.getR() * c));
             ctx.check("power capacitor: HVU falls to HVU e^(-20/1800) in 20 s (e^-2 in an hour)", Math.abs(u - want) < 1.0,
                 String.format("%.2f V", u));
+        }
+    }
+
+    /**
+     * Charged to HVU, with branching HV cables on both terminals and no path to ground anywhere: they keep their charge,
+     * stay centred on ground, and no cable burns. (The solver put one 1.4 kV above ground within 20 s, burning a cable.)
+     */
+    static final class Floating implements TestCase {
+        final List<CapacitorBankElement> banks = new java.util.ArrayList<>();
+        final List<SixNodeElement> cables = new java.util.ArrayList<>();
+        final double[] highest = new double[9];
+
+        public String id() {
+            return "floating_capacitors_keep_their_charge";
+        }
+
+        public int width() {
+            return 21;
+        }
+
+        public int height() {
+            return 20;
+        }
+
+        public int depth() {
+            return 21;
+        }
+
+        public int floorDepth() {
+            return 21;
+        }
+
+        public int ticks() {
+            return 400;
+        }
+
+        public void build(TestContext ctx) {
+            for (int i = 0; i < 9; i++) {
+                BlockPos p = ctx.at(3 + 7 * (i % 3), 1, 3 + 7 * (i / 3));
+                var bank = (CapacitorBankElement) ctx.placeTransparent(BANK, p);
+                bank.positiveLoad.setU(mods.eln.Eln.HVU);
+                bank.cellLoad.setU(mods.eln.Eln.HVU);
+                bank.negativeLoad.setU(0);
+                banks.add(bank);
+                Direction f = bank.front;
+                for (Direction d : new Direction[]{f.left(), f.right()}) {
+                    // a line of one to three, branching at its first and its last cable
+                    BlockPos q = p;
+                    for (int k = 1; k <= 1 + i % 3; k++) {
+                        q = Wp10aCases.off(q, d);
+                        cables.add(ctx.placeSix(HV_CABLE, q));
+                        if (k == 1) cables.add(ctx.placeSix(HV_CABLE, Wp10aCases.off(q, f)));
+                    }
+                    if (i / 3 > 0) cables.add(ctx.placeSix(HV_CABLE, Wp10aCases.off(q, f.getInverse())));
+                }
+            }
+            for (int t = 1; t < ticks(); t++) ctx.after(t, () -> {
+                for (int i = 0; i < 9; i++) highest[i] = Math.max(highest[i],
+                    Math.max(Math.abs(banks.get(i).positiveLoad.getU()), Math.abs(banks.get(i).negativeLoad.getU())));
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            int lost = 0, high = 0, burnt = 0;
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < 9; i++) {
+                double u = banks.get(i).capacitor.getU(), hvu = mods.eln.Eln.HVU;
+                if (!(u > 0.95 * hvu && u < 1.01 * hvu)) lost++;
+                if (!(highest[i] < 0.52 * hvu)) high++;
+                s.append(String.format(" %.0f V (up to %.0f)", u, highest[i]));
+            }
+            for (var c : cables) if (c.isBurnt()) burnt++;
+            ctx.check("floating capacitors keep their charge", lost == 0, lost + " of 9:" + s);
+            ctx.check("each terminal at half the charge from ground", high == 0, high + " of 9:" + s);
+            ctx.check("no cable burnt", burnt == 0, burnt + " of " + cables.size());
         }
     }
 
