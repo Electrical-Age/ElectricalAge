@@ -265,7 +265,18 @@ public final class FluidViewCases {
             }
             ctx.check("tank layers: crude short of its residue matches crude the same in every order of its cuts", same, overlaps.toString());
             var shown = t.getFluidHandler() instanceof NodeFluidView view ? view.getResource(NodeFluidView.LIQUID).getFluid() : null;
-            ctx.check("tank layers: and other mods see it as crude", shown == mods.eln.fluid.FluidSpecies.fluid(crude, false), "" + shown);
+            var f = mods.eln.fluid.FluidSpecies.fluid(crude, false);
+            ctx.check("tank layers: and other mods see it as crude", shown == f, "" + shown);
+            double before = t.vessel.liquidVolume();
+            int got = 0;
+            var cap = ctx.level().getCapability(Capabilities.Fluid.BLOCK, t.node.coordonate.pos(), net.minecraft.core.Direction.UP);
+            try (var tx = Transaction.openRoot()) {
+                got = cap == null ? 0 : cap.extract(FluidResource.of(f), 100, tx);
+                tx.commit();
+            }
+            t.beforeFluidStep(0.05);   // (what was taken through the view goes from the vessel)
+            double gone = EaUnits.mbOfM3(before - t.vessel.liquidVolume());
+            ctx.check("tank layers: 100 mB of it taken out leaves the tank", got == 100 && Math.abs(gone - 100) < 15, got + " mB taken, " + gone + " mB gone");
             t.vessel.fill(0.75 * v * Water.RHO_L, Water.P_ATM, Water.T_AMBIENT);
             // (the thermometer added the 20 °C reference to a temperature already in °C: water at 20 °C read 40 °C)
             String thermo = t.thermoMeterString(Direction.XN).trim();

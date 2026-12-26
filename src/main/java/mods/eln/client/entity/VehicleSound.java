@@ -25,11 +25,14 @@ abstract class VehicleSound<V extends RiddenVehicle> extends AbstractTickableSou
     /** Quiet for more ticks than this, it stops. */
     final int quietTicks;
     int quiet;
+    /** The game time it was started at. */
+    private final long since;
 
     VehicleSound(V vehicle, SoundEvent e, int quietTicks) {
         super(e, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
         this.vehicle = vehicle;
         this.quietTicks = quietTicks;
+        since = vehicle.level().getGameTime();
         looping = true;
         delay = 0;
         volume = 0;
@@ -46,7 +49,12 @@ abstract class VehicleSound<V extends RiddenVehicle> extends AbstractTickableSou
     /** Each client tick of a vehicle: start its sound (made by make from EA's sound event) if its motor runs and none plays. */
     static <V extends RiddenVehicle> void start(V vehicle, boolean running, String event, BiFunction<V, SoundEvent, VehicleSound<V>> make) {
         var sounds = PLAYING.computeIfAbsent(event, k -> new java.util.IdentityHashMap<>());
-        sounds.values().removeIf(s -> s.isStopped() || s.gone());
+        var level = Minecraft.getInstance().level;
+        if (vehicle.level() != level) return;   // (a vehicle in some preview's level)
+        // (dropped too: one the engine no longer plays, after F3+T or a change of audio device, or never could: tried again
+        // once a second)
+        sounds.values().removeIf(s -> s.isStopped() || s.gone()
+            || level.getGameTime() - s.since > 20 && !Minecraft.getInstance().getSoundManager().isActive(s));
         if (sounds.containsKey(vehicle) || !running) return;
         var e = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.fromNamespaceAndPath("eln", event));
         if (e == null) return;

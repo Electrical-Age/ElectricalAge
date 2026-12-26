@@ -192,7 +192,8 @@ public class NodeFluidView extends FluidStacksResourceHandler {
             } else {
                 // (a mixture alias taken out: the layer of its parts, whole)
                 double[][] mix = SpeciesRegistry.get().mixture(ph.id(), true);
-                EaUnits.drainLayer(n, mix != null ? (int) mix[0][0] : ph.id(), kg);   // (its whole layer by share: a mixed liquid goes as it is)
+                int of = mix != null ? EaUnits.mixtureMain(n, mix[0]) : ph.id();
+                if (of >= 0) EaUnits.drainLayer(n, of, kg);   // (its whole layer by share: a mixed liquid goes as it is)
             }
         }
         set(INTAKE, FluidResource.EMPTY, 0);
