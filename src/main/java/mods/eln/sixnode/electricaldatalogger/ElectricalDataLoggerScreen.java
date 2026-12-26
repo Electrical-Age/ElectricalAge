@@ -83,7 +83,7 @@ public class ElectricalDataLoggerScreen extends ElnScreen {
         }
         text("editl", () -> render.descriptor.channels > 1 ? tr("Edit") : "");
         button("mode", () -> tr("Graph: %1$", tr(LogGraph.MODE_NAMES.get(Math.floorMod(render.log.mode, 3)))),
-            () -> render.logClient.mode((render.log.mode + 1) % 3), tr("Lines, stacked, or separate lanes"));
+            () -> render.logClient.mode((render.log.mode + 1) % 3), tr("Lines, stacked (only channels in one unit), or separate lanes"));
         for (int i = 0; i < TABS.length; i++) {
             int c = i;
             var b = button("tab" + i, () -> (selected == c ? "\u00A7n" : "") + TABS[c], () -> selected = c, tr("Edit channel scale and unit"));

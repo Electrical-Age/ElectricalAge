@@ -66,7 +66,7 @@ public class ElectricalMathScreen extends ElnScreen {
     void logControls() {
         var lc = render.logClient;
         button(LEFT_X, 111, LEFT_W, () -> tr("Graph: %1$", tr(mods.eln.sixnode.electricaldatalogger.LogGraph.MODE_NAMES.get(Math.floorMod(render.log.mode, 3)))),
-            () -> lc.mode((render.log.mode + 1) % 3), tr("Lines, stacked, or separate lanes"));
+            () -> lc.mode((render.log.mode + 1) % 3), tr("Lines, stacked (only channels in one unit), or separate lanes"));
         field(44, 134, LEFT_W - 38, () -> num(render.log.samplingPeriod), v -> {
             float p = mods.eln.client.gui.EaField.parse(v);
             if (!Float.isNaN(p)) lc.period(Math.max(0.05f, p));

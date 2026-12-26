@@ -8,6 +8,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LogAxesTest {
     @Test
+    void onlyChannelsInOneUnitStack() {
+        assertTrue(LogGraph.stackable(List.of(new LogChannel(0, 50, "V"), new LogChannel(0, 230, "V"))));
+        assertFalse(LogGraph.stackable(List.of(new LogChannel(0, 50, "V"), new LogChannel(0, 10, "kW"))));
+    }
+
+    @Test
     void channelsOnOneScaleShareAnAxis() {
         var volts = new LogChannel(0, 50, "V");
         var amps = new LogChannel(0, 10, "A");
