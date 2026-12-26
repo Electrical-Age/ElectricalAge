@@ -43,7 +43,7 @@ class ShaftMotorDescriptor(
     }
 
     override fun addInformation(stack: ItemStack, player: Player?, list: MutableList<String>, par4: Boolean) {
-        list.add(Utils.plotPower("Electric shaft motor: ", nominalP).trim() + ".")
+        list.add(Utils.plotPower("Electric shaft motor:", nominalP).trim() + ".")
         mods.eln.client.ItemTooltips.detail(list,
             "0–5 V speed signal sets target speed (full speed without signal).",
             "Also drives adjacent Plant Steam Condenser pumps.")

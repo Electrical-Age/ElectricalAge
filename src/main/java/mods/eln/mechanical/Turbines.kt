@@ -39,14 +39,14 @@ class SteamTurbineDescriptor(baseName: String, obj: Obj3D, val spec: SteamTurbin
             list.add(String.format("Casing bursts over %.0f bar.", spec.burstPa / 1e5))
             mods.eln.client.ItemTooltips.detail(list,
                 "Requires vacuum exhaust (Plant Steam Condenser); wet steam brakes and damages blades.",
-                Utils.plotRads("Governor: rated ", ShaftSteamTurbineElement.RATED_RADS).trim() + " (shuts at +5 %, trips over +10 %).",
+                Utils.plotRads("Governor: rated", ShaftSteamTurbineElement.RATED_RADS).trim() + " (shuts at +5 %, trips over +10 %).",
                 "Screen: throttle or inlet pressure regulator. Front signal overrides governor & trip.")
         } else {
             list.add(Utils.plotPower("High-pressure shaft steam turbine: up to", spec.nominalP).trim() + String.format(" at %.0f bar.", p))
             list.add(String.format("Casing bursts over %.0f bar. Dry steam only.", spec.burstPa / 1e5))
             list.add("Might want a boiler with that.")   // (Baughn)
             mods.eln.client.ItemTooltips.detail(list,
-                Utils.plotRads("Governor: rated ", ShaftSteamTurbineElement.RATED_RADS).trim() + " (shuts at +5 %, trips over +10 %).",
+                Utils.plotRads("Governor: rated", ShaftSteamTurbineElement.RATED_RADS).trim() + " (shuts at +5 %, trips over +10 %).",
                 "Screen: throttle or inlet pressure regulator. Front signal overrides governor & trip.")
         }
     }
@@ -105,7 +105,7 @@ class GasTurbineDescriptor(basename: String, obj: Obj3D) :
             GasTurbineElement.CUTOFF * GasTurbineElement.RATED_RADS))
         list.add(String.format("Exhaust: %.0f °C.", GasTurbineElement.EXHAUST_T - 273.15))
         mods.eln.client.ItemTooltips.detail(list,
-            Utils.plotRads("Governor: rated ", GasTurbineElement.RATED_RADS).trim() + " (shuts at +5 %, trips over +10 %).",
+            Utils.plotRads("Governor: rated", GasTurbineElement.RATED_RADS).trim() + " (shuts at +5 %, trips over +10 %).",
             "Front signal: manual fuel valve (disables governor & trip).",
             "Heavy or crude fuels foul or choke it.")
     }

@@ -86,7 +86,7 @@ class GeneratorDescriptor(
         val rating = (if (showV) Utils.plotVolt("", nominalU.toDouble()).trim() + ", " else "") +
             Utils.plotPower("", nominalP.toDouble()).trim() + " at " + Utils.plotRads("", nominalRads.toDouble()).trim()
         list.add("Output: " + rating + ".")
-        mods.eln.client.ItemTooltips.detail(list, Utils.plotRads("Max speed: ", absoluteMaximumShaftSpeed).trim() + ".")
+        mods.eln.client.ItemTooltips.detail(list, Utils.plotRads("Max speed:", absoluteMaximumShaftSpeed).trim() + ".")
     }
 }
 
