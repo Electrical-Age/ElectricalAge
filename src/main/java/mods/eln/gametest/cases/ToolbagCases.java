@@ -93,7 +93,7 @@ public final class ToolbagCases {
     /** Another kind chosen with a route on and its start out of reach by now: a size of pipe, a size of cable, the other of
      *  the two; and one that can't start there. */
     static final class SwitchCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         public String id() {
             return "toolbag_switch";
@@ -131,7 +131,7 @@ public final class ToolbagCases {
                 int loaded = c.level().getChunkSource().getLoadedChunksCount();
                 row(c, pl, "a pipe for a cable, its start not loaded", thin, iron, far.replace("Pipe", "Cable"));
                 notLoaded = null;
-                rows.add(new String[]{"... and not loaded for it", c.level().hasChunkAt(there) + " " + (c.level().getChunkSource().getLoadedChunksCount() - loaded), "false 0"});
+                rows.add("... and not loaded for it", c.level().hasChunkAt(there) + " " + (c.level().getChunkSource().getLoadedChunksCount() - loaded), "false 0");
                 burnt(c, pl, thick, thin);
             } finally {
                 clean(pl);
@@ -162,7 +162,7 @@ public final class ToolbagCases {
             boolean burnt = part.burnt != null;
             pl.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 14.5, 0, 0);
             radial(pl, ToolbagItem.CHOOSE, its);
-            rows.add(new String[]{"begun on a cable burnt since: not mended from afar", on + " " + burnt + " " + c.voxelByEntity(at).parts.stream().anyMatch(q -> q instanceof CablePart cp && cp.burnt != null) + ", " + pl.lastActionBar(), "true true true, Switched to 48 V, 2.5 mm\u00b2, brown"});
+            rows.add("begun on a cable burnt since: not mended from afar", on + " " + burnt + " " + c.voxelByEntity(at).parts.stream().anyMatch(q -> q instanceof CablePart cp && cp.burnt != null) + ", " + pl.lastActionBar(), "true true true, Switched to 48 V, 2.5 mm\u00b2, brown");
         }
 
         /** A route begun as kind a with a waypoint, then b chosen from gone blocks off (a null: a pipe's, begun at a tank's port). */
@@ -187,12 +187,12 @@ public final class ToolbagCases {
             pl.snapTo(s.getX() + gone + 0.5, s.getY(), s.getZ() + 0.5, 0, 0);
             radial(pl, ToolbagItem.CHOOSE, b);
             var plan = mods.eln.node.voxel.RouteSync.stateForTests(pl.getUUID());
-            rows.add(new String[]{what, plan.active() + " " + mods.eln.node.voxel.RoutePlacer.waypoints(pl.getUUID()) + " " + plan.spec() + ", " + pl.lastActionBar() + ", "
-                + mods.eln.node.voxel.KitPreview.lastNoteForTests(pl.getUUID()), want});
+            rows.add(what, plan.active() + " " + mods.eln.node.voxel.RoutePlacer.waypoints(pl.getUUID()) + " " + plan.spec() + ", " + pl.lastActionBar() + ", "
+                + mods.eln.node.voxel.KitPreview.lastNoteForTests(pl.getUUID()), want);
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
+            rows.check(c, id());
         }
     }
 

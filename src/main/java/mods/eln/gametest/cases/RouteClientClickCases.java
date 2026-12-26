@@ -53,7 +53,7 @@ public final class RouteClientClickCases {
      * the start".
      */
     static final class StubCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         public String id() {
             return "route_stub_on_one_face";
@@ -82,9 +82,9 @@ public final class RouteClientClickCases {
                     c.kitClick(p, kit, b, up, off2, false);   // (a waypoint, then again there: the stub ends)
                     c.kitClick(p, kit, b, up, off2, false);
                     String laid = "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length());
-                    rows.add(new String[]{"the start's spot says so (" + off + ")", atStart, "That's the start"});
-                    rows.add(new String[]{"a " + off + "-voxel stub previews", stub, "Cable: "});
-                    rows.add(new String[]{"... and lays, charged " + off, laid, "active false, charged " + off});
+                    rows.add("the start's spot says so (" + off + ")", atStart, "That's the start...");
+                    rows.add("a " + off + "-voxel stub previews", stub, "Cable: ...");
+                    rows.add("... and lays, charged " + off, laid, "active false, charged " + off);
                 }
             } finally {
                 RoutePlacer.forget(p.getUUID());
@@ -93,7 +93,7 @@ public final class RouteClientClickCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].startsWith(r[2]), r[1]);
+            rows.check(c, id());
         }
     }
 
@@ -246,7 +246,7 @@ public final class RouteClientClickCases {
      * and the preview worked out again goes round it and is taken.
      */
     static final class PreviewCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         public String id() {
             return "route_client_preview";
@@ -281,17 +281,17 @@ public final class RouteClientClickCases {
                 BlockPos fa = c.at(1, 0, 1), fb = c.at(6, 0, 1);
                 c.kitClick(p, kit, fa, up, ClickCase.hitTop(fa), false);
                 KitPreview.Answer a = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, ClickCase.hitTop(fb));
-                rows.add(new String[]{"the client's preview to a waypoint", a == null ? "none" : a.ok() + " " + a.message() + " " + (a.raw() != null), "true Cable: 5 blocks"});
+                rows.add("the client's preview to a waypoint", a == null ? "none" : a.ok() + " " + a.message() + " " + (a.raw() != null), "true Cable: 5 blocks...");
                 if (a != null && a.raw() != null) send(p, a);
                 c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
-                rows.add(new String[]{"its route taken with the click: a waypoint", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
+                rows.add("its route taken with the click: a waypoint", RoutePlacer.waypoints(p.getUUID()), "1");
                 int before = kit.length();
                 KitPreview.Answer b = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, fb, up, ClickCase.hitTop(fb));
-                rows.add(new String[]{"the preview there again: the open end", b == null ? "none" : b.ok() + " " + b.message(), "true Cable: 5 blocks \u2014 open end"});
+                rows.add("the preview there again: the open end", b == null ? "none" : b.ok() + " " + b.message(), "true Cable: 5 blocks \u2014 open end");
                 if (b != null && b.raw() != null) send(p, b);
                 c.kitClick(p, kit, fb, up, ClickCase.hitTop(fb), false);
-                rows.add(new String[]{"laid, charged what the preview said", "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()),
-                    "active false, charged 80"});
+                rows.add("laid, charged what the preview said", "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()),
+                    "active false, charged 80");
 
                 // the client's watch on the route drawn (lane 8, nothing laid there): a block far off it changes nothing
                 // seen, a block put on it is seen (the preview is worked out again then)
@@ -301,7 +301,7 @@ public final class RouteClientClickCases {
                     () -> level.setBlockAndUpdate(c.at(9, 1, 3), Blocks.STONE.defaultBlockState()));
                 boolean on = mods.eln.node.voxel.ClientRoutePreview.seesChangeForTests(level, p, wb, up, ClickCase.hitTop(wb),
                     () -> level.setBlockAndUpdate(c.at(3, 1, 8), Blocks.STONE.defaultBlockState()));
-                rows.add(new String[]{"the client's watch: a block far off the route drawn unseen, one on it seen", far + " " + on, "false true"});
+                rows.add("the client's watch: a block far off the route drawn unseen, one on it seen", far + " " + on, "false true");
                 RoutePlacer.forget(p.getUUID());
 
                 // lane 5: previewed, then a block put into the path before the click
@@ -312,16 +312,16 @@ public final class RouteClientClickCases {
                 KitPreview.clearNoteForTests(p.getUUID());
                 if (d != null && d.raw() != null) send(p, d);
                 c.kitClick(p, kit, gb, up, ClickCase.hitTop(gb), false);
-                rows.add(new String[]{"a block put into the previewed path: the click refused", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
-                    "0 Can't add the waypoint: the route doesn't fit there now"});
+                rows.add("a block put into the previewed path: the click refused", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
+                    "0 Can't add the waypoint: the route doesn't fit there now...");
                 KitPreview.Answer e = mods.eln.node.voxel.ClientRoutePreview.answerForTests(level, p, gb, up, ClickCase.hitTop(gb));
                 if (e != null && e.raw() != null) send(p, e);
                 c.kitClick(p, kit, gb, up, ClickCase.hitTop(gb), false);
-                rows.add(new String[]{"the preview again goes round it: taken", (e != null && e.ok()) + " " + (e == null ? "" : e.message()) + ", " + RoutePlacer.waypoints(p.getUUID()) + " waypoint(s)",
-                    "true Cable: "});
-                rows.add(new String[]{"(... and the click added the waypoint)", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
+                rows.add("the preview again goes round it: taken", (e != null && e.ok()) + " " + (e == null ? "" : e.message()) + ", " + RoutePlacer.waypoints(p.getUUID()) + " waypoint(s)",
+                    "true Cable: ...");
+                rows.add("(... and the click added the waypoint)", RoutePlacer.waypoints(p.getUUID()), "1");
             } catch (java.io.IOException ex) {
-                rows.add(new String[]{"sending the route", ex.toString(), "no exception"});
+                rows.add("sending the route", ex.toString(), "no exception");
             } finally {
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.forget(p.getUUID());
@@ -334,12 +334,12 @@ public final class RouteClientClickCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].startsWith(r[2]), r[1]);
+            rows.check(c, id());
         }
     }
 
     static final class ClickCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();   // {what, got, expected prefix}
+        final Rows rows = new Rows();
 
         public String id() {
             return "route_client_click";
@@ -395,8 +395,8 @@ public final class RouteClientClickCases {
                 long[] a5 = top(c.at(1, 0, 5)), b5 = top(c.at(6, 0, 5));
                 CableRouter.End e5a = new CableRouter.End(a5[0], a5[1], a5[2], 0, -1), e5b = new CableRouter.End(b5[0], b5[1], b5[2], 0, -1);
                 var found = CablePlacer.rawRouteForTests(level, LV, e5a, e5b);
-                rows.add(new String[]{"the wire forms come back as they went", found == null ? "no route" : RouteSync.roundTripForTests(found, e5a, a5), "ok"});
-                rows.add(new String[]{"(the route found round the block has corners)", (found != null && found.size() > 2) + " " + found, "true"});
+                rows.add("the wire forms come back as they went", found == null ? "no route" : RouteSync.roundTripForTests(found, e5a, a5), "ok...");
+                rows.add("(the route found round the block has corners)", (found != null && found.size() > 2) + " " + found, "true...");
 
                 // a detour on lane 1, to a waypoint and then again there: laid as sent, charged its length
                 var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
@@ -407,11 +407,11 @@ public final class RouteClientClickCases {
                 c.kitClick(p, kit, fa, up, hitTop(fa), false);
                 RouteSync.sendClickForTests(p, detour, 0);
                 c.kitClick(p, kit, fb, up, hitTop(fb), false);
-                rows.add(new String[]{"the client's route to a waypoint is taken", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
+                rows.add("the client's route to a waypoint is taken", RoutePlacer.waypoints(p.getUUID()), "1");
                 RouteSync.sendClickForTests(p, detour, 0);
                 c.kitClick(p, kit, fb, up, hitTop(fb), false);
-                rows.add(new String[]{"again there: laid, charged the detour's 144 voxels (the server's route: 80)",
-                    "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()), "active false, charged 144"});
+                rows.add("again there: laid, charged the detour's 144 voxels (the server's route: 80)",
+                    "active " + RoutePlacer.active(p.getUUID()) + ", charged " + (before - kit.length()), "active false, charged 144");
 
                 // lane 5: a waypoint whose route runs through the stone: refused with the reason
                 BlockPos ga = c.at(1, 0, 5), gb = c.at(6, 0, 5);
@@ -419,25 +419,25 @@ public final class RouteClientClickCases {
                 KitPreview.clearNoteForTests(p.getUUID());
                 RouteSync.sendClickForTests(p, path(a5, b5), 0);
                 c.kitClick(p, kit, gb, up, hitTop(gb), false);
-                rows.add(new String[]{"a waypoint through a block: refused", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
-                    "0 Can't add the waypoint: the route doesn't fit there now"});
+                rows.add("a waypoint through a block: refused", RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
+                    "0 Can't add the waypoint: the route doesn't fit there now...");
                 // ... for another plan: not taken, the server routes round the stone
                 RouteSync.sendClickForTests(p, path(a5, b5), 1);
                 c.kitClick(p, kit, gb, up, hitTop(gb), false);
-                rows.add(new String[]{"a route for another plan: the server routes", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
+                rows.add("a route for another plan: the server routes", RoutePlacer.waypoints(p.getUUID()), "1");
                 RouteSync.dropForTests(p);
                 RoutePlacer.forget(p.getUUID());
                 // ... to another end: not taken, the server routes
                 c.kitClick(p, kit, ga, up, hitTop(ga), false);
                 RouteSync.sendClickForTests(p, path(a5, new long[]{b5[0] + 16, b5[1], b5[2]}), 0);
                 c.kitClick(p, kit, gb, up, hitTop(gb), false);
-                rows.add(new String[]{"a route to another end: the server routes", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
+                rows.add("a route to another end: the server routes", RoutePlacer.waypoints(p.getUUID()), "1");
                 RoutePlacer.forget(p.getUUID());
                 // ... bytes that don't read: not taken, the server routes
                 c.kitClick(p, kit, ga, up, hitTop(ga), false);
                 RouteSync.sendBytesForTests(p, new byte[]{1, 2, 3});
                 c.kitClick(p, kit, gb, up, hitTop(gb), false);
-                rows.add(new String[]{"bytes that don't read: the server routes", String.valueOf(RoutePlacer.waypoints(p.getUUID())), "1"});
+                rows.add("bytes that don't read: the server routes", RoutePlacer.waypoints(p.getUUID()), "1");
                 RoutePlacer.forget(p.getUUID());
 
                 // lane 8: a detour joining an old LV cable (a branch): laid as sent, joined
@@ -457,8 +457,8 @@ public final class RouteClientClickCases {
                 c.kitClick(p, kit, run, up, onRun, false);
                 long want = je == null ? -1 : 32 + Math.abs(je.x() - a8[0]) + 32, got = before8 - kit.length();
                 // (the end inside the old cable is cut where it enters it: a few voxels less)
-                rows.add(new String[]{"a detour to a join: laid, charged its length (" + want + " less the cut)", (!RoutePlacer.active(p.getUUID()) && got <= want && got >= want - 4 ? "ok" : "bad")
-                    + ": active " + RoutePlacer.active(p.getUUID()) + ", charged " + got, "ok"});
+                rows.add("a detour to a join: laid, charged its length (" + want + " less the cut)", (!RoutePlacer.active(p.getUUID()) && got <= want && got >= want - 4 ? "ok" : "bad")
+                    + ": active " + RoutePlacer.active(p.getUUID()) + ", charged " + got, "ok...");
 
                 // where the client resolves an end itself, it is the server's
                 level.setBlockAndUpdate(c.at(8, 1, 1), Blocks.STONE_STAIRS.defaultBlockState());
@@ -493,11 +493,11 @@ public final class RouteClientClickCases {
                                 diff.add(pos.subtract(c.at(0, 0, 0)).toShortString() + " " + face + " " + u + "," + v + ": " + le + " vs " + se);
                         }
                 }
-                rows.add(new String[]{"the client's own ends are the server's", local + " local, " + same + " the same (" + branch + " branches) " + diff,
-                    local + " local, " + local + " the same"});
-                rows.add(new String[]{"(the client resolves some ends itself, branches among them)", String.valueOf(local > 20 && branch > 0), "true"});
+                rows.add("the client's own ends are the server's", local + " local, " + same + " the same (" + branch + " branches) " + diff,
+                    local + " local, " + local + " the same...");
+                rows.add("(the client resolves some ends itself, branches among them)", local > 20 && branch > 0, "true");
             } catch (java.io.IOException e) {
-                rows.add(new String[]{"the wire forms", e.toString(), "no exception"});
+                rows.add("the wire forms", e.toString(), "no exception");
             } finally {
                 RoutePlacer.forget(p.getUUID());
                 KitPreview.forget(p.getUUID());
@@ -505,7 +505,7 @@ public final class RouteClientClickCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].startsWith(r[2]), r[1]);
+            rows.check(c, id());
         }
     }
 }

@@ -61,7 +61,7 @@ public final class RouteClientGrowthCases {
 
     static final class GrowthCase implements TestCase {
         final boolean branch;
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         GrowthCase(boolean branch) {
             this.branch = branch;
@@ -114,7 +114,7 @@ public final class RouteClientGrowthCases {
                     c.kitClick(p, kit, s.above(), up, hs, false);
                 } else c.kitClick(p, kit, s, up, hs, false);
                 RouteSync.PlanState ps = RouteSync.stateForTests(p.getUUID());
-                rows.add(new String[]{"the route started" + (branch ? " on the cable (a join)" : ""), ps.active() + " " + (ps.startJoin() != null), "true " + branch});
+                rows.add("the route started" + (branch ? " on the cable (a join)" : ""), ps.active() + " " + (ps.startJoin() != null), "true " + branch);
                 long tick = 100;
                 // the start's own aim ("That's the start"), then looking at nothing: aims that change with no job
                 BlockHitResult atStart = new BlockHitResult(hs, up, branch ? s.above() : s, false);
@@ -129,8 +129,8 @@ public final class RouteClientGrowthCases {
                 int full = 0;
                 for (int i = 1; i < seen.size(); i++)
                     if (seen.get(i) - seen.get(i - 1) == 20_000) full++;
-                rows.add(new String[]{"the tree grows a full slice every idle slice between aims, to its growth cap", (full >= 7 && seen.contains(150_000)) + " " + seen,
-                    "true"});
+                rows.add("the tree grows a full slice every idle slice between aims, to its growth cap", (full >= 7 && seen.contains(150_000)) + " " + seen,
+                    "true...");
                 // a far aim, past the wall
                 BlockPos far = c.at(16, 0, 6);
                 Vec3 hf = Vec3.atLowerCornerOf(far).add(0.5, 1, 0.5);
@@ -144,9 +144,9 @@ public final class RouteClientGrowthCases {
                     if (sh != null && at.equals(sh.aim())) shown = sh;
                 }
                 String note = shown == null ? "none" : shown.ok() + " " + shown.message() + " | " + shown.note();
-                rows.add(new String[]{"the far aim previews a route", note, "true Cable:"});
-                rows.add(new String[]{"... answered from the tree (not by its own search)", String.valueOf(shown != null && shown.note() != null
-                    && shown.note().contains("after:") && !shown.note().substring(shown.note().indexOf("after:")).contains("last not answered")) + " " + note, "true"});
+                rows.add("the far aim previews a route", note, "true Cable:...");
+                rows.add("... answered from the tree (not by its own search)", String.valueOf(shown != null && shown.note() != null
+                    && shown.note().contains("after:") && !shown.note().substring(shown.note().indexOf("after:")).contains("last not answered")) + " " + note, "true...");
             } finally {
                 d.close();
                 RoutePlacer.forget(p.getUUID());
@@ -156,7 +156,7 @@ public final class RouteClientGrowthCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].startsWith(r[2]), r[1]);
+            rows.check(c, id());
         }
     }
 }

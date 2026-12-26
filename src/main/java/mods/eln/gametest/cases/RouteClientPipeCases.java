@@ -59,7 +59,7 @@ public final class RouteClientPipeCases {
     }
 
     static final class ClickCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();   // {what, got, expected; "..." at its end: how it begins}
+        final Rows rows = new Rows();
 
         public String id() {
             return "route_client_click_pipe";
@@ -82,7 +82,7 @@ public final class RouteClientPipeCases {
         }
 
         void row(String what, Object got, String want) {
-            rows.add(new String[]{what, String.valueOf(got), want});
+            rows.add(what, got, want);
         }
 
         public void build(TestContext c) {
@@ -250,8 +250,7 @@ public final class RouteClientPipeCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows)
-                c.check(id() + ": " + r[0], r[2].endsWith("...") ? r[1].startsWith(r[2].substring(0, r[2].length() - 3)) : r[1].equals(r[2]), r[1] + " / " + r[2]);
+            rows.check(c, id());
         }
     }
 
@@ -290,7 +289,7 @@ public final class RouteClientPipeCases {
      * route the world changed under is refused, and worked out again.
      */
     static final class PreviewCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         public String id() {
             return "route_client_preview_pipe";
@@ -312,9 +311,13 @@ public final class RouteClientPipeCases {
             return 10;
         }
 
+        /** A row; one the client's preview differs in fails, whatever it should say. */
         void row(String what, Object got, String want) {
-            rows.add(new String[]{what, String.valueOf(got), want});
+            rows.add(what, got, String.valueOf(got).contains(BUT) ? "the same from the client" : want);
         }
+
+        /** What stands between the server's answer and the client's where they differ (both). */
+        static final String BUT = " BUT THE CLIENT: ";
 
         static String text(List<int[]> boxes) {
             return boxes.stream().map(java.util.Arrays::toString).toList().toString();
@@ -327,7 +330,7 @@ public final class RouteClientPipeCases {
             String line = KitPreview.previewForTests(p, kit, on, face, hit), mine = a == null ? "no preview" : a.message();
             List<int[]> server = KitPreview.previewBoxesForTests(p, kit, on, face, hit);
             boolean same = String.valueOf(line).equals(mine) && text(server).equals(text(a.boxes()));
-            return line + (same ? "" : " BUT THE CLIENT: " + mine + " " + server.size() + " / " + (a == null ? 0 : a.boxes().size()) + " boxes");
+            return line + (same ? "" : BUT + mine + " " + server.size() + " / " + (a == null ? 0 : a.boxes().size()) + " boxes");
         }
 
         public void build(TestContext c) {
@@ -433,11 +436,7 @@ public final class RouteClientPipeCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) {
-                int d = r[2].indexOf("...");
-                boolean ok = d < 0 ? r[1].equals(r[2]) : r[1].startsWith(r[2].substring(0, d)) && r[1].endsWith(r[2].substring(d + 3)) && !r[1].contains("BUT THE CLIENT");
-                c.check(id() + ": " + r[0], ok, r[1] + " / " + r[2]);
-            }
+            rows.check(c, id());
         }
     }
 
@@ -448,7 +447,7 @@ public final class RouteClientPipeCases {
      */
     static final class LateCase implements TestCase {
         final boolean pipe;
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
         int failures;
 
         LateCase(boolean pipe) {
@@ -542,7 +541,7 @@ public final class RouteClientPipeCases {
                 try {
                     clicks(c, KitSupply.of(p.getMainHandItem()));
                 } catch (java.io.IOException e) {
-                    rows.add(new String[]{"the wire", e.toString(), "no exception"});
+                    rows.add("the wire", e.toString(), "no exception");
                 } finally {
                     RoutePlacer.forget(p.getUUID());
                     KitPreview.forget(p.getUUID());
@@ -565,45 +564,45 @@ public final class RouteClientPipeCases {
 
         void clicks(TestContext c, KitSupply kit) throws java.io.IOException {
             BlockPos a = c.at(5, 0, 2), b = c.at(7, 0, 2);
-            rows.add(new String[]{"the aim held: its route goes and is taken", press(c, kit, l -> l.look(a, 8, true)), "sent, client, 1 waypoints, 0 at 5"});
+            rows.add("the aim held: its route goes and is taken", press(c, kit, l -> l.look(a, 8, true)), "sent, client, 1 waypoints, 0 at 5");
             // (an end on a plain floor the client knows by itself: it may have its route already)
-            rows.add(new String[]{"moved on this tick", press(c, kit, l -> {
+            rows.add("moved on this tick", press(c, kit, l -> {
                 l.look(a, 8, true);
                 l.at = b;
-            }), "nothing sent, server (none), 1 waypoints, 0 at 7"});
-            rows.add(new String[]{"moved on two ticks ago", press(c, kit, l -> {
+            }), "nothing sent, server (none), 1 waypoints, 0 at 7");
+            rows.add("moved on two ticks ago", press(c, kit, l -> {
                 l.look(a, 8, true);
                 l.look(b, 2, true);
-            }), "sent, client, 1 waypoints, 0 at 7"});
-            rows.add(new String[]{"moved on long enough for the end, not yet for the route", press(c, kit, l -> {
+            }), "sent, client, 1 waypoints, 0 at 7");
+            rows.add("moved on long enough for the end, not yet for the route", press(c, kit, l -> {
                 l.look(a, 8, true);
                 l.look(b, 5, false);
-            }), "nothing sent, server (none), 1 waypoints, 0 at 7"});
-            rows.add(new String[]{"moved on long enough for both", press(c, kit, l -> {
+            }), "nothing sent, server (none), 1 waypoints, 0 at 7");
+            rows.add("moved on long enough for both", press(c, kit, l -> {
                 l.look(a, 8, true);
                 l.look(b, 5, true);
-            }), "sent, client, 1 waypoints, 0 at 7"});
-            rows.add(new String[]{"there and back", press(c, kit, l -> {
+            }), "sent, client, 1 waypoints, 0 at 7");
+            rows.add("there and back", press(c, kit, l -> {
                 l.look(a, 8, true);
                 l.look(b, 2, true);
                 l.look(a, 1, true);
-            }), "..., 1 waypoints, 0 at 5"});
+            }), "..., 1 waypoints, 0 at 5");
             // the crosshair on the move, a block a tick: the preview follows at once
             int[] seen = new int[1];
-            rows.add(new String[]{"on the move", press(c, kit, l -> {
+            rows.add("on the move", press(c, kit, l -> {
                 for (int i = 0; i < 12; i++) l.look(c.at(3 + (i < 6 ? i : 11 - i), 0, 2), 1, true);
                 seen[0] = l.here;
-            }), "sent, client, 1 waypoints, 0 at 3"});
-            rows.add(new String[]{"... the preview shows a route to each place the crosshair is at, that very tick (the far end twice)", String.valueOf(seen[0]), "11"});
+            }), "sent, client, 1 waypoints, 0 at 3");
+            rows.add("... the preview shows a route to each place the crosshair is at, that very tick (the far end twice)", seen[0], "11");
             // clicked twice faster than the plan comes back: the second click is the open end, its route for a plan before it
             ClickCase.start(c, kit, c.at(1, 0, 2), top(c.at(1, 0, 2)));
             Client l = new Client(c, kit);
             try {
                 l.look(a, 8, true);
                 RouteSync.PlanState before = l.ps;
-                rows.add(new String[]{"a click", l.press(), "sent, client, 1 waypoints, 0 at 5"});
+                rows.add("a click", l.press(), "sent, client, 1 waypoints, 0 at 5");
                 l.ps = before;   // (the new plan is still on its way)
-                rows.add(new String[]{"and at once another there: laid, by the server's route", l.press(), "sent, server (revision n, now n), laid, 64"});
+                rows.add("and at once another there: laid, by the server's route", l.press(), "sent, server (revision n, now n), laid, 64");
             } finally {
                 l.d.close();
             }
@@ -618,7 +617,7 @@ public final class RouteClientPipeCases {
                 t.said.clear();
                 t.look(b, 8, true);
                 String line = pipe ? "Pipe" : "Cable";
-                rows.add(new String[]{"turned and clicked: from then on only what a click there would do", t.said.toString(), "[" + line + ": 6 blocks \u2014 open end]"});
+                rows.add("turned and clicked: from then on only what a click there would do", t.said.toString(), "[" + line + ": 6 blocks \u2014 open end]");
             } finally {
                 failures += t.d.failures;
                 t.d.close();
@@ -633,14 +632,14 @@ public final class RouteClientPipeCases {
             RoutePlacer.forget(c.player().getUUID());
             KitPreview.clearNoteForTests(c.player().getUUID());
             c.kitClick(c.player(), kit, no, Direction.UP, there, false);
-            rows.add(new String[]{"a start where there is none", RoutePlacer.active(c.player().getUUID()) + " " + KitPreview.lastNoteForTests(c.player().getUUID()), "false " + why});
+            rows.add("a start where there is none", RoutePlacer.active(c.player().getUUID()) + " " + KitPreview.lastNoteForTests(c.player().getUUID()), "false " + why);
             ClickCase.start(c, kit, c.at(1, 0, 2), top(c.at(1, 0, 2)));
-            rows.add(new String[]{"a click where there is no end", ClickCase.click(c, kit, no, there), "server (none), 0 waypoints, 0: " + why});
+            rows.add("a click where there is no end", ClickCase.click(c, kit, no, there), "server (none), 0 waypoints, 0: " + why);
             KitSupply few = KitSupply.of(pipe ? PipeKitItem.kitVoxels(0, 40) : mods.eln.node.voxel.CableKitItem.kit(RouteClientClickCases.LV, 40));
             ClickCase.start(c, few, c.at(1, 0, 8), top(c.at(1, 0, 8)));
             ClickCase.click(c, few, c.at(6, 0, 8));
-            rows.add(new String[]{"a finish the kit is too short for", ClickCase.click(c, few, c.at(6, 0, 8)),
-                "server (none), 1 waypoints, 0: Need 5 blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks)"});
+            rows.add("a finish the kit is too short for", ClickCase.click(c, few, c.at(6, 0, 8)),
+                "server (none), 1 waypoints, 0: Need 5 blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks)");
             nearPort(c, kit, few);
         }
 
@@ -652,26 +651,26 @@ public final class RouteClientPipeCases {
             ClickCase.start(c, few, start, top(start));
             ClickCase.click(c, few, by);
             String said = ClickCase.click(c, few, by);
-            rows.add(new String[]{"beside a port again, the kit too short: the waypoint stays", said.replaceAll("[0-9.]+ blocks of", "n blocks of"),
-                "server (none), 1 waypoints, 0: Need n blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks)"});
-            rows.add(new String[]{"... where it was", String.valueOf(Math.floorDiv(RouteSync.stateForTests(c.player().getUUID()).waypoints().getLast().x(), 16) - by.getX()), "0"});
+            rows.add("beside a port again, the kit too short: the waypoint stays", said.replaceAll("[0-9.]+ blocks of", "n blocks of"),
+                "server (none), 1 waypoints, 0: Need n blocks of " + (pipe ? "pipe" : "cable") + " (this kit has 2.5 blocks)");
+            rows.add("... where it was", Math.floorDiv(RouteSync.stateForTests(c.player().getUUID()).waypoints().getLast().x(), 16) - by.getX(), "0");
             ClickCase.start(c, kit, start, top(start));
             Client l = new Client(c, kit);
             try {
                 l.look(by, 8, true);
-                rows.add(new String[]{"beside a port: a waypoint", l.press(), "sent, client, 1 waypoints, 0 at 4"});
+                rows.add("beside a port: a waypoint", l.press(), "sent, client, 1 waypoints, 0 at 4");
                 l.said.clear();
                 l.look(by, 8, true);
-                rows.add(new String[]{"then only what a click there would do", l.said.toString().replaceAll("[0-9.]+ blocks", "n blocks"),
-                    pipe ? "[Pipe: n blocks \u2014 connects: Low side port]" : "[Cable: n blocks \u2014 connects]"});
+                rows.add("then only what a click there would do", l.said.toString().replaceAll("[0-9.]+ blocks", "n blocks"),
+                    pipe ? "[Pipe: n blocks \u2014 connects: Low side port]" : "[Cable: n blocks \u2014 connects]");
                 RoutePlacer.undo(c.player(), (net.minecraft.server.level.ServerLevel) c.level());
                 l.ps = RouteSync.stateForTests(c.player().getUUID());   // (the new plan before the new aim)
                 l.said.clear();
                 l.look(by, 8, true);
-                rows.add(new String[]{"taken back: only the waypoint", l.said.toString().replaceAll("[0-9.]+ blocks", "n blocks"), "[" + (pipe ? "Pipe" : "Cable") + ": n blocks \u2014 waypoint]"});
+                rows.add("taken back: only the waypoint", l.said.toString().replaceAll("[0-9.]+ blocks", "n blocks"), "[" + (pipe ? "Pipe" : "Cable") + ": n blocks \u2014 waypoint]");
                 l.press();
                 l.look(by, 8, true);
-                rows.add(new String[]{"set and clicked again: the client's route to the port is laid", l.press().replaceAll("[0-9]+$", "n"), "sent, client, laid, n"});
+                rows.add("set and clicked again: the client's route to the port is laid", l.press().replaceAll("[0-9]+$", "n"), "sent, client, laid, n");
             } finally {
                 failures += l.d.failures;
                 l.d.close();
@@ -680,7 +679,7 @@ public final class RouteClientPipeCases {
 
         public void measure(TestContext c) {
             c.check(id() + ": no job of the client's worker failed", failures == 0, String.valueOf(failures));
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[2].startsWith("...") ? r[1].endsWith(r[2].substring(3)) : r[1].equals(r[2]), r[1] + " / " + r[2]);
+            rows.check(c, id());
         }
     }
 
@@ -690,7 +689,7 @@ public final class RouteClientPipeCases {
      * the client's driver leaves it alone, the server says and draws it, and the clicks go as before.
      */
     static final class WhoCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         public String id() {
             return "route_client_who_previews";
@@ -739,15 +738,15 @@ public final class RouteClientPipeCases {
                         p.setChunkTrackingView(near);
                         p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, kit);
                         c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
-                        rows.add(new String[]{set + "its chunks there: the server says", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
-                            on ? "nothing true" : line + " false"});
+                        rows.add(set + "its chunks there: the server says", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
+                            on ? "nothing true" : line + " false");
                         // (the player far off since: the start's chunks gone from its view; the aim still the same)
                         p.setChunkTrackingView(away);
-                        rows.add(new String[]{set + "the start out of its view", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
-                            (on ? line : "nothing") + " false"});
+                        rows.add(set + "the start out of its view", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
+                            (on ? line : "nothing") + " false");
                         p.setChunkTrackingView(near);
-                        rows.add(new String[]{set + "and in it again", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
-                            "nothing " + on});
+                        rows.add(set + "and in it again", says(c, p, kit, top(e)) + " " + RouteSync.clientDrawsForTests(p.getUUID()),
+                            "nothing " + on);
                         // the client's side of it: its driver takes the route or leaves it
                         var q = new RouteClientGrowthCases.Queue();
                         RoutePreviewDriver d = RoutePreviewDriver.forTests(java.util.UUID.randomUUID(), q);
@@ -758,13 +757,13 @@ public final class RouteClientPipeCases {
                             d.tick(c.level(), p, hit, ps, k, 100);
                             while (d.latest() == null && q.runOne()) ;
                             byte[] b = d.clickBytes(ps, k.at(), 101);
-                            rows.add(new String[]{set + "the client's driver", RoutePreviewDriver.owns(p, ps) + " " + d.active() + " " + (b != null), on + " " + on + " " + on});
+                            rows.add(set + "the client's driver", RoutePreviewDriver.owns(p, ps) + " " + d.active() + " " + (b != null), on + " " + on + " " + on);
                         } finally {
                             d.close();
                         }
                         c.kitClick(p, KitSupply.held(p), e, Direction.UP, top(e), false);
                         c.kitClick(p, KitSupply.held(p), e, Direction.UP, top(e), false);
-                        rows.add(new String[]{set + "clicked with no route sent", p.lastActionBar(), "Laid 4 blocks of " + (pipe ? "pipe" : "cable")});
+                        rows.add(set + "clicked with no route sent", p.lastActionBar(), "Laid 4 blocks of " + (pipe ? "pipe" : "cable"));
                         ClickCase.clear(c);
                     }
                 }
@@ -781,9 +780,9 @@ public final class RouteClientPipeCases {
                         of++;
                         if (RoutePreviewDriver.owns(p, RouteSync.wireForTests(RouteSync.stateForTests(p.getUUID())))) own++;
                     }
-                rows.add(new String[]{"every size and wall of pipe is the client's own", own + " of " + of, "28 of 28"});
+                rows.add("every size and wall of pipe is the client's own", own + " of " + of, "28 of 28");
             } catch (java.io.IOException x) {
-                rows.add(new String[]{"the wire", x.toString(), "no exception"});
+                rows.add("the wire", x.toString(), "no exception");
             } finally {
                 KitPreview.CLIENT_PREVIEW = was;
                 RoutePlacer.forget(p.getUUID());
@@ -792,13 +791,13 @@ public final class RouteClientPipeCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
+            rows.check(c, id());
         }
     }
 
     /** Another kit, or another pipe set on the kit, with a route on. */
     static final class SwitchCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         public String id() {
             return "route_client_switch";
@@ -821,7 +820,7 @@ public final class RouteClientPipeCases {
         }
 
         void row(String what, Object got, Object want) {
-            rows.add(new String[]{what, String.valueOf(got), String.valueOf(want)});
+            rows.add(what, got, want);
         }
 
         public void build(TestContext c) {
@@ -927,14 +926,14 @@ public final class RouteClientPipeCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
+            rows.check(c, id());
         }
     }
 
     /** A click the server's own search runs out of time for (into a closed box, across much open air) says so; where the
      *  client looks longer than the server does, that is no last word. */
     static final class OutOfTimeCase implements TestCase {
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         public String id() {
             return "route_client_out_of_time";
@@ -976,9 +975,9 @@ public final class RouteClientPipeCases {
                         KitPreview.loggedOut(p.getUUID());
                         c.kitClick(p, KitSupply.held(p), s, Direction.UP, top(s), false);
                         c.kitClick(p, KitSupply.held(p), to, Direction.UP, top(to), false);
-                        rows.add(new String[]{(pipe ? "a pipe, " : "a cable, ") + (on ? "the client previewing" : "the server previewing"),
+                        rows.add((pipe ? "a pipe, " : "a cable, ") + (on ? "the client previewing" : "the server previewing"),
                             RoutePlacer.waypoints(p.getUUID()) + " " + KitPreview.lastNoteForTests(p.getUUID()),
-                            "0 Can't reach: too far or tangled" + (on ? ". If previewed, click again." : (pipe ? "" : "; max gap 2 blocks") + ". Sneak-click to cancel.")});
+                            "0 Can't reach: too far or tangled" + (on ? ". If previewed, click again." : (pipe ? "" : "; max gap 2 blocks") + ". Sneak-click to cancel."));
                     }
                 }
             } finally {
@@ -989,7 +988,7 @@ public final class RouteClientPipeCases {
         }
 
         public void measure(TestContext c) {
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
+            rows.check(c, id());
         }
     }
 }

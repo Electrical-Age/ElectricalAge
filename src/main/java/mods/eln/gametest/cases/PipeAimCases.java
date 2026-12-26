@@ -103,8 +103,7 @@ public final class PipeAimCases {
 
     static final class Aim implements TestCase {
         final String what;
-        /** {what, got, expected}. */
-        final List<String[]> rows = new ArrayList<>();
+        final Rows rows = new Rows();
 
         Aim(String what) {
             this.what = what;
@@ -165,7 +164,7 @@ public final class PipeAimCases {
         }
 
         void row(String what, Object got, Object expected) {
-            rows.add(new String[]{what, String.valueOf(got), String.valueOf(expected)});
+            rows.add(what, got, expected);
         }
 
         static KitSupply iron() {
@@ -701,8 +700,7 @@ public final class PipeAimCases {
         }
 
         public void measure(TestContext c) {
-            c.check(id() + ": ran", !rows.isEmpty(), "");
-            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1] + " / " + r[2]);
+            rows.check(c, id());
         }
     }
 }
