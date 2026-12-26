@@ -59,8 +59,8 @@ public class ResistorElement extends SixNodeElement {
 
         electricalLoadList.add(aLoad);
         electricalLoadList.add(bLoad);
-        aLoad.setRs(MnaConst.noImpedance);
-        bLoad.setRs(MnaConst.noImpedance);
+        aLoad.setRs(MnaConst.terminalImpedance);
+        bLoad.setRs(MnaConst.terminalImpedance);
         electricalComponentList.add(r);
         if (this.descriptor.isRheostat) {
             control = new NbtElectricalGateInput("control");

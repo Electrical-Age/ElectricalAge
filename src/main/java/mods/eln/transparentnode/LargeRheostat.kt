@@ -182,8 +182,8 @@ class LargeRheostatElement(node: TransparentNode, desc_: TransparentNodeDescript
 
     override fun initialize() {
         desc.dissipator.applyTo(thermalLoad)
-        aLoad.rs = MnaConst.noImpedance
-        bLoad.rs = MnaConst.noImpedance
+        aLoad.rs = MnaConst.terminalImpedance
+        bLoad.rs = MnaConst.terminalImpedance
         setupPhysical()
         connect()
     }

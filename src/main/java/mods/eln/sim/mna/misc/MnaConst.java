@@ -7,4 +7,7 @@ public class MnaConst {
     public static final double highImpedance = 1e9;
     public static final double pullDown = 1e9;
     public static final double noImpedance = 1e-9;
+    /** A device's terminals that should cost nothing. Not noImpedance: two such devices side by side make a joint whose
+     *  rounding hides a circuit's 1 Gohm to ground, and the solver then puts it kV away from ground. */
+    public static final double terminalImpedance = 1e-5;
 }

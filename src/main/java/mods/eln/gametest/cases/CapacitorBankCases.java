@@ -78,8 +78,9 @@ public final class CapacitorBankCases {
     }
 
     /**
-     * Charged to HVU, with branching HV cables on both terminals and no path to ground anywhere: they keep their charge,
-     * stay centred on ground, and no cable burns. (The solver put one 1.4 kV above ground within 20 s, burning a cable.)
+     * Charged to HVU with branching HV cables on both terminals, or two resistors in a row on one, and no path to ground
+     * anywhere: they keep their charge, stay centred on ground, and no cable burns. (The solver put one 1.4 kV above ground
+     * within 20 s, burning a cable.)
      */
     static final class Floating implements TestCase {
         final List<CapacitorBankElement> banks = new java.util.ArrayList<>();
@@ -127,7 +128,13 @@ public final class CapacitorBankCases {
                         cables.add(ctx.placeSix(HV_CABLE, q));
                         if (k == 1) cables.add(ctx.placeSix(HV_CABLE, Wp10aCases.off(q, f)));
                     }
-                    if (i / 3 > 0) cables.add(ctx.placeSix(HV_CABLE, Wp10aCases.off(q, f.getInverse())));
+                    if (i % 3 == 0 && d == f.left()) {   // (two resistors side by side, their far end open)
+                        BlockPos o = ctx.at(0, 0, 0);
+                        for (int k = 0; k < 2; k++) {
+                            q = Wp10aCases.off(q, d);
+                            Batch1Cases.resistor(ctx, q.getX() - o.getX(), q.getZ() - o.getZ(), 20 + 35 * k);
+                        }
+                    } else if (i / 3 > 0) cables.add(ctx.placeSix(HV_CABLE, Wp10aCases.off(q, f.getInverse())));
                 }
             }
             for (int t = 1; t < ticks(); t++) ctx.after(t, () -> {
