@@ -20,7 +20,7 @@ public final class QuadHud {
     }
 
     static final int GREEN = 0xFF50FF70, DIM = 0xFF2E9A44, SHADE = 0x80000000, AMBER = 0xFFFFB030, RED = 0xFFFF4040;
-    static final int SKY = 0xFF3A78C8, GROUND = 0xFF8A5A2C, R = 17;
+    static final int SKY = 0xFF3A78C8, GROUND = 0xFF8A5A2C, R = VehicleHud.R;
     /** The heading tape: its half-width (px) and scale (px per degree). */
     static final int TAPE = 60;
     static final float TAPE_SCALE = 1.5f;
@@ -51,7 +51,7 @@ public final class QuadHud {
         g.text(font, vs, cx + 52, cy + 8, DIM, true);
 
         // the attitude ball left of the hotbar (where the bike's speedometer is)
-        attitude(g, cx - 91 - 29 - 6 - R, h - R - 4, Mth.lerp(a, q.pitchO, q.pitch), Mth.lerp(a, q.rollO, q.roll));
+        attitude(g, VehicleHud.dialX(g), VehicleHud.dialY(g), Mth.lerp(a, q.pitchO, q.pitch), Mth.lerp(a, q.rollO, q.roll));
 
         // right of the hotbar: fuel and time left, mode, warnings
         int x = cx + 91 + 8, y = h - 44;
@@ -107,7 +107,7 @@ public final class QuadHud {
         float rr = roll * Mth.DEG_TO_RAD, sn = Mth.sin(rr), cs = Mth.cos(rr);
         // (QuadPhysics tilts at most 45 degrees, in Sport: the horizon then sits 0.8 R off the middle)
         float off = Mth.clamp(-pitch / 45f * 0.8f * R, -R, R);
-        BikeHud.disc(g, cx, cy, R + 1, 0xFF9AA4AE);
+        VehicleHud.disc(g, cx, cy, R + 1, mods.eln.client.gui.EaGauge.RIM);
         for (int dy = -R; dy <= R; dy++) {
             int dx = (int) Math.floor(Math.sqrt(R * R - dy * dy + 0.5));
             for (int px = -dx; px <= dx; px++) {

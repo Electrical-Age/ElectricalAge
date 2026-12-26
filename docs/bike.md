@@ -3,7 +3,8 @@
 Baughn's brief (2026-10-28): a ridden electric bike, "Not a motorcycle" (its tooltip). Code in
 `src/main/java/mods/eln/bike/`, client in `client/entity/Bike*` and `client/gui/VehicleTrunkScreen`. What every ridden
 vehicle shares (owner pickup in claims, the trunk and its menu, paint per group, the item with its paint, the saved keys
-`Items`, `colors`, `owner`) is in `vehicle/`: `RiddenVehicle`, `VehicleTrunkMenu`, `InsideSlot`, `BagStorage`.
+`Items`, `colors`, `owner`) is in `vehicle/`: `RiddenVehicle`, `PaintPick`, `VehicleTrunkMenu`, `InsideSlot`,
+`BagStorage`; on the client `client/entity/Vehicle*` (renderer, render state, mesh, motor sound) and `client/VehicleHud`.
 
 ## Rules (`bike/BikePhysics`, unit-tested in `BikePhysicsTest`)
 

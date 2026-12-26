@@ -13,7 +13,7 @@ public final class BikeColors {
     private BikeColors() {
     }
 
-    public static final int FRAME = 0, FORK = 1, TRUNK = 2, SADDLE = 3, GROUPS = 4;
+    public static final int FRAME = 0, FORK = 1, TRUNK = 2, SADDLE = 3;
 
     /** The tint for group g of a bike of this type (its own defaults: the terrain bike is orange with a dark fork). */
     public static int tint(BikeType type, int g, int stored) {

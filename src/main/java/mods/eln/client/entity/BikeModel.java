@@ -3,14 +3,9 @@ package mods.eln.client.entity;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.Identifier;
 import mods.eln.bike.BikeShape;
-import org.erisia.cad.entity.EntityLayout;
 import net.minecraft.util.Mth;
 
 /**
@@ -74,17 +69,9 @@ public class BikeModel extends EntityModel<BikeRenderState> {
     static LayerDefinition createLayer(boolean terrain) {
         java.util.List<String> names = terrain ? NAMES_TERRAIN : NAMES_BIKE;
         names.clear();
-        MeshDefinition mesh = new MeshDefinition();
-        java.util.Map<String, PartDefinition> made = new java.util.HashMap<>();
-        for (EntityLayout.EPart p : EntityLayout.layout(BikeShape.model(terrain), BikeShape.GROUND)) {
-            CubeListBuilder cubes = CubeListBuilder.create();
-            for (EntityLayout.EBox b : p.boxes()) cubes.texOffs(b.u(), b.v()).addBox(b.x(), b.y(), b.z(), b.w(), b.h(), b.d());
-            PartPose pose = PartPose.offsetAndRotation(p.ox(), p.oy(), p.oz(), p.rx(), p.ry(), p.rz());
-            PartDefinition parent = p.parent() == null ? mesh.getRoot() : made.get(p.parent());
-            made.put(p.name(), parent.addOrReplaceChild(p.name(), cubes, pose));
+        return VehicleMesh.layer(BikeShape.model(terrain), BikeShape.GROUND, BikeShape.TEX_W, BikeShape.TEX_H, p -> {
             if (p.parent() == null) names.add(p.name());
-        }
-        return LayerDefinition.create(mesh, BikeShape.TEX_W, BikeShape.TEX_H);
+        });
     }
 
     @Override

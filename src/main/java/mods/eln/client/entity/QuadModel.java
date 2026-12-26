@@ -4,14 +4,9 @@ import mods.eln.quad.QuadShape;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import org.erisia.cad.entity.EntityLayout;
 
 /**
  * The quadcopter (Baughn 2026-12-20): an X frame with four guarded rotors, and a children's swing on two chains under
@@ -59,17 +54,7 @@ public class QuadModel extends EntityModel<QuadRenderState> {
     /** The layer from QuadShape's solids, as vanilla cubes. */
     public static LayerDefinition createLayer() {
         NAMES.clear();
-        MeshDefinition mesh = new MeshDefinition();
-        java.util.Map<String, PartDefinition> made = new java.util.HashMap<>();
-        for (EntityLayout.EPart p : EntityLayout.layout(QuadShape.model(), QuadShape.GROUND)) {
-            CubeListBuilder cubes = CubeListBuilder.create();
-            for (EntityLayout.EBox b : p.boxes()) cubes.texOffs(b.u(), b.v()).addBox(b.x(), b.y(), b.z(), b.w(), b.h(), b.d());
-            PartPose pose = PartPose.offsetAndRotation(p.ox(), p.oy(), p.oz(), p.rx(), p.ry(), p.rz());
-            PartDefinition parent = p.parent() == null ? mesh.getRoot() : made.get(p.parent());
-            made.put(p.name(), parent.addOrReplaceChild(p.name(), cubes, pose));
-            NAMES.add(new String[]{p.name(), p.parent()});
-        }
-        return LayerDefinition.create(mesh, QuadShape.TEX_W, QuadShape.TEX_H);
+        return VehicleMesh.layer(QuadShape.model(), QuadShape.GROUND, QuadShape.TEX_W, QuadShape.TEX_H, p -> NAMES.add(new String[]{p.name(), p.parent()}));
     }
 
     @Override

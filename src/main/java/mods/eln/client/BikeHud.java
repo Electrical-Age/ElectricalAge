@@ -17,7 +17,7 @@ public final class BikeHud {
     private BikeHud() {
     }
 
-    static final int R = 17;
+    static final int R = VehicleHud.R;
     /** The needle sweeps 270 degrees, from bottom-left (0) clockwise to bottom-right (top speed). */
     static final float START = 225, SWEEP = 270;
     static float shownSpeed;
@@ -33,11 +33,10 @@ public final class BikeHud {
         shownSpeed += (float) (v - shownSpeed) * 0.15f;
         double top = BikePhysics.VMAX_POWERED * 20 * 3.6;   // km/h
         double kmh = shownSpeed * 3.6;
-        int w = g.guiWidth(), h = g.guiHeight();
-        int cx = w / 2 - 91 - 29 - 6 - R, cy = h - R - 4;
+        int cx = VehicleHud.dialX(g), cy = VehicleHud.dialY(g);
         // face: a dark disc with a light rim
-        disc(g, cx, cy, R + 1, 0xFF9AA4AE);
-        disc(g, cx, cy, R, 0xFF15181C);
+        VehicleHud.disc(g, cx, cy, R + 1, mods.eln.client.gui.EaGauge.RIM);
+        VehicleHud.disc(g, cx, cy, R, 0xFF15181C);
         // ticks every tenth, longer every half
         for (int i = 0; i <= 10; i++) {
             float a = angle(i / 10f);
@@ -63,13 +62,6 @@ public final class BikeHud {
     static void dot(GuiGraphicsExtractor g, float x, float y, int color) {
         int ix = Math.round(x), iy = Math.round(y);
         g.fill(ix, iy, ix + 1, iy + 1, color);
-    }
-
-    static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
-        for (int dy = -r; dy <= r; dy++) {
-            int dx = (int) Math.floor(Math.sqrt(r * r - dy * dy + 0.5));
-            g.fill(cx - dx, cy + dy, cx + dx + 1, cy + dy + 1, color);
-        }
     }
 
     /** An upright battery 8 x 18 at (x, y): a charge bar (EaGauge.chargeBar) with a terminal; with none or flat, a red outline with a slash. */
