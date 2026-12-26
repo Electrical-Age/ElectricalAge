@@ -96,12 +96,7 @@ public final class CablePlacer {
             List<CablePart> parts = new ArrayList<>();
             parts(tier, spec, r.path(), at, parts);
             List<int[]> boxes = new ArrayList<>();
-            for (int i = 0; i < parts.size(); i++) {
-                BlockPos bp = at.get(i);
-                for (int[] b : parts.get(i).boxes())
-                    boxes.add(new int[]{bp.getX() * 16 + b[0], bp.getY() * 16 + b[1], bp.getZ() * 16 + b[2], bp.getX() * 16 + b[3], bp.getY() * 16 + b[4],
-                        bp.getZ() * 16 + b[5]});
-            }
+            for (int i = 0; i < parts.size(); i++) parts.get(i).worldBoxes(at.get(i), boxes);
             return boxes;
         }
 

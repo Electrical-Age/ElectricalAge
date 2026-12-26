@@ -26,6 +26,12 @@ public abstract class VoxelPart {
     /** Its own boxes (x0 y0 z0 x1 y1 z1, 0..16): what it is, as the links, the meters and its look read it. */
     public abstract List<int[]> boxes();
 
+    /** Its boxes in world voxels, for the block at pos, into out (a kit's preview, a cut's outline: KitPreview.send). */
+    final void worldBoxes(net.minecraft.core.BlockPos pos, List<int[]> out) {
+        int x = pos.getX() * 16, y = pos.getY() * 16, z = pos.getZ() * 16;
+        for (int[] b : boxes()) out.add(new int[]{x + b[0], y + b[1], z + b[2], x + b[3], y + b[4], z + b[5]});
+    }
+
     /** The voxels it takes of the block (one part per voxel: used voxels, room for others, the pick, the shape): its
      *  boxes, and a resting cable's pads (CablePart.rests). */
     public List<int[]> taken() {

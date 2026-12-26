@@ -80,15 +80,12 @@ public final class PipePlacer {
 
         @Override
         List<int[]> boxes(RoutePlacer.Routed<List<long[]>> r, int tier, KitSpec spec) {
-            PipeSpec ps = pipe(spec, tier);
-            List<int[]> bs = new ArrayList<>();
-            for (var e : PipeRouter.perBlock(r.path()).entrySet()) {
-                long bx = e.getKey().get(0), by = e.getKey().get(1), bz = e.getKey().get(2);
-                for (int[] pts : e.getValue())
-                    for (int[] b : new PipePart(ps, pts).boxes())
-                        bs.add(new int[]{(int) bx * 16 + b[0], (int) by * 16 + b[1], (int) bz * 16 + b[2], (int) bx * 16 + b[3], (int) by * 16 + b[4], (int) bz * 16 + b[5]});
-            }
-            return bs;
+            List<BlockPos> at = new ArrayList<>();
+            List<VoxelPart> parts = new ArrayList<>();
+            pieceParts(pipe(spec, tier), PipeRouter.perBlock(r.path()), at, parts);
+            List<int[]> boxes = new ArrayList<>();
+            for (int i = 0; i < parts.size(); i++) parts.get(i).worldBoxes(at.get(i), boxes);
+            return boxes;
         }
 
         @Override

@@ -160,9 +160,7 @@ public final class ToolbagShears {
         List<int[]> boxes = new ArrayList<>();
         int len = 0;
         for (Piece pc : c.span()) {
-            for (int[] b : pc.part().boxes())
-                boxes.add(new int[]{pc.pos().getX() * 16 + b[0], pc.pos().getY() * 16 + b[1], pc.pos().getZ() * 16 + b[2],
-                    pc.pos().getX() * 16 + b[3], pc.pos().getY() * 16 + b[4], pc.pos().getZ() * 16 + b[5]});
+            pc.part().worldBoxes(pc.pos(), boxes);
             len += length(pc.part());
         }
         KitPreview.send(p, false, boxes);
