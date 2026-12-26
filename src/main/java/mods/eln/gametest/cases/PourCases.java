@@ -767,11 +767,12 @@ public final class PourCases {
         }
     }
 
-    /** Two ways a flame left fuel behind (1 of about 180 two-deep pools of residue): grown old beside the fuel with nothing
-     *  under it that burns, and dying with the flow it stood on when that dried up. */
+    /** Ways a flame left fuel behind (1 of about 180 two-deep pools of residue): grown old beside the fuel with nothing under
+     *  it that burns, dying with the flow it stood on when that dried up, and burning a flow that used up its source, with
+     *  more fuel beyond that. */
     static final class OldFlame extends Room {
         static final int PITS = 8;
-        int out, early, late;
+        int out, early, late, before, beyond;
 
         public String id() {
             return "poured_fuel_keeps_an_old_flame";
@@ -798,8 +799,23 @@ public final class PourCases {
             c.level().setBlock(source, Liquid.RESIDUE.source(), 3);
             c.level().setBlock(flow, Liquid.RESIDUE.fluid().getFlowing(4, false).createLegacyBlock(), 3);
             c.level().setBlock(flow.above(), Blocks.FIRE.defaultBlockState(), 3);
-            c.after(50, () -> early = fire(c, source.above()) ? 1 : 0);
-            c.after(130, () -> late = fire(c, source.above()) ? 1 : 0);
+            // (dried up by hand, before the flame's first tick, which might burn it)
+            c.after(5, () -> {
+                early = fire(c, source.above()) ? 1 : 0;
+                c.level().setBlock(flow, Blocks.AIR.defaultBlockState(), 3);
+            });
+            c.after(8, () -> late = fire(c, source.above()) ? 1 : 0);
+            // a trench: a source, a flow, a source and its flow, which burns until its source is used up
+            stone(c, 9, 0, 5, 14, 1, 7);
+            BlockPos far = c.at(10, 1, 6), used = far.east(2), lit = far.east(3);
+            for (int x = 0; x < 4; x++) c.level().setBlock(far.east(x), x % 2 == 0 ? Liquid.RESIDUE.source()
+                : Liquid.RESIDUE.fluid().getFlowing(4, false).createLegacyBlock(), 2);
+            c.after(5, () -> {
+                before = fire(c, far.above()) ? 1 : 0;
+                for (int i = 0; i < 100 && Liquid.RESIDUE.in(at(c, used).getFluidState()); i++)
+                    at(c, lit).onCaughtFire(c.level(), lit, Direction.UP, null, net.minecraft.world.item.ItemStack.EMPTY);
+            });
+            c.after(8, () -> beyond = fire(c, far.above()) ? 1 : 0);
         }
 
         static BlockPos pit(TestContext c, int i) {
@@ -810,6 +826,7 @@ public final class PourCases {
             for (int i = 0; i < PITS; i++) if (Liquid.RESIDUE.in(at(c, pit(c, i)).getFluidState()) && !fire(c, pit(c, i).south())) out++;
             c.check("no old flame went out beside residue", out == 0, out + " of " + PITS);
             c.check("the flame of a flow that dried up went on to the source", early == 0 && late == 1, early + ", then " + late);
+            c.check("the flame went on to the fuel beyond a source its flow used up", before == 0 && beyond == 1, before + ", then " + beyond);
         }
     }
 

@@ -84,6 +84,7 @@ public final class FuelBlock extends LiquidBlock {
             BlockPos source = state.getFluidState().isSource() ? pos : level.getRandom().nextDouble() < pour.usesUp() ? source(level, pos) : null;
             if (source != null) level.setBlock(source, Blocks.AIR.defaultBlockState(), 3);
             passOn(level, pos);
+            if (source != null && !source.equals(pos)) passOn(level, source);   // (what else fed on it may be out of pos's reach)
         }
         return super.onCaughtFire(state, level, pos, side, igniter, item);
     }
