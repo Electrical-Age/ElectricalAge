@@ -1863,8 +1863,8 @@ public final class PlumbingCases {
             return mods.eln.sim.fluid.SpeciesRegistry.get().byId(StillPotCases.sp("diesel"));
         }
 
-        /** The vertices r draws in colour (0xRRGGBB). */
-        static int drawnIn(mods.eln.oil.TankRender r, int colour) {
+        /** What r draws: {vertices, those tinted colour (0xRRGGBB)}. */
+        static int[] drawn(mods.eln.oil.TankRender r, int colour) {
             mods.eln.gl.GlFrame.beginRenderFrame();
             var f = mods.eln.gl.GlFrame.open();
             try {
@@ -1872,19 +1872,34 @@ public final class PlumbingCases {
             } finally {
                 mods.eln.gl.GlFrame.close();
             }
-            int n = 0;
+            int[] n = {0, 0};
             for (var b : f.batches().values())
-                for (int i = 0; i < b.floats; i += mods.eln.gl.GlFrame.STRIDE)
-                    if ((Float.floatToRawIntBits(b.data[i + 5]) & 0xFFFFFF) == colour) n++;
+                for (int i = 0; i < b.floats; i += mods.eln.gl.GlFrame.STRIDE) {
+                    n[0]++;
+                    if ((Float.floatToRawIntBits(b.data[i + 5]) & 0xFFFFFF) == colour) n[1]++;
+                }
             return n;
         }
 
+        /** The one liquid t's glass shows: {its top, the vertices it adds to the tank, those of them tinted colour}; null for other than one. */
+        static double[] liquid(TankElement t, int colour) {
+            var r = TankFlanges.render(t);
+            if (r.glass.tops.length != 1) return null;
+            double top = r.glass.tops[0];
+            int[] with = drawn(r, colour);
+            r.glass = mods.eln.oil.SightGlass.EMPTY;
+            int[] without = drawn(r, colour);
+            return new double[]{top, with[0] - without[0], with[1] - without[1]};
+        }
+
         public void measure(TestContext ctx) {
-            var oil = oil();
-            var rd = TankFlanges.render(diesel);
-            ctx.check("sight glass: a tank half full of diesel alone shows half, in diesel's colour, the water tank none of it",
-                Math.abs(rd.fill - 0.5) < 0.03 && drawnIn(rd, oil.colour) > 0 && drawnIn(TankFlanges.render(cold), oil.colour) == 0,
-                String.format("%.3f, %d vertices of %06x, water tank %d", rd.fill, drawnIn(rd, oil.colour), oil.colour, drawnIn(TankFlanges.render(cold), oil.colour)));
+            int orange = oil().colour;
+            double[] d = liquid(diesel, orange), w = liquid(cold, orange), b = liquid(low, orange);
+            ctx.check("sight glass: a tank half full of diesel alone draws half a glass, all of it diesel's colour",
+                d != null && Math.abs(d[0] - 0.5) < 0.03 && d[1] > 0 && d[2] == d[1], java.util.Arrays.toString(d));
+            ctx.check("sight glass: a third of water, and three quarters in the box, are drawn in the window's blue (no tint)",
+                w != null && b != null && Math.abs(w[0] - 1 / 3.0) < 0.03 && Math.abs(b[0] - 0.75) < 0.03 && w[1] > 0 && b[1] > 0 && w[2] == 0 && b[2] == 0,
+                java.util.Arrays.toString(w) + ", " + java.util.Arrays.toString(b));
             var rh = TankFlanges.render(hot);
             var rc = TankFlanges.render(cold);
             var rl = TankFlanges.render(low);

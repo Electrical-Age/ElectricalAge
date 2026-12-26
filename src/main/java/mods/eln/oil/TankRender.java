@@ -10,17 +10,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The tank: its vessel, its sight glass (TankElement's fill and steam, published) and its coupled ports.
+ * The tank: its vessel, its sight glass (TankElement's fill, steam and layers, published) and its coupled ports.
  * Each coupled port draws a continuation of the connected pipe straight into the tank shell with a compact bolted
  * collar (~30 % wider than the pipe) seated on the shell surface (Baughn 2026-12-18).
  */
 public class TankRender extends TransparentNodeElementRender {
     final TankDescriptor desc;
     public float fill;
-    /** Its liquid layers when it holds more than one (each one's top and colour; empty: one liquid, drawn as before). */
     /** Its liquid's layers, each in its colour. */
-    SightGlass glass = SightGlass.EMPTY;
-    /** Whether its gas is mostly steam (the sight glass shows it over the water). */
+    public SightGlass glass = SightGlass.EMPTY;
+    /** Whether its gas is mostly steam (the sight glass shows it over the liquid). */
     public boolean steam;
     /** Whether it draws the tank (a lone tank, or a box's lowest corner), and the box's size. */
     public boolean draws = true;

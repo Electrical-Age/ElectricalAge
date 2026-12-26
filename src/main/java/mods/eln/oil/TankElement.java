@@ -48,7 +48,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     public TankGroup group;
     private double[] loaded;
     private List<FluidPort> ports = List.of();
-    /** The water's share of its volume, and whether its gas is mostly steam, last published (the sight glass). */
+    /** Its liquid's share of its volume, and whether its gas is mostly steam, last published (the sight glass). */
     float shownFill = -1;
     boolean shownSteam;
     /** Its liquid's layers in the sight glass, last published. */
