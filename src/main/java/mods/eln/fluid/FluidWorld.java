@@ -1069,14 +1069,14 @@ public final class FluidWorld implements IProcess {
             exchangeEdge(l, a, b, netOf.get(a), r);
             links.add(l);
         }
-        Map<FluidNetwork, FluidNode> air = new IdentityHashMap<>();
+        Map<FluidNetwork, Air> air = new IdentityHashMap<>();
         for (FluidDevice.Vent v : plan.vents) {
             FluidNode vn = repr.apply(v.node);   // (a burst pipe vents its whole run)
             FluidNetwork net = netOf.get(vn);
-            FluidNode atm = air.computeIfAbsent(net, k -> k.add(outside(plan, v.node, repr)));
+            double draw = drawOn(vn, v.node, v.draw);
+            FluidNode atm = air.computeIfAbsent(net, k -> outside(plan, v.node)).at(net, vn.z + draw * vn.height);
             FluidEdge was = v.edge;
-            v.edge = v.inward ? net.connect(atm, 0, vn, drawOn(vn, v.node, v.draw), v.k).kind(FluidEdge.Kind.CHECK)
-                : net.connect(vn, drawOn(vn, v.node, v.draw), atm, 0, v.k);
+            v.edge = v.inward ? net.connect(atm, 0, vn, draw, v.k).kind(FluidEdge.Kind.CHECK) : net.connect(vn, draw, atm, 0, v.k);
             if (was != null) {   // (what it let out lately carries over a rebuild of the network, while the vent itself stays; a new vent starts at 0)
                 v.edge.burnKgS = was.burnKgS;
                 v.edge.burnTick = was.burnTick;
@@ -1094,32 +1094,50 @@ public final class FluidWorld implements IProcess {
             }
             vents.add(v);
         }
-        // prescribed flows: as vents, to the network's air node (a source's far end is the outside it brings mass from, a
+        // prescribed flows: as vents, to the network's air (a source's far end is the outside it brings mass from, a
         // sink's the outside it sends it to; the core carries a source's own mix, so the air node's contents don't matter)
         for (FluidDevice.Flow f : plan.flows) {
             FluidNode fn = repr.apply(f.node);   // (into a pipe: its run's lump)
             FluidNetwork net = netOf.get(fn);
-            FluidNode atm = air.computeIfAbsent(net, k -> k.add(outside(plan, f.node, repr)));
             double dr = drawOn(fn, f.node, f.draw);
+            FluidNode atm = air.computeIfAbsent(net, k -> outside(plan, f.node)).at(net, fn.z + dr * fn.height);
             f.edge = (f.in ? net.connect(atm, 0, fn, dr, 0) : net.connect(fn, dr, atm, 0, 0)).kind(FluidEdge.Kind.FLOW);
             settings(f);
             flows.add(f);
         }
     }
 
-    /** A network's outside: air at 1 atm over the node its first vent (Plan.outside) is on, at the ambient there. */
+    /**
+     * A network's outside: air at 1 atm, at the ambient of its first vent (Plan.outside). Each opening meets it at its own
+     * height (at), so none lifts what leaves by it to another's height, or drops it there: with one node for all, a burst pipe
+     * at a tower's foot didn't drain (#878). The same pressure at every height, as the core gives no weight to the gas inside
+     * a node: with an air column's fall outside alone (12 Pa/m), still air would rise through any open riser.
+     */
     private static final class Air {
-        final FluidNode node;
-        /** The vent's block; null: none, or in no level (tests), where the air is at 20 C. */
+        /** By opening height (m). */
+        final Map<Double, FluidNode> nodes = new HashMap<>();
+        /** The first vent's block; null: none, or in no level (tests), where the air is at 20 C. */
         final mods.eln.misc.Coordonate at;
         double kelvin;
 
-        Air(FluidNode under, FluidDevice d) {
+        Air(FluidDevice d) {
             long pos = FluidNames.blockOf(d);
             BlockPos b = pos == Long.MIN_VALUE ? null : BlockPos.of(pos);
             at = b != null && d.fluidLevel() instanceof Integer dim ? new mods.eln.misc.Coordonate(b.getX(), b.getY(), b.getZ(), dim) : null;
             kelvin = now();
-            node = FluidNode.atmosphere(under.z + under.height, kelvin);
+        }
+
+        /** The air at an opening z (m) high. */
+        FluidNode at(FluidNetwork net, double z) {
+            return nodes.computeIfAbsent(z, k -> net.add(FluidNode.atmosphere(z, kelvin)));
+        }
+
+        /** To the ambient where it is now. */
+        void refresh() {
+            double k = now();
+            if (k == kelvin) return;
+            kelvin = k;
+            for (FluidNode n : nodes.values()) n.fill(0, mods.eln.sim.fluid.Water.P_ATM, k);
         }
 
         double now() {
@@ -1131,11 +1149,10 @@ public final class FluidWorld implements IProcess {
     private final List<Air> airs = new ArrayList<>();
 
     /** The outside of the network n is in (one for all its vents and flows: Plan.outside), kept for refreshAir. */
-    private FluidNode outside(Plan plan, FluidNode n, java.util.function.Function<FluidNode, FluidNode> repr) {
-        Plan.Outside o = plan.outside.get(plan.networkOf(n));
-        Air a = new Air(repr.apply(o.node()), o.device());   // (a burst pipe's: over its whole run)
+    private Air outside(Plan plan, FluidNode n) {
+        Air a = new Air(plan.outside.get(plan.networkOf(n)).device());
         airs.add(a);
-        return a.node;
+        return a;
     }
 
     /**
@@ -1143,12 +1160,7 @@ public final class FluidWorld implements IProcess {
      * walls': one built while its chunk was unloaded had the world generator's until the next rebuild.
      */
     public static void refreshAir() {
-        for (Air a : INSTANCE.airs) {
-            double k = a.now();
-            if (k == a.kelvin) continue;
-            a.kelvin = k;
-            a.node.fill(0, mods.eln.sim.fluid.Water.P_ATM, k);
-        }
+        for (Air a : INSTANCE.airs) a.refresh();
     }
 
     /** A flow's settings onto its edge (before each step). */

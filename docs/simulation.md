@@ -149,7 +149,9 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   (`TankGroup.stepping`, once a step for the box, by whichever block steps first; Jade shows that mean). The air a
   network's vents draw in is at the ambient of its first vent, blocks ordered by x, then y, then z (not by height, nor
   by the order devices joined in: `FluidWorld.Plan.outside`), asked for before each step too (`FluidWorld.refreshAir`).
-  A network has one air for all its vents: with vents at several heights, that same first one sets the air's height. GameTests `ambient_tank_*`, `ambient_breather_*`,
+  Each opening meets the air at its own height, at 1 atm (`FluidWorld.Air`), so a hole at a tower's foot drains it; the core
+  gives the gas inside a node no weight, so neither has the air outside (no draught by height: `VentHeightTest`, GameTest
+  `pipe_burst_foot_drains`). GameTests `ambient_tank_*`, `ambient_breather_*`,
   `ambient_new_pipe_air`. `Rs` per connection half (flow `dT/(Rs1+Rs2)`), `C` J/K.
 - Fast loads step 20x per tick at 1/400 s; slow loads (`setAsSlow()`: six-node and voxel cables, poles, downlinks, resistor, diode) once at 0.05 s.
 - `addThermalConnection` between a fast and a slow load only prints `addThermalConnection ERROR` and drops it.

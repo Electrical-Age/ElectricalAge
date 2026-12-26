@@ -91,6 +91,9 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   bursts on update. A safety valve newly fitted to an iron pipe is still set to 10 bar (`PipeSpec.reliefPa`), the
   small turbine's rating; alloy pipes' valves start at their working pressure as before. `fluid_safety_valve_*`,
   `CondensatePumpTest`.
+- Each opening of a pipe network (burst pipe, valve to the air, machine exhaust) meets the outside at its own height. One height
+  served all: a pipe burst at a tower's foot let nothing out until its pressure could lift the water to the top of its
+  run (or to the network's first vent). `VentHeightTest`, `pipe_burst_foot_drains`.
 - Small Steam Condenser / Steam Condenser vessels hold 12 buckets, as a tank block (Baughn 2026-11-03: "133 m^3 is a
   bit much for a 1m^3 block"); they were 5 / 20 L (74 000 / 296 000 mB). Saves without the "tank3" tag load trimmed:
   water over the float valve's shut level (25 %) and air over 1 atm's worth go, at the temperature they had (kept, a

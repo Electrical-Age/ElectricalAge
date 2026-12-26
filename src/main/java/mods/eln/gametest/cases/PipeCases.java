@@ -47,6 +47,7 @@ public final class PipeCases {
         cases.add(new KitCrafting());
         cases.add(new ThrottleAndControlValves());
         cases.add(new Burst());
+        cases.add(new BurstFoot());
         cases.add(new ValveRefitAndOneCable(false));
         cases.add(new ValveRefitAndOneCable(true));
         cases.add(new Valve());
@@ -2064,6 +2065,53 @@ public final class PipeCases {
             n.removePart(0, true);
             var items = ctx.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(a).inflate(3));
             ctx.check("pipe: a burst piece drops nothing", items.isEmpty(), items.size() + " items");
+        }
+    }
+
+    /** A riser full of water, burst at its foot, with a breather on its top, drains out of the hole (#878: it kept all of it). */
+    static final class BurstFoot implements TestCase {
+        BlockPos foot;
+        String err;
+        double before;
+
+        public String id() {
+            return "pipe_burst_foot_drains";
+        }
+
+        public int width() {
+            return 3;
+        }
+
+        public int height() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 400;
+        }
+
+        public void build(TestContext ctx) {
+            foot = ctx.at(1, 1, 1);
+            for (int y = 1; y <= 4; y++) {
+                PipePart p = new PipePart(0, new int[]{8, 0, 8, 8, 16, 8});
+                p.burst = y == 1;
+                err = Laying.place(ctx.level(), ctx.at(1, y, 1), p, null);
+                if (err != null) throw new IllegalStateException(err);
+            }
+            err = PlumbingCases.Breather.stub(ctx, ctx.at(1, 5, 1));
+            var run = mods.eln.fluid.FluidWorld.nodeFor(pipe(ctx).fluid);
+            run.fill(before = 0.9 * run.volume * mods.eln.sim.fluid.Water.RHO_L, mods.eln.sim.fluid.Water.P_ATM, 293.15);
+        }
+
+        PipePart pipe(TestContext ctx) {
+            return (PipePart) ctx.voxelByEntity(foot).parts.get(0);
+        }
+
+        public void measure(TestContext ctx) {
+            double left = mods.eln.fluid.FluidWorld.nodeFor(pipe(ctx).fluid).mWater;
+            ctx.check("burst foot: the breather is on the riser", err == null, "" + err);
+            ctx.check("burst foot: the foot is the burst piece", pipe(ctx).burst, "");
+            ctx.check("burst foot: the riser drained", left < 0.3 * before, before + " kg, then " + left);
         }
     }
 
