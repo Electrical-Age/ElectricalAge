@@ -229,31 +229,11 @@ public final class CableLinks {
      * route's two free ends keep what the rules give them (implied: a splice onto the cable it starts from, a device).
      */
     static void laid(java.util.List<net.minecraft.core.BlockPos> at, java.util.List<? extends VoxelPart> parts) {
-        for (int i = 0; i + 1 < parts.size(); i++) {
-            if (!(parts.get(i) instanceof CablePart a) || !(parts.get(i + 1) instanceof CablePart b)) continue;
-            var pa = at.get(i);
-            var pb = at.get(i + 1);
-            int dx = pb.getX() - pa.getX(), dy = pb.getY() - pa.getY(), dz = pb.getZ() - pa.getZ();
-            if (dx == 0 && dy == 0 && dz == 0) {
-                if (a.touches(b)) recordTouching(a, b, OWN);
-                continue;
-            }
-            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) continue;
-            int f = net.minecraft.core.Direction.getNearest(dx, dy, dz, null).get3DDataValue();
-            boolean across = false;
-            for (CablePart.Port p : a.cablePorts()) {
-                if (p.face() != f) continue;
-                CablePart.Port m = p.mirrored();
-                for (CablePart.Port q : b.cablePorts())
-                    if (q.equals(m)) {
-                        recordAcross(a, endOf(a, p), b, endOf(b, q), dx, dy, dz, 0);
-                        across = true;
-                    }
-            }
-            // an outer corner on the face between the blocks: the riser lies on the face, reaching past the run's end
-            // there, so no end meets an end; their bodies touch: a TOUCH, the lay's own (no band drawn; a knee hint)
-            if (!across) ownTouch(a, b, dx, dy, dz);
-        }
+        for (int i = 0; i + 1 < parts.size(); i++)
+            if (parts.get(i) instanceof CablePart a && parts.get(i + 1) instanceof CablePart b) follow(a, at.get(i), b, at.get(i + 1));
+        // (a route that ends where it starts goes on there from its last piece to its first)
+        int[] closing = Laying.closing(at, parts);
+        if (closing != null) follow((CablePart) parts.get(closing[0]), at.get(closing[0]), (CablePart) parts.get(closing[1]), at.get(closing[1]));
         // a lay's pieces two apart touching across a face (a climb's riser just past the face, against the floor piece
         // before the one it turns from): the lay's own contact too, not a band (AdventurAgent 2026-12-03; the connect
         // had recorded it as a TOUCH, so the link is as before)
@@ -279,6 +259,30 @@ public final class CableLinks {
                 for (int[] j : c.joints) held |= j[1] == e;
                 if (!held) c.joinEnds |= 1 << e;
             }
+    }
+
+    /** Join a route's piece a (in block pa) to b (in pb), the next after it. */
+    private static void follow(CablePart a, net.minecraft.core.BlockPos pa, CablePart b, net.minecraft.core.BlockPos pb) {
+        int dx = pb.getX() - pa.getX(), dy = pb.getY() - pa.getY(), dz = pb.getZ() - pa.getZ();
+        if (dx == 0 && dy == 0 && dz == 0) {
+            if (a.touches(b)) recordTouching(a, b, OWN);
+            return;
+        }
+        if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 1) return;
+        int f = net.minecraft.core.Direction.getNearest(dx, dy, dz, null).get3DDataValue();
+        boolean across = false;
+        for (CablePart.Port p : a.cablePorts()) {
+            if (p.face() != f) continue;
+            CablePart.Port m = p.mirrored();
+            for (CablePart.Port q : b.cablePorts())
+                if (q.equals(m)) {
+                    recordAcross(a, endOf(a, p), b, endOf(b, q), dx, dy, dz, 0);
+                    across = true;
+                }
+        }
+        // an outer corner on the face between the blocks: the riser lies on the face, reaching past the run's end
+        // there, so no end meets an end; their bodies touch: a TOUCH, the lay's own (no band drawn; a knee hint)
+        if (!across) ownTouch(a, b, dx, dy, dz);
     }
 
     /** a and b (b in the block (dx, dy, dz) from a's), pieces of one lay, touching across the face between them: a

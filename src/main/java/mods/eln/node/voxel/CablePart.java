@@ -355,8 +355,12 @@ public final class CablePart extends VoxelPart {
         private final List<? extends VoxelPart> parts;
         private final java.util.Map<VoxelPart, Integer> order = new java.util.IdentityHashMap<>();
 
-        /** parts: its pieces in route order. */
-        Lay(List<long[]> joins, List<? extends VoxelPart> parts) {
+        /** Its last piece and its first (indices), if it ends where it starts (Laying.closing), or null. */
+        private final int[] closing;
+
+        /** parts: its pieces in route order, at: their blocks. */
+        Lay(List<long[]> joins, List<net.minecraft.core.BlockPos> at, List<? extends VoxelPart> parts) {
+            this.closing = Laying.closing(at, parts);
             this.joins = joins;
             this.parts = parts;
             for (int i = 0; i < parts.size(); i++) order.put(parts.get(i), i);
@@ -366,6 +370,7 @@ public final class CablePart extends VoxelPart {
          *  them where they touch)? Others that touch are the route passing itself: not joined. */
         boolean next(CablePart a, CablePart b) {
             int i = order.get(a), j = order.get(b);
+            if (closing != null && Math.max(i, j) == closing[0] && Math.min(i, j) == closing[1]) return true;
             return Math.abs(i - j) <= 1 || Math.abs(i - j) == 2 && step(parts.get((i + j) / 2));
         }
 

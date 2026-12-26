@@ -1568,7 +1568,7 @@ public final class CablePlacer {
         }
         shapeParts(cps, pieces, steps, space(view), kind);
         // (the lay these pieces are, and the route's own ends: what its record pass may join; VoxelNode.midRouteOk)
-        CablePart.Lay lay = new CablePart.Lay(joins, cps);
+        CablePart.Lay lay = new CablePart.Lay(joins, at, cps);
         long[] s0 = {steps.get(0).x(), steps.get(0).y(), steps.get(0).z()};
         long[] s1 = {steps.get(steps.size() - 1).x(), steps.get(steps.size() - 1).y(), steps.get(steps.size() - 1).z()};
         for (int i = 0; i < cps.size(); i++) {

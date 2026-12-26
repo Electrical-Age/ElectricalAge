@@ -40,6 +40,7 @@ public final class SelfCrossCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new ManyWaypoints());
+        cases.add(new CableRing());
         for (int tier : new int[]{SIG, LV, HV}) for (boolean over : new boolean[]{false, true}) cases.add(new GivesBack(tier, over));
         for (boolean client : new boolean[]{false, true}) {
             // (the floor, the top of a signal cable, its top further on, the floor: a cable wider than the signal cable has
@@ -623,6 +624,92 @@ public final class SelfCrossCases {
             String blocks = preview.replaceAll("Cable: ([0-9.]+) blocks.*", "$1");
             c.check(id() + ": charged the length the preview said", preview.startsWith("Cable: ") && Math.abs(Double.parseDouble(blocks) * 16 - charged) <= 0.8 + 1e-6, preview + ", charged " + charged);
             for (String f : fails) c.check(id() + ": " + f, false, f);
+        }
+    }
+
+    /**
+     * A cable laid round in a ring, its finish on its own start: its two ends are joined there (they weren't: the ring was open
+     * at that point). From a corner, from the middle of a side,
+     * and from a block's edge there (the two ends in two blocks).
+     */
+    static final class CableRing implements TestCase {
+        final List<String[]> rows = new ArrayList<>();
+
+        public String id() {
+            return "cable_ring_in_one_route";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public void build(TestContext c) {
+            for (String cable : new String[]{"Signal Cable", "Low Voltage Cable", "High Voltage Cable", "Very High Voltage Cable"}) {
+                int tier = CablePart.tierOf(cable);
+                ring(c, tier, cable + ", from a corner", 24, 24);
+                ring(c, tier, cable + ", from a side's middle", 56, 24);
+                ring(c, tier, cable + ", from a block's edge", 64, 24);
+            }
+        }
+
+        private void ring(TestContext c, int tier, String what, int x, int z) {
+            for (int bx = 0; bx < width(); bx++)
+                for (int y = 1; y < height(); y++)
+                    for (int bz = 0; bz < depth(); bz++) if (c.voxelByEntity(c.at(bx, y, bz)) != null) c.level().removeBlock(c.at(bx, y, bz), false);
+            var p = c.player();
+            c.inGameMode(p, net.minecraft.world.level.GameType.CREATIVE, () -> {
+                RoutePlacer.forget(p.getUUID());
+                KitPreview.clearNoteForTests(p.getUUID());
+                var kit = KitSupply.of(CableKitItem.kit(tier, 16 * 60));
+                for (int[] q : new int[][]{{x, z}, {88, 24}, {88, 88}, {24, 88}, {24, 24}, {x, z}, {x, z}}) {
+                    if (laid(c) && !RoutePlacer.active(p.getUUID())) break;
+                    BlockPos on = c.at(q[0] / 16, 0, q[1] / 16);
+                    c.kitClick(p, kit, on, Direction.UP, Vec3.atLowerCornerOf(c.at(0, 0, 0)).add(q[0] / 16.0, 1, q[1] / 16.0), false);
+                }
+                boolean active = RoutePlacer.active(p.getUUID());
+                String note = String.valueOf(KitPreview.lastNoteForTests(p.getUUID()));
+                RoutePlacer.forget(p.getUUID());
+                rows.add(new String[]{what, active ? note : ends(c), "joined"});
+            });
+        }
+
+        private boolean laid(TestContext c) {
+            return c.voxelByEntity(c.at(5, 1, 3)) != null;
+        }
+
+        /** Every piece's two ends joined; else what isn't. */
+        private String ends(TestContext c) {
+            int pieces = 0;
+            for (int bx = 0; bx < width(); bx++)
+                for (int bz = 0; bz < depth(); bz++) {
+                    VoxelNode n = c.voxelByEntity(c.at(bx, 1, bz));
+                    if (n == null) continue;
+                    for (VoxelPart q : n.parts) {
+                        if (!(q instanceof CablePart k)) continue;
+                        pieces++;
+                        for (int e = 0; e < 2; e++) {
+                            int end = e;
+                            if (k.joints.stream().noneMatch(j -> CableLinks.kind(j) == CableLinks.CONT && j[1] == end)) return "end " + e + " of " + java.util.Arrays.toString(k.points) + " open";
+                        }
+                    }
+                }
+            return pieces < 16 ? "only " + pieces + " pieces" : "joined";
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1]);
         }
     }
 }

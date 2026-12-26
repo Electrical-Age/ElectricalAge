@@ -313,15 +313,23 @@ public final class Laying {
     }
 
     /** The route's first and last pieces that aren't knuckles (indices). */
-    private static int[] outer(List<VoxelPart> parts) {
+    private static int[] outer(List<? extends VoxelPart> parts) {
         int first = 0, last = parts.size() - 1;
         while (first < last && parts.get(first) instanceof CablePart k && k.isKnuckle()) first++;
         while (last > first && parts.get(last) instanceof CablePart k && k.isKnuckle()) last--;
         return new int[]{first, last};
     }
 
+    /** The last and the first piece (indices) of a cable route that ends at the point it starts from, more than one between them:
+     *  the first is the next after the last there. Null: no such route (nor a hairpin back to its start: what is put on it would
+     *  be bypassed there, GameTest links_cut_hairpin_no_link). */
+    static int[] closing(List<BlockPos> at, List<? extends VoxelPart> parts) {
+        int[] outer = outer(parts);
+        return outer[1] - outer[0] > 2 && ring(at, parts, outer) ? new int[]{outer[1], outer[0]} : null;
+    }
+
     /** Does a cable route end at the point it starts from (outer: its first and last pieces)? */
-    private static boolean ring(List<BlockPos> at, List<VoxelPart> parts, int[] outer) {
+    private static boolean ring(List<BlockPos> at, List<? extends VoxelPart> parts, int[] outer) {
         int first = outer[0], last = outer[1];
         if (!(parts.get(first) instanceof CablePart f) || !(parts.get(last) instanceof CablePart l) || f.isKnuckle() || l.isKnuckle()) return false;
         long[] s = line(at.get(first), f).getFirst(), e = line(at.get(last), l).getLast();
