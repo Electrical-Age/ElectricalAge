@@ -319,7 +319,7 @@ public class EnergyMeterElement extends SixNodeElement {
                     packet.writeDouble((energyStack - oldEnergyPublish) / publishTimeoutReset);
                     packet.writeDouble(timeCounter);
 
-                    sendPacketToAllClient(bos, 10);
+                    sendPacketToAllClient(bos, 20); // (as far as its wheels are drawn)
                 } catch (IOException e) {
                     e.printStackTrace();
                 }

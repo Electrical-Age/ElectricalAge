@@ -42,7 +42,7 @@
   },
   {
    "gauge": "supply",
-   "sample": "200 V / 200 V  9.99 kW",
+   "sample": "200 V / 200 V, 9.99 kW",
    "fill": true
   },
   {

@@ -33,6 +33,8 @@ public class EnergyMeterRender extends SixNodeElementRender {
 
     double power;
     double error;
+    /** How far the server's time is ahead of the shown one, worked off over about a second. */
+    double timeError;
     double serverPowerIdTimer = EnergyMeterElement.SlowProcess.publishTimeoutReset * 34;
 
     public EnergyMeterRender(SixNodeEntity tileEntity, Direction side, SixNodeDescriptor descriptor) {
@@ -85,7 +87,9 @@ public class EnergyMeterRender extends SixNodeElementRender {
 			stack /= 10.0;
 		}*/
 
-        timerCouter += deltaT * 72;
+        double timeComp = timeError * Math.min(deltaT, 1);
+        timerCouter += deltaT * 72 + timeComp;
+        timeError -= timeComp;
         serverPowerIdTimer += deltaT;
     }
 
@@ -103,6 +107,7 @@ public class EnergyMeterRender extends SixNodeElementRender {
             password = stream.readUTF();
             mod = Mod.valueOf(stream.readUTF());
             timerCouter = stream.readDouble();
+            timeError = 0;
             // energyStack = stream.readDouble();
 
             energyUnit = stream.readByte();
@@ -125,7 +130,11 @@ public class EnergyMeterRender extends SixNodeElementRender {
                     error = stream.readDouble() - energyStack;
                 }
                 power = stream.readDouble();
-                timerCouter = stream.readDouble(); // the client counts on by its own clock, which a slow server falls behind
+                timeError = stream.readDouble() - timerCouter; // the client counts on by its own clock, which a slow server falls behind
+                if (Math.abs(timeError) > 72 * 5) { // (seconds of it, and one just come near)
+                    timerCouter += timeError;
+                    timeError = 0;
+                }
                 serverPowerIdTimer = 0;
                 break;
             default:

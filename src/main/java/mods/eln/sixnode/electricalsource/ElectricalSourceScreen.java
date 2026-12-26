@@ -4,7 +4,7 @@ import mods.eln.client.gui.EaField;
 import mods.eln.client.gui.EaSlider;
 import mods.eln.client.gui.ElnScreen;
 import mods.eln.gui.ElnNodeMenu;
-import mods.eln.misc.Utils;
+import mods.eln.api.Meters;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -22,7 +22,7 @@ public class ElectricalSourceScreen extends ElnScreen {
     @Override
     protected void init() {
         super.init();
-        text("now", () -> tr("Output voltage") + " (" + tr("now %1$", mods.eln.api.Meters.volts(render.voltage)) + ")");
+        text("now", () -> tr("Output voltage") + " (" + tr("now %1$", Meters.volts(render.voltage)) + ")");
         text("unit", () -> "V");
         EaField f = field("voltage", () -> num(render.voltage), v -> {
             float x = EaField.parse(v);

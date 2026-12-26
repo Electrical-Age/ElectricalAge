@@ -7,10 +7,24 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LogAxesTest {
+    /** Three channels, in V, kW and the default % (an input left alone), with one point of these signals. */
+    static DataLogs log(float a, float b, float c) {
+        DataLogs log = new DataLogs(3);
+        log.channels[0] = new LogChannel(0, 50, "V");
+        log.channels[1] = new LogChannel(0, 10, "kW");
+        log.add(new float[][]{{a, a, a}, {b, b, b}, {c, c, c}});
+        return log;
+    }
+
     @Test
     void onlyChannelsInOneUnitStack() {
-        assertTrue(LogGraph.stackable(List.of(new LogChannel(0, 50, "V"), new LogChannel(0, 230, "V"))));
-        assertFalse(LogGraph.stackable(List.of(new LogChannel(0, 50, "V"), new LogChannel(0, 10, "kW"))));
+        assertFalse(LogGraph.stackable(log(0.5f, 0.5f, 0)));
+        assertTrue(LogGraph.stackable(log(0, 0.5f, 0)), "unused inputs don't count");
+        assertEquals(List.of(1), LogGraph.used(log(0, 0.5f, 0)));
+        assertEquals(List.of(0, 1, 2), LogGraph.used(log(0, 0, 0)), "nothing on any: all");
+        DataLogs volts = log(0.5f, 0.5f, 0);
+        volts.channels[1] = new LogChannel(0, 230, "V");
+        assertTrue(LogGraph.stackable(volts));
     }
 
     @Test

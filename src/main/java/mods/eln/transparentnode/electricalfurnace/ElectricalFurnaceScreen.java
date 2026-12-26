@@ -4,6 +4,7 @@ import mods.eln.client.gui.EaSlider;
 import mods.eln.client.gui.ElnScreen;
 import mods.eln.gui.ElnNodeMenu;
 import mods.eln.item.HeatingCorpElement;
+import mods.eln.api.Meters;
 import mods.eln.misc.Utils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -63,7 +64,7 @@ public class ElectricalFurnaceScreen extends ElnScreen {
     Component supplyText() {
         double u = nominalU();
         if (u <= 0) return Component.literal(tr("No heating element"));
-        return Component.literal(mods.eln.api.Meters.volts(render.voltage) + " / " + mods.eln.api.Meters.volts(u) + ", " + mods.eln.api.Meters.watts(render.heatingCorpResistorP));
+        return Component.literal(Meters.volts(render.voltage) + " / " + Meters.volts(u) + ", " + Meters.watts(render.heatingCorpResistorP));
     }
 
     @Override

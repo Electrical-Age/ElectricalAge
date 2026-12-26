@@ -4,6 +4,7 @@ import mods.eln.misc.Utils;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
 
@@ -26,7 +27,7 @@ public final class LogGraph {
         int gy = y + 5, gh = h - 5 - 11;
         if (gh < 8 || w < 20) return;
         int[] ends = {x + 2, x + w - 2}; // the time axis'
-        switch (log.mode == Logger.STACKED && !stackable(log.channelList()) ? Logger.LINES : log.mode) {
+        switch (log.mode == Logger.STACKED && !stackable(log) ? Logger.LINES : log.mode) {
             case Logger.STACKED -> stacked(g, f, x, gy, w, gh, log, colour, compact);
             case Logger.LANES -> lanes(g, f, x, gy, w, gh, log, colour);
             default -> ends = lines(g, f, x, gy, w, gh, log, colour, compact);
@@ -37,9 +38,23 @@ public final class LogGraph {
         g.text(f, now, ends[1] - f.width(now), gy + gh + 2, TEXT, false);
     }
 
+    /** The channels a stacked graph adds up: those that read more than 0 somewhere in it (an unused input reads 0), or all. */
+    static List<Integer> used(DataLogs log) {
+        List<Integer> out = new ArrayList<>(), all = new ArrayList<>();
+        for (int c = 0; c < log.channelCount(); c++) {
+            all.add(c);
+            for (int age = 0; age < log.size(); age++) {
+                if (!(log.max(c, age) > 1e-3f)) continue;
+                out.add(c);
+                break;
+            }
+        }
+        return out.isEmpty() ? all : out;
+    }
+
     /** Only values in one unit add up; a stacked graph of several is drawn as lines. */
-    static boolean stackable(List<LogChannel> channels) {
-        return channels.stream().map(c -> c.unit).distinct().count() <= 1;
+    static boolean stackable(DataLogs log) {
+        return used(log).stream().map(c -> log.channels[c].unit).distinct().count() <= 1;
     }
 
     static String label(double v, LogChannel s) {
@@ -129,11 +144,12 @@ public final class LogGraph {
     }
 
     static void stacked(GuiGraphicsExtractor g, Font f, int x, int gy, int w, int gh, DataLogs log, IntUnaryOperator colour, boolean compact) {
-        int n = log.size(), nc = log.channelCount();
+        int n = log.size();
+        List<Integer> used = used(log);
         double top = 0;
-        for (LogChannel c : log.channels) top += Math.max(0, Math.max(c.max, c.min));
+        for (int c : used) top += Math.max(0, Math.max(log.channels[c].max, log.channels[c].min));
         if (top <= 0) top = 1;
-        LogChannel first = log.channels[0];
+        LogChannel first = log.channels[used.getFirst()];
         String hi = label(top, first), mid = label(top / 2, first);
         int gx = x + 2, gw = w - 4;
         g.fill(gx, gy, gx + gw, gy + 1, GRID);
@@ -141,7 +157,7 @@ public final class LogGraph {
         g.fill(gx, gy + gh, gx + gw, gy + gh + 1, AXIS);
         for (int px = 0; px < gw && n > 0; px++) {
             double sum = 0;
-            for (int c = 0; c < nc; c++) {
+            for (int c : used) {
                 float[] v = column(log, c, px, gw, n);
                 if (v == null) continue;
                 double value = Math.max(0, log.channels[c].value(v[0]));

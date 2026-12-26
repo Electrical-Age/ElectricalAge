@@ -4,7 +4,7 @@ import mods.eln.client.gui.EaField;
 import mods.eln.client.gui.EaSlider;
 import mods.eln.client.gui.ElnScreen;
 import mods.eln.gui.ElnNodeMenu;
-import mods.eln.misc.Utils;
+import mods.eln.api.Meters;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
@@ -23,7 +23,7 @@ public class ElectricalMachineScreen extends ElnScreen {
     protected void init() {
         super.init();
         progress("process", () -> render.processState);
-        var g = gauge("supply", () -> render.UFactor, () -> Component.literal(mods.eln.api.Meters.volts(render.UFactor * render.descriptor.nominalU)
-            + " / " + mods.eln.api.Meters.volts(render.descriptor.nominalU) + ", " + mods.eln.api.Meters.watts(render.powerFactor * render.descriptor.nominalP)), 1.05, 1.2);
+        var g = gauge("supply", () -> render.UFactor, () -> Component.literal(Meters.volts(render.UFactor * render.descriptor.nominalU)
+            + " / " + Meters.volts(render.descriptor.nominalU) + ", " + Meters.watts(render.powerFactor * render.descriptor.nominalP)), 1.05, 1.2);
     }
 }
