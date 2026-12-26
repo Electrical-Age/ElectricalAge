@@ -439,18 +439,7 @@ public final class PipePlacer {
             RouteView rv = view;
             if (sj != null) rv = sj.unresting(rv);
             if (ej != null) rv = ej.unresting(rv);
-            PipeRouter.Space blocked = sp, rest = RouteView.obstacles(rv);
-            return new PipeRouter.Space() {
-                @Override
-                public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    return blocked.blocked(x0, y0, z0, x1, y1, z1);
-                }
-
-                @Override
-                public boolean rests(long x0, long y0, long z0, long x1, long y1, long z1) {
-                    return rest.blocked(x0, y0, z0, x1, y1, z1);
-                }
-            };
+            return RouteView.resting(sp, RouteView.obstacles(rv));
         }
 
         @Override

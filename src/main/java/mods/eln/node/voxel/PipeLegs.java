@@ -82,16 +82,6 @@ final class PipeLegs implements JoinLoop.Own<List<long[]>>, Router.Legs {
                             if (o[0] < x1 && x0 < o[3] && o[1] < y1 && y0 < o[4] && o[2] < z1 && z0 < o[5]) return true;
             return false;
         }, before.get(before.size() - 1), spec.grid() / 2);
-        return new PipeRouter.Space() {
-            @Override
-            public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
-                return legs.blocked(x0, y0, z0, x1, y1, z1) || s.blocked(x0, y0, z0, x1, y1, z1);
-            }
-
-            @Override
-            public boolean rests(long x0, long y0, long z0, long x1, long y1, long z1) {
-                return s.rests(x0, y0, z0, x1, y1, z1);
-            }
-        };
+        return RouteView.resting((x0, y0, z0, x1, y1, z1) -> legs.blocked(x0, y0, z0, x1, y1, z1) || s.blocked(x0, y0, z0, x1, y1, z1), s);
     }
 }

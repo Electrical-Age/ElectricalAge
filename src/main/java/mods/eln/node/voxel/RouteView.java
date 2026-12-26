@@ -207,6 +207,21 @@ public interface RouteView {
         return false;
     }
 
+    /** Blocked as one space is, a FREE run resting against what it rests against in another (Space.rests). */
+    static PipeRouter.Space resting(PipeRouter.Space blocked, PipeRouter.Space rest) {
+        return new PipeRouter.Space() {
+            @Override
+            public boolean blocked(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return blocked.blocked(x0, y0, z0, x1, y1, z1);
+            }
+
+            @Override
+            public boolean rests(long x0, long y0, long z0, long x1, long y1, long z1) {
+                return rest.rests(x0, y0, z0, x1, y1, z1);
+            }
+        };
+    }
+
     /** The space, but free in the cube of half-side h round a junction point (a new pipe or cable may meet the old one there). */
     static PipeRouter.Space freeAround(PipeRouter.Space s, long[] p, int h) {
         return (x0, y0, z0, x1, y1, z1) -> {
