@@ -43,8 +43,8 @@ public final class CombustionCases {
         return mods.eln.item.FuelBurnerDescriptor.Companion.powerForType(0);
     }
 
-    /** A Fuel Heat Furnace at p facing front, a Big burner in it, lit at full (on: else its switch is left off), with mB of diesel. */
-    static FuelHeatFurnaceElement furnace(TestContext ctx, BlockPos p, Direction front, int mB, boolean on) {
+    /** A Fuel Heat Furnace at p facing front, a Big burner in it, lit at full (on: else its switch is left off), with mB of fuel. */
+    static FuelHeatFurnaceElement furnace(TestContext ctx, BlockPos p, Direction front, Oil.Cut fuel, int mB, boolean on) {
         var f = (FuelHeatFurnaceElement) ctx.placeTransparent(Wp10bCases.FUEL_HEAT_FURNACE, p);
         f.front = front;
         f.reconnect();
@@ -55,7 +55,7 @@ public final class CombustionCases {
             o.writeByte(FuelHeatFurnaceElement.Companion.getSetManualControlValueEvent());
             o.writeFloat(1f);
         }));
-        f.putFuel(Oil.Cut.DIESEL.source.get(), mB);
+        f.putFuel(fuel.source.get(), mB);
         return f;
     }
 
@@ -175,7 +175,7 @@ public final class CombustionCases {
 
         Rig rig(TestContext ctx, String name, int x, int z) {
             Rig r = new Rig(name);
-            r.f = furnace(ctx, ctx.at(x, 1, z), Direction.XN, 1500, true);
+            r.f = furnace(ctx, ctx.at(x, 1, z), Direction.XN, Oil.Cut.DIESEL, 1500, true);
             rigs.add(r);
             return r;
         }
@@ -205,7 +205,7 @@ public final class CombustionCases {
                 flue(ctx, rig(ctx, "flue held at +300 Pa", 7, 3), 300, wide, false);
                 // (switched off, and switched on at setting 0, nothing piped: does its network sleep?)
                 Rig off = new Rig("off");
-                off.f = furnace(ctx, ctx.at(6, 1, 7), Direction.XN, 1500, false);
+                off.f = furnace(ctx, ctx.at(6, 1, 7), Direction.XN, Oil.Cut.DIESEL, 1500, false);
                 rigs.add(off);
                 Rig idle = rig(ctx, "on, set to 0", 3, 7);
                 idle.f.networkUnserialize(ctx.stream(o -> {
@@ -415,7 +415,7 @@ public final class CombustionCases {
             double k = mods.eln.fluid.Flue.STACK_K;
             for (int i = 0; i < N; i++) {
                 int z = 1 + 2 * i;
-                f[i] = furnace(ctx, ctx.at(1, 1, z), Direction.XN, 1500, true);
+                f[i] = furnace(ctx, ctx.at(1, 1, z), Direction.XN, Oil.Cut.DIESEL, 1500, true);
                 f[i].setDraughtPa(pa);
                 Object lv = f[i].fluidLevel();
                 switch (i) {
@@ -515,7 +515,7 @@ public final class CombustionCases {
 
         public void build(TestContext ctx) {
             for (int i = 0; i < 2; i++) ovens[i] = Wp10bCases.FurnaceFlue.lit(ctx, ctx.at(3 + i, 1, 3));
-            f = furnace(ctx, ctx.at(5, 1, 3), Direction.XN, 1500, true);
+            f = furnace(ctx, ctx.at(5, 1, 3), Direction.XN, Oil.Cut.DIESEL, 1500, true);
             HpPlantCases.blowerOnAirPort(ctx, f, 1.0);
             // (the shared flue as one node, as a main a few blocks long: each furnace's flue port into it through an iron
             // pipe's worth of conductance, and its way out to the air through OUT_K)
@@ -593,7 +593,7 @@ public final class CombustionCases {
 
         public void build(TestContext ctx) {
             for (int i = 0; i < 2; i++) {
-                f[i] = furnace(ctx, ctx.at(2 + 4 * i, 1, 5), Direction.XN, 1500, true);
+                f[i] = furnace(ctx, ctx.at(2 + 4 * i, 1, 5), Direction.XN, Oil.Cut.DIESEL, 1500, true);
                 // (the blower beside it, the router laying the pipe round to its air port on its back)
                 b[i] = HpPlantCases.blowerOnAirPort(ctx, f[i], SPEED[i]);
             }
@@ -648,8 +648,8 @@ public final class CombustionCases {
         }
 
         public void build(TestContext ctx) {
-            open = furnace(ctx, ctx.at(2, 1, 4), Direction.XN, 1000, true);
-            piped = furnace(ctx, ctx.at(6, 1, 4), Direction.XN, 1000, true);
+            open = furnace(ctx, ctx.at(2, 1, 4), Direction.XN, Oil.Cut.DIESEL, 1000, true);
+            piped = furnace(ctx, ctx.at(6, 1, 4), Direction.XN, Oil.Cut.DIESEL, 1000, true);
             BlockPos up = piped.node.coordonate.pos().above();
             end = new FluidNode(1.0, up.getY(), 1.0, true).fill(0, Water.P_ATM, 293.15);
             // (both on forced air, so both burn hot: a starved burner flashes less of the water)
@@ -710,8 +710,8 @@ public final class CombustionCases {
         }
 
         public void build(TestContext ctx) {
-            wet = furnace(ctx, ctx.at(2, 1, 4), Direction.XN, 1000, false);
-            high = furnace(ctx, ctx.at(6, 1, 4), Direction.XN, 1000, false);
+            wet = furnace(ctx, ctx.at(2, 1, 4), Direction.XN, Oil.Cut.DIESEL, 1000, false);
+            high = furnace(ctx, ctx.at(6, 1, 4), Direction.XN, Oil.Cut.DIESEL, 1000, false);
             water = GasPlantCases.water(wet.node.coordonate.pos().getY() + 1, 10e5, 293.15);
             air = OilCases.FurnacePressure.main(high.node.coordonate.pos().getY(), 9e5, false);
             fx = GasPlantCases.fixtures(wet.fluidLevel(), airFixture(wet, water), airFixture(high, air));
@@ -758,7 +758,7 @@ public final class CombustionCases {
             int thermal = mods.eln.node.voxel.CablePart.tierOf("Copper Thermal Cable");
             for (int i = 0; i < 4; i++) {
                 Direction fr = PortSpots.FRONTS[i];
-                f[i] = furnace(ctx, at[i], fr, 500, false);
+                f[i] = furnace(ctx, at[i], fr, Oil.Cut.DIESEL, 500, false);
                 var back = fr.back().toEnumFacing();
                 var n = back.getUnitVec3i();
                 // the kit clicked low on its back face, then on the floor two blocks further back
@@ -836,7 +836,7 @@ public final class CombustionCases {
             BlockPos[] at = {ctx.at(2, 1, 2), ctx.at(7, 1, 2), ctx.at(2, 1, 7), ctx.at(7, 1, 7)};
             for (int i = 0; i < 4; i++) {
                 Direction fr = FRONTS[i];
-                f[i] = furnace(ctx, at[i], fr, 500, false);
+                f[i] = furnace(ctx, at[i], fr, Oil.Cut.DIESEL, 500, false);
                 pipeOut(ctx, at[i], Direction.YP, world(fr, FuelHeatFurnaceElement.FUEL_X, 16, FuelHeatFurnaceElement.FUEL_Z));
                 pipeOut(ctx, at[i], fr.back(), world(fr, 16, FuelHeatFurnaceElement.AIR_Y, FuelHeatFurnaceElement.AIR_Z));
                 pipeOut(ctx, at[i], fr, world(fr, 0, 4, 8));   // (where the old front flange was)

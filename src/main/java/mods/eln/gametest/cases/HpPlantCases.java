@@ -18,7 +18,6 @@ import mods.eln.sim.fluid.FluidDevice;
 import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.fluid.Water;
 import mods.eln.sim.mna.component.Resistor;
-import mods.eln.transparentnode.FuelHeatFurnaceContainer;
 import mods.eln.transparentnode.FuelHeatFurnaceElement;
 import net.minecraft.core.BlockPos;
 
@@ -886,18 +885,7 @@ public final class HpPlantCases {
     /** A Fuel Heat Furnace at p facing front (its thermal face and fuel flange on its back), a Big burner in it, lit,
      *  at full setting, with mB of heavy oil in its tank. */
     static FuelHeatFurnaceElement furnace(TestContext ctx, BlockPos p, Direction front, int mB) {
-        var f = (FuelHeatFurnaceElement) ctx.placeTransparent(Wp10bCases.FUEL_HEAT_FURNACE, p);
-        f.front = front;
-        f.reconnect();
-        f.getInventory().setItem(FuelHeatFurnaceContainer.Companion.getFuelBurnerSlot(), Eln.sharedItemStackOne.getDescriptor(2 + (124 << 6)).newItemStack());
-        f.inventoryChange(f.getInventory());
-        f.networkUnserialize(ctx.stream(o -> o.writeByte(FuelHeatFurnaceElement.Companion.getMainSwitchToggleEvent())));
-        f.networkUnserialize(ctx.stream(o -> {
-            o.writeByte(FuelHeatFurnaceElement.Companion.getSetManualControlValueEvent());
-            o.writeFloat(1f);
-        }));
-        f.putFuel(Oil.Cut.HEAVYOIL.source.get(), mB);
-        return f;
+        return CombustionCases.furnace(ctx, p, front, Oil.Cut.HEAVYOIL, mB, true);
     }
 
     static final class FurnacePlant extends PlumbingCases.Big {
