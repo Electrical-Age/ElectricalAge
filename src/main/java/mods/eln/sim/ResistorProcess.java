@@ -27,7 +27,7 @@ public class ResistorProcess implements IProcess {
     @Override
     public void process(double time) {
         double newR = Math.max(
-            MnaConst.noImpedance,
+            MnaConst.terminalImpedance,   // (a hot thermistor's; at noImpedance it hides a circuit's 1 Gohm to ground)
             element.nominalRs * (1 + descriptor.tempCoef * thermal.Tc));
         if (element.control != null) {
             newR *= (element.controlNormalized() + 0.01) / 1.01;
