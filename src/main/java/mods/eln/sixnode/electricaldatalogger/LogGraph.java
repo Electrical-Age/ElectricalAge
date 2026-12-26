@@ -38,13 +38,14 @@ public final class LogGraph {
         g.text(f, now, ends[1] - f.width(now), gy + gh + 2, TEXT, false);
     }
 
-    /** The channels a stacked graph adds up: those that read more than 0 somewhere in it (an unused input reads 0), or all. */
+    /** The channels a stacked graph adds up: those that read more than 0 somewhere in it or whose scale starts
+     *  elsewhere (an unused input reads 0 and has the default scale), or all. */
     static List<Integer> used(DataLogs log) {
         List<Integer> out = new ArrayList<>(), all = new ArrayList<>();
         for (int c = 0; c < log.channelCount(); c++) {
             all.add(c);
             for (int age = 0; age < log.size(); age++) {
-                if (!(log.max(c, age) > 1e-3f)) continue;
+                if (!(log.max(c, age) > 1e-3f) && log.channels[c].min == 0) continue;
                 out.add(c);
                 break;
             }

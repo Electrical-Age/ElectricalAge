@@ -87,7 +87,7 @@ public class EnergyMeterRender extends SixNodeElementRender {
 			stack /= 10.0;
 		}*/
 
-        double timeComp = timeError * Math.min(deltaT, 1);
+        double timeComp = Math.max(timeError * Math.min(deltaT, 1), -deltaT * 72); // (at most standing still)
         timerCouter += deltaT * 72 + timeComp;
         timeError -= timeComp;
         serverPowerIdTimer += deltaT;
