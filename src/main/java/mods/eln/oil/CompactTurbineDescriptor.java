@@ -80,7 +80,7 @@ public class CompactTurbineDescriptor extends TransparentNodeDescriptor {
     public void addInformation(ItemStack stack, net.minecraft.world.entity.player.Player player, List list, boolean adv) {
         super.addInformation(stack, player, list, adv);
         list.add(String.format("Self-contained steam turbine: up to %.0f W (%.0f %% efficiency).", nominalP, ETA * 100));
-        list.add(String.format("Internal water tank: %d mB (bucket or top pipe).", WATER_MB));
+        list.add(mods.eln.i18n.I18N.tr("Internal water tank: %1$ (bucket or top pipe).", mods.eln.sim.fluid.EaUnits.volume(WATER_MB)));
         mods.eln.client.ItemTooltips.detail(list, String.format("Full output requires %.0f W of heat input.", nominalHeat()));
     }
 }

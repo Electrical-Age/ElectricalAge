@@ -185,8 +185,8 @@ public class ElnLang extends LanguageProvider {
         add("jei.eln.info.rubber", "Smelt Tree Resin to Raw Rubber. Vulcanising Rubber Compound in an Electrical Furnace (130–200 °C) doubles yield; above 230 °C it chars.");
         add("jei.eln.info.rubber_sapling", "Grows wild in small jungle groves. Yields three times as much resin or latex when tapped.");
         add("jei.eln.info.tar_sand", "Rims the small oil ponds above some oil lakes. A Tar Sand Separator extracts crude oil from it.");
-        add("jei.eln.info.crude_oil", "Found in underground oil lakes (via Oil Pump) or surface ponds. An empty bucket draws 1000 mB from a pond, pump, or tank.");
-        add("jei.eln.info.fraction", "Drawn off a Fractionating Column fed with hot crude oil (residue stays in the base). An empty bucket draws 1000 mB from any tank or machine.");
+        add("jei.eln.info.crude_oil", "Found in underground oil lakes (via Oil Pump) or surface ponds. An empty bucket draws 1 B from a pond, pump, or tank.");
+        add("jei.eln.info.fraction", "Drawn off a Fractionating Column fed with hot crude oil (residue stays in the base). An empty bucket draws 1 B from any tank or machine.");
         add("jei.eln.info.blown_fuse", "What is left of a Lead Fuse after it blows. Remove it from the holder and fit a new fuse.");
         add("jei.eln.info.data_logger_print", "Printed from a Data Logger GUI when paper is inserted.");
         add("jei.eln.info.creative", "Creative only: no recipe makes it.");

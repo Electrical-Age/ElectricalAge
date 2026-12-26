@@ -311,26 +311,15 @@ public class Utils {
         return plotVolt("U", U) + plotAmpere("I", I) + plotPower("P", Math.abs(U * I));
     }
 
+    /** A duration: "1 h 2 min 3 s" (spaced units, "min" as the ground radar's "5 min ago"); parts that are 0 are left
+     *  out, "0 s" under a second. */
     public static String plotTime(double value) {
-        String str = "";
-        int h, mn, s;
-
-        if (value == 0.0)
-            return str + "0''";
-
-        h = (int) (value / 3600);
-        value = value % 3600;
-        mn = (int) (value / 60);
-        value = value % 60;
-        s = (int) (value / 1);
-
-        if (h != 0)
-            str += h + "h";
-        if (mn != 0)
-            str += mn + "'";
-        if (s != 0)
-            str += s + "''";
-        return str;
+        long t = (long) value, h = t / 3600, min = t / 60 % 60, s = t % 60;
+        StringBuilder b = new StringBuilder();
+        if (h != 0) b.append(h).append(" h ");
+        if (min != 0) b.append(min).append(" min ");
+        if (s != 0 || b.isEmpty()) b.append(s).append(" s");
+        return b.toString().trim();
     }
 
     public static String plotTime(String header, double value) {

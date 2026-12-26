@@ -28,6 +28,18 @@ public class PlotValueTest {
         }
     }
 
+    /** Durations in spaced units, "min" for minutes (Neon's wording review: "1h2'3''" read as arcminutes). */
+    @Test
+    void durations() {
+        assertEquals("0 s", Utils.plotTime(0));
+        assertEquals("0 s", Utils.plotTime(0.4));
+        assertEquals("59 s", Utils.plotTime(59.9));
+        assertEquals("1 min", Utils.plotTime(60));
+        assertEquals("1 h 2 min 3 s", Utils.plotTime(3723));
+        assertEquals("2 h 5 s", Utils.plotTime(7205));
+        assertEquals("Time: 1 h", Utils.plotTime("Time:", 3600));
+    }
+
     /** Temperatures: the Tc scale is kelvin above 20 °C; the padded meter form is the bare one with its header. */
     @Test
     void celsiusFromTheTcScale() {

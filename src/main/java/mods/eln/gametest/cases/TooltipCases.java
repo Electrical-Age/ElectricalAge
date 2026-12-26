@@ -61,6 +61,13 @@ public final class TooltipCases {
             ctx.check("tooltips: addInformation never throws", failed.isEmpty(), String.join("; ", failed));
             List<String> scanner = lines(mods.eln.Eln.findItemStack("Scanner", 1));
             ctx.check("tooltips: Scanner explains itself", scanner.size() >= 3, String.join(" | ", scanner));
+            // (what players read: "400 V Generator" says its voltage, "8 kW Generator" doesn't)
+            String gen = String.join(" | ", lines(mods.eln.Eln.findItemStack("Generator", 1)));
+            ctx.check("tooltips: the 400 V Generator doesn't repeat its voltage", gen.contains("Output: 4.00 kW at "), gen);
+            String gen8 = String.join(" | ", lines(mods.eln.Eln.findItemStack("8kW Generator", 1)));
+            ctx.check("tooltips: the 8 kW Generator gives its voltage", gen8.contains("Output: 400 V, 8.00 kW at "), gen8);
+            String tank = String.join(" | ", lines(mods.eln.Eln.findItemStack("48V Compact Steam Turbine", 1)));
+            ctx.check("tooltips: the compact turbine's tank reads in buckets", tank.contains("Internal water tank: 4.0 B "), tank);
         }
     }
 

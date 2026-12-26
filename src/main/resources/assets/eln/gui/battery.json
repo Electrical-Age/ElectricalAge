@@ -2,7 +2,7 @@
  "column": [
   {
    "text": "title",
-   "sample": "Capacity Oriented Battery"
+   "sample": "Capacity-Oriented Battery"
   },
   {
    "row": [
@@ -22,7 +22,7 @@
       },
       {
        "text": "l4",
-       "sample": "Discharge 99h 59m"
+       "sample": "Discharge 99 h 59 min 59 s"
       },
       {
        "gauge": "energy",
