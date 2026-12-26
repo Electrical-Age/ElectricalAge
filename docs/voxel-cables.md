@@ -805,9 +805,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   A piece that turns round inside a block and comes back to its own line is a crossing too (`Laying.loop`, for pipes too):
   what is put on it would be bypassed. So is an end of the route on another piece of it (`Laying.ends`),
   also flat against it (a one-voxel cable climbing over comes down on the line), near a block's edge or in the next block.
-  Pieces that touch and meet at their ends are excused only one right after the other along the route, or round the point
-  where a route closes into a ring (`Laying.follows`): a
-  leg that crosses another where both are cut at a block's edge, or that runs back along its own line, is a crossing
+  Pieces that touch and meet at their ends are excused only one right after the other along the route (and not where the
+  second comes back onto the first's line: `Laying.back`), or round the point where a route closes into a ring (`Laying.follows`; a ring in one
+  block, a single piece, is refused as a loop): a leg that crosses another where both are cut at a block's edge, or that runs back along its own line, is a crossing
   (before, 3 to 6 in 100 routes with waypoints in random scenes were laid so, in the same voxels).
   Not seen as crossing: two legs that meet end to end at a block face, which look like one cable there and aren't joined.
   Broken, a route gives back what it cost: a piece that reaches over a corner is longer than its stretch of the route and

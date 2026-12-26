@@ -338,15 +338,20 @@ public class SelfCrossTest {
             for (int x : new int[]{56, 62, 66, 98})
                 for (int off : new int[]{2, 10}) crosses(tier, flat(new long[][]{{36, 34}, {120, 34}, {120, 34 + off}, {x, 34 + off}, {x, 34}, {40, 34}}), n + " from " + x + ", " + off + " beside");
             assertNull(Laying.checkAlone(tier, null, flat(new long[][]{{36, 34}, {120, 34}, {120, 44}, {98, 44}, {98, 40}, {64, 40}})), n + ": beside itself");
+            // (the turn just past a block's edge, no longer than a tight bend)
+            for (int x : new int[]{34, 60})   // (back, or round and on)
+                crosses(tier, flat(new long[][]{{20, 34}, {50, 34}, {50, 36}, {46, 36}, {46, 34}, {x, 34}}), n + " by a tight turn, to " + x);
         }
     }
 
-    /** A route that ends where it starts closes a ring, which is no crossing; nor is a tight way over a corner. */
+    /** A route that ends where it starts closes a ring, which is no crossing (but one in a single block, all one piece, is); nor
+     *  is a tight way over a corner. */
     @Test
     void aRingAndATightBendDontCross() {
         for (int tier = 0; tier < CablePart.TIERS.length; tier++)
             for (int x : new int[]{34, 40, 46})
                 assertNull(Laying.checkAlone(tier, null, flat(new long[][]{{x, 34}, {120, 34}, {120, 74}, {x, 74}, {x, 34}})), CablePart.TIERS[tier].name() + ", a ring from " + x);
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++) crosses(tier, flat(new long[][]{{4, 4}, {12, 4}, {12, 12}, {4, 12}, {4, 4}}), "a ring in one block");
         // (a very high voltage cable up a pipe's side, round its corner and up the next)
         List<CableRouter.Step> up = new ArrayList<>();
         for (long[] q : new long[][]{{10, 0, 28, 0}, {10, 0, 10, 0}, {10, 0, 10, 2}, {10, 6, 10, 2}, {10, 6, 10, 1}, {8, 6, 10, 1}, {8, 6, 10, 5}, {8, 14, 10, 5}, {8, 14, 10, 0}, {12, 14, 10, 0}})

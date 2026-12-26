@@ -208,10 +208,11 @@ public final class Laying {
      * that lies along the other piece (a leg run back over itself). By the later piece i.
      */
     private static void ends(List<BlockPos> at, List<VoxelPart> parts, int i, List<Cross> out) {
-        int first = outer(parts)[0], last = outer(parts)[1];
+        int[] outer = outer(parts);
+        int first = outer[0], last = outer[1];
         if (i <= first || i > last || !(parts.get(i) instanceof CablePart c) || c.isKnuckle()) return;
         if (!(parts.get(first) instanceof CablePart f) || !(parts.get(last) instanceof CablePart l) || f.isKnuckle() || l.isKnuckle()) return;
-        if (ring(at, parts)) return;
+        if (ring(at, parts, outer)) return;
         long[] s = line(at.get(first), f).getFirst(), e = line(at.get(last), l).getLast();
         long[] start = {s[0], s[1], s[2]}, end = {e[3], e[4], e[5]};
         long between = 0;
@@ -287,13 +288,28 @@ public final class Laying {
     }
 
     /** Does piece i come right after piece j along the route: nothing between them but a tight bend's own pieces (over one
-     *  corner and down the next: no longer than twice how far the ends may be apart, meet; the least way round is longer)? In
-     *  a route that ends where it starts, the first pieces come after the last. */
+     *  corner and down the next: no longer than twice how far the ends may be apart, meet)? A way round may be as short: then
+     *  the second comes back onto the first's line (back). In a route that ends where it starts, the first pieces
+     *  come after the last. */
     private static boolean follows(List<BlockPos> at, List<VoxelPart> parts, int j, int i) {
         int near = 2 * meet((CablePart) parts.get(j), (CablePart) parts.get(i));
-        if (length(parts, j + 1, i, near) <= near) return true;
+        int between = length(parts, j + 1, i, near);
+        if (between == 0 || between <= near && !back(at, parts, j, i)) return true;
         if (length(parts, 0, j, near) + length(parts, i + 1, parts.size(), near) > near) return false;
-        return ring(at, parts);
+        return ring(at, parts, outer(parts));
+    }
+
+    /** Does piece i, not the next after it, come back onto piece j's line, along it for a voxel or more: the other way, or without leaving the face?
+     *  (The same way and over other faces: a step up or down, where thick pieces reach over its corners past each other.) */
+    private static boolean back(List<BlockPos> at, List<VoxelPart> parts, int j, int i) {
+        CablePart a = (CablePart) parts.get(j), b = (CablePart) parts.get(i);
+        boolean flat = true;
+        for (int k = j + 1; k <= i; k++) flat &= parts.get(k) instanceof CablePart c && c.face == a.face;
+        for (long[] s : line(at.get(j), a))
+            for (long[] q : line(at.get(i), b))
+                if (along(s, q) && (flat || PipeRouter.dirOf(new long[]{s[0], s[1], s[2]}, new long[]{s[3], s[4], s[5]})
+                    != PipeRouter.dirOf(new long[]{q[0], q[1], q[2]}, new long[]{q[3], q[4], q[5]}))) return true;
+        return false;
     }
 
     /** The route's first and last pieces that aren't knuckles (indices). */
@@ -304,9 +320,9 @@ public final class Laying {
         return new int[]{first, last};
     }
 
-    /** Does a cable route end at the point it starts from? */
-    private static boolean ring(List<BlockPos> at, List<VoxelPart> parts) {
-        int first = outer(parts)[0], last = outer(parts)[1];
+    /** Does a cable route end at the point it starts from (outer: its first and last pieces)? */
+    private static boolean ring(List<BlockPos> at, List<VoxelPart> parts, int[] outer) {
+        int first = outer[0], last = outer[1];
         if (!(parts.get(first) instanceof CablePart f) || !(parts.get(last) instanceof CablePart l) || f.isKnuckle() || l.isKnuckle()) return false;
         long[] s = line(at.get(first), f).getFirst(), e = line(at.get(last), l).getLast();
         return s[0] == e[3] && s[1] == e[4] && s[2] == e[5];
