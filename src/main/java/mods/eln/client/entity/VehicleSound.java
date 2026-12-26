@@ -16,7 +16,10 @@ import java.util.function.BiFunction;
  * motor runs, stopped after a while quiet or with the vehicle.
  */
 abstract class VehicleSound<V extends RiddenVehicle> extends AbstractTickableSoundInstance {
-    /** What plays, by the sound's kind: entities are equal by their id alone, so a bike and a copter could be taken for each other. */
+    /**
+     * What plays, by the sound's kind and the vehicle object: entities are equal by their id alone, so a bike and a copter
+     * could be taken for each other, or a vehicle for the one that had its id before a reconnect (which kept it silent).
+     */
     private static final java.util.Map<String, java.util.Map<RiddenVehicle, VehicleSound<?>>> PLAYING = new java.util.HashMap<>();
     final V vehicle;
     /** Quiet for more ticks than this, it stops. */
@@ -42,14 +45,19 @@ abstract class VehicleSound<V extends RiddenVehicle> extends AbstractTickableSou
 
     /** Each client tick of a vehicle: start its sound (made by make from EA's sound event) if its motor runs and none plays. */
     static <V extends RiddenVehicle> void start(V vehicle, boolean running, String event, BiFunction<V, SoundEvent, VehicleSound<V>> make) {
-        var sounds = PLAYING.computeIfAbsent(event, k -> new java.util.WeakHashMap<>());
-        VehicleSound<?> playing = sounds.get(vehicle);
-        if (playing != null && !playing.isStopped() || !running) return;
+        var sounds = PLAYING.computeIfAbsent(event, k -> new java.util.IdentityHashMap<>());
+        sounds.values().removeIf(s -> s.isStopped() || s.gone());
+        if (sounds.containsKey(vehicle) || !running) return;
         var e = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.fromNamespaceAndPath("eln", event));
         if (e == null) return;
         VehicleSound<V> s = make.apply(vehicle, e);
         sounds.put(vehicle, s);
         Minecraft.getInstance().getSoundManager().play(s);
+    }
+
+    /** Is its vehicle no longer in the player's world (removed, or left behind by a disconnect or a change of dimension)? */
+    private boolean gone() {
+        return vehicle.isRemoved() || vehicle.level() != Minecraft.getInstance().level;
     }
 
     private void follow() {
@@ -65,7 +73,7 @@ abstract class VehicleSound<V extends RiddenVehicle> extends AbstractTickableSou
 
     @Override
     public void tick() {
-        if (vehicle.isRemoved()) {
+        if (gone()) {
             stop();
             return;
         }
