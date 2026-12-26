@@ -467,7 +467,7 @@ public final class AmbientCases {
         }
     }
 
-    /** The outside air of n's network (its fixed node). */
+    /** The outside air of n's network (any of its openings': one temperature). */
     static mods.eln.sim.fluid.FluidNode outside(mods.eln.sim.fluid.FluidNode n) {
         for (var m : mods.eln.fluid.FluidWorld.networkOf(n).nodes) if (m.fixed) return m;
         throw new IllegalStateException("no outside air");

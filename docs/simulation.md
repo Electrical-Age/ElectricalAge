@@ -149,7 +149,8 @@ and the FE exporter. Tests: `api/ElementHostTest`, `MachineApiCases`, `Wp11Cases
   (`TankGroup.stepping`, once a step for the box, by whichever block steps first; Jade shows that mean). The air a
   network's vents draw in is at the ambient of its first vent, blocks ordered by x, then y, then z (not by height, nor
   by the order devices joined in: `FluidWorld.Plan.outside`), asked for before each step too (`FluidWorld.refreshAir`).
-  Each opening meets the air at its own height, at 1 atm (`FluidWorld.Air`), so a hole at a tower's foot drains it; the core
+  Each opening meets the air at its own height, at 1 atm (`FluidWorld.Air`), so a hole at a tower's foot drains it if air can get in above
+  (a closed riser holds up to 10 m of water: a hole passes one stream, no bubbles back); the core
   gives the gas inside a node no weight, so neither has the air outside (no draught by height: `VentHeightTest`, GameTest
   `pipe_burst_foot_drains`). GameTests `ambient_tank_*`, `ambient_breather_*`,
   `ambient_new_pipe_air`. `Rs` per connection half (flow `dT/(Rs1+Rs2)`), `C` J/K.
@@ -306,7 +307,7 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   step's start (a small node sawtooths, an exchanger behind it passes the burst at too little NTU, the network never
   sleeps, and a lump written into a pipe run is lost if the run is rebuilt before the step). A `FluidDevice.Flow`
   (`fluidFlows()`) is a prescribed flow inside the implicit step instead: the world joins it like a vent, to its
-  network's air node, as a `FluidEdge.Kind.FLOW` edge (the core's `Network.Kind.FLOW`: a source passes exactly `rate`
+  network's air, as a `FluidEdge.Kind.FLOW` edge (the core's `Network.Kind.FLOW`: a source passes exactly `rate`
   of its mix, `shares` by species id at `kelvin`, each species as a gas; a sink takes `rate` of its node's draw by
   `phase`, smoothly less as it runs dry; `minPa`/`maxPa` gates). The device sets it before each step and books from
   `delivered` (kg/s over the tick, so kg = delivered x dt; from what the core moved: a sink gets only what is there, a

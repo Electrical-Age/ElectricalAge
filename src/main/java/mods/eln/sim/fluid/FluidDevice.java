@@ -48,7 +48,7 @@ public interface FluidDevice {
      * what node's port at draw gives (phase), smoothly less as it runs dry. Gates: minPa on the outside's or node's port
      * the flow comes from, maxPa on the one it goes to (NaN: none; Network.Edge.rate). The device sets rate (and the rest)
      * before each step and books from delivered after it: a sink takes only what is there, and a step cut short delivers
-     * less. The world joins it like a vent, to its network's air node; FluidWorld.edgesOf leaves it out (flowsOf has it).
+     * less. The world joins it like a vent, to its network's air; FluidWorld.edgesOf leaves it out (flowsOf has it).
      */
     final class Flow {
         public final FluidNode node;

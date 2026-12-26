@@ -22,19 +22,33 @@ import static org.junit.jupiter.api.Assertions.assertSame;
  */
 class FluidWorldRebuildTest {
     static final Object LEVEL = new Object();
-    static final int WEST = 4, EAST = 5;
+    static final int DOWN = 0, UP = 1, WEST = 4, EAST = 5;
 
-    /** A piece of pipe in a block: one lumpable node, with a port on each given face. */
+    /** A piece of pipe 1 m high in a block: one node (lumpable), with a port on each given face, and an open vent half way up or none. */
     static final class Piece implements FluidDevice {
-        final FluidNode node = new FluidNode(1e-3, 64, 1, false).fill(0, Water.P_ATM, 293.15);
+        final FluidNode node;
         final List<FluidPort> ports;
+        List<Vent> vents = List.of();
 
         Piece(int x, int... faces) {
+            this(x, 64, 1e-3, 0, 1e-6, faces);
+        }
+
+        /** Of volume m^3, a share of it water, its ports of conductance k. */
+        Piece(int x, int y, double volume, double fill, double k, int... faces) {
+            node = new FluidNode(volume, y, 1, false).fill(fill * volume * Water.RHO_L, Water.P_ATM, 293.15);
             node.lumpable = true;
-            long pos = new BlockPos(x, 64, 0).asLong();
+            long pos = new BlockPos(x, y, 0).asLong();
             FluidPort[] ps = new FluidPort[faces.length];
-            for (int i = 0; i < faces.length; i++) ps[i] = new FluidPort(node, pos, faces[i], 0.5, 1e-6);
+            for (int i = 0; i < faces.length; i++) ps[i] = new FluidPort(node, pos, faces[i], faces[i] == DOWN ? 0 : faces[i] == UP ? 1 : 0.5, k);
             ports = List.of(ps);
+        }
+
+        Piece vented(double k) {
+            Vent v = new Vent(node, 0.5, k);
+            v.open = 1;
+            vents = List.of(v);
+            return this;
         }
 
         public Object fluidLevel() {
@@ -43,6 +57,10 @@ class FluidWorldRebuildTest {
 
         public List<FluidPort> fluidPorts() {
             return ports;
+        }
+
+        public List<Vent> fluidVents() {
+            return vents;
         }
     }
 
@@ -165,34 +183,11 @@ class FluidWorldRebuildTest {
         assertNotEquals(one, apart, "b turned away from a: another topology");
     }
 
-    /** A piece with a vent (or none), as a pipe with a breather. */
-    static final class Vented implements FluidDevice {
-        final Piece piece;
-        final List<Vent> vents;
-
-        Vented(int x, int... faces) {
-            piece = new Piece(x, faces);
-            vents = List.of(new Vent(piece.node, 0.5, 1e-6));
-        }
-
-        public Object fluidLevel() {
-            return LEVEL;
-        }
-
-        public List<FluidPort> fluidPorts() {
-            return piece.ports;
-        }
-
-        public List<Vent> fluidVents() {
-            return vents;
-        }
-    }
-
     /** Where a network draws its outside air: its first vent by x, then y, then z, whatever order the devices joined in. */
     @Test
     void aNetworksAirIsAtItsFirstVentByBlock() {
         // (negative x: the least as a number, not as BlockPos packs it)
-        FluidDevice p = new Vented(-3, EAST), q = new Vented(-2, WEST, EAST), r = new Vented(-1, WEST, EAST), plain = new Piece(0, WEST);
+        FluidDevice p = new Piece(-3, EAST).vented(1e-6), q = new Piece(-2, WEST, EAST).vented(1e-6), r = new Piece(-1, WEST, EAST).vented(1e-6), plain = new Piece(0, WEST);
         long want = new BlockPos(-3, 64, 0).asLong();
         for (List<FluidDevice> order : List.of(List.of(p, q, r, plain), List.of(plain, r, q, p), List.of(q, p, plain, r), List.of(r, plain, p, q))) {
             FluidWorld.Plan plan = FluidWorld.plan(order);

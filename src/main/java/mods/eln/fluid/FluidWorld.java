@@ -529,7 +529,7 @@ public final class FluidWorld implements IProcess {
 
     /**
      * The networks as built (without rebuilding), canonical: per run of lumped pieces its pieces; per network its nodes
-     * (a run as its pieces; its air node, of no device, left out) and its edges (ends, kind, conductance to 9 digits),
+     * (a run as its pieces; its air nodes, of no device, left out) and its edges (ends, kind, conductance to 9 digits),
      * by FluidNames; sorted. Only lines with a node on a block keep accepts (the harness: a test's own). For comparing
      * builds, not for gameplay.
      */
@@ -563,7 +563,7 @@ public final class FluidWorld implements IProcess {
         return out;
     }
 
-    /** A node in liveTopology: a run by its least piece, a network's air node "air". */
+    /** A node in liveTopology: a run by its least piece, a network's air nodes "air". */
     private static String liveName(FluidNode n, FluidNames names) {
         List<FluidNode> run = INSTANCE.lumps.get(n);
         if (run != null) return "run{" + names.least(run) + "}";
@@ -1110,7 +1110,7 @@ public final class FluidWorld implements IProcess {
     /**
      * A network's outside: air at 1 atm, at the ambient of its first vent (Plan.outside). Each opening meets it at its own
      * height (at), so none lifts what leaves by it to another's height, or drops it there: with one node for all, a burst pipe
-     * at a tower's foot didn't drain (#878). The same pressure at every height, as the core gives no weight to the gas inside
+     * at a tower's foot didn't drain (#878), not even with a breather on top. The same pressure at every height, as the core gives no weight to the gas inside
      * a node: with an air column's fall outside alone (12 Pa/m), still air would rise through any open riser.
      */
     private static final class Air {
