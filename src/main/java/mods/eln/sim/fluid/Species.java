@@ -100,6 +100,19 @@ public final class Species {
         return autoignition > 0;
     }
 
+    /** The least share of a leak or a spill that must be a burning species for the whole to catch by it. */
+    public static final double CATCH_SHARE = 0.1;
+
+    /** Does it catch fire by itself at T (K). */
+    public boolean catchesAlone(double T) {
+        return flammable() && T >= autoignition;
+    }
+
+    /** Does it catch at T (K) from a flame near it. */
+    public boolean catchesFromFlame(double T) {
+        return flammable() && T >= flashPoint;
+    }
+
     public boolean condensable() {
         return kind == Kind.WATER || kind == Kind.CURVE;
     }

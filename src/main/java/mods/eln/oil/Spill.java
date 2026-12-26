@@ -133,13 +133,13 @@ public final class Spill {
             l.buckets, l.alight ? " hot" : "")).collect(java.util.stream.Collectors.joining(", "));
     }
 
-    /** A leak's rule (SteamJet.burn): a tenth of it or more is over its autoignition temperature. */
+    /** A leak's rule (SteamJet.burn): CATCH_SHARE of it or more is over its autoignition temperature. */
     private static boolean ignites(FluidNode n, int layer) {
         SpeciesRegistry reg = SpeciesRegistry.get();
         double all = 0;
         for (int id = 0; id < n.speciesBound(); id++) if (n.layerOf(id) == layer) all += n.liquid(id);
         for (int id = 0; id < n.speciesBound(); id++)
-            if (n.layerOf(id) == layer && reg.byId(id).flammable() && n.T() >= reg.byId(id).autoignition && n.liquid(id) >= 0.1 * all) return true;
+            if (n.layerOf(id) == layer && reg.byId(id).catchesAlone(n.T()) && n.liquid(id) >= Species.CATCH_SHARE * all) return true;
         return false;
     }
 

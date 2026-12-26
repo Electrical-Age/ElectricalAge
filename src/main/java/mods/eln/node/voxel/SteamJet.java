@@ -177,13 +177,13 @@ public final class SteamJet {
             var reg = mods.eln.sim.fluid.SpeciesRegistry.get();
             double T = edge.a.T();
             for (int i = 2; i < edge.fSpecies.length; i++)
-                if (reg.byId(i).flammable() && T >= reg.byId(i).flashPoint) burns += Math.abs(edge.fSpecies[i]);
+                if (reg.byId(i).catchesFromFlame(T)) burns += Math.abs(edge.fSpecies[i]);
         }
         edge.burnKgS += (burns - edge.burnKgS) * Math.min(1, 0.05 / FIRE_S);
     }
 
     /**
-     * Fire from a hot flammable leak (Baughn 2026-11-03): a jet of a species that burns (Species.flammable, a tenth of
+     * Fire from a hot flammable leak (Baughn 2026-11-03): a jet of a species that burns (Species.flammable, CATCH_SHARE of
      * it or more) catches by itself at or over its autoignition temperature, and over its flash point if a flame (fire,
      * lava, a torch, a lit campfire, furnace or candle) is within SOURCE_REACH of its path; under its flash point it only sprays. Caught,
      * fire goes where it can along the jet (as an oil fire, on any sturdy floor) and sets alight what stands in it.
@@ -200,9 +200,9 @@ public final class SteamJet {
         boolean self = false, flash = false;
         for (int i = 2; i < edge.fSpecies.length; i++) {
             var sp = reg.byId(i);
-            if (!sp.flammable() || Math.abs(edge.fSpecies[i]) < 0.1 * total) continue;
-            if (T >= sp.autoignition) self = true;
-            else if (T >= sp.flashPoint) flash = true;
+            if (Math.abs(edge.fSpecies[i]) < mods.eln.sim.fluid.Species.CATCH_SHARE * total) continue;
+            self |= sp.catchesAlone(T);
+            flash |= sp.catchesFromFlame(T);
         }
         if (!self && !(flash && edge.burnKgS > FIRE_KG_S && flameNear(level, origin, step, len))) return;
         int n = Math.max(1, (int) Math.ceil(len));
