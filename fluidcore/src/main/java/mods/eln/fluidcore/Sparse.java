@@ -80,7 +80,6 @@ public final class Sparse {
     }
 
     /** Row r becomes the unit row (A[r][r] = 1, nothing else). */
-
     public void unitRow(int r) {
         len[r] = 0;
         add(r, r, 1);
@@ -101,18 +100,19 @@ public final class Sparse {
         return x != null ? x : Sparse.denseSolve(dense(), b.clone());
     }
 
+    /** A network's symbolic factorisation, kept from solve to solve (null before the first). */
+    public static final class Cache {
+        SparseLU lu;
+    }
+
     /**
-     * Solves with a cached symbolic factorisation (cache[0]), rebuilt when this matrix has an entry outside its
-     * pattern; falls back to the general solve if a pivot is too small.
-     */
-    /**
-     * Solves with a cached symbolic factorisation (cache.get(0L)) whose pattern only grows: the union of every pattern
+     * Solves with a cached symbolic factorisation whose pattern only grows: the union of every pattern
      * this network has used (the liquid-gain unknowns a step needs, valves shut or open), so it is rebuilt only when a new
      * entry appears; falls back to the general solve if a pivot is too small.
      */
-    public double[] solve(double[] b, java.util.Map<Long, SparseLU> cache) {
+    public double[] solve(double[] b, Cache cache) {
         if (n <= DENSE_BELOW) return solve(b);
-        SparseLU lu = cache.get(0L);
+        SparseLU lu = cache.lu;
         if (lu == null || lu.n != n || !fits(lu)) {
             int[][] pattern = new int[n][];
             for (int r = 0; r < n; r++) {
@@ -125,18 +125,12 @@ public final class Sparse {
                 pattern[r] = cs.stream().mapToInt(Integer::intValue).toArray();
             }
             lu = new SparseLU(pattern);
-            cache.put(0L, lu);
+            cache.lu = lu;
             REBUILDS++;
         }
         double[] x = lu.solve(this, b);
         if (x == null) FALLBACKS++;
         return x != null ? x : solve(b);
-    }
-
-    private static long mix(long z) {
-        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
-        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
-        return z ^ (z >>> 31);
     }
 
     /** Is every entry of this matrix inside lu's filled pattern? */

@@ -1704,8 +1704,8 @@ public final class Network {
         return f;
     }
 
-    private final java.util.Map<Long, SparseLU> luCache = new java.util.HashMap<>();
-    /** Step length dt the numeric factors in luCache.get(0L) belong to (NaN: stale / not usable by chordPredict). */
+    private final Sparse.Cache luCache = new Sparse.Cache();
+    /** Step length dt the numeric factors in luCache belong to (NaN: stale / not usable by chordPredict). */
     private double lastLUDt = Double.NaN;
     /** Rows factored as unit rows in the cached LU (both held and stepped rows): chordPredict zeroes minus[row] on them. */
     private boolean[] luUnitRows;
@@ -2072,7 +2072,7 @@ public final class Network {
         int C = C(), S = C - 1;
         double[] r = residual(free, idx, y0, dt);   // (at Y = Y0: R = -dt F(Y0))
         if (CHORD_PREDICT && Math.abs(dt - stepDt) <= 1e-12 * stepDt && Math.abs(lastLUDt - dt) <= 1e-12 * dt) {
-            SparseLU lu = luCache.get(0L);
+            SparseLU lu = luCache.lu;
             if (lu != null && lu.factored && lu.n == y0.length) {
                 double[] minus = new double[r.length];
                 for (int i = 0; i < r.length; i++) minus[i] = -r[i];
