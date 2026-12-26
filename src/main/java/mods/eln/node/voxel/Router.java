@@ -424,6 +424,7 @@ public final class Router {
     static PipeRouter.Result free(PipeRouter.Space space, RouteKind kind, PipeRouter.End start, List<PipeRouter.End> waypoints,
                                   PipeRouter.End end, long budgetMs, Legs legs) {
         long deadline = SurfaceRouter.deadline(budgetMs);
+        LAST_EXPANSIONS.set(0);   // (none, if the first leg is shut)
         try {
             Jogs j = jogs(space, kind, start, end);
             List<long[]> tail = j.tail;

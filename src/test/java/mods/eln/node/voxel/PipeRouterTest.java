@@ -108,6 +108,25 @@ public class PipeRouterTest {
                 }
     }
 
+    /** A pocket closed all round, few points in it: from outside there is no way in, told without a search, also to a port in
+     *  its wall; from a start inside it the way is found, and so it is into the pocket opened at the top. */
+    @Test
+    void aClosedPocketIsShutFromOutsideOnly() {
+        // (12 voxels inside walls of 4)
+        PipeRouter.Space open = (x0, y0, z0, x1, y1, z1) -> x0 < 16 && x1 > -4 && y0 < 16 && y1 > -4 && z0 < 16 && z1 > -4
+            && (x0 < 0 || y0 < 0 || z0 < 0 || x1 > 12 || z1 > 12);
+        PipeRouter.Space closed = (x0, y0, z0, x1, y1, z1) -> open.blocked(x0, y0, z0, x1, y1, z1)
+            || x0 < 16 && x1 > -4 && y0 < 16 && y1 > 12 && z0 < 16 && z1 > -4;
+        PipeRouter.End in = new PipeRouter.End(4, 4, 4, -1), out = new PipeRouter.End(8, 40, 8, -1);
+        for (PipeRouter.End to : new PipeRouter.End[]{new PipeRouter.End(8, 8, 8, -1), new PipeRouter.End(12, 4, 8, 4)}) {
+            assertNull(PipeRouter.route(closed, 2, in, List.of(), to, 60_000).error, "from inside to " + to);
+            assertTrue(Router.LAST_EXPANSIONS.get() > 0, "searched");
+            assertEquals("no path", PipeRouter.route(closed, 2, out, List.of(), to, 60_000).error, "from outside to " + to);
+            assertEquals(0, Router.LAST_EXPANSIONS.get(), "told without a search, to " + to);
+            assertNull(PipeRouter.route(open, 2, out, List.of(), to, 60_000).error, "in at the top to " + to);
+        }
+    }
+
     /** A leg along an open floor is found at once, however long and whatever the pipe's size: the steps along it cost no more
      *  than the least there can be, so the search goes straight on (a thin pipe's didn't count as resting on the floor: a
      *  straight leg of 24 blocks took a quarter of a million steps, and one 8 blocks to the side of that was given up). */
