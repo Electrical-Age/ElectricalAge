@@ -1834,10 +1834,10 @@ public final class PlumbingCases {
      * Baughn 2026-11-03: a viewglass. What a tank's render reads for its sight glass: the water's share and whether its
      * gas is steam. A hot tank half full at 10 bar shows half and steam; a cold one a third full shows a third and air; a
      * box of two stacked tanks shows its one level from its lowest block, which draws it the box's height (the other
-     * block draws none).
+     * block draws none). A tank of diesel alone is drawn in diesel's colour (AdventurAgent 2026-12-26: blue as water).
      */
     static final class TankSightGlass extends Big {
-        TankElement hot, cold, low, high;
+        TankElement hot, cold, low, high, diesel;
 
         public String id() {
             return "tank_sight_glass";
@@ -1851,9 +1851,40 @@ public final class PlumbingCases {
             fill(hot.vessel, 0.5 * hot.vessel.volume * Water.RHO_L, 10e5, Water.tsat(10e5));
             fill(cold.vessel, cold.vessel.volume * Water.RHO_L / 3, Water.P_ATM, 293.15);
             if (low.group != null) fill(low.group.node, 0.75 * low.group.node.volume * Water.RHO_L, Water.P_ATM, 293.15);
+            diesel = tank(ctx, IRON_TANK, ctx.at(7, 1, 1), Direction.XN);
+            fill(diesel.vessel, 0, Water.P_ATM, 293.15);
+            var oil = oil();
+            mods.eln.sim.fluid.EaUnits.add(diesel.vessel, oil.id, 0.5 * diesel.vessel.volume * oil.rhoL, 293.15, false, false);
+            diesel.vessel.energy = diesel.vessel.energyAt(293.15);
+            diesel.vessel.update();
+        }
+
+        static mods.eln.sim.fluid.Species oil() {
+            return mods.eln.sim.fluid.SpeciesRegistry.get().byId(StillPotCases.sp("diesel"));
+        }
+
+        /** The vertices r draws in colour (0xRRGGBB). */
+        static int drawnIn(mods.eln.oil.TankRender r, int colour) {
+            mods.eln.gl.GlFrame.beginRenderFrame();
+            var f = mods.eln.gl.GlFrame.open();
+            try {
+                r.draw();
+            } finally {
+                mods.eln.gl.GlFrame.close();
+            }
+            int n = 0;
+            for (var b : f.batches().values())
+                for (int i = 0; i < b.floats; i += mods.eln.gl.GlFrame.STRIDE)
+                    if ((Float.floatToRawIntBits(b.data[i + 5]) & 0xFFFFFF) == colour) n++;
+            return n;
         }
 
         public void measure(TestContext ctx) {
+            var oil = oil();
+            var rd = TankFlanges.render(diesel);
+            ctx.check("sight glass: a tank half full of diesel alone shows half, in diesel's colour, the water tank none of it",
+                Math.abs(rd.fill - 0.5) < 0.03 && drawnIn(rd, oil.colour) > 0 && drawnIn(TankFlanges.render(cold), oil.colour) == 0,
+                String.format("%.3f, %d vertices of %06x, water tank %d", rd.fill, drawnIn(rd, oil.colour), oil.colour, drawnIn(TankFlanges.render(cold), oil.colour)));
             var rh = TankFlanges.render(hot);
             var rc = TankFlanges.render(cold);
             var rl = TankFlanges.render(low);

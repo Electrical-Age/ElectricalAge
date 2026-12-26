@@ -461,7 +461,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   in a texture half pale), the water in blue to its level and, when the vessel's gas is mostly steam, steam above it
   (else the dark of an empty glass: air). A box draws one glass on its front, the box's height but its own width.
   Tanks originally held only water, steam and air; EA pipes and tanks now carry multi-fluid oil/hydrocarbon species as well (`docs/content.md`). The render
-  reads the fill and a steam flag (published when either changes). `tank_sight_glass`.
+  reads the fill, a steam flag and the liquid's layers with their colours (`SightGlass`; published when any changes); a lone
+  liquid has its own colour too (diesel alone was drawn blue as water, 2026-12-26). `tank_sight_glass`.
 - Oil outlets (Baughn 2026-11-03: "the oil separator lacks a pipe output"): the tar sand separator pushes its crude out
   of the outlet pipe drawn on its back, and the oil pump out of its discharge flange (its right), up to 200 mB/s into
   whatever block there takes fluid (`fluid/FluidExport`). At that milestone EA pipes did not yet carry oil, so the outlet
