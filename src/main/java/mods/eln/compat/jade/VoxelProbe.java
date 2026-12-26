@@ -4,7 +4,6 @@ import mods.eln.node.voxel.JunctionPart;
 import mods.eln.node.voxel.VoxelNode;
 import mods.eln.node.voxel.VoxelPart;
 import mods.eln.sim.fluid.EaUnits;
-import mods.eln.sim.fluid.Water;
 import mods.eln.sim.process.destruct.IBurnable;
 import mods.eln.sim.process.destruct.Wreck;
 import net.minecraft.nbt.CompoundTag;
@@ -97,7 +96,7 @@ public final class VoxelProbe {
 
     /** What is in those of a machine's vessels that hold liquid, traces too: "2.0 B water + 0.18 g air, 40 mB diesel"; "" if none does. */
     public static String held(java.util.Collection<mods.eln.sim.fluid.FluidNode> vessels) {
-        return vessels.stream().filter(n -> n.liquidVolume() * Water.RHO_L / EaUnits.KG_PER_MB_WATER >= EaUnits.TRACE_MB)
+        return vessels.stream().filter(n -> EaUnits.mbOfM3(n.liquidVolume()) >= EaUnits.TRACE_MB)
             .map(n -> EaUnits.composition(n, EaUnits.TRACE_MB)).collect(java.util.stream.Collectors.joining(" + "));
     }
 

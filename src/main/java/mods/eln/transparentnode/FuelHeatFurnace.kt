@@ -588,7 +588,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
     /** Its tank's liquid (mB of water's volume: every liquid's mB is the same volume). */
     fun fuelMb(): Double {
         val v = vessel ?: return 0.0
-        return v.liquidVolume() * mods.eln.sim.fluid.Water.RHO_L / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER
+        return mods.eln.sim.fluid.EaUnits.mbOfM3(v.liquidVolume())
     }
 
     override fun connectJob() {

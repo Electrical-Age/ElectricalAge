@@ -102,7 +102,7 @@ public final class FluidViewCases {
 
     /** The node's real free liquid volume, in mB of liquid. */
     static int freeMb(FluidNode n) {
-        return (int) Math.floor(Math.max(0, n.volume - n.liquidVolume()) * Water.RHO_L / EaUnits.KG_PER_MB_WATER);
+        return (int) Math.floor(EaUnits.mbOfM3(Math.max(0, n.volume - n.liquidVolume())));
     }
 
     /** All the water every face's capability takes at once (mB), not committed. */
@@ -257,7 +257,7 @@ public final class FluidViewCases {
             ctx.check("adapter: placed with its pipe stub", stub != null, "");
             if (stub == null) return;
             var run = FluidWorld.nodeFor(stub.fluid);
-            int room = (int) Math.floor(Math.max(0, 0.9 * run.volume - run.liquidVolume()) * Water.RHO_L / EaUnits.KG_PER_MB_WATER);
+            int room = (int) Math.floor(EaUnits.mbOfM3(Math.max(0, 0.9 * run.volume - run.liquidVolume())));
             took = takesAtOnce(ctx, at);
             ctx.check("adapter: other mods fill the run to 90 % at most, every slot at once", took <= room + 1, took + " mB taken, room " + room);
         }

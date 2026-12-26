@@ -1673,7 +1673,7 @@ public final class PlumbingCases {
             ctx.check("tank box: all 12 blocks are one vessel, 2 x 3 x 2", one && g.sx == 2 && g.sy == 3 && g.sz == 2,
                 g == null ? "no group" : g.sx + " x " + g.sy + " x " + g.sz + ", " + g.members.size() + " blocks");
             if (g == null) return;
-            double buckets = g.node.volume * Water.RHO_L / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER / 1000;
+            double buckets = mods.eln.sim.fluid.EaUnits.mbOfM3(g.node.volume) / 1000;
             ctx.check("tank box: it holds 12 x 12 buckets", Math.abs(buckets - 144) < 0.5, String.format("%.1f buckets", buckets));
             ctx.line("tank box: " + ts.get(0).getWaila() + "; B " + b.getWaila() + "; C " + c.getWaila());
             ctx.check("tank box: its top port gives steam (B got some; far less than C's water)", b.vessel.mWater > 0.0003 && b.vessel.mWater < 0.2 * (c.vessel.mLiquid() - cWater0),

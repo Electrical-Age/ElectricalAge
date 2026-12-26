@@ -222,7 +222,7 @@ public final class FluidBusSensorCases {
             double b = tank.vessel.mass(gasoline) / mods.eln.fluid.FluidSpecies.kgPerMb(gasoline, false) / 1000;
             // (40% of its volume, in buckets as Jade shows a volume: as water's mB; within 10%, as the test filled it at
             // 740 kg/m3, the species' own liquid density differs a little)
-            double want = 0.4 * tank.vessel.volume * mods.eln.sim.fluid.Water.RHO_L / EaUnits.KG_PER_MB_WATER / 1000;
+            double want = EaUnits.mbOfM3(0.4 * tank.vessel.volume) / 1000;
             check("the tank's gasoline in buckets (40% of its volume)", Math.abs(r[3].value - b) < 0.01 * b && Math.abs(b - want) < 0.1 * want,
                 String.format("%.4f B, the tank %.4f, want %.4f", r[3].value, b, want));
             check("the high flange is in the gasoline", highS.rows[0].value > 99, highS.rows[0].value + " %");

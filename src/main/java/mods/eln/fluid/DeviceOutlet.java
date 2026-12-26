@@ -296,11 +296,11 @@ public final class DeviceOutlet {
 
     /** Its liquid (mB of liquid's volume), and how much more it holds before it counts as full. */
     public double liquidMb() {
-        return vessel == null ? 0 : vessel.liquidVolume() * Water.RHO_L / EaUnits.KG_PER_MB_WATER;
+        return vessel == null ? 0 : EaUnits.mbOfM3(vessel.liquidVolume());
     }
 
     public double capacityMb() {
-        return 0.95 * vesselM3 * Water.RHO_L / EaUnits.KG_PER_MB_WATER;
+        return EaUnits.mbOfM3(0.95 * vesselM3);
     }
 
     /** Room for mB more (with what's waiting to go in), under the head's pressure in the vessel and at the flange. */

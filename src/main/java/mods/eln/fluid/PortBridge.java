@@ -136,7 +136,7 @@ public final class PortBridge {
         // pressure would squeeze, else a run 98 % full stood at 1.2 bar, its top port above the liquid, and nothing climbed)
         if (FluidNode.coreOn())
             roomM3 = NodeFluidView.cushionRoom(run.volume - run.liquidVolume(), run.P(), run.pVapour(), headPa) + Math.max(0, headPa - run.P()) * run.volume / Water.K_LIQUID;
-        int liquidRoom = (int) Math.floor(roomM3 * Water.RHO_L / EaUnits.KG_PER_MB_WATER);
+        int liquidRoom = (int) Math.floor(EaUnits.mbOfM3(roomM3));
         int moved = 0;
         for (int i = 0; i < tank.size() && moved < budget; i++) {
             FluidResource r = tank.getResource(i);

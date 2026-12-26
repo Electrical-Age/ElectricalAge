@@ -593,7 +593,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
         if (vessel == null) return info;
         desc.putProbe(info, vessel);
         info.detail(I18N.tr("Vessel"), group == null ? I18N.tr("1 block") : String.format("%d×%d×%d (%.0f B)", group.sx, group.sy, group.sz,
-            vessel.volume * Water.RHO_L / EaUnits.KG_PER_MB_WATER / 1000));
+            EaUnits.mbOfM3(vessel.volume) / 1000));
         int piped = 0;
         for (TankElement t : group == null ? List.of(this) : group.members) piped += Integer.bitCount(t.coupled);
         info.detail(I18N.tr("Pipes"), piped == 0 ? I18N.tr("None connected") : String.format(I18N.tr("%d connected"), piped));

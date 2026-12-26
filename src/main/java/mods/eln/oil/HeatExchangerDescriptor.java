@@ -48,7 +48,7 @@ public class HeatExchangerDescriptor extends TransparentNodeDescriptor {
         super.addInformation(stack, player, list, adv);
         list.add(mods.eln.i18n.I18N.tr("Transfers heat between two isolated pipe streams (%1$ per 2×2 slice).", mods.eln.api.Meters.of(4 * ua, "W/K")));
         list.add(mods.eln.i18n.I18N.tr("Multiblock: up to 2×2×8 (%1$ B per side per block).",
-            String.format("%.0f", sideVolume * mods.eln.sim.fluid.Water.RHO_L / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER / 1000)));
+            String.format("%.0f", mods.eln.sim.fluid.EaUnits.mbOfM3(sideVolume) / 1000)));
         mods.eln.client.ItemTooltips.detail(list,
             mods.eln.i18n.I18N.tr("Both streams must flow; either side may boil or condense."));
     }

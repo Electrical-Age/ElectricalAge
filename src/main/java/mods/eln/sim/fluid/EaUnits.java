@@ -14,6 +14,11 @@ public final class EaUnits {
     /** mB of steam that 1 mB of water boils into (KG_PER_MB_WATER / KG_PER_MB_STEAM). */
     public static final double STEAM_MB_PER_WATER_MB = 67.5;
 
+    /** A liquid volume (m^3) in mB: every liquid's mB is the same volume, water's. */
+    public static double mbOfM3(double m3) {
+        return m3 * Water.RHO_L / KG_PER_MB_WATER;
+    }
+
     /** Steam for players (Baughn: mB of a gas never made sense; grams do): mB of steam (or a rate in mB/s) as grams. */
     public static String steamGrams(double mB) {
         double g = mB * KG_PER_MB_STEAM * 1000;
@@ -117,7 +122,7 @@ public final class EaUnits {
         double all = 0, most = 0;
         int main = -1;
         for (int id = 0; id < n.speciesBound(); id++) {
-            double mb = n.state.liquid(id) / reg.byId(id).rhoL * Water.RHO_L / KG_PER_MB_WATER;
+            double mb = mbOfM3(n.state.liquid(id) / reg.byId(id).rhoL);
             all += mb;
             if (mb > most) {
                 most = mb;
@@ -143,7 +148,7 @@ public final class EaUnits {
         for (int id = 0; id < n.speciesBound(); id++) {
             Species sp = reg.byId(id);
             double liq = s.liquid(id), vap = s.vapour(id);
-            double mb = liq / sp.rhoL * Water.RHO_L / KG_PER_MB_WATER;
+            double mb = mbOfM3(liq / sp.rhoL);
             if (liq > 0 && (liq / sp.rhoL > 0.01 * n.volume || mb >= minLiquidMb)) parts.put(sp.displayName(), volume(mb) + " " + sp.displayName());
             if (vap > 0 && pSum > 0 && vap * sp.r / pSum * vGas > 0.01 * n.volume) {
                 String name = id == SpeciesRegistry.WATER ? "steam" : sp.gas() || liq <= 0 ? sp.displayName() : sp.displayName() + " vapour";

@@ -243,7 +243,7 @@ public class FlareStackElement extends TransparentNodeElement implements FluidDe
 
     /** Its liquid (mB of liquid's volume). */
     public double liquidMb() {
-        return vessel == null ? 0 : vessel.liquidVolume() * Water.RHO_L / EaUnits.KG_PER_MB_WATER;
+        return vessel == null ? 0 : EaUnits.mbOfM3(vessel.liquidVolume());
     }
 
     @Override
