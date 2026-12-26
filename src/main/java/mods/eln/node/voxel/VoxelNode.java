@@ -2921,13 +2921,15 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
         for (VoxelPart p : parts) if (p instanceof JunctionPart j) j.wallAfter(ambient, dt);
         for (VoxelPart p : parts) {
             if (!(p instanceof PipePart pipe) || pipe.burst || pipe.fluid == null) continue;
-            double P = pipe.fluid.P(), T = pipe.fluid.T();
+            var at = pipe.fluid;
+            double P = at.P(), T = at.T();
             // (a junction is no stronger than its arms: over their rating, an arm at it bursts; LabAgent's review)
             for (int[] e : pipe.innerEnds()) {
                 JunctionPart j = junctionAt(e[0], e[1], e[2]);
                 if (j != null && j.fluid != null && j.fluid.P() > P) {
-                    P = j.fluid.P();
-                    T = j.fluid.T();
+                    at = j.fluid;
+                    P = at.P();
+                    T = at.T();
                 }
             }
             if (P > pipe.burstPa(T) && mods.eln.fluid.FluidWorld.claimBurst(pipe.fluid, level.getGameTime())) {
@@ -2943,7 +2945,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                         net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1.6f);
                     sl.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, c.x, c.y, c.z, 30, 0.3, 0.3, 0.3, 0.1);
                 }
-                mods.eln.misc.Utils.println("Pipe burst at " + coordonate + String.format(": %.1f bar, %.0f C", P / 1e5, T - 273.15));
+                // (INFO, as a device's failure: debug.log is gone after six runs, and with it what a report could be traced by)
+                Eln.LOG.info(String.format("Pipe burst at %s%s: %.1f bar of %s (it bursts at %.1f), %.0f C, %.0f %% liquid, a run of %d pieces", coordonate,
+                    at == pipe.fluid ? "" : " (at its junction)", P / 1e5, EaUnits.contents(at), pipe.burstPa(T) / 1e5, T - 273.15, 100 * at.level(),
+                    FluidWorld.runSize(pipe.fluid)));
             } else if (P > pipe.workingPa(T) && level instanceof net.minecraft.server.level.ServerLevel sl && sl.getGameTime() % 10 == 0) {
                 var c = net.minecraft.world.phys.Vec3.atCenterOf(coordonate.pos());
                 sl.sendParticles(net.minecraft.core.particles.ParticleTypes.WHITE_SMOKE, c.x, c.y, c.z, 2, 0.2, 0.2, 0.2, 0.02);
