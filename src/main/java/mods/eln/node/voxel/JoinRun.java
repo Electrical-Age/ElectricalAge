@@ -45,12 +45,15 @@ final class JoinRun {
     }
     /** The face a cable route must lie on to run inside it (-1: a pipe). */
     private final int face;
+    /** Half the widest old pipe's bore near the join (0: a cable). */
+    private final int half;
 
-    private JoinRun(Map<BlockPos, BitSet> freed, Map<BlockPos, BitSet> unrest, Set<Edge> edges, int face) {
+    private JoinRun(Map<BlockPos, BitSet> freed, Map<BlockPos, BitSet> unrest, Set<Edge> edges, int face, int half) {
         this.freed = freed;
         this.unrest = unrest;
         this.edges = edges;
         this.face = face;
+        this.half = half;
     }
 
     /** The cable of tier and spec at join j (world voxels) lying on face attach, or null if the view has none there. */
@@ -130,6 +133,7 @@ final class JoinRun {
         // the voxels of the piece each edge lies on, along the edge (a pipe's past it by its half bore: its box runs past
         // its end) and as far across as the piece reaches; not another run's beside it
         Map<BlockPos, BitSet> freed = new HashMap<>(), unrest = new HashMap<>();
+        int half = 0;
         for (int i = 0; i < found.size(); i++) {
             long[] e = found.get(i);
             boolean near = e[4] < REACH;
@@ -138,6 +142,7 @@ final class JoinRun {
             VoxelPart p = owners.get(i).part();
             long[] le = {e[0] - b.getX() * 16L, e[1] - b.getY() * 16L, e[2] - b.getZ() * 16L};
             int cap = p instanceof PipePart pp ? pp.bore() / 2 : 0;
+            if (near) half = Math.max(half, cap);
             BitSet f = freed.computeIfAbsent(b, bb -> new BitSet(4096)), u = unrest.computeIfAbsent(b, bb -> new BitSet(4096));
             for (int[] bx : p.boxes()) {
                 int[] lo = new int[3], hi = new int[3];
@@ -153,7 +158,7 @@ final class JoinRun {
                         }
             }
         }
-        return new JoinRun(freed, unrest, edges, face);
+        return new JoinRun(freed, unrest, edges, face, half);
     }
 
     /** Is a pipe's fitting (VoxelNode.fittingAt) or a junction at p (world voxels), in a block looked at so far? */
@@ -185,19 +190,20 @@ final class JoinRun {
         return -1;
     }
 
-    /** How far along the route from its cut (voxels) it may share the old run's voxels: a splice's end, a junction's arm. */
+    /** How far along the route from its cut (voxels) it may share the old run's voxels: a splice's end, a junction's arm; two
+     *  wide pipes as far as their halves together reach (crosses). */
     private static final int AT_CUT = 4;
 
     /**
      * Does the route (its polyline pts, world voxels, from the start; attach: the face each point's run lies on, null for
      * a pipe) come back onto or across the old run anywhere but by the joins' own ends (its first point if it starts on
-     * an old run, its last if it ends on one: AT_CUT voxels along it)? Its part there is taken as it is laid: lo and hi
-     * voxels either side of its centre line across it (a pipe's half bore both ways) and, for a cable, height off its
-     * face. Only the freed voxels, or the free cube round the join, let a route through the old run; the parts it lays
+     * an old run, its last if it ends on one: AT_CUT voxels along it, or as far as the two pipes' halves reach)? Its part
+     * there is taken as it is laid: lo and hi voxels either side of its centre line across it (a pipe's half bore both
+     * ways) and, for a cable, height off its face. Only the freed voxels, or the free cube round the join, let a route through the old run; the parts it lays
      * there would lie over it (a duplicate, todo #516) or be refused when laid.
      */
     boolean crosses(List<long[]> pts, List<Integer> attach, boolean startJoined, boolean endJoined, int lo, int hi, int height) {
-        int total = 0;
+        int total = 0, cut = Math.max(AT_CUT, half + hi);
         for (int i = 1; i < pts.size(); i++) total += dist(pts.get(i - 1), pts.get(i));
         int at = 0;
         for (int i = 1; i < pts.size(); i++) {
@@ -205,7 +211,7 @@ final class JoinRun {
             int n = dist(a, b);
             for (int k = 0; k <= n; k++) {
                 int along = at + k;
-                if (startJoined && along <= AT_CUT || endJoined && total - along <= AT_CUT) continue;
+                if (startJoined && along <= cut || endJoined && total - along <= cut) continue;
                 long[] p = {a[0] + Long.signum(b[0] - a[0]) * (long) k, a[1] + Long.signum(b[1] - a[1]) * (long) k, a[2] + Long.signum(b[2] - a[2]) * (long) k};
                 if (onRun(p, attach == null ? -1 : attach.get(i), lo, hi, height)) return true;
             }

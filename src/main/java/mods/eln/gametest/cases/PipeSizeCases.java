@@ -27,6 +27,7 @@ public final class PipeSizeCases {
         cases.add(new OldFittingsLoad());
         cases.add(new LargeFittings());
         cases.add(new KitStock());
+        cases.add(new Joins());
     }
 
     /**
@@ -264,6 +265,136 @@ public final class PipeSizeCases {
             for (var p : n.parts) if (p instanceof ValvePart vp) v = vp;
             ctx.check("a valve fits on a large pipe, sized to it", valve == null && v != null && v.bore == 6, valve + " " + (v == null ? "none" : v.bore));
             ctx.check("a safety valve fits on a large pipe", safety == null, "" + safety);
+        }
+    }
+
+    /**
+     * A route of each pipe size joins an old pipe of each size (an XL one onto an XL one was refused: "it crosses the pipe
+     * it joins"): on its side, on its top, at its end inside a block and at one on a block's face; finishing there and
+     * starting there. Nothing of it lies over the old pipe but at the junction, also when it leaves the pipe on one side and
+     * goes on to the other (over it, or refused); a given route straight back across the pipe is refused.
+     */
+    static final class Joins implements TestCase {
+        private static final double[] SIZES = {0.5, 1, 2, 4, PipeSpec.XL};
+        private static final int Z = 4;
+        final java.util.List<String[]> rows = new java.util.ArrayList<>();
+
+        public String id() {
+            return "pipe_join_every_size";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> {
+                for (int y = 1; y <= 2; y++) c.level().setBlockAndUpdate(c.at(3, y, 1), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                for (double old : SIZES)
+                    for (double size : SIZES)
+                        for (String where : new String[]{"side", "top", "end", "face", "across", "back"})
+                            for (boolean start : new boolean[]{false, true}) if (start || !where.equals("across") && !where.equals("back")) join(c, old, size, where, start);
+            });
+        }
+
+        private void join(TestContext c, double old, double size, String where, boolean start) {
+            for (int x = 0; x < width(); x++)
+                for (int y = 1; y < height(); y++)
+                    for (int z = 0; z < depth(); z++) if (c.voxelByEntity(c.at(x, y, z)) != null) c.level().removeBlock(c.at(x, y, z), false);
+            int endX = where.equals("face") ? 16 : 8;
+            for (int b = 2; b <= 5; b++) {
+                String err = Laying.place(c.level(), c.at(b, 1, Z), new PipePart(new PipeSpec(old, false, false), new int[]{b == 2 ? 8 : 0, 4, 8, b == 5 ? endX : 16, 4, 8}), null);
+                if (err != null) throw new IllegalStateException("old pipe: " + err);
+            }
+            double r = old / 2 / 16;
+            boolean end = where.equals("end") || where.equals("face"), top = where.equals("top");
+            BlockPos run = c.at(end ? 5 : 3, 1, Z), far = end ? c.at(8, 0, Z) : top ? c.at(3, 2, 1) : c.at(3, 0, 7);
+            var face = end ? net.minecraft.core.Direction.EAST : top ? net.minecraft.core.Direction.UP : net.minecraft.core.Direction.SOUTH;
+            var onRun = net.minecraft.world.phys.Vec3.atLowerCornerOf(run).add(end ? endX / 16.0 : 0.5, 0.25 + (top ? r : 0), 0.5 + (top || end ? 0 : r));
+            var up = net.minecraft.core.Direction.UP;
+            var p = c.player();
+            mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            var kit = PipeKitItem.kitVoxels(0, 160);
+            PipeKitItem.setSpec(kit, new PipeSpec(size, false, false));
+            var sup = mods.eln.node.voxel.KitSupply.of(kit);
+            if (!start) c.kitClick(p, sup, far, false);
+            c.kitClick(p, sup, run, face, onRun, false);
+            if (where.equals("back")) {
+                back(c, p, sup, run, PipeSpec.sizeLabel(size) + " from " + PipeSpec.sizeLabel(old));
+                return;
+            }
+            if (start) c.kitClick(p, sup, far, false);
+            if (where.equals("across")) c.kitClick(p, sup, far = c.at(4, 0, 1), false);
+            if (start) c.kitClick(p, sup, far, false);
+            boolean laid = !mods.eln.node.voxel.PipePlacer.active(p.getUUID());
+            String note = laid ? "laid" : String.valueOf(mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID()));
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            String what = PipeSpec.sizeLabel(size) + (start ? " from " : " onto ") + PipeSpec.sizeLabel(old) + ", " + where;
+            rows.add(new String[]{what, note, where.equals("across") && note.contains("crosses the pipe it joins") ? note : "laid"});
+            rows.add(new String[]{what + ": clear of the old pipe but at the junction", over(c, new PipeSpec(old, false, false).grid() / 2, endX), ""});
+        }
+
+        /** A client's route out of the pipe on one side and back across it half a block on, clicked: no waypoint. */
+        private void back(TestContext c, net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply sup, BlockPos run, String what) {
+            long x = run.getX() * 16L + 8, y = run.getY() * 16L + 4, z = run.getZ() * 16L + 8;
+            try {
+                mods.eln.node.voxel.RouteSync.sendClickForTests(p, List.of(new long[]{x, y, z}, new long[]{x, y, z + 12}, new long[]{x + 4, y, z + 12}, new long[]{x + 4, y, z - 16}), 0);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            BlockPos far = c.at(3, 0, Z - 1);
+            c.kitClick(p, sup, far, net.minecraft.core.Direction.UP, net.minecraft.world.phys.Vec3.atLowerCornerOf(far).add(0.75, 1, 0.5), false);
+            String note = String.valueOf(mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID()));
+            rows.add(new String[]{what + ", back across it: " + note, String.valueOf(note.contains("it crosses the pipe it joins")), "true"});
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+        }
+
+        /** The new pieces' voxels in the old pipe's, more than 4 from a junction (or from its end on a face): the first, or "". */
+        private String over(TestContext c, int half, int endX) {
+            for (int b = 2; b <= 5; b++) {
+                VoxelNode n = c.voxelByEntity(c.at(b, 1, Z));
+                if (n == null) return "the old pipe is gone";
+                int from = b == 2 ? 8 : 0, to = b == 5 ? endX : 16;
+                java.util.List<int[]> at = new java.util.ArrayList<>();
+                if (endX == 16 && b == 5) at.add(new int[]{16, 4, 8});
+                for (var q : n.parts) if (q instanceof mods.eln.node.voxel.JunctionPart j) at.add(new int[]{j.x, j.y, j.z});
+                for (var q : n.parts) {
+                    if (!(q instanceof PipePart pp)) continue;
+                    boolean olds = true;
+                    for (int i = 0; i < pp.points.length; i += 3) olds &= pp.points[i + 1] == 4 && pp.points[i + 2] == 8 && pp.points[i] >= from && pp.points[i] <= to;
+                    if (olds) continue;
+                    for (int[] x : pp.boxes())
+                        for (int vx = Math.max(x[0], from); vx < Math.min(x[3], to); vx++)
+                            for (int vy = Math.max(x[1], 4 - half); vy < Math.min(x[4], 4 + half); vy++)
+                                for (int vz = Math.max(x[2], 8 - half); vz < Math.min(x[5], 8 + half); vz++) {
+                                    boolean near = false;
+                                    for (int[] j : at) near |= vx >= j[0] - 4 && vx < j[0] + 4 && vy >= j[1] - 4 && vy < j[1] + 4 && vz >= j[2] - 4 && vz < j[2] + 4;
+                                    if (!near) return "over it at " + vx + ", " + vy + ", " + vz + " of block " + b + ": " + java.util.Arrays.toString(pp.points);
+                                }
+                }
+            }
+            return "";
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1]);
         }
     }
 }

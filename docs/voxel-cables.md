@@ -1038,7 +1038,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   dead stub. Routes along the old run past its end from further away still run beside it (a parallel run, not
   overlapping): `JoinRouteCases`' unchecked rows. A route wholly inside the old run lays nothing: "That path is already laid" (`RoutePlacer.INSIDE`, wording Neon); a
   waypoint whose route so far lies inside it is taken (nothing laid yet). A route that comes back onto or across the old
-  run away from its cut (after a waypoint; `JoinRun.crosses`) is routed again without the freed voxels, and if it still
+  run away from its cut (after a waypoint; `JoinRun.crosses`: past 4 voxels, or past the two pipes' halves if they are wider) is routed again without the freed voxels, and if it still
   crosses (through the free cube round the join point) it is refused: "it crosses the cable it joins" (a pipe route that
   passes back through the joined pipe's block, over or under it, says the same for the pipe). A pipe route joining an
   old pipe doesn't rest against it within `JoinRun.REST_REACH` (2 blocks) of the join (`PipeRouter.Space.rests`, which

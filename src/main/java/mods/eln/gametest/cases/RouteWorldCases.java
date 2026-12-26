@@ -30,7 +30,7 @@ public final class RouteWorldCases {
         cases.add(new Routes(RouteWorlds.Group.PIPE_FREE, "d4ee3231a81fb3b37710bbc9452bb1f885570d",
             "139 routed, 21 across themselves, d1e087752f8a689c and bac4e098907746ce"));
         cases.add(new Routes(RouteWorlds.Group.PIPE_JOINED, "041b000484800210021040052080044008084449388024002d34014100040452a100aa000186182501954d12",
-            "180 routed, 21 across themselves, e7c15027d2569fc6 and e3bb305ee919c625"));
+            "221 routed, 27 across themselves, 3d75ee22bec18bb6 and e3bb305ee919c625"));
     }
 
     private record Routes(RouteWorlds.Group group, String crossing, String golden) implements TestCase {
