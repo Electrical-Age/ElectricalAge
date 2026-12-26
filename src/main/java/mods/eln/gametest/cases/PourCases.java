@@ -88,6 +88,7 @@ public final class PourCases {
         cases.add(new Lava());
         for (Liquid l : Liquid.values()) if (l.burns > 0) for (int deep = 1; deep <= 2; deep++) cases.add(new BurnsOn(l, deep));
         cases.add(new Refilled());
+        cases.add(new OldFlame());
         cases.add(new Ledge());
         cases.add(new Under());
         cases.add(new Refused());
@@ -763,6 +764,52 @@ public final class PourCases {
             int fizzled = 0;
             for (int n : left) if (n > 0) fizzled++;
             c.check("no pool went out with fuel left", fizzled == 0, fizzled + " of 9: " + java.util.Arrays.toString(left));
+        }
+    }
+
+    /** Two ways a flame left fuel behind (1 of about 180 two-deep pools of residue): grown old beside the fuel with nothing
+     *  under it that burns, and dying with the flow it stood on when that dried up. */
+    static final class OldFlame extends Room {
+        static final int PITS = 8;
+        int out, early, late;
+
+        public String id() {
+            return "poured_fuel_keeps_an_old_flame";
+        }
+
+        public boolean fires() {
+            return true;
+        }
+
+        public int ticks() {
+            return 400;
+        }
+
+        public void build(TestContext c) {
+            stone(c, 0, 1, 0, 2 * PITS, 2, 3);
+            for (int i = 0; i < PITS; i++) {
+                c.level().setBlock(pit(c, i), Liquid.RESIDUE.source(), 2);
+                c.level().setBlock(pit(c, i).south(), Blocks.FIRE.defaultBlockState().setValue(net.minecraft.world.level.block.FireBlock.AGE, 15), 3);
+            }
+            // a flame over a flow that nothing feeds, two blocks from a source
+            stone(c, 0, 0, 5, 6, 1, 7);
+            BlockPos flow = c.at(1, 1, 6), source = flow.east(2);
+            for (int x = 0; x <= 2; x++) c.level().setBlock(flow.east(x), Blocks.AIR.defaultBlockState(), 2);
+            c.level().setBlock(source, Liquid.RESIDUE.source(), 3);
+            c.level().setBlock(flow, Liquid.RESIDUE.fluid().getFlowing(4, false).createLegacyBlock(), 3);
+            c.level().setBlock(flow.above(), Blocks.FIRE.defaultBlockState(), 3);
+            c.after(50, () -> early = fire(c, source.above()) ? 1 : 0);
+            c.after(130, () -> late = fire(c, source.above()) ? 1 : 0);
+        }
+
+        static BlockPos pit(TestContext c, int i) {
+            return c.at(2 * i + 1, 1, 1);
+        }
+
+        public void measure(TestContext c) {
+            for (int i = 0; i < PITS; i++) if (Liquid.RESIDUE.in(at(c, pit(c, i)).getFluidState()) && !fire(c, pit(c, i).south())) out++;
+            c.check("no old flame went out beside residue", out == 0, out + " of " + PITS);
+            c.check("the flame of a flow that dried up went on to the source", early == 0 && late == 1, early + ", then " + late);
         }
     }
 

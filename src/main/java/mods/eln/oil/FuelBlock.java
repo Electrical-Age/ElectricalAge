@@ -154,6 +154,25 @@ public final class FuelBlock extends LiquidBlock {
         if (p != null && !level.isRainingAt(p) && spreads(level, p)) flame(level, p, null);
     }
 
+    /** Poured fuel that burns touches pos: a flame there has something to burn. */
+    public static boolean burnsBeside(BlockGetter level, BlockPos pos) {
+        for (Direction d : Direction.values()) if (level.getBlockState(pos.relative(d)).getBlock() instanceof FuelBlock f && f.canBurn()) return true;
+        return false;
+    }
+
+    /** What flowed here has dried up, and a flame by it may die with it: the flame goes on, as from a burnt block. */
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
+        super.affectNeighborsAfterRemoval(state, level, pos, moved);
+        if (state.getFluidState().isSource() || !canBurn() || !level.getBlockState(pos).isAir()) return;
+        for (Direction d : Direction.values()) {
+            if (level.getBlockState(pos.relative(d)).is(BlockTags.FIRE)) {
+                passOn(level, pos);
+                return;
+            }
+        }
+    }
+
     /** The most blocks followed upstream: a fall of the world's height with a pool at each end is less. */
     static final int UPSTREAM = 1024;
 
