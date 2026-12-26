@@ -236,8 +236,7 @@ public final class CableAirCases {
         public void build(TestContext c) {
             var player = c.player();
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            c.forgetRoutes(player);
             var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 20));
             var up = net.minecraft.core.Direction.UP;
             BlockPos a = c.at(1, 0, 4);
@@ -269,8 +268,7 @@ public final class CableAirCases {
                 after = c.previewAt(player, kit, end, face, hit);
                 elsewhere = "";
             }
-            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            c.forgetRoutes(player);
         }
 
         public void measure(TestContext c) {

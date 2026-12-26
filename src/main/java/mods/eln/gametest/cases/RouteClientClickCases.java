@@ -70,8 +70,7 @@ public final class RouteClientClickCases {
             try {
                 int i = 0;
                 for (int off : new int[]{2, 6}) {
-                    RoutePlacer.forget(p.getUUID());
-                    KitPreview.forget(p.getUUID());
+                    c.forgetRoutes(p);
                     var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 4));
                     BlockPos b = c.at(2 + 4 * i++, 0, 1);
                     Vec3 mid = TestContext.top(b), off2 = Vec3.atLowerCornerOf(b).add(0.5 + off / 16.0, 1, 0.5);
@@ -87,8 +86,7 @@ public final class RouteClientClickCases {
                     rows.add("... and lays, charged " + off, laid, "active false, charged " + off);
                 }
             } finally {
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
             }
         }
 
@@ -143,8 +141,7 @@ public final class RouteClientClickCases {
         void clicks(TestContext c) {
             var p = c.player();
             var up = net.minecraft.core.Direction.UP;
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
             try {
                 BlockPos furnace = c.at(4, 1, 2);
@@ -175,8 +172,7 @@ public final class RouteClientClickCases {
             } catch (java.io.IOException e) {
                 after = e.toString();
             } finally {
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
             }
         }
 
@@ -211,8 +207,7 @@ public final class RouteClientClickCases {
             var p = c.player();
             var up = net.minecraft.core.Direction.UP;
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             var kit = KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
             BlockPos fa = c.at(1, 0, 0), fb = c.at(6, 0, 0);
             long[] a = ClickCase.top(fa), b = ClickCase.top(fb);
@@ -229,8 +224,7 @@ public final class RouteClientClickCases {
             } catch (java.io.IOException e) {
                 got = e.toString();
             } finally {
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
             }
         }
 
@@ -273,8 +267,7 @@ public final class RouteClientClickCases {
             var p = c.player();
             var up = net.minecraft.core.Direction.UP;
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
             var kit = KitSupply.of(p.getMainHandItem());
             try {
@@ -323,8 +316,7 @@ public final class RouteClientClickCases {
             } catch (java.io.IOException ex) {
                 rows.add("sending the route", ex.toString(), "no exception");
             } finally {
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
         }
@@ -382,8 +374,7 @@ public final class RouteClientClickCases {
             var level = c.level();
             var p = c.player();
             p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             var up = net.minecraft.core.Direction.UP;
             try {
                 // the wire forms: a route the router found round a block (corners, air), a plan, an aim
@@ -495,8 +486,7 @@ public final class RouteClientClickCases {
             } catch (java.io.IOException e) {
                 rows.add("the wire forms", e.toString(), "no exception");
             } finally {
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
             }
         }
 

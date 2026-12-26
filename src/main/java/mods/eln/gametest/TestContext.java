@@ -114,6 +114,13 @@ public interface TestContext {
         });
     }
 
+    /** No route on for p and nothing kept of its kit previews: the fake player is the level's shared one, so a case does this
+     *  before its first click and when it is done. */
+    default void forgetRoutes(net.minecraft.world.entity.player.Player p) {
+        mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
+        mods.eln.node.voxel.KitPreview.forget(p.getUUID());
+    }
+
     /** The kit preview's line for player p aimed at hit, standing over it (as {@link #kitClick} stands it). */
     default String previewAt(net.minecraft.server.level.ServerPlayer p, mods.eln.node.voxel.KitSupply kit, BlockPos on,
                              net.minecraft.core.Direction face, net.minecraft.world.phys.Vec3 hit) {

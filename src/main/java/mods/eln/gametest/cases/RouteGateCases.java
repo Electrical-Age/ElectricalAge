@@ -68,8 +68,7 @@ public final class RouteGateCases {
             }
             var p = c.player();
             var up = net.minecraft.core.Direction.UP;
-            mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
-            mods.eln.node.voxel.KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             var kit = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 30));
             BlockPos a = c.at(1, 0, 1), b = c.at(6, 0, 1);
             net.minecraft.world.phys.Vec3 ha = TestContext.top(a), hb = TestContext.top(b);
@@ -87,8 +86,7 @@ public final class RouteGateCases {
                     + (c.level().getBlockEntity(c.at(3, 1, 1)) instanceof mods.eln.node.voxel.VoxelNodeEntity ? "laid" : "nothing laid");
             } finally {
                 refuseAt = null;
-                mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
-                mods.eln.node.voxel.KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
             }
         }
 

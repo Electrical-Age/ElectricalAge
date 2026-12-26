@@ -6,7 +6,6 @@ import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CablePart;
 import mods.eln.node.voxel.CablePlacer;
 import mods.eln.node.voxel.CableRouter;
-import mods.eln.node.voxel.KitPreview;
 import mods.eln.node.voxel.KitSupply;
 import mods.eln.node.voxel.RoutePlacer;
 import mods.eln.node.voxel.RoutePreviewDriver;
@@ -95,8 +94,7 @@ public final class RouteClientGrowthCases {
             var level = c.level();
             var p = c.player();
             var up = Direction.UP;
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mods.eln.node.voxel.CableKitItem.kit(LV, 16 * 60));
             var kit = KitSupply.of(p.getMainHandItem());
             Queue q = new Queue();
@@ -149,8 +147,7 @@ public final class RouteClientGrowthCases {
                     && shown.note().contains("after:") && !shown.note().substring(shown.note().indexOf("after:")).contains("last not answered")) + " " + note, "true...");
             } finally {
                 d.close();
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
         }

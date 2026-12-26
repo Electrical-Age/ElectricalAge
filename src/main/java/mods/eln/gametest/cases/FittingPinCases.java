@@ -312,8 +312,7 @@ public final class FittingPinCases {
             VoxelNode n = c.voxelByEntity(p);
             var player = c.player();
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            c.forgetRoutes(player);
             ItemStack kit = mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16);
             var supply = mods.eln.node.voxel.KitSupply.of(kit);
             var upFace = net.minecraft.core.Direction.UP;
@@ -404,8 +403,7 @@ public final class FittingPinCases {
             SignalFitting f = fit(c, p, 0, "control", false);
             head = f.head();
             var player = c.player();
-            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            c.forgetRoutes(player);
             var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
             var upFace = net.minecraft.core.Direction.UP;
             try {
@@ -469,8 +467,7 @@ public final class FittingPinCases {
             jade = n.getWaila(true, n.parts.indexOf(v)).toString();
             var player = c.player();
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            c.forgetRoutes(player);
             mods.eln.node.voxel.KitPreview.clearNoteForTests(player.getUUID());
             var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
             var upFace = net.minecraft.core.Direction.UP;
@@ -856,8 +853,7 @@ public final class FittingPinCases {
             BlockPos p = c.at(4, 1, 3), west = c.at(2, 0, 3), east = c.at(6, 0, 3);
             var player = c.player();
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            c.forgetRoutes(player);
             mods.eln.node.voxel.KitPreview.clearNoteForTests(player.getUUID());
             var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
             var up = net.minecraft.core.Direction.UP;
@@ -1016,8 +1012,7 @@ public final class FittingPinCases {
             VoxelNode n = c.voxelByEntity(p);
             var player = c.player();
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            mods.eln.node.voxel.RoutePlacer.forget(player.getUUID());
-            mods.eln.node.voxel.KitPreview.forget(player.getUUID());
+            c.forgetRoutes(player);
             mods.eln.node.voxel.KitPreview.clearNoteForTests(player.getUUID());
             var supply = mods.eln.node.voxel.KitSupply.of(mods.eln.node.voxel.CableKitItem.kit(SIGNAL, 16 * 16));
             var up = net.minecraft.core.Direction.UP;

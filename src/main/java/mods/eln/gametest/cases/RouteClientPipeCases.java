@@ -90,8 +90,7 @@ public final class RouteClientPipeCases {
                 } catch (java.io.IOException e) {
                     row("the wire", e, "no exception");
                 } finally {
-                    RoutePlacer.forget(c.player().getUUID());
-                    KitPreview.forget(c.player().getUUID());
+                    c.forgetRoutes(c.player());
                 }
             });
         }
@@ -129,8 +128,7 @@ public final class RouteClientPipeCases {
 
         void clicks(TestContext c) throws java.io.IOException {
             var p = c.player();
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             var kit = KitSupply.of(PipeKitItem.kitVoxels(0, 1024));
 
             // lane 1: a detour, to a waypoint and there again: laid as sent
@@ -330,16 +328,14 @@ public final class RouteClientPipeCases {
         public void build(TestContext c) {
             c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> {
                 var p = c.player();
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(0, 1024));
                 try {
                     aims(c, KitSupply.of(p.getMainHandItem()));
                 } catch (java.io.IOException e) {
                     row("the wire", e, "no exception");
                 } finally {
-                    RoutePlacer.forget(p.getUUID());
-                    KitPreview.forget(p.getUUID());
+                    c.forgetRoutes(p);
                     p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
                 }
             });
@@ -529,16 +525,14 @@ public final class RouteClientPipeCases {
         public void build(TestContext c) {
             c.inGameMode(c.player(), net.minecraft.world.level.GameType.SURVIVAL, () -> {
                 var p = c.player();
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pipe ? PipeKitItem.kitVoxels(0, 1024) : mods.eln.node.voxel.CableKitItem.kit(RouteClientClickCases.LV, 1024));
                 try {
                     clicks(c, KitSupply.of(p.getMainHandItem()));
                 } catch (java.io.IOException e) {
                     rows.add("the wire", e.toString(), "no exception");
                 } finally {
-                    RoutePlacer.forget(p.getUUID());
-                    KitPreview.forget(p.getUUID());
+                    c.forgetRoutes(p);
                     p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
                 }
             });

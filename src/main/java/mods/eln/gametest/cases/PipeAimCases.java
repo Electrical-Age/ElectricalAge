@@ -159,8 +159,7 @@ public final class PipeAimCases {
         }
 
         static void forget(TestContext c) {
-            RoutePlacer.forget(c.player().getUUID());
-            KitPreview.forget(c.player().getUUID());
+            c.forgetRoutes(c.player());
         }
 
         void row(String what, Object got, Object expected) {
@@ -663,8 +662,7 @@ public final class PipeAimCases {
             row("the click that finishes it", p.lastActionBar(), "Laid 2 blocks of pipe");
             row("uses it up", KitSupply.held(p), null);
             row("what it said stays", aim(c, p, p.getMainHandItem(), to), "nothing");
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
         }
 
         /** What the preview's next tick puts on p's action bar with that in hand, looking down at a point (null: up at the

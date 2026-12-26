@@ -1332,8 +1332,7 @@ public final class PipeCases {
             double x = p.getX(), y = p.getY(), z = p.getZ();
             p.snapTo(startHit.x, startHit.y + 0.5, startHit.z, 0, 90);
             try {
-                mods.eln.node.voxel.RoutePlacer.forget(p.getUUID());
-                mods.eln.node.voxel.KitPreview.forget(p.getUUID());   // (no snapshot left from another case)
+                ctx.forgetRoutes(p);
                 ItemStack cable = mods.eln.node.voxel.CableKitItem.kit(lv, 16 * 16);
                 var cs = mods.eln.node.voxel.KitSupply.of(cable);
                 mods.eln.node.voxel.CablePlacer.use(p, level, start, up, cs, startHit, false);

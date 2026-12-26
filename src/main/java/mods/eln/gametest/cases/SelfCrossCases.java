@@ -287,8 +287,7 @@ public final class SelfCrossCases {
 
         void clicks(TestContext c) {
             var p = c.player();
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, PipeKitItem.kitVoxels(tier, 1024));
             var kit = KitSupply.of(p.getMainHandItem());
             try {
@@ -327,8 +326,7 @@ public final class SelfCrossCases {
             } catch (java.io.IOException | RuntimeException e) {
                 error = String.valueOf(e);
             } finally {
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
         }
@@ -450,8 +448,7 @@ public final class SelfCrossCases {
             boolean was = Rests.enabled;
             var veto = mods.eln.node.NodeBase.simulationVeto;
             Rests.enabled = rests;
-            RoutePlacer.forget(p.getUUID());
-            KitPreview.forget(p.getUUID());
+            c.forgetRoutes(p);
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CableKitItem.kit(tier, 1024));
             var kit = KitSupply.of(p.getMainHandItem());
             try {
@@ -513,8 +510,7 @@ public final class SelfCrossCases {
             } finally {
                 Rests.enabled = was;
                 mods.eln.node.NodeBase.simulationVeto = veto;
-                RoutePlacer.forget(p.getUUID());
-                KitPreview.forget(p.getUUID());
+                c.forgetRoutes(p);
                 p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
             }
         }
