@@ -80,11 +80,7 @@ class GateFamilyTest {
     void randomGatedNetworksConserveStayPositiveAndAreNeverCut() throws Exception {
         int cases = Integer.parseInt(java.util.Objects.requireNonNullElse(System.getenv("FLUIDCORE_CASES"), "60"));
         int steps = Integer.parseInt(java.util.Objects.requireNonNullElse(System.getenv("FLUIDCORE_STEPS"), "600"));
-        boolean cut = Network.CUT_SHORT;
-        int depth = Network.MAX_DEPTH;
-        Network.CUT_SHORT = true;
-        Network.MAX_DEPTH = 8;
-        try {
+        try (var _ = new GameSettings()) {
             int[] count = new int[KINDS.length];
             List<String> bad = new ArrayList<>();
             long failures = 0, cuts = 0, substeps = 0, total = 0;
@@ -141,9 +137,6 @@ class GateFamilyTest {
             java.nio.file.Files.writeString(TestOut.path("fluidcore-gates.txt"), log.toString());
             System.out.print(log);
             assertTrue(bad.isEmpty(), log.toString());
-        } finally {
-            Network.CUT_SHORT = cut;
-            Network.MAX_DEPTH = depth;
         }
     }
 }

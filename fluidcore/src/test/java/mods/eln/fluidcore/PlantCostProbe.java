@@ -15,18 +15,10 @@ class PlantCostProbe {
     void probe() throws Exception {
         if (System.getenv("PLANT_PROBE") == null) return;
         for (String name : new String[]{"plant193", "plant69"}) {
-            String text;
-            try (var in = PlantCostProbe.class.getResourceAsStream("/replay/" + name + ".txt")) {
-                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
             double[] dt = new double[1];
-            Network net = NetworkDump.read(text, dt);
-            int depth = Network.MAX_DEPTH;
-            boolean cut = Network.CUT_SHORT;
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
-            MixFluid.COUNT = true;
-            try {
+            Network net = NetworkDump.read(ReplayTest.resource(name), dt);
+            try (var _ = new GameSettings()) {
+                MixFluid.COUNT = true;
                 for (int round = 0; round < 6; round++) {
                     long[] s0 = snapshot(net);
                     long e0 = MixFluid.EVALS, b0 = MixFluid.BRACKETS;
@@ -52,10 +44,6 @@ class PlantCostProbe {
                         (s1[3] - s0[3]) / (double) n, (s1[4] - s0[4]) / (double) n, (s1[5] - s0[5]) / (double) n,
                         (MixFluid.EVALS - e0) / (double) n, (MixFluid.BRACKETS - b0) / (double) n, sumU, maxP, Long.toHexString(hash));
                 }
-            } finally {
-                MixFluid.COUNT = false;
-                Network.MAX_DEPTH = depth;
-                Network.CUT_SHORT = cut;
             }
         }
     }

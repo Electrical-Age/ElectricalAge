@@ -18,11 +18,7 @@ class ChordPredictTest {
     }
 
     static Network run(String name, int n, boolean chord, long[] evalsOut) throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT, count = MixFluid.COUNT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             Network.CHORD_PREDICT = chord;
             MixFluid.COUNT = true;
             long e0 = MixFluid.EVALS;
@@ -31,11 +27,6 @@ class ChordPredictTest {
             for (int i = 0; i < n; i++) net.step(dt[0]);
             if (evalsOut != null) evalsOut[0] = MixFluid.EVALS - e0;
             return net;
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.CHORD_PREDICT = keep;
-            MixFluid.COUNT = count;
         }
     }
 
@@ -80,11 +71,7 @@ class ChordPredictTest {
     /** Valve slams, dt changes, and wake() drop the cached LU for that tick; smooth conductance drift keeps it. */
     @Test
     void invalidationAndSmoothDrift() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             Network.CHORD_PREDICT = true;
             double[] dt = new double[1];
             Network net = replay("baughn-workshop-hx", dt);
@@ -137,19 +124,13 @@ class ChordPredictTest {
             net.wake();
             net.step(dt[0] * 2);
             assertEquals(c, net.stats.chordSteps, "wake() must invalidate cached LU");
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.CHORD_PREDICT = keep;
         }
     }
 
     /** Sub-steps never run chord, and a sub-stepped step with CUT_SHORT false clears lastLUDt for the next step. */
     @Test
     void substepsNeverUseChordAndClearLastLU() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
-        try {
+        try (var _ = new GameSettings()) {
             Network.MAX_DEPTH = 3;
             Network.CUT_SHORT = false;
             Network.CHORD_PREDICT = true;
@@ -163,10 +144,6 @@ class ChordPredictTest {
             // Next step at half dt (matching a sub-step's h) must also NOT reuse the sub-step's LU
             net.step(dt[0] / 2);
             assertEquals(0, net.stats.chordSteps, "sub-stepped step must clear lastLUDt even with CUT_SHORT false");
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.CHORD_PREDICT = keep;
         }
     }
 
@@ -222,11 +199,7 @@ class ChordPredictTest {
     /** An extreme sudden heat shock trips the default blowup guard (EOS bounds or CHORD_GUARD) and recovers cleanly. */
     @Test
     void extremeShockTripsGuardAndStaysSafe() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             double[] dt = new double[1];
             Network off = replay("plant69", dt);
             Network on = replay("plant69", dt);
@@ -256,10 +229,6 @@ class ChordPredictTest {
                 Network.Node b = on.nodes.get(i);
                 assertTrue(Double.isFinite(b.P()) && Double.isFinite(b.T()), "finite state on node " + i);
             }
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.CHORD_PREDICT = keep;
         }
     }
 
@@ -285,12 +254,9 @@ class ChordPredictTest {
     /** If an accepted chord guess fails Newton, solve() retries once from Y0, skips sub-stepping, and cools chord down for 1 tick. */
     @Test
     void failedChordRetriesFromY0WithoutSubstepping() {
-        int depth = Network.MAX_DEPTH, maxIt = Network.MAX_ITERS;
-        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
+        int maxIt = Network.MAX_ITERS;
         double guard = Network.CHORD_GUARD;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             Network off = buildShutValveShock(false);
             Network on = buildShutValveShock(true);
 
@@ -322,24 +288,13 @@ class ChordPredictTest {
             assertEquals(chAfter, on.stats.chordSteps, "one-tick cooldown skips chord immediately after retry");
             on.step(0.05);
             assertEquals(chAfter + 1, on.stats.chordSteps, "chord resumes after fresh LU step");
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.MAX_ITERS = maxIt;
-            Network.CUT_SHORT = cut;
-            Network.CHORD_PREDICT = keep;
-            Network.CHORD_GUARD = guard;
         }
     }
 
     /** When remaining soft budget is below firstNs (even while still > 0), solve() skips the retry instead of starting one. */
     @Test
     void failedChordSkipsRetryWhenBudgetLow() {
-        int depth = Network.MAX_DEPTH, maxIt = Network.MAX_ITERS;
-        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
-        double guard = Network.CHORD_GUARD;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             Network on = buildShutValveShock(true);
 
             // Large budget keeps the 1.5x hard stop far out of reach; hook moves soft deadline to 0 < remaining < firstNs
@@ -357,24 +312,13 @@ class ChordPredictTest {
             assertTrue(gateReached[0], "must reach the retry gate with measurable firstNs (no pre-gate hard abort)");
             assertEquals(ch0 + 1, on.stats.chordSteps, "chord ran before hitting the gate");
             assertEquals(ret0, on.stats.chordRetries, "remaining budget below firstNs must skip Y0 retry");
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.MAX_ITERS = maxIt;
-            Network.CUT_SHORT = cut;
-            Network.CHORD_PREDICT = keep;
-            Network.CHORD_GUARD = guard;
         }
     }
 
     /** During a chord retry, outOfTime() enforces the soft deadline even though stepSubsteps == 0. */
     @Test
     void retryingEnforcesSoftDeadline() {
-        int depth = Network.MAX_DEPTH, maxIt = Network.MAX_ITERS;
-        boolean cut = Network.CUT_SHORT, keep = Network.CHORD_PREDICT;
-        double guard = Network.CHORD_GUARD;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             Network on = buildShutValveShock(true);
 
             // Large budget passes the gate; hook expires soft deadline right as retrying Newton begins
@@ -393,12 +337,6 @@ class ChordPredictTest {
             assertEquals(ret0 + 1, on.stats.chordRetries, "retry was entered");
             assertTrue(on.overBudget, "retrying flag must make outOfTime() honour expired soft deadline");
             assertEquals(it0 + 1, on.stats.iterations, "expired soft deadline must stop retry before iterating");
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.MAX_ITERS = maxIt;
-            Network.CUT_SHORT = cut;
-            Network.CHORD_PREDICT = keep;
-            Network.CHORD_GUARD = guard;
         }
     }
 }

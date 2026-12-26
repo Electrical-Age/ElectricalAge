@@ -304,11 +304,7 @@ class FlowTest {
     void randomNetworksWithFlowsConserve() throws Exception {
         int cases = Integer.parseInt(java.util.Objects.requireNonNullElse(System.getenv("FLUIDCORE_CASES"), "60"));
         int steps = Integer.parseInt(java.util.Objects.requireNonNullElse(System.getenv("FLUIDCORE_STEPS"), "600"));
-        boolean cut = Network.CUT_SHORT;
-        int depth = Network.MAX_DEPTH;
-        Network.CUT_SHORT = true;
-        Network.MAX_DEPTH = 8;
-        try {
+        try (var _ = new GameSettings()) {
             List<String> bad = new ArrayList<>();
             long failures = 0, cuts = 0, substeps = 0, total = 0, flows = 0, slept = 0;
             double brought = 0, booked = 0;
@@ -376,9 +372,6 @@ class FlowTest {
             java.nio.file.Files.writeString(TestOut.path("fluidcore-flows.txt"), log);
             System.out.print(log);
             assertTrue(bad.isEmpty(), log);
-        } finally {
-            Network.CUT_SHORT = cut;
-            Network.MAX_DEPTH = depth;
         }
     }
 }

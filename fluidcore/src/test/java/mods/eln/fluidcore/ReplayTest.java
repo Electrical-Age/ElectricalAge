@@ -27,18 +27,11 @@ class ReplayTest {
      */
     @Test
     void gameNetworksThatOnceFailedStep() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             for (String name : new String[]{"air-pipe-first-steam", "steam-into-air-stub", "steam-into-air-stub-2", "fill-near-full-from-50-bar", "flood-pipe-from-6-bar", "boiler-flash-into-stub",
                 "condenser-pumped-to-vacuum", "steam-into-evacuated-condenser", "makeup-drained-below-the-eos-floor",
                 "boiling-water-floods-a-warm-dry-line"}) {
-                String text;
-                try (var in = ReplayTest.class.getResourceAsStream("/replay/" + name + ".txt")) {
-                    text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                }
+                String text = resource(name);
                 double[] dt = new double[1];
                 Network net = NetworkDump.read(text, dt);
                 net.step(dt[0]);
@@ -46,9 +39,6 @@ class ReplayTest {
                 assertEquals(0, net.stats.failures, name + ": failed sub-steps");
                 assertEquals(dt[0], net.done, 1e-12, name + ": the whole step covered");
             }
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
         }
     }
 
@@ -62,15 +52,8 @@ class ReplayTest {
      */
     @Test
     void workshopPlantSolvesSparse() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
-            String text;
-            try (var in = ReplayTest.class.getResourceAsStream("/replay/baughn-workshop-stuck.txt")) {
-                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
+        try (var _ = new GameSettings()) {
+            String text = resource("baughn-workshop-stuck");
             double[] dt = new double[1];
             Network net = NetworkDump.read(text, dt);
             long fallbacks = Sparse.FALLBACKS;
@@ -86,9 +69,6 @@ class ReplayTest {
             // (before: 11-13 iterations, ~75 solves and 1-2 sub-steps a step)
             org.junit.jupiter.api.Assertions.assertTrue(net.stats.iterations <= 8 * steps, "iterations: " + net.stats.iterations);
             org.junit.jupiter.api.Assertions.assertTrue(net.stats.substeps <= steps / 8, "sub-steps: " + net.stats.substeps);
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
         }
     }
 
@@ -103,17 +83,9 @@ class ReplayTest {
      */
     @Test
     void workshopExchangerSettlesInAFewIterations() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
         double keepStall = Network.STALL_OK, keepCrawl = Network.CRAWL_OK;
-        int keepIters = Network.MAX_ITERS;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
-            String text;
-            try (var in = ReplayTest.class.getResourceAsStream("/replay/baughn-workshop-hx.txt")) {
-                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
+        try (var _ = new GameSettings()) {
+            String text = resource("baughn-workshop-hx");
             double[] dt = new double[1];
             int steps = 40;
             Network net = NetworkDump.read(text, dt);
@@ -153,12 +125,6 @@ class ReplayTest {
                 org.junit.jupiter.api.Assertions.assertTrue(worstT < 1e-4, "temperature off a tight solve by " + worstT);
                 org.junit.jupiter.api.Assertions.assertTrue(worstP < 0.5, "pressure off a tight solve by " + worstP);
             }
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.STALL_OK = keepStall;
-            Network.CRAWL_OK = keepCrawl;
-            Network.MAX_ITERS = keepIters;
         }
     }
 
@@ -172,15 +138,8 @@ class ReplayTest {
      */
     @Test
     void flueChimneyCheckConverges() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
-            String text;
-            try (var in = ReplayTest.class.getResourceAsStream("/replay/flue-chimney-dry-hotwell.txt")) {
-                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
+        try (var _ = new GameSettings()) {
+            String text = resource("flue-chimney-dry-hotwell");
             double[] dt = new double[1];
             Network net = NetworkDump.read(text, dt);
             int steps = 100;
@@ -193,9 +152,6 @@ class ReplayTest {
             assertEquals(0, net.stats.substeps, "sub-steps");
             // (before: 11,566 iterations and 937 sub-steps over these steps; now ~320 and none)
             org.junit.jupiter.api.Assertions.assertTrue(net.stats.iterations <= 6 * steps, "iterations: " + net.stats.iterations);
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
         }
     }
 
@@ -208,17 +164,10 @@ class ReplayTest {
      */
     @Test
     void workshopLiquidFullFeedNeverBrackets() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT, count = MixFluid.COUNT;
+        boolean count = MixFluid.COUNT;
         double keepStall = Network.STALL_OK, keepCrawl = Network.CRAWL_OK;
-        int keepIters = Network.MAX_ITERS;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
-            String text;
-            try (var in = ReplayTest.class.getResourceAsStream("/replay/baughn-workshop-hx-4bar.txt")) {
-                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
+        try (var _ = new GameSettings()) {
+            String text = resource("baughn-workshop-hx-4bar");
             double[] dt = new double[1];
             int steps = 40;
             Network net = NetworkDump.read(text, dt);
@@ -247,13 +196,6 @@ class ReplayTest {
             System.out.printf("  against a tight solve: worst %.3g K, %.3g Pa (liquid-full pipes included)%n", worstT, worstP);
             org.junit.jupiter.api.Assertions.assertTrue(worstT < 1e-4, "temperature off a tight solve by " + worstT);
             org.junit.jupiter.api.Assertions.assertTrue(worstP < 1, "pressure off a tight solve by " + worstP);
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            MixFluid.COUNT = count;
-            Network.STALL_OK = keepStall;
-            Network.CRAWL_OK = keepCrawl;
-            Network.MAX_ITERS = keepIters;
         }
     }
 
@@ -268,15 +210,8 @@ class ReplayTest {
      */
     @Test
     void vacuumPocketBehindAWallSteps() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
-            String text;
-            try (var in = ReplayTest.class.getResourceAsStream("/replay/turbine-plant-vacuum-pocket-behind-a-wall.txt")) {
-                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
+        try (var _ = new GameSettings()) {
+            String text = resource("turbine-plant-vacuum-pocket-behind-a-wall");
             double[] dt = new double[1];
             Network net = NetworkDump.read(text, dt);
             int steps = 40;
@@ -290,9 +225,6 @@ class ReplayTest {
             org.junit.jupiter.api.Assertions.assertTrue(net.stats.substeps <= steps / 4, "sub-steps: " + net.stats.substeps);
             // (before: the sub-step cap and ~1200-1450 iterations on each step; now ~850 over these steps)
             org.junit.jupiter.api.Assertions.assertTrue(net.stats.iterations <= 30 * steps, "iterations: " + net.stats.iterations);
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
         }
     }
 
@@ -304,11 +236,7 @@ class ReplayTest {
      */
     @Test
     void oilPumpOutletDrawnToVacuumTakesNoSubsteps() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             for (String name : new String[]{"oil-pump-outlet-drawn-to-vacuum", "oil-pump-outlet-drawn-to-vacuum-2"}) {
                 double[] dt = new double[1];
                 Network net = NetworkDump.read(resource(name), dt);
@@ -323,9 +251,6 @@ class ReplayTest {
                 // (before: 42 and 54 iterations on the first step alone)
                 assertTrue(net.stats.iterations <= 3 * steps, name + ": iterations " + net.stats.iterations);
             }
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
         }
     }
 
@@ -368,11 +293,8 @@ class ReplayTest {
      */
     @Test
     void aSmallPipesLastFilmDriesInAFewIterations() throws Exception {
-        int depth = Network.MAX_DEPTH, its = Network.WATCH_ITS;
-        boolean cut = Network.CUT_SHORT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        int its = Network.WATCH_ITS;
+        try (var _ = new GameSettings()) {
             double[] dt = new double[1];
             Network net = NetworkDump.read(resource("last-film-in-a-steam-line"), dt), fine = NetworkDump.read(resource("last-film-in-a-steam-line"), dt);
             net.step(dt[0]);
@@ -418,10 +340,6 @@ class ReplayTest {
                 org.junit.jupiter.api.Assertions.assertArrayEquals(off.nodes.get(i).m, on.nodes.get(i).m, 0, "node " + i);
                 assertEquals(off.nodes.get(i).U, on.nodes.get(i).U, 0, "node " + i);
             }
-        } finally {
-            Network.WATCH_ITS = its;
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
         }
     }
 
@@ -434,16 +352,10 @@ class ReplayTest {
      */
     @Test
     void aStillsFullCondensateLineSolvesWithoutTheBracket() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT, count = MixFluid.COUNT, keepChord = Network.CHORD_PREDICT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        boolean keepChord = Network.CHORD_PREDICT;
+        try (var _ = new GameSettings()) {
             MixFluid.COUNT = true;
-            String text;
-            try (var in = ReplayTest.class.getResourceAsStream("/replay/still-sensible-1200.txt")) {
-                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
+            String text = resource("still-sensible-1200");
             double[] dt = new double[1];
             Network net = NetworkDump.read(text, dt);
             long b0 = MixFluid.BRACKETS;
@@ -478,13 +390,6 @@ class ReplayTest {
             org.junit.jupiter.api.Assertions.assertTrue(oldBrackets >= 0.2, "the old polish's brackets a step: " + oldBrackets);
             org.junit.jupiter.api.Assertions.assertTrue(worstT < 1e-3, "temperature off the old polish by " + worstT);
             org.junit.jupiter.api.Assertions.assertTrue(worstP < 1, "pressure off the old polish by " + worstP);
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.CHORD_PREDICT = keepChord;
-            MixFluid.COUNT = count;
-            MixFluid.SHRINK_STEP = true;
-            MixFluid.STEP_FLOOR = true;
         }
     }
 
@@ -498,12 +403,8 @@ class ReplayTest {
      */
     @Test
     void feedBubbleBesideABoilingExchanger() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
         double share = Network.BUBBLE_SHARE;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             String text = resource("feed-bubble-beside-boiling-exchanger");
             double[] dt = new double[1];
             Network.BUBBLE_SHARE = 0;
@@ -523,22 +424,14 @@ class ReplayTest {
             assertEquals(0, net.stats.cut, "steps cut short");
             assertTrue(net.stats.substeps <= 250, "sub-steps: " + net.stats.substeps);
             assertTrue(net.stats.bubbleBands >= steps && net.stats.bubbleBands <= 2 * steps, "the pipes at the bubble: " + net.stats.bubbleBands);
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.BUBBLE_SHARE = share;
         }
     }
 
     /** The bubble band leaves the other plants' dumps as they solved: 40 steps each, with and without it. */
     @Test
     void bubbleBandLeavesOtherPlantsAlone() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
         double share = Network.BUBBLE_SHARE;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             for (String name : new String[]{"plant193", "plant69", "fill-near-full-from-50-bar", "baughn-workshop-hx", "baughn-workshop-stuck", "flue-chimney-dry-hotwell",
                 "turbine-plant-vacuum-pocket-behind-a-wall", "baughn-boiler-riser"}) {
                 String text = resource(name);
@@ -556,10 +449,6 @@ class ReplayTest {
                 assertTrue(r[1][1] <= r[0][1] + 1, name + ": sub-steps " + r[1][1] + " against " + r[0][1]);
                 assertTrue(r[1][0] <= r[0][0] * 11 / 10 + 4, name + ": iterations " + r[1][0] + " against " + r[0][0]);
             }
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.BUBBLE_SHARE = share;
         }
     }
 
@@ -585,15 +474,8 @@ class ReplayTest {
      */
     @Test
     void boilerRiserDrainsThroughTheExchange() throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
-            String text;
-            try (var in = ReplayTest.class.getResourceAsStream("/replay/baughn-boiler-riser.txt")) {
-                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
+        try (var _ = new GameSettings()) {
+            String text = resource("baughn-boiler-riser");
             // (the mod's FluidWorld.EXCHANGE_PER_K: fluidcore compiles without the mod, so it can't name it. Water, so the
             // step's viscosity scale is 1)
             double ex = EXCHANGE_PER_K;
@@ -630,9 +512,6 @@ class ReplayTest {
             // wet reading in the game was its exhaust's water, backed up from the LP side: its inlet stays dry in all three)
             org.junit.jupiter.api.Assertions.assertTrue(end[1] < end[0] - 0.02, "the exchange drains the riser: " + end[1] + " against " + end[0] + " kg");
             org.junit.jupiter.api.Assertions.assertTrue(end[2] < end[0] - 0.02, "as the game builds it, too: " + end[2] + " against " + end[0] + " kg");
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
         }
     }
 

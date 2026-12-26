@@ -13,27 +13,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class HoldAheadTest {
     static Network replay(String name, double[] dt) throws Exception {
-        try (var in = HoldAheadTest.class.getResourceAsStream("/replay/" + name + ".txt")) {
-            return NetworkDump.read(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8), dt);
-        }
+        return NetworkDump.read(ReplayTest.resource(name), dt);
     }
 
     /** Steps a dump n times with the game's settings, holds ahead or not. */
     static Network run(String name, int n, boolean ahead) throws Exception {
-        int depth = Network.MAX_DEPTH;
-        boolean cut = Network.CUT_SHORT, keep = Network.HOLD_AHEAD;
-        try {
-            Network.MAX_DEPTH = 8;
-            Network.CUT_SHORT = true;
+        try (var _ = new GameSettings()) {
             Network.HOLD_AHEAD = ahead;
             double[] dt = new double[1];
             Network net = replay(name, dt);
             for (int i = 0; i < n; i++) net.step(dt[0]);
             return net;
-        } finally {
-            Network.MAX_DEPTH = depth;
-            Network.CUT_SHORT = cut;
-            Network.HOLD_AHEAD = keep;
         }
     }
 
