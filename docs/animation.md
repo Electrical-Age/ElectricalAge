@@ -69,7 +69,7 @@ code on purpose.
 | Switch, VU meter, gate sources, fire detector, source, lamp supply, entity sensor, emergency lamp, redstone in/out, bus button/light/floor sensor, turret, data logger | LEDs with halos or mixed states | inline | own |
 | Boiler (gauge glass), oil separator (basin) | levels | `Fill` | lib |
 | Still Pot (sight glass), fractionating column base (level gauge) | the liquid's layers, each in its colour (Lashtear 2026-11-28: the glass showed a painted level when empty; Baughn: do it properly) | `oil/SightGlass` (published by the element on a 2 % change, drawn by `SightGlassRender`), `Fill` a layer | lib |
-| Tanks | layered liquid columns | `TankDescriptor.drawScaled` (layers) | own |
+| Tanks | layered liquid columns | `TankDescriptor.drawScaled` (`Fill` a layer) | lib |
 | Teleporter, math chip, auto miner | blinking / random busy LEDs | hand-written | own |
 | Shafts (all shaft parts, turbines, generator, motor) | rotors | `log(rads+1)/log(1.2)` deg-rate, unsmoothed | special: Baughn's 2015 curve (slow shafts turn visibly, fast ones don't strobe) |
 | Energy meter | disk, odometer | client integration of power | special |
