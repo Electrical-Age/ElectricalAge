@@ -71,20 +71,10 @@ public final class TankItemCases {
         return out.toString();
     }
 
-    /** The item stacks dropped around p (taken: their entities go). */
-    static List<ItemStack> drops(TestContext ctx, BlockPos p) {
-        List<ItemStack> out = new ArrayList<>();
-        for (ItemEntity e : ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(1.5))) {
-            out.add(e.getItem().copy());
-            e.discard();
-        }
-        return out;
-    }
-
     /** Break the tank at p (the block removed, as anything that removes it does) and take what it drops. */
     static List<ItemStack> breakAt(TestContext ctx, BlockPos p) {
         ctx.level().removeBlock(p, false);
-        return drops(ctx, p);
+        return ctx.drops(p, 1.5);
     }
 
     /** Place the tank item s at p as a player would, or null. */
@@ -192,7 +182,7 @@ public final class TankItemCases {
             List<ItemStack> got;
             if (row.exploded) {
                 ctx.level().explode(null, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 1.5f, net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
-                got = drops(ctx, p).stream().filter(x -> x.getItem() instanceof TransparentNodeItem).toList();
+                got = ctx.drops(p, 1.5).stream().filter(x -> x.getItem() instanceof TransparentNodeItem).toList();
                 if (!ctx.level().getBlockState(p).isAir()) bad.append("the explosion left the tank; ");
             } else got = breakAt(ctx, p);
             if (got.size() != 1) {
@@ -306,7 +296,7 @@ public final class TankItemCases {
             BlockPos p = ctx.at(3, row.y, 3);
             if (row.how == 0) ctx.level().removeBlock(p, false);
             else ctx.level().destroyBlock(p, true);   // (as other mods' block breakers do)
-            List<ItemStack> got = drops(ctx, p);
+            List<ItemStack> got = ctx.drops(p, 1.5);
             List<ItemStack> tanks = got.stream().filter(s -> s.getItem() instanceof TransparentNodeItem).toList();
             if (!ctx.level().getBlockState(p).isAir()) bad.append("the block stands; ");
             if (tanks.size() != 1) {

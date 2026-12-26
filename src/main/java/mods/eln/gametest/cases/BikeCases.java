@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -101,16 +100,12 @@ public final class BikeCases {
                 ctx.check("each part takes its own dye: frame lime, fork red, trunk blue, saddle white",
                     java.util.Arrays.equals(bike.colors(), want), java.util.Arrays.toString(bike.colors()));
                 // over a save
-                var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess());
-                bike.saveWithoutId(out);
                 ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(ctx.level(), EntitySpawnReason.LOAD);
-                copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess(), out.buildResult()));
+                ctx.load(copy, ctx.saved(bike));
                 ctx.check("the paint survives a save", java.util.Arrays.equals(copy.colors(), want), java.util.Arrays.toString(copy.colors()));
                 // picked up (broken up) and put down again
                 bike.hurtServer(ctx.level(), ctx.level().damageSources().generic(), 100);
-                var drops = ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(bike.blockPosition()).inflate(3));
-                ItemStack item = drops.stream().map(ItemEntity::getItem).filter(s -> s.is(ElnRegistry.ELECTRIC_BIKE.get())).findFirst().orElse(ItemStack.EMPTY);
-                drops.forEach(net.minecraft.world.entity.Entity::discard);
+                ItemStack item = ctx.drops(bike.blockPosition(), 3).stream().filter(s -> s.is(ElnRegistry.ELECTRIC_BIKE.get())).findFirst().orElse(ItemStack.EMPTY);
                 ctx.check("the dropped bike item carries the paint", java.util.Arrays.equals(mods.eln.bike.BikeColors.of(item), want),
                     java.util.Arrays.toString(mods.eln.bike.BikeColors.of(item)));
                 p.setItemInHand(InteractionHand.MAIN_HAND, item);
@@ -127,10 +122,8 @@ public final class BikeCases {
                 // owner's hit is undone, anyone else's stands
                 if (placed != null) {
                     ctx.check("a placed bike remembers who placed it", p.getUUID().equals(placed.owner()), String.valueOf(placed.owner()));
-                    var o2 = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess());
-                    placed.saveWithoutId(o2);
                     ElectricBike c2 = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(ctx.level(), EntitySpawnReason.LOAD);
-                    c2.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess(), o2.buildResult()));
+                    ctx.load(c2, ctx.saved(placed));
                     ctx.check("the owner survives a save", p.getUUID().equals(c2.owner()), String.valueOf(c2.owner()));
                     var mine = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(p, placed);
                     mine.setCanceled(true);
@@ -473,10 +466,8 @@ public final class BikeCases {
                 bb.setEnergy(bike.trunk.getItem(0), bb.getEnergyMax(bike.trunk.getItem(0)));
                 bike.serverTick();
                 bike.toggleLamp();
-                var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess());
-                bike.saveWithoutId(out);
                 ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(ctx.level(), EntitySpawnReason.LOAD);
-                copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess(), out.buildResult()));
+                ctx.load(copy, ctx.saved(bike));
                 ctx.check("on, it stays on over a save", bike.lampOn() && copy.lampOn(), bike.lampOn() + " " + copy.lampOn());
             } finally {
                 p.stopRiding();
@@ -625,22 +616,18 @@ ctx.check("it saves as eln:terrain_bike (what it loads back as)", id.equals("eln
             bike.trunk.setItem(2, new ItemStack(Items.DIRT, 7));
             ctx.check("charge reads the battery's", Math.abs(bike.charge() - 0.5f) < 1e-3, "" + bike.charge());
             // over a save
-            var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, w.registryAccess());
-            bike.saveWithoutId(out);
             ElectricBike copy = ElnRegistry.ELECTRIC_BIKE_ENTITY.get().create(w, EntitySpawnReason.LOAD);
-            copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, w.registryAccess(), out.buildResult()));
+            ctx.load(copy, ctx.saved(bike));
             ctx.check("the trunk survives a save", copy.trunk.getItem(2).getCount() == 7 && ElectricBike.acceptsBattery(copy.trunk.getItem(0))
                 && Math.abs(copy.charge() - 0.5f) < 1e-3, copy.trunk.getItem(2) + " " + copy.trunk.getItem(0));
             // broken up: the bike and what was in it on the ground
             bike.hurtServer(w, w.damageSources().generic(), 100);
-            AABB box = new AABB(bike.blockPosition()).inflate(3);
-            List<ItemEntity> drops = w.getEntitiesOfClass(ItemEntity.class, box);
-            boolean item = drops.stream().anyMatch(e -> e.getItem().is(ElnRegistry.ELECTRIC_BIKE.get()));
-            boolean dirt = drops.stream().anyMatch(e -> e.getItem().is(Items.DIRT) && e.getItem().getCount() == 7);
-            boolean b = drops.stream().anyMatch(e -> ElectricBike.acceptsBattery(e.getItem()));
+            List<ItemStack> drops = ctx.drops(bike.blockPosition(), 3);
+            boolean item = drops.stream().anyMatch(s -> s.is(ElnRegistry.ELECTRIC_BIKE.get()));
+            boolean dirt = drops.stream().anyMatch(s -> s.is(Items.DIRT) && s.getCount() == 7);
+            boolean b = drops.stream().anyMatch(ElectricBike::acceptsBattery);
             ctx.check("broken up, it drops itself and its trunk", bike.isRemoved() && item && dirt && b,
-                "removed " + bike.isRemoved() + ", drops " + drops.stream().map(e -> e.getItem().toString()).toList());
-            drops.forEach(net.minecraft.world.entity.Entity::discard);
+                "removed " + bike.isRemoved() + ", drops " + drops);
         }
     }
 

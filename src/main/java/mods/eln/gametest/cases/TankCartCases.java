@@ -16,14 +16,12 @@ import mods.eln.sim.fluid.Water;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.state.properties.RailShape;
-import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -447,13 +445,11 @@ public final class TankCartCases {
                         c.isRemoved() ? "removed" : "standing", FluidWorld.devices().contains(s));
                     return;
                 }
-                var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess());
-                c.saveWithoutId(out);
-                var tag = out.buildResult();
+                var tag = ctx.saved(c);
                 c.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                 if (s != null && (s.docked() != null || FluidWorld.devices().contains(s))) bad.append("unloaded, the station kept it; ");
                 copy = (TankCart) c.getType().create(ctx.level(), EntitySpawnReason.LOAD);
-                copy.load(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, ctx.level().registryAccess(), tag));
+                ctx.load(copy, tag);
                 ctx.level().addFreshEntity(copy);
                 String d = differs(was, snap(copy.node()), 0);
                 if (!d.isEmpty()) bad.append("loaded, it differs: ").append(d);
@@ -496,11 +492,7 @@ public final class TankCartCases {
             double[] was = snap(n);
             c.hurtServer(ctx.level(), ctx.level().damageSources().generic(), 100);
             if (!c.isRemoved()) bad.append("not broken; ");
-            List<ItemStack> got = new ArrayList<>();
-            for (ItemEntity e : ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(2))) {
-                got.add(e.getItem().copy());
-                e.discard();
-            }
+            List<ItemStack> got = ctx.drops(p, 2);
             ItemStack cartItem = got.stream().filter(s -> s.is(Items.MINECART)).findFirst().orElse(ItemStack.EMPTY);
             ItemStack tank = got.stream().filter(s -> s.getItem() instanceof mods.eln.node.transparent.TransparentNodeItem).findFirst().orElse(ItemStack.EMPTY);
             if (cartItem.isEmpty() || tank.isEmpty() || got.size() != 2) bad.append("dropped ").append(got).append("; ");
@@ -608,11 +600,7 @@ public final class TankCartCases {
         }
 
         public void measure(TestContext ctx) {
-            List<ItemStack> got = new ArrayList<>();
-            for (ItemEntity e : ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(6))) {
-                got.add(e.getItem().copy());
-                e.discard();
-            }
+            List<ItemStack> got = ctx.drops(p, 6);
             boolean tank = got.stream().anyMatch(s -> s.getItem() instanceof mods.eln.node.transparent.TransparentNodeItem);
             ctx.line("tank cart burst: removed " + c.isRemoved() + ", burnt " + c.getBurnt() + ", dropped " + got);
             ctx.check("tank cart: bursts over its burst pressure, the cart destroyed", c.isRemoved(), "");
@@ -688,11 +676,7 @@ public final class TankCartCases {
                 double[] was = snap(c.node());
                 c.kill(ctx.level());   // (as /kill does)
                 if (FluidWorld.devices().contains(s) || s.docked() != null) bad.append("the station kept it; ");
-                List<ItemStack> got = new ArrayList<>();
-                for (ItemEntity e : ctx.level().getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(2))) {
-                    got.add(e.getItem().copy());
-                    e.discard();
-                }
+                List<ItemStack> got = ctx.drops(p, 2);
                 ItemStack tank = got.stream().filter(x -> x.getItem() instanceof mods.eln.node.transparent.TransparentNodeItem).findFirst().orElse(ItemStack.EMPTY);
                 TankContents tc = tank.isEmpty() ? null : TankItemCases.contents(tank);
                 if (tc == null) {
