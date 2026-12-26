@@ -252,8 +252,9 @@ final class OwnLegs implements JoinLoop.Own<List<CableRouter.Step>>, SurfaceRout
         return k;
     }
 
-    /** The leg in which a piece of the route comes nearest to a box (world voxels): a piece may go on through a waypoint. */
-    private static int legAt(List<CableRouter.Step> steps, CableRouter.Piece p, long[] box, double[] legs) {
+    /** The leg in which a piece of the route comes nearest to a box (world voxels), the first time or, last, the last: a
+     *  piece may go on through a waypoint, and come over itself after it. */
+    private static int legAt(List<CableRouter.Step> steps, CableRouter.Piece p, long[] box, double[] legs, boolean last) {
         int first = legAt(p.lo(), legs), leg = legAt(p.hi(), legs);
         if (first == leg) return leg;
         long best = Long.MAX_VALUE;
@@ -261,7 +262,7 @@ final class OwnLegs implements JoinLoop.Own<List<CableRouter.Step>>, SurfaceRout
             long[] q = pointAt(steps, s);
             long d = 0;
             for (int a = 0; a < 3; a++) d += Math.abs(2 * q[a] - box[a] - box[a + 3]);
-            if (d >= best) continue;
+            if (d > best || d == best && !last) continue;
             best = d;
             leg = legAt(s, legs);
         }
@@ -373,12 +374,12 @@ final class OwnLegs implements JoinLoop.Own<List<CableRouter.Step>>, SurfaceRout
         if (!replay(r.raw()).ok()) return JoinLoop.Next.NONE;   // (rare: a leg found in one world, its air run counted on into the next leg's in the other)
         double[] legs = ends(r.head());
         int leg = Integer.MAX_VALUE;
-        for (Laying.Cross c : crossings) leg = Math.min(leg, legAt(path, pieces.get(c.later()), c.box(), legs));
+        for (Laying.Cross c : crossings) leg = Math.min(leg, legAt(path, pieces.get(c.later()), c.box(), legs, c.earlier() == c.later()));
         boolean over = false;
         crossed = new ArrayList<>();
         for (Laying.Cross c : crossings) {
-            if (legAt(path, pieces.get(c.later()), c.box(), legs) != leg) continue;
-            over |= legAt(path, pieces.get(c.earlier()), c.box(), legs) < leg;
+            if (legAt(path, pieces.get(c.later()), c.box(), legs, c.earlier() == c.later()) != leg) continue;
+            over |= legAt(path, pieces.get(c.earlier()), c.box(), legs, false) < leg;
             crossed.add(new Bar(leg, c.box()));
         }
         boolean avoided = on && leg >= from;   // (searched with the legs before it in its way already)

@@ -740,7 +740,7 @@ public final class PipePlacer {
          *  the route in its block). */
         String crossing() {
             String why = Laying.checkAlone(at, parts);
-            for (Laying.Join j : joins) if (why == null && Laying.loop(j.part()) != null) why = Laying.crossesAt(j.pos());
+            for (Laying.Join j : joins) if (why == null && Laying.loop(j.part().points) != null) why = Laying.crossesAt(j.pos());
             return why;
         }
 

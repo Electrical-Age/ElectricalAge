@@ -802,13 +802,14 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
   At most three searches for a way round (`OwnLegs.SEARCHES`) and three for a join's faults (below). On the server's
   thread (a click without the client's route) each has 200 ms and all of a click's 400 ms (`RoutePlacer.CLICK_BUDGET_MS`); in the
   preview all share its 1500 ms. One that runs out of it before a way is found says the route crosses itself.
-  A piece that turns round inside a block and ends where it began is a crossing too: the pieces before and after it meet
-  at that point, and what is put on it would be bypassed. So is an end of the route on another piece of it (`Laying.ends`),
+  A piece that turns round inside a block and comes back to its own line is a crossing too (`Laying.loop`, for pipes too):
+  what is put on it would be bypassed. So is an end of the route on another piece of it (`Laying.ends`),
   also flat against it (a one-voxel cable climbing over comes down on the line), near a block's edge or in the next block.
-  Not seen as crossing: a leg that runs straight back along its own line (after a waypoint in a dead end; its pieces meet at both
-  ends), which is laid twice in the same voxels, as before; legs that go through one another within 3 voxels of where both
-  are cut at a block's edge, or in one piece (`meetAtEnds`; about 1 in 40 routes of the random scenes); and two legs that meet end to end at a block face, which look
-  like one cable there and aren't joined.
+  Pieces that touch and meet at their ends are excused only one right after the other along the route, or round the point
+  where a route closes into a ring (`Laying.follows`): a
+  leg that crosses another where both are cut at a block's edge, or that runs back along its own line, is a crossing
+  (before, 3 to 6 in 100 routes with waypoints in random scenes were laid so, in the same voxels).
+  Not seen as crossing: two legs that meet end to end at a block face, which look like one cable there and aren't joined.
   Broken, a route gives back what it cost: a piece that reaches over a corner is longer than its stretch of the route and
   keeps that as `paid` (`route_gives_back*`).
   `SelfCrossTest`, `RestPropertyTest`, GameTests `SelfCrossCases` (`route_hv_over_a_signal_cable`,
@@ -903,7 +904,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     a waypoint on their own earlier leg. If none is found the first route stands, and is refused by the preview
     (`PipePlacer.ROUTE.layCheck`, `Laying.checkAlone` of the very pieces the lay takes) in the click's words: "Can't lay: the
     route crosses itself at ...". Of either kind, such a route's last point isn't taken as a waypoint (`RoutePlacer.refusedAlone`):
-    every finish after it would be refused. A loop inside one block, all one piece, is a crossing too (`Laying.loops`: the
+    every finish after it would be refused. A loop inside one block, all one piece, is a crossing too (`Laying.loop`: the
     middles of two of its runs meet, in the block of a pipe it joins too: `PipePlacer.Pieces`; a step back along itself, as from a port off the lattice, is none). At most three searches for a pipe: this one, and one without the joined pipe's
     voxels. Not solved: a route that crosses itself and also the pipe it joins, with that pipe's voxels in its way too, is
     refused for the join, with no search for a way round itself; and an extra-large pipe's way round may be found and

@@ -23,10 +23,10 @@ public final class RouteWorldCases {
     }
 
     public static void addTo(List<TestCase> cases) {
-        cases.add(new Routes(RouteWorlds.Group.CABLE_FREE, "", "30 routed, 1 across themselves, 9968f2b7a916f6e5"));
-        cases.add(new Routes(RouteWorlds.Group.CABLE_JOINED, "", "31 routed, 1 across themselves, 195817cd5bf8e691"));
-        cases.add(new Routes(RouteWorlds.Group.CABLE_NO_RESTS, "", "24 routed, 1 across themselves, 216c18213a3401fb"));
-        cases.add(new Routes(RouteWorlds.Group.CABLE_PREVIEW, "", "27 routed, 2 across themselves, c37c506548402bf9"));
+        cases.add(new Routes(RouteWorlds.Group.CABLE_FREE, "", "30 routed, 2 across themselves, b20c99c3bdfa267e"));
+        cases.add(new Routes(RouteWorlds.Group.CABLE_JOINED, "", "31 routed, 1 across themselves, 937676ed796274cc"));
+        cases.add(new Routes(RouteWorlds.Group.CABLE_NO_RESTS, "", "24 routed, 2 across themselves, 03a0bc5105a745a9"));
+        cases.add(new Routes(RouteWorlds.Group.CABLE_PREVIEW, "", "27 routed, 3 across themselves, 50f21230a9ab4939"));
         cases.add(new Routes(RouteWorlds.Group.PIPE_FREE, "d4ee3231a81fb3b37710bbc9452bb1f885570d",
             "139 routed, 21 across themselves, d1e087752f8a689c and bac4e098907746ce"));
         cases.add(new Routes(RouteWorlds.Group.PIPE_JOINED, "041b000484800210021040052080044008084449388024002d34014100040452a100aa000186182501954d12",

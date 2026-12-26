@@ -305,6 +305,92 @@ public class SelfCrossTest {
         assertTrue(Laying.checkAlone(CablePart.tierOf("1kV Cable"), null, steps) != null, "crosses itself");
     }
 
+    /** A route over its own run is seen wherever a block's edge cuts it, though the pieces' ends are near each other there:
+     *  straight over the run, and past the foot of its own way down a block. */
+    @Test
+    void aCrossingAtABlocksEdgeIsSeen() {
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++) {
+            String n = CablePart.TIERS[tier].name();
+            for (int x = 62; x <= 82; x += 2)
+                for (int z : new int[]{30, 34}) {
+                    if (x % 16 == 0) continue;   // (on an edge: another block's)
+                    List<CableRouter.Step> steps = flat(new long[][]{{36, z}, {120, z}, {120, z + 40}, {x, z + 40}, {x, z - 24}});
+                    crosses(tier, steps, n + " at " + x + ", " + z);
+                    assertNull(Laying.checkAlone(tier, null, steps.subList(0, 4)), n + " at " + x + ", " + z + ", stopped short");
+                }
+            List<CableRouter.Step> foot = new ArrayList<>(List.of(new CableRouter.Step(78, 16, 16, 2, false), new CableRouter.Step(78, 0, 16, 2, false)));
+            foot.addAll(flat(new long[][]{{78, 16}, {78, 22}, {90, 22}, {90, 28}, {78, 28}, {78, -2}}));
+            crosses(tier, foot, n + " past its foot");
+        }
+    }
+
+    private static void crosses(int tier, List<CableRouter.Step> steps, String what) {
+        String why = Laying.checkAlone(tier, null, steps);
+        assertTrue(why != null && why.startsWith("the route crosses itself"), what + ": " + why);
+    }
+
+    /** A leg that turns round and goes back along its own line crosses itself, though every piece of it meets the one it
+     *  lies on at both ends; one that comes back beside it doesn't. */
+    @Test
+    void aLegBackAlongItsOwnLineCrosses() {
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++) {
+            String n = CablePart.TIERS[tier].name();
+            for (int x : new int[]{56, 62, 66, 98})
+                for (int off : new int[]{2, 10}) crosses(tier, flat(new long[][]{{36, 34}, {120, 34}, {120, 34 + off}, {x, 34 + off}, {x, 34}, {40, 34}}), n + " from " + x + ", " + off + " beside");
+            assertNull(Laying.checkAlone(tier, null, flat(new long[][]{{36, 34}, {120, 34}, {120, 44}, {98, 44}, {98, 40}, {64, 40}})), n + ": beside itself");
+        }
+    }
+
+    /** A route that ends where it starts closes a ring, which is no crossing; nor is a tight way over a corner. */
+    @Test
+    void aRingAndATightBendDontCross() {
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++)
+            for (int x : new int[]{34, 40, 46})
+                assertNull(Laying.checkAlone(tier, null, flat(new long[][]{{x, 34}, {120, 34}, {120, 74}, {x, 74}, {x, 34}})), CablePart.TIERS[tier].name() + ", a ring from " + x);
+        // (a very high voltage cable up a pipe's side, round its corner and up the next)
+        List<CableRouter.Step> up = new ArrayList<>();
+        for (long[] q : new long[][]{{10, 0, 28, 0}, {10, 0, 10, 0}, {10, 0, 10, 2}, {10, 6, 10, 2}, {10, 6, 10, 1}, {8, 6, 10, 1}, {8, 6, 10, 5}, {8, 14, 10, 5}, {8, 14, 10, 0}, {12, 14, 10, 0}})
+            up.add(new CableRouter.Step(q[0], q[1], q[2], (int) q[3], up.size() == 4 || up.size() == 6 || up.size() == 8));
+        assertNull(Laying.checkAlone(CablePart.tierOf("Very High Voltage Cable"), null, up), "a tight bend");
+    }
+
+    /** A route that turns round inside one block and goes out over its own line there, all one piece, crosses itself. */
+    @Test
+    void aLoopInsideAPieceCrosses() {
+        for (int tier = 0; tier < CablePart.TIERS.length; tier++) {
+            assertTrue(Laying.checkAlone(tier, null, flat(new long[][]{{-8, 8}, {12, 8}, {12, 14}, {4, 14}, {4, -8}})) != null, CablePart.TIERS[tier].name() + ": crosses itself");
+            assertNull(Laying.checkAlone(tier, null, flat(new long[][]{{-8, 8}, {12, 8}, {12, 14}, {4, 14}})), CablePart.TIERS[tier].name() + ": stopped short");
+        }
+    }
+
+    /** A route found from end to end, up steps and round corners, is none that crosses itself (but the thick thermal
+     *  cable's over a low riser, whose runs before and after it overlap). */
+    @Test
+    void aRouteWithoutWaypointsNeverCrosses() {
+        for (boolean rests : new boolean[]{false, true}) with(rests, () -> {
+            int routes = 0;
+            for (int seed = 0; seed < 200; seed++) {
+                Random r = new Random(seed);
+                RestPreviewTest.World sw = world(r);
+                Dense w = new Dense(sw);
+                int tier = r.nextInt(CablePart.TIERS.length);
+                if (CablePart.TIERS[tier].height() > 2) continue;
+                CableRouter.Result o = SurfaceRouter.route(w, RouteKind.cable(tier, null), click(sw, r), List.of(), click(sw, r), 5000, null, null);
+                if (o.error != null) continue;
+                routes++;
+                assertNull(alone(tier, o), "rests " + rests + ", seed " + seed + ": " + o.steps);
+            }
+            assertTrue(routes > 100, "routes: " + routes);
+        });
+    }
+
+    /** Steps along the floor, by x and z. */
+    private static List<CableRouter.Step> flat(long[][] way) {
+        List<CableRouter.Step> steps = new ArrayList<>();
+        for (long[] p : way) steps.add(new CableRouter.Step(p[0], 0, p[1], 0, false));
+        return steps;
+    }
+
     /** A route's end on its own first run is refused for every cable, whichever way the end comes to it (along its face, or
      *  over it and down, where a one-voxel cable lies flat against the run and takes none of its voxels), however near a
      *  block's edge (where the run's pieces end), on the edge (from the next block), and on every face; so is its start. */

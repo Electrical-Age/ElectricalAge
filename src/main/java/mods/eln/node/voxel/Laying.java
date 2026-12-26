@@ -128,7 +128,7 @@ public final class Laying {
         return "the route crosses itself at " + b.toShortString();
     }
 
-    /** Where a route crosses itself: its pieces earlier and later (indices; the same: a pipe's piece over itself), and the
+    /** Where a route crosses itself: its pieces earlier and later (indices; the same: a piece over itself), and the
      *  voxels (world, {x0, y0, z0, x1, y1, z1}) they share. */
     record Cross(int earlier, int later, long[] box) {
     }
@@ -145,14 +145,10 @@ public final class Laying {
     private static void crossings(List<BlockPos> at, List<VoxelPart> parts, Map<BlockPos, List<Integer>> inBlock, int i, List<Cross> out) {
         VoxelPart part = parts.get(i);
         BlockPos bp = at.get(i);
-        // (a loop inside a block that comes back to the very point it left from: whatever is put on it is bypassed there)
-        if (i > 0 && part instanceof CablePart c && !c.isKnuckle() && java.util.Arrays.equals(c.ends()[0], c.ends()[1])) {
-            int[] p = c.ends()[0];
-            long x = 16L * bp.getX() + p[0], y = 16L * bp.getY() + p[1], z = 16L * bp.getZ() + p[2];
-            out.add(new Cross(i - 1, i, round(new long[]{x, y, z})));
-        }
-        if (part instanceof PipePart p) {
-            long[] over = loop(p);
+        // (a loop inside a block: whatever is put on it is bypassed where it comes back to its own line)
+        int[] points = part instanceof PipePart p ? p.points : part instanceof CablePart c && !c.isKnuckle() ? c.points : null;
+        if (points != null) {
+            long[] over = loop(points);
             if (over != null) out.add(new Cross(i, i, round(new long[]{16L * bp.getX() + over[0], 16L * bp.getY() + over[1], 16L * bp.getZ() + over[2]})));
         }
         List<int[]> mine = part.taken();
@@ -162,8 +158,9 @@ public final class Laying {
             // (pieces of the route meeting at their ends, as it turns, enters a block or rounds a corner with a knuckle,
             // overlap at their meeting; any other overlap, a run over another or one ending on another's middle, is the
             // route over itself)
-            // (as the voxel block takes them, an end of one on the other: VoxelNode.canAdd; and there near an end of it)
-            if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a)) && meetAtEnds(a, b)) continue;
+            // (as the voxel block takes them, an end of one on the other: VoxelNode.canAdd; and there near an end of it; one
+            // right after the other: two that the route comes back to after a way round cross, or lie along each other)
+            if (part instanceof CablePart a && other instanceof CablePart b && (a.touches(b) || b.touches(a)) && meetAtEnds(a, b) && follows(at, parts, j, i)) continue;
             List<int[]> its = other.taken();
             for (int[] x : mine)
                 for (int[] y : its) {
@@ -181,15 +178,15 @@ public final class Laying {
     }
 
     /**
-     * Where a pipe's piece first runs over itself, having turned round inside its block (block-local voxels; null: nowhere):
+     * Where a piece (its points) first runs over itself, having turned round inside its block (block-local voxels; null: nowhere):
      * the middles of two of its runs meet, other than at a bend between them. Not where only their walls do (a wide pipe's
      * way from a port to one close beside it), nor where it goes a step back the way it came (from a port off the lattice:
      * Router.jog). The first place only: runs that don't meet are few in a block, those of a piece that does may be thousands.
      */
-    static long[] loop(PipePart p) {
+    static long[] loop(int[] points) {
         List<long[]> line = new ArrayList<>();   // (its points, without the steps it takes back)
-        for (int k = 0; k < p.points.length; k += 3) {
-            long[] q = {p.points[k], p.points[k + 1], p.points[k + 2]};
+        for (int k = 0; k < points.length; k += 3) {
+            long[] q = {points[k], points[k + 1], points[k + 2]};
             while (line.size() > 1 && PipeRouter.dirOf(line.getLast(), q) == (PipeRouter.dirOf(line.get(line.size() - 2), line.getLast()) ^ 1)) line.removeLast();
             if (line.isEmpty() || !java.util.Arrays.equals(line.getLast(), q)) line.add(q);
         }
@@ -211,14 +208,12 @@ public final class Laying {
      * that lies along the other piece (a leg run back over itself). By the later piece i.
      */
     private static void ends(List<BlockPos> at, List<VoxelPart> parts, int i, List<Cross> out) {
-        int first = 0, last = parts.size() - 1;
-        while (first < last && parts.get(first) instanceof CablePart k && k.isKnuckle()) first++;
-        while (last > first && parts.get(last) instanceof CablePart k && k.isKnuckle()) last--;
+        int first = outer(parts)[0], last = outer(parts)[1];
         if (i <= first || i > last || !(parts.get(i) instanceof CablePart c) || c.isKnuckle()) return;
         if (!(parts.get(first) instanceof CablePart f) || !(parts.get(last) instanceof CablePart l) || f.isKnuckle() || l.isKnuckle()) return;
-        long[] s = line(at.get(first), f).get(0), e = line(at.get(last), l).get(l.points.length / 3 - 2);
+        if (ring(at, parts)) return;
+        long[] s = line(at.get(first), f).getFirst(), e = line(at.get(last), l).getLast();
         long[] start = {s[0], s[1], s[2]}, end = {e[3], e[4], e[5]};
-        if (java.util.Arrays.equals(start, end)) return;
         long between = 0;
         for (int j = first; j < i; j++) if (parts.get(j) instanceof CablePart k) between += k.length();
         if (endsOn(start, s, line(at.get(i), c), between, meet(f, c))) out.add(new Cross(first, i, round(start)));
@@ -289,6 +284,39 @@ public final class Laying {
             for (int[] f : b.ends())
                 if (Math.abs(e[0] - f[0]) <= m && Math.abs(e[1] - f[1]) <= m && Math.abs(e[2] - f[2]) <= m) return true;
         return false;
+    }
+
+    /** Does piece i come right after piece j along the route: nothing between them but a tight bend's own pieces (over one
+     *  corner and down the next: no longer than twice how far the ends may be apart, meet; the least way round is longer)? In
+     *  a route that ends where it starts, the first pieces come after the last. */
+    private static boolean follows(List<BlockPos> at, List<VoxelPart> parts, int j, int i) {
+        int near = 2 * meet((CablePart) parts.get(j), (CablePart) parts.get(i));
+        if (length(parts, j + 1, i, near) <= near) return true;
+        if (length(parts, 0, j, near) + length(parts, i + 1, parts.size(), near) > near) return false;
+        return ring(at, parts);
+    }
+
+    /** The route's first and last pieces that aren't knuckles (indices). */
+    private static int[] outer(List<VoxelPart> parts) {
+        int first = 0, last = parts.size() - 1;
+        while (first < last && parts.get(first) instanceof CablePart k && k.isKnuckle()) first++;
+        while (last > first && parts.get(last) instanceof CablePart k && k.isKnuckle()) last--;
+        return new int[]{first, last};
+    }
+
+    /** Does a cable route end at the point it starts from? */
+    private static boolean ring(List<BlockPos> at, List<VoxelPart> parts) {
+        int first = outer(parts)[0], last = outer(parts)[1];
+        if (!(parts.get(first) instanceof CablePart f) || !(parts.get(last) instanceof CablePart l) || f.isKnuckle() || l.isKnuckle()) return false;
+        long[] s = line(at.get(first), f).getFirst(), e = line(at.get(last), l).getLast();
+        return s[0] == e[3] && s[1] == e[4] && s[2] == e[5];
+    }
+
+    /** The length of the cable pieces from (inclusive) to to, counted till it is more than most. */
+    private static int length(List<VoxelPart> parts, int from, int to, int most) {
+        int n = 0;
+        for (int k = from; k < to && n <= most; k++) if (parts.get(k) instanceof CablePart c) n += c.length();
+        return n;
     }
 
     /** How near two pieces' ends must be to count as meeting (voxels): a cable's thickness and its clearance. */
