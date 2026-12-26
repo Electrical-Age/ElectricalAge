@@ -28,7 +28,7 @@ import java.util.Map;
 import static mods.eln.transparentnode.steamcracker.SteamCrackerDescriptor.*;
 
 /** The Steam Cracker (SteamCrackerDescriptor): gasoline and steam in at the back, butadiene and natural gas out at the front. */
-public class SteamCrackerElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.PoweredDevice {
+public class SteamCrackerElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.MachinePowered {
     final SteamCrackerDescriptor descriptor;
     public final ElementMachine machine;
     /** Its feed vessels: gasoline (it breathes; water drains) and steam (sealed; the condensate drains). */
@@ -328,15 +328,9 @@ public class SteamCrackerElement extends TransparentNodeElement implements mods.
         return info;
     }
 
-    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
     @Override
-    public mods.eln.sim.ElectricalLoad powerLoad() {
-        return machine.powerLoad();
-    }
-
-    @Override
-    public double nominalVolts() {
-        return machine.spec().nominalVolts();
+    public ElementMachine machine() {
+        return machine;
     }
 
     @Override

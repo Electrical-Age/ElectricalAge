@@ -36,7 +36,7 @@ import java.util.Map;
  * length is done, and stops: one item a Start. It waits while the output slot is full, and pauses (keeping its
  * progress) when copper or rubber runs out. Changing what to make scraps the wire drawn so far.
  */
-public class WireDrawingElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
+public class WireDrawingElement extends TransparentNodeElement implements mods.eln.node.MachinePowered {
     public static final int COPPER = 0, RUBBER = 1, OUT = 2, CORE = 3;
     /**
      * What it makes: a cable kit, a converter winding, bare Copper Cable (Baughn 2026-11-07), or a pole transformer
@@ -367,14 +367,8 @@ public class WireDrawingElement extends TransparentNodeElement implements mods.e
             .headline(I18N.tr("State"), statusText(status) + (running && done > 0 ? String.format(" (%.0f %%)", progress() * 100) : ""));
     }
 
-    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
     @Override
-    public mods.eln.sim.ElectricalLoad powerLoad() {
-        return machine.powerLoad();
-    }
-
-    @Override
-    public double nominalVolts() {
-        return machine.spec().nominalVolts();
+    public ElementMachine machine() {
+        return machine;
     }
 }

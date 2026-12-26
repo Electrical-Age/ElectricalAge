@@ -46,7 +46,7 @@ import java.util.UUID;
  * get; their events go the other way, checked. Saving takes its RAM copy-on-write and writes it, and the scene, beside
  * the world (ComputerStore); the NBT keeps only its id.
  */
-public class ComputerElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
+public class ComputerElement extends TransparentNodeElement implements mods.eln.node.MachinePowered {
     public static final int CHIP_SLOTS = 8, DRIVE_A = 8, DRIVE_B = 9;
     /** Its state, for the lamp, the screen and Jade. */
     public static final byte OFF = 0, RUNNING = 1, SLEEPING = 2, HALTED = 3, NO_CHIPS = 4;
@@ -745,15 +745,9 @@ public class ComputerElement extends TransparentNodeElement implements mods.eln.
         return s.getItem() instanceof FloppyItem;
     }
 
-    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
     @Override
-    public mods.eln.sim.ElectricalLoad powerLoad() {
-        return machine.powerLoad();
-    }
-
-    @Override
-    public double nominalVolts() {
-        return machine.spec().nominalVolts();
+    public ElementMachine machine() {
+        return machine;
     }
 
     @Override

@@ -37,7 +37,7 @@ import java.io.IOException;
  * buffer is pushed into the neighbour behind if that block is loaded and accepts energy there. Ratio: config
  * balancing.ElnToThermalExpansionConversionRatio (FE per J, default 4/3), as 1.12.
  */
-public class EnergyConverterElnToOtherElement extends TransparentNodeElement implements mods.eln.node.PoweredDevice {
+public class EnergyConverterElnToOtherElement extends TransparentNodeElement implements mods.eln.node.MachinePowered {
 
     final EnergyConverterElnToOtherDescriptor descriptor;
 
@@ -271,14 +271,8 @@ public class EnergyConverterElnToOtherElement extends TransparentNodeElement imp
         }
     }
 
-    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
     @Override
-    public mods.eln.sim.ElectricalLoad powerLoad() {
-        return machine.powerLoad();
-    }
-
-    @Override
-    public double nominalVolts() {
-        return machine.spec().nominalVolts();
+    public ElementMachine machine() {
+        return machine;
     }
 }

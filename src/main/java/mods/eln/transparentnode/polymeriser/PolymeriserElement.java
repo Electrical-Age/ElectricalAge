@@ -28,7 +28,7 @@ import java.util.Map;
 import static mods.eln.transparentnode.polymeriser.PolymeriserDescriptor.*;
 
 /** The Polymeriser (PolymeriserDescriptor): butadiene in at the back, Soul Dust as initiator, Raw Rubber out below. */
-public class PolymeriserElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.PoweredDevice {
+public class PolymeriserElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.MachinePowered {
     public static final int SOUL_SLOT = 0, RUBBER_SLOT = 1;
     final PolymeriserDescriptor descriptor;
     public final ElementMachine machine;
@@ -318,15 +318,9 @@ public class PolymeriserElement extends TransparentNodeElement implements mods.e
         return info;
     }
 
-    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
     @Override
-    public mods.eln.sim.ElectricalLoad powerLoad() {
-        return machine.powerLoad();
-    }
-
-    @Override
-    public double nominalVolts() {
-        return machine.spec().nominalVolts();
+    public ElementMachine machine() {
+        return machine;
     }
 
     @Override

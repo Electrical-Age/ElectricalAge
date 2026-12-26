@@ -39,7 +39,7 @@ import java.util.Map;
  * resistor did) and burns on overvoltage, as before. The recipe work (ElectricalStackMachineProcess) takes a tick's
  * rated energy each tick it runs.
  */
-public class ElectricalMachineElement extends TransparentNodeElement implements ElectricalStackMachineProcessObserver, mods.eln.node.PoweredDevice {
+public class ElectricalMachineElement extends TransparentNodeElement implements ElectricalStackMachineProcessObserver, mods.eln.node.MachinePowered {
     private final TransparentNodeElementInventory inventory;
     AutoAcceptInventoryProxy booterAccepter;
 
@@ -228,15 +228,9 @@ public class ElectricalMachineElement extends TransparentNodeElement implements 
         return info;
     }
 
-    /** Its power terminal and the spec's nominal: Jade says "No power" under 2 % of it (node/PoweredDevice). */
     @Override
-    public mods.eln.sim.ElectricalLoad powerLoad() {
-        return machine.powerLoad();
-    }
-
-    @Override
-    public double nominalVolts() {
-        return machine.spec().nominalVolts();
+    public ElementMachine machine() {
+        return machine;
     }
 
     @Override
