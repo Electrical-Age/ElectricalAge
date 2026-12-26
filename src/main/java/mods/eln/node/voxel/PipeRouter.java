@@ -114,7 +114,8 @@ public final class PipeRouter {
 
     /**
      * The route cut into pieces per block: block (x y z) -> polylines in that block's local voxels (0..16). A block
-     * the route passes through twice gets two pieces.
+     * the route passes through twice gets two pieces. One that ends where it starts goes on there: its last piece and its
+     * first are one, unless they lie along each other.
      */
     public static Map<List<Long>, List<int[]>> perBlock(List<long[]> pts) {
         Map<List<Long>, List<int[]>> out = new java.util.LinkedHashMap<>();
@@ -154,15 +155,37 @@ public final class PipeRouter {
             piece.add(b);
         }
         flush(out, cur, piece);
+        close(out, pts);
         return out;
+    }
+
+    /** The last piece of a route that ends where it starts and its first, in one block, made one. */
+    private static void close(Map<List<Long>, List<int[]>> out, List<long[]> pts) {
+        if (pts.size() < 4 || !java.util.Arrays.equals(pts.get(0), pts.get(pts.size() - 1))) return;
+        List<int[]> in = out.values().iterator().next();   // (the start's block)
+        int n = in.size();
+        // (closing on a block's face, the last piece is in the block beside: the two meet there as any two do)
+        int[] first = in.get(0), last = in.get(n - 1);
+        if (n < 2 || last[last.length - 3] != first[0] || last[last.length - 2] != first[1] || last[last.length - 1] != first[2]) return;
+        if (dirOf(pts.get(pts.size() - 2), pts.get(pts.size() - 1)) == (dirOf(pts.get(0), pts.get(1)) ^ 1)) return;
+        List<long[]> all = new ArrayList<>();
+        for (int[] p : List.of(last, first))
+            for (int k = p == first ? 3 : 0; k < p.length; k += 3) all.add(new long[]{p[k], p[k + 1], p[k + 2]});
+        in.set(0, flat(simplify(all), List.of(0L, 0L, 0L)));
+        in.remove(n - 1);
     }
 
     private static void flush(Map<List<Long>, List<int[]>> out, List<Long> blk, List<long[]> piece) {
         if (blk == null || piece.size() < 2) return;
         List<long[]> simple = simplify(piece);
-        int[] local = new int[simple.size() * 3];
-        for (int i = 0; i < simple.size(); i++)
-            for (int a = 0; a < 3; a++) local[3 * i + a] = (int) (simple.get(i)[a] - blk.get(a) * 16);
-        out.computeIfAbsent(blk, k -> new ArrayList<>()).add(local);
+        out.computeIfAbsent(blk, k -> new ArrayList<>()).add(flat(simple, blk));
+    }
+
+    /** Points as a piece of block blk holds them: local, one after the other. */
+    private static int[] flat(List<long[]> pts, List<Long> blk) {
+        int[] local = new int[pts.size() * 3];
+        for (int i = 0; i < pts.size(); i++)
+            for (int a = 0; a < 3; a++) local[3 * i + a] = (int) (pts.get(i)[a] - blk.get(a) * 16);
+        return local;
     }
 }

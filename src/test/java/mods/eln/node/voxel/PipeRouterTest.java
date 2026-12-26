@@ -46,6 +46,25 @@ public class PipeRouterTest {
         for (var e : blocks.entrySet()) assertArrayEquals(new int[]{0, 8, 8, 16, 8, 8}, e.getValue().get(0), "block " + e.getKey());
     }
 
+    /** A route that ends where it starts: its last piece and first are one there; back along itself it stays two. */
+    @Test
+    void aRingGoesOnWhereItCloses() {
+        var corner = PipeRouter.perBlock(List.of(new long[]{8, 4, 8}, new long[]{40, 4, 8}, new long[]{40, 4, 40}, new long[]{8, 4, 40}, new long[]{8, 4, 8}));
+        assertEquals(8, corner.size());
+        assertEquals(1, corner.get(List.of(0L, 0L, 0L)).size());
+        assertArrayEquals(new int[]{8, 4, 16, 8, 4, 8, 16, 4, 8}, corner.get(List.of(0L, 0L, 0L)).get(0));
+        var side = PipeRouter.perBlock(List.of(new long[]{24, 4, 8}, new long[]{40, 4, 8}, new long[]{40, 4, 40}, new long[]{8, 4, 40}, new long[]{8, 4, 8}, new long[]{24, 4, 8}));
+        assertEquals(1, side.get(List.of(1L, 0L, 0L)).size());
+        assertArrayEquals(new int[]{0, 4, 8, 16, 4, 8}, side.get(List.of(1L, 0L, 0L)).get(0));
+        var back = PipeRouter.perBlock(List.of(new long[]{8, 4, 8}, new long[]{40, 4, 8}, new long[]{40, 4, 12}, new long[]{40, 4, 8}, new long[]{8, 4, 8}));
+        assertEquals(2, back.get(List.of(0L, 0L, 0L)).size());
+        // (from the face between two blocks, passing through the first again on the way)
+        var face = PipeRouter.perBlock(List.of(new long[]{16, 4, 4}, new long[]{40, 4, 4}, new long[]{40, 4, 40}, new long[]{24, 4, 40}, new long[]{24, 4, 12}, new long[]{8, 4, 12},
+            new long[]{8, 4, 4}, new long[]{16, 4, 4}));
+        assertEquals(2, face.get(List.of(1L, 0L, 0L)).size());
+        assertArrayEquals(new int[]{0, 4, 4, 16, 4, 4}, face.get(List.of(1L, 0L, 0L)).get(0));
+    }
+
     @Test
     void goesAroundAnObstacle() {
         var r = PipeRouter.route(solid(Set.of(List.of(2L, 0L, 0L))), 4, face(0, 0, 0, 1), List.of(), face(4, 0, 0, 0));

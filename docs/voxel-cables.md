@@ -894,6 +894,9 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     on: `Router.freeLegs`, and the gate's `replayFree`; only a port's jog onto the lattice, less than a step, may be gone back
     over: `Router.jog`): it goes round, and where the only way on is back it is refused ("no path
     on leg 3"). `pipe_route_back_past_a_step*`, `PipeSelfCrossTest`.
+  - A pipe route that ends where it starts, a ring, goes on there: its first and last piece are one (`PipeRouter.close`,
+    GameTest `pipe_ring_in_one_route`), so it doesn't cross itself there. One that has to be searched round its own earlier legs can't
+    close: its start is in its way.
   - A pipe route that crosses itself (waypoints) is searched once more (`PipeLegs`, asked by `JoinLoop`): from the first leg
     that crosses an earlier one on, the pieces of the legs before are in each leg's way, but for a cube of the pipe's width round
     the waypoint it starts at (`Router.Legs`); the legs before it stay as they are, and the search begins where they end

@@ -28,6 +28,7 @@ public final class PipeSizeCases {
         cases.add(new LargeFittings());
         cases.add(new KitStock());
         cases.add(new Joins());
+        cases.add(new Rings());
     }
 
     /**
@@ -391,6 +392,107 @@ public final class PipeSizeCases {
                 }
             }
             return "";
+        }
+
+        public void measure(TestContext c) {
+            for (String[] r : rows) c.check(id() + ": " + r[0], r[1].equals(r[2]), r[1]);
+        }
+    }
+
+    /**
+     * A pipe laid round in a ring, its finish on its own start (it was refused: "the route crosses itself" there): the start
+     * block's two pieces are one, a corner like any other, or straight on where the ring starts in the middle of a side, and each
+     * block's pipe goes on in the next all round.
+     */
+    static final class Rings implements TestCase {
+        final java.util.List<String[]> rows = new java.util.ArrayList<>();
+
+        public String id() {
+            return "pipe_ring_in_one_route";
+        }
+
+        public int width() {
+            return 10;
+        }
+
+        public int height() {
+            return 5;
+        }
+
+        public int depth() {
+            return 10;
+        }
+
+        public int floorDepth() {
+            return 10;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext c) {
+            c.inGameMode(c.player(), net.minecraft.world.level.GameType.CREATIVE, () -> {
+                for (double size : new double[]{0.5, 1, 2, 4, PipeSpec.XL})
+                    for (int side : new int[]{2, 4, 8}) {
+                        String what = PipeSpec.sizeLabel(size) + ", " + side + " a side";
+                        ring(c, size, what, "laid, 4 corners, ring of " + 4 * side, new int[][]{{0, 0}, {side, 0}, {side, side}, {0, side}, {0, 0}});
+                        ring(c, size, what + ", from a side's middle", "laid, 4 corners, ring of " + 4 * side,
+                            new int[][]{{side / 2, 0}, {side, 0}, {side, side}, {0, side}, {0, 0}, {side / 2, 0}});
+                    }
+            });
+        }
+
+        private void ring(TestContext c, double size, String what, String want, int[][] at) {
+            for (int x = 0; x < width(); x++)
+                for (int y = 1; y < height(); y++)
+                    for (int z = 0; z < depth(); z++) if (c.voxelByEntity(c.at(x, y, z)) != null) c.level().removeBlock(c.at(x, y, z), false);
+            var p = c.player();
+            mods.eln.node.voxel.KitPreview.clearNoteForTests(p.getUUID());
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            var kit = PipeKitItem.kitVoxels(0, 160);
+            PipeKitItem.setSpec(kit, new PipeSpec(size, false, false));
+            var sup = mods.eln.node.voxel.KitSupply.of(kit);
+            for (int[] q : at) c.kitClick(p, sup, c.at(q[0], 0, q[1]), false);
+            int[] end = at[at.length - 1];
+            c.kitClick(p, sup, c.at(end[0], 0, end[1]), false);
+            boolean laid = !mods.eln.node.voxel.PipePlacer.active(p.getUUID());
+            String got = laid ? "laid" : String.valueOf(mods.eln.node.voxel.KitPreview.lastNoteForTests(p.getUUID()));
+            mods.eln.node.voxel.PipePlacer.forget(p.getUUID());
+            if (laid) got += round(c);
+            rows.add(new String[]{what, got, want});
+        }
+
+        /** The pieces laid: how many turn, and how many blocks a way out of the first one's end takes to come back to it. */
+        private String round(TestContext c) {
+            java.util.Map<BlockPos, PipePart> in = new java.util.HashMap<>();
+            int corners = 0;
+            for (int x = 0; x < width(); x++)
+                for (int y = 1; y < height(); y++)
+                    for (int z = 0; z < depth(); z++) {
+                        VoxelNode n = c.voxelByEntity(c.at(x, y, z));
+                        if (n == null) continue;
+                        if (n.parts.size() != 1 || !(n.parts.get(0) instanceof PipePart q)) return ", " + n.parts + " in one block";
+                        in.put(c.at(x, y, z), q);
+                        if (q.points.length == 9) corners++;
+                    }
+            BlockPos first = in.keySet().iterator().next(), at = first;
+            net.minecraft.core.Direction from = null;
+            int n = 0;
+            do {
+                PipePart q = in.get(at);
+                if (q == null) return ", open at " + at;
+                net.minecraft.core.Direction out = null;
+                for (var f : net.minecraft.core.Direction.values()) {
+                    int axis = f.getAxis().ordinal(), v = f.getAxisDirection() == net.minecraft.core.Direction.AxisDirection.POSITIVE ? 16 : 0;
+                    if (f != from && (q.points[axis] == v || q.points[q.points.length - 3 + axis] == v)) out = f;
+                }
+                if (out == null) return ", an end in " + at;
+                at = at.relative(out);
+                from = out.getOpposite();
+                n++;
+            } while (!at.equals(first) && n < 100);
+            return ", " + corners + " corners, ring of " + n;
         }
 
         public void measure(TestContext c) {
