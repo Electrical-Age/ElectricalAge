@@ -1,0 +1,66 @@
+package mods.eln.robotics.rail;
+
+import mods.eln.Eln;
+import mods.eln.api.Brownout;
+import mods.eln.api.MachineSpec;
+import mods.eln.api.RelativeFace;
+import mods.eln.api.Tier;
+import mods.eln.misc.Obj3D;
+import mods.eln.node.transparent.FrontDrawnRender;
+import mods.eln.node.transparent.TransparentNodeDescriptor;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
+
+import static mods.eln.i18n.I18N.tr;
+
+/**
+ * The Rail Feeder (Baughn 2026-12-27: 400 V, factory equipment): stands at a Robot Rail, its front against it, and feeds the
+ * rail's network with power and joins the RS485 bus on its right flank to it. 400 V on its back. Model:
+ * mods.eln.cad.models.RobotParts.
+ */
+public class RailFeederDescriptor extends TransparentNodeDescriptor implements FrontDrawnRender.Drawn {
+    public static final double RATED_WATTS = 10_000, IDLE_WATTS = 20;
+    final Obj3D obj;
+
+    public RailFeederDescriptor(String name, String model) {
+        super(name, RailFeederElement.class, FrontDrawnRender.class);
+        obj = Eln.obj.getObj(model);
+        voltageLevelColor = mods.eln.sixnode.electricalcable.ElectricalCableDescriptor.voltageLevelColorOf(mods.eln.registry.ElnDeviceRegistry.highVoltageCableDescriptor);
+    }
+
+    /** It gives what a sagging line has (robots go slower), and trips on an overvoltage until that is over. */
+    public static MachineSpec spec() {
+        return MachineSpec.consumer(Tier.V400).ratedWatts(RATED_WATTS).idleWatts(IDLE_WATTS).onBrownout(Brownout.SLOW)
+            .power(RelativeFace.BACK)
+            .bus(RelativeFace.RIGHT)
+            .build();
+    }
+
+    @Override
+    public void draw() {
+        if (obj == null) return;
+        var m = obj.getPart("main");
+        if (m != null) m.draw();
+    }
+
+    @Override
+    public boolean hasItemDraw() {
+        return true;
+    }
+
+    @Override
+    public void drawItem(boolean entity) {
+        draw();
+    }
+
+    @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void addInformation(ItemStack stack, Player player, List list, boolean par4) {
+        super.addInformation(stack, player, list, par4);
+        list.add(tr("Powers the robots on a Robot Rail and joins the rail to an RS485 bus."));
+        list.add(tr("Place it with its front against the rail."));
+        mods.eln.client.ItemTooltips.detail(list, tr("Several feeders on one rail share the load."));
+    }
+}

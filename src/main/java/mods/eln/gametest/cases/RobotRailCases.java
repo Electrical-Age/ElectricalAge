@@ -4,10 +4,18 @@ import com.mojang.serialization.JsonOps;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.robotics.Robotics;
+import mods.eln.bus.BusNet;
+import mods.eln.bus.BusPort;
+import mods.eln.bus.Packet;
+import mods.eln.bus.PacketType;
+import mods.eln.robotics.rail.RailFeederElement;
 import mods.eln.robotics.rail.RailGraph;
 import mods.eln.robotics.rail.RailGraphData;
+import mods.eln.robotics.rail.RailNet;
 import mods.eln.robotics.rail.RobotRailBlock;
 import mods.eln.server.PlayerKeys;
+import mods.eln.sim.IProcess;
+import mods.eln.sim.mna.component.VoltageSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
@@ -33,6 +41,7 @@ public final class RobotRailCases {
         cases.add(new GraphAndBlocks());
         cases.add(new Claims());
         cases.add(new ForcedChunk());
+        cases.add(new Feeders());
     }
 
     static RobotRailBlock rail() {
@@ -260,6 +269,137 @@ public final class RobotRailCases {
             c.check("two chunks on: not", !l.isPositionEntityTicking(out), "loaded " + l.isLoaded(out));
             e.discard();
             l.setChunkForced(in.getX() >> 4, in.getZ() >> 4, false);
+        }
+    }
+
+    /** A robot's stand-in on a rail: its port, and what it gets of what it asks each tick. */
+    static final class Rider implements RailNet.Member {
+        final BlockPos rail;
+        final BusPort port = new BusPort();
+        double ask, got;
+
+        Rider(BlockPos rail, int address) {
+            this.rail = rail;
+            port.setAddress(address);
+            port.listen(true);
+        }
+
+        @Override
+        public BlockPos rail() {
+            return rail;
+        }
+
+        @Override
+        public BusPort port() {
+            return port;
+        }
+    }
+
+    /**
+     * Two feeders on one rail, on grids of their own (400 V and 340 V): they share a robot's draw, neither line sees the
+     * other; asked for more than they have, two robots get the same; the bus reaches the robots, also after a cable laid at
+     * a feeder has made its node connect anew; the rail cut, each end has its own feeder.
+     */
+    static final class Feeders extends Room {
+        static final int BUS = mods.eln.node.voxel.CablePart.BUS;
+        static final int FEEDER = Ids.transparent("Rail Feeder");
+        RailFeederElement a, b;
+        VoltageSource sa, sb;
+        Rider r1, r2;
+        BlockPos rail;
+        BusPort pc = new BusPort();
+        IProcess watch;
+        double fromA, fromB;
+
+        public String id() {
+            return "rail_feeders_share_and_carry_the_bus";
+        }
+
+        public int ticks() {
+            return 90;
+        }
+
+        RailFeederElement feeder(TestContext c, BlockPos p, mods.eln.misc.Direction front) {
+            var f = (RailFeederElement) c.placeTransparent(FEEDER, p);
+            f.front = front;
+            f.reconnect();
+            return f;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            rail = c.at(4, 1, 1);
+            row(c, rail, Direction.SOUTH, 5);
+            a = feeder(c, rail.north(), mods.eln.misc.Direction.ZP);
+            b = feeder(c, rail.south(5), mods.eln.misc.Direction.ZN);
+            sa = TestContext.hold(a.machine.powerLoad(), 400);
+            sb = TestContext.hold(b.machine.powerLoad(), 340);
+            RailNet net = RailNet.of(l);
+            net.join(r1 = new Rider(rail.south(), 60));
+            net.join(r2 = new Rider(rail.south(3), 61));
+            pc.setAddress(20);
+            pc.listen(true);
+            r1.ask = 400;
+            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+                for (Rider r : new Rider[]{r1, r2}) if (r.ask > 0) r.got = net.take(r.rail, r.ask);
+            });
+            double rated = a.machine.ratedJoulesPerTick();
+            c.after(10, () -> {   // (both on, and their voltages settled)
+                fromA = a.machine.joulesTaken();
+                fromB = b.machine.joulesTaken();
+            });
+            c.after(20, () -> {
+                c.check("one network, both feeders on", java.util.Arrays.equals(net.feeders(rail), new int[]{2, 2}), java.util.Arrays.toString(net.feeders(rail)));
+                c.checkValue("it gets what it asks [J]", r1.got, 400);
+                c.checkValue("... from each by what its line can give", (b.machine.joulesTaken() - fromB) / (a.machine.joulesTaken() - fromA), 0.7225);
+                c.checkValue("the lines stay apart [V]", b.machine.volts(), 340);
+                c.checkValue("supply, by rating", net.supply(rail), 0.925);
+                r1.ask = r2.ask = 800;   // (together more than the two feeders have)
+            });
+            c.after(40, () -> {
+                c.checkValue("short: alike for both [J]", r1.got, r2.got);
+                c.checkValue("... and all there is [J]", r1.got + r2.got, 1.7225 * rated);
+                r1.ask = r2.ask = 0;
+                // a cable at A's bus flank: its node connects anew, all its port's links dropped on the way
+                for (var d : mods.eln.misc.Direction.values())
+                    if (a.busPortOn(d) != null) {
+                        BlockPos at = a.node.coordonate.pos().relative(d.toEnumFacing());
+                        BusModuleCases.across(c, at, BUS);
+                        BusNet.link(pc, c.voxelAt(at).busPorts().get(0));
+                    }
+                a.reconnect();
+            });
+            c.after(45, () -> {
+                pc.send(new Packet(60, 20, PacketType.READ, 3, 0));
+                r2.port.send(new Packet(20, 61, PacketType.REPLY, 5, 1.5f));
+            });
+            c.after(50, () -> {
+                Packet k = r1.port.poll(), q = pc.poll();
+                c.check("the bus at a feeder reaches a robot", k != null && k.type() == PacketType.READ && k.index() == 3, k + "");
+                c.check("... and back", q != null && q.source() == 61 && q.index() == 5, q + "");
+                c.check("... each only its own", r2.port.poll() == null, "");
+                l.setBlockAndUpdate(rail.south(2), Blocks.AIR.defaultBlockState());
+            });
+            c.after(55, () -> pc.send(new Packet(0, 20, PacketType.PRESS, 1, 0)));
+            c.after(60, () -> {
+                c.check("cut: a feeder at each end", net.feeders(rail)[0] == 1 && net.feeders(rail.south(4))[0] == 1, "");
+                c.checkValue("... this one's supply", net.supply(rail), 1);
+                c.checkValue("... the other's", net.supply(rail.south(4)), 0.85);
+                c.check("... and the bus only on this side", r1.port.poll() != null && r2.port.poll() == null, "");
+                sa.setU(700);
+            });
+        }
+
+        public void measure(TestContext c) {
+            RailNet net = RailNet.of(c.level());
+            c.check("overvoltage: the feeder trips, and feeds nothing", !a.isBurnt() && net.feeders(rail)[1] == 0 && net.supply(rail) == 0 && net.take(rail, 100) == 0,
+                a.machine.state() + ", burnt " + a.isBurnt());
+            mods.eln.Eln.simulator.removeSlowProcess(watch);
+            mods.eln.Eln.simulator.removeElectricalComponent(sa);
+            mods.eln.Eln.simulator.removeElectricalComponent(sb);
+            net.leave(r1);
+            net.leave(r2);
+            BusNet.detach(List.of(pc, r1.port, r2.port));
         }
     }
 }

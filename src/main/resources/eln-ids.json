@@ -2261,6 +2261,12 @@
   "kind": "transparent_node",
   "name": "computer"
  },
+ "eln:transparent_node@5569": {
+  "descriptor": "RailFeederDescriptor",
+  "display": "Rail Feeder",
+  "kind": "transparent_node",
+  "name": "rail_feeder"
+ },
  "eln:transparent_node@5632": {
   "descriptor": "WireDrawingDescriptor",
   "display": "48V Wire Drawing Machine",

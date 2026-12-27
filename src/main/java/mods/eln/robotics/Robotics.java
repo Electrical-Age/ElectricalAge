@@ -10,7 +10,9 @@ import mods.eln.robotics.computer.ComputerStore;
 import mods.eln.robotics.computer.FloppyItem;
 import mods.eln.robotics.computer.ProgramDiskItem;
 import mods.eln.robotics.computer.hw.ComputerPool;
+import mods.eln.robotics.rail.RailFeederDescriptor;
 import mods.eln.robotics.rail.RailGraphData;
+import mods.eln.robotics.rail.RailNet;
 import mods.eln.robotics.rail.RobotRailBlock;
 import mods.eln.robotics.rail.RobotRailItem;
 import net.minecraft.world.level.block.SoundType;
@@ -28,6 +30,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class Robotics implements ElnContent {
     /** The computer's descriptor key (sub + (id << 6)): group 87. */
     public static final int COMPUTER_ID = 0 + (87 << 6);
+    /** The Rail Feeder's. */
+    public static final int RAIL_FEEDER_ID = 1 + (87 << 6);
 
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Eln.MODID);
 
@@ -50,6 +54,7 @@ public final class Robotics implements ElnContent {
     @Override
     public void preInit() {
         Eln.transparentNodeItem.addDescriptor(COMPUTER_ID, new ComputerDescriptor(I18N.TR_NAME(I18N.Type.NONE, "Computer"), "computer"));
+        Eln.transparentNodeItem.addDescriptor(RAIL_FEEDER_ID, new RailFeederDescriptor(I18N.TR_NAME(I18N.Type.NONE, "Rail Feeder"), "railfeeder"));
     }
 
     /** Computers' threads stop and their files are written before the server is gone. */
@@ -57,6 +62,7 @@ public final class Robotics implements ElnContent {
     public void serverStopped() {
         ComputerPool.shutdown();
         ComputerStore.serverStopped();
+        RailNet.clear();
     }
 
     /** Its items; they join EA's tab. */
@@ -64,6 +70,7 @@ public final class Robotics implements ElnContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         RailGraphData.register();
+        RailNet.register();
         ElnRegistry.ALL_ITEMS.add(ROBOT_RAIL_ITEM);
         ElnRegistry.ALL_ITEMS.add(RAM_CHIP);
         ElnRegistry.ALL_ITEMS.add(JANET_ROM);
