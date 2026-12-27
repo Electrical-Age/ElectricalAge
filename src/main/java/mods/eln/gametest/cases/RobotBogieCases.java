@@ -88,6 +88,7 @@ public final class RobotBogieCases {
     static final class Drives extends Room {
         RobotBogie r;
         BlockPos a;
+        boolean ended;
 
         public String id() {
             return "robot_drives_turns_and_climbs";
@@ -141,12 +142,16 @@ public final class RobotBogieCases {
             });
             boolean[] was = {false};
             for (int t = 261; t < 328; t++) c.after(t, () -> {
-                if (was[0] && r.driver().idle()) c.check("its lamp goes from amber to red, not green between", r.shownState() == Protocol.State.FAULT, r.shownState() + "");
+                if (was[0] && r.driver().idle()) {
+                    ended = true;
+                    c.check("its lamp goes from amber to red, not green between", r.shownState() == Protocol.State.FAULT, r.shownState() + "");
+                }
                 was[0] = !r.driver().idle();
             });
         }
 
         public void measure(TestContext c) {
+            c.check("its end was seen", ended, "");
             c.check("down again, and why", r.rail().equals(a.east(4)) && r.commands.fault() == Result.NO_RAIL && r.commands.state() == Protocol.State.FAULT,
                 at(c, r) + " " + r.commands.fault());
             c.check("it has its rail and no other", RailGraphData.get(c.level()).claimOf(r.getUUID()).equals(Set.of(a.east(4))), "");
