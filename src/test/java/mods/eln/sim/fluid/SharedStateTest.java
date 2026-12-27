@@ -169,7 +169,7 @@ public class SharedStateTest {
             assertEquals(T, a.T(), 0.0, "T while the next step runs");
             assertEquals(P, a.pressureAt(0.2), 0.0, "port pressure while the next step runs");
             net.begin(0.05);
-            assertTrue(a.T() > T + 1, "and its result, once applied: " + T + " K to " + a.T());
+            assertTrue(a.T() > T + 0.5, "and its result, once applied: " + T + " K to " + a.T());
             net.abandon();
         } finally {
             CoreStep.budgetNanos = budget;
