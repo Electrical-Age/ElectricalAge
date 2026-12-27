@@ -107,7 +107,7 @@ public class FlareStackElement extends TransparentNodeElement implements FluidDe
      */
     private void setTip(FluidNode v) {
         double dp = v.P() - Water.P_ATM;
-        tip.open = Math.max(0, Math.min(1, (FLOAT_SHUT - v.liquidVolume() / v.volume) / 0.02));
+        tip.open = FluidDevice.Vent.floatOpen(v, FLOAT_SHUT);
         tip.setPa = Water.P_ATM + FluidDevice.Vent.BREATHE_PA;
         airIn.open = FluidDevice.Vent.breatheIn(dp);
     }

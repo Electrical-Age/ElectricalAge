@@ -2195,6 +2195,12 @@
   "kind": "transparent_node",
   "name": "florentine_flask"
  },
+ "eln:transparent_node@5344": {
+  "descriptor": "ChimneyDescriptor",
+  "display": "Chimney",
+  "kind": "transparent_node",
+  "name": "chimney"
+ },
  "eln:transparent_node@5376": {
   "descriptor": "EnergyConverterElnToOtherDescriptor",
   "display": "48V Electrical Age to other energy exporter",

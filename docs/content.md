@@ -81,6 +81,9 @@ lakes) and well casing. Lake records are the saved data `eln:reservoirs` (`reser
 `next_id`, `reservoirs`, `keys`; `eln:oil_reservoirs` in `oil/OilReservoirs.OLD_TYPE` is migration-only), kept in step with the blocks by `Reservoirs`. Devices (oil pumps: 48V 500 W, 230V
 1 kW, 400V 4 kW (Baughn 2026-12-07; `transparent_node@5204` `400v_oil_pump`, each within its own tier's cable), boiler,
 fractionating column, flare stack, electric heater, steam generator) are registered in `registry/batch/Wp10aContent`.
+The Chimney (`eln:transparent_node@5340`, `oil/Chimney*`, Baughn 2026-11-27): a brick foot with a flange on its front and an
+opening in its floor (it stands straight on a furnace's flue); bricks of the `eln:chimney_bricks` block tag stacked on it
+make its stack (up to 32 blocks). Recipe: 7 bricks and 2 iron plates.
 Over half the lakes (a fixed roll on the lake's key) a small surface pond, its own reservoir `oil-pond:<lake>`, rimmed
 with tar sand, is dug once the chunks over the lake's middle are loaded, in new and old worlds alike (`oil/OilPonds`,
 Baughn 2026-10-28; none where the ground isn't flat, dry and natural). Tests: `gametest/cases/OilCases`.

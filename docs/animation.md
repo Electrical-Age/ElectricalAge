@@ -62,7 +62,7 @@ code on purpose.
 | Transformer, lamp supply | casing doors / window opening when a player is near | `Travel.spring` | lib |
 | Timeout | dial running down | client countdown | own |
 | Teleporter | doors (max speed), gyro, blue fades, blinking LEDs | `PhysicalInterpolator`, `RcInterpolator` | own |
-| Steam oven (steam out of its back), flare stack (by what goes up it: flames, steam, a flue's smoke), heat furnace and fuel heat furnace (stack smoke, soot when fouling, steam when drowned), carbon black burner (soot) | what they let out | `Emitter`, `Emitter.vent`/`turn`, `Plume` | lib |
+| Steam oven (steam out of its back), flare stack (by what goes up it: flames, steam, a flue's smoke), chimney (smoke or steam out of its top brick), heat furnace and fuel heat furnace (stack smoke, soot when fouling, steam when drowned), carbon black burner (soot) | what they let out | `Emitter`, `Emitter.vent`/`turn`, `Plume` | lib |
 | Pipe leaks, bursts' jets, relief valve outlets | a jet's particles (server): steam's cloud, a flue's smoke, a liquid's splash or colour | `SteamJet`, `Plume.jet()` for gas | lib (gas) |
 | Anvil (weld sparks) | particles | `Emitter` | lib |
 | Heat furnace, fuel heat furnace | flicker | hand-written | own |

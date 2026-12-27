@@ -278,6 +278,14 @@ public interface FluidDevice {
          */
         public static final double BREATHE_PA = 300;
 
+        /**
+         * A gas vent's float (0..1): open while the liquid stays under shut of the vessel, closing over the 2 % under it
+         * (a flare's tip, a chimney: liquid never goes out of a gas vent).
+         */
+        public static double floatOpen(FluidNode v, double shut) {
+            return mods.eln.misc.Utils.limit((shut - v.liquidVolume() / v.volume) / 0.02, 0, 1);
+        }
+
         /** A breather's gas-out opening (0..1) at dp over the air's pressure (Pa). */
         public static double breatheOut(double dp) {
             return Utils.limit((dp - BREATHE_PA) / BREATHE_PA, 0, 1);

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "minecraft:brick",
+    "P": "eln:iron_plate"
+  },
+  "pattern": [
+    "BBB",
+    "PBP",
+    "BBB"
+  ],
+  "result": {
+    "id": "eln:chimney"
+  }
+}

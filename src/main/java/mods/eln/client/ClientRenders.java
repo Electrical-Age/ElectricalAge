@@ -105,6 +105,7 @@ public final class ClientRenders {
         ElnRenders.transparent(mods.eln.oil.ColumnDescriptor.class, (e, d) -> d.RenderClass == mods.eln.oil.SightGlassRender.class
             ? new mods.eln.oil.SightGlassRender(e, d) : new mods.eln.node.transparent.FrontDrawnRender(e, d));
         ElnRenders.transparent(mods.eln.oil.FlareStackDescriptor.class, mods.eln.oil.FlareStackRender::new);
+        ElnRenders.transparent(mods.eln.oil.ChimneyDescriptor.class, mods.eln.oil.ChimneyRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.heatfurnace.HeatFurnaceDescriptor.class, mods.eln.transparentnode.heatfurnace.HeatFurnaceRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.powercapacitor.PowerCapacitorDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.powerinductor.PowerInductorDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);
