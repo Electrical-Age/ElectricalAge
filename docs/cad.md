@@ -55,7 +55,7 @@ towergen) for geometry that is checked by tests.
     `Catalog.BELT_GAP` (0.3 px) between its straight runs and every other solid; the runs stop short of the pulleys
     by the length over which a rim comes that close;
   `Checker.faces` also reads other engines' output (polygon soups), which is how the old geometry was surveyed.
-- **OBJ targets** (`obj.ObjWriter`): `block` writes a neoforge:obj block model (0..1, usemtl per material, planar UVs
+- **OBJ targets** (`obj.ObjWriter`): `block` writes a neoforge:obj block model (0..1, usemtl per material, a solid's own `UvMap` or else planar UVs
   at vanilla density); `eln` writes an EA Obj3D node model (centred, parts, one atlas of 16 px cells, UVs inset 0.3
   texel). `obj.ObjReader` reads either kind back as faces, so the checker can look at any shipped OBJ
   (`ObjSurveyTest`, report only: the 1.12 Blender models have many coplanar faces) and `obj.ObjCompare` tells whether

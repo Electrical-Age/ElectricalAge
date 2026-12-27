@@ -21,7 +21,7 @@ import java.util.TreeSet;
  * corner origin), each solid's material a palette name:
  * <ul>
  * <li>{@link #block}: NeoForge's neoforge:obj block model: coordinates 0..1, one usemtl group per material, MTL
- * map_Kd #material (the model JSON binds sprites), planar UVs at vanilla density (use "flip_v": true);</li>
+ * map_Kd #material (the model JSON binds sprites), a solid's own UvMap or else planar UVs at vanilla density (use "flip_v": true);</li>
  * <li>{@link #eln}: EA's Obj3D node model: centred (-0.5..0.5, floor at -0.5, front XN), triangles only, parts
  * (o NAME, each with its own usemtl), one atlas (16 px cells per material, UVs inset 0.3 texel from the cell
  * borders, V up: Obj3D flips it).</li>

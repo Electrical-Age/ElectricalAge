@@ -50,18 +50,24 @@ public class ObjTest {
     void aBlockModelKeepsItsOwnMapping() throws Exception {
         Path tmp = Files.createTempDirectory("cad-obj");
         Model m = new Model();
-        Mesh box = new Mesh("steel");
-        for (double[] p : new double[][]{{0, 0, 16, 16, 0, 16, 16, 16, 16, 0, 16, 16}, {16, 0, 0, 0, 0, 0, 0, 16, 0, 16, 16, 0}, {0, 0, 0, 0, 0, 16, 0, 16, 16, 0, 16, 0},
-            {16, 0, 16, 16, 0, 0, 16, 16, 0, 16, 16, 16}, {0, 16, 16, 16, 16, 16, 16, 16, 0, 0, 16, 0}, {0, 0, 0, 16, 0, 0, 16, 0, 16, 0, 0, 16}}) box.polys.add(p);
+        Box box = new Box(0, 0, 0, 16, 16, 16);
+        box.material("steel");
         box.uv(f -> f.nz > 0.5 ? new float[]{0.1f, 0.2f, 0.3f, 0.2f, 0.3f, 0.4f, 0.1f, 0.4f} : null);
         m.add(box);
         ObjWriter.block(m, tmp, "own");
         int own = 0, planar = 0;
         for (Face f : ObjReader.read(tmp.resolve("own.obj"), false).faces())
             if (f.nz > 0.5) {
-                for (int i = 0; i < f.n; i++) assertTrue(f.uv[2 * i] < 0.31 && f.uv[2 * i] > 0.09, "u " + f.uv[2 * i]);
+                for (int i = 0; i < f.n; i++) {
+                    assertTrue(f.uv[2 * i] < 0.31 && f.uv[2 * i] > 0.09, "u " + f.uv[2 * i]);
+                    assertTrue(f.uv[2 * i + 1] < 0.41 && f.uv[2 * i + 1] > 0.19, "v " + f.uv[2 * i + 1]);
+                }
                 own++;
-            } else if (f.nz < -0.5) planar++;
+            } else {
+                double[] want = PlanarUv.of(f.xyz, f.n, f.nx, f.ny, f.nz);
+                for (int i = 0; i < 2 * f.n; i++) assertEquals(want[i], f.uv[i], 1e-5);
+                planar++;
+            }
         assertTrue(own > 0 && planar > 0);
     }
 

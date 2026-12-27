@@ -284,7 +284,7 @@ STACK_BORE = h('242020')
 
 
 def _shaft(cv, x0, x1, y0, y1, brick):
-    """The round stack between columns x0 and x1: brick courses under light mortar, or a steel pipe."""
+    """The stack between columns x0 and x1: brick courses under light mortar, or a steel pipe."""
     n = x1 - x0
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
@@ -311,7 +311,7 @@ def _flange(cv, y0, y1):
 
 
 def brick_chimney():
-    """Brick Chimney: the square brick foot on its stone plinth, soot door in front, flange left, short round mouth on top."""
+    """Brick Chimney: the square brick foot on its stone plinth, soot door in front, flange left, short mouth on top."""
     cv = Canvas(16)
     cv.hline(5, 11, 1, STACK_STONE[3])                                 # the mouth: a stone ring, its bore
     cv.hline(6, 10, 2, STACK_BORE)
@@ -354,7 +354,7 @@ def steel_chimney():
 
 
 def brick_chimney_section():
-    """Brick Chimney Section, as its top one: the round, iron-banded shaft and its corbelled stone crown."""
+    """Brick Chimney Section, as its top one: the iron-banded shaft and its corbelled stone crown."""
     cv = Canvas(16)
     cv.hline(3, 12, 1, STACK_STONE[3])
     cv.hline(5, 10, 2, STACK_BORE)
