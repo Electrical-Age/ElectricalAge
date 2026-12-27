@@ -97,7 +97,7 @@ the arm pointed at. Its block state is a multipart of the parts in cadmodels `Ro
 `RobotRailModelTest`). `RailGraph` is the network in unloaded chunks too. The Rail Feeder (`eln:transparent_node@5569`,
 400 V, 10 kW, trips on an overvoltage) stands with its front against a rail and feeds its whole network with power and the
 RS485 bus on its right flank; feeders on one network share the load by what each has. Recipes: 8 rails from 4 iron plates,
-2 copper cables and a field bus cable; a feeder from a machine block, a high voltage cable, 5 iron plates, a field bus
+2 copper cables and a field bus cable; a feeder from a machine block, a copper cable, 5 iron plates, a field bus
 cable and a rail. Tests: `gametest/cases/RobotRailCases`.
 
 Poured out (Baughn 2026-12-25): crude, gasoline, diesel, heavy oil, residue and latex are liquid blocks (`eln:crude_oil`,

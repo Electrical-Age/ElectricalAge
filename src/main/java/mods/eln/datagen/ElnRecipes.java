@@ -2668,7 +2668,7 @@ public final class ElnRecipes extends ElnRecipesBase {
             "bBr",
             "ppp",
             'p', "plateIron",
-            'H', findItemStack("High Voltage Cable"),
+            'H', findItemStack("Copper Cable"),
             'b', stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get()),
             'B', findItemStack("Machine Block"),
             'r', stack(mods.eln.robotics.Robotics.ROBOT_RAIL_ITEM.get()));
