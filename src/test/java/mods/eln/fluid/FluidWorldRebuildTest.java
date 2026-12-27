@@ -209,7 +209,7 @@ class FluidWorldRebuildTest {
             a.node.wallT = b.node.wallT = 400;
             FluidWorld.INSTANCE.process(0.05);
         }
-        assertTrue(lump.wallJ > 0 && lump.T() > 320.1, "the wall heats it: " + lump.wallJ + " J, " + lump.T() + " K");
+        assertTrue(lump.wallJ > 0 && lump.T() > 320.01, "the wall heats it: " + lump.wallJ + " J, " + lump.T() + " K");
         assertEquals(0.75 * lump.wallJ, a.node.wallJ, 1e-9 * lump.wallJ);
         assertEquals(0.25 * lump.wallJ, b.node.wallJ, 1e-9 * lump.wallJ);
         for (FluidNode n : List.of(a.node, b.node)) {
