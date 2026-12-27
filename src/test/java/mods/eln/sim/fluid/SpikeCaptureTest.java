@@ -196,7 +196,8 @@ class SpikeCaptureTest {
             .withZone(ZoneOffset.UTC).format(Instant.now());
         // Simulate an earlier server run in the same UTC hour that reached shard 000003
         Path prior = dir.resolve("spikes-" + hour + "-000003.nd.gz");
-        Files.write(prior, new byte[2_500]);
+        // (it and one full new shard are over the cap, whatever a record compresses to: pruned at the first rotation)
+        Files.write(prior, new byte[2_600]);
 
         // Cap 4 KB, shard 1.5 KB: new run must start at 000004 (not 000001) and prune 000003 first
         SpikeCapture cap = new SpikeCapture(dir, 4_096, 1_536, 0, 0, 1, 64, false);
