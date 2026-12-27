@@ -40,4 +40,21 @@ class NetworkDumpTest {
         assertEquals(dtA[0], dtB[0], 0.0);
         assertEquals(NetworkDump.write(a, dtA[0]), NetworkDump.write(b, dtB[0]));
     }
+
+    /** A gas-only edge's width goes out and comes back (with a supply before it and without), and an old dump reads as none. */
+    @Test
+    void openGIsKept() {
+        for (double[] supply : new double[][]{null, {0, 1}}) {
+            Network net = new Network();
+            for (int i = 0; i < 2; i++) net.add(new Network.Node(1, 0, 1, false).fill(100, 1e5 * 0.9 / (287.05 * 293.15), 293.15));
+            Network.Edge e = net.connect(net.nodes.get(0), 1.0, net.nodes.get(1), 0.0, 5e-4);
+            e.gasOnly = true;
+            e.openG = 0.2;
+            e.supply = supply;
+            String text = NetworkDump.write(net, 0.05);
+            assertEquals(0.2, NetworkDump.read(text, new double[1]).edges.get(0).openG, 0.0);
+            String old = text.stripTrailing();
+            assertEquals(Double.NaN, NetworkDump.read(old.substring(0, old.lastIndexOf(' ')) + "\n", new double[1]).edges.get(0).openG, 0.0);
+        }
+    }
 }

@@ -19,9 +19,7 @@ public class ChimneyRender extends TransparentNodeElementRender {
     }
 
     /** Its height as it stands in the client's world (blocks, its own counted): to its crown, past MAX_STACK too. */
-    int stack() {
-        var level = tileEntity.getLevel();
-        if (level == null) return 1;
+    int stack(net.minecraft.world.level.Level level) {
         int h = 1;
         while (level.getBlockState(tileEntity.getBlockPos().above(h)).is(desc.section.get())) h++;
         return h;
@@ -30,7 +28,8 @@ public class ChimneyRender extends TransparentNodeElementRender {
     @Override
     public void draw() {
         front.glRotateXnRef();
-        desc.draw(stack() == 1);
+        var level = tileEntity.getLevel();
+        desc.draw(level == null || !level.getBlockState(tileEntity.getBlockPos().above()).is(desc.section.get()));
     }
 
     @Override
@@ -52,7 +51,7 @@ public class ChimneyRender extends TransparentNodeElementRender {
         int n = puffs.step(deltaT, plume == mods.eln.anim.Plume.NONE ? 0 : 12);
         if (level == null || n == 0) return;
         var p = tileEntity.getBlockPos();
-        int height = stack();
+        int height = stack(level);
         for (int i = 0; i < n; i++)
             if (desc.capped && height > 1) {   // (out all round, between the mouth and the rain cap)
                 double a = level.getRandom().nextDouble() * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);

@@ -13,7 +13,7 @@ import java.util.Locale;
  * species KEY GROUP KIND rho cpL cpV M tb lb
  * node V z H fixed U heat m0 m1 ... [w wallUA wallT]
  * edge a b fa fb g kind boost exchange conductance [gBack [qMax h0 speed eta [band [nozzle open drop [gas [setPa relief [gasOnly [anyPhase
- *     [rate phase minPa maxPa n supply0 .. supply(n-1)]]]]]]]]]       (n = 0: no supply)
+ *     [rate phase minPa maxPa n supply0 .. supply(n-1) [openG]]]]]]]]]]       (n = 0: no supply)
  * </pre>
  */
 public final class NetworkDump {
@@ -63,7 +63,7 @@ public final class NetworkDump {
             s.append(' ').append(h(e.rate)).append(' ').append(e.phase).append(' ').append(h(e.minPa)).append(' ').append(h(e.maxPa))
                 .append(' ').append(e.supply == null ? 0 : e.supply.length);
             if (e.supply != null) for (double x : e.supply) s.append(' ').append(h(x));
-            s.append('\n');
+            s.append(' ').append(h(e.openG)).append('\n');
         }
         return s.toString();
     }
@@ -140,6 +140,7 @@ public final class NetworkDump {
                             e.supply = new double[n];
                             for (int j = 0; j < n; j++) e.supply[j] = d(w[29 + j]);
                         }
+                        if (w.length > 29 + n) e.openG = d(w[29 + n]);
                     }
                 }
                 default -> {
