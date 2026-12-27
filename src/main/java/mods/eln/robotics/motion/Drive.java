@@ -1,7 +1,7 @@
 package mods.eln.robotics.motion;
 
 /**
- * A servo drive's electrics and what its energy pays for (one 200 V tier, Baughn). Its top speed follows the line
+ * A drive's electrics and what its energy pays for. Its top speed follows the line
  * voltage, so a sagging supply makes the axis slow and below the stall share it holds; and it never moves further in a
  * tick than the energy it got pays for: moving against the net force (the load less the counterweight) costs the work
  * over the efficiency, moving with it costs nothing (idle losses are the machine's own draw, not counted here). Pure
@@ -9,6 +9,10 @@ package mods.eln.robotics.motion;
  * <p>
  * ratedLoadKg is the net load (over the counterweight) it lifts at full speed on its rated power; heavier, it gets
  * no more power and goes slower.
+ * <p>
+ * A robot's axes (Baughn: 400 V): a run up or down carries its weight, a level one its wheels' friction, a turn a fixed
+ * energy per kg (travelForce, turnTorque; a turn's positions are radians, its force a torque). Getting up to speed isn't
+ * billed.
  */
 public record Drive(double nominalVolts, double vmaxNominal, double accel, double idleWatts, double efficiency,
                     double ratedLoadKg) {
@@ -22,6 +26,20 @@ public record Drive(double nominalVolts, double vmaxNominal, double accel, doubl
     public static final double OVERSPEED = 1.1;
     /** Gravity, m/s^2. */
     public static final double G = 9.81;
+    /** A robot's wheels on its rail: friction as a share of its weight, on every run. */
+    public static final double FRICTION = 0.03;
+    /** What a quarter turn costs, J/kg. */
+    public static final double TURN_J_PER_KG = 1;
+
+    /** The force (N) along its way that a robot of this mass runs against: friction, and its weight going up; under 0 going down. */
+    public static double travelForce(double kg, net.minecraft.core.Direction way) {
+        return kg * G * (FRICTION + way.getStepY());
+    }
+
+    /** The torque (J/rad) a turning robot of this mass runs against: a quarter turn comes to TURN_J_PER_KG. */
+    public static double turnTorque(double kg) {
+        return kg * TURN_J_PER_KG / (Math.PI / 2);
+    }
 
     /** Top speed (m/s) at this share of nominal voltage: 0 below the stall share, at most OVERSPEED x nominal. */
     public double vmaxAt(double voltageRatio) {

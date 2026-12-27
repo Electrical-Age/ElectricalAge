@@ -1,10 +1,11 @@
 package mods.eln.robotics.motion;
 
 /**
- * One move of a servo axis: from a position and velocity at a start tick toward a target, with a speed and an
+ * One move along or about an axis: from a position and velocity at a start tick toward a target, with a speed and an
  * acceleration limit (a trapezoidal profile, or a triangle when the move is too short to reach full speed; a start
- * velocity against the target first brakes to rest). Positions are metres along the axis, time in ticks. A pure
- * function of time, so server and clients evaluate the same motion from the same few numbers (no position traffic).
+ * velocity against the target first brakes to rest). Positions are metres along the axis (a turn's: radians), time in
+ * ticks. A pure function of time, so server and clients evaluate the same motion from the same few numbers (no position
+ * traffic).
  */
 public record Segment(long startTick, double from, double v0, double to, double vmax, double accel) {
     public Segment {
