@@ -438,7 +438,7 @@ public static List<String> tooltip(MachineView v) {
 ## Machines inside EA itself
 
 Everything above is for a machine on your own block entity: that is the only kind another mod can make. EA's own
-devices can be machines too (the Linear Servo Drive is one). They are written inside EA, on EA's element classes, with
+devices can be machines too (the 48 V Computer is one). They are written inside EA, on EA's element classes, with
 `mods.eln.api.element`, which is not in the eln-api jar. This section is for EA's developers; you can skip it.
 
 The two kinds compared:

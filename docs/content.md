@@ -314,16 +314,6 @@ same metal in the output slot with room is topped up and set to the pipe (`PipeK
 waits. One kit a Start; Stop keeps the progress; changing the pipe or the length scraps it. Model
 `mods.eln.cad.models.PipeBender`; JEI `compat/jei/PipeBendingCategory`; GameTests `PipeBenderCases`.
 
-The servo layer (`robotics`, Baughn 2026-11-02: the servo layer first, 200 V only): the Linear Servo Drive (transparent
-node `eln:transparent_node@5504`, `linear_servo_drive`), `eln:servo_rail` and `eln:station_marker` (plain blocks with
-checked models, `ServoParts`), and the elevator car entity `eln:elevator_car` (not saved, not summonable). Recipes: the
-drive is an Electrical Motor in a Machine Block with a Copper Cable, two Signal Cables and four iron plates; 8
-rails from 6 iron ingots and 3 iron plates (standing up the drive's top for an elevator, or lying along a flank for a level run); the Station Marker stays registered for old worlds but has no recipe and is hidden from the tab. Behaviour:
-porting-notes.md ("New in 26.x: the servo layer").
-The Track Kit (`eln:track_kit`, `node/voxel/TrackKitItem`, track B 2026-11-27): a length of servo track, 1 block per
-Servo Rail (a shapeless recipe makes a 1-block kit from one rail; more rails click into it like plates into a pipe kit).
-Laid on the shared placer (`TrackPlacer`) from a Linear Servo Drive with no rail on its top; saved on the drive.
-
 `entity/ReplicatorEntity` (`ElnRegistry.REPLICATOR`, spawn egg `REPLICATOR_SPAWN_EGG`), plus its AI classes in
 `entity/`. `entity/ReplicatorPopProcess`: during thunderstorms it spawns replicators near players in the overworld
 (dark air, within 100 blocks, at most 100 replicators). Client renderer: `client/entity/ReplicatorRenderer`. Damage

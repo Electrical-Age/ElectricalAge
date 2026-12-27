@@ -66,7 +66,7 @@ code on purpose.
 | Pipe leaks, bursts' jets, relief valve outlets | a jet's particles (server): steam's cloud, a flue's smoke, a liquid's splash or colour | `SteamJet`, `Plume.jet()` for gas | lib (gas) |
 | Anvil (weld sparks) | particles | `Emitter` | lib |
 | Heat furnace, fuel heat furnace | flicker | hand-written | own |
-| Switch, VU meter, gate sources, fire detector, source, lamp supply, entity sensor, emergency lamp, redstone in/out, bus button/light/floor sensor, turret, data logger | LEDs with halos or mixed states | inline | own |
+| Switch, VU meter, gate sources, fire detector, source, lamp supply, entity sensor, emergency lamp, redstone in/out, bus button/light, turret, data logger | LEDs with halos or mixed states | inline | own |
 | Boiler (gauge glass), oil separator (basin) | levels | `Fill` | lib |
 | Still Pot (sight glass), fractionating column base (level gauge) | the liquid's layers, each in its colour (Lashtear 2026-11-28: the glass showed a painted level when empty; Baughn: do it properly) | `oil/SightGlass` (published by the element on a 2 % change, drawn by `SightGlassRender`), `Fill` a layer | lib |
 | Tanks | layered liquid columns | `TankDescriptor.drawScaled` (`Fill` a layer) | lib |
@@ -75,5 +75,5 @@ code on purpose.
 | Energy meter | disk, odometer | client integration of power | special |
 | Watch | hands | world time | special |
 | Suspended lamp | sway | damped spring (`LampSwing`); random forcing outdoors only, indoors it comes to rest and bakes (rendering.md) | special |
-| E-bike, elevator car, hand drill | wheels, car, bit | tick + partial tick (entities/items) | special |
+| E-bike, hand drill | wheels, bit | tick + partial tick (entities/items) | special |
 | Turret | yaw, elevation | `SlewLimiter`, also simulated on the server | special |

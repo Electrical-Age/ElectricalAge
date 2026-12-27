@@ -260,21 +260,6 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 - FE exporter since the Machine API: `energyBuffer`, `inPowerFactor`, and the machine keys; `loadUc` and
   `powerInResistorR` (its resistor, now the machine) are no longer read. Both its older saves load
   (`wp11_legacy_exporter_save`, `wp11_exporter_old_save`).
-- Linear Servo Drive (`robotics/servo/LinearServoDriveElement`): `clock` (long, the drive's own tick count; segments
-  start on it, and it stops while its chunks are unloaded), the current segment `segStart` (long), `segFrom`, `segV0`,
-  `segTo`, `segVmax`, `segAccel` (blocks and ticks), `target`, `fault` (byte: 0 none, 1 obstructed, 2 overheat, 3 no
-  rail, 4 overvoltage), `axis` (byte, absent: up), `speedLimit` (double, only if > 0), `addr` (int, only if != 0),
-  `panelBase` (int, only if != 0), `panel` (int array), `panelLit` (int, only if != 0; the removed `proportional` key
-  is ignored on load), `carMost`/`carLeast` (the car's UUID), `track` (int array, absent without
-  one: a laid track's points in voxels, x y z and a stop flag (0/1) per point, exactly as TrackPlacer.lay made them, so
-  TrackPlacer.build rebuilds the same path; track B 2026-11-27); its power, heat and signals are a
-  Machine API machine (the `api.machine.*` keys above: buffer, temperature, a trip, running; parts `powerUc`,
-  `in0Uc` setpoint, `in1Uc` enable, `out0Uc`/`drive0*` in-position, `out1Uc`/`drive1*` fault). Before the API (never
-  shipped, no upgrade path) it wrote `powerUc`, `setpointUc`, `enableUc`, `inPositionUc`, `faultOutUc`, `thermalTc`
-  and `inPositionProcess*`/`faultProcess*`; a save with those loads with a fresh machine. The elevator car
-  entity is not saved (`noSave`, `shouldBeSaved` false): the drive finds it by UUID within a session, else spawns it
-  again where its segment says. A stopped car's floor ghost (GhostBlock tFloor, UUID 0x5E7A, observer the drive) is an
-  ordinary saved ghost, so a player logging in on a car mid-shaft stands on it before the car is back.
 
 Solar panels (2026-11-25): `pvU` (last operating voltage, a warm start) and `panelTc` (panel temperature, Tc scale);
 saves before carry `powerSourceP`/`powerSourceUmax`/`powerSourceImax`, which are ignored (re-derived each tick).
@@ -311,14 +296,20 @@ the preset. The breaker saves `tripAmps` and the fuse holder `rating` (0: the ca
 - The 1.12 damage id is the device id: `eid` / `EID<n>` in node NBT and in client packets
   (`node/DescriptorRegistry.getDescriptor(int legacyDamage)`). Renumbering a device orphans every saved copy.
 - Descriptor keys of 1.12 (`EnergyConverterElnToOther*`) are only read by `ExporterSaveUpgrade`; keep them.
-- 26.x additions follow the same rule: e.g. `eln:transparent_node@5504` (`linear_servo_drive`, group 86), the blocks
-  `eln:servo_rail`, `eln:station_marker` and the entity `eln:elevator_car` (`robotics/Robotics`; not yet in a release,
-  so they may still change before shipping).
+- 26.x additions follow the same rule: e.g. `eln:transparent_node@5568` (`computer`, group 87) and its items
+  `eln:floppy_disk`, `eln:applications_disk` (`robotics/Robotics`).
 - Removed devices keep their entry (and so their id and registry name) in `eln-ids.json`, unregistered, e.g. EA copper
   ingot (`shared_item@513`, 2026-10-11), EA copper ore and the copper tools and armour, and the 48V/230V heat turbines (`transparent_node@257` `50v_turbine`, `@264`
-  `200v_turbine`; Baughn 2026-11-23). Never give such an id or name to a new device. A saved node of a removed device
+  `200v_turbine`; Baughn 2026-11-23), and the first servo layer's Linear Servo Drive (`transparent_node@5504`
+  `linear_servo_drive`) and Floor Sensor (`six_node@7494` `floor_sensor`; 2026-12-27). Never give such an id or name to a new device. A saved node of a removed device
   loads as a kept orphan (unknown `eid`, above), so it is written back unchanged; vanilla drops its block and item stacks
-  as unknown registry entries. Tested by the GameTests `wp10b removed heat turbine *`.
+  as unknown registry entries. A removed six-node device is one face of a block that loads: the face is kept, taken
+  and written back unchanged. Tested by the GameTests `wp10b removed heat turbine *`, `wp10b removed servo drive
+  linear_servo_drive` and `wp10b removed floor sensor floor_sensor`.
+- Removed with the servo layer, never in `eln-ids.json`, and not to be used again either: the blocks `eln:servo_rail` and
+  `eln:station_marker`, the items `eln:track_kit` and `eln:elevator_disk`, and the entity `eln:elevator_car` (never
+  saved). Vanilla drops them as unknown registry entries. A stopped car's floor ghost (UUID 0x5E7A) was an ordinary
+  saved ghost.
 - Block-entity alias: `eln:energy_converter_eln_to_other_entity` -> `eln:transparent_node` (`ElnRegistry`), for
   chunks saved while the exporter had its own BE type.
 

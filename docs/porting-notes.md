@@ -656,113 +656,6 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   GuideME optional). Book + 4 copper cables; every player gets one once, when a slot is free (persisted NBT
   `eln_handbook_given`). EA ships a stub start page; a content mod adds pages under `guides/eln/handbook/` in its own
   namespace and calls `Handbook.setStartPage` (`mods/eln/handbook`, `HandbookCases`).
-- New in 26.x: the servo layer (`mods/eln/robotics`; Baughn 2026-11-02: the servo layer first, 200 V only, players ride
-  the carriage now: "an elevator would be the earliest truly useful output"). The first device is an elevator:
-  - A Linear Servo Drive (`eln:transparent_node@5504`) with a Servo Rail mast on its top, 2 to 32 blocks, moves an
-    elevator car up and down on the drive's front side: a cabin 3 x 3 x 3 outside (Baughn 2026-11-05; about 2.5
-    inside) over the 3 x 3 blocks in front of the drive, its back wall on the rail side, the side walls and roof solid,
-    the front (away from the rail) open. The plate is the car entity (3 x 3 x 1/16); the walls and roof are its part
-    entities (`CabinWall`, thin boxes from the car's frame), solid as the plate is: on the client to its own player,
-    on the server to every creature but players. The whole cabin sweeps the shaft (a block or a creature outside it in
-    the way stops it); creatures already in the cabin go with it. A stopped car has floor ghosts under all 9 blocks.
-    GameTest `servo_elevator_cabin_walls_hold`.
-  - The car's panel (`ElevatorPanel`, a thin board inside the back wall; Baughn 2026-11-05: real parts in it): 3 x 4
-    slots, each empty or holding an Addressable Button or Light, put in by clicking a slot with one in hand (sneak with
-    an empty hand: it comes back). Slot i's address is the panel's first address (the drive's screen, "Car panel
-    from") plus i, left to right and top to bottom as a rider sees them. A button slot sends `press` from its address
-    when clicked; `power` to a slot's address lights its lamp. The drive keeps the slots (NBT `panel`, `panelBase`,
-    `panelLit`; they drop when it's broken) and a bus port per filled slot on its own bus (the travelling cable:
-    nothing moves block to block); the car shows them (synced entity data). GameTest `servo_elevator_car_panel`.
-  - Floor Sensor (`sixnode/busdevice`, id `6 + (117 << 6)`; Baughn 2026-11-05: floors found by sensors, not markers):
-    the proximity sensor's model, an address in its screen, a bus pin in a voxel block. Register 0 is 1 while a car
-    stands with its floor level with the floor of the sensor's block, up to 4 blocks across; when that starts it sends
-    `arrive` (index 0) to everyone from its address. Recipe: an Electrical Entity Sensor, a cheap chip and Field Bus
-    Cable. GameTest `servo_elevator_floor_sensor`. The car's floor
-    stops level with the drive's foot at the bottom and with the top rail block at the top.
-  - Commands (Baughn 2026-11-05: the drive is a plain actuator, an addressed RS485 device; no Station Markers, no
-    setpoint bands, no panel stepping): its setpoint wire, a share of the travel to the nearest block, while connected;
-    else its registers on the bus: 0 target (blocks above its foot), 1 position, 2 speed limit (m/s, 0 none), 3 state
-    (idle, in position, moving, fault), 4 load (kg). It takes `write` (0 and 2), answers `read` with `reply` to the
-    asker, and sends `fault` (its code) to everyone when a fault starts. Its address (17..255, NBT `addr`) is set in
-    its screen (an empty hand). Every planned stop is on a whole block. The Station Marker stays registered (worlds
-    that hold one load cleanly) but has no recipe, isn't in the tab, and a click says it's no longer used; the old
-    `proportional` NBT key is ignored. The car's panel accepts Addressable Buttons and Addressable Lights (see above).
-  - Connections: 200 V on the back. Every pin is on a flank's floor edge (Baughn 2026-11-05: a ceiling pin can't be
-    wired with the rail on top; several pins per edge, as the displays): seen facing the flank, the left flank has the
-    setpoint in the middle, in-position on its left and position (share of the travel) on its right; the right flank
-    enable in the middle (unconnected counts as enabled), fault on its left and the bus on its right. A plain cable
-    meets only the middles; voxel cables meet each pin (Machine API 1.1: `CablePosition.FLOOR_LEFT`/`FLOOR_RIGHT`,
-    `bus(face, position)`, `FacePins`, `VoxelNode.connectPeerPins`). GameTests `servo_elevator_driven_over_the_bus`,
-    `servo_elevator_follows_its_setpoint_wire`.
-  - Each client steps its cars from its own set (`ElevatorCar.CLIENT`), kept by identity: Entity's equals is its id,
-    and a car left over from before a relog in the same client process (a disconnect removes no entities) hid the new
-    session's car with the same id, which then never moved on that client (AdventurAgent 2026-11-26, live since the
-    servo layer). Cars of a level gone are dropped as the client steps them.
-  - Level runs (Baughn 2026-11-26: one path system for servo cars, straight paths in any direction first, curved tracks
-    later): the car moves along a `motion/Path` (`StraightPath`: origin + axis x s). A rail placed on the drive's top
-    stands up, or lies along the flank the player looks along (not 60 degrees or more down); laid on that way, beside
-    the car at its height (a guide rail on the cabin's back wall, so the drive's faces stay free for its cables), it
-    makes a level run: the car goes as far as the rail beside it (2 to 32 rail blocks past the one on the drive; the
-    registers count blocks along the path). The drive takes its direction from the rail on its top (`scan`) and saves it
-    (NBT `axis`, absent: up), so a reload with the top rail gone keeps the car on its run; the rail turned another way
-    puts the car back at the start of the new path (riders other than players stay where they were) and removes its old
-    floor ghost. A level run is read only as far as its chunks are loaded (reading on would load them), and its clock
-    stops while the ground the car stands on or moves into next isn't loaded. The load's force is its weight times the
-    path's grade where the car is, so a level run costs only its idle draw. Floor ghosts, obstruction and riders as on
-    an elevator; a creature jumping clear of the plate on a level run isn't carried (the trailing wall can pass through
-    it). A Floor Sensor beside a level run reads a stopped car level with its floor, as it does an elevator's. GameTests
-    `servo_level_run_moves`, `servo_level_run_obstruction`, `servo_level_run_reloads_mid_move`,
-    `servo_level_run_reloads_without_its_top_rail`, `servo_level_run_turned_to_an_elevator`, `servo_rail_placement`.
-  - Electrics: a Machine API consumer (`Machines.forElement`, the API's first new device): 200 V, rated ~3 kW (40 W
-    idle plus lifting 120 kg net, two riders over the counterweight, at full speed; tsugumi-lab's choice),
-    `Brownout.SLOW`. Each tick it asks for its step's work against the net weight over 80 % (a counterweight balances
-    the car and 40 kg; players count 80 kg, other creatures by size): a car carrying more than 40 kg pays to go up, an
-    empty or lighter one pays to go down (it lifts the counterweight), and the other way costs only the idle draw. It
-    moves only as far as what it got pays for: short, it goes on from there at the speed paid for, its new top speed what the line keeps
-    delivering (continuous in position; the speed steps down, a lift braked by its load). So a weak or starved line, or
-    a load over its rating, makes a slower car that still arrives; the machine's buffer (two ticks of rated power) can
-    pay for a faster first second. Top speed also follows the line: 2 m/s at 200 V, 1 m/s^2, a sag or recovery
-    mid-move retargets it (up only once energy piles up in the buffer, so a starved car doesn't surge and fall back);
-    below 30 % of 200 V it holds, and runs again after half a second over 35 %. On a line weaker than it, the API keeps
-    it at the line's maximum power (about half the volts) instead of pulling the line down.
-  - Heat and trips (the API's heat model): 4 kJ/K, 4 W/K to the ambient where it stands (EA's Ambient), heated by
-    the idle draw and the motor's losses; 80 K over its ambient (as the old drive: 100 C at 20 C, 170 C in the
-    Nether, where it idles at 100 C) it trips, faults and holds, and runs again 3 s after it is 30 K under that (as the
-    old drive's 50 K over ambient). The API's trip is a rise over ambient, so a hot biome costs it no margin. Over 1.3x 200 V it trips (fault "overvoltage") and
-    holds until the line has been under 1.1x for 3 s: a servo amplifier's protection, so it never burns. A trip stops
-    the car dead, as any fault; a dead line brakes it where it can (lifting, it stops at once). Reloaded mid-move, its machine runs
-    on (the API keeps a running machine's state).
-  - Safety: before each step the car and its riders are swept to the next position; a block or a creature that isn't
-    riding stops it dead (fault; it clears on the next call or an enable toggle). Disabled, it stops at the next whole
-    block it can; a dead line brakes it where it can.
-  - Sync (design: Argon's review): the drive owns the motion (a Segment on its own saved clock, which stops while its
-    chunks are unloaded) and places the car on the server; clients get the segment (`SegmentPayload`) and run it on a
-    local clock, carrying their own player after its tick. The car has no vanilla position sync and is not saved. On
-    the server it is solid to mobs and items, which it carries, but not to players, whose positions there are a round
-    trip late. A stopped car has a floor ghost under its plate (a player logging in on it stands on that). A mixin
-    keeps a rider from the floating kick when allow-flight is off.
-  - Departures from the design: the panel is a part entity (the car's collider is only its plate, so the plate can't
-    also be the panel's hitbox; its id is the server's entity counter's, sent in the car's spawn packet, never assumed
-    to be the car's + 1); joiners get the segment in the car's pairing bundle rather than in startSeenByPlayer
-    (which runs after the spawn bundle); on the server, riders' sweep is clipped to the car's column (a rider's
-    overhang meets the landing, it doesn't fault the car) and a player up to 1 m off the top (a round trip late) still counts as a rider.
-  - Tests: `ServoCases`, `DriveTest`, `SegmentPropertyTest`, `StationsTest`, `RidersTest`, `SegmentPayloadTest`.
-  - Curved tracks (track B, Baughn 2026-11-27): a Track Kit (`TrackKitItem`) on the shared placer (`TrackPlacer`, a
-    `RoutePlacer.Spec`) lays a track from a drive with no rail: corners clicked at any heading (block centres), a
-    sneak-click a stop the track runs straight through (the next leg kept in line; the last point sneak-clicked undoes),
-    the last point clicked again finishes. Corners round into arcs as wide as their legs allow (each leg shared between
-    its corners, 1.5 m kept straight at stops and ends), at least 3 m; 2 to 64 m. The drive keeps it (NBT `track`) and
-    its car follows `motion/TrackPath` (s = arc length: Baughn, integer distances not needed on a curved track): its
-    stops are the ends and the straight-through points, register 0 and the setpoint go to the nearest, a disabled car
-    brakes to the next, floor ghosts at stops; corners at most sqrt(LATERAL_ACCEL r). Clients get it by `TrackPayload`.
-    On a track that isn't one straight axis run the cabin is round (`ElevatorCar.round`): riders kept within 1.44 m of
-    its centre (client for its player, server for creatures: `Riders.clampInside`), 24 thin world-aligned rim posts
-    (`CabinWall` POST) against outsiders and reach, a door of posts within 40 degrees of away-from-the-rail, open only
-    standing at a stop; drawn with a beam for the rail 2 m beside the car (no rail blocks). Walled cabins keep to
-    straight axis runs. GameTests `servo_track_kit_lays`, `servo_track_runs`, `servo_track_round_cabin`,
-    `servo_track_corner_speed`. Track Kits stay out of the Toolbag (Baughn: "hard to fit a railway in a bag that size"; its
-    sneak-click opens the radial, which a stop needs). Not yet: the car's panel stays at the
-    walled cabin's back wall.
 - Tools (Baughn 2026-11-03): a pickaxe breaks machines, devices and pipes as fast as stone, shears break cables as fast
   as wool; in a block holding both, the part under the crosshair decides. No part breaks in under two ticks, so with
   vanilla's pause after each block it is at best one part per 7 ticks (`node/BreakTool`, `BreakToolCases`).
@@ -812,7 +705,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   Desulphuriser", "230 V Industrial Resin Collector", "400 V Steam Cracker"; so do
   "400 V Auto Miner", "48 V Smelter" and "48 V Steam Oven" (Baughn 2026-12-22). The Electrical Furnace has no voltage of
   its own: its heating element sets it, and its tooltip says so. The same day the other line-powered devices followed: "400 V
-  Electrical Anvil", "400 V Experimental Transporter", "48 V Computer", "230 V Linear Servo Drive", "48 V Small Active
+  Electrical Anvil", "400 V Experimental Transporter", "48 V Computer", "48 V Small Active
   Thermal Dissipator", and the antennas by voltage instead of Low/Medium/High ("48 V Power Transmitter Antenna").
 - Device refusals on the action bar (todo #554, Baughn 2026-11-21): placement refusals, the pole spans' and pole gear's
   messages, a burnt device's repair hint, mode toggles (electrical tools, flashlight), the brush
@@ -1058,7 +951,7 @@ Stored links; persistence.md (`lf`, `ld`).
   0.025 instead of the MV cable's 0.1 ohm, at its 10 A 0.75 V less drop (under 1% more power).
   On a line weaker than the machine (its resistance above the machine's), they now draw the line's maximum power at
   about half its volts instead of their resistor's power far below that: the API's slow consumers plan on the line
-  the solver shows them (its Thevenin equivalent at their terminal, read after each step), so alone they never pull it down past its maximum power (found with the Linear Servo Drive). A row of
+  the solver shows them (its Thevenin equivalent at their terminal, read after each step), so alone they never pull it down past its maximum power. A row of
   them on one weak line shares it as their resistors did (in proportion to their ratings, settling at their rated
   resistances when only the row together is heavier than the line); one heavier than the line takes the most it can
   beside the others (`BenchTest.slowConsumersShareAWeakLine`).
@@ -1261,9 +1154,6 @@ In the port:
 - Other languages: only the generated `en_us`; 1.12's 40+ `.lang` files to convert.
 - Config: the rest of the 1.12 balancing values.
 - In-game wiki guide (`wiki/Data.java` only collects descriptor groups), ore regeneration.
-- Servo layer: larger platforms (curved tracks with round cabins, drive bus I/O, and `LinearServoDriveScreen` are now
-  implemented). Other players and mobs riding a car are drawn by vanilla's interpolation,
-  so they may trail the car by a tick or two; only the local player is carried in step with it.
 
 ## Open questions
 
@@ -1393,7 +1283,7 @@ on 1.7.10) onto 26.x.
 - Field bus packets (Baughn 2026-11-05: the bus becomes an RS485 bus). A packet is `[target][source][type][payload]`
   (`Packet`, `PacketType`): target 0 is a broadcast, 1..16 the colour channels (dye id + 1), 17..255 devices; source
   is the sender's address. Each type has a fixed payload (an index byte, a float, or both): 1 signal, 2 press,
-  3 power, 4 write, 5 read, 6 reply, 7 fault, 8 arrive; `Packet.decode` drops unknown types and wrong lengths. What
+  3 power, 4 write, 5 read, 6 reply, 7 fault, 8 arrive (reserved: the removed Floor Sensor sent it); `Packet.decode` drops unknown types and wrong lengths. What
   ports send in a tick is delivered at the start of the next (`Bus.swap`), ordered by source, then by order of
   sending, at most `Bus.CAP` (64) a bus a tick; the rest are dropped and counted (Jade on the cable: `Packets`). A
   packet reaches every listening port it is for except its sender: a broadcast all of them, a channel's the ports
@@ -1489,6 +1379,14 @@ on 1.7.10) onto 26.x.
   names `50v_turbine` / `200v_turbine` stay in `eln-ids.json` and are never reused. A saved turbine node becomes a kept
   orphan (persistence.md); a leftover block or item stack of them is dropped by vanilla as an unknown registry entry.
   GameTests `wp10b removed heat turbine 50v_turbine` / `200v_turbine` (replace `wp10b turbine`).
+- **The first servo layer removed from the code** (approved by Baughn, 2026-12-27: nobody has any of it in game, and a
+  redesign replaces it). Gone: the Linear Servo Drive, Servo Rail, Station Marker, Track Kit and laid tracks, the
+  elevator car with its panel and the mixin that kept its riders from the floating kick, the Floor Sensor, the Elevator
+  floppy, and Janet's `drive/*` helpers in the computer's ROM. The drive's and the sensor's ids (`transparent_node@5504`,
+  `six_node@7494`) stay in `eln-ids.json`, and no name of the gear is used again; what a world saved of it loads as
+  kept data (persistence.md). Kept: `robotics/motion`'s `Segment` and `Drive` (motion that goes only as far as its
+  energy pays for), and packet type 8 `arrive`, reserved. GameTests `wp10b removed servo drive linear_servo_drive`,
+  `wp10b removed floor sensor floor_sensor`.
 - Pipe valves pass what stands at their own place in the run (Baughn 2026-11-24: "unrealistic plumbing"): on a level
   run the bottom of the bore at the valve, so liquid along the bottom goes through; on an upright run the valve's own
   height. They drew half way up each piece of pipe before and after them (since valves came in, 2026-10-18), so a run

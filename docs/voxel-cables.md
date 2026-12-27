@@ -728,7 +728,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     (`VoxelNode.canAddRouted`: device bodies, plates, kept slots, what is left of an imitated block, other cables)
     except cables it joins at a route join. `RouteGateCases`.
     A pipe route goes through the same gate (`PipePlacer.validated`; what it asks of both kinds is
-    `RoutePlacer.unready` and `mayNotBuild`), below; tracks have none.
+    `RoutePlacer.unready` and `mayNotBuild`), below.
   - The client's route view (for routing on the client): `RouteView.live`/`snapshot` over a client level read each voxel
     block from what it publishes (`VoxelNodeEntity.clientVoxels`: its parts, the slots' devices with their place, front
     and pins and the kept face slots, `VoxelNode.writeRouteSlots`, and the imitated block), as the server's node fills
@@ -750,7 +750,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     next 2 across the face, and the face's own voxel along its normal; so every hit in a cell resolves to the same surface end. `RoutePlacer.use` takes it for that click only: for
     another plan or revision, unreadable, or found for other ends than the server resolves, the server routes as
     before; otherwise the gate replays it (G1) and lays it, or refuses with the reason ("Can't add the waypoint: ...",
-    "Can't lay: ..."). Tracks send no path (`Spec.readPath` null): the server routes them. (The server's own pipe route
+    "Can't lay: ..."). (The server's own pipe route
     passes the gate too.) `RouteClientClickCases`, `RouteClientPipeCases`.
   - The preview runs on the client while a cable or pipe route is being laid (`RoutePreviewDriver`; the client's one:
     `ClientRoutePreview`, drawn by `client.RoutePreviewClient`): each tick the aim's end (above) and the client's copy of
@@ -767,7 +767,7 @@ retired on 2026-11-29 once a router change (pin reach) passed it unchanged (Baug
     click. A server's own search that ran out of time (`PipeRouter.TIME_BUDGET_MS`, less than the client's) says that,
     and "If previewed, click again."; a note wider than the screen goes on several lines (`RouteNoteHud`). What differs between the
     kinds is in their `Spec`, nothing else asks which kind it is, but for the growing search (`Spec.grows`), cables' alone.
-    The server still resolves every aim's end and draws the start marker, and previews on its worker: tracks; a route
+    The server still resolves every aim's end and draws the start marker, and previews on its worker: a route
     whose start or a waypoint lies where the player's client has no chunks (`RouteSync.sees`: a wall to its router; told in
     the plan packet); and with `-Deln.serverCablePreview=true` on the server cables and pipes too, as before G4.
     `/elnc routedebug` says how long each answer took from the aim. `RouteClientClickCases.PreviewCase` and
@@ -1028,7 +1028,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
   (`RoutePlacer.nearPort`, `Click.last`; Baughn 2026-12-25: a floor click by a machine used to finish at once, so no
   waypoint could be set near one); never back at the start spot,
   neither as the first waypoint nor as the finish; a cable's or pipe's route takes at most 64 waypoints
-  (`RoutePlacer.MAX_WAYPOINTS`, one a block over a full kit; not a track's); sneak-click takes back a waypoint (and draws the route left as
+  (`RoutePlacer.MAX_WAYPOINTS`, one a block over a full kit); sneak-click takes back a waypoint (and draws the route left as
   particles) or cancels; a failed click's note says how to cancel the route; a route lapses (`RoutePlacer.lapse`: another
   dimension or item, a minute idle, too far), checked each tick and on each click. A player has one route, of either
   kind. The pipe kit's old one-straight-block click is gone (Baughn). A pipe route may start and end on pipes
@@ -1130,7 +1130,7 @@ with links explicit (frozen) and joints drawn; taking a support away breaks what
 - **Pipe kits hold stock** (Baughn 2026-12-05, the pipe bender; `PipeKitItem`): one kit per metal (iron, alloy; the old
   large alloy kit item is an alloy kit set to XL light, converted when a player carries it: `KitItem.tick`). Its
   `kitLen` is stock: voxels of size-1 standard pipe of its metal, up to `PipeKitItem.CAPACITY` 16384 (`KitItem.capacityOf`;
-  cable and track kits keep `KitItem.MAX`). The pipe it lays is a setting (`pipeSize`, `pipeLight`: `PipeKitItem.specOf`,
+  cable kits keep `KitItem.MAX`). The pipe it lays is a setting (`pipeSize`, `pipeLight`: `PipeKitItem.specOf`,
   default its metal's old pipe), set by its own radial (sneak-right-click in the air: `ToolbagItem.openKitRadial`, the
   Toolbag's radial with one metal); a route on goes on in the new pipe, from its start through its waypoints
   (`RoutePlacer.relay`). A voxel laid takes `PipeSpec.stockPerVoxel` (size^2 x 0.4 for a light wall):

@@ -39,7 +39,7 @@ GlSubmit.submit(frame, pose, collector, light)      per batch: collector.submitC
 - Render classes are server-safe (the BE holds them and the BE class loads on the server); no client imports in them.
 - Extract/submit caveat: `submit` reads the render objects live (not a snapshot). Fine while extract and submit share the render thread in one frame; if submit moves threads, render state must snapshot what `draw()` reads.
 - `node/voxel` parts are not drawn per frame: `client/render/VoxelModel.java` bakes them into the chunk mesh (blockstate model type `eln:voxel_node`). See voxel-cables.md.
-- The FE exporter blocks use CAD-generated baked block models (`build/generated/cad/assets/eln/models/block/energy_converter_{lvu,mvu,hvu}.json`, `neoforge:obj`, `Converter::models`); their render object only carries GUI values. `Headlamp`, `ServoParts`, `TankCartParts` and `Chimney` (its sections) also generate `BlockModel`s (`docs/cad.md`).
+- The FE exporter blocks use CAD-generated baked block models (`build/generated/cad/assets/eln/models/block/energy_converter_{lvu,mvu,hvu}.json`, `neoforge:obj`, `Converter::models`); their render object only carries GUI values. `Headlamp`, `TankCartParts` and `Chimney` (its sections) also generate `BlockModel`s (`docs/cad.md`).
 - Outlines: `client/render/KitOutline.java` (cable kit preview from the server's `KitPreview`), `client/render/ChiselOutline.java` (the chisel's brush box, size and shape, computed on the client from `ChiselItem.brushBox` / `ChiselBrush.box`, the same geometry as carving), both on `ExtractBlockOutlineRenderStateEvent`.
 
 ## OBJ models
