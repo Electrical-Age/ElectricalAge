@@ -31,8 +31,8 @@ public class RobotMenu extends AbstractContainerMenu {
     private static final int STATIONS = 0x1000;
     /** How many rails a jog goes; the button is ORDERS + the order + 16 times the step's index. */
     public static final int[] STEPS = {1, 5, 25};
-    /** How far off a pendant works, and how far off the robot's own screen (blocks). */
-    public static final double PENDANT_RANGE = 128, REACH = 8;
+    /** How far off a pendant works, and how far off the robot's own screen stays open (blocks). */
+    public static final double PENDANT_RANGE = 128;
     /** The ticks between two looks at what is shown; its stations are looked for every fifth (a network may be large). */
     private static final int LOOK = 4;
 
@@ -142,7 +142,7 @@ public class RobotMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player p) {
-        return robot == null || robot.isAlive() && p.level() == robot.level() && p.distanceToSqr(robot) < (pendant ? PENDANT_RANGE * PENDANT_RANGE : REACH * REACH)
+        return robot == null || robot.isAlive() && p.level() == robot.level() && p.distanceToSqr(robot) < PENDANT_RANGE * PENDANT_RANGE
             && (!pendant || holds(p, robot));
     }
 

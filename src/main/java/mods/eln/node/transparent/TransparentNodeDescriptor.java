@@ -141,6 +141,11 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
     }
 
 
+    /** The front it takes at this place, given the one the player's look gives: a device that faces what is beside it turns. */
+    public Direction frontAt(Direction front, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos at) {
+        return front;
+    }
+
     public Direction getFrontFromPlace(Direction side, LivingEntity entityLiving) {
         Direction front = Direction.XN;
         switch (getFrontType()) {

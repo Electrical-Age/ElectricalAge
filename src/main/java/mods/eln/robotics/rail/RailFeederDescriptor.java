@@ -1,5 +1,8 @@
 package mods.eln.robotics.rail;
 
+import mods.eln.misc.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import mods.eln.Eln;
 import mods.eln.api.Brownout;
 import mods.eln.api.MachineSpec;
@@ -36,6 +39,15 @@ public class RailFeederDescriptor extends TransparentNodeDescriptor implements F
             .power(RelativeFace.BACK)
             .bus(RelativeFace.RIGHT)
             .build();
+    }
+
+    /** Its front to a rail beside it, the player's way first. */
+    @Override
+    public Direction frontAt(Direction front, Level level, BlockPos at) {
+        Direction f = front;
+        for (int i = 0; i < 4; i++, f = f.right())
+            if (level.getBlockState(at.relative(f.toEnumFacing())).getBlock() instanceof RobotRailBlock) return f;
+        return front;
     }
 
     @Override

@@ -52,6 +52,7 @@ public class TransparentNodeItem extends Item implements IDescriptorItem {
         int[] v = new int[]{descriptor.getSpawnDeltaX(), descriptor.getSpawnDeltaY(), descriptor.getSpawnDeltaZ()};
         front.rotateFromXN(v);
         BlockPos at = pos.offset(v[0], v[1], v[2]);
+        front = descriptor.frontAt(front, world, at);
         if (!world.getBlockState(at).canBeReplaced()) return null;
         // (where the block can't go, refused before the node exists: past the build height a node was made, holding what
         // the item carried, with no block, and the item was used up)

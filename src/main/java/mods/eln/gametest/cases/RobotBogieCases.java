@@ -135,6 +135,13 @@ public final class RobotBogieCases {
             });
             c.after(260, () -> {
                 c.check("up there", r.rail().equals(a.east(4).above(3)) && r.driver().idle(), at(c, r));
+                c.withPlayerAt(p, Vec3.atCenterOf(r.rail()).add(0, 0, 2), 180, 0, () -> {
+                    // (a fake player opens no menu: what the click comes to tells)
+                    var post = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(r.rail()).add(0.45, 0.45, 0.5), Direction.SOUTH, r.rail(), false);
+                    var used = l.getBlockState(r.rail()).useWithoutItem(l, p, post);
+                    c.check("an empty hand on its cage's posts is on the robot", used.consumesAction(), used + "");
+                    c.check("... on a rail without one it is not", !l.getBlockState(r.rail().below()).useWithoutItem(l, p, post.withPosition(r.rail().below())).consumesAction(), "");
+                });
                 c.check("no rail further up", r.commands.accept(new Command.Move(Direction.UP, 1)) == Result.NO_RAIL, "");
                 c.check("down, as far as there are rails", r.commands.accept(new Command.Move(Direction.DOWN, 9)) == Result.OK, "");
                 c.check("not to another dimension", r.teleport(new net.minecraft.world.level.portal.TeleportTransition(l.getServer().getLevel(net.minecraft.world.level.Level.NETHER),
@@ -522,13 +529,13 @@ public final class RobotBogieCases {
             var far = new RobotMenu(2, p.getInventory(), r, true);
             Vec3 at = r.position();
             c.withPlayerAt(p, at.add(20, 0, 0), 0, 0, () -> {
-                c.check("its own screen closes at 20 m, and an unbound pendant is no use", !m.stillValid(p) && c.holding(pendant, q -> !far.stillValid(p)), "");
+                c.check("its own screen stays open as it drives off; an unbound pendant is no use", m.stillValid(p) && c.holding(pendant, q -> !far.stillValid(p)), "");
                 c.holding(pendant, q -> {
                     p.setShiftKeyDown(true);
                     r.interact(p, InteractionHand.MAIN_HAND, Vec3.ZERO);
                     p.setShiftKeyDown(false);
                     c.check("bound, it works from there", far.stillValid(p), "");
-                    c.withPlayerAt(p, at.add(200, 0, 0), 0, 0, () -> c.check("not from 200 m", !far.stillValid(p), ""));
+                    c.withPlayerAt(p, at.add(200, 0, 0), 0, 0, () -> c.check("not from 200 m", !far.stillValid(p) && !m.stillValid(p), ""));
                     return null;
                 });
                 c.check("put away, it doesn't", !far.stillValid(p), "");

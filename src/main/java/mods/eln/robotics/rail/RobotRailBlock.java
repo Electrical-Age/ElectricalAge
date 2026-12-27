@@ -5,12 +5,14 @@ import mods.eln.i18n.I18N;
 import mods.eln.misc.Utils;
 import mods.eln.node.BuildRights;
 import mods.eln.node.Support;
+import mods.eln.robotics.bogie.RobotBogie;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -27,9 +29,11 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
@@ -199,7 +203,7 @@ public class RobotRailBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!Utils.isPlayerUsingWrench(player)) return InteractionResult.PASS;
+        if (!Utils.isPlayerUsingWrench(player)) return throughCage(level, pos, player);
         if (!level.isClientSide()) {
             if (!BuildRights.ask(player, level, pos, mods.eln.misc.Direction.fromEnumFacing(hit.getDirection()).getInverse(), player.getMainHandItem())) return InteractionResult.FAIL;
             Direction d = armAt(state, pos, hit.getLocation());
@@ -207,6 +211,13 @@ public class RobotRailBlock extends Block {
             level.playSound(null, pos, SoundType.METAL.getHitSound(), SoundSource.BLOCKS, 0.7f, 1.2f);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** A cage's posts stand before the robot in it: an empty hand on them is on the robot. */
+    private static InteractionResult throughCage(Level level, BlockPos pos, Player player) {
+        if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
+        var in = level.getEntitiesOfClass(RobotBogie.class, new AABB(pos));
+        return in.isEmpty() ? InteractionResult.PASS : in.getFirst().interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
     }
 
     // ---- shape, turning
@@ -225,6 +236,14 @@ public class RobotRailBlock extends Block {
         boolean up = d.getAxisDirection() == Direction.AxisDirection.POSITIVE;
         lo[i] = up ? 8 + a : 8 - b;
         hi[i] = up ? 8 + b : 8 - a;
+    }
+
+    /** The track as wide as its block; a truss: its block. */
+    private static VoxelShape whole(@Nullable Direction mount) {
+        if (mount == null) return Shapes.block();
+        double[] lo = {0, 0, 0}, hi = {16, 16, 16};
+        span(lo, hi, mount, 16 - HIGH - 8, 8);
+        return Block.box(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
 
     private static VoxelShape shapeOf(BlockState s) {
@@ -256,6 +275,8 @@ public class RobotRailBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+        // (to the wrench it is as wide as its block: an arm that is off can be pointed at)
+        if (ctx instanceof EntityCollisionContext e && e.getEntity() instanceof Player p && Utils.isPlayerUsingWrench(p)) return whole(mount(state));
         return shapes.get(state);
     }
 

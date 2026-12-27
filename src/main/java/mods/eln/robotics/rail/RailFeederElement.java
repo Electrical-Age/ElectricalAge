@@ -3,6 +3,7 @@ package mods.eln.robotics.rail;
 import mods.eln.api.element.ElementMachine;
 import mods.eln.api.element.Machines;
 import mods.eln.bus.BusPort;
+import mods.eln.fluid.FluidPlacement;
 import mods.eln.i18n.I18N;
 import mods.eln.misc.Direction;
 import mods.eln.misc.LRDU;
@@ -25,12 +26,17 @@ import java.util.Map;
  * (RailNet). It is on the network while its node is in the simulation: a node keeps running in an unloaded chunk, and one
  * that Stasis stopped feeds nothing.
  */
-public class RailFeederElement extends TransparentNodeElement implements MachinePowered, RailNet.Member {
+public class RailFeederElement extends TransparentNodeElement implements MachinePowered, RailNet.Member, FluidPlacement.Turnable {
     public final ElementMachine machine;
 
     public RailFeederElement(TransparentNode node, TransparentNodeDescriptor d) {
         super(node, d);
         machine = Machines.forElement(this, RailFeederDescriptor.spec());
+    }
+
+    /** The wrench turns it any level way; it has no fluid ports. */
+    @Override
+    public void remakePorts() {
     }
 
     private @Nullable RailNet net() {

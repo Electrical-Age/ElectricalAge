@@ -116,6 +116,14 @@ public final class RobotRailCases {
             BlockPos w = a.west();
             for (int y = 0; y < 4; y++) l.setBlockAndUpdate(w.west().above(y), Blocks.STONE.defaultBlockState());
             put(c, a, Direction.WEST, 90, 40);
+            put(c, w.west().above(), Direction.EAST, 90, 0);
+            c.check("a click on the wall over the row's end: joined", text(l.getBlockState(w.above())).equals("west: down up") && text(l.getBlockState(w)).equals("down: up west east"),
+                text(l.getBlockState(w.above())) + ", " + text(l.getBlockState(w)));
+            l.setBlockAndUpdate(w.above(), Blocks.AIR.defaultBlockState());
+            l.setBlockAndUpdate(w, rail().state(Direction.DOWN, arms(Direction.WEST, Direction.EAST)));
+            put(c, a.east().below().north(), Direction.UP, 0, 40);
+            c.check("beside a row, across it: the row is left alone", text(l.getBlockState(a.east())).equals("down: west east"), text(l.getBlockState(a.east())));
+            l.setBlockAndUpdate(a.east().north(), Blocks.AIR.defaultBlockState());
             put(c, w, Direction.UP, 90, 40);
             c.check("up from the floor: on the wall ahead", text(l.getBlockState(w.above())).equals("west: down up"), text(l.getBlockState(w.above())));
             put(c, w.above(), Direction.UP, 0, 40);
@@ -147,8 +155,11 @@ public final class RobotRailCases {
             double y = m.getY() + 2.6 / 16;
             var g = RailGraphData.get(l).graph;
             c.check("joined", g.network(a).size() == 3, "");
+            var ctx = net.minecraft.world.phys.shapes.CollisionContext.of(p);
+            double wide = l.getBlockState(m).getShape(l, m, ctx).bounds().getZsize();
             PlayerKeys.set(p, PlayerKeys.WRENCH, true);
             try {
+                c.check("to the wrench it is as wide as its block", wide < 0.6 && l.getBlockState(m).getShape(l, m, ctx).bounds().getZsize() == 1, wide + "");
                 click(c, m, new Vec3(m.getX() + 0.05, y, m.getZ() + 0.5));
                 c.check("its west arm off", text(l.getBlockState(m)).equals("down: east") && g.network(a).size() == 1, text(l.getBlockState(m)));
                 click(c, m, new Vec3(m.getX() + 0.05, y, m.getZ() + 0.45));
@@ -335,6 +346,18 @@ public final class RobotRailCases {
             rail = c.at(4, 1, 1);
             row(c, rail, Direction.SOUTH, 5);
             a = feeder(c, rail.north(), mods.eln.misc.Direction.ZP);
+            BlockPos beside = rail.south(2).east();
+            var turned = (RailFeederElement) c.placeTransparent(FEEDER, beside);
+            c.check("placed beside a rail it faces it", turned.rail().equals(beside.west()), turned.front + "");
+            var p = c.player();
+            mods.eln.server.PlayerKeys.set(p, mods.eln.server.PlayerKeys.WRENCH, true);
+            try {
+                c.rightClick(p, beside, Direction.UP, Vec3.atCenterOf(beside).add(0, 0.5, 0));
+            } finally {
+                mods.eln.server.PlayerKeys.set(p, mods.eln.server.PlayerKeys.WRENCH, false);
+            }
+            c.check("the wrench turns it", !turned.rail().equals(beside.west()), turned.front + "");
+            l.setBlockAndUpdate(beside, Blocks.AIR.defaultBlockState());
             b = feeder(c, rail.south(5), mods.eln.misc.Direction.ZN);
             sa = TestContext.hold(a.machine.powerLoad(), 400);
             sb = TestContext.hold(b.machine.powerLoad(), 340);
