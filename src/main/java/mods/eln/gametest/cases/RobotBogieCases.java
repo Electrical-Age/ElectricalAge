@@ -512,6 +512,8 @@ public final class RobotBogieCases {
                 m.clickMenuButton(p, RobotMenu.order(RobotMenu.Order.UP, 0));
                 var t = look();
                 c.check("it has the address and goes; a second order is refused", t.address() == s.free() && t.others() == 0 && t.state() == Protocol.State.MOVING && t.refused() == Result.BUSY, t + "");
+                for (int i = 0; i < 3; i++) look();
+                c.check("... said for three seconds", look().refused() == Result.OK, "");
                 var probe = r.waila();
                 c.check("a probe reads it", probe.get("State").equals("Moving") && probe.get("Address").equals(String.valueOf(s.free())), probe + "");
                 var b = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());

@@ -35,6 +35,8 @@ public class RobotMenu extends AbstractContainerMenu {
     public static final double PENDANT_RANGE = 128;
     /** The ticks between two looks at what is shown; its stations are looked for every fifth (a network may be large). */
     private static final int LOOK = 4;
+    /** So long (ticks) a refused order's reason stands before the robot's own is shown again. */
+    private static final int REFUSED = 60;
 
     /** The orders with a button: Protocol.Way's six, then these. */
     public enum Order {
@@ -110,6 +112,7 @@ public class RobotMenu extends AbstractContainerMenu {
     public void broadcastChanges() {
         super.broadcastChanges();
         if (robot == null || robot.isRemoved() || !(player instanceof ServerPlayer p) || ticks++ % LOOK != 0) return;
+        if (ticks > REFUSED) refused = Result.OK;
         RobotStatusPayload s = look(ticks % (5 * LOOK) == 1);
         if (s.equals(status)) return;
         status = s;
