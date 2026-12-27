@@ -215,11 +215,13 @@ class RunnerTest {
         }
         assertTrue(s.ready(), "booted to the REPL through screenOut alone; console: " + s.console);
         r.awaitIdle();
-        // (new ticks' budgets: the boot's last slices, finishing the stdlib's start, may have used up their own)
-        for (int t = 0; t < 4; t++) {
+        // (the boot's last slices, finishing the stdlib's start: 2 to 4 ticks' worth; then a new tick's budget)
+        for (int t = 0; t < 10 && r.machine.runnable(); t++) {
             r.tick(true);
             r.awaitIdle();
         }
+        r.tick(true);
+        r.awaitIdle();
         // no tick() from here: the kick alone runs the computer, on what is left of this tick's budget
         r.toEditor(s.submit("(+ 40 2)"));
         r.kick();

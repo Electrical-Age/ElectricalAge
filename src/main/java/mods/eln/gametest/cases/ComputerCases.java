@@ -103,7 +103,7 @@ public final class ComputerCases {
         String afterBoot = "", afterTyping = "", nextTick = "";
         byte asleep = -1;
         boolean onBus, up;
-        int upAt = -1;
+        int upAt = -1, typedAt = -1;
         mods.eln.sim.IProcess watch;
         int tick;
 
@@ -153,7 +153,9 @@ public final class ComputerCases {
                     afterBoot = terminal(e);
                     up = true;
                 }
-                if (upAt > 0 && tick == upAt + 5) {
+                // (typed once it is asleep there: the boot ends a few slices after the prompt shows)
+                if (typedAt < 0 && upAt > 0 && tick >= upAt + 5 && (e.status() == ComputerElement.SLEEPING || tick == upAt + 20)) {
+                    typedAt = tick;
                     asleep = e.status();
                     submit(ctx, e, 1, "(* 6 7)");
                     // (three ticks' worth of real time for its own thread, which the typing woke: a test server ticks as
@@ -165,8 +167,8 @@ public final class ComputerCases {
                         Thread.currentThread().interrupt();
                     }
                 }
-                if (upAt > 0 && tick == upAt + 6) nextTick = terminal(e);
-                if (upAt > 0 && tick == upAt + 35) afterTyping = terminal(e);
+                if (typedAt > 0 && tick == typedAt + 1) nextTick = terminal(e);
+                if (typedAt > 0 && tick == typedAt + 30) afterTyping = terminal(e);
             });
         }
 

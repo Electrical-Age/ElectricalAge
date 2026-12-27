@@ -32,6 +32,13 @@ class StdlibTest {
             screen.feed(m);
         }
         assertTrue(screen.ready(), "the REPL's tab is up");
+        // (the rest of the boot, 2 to 4M instructions after the tab, by where the ticks fall: the tests time what they type)
+        for (int t = 0; t < 10 && m.runnable(); t++) {
+            m.tick();
+            m.run(1_000_000);
+            screen.feed(m);
+        }
+        assertFalse(m.runnable(), "booted: asleep at the prompt");
         mark();
     }
 

@@ -491,36 +491,6 @@
   (def p (bus/wait (fn [p] (and (= :reply (p :type)) (= address (p :source)) (= reg (p :index)))) 1))
   (if p (p :value) (error (string "no reply from " address))))
 
-# ---- the Linear Servo Drive (its registers: 0 target, 1 position, 2 speed limit, 3 state, 4 load)
-
-(def drive/states "The drive's state register." {0 :idle 1 :in-position 2 :moving 3 :fault})
-
-(defn drive/position "The car's position at the drive at address, in blocks above its foot." [address]
-  (device/read address 1))
-
-(defn drive/state "The drive's state: :idle, :in-position, :moving or :fault." [address]
-  (get drive/states (math/round (device/read address 3)) :unknown))
-
-(defn drive/move
-  "Send the car of the drive at address to height (blocks above its foot) and wait until it is there; an error on a
-  fault, or if it isn't there after timeout seconds (default 60)."
-  [address height &opt timeout]
-  (def until (+ (now) (or timeout 60)))
-  (device/write address 0 height)
-  (sleep 0.1)
-  # a wire on the drive's setpoint pin overrides the bus (AdventurAgent's rig kept its trimmer): say so
-  (def t (try (device/read address 0) ([_] nil)))
-  (when (and t (> (math/abs (- t height)) 0.01))
-    (error (string "drive " address " keeps target " t ": a wire on its setpoint pin overrides the bus")))
-  (forever
-    # (a reply lost to a bus being rebuilt, as the car's parts come and go, is asked again)
-    (def s (try (drive/state address) ([_] :no-reply)))
-    (when (= s :fault) (error (string "drive " address ": fault")))
-    (when (and (= s :in-position) (< (math/abs (- (try (drive/position address) ([_] math/inf)) height)) 0.01)) (break))
-    (when (> (now) until) (error (string "drive " address ": stalled")))
-    (sleep 0.1))
-  height)
-
 # ---- the floppies (A: and B:, FAT12): slurp, spit, file/open and import work on their paths, e.g. "a:/main.janet"
 
 (defn disk/format "Format the floppy in drive (:a or :b, or the ramdisk :ram), erasing it; label it if given (11 letters at most)."

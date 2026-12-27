@@ -36,7 +36,7 @@ int main(void) {
     janet_init();
     JanetTable *env = janet_core_env(NULL);
     /* Janet collects after gc_interval bytes of allocation, 4 MB by default: more than the whole heap of a small
-       machine, so it ran out of memory before ever collecting (AdventurAgent's elevator, 2 MB). An eighth of the
+       machine, so it ran out of memory before ever collecting (AdventurAgent, 2 MB). An eighth of the
        heap, at least 128 KB. */
     {
         extern char _end[];
