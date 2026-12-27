@@ -294,7 +294,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         info.headline(I18N.tr("Venting"), venting.isEmpty() ? I18N.tr("nothing") : String.format("%.1f g/s %s", ventKgS * 1000, ventingName));
-        info.headline(I18N.tr("Draught"), String.format(I18N.tr("%.0f Pa (%d blocks of stack)"), draughtPa, height));
+        info.headline(I18N.tr("Draught"), String.format(height == 1 ? I18N.tr("%.0f Pa (1 block of stack)") : I18N.tr("%.0f Pa (%d blocks of stack)"), draughtPa, height));
         if (vessel != null) {
             info.headline(I18N.tr("Contents"), EaUnits.composition(vessel));
             if (floatOpen(vessel) < 1) info.headline(I18N.tr("Blocked"), I18N.tr("liquid in it: a chimney takes gas only"));

@@ -128,4 +128,29 @@ class GasOnlyFillTest {
                 assertTrue(worst < 2 * atm, at + ": " + worst + " Pa");
             }
     }
+
+    /** A full line that boils under a purge valve blows its own steam: a narrow valve is never held. */
+    @Test
+    void aBoilingLineBlowsItsSteam() {
+        for (double dt : new double[]{0.05, 1}) {
+            Network net = new Network();
+            double V = 0.05, R = 287.05, T = 368, atm = 1.01325e5;
+            net.add(new Network.Node(V, 0, 1, false).fill(0.95 * V * 958, atm * 0.05 * V / (R * T), T));
+            net.add(new Network.Node(1000, 1, 1, true).fill(0, atm * 1000 / (R * 293.15), 293.15));
+            net.add(new Network.Node(4, 0, 1, false).fill(3600, 1.5e5 * 0.4 / (R * T), T));
+            Network.Edge up = net.connect(net.nodes.get(0), 1.0, net.nodes.get(1), 0.0, 1e-6);
+            up.kind = Network.Kind.CHECK;
+            up.gasOnly = true;
+            net.connect(net.nodes.get(2), 0.5, net.nodes.get(0), 0.5, 1e-4).kind = Network.Kind.CHECK;
+            net.nodes.get(0).heat = 1e5;
+            double worst = 0, out = 0;
+            for (int i = 0; i < 180 / dt; i++) {
+                net.step(dt);
+                worst = Math.max(worst, net.nodes.get(0).P());
+                out += up.moved == null ? 0 : up.moved[0];
+            }
+            assertTrue(out > 1, dt + " s: it never boiled, " + out + " kg out");
+            assertEquals(0, net.stats.bleedRedos, dt + " s, worst " + worst + " Pa");
+        }
+    }
 }

@@ -961,16 +961,20 @@ public final class Network {
     }
 
     /**
-     * The liquid a gas-only edge may boil off in a step before it is held to its node's gas (kg). Only a wide vent on a
-     * node that filled up in the step (a chimney's stack) comes near it: a purge valve boils off a gram at most, and goes
-     * on as it is.
+     * The liquid a wide gas-only edge may boil off in a step before it is held to its node's gas (kg).
      */
     static final double BOILED_KG = 0.01;
+    /**
+     * The least conductance (kg/(s Pa)) of a gas-only edge that is held (drained). A chimney's stack has 0.03 to 0.3 and
+     * empties its node's gas well inside a step; a purge valve (1e-6, under 1e-3 at 350 bar) can't, and holding it kept
+     * the steam in a line that boils: 100 kW in 50 L went to 4.2 bar instead of 2.8, then burst out.
+     */
+    static final double WIDE_G = 1e-3;
     /** The share of its node's gas a held edge bleeds off in the step, and of permanent gas passed that vapour may be. */
     static final double BLEED_SHARE = 0.98, VAPOUR_SHARE = 0.1;
 
     /**
-     * Mark (bleed -1) each gas-only edge whose node ended the step full to its port, and that boiled liquid off to carry:
+     * Mark (bleed -1) each wide gas-only edge whose node ended the step full to its port, and that boiled liquid off to carry:
      * more vapour out than the node began with, over BOILED_KG and what the permanent gas passed takes along. The liquid
      * came up in mid-step and left no gas (a chimney's wide stack, filled at 10 bar, let 1.4 kg of water out in one tick).
      * True if it marked any. Not all it carries counts: air pumped through a nearly full line goes in and out within the
@@ -980,7 +984,7 @@ public final class Network {
     private boolean drained() {
         boolean any = false;
         for (Edge e : edges) {
-            if (!e.gasOnly || e.kind == Kind.REGULATOR || e.bleed != 0 || e.gasShare <= 0 || e.moved == null || e.a.fixed) continue;
+            if (!e.gasOnly || e.g < WIDE_G || e.kind == Kind.REGULATOR || e.bleed != 0 || e.gasShare <= 0 || e.moved == null || e.a.fixed) continue;
             double vapour = 0, permanent = 0;
             for (int i = 0; i < e.moved.length - 1; i++)
                 if (permanent(e.a, i)) permanent += e.moved[i];
