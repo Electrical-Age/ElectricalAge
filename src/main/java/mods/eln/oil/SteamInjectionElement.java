@@ -26,10 +26,11 @@ import java.util.Map;
 
 /**
  * The steam injection wellhead (SteamInjectionDescriptor): an inlet node behind a port on its top. Each fluid step,
- * while the lake under its well is an oil lake in its seepage tail with room for more credit, it takes steam (vapour
- * only: condensate stays in its line) from its inlet at INJECT_KG_PER_S_PA over the pressure the well needs, up to
- * MAX_KG_S: the atmosphere plus the column of crude in the casing. Otherwise it takes nothing, and the pressure in its
- * line builds up.
+ * while the lake under its well is an oil lake that isn't full, with room for more credit, it takes what its inlet holds
+ * at INJECT_KG_PER_S_PA over the pressure the well needs, up to MAX_KG_S: the atmosphere plus the column of crude in the
+ * casing. Otherwise it takes nothing, and the pressure in its line builds up. The water that condensed in its line and
+ * the air in it go down as in a real well, from the inlet's floor, so the water first (Baughn 1586877836311138335: taking
+ * steam alone, the inlet filled with water once and for good); the lake pays for what heat comes down (OilRecovery.inject).
  */
 public class SteamInjectionElement extends TransparentNodeElement implements FluidDevice {
     public static final double INLET_VOLUME = 0.0005, PORT_K = BoilerElement.PORT_K;
@@ -39,9 +40,12 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
     public FluidNode inlet;
     private double[] loaded;
     private List<FluidPort> ports = List.of();
-    /** The lake under its well (0: none), its depth (blocks); steam injected now (kg/s), totals since loaded (kg). */
+    /** What goes down the well, inside the fluid step. */
+    private Flow down;
+    private List<Flow> flows = List.of();
+    /** The lake under its well (0: none), its depth (blocks); steam and water injected now (kg/s), totals since loaded (kg). */
     int source, depth;
-    double kgPerS, totalKg;
+    double kgPerS, waterPerS, totalKg, totalWaterKg;
     String lake = "No well casing", why = "";
     int look;
 
@@ -65,7 +69,7 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
             depth = w[1];
         }
         Reservoir r = source > 0 ? ReservoirData.get(level).byId(source) : null;
-        kgPerS = 0;
+        down.rate = 0;
         if (!OilRecovery.recovers(level, r)) {
             lake = OilRecovery.oil(r) ? "Surface pond (cannot inject)" : "No well casing";
             why = "";
@@ -79,13 +83,29 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
         else if (rec.boost(r) >= OilRecovery.BOOST_CAP_MB - 1) why = "At max steam boost";
         else if (over <= 0) why = I18N.tr("Needs %1$ (%2$ deep)", EaUnits.barReading(neededPa(depth)), mods.eln.node.voxel.KitItem.blockCount(depth));
         else {
-            double kg = Math.min(Math.min(MAX_KG_S, INJECT_KG_PER_S_PA * over) * dt, EaUnits.steamAvailable(inlet));
-            kg = rec.inject(level, r, kg, inlet.T(), mods.eln.sim.Ambient.kelvin(node.coordonate));
-            if (kg > 0) EaUnits.drainVapour(inlet, kg);
-            kgPerS = kg / dt;
-            totalKg += kg;
+            down.minPa = neededPa(depth);
+            // (no more than the credit has room for, were it all steam)
+            down.rate = Math.min(Math.min(MAX_KG_S, INJECT_KG_PER_S_PA * over), rec.roomKg(r) / dt);
             why = "";
         }
+    }
+
+    @Override
+    public void afterFluidStep(double dt) {
+        kgPerS = waterPerS = 0;
+        if (down == null || down.edge == null || down.delivered <= 0 || !(node.coordonate.world() instanceof ServerLevel level)) return;
+        Reservoir r = source > 0 ? ReservoirData.get(level).byId(source) : null;
+        if (r == null) return;
+        kgPerS = down.edge.fVapour;
+        waterPerS = down.edge.fLiquid;
+        OilRecovery.get(level).inject(level, r, kgPerS * dt, waterPerS * dt, inlet.T(), mods.eln.sim.Ambient.kelvin(node.coordonate));
+        totalKg += kgPerS * dt;
+        totalWaterKg += waterPerS * dt;
+    }
+
+    @Override
+    public List<Flow> fluidFlows() {
+        return flows;
     }
 
     @Override
@@ -120,6 +140,8 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
             mods.eln.fluid.FluidSaves.restore(inlet, loaded);
             inlet.update();
         } else inlet.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        down = new Flow(inlet, 0, false);
+        flows = List.of(down);
         connect();
     }
 
@@ -169,7 +191,9 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         info.headline(I18N.tr("Lake"), I18N.tr(lake));
-        info.headline(I18N.tr("Steam in"), why.isEmpty() ? String.format("%.1f g/s", kgPerS * 1000) : I18N.tr(why));
+        info.headline(I18N.tr("Steam in"), !why.isEmpty() ? I18N.tr(why)
+            : waterPerS * 1000 < 0.05 ? String.format("%.1f g/s", kgPerS * 1000)
+            : I18N.tr("%1$ g/s (+ %2$ g/s water)", String.format("%.1f", kgPerS * 1000), String.format("%.1f", waterPerS * 1000)));
         if (inlet != null) info.headline(I18N.tr("Inlet pressure"), EaUnits.pressureOf(inlet));
         return info;
     }

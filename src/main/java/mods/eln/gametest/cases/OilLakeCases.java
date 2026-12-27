@@ -20,6 +20,8 @@ public final class OilLakeCases {
         cases.add(new Recovery(Recovery.Mode.SEEPAGE));
         cases.add(new Recovery(Recovery.Mode.STEAM));
         cases.add(new Recovery(Recovery.Mode.WEAK_STEAM));
+        cases.add(new Recovery(Recovery.Mode.FLOODED));
+        cases.add(new Recovery(Recovery.Mode.COLD_WATER));
         cases.add(new Recovery(Recovery.Mode.TWO_PUMPS));
         cases.add(new FloodPiped(false));
         cases.add(new FloodPiped(true));
@@ -80,11 +82,14 @@ public final class OilLakeCases {
      * <li>TWO_PUMPS: two pumps on it share that one seepage (Baughn 2026-11-08: more pumps mustn't mean more oil);</li>
      * <li>STEAM: steam at 3 bar down a second casing through a wellhead (more than the well's head) raises the seepage to
      * a pump's full rate (Baughn 2026-11-11): the pump runs at its full rate again, Jade says boosted;</li>
-     * <li>WEAK_STEAM: steam under the well's head doesn't go down: nothing injected, seepage as before.</li>
+     * <li>WEAK_STEAM: steam under the well's head doesn't go down: nothing injected, seepage as before;</li>
+     * <li>FLOODED: as STEAM, but the wellhead's inlet starts full of water, as steam condensing in its line left Baughn's
+     * (1586877836311138335): the water goes down first, then the steam;</li>
+     * <li>COLD_WATER: cold water at 3 bar in place of steam: it goes down, and pays for next to nothing.</li>
      * </ul>
      */
     static final class Recovery implements TestCase {
-        enum Mode { SEEPAGE, STEAM, WEAK_STEAM, TWO_PUMPS }
+        enum Mode { SEEPAGE, STEAM, WEAK_STEAM, TWO_PUMPS, FLOODED, COLD_WATER }
 
         final Mode mode;
         mods.eln.oil.OilPumpElement pump, pump2;
@@ -94,7 +99,7 @@ public final class OilLakeCases {
         mods.eln.sim.IProcess watch;
         long amount0;
         int tick, tank0, tank20;
-        double window, steam0;
+        double window, steam0, water0;
 
         Recovery(Mode mode) {
             this.mode = mode;
@@ -109,7 +114,7 @@ public final class OilLakeCases {
         }
 
         public int ticks() {
-            return 500;
+            return mode == Mode.FLOODED ? 800 : 500;   // (its water alone takes 440 to go down)
         }
 
         public void build(TestContext ctx) {
@@ -143,7 +148,17 @@ public final class OilLakeCases {
             } else if (mode != Mode.SEEPAGE) {
                 well = (mods.eln.oil.SteamInjectionElement) ctx.placeTransparent(16 + (81 << 6), ctx.at(4, 1, 1));
                 net.minecraft.core.BlockPos above = ctx.at(4, 2, 1);
-                fx = GasPlantCases.fixtures(well.fluidLevel(), new Object[]{above, 0, GasPlantCases.steam(above.getY(), mode == Mode.STEAM ? 3e5 : 0.9e5)});
+                fx = GasPlantCases.fixtures(well.fluidLevel(), new Object[]{above, 0, mode == Mode.COLD_WATER
+                    ? GasPlantCases.water(above.getY(), 3e5, mods.eln.sim.Ambient.kelvin(well.node.coordonate) + 1)
+                    : GasPlantCases.steam(above.getY(), mode == Mode.WEAK_STEAM ? 0.9e5 : 3e5)});
+                if (mode == Mode.FLOODED) {
+                    double T = mods.eln.sim.fluid.Water.tsat(3e5);
+                    well.inlet.fill(0, 3e5, T);
+                    well.inlet.mAir = 0;
+                    well.inlet.mWater = 0.92 * well.inlet.volume * mods.eln.sim.fluid.Water.RHO_L;
+                    well.inlet.energy = well.inlet.energyAt(T);
+                    well.inlet.update();
+                }
             }
             mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
                 if (++tick == 200) {
@@ -172,15 +187,20 @@ public final class OilLakeCases {
             int got2 = pump2 == null ? 0 : (int) pump2.producedMb - tank20;
             double rate = got / window, nominal = pump.nominalW() / mods.eln.oil.OilPumpDescriptor.energyPerMb(false, 1);
             double steam = well == null ? 0 : field(well, "totalKg") - steam0;
+            double water = well == null ? 0 : field(well, "totalWaterKg");   // (from the start: a flooded inlet clears at once)
             var info = pump.getWaila();
-            ctx.line(String.format("%s: pump %.2f mB/s (nominal %.2f, %.0f%%); lake %d -> %d mB of %d; steam %.4f kg; pump %s%s", mode, rate, nominal,
+            ctx.line(String.format("%s: water %.4f kg; pump %.2f mB/s (nominal %.2f, %.0f%%); lake %d -> %d mB of %d; steam %.4f kg; pump %s%s", mode, water, rate, nominal,
                 100 * rate / nominal, amount0, r.amount(), r.capacity(), steam, info, well == null ? "" : "; wellhead " + well.getWaila()));
-            if (mode == Mode.STEAM)   // (steam raises the seepage to a 4 kW (400V) pump's rate, 4x what this 230V pump takes)
+            boolean boosted = mode == Mode.STEAM || mode == Mode.FLOODED;
+            if (boosted)   // (steam raises the seepage to a 4 kW (400V) pump's rate, 4x what this 230V pump takes)
                 ctx.check("steam: the lake fills with what its pump doesn't take", r.amount() > 200, r.amount() + " mB");
             else ctx.check(mode + ": the lake stays near empty (its pumps drain what seeps in)", r.amount() < 2 * mods.eln.oil.OilRecovery.seepRate() + 50,
                 r.amount() + " mB");
             String lake = String.valueOf(info.get("Lake"));
-            if (mode == Mode.STEAM) {
+            if (mode == Mode.FLOODED)
+                ctx.check("flooded: the water in the inlet went down first, then the steam", water > 0.3 && well.inlet.mLiquid() < 0.1 && steam > 0.1,
+                    String.format("%.4f kg of water down, %.4f kg left, then %.4f kg of steam", water, well.inlet.mLiquid(), steam));
+            if (boosted) {
                 // (Baughn 2026-12-21: it wore the 48V oil pump's model, terminals and all; its own has the steam inlet on top)
                 var obj = mods.eln.Eln.obj.getObj("steaminjection");
                 ctx.check("steam: the wellhead draws its own model", obj != null && obj.getPart("main") != null
@@ -209,6 +229,13 @@ public final class OilLakeCases {
                 if (mode == Mode.TWO_PUMPS) ctx.check("two pumps: each gets some", got > 0 && got2 > 0, got + " / " + got2 + " mB");
                 ctx.check(mode + ": Jade says seeping", lake.contains("seeping"), lake);
                 if (mode == Mode.WEAK_STEAM) ctx.check("weak steam: under the well's head nothing goes down", steam == 0, String.format("%.4f kg", steam));
+                if (mode == Mode.COLD_WATER) {
+                    double credit = field(well, "totalWaterKg") / mods.eln.oil.OilRecovery.steamKgPerBucket * 1000, paid = mods.eln.oil.OilRecovery.get(ctx.level()).boost(r);
+                    ctx.check("cold water: it goes down", water > 0.1 && steam == 0, String.format("%.4f kg", water));
+                    ctx.check("cold water: and pays for next to nothing (under 2 % of what as much steam would)", paid < 0.02 * credit,
+                        String.format("%.2f mB of %.0f", paid, credit));
+                    ctx.check("cold water: Jade says water goes down", String.valueOf(well.getWaila().get("Steam in")).contains("water"), "" + well.getWaila());
+                }
             }
             mods.eln.reservoir.ReservoirData.get(ctx.level()).remove(r);
         }
@@ -258,7 +285,7 @@ public final class OilLakeCases {
             err = OilCases.purgeValve(ctx, t);
             if (err == null) err = OilCases.pipeEast(ctx, p, t);
             var rec = mods.eln.oil.OilRecovery.get(level);
-            if (steam) rec.inject(level, r, 100, 440, mods.eln.sim.Ambient.kelvin(pump.node.coordonate));   // (up to its cap)
+            if (steam) rec.inject(level, r, 100, 0, 440, mods.eln.sim.Ambient.kelvin(pump.node.coordonate));   // (up to its cap)
             water0 = rec.water(r);
             mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
                 if (++tick == 400) made0 = (int) pump.producedMb;

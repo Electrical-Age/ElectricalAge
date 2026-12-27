@@ -39,6 +39,6 @@ public class SteamInjectionDescriptor extends TransparentNodeDescriptor implemen
         super.addInformation(stack, player, list, adv);
         list.add("Injects steam down well casing to boost depleted oil lakes.");
         mods.eln.client.ItemTooltips.detail(list,
-            String.format("%.2f kg steam per bucket of crude; requires ~0.08 bar per block of depth.", OilRecovery.steamKgPerBucket));
+            String.format("%.2f kg steam per bucket of crude; requires ~0.08 bar per block of depth. Condensed water passes through too, helping only by its heat.", OilRecovery.steamKgPerBucket));
     }
 }

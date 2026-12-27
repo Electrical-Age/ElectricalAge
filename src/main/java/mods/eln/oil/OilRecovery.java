@@ -20,7 +20,7 @@ import java.util.Map;
  * below. The seepage goes into the lake, not to the pumps (Baughn 2026-11-08: more pumps mustn't mean more oil), so the
  * lake's pumps share it by draining what came in. It is caught up lazily, by the game time since the lake was last
  * looked at, so a lake left alone refills (ever more slowly as it nears full);</li>
- * <li>boosted: steam pumped down a second well (SteamInjectionElement) pays for oil at STEAM_KG_PER_BUCKET, which raises
+ * <li>boosted: steam pumped down a second well (SteamInjectionElement; water with it by its heat) pays for oil at STEAM_KG_PER_BUCKET, which raises
  * the seepage, by the same lerp, to STEAM_SHARE of a 4 kW pump's rate (100 %: a 4 kW pump's full rate at FULL_AT and below).</li>
  * </ul>
  * Surface ponds (OilPonds, keys "oil-pond:") don't recover at all: they run dry (Baughn 2026-11-08: only the lake below
@@ -188,21 +188,31 @@ public final class OilRecovery extends SavedData {
         seepTime.put(Integer.toString(r.id()), time);
     }
 
+    /** The steam (kg) the lake's credit has room for (BOOST_CAP_MB). */
+    public double roomKg(Reservoir r) {
+        return Math.max(0, BOOST_CAP_MB - boost(r)) / 1000 * steamKgPerBucket;
+    }
+
     /**
-     * Steam (kg, at steamKelvin) into the lake: crude paid for (mB), and its heat above ambientK and its water less that
-     * crude banked. Returns the steam it took (kg): none past BOOST_CAP_MB.
+     * Steam and the water that comes down with it (kg, at steamKelvin) into the lake: crude paid for (mB), and their heat
+     * above ambientK and the water that much crude's steam brings (waterPerCrude) banked. Steam pays at steamKgPerBucket, water by its heat against
+     * steam's (Baughn 1586878584771977440: about a quarter at 171 C, nothing at the ambient, so flooding with cold water
+     * still gains no oil). Returns what it took (kg): of what pays, none past BOOST_CAP_MB.
      */
-    public double inject(ServerLevel level, Reservoir r, double steamKg, double steamKelvin, double ambientK) {
-        if (!recovers(level, r)) return 0;
-        double room = Math.max(0, BOOST_CAP_MB - boost(r));
-        double mb = Math.min(room, steamKg / steamKgPerBucket * 1000);
-        if (mb <= 0) return 0;
+    public double inject(ServerLevel level, Reservoir r, double steamKg, double waterKg, double steamKelvin, double ambientK) {
+        if (!recovers(level, r) || steamKg + waterKg <= 0) return 0;
+        double cold = mods.eln.sim.fluid.Water.hLiquid(ambientK);
+        double steamJ = Math.max(1, mods.eln.sim.fluid.Water.hVapour(steamKelvin) - cold), waterJ = Math.max(0, mods.eln.sim.fluid.Water.hLiquid(steamKelvin) - cold);
+        double asSteam = steamKg + waterKg * waterJ / steamJ, share = asSteam > 0 ? Math.min(1, roomKg(r) / asSteam) : 1;
+        if (share <= 0) return 0;
         String k = Integer.toString(r.id());
-        double kg = mb / 1000 * steamKgPerBucket;
+        double mb = asSteam * share / steamKgPerBucket * 1000, kg = (steamKg + waterKg) * share;
         catchUpHeat(level, k);
         boost.merge(k, mb, Double::sum);
-        heat.merge(k, kg * Math.max(0, mods.eln.sim.fluid.Water.hVapour(steamKelvin) - mods.eln.sim.fluid.Water.hLiquid(ambientK)), Double::sum);
-        water.merge(k, Math.max(0, kg / mods.eln.sim.fluid.EaUnits.KG_PER_MB_WATER - mb), Double::sum);
+        heat.merge(k, asSteam * share * steamJ, Double::sum);
+        // (steam's own water; the rest of what came down as water stays in the rock, or cold water would load the lake's
+        // pumps with water to lift for as long as it was let run)
+        water.merge(k, mb * waterPerCrude(), Double::sum);
         steamK.merge(k, steamKelvin, Math::max);
         setDirty();
         return kg;

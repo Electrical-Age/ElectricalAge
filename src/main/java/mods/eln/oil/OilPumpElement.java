@@ -188,7 +188,10 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
             resistor.setR(seeping && seepW < desc.nominalP ? desc.resistorR * desc.nominalP / Math.max(1, seepW) : desc.resistorR);
             double e = resistor.getP() * time;
             // (a steam-flooded lake gives its water back with the crude: lifted too, and it takes room in the vessel)
-            double withWater = rec != null && rec.water(res) > 0 ? OilRecovery.waterPerCrude() : 0;
+            // (no more than the lake has for this lot, a whole mB at least: a trace of it, as nearly cold water down the
+            // wellhead leaves, isn't lifted as a full load)
+            double lot = Math.max(1, e / OilPumpDescriptor.energyPerMb(water, depth) + carry);
+            double withWater = rec != null ? Math.min(OilRecovery.waterPerCrude(), rec.water(res) / lot) : 0;
             double carry0 = carry;
             double mb = e / (OilPumpDescriptor.energyPerMb(water, depth) + withWater * OilPumpDescriptor.energyPerMb(true, depth)) + carry;
             int whole = (int) Math.min(Math.floor(mb), Math.max(0, discharge.capacityMb() - discharge.liquidMb()) / (1 + withWater));
