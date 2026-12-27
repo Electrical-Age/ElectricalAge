@@ -159,7 +159,7 @@ public final class RobotBogieCases {
         }
 
         public int ticks() {
-            return 150;
+            return 170;
         }
 
         void ask(int seq, Command cmd) {
@@ -222,6 +222,36 @@ public final class RobotBogieCases {
             c.after(110, () -> {
                 var h = heard();
                 c.check("a turn that makes no sense; stopped", h.equals(List.of("83 ca00", "84 0708", "8b cb00", "c3 ca0a")) && r.driver().idle(), h + " " + at(c, r));
+                RailGraphData.get(c.level()).setStation(r.rail(), "here");
+                ask(205, new Command.Goto("here"));
+            });
+            int[] told = {0, 0};   // (the ticks of its answer and of its end)
+            for (int t = 111; t < 118; t++) {
+                int now = t;
+                c.after(t, () -> {
+                    for (String h : heard()) told[h.equals("85 cd00") ? 0 : 1] = h.equals("85 cd00") || h.equals("c5 cd00") ? now : -1;
+                });
+            }
+            c.after(118, () -> {
+                c.check("there already: it says so a tick after its answer", told[0] > 0 && told[1] == told[0] + 1, told[0] + ", " + told[1]);
+                RailGraphData.get(c.level()).setStation(r.rail(), null);
+                ask(206, new Command.Turn(1));
+                ask(207, new Command.Stop());
+                ask(208, new Command.Turn(-1));
+            });
+            c.after(122, () -> {
+                var h = heard();
+                c.check("stopped before it began, and off again: every end told", h.equals(List.of("84 ce00", "8b cf00", "c4 ce0a", "84 d000")), h + "");
+                pc.send(new Packet(70, 20, PacketType.READ, Protocol.REG_SEQ, 0));
+                pc.send(new Packet(70, 20, PacketType.READ, Protocol.REG_LAST_SEQ, 0));
+            });
+            c.after(126, () -> {
+                var h = heard();
+                c.check("the one under way, the last", h.equals(List.of("reg 10 = 208.0", "reg 8 = 206.0")), h + "");
+            });
+            c.after(156, () -> {
+                var h = heard();
+                c.check("turned", h.equals(List.of("c4 d000")) && r.facing() == Direction.NORTH, h + " " + at(c, r));
                 ask(204, new Command.Describe());
             });
         }
@@ -234,7 +264,7 @@ public final class RobotBogieCases {
                 c.check("part " + n, (d[0] & 0xFF) == 204 && d[1] == 0 && d[2] == n && d.length <= 64, "");
                 b.append(new String(d, 4, d.length - 4, StandardCharsets.US_ASCII));
             }
-            String want = "{:pos [" + r.rail().getX() + " " + r.rail().getY() + " " + r.rail().getZ() + "] :facing :east :state :idle :fault nil :supply 1.00 :modules [] "
+            String want = "{:pos [" + r.rail().getX() + " " + r.rail().getY() + " " + r.rail().getZ() + "] :facing :north :state :idle :fault nil :supply 1.00 :modules [] "
                 + ":stations [\"station number 0\" \"station number 1\" \"station number 2\" \"the \\\"end\\\" of the line\"]}";
             c.check("itself, in " + n + " parts", b.toString().equals(want) && n == (want.length() + Protocol.PART - 1) / Protocol.PART, b + "");
             BusNet.detach(List.of(pc));
@@ -293,7 +323,11 @@ public final class RobotBogieCases {
         RobotBogie r;
         final BusPort pc = new BusPort();
         BlockPos a;
-        Entity back;
+        final List<String> regs = new ArrayList<>();
+
+        void read(int reg) {
+            pc.send(new Packet(71, 20, PacketType.READ, reg, 0));
+        }
 
         public String id() {
             return "robot_saved_on_the_way";
@@ -330,13 +364,24 @@ public final class RobotBogieCases {
                 l.addFreshEntity(b);
                 r = b;
             });
+            c.after(44, () -> read(Protocol.REG_SEQ));
+            c.after(120, () -> {
+                read(Protocol.REG_SEQ);
+                read(Protocol.REG_LAST_SEQ);
+                read(Protocol.REG_LAST_RESULT);
+            });
         }
 
         public void measure(TestContext c) {
             c.check("there", r.rail().equals(a.east(5)) && r.driver().idle() && r.facing() == Direction.SOUTH, at(c, r));
-            Packet p = pc.poll();
-            c.check("and said so", p != null && p.index() == (Protocol.DONE | Op.MOVE_AXIS.id) && p.data()[0] == 5 && p.data()[1] == 0, p + "");
-            c.check("its last command's register", r.commands.port.address() == 71, "");
+            Packet done = null;
+            for (Packet p; (p = pc.poll()) != null; ) {
+                if (p.type() == PacketType.REPLY) regs.add(p.index() + " = " + p.value());
+                else done = p;
+            }
+            c.check("and said so", done != null && done.index() == (Protocol.DONE | Op.MOVE_AXIS.id) && done.data()[0] == 5 && done.data()[1] == 0, done + "");
+            c.check("its address", r.commands.port.address() == 71, "");
+            c.check("its registers: under way, then over, and OK", regs.equals(List.of("10 = 5.0", "10 = 0.0", "8 = 5.0", "9 = 0.0")), regs + "");
             BusNet.detach(List.of(pc));
             done(r);
         }

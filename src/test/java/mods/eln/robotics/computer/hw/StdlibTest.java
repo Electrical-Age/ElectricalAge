@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -291,18 +292,51 @@ class StdlibTest {
         tick(3, null);
         int n = seq(asked().getFirst());
         answer(Protocol.ack(Protocol.Op.TURN, n, Protocol.Result.OK));
+        // (held up without power it is still at it, whatever its last one was)
+        var reads = registers(200, n, n, Protocol.Result.OK);
+        assertTrue(reads.size() >= 4 && Set.copyOf(reads).equals(Set.of(Protocol.REG_SEQ)), "asks if it is under way, every 2 s: " + reads);
+        assertFalse(screen.done(), out.toString());
+        assertEquals(List.of(Protocol.REG_SEQ, Protocol.REG_LAST_SEQ, Protocol.REG_LAST_RESULT), registers(60, 0, n, Protocol.Result.BLOCKED));
+        assertTrue(out.toString().contains(":blocked"), out.toString());
+    }
+
+    /** The robot at 40 answers reads of its registers so, for this many ticks or until the prompt is back; the registers read. */
+    List<Integer> registers(int ticks, int seq, int lastSeq, Protocol.Result last) {
         var reads = new ArrayList<Integer>();
-        for (int t = 0; t < 60 && !screen.done(); t++) {
+        for (int t = 0; t < ticks && !screen.done(); t++) {
             tick(1, null);
             for (Packet p : sent)
                 if (p.type() == PacketType.READ && p.target() == 40) {
                     reads.add(p.index());
-                    m.bus.give(List.of(new Packet(200, 40, PacketType.REPLY, p.index(), p.index() == Protocol.REG_LAST_SEQ ? n : Protocol.Result.BLOCKED.id)));
+                    m.bus.give(List.of(new Packet(200, 40, PacketType.REPLY, p.index(), switch (p.index()) {
+                        case Protocol.REG_SEQ -> seq;
+                        case Protocol.REG_LAST_SEQ -> lastSeq;
+                        case Protocol.REG_LAST_RESULT -> last.id;
+                        default -> -1;
+                    })));
                 }
             sent.clear();
         }
-        assertEquals(List.of(Protocol.REG_LAST_SEQ, Protocol.REG_LAST_RESULT), reads);
-        assertTrue(out.toString().contains(":blocked"), out.toString());
+        return reads;
+    }
+
+    /** Its end lost, and the robot busy with somebody else's orders ever since: it isn't waited for. */
+    @Test
+    void aRobotThatForgotTheMoveIsGivenUp() {
+        type("(bot/turn 40 :left)");
+        tick(3, null);
+        int n = seq(asked().getFirst());
+        answer(Protocol.ack(Protocol.Op.TURN, n, Protocol.Result.OK));
+        registers(200, n % 255 + 1, 0, Protocol.Result.OK);
+        assertTrue(screen.done() && out.toString().contains(":no-reply"), out.toString());
+    }
+
+    @Test
+    void aComputerWithoutAnAddressIsToldSo() {
+        m.bus.setState(0, true, null);
+        type("(try (bot/stop 40) ([e] e))");
+        tick(5, "needs a bus address");
+        assertTrue(asked().isEmpty());
     }
 
     @Test

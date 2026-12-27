@@ -118,6 +118,30 @@ class RobotDriverTest {
         assertEquals(Set.of(O.east(5).above(2)), g.claimed);
     }
 
+    /** Nothing to do is done at once; saved before that was told, it is told after. */
+    @Test
+    void anEndIsNotLostInASave() {
+        Fake g = new Fake();
+        RobotDriver d = RobotDriver.at(O, Direction.NORTH);
+        assertEquals(Result.OK, d.begin(List.of(new Step(Direction.EAST, 1)), g));
+        d.stop(0);
+        d = RobotDriver.CODEC.parse(JsonOps.INSTANCE, RobotDriver.CODEC.encodeStart(JsonOps.INSTANCE, d).getOrThrow()).getOrThrow();
+        assertEquals(Result.STOPPED, d.ended());
+        assertEquals(Result.OK, d.begin(List.of(), g));
+        d = RobotDriver.CODEC.parse(JsonOps.INSTANCE, RobotDriver.CODEC.encodeStart(JsonOps.INSTANCE, d).getOrThrow()).getOrThrow();
+        assertEquals(Result.OK, d.ended());
+        d = RobotDriver.CODEC.parse(JsonOps.INSTANCE, RobotDriver.CODEC.encodeStart(JsonOps.INSTANCE, d).getOrThrow()).getOrThrow();
+        assertNull(d.ended(), "said once");
+    }
+
+    /** Standing still it holds its place (another may have had it when this one was loaded). */
+    @Test
+    void holdsItsPlaceStandingStill() {
+        Fake g = new Fake();
+        RobotDriver.at(O, Direction.NORTH).tick(0, g);
+        assertEquals(Set.of(O), g.claimed);
+    }
+
     /** 10 blocks at 3 m/s and 1.5 m/s^2: 10/3 s and the 2 s it takes to get going and stop. */
     @Test
     void takesItsTime() {

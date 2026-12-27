@@ -3,8 +3,8 @@ package mods.eln.robotics.rail;
 import mods.eln.compat.jade.ProbeLines;
 import mods.eln.i18n.I18N;
 import mods.eln.misc.Utils;
+import mods.eln.node.BuildRights;
 import mods.eln.node.Support;
-import mods.eln.server.PlayerKeys;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -199,8 +199,9 @@ public class RobotRailBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!PlayerKeys.usingWrench(player)) return InteractionResult.PASS;
+        if (!Utils.isPlayerUsingWrench(player)) return InteractionResult.PASS;
         if (!level.isClientSide()) {
+            if (!BuildRights.ask(player, level, pos, mods.eln.misc.Direction.fromEnumFacing(hit.getDirection()).getInverse(), player.getMainHandItem())) return InteractionResult.FAIL;
             Direction d = armAt(state, pos, hit.getLocation());
             level.setBlock(pos, state.cycle(ARMS[d.get3DDataValue()]), Block.UPDATE_ALL);
             level.playSound(null, pos, SoundType.METAL.getHitSound(), SoundSource.BLOCKS, 0.7f, 1.2f);

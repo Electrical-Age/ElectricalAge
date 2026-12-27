@@ -156,7 +156,11 @@ public final class RobotRailCases {
                 c.check("back on, and one north", text(l.getBlockState(m)).equals("down: north west east") && g.network(a).size() == 3, text(l.getBlockState(m)));
                 click(c, m, new Vec3(m.getX() + 0.5, y, m.getZ() + 0.55));
                 c.check("its middle: the arm up", text(l.getBlockState(m)).equals("down: up north west east"), text(l.getBlockState(m)));
+                p.getAbilities().mayBuild = false;
+                click(c, m, new Vec3(m.getX() + 0.05, y, m.getZ() + 0.5));
+                c.check("not by one who may not build", text(l.getBlockState(m)).equals("down: up north west east"), text(l.getBlockState(m)));
             } finally {
+                p.getAbilities().mayBuild = true;
                 PlayerKeys.set(p, PlayerKeys.WRENCH, false);
             }
             click(c, m, new Vec3(m.getX() + 0.05, y, m.getZ() + 0.5));

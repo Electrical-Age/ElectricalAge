@@ -102,6 +102,7 @@ public final class RobotDriver {
         d.steps.addAll(steps);
         d.ending = ending;
         d.open = open;
+        if (open && d.idle()) d.ended = ending;   // (saved before it was told)
         return d;
     }));
 
@@ -178,7 +179,7 @@ public final class RobotDriver {
         if (!idle()) return Result.BUSY;
         if (todo.isEmpty()) {
             open = true;
-            ended = Result.OK;
+            end(Result.OK);
             return Result.OK;
         }
         if (g.supply(motion.from()) < Drive.STALL_SHARE) return Result.LOW_POWER;
@@ -202,7 +203,7 @@ public final class RobotDriver {
     public void stop(long t) {
         steps.clear();
         if (motion.kind() == RobotMotion.Kind.REST) {
-            if (open) end(Result.STOPPED);
+            if (ended == null) end(Result.STOPPED);
             return;
         }
         double v = motion.segment().velocity(t - motion.segment().startTick());
@@ -212,7 +213,7 @@ public final class RobotDriver {
 
     private void end(Result r) {
         if (!open) return;
-        ended = r;
+        ended = ending = r;
     }
 
     /** How the last command came out, once: null: nothing new. */
@@ -243,6 +244,7 @@ public final class RobotDriver {
         if (motion.kind() == RobotMotion.Kind.REST) {
             if (steps.isEmpty()) {
                 stalledTicks = 0;
+                g.claim(cells(t, g.footprint()));   // (its place, if another had it when this one was loaded)
                 return false;
             }
             Step s = steps.poll();

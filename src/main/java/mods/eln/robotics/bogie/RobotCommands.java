@@ -7,6 +7,7 @@ import mods.eln.robotics.bogie.Protocol.Command;
 import mods.eln.robotics.bogie.Protocol.Frame;
 import mods.eln.robotics.bogie.Protocol.Op;
 import mods.eln.robotics.bogie.Protocol.Result;
+import mods.eln.robotics.motion.Drive;
 import mods.eln.robotics.rail.RailGraph;
 import mods.eln.robotics.rail.RailGraphData;
 import net.minecraft.world.level.storage.ValueInput;
@@ -59,6 +60,15 @@ public final class RobotCommands {
     }
 
     private Result accept(Command c, @Nullable Request from) {
+        if (c instanceof Command.Describe) return Result.OK;
+        if (c instanceof Command.Stop) {
+            robot.driver().stop(robot.clock());
+            return Result.OK;
+        }
+        // (these before a way is looked for: that takes milliseconds on a network of thousands of rails)
+        if (!robot.driver().idle()) return Result.BUSY;
+        if (!robot.onRail()) return Result.NO_RAIL;
+        if (robot.supply(robot.rail()) < Drive.STALL_SHARE) return Result.LOW_POWER;
         List<RobotDriver.Step> todo = switch (c) {
             case Command.Describe d -> null;
             case Command.Stop s -> null;
@@ -75,13 +85,8 @@ public final class RobotCommands {
                 yield legs == null ? null : legs.stream().map(RobotDriver.Step::of).toList();
             }
         };
-        if (c instanceof Command.Describe) return Result.OK;
-        if (c instanceof Command.Stop) {
-            robot.driver().stop(robot.clock());
-            return Result.OK;
-        }
-        if (!robot.driver().idle()) return Result.BUSY;
-        if (todo == null) return robot.onRail() ? Result.INVALID : Result.NO_RAIL;   // (no such station on this network)
+        if (todo == null) return Result.INVALID;   // (no such station on this network)
+        settle();   // (stopped and sent off again in one tick: the first one's end is told too)
         Result r = robot.driver().begin(todo, robot);
         if (r == Result.OK) {
             running = from;
@@ -90,8 +95,10 @@ public final class RobotCommands {
         return r;
     }
 
-    /** The move under way came out so. */
-    void ended(Result r) {
+    /** If the move under way is over, say how it came out. */
+    void settle() {
+        Result r = robot.driver().ended();
+        if (r == null) return;
         fault = r == Result.STOPPED ? Result.OK : r;
         lastResult = r;
         Request q = running;
@@ -108,7 +115,7 @@ public final class RobotCommands {
 
     // ---- the bus
 
-    /** Every packet that came since the last tick. */
+    /** Every packet that came since the last tick; one order to a station a tick (it may look all over the rails). */
     void serve() {
         for (Packet p; (p = port.poll()) != null; ) {
             if (port.address() == 0 || p.target() != port.address() || !Packet.deviceAddress(p.source())) continue;
@@ -116,6 +123,7 @@ public final class RobotCommands {
             else if (p.type() == PacketType.DATA && Op.byId(p.index()) instanceof Op op && p.dataLength() > 0) {
                 byte[] d = p.data();
                 request(p.source(), d[0] & 0xFF, op, Arrays.copyOfRange(d, 1, d.length));
+                if (op == Op.GOTO_STATION) return;
             }
         }
     }
@@ -159,6 +167,7 @@ public final class RobotCommands {
             case Protocol.REG_FAULT -> fault().id;
             case Protocol.REG_LAST_SEQ -> lastSeq;
             case Protocol.REG_LAST_RESULT -> lastResult.id;
+            case Protocol.REG_SEQ -> running == null ? 0 : running.seq;
             default -> 0;
         };
     }

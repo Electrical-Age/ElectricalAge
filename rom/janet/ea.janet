@@ -521,6 +521,7 @@
 (defn- bot-ask
   "Send a robot a command and wait for its answer: [result contents]; for a move that began, for its end too."
   [address op args]
+  (if (= 0 (first (ea/address))) (error "this computer needs a bus address first: set it on its screen"))
   (def seq (bot-next-seq))
   (def request (buffer/push-byte @"" seq ;args))
   (def parts @{})
@@ -550,15 +551,16 @@
       (var gone 0)
       (while (not end)
         (when (not (bus/wait (fn [p] (hear p) end) 2))
-          (def over (bot-register address 8 hear))
+          (def under-way (bot-register address 10 hear))
           (cond
             end nil
-            (nil? over) (when (= 3 (++ silent)) (set end :no-reply))
-            (= seq over) (let [r (bot-register address 9 hear)] (if (and r (not end)) (set end (get bot-results r :invalid))))
-            (do   # (not over; or over, and it has done something else since)
-              (set silent 0)
-              (def state (bot-register address 0 hear))
-              (if (and state (index-of state [0 5])) (when (= 3 (++ gone)) (set end (or end :no-reply))) (set gone 0))))))
+            (nil? under-way) (when (= 3 (++ silent)) (set end :no-reply))
+            (= seq under-way) (set silent 0)
+            (let [over (bot-register address 8 hear) r (bot-register address 9 hear)]   # (it is over, or forgotten)
+              (cond
+                end nil
+                (and r (= seq over)) (set end (get bot-results r :invalid))
+                (= 3 (++ gone)) (set end :no-reply))))))
       [end nil])))
 
 (defn bot/describe

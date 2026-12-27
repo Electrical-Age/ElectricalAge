@@ -1,11 +1,11 @@
 package mods.eln.robotics.bogie;
 
+import mods.eln.generic.ItemNbt;
 import mods.eln.i18n.I18N;
 import mods.eln.robotics.rail.RobotRailBlock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,7 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -36,7 +35,8 @@ public class RobotPendantItem extends Item {
     }
 
     private static CompoundTag data(ItemStack s) {
-        return s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag t = ItemNbt.get(s);
+        return t == null ? new CompoundTag() : t;
     }
 
     /** The robot it is bound to, or null. */
@@ -45,7 +45,7 @@ public class RobotPendantItem extends Item {
     }
 
     static void bind(ItemStack s, RobotBogie r) {
-        CustomData.update(DataComponents.CUSTOM_DATA, s, t -> {
+        ItemNbt.edit(s, t -> {
             t.store(ROBOT, UUIDUtil.CODEC, r.getUUID());
             t.putString(NAME, r.getDisplayName().getString());
             t.store(PLACE, BlockPos.CODEC, r.rail());

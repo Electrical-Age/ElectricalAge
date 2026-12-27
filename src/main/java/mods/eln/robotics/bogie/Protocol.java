@@ -71,9 +71,9 @@ public final class Protocol {
         }
     }
 
-    /** Its registers, for READ. */
+    /** Its registers, for READ. The seq of the last move over and how it came out, and the seq of the one under way (0: none, or not from the bus). */
     public static final int REG_STATE = 0, REG_X = 1, REG_Y = 2, REG_Z = 3, REG_FACING = 4, REG_MAST = 5, REG_SUPPLY = 6, REG_FAULT = 7,
-        REG_LAST_SEQ = 8, REG_LAST_RESULT = 9;
+        REG_LAST_SEQ = 8, REG_LAST_RESULT = 9, REG_SEQ = 10;
 
     /** A direction as its register gives it: north 0, east 1, south 2, west 3. */
     public static int facing(Direction d) {

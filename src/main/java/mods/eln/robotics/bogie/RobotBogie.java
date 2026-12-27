@@ -76,6 +76,9 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private long lastGameTime = Long.MIN_VALUE;
     /** After so many ticks without one of its own, what came on the bus meanwhile is old (in slowed time a few are normal). */
     private static final int OLD = 20;
+    /** So often (ticks) clients are told of the motion again while it moves: a server that lags falls behind their clocks. */
+    private static final int RESEND = 40;
+    /** Who put it there. */
     private @Nullable UUID owner;
     /** Client: the motion and the ticks into it. */
     private @Nullable RobotMotion shown;
@@ -227,14 +230,14 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         if (now == lastGameTime) return;
         if (now > lastGameTime + OLD) commands.flush();
         lastGameTime = now;
+        RailNet.of(l).join(this);   // (a chunk hidden and shown again takes its entities off the level, but doesn't say it adds them)
+        commands.settle();   // (a tick after its answer, so that whoever asked is waiting for the end by then)
         commands.serve();
         boolean changed = driver.tick(clock, this);
         clock++;
         place(driver.motion().pose(clock));
-        Result r = driver.ended();
-        if (r != null) commands.ended(r);
         entityData.set(STATE, commands.state().ordinal());
-        if (changed) PacketDistributor.sendToPlayersTrackingEntity(this, RobotMotionPayload.of(getId(), driver.motion(), clock));
+        if (changed || !driver.idle() && clock % RESEND == 0) PacketDistributor.sendToPlayersTrackingEntity(this, RobotMotionPayload.of(getId(), driver.motion(), clock));
     }
 
     /** Client: a motion from the server. */
@@ -361,5 +364,11 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     @Override
     public boolean canUsePortal(boolean ignorePassenger) {
         return false;
+    }
+
+    /** Its rails are in this level. */
+    @Override
+    public boolean canTeleport(Level from, Level to) {
+        return from == to;
     }
 }
