@@ -26,7 +26,7 @@ class GasOnlyFillTest {
             net.step(dt);
             out += up.moved == null ? 0 : up.moved[0];
         }
-        return new double[]{out, net.stats.floatRedos, net.nodes.get(0).fluid.liquidWindow(1.0)};
+        return new double[]{out, net.stats.bleedRedos, net.nodes.get(0).fluid.liquidWindow(1.0)};
     }
 
     @Test
@@ -47,5 +47,59 @@ class GasOnlyFillTest {
     @Test
     void gasBlownThroughIsLeftAlone() {
         assertEquals(0, fill(0.3, 1.2, 1e-7, 0.05, 20)[1]);
+    }
+
+    /** A purge valve on a line fed with water bleeds the last of its air, and then no step is run twice. */
+    @Test
+    void aPurgeValveBleedsItsLineFull() {
+        for (double bar : new double[]{2, 3, 5})
+            for (double gIn : new double[]{1e-6, 1e-5})
+                for (double dt : new double[]{0.05, 1}) {
+                    Network net = new Network();
+                    double V = 0.003, R = 287.05, T = 293.15, atm = 1.01325e5;
+                    net.add(new Network.Node(V, 0, 1, false).fill(0.5 * V * 998, atm * 0.5 * V / (R * T), T));
+                    net.add(new Network.Node(1000, 1, 1, true).fill(0, atm * 1000 / (R * T), T));
+                    net.add(new Network.Node(4, 0, 1, false).fill(3600, bar * 1e5 * 0.4 / (R * T), T));
+                    Network.Edge up = net.connect(net.nodes.get(0), 1.0, net.nodes.get(1), 0.0, 1e-6);
+                    up.kind = Network.Kind.CHECK;
+                    up.gasOnly = true;
+                    net.connect(net.nodes.get(2), 0.5, net.nodes.get(0), 0.5, gIn);
+                    for (int i = 0; i < 300 / dt; i++) net.step(dt);
+                    String at = String.format("%.0f bar, g %.0e, %.2f s: ", bar, gIn, dt);
+                    double air = net.nodes.get(0).m[1];
+                    assertTrue(air < 0.02 * atm * 0.5 * V / (R * T), at + "air left " + air);
+                    long redos = net.stats.bleedRedos;
+                    for (int i = 0; i < 20; i++) net.step(dt);
+                    assertEquals(redos, net.stats.bleedRedos, at + "steps still run twice");
+                }
+    }
+
+    /** Two vessels in a row, both under a wide gas-only edge: held at one, the liquid doesn't go out at the other. */
+    @Test
+    void twoInARowKeepTheirLiquid() {
+        for (double dt : new double[]{0.05, 1})
+            for (double gIn : new double[]{6e-5, 4e-4})
+                for (int c = 0; c < 5; c++) {
+                    Network net = new Network();
+                    double V = 0.05, R = 287.05, T = 293.15, atm = 1.01325e5, share = 0.8 + 0.03 * c;
+                    net.add(new Network.Node(V, 0, 1, false).fill(share * V * 998, atm * (1 - share) * V / (R * T), T));
+                    net.add(new Network.Node(V, 0, 1, false).fill((share - 0.05) * V * 998, atm * (1.05 - share) * V / (R * T), T));
+                    net.add(new Network.Node(1000, 1, 1, true).fill(0, atm * 1000 / (R * T), T));
+                    net.add(new Network.Node(4, 0, 1, false).fill(3600, 1e6 * 0.4 / (R * T), T));
+                    Network.Edge[] up = new Network.Edge[2];
+                    for (int i = 0; i < 2; i++) {
+                        up[i] = net.connect(net.nodes.get(i), 1.0, net.nodes.get(2), 0.0, 0.2);
+                        up[i].kind = Network.Kind.CHECK;
+                        up[i].gasOnly = true;
+                    }
+                    net.connect(net.nodes.get(3), 0.5, net.nodes.get(0), 0.5, gIn);
+                    net.connect(net.nodes.get(0), 0.5, net.nodes.get(1), 0.5, gIn);
+                    double out = 0;
+                    for (int i = 0; i < 20 / dt; i++) {
+                        net.step(dt);
+                        for (Network.Edge e : up) if (e.moved != null) out += e.moved[0];
+                    }
+                    assertTrue(out < 0.02, String.format("%.2f s, g %.0e, from %.2f: %.3f kg of water went out", dt, gIn, share, out));
+                }
     }
 }

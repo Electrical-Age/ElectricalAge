@@ -213,15 +213,18 @@ public final class Network {
         /**
          * Gas only (a purge valve, Baughn 2026-11-10: "lets out only gas, never liquid ... it goes by phase"): the
          * stream from a carries a's gas alone (gasDraw), and only as far as its port is above the liquid (a float valve):
-         * gasShare = 1 - a's liquid window at the port, taken at the step's start, or 0 where a filled up in the step
-         * (floatsShut). A gas-only REGULATOR (a Flare Stack's
+         * gasShare = 1 - a's liquid window at the port, taken at the step's start, unless a filled up in the
+         * step (drained). A gas-only REGULATOR (a Flare Stack's
          * tip, a relief vent) carries a's gas alone too, but at its regulator's flow, not cut by gasShare: its device's
          * float (open) shuts it near full.
          */
         public boolean gasOnly;
         double gasShare = 1;
-        /** The gas in a (kg) at the step's start (floatsShut). */
+        /** The gas in a (kg) at the step's start (drained). */
         double gasStart;
+        /** Held to the gas a began the step with (drained): the flow (kg/s) and what a kg of it carries. 0: not held. */
+        double bleed;
+        double[] bleedDraw;
         /** The work (J) the last step put in (a pump) or took out (a turbine); and the last solve's share of it. */
         public double workJ;
         double pendingWork;
@@ -531,6 +534,7 @@ public final class Network {
 
     /** The two streams {q+ from a, q- from b} and their slopes in dp. */
     static double[] streams(Edge e) {
+        if (e.bleed > 0) return new double[]{e.bleed, 0, 0, 0};
         double[] q = streams0(e);
         if (e.gasOnly && e.kind != Kind.PUMP) {
             q[0] *= e.gasShare;
@@ -645,6 +649,7 @@ public final class Network {
 
     /** What a kg from a's side of the edge carries: a gas pump its gas alone (gasDraw), else the port's draw. */
     static double[] drawOf(Edge e) {
+        if (e.bleed > 0) return e.bleedDraw;
         return gasOnly(e) ? e.a.fluid.gasDraw() : e.a.fluid.draw(e.fa);
     }
 
@@ -903,8 +908,8 @@ public final class Network {
         public long exchangeSteps, exchangeSkips;
         /** Pipes' steps run with a bubble band (bubbleBand), one per edge a step. */
         public long bubbleBands;
-        /** Steps run again because a gas-only edge's node filled up in them (floatsShut). */
-        public long floatRedos;
+        /** Times a step ran again because a gas-only edge's node filled up in it (drained). */
+        public long bleedRedos;
         /** Steps ended early (CUT_SHORT): their remaining time dropped; and of those, steps that moved nothing at all. */
         public long cut, stuck;
         /** Steps that ran out of MAX_STEP_NANOS. */
@@ -955,26 +960,35 @@ public final class Network {
         }
     }
 
-    /** What a gas-only edge may carry out over the gas its node began the step with before its float is asked (kg). */
-    static final double FLOAT_KG = 1e-4;
+    /** What a gas-only edge may carry out over the gas its node began the step with before it is held to that gas (kg). */
+    static final double BLEED_KG = 1e-4;
+    /** The share of its node's gas a held edge bleeds off in the step. */
+    static final double BLEED_SHARE = 0.98;
 
     /**
-     * Shut the float (gasShare) of each gas-only edge whose node ended the step full to its port, and that carried out more
-     * than the gas the node began with: the liquid came up in mid-step, and with no gas left the edge boiled liquid off to
-     * carry (a chimney's wide stack, filled at 10 bar, let 1.4 kg of water out in one tick). True if it shut any. Gas
-     * blown through a node that stays part empty isn't touched. (A gas-only REGULATOR isn't cut by gasShare: not asked.)
+     * Mark (bleed -1) each gas-only edge whose node ended the step full to its port, and that carried out more than the gas
+     * the node began with: the liquid came up in mid-step, and with no gas left the edge boiled liquid off to carry (a
+     * chimney's wide stack, filled at 10 bar, let 1.4 kg of water out in one tick). True if it marked any. Shutting such an
+     * edge for the step instead left a line's last air in it for good: a purge valve never bled it. Gas blown through a
+     * node that stays part empty isn't touched. (A gas-only REGULATOR, a flare's tip, isn't held.)
      */
-    private boolean floatsShut() {
+    private boolean drained() {
         boolean any = false;
         for (Edge e : edges) {
-            if (!e.gasOnly || e.kind == Kind.REGULATOR || e.gasShare <= 0 || e.moved == null || e.a.fixed) continue;
+            if (!e.gasOnly || e.kind == Kind.REGULATOR || e.bleed != 0 || e.gasShare <= 0 || e.moved == null || e.a.fixed) continue;
             double out = 0;
             for (int i = 0; i < e.moved.length - 1; i++) out += e.moved[i];
-            if (out <= e.gasStart + FLOAT_KG || e.a.fluid.liquidWindow(e.fa) < 0.5) continue;
-            e.gasShare = 0;
+            if (out <= e.gasStart + BLEED_KG || e.a.fluid.liquidWindow(e.fa) < 0.5) continue;
+            e.bleed = -1;
             any = true;
         }
         return any;
+    }
+
+    /** Hold a gas-only edge to the gas its node has now, at the step's start: that much over dt, of that make-up. */
+    private static void setBleed(Edge e, double dt) {
+        e.bleed = Math.max(BLEED_SHARE * e.gasStart / dt, Double.MIN_NORMAL);
+        e.bleedDraw = e.a.fluid.gasDraw().clone();
     }
 
     /** One step of dt seconds. */
@@ -1017,6 +1031,7 @@ public final class Network {
             e.rhoG = f && e.kind == Kind.PUMP && e.gas ? e.a.fluid.rhoGas() : Double.NaN;
             if (e.gasOnly) {
                 e.gasShare = Math.max(0, 1 - e.a.fluid.liquidWindow(e.fa));
+                e.bleed = 0;
                 e.gasStart = 0;
                 for (int i = 0; i < C() - 1; i++) e.gasStart += e.a.fluid.vapourMass(i);
             }
@@ -1044,13 +1059,19 @@ public final class Network {
         overBudget = false;
         boolean aborted = false;
         try {
+            long failures = stats.failures;
             advance(free, y0, dt);
-            if (floatsShut()) {
-                // (a node filled up under a gas-only edge in this step: again from its start, with that float shut)
-                stats.floatRedos++;
+            // (a node filled up under a gas-only edge in this step: again from its start, that edge bleeding off the gas it
+            // had; the liquid may then reach another such edge. Out of time, the step stays as it came out)
+            for (int pass = 0; pass < edges.size() && !overBudget && drained(); pass++) {
+                stats.bleedRedos++;
+                stats.failures = failures;
                 restore(free, y0);
                 clearMoves(free);
+                for (Edge e : edges) if (e.bleed < 0) setBleed(e, dt);
                 done = 0;
+                progressed = false;
+                stepSubsteps = 0;
                 lastLUDt = Double.NaN;
                 advance(free, y0, dt);
                 lastLUDt = Double.NaN;
@@ -1633,7 +1654,7 @@ public final class Network {
             // and a chimney check passing a dozen times its small node's gas a step then had its node's energy row off by
             // q dt dh/dU, a fraction of a large entry that nearly cancels the mass column's; Newton crawled, halving each
             // step, on a player's flue network (2026-11-18). The gas share stays frozen at the step's start.)
-            double[][] dca = qs[0] != 0 ? gasOnly(e) ? e.a.fluid.gasDrawSlope() : e.a.fluid.drawSlope(e.fa) : null, dcb = qs[1] != 0 ? e.b.fluid.drawSlope(e.fb) : null;
+            double[][] dca = qs[0] != 0 && e.bleed <= 0 ? gasOnly(e) ? e.a.fluid.gasDrawSlope() : e.a.fluid.drawSlope(e.fa) : null, dcb = qs[1] != 0 ? e.b.fluid.drawSlope(e.fb) : null;
             double[] dpa = e.a.fluid.portPSlope(e.fa), dpb = e.b.fluid.portPSlope(e.fb);
             Integer ia = idx.get(e.a), ib = idx.get(e.b);
             double[] dha = e.dz != 0 && ia != null && Double.isNaN(e.rhoA) ? rhoSlopes.computeIfAbsent(new PortKey(e.a, e.fa), p -> rhoDrawSlope(e.a, e.fa)) : null;
