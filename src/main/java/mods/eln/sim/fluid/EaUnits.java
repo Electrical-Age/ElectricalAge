@@ -134,8 +134,16 @@ public final class EaUnits {
         return volume(all) + ", " + mods.eln.misc.Utils.plotPercent(Math.min(1, n.liquidVolume() / n.volume));
     }
 
+    /**
+     * A pipe's Contents: what its Liquid line counts by name while that is a headline (wet(n)), else only what makes over
+     * 1 % (a steam line's drops of condensate would come and go in it).
+     */
+    public static String pipeContents(FluidNode n) {
+        return wet(n) ? composition(n, TRACE_MB) : composition(n);
+    }
+
     /** Whether liquid makes at least 1 % of a node's volume. */
-    public static boolean wet(FluidNode n) {
+    static boolean wet(FluidNode n) {
         return n.liquidVolume() >= 0.01 * n.volume;
     }
 

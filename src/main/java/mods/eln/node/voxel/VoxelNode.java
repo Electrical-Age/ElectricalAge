@@ -5131,8 +5131,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             : n.P() >= 0.85 * burstPa ? ", " + mods.eln.i18n.I18N.tr("near bursting")
             : n.P() > workPa ? ", " + mods.eln.i18n.I18N.tr("over working pressure") : "";
         out.headline(mods.eln.i18n.I18N.tr("Pressure"), EaUnits.pressureLine(n) + pWarn);
-        // (Contents names what the Liquid line counts, where that shows)
-        out.headline(mods.eln.i18n.I18N.tr("Contents"), details || EaUnits.wet(n) ? EaUnits.composition(n, EaUnits.TRACE_MB) : EaUnits.composition(n));
+        out.headline(mods.eln.i18n.I18N.tr("Contents"), EaUnits.pipeContents(n));
         EaUnits.putPipeLiquid(out, n, details);
         for (VoxelPart p : parts)
             if (p instanceof SafetyValvePart sv && sv.breather) {
