@@ -10,20 +10,33 @@ import mods.eln.robotics.computer.ComputerStore;
 import mods.eln.robotics.computer.FloppyItem;
 import mods.eln.robotics.computer.ProgramDiskItem;
 import mods.eln.robotics.computer.hw.ComputerPool;
+import mods.eln.robotics.rail.RailGraphData;
+import mods.eln.robotics.rail.RobotRailBlock;
+import mods.eln.robotics.rail.RobotRailItem;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Robotics: the computer (a transparent node, eln-ids.json id 5568) with its chips and floppies. Kept in one package with
- * its own registers, so it can move to a subproject; its payload is in network.ElnNet. The first servo layer (group 86, the
- * Linear Servo Drive) was removed: docs/persistence.md.
+ * Robotics: the computer (a transparent node, eln-ids.json id 5568) with its chips and floppies, and the robots with their
+ * rails. Kept in one package with its own registers, so it can move to a subproject; its payload is in network.ElnNet. The
+ * first servo layer (group 86, the Linear Servo Drive) was removed: docs/persistence.md.
  */
 public final class Robotics implements ElnContent {
     /** The computer's descriptor key (sub + (id << 6)): group 87. */
     public static final int COMPUTER_ID = 0 + (87 << 6);
 
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Eln.MODID);
+
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Eln.MODID);
+
+    /** The robots' rails (robotics v2). */
+    public static final DeferredBlock<RobotRailBlock> ROBOT_RAIL = BLOCKS.registerBlock("robot_rail", RobotRailBlock::new,
+        p -> p.mapColor(MapColor.METAL).strength(1.5f, 6f).sound(SoundType.METAL).noOcclusion());
+    public static final DeferredItem<RobotRailItem> ROBOT_RAIL_ITEM = ITEMS.registerItem("robot_rail", p -> new RobotRailItem(ROBOT_RAIL.get(), p.useBlockDescriptionPrefix()));
 
     /** The computer's chips and floppies. */
     public static final DeferredItem<ChipItem> RAM_CHIP = ITEMS.registerItem("ram_chip", p -> new ChipItem(ChipItem.Kind.RAM, p));
@@ -48,7 +61,10 @@ public final class Robotics implements ElnContent {
 
     /** Its items; they join EA's tab. */
     public static void register(IEventBus modBus) {
+        BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        RailGraphData.register();
+        ElnRegistry.ALL_ITEMS.add(ROBOT_RAIL_ITEM);
         ElnRegistry.ALL_ITEMS.add(RAM_CHIP);
         ElnRegistry.ALL_ITEMS.add(JANET_ROM);
         ElnRegistry.ALL_ITEMS.add(BOOT_ROM);
