@@ -23,8 +23,9 @@ public enum PacketType {
     /** Reserved: nothing sends it now (the removed Floor Sensor did, as an elevator car arrived). Its number is never reused. */
     ARRIVE(8, true, false),
     /**
-     * Bytes between computers: an index (the program's own message kind) and up to Packet.MAX_DATA bytes, to one
-     * computer or broadcast. Devices ignore it (Baughn: for the BBS, msg 1568257517262471179).
+     * Bytes: an index and up to Packet.MAX_DATA bytes. Between computers, to one or broadcast, the index is the program's own
+     * message kind (Baughn: for the BBS, msg 1568257517262471179); to a robot and from it, as robotics.bogie.Protocol has it.
+     * Other devices ignore it.
      */
     DATA(9, true, false, true);
 

@@ -56,6 +56,12 @@
   (array/push ready [fib nil])
   fib)
 
+(defn join
+  "Wait for a task (what spawn returned) to end; returns its result, or raises its error. One task may wait for another."
+  [task]
+  (def [how r] (yield [:join task]))
+  (if (= :ok how) r (error r)))
+
 (defn sleep
   "Wait s seconds of the computer's time; other tasks run meanwhile."
   [s]
@@ -101,8 +107,11 @@
     [:packet pred until] (array/push waiters [pred f until])
     [:line t] (put line-waiters t f)
     [:join g] (if (= :new (fiber/status g)) (put joiners g f)
-                (if (index-of (fiber/status g) [:dead :error :user8 :interrupted])
-                  (array/push ready [f [:ok nil]])
+                (case (fiber/status g)   # (it may have ended before anyone asked)
+                  :dead (array/push ready [f [:ok (fiber/last-value g)]])
+                  :error (array/push ready [f [:error (fiber/last-value g) g]])
+                  :user8 (array/push ready [f [:error "stopped by Break" g]])
+                  :interrupted (array/push ready [f [:error "stopped by Break" g]])
                   (put joiners g f)))
     _ (array/push ready [f nil])))
 
@@ -426,7 +435,7 @@
 
 (defn bus/send
   "Send a packet from this computer: target (0 everyone, 17-255 a device), type (:power, :write, ... or a number),
-  index and value as the type has them. A :data packet's value is a string of at most 64 bytes, for other computers."
+  index and value as the type has them. A :data packet's value is a string of at most 64 bytes, for other computers (robots: bot/move and the rest)."
   [target type &opt index value]
   (or (ea/send target (type-id type) (or index 0) (or value 0)) (error "too many packets this tick")))
 
@@ -490,6 +499,92 @@
   (bus/send address :read reg 0)
   (def p (bus/wait (fn [p] (and (= :reply (p :type)) (= address (p :source)) (= reg (p :index)))) 1))
   (if p (p :value) (error (string "no reply from " address))))
+
+# ---- the robots, over :data packets (mods.eln.robotics.bogie.Protocol): a request's index is the command, its bytes
+# [seq ;args]; the answer's index is the command + 0x80, its bytes [seq result ...], and when a move is over + 0xC0.
+# A request sent again with the same seq is answered again, not done again
+
+(def- bot-results [:ok :blocked :no-rail :low-power :overheat :claim-denied :unloaded-edge :stasis :invalid :busy :stopped])
+(def- bot-ways {:down [3 0] :up [3 1] :north [3 2] :south [3 3] :west [3 4] :east [3 5]   # (command, its argument)
+                :forward [2 0] :back [2 1] :left [2 2] :right [2 3]})
+(var- bot-seq nil)
+
+(defn- bot-next-seq []
+  # (begins anywhere: a computer that restarts mustn't take up the numbers it has just used)
+  (set bot-seq (+ 1 (mod (if bot-seq bot-seq (+ (ea/world-time) (ea/ticks))) 255))))
+
+(defn- bot-register "The robot's register reg, or nil if it doesn't answer; hear is shown every packet meanwhile." [address reg hear]
+  (ea/send address (type-ids :read) reg 0)
+  (def p (bus/wait (fn [p] (hear p) (and (= :reply (p :type)) (= address (p :source)) (= reg (p :index)))) 1))
+  (if p (p :value)))
+
+(defn- bot-ask
+  "Send a robot a command and wait for its answer: [result contents]; for a move that began, for its end too."
+  [address op args]
+  (def seq (bot-next-seq))
+  (def request (buffer/push-byte @"" seq ;args))
+  (def parts @{})
+  (var result nil)   # the answer's
+  (var end nil)      # the move's
+  (var whole nil)    # all parts of the answer are here
+  (defn hear [p]
+    (def v (p :value))
+    (when (and (= address (p :source)) (= :data (p :type)) (> (length v) 1) (= seq (v 0)))
+      (cond
+        (= (p :index) (+ 0x80 op)) (do
+          (set result (get bot-results (v 1) :invalid))
+          (if (< (length v) 4) (set whole true)
+            (do (put parts (v 2) (string/slice v 4)) (set whole (= (length parts) (v 3))))))
+        (= (p :index) (+ 0xC0 op)) (set end (get bot-results (v 1) :invalid))))
+    (or whole end))
+  (for i 0 4   # (its answer comes within two ticks; a full bus drops packets)
+    (when (not (or whole end))
+      (ea/send address (type-ids :data) op request)
+      (bus/wait hear 0.5)))
+  (cond
+    end [end nil]
+    (not whole) [:no-reply nil]
+    (or (not= :ok result) (not (<= 2 op 5))) [result (string ;(map |(get parts $ "") (range (length parts))))]
+    (do   # under way: it says when it is over; every 2 s ask, in case that was lost
+      (var silent 0)
+      (var gone 0)
+      (while (not end)
+        (when (not (bus/wait (fn [p] (hear p) end) 2))
+          (def over (bot-register address 8 hear))
+          (cond
+            end nil
+            (nil? over) (when (= 3 (++ silent)) (set end :no-reply))
+            (= seq over) (let [r (bot-register address 9 hear)] (if (and r (not end)) (set end (get bot-results r :invalid))))
+            (do   # (not over; or over, and it has done something else since)
+              (set silent 0)
+              (def state (bot-register address 0 hear))
+              (if (and state (index-of state [0 5])) (when (= 3 (++ gone)) (set end (or end :no-reply))) (set gone 0))))))
+      [end nil])))
+
+(defn bot/describe
+  "What the robot at address says of itself: {:pos [x y z] :facing :north :state :idle :supply 1 :stations [...] ...};
+  an error if it doesn't answer."
+  [address]
+  (def [r text] (bot-ask address 1 []))
+  (if (= :ok r) (parse text) (error (string "robot " address ": " r))))
+
+(defn bot/move
+  "Drive the robot at address n rails (1 if not given): :forward :back :left :right as it faces, :up :down, or :north
+  :south :east :west. Returns when it is there: :ok, or why it stopped (:blocked :no-rail :low-power :unloaded-edge
+  :stasis :busy :stopped, or :no-reply)."
+  [address way &opt n]
+  (default n 1)
+  (def [op arg] (or (bot-ways way) (error (string "no way " way))))
+  (if (not (and (int? n) (<= 1 n 65535))) (error (string "a move is 1 to 65535 rails, not " n)))
+  (first (bot-ask address op [arg (div n 256) (mod n 256)])))
+
+(defn bot/turn "Turn the robot at address :left, :right or :around; returns as bot/move does." [address way]
+  (first (bot-ask address 4 [(or (get {:left 0 :right 1 :around 2} way) (error (string "no turn " way)))])))
+
+(defn bot/goto "Send the robot at address to the nearest station of that name on its rails (:invalid: none); returns as bot/move does." [address station]
+  (first (bot-ask address 5 (string/bytes (string station)))))
+
+(defn bot/stop "Stop the robot at address at the next rail; what it was doing ends with :stopped." [address] (first (bot-ask address 11 [])))
 
 # ---- the floppies (A: and B:, FAT12): slurp, spit, file/open and import work on their paths, e.g. "a:/main.janet"
 

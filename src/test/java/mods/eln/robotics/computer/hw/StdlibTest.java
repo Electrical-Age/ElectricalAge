@@ -2,6 +2,7 @@ package mods.eln.robotics.computer.hw;
 
 import mods.eln.bus.Packet;
 import mods.eln.bus.PacketType;
+import mods.eln.robotics.bogie.Protocol;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -242,6 +243,103 @@ class StdlibTest {
         type("(device/read 40 1)");
         int t = tick(40, "no reply from 40");
         assertTrue(t >= 18, "after a second: " + t);
+    }
+
+    // ---- the robots' calls, a robot at address 40 played by the test
+
+    /** The data packets sent since the last call, to 40. */
+    List<Packet> asked() {
+        List<Packet> l = sent.stream().filter(p -> p.type() == PacketType.DATA && p.target() == 40).toList();
+        sent.clear();
+        return l;
+    }
+
+    void answer(Protocol.Frame... f) {
+        m.bus.give(java.util.Arrays.stream(f).map(q -> Packet.data(200, 40, q.index(), q.data())).toList());
+    }
+
+    /** The command in a request, checked as the robot reads it. */
+    static Protocol.Command command(Packet p) {
+        byte[] d = p.data();
+        return Protocol.read(Protocol.Op.byId(p.index()), java.util.Arrays.copyOfRange(d, 1, d.length));
+    }
+
+    static int seq(Packet p) {
+        return p.data()[0] & 0xFF;
+    }
+
+    @Test
+    void aRobotIsAskedAgainWithTheSameNumberUntilItAnswers() {
+        type("(bot/move 40 :up 300)");
+        tick(25, null);
+        var q = asked();
+        assertTrue(q.size() >= 2, "asked again: " + q);
+        assertEquals(new Protocol.Command.Move(net.minecraft.core.Direction.UP, 300), command(q.getFirst()));
+        assertTrue(seq(q.getFirst()) != 0 && q.stream().allMatch(q.getFirst()::equals), "the same request: " + q);
+        answer(Protocol.ack(Protocol.Op.MOVE_AXIS, seq(q.getFirst()), Protocol.Result.OK));
+        tick(30, null);
+        assertFalse(out.toString().contains(":ok"), "it is under way: " + out);
+        assertTrue(asked().isEmpty(), "and not asked again");
+        answer(Protocol.done(Protocol.Op.MOVE_AXIS, seq(q.getFirst()), Protocol.Result.NO_RAIL));
+        tick(5, "\n:no-rail\n> ");
+    }
+
+    /** The end of a move lost on the bus: its registers tell. */
+    @Test
+    void aRobotsLostEndIsReadFromItsRegisters() {
+        type("(bot/turn 40 :around)");
+        tick(3, null);
+        int n = seq(asked().getFirst());
+        answer(Protocol.ack(Protocol.Op.TURN, n, Protocol.Result.OK));
+        var reads = new ArrayList<Integer>();
+        for (int t = 0; t < 60 && !screen.done(); t++) {
+            tick(1, null);
+            for (Packet p : sent)
+                if (p.type() == PacketType.READ && p.target() == 40) {
+                    reads.add(p.index());
+                    m.bus.give(List.of(new Packet(200, 40, PacketType.REPLY, p.index(), p.index() == Protocol.REG_LAST_SEQ ? n : Protocol.Result.BLOCKED.id)));
+                }
+            sent.clear();
+        }
+        assertEquals(List.of(Protocol.REG_LAST_SEQ, Protocol.REG_LAST_RESULT), reads);
+        assertTrue(out.toString().contains(":blocked"), out.toString());
+    }
+
+    @Test
+    void aRobotThatFallsSilentIsGivenUp() {
+        type("(bot/stop 40)");
+        tick(60, "\n:no-reply\n> ");
+        assertEquals(4, asked().size());
+        type("(bot/goto 40 \"dock\")");
+        tick(3, null);
+        var q = asked().getFirst();
+        assertEquals(new Protocol.Command.Goto("dock"), command(q));
+        answer(Protocol.ack(Protocol.Op.GOTO_STATION, seq(q), Protocol.Result.OK));
+        int t = tick(220, "\n:no-reply\n> ");
+        assertTrue(t > 100, "after three tries, in " + t + " ticks");
+    }
+
+    @Test
+    void aRobotDescribesItselfInParts() {
+        type("(get (bot/describe 40) :stations)");
+        tick(3, null);
+        var q = asked().getFirst();
+        String text = "{:pos [1 -2 3] :facing :north :fault nil :stations [\"dock\" \"" + "x".repeat(150) + "\"]}";
+        answer(Protocol.contents(Protocol.Op.DESCRIBE, seq(q), text.getBytes(StandardCharsets.US_ASCII)).toArray(Protocol.Frame[]::new));
+        tick(5, "\n> ");
+        assertTrue(out.toString().contains("[\"dock\" \"" + "x".repeat(150) + "\"]"), out.toString());
+        type("(try (bot/move 40 :sideways) ([e] e))");
+        tick(5, "no way sideways");
+        type("(try (bot/move 40 :up 0) ([e] e))");
+        tick(5, "a move is 1 to 65535 rails, not 0");
+        assertTrue(asked().isEmpty());
+    }
+
+    /** Two at once, each in a task of its own; one is over before anybody waits for it. */
+    @Test
+    void tasksAreJoined() {
+        type("(do (def a (spawn (fn [] (sleep 0.1) :first))) (def b (spawn (fn [] (sleep 1) (error \"second\")))) (sleep 0.5) [(join a) (try (join b) ([e] e))])");
+        tick(40, "(:first \"second\")");
     }
 
     /** With no disk in a drive a window asks for one; it starts the disk put in, and a line typed in the Shell puts it away. */

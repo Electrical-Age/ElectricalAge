@@ -48,6 +48,7 @@ public final class RobotBogieCases {
         cases.add(new SavedOnTheWay());
         cases.add(new TickingEdge());
         cases.add(new ScreenAndPendant());
+        cases.add(new DrivenByAProgram());
     }
 
     /** A feeder on its own 400 V, its front against rail from `side`. */
@@ -472,6 +473,51 @@ public final class RobotBogieCases {
             });
             r.discard();
             c.check("nor for a robot that is gone", !m.stillValid(p), "");
+            done();
+        }
+    }
+
+    /** A real computer's Janet program (rom/janet/ea.janet, bot/...) sends a robot to a station, turns it, and learns why it can't go on. */
+    static final class DrivenByAProgram extends Room {
+        RobotBogie r;
+        BlockPos a, pc;
+        boolean asked;
+        mods.eln.sim.IProcess watch;
+
+        public String id() {
+            return "robot_driven_by_a_program";
+        }
+
+        public int ticks() {
+            return 400;
+        }
+
+        public void build(TestContext c) {
+            a = c.at(2, 1, 5);
+            pc = c.at(7, 1, 3);
+            RobotRailCases.row(c, a, Direction.EAST, 4);
+            RailGraphData.get(c.level()).setStation(a.east(3), "dock");
+            source = feeder(c, a, Direction.WEST);
+            r = robot(c, a, Direction.EAST);
+            r.commands.port.setAddress(70);
+            ComputerCases.TalkInDataPackets.janet(c, pc, 40, null);
+            var f = (RailFeederElement) ((mods.eln.node.transparent.TransparentNode) c.nodeAt(a.west())).element;
+            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+                var e = ComputerCases.at(c, pc);
+                if (e == null || asked) return;
+                if (e.port.bus() == null || e.port.bus() != f.port().bus()) BusNet.link(e.port, f.port());
+                if (!ComputerCases.replUp(e)) return;
+                asked = true;
+                ComputerCases.submit(c, e, 1, "[((bot/describe 70) :facing) (bot/goto 70 \"dock\") (bot/turn 70 :left) (bot/move 70 :forward 2)]");
+            });
+        }
+
+        public void measure(TestContext c) {
+            mods.eln.Eln.simulator.removeSlowProcess(watch);
+            String log = ComputerCases.terminal(ComputerCases.at(c, pc));
+            c.check("the program saw it all", log.contains("(:east :ok :ok :no-rail)"), log);
+            c.check("it is at the station, facing north", r.rail().equals(a.east(3)) && r.facing() == Direction.NORTH, at(c, r));
+            r.discard();
             done();
         }
     }
