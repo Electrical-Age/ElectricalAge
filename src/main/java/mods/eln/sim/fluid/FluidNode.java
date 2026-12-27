@@ -178,6 +178,7 @@ public final class FluidNode {
     private mods.eln.fluidcore.Network.Node read() {
         if (readLater) {
             SOLVES++;
+            guardFinite();   // (written into since it took its share: as update() would)
             read = loadCore();
             read.update();
             readLater = false;

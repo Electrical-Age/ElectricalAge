@@ -137,4 +137,41 @@ public class SharedStateTest {
             assertReadsAs(solvedAlone(c), c, "and stepped");
         }
     }
+
+    /** A device writes into a node while its network's background step runs: the result and the write, solved together. */
+    @Test
+    void aWriteDuringABackgroundStepIsSolvedWithItsResult() throws Exception {
+        long budget = CoreStep.budgetNanos;
+        try {
+            FluidNetwork net = plant(true);
+            net.step(0.05);
+            CoreStep.budgetNanos = 1_000_000_000L;
+            for (FluidNode n : net.nodes) n.slowSteps = CoreStep.HEAVY_AFTER * 2;
+            assertTrue(!net.begin(0.05) && net.pending(), "a background step runs");
+            FluidNode b = net.nodes.get(1), c = net.nodes.get(2);
+            c.mWater += 0.5;
+            c.energy += 0.5 * 4186 * 60;
+            c.update();
+            double held = c.mWater;
+            for (int i = 0; i < 1000 && !net.core.jobDone(); i++) Thread.sleep(5);
+            for (FluidNode n : net.nodes) n.slowSteps = 0;
+            long before = FluidNode.SOLVES;
+            net.begin(0.05);
+            assertEquals(1, FluidNode.SOLVES - before, "only the node written into is solved");
+            assertTrue(c.mWater >= held - 0.05, "the write is kept: " + c.mWater + " of " + held);
+            assertReadsAs(solvedAlone(c), c, "written into");
+            assertReadsAs(solvedAlone(b), b, "not written into");
+            // (the core goes on on its own: another step changes nothing this node shows until it is applied)
+            double T = b.T(), P = b.pressureAt(0.2);
+            for (FluidNode n : net.nodes) n.slowSteps = CoreStep.HEAVY_AFTER * 2;
+            net.nodes.get(0).heat += 5e5;
+            net.begin(0.05);
+            for (int i = 0; i < 1000 && !net.core.jobDone(); i++) Thread.sleep(5);
+            assertEquals(T, b.T(), 0.0, "T while the next step runs");
+            assertEquals(P, b.pressureAt(0.2), 0.0, "port pressure while the next step runs");
+            net.abandon();
+        } finally {
+            CoreStep.budgetNanos = budget;
+        }
+    }
 }

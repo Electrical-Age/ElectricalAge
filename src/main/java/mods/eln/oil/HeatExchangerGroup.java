@@ -73,8 +73,7 @@ public final class HeatExchangerGroup {
     }
 
     private static void share(FluidNode whole, FluidNode own) {
-        own.setShareOf(whole, own.volume / whole.volume);
-        own.update();
+        own.takeShareOf(whole, own.volume / whole.volume);
     }
 
     static final Direction[] DIRS = {Direction.XN, Direction.XP, Direction.YN, Direction.YP, Direction.ZN, Direction.ZP};

@@ -231,10 +231,14 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   alone): the solves cost the server thread the largest network or their sum over the threads, whichever is more.
   Networks share no node or edge, and what the core shares feeds no result: per-thread caches and deadlines
   (`WaterAir.VAP_CACHE`, `Network.HARD`), tunables nobody writes in the game, and diagnostic counters (`Sparse.REBUILDS`,
-  `Limiter.WORST`). So the result is the serial one (`FluidPoolStepTest`). `load` and the solve read nothing of
+  `Limiter.WORST`, `FluidNode.SOLVES`). So the result is the serial one (`FluidPoolStepTest`). `load` and the solve read nothing of
   `FluidWorld`: a node's NaN guard, whose warning asks where it is, runs in `begin`. A network over `CoreStep.heavyNanos` a step (5 ms, `-Deln.fluidHeavyMs`) is stepped across ticks on two
   background workers instead (its results a tick late). `/elnlab fluidstats` gives the server thread's wall time
-  per tick (preparing, solving, applying), the networks' own time on whichever thread, and the background workers'.
+  per tick (preparing, solving, applying; beside it, sharing the runs out to their pieces and the devices' own steps; not
+  rebuilds between steps), the networks' own time on whichever thread, and the background workers'.
+  A state is solved once: the step's end leaves every node solved in the network's core, a game node copies it
+  (`FluidNode.takeSolved`), and a run's piece copies its run's (`FluidNode.takeShareOf`). Only a node something wrote
+  into (`update()`) solves on its own.
   A device joining, leaving or changing marks the world dirty; the next step (or query) rebuilds it in two parts.
   Queries made during the step and while the traces and the devices' `afterFluidStep` read it (`FluidWorld.inStep`)
   wait: they see this step's networks and edges, and the rebuild comes at the next tick

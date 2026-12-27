@@ -430,6 +430,11 @@ public final class CoreStep {
     public double movedKg, bookedSum;
     private static long failureLogged;
 
+    /** Tests: has the background step under way ended (its result not yet applied), or is there none? */
+    boolean jobDone() {
+        return job == null || job.isDone();
+    }
+
     boolean pending() {
         return job != null;
     }

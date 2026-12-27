@@ -17,7 +17,11 @@ final class WaterGasFast {
     private static final double CP_L = WaterAir.CP_L, V0 = WaterAir.V0;
     private static final double NO_MOLES = 1e-30;
 
-    /** Immutable-after-solve thermodynamic snapshot for O(1) saveState/restoreState. */
+    /**
+     * Thermodynamic snapshot for O(1) saveState/restoreState. Its state never changes once solved; its slopes (hasDerivs on)
+     * are filled in on first use, always with the same numbers. A game node may share it with a network stepping on another
+     * thread (Node.copyState): there only the state is read, and the slopes only as the next solve's first guess.
+     */
     static final class State {
         final double T, vg, p, ml, mv, pv, v, gasMass, hL, hG, level, rGas, cvGas, lx;
         final WaterAir.Vap vp;

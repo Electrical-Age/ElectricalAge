@@ -145,10 +145,7 @@ public final class TankGroup {
         double V = node.volume, vL = node.liquidVolume(), level = vL / (FULL * V) * sy;
         int n = node.speciesBound();
         if (level > sy) {
-            for (FluidNode own : owns) {
-                own.setShareOf(node, own.volume / V);
-                own.update();
-            }
+            for (FluidNode own : owns) own.takeShareOf(node, own.volume / V);
             return;
         }
         double vG = Math.max(1e-12, V - vL), rowV = V / sy;

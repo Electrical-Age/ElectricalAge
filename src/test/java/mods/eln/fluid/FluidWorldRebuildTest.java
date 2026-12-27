@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A fluid-world rebuild (a device joins, leaves or changes anywhere) keeps what was put into a pipe run's lump since the
@@ -195,5 +196,28 @@ class FluidWorldRebuildTest {
             assertEquals(want, plan.airBlock(0), "the first vent's block");
         }
         assertEquals(Long.MIN_VALUE, FluidWorld.plan(List.of(plain)).airBlock(0), "no vent, no air");
+    }
+
+    /** After a step each piece of a run reads as its run does, holds its share, and gets its part of the wall's heat. */
+    @Test
+    void aStepSharesARunOutToItsPieces() {
+        FluidNode lump = FluidWorld.nodeFor(a.node);
+        lump.fill(0.4 * lump.volume * Water.RHO_L, 3 * Water.P_ATM, 320);
+        for (int t = 0; t < 5; t++) {
+            a.node.wallUA = 3;
+            b.node.wallUA = 1;
+            a.node.wallT = b.node.wallT = 400;
+            FluidWorld.INSTANCE.process(0.05);
+        }
+        assertTrue(lump.wallJ > 0 && lump.T() > 320.1, "the wall heats it: " + lump.wallJ + " J, " + lump.T() + " K");
+        assertEquals(0.75 * lump.wallJ, a.node.wallJ, 1e-9 * lump.wallJ);
+        assertEquals(0.25 * lump.wallJ, b.node.wallJ, 1e-9 * lump.wallJ);
+        for (FluidNode n : List.of(a.node, b.node)) {
+            assertEquals(lump.T(), n.T(), 0.0);
+            assertEquals(lump.P(), n.P(), 0.0);
+            assertEquals(lump.level(), n.level(), 1e-9);
+            assertEquals(lump.mLiquid() / 2, n.mLiquid(), 1e-12);
+            assertEquals(lump.energy / 2, n.energy, 1e-9 * Math.abs(lump.energy));
+        }
     }
 }
