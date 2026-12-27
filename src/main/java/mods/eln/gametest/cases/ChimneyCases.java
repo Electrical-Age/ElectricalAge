@@ -19,8 +19,7 @@ public final class ChimneyCases {
     private ChimneyCases() {
     }
 
-    /** Its item damage: sub-id 32 of the column group (83). */
-    public static final int CHIMNEY = 32 + (83 << 6);
+    public static final int CHIMNEY = Ids.transparent("Chimney");
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new DraughtByHeight());

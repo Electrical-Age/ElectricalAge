@@ -324,7 +324,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
      */
     private fun setBreather(v: mods.eln.sim.fluid.FluidNode) {
         val dp = v.P() - mods.eln.sim.fluid.Water.P_ATM
-        val float = Math.max(0.0, Math.min(1.0, (FLOAT_SHUT - v.liquidVolume() / v.volume) / 0.02))
+        val float = mods.eln.sim.fluid.FluidDevice.Vent.floatOpen(v, FLOAT_SHUT)
         breather?.open = float * Math.max(0.0, Math.min(1.0, (dp - BREATHER_DEADBAND_PA) / BREATHER_DEADBAND_PA))
         relief?.open = Math.max(0.0, Math.min(1.0, (dp - RELIEF_PA) / (0.1 * RELIEF_PA)))
         airIn?.open = Math.max(0.0, Math.min(1.0, (-dp - BREATHER_DEADBAND_PA) / BREATHER_DEADBAND_PA))

@@ -213,12 +213,15 @@ public final class Network {
         /**
          * Gas only (a purge valve, Baughn 2026-11-10: "lets out only gas, never liquid ... it goes by phase"): the
          * stream from a carries a's gas alone (gasDraw), and only as far as its port is above the liquid (a float valve):
-         * gasShare = 1 - a's liquid window at the port, taken at the step's start. A gas-only REGULATOR (a Flare Stack's
+         * gasShare = 1 - a's liquid window at the port, taken at the step's start, or 0 where a filled up in the step
+         * (floatsShut). A gas-only REGULATOR (a Flare Stack's
          * tip, a relief vent) carries a's gas alone too, but at its regulator's flow, not cut by gasShare: its device's
          * float (open) shuts it near full.
          */
         public boolean gasOnly;
         double gasShare = 1;
+        /** The gas in a (kg) at the step's start (floatsShut). */
+        double gasStart;
         /** The work (J) the last step put in (a pump) or took out (a turbine); and the last solve's share of it. */
         public double workJ;
         double pendingWork;
@@ -900,6 +903,8 @@ public final class Network {
         public long exchangeSteps, exchangeSkips;
         /** Pipes' steps run with a bubble band (bubbleBand), one per edge a step. */
         public long bubbleBands;
+        /** Steps run again because a gas-only edge's node filled up in them (floatsShut). */
+        public long floatRedos;
         /** Steps ended early (CUT_SHORT): their remaining time dropped; and of those, steps that moved nothing at all. */
         public long cut, stuck;
         /** Steps that ran out of MAX_STEP_NANOS. */
@@ -940,6 +945,38 @@ public final class Network {
         for (Node n : free) n.wallJ = n.pendingWall = 0;
     }
 
+    /** The step's solve from y0: whole, or without convergence in two half steps, each from where the last ended. */
+    private void advance(List<Node> free, double[] y0, double dt) {
+        if (solve(free, y0, dt)) done = dt;
+        else {
+            restore(free, y0);
+            if (CUT_SHORT && ADAPTIVE) adaptive(free, dt);
+            else substep(free, dt, 1);
+        }
+    }
+
+    /** What a gas-only edge may carry out over the gas its node began the step with before its float is asked (kg). */
+    static final double FLOAT_KG = 1e-4;
+
+    /**
+     * Shut the float (gasShare) of each gas-only edge whose node ended the step full to its port, and that carried out more
+     * than the gas the node began with: the liquid came up in mid-step, and with no gas left the edge boiled liquid off to
+     * carry (a chimney's wide stack, filled at 10 bar, let 1.4 kg of water out in one tick). True if it shut any. Gas
+     * blown through a node that stays part empty isn't touched. (A gas-only REGULATOR isn't cut by gasShare: not asked.)
+     */
+    private boolean floatsShut() {
+        boolean any = false;
+        for (Edge e : edges) {
+            if (!e.gasOnly || e.kind == Kind.REGULATOR || e.gasShare <= 0 || e.moved == null || e.a.fixed) continue;
+            double out = 0;
+            for (int i = 0; i < e.moved.length - 1; i++) out += e.moved[i];
+            if (out <= e.gasStart + FLOAT_KG || e.a.fluid.liquidWindow(e.fa) < 0.5) continue;
+            e.gasShare = 0;
+            any = true;
+        }
+        return any;
+    }
+
     /** One step of dt seconds. */
     public void step(double dt) {
         stats.steps++;
@@ -978,7 +1015,11 @@ public final class Network {
             e.rhoA = !f ? Double.NaN : e.kind == Kind.TURBINE ? e.a.fluid.rhoGas() : e.gas ? gasDraw(e) : rhoDraw(e.a, e.fa);
             e.rhoB = f ? rhoDraw(e.b, e.fb) : Double.NaN;
             e.rhoG = f && e.kind == Kind.PUMP && e.gas ? e.a.fluid.rhoGas() : Double.NaN;
-            if (e.gasOnly) e.gasShare = Math.max(0, 1 - e.a.fluid.liquidWindow(e.fa));
+            if (e.gasOnly) {
+                e.gasShare = Math.max(0, 1 - e.a.fluid.liquidWindow(e.fa));
+                e.gasStart = 0;
+                for (int i = 0; i < C() - 1; i++) e.gasStart += e.a.fluid.vapourMass(i);
+            }
             // (once a step, never mid-step: an exchange switching between iterations would stall Newton. Liquid that
             // reaches a dry port during the step starts it at the next)
             e.exchangeOn = exchangeLive(e);
@@ -1003,12 +1044,16 @@ public final class Network {
         overBudget = false;
         boolean aborted = false;
         try {
-            if (solve(free, y0, dt)) done = dt;
-            else {
-                // (no convergence: two half steps, each from where the last ended)
+            advance(free, y0, dt);
+            if (floatsShut()) {
+                // (a node filled up under a gas-only edge in this step: again from its start, with that float shut)
+                stats.floatRedos++;
                 restore(free, y0);
-                if (CUT_SHORT && ADAPTIVE) adaptive(free, dt);
-                else substep(free, dt, 1);
+                clearMoves(free);
+                done = 0;
+                lastLUDt = Double.NaN;
+                advance(free, y0, dt);
+                lastLUDt = Double.NaN;
             }
         } catch (OutOfTime t) {
             hard[0] = Long.MAX_VALUE;   // (first: restoring the state evaluates the EOS, which checks the clock)

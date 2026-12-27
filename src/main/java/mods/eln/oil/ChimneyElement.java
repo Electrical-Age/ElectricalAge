@@ -31,11 +31,11 @@ import java.util.Map;
  * g H (rho_air - rho_gas): a column of gas lighter (hotter) than the air outside pulls, so a tall stack over hot flue
  * gas holds its foot, and the flue piped to it, below the air's pressure, and a natural-draught furnace on it gets more
  * air. Cold air in a stack pulls nothing. Liquid never goes up it: as the liquid nears the top the vent's float shuts
- * (Baughn: piped oil just doesn't escape), and the vessel and its pipe fill. Air comes down it only when the
- * vessel falls below the outlet's pressure. Its floor opening lets anything down, liquid too: on a furnace's
+ * (Baughn: piped oil just doesn't escape), and the vessel and its pipe fill. Air comes down it only once
+ * the vessel is BREAKER_BAND below the outlet's pressure. Its floor opening lets anything down, liquid too: on a furnace's
  * flue or a pipe, oil piped into it runs down that way (it still never goes up).
  */
-public class ChimneyElement extends TransparentNodeElement implements FluidDevice {
+public class ChimneyElement extends TransparentNodeElement implements FluidDevice, mods.eln.fluid.FluidPlacement.Turnable {
     /** Its vessel (m^3: the stack's throat, small so it takes the flue's heat quickly) and height in the block (m); the flange half way up. */
     static final double VESSEL_M3 = 0.05, VESSEL_H = 1.0, FLANGE_Y = 0.5;
     /** Its flange's conductance (the flare's), and the stack's (a furnace's open stack), its way down for air too. */
@@ -59,6 +59,8 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
     double meterKg, meterTime;
     /** What it lets off most of, as the client is told ("" for nothing). */
     String venting = "";
+    /** The same as players read it (Jade). */
+    private String ventingName = "";
 
     public ChimneyElement(TransparentNode node, TransparentNodeDescriptor d) {
         super(node, d);
@@ -88,7 +90,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         int h = 1;
         while (h < MAX_STACK) {
             BlockPos q = p.above(h);
-            if (!level.isLoaded(q)) return Math.max(h, height);   // (its top in a chunk not loaded: as it was)
+            if (!level.isLoaded(q)) return Math.max(h, height);   // (over the build limit)
             if (!level.getBlockState(q).is(CHIMNEY_BRICKS)) break;
             h++;
         }
@@ -102,6 +104,11 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
 
     /** Its openings' names (the HUD line). */
     static final String INLET_LABEL = I18N.tr("Chimney inlet"), FLOOR_LABEL = I18N.tr("Chimney floor opening");
+
+    /** The wrench turns its flange (fluidPorts reads the front each time). */
+    @Override
+    public void remakePorts() {
+    }
 
     @Override
     public List<FluidPort> fluidPorts() {
@@ -124,7 +131,8 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
      * its vessel (the stack is taken to be full of it); none if the gas is no lighter than the air.
      */
     public static double draught(FluidNode v, int height, double ambK) {
-        double gasV = Math.max(1e-9, v.volume - v.liquidVolume()), gasKg = 0;
+        double gasV = v.volume - v.liquidVolume(), gasKg = 0;
+        if (gasV < 0.01 * v.volume) return 0;   // (flooded: no column of gas to pull)
         for (int id = 0; id < v.speciesBound(); id++) gasKg += v.vapour(id);
         double rhoGas = gasKg / gasV, rhoAir = Water.P_ATM / (Water.R_AIR * ambK);
         return Math.max(0, G * height * (rhoAir - rhoGas));
@@ -137,7 +145,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
 
     /**
      * The air outside where the stack ends (K): at its top (the foot, under its own stack, read as underground and
-     * colder: review), the same whether or not its chunk is loaded.
+     * colder: review), read by the terrain's height where its chunk isn't loaded.
      */
     double ambient() {
         return mods.eln.sim.Ambient.kelvin(node.coordonate.world(), node.coordonate.pos().above(height));
@@ -154,7 +162,8 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         double amb = ambient();
         vessel.wallUA = WALL_UA;
         vessel.wallT = amb;
-        draughtPa = draught(vessel, height, amb);
+        // (to 0.01 Pa: a cooling stack's last trembling would keep its network from sleeping)
+        draughtPa = Math.round(100 * draught(vessel, height, amb)) / 100.0;
         outletPa = Water.P_ATM - draughtPa;
         double fl = floatOpen(vessel);
         stack.open = fl;
@@ -188,6 +197,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         String what = most < 0 || kgS < 1e-6 ? "" : FlareStackElement.name(most, true);
         if (!what.equals(venting)) {
             venting = what;
+            ventingName = most < 0 ? "" : most == mods.eln.sim.fluid.SpeciesRegistry.WATER ? "steam" : mods.eln.sim.fluid.SpeciesRegistry.get().byId(most).displayName();
             needPublish();
         }
     }
@@ -283,7 +293,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
     @Override
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
-        info.headline(I18N.tr("Venting"), venting.isEmpty() ? I18N.tr("nothing") : String.format("%.1f g/s %s", ventKgS * 1000, venting));
+        info.headline(I18N.tr("Venting"), venting.isEmpty() ? I18N.tr("nothing") : String.format("%.1f g/s %s", ventKgS * 1000, ventingName));
         info.headline(I18N.tr("Draught"), String.format(I18N.tr("%.0f Pa (%d blocks of stack)"), draughtPa, height));
         if (vessel != null) {
             info.headline(I18N.tr("Contents"), EaUnits.composition(vessel));

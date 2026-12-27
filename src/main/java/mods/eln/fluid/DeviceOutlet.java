@@ -1,6 +1,5 @@
 package mods.eln.fluid;
 
-import mods.eln.misc.Utils;
 import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.FluidDevice;
 import mods.eln.sim.fluid.FluidNode;
@@ -271,7 +270,7 @@ public final class DeviceOutlet {
         if (gasLine != null) gasLine.open = piped ? 1 : 0;
         if (tip != null) {
             double dp = vessel.P() - Water.P_ATM;
-            double fl = Utils.limit((FLOAT_SHUT - vessel.liquidVolume() / vessel.volume) / 0.02, 0, 1);
+            double fl = FluidDevice.Vent.floatOpen(vessel, FLOAT_SHUT);
             tip.open = (open || !piped ? 1 : 0) * fl * FluidDevice.Vent.breatheOut(dp);
             if (airIn != null) airIn.open = FluidDevice.Vent.breatheIn(dp);
         }

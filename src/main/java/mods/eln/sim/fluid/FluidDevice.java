@@ -271,7 +271,7 @@ public interface FluidDevice {
         public double setPa;
         /**
          * A pull on what goes through it, the way it opens (Pa; below 0: held back until the pressure passes that), set
-         * before each step: a chimney's draught.
+         * before each step: a chimney's draught. A relief vent (setPa) doesn't read it.
          */
         public double boost;
         /** This step's edge (set by the world when it builds the network). */
