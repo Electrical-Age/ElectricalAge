@@ -103,6 +103,7 @@ powerpole/utilitypole.obj
 powersocket/powersocket.obj
 proximitysensor/proximitysensor.obj
 railfeeder/railfeeder.obj
+robot/robot.obj
 redtoele/redtoele.obj
 relay800/relay800.obj
 relaybig/relaybig.obj

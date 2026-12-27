@@ -82,7 +82,7 @@ public final class ElnClient {
             e.registerEntityRenderer(ElnRegistry.REPLICATOR.get(), mods.eln.client.entity.ReplicatorRenderer::new);
             e.registerEntityRenderer(ElnRegistry.ELECTRIC_BIKE_ENTITY.get(), mods.eln.client.entity.BikeRenderer::new);
             e.registerEntityRenderer(ElnRegistry.TERRAIN_BIKE_ENTITY.get(), ctx -> new mods.eln.client.entity.BikeRenderer(ctx, true));
-            e.registerEntityRenderer(mods.eln.robotics.Robotics.ROBOT_BOGIE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+            e.registerEntityRenderer(mods.eln.robotics.Robotics.ROBOT_BOGIE.get(), mods.eln.client.entity.RobotBogieRenderer::new);
             e.registerEntityRenderer(ElnRegistry.QUADCOPTER_ENTITY.get(), mods.eln.client.entity.QuadRenderer::new);
             // the Tank Minecarts: vanilla's minecart, their tank as its display block (TankCartLoadBlock), as a chest minecart's chest
             e.registerEntityRenderer(ElnRegistry.IRON_TANK_MINECART_ENTITY.get(),
@@ -218,7 +218,9 @@ public final class ElnClient {
                 e.register(ElnRegistry.BELT_MENU.get(), mods.eln.client.gui.BeltScreen::new);
                 e.register(ElnRegistry.TOOLBAG_MENU.get(), mods.eln.client.gui.ToolbagScreen::new);
                 e.register(ElnRegistry.VEHICLE_TRUNK_MENU.get(), mods.eln.client.gui.VehicleTrunkScreen::new);
+                e.register(mods.eln.robotics.Robotics.ROBOT_MENU.get(), mods.eln.client.gui.RobotScreen::new);
             });
+        mods.eln.robotics.bogie.StationPayload.ask = p -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new mods.eln.client.gui.StationScreen(p));
         XRayScan.install();
         ItemTooltips.isShiftDown = () -> net.minecraft.client.Minecraft.getInstance().hasShiftDown();
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent.class, ItemTooltips::onTooltip);

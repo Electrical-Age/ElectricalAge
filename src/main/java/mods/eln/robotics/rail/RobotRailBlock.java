@@ -1,5 +1,8 @@
 package mods.eln.robotics.rail;
 
+import mods.eln.compat.jade.ProbeLines;
+import mods.eln.i18n.I18N;
+import mods.eln.misc.Utils;
 import mods.eln.node.Support;
 import mods.eln.server.PlayerKeys;
 import net.minecraft.core.BlockPos;
@@ -115,6 +118,14 @@ public class RobotRailBlock extends Block {
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean moved) {
         RailGraphData.get(level).removed(pos);
+    }
+
+    /** What a probe reads (Jade): its station, and its network's power. */
+    public static Map<String, String> waila(ServerLevel level, BlockPos pos) {
+        RailGraph.Cell c = RailGraphData.get(level).graph.get(pos);
+        ProbeLines l = ProbeLines.of();
+        if (c != null && c.station() != null) l.headline(I18N.tr("Station"), c.station());
+        return l.headline(I18N.tr("Supply"), Utils.plotPercent(RailNet.of(level).supply(pos)));
     }
 
     // ---- placing

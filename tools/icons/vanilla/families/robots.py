@@ -1,9 +1,11 @@
-"""Family: robotics v2 - the Robot Rail and its Rail Feeder (cadmodels RobotParts).
+"""Family: robotics v2 - the Robot Rail and its Rail Feeder, the robot and its pendant (cadmodels RobotParts).
 
 Shared look: bolted steel track (STEEL bars on IRON sleepers) with a copper conductor and the field bus's violet
 strip between the bars; the feeder is a cabinet with the 400 V tier's band, on the end of such a track."""
-from kit import Canvas, STEEL, IRON, VCOPPER, TIER, CAV, LIT
+from kit import h, Canvas, STEEL, IRON, VCOPPER, TIER, CAV, LIT
 from families.bus_devices import VIOLET
+
+STOP = (h('#7a1a14'), h('#c0302a'), h('#e8645a'))
 
 
 def robot_rail():
@@ -70,4 +72,21 @@ def rail_feeder():
     cv.hline(1, 14, 13, IRON[2]); cv.hline(1, 14, 14, IRON[0])   # the track it stands on
     cv.hline(5, 6, 13, VCOPPER[3]); cv.hline(5, 6, 14, VCOPPER[1])
     cv.hline(9, 10, 13, VIOLET[2]); cv.hline(9, 10, 14, VIOLET[0])
+    return cv
+
+
+def robot_pendant():
+    """The handheld controls: a dark box with a stub aerial, a lit screen, a cross of jog buttons and a red stop."""
+    cv = Canvas(16)
+    cv.vline(11, 0, 3, IRON[1]); cv.set(11, 0, IRON[4])  # the aerial
+    cv.rect(3, 3, 10, 13, IRON[0])                       # body cols 3..12, rows 3..15
+    cv.rect(4, 4, 8, 11, IRON[2])
+    cv.hline(4, 11, 4, IRON[3])
+    cv.rect(5, 5, 6, 4, CAV[1])                          # the screen: two lines of text
+    cv.hline(6, 9, 6, LIT[3]); cv.hline(6, 8, 7, LIT[3])
+    cv.set(6, 10, STEEL[4]); cv.set(6, 12, STEEL[4])     # the jog cross
+    cv.set(5, 11, STEEL[4]); cv.set(7, 11, STEEL[4])
+    cv.set(6, 11, STEEL[1])
+    cv.rect(9, 10, 2, 2, STOP[1]); cv.set(9, 10, STOP[2])   # stop
+    cv.hline(5, 10, 14, VIOLET[1])                       # the bus's strip
     return cv

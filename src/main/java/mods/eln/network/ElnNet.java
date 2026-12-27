@@ -56,7 +56,12 @@ public final class ElnNet {
                 (mods.eln.bike.BikeLamp l, IPayloadContext ctx) -> mods.eln.bike.ElectricBike.onLampToggle((ServerPlayer) ctx.player())));
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1"))
             .playToClient(mods.eln.robotics.bogie.RobotMotionPayload.TYPE, mods.eln.robotics.bogie.RobotMotionPayload.CODEC,
-                (mods.eln.robotics.bogie.RobotMotionPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.RobotMotionPayload.handle(p, ctx.player().level())));
+                (mods.eln.robotics.bogie.RobotMotionPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.RobotMotionPayload.handle(p, ctx.player().level()))
+            .playToClient(mods.eln.robotics.bogie.RobotStatusPayload.TYPE, mods.eln.robotics.bogie.RobotStatusPayload.CODEC,
+                (mods.eln.robotics.bogie.RobotStatusPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.RobotStatusPayload.handle(p, ctx.player()))
+            .playBidirectional(mods.eln.robotics.bogie.StationPayload.TYPE, mods.eln.robotics.bogie.StationPayload.CODEC,
+                (mods.eln.robotics.bogie.StationPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.StationPayload.name((ServerPlayer) ctx.player(), p),
+                (mods.eln.robotics.bogie.StationPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.StationPayload.ask.accept(p)));
         // a computer screen's events, on the network thread (only this one: the others stay on the server thread)
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1"))
             .executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)
@@ -65,7 +70,10 @@ public final class ElnNet {
     }
 
     public static void sendToPlayer(ServerPlayer player, ByteArrayOutputStream bos) {
-        Data d = new Data(bos.toByteArray());
+        sendToPlayer(player, new Data(bos.toByteArray()));
+    }
+
+    public static void sendToPlayer(ServerPlayer player, CustomPacketPayload d) {
         // only to clients that have EA's channel (a vanilla client or a test's mock player would refuse it, and a fake player's
         // connection has none to ask)
         if (player.isFakePlayer() || player.connection == null || !player.connection.hasChannel(d)) return;

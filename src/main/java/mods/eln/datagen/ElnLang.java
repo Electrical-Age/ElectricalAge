@@ -29,6 +29,7 @@ public class ElnLang extends LanguageProvider {
         Map.entry("brick_chimney_section", "Brick Chimney Section"), Map.entry("steel_chimney_section", "Steel Chimney Section"),
         Map.entry("robot_rail", "Robot Rail"),
         Map.entry("robot_bogie", "Robot Bogie"),
+        Map.entry("robot_pendant", "Robot Pendant"),
         Map.entry("tank_loading_station", "Tank Loading Station"),
         Map.entry("signal_cable_switch", "Signal Cable Switch"), Map.entry("signal_switch", "Signal Toggle Switch"),
         Map.entry("item_creative_tab", "Electrical Age"));

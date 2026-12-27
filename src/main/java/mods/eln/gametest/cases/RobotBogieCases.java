@@ -12,11 +12,17 @@ import mods.eln.robotics.bogie.Protocol.Command;
 import mods.eln.robotics.bogie.Protocol.Op;
 import mods.eln.robotics.bogie.Protocol.Result;
 import mods.eln.robotics.bogie.RobotBogie;
+import mods.eln.robotics.bogie.RobotMenu;
+import mods.eln.robotics.bogie.RobotPendantItem;
+import mods.eln.robotics.bogie.RobotStatusPayload;
+import mods.eln.robotics.bogie.StationPayload;
 import mods.eln.robotics.rail.RailFeederElement;
 import mods.eln.robotics.rail.RailGraphData;
+import mods.eln.robotics.rail.RobotRailBlock;
 import mods.eln.sim.mna.component.VoltageSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +47,7 @@ public final class RobotBogieCases {
         cases.add(new TwoOnARail());
         cases.add(new SavedOnTheWay());
         cases.add(new TickingEdge());
+        cases.add(new ScreenAndPendant());
     }
 
     /** A feeder on its own 400 V, its front against rail from `side`. */
@@ -368,6 +375,104 @@ public final class RobotBogieCases {
             l.setBlock(in.west().below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             for (int i = -1; i < 20; i++) l.setBlock(in.east(i), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             l.setChunkForced(in.getX() >> 4, in.getZ() >> 4, false);
+        }
+    }
+
+    /** Its screen's buttons and what they show; the pendant bound to it, from how far; stations named with one. */
+    static final class ScreenAndPendant extends Room {
+        RobotBogie r;
+        BlockPos a;
+        RobotMenu m;
+
+        public String id() {
+            return "robot_screen_and_pendant";
+        }
+
+        public int ticks() {
+            return 130;
+        }
+
+        /** What the screen shows now. */
+        RobotStatusPayload look() {
+            for (int i = 0; i < 20; i++) m.broadcastChanges();
+            return m.status;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            a = c.at(2, 1, 3);
+            RobotRailCases.row(c, a, Direction.EAST, 4);
+            source = feeder(c, a, Direction.WEST);
+            r = robot(c, a, Direction.NORTH);
+            var p = c.player();
+            ItemStack pendant = new ItemStack(Robotics.ROBOT_PENDANT.get());
+            c.holding(pendant, q -> {
+                p.setShiftKeyDown(true);
+                r.interact(p, InteractionHand.MAIN_HAND, Vec3.ZERO);
+                p.setShiftKeyDown(false);
+                return null;
+            });
+            c.check("sneak-used on it, the pendant is its own", r.getUUID().equals(RobotPendantItem.robot(pendant)), "");
+            BlockPos end = a.east(3);
+            c.withPlayerAt(p, Vec3.atCenterOf(a).add(0, 0, 2), 180, 30, () -> {
+                c.check("no pendant, no name", !StationPayload.name(p, new StationPayload(end, "end")), "");
+                c.holding(pendant, q -> {
+                    c.check("named with one", StationPayload.name(p, new StationPayload(end, "end")), "");
+                    c.check("not so", !StationPayload.name(p, new StationPayload(end, "caf\u00e9")), "");
+                    c.check("nor where there is no rail", !StationPayload.name(p, new StationPayload(end.above(), "up")), "");
+                    c.withPlayerAt(p, Vec3.atCenterOf(a).add(40, 0, 0), 0, 0, () -> c.check("nor from afar",
+                        !StationPayload.name(p, new StationPayload(end, "far")), ""));
+                    return null;
+                });
+            });
+            c.check("the rail has it", "end".equals(RobotRailBlock.waila(l, end).get("Station")), RobotRailBlock.waila(l, end) + "");
+            c.after(10, () -> {
+                m = new RobotMenu(1, p.getInventory(), r, false);
+                var s = look();
+                c.check("shows where it is, its power and its stations", s.at().equals(a) && s.facing() == Direction.NORTH && s.supply() > 0.9 && s.stations().equals(List.of("end"))
+                    && s.onBus() && s.address() == 0 && s.others() == 0 && s.free() >= Packet.FIRST_DEVICE, s + "");
+                c.check("an address for a channel is none", !m.clickMenuButton(p, 5), "");
+                c.check("no such buttons", !m.clickMenuButton(p, -1) && !m.clickMenuButton(p, RobotMenu.order(RobotMenu.Order.STOP, 3)) && !m.clickMenuButton(p, RobotMenu.station(1)), "");
+                m.clickMenuButton(p, s.free());
+                m.clickMenuButton(p, RobotMenu.order(RobotMenu.Order.RIGHT, 0));
+                m.clickMenuButton(p, RobotMenu.order(RobotMenu.Order.UP, 0));
+                var t = look();
+                c.check("it has the address and goes; a second order is refused", t.address() == s.free() && t.others() == 0 && t.state() == Protocol.State.MOVING && t.refused() == Result.BUSY, t + "");
+                var probe = r.waila();
+                c.check("a probe reads it", probe.get("State").equals("Moving") && probe.get("Address").equals(String.valueOf(s.free())), probe + "");
+                var b = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                RobotStatusPayload.CODEC.encode(b, t);
+                c.check("the same at the client", RobotStatusPayload.CODEC.decode(b).equals(t), "");
+            });
+            c.after(50, () -> {
+                c.check("one rail on", r.rail().equals(a.east()) && r.driver().idle(), at(c, r));
+                m.clickMenuButton(p, RobotMenu.station(0));
+                c.check("off to the station", look().refused() == Result.OK && !r.driver().idle(), m.status + "");
+            });
+        }
+
+        public void measure(TestContext c) {
+            var s = look();
+            c.check("there, and it says so", s.at().equals(a.east(3)) && s.here().equals("end") && s.state() == Protocol.State.IDLE, s + "");
+            var p = c.player();
+            ItemStack pendant = new ItemStack(Robotics.ROBOT_PENDANT.get());
+            var far = new RobotMenu(2, p.getInventory(), r, true);
+            Vec3 at = r.position();
+            c.withPlayerAt(p, at.add(20, 0, 0), 0, 0, () -> {
+                c.check("its own screen closes at 20 m, and an unbound pendant is no use", !m.stillValid(p) && c.holding(pendant, q -> !far.stillValid(p)), "");
+                c.holding(pendant, q -> {
+                    p.setShiftKeyDown(true);
+                    r.interact(p, InteractionHand.MAIN_HAND, Vec3.ZERO);
+                    p.setShiftKeyDown(false);
+                    c.check("bound, it works from there", far.stillValid(p), "");
+                    c.withPlayerAt(p, at.add(200, 0, 0), 0, 0, () -> c.check("not from 200 m", !far.stillValid(p), ""));
+                    return null;
+                });
+                c.check("put away, it doesn't", !far.stillValid(p), "");
+            });
+            r.discard();
+            c.check("nor for a robot that is gone", !m.stillValid(p), "");
+            done();
         }
     }
 }

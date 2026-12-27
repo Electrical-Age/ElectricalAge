@@ -398,9 +398,13 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
     /** Typing in a text box must not close the screen (the inventory key) or move hotbar items. */
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (getFocused() instanceof EditBox box && box.isFocused() && event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE)
-            return box.keyPressed(event) || box.canConsumeInput();
-        return super.keyPressed(event);
+        return typed(getFocused(), event) || super.keyPressed(event);
+    }
+
+    /** Did a text box being edited take this key (any but Escape)? */
+    static boolean typed(net.minecraft.client.gui.components.events.GuiEventListener focused, KeyEvent event) {
+        return focused instanceof EditBox box && box.isFocused() && event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE
+            && (box.keyPressed(event) || box.canConsumeInput());
     }
 
     /**
@@ -409,8 +413,12 @@ public class ElnScreen extends net.minecraft.client.gui.screens.inventory.Abstra
      */
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        if (super.mouseScrolled(x, y, scrollX, scrollY)) return true;
-        for (var child : children())
+        return super.mouseScrolled(x, y, scrollX, scrollY) || scrolled(this, x, y, scrollX, scrollY);
+    }
+
+    /** Did a widget under the pointer take the wheel? */
+    static boolean scrolled(net.minecraft.client.gui.screens.Screen screen, double x, double y, double scrollX, double scrollY) {
+        for (var child : screen.children())
             if (child.isMouseOver(x, y) && child.mouseScrolled(x, y, scrollX, scrollY)) return true;
         return false;
     }

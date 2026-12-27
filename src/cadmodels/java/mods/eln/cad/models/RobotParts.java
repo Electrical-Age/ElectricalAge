@@ -14,7 +14,8 @@ import static mods.eln.cad.models.Mc.prism;
  * The Robot Rail's parts (Baughn 2026-12-27: the bolted steel track): a slotted steel track with the rack down its middle,
  * two copper conductors and the bus pair beside it; off its mount, an open cage of four posts the robot runs inside. Drawn
  * on the floor, their arm to the north (and to the east: a block state turns a model about two axes only, which can't
- * bring the north one to a level arm on a wall); ElnModels puts them together by the block's state. And the Rail Feeder.
+ * bring the north one to a level arm on a wall); ElnModels puts them together by the block's state. And the Rail Feeder,
+ * and the robot (RobotBogieRenderer puts its parts together).
  */
 public final class RobotParts {
     private RobotParts() {
@@ -154,6 +155,72 @@ public final class RobotParts {
         }, true));
         NodeModel n = new NodeModel("railfeeder", "paint_plain");
         n.part("main", m);
-        return List.of(n);
+        return List.of(n, robot());
+    }
+
+    // ---- the robot
+
+    /** From the floor frame upside down, about the block's middle. */
+    static List<Mesh> flipped(List<Mesh> ms) {
+        return map(ms, p -> {
+            p[0] = 16 - p[0];
+            p[1] = 16 - p[1];
+        });
+    }
+
+    /** The truck on a rail's track, drawn on the floor and turned to the rail's mount: square, and it never turns with the body. */
+    static List<Mesh> truck() {
+        List<Mesh> m = new ArrayList<>();
+        m.add(box(3.4, 3.2, 3.4, 12.6, 4.4, 12.6, "darksteel"));
+        for (double x : new double[]{4.5, 11.5}) for (double z : new double[]{4.5, 11.5}) {
+            m.add(prism('y', x, z, 1.1, 2.7, 3.3, "rubber", 10));
+            m.add(box(x - 0.9, 4.3, z - 0.9, x + 0.9, 4.65, z + 0.9, "steel"));
+        }
+        m.add(prism('y', 8, 8, 1.7, 2.0, 3.3, "steel", 10));                 // the pinion
+        for (double z : new double[]{6.1, 9.9}) for (double x : new double[]{5.3, 9.9}) m.add(box(x, 1.75, z - 0.5, x + 0.8, 3.3, z + 0.5, "copper"));   // the shoes
+        m.add(prism('y', 8, 8, 3.2, 4.3, 5.2, "castiron", 12));              // the turntable's neck
+        return m;
+    }
+
+    /** What holds it in a cage, off any mount: a plate over and under the body, with a roller to each of the eight corners. */
+    static List<Mesh> carriage() {
+        List<Mesh> m = new ArrayList<>();
+        m.add(box(3.4, 3.2, 3.4, 12.6, 4.4, 12.6, "darksteel"));
+        m.add(prism('y', 8, 8, 3.2, 4.3, 5.2, "castiron", 12));
+        for (double x : new double[]{2.6, 10.6}) for (double z : new double[]{2.6, 10.6}) {
+            m.add(box(x, 2.6, z, x + 2.8, 3.9, z + 2.8, "steel"));
+            double u = x < 8 ? 2.25 : 12.55, w = z < 8 ? 2.25 : 12.55;
+            m.add(box(u, 2.25, w, u + 1.2, 3.45, w + 1.2, "rubber"));
+        }
+        for (Mesh q : flipped(m)) m.add(q.free("the body is between the halves"));
+        return m;
+    }
+
+    /** The body, facing north: always upright, it alone turns. */
+    static List<Mesh> body() {
+        List<Mesh> m = new ArrayList<>();
+        m.add(box(4.6, 5.0, 4.6, 11.4, 11.0, 11.4, "welder"));
+        for (double x : new double[]{4.1, 10.9}) for (double z : new double[]{4.1, 10.9}) m.add(box(x, 4.7, z, x + 1, 11.3, z + 1, "darksteel"));
+        for (double y : new double[]{4.8, 10.2}) for (double t : new double[]{4.2, 10.8}) {
+            m.add(box(5.0, y, t, 11.0, y + 1, t + 1, "darksteel"));
+            m.add(box(t, y, 5.0, t + 1, y + 1, 11.0, "darksteel"));
+        }
+        m.add(box(5.7, 6.7, 4.3, 10.3, 9.3, 4.8, "screen"));                 // the front: a dark window (its lamp is a part of its own)
+        m.add(box(5.7, 6.3, 11.2, 10.3, 9.7, 11.7, "louvre"));               // the back
+        return m;
+    }
+
+    /** The status lamp in the front's window, drawn in the state's colour. */
+    static List<Mesh> lamp() {
+        return List.of(box(6.3, 7.6, 3.9, 7.5, 8.4, 4.5, "lamp").free("in the body's window"));
+    }
+
+    static NodeModel robot() {
+        NodeModel n = new NodeModel("robot", "welder");
+        n.part("truck", truck());
+        n.part("carriage", carriage());
+        n.part("body", body());
+        n.part("lamp", lamp());
+        return n;
     }
 }

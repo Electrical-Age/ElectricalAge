@@ -148,6 +148,20 @@ class RobotRailModelTest {
         return mods.eln.cad.models.Mc.box(16 * x0, 16 * y0, 16 * z0, 16 * x1, 16 * y1, 16 * z1, "stackstone");
     }
 
+    /** The robot's truck, carriage, or body with its lamp, turned. */
+    static List<Mesh> robot(String part, double degrees) {
+        var n = RobotParts.models().stream().filter(q -> q.name.equals("robot")).findFirst().orElseThrow();
+        double c = Math.cos(Math.toRadians(degrees)), s = Math.sin(Math.toRadians(degrees));
+        List<Mesh> out = new ArrayList<>();
+        for (String p : part.equals("body") ? new String[]{"body", "lamp"} : new String[]{part})
+            for (Solid q : n.parts.get(p).solids) out.add(((Mesh) q).mapped(v -> {
+                double x = v[0] - 8, z = v[2] - 8;
+                v[0] = 8 + c * x - s * z;
+                v[2] = 8 + s * x + c * z;
+            }, false));
+        return out;
+    }
+
     /** Pictures of a track on floor, wall and off its mount, and of the feeder at it (-PcadPreviews=DIR). */
     @Test
     void pictures() throws Exception {
@@ -174,6 +188,17 @@ class RobotRailModelTest {
             m.addAll(at(f, 4, 0, 0));
         }
         m.add(stone(4, -1, -1, 5, 0, 2));
+        // robots on the floor, up the wall (turned on its truck) and in the cage
+        m.addAll(at(robot("truck", 0), 2, 0, 1));
+        m.addAll(at(robot("body", 0), 2, 0, 1));
+        m.addAll(at(robot("truck", 0).stream().map(q -> q.mapped(p -> {
+            double t = p[0];
+            p[0] = p[1];
+            p[1] = 16 - t;
+        }, false)).toList(), 0, 2, -1));
+        m.addAll(at(robot("body", 0), 0, 2, -1));
+        m.addAll(at(robot("carriage", 0), 2, 1, -2));
+        m.addAll(at(robot("body", 30), 2, 1, -2));
         Path tmp = Files.createTempDirectory("robotrail");
         Set<String> mats = new LinkedHashSet<>();
         for (Mesh q : m) mats.add(String.valueOf(q.material));

@@ -1,0 +1,212 @@
+{
+ "column": [
+  {
+   "text": "title",
+   "sample": "Robot Bogie"
+  },
+  {
+   "row": [
+    {
+     "text": "state",
+     "sample": [
+      "Moving",
+      "Turning",
+      "Stopped"
+     ]
+    },
+    {
+     "text": "where",
+     "sample": "-30000, -64, -30000, facing north"
+    }
+   ],
+   "gap": 8
+  },
+  {
+   "text": "fault",
+   "sample": [
+    "Something is in the way",
+    "The area ahead isn't loaded"
+   ]
+  },
+  {
+   "gauge": "supply",
+   "sample": "Rail supply 100 %",
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "button": "turn_left",
+     "sample": [
+      "Forward",
+      "Back",
+      "Left",
+      "Right",
+      "Up",
+      "Down",
+      "Turn left",
+      "Turn right"
+     ],
+     "fill": true
+    },
+    {
+     "button": "forward",
+     "sample": [
+      "Forward",
+      "Back",
+      "Left",
+      "Right",
+      "Up",
+      "Down",
+      "Turn left",
+      "Turn right"
+     ],
+     "fill": true
+    },
+    {
+     "button": "turn_right",
+     "sample": [
+      "Forward",
+      "Back",
+      "Left",
+      "Right",
+      "Up",
+      "Down",
+      "Turn left",
+      "Turn right"
+     ],
+     "fill": true
+    },
+    {
+     "button": "up",
+     "sample": [
+      "Forward",
+      "Back",
+      "Left",
+      "Right",
+      "Up",
+      "Down",
+      "Turn left",
+      "Turn right"
+     ],
+     "fill": true
+    }
+   ],
+   "fill": true,
+   "gap": 2
+  },
+  {
+   "row": [
+    {
+     "button": "left",
+     "sample": [
+      "Forward",
+      "Back",
+      "Left",
+      "Right",
+      "Up",
+      "Down",
+      "Turn left",
+      "Turn right"
+     ],
+     "fill": true
+    },
+    {
+     "button": "back",
+     "sample": [
+      "Forward",
+      "Back",
+      "Left",
+      "Right",
+      "Up",
+      "Down",
+      "Turn left",
+      "Turn right"
+     ],
+     "fill": true
+    },
+    {
+     "button": "right",
+     "sample": [
+      "Forward",
+      "Back",
+      "Left",
+      "Right",
+      "Up",
+      "Down",
+      "Turn left",
+      "Turn right"
+     ],
+     "fill": true
+    },
+    {
+     "button": "down",
+     "sample": [
+      "Forward",
+      "Back",
+      "Left",
+      "Right",
+      "Up",
+      "Down",
+      "Turn left",
+      "Turn right"
+     ],
+     "fill": true
+    }
+   ],
+   "fill": true,
+   "gap": 2
+  },
+  {
+   "row": [
+    {
+     "button": "step",
+     "sample": "Go 25 blocks",
+     "fill": true
+    },
+    {
+     "button": "stop",
+     "sample": "Stop",
+     "fill": true
+    }
+   ],
+   "fill": true,
+   "gap": 2
+  },
+  {
+   "text": "stationsl",
+   "sample": "Send it to a station:"
+  },
+  {
+   "canvas": "stations",
+   "width": 200,
+   "height": 57,
+   "fill": true
+  },
+  {
+   "row": [
+    {
+     "text": "addressl",
+     "sample": "Address"
+    },
+    {
+     "field": "address",
+     "chars": 4
+    },
+    {
+     "button": "free",
+     "sample": "Use 255"
+    },
+    {
+     "text": "bus",
+     "sample": [
+      "Not on a bus",
+      "Address taken"
+     ]
+    }
+   ],
+   "gap": 6
+  }
+ ],
+ "gap": 4
+}

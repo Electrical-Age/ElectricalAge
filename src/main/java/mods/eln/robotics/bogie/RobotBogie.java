@@ -1,6 +1,9 @@
 package mods.eln.robotics.bogie;
 
 import mods.eln.bus.BusPort;
+import mods.eln.compat.jade.ProbeLines;
+import mods.eln.i18n.I18N;
+import mods.eln.misc.Utils;
 import mods.eln.robotics.Robotics;
 import mods.eln.robotics.bogie.Protocol.Result;
 import mods.eln.robotics.motion.Drive;
@@ -14,9 +17,15 @@ import mods.eln.robotics.rail.RobotRailBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -30,10 +39,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
@@ -57,6 +68,11 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
      */
     public static volatile BiPredicate<Level, BlockPos> timeStops = (l, p) -> false;
 
+    /** Its state (Protocol.State's ordinal), for its lamp. */
+    private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(RobotBogie.class, EntityDataSerializers.INT);
+    /** How far off it is still drawn (blocks): vanilla would stop at 58 for one its size. */
+    private static final double SEEN = 256;
+
     private RobotDriver driver = RobotDriver.at(BlockPos.ZERO, Direction.NORTH);
     public final RobotCommands commands = new RobotCommands(this);
     private long clock;
@@ -70,6 +86,17 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         super(type, level);
         setNoGravity(true);
         blocksBuilding = false;   // (the blocks it takes up are its rail's)
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder data) {
+        super.defineSynchedData(data);
+        data.define(STATE, 0);
+    }
+
+    /** What its lamp shows. */
+    public Protocol.State shownState() {
+        return Protocol.State.values()[entityData.get(STATE)];
     }
 
     /** Stand on this rail. */
@@ -219,6 +246,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         place(driver.motion().pose(clock));
         Result r = driver.ended();
         if (r != null) commands.ended(r);
+        entityData.set(STATE, commands.state().ordinal());
         if (changed) PacketDistributor.sendToPlayersTrackingEntity(this, RobotMotionPayload.of(getId(), driver.motion(), clock));
     }
 
@@ -280,7 +308,37 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         place(driver.motion().pose(clock));
     }
 
-    // ---- hitting it
+    // ---- looking at it, using it, hitting it
+
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return distance < SEEN * SEEN;
+    }
+
+    /** Used: its screen; sneak-used with a pendant: that one is its own now. */
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 at) {
+        ItemStack held = player.getItemInHand(hand);
+        boolean pendant = held.getItem() instanceof RobotPendantItem;
+        if (player.isSecondaryUseActive() && !pendant) return super.interact(player, hand, at);
+        if (player instanceof ServerPlayer p) {
+            if (player.isSecondaryUseActive()) {
+                RobotPendantItem.bind(held, this);
+                p.sendOverlayMessage(Component.literal(I18N.tr("Pendant bound to %1$", getDisplayName().getString())));
+            } else RobotMenu.open(p, this, false);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    /** What a probe reads (Jade). */
+    public Map<String, String> waila() {
+        ProbeLines l = ProbeLines.of().headline(I18N.tr("State"), RobotText.of(commands.state()));
+        if (commands.fault() != Result.OK) l.headline(I18N.tr("Because"), RobotText.of(commands.fault()));
+        l.headline(I18N.tr("Supply"), Utils.plotPercent(supply(rail())));
+        int a = commands.port.address();
+        return l.headline(I18N.tr("Address"), a == 0 ? I18N.tr("None") : String.valueOf(a)).detail(I18N.tr("Position"), rail().toShortString())
+            .detail(I18N.tr("Facing"), facing().getSerializedName());
+    }
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {

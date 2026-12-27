@@ -60,11 +60,15 @@ public final class ElnLayouts {
     /** The laid-out screen of a device, or null (no layout: the screen places itself). */
     public static Layout.Result layout(Object descriptor) {
         String n = name(descriptor);
-        if (n == null) return null;
-        JsonObject o = json(n);
+        return n == null ? null : named(n);
+    }
+
+    /** The laid-out assets/eln/gui/&lt;name&gt;.json, or null: there is none. */
+    static Layout.Result named(String name) {
+        JsonObject o = json(name);
         if (o == null) return null;
         Layout.Result r = Layout.layout(o, FONT);
-        if (!r.problems().isEmpty()) Eln.LOG.warn("EA screen layout {}: {}", n, r.problems());
+        if (!r.problems().isEmpty()) Eln.LOG.warn("EA screen layout {}: {}", name, r.problems());
         return r;
     }
 

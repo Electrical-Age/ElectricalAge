@@ -6,6 +6,8 @@ import mods.eln.i18n.I18N;
 import mods.eln.registry.ElnRegistry;
 import mods.eln.robotics.bogie.RobotBogie;
 import mods.eln.robotics.bogie.RobotBogieItem;
+import mods.eln.robotics.bogie.RobotMenu;
+import mods.eln.robotics.bogie.RobotPendantItem;
 import mods.eln.robotics.computer.ChipItem;
 import mods.eln.robotics.computer.ComputerDescriptor;
 import mods.eln.robotics.computer.ComputerStore;
@@ -22,6 +24,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
@@ -58,6 +62,10 @@ public final class Robotics implements ElnContent {
             .clientTrackingRange(16).noUpdateInterval().dontTrackDeltas()
             .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(Eln.MODID, "robot_bogie"))));
     public static final DeferredItem<RobotBogieItem> ROBOT_BOGIE_ITEM = ITEMS.registerItem("robot_bogie", RobotBogieItem::new);
+    public static final DeferredItem<RobotPendantItem> ROBOT_PENDANT = ITEMS.registerItem("robot_pendant", RobotPendantItem::new);
+    /** A robot's controls. */
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Eln.MODID);
+    public static final DeferredHolder<MenuType<?>, MenuType<RobotMenu>> ROBOT_MENU = MENUS.register("robot", () -> new MenuType<>(RobotMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
     /** The computer's chips and floppies. */
     public static final DeferredItem<ChipItem> RAM_CHIP = ITEMS.registerItem("ram_chip", p -> new ChipItem(ChipItem.Kind.RAM, p));
@@ -87,10 +95,12 @@ public final class Robotics implements ElnContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         ENTITY_TYPES.register(modBus);
+        MENUS.register(modBus);
         RailGraphData.register();
         RailNet.register();
         ElnRegistry.ALL_ITEMS.add(ROBOT_RAIL_ITEM);
         ElnRegistry.ALL_ITEMS.add(ROBOT_BOGIE_ITEM);
+        ElnRegistry.ALL_ITEMS.add(ROBOT_PENDANT);
         ElnRegistry.ALL_ITEMS.add(RAM_CHIP);
         ElnRegistry.ALL_ITEMS.add(JANET_ROM);
         ElnRegistry.ALL_ITEMS.add(BOOT_ROM);

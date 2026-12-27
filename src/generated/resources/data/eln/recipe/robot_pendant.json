@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "eln:signal_antenna",
+    "C": "eln:advanced_chip",
+    "b": "minecraft:stone_button",
+    "p": "#eln:high_quality_plates/iron"
+  },
+  "pattern": [
+    " A ",
+    "pCp",
+    "pbp"
+  ],
+  "result": {
+    "id": "eln:robot_pendant"
+  }
+}

@@ -44,6 +44,8 @@ public class ElnJadePlugin implements IWailaPlugin {
         // (the Tank Loading Station, a rail and no node: its docked cart's lines; the Tank Minecart itself)
         registration.registerBlockDataProvider(Server.INSTANCE, mods.eln.oil.TankStationEntity.class);
         registration.registerEntityDataProvider(CartServer.INSTANCE, mods.eln.oil.TankCart.class);
+        registration.registerEntityDataProvider(CartServer.INSTANCE, mods.eln.robotics.bogie.RobotBogie.class);
+        registration.registerBlockDataProvider(Server.INSTANCE, mods.eln.robotics.rail.RobotRailBlock.class);
         // (a pressure tank car: trainmod's railcar class, the provider filtering on the registration; only with trainmod)
         Class<? extends net.minecraft.world.entity.Entity> car = trainCarClass();
         if (car != null) registration.registerEntityDataProvider(CartServer.INSTANCE, car);
@@ -71,6 +73,8 @@ public class ElnJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(MachineClient.INSTANCE, Block.class);
         registration.registerBlockComponent(Client.INSTANCE, mods.eln.oil.TankStationBlock.class);
         registration.registerEntityComponent(CartClient.INSTANCE, mods.eln.oil.TankCart.class);
+        registration.registerEntityComponent(CartClient.INSTANCE, mods.eln.robotics.bogie.RobotBogie.class);
+        registration.registerBlockComponent(Client.INSTANCE, mods.eln.robotics.rail.RobotRailBlock.class);
         Class<? extends net.minecraft.world.entity.Entity> car = trainCarClass();
         if (car != null) registration.registerEntityComponent(CartClient.INSTANCE, car);
     }
@@ -78,6 +82,8 @@ public class ElnJadePlugin implements IWailaPlugin {
     /** The device's lines, ordered: key TAB value (a voxel block's are VoxelProbe's, one set per thing in it). */
     static Map<String, String> lines(BlockAccessor acc, boolean details) {
         if (acc.getBlockEntity() instanceof mods.eln.oil.TankStationEntity station) return station.waila();
+        if (acc.getBlock() instanceof mods.eln.robotics.rail.RobotRailBlock && acc.getLevel() instanceof net.minecraft.server.level.ServerLevel l)
+            return mods.eln.robotics.rail.RobotRailBlock.waila(l, acc.getPosition());
         if (!(acc.getBlockEntity() instanceof NodeBlockEntity be) || !(be.getNode() instanceof mods.eln.node.NodeBase node)) return Map.of();
         if (node instanceof mods.eln.node.transparent.TransparentNode t && t.element != null) return t.element.getWaila();
         if (node instanceof mods.eln.node.six.SixNode s && be instanceof mods.eln.node.six.SixNodeEntity se) {
@@ -268,7 +274,7 @@ public class ElnJadePlugin implements IWailaPlugin {
         }
     }
 
-    /** A Tank Minecart or a pressure tank car: its tank's lines (TankCart.waila, PressureTankCar.waila), from the server. */
+    /** A Tank Minecart, a pressure tank car or a robot: its lines (its waila()), from the server. */
     enum CartServer implements IServerDataProvider<snownee.jade.api.EntityAccessor> {
         INSTANCE;
 
@@ -276,6 +282,7 @@ public class ElnJadePlugin implements IWailaPlugin {
         public void appendServerData(CompoundTag tag, snownee.jade.api.EntityAccessor acc) {
             try {
                 Map<String, String> lines = acc.getEntity() instanceof mods.eln.oil.TankCart c ? c.waila()
+                    : acc.getEntity() instanceof mods.eln.robotics.bogie.RobotBogie r ? r.waila()
                     : TRAINMOD ? mods.eln.compat.trainmod.PressureTankCars.waila(acc.getEntity()) : null;
                 if (lines == null) return;
                 ProbeLines p = ProbeLines.from(lines, HEADLINE);
@@ -292,7 +299,7 @@ public class ElnJadePlugin implements IWailaPlugin {
         }
     }
 
-    /** The cart's lines: a headline, all of them while sneaking or with probe.details, as on a node. */
+    /** The cart's or robot's lines: a headline, all of them while sneaking or with probe.details, as on a node. */
     enum CartClient implements snownee.jade.api.IEntityComponentProvider {
         INSTANCE;
 

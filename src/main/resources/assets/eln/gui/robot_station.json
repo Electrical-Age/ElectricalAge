@@ -1,0 +1,34 @@
+{
+ "column": [
+  {
+   "text": "title",
+   "sample": "Robot station"
+  },
+  {
+   "field": "name",
+   "chars": 24,
+   "fill": true
+  },
+  {
+   "text": "hint",
+   "sample": "Plain letters, digits and signs only"
+  },
+  {
+   "row": [
+    {
+     "button": "done",
+     "sample": "Done",
+     "fill": true
+    },
+    {
+     "button": "cancel",
+     "sample": "Cancel",
+     "fill": true
+    }
+   ],
+   "fill": true,
+   "gap": 4
+  }
+ ],
+ "gap": 4
+}

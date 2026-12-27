@@ -6877,6 +6877,26 @@
   "tier_cue": null
  },
  {
+  "item_id": "robot_pendant",
+  "display_name": "Robot Pendant",
+  "family": "robots",
+  "placeable": false,
+  "tier": null,
+  "vanilla_size": 16,
+  "schematic_scope": false,
+  "model": null,
+  "parts": [],
+  "appearance": "",
+  "function": "",
+  "current_texture": "",
+  "shares_texture_with": [],
+  "notes": "added 2026-12-27: robotics v2",
+  "redraw": true,
+  "node_kind": "item",
+  "model_texture_notes": "",
+  "tier_cue": null
+ },
+ {
   "item_id": "rail_feeder",
   "display_name": "Rail Feeder",
   "family": "robots",
