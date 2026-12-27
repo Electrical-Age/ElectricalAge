@@ -848,7 +848,7 @@ public final class LinksCases {
                 if (row.startsWith("burnt") || row.equals("repaired")) va.burnableOf(ka).burn(mods.eln.sim.process.destruct.FailureCause.OVERHEAT, mods.eln.sim.process.destruct.Failure.Kind.CABLE);
                 if (later && !machine) CableCases.voxel(c, b, List.of(kb));
                 if (machine && !pin) Wp10bCases.placeFacing(c, Ids.transparent("48V Electric Heater"), b, Direction.XN);
-                if (pin && ShaftArtCases.placeLooking(c, mods.eln.robotics.Robotics.DRIVE_ID, b, ShaftArtCases.SOUTH) == null) throw new IllegalStateException("no drive");
+                if (pin) flankPins(c, b);
                 if (row.startsWith("frozen")) mods.eln.node.NodeBase.simulationVeto = n -> true;
                 if (row.startsWith("frozen")) for (BlockPos q : new BlockPos[]{a, b}) c.voxelByEntity(q).reconnect();
                 // (clicks in voxels from block (1, 1, 1): A x 38..48, z 40; B x 48..64, z 42; tops at 2)
@@ -1250,11 +1250,22 @@ public final class LinksCases {
         }
     }
 
+    /** The Machine API's test machine at p, facing north, with its pins a quarter block either side of both flanks' middles
+     *  (PINS_SPEC), hosted at once. */
+    static void flankPins(TestContext c, BlockPos p) {
+        c.level().setBlock(p, mods.eln.apitest.ApiTestMachines.BLOCK.get().defaultBlockState().setValue(
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, net.minecraft.core.Direction.NORTH), 3);
+        var e = HostedMachineCases.entity(c, p);
+        if (e == null) throw new IllegalStateException("no test machine at " + p);
+        e.useSpec(mods.eln.apitest.ApiTestMachines.PINS_SPEC);
+        mods.eln.api.ElnApi.machines().of(e);
+    }
+
     /**
      * EA's edge rule toward a machine takes only a cable lying on the block's face: a machine placed beside a floor
      * cable's end links it (TERM_NEIGHBOUR), but beside an air run's end, 4 voxels up on the same face's side, it
      * doesn't: the rule checks no height, and a raised cable that only points at the machine's face was wired to it. The
-     * same for a machine's face pins (the Linear Servo Drive's flanks: TERM_PIN).
+     * same for a machine's face pins (flankPins: TERM_PIN).
      */
     static final class EdgeHeight implements TestCase {
         static final String[] ROWS = {"floor_links", "air_no_link", "face_pin_floor_links", "face_pin_air_no_link"};
@@ -1292,7 +1303,7 @@ public final class LinksCases {
             }
         }
 
-        /** A Linear Servo Drive placed between two voxel blocks whose signal cables end at its flanks, a quarter block
+        /** A machine with flank pins placed between two voxel blocks whose signal cables end at its flanks, a quarter block
          *  either side of the middle (its face pins' places), on the floor or 4 voxels up. */
         void facePins(TestContext c) {
             int y = row.contains("floor") ? 0 : 4;
@@ -1302,7 +1313,7 @@ public final class LinksCases {
                 new CablePart(sig, CableCases.DOWN, new int[]{8, y, 12, 16, y, 12})));
             CableCases.voxel(c, at.east(), List.of(new CablePart(sig, CableCases.DOWN, new int[]{0, y, 4, 8, y, 4}),
                 new CablePart(sig, CableCases.DOWN, new int[]{0, y, 12, 8, y, 12})));
-            if (ShaftArtCases.placeLooking(c, mods.eln.robotics.Robotics.DRIVE_ID, at, ShaftArtCases.SOUTH) == null) throw new IllegalStateException("no drive");
+            flankPins(c, at);
             for (BlockPos b : new BlockPos[]{at.west(), at.east()}) {
                 VoxelNode v = c.voxelByEntity(b);
                 for (var part : v.parts)

@@ -12,8 +12,8 @@ import static mods.eln.cad.models.OilKit.turned;
 /**
  * The robotics computer (mods.eln.robotics.computer): computer (node model, front XN), two blocks tall (Baughn
  * 2026-11-18): a desktop case on a skid, its two floppy drives side by side on its front over a vent grille, the 50 V
- * terminal plate low on the back and the RS485 bus pin on the right flank's floor edge (its right end, as on the servo
- * drive; Baughn 2026-11-05: all pins on the floor edges); and on top of it, in the block above, a CRT monitor on a
+ * terminal plate low on the back and the RS485 bus pin on the right flank's floor edge (its right end;
+ * Baughn 2026-11-05: all pins on the floor edges); and on top of it, in the block above, a CRT monitor on a
  * swivel foot, its tube tapering back. Painted as the three-channel logger (FieldLogger: its case colour, dark steel
  * trim, rubber). Part "lamp" is the case's run lamp and "lamp2" the monitor's power lamp, both tinted by the render;
  * the render draws the screen's picture over the glass (SCREEN_*).
@@ -56,8 +56,14 @@ public final class ComputerParts {
         for (double y = 3; y < 7.5; y += 1.1) m.add(box(0.6, y, 3, 1, y + 0.5, 13, "darksteel"));   // the vent grille
         m.add(box(0.6, 12, 2, 1, 14, 11, "screen"));                             // the status strip
         m.addAll(turned(OilKit.terminalPlate(OilKit.PAINT_50V), 2));             // 50 V, low on the back
-        m.addAll(turned(ServoParts.pinPlate(4, "paint_bus"), 1));                // the bus: right flank, its right end
+        m.addAll(turned(pinPlate(4, "paint_bus"), 1));                // the bus: right flank, its right end
         return m;
+    }
+
+    /** A pin plate on the x = 0 face's floor edge, dz from the middle: the signal plate, its cap in `cap`. */
+    static List<Mesh> pinPlate(double dz, String cap) {
+        return new ArrayList<>(List.of(box(0.1, 0, 6.5 + dz, 0.85, 3.5, 9.5 + dz, "steel"), box(0.1, 3.5, 6.5 + dz, 0.85, 3.9, 9.5 + dz, cap),
+            box(0.0, 1.9, 7.6 + dz, 0.1, 2.6, 8.4 + dz, "copper")));
     }
 
     /** The monitor: foot and neck on the case's lid, the front shell round the glass, the tube's back, its vents. */

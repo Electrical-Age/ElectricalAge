@@ -406,16 +406,17 @@ public class BenchTest {
     }
 
     /**
-     * The Linear Servo Drive's own spec in the Nether (EA's ambient there is 90 C): idle it settles 10 K over its
+     * A motor drive (40 W idle, 4000 J/K, 4 W/K, trip 80 K over its ambient) in the Nether (EA's ambient there is 90 C): idle it settles 10 K over its
      * ambient, far under its trip 80 K over it (170 C); heated by its motor's losses it trips there, holds, and runs
      * again a cooldown after it is back under 140 C (its 30 K band). With a trip at a fixed 100 C it would idle at it.
      */
     @Test
-    void servoDriveInTheNether() {
+    void motorDriveInTheNether() {
         Bench b = ElnTestKit.bench().supply(200, 0.01).ambientCelsius(90);
         double[] heat = {0};
         List<TripCause> trips = new ArrayList<>();
-        BenchMachine m = b.add(mods.eln.robotics.servo.LinearServoDriveDescriptor.spec()).owner(x -> x.heatJoules(heat[0]));
+        BenchMachine m = b.add(MachineSpec.consumer(230).ratedWatts(2983).idleWatts(40).onBrownout(Brownout.SLOW)
+            .heatCapacityJPerK(4000).heatLossWPerK(4).overheatRiseKelvin(80).overheatResetKelvin(30).build()).owner(x -> x.heatJoules(heat[0]));
         m.onTrip(trips::add);
         b.ticks(100_000);   // (five time constants: 4000 J/K over 4 W/K)
         assertEquals(MachineState.RUNNING, m.state());

@@ -75,6 +75,27 @@ public final class ComputerCases {
     }
 
     /**
+     * A cable of tier laid by a kit (as a player would) from the floor two blocks out to the machine's face toward side,
+     * clicked near its floor pin at leftward (voxels left of the middle, seen facing that face): the kit snaps to the
+     * pin (AdventurAgent: it used to end at the middle one). The block beside the machine.
+     */
+    static BlockPos kitCable(TestContext ctx, BlockPos head, mods.eln.misc.Direction side, int leftward, int tier) {
+        var out = side.toEnumFacing();
+        int lx = -out.getStepZ(), lz = out.getStepX();   // (left, seen facing the face from outside)
+        var hit = new net.minecraft.world.phys.Vec3(head.getX() + 0.5 + out.getStepX() * 0.5 + lx * leftward / 16.0, head.getY() + 0.1,
+            head.getZ() + 0.5 + out.getStepZ() * 0.5 + lz * leftward / 16.0);
+        var end = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), head, out, hit, false, new long[1][], tier);
+        BlockPos far = head.relative(out, 2).below();
+        long[][] join = new long[1][];
+        var start = mods.eln.node.voxel.CablePlacer.endAtForTests(ctx.level(), far, net.minecraft.core.Direction.UP,
+            new net.minecraft.world.phys.Vec3(far.getX() + 0.5, far.getY() + 1, far.getZ() + 0.5), true, join, tier);
+        String err = start == null || end == null ? "no end: " + start + " " + end
+            : mods.eln.node.voxel.CablePlacer.routeAndLayJoinedForTests(ctx.level(), tier, start, join[0], end, null);
+        if (err != null) throw new IllegalStateException("kit cable: " + err);
+        return head.relative(out);
+    }
+
+    /**
      * Janet's ROM in slot 1 and RAM in slots 2 and 3, powered: it boots to its REPL, answers what is typed, and draws
      * more while it works than asleep. A blank floppy in drive A is given a disk id.
      */
@@ -121,7 +142,7 @@ public final class ComputerCases {
             c.getInventory().setChanged();
             // a bus kit from its bus pin (right flank, floor edge, right end), as a player lays one (AdventurAgent:
             // "No connector there" when the flank had nothing but the bus)
-            ServoCases.kitCable(ctx, p, c.front.right(), -4, mods.eln.node.voxel.CablePart.BUS);
+            kitCable(ctx, p, c.front.right(), -4, mods.eln.node.voxel.CablePart.BUS);
             mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
                 tick++;
                 ComputerElement e = at(ctx, p);

@@ -45,14 +45,8 @@ public final class ServoParts {
         // three pins on each flank's floor edge, at z 4, 8, 12 on the x = 0 face before the turn (LinearServoDriveDescriptor.spec)
         for (int k : new int[]{1, 3})
             for (double dz : new double[]{-4, 0, 4})
-                m.addAll(turned(pinPlate(dz, k == 1 && dz == 4 ? "paint_bus" : "darksteel"), k));   // (k 1: the right flank, z = 16; +dz its right seen from outside)
+                m.addAll(turned(ComputerParts.pinPlate(dz, k == 1 && dz == 4 ? "paint_bus" : "darksteel"), k));   // (k 1: the right flank, z = 16; +dz its right seen from outside)
         return m;
-    }
-
-    /** A pin plate on the x = 0 face's floor edge, dz from the middle: the signal plate, its cap in `cap`. */
-    static List<Mesh> pinPlate(double dz, String cap) {
-        return new ArrayList<>(List.of(box(0.1, 0, 6.5 + dz, 0.85, 3.5, 9.5 + dz, "steel"), box(0.1, 3.5, 6.5 + dz, 0.85, 3.9, 9.5 + dz, cap),
-            box(0.0, 1.9, 7.6 + dz, 0.1, 2.6, 8.4 + dz, "copper")));
     }
 
     static List<Mesh> lamp() {

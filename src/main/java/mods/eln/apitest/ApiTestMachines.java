@@ -1,5 +1,6 @@
 package mods.eln.apitest;
 
+import mods.eln.api.CablePosition;
 import mods.eln.api.ElnApi;
 import mods.eln.api.MachineSpec;
 import mods.eln.api.RelativeFace;
@@ -39,6 +40,15 @@ public final class ApiTestMachines {
         .power(RelativeFace.FRONT, RelativeFace.BACK)
         .signalIn("enable", RelativeFace.LEFT, 1).bus(RelativeFace.RIGHT)
         .burnsOnOvervoltage(burn -> ((ApiTestMachineEntity) burn.blockEntity()).burnt(burn.cause()))
+        .build();
+
+    /** SPEC with its pins on the flanks' floor edges, three to an edge: "enable" and the bus in the middles, a signal output
+     *  either side of each. For a block entity told to useSpec it before it is hosted. */
+    public static final MachineSpec PINS_SPEC = MachineSpec.consumer(Tier.V48).ratedWatts(100)
+        .power(RelativeFace.FRONT, RelativeFace.BACK)
+        .signalOut("left_a", RelativeFace.LEFT, CablePosition.FLOOR_LEFT).signalOut("left_b", RelativeFace.LEFT, CablePosition.FLOOR_RIGHT)
+        .signalOut("right_a", RelativeFace.RIGHT, CablePosition.FLOOR_LEFT).signalOut("right_b", RelativeFace.RIGHT, CablePosition.FLOOR_RIGHT)
+        .signalIn("enable", RelativeFace.LEFT, CablePosition.FLOOR, 1).bus(RelativeFace.RIGHT, CablePosition.FLOOR)
         .build();
 
     /** The bus channel it writes 1 on while it works (0, white). */

@@ -1,6 +1,7 @@
 package mods.eln.api.impl.testkit;
 
 import mods.eln.api.Brownout;
+import mods.eln.api.CablePosition;
 import mods.eln.api.MachineSpec;
 import mods.eln.api.RelativeFace;
 import mods.eln.api.Tier;
@@ -20,9 +21,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * says (the bench runs other ratings than the spec checked) fails it with a readable report.
  */
 public class VerifySpecTest {
-    /** The Linear Servo Drive's spec, as its descriptor builds it (SLOW, a heat model, signals at cable positions). */
+    /** A motor drive's spec: SLOW, a heat model, signals at cable positions, the bus. */
     static MachineSpec drive() {
-        return mods.eln.robotics.servo.LinearServoDriveDescriptor.spec();
+        return MachineSpec.consumer(230).ratedWatts(2983).idleWatts(40).onBrownout(Brownout.SLOW)
+            .heatCapacityJPerK(4000).heatLossWPerK(4).overheatRiseKelvin(80).overheatResetKelvin(30)
+            .power(RelativeFace.BACK)
+            .signalIn("setpoint", RelativeFace.LEFT, CablePosition.FLOOR, 0)
+            .signalOut("in_position", RelativeFace.LEFT, CablePosition.FLOOR_LEFT).signalOut("position", RelativeFace.LEFT, CablePosition.FLOOR_RIGHT)
+            .signalIn("enable", RelativeFace.RIGHT, CablePosition.FLOOR, 1).signalOut("fault", RelativeFace.RIGHT, CablePosition.FLOOR_LEFT)
+            .bus(RelativeFace.RIGHT, CablePosition.FLOOR_RIGHT)
+            .build();
     }
 
     static final List<MachineSpec> SPECS = List.of(
