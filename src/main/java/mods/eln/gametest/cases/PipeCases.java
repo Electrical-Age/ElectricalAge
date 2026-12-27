@@ -2278,7 +2278,7 @@ public final class PipeCases {
     /**
      * Viscosity in Jade (design-398 6 A, thick liquid crawling through a pipe read as a bug): three separate runs, cold
      * heavy oil (thick: the line fourth, in the headline, with the fix), diesel (thin: after the liquid) and steam (no
-     * line: gas); an iron tank of cold heavy oil (third too, before its liquid line); a pipe sensor on a wall, piped to a
+     * line: gas); an iron tank of cold heavy oil (fourth too, after its liquid line); a pipe sensor on a wall, piped to a
      * run of diesel (under its three lines).
      */
     static final class JadeViscosity implements TestCase {

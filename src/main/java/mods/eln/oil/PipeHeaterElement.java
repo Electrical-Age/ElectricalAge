@@ -155,7 +155,8 @@ public class PipeHeaterElement extends ElectricHeaterElement implements FluidDev
         double w = resistor.getP();
         info.headline(I18N.tr("Power"), mods.eln.api.Meters.watts(w < 0.5 ? 0 : w));
         if (fluid != null) {
-            info.headline(I18N.tr("Contents"), String.format("%s, %s", EaUnits.composition(fluid), mods.eln.api.Meters.celsius(fluid.T() - Water.T0)));
+            info.headline(I18N.tr("Contents"), String.format("%s, %s", EaUnits.composition(fluid, EaUnits.TRACE_MB), mods.eln.api.Meters.celsius(fluid.T() - Water.T0)));
+            EaUnits.putPipeLiquid(info, fluid, true);
             EaUnits.putViscosity(info, fluid);   // (thick: a headline above the coils)
             info.headline(I18N.tr("Coils"), mods.eln.api.Meters.celsius(thermal.Tc + PhysicalConstant.Tref - Water.T0));
         }

@@ -108,7 +108,7 @@ public final class EaUnits {
 
     /**
      * The least liquid (mB) a container with a Liquid line names in its Contents (composition(n, TRACE_MB)): tanks, the
-     * Still Pot, a tank's item. Under it the Liquid line names it as a trace (liquidLine).
+     * Still Pot, a tank's item, pipes. Under it the Liquid line names it as a trace (liquidLine).
      */
     public static final double TRACE_MB = 0.1;
 
@@ -132,6 +132,20 @@ public final class EaUnits {
         if (most < TRACE_MB && all >= 0.0005)   // (less reads 0.000 mB)
             return mods.eln.i18n.I18N.tr("trace of %1$", reg.byId(main).displayName());
         return volume(all) + ", " + mods.eln.misc.Utils.plotPercent(Math.min(1, n.liquidVolume() / n.volume));
+    }
+
+    /** Whether liquid makes at least 1 % of a node's volume. */
+    public static boolean wet(FluidNode n) {
+        return n.liquidVolume() >= 0.01 * n.volume;
+    }
+
+    /**
+     * Put how full a pipe is into its Jade lines, as a tank's Liquid line (Baughn 2026-12-27; pipes, the Pipe Heater): a
+     * headline if wet(n), else a detail (left out without details), so that a steam or gas line has no "0 %".
+     */
+    public static void putPipeLiquid(mods.eln.compat.jade.ProbeLines info, FluidNode n, boolean details) {
+        if (wet(n)) info.headline(mods.eln.i18n.I18N.tr("Liquid"), liquidLine(n));
+        else if (details) info.detail(mods.eln.i18n.I18N.tr("Liquid"), liquidLine(n));
     }
 
     /**

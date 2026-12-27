@@ -5131,11 +5131,9 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             : n.P() >= 0.85 * burstPa ? ", " + mods.eln.i18n.I18N.tr("near bursting")
             : n.P() > workPa ? ", " + mods.eln.i18n.I18N.tr("over working pressure") : "";
         out.headline(mods.eln.i18n.I18N.tr("Pressure"), EaUnits.pressureLine(n) + pWarn);
-        out.headline(mods.eln.i18n.I18N.tr("Contents"), EaUnits.composition(n));
-        // (how full it is, a tank's line; Baughn 2026-12-27. From the share Contents names a liquid from, so that a steam
-        // or gas line has no "0 %"; less is a detail)
-        boolean wet = n.liquidVolume() >= 0.01 * n.volume;
-        if (wet) out.headline(mods.eln.i18n.I18N.tr("Liquid"), EaUnits.liquidLine(n));
+        // (Contents names what the Liquid line counts, where that shows)
+        out.headline(mods.eln.i18n.I18N.tr("Contents"), details || EaUnits.wet(n) ? EaUnits.composition(n, EaUnits.TRACE_MB) : EaUnits.composition(n));
+        EaUnits.putPipeLiquid(out, n, details);
         for (VoxelPart p : parts)
             if (p instanceof SafetyValvePart sv && sv.breather) {
                 String name = mods.eln.i18n.I18N.tr("Breather valve");
@@ -5167,7 +5165,6 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 out.headline(mods.eln.i18n.I18N.tr("Signal"), mods.eln.i18n.I18N.tr("old fitting: replace it, or give it a pin with the wrench"));
         EaUnits.putViscosity(out, n, details);
         if (!details) return out;
-        if (!wet) out.detail(mods.eln.i18n.I18N.tr("Liquid"), EaUnits.liquidLine(n));
         out.detail(mods.eln.i18n.I18N.tr("Run volume"), String.format("%.2f L", n.volume * 1000));
         out.detail(mods.eln.i18n.I18N.tr("Rated"), EaUnits.rating(workPa, burstPa));
         for (VoxelPart p : parts) if (p instanceof AdapterPart a) out.detail(mods.eln.i18n.I18N.tr("Adapter"), net.minecraft.core.Direction.from3DDataValue(a.face).getName());

@@ -413,7 +413,7 @@ descriptors (six-node ids 6402-6404) stay registered. `PipeSensorItem.placeDevic
   letter P, T or Q for colourblind players. Jade's three headline lines: the reading, the output volts, the full scale. When the run holds a liquid other than water, its viscosity
   (`EaUnits.putViscosity`, todo #590): a headline under them when a layer is thick (200x water or more), else a detail.
   A pipe's own Jade has the same line by the same rule: in the headline after its Liquid line when thick, else a detail.
-  That line is a tank's ("Liquid: 240 mB, 60 %"; `EaUnits.liquidLine`), a headline from 1 % full, else a detail.
+  That line is a tank's ("Liquid: 240 mB, 60 %"; `EaUnits.putPipeLiquid`, the Pipe Heater's too), a headline from 1 % full, else a detail.
 - Its own hidden items are out of the creative tab (`addWithoutRegistry`) and JEI (`compat/JeiPages.hidden`).
 - Its port is `PORT_HEIGHT` (4) voxels off the face over its centre (`PipeTransmitterElement.port`), clear of its
   2-voxel body. `PipePlacer.devicePort` makes it a routing end any way round (dir -1) when a pipe kit clicks the

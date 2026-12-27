@@ -144,6 +144,7 @@ public final class PipeHeaterCases {
             ctx.check("pipe heater: it draws its 4 kW", maxW > 3500 && maxW < 4500, String.format("%.0f W", maxW));
             ctx.check("pipe heater: its oil got hot", maxC > 60, String.format("%.0f C", maxC));
             ctx.check("pipe heater: the unpowered one draws nothing", power(cold.h) < 1, String.format("%.1f W", power(cold.h)));
+            ctx.check("pipe heater: Jade shows how full it is", String.valueOf(hot.h.getWaila().get(mods.eln.i18n.I18N.tr("Liquid"))).endsWith(" %"), "" + hot.h.getWaila());
             ctx.check("pipe heater: Jade shows its contents and their viscosity", hot.h.getWaila().containsKey(mods.eln.i18n.I18N.tr("Contents"))
                 && hot.h.getWaila().containsKey(mods.eln.i18n.I18N.tr("Viscosity")), "" + hot.h.getWaila());
         }
