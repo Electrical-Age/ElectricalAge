@@ -153,6 +153,14 @@ public final class RailNet {
         return got;
     }
 
+    /** What a robot on this rail would keep getting, a tick, of asking for this much every tick, J (take, but for the buffers). */
+    public double grant(BlockPos rail, double joules) {
+        Net n = net(rail);
+        if (n == null || !(joules > 0)) return 0;
+        double most = n.most();
+        return Math.min(most, joules * (n.askedLast > most ? most / n.askedLast : 1));
+    }
+
     /** The most this rail's feeders can give a tick, J. */
     public double most(BlockPos rail) {
         Net n = net(rail);

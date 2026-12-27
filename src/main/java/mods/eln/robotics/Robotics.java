@@ -4,6 +4,8 @@ import mods.eln.Eln;
 import mods.eln.ElnContent;
 import mods.eln.i18n.I18N;
 import mods.eln.registry.ElnRegistry;
+import mods.eln.robotics.bogie.RobotBogie;
+import mods.eln.robotics.bogie.RobotBogieItem;
 import mods.eln.robotics.computer.ChipItem;
 import mods.eln.robotics.computer.ComputerDescriptor;
 import mods.eln.robotics.computer.ComputerStore;
@@ -15,10 +17,16 @@ import mods.eln.robotics.rail.RailGraphData;
 import mods.eln.robotics.rail.RailNet;
 import mods.eln.robotics.rail.RobotRailBlock;
 import mods.eln.robotics.rail.RobotRailItem;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -41,6 +49,15 @@ public final class Robotics implements ElnContent {
     public static final DeferredBlock<RobotRailBlock> ROBOT_RAIL = BLOCKS.registerBlock("robot_rail", RobotRailBlock::new,
         p -> p.mapColor(MapColor.METAL).strength(1.5f, 6f).sound(SoundType.METAL).noOcclusion());
     public static final DeferredItem<RobotRailItem> ROBOT_RAIL_ITEM = ITEMS.registerItem("robot_rail", p -> new RobotRailItem(ROBOT_RAIL.get(), p.useBlockDescriptionPrefix()));
+
+    /** A robot. Its motion is its own packet, so no vanilla position sync (no update interval, no deltas). */
+    public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, Eln.MODID);
+    public static final DeferredHolder<EntityType<?>, EntityType<RobotBogie>> ROBOT_BOGIE = ENTITY_TYPES.register("robot_bogie",
+        () -> EntityType.Builder.<RobotBogie>of(RobotBogie::new, MobCategory.MISC)
+            .sized(RobotBogie.SIZE, RobotBogie.SIZE).noLootTable().fireImmune()
+            .clientTrackingRange(16).noUpdateInterval().dontTrackDeltas()
+            .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(Eln.MODID, "robot_bogie"))));
+    public static final DeferredItem<RobotBogieItem> ROBOT_BOGIE_ITEM = ITEMS.registerItem("robot_bogie", RobotBogieItem::new);
 
     /** The computer's chips and floppies. */
     public static final DeferredItem<ChipItem> RAM_CHIP = ITEMS.registerItem("ram_chip", p -> new ChipItem(ChipItem.Kind.RAM, p));
@@ -69,9 +86,11 @@ public final class Robotics implements ElnContent {
     public static void register(IEventBus modBus) {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        ENTITY_TYPES.register(modBus);
         RailGraphData.register();
         RailNet.register();
         ElnRegistry.ALL_ITEMS.add(ROBOT_RAIL_ITEM);
+        ElnRegistry.ALL_ITEMS.add(ROBOT_BOGIE_ITEM);
         ElnRegistry.ALL_ITEMS.add(RAM_CHIP);
         ElnRegistry.ALL_ITEMS.add(JANET_ROM);
         ElnRegistry.ALL_ITEMS.add(BOOT_ROM);

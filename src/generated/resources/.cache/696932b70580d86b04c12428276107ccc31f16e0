@@ -1,4 +1,4 @@
-// 26.3	2026-12-27T18:41:26.785772269	eln-global/EA models
+// 26.3	2026-12-27T19:17:23.332927324	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -441,6 +441,7 @@ b876ffedc606f386d6683a01dc43e69e36cf2d15 assets/eln/items/redstone_to_voltage_co
 d87898d7bbdcfad341b6d5f784911e5010f589e1 assets/eln/items/removed_from_mod_copper_thermal_cable.json
 1251fc7d3385b2104e01f577015f535f110ffc31 assets/eln/items/replicator_spawn_egg.json
 af05a08ab588d849947d2f0c32b416ed49a5de6f assets/eln/items/rheostat.json
+7c89b3c56454d9f0db341fd494bfc5a203f927df assets/eln/items/robot_bogie.json
 7e85ebe4924eaadb92c45e9c12e60d01dfa98e52 assets/eln/items/robot_rail.json
 36f44c0bd96336662be2c046b5d4ffa960e7ea08 assets/eln/items/robust_lamp_socket.json
 bf27dade280a10d80ba2d244cd6621c759d5c30c assets/eln/items/rubber.json
@@ -989,6 +990,7 @@ b0100b52061090269ab1d500aba102ea33c25f58 assets/eln/models/item/removed_from_mod
 561484327a6852277b0463d28b1f1e55274f4dfc assets/eln/models/item/replicator_spawn_egg.json
 0db103849461fcb63edfedae8db0333ae6402e70 assets/eln/models/item/rheostat.json
 23e71f7cf6713c2b0383910fe749c25995fb7498 assets/eln/models/item/rheostat_3d.json
+ee5a942709ba000c543553db27f4a534b18e7564 assets/eln/models/item/robot_bogie.json
 2a42db9146ada2fa7403fd75d992838055bb6ea7 assets/eln/models/item/robot_rail.json
 d3ee8ce838735cce8057c966ce31d8edc1eb95e6 assets/eln/models/item/robust_lamp_socket.json
 18bf4b2ab09204b4d351987163694986fef8f038 assets/eln/models/item/robust_lamp_socket_3d.json

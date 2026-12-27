@@ -2,7 +2,7 @@
 
 Shared look: bolted steel track (STEEL bars on IRON sleepers) with a copper conductor and the field bus's violet
 strip between the bars; the feeder is a cabinet with the 400 V tier's band, on the end of such a track."""
-from kit import Canvas, STEEL, IRON, VCOPPER, TIER, CAV
+from kit import Canvas, STEEL, IRON, VCOPPER, TIER, CAV, LIT
 from families.bus_devices import VIOLET
 
 
@@ -25,6 +25,29 @@ def robot_rail():
     cv.vline(8, 1, 14, VIOLET[2])                      # the bus
     cv.set(7, 1, VCOPPER[1]); cv.set(7, 14, VCOPPER[1])
     cv.set(8, 1, VIOLET[0]); cv.set(8, 14, VIOLET[0])
+    return cv
+
+
+def robot_bogie():
+    """The robot from the front: a cabinet with bumpered corners, its lamp and eye, four socket studs, the truck below."""
+    cv = Canvas(16)
+    S = STEEL
+    cv.rect(2, 1, 12, 11, S[1])                        # body cols 2..13, rows 1..11
+    cv.rect(3, 2, 10, 9, S[3])
+    cv.hline(3, 12, 2, S[4])
+    cv.vline(12, 3, 10, S[2]); cv.vline(13, 1, 11, S[0]); cv.hline(2, 13, 11, S[0])
+    cv.rect(5, 4, 6, 4, CAV[1])                        # the face: a dark glass, the eye lit
+    cv.hline(5, 10, 4, CAV[2])
+    cv.rect(7, 5, 2, 2, LIT[3]); cv.set(7, 5, LIT[5])
+    for x in (3, 12):                                  # corner bolts
+        for y in (2, 10):
+            cv.set(x, y, IRON[1])
+    cv.hline(5, 10, 9, VCOPPER[3])                     # the socket ring's lower edge
+    for x in (3, 10):                                  # two wheels on the track
+        cv.rect(x, 12, 3, 2, IRON[1])
+        cv.set(x + 1, 12, IRON[3]); cv.hline(x, x + 2, 13, IRON[0])
+    cv.hline(7, 8, 12, VCOPPER[2]); cv.hline(7, 8, 13, VCOPPER[1])   # the collector shoe
+    cv.hline(1, 14, 14, S[0])                          # the rail
     return cv
 
 

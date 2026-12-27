@@ -72,7 +72,7 @@ public record Drive(double nominalVolts, double vmaxNominal, double accel, doubl
      * The motion after the tick from t0 on seg when the move got joules against forceN. Paid in full: seg itself.
      * Short: the axis went only as far as the joules pay for (a lift whose motor can't hold it is braked by its
      * load, harder than its acceleration limit), and a new segment starts there at t0 + 1 toward the same target, at
-     * the speed paid for (continuous in position; the speed steps down). Its top speed is what the supply keeps
+     * the speed paid for, or what it had braked to if that is less (continuous in position; the speed steps down). Its top speed is what the supply keeps
      * paying for, sustainJoules a tick (the line's delivery less the idle draw; a tick's shortfall may only be an
      * empty buffer), but at least the speed paid and at most seg's; with neither, it goes on from rest with seg's
      * limits (it stood still, waiting for the energy it asked for).
@@ -84,6 +84,8 @@ public record Drive(double nominalVolts, double vmaxNominal, double accel, doubl
         if (paid == dx) return seg;
         double sustain = Math.abs(paidMetres(dx, forceN, Math.max(0, sustainJoules)));
         double vmax = Math.min(seg.vmax(), Math.max(Math.abs(paid), sustain));
-        return new Segment(t0 + 1, p + paid, paid, seg.to(), vmax > 0 ? vmax : seg.vmax(), seg.accel());
+        // (braking, it is slower at the tick's end than it was on the whole: with the tick's speed it would overshoot)
+        double way = Math.signum(paid), v = way * Math.max(0, Math.min(Math.abs(paid), way * seg.velocity(dt + 1)));
+        return new Segment(t0 + 1, p + paid, v, seg.to(), vmax > 0 ? vmax : seg.vmax(), seg.accel());
     }
 }

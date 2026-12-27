@@ -1,4 +1,4 @@
-// 26.3	2026-12-27T19:04:52.791491706	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-27T19:17:23.337746039	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 075402a965d76cf272f941159afba5604151a0c6 data/eln/advancement/recipes/misc/1kv_defence_turret.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
@@ -270,6 +270,7 @@ bd593a811674a933454779485b28b9b3fceab43c data/eln/advancement/recipes/misc/radar
 1e879bd3da5eabb33eb0f2ee6f2b3c1d9d9e9588 data/eln/advancement/recipes/misc/red_brush.json
 f7528c010eae2ecb1d9b8df30858589d7a331a88 data/eln/advancement/recipes/misc/redstone_to_voltage_converter.json
 ca7cfdd304c9a3c3e92938e08f882f303d2159ee data/eln/advancement/recipes/misc/rheostat.json
+6e7f06d23d99c6f7639426705c055a09e3b9c58e data/eln/advancement/recipes/misc/robot_bogie.json
 71350971fe30f96efe6010ea3a4a2592ec8bb961 data/eln/advancement/recipes/misc/robot_rail.json
 756cda9979b715dfdbcb744accbfa92136fd22bb data/eln/advancement/recipes/misc/robust_lamp_socket.json
 fa7e9849eed788365c53811a51f106357bd0485d data/eln/advancement/recipes/misc/rubber_compound.json
@@ -669,6 +670,7 @@ a2775915087fe7f441bef1d698bffb694ad4b1d7 data/eln/recipe/rail_feeder.json
 00d438d0450731bc201193aef8acef83c879d8d9 data/eln/recipe/red_brush.json
 9c5c6e47e7f3d04b13fc71c6b5ddfc3182ee73e2 data/eln/recipe/redstone_to_voltage_converter.json
 d8732e9aa7d5b669948f47f5e99893da8e957c5e data/eln/recipe/rheostat.json
+3029e3cd49dfc82c09654ed4ff23b093d80c3f6e data/eln/recipe/robot_bogie.json
 2603a0c6a5be975d3e6c7eba3be4c9fc79ba8dd7 data/eln/recipe/robot_rail.json
 523703af721f00a1c538f3d0517b58c5d417367a data/eln/recipe/robust_lamp_socket.json
 c09c111f2467b94232cfa3b6e0eba3706be71fac data/eln/recipe/rubber_compound.json

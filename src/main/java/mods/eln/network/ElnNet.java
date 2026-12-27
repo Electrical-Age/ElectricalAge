@@ -54,6 +54,9 @@ public final class ElnNet {
                 (mods.eln.vehicle.VehicleCrash c, IPayloadContext ctx) -> mods.eln.vehicle.RiddenVehicle.onCrash((ServerPlayer) ctx.player(), c.entityId()))
             .playToServer(mods.eln.bike.BikeLamp.TYPE, mods.eln.bike.BikeLamp.CODEC,
                 (mods.eln.bike.BikeLamp l, IPayloadContext ctx) -> mods.eln.bike.ElectricBike.onLampToggle((ServerPlayer) ctx.player())));
+        modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1"))
+            .playToClient(mods.eln.robotics.bogie.RobotMotionPayload.TYPE, mods.eln.robotics.bogie.RobotMotionPayload.CODEC,
+                (mods.eln.robotics.bogie.RobotMotionPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.RobotMotionPayload.handle(p, ctx.player().level())));
         // a computer screen's events, on the network thread (only this one: the others stay on the server thread)
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1"))
             .executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)

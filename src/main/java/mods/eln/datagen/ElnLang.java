@@ -28,6 +28,7 @@ public class ElnLang extends LanguageProvider {
         Map.entry("iron_tank_minecart", "Iron Tank Minecart"), Map.entry("alloy_tank_minecart", "Alloy Tank Minecart"),
         Map.entry("brick_chimney_section", "Brick Chimney Section"), Map.entry("steel_chimney_section", "Steel Chimney Section"),
         Map.entry("robot_rail", "Robot Rail"),
+        Map.entry("robot_bogie", "Robot Bogie"),
         Map.entry("tank_loading_station", "Tank Loading Station"),
         Map.entry("signal_cable_switch", "Signal Cable Switch"), Map.entry("signal_switch", "Signal Toggle Switch"),
         Map.entry("item_creative_tab", "Electrical Age"));
@@ -56,6 +57,7 @@ public class ElnLang extends LanguageProvider {
         add("item.eln.quadcopter.tooltip", "Not a helicopter");
         add("container.eln.quadcopter", "Quadcopter");
         add("entity.eln.quadcopter", "Quadcopter");
+        add("entity.eln.robot_bogie", "Robot Bogie");
         add("gui.eln.quadcopter.engine", "Engine");
         add("gui.eln.quadcopter.state.off", "Off");
         add("gui.eln.quadcopter.state.starting", "Starting");

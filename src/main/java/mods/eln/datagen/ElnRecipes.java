@@ -2672,6 +2672,15 @@ public final class ElnRecipes extends ElnRecipesBase {
             'b', stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get()),
             'B', findItemStack("Machine Block"),
             'r', stack(mods.eln.robotics.Robotics.ROBOT_RAIL_ITEM.get()));
+        addRecipe(stack(mods.eln.robotics.Robotics.ROBOT_BOGIE_ITEM.get()),
+            "pCp",
+            "mBm",
+            "prp",
+            'p', "plateIron",
+            'C', findItemStack("Advanced Chip"),
+            'm', findItemStack("Advanced Electrical Motor"),
+            'B', findItemStack("Machine Block"),
+            'r', stack(mods.eln.robotics.Robotics.ROBOT_RAIL_ITEM.get()));
         addShapelessRecipe(stack(mods.eln.robotics.Robotics.RAM_CHIP.get(), 1),
             dictCheapChip, dictCheapChip, dictCheapChip, findItemStack("Silicon Ingot"), stack(Items.GOLD_NUGGET));
         addShapelessRecipe(stack(mods.eln.robotics.Robotics.JANET_ROM.get(), 1),

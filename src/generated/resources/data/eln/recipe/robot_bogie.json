@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:machine_block",
+    "C": "eln:advanced_chip",
+    "m": "eln:advanced_electrical_motor",
+    "p": "#eln:high_quality_plates/iron",
+    "r": "eln:robot_rail"
+  },
+  "pattern": [
+    "pCp",
+    "mBm",
+    "prp"
+  ],
+  "result": {
+    "id": "eln:robot_bogie"
+  }
+}

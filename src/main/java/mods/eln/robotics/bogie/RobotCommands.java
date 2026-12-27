@@ -1,0 +1,213 @@
+package mods.eln.robotics.bogie;
+
+import mods.eln.bus.BusPort;
+import mods.eln.bus.Packet;
+import mods.eln.bus.PacketType;
+import mods.eln.robotics.bogie.Protocol.Command;
+import mods.eln.robotics.bogie.Protocol.Frame;
+import mods.eln.robotics.bogie.Protocol.Op;
+import mods.eln.robotics.bogie.Protocol.Result;
+import mods.eln.robotics.rail.RailGraph;
+import mods.eln.robotics.rail.RailGraphData;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * What a robot does when told: the one way in for the bus, the pendant and tests (accept), and the bus side of it
+ * (Protocol): its registers, its answers, and a request sent again answered again. It heeds packets to its own address only
+ * (programs broadcast data to each other), and a request only from a sender with an address to answer to.
+ */
+public final class RobotCommands {
+    /** Who asked for the move under way; null entry: loaded again since, so nothing to add the answer to. */
+    private record Request(int source, int seq, Op op, Retries.@Nullable Entry entry) {
+    }
+
+    private final RobotBogie robot;
+    public final BusPort port = new BusPort();
+    private final Retries retries = new Retries();
+    private @Nullable Request running;
+    private int lastSeq;
+    private Result lastResult = Result.OK, fault = Result.OK;
+
+    RobotCommands(RobotBogie robot) {
+        this.robot = robot;
+        port.listen(true);
+    }
+
+    /** Why it stands still: how the last move went wrong, or what is wrong right now; OK: nothing. */
+    public Result fault() {
+        if (robot.driver().stalled()) return Result.LOW_POWER;
+        if (fault != Result.OK) return fault;
+        return robot.onRail() ? Result.OK : Result.NO_RAIL;
+    }
+
+    public Protocol.State state() {
+        if (!robot.driver().idle() && !robot.driver().stalled())
+            return robot.driver().motion().kind() == mods.eln.robotics.motion.RobotMotion.Kind.TURN ? Protocol.State.TURNING : Protocol.State.MOVING;
+        return fault() == Result.OK ? Protocol.State.IDLE : Protocol.State.FAULT;
+    }
+
+    /** Do this, asked for by nobody in particular: OK: it has begun, or is done. */
+    public Result accept(Command c) {
+        return accept(c, null);
+    }
+
+    private Result accept(Command c, @Nullable Request from) {
+        List<RobotDriver.Step> todo = switch (c) {
+            case Command.Describe d -> null;
+            case Command.Stop s -> null;
+            case Command.Move m -> List.of(new RobotDriver.Step(m.way(), m.rails()));
+            case Command.MoveRel m -> List.of(new RobotDriver.Step(m.way().of(robot.facing()), m.rails()));
+            case Command.Turn t -> List.of(new RobotDriver.Step(null, t.quarters()));
+            case Command.Goto g -> {
+                RailGraph graph = RailGraphData.get(robot.server()).graph;
+                RailGraph.Network n = graph.network(robot.rail());
+                if (n == null) yield null;
+                var goals = graph.stations(n, g.station());
+                if (goals.isEmpty()) yield null;
+                var legs = graph.route(robot.rail(), goals);
+                yield legs == null ? null : legs.stream().map(RobotDriver.Step::of).toList();
+            }
+        };
+        if (c instanceof Command.Describe) return Result.OK;
+        if (c instanceof Command.Stop) {
+            robot.driver().stop(robot.clock());
+            return Result.OK;
+        }
+        if (!robot.driver().idle()) return Result.BUSY;
+        if (todo == null) return robot.onRail() ? Result.INVALID : Result.NO_RAIL;   // (no such station on this network)
+        Result r = robot.driver().begin(todo, robot);
+        if (r == Result.OK) {
+            running = from;
+            fault = Result.OK;
+        }
+        return r;
+    }
+
+    /** The move under way came out so. */
+    void ended(Result r) {
+        fault = r == Result.STOPPED ? Result.OK : r;
+        lastResult = r;
+        Request q = running;
+        running = null;
+        lastSeq = q == null ? 0 : q.seq;
+        if (q == null) return;
+        Frame f = Protocol.done(q.op, q.seq, r);
+        send(q.source, f);
+        if (q.entry != null) {
+            q.entry.answered(f);
+            q.entry.over(robot.clock());
+        }
+    }
+
+    // ---- the bus
+
+    /** Every packet that came since the last tick. */
+    void serve() {
+        for (Packet p; (p = port.poll()) != null; ) {
+            if (port.address() == 0 || p.target() != port.address() || !Packet.deviceAddress(p.source())) continue;
+            if (p.type() == PacketType.READ) port.send(new Packet(p.source(), port.address(), PacketType.REPLY, p.index(), register(p.index())));
+            else if (p.type() == PacketType.DATA && Op.byId(p.index()) instanceof Op op && p.dataLength() > 0) {
+                byte[] d = p.data();
+                request(p.source(), d[0] & 0xFF, op, Arrays.copyOfRange(d, 1, d.length));
+            }
+        }
+    }
+
+    /** Forget what came while it stood still in time. */
+    void flush() {
+        while (port.poll() != null) ;
+    }
+
+    private void request(int source, int seq, Op op, byte[] args) {
+        if (seq == 0) return;
+        List<Frame> again = retries.seen(robot.clock(), source, seq, op.id, args);
+        if (again != null) {
+            again.forEach(f -> send(source, f));
+            return;
+        }
+        Retries.Entry e = retries.begin(source, seq, op.id, args);
+        Command c = Protocol.read(op, args);
+        Result r = c == null ? Result.INVALID : accept(c, new Request(source, seq, op, e));
+        List<Frame> out = c instanceof Command.Describe ? Protocol.contents(op, seq, describe().getBytes(StandardCharsets.US_ASCII)) : List.of(Protocol.ack(op, seq, r));
+        for (Frame f : out) {
+            send(source, f);
+            e.answered(f);
+        }
+        if (r != Result.OK || c instanceof Command.Describe || c instanceof Command.Stop) e.over(robot.clock());
+    }
+
+    private void send(int to, Frame f) {
+        port.send(Packet.data(to, port.address(), f.index(), f.data()));
+    }
+
+    float register(int i) {
+        var at = robot.rail();
+        return switch (i) {
+            case Protocol.REG_STATE -> state().id;
+            case Protocol.REG_X -> at.getX();
+            case Protocol.REG_Y -> at.getY();
+            case Protocol.REG_Z -> at.getZ();
+            case Protocol.REG_FACING -> Protocol.facing(robot.facing());
+            case Protocol.REG_SUPPLY -> (float) robot.supply(at);
+            case Protocol.REG_FAULT -> fault().id;
+            case Protocol.REG_LAST_SEQ -> lastSeq;
+            case Protocol.REG_LAST_RESULT -> lastResult.id;
+            default -> 0;
+        };
+    }
+
+    /** Itself as a Janet struct (printable ASCII). */
+    String describe() {
+        var at = robot.rail();
+        StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "{:pos [%d %d %d] :facing :%s :state :%s :fault %s :supply %.2f :modules [] :stations [",
+            at.getX(), at.getY(), at.getZ(), robot.facing().getSerializedName(), name(state()), fault() == Result.OK ? "nil" : ":" + name(fault()), robot.supply(at)));
+        RailGraph graph = RailGraphData.get(robot.server()).graph;
+        RailGraph.Network n = graph.network(at);
+        if (n != null) {
+            boolean first = true;
+            for (String s : graph.stationNames(n)) {
+                if (b.length() > MAX_DESCRIBE) break;
+                b.append(first ? "\"" : " \"").append(s.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+                first = false;
+            }
+        }
+        return b.append("]}").toString();
+    }
+
+    /** So many characters and no more stations are added: a tick's bus takes 64 packets of them all. */
+    private static final int MAX_DESCRIBE = 1200;
+
+    private static String name(Enum<?> e) {
+        return e.name().toLowerCase(Locale.ROOT).replace('_', '-');
+    }
+
+    // ---- saved
+
+    void save(ValueOutput out) {
+        out.putInt("address", port.address());
+        out.putInt("last_seq", lastSeq);
+        out.putInt("last_result", lastResult.id);
+        out.putInt("fault", fault.id);
+        if (running != null) {
+            out.putInt("from", running.source);
+            out.putInt("seq", running.seq);
+            out.putInt("op", running.op.id);
+        }
+    }
+
+    void load(ValueInput in) {
+        port.setAddress(in.getIntOr("address", 0));
+        lastSeq = in.getIntOr("last_seq", 0);
+        lastResult = Result.byId(in.getIntOr("last_result", 0));
+        fault = Result.byId(in.getIntOr("fault", 0));
+        Op op = Op.byId(in.getIntOr("op", 0));
+        running = op == null ? null : new Request(in.getIntOr("from", 0), in.getIntOr("seq", 0), op, null);
+    }
+}

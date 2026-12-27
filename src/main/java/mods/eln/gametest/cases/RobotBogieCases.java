@@ -1,0 +1,373 @@
+package mods.eln.gametest.cases;
+
+import mods.eln.bus.BusNet;
+import mods.eln.bus.BusPort;
+import mods.eln.bus.Packet;
+import mods.eln.bus.PacketType;
+import mods.eln.gametest.TestCase;
+import mods.eln.gametest.TestContext;
+import mods.eln.robotics.Robotics;
+import mods.eln.robotics.bogie.Protocol;
+import mods.eln.robotics.bogie.Protocol.Command;
+import mods.eln.robotics.bogie.Protocol.Op;
+import mods.eln.robotics.bogie.Protocol.Result;
+import mods.eln.robotics.bogie.RobotBogie;
+import mods.eln.robotics.rail.RailFeederElement;
+import mods.eln.robotics.rail.RailGraphData;
+import mods.eln.sim.mna.component.VoltageSource;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/** Robots (robotics v2, board #117): driving, turning, the bus, what stops them, saving. */
+public final class RobotBogieCases {
+    private RobotBogieCases() {
+    }
+
+    public static void addTo(List<TestCase> cases) {
+        cases.add(new Drives());
+        cases.add(new OverTheBus());
+        cases.add(new TwoOnARail());
+        cases.add(new SavedOnTheWay());
+        cases.add(new TickingEdge());
+    }
+
+    /** A feeder on its own 400 V, its front against rail from `side`. */
+    static VoltageSource feeder(TestContext c, BlockPos rail, Direction side) {
+        var f = (RailFeederElement) c.placeTransparent(RobotRailCases.Feeders.FEEDER, rail.relative(side));
+        f.front = mods.eln.misc.Direction.fromEnumFacing(side.getOpposite());
+        f.reconnect();
+        return TestContext.hold(f.machine.powerLoad(), 400);
+    }
+
+    static RobotBogie robot(TestContext c, BlockPos rail, Direction facing) {
+        RobotBogie r = Robotics.ROBOT_BOGIE.get().create(c.level(), EntitySpawnReason.COMMAND);
+        r.standOn(rail, facing);
+        c.level().addFreshEntity(r);
+        return r;
+    }
+
+    static void rail(TestContext c, BlockPos p, Direction mount, Direction... arms) {
+        c.level().setBlock(p, RobotRailCases.rail().state(mount, RobotRailCases.arms(arms)), Block.UPDATE_ALL);
+    }
+
+    static String at(TestContext c, RobotBogie r) {
+        return r.rail().subtract(c.at(0, 0, 0)).toShortString() + " facing " + r.facing();
+    }
+
+    abstract static class Room extends RobotRailCases.Room {
+        VoltageSource source;
+
+        void done(RobotBogie... robots) {
+            for (RobotBogie r : robots) r.discard();
+            mods.eln.Eln.simulator.removeElectricalComponent(source);
+        }
+    }
+
+    /** Put on a rail by hand, it drives along the floor and up a wall, turns, finds a station, and stops at the rails' end. */
+    static final class Drives extends Room {
+        RobotBogie r;
+        BlockPos a;
+
+        public String id() {
+            return "robot_drives_turns_and_climbs";
+        }
+
+        public int ticks() {
+            return 330;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            a = c.at(2, 1, 3);
+            RobotRailCases.row(c, a, Direction.EAST, 4);
+            rail(c, a.east(4), Direction.DOWN, Direction.WEST, Direction.UP);
+            for (int y = 1; y < 4; y++) rail(c, a.east(4).above(y), null, Direction.DOWN, Direction.UP);
+            RailGraphData.get(l).setStation(a.east(4).above(3), "top");
+            source = feeder(c, a, Direction.WEST);
+            var p = c.player();
+            Vec3 hit = Vec3.atCenterOf(a);
+            c.holding(new ItemStack(Robotics.ROBOT_BOGIE_ITEM.get()), q -> c.withPlayerAt(p, hit.add(0, 0.5, 2), 180, 30, () -> {
+                c.useOn(p, a.below(), Direction.UP, hit.add(0, -0.5, 0));
+                c.check("not on a plain block", l.getEntitiesOfClass(RobotBogie.class, new AABB(a).inflate(2)).isEmpty(), "");
+                return c.useOn(p, a, Direction.UP, hit);
+            }));
+            var there = l.getEntitiesOfClass(RobotBogie.class, new AABB(a));
+            c.check("put on the rail", there.size() == 1, there.size() + "");
+            r = there.getFirst();
+            c.check("facing as the player does", r.facing() == Direction.NORTH && r.rail().equals(a), at(c, r));
+            c.check("its owner", p.getUUID().equals(r.owner()), "");
+            c.after(10, () -> c.check("goes", r.commands.accept(new Command.MoveRel(Protocol.Way.RIGHT, 2)) == Result.OK
+                && r.commands.accept(new Command.Turn(1)) == Result.BUSY, r.commands.fault() + ""));
+            c.after(70, () -> {
+                c.check("two rails on, still facing north", at(c, r).equals(a.east(2).subtract(c.at(0, 0, 0)).toShortString() + " facing north") && r.driver().idle(), at(c, r));
+                c.check("in the middle of its rail", r.getBoundingBox().getCenter().distanceTo(Vec3.atCenterOf(r.rail())) < 1e-6, "");
+                c.check("turns", r.commands.accept(new Command.Turn(1)) == Result.OK, "");
+            });
+            c.after(120, () -> {
+                c.check("facing east", r.facing() == Direction.EAST && r.getDirection() == Direction.EAST, r.facing() + ", " + r.getDirection());
+                c.check("no such station", r.commands.accept(new Command.Goto("attic")) == Result.INVALID, "");
+                c.check("off to one", r.commands.accept(new Command.Goto("top")) == Result.OK, "");
+            });
+            c.after(260, () -> {
+                c.check("up there", r.rail().equals(a.east(4).above(3)) && r.driver().idle(), at(c, r));
+                c.check("no rail further up", r.commands.accept(new Command.Move(Direction.UP, 1)) == Result.NO_RAIL, "");
+                c.check("down, as far as there are rails", r.commands.accept(new Command.Move(Direction.DOWN, 9)) == Result.OK, "");
+            });
+        }
+
+        public void measure(TestContext c) {
+            c.check("down again, and why", r.rail().equals(a.east(4)) && r.commands.fault() == Result.NO_RAIL && r.commands.state() == Protocol.State.FAULT,
+                at(c, r) + " " + r.commands.fault());
+            c.check("it has its rail and no other", RailGraphData.get(c.level()).claimOf(r.getUUID()).equals(Set.of(a.east(4))), "");
+            var p = c.player();
+            for (int i = 0; i < 5; i++) r.hurtServer(c.level(), c.level().damageSources().playerAttack(p), 1);
+            c.check("hit by a player: an item again, its place free", r.isRemoved() && c.drops(r.rail(), 2).stream().anyMatch(s -> s.is(Robotics.ROBOT_BOGIE_ITEM.get()))
+                && RailGraphData.get(c.level()).claimOf(r.getUUID()).isEmpty(), "");
+            done();
+        }
+    }
+
+    /** Told over the bus: begun, over, asked again, registers, a description in parts; no answer to what isn't for it. */
+    static final class OverTheBus extends Room {
+        RobotBogie r;
+        final BusPort pc = new BusPort();
+        BlockPos a;
+
+        public String id() {
+            return "robot_answers_on_the_bus";
+        }
+
+        public int ticks() {
+            return 150;
+        }
+
+        void ask(int seq, Command cmd) {
+            byte[] args = Protocol.args(cmd), d = new byte[args.length + 1];
+            d[0] = (byte) seq;
+            System.arraycopy(args, 0, d, 1, args.length);
+            pc.send(Packet.data(70, 20, Protocol.op(cmd).id, d));
+        }
+
+        List<String> heard() {
+            List<String> l = new ArrayList<>();
+            for (Packet p; (p = pc.poll()) != null; ) {
+                if (p.type() != PacketType.DATA) l.add("reg " + p.index() + " = " + p.value());
+                else l.add(Integer.toHexString(p.index()) + " " + java.util.HexFormat.of().formatHex(p.data()));
+            }
+            return l;
+        }
+
+        public void build(TestContext c) {
+            a = c.at(2, 1, 3);
+            RobotRailCases.row(c, a, Direction.EAST, 6);
+            RailGraphData.get(c.level()).setStation(a.east(5), "the \"end\" of the line");
+            for (int i = 0; i < 3; i++) RailGraphData.get(c.level()).setStation(a.east(i), "station number " + i);
+            source = feeder(c, a, Direction.WEST);
+            r = robot(c, a, Direction.EAST);
+            r.commands.port.setAddress(70);
+            pc.setAddress(20);
+            pc.listen(true);
+            var f = (RailFeederElement) ((mods.eln.node.transparent.TransparentNode) c.nodeAt(a.west())).element;
+            BusNet.link(pc, f.port());
+            c.after(10, () -> ask(200, new Command.MoveRel(Protocol.Way.FORWARD, 2)));
+            c.after(14, () -> {
+                c.check("begun", heard().equals(List.of("82 c800")), "");
+                ask(200, new Command.MoveRel(Protocol.Way.FORWARD, 2));
+                ask(201, new Command.Turn(1));
+                pc.send(Packet.data(Packet.BROADCAST, 20, Op.STOP.id, new byte[]{9}));
+                pc.send(Packet.data(70, 0, Op.STOP.id, new byte[]{9}));
+                pc.send(new Packet(70, 20, PacketType.READ, Protocol.REG_STATE, 0));
+            });
+            c.after(18, () -> {
+                var h = heard();
+                c.check("asked again: the same answer; another: busy; moving; not a word to anyone else", h.equals(List.of("82 c800", "84 c909", "reg 0 = 1.0")), h + "");
+            });
+            c.after(70, () -> {
+                var h = heard();
+                c.check("over", h.equals(List.of("c2 c800")) && r.rail().equals(a.east(2)), h + " " + at(c, r));
+                ask(200, new Command.MoveRel(Protocol.Way.FORWARD, 2));
+                pc.send(new Packet(70, 20, PacketType.READ, Protocol.REG_LAST_SEQ, 0));
+                pc.send(new Packet(70, 20, PacketType.READ, Protocol.REG_X, 0));
+                pc.send(new Packet(70, 20, PacketType.READ, Protocol.REG_SUPPLY, 0));
+            });
+            c.after(74, () -> {
+                var h = heard();
+                c.check("asked again: both answers, and it stays; its registers", h.equals(List.of("82 c800", "c2 c800", "reg 8 = 200.0", "reg 1 = " + (float) (a.getX() + 2), "reg 6 = 1.0"))
+                    && r.driver().idle(), h + "");
+                ask(202, new Command.Move(Direction.EAST, 3));
+                pc.send(Packet.data(70, 20, Op.TURN.id, new byte[]{7, 5}));
+            });
+            c.after(84, () -> ask(203, new Command.Stop()));
+            c.after(110, () -> {
+                var h = heard();
+                c.check("a turn that makes no sense; stopped", h.equals(List.of("83 ca00", "84 0708", "8b cb00", "c3 ca0a")) && r.driver().idle(), h + " " + at(c, r));
+                ask(204, new Command.Describe());
+            });
+        }
+
+        public void measure(TestContext c) {
+            StringBuilder b = new StringBuilder();
+            int n = 0;
+            for (Packet p; (p = pc.poll()) != null; n++) {
+                byte[] d = p.data();
+                c.check("part " + n, (d[0] & 0xFF) == 204 && d[1] == 0 && d[2] == n && d.length <= 64, "");
+                b.append(new String(d, 4, d.length - 4, StandardCharsets.US_ASCII));
+            }
+            String want = "{:pos [" + r.rail().getX() + " " + r.rail().getY() + " " + r.rail().getZ() + "] :facing :east :state :idle :fault nil :supply 1.00 :modules [] "
+                + ":stations [\"station number 0\" \"station number 1\" \"station number 2\" \"the \\\"end\\\" of the line\"]}";
+            c.check("itself, in " + n + " parts", b.toString().equals(want) && n == (want.length() + Protocol.PART - 1) / Protocol.PART, b + "");
+            BusNet.detach(List.of(pc));
+            done(r);
+        }
+    }
+
+    /** Two on one rail: neither gets into the other's place, moving or standing; a block put ahead stops one. */
+    static final class TwoOnARail extends Room {
+        RobotBogie r, s;
+        BlockPos a;
+
+        public String id() {
+            return "robot_two_on_a_rail";
+        }
+
+        public int ticks() {
+            return 240;
+        }
+
+        public void build(TestContext c) {
+            a = c.at(1, 1, 3);
+            RobotRailCases.row(c, a, Direction.EAST, 7);
+            source = feeder(c, a.east(6), Direction.EAST);
+            r = robot(c, a, Direction.EAST);
+            s = robot(c, a.east(6), Direction.EAST);
+            c.after(10, () -> {
+                r.commands.accept(new Command.Move(Direction.EAST, 6));
+                s.commands.accept(new Command.Move(Direction.WEST, 6));
+            });
+            for (int t = 12; t < 80; t += 2) c.after(t, () -> {
+                if (r.position().distanceTo(s.position()) < 1) c.check("never into each other", false, r.position() + " " + s.position());
+            });
+            c.after(80, () -> {
+                c.check("side by side, both blocked", r.rail().east().equals(s.rail()) && r.commands.fault() == Result.BLOCKED && s.commands.fault() == Result.BLOCKED,
+                    at(c, r) + ", " + at(c, s) + " " + r.commands.fault() + " " + s.commands.fault());
+                s.discard();
+                r.commands.accept(new Command.Move(Direction.EAST, 6 - (r.rail().getX() - a.getX())));
+            });
+            c.after(150, () -> {
+                c.check("the other gone: to the end", r.rail().equals(a.east(6)), at(c, r) + " " + r.commands.fault());
+                c.check("and back", r.commands.accept(new Command.Move(Direction.WEST, 6)) == Result.OK, "");
+            });
+            // (a rail taken away while it is on its way)
+            c.after(156, () -> c.level().setBlock(a.east(1), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL));
+        }
+
+        public void measure(TestContext c) {
+            c.check("its rail gone ahead of it: it stops short", r.rail().equals(a.east(2)) && r.commands.fault() == Result.NO_RAIL && r.driver().idle(), at(c, r) + " " + r.commands.fault());
+            done(r);
+        }
+    }
+
+    /** Its chunk saved and unloaded on the way: its place stays its own; loaded again it goes on, and says so when it is there. */
+    static final class SavedOnTheWay extends Room {
+        RobotBogie r;
+        final BusPort pc = new BusPort();
+        BlockPos a;
+        Entity back;
+
+        public String id() {
+            return "robot_saved_on_the_way";
+        }
+
+        public int ticks() {
+            return 130;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            a = c.at(2, 1, 3);
+            RobotRailCases.row(c, a, Direction.EAST, 6);
+            source = feeder(c, a, Direction.WEST);
+            r = robot(c, a, Direction.SOUTH);
+            r.commands.port.setAddress(71);
+            r.setOwner(c.player().getUUID());
+            pc.setAddress(20);
+            pc.listen(true);
+            var f = (RailFeederElement) ((mods.eln.node.transparent.TransparentNode) c.nodeAt(a.west())).element;
+            BusNet.link(pc, f.port());
+            c.after(10, () -> pc.send(Packet.data(71, 20, Op.MOVE_AXIS.id, new byte[]{5, (byte) Direction.EAST.get3DDataValue(), 0, 5})));
+            c.after(40, () -> {
+                while (pc.poll() != null) ;
+                double x = r.getX();
+                c.check("on its way", x > a.getX() + 1 && x < a.getX() + 5, x - a.getX() + "");
+                var tag = c.saved(r);
+                r.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                var data = RailGraphData.get(l);
+                c.check("unloaded: its places stay its own", !data.claimOf(r.getUUID()).isEmpty(), "");
+                RobotBogie b = Robotics.ROBOT_BOGIE.get().create(l, EntitySpawnReason.LOAD);
+                c.load(b, tag);
+                c.check("loaded where it was", b.getUUID().equals(r.getUUID()) && Math.abs(b.getX() - x) < 1e-9 && c.player().getUUID().equals(b.owner()), b.getX() - x + "");
+                l.addFreshEntity(b);
+                r = b;
+            });
+        }
+
+        public void measure(TestContext c) {
+            c.check("there", r.rail().equals(a.east(5)) && r.driver().idle() && r.facing() == Direction.SOUTH, at(c, r));
+            Packet p = pc.poll();
+            c.check("and said so", p != null && p.index() == (Protocol.DONE | Op.MOVE_AXIS.id) && p.data()[0] == 5 && p.data()[1] == 0, p + "");
+            c.check("its last command's register", r.commands.port.address() == 71, "");
+            BusNet.detach(List.of(pc));
+            done(r);
+        }
+    }
+
+    /** In a chunk only a chunk loader holds, it runs; where things stop ticking it stops, and says why. */
+    static final class TickingEdge extends Room {
+        RobotBogie r;
+        BlockPos in;
+
+        public String id() {
+            return "robot_runs_in_a_forced_chunk_and_stops_at_its_edge";
+        }
+
+        public int ticks() {
+            return 200;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            BlockPos o = c.at(0, 0, 0).offset(0, 0, -6000);
+            in = new BlockPos((o.getX() & ~15) + 8, 200, (o.getZ() & ~15) + 8);
+            l.setChunkForced(in.getX() >> 4, in.getZ() >> 4, true);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) l.getChunk((in.getX() >> 4) + x, (in.getZ() >> 4) + z);
+            c.after(60, () -> {
+                RobotRailCases.row(c, in, Direction.EAST, 20);
+                c.floor(in.west().below());
+                source = feeder(c, in, Direction.WEST);
+                r = robot(c, in, Direction.EAST);
+            });
+            c.after(75, () -> r.commands.accept(new Command.Move(Direction.EAST, 19)));
+        }
+
+        public void measure(TestContext c) {
+            var l = c.level();
+            c.check("to the chunk's last block", r.rail().equals(in.east(7)) && r.commands.fault() == Result.UNLOADED_EDGE, r.rail().getX() - in.getX() + " " + r.commands.fault());
+            done(r);
+            l.setBlock(in.west().below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            for (int i = -1; i < 20; i++) l.setBlock(in.east(i), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            l.setChunkForced(in.getX() >> 4, in.getZ() >> 4, false);
+        }
+    }
+}

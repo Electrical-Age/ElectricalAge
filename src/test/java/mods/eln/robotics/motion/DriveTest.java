@@ -75,7 +75,8 @@ class DriveTest {
         }
         assertEquals(at + 1, n.startTick());
         assertEquals(p + paid, n.position(0), 1e-12, "continuous: it starts where the paid step ends");
-        assertEquals(paid, n.velocity(0), 1e-12, "at the speed paid for");
+        double way = Math.signum(dx), end = Math.max(0, way * s.velocity(at + 1));
+        assertEquals(way * Math.min(Math.abs(paid), end), n.velocity(0), 1e-12, "at the speed paid for, or what it had braked to");
         assertEquals(s.to(), n.to(), "toward the same target");
         double sustained = Math.abs(lift.paidMetres(dx, force, need * sustainShare));
         if (paid != 0 || sustained != 0) {
