@@ -50,7 +50,7 @@ public final class Oil {
     public static DeferredBlock<ReservoirOilBlock> RESERVOIR_BLOCK;
     /** What the Brick and the Steel Chimney's stacks are built of (Baughn 2026-12-27). */
     public static final DeferredBlock<ChimneySectionBlock> BRICK_CHIMNEY_SECTION = BLOCKS.registerBlock("brick_chimney_section",
-        p -> new ChimneySectionBlock(5.6, 7.3, 13.5, p), p -> p.mapColor(MapColor.COLOR_RED).strength(2f, 6f).noOcclusion());
+        p -> new ChimneySectionBlock(6.3, 7.4, 13.5, p), p -> p.mapColor(MapColor.COLOR_RED).strength(2f, 6f).noOcclusion());
     public static final DeferredBlock<ChimneySectionBlock> STEEL_CHIMNEY_SECTION = BLOCKS.registerBlock("steel_chimney_section",
         p -> new ChimneySectionBlock(5.6, 6.4, 13.8, p),
         p -> p.mapColor(MapColor.METAL).strength(2f, 6f).sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion());

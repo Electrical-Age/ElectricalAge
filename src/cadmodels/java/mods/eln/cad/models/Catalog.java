@@ -151,6 +151,7 @@ public final class Catalog {
         count(b.name(), b.model(), ObjWriter.block(b.model(), dir, b.name()));
         Set<String> mats = new TreeSet<>();
         for (Solid s : b.model().solids) mats.add(String.valueOf(s.material));
+        if (!mats.contains(b.particle())) throw new IllegalStateException(b.name() + ": its particle sprite " + b.particle() + " is none of its materials " + mats);
         StringBuilder tx = new StringBuilder();
         for (String m : mats) tx.append(",\n  \"").append(m).append("\": \"eln:blocks/").append(b.sprites()).append('/').append(m).append('"');
         Files.writeString(dir.resolve(b.name() + ".json"), "{\n \"parent\": \"" + b.parent() + "\",\n \"loader\": \"neoforge:obj\",\n \"model\": \"eln:models/" + kind + "/"

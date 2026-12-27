@@ -67,7 +67,7 @@ public final class ObjWriter {
             body.add("usemtl " + mat);
             for (Face f : faces) {
                 if (!mat.equals(String.valueOf(f.solid.material)) || f.nx == 0 && f.ny == 0 && f.nz == 0) continue;
-                double[] uv = PlanarUv.of(f.xyz, f.n, f.nx, f.ny, f.nz);
+                double[] uv = uv(f);
                 String n = num(Math.round(f.nx * 1e5) / 1e5) + " " + num(Math.round(f.ny * 1e5) / 1e5) + " " + num(Math.round(f.nz * 1e5) / 1e5);
                 int ni = vn.ref(n, "vn " + n);
                 String[] ids = new String[f.n];
@@ -104,6 +104,17 @@ public final class ObjWriter {
         }
     }
 
+    /**
+     * A face's texture coordinates in its material's cell or sprite (0..1, V up): its solid's own UvMap where it has one (a
+     * label's whole cell on a small face, for text finer than a pixel; bricks fitted to a flat side), else planar.
+     */
+    static double[] uv(Face f) {
+        double[] uv = PlanarUv.of(f.xyz, f.n, f.nx, f.ny, f.nz);
+        if (f.uv != null && f.uv.length == 2 * f.n)
+            for (int i = 0; i < 2 * f.n; i++) uv[i] = f.uv[i];
+        return uv;
+    }
+
     /** The triangles a model's drawn faces make (fan-triangulated, faces of no area left out). */
     public static int triangles(List<Face> faces) {
         int n = 0;
@@ -130,11 +141,7 @@ public final class ObjWriter {
             for (Face f : faces) {
                 int[] cell = atlas.cells.get(String.valueOf(f.solid.material));
                 if (f.nx == 0 && f.ny == 0 && f.nz == 0) continue;
-                // a solid's own UvMap (cell-local 0..1, V up) wins over the planar default: e.g. a label's whole
-                // cell squeezed onto a small face, for text finer than a pixel
-                double[] uv = PlanarUv.of(f.xyz, f.n, f.nx, f.ny, f.nz);
-                if (f.uv != null && f.uv.length == 2 * f.n)
-                    for (int i = 0; i < 2 * f.n; i++) uv[i] = f.uv[i];
+                double[] uv = uv(f);
                 String[] ids = new String[f.n];
                 for (int i = 0; i < f.n; i++) {
                     double u = inset + uv[2 * i] * (1 - 2 * inset), w = inset + uv[2 * i + 1] * (1 - 2 * inset);

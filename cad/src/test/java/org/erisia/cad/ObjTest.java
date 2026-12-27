@@ -45,6 +45,26 @@ public class ObjTest {
         assertTrue(Files.readString(tmp.resolve("n.obj")).contains("o main\n"));
     }
 
+    /** A block model keeps a solid's own mapping (a chimney's bricks fitted to its sides), and is planar where it gives none. */
+    @Test
+    void aBlockModelKeepsItsOwnMapping() throws Exception {
+        Path tmp = Files.createTempDirectory("cad-obj");
+        Model m = new Model();
+        Mesh box = new Mesh("steel");
+        for (double[] p : new double[][]{{0, 0, 16, 16, 0, 16, 16, 16, 16, 0, 16, 16}, {16, 0, 0, 0, 0, 0, 0, 16, 0, 16, 16, 0}, {0, 0, 0, 0, 0, 16, 0, 16, 16, 0, 16, 0},
+            {16, 0, 16, 16, 0, 0, 16, 16, 0, 16, 16, 16}, {0, 16, 16, 16, 16, 16, 16, 16, 0, 0, 16, 0}, {0, 0, 0, 16, 0, 0, 16, 0, 16, 0, 0, 16}}) box.polys.add(p);
+        box.uv(f -> f.nz > 0.5 ? new float[]{0.1f, 0.2f, 0.3f, 0.2f, 0.3f, 0.4f, 0.1f, 0.4f} : null);
+        m.add(box);
+        ObjWriter.block(m, tmp, "own");
+        int own = 0, planar = 0;
+        for (Face f : ObjReader.read(tmp.resolve("own.obj"), false).faces())
+            if (f.nz > 0.5) {
+                for (int i = 0; i < f.n; i++) assertTrue(f.uv[2 * i] < 0.31 && f.uv[2 * i] > 0.09, "u " + f.uv[2 * i]);
+                own++;
+            } else if (f.nz < -0.5) planar++;
+        assertTrue(own > 0 && planar > 0);
+    }
+
     @Test
     void planarUvAsMcmodel() {
         // a +z face: u along x, v up, shifted into 0..1

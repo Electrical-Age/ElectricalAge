@@ -13,7 +13,7 @@ import static mods.eln.cad.models.Mc.tube;
 /**
  * The chimneys (Baughn 2026-12-27, designs B and C): a foot (a node model: a steel flange on its front half way up for the
  * flue pipe, as ChimneyElement's port, and a soot door on its right) and a section block stacked on it, whose top one ends
- * in a crown with an open mouth. Brick: a square foot under a round, iron-banded stack with a corbelled crown. Steel: a
+ * in a crown with an open mouth. Brick: a square foot under an eight-sided, iron-banded stack with a corbelled crown. Steel: a
  * riveted drum on a bolted plate, flanged joints, rungs, a rain cap. The foot's part "shaft" carries the stack on up;
  * "mouth" ends it there while nothing stands on it (ChimneyRender). 0..16 px, front XN.
  */
@@ -21,9 +21,32 @@ public final class Chimney {
     private Chimney() {
     }
 
-    /** The shafts' sides, and their radii (px): the foot's and the sections' meet, so both must be one. */
-    static final int N = 12;
-    static final double BRICK_R = 5.6, STEEL_R = 4.6;
+    /**
+     * The shafts' sides, and their radii (px): the foot's and the sections' meet, so both must be one. The brick one has
+     * eight flat sides 5 px wide, a course of whole bricks on each (courses): no brick bends round a corner (Baughn).
+     */
+    static final int N = 12, BRICK_N = 8;
+    static final double BRICK_R = 6.5, STEEL_R = 4.6;
+
+    /**
+     * An eight-sided piece of the brick stack (r0 at y0, r1 at y1), each side laid with "stackcourse", whose 5 texels (a
+     * brick and its joint) are fitted to the side's width.
+     */
+    static Mesh courses(double r0, double r1, double y0, double y1) {
+        Mesh m = prism('y', 8, 8, r0, y0, y1, "stackcourse", BRICK_N, r1, Double.NaN);
+        m.uv(f -> {
+            if (Math.abs(f.ny) > 0.9) return null;   // (an end: hidden, or a ledge)
+            double h = Math.hypot(f.nx, f.nz), tx = -f.nz / h, tz = f.nx / h;
+            float[] uv = new float[2 * f.n];
+            for (int i = 0; i < f.n; i++) {
+                double x = f.xyz[3 * i] - 8, y = f.xyz[3 * i + 1], z = f.xyz[3 * i + 2] - 8, s = x * tx + z * tz;
+                uv[2 * i] = (float) ((s > 0 ? 5.0 : 0.0) / 16);
+                uv[2 * i + 1] = (float) (y / 16);
+            }
+            return uv;
+        });
+        return m;
+    }
 
     /** The flue flange on the front, its neck back to x1. */
     static List<Mesh> flange(double x1) {
@@ -51,26 +74,26 @@ public final class Chimney {
         m.add(box(0.9, 0, 0, 16, 2, 16, "stackstone"));
         m.add(box(2, 1.9, 1.5, 15, 10.6, 14.5, "stackbrick"));
         m.add(box(1.5, 10.5, 1, 15.5, 11.6, 15, "stackstone"));
-        m.add(prism('y', 8, 8, 6.9, 11.5, 13.6, "stackbrick", N, BRICK_R, Double.NaN));
+        m.add(courses(7.4, BRICK_R, 11.5, 13.6));
         m.addAll(flange(3));
         m.addAll(door(14.5, 3.6, 8.8));
-        return foot("brickchimney", m, List.of(prism('y', 8, 8, BRICK_R, 13.5, 16, "stackbrick", N)),
-            List.of(tube('y', 8, 8, 3.6, 6.4, 13.5, 15.9, "stackstone", N), prism('y', 8, 8, 3.7, 13.4, 14.2, "soot", N)));
+        return foot("brickchimney", m, List.of(courses(BRICK_R, BRICK_R, 13.5, 16)),
+            List.of(tube('y', 8, 8, 4.0, 7.0, 13.5, 15.9, "stackstone", BRICK_N), prism('y', 8, 8, 4.1, 13.4, 14.2, "soot", BRICK_N)));
     }
 
     static List<Mesh> band(double y) {
-        return List.of(tube('y', 8, 8, BRICK_R - 0.4, BRICK_R + 0.3, y, y + 1.4, "castiron", N));
+        return List.of(tube('y', 8, 8, BRICK_R - 0.4, BRICK_R + 0.3, y, y + 1.4, "castiron", BRICK_N));
     }
 
     static List<Mesh> brickSection(boolean crown) {
         List<Mesh> m = new ArrayList<>();
-        m.add(prism('y', 8, 8, BRICK_R, 0, crown ? 10.6 : 16, "stackbrick", N));
+        m.add(courses(BRICK_R, BRICK_R, 0, crown ? 10.6 : 16));
         m.addAll(band(crown ? 5.3 : 7.3));
         if (!crown) return m;
-        m.add(prism('y', 8, 8, BRICK_R + 0.6, 10.5, 12.1, "stackbrick", N));
-        m.add(prism('y', 8, 8, BRICK_R + 1.2, 12.0, 13.6, "stackbrick", N));
-        m.add(tube('y', 8, 8, 3.8, BRICK_R + 1.7, 13.5, 16, "stackstone", N));
-        m.add(prism('y', 8, 8, 3.9, 13.4, 14.2, "soot", N));
+        m.add(courses(BRICK_R + 0.5, BRICK_R + 0.5, 10.5, 12.1));
+        m.add(courses(BRICK_R + 1.0, BRICK_R + 1.0, 12.0, 13.6));
+        m.add(tube('y', 8, 8, 4.4, BRICK_R + 1.5, 13.5, 16, "stackstone", BRICK_N));
+        m.add(prism('y', 8, 8, 4.5, 13.4, 14.2, "soot", BRICK_N));
         return m;
     }
 
@@ -140,7 +163,7 @@ public final class Chimney {
     }
 
     public static List<BlockModel> blocks() {
-        return List.of(section("brick_chimney_section", brickSection(false), "stackbrick"), section("brick_chimney_section_crown", brickSection(true), "stackbrick"),
+        return List.of(section("brick_chimney_section", brickSection(false), "stackcourse"), section("brick_chimney_section_crown", brickSection(true), "stackcourse"),
             section("steel_chimney_section", steelSection(false), "plate"), section("steel_chimney_section_crown", steelSection(true), "plate"));
     }
 }

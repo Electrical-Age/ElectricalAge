@@ -127,6 +127,8 @@ public final class Palette {
         // (Smelter)
         put("brick", 150, 72, 52, 10, (x, y) -> y % 4 == 3 || (x + ((y / 4) % 2 == 1 ? 4 : 0)) % 8 == 7 ? new int[]{-55, -55, -55} : null);
         put("stackbrick", 152, 78, 60, 12, (x, y) -> y % 4 == 3 || (x + ((y / 4) % 2 == 1 ? 4 : 0)) % 8 == 7 ? new int[]{18, 58, 58} : null);   // a chimney's, light mortar as vanilla's bricks
+        // the round stack's sides (Chimney.courses): texels 0 to 4 are one side: a whole brick, its joint at the corner on its left, in the next course on its right
+        put("stackcourse", 152, 78, 60, 12, (x, y) -> y % 4 == 3 || x % 5 == ((y / 4) % 2 == 0 ? 0 : 4) ? new int[]{18, 58, 58} : null);
         put("stackstone", 142, 140, 134, 8, null);   // a chimney's plinth, course and crown
         // (Smelter)
         put("glow", 255, 255, 255, 0, null);
