@@ -154,21 +154,22 @@ public class SharedStateTest {
             c.update();
             double held = c.mWater;
             for (int i = 0; i < 1000 && !net.core.jobDone(); i++) Thread.sleep(5);
-            for (FluidNode n : net.nodes) n.slowSteps = 0;
+            net.nodes.get(0).heat += 5e5;   // (for the step after: this one began without it)
             long before = FluidNode.SOLVES;
             net.begin(0.05);
             assertEquals(1, FluidNode.SOLVES - before, "only the node written into is solved");
             assertTrue(c.mWater >= held - 0.05, "the write is kept: " + c.mWater + " of " + held);
             assertReadsAs(solvedAlone(c), c, "written into");
             assertReadsAs(solvedAlone(b), b, "not written into");
-            // (the core goes on on its own: another step changes nothing this node shows until it is applied)
-            double T = b.T(), P = b.pressureAt(0.2);
-            for (FluidNode n : net.nodes) n.slowSteps = CoreStep.HEAVY_AFTER * 2;
-            net.nodes.get(0).heat += 5e5;
-            net.begin(0.05);
+            // (still heavy, begin started the next step too: it changes nothing these nodes show until it is applied)
+            assertTrue(net.pending(), "the next background step runs");
+            FluidNode a = net.nodes.get(0);
+            double T = a.T(), P = a.pressureAt(0.2);
             for (int i = 0; i < 1000 && !net.core.jobDone(); i++) Thread.sleep(5);
-            assertEquals(T, b.T(), 0.0, "T while the next step runs");
-            assertEquals(P, b.pressureAt(0.2), 0.0, "port pressure while the next step runs");
+            assertEquals(T, a.T(), 0.0, "T while the next step runs");
+            assertEquals(P, a.pressureAt(0.2), 0.0, "port pressure while the next step runs");
+            net.begin(0.05);
+            assertTrue(a.T() > T + 1, "and its result, once applied: " + T + " K to " + a.T());
             net.abandon();
         } finally {
             CoreStep.budgetNanos = budget;

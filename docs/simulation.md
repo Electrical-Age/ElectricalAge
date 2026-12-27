@@ -237,8 +237,8 @@ prefix `""`, so keys are `name + suffix` and names must be unique within one ele
   per tick (preparing, solving, applying; beside it, sharing the runs out to their pieces and the devices' own steps; not
   rebuilds between steps), the networks' own time on whichever thread, and the background workers'.
   A state is solved once: the step's end leaves every node solved in the network's core, a game node copies it
-  (`FluidNode.takeSolved`), and a run's piece copies its run's (`FluidNode.takeShareOf`). Only a node something wrote
-  into (`update()`) solves on its own.
+  (`FluidNode.takeSolved`), and a run's piece copies its run's (`FluidNode.takeShareOf`). Each tick, only a node
+  something wrote into (`update()`) solves on its own, and a piece whose level or port pressure is read.
   A device joining, leaving or changing marks the world dirty; the next step (or query) rebuilds it in two parts.
   Queries made during the step and while the traces and the devices' `afterFluidStep` read it (`FluidWorld.inStep`)
   wait: they see this step's networks and edges, and the rebuild comes at the next tick
