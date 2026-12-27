@@ -4,7 +4,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * A kit: a length of cable or track (Baughn: a kit holds 1024 voxels, 64 blocks, of any tier) or pipe stock (PipeKitItem:
+ * A kit: a length of cable (Baughn: a kit holds 1024 voxels, 64 blocks, of any tier) or pipe stock (PipeKitItem:
  * its own capacity, capacityOf), kept in the item's custom
  * data ("kitLen"), not as damage: other mods repair damaged items (an Occultism blacksmith familiar filled kits for free,
  * a player's report via Baughn). Kits from before keep their damage until they next change: length = MAX - damage.
@@ -80,7 +80,7 @@ public interface KitItem extends Pourable {
         s.remove(net.minecraft.core.component.DataComponents.DAMAGE);
     }
 
-    /** A kit's name with its length: "Copper Cable Kit (7.5 blocks)" (cable and track kits; a pipe kit adds what it lays). */
+    /** A kit's name with its length: "Copper Cable Kit (7.5 blocks)" (cable kits; a pipe kit adds what it lays). */
     static Component nameWithLength(String descriptionId, ItemStack s) {
         return nameWithLength(descriptionId, length(s), "");
     }

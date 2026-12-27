@@ -49,7 +49,7 @@ public final class MachineApiCases {
 
     /**
      * Every EA device on the Machine API passes ElnTestKit.verifySpec with the spec it really builds: the eight
-     * electrical machines (from their descriptors), the exporters, the Linear Servo Drive. In game, so the specs come
+     * electrical machines (from their descriptors) and the exporters. In game, so the specs come
      * from the registered descriptors; the bench runs a simulator of its own (off the world's field buses).
      */
     static final class SpecsVerifyCase implements TestCase {
@@ -71,10 +71,8 @@ public final class MachineApiCases {
                 if (d instanceof ElectricalMachineDescriptor m) specs.put(d.name, ElectricalMachineElement.spec(m, 1));
                 else if (d instanceof mods.eln.transparentnode.energyconverter.EnergyConverterElnToOtherDescriptor x)
                     specs.put(d.name, x.machineSpec());
-                else if (d instanceof mods.eln.robotics.servo.LinearServoDriveDescriptor) specs.put(d.name,
-                    mods.eln.robotics.servo.LinearServoDriveDescriptor.spec());
             }
-            c.check("specs: the eight machines, the exporters and the drive", specs.size() >= 12, specs.keySet().toString());
+            c.check("specs: the eight machines, and the exporters", specs.size() >= 11, specs.keySet().toString());
             for (var e : specs.entrySet()) {
                 String detail;
                 boolean ok;

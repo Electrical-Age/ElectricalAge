@@ -109,7 +109,7 @@ public class GhostBlock extends Block implements mods.eln.node.BreakTool.Mined {
     }
 
     /** The click to the machine. passUnused: passed on to the item in hand if the machine didn't use it and it isn't a
-     *  wrench click; only on a multiblock's own cells (not an elevator's floor or a miner's pipe, which take no clicks). */
+     *  wrench click; only on a multiblock's own cells (not a miner's pipe, which takes no clicks). */
     private InteractionResult activate(Level level, BlockPos pos, Player player, BlockHitResult hit, boolean passUnused) {
         if (!level.isClientSide()) {
             GhostElement element = getElement(level, pos);

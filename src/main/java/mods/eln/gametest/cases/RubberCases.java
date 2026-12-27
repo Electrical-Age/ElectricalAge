@@ -50,7 +50,7 @@ public final class RubberCases {
             {"industrial_resin_collector", "230 V Industrial Resin Collector"}, {"steam_cracker", "400 V Steam Cracker"},
             {"auto_miner", "400 V Auto Miner"}, {"smelter", "48 V Smelter"}, {"steam_oven", "48 V Steam Oven"},
             {"electrical_anvil", "400 V Electrical Anvil"}, {"experimental_transporter", "400 V Experimental Transporter"},
-            {"computer", "48 V Computer"}, {"linear_servo_drive", "230 V Linear Servo Drive"},
+            {"computer", "48 V Computer"},
             {"small_active_thermal_dissipator", "48 V Small Active Thermal Dissipator"},
             {"low_power_transmitter_antenna", "48 V Power Transmitter Antenna"}, {"low_power_receiver_antenna", "48 V Power Receiver Antenna"},
             {"medium_power_transmitter_antenna", "230 V Power Transmitter Antenna"}, {"medium_power_receiver_antenna", "230 V Power Receiver Antenna"},

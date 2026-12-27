@@ -7217,26 +7217,6 @@
   "tier_cue": null
  },
  {
-  "item_id": "floor_sensor",
-  "display_name": "Floor Sensor",
-  "family": "signal",
-  "placeable": true,
-  "tier": "signal",
-  "vanilla_size": 16,
-  "schematic_scope": true,
-  "model": "proximitysensor (Detector part)",
-  "parts": [],
-  "appearance": "",
-  "function": "",
-  "current_texture": "",
-  "shares_texture_with": [],
-  "notes": "added 2026-11-23 for todo #584 (own icon)",
-  "redraw": true,
-  "node_kind": "six_node",
-  "model_texture_notes": "",
-  "tier_cue": null
- },
- {
   "item_id": "230v_air_blower",
   "display_name": "230V Air Blower",
   "family": "machine",

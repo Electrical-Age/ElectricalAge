@@ -16,8 +16,8 @@ import java.util.UUID;
  * resolves to (RouteSync, G3).
  * The answer (outline, line, the route as searched) is picked up on the client thread (latest) and drawn there; a click
  * sends the route of the answer for the aim clicked (clickBytes), which the server replays and lays (G1). What differs
- * between the kinds is their Spec (RoutePlacer.Spec: grows, points, the path on the wire); tracks stay with the server's
- * preview. Client thread, but for the worker; no client classes (client.RoutePreviewClient draws).
+ * between the kinds is their Spec (RoutePlacer.Spec: grows, points, the path on the wire).
+ * Client thread, but for the worker; no client classes (client.RoutePreviewClient draws).
  */
 public final class RoutePreviewDriver {
     /** Where the driver's jobs and growth run: the client's one worker thread, or a test's queue run by hand. */

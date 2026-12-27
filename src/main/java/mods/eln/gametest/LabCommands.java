@@ -93,25 +93,6 @@ public final class LabCommands {
                         .then(Commands.argument("r", IntegerArgumentType.integer(0, 512))
                             .executes(c -> netdump(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos"), IntegerArgumentType.getInteger(c, "r"))))))
                 // (Baughn 2026-11-12: the route debug kit and its replay; RouteDebug)
-                // (a level-run rig and driving a drive by command, so one client can ride and test alone: track B checks)
-                .then(Commands.literal("servorig").then(Commands.argument("pos", BlockPosArgument.blockPos())
-                    .then(Commands.argument("travel", IntegerArgumentType.integer(2, 32)).executes(c -> {
-                        BlockPos head = mods.eln.gametest.cases.ServoCases.labRig(c.getSource().getLevel(),
-                            BlockPosArgument.getLoadedBlockPos(c, "pos"), IntegerArgumentType.getInteger(c, "travel"));
-                        c.getSource().sendSuccess(() -> Component.literal("level-run drive at " + head.toShortString() + " (car south of it, runs east)"), false);
-                        return 1;
-                    }))))
-                .then(Commands.literal("servogo").then(Commands.argument("pos", BlockPosArgument.blockPos())
-                    .then(Commands.argument("target", IntegerArgumentType.integer(0, 64)).executes(c -> {
-                        var d = mods.eln.robotics.servo.LinearServoDriveElement.at(c.getSource().getLevel(), BlockPosArgument.getLoadedBlockPos(c, "pos"));
-                        if (d == null) {
-                            c.getSource().sendFailure(Component.literal("no Linear Servo Drive there"));
-                            return 0;
-                        }
-                        d.command(IntegerArgumentType.getInteger(c, "target"));
-                        c.getSource().sendSuccess(() -> Component.literal("drive called to " + IntegerArgumentType.getInteger(c, "target")), false);
-                        return 1;
-                    }))))
                 .then(Commands.literal("debugkit").executes(c -> {
                     String res = mods.eln.node.voxel.RouteDebug.give(c.getSource().getPlayerOrException());
                     c.getSource().sendSuccess(() -> Component.literal(res), false);

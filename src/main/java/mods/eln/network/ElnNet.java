@@ -53,13 +53,7 @@ public final class ElnNet {
             .playToServer(mods.eln.vehicle.VehicleCrash.TYPE, mods.eln.vehicle.VehicleCrash.CODEC,
                 (mods.eln.vehicle.VehicleCrash c, IPayloadContext ctx) -> mods.eln.vehicle.RiddenVehicle.onCrash((ServerPlayer) ctx.player(), c.entityId()))
             .playToServer(mods.eln.bike.BikeLamp.TYPE, mods.eln.bike.BikeLamp.CODEC,
-                (mods.eln.bike.BikeLamp l, IPayloadContext ctx) -> mods.eln.bike.ElectricBike.onLampToggle((ServerPlayer) ctx.player()))
-            // an elevator car's motion (robotics.servo): the client places the car by it
-            .playToClient(mods.eln.robotics.servo.SegmentPayload.TYPE, mods.eln.robotics.servo.SegmentPayload.CODEC,
-                (mods.eln.robotics.servo.SegmentPayload p, IPayloadContext ctx) -> mods.eln.robotics.servo.SegmentPayload.clientHandler.accept(p))
-            // the track a car runs on (track B), once with its spawn and when it changes
-            .playToClient(mods.eln.robotics.servo.TrackPayload.TYPE, mods.eln.robotics.servo.TrackPayload.CODEC,
-                (mods.eln.robotics.servo.TrackPayload p, IPayloadContext ctx) -> mods.eln.robotics.servo.TrackPayload.clientHandler.accept(p)));
+                (mods.eln.bike.BikeLamp l, IPayloadContext ctx) -> mods.eln.bike.ElectricBike.onLampToggle((ServerPlayer) ctx.player())));
         // a computer screen's events, on the network thread (only this one: the others stay on the server thread)
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1"))
             .executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)

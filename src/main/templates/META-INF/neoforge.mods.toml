@@ -59,10 +59,6 @@ config="${mod_id}.api.mixins.json"
 [[mixins]]
 config="${mod_id}.client.mixins.json"
 
-# Robotics (not required): a player riding an elevator car isn't kicked for floating when allow-flight is off.
-[[mixins]]
-config="${mod_id}.robotics.mixins.json"
-
 # Convenience only (not required): a kit shift-clicked toward kits of its kind pours into them.
 [[mixins]]
 config="${mod_id}.common.mixins.json"

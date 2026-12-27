@@ -111,7 +111,7 @@ public class Eln {
         new mods.eln.registry.batch.Wp12cContent(),
         new mods.eln.registry.batch.Wp12dContent(),
         new mods.eln.registry.batch.Wp12eContent(),
-        new mods.eln.robotics.Robotics());   // (26.x: the servo layer, Baughn 2026-11-02)
+        new mods.eln.robotics.Robotics());   // (26.x: the computer)
 
     // EA packet ids (first byte of an ElnNet.Data payload), as in 1.12
     public static final byte packetPlayerKey = 14;

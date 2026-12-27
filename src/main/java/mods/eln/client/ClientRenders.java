@@ -17,7 +17,6 @@ public final class ClientRenders {
         ElnRenders.six(mods.eln.sixnode.busmodule.BusModuleDescriptor.class, mods.eln.sixnode.busmodule.BusModuleRender::new);
         ElnRenders.six(mods.eln.sixnode.busdevice.AddressableButtonDescriptor.class, mods.eln.sixnode.busdevice.AddressableButtonRender::new);
         ElnRenders.six(mods.eln.sixnode.busdevice.AddressableLightDescriptor.class, mods.eln.sixnode.busdevice.AddressableLightRender::new);
-        ElnRenders.six(mods.eln.sixnode.busdevice.FloorSensorDescriptor.class, mods.eln.sixnode.busdevice.FloorSensorRender::new);
         ElnRenders.six(mods.eln.sixnode.batterycharger.BatteryChargerDescriptor.class, mods.eln.sixnode.batterycharger.BatteryChargerRender::new);
         ElnRenders.six(mods.eln.sixnode.diode.DiodeDescriptor.class, mods.eln.sixnode.diode.DiodeRender::new);
         ElnRenders.six(mods.eln.sixnode.electricalalarm.ElectricalAlarmDescriptor.class, mods.eln.sixnode.electricalalarm.ElectricalAlarmRender::new);
@@ -97,7 +96,6 @@ public final class ClientRenders {
         ElnRenders.transparent(mods.eln.transparentnode.groundradar.GroundRadarDescriptor.class, mods.eln.transparentnode.groundradar.GroundRadarRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.steamcracker.SteamCrackerDescriptor.class, mods.eln.node.transparent.LeverMachineRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.polymeriser.PolymeriserDescriptor.class, mods.eln.transparentnode.polymeriser.PolymeriserRender::new);
-        ElnRenders.transparent(mods.eln.robotics.servo.LinearServoDriveDescriptor.class, mods.eln.robotics.servo.LinearServoDriveRender::new);
         ElnRenders.transparent(mods.eln.robotics.computer.ComputerDescriptor.class, mods.eln.robotics.computer.ComputerRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.capacitorbank.CapacitorBankDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);
         ElnRenders.transparent(mods.eln.oil.CondenserDescriptor.class, mods.eln.oil.CondenserRender::new);

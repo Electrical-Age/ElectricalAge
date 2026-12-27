@@ -861,7 +861,7 @@ public final class CablePlacer {
             p[ga] = base[ga] + (edge % 2 == 0 ? 0 : 16);
             int w = 3 - fa - ga;
             p[w] = base[w] + 8;   // (the middle of the edge: the connector's centre, where a terminal plate's lug sits, Baughn)
-            // an edge with several pins (FacePins: the servo drive's flanks): the pin of the kit's kind nearest the click,
+            // an edge with several pins (FacePins: the computer's bus flank): the pin of the kit's kind nearest the click,
             // a quarter block either side of the middle (AdventurAgent: a bus kit always ended at the middle pin)
             if (n instanceof mods.eln.node.FacePins fp) {
                 double best = Double.MAX_VALUE;

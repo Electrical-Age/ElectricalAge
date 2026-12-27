@@ -6,7 +6,7 @@ import net.jqwik.api.constraints.DoubleRange;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The servo motion profile: continuous, within its limits, arriving on target; a retarget mid-move is seamless. */
+/** The motion profile: continuous, within its limits, arriving on target; a retarget mid-move is seamless. */
 class SegmentPropertyTest {
     static void checkProfile(Segment s, String what) {
         double dur = s.duration();

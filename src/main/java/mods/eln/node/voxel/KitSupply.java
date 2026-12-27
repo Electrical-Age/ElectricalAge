@@ -11,11 +11,6 @@ public interface KitSupply {
     /** A pipe (else a cable). */
     boolean pipe();
 
-    /** A servo track (TrackKitItem; then pipe() is false). */
-    default boolean track() {
-        return false;
-    }
-
     /** CablePart.TIERS or PipePart tier. */
     int tier();
 
@@ -59,27 +54,13 @@ public interface KitSupply {
 
     /** One kit; a pipe kit laying `lays` (null: its setting) from its stock. */
     static KitSupply of(ItemStack kit, PipeSpec lays) {
-        boolean pipe = kit.getItem() instanceof PipeKitItem, track = kit.getItem() instanceof TrackKitItem;
+        boolean pipe = kit.getItem() instanceof PipeKitItem;
         PipeSpec pipeSpec = !pipe ? null : lays != null ? lays : PipeKitItem.specOf(kit);
         int tier = pipe ? pipeSpec.legacyTier() : kit.getItem() instanceof CableKitItem c ? c.tier : -1;
         KitSpec spec = pipe ? pipeSpec : CableKitItem.specOf(kit);
         return new KitSupply() {
             public boolean pipe() {
                 return pipe;
-            }
-
-            public boolean track() {
-                return track;
-            }
-
-            @Override
-            public String undoSentence() {   // (the Track Kit: a sneak-click elsewhere puts a stop)
-                return track ? "Sneak-click the last point to undo." : KitSupply.super.undoSentence();
-            }
-
-            @Override
-            public String cancelClause() {
-                return track ? "sneak-click the start to cancel" : KitSupply.super.cancelClause();
             }
 
             public int tier() {
@@ -143,7 +124,7 @@ public interface KitSupply {
     static KitSupply held(Player p) {
         if (p == null) return null;
         ItemStack s = p.getMainHandItem();
-        if (s.getItem() instanceof CableKitItem || s.getItem() instanceof PipeKitItem || s.getItem() instanceof TrackKitItem) return of(s);
+        if (s.getItem() instanceof CableKitItem || s.getItem() instanceof PipeKitItem) return of(s);
         if (s.getItem() instanceof ToolbagItem) return ToolbagItem.supply(s);
         return null;
     }

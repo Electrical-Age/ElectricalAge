@@ -22,8 +22,8 @@ import java.util.UUID;
 /**
  * What the next click with a cable or pipe kit would do (RoutePlacer, through the kit's spec), shown as outlines (Baughn 2026-10-18: no preview of where it goes;
  * like the chisel's): before a route starts, the end it would start at; during one, the whole route to where the
- * player aims, worked out when the aim or the plan changes. Tracks (and any route its client can't see all of:
- * RouteSync.syncPlan): on the server's preview worker, sent as an EA packet (Eln.packetKitPreview: ok, then boxes in world
+ * player aims, worked out when the aim or the plan changes. A route its client can't see all of
+ * (RouteSync.syncPlan): on the server's preview worker, sent as an EA packet (Eln.packetKitPreview: ok, then boxes in world
  * voxels) and drawn by client.render.KitOutline. A cable or pipe route being laid: the server resolves each aim's end for
  * the client (RouteSync) and the client previews it itself with the same job (build, ClientRoutePreview).
  */
@@ -319,7 +319,7 @@ public final class KitPreview {
                 bs = new ArrayList<>(bs);
                 bs.add(port(k, to, tier, spec));
             }
-            return new Answer(true, bs, a.message + k.suffix(again, c.join() != null, c.finish()) + (c.name() == null ? "" : ": " + c.name()), a.raw);
+            return new Answer(true, bs, a.message + suffix(again, c.join() != null, c.finish()) + (c.name() == null ? "" : ": " + c.name()), a.raw);
         }
     }
 

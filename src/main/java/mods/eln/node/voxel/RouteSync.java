@@ -21,7 +21,7 @@ import java.util.UUID;
  * or why there is no end); the client resolves plain surfaces and branches itself until that answer comes
  * (CablePlacer.localEnd), which then replaces its own. A click sends the plan's id and the route the client found
  * (packetRouteClick, before the click itself: the server takes them in order); RoutePlacer.use replays it by the
- * router's rule (Spec.validate, G1) and lays it, or refuses with the reason. No route (tracks, a client that found none,
+ * router's rule (Spec.validate, G1) and lays it, or refuses with the reason. No route (a client that found none,
  * a stale plan): the server routes as before. The path is written by its kind (Spec.writePath): a cable's steps, a pipe's
  * points, both as moves (writeMove).
  */
@@ -35,13 +35,13 @@ public final class RouteSync {
     /** The most route steps a click may carry (CablePlacer.MAX_ROUTE_STEPS; more is refused unread). */
     static final int MAX_STEPS = CablePlacer.MAX_ROUTE_STEPS;
 
-    /** The kinds on the wire. */
+    /** The kinds on the wire: 0 cable, 1 pipe (2 was the removed servo track). */
     static int kindId(RoutePlacer.Spec<?> k) {
-        return k == CablePlacer.ROUTE ? 0 : k == PipePlacer.ROUTE ? 1 : 2;
+        return k == CablePlacer.ROUTE ? 0 : 1;
     }
 
     static RoutePlacer.Spec<?> kindOf(int id) {
-        return id == 0 ? CablePlacer.ROUTE : id == 1 ? PipePlacer.ROUTE : TrackPlacer.ROUTE;
+        return id == 0 ? CablePlacer.ROUTE : PipePlacer.ROUTE;
     }
 
     // ---- ends ----

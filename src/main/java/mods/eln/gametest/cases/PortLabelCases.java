@@ -31,9 +31,9 @@ public final class PortLabelCases {
     static final java.util.Set<String> UNPLACEABLE = java.util.Set.of("Water Turbine", "48V Submersible Pump", "48V Power Socket");
 
     /** A name some port of the device must have: one row per way of naming (a battery's pole, a six-node's terminal, a
-     *  chip's input, a Machine API pin, a valve fitting's helper, a raw flange). */
+     *  chip's input, a valve fitting's helper, a raw flange). */
     static final Map<String, String> EXPECTED = Map.of("Cost Oriented Battery", "Positive (+)", "10A Diode", "Anode",
-        "PID Regulator", "Setpoint (signal input)", "Linear Servo Drive", "Setpoint (signal input)", "Still Pot", "Relief",
+        "PID Regulator", "Setpoint (signal input)", "Still Pot", "Relief",
         "Steam Cracker", "Gasoline inlet", "Low Voltage Relay", "Coil (signal input)");
 
     public static void addTo(List<TestCase> cases) {

@@ -215,7 +215,7 @@ final class GoldenCase implements TestCase {
         "eln:shared_item@7740",   // Radar Goggles
         "eln:six_node@5955", "eln:six_node@5956",   // the three-channel data logger, the tilted terminal (Baughn 2026-10-30, board #45)
         "eln:six_node@7489",   // the Bus I/O Module (the field bus)
-        "eln:six_node@7490", "eln:six_node@7491", "eln:six_node@7494",   // the Addressable Button and Light, the Floor Sensor (RS485, Baughn 2026-11-05)
+        "eln:six_node@7490", "eln:six_node@7491",   // the Addressable Button and Light (RS485, Baughn 2026-11-05)
         "eln:six_node@6402", "eln:six_node@6403", "eln:six_node@6404",   // the pipe sensors as devices (Baughn 2026-11-02)
         "eln:transparent_node@5120", "eln:transparent_node@5124",   // 26.x oil: tar sand separators
         "eln:transparent_node@5184", "eln:transparent_node@5188",   // 26.x oil: pumps
@@ -243,7 +243,6 @@ final class GoldenCase implements TestCase {
         "eln:transparent_node@5348",   // the Steel Chimney (Baughn 2026-12-27)
         "eln:transparent_node@5400",   // the Pipe Heater (todo #623, Baughn 2026-11-26)
         "eln:transparent_node@5200",   // the steam injection wellhead (oil lakes, todo #138; Baughn 2026-10-30)
-        "eln:transparent_node@5504",   // the Linear Servo Drive (the servo layer, Baughn 2026-11-02)
         "eln:transparent_node@5568",   // the computer (robotics phase 3, Baughn 2026-11-05)
         "eln:transparent_node@129",   // the Variable DC-DC Converter (real-world voltages, Baughn 2026-11-06)
         "eln:transparent_node@5632", "eln:transparent_node@5636",   // the wire-drawing machines (Wires stage 4, Baughn 2026-11-06)
@@ -258,7 +257,7 @@ final class GoldenCase implements TestCase {
         "Three-Channel Data Logger", "Tilted Terminal Logger",   // (Baughn 2026-10-30, board #45)
         "Bus I/O Module",   // (the field bus)
         "Ground Radar", "Ground Radar w/Goggles",   // (its batteries, Baughn 2026-11-24)
-        "Addressable Button", "Addressable Light", "Floor Sensor", "Linear Servo Drive",   // (their address screen)
+        "Addressable Button", "Addressable Light",   // (their address screen)
         "Computer",   // (its terminal, chips and drives)
         "48V Wire Drawing Machine", "230V Wire Drawing Machine",   // (what to make: Wires stage 4)
         "48V Pipe Bender", "230V Pipe Bender",   // (the pipe to bend: Baughn 2026-12-06)

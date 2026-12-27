@@ -1,4 +1,4 @@
-// 26.3	2026-12-27T11:50:38.919628698	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-27T16:21:15.940737019	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 075402a965d76cf272f941159afba5604151a0c6 data/eln/advancement/recipes/misc/1kv_defence_turret.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
@@ -162,14 +162,12 @@ b2f15519b77cf6222fa8c0452e0f6c9aad6e7610 data/eln/advancement/recipes/misc/elect
 c4a9f04df72cbbe97899dedcbb2c2bccf090d703 data/eln/advancement/recipes/misc/electrical_probe_chip.json
 7679f2d424bfe1d6d01d31ff3446e095965f7a2b data/eln/advancement/recipes/misc/electrical_timer.json
 38383b7a61375d6dc63982937c944d537c1cb537 data/eln/advancement/recipes/misc/electrical_weather_sensor.json
-f30a3257fe4ce49b96d213c409c08da5b7e57a6b data/eln/advancement/recipes/misc/elevator_disk.json
 c95c5929d0b1534b30262ea3827c5f15d75bb044 data/eln/advancement/recipes/misc/energy_meter.json
 e09f2b8bf38f6e72748fec44315b25bcf864bccc data/eln/advancement/recipes/misc/experimental_transporter.json
 e6626b81782dcf21944212f0e22b7ebca4a2ce5b data/eln/advancement/recipes/misc/fast_electrical_drill.json
 7cc5812c49b47ab69555098d564e91a30828e9d7 data/eln/advancement/recipes/misc/field_bus_cable.json
 a7ff3268fc3ae3ad11defa593f5a837359306cab data/eln/advancement/recipes/misc/flare_stack.json
 154a4ef09cc9ac5d53ce9cf792a69f016610ce11 data/eln/advancement/recipes/misc/flat_lamp_socket.json
-289ffa3ef6c21bc7975c0173ca0e3948d69a2c95 data/eln/advancement/recipes/misc/floor_sensor.json
 ca4d643e29c91eb32315322716da87399e4a29fa data/eln/advancement/recipes/misc/floppy_disk.json
 b56717ea0b0f6d76943a1a61be04616e4635ae66 data/eln/advancement/recipes/misc/florentine_flask.json
 2e185699c3874a3467dccd5da7b635d3eb802814 data/eln/advancement/recipes/misc/fluorescent_lamp_socket.json
@@ -214,7 +212,6 @@ ceb55f6818049de87939b9447a5099d891e290dc data/eln/advancement/recipes/misc/led_v
 7892ac2f3ce55ef0000c8f396755f43c4378249e data/eln/advancement/recipes/misc/life_oriented_battery.json
 a0361b0c4e69b76ec0464c62f3c3b1a6b9254794 data/eln/advancement/recipes/misc/light_blue_brush.json
 00587e800a6e444b5b4aefe9264c067dfd2535ea data/eln/advancement/recipes/misc/lime_brush.json
-5256056842f243d34ddc68c2c239bf9ab8c71849 data/eln/advancement/recipes/misc/linear_servo_drive.json
 d824a825729f0f7b48fa42e68f2d9070b4bc9a84 data/eln/advancement/recipes/misc/long_suspended_lamp_socket.json
 d82e19fb36ddaee5cd8a7f910027a98e9f222af8 data/eln/advancement/recipes/misc/low_power_receiver_antenna.json
 231dc3ce3878d48f3430a11200946b0669218e6d data/eln/advancement/recipes/misc/low_power_transmitter_antenna.json
@@ -280,7 +277,6 @@ c3b894f60c00346800570928b4de8ca5e9c8114d data/eln/advancement/recipes/misc/sampl
 b24b6bafabb4fecdf57c23a1499fe7ee2dadba82 data/eln/advancement/recipes/misc/scanner.json
 967dfd8caa482125fd9e966799de55343c3b1b79 data/eln/advancement/recipes/misc/schmitt_trigger_chip.json
 fad549b494b884027c37c9ce86bef8d20daf92ee data/eln/advancement/recipes/misc/sconce_lamp_socket.json
-a7bd55a2be3ea7ef6c5c5ccb93c08352fa382893 data/eln/advancement/recipes/misc/servo_rail.json
 07608aa3e11b0b7b91641411b86252318206a2a5 data/eln/advancement/recipes/misc/signal_antenna.json
 83de940301722992ea77f1b5b1ade32d270fb500 data/eln/advancement/recipes/misc/signal_button.json
 ab4847f73790968a91aa4f849fd84b789956ac48 data/eln/advancement/recipes/misc/signal_cable.json
@@ -352,7 +348,6 @@ ee029a2dfa893a338f3cd2f42471b733e9d1d11b data/eln/advancement/recipes/misc/therm
 d19389368c43bb77c6fbd3cb02485516845d6b1e data/eln/advancement/recipes/misc/thermometer.json
 45485041f6af7df52acd56f7ab421e0763fee00f data/eln/advancement/recipes/misc/three_channel_data_logger.json
 d430822798a5f441a1dd42061276cb0ab4a09a5b data/eln/advancement/recipes/misc/tilted_terminal_logger.json
-50b5580561e5527f8601d5f64071bd5392856655 data/eln/advancement/recipes/misc/track_kit.json
 ebd30793fac1b2c233ac5b6cdc2a993fbeb67027 data/eln/advancement/recipes/misc/tree_resin_collector.json
 f10a9eefb44cbdb04d4d1f0ca0507bbb07418460 data/eln/advancement/recipes/misc/tree_resin_collector_2.json
 36537e9727f2e9657a1580b66d45dac30567da2f data/eln/advancement/recipes/misc/tungsten_cable.json
@@ -564,14 +559,12 @@ e4c4dcba3d8ecd290568206dd3348bb4f4bb4cbb data/eln/recipe/electrical_fuse_holder.
 2c1acb49e2416930b4591a0fa7dcefbb1aaff58e data/eln/recipe/electrical_probe_chip.json
 3f68557f1332b42206ff633ce893d7517b0f80be data/eln/recipe/electrical_timer.json
 9ab60bed5336cddef50785cb434218fb6e524fda data/eln/recipe/electrical_weather_sensor.json
-af236e84c4ae8c525bae5b254e30ef5a62ada2b3 data/eln/recipe/elevator_disk.json
 fcad7ac7974a4a1f34a82d16fc8438ba71b5b019 data/eln/recipe/energy_meter.json
 c2715733a822da5ec8a2af7742a673d2fdd1699e data/eln/recipe/experimental_transporter.json
 578f4c90700882a789008dc7d51958f37b2cd362 data/eln/recipe/fast_electrical_drill.json
 c69701fc0715e23ae06919546a43dbd77b2991b2 data/eln/recipe/field_bus_cable.json
 cb117cca2d60183ceb605b7c516744be0b07ec15 data/eln/recipe/flare_stack.json
 566930bc1d495eba2162396b25dc0a79d0919023 data/eln/recipe/flat_lamp_socket.json
-f0cefb55712b68278fc4f9e691981e04a0170e81 data/eln/recipe/floor_sensor.json
 662f55c31c2ab80819542243dcc6d3dd68cf1b1e data/eln/recipe/floppy_disk.json
 bcd89c691f7e28ba6dc101169acee4c88345b6c3 data/eln/recipe/florentine_flask.json
 dcac5b388078066d6313cefb6951a595b5afe2dd data/eln/recipe/fluorescent_lamp_socket.json
@@ -616,7 +609,6 @@ dae1f3a6acbfed0befa3b5fe34d4db8acb0a8562 data/eln/recipe/led_vumeter_3.json
 851888ea7c7223580d616996e7af8a5b19925ca3 data/eln/recipe/life_oriented_battery.json
 d244c7c13b4520a563baaa80b30f6e5a80880eaf data/eln/recipe/light_blue_brush.json
 d8e2611aa1042a6f6a9521826a9917d1befdf6cd data/eln/recipe/lime_brush.json
-fa6d8a2528ad6bccbbf91180b3bbf7978c3cafe1 data/eln/recipe/linear_servo_drive.json
 2869c21114ed9e2d7b4e8fe691769b0686c409a0 data/eln/recipe/long_suspended_lamp_socket.json
 9639e37b19847e92307c0ab6544578d6cd5554a1 data/eln/recipe/low_power_receiver_antenna.json
 67dac147f3cb70f6dc532742617cf55ac06316bb data/eln/recipe/low_power_transmitter_antenna.json
@@ -682,7 +674,6 @@ adad48cd9d9f462c2e3a5dcf4cf01bdfc515cb0e data/eln/recipe/sample_and_hold.json
 7e1409acba56e3791f862ac41f87c67789397242 data/eln/recipe/scanner.json
 2f85d1235efcb5debc796eb156537d8cab3ba3a8 data/eln/recipe/schmitt_trigger_chip.json
 5ef7603dd6104268396da90edac572c5080fc2ea data/eln/recipe/sconce_lamp_socket.json
-98dcb368c7b90a2ceb4ad241cebeb35540bac44f data/eln/recipe/servo_rail.json
 8a4e0436293a872c87ff3fa260b4825d3811b626 data/eln/recipe/signal_antenna.json
 0d1d0b73320ae6877437909abf163135c8ee41a2 data/eln/recipe/signal_button.json
 75b59dcfe9f86c321f54d8828bd75916795d974e data/eln/recipe/signal_cable.json
@@ -754,7 +745,6 @@ ad1c5258b30328edec6333acc45bcc1cba8d78e1 data/eln/recipe/thermal_insulation.json
 6f76069fd12e628d25a69a7dd6acac1d8fae8d10 data/eln/recipe/thermometer.json
 de70d839e225ac2f84d93ae79ffb8f732b9b7950 data/eln/recipe/three_channel_data_logger.json
 ba6171c46cdef5e54d351d3d002ee195daae0359 data/eln/recipe/tilted_terminal_logger.json
-1350a2fad0840bcc38edab25927f2d15393a4750 data/eln/recipe/track_kit.json
 242851f63c4f602d3b0dc0b84582ae9e087dc1a1 data/eln/recipe/tree_resin_collector.json
 3755444f7d89f99a651710b209e8c730e6576173 data/eln/recipe/tree_resin_collector_2.json
 a704b9c15054e9a198a998bb306bf5ce8407501a data/eln/recipe/tungsten_cable.json

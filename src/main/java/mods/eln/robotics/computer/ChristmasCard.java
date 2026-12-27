@@ -57,7 +57,7 @@ final class ChristmasCard {
         return scene.windows.keySet().stream().anyMatch(id -> id != 0);
     }
 
-    /** A machine's own full screen (a floppy's main.janet: an elevator's panel): it is there to be used, so no card. */
+    /** A machine's own full screen (a floppy's main.janet: a control panel): it is there to be used, so no card. */
     static boolean panel(Scene scene) {
         return scene.windows.values().stream().anyMatch(w -> w.has("full"));
     }

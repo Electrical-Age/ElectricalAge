@@ -15,7 +15,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import java.util.function.IntConsumer;
 
 /**
- * What every route kit item (cable, pipe, track) does alike: one per slot, a length bar (KitItem.barWidth/barColor),
+ * What every route kit item (cable, pipe) does alike: one per slot, a length bar (KitItem.barWidth/barColor),
  * its name with the length, no vanilla repair (two kits would gain 5 %: kits merge by their own recipes), a stack clicked
  * onto it or it onto a stack (fill), and a click on a block that hands the server's click to its placer (place).
  * (Consolidation 2026-12-05: these were copied in each.)
@@ -28,7 +28,7 @@ public abstract class KitItemBase extends Item implements PipeTool, KitItem {
     /** The click on a block, on the server: did the kit's placer take it? */
     protected abstract boolean place(ServerPlayer player, ServerLevel level, UseOnContext ctx);
 
-    /** What the kit is made of (coils, plates, rails), or another kit, clicked onto it or it onto them
+    /** What the kit is made of (coils, plates), or another kit, clicked onto it or it onto them
      *  (KitRecipes.clicked); take: the units used, off their stack. */
     protected abstract boolean fill(ItemStack kit, ItemStack units, IntConsumer take, Slot slot, ClickAction action, Player player);
 

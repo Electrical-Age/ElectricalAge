@@ -19,7 +19,6 @@ public final class ComputerCases {
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new BootsJanet());
-        cases.add(new RunsTheElevator());
         cases.add(new PausesWithoutPower());
         cases.add(new TalkInDataPackets());
         cases.add(new MonitorOnTop());
@@ -185,82 +184,6 @@ public final class ComputerCases {
     }
 
     /**
-     * The canned elevator floppy end to end: a computer with Janet, RAM and the Elevator disk, on the bus of a Linear
-     * Servo Drive at address 40 (its settings: floors at 0, 4 and 8 m, car buttons at 50, 51, 52). The button for the
-     * second floor (51, standing in for the car panel's) is pressed: its lamp lights, the car goes to 4 m, and the lamp
-     * goes out when it arrives.
-     */
-    static final class RunsTheElevator extends ServoCases.Room {
-        ServoCases.Shaft s;
-        BlockPos cp;
-        mods.eln.bus.BusPort button;
-        final java.util.List<Float> lamp = new java.util.ArrayList<>();
-        String terminal = "";
-        double floorAtPress = -1;
-
-        public String id() {
-            return "computer_runs_the_elevator";
-        }
-
-        public int ticks() {
-            return 260;
-        }
-
-        public void build(TestContext ctx) {
-            s = new ServoCases.Shaft(ctx, ctx.at(5, 1, 4), 0);
-            s.drive(ctx).networkUnserialize(ctx.stream(o -> {
-                o.writeByte(mods.eln.robotics.servo.LinearServoDriveElement.setAddressId);
-                o.writeFloat(40);
-            }));
-            cp = ctx.at(1, 1, 4);
-            ComputerElement c = powered(ctx, cp);
-            c.getInventory().setItem(0, new ItemStack(Robotics.JANET_ROM.get()));
-            c.getInventory().setItem(1, new ItemStack(Robotics.RAM_CHIP.get()));
-            c.getInventory().setItem(2, new ItemStack(Robotics.RAM_CHIP.get()));
-            c.getInventory().setItem(ComputerElement.DRIVE_A, new ItemStack(Robotics.ELEVATOR_DISK.get()));
-            c.getInventory().setChanged();
-            button = new mods.eln.bus.BusPort();
-            button.setAddress(51);
-            button.listen(true);
-            watch(dt -> {
-                ++tick;
-                ComputerElement e = at(ctx, cp);
-                var d = s.drive(ctx);
-                if (e == null || d == null) return;
-                // (one bus: the computer, the drive and the button, linked as a cable would)
-                if (e.port.bus() == null || e.port.bus() != d.port.bus()) mods.eln.bus.BusNet.link(e.port, d.port);
-                if (button.bus() == null || button.bus() != d.port.bus()) mods.eln.bus.BusNet.link(button, d.port);
-                // (pressed once the program says where the car is: the stdlib's compile at boot takes ~4 s of ticks)
-                if (pressAt < 0 && terminal != null && terminal.contains("at floor")) pressAt = tick + 10;
-                if (tick == pressAt) {
-                    floorAtPress = s.carFloor(ctx);
-                    button.send(new mods.eln.bus.Packet(mods.eln.bus.Packet.BROADCAST, 51, mods.eln.bus.PacketType.PRESS, 0, 0));
-                }
-                for (mods.eln.bus.Packet k; (k = button.poll()) != null; )
-                    if (k.type() == mods.eln.bus.PacketType.POWER) lamp.add(k.value());
-                terminal = terminal(e);
-                if ((e.spinning() & 1) != 0) spun = true;   // (drive sounds: the client's whir follows this)
-            });
-        }
-
-        boolean spun;
-        int pressAt = -1;
-
-        public void measure(TestContext ctx) {
-            unwatch();
-            mods.eln.bus.BusNet.detach(java.util.List.of(button));
-            ctx.check("elevator disk: drive A spun while the computer read its disk", spun, "");
-            ctx.line("elevator: terminal " + terminal.replace("\n", "|") + " lamp " + lamp + " car " + s.carFloor(ctx));
-            ctx.check("elevator disk: it ran at boot", terminal.contains("Running A:/main.janet") && terminal.contains("Elevator: drive 40, 3 floors"), terminal);
-            ctx.check("elevator disk: the car stood at the bottom before the press", Math.abs(floorAtPress) < 1e-6, "" + floorAtPress);
-            ctx.check("elevator disk: the press brought the car to the second floor (4 m)", Math.abs(s.carFloor(ctx) - 4) < 1e-6, "" + s.carFloor(ctx));
-            ctx.check("elevator disk: the button's lamp lit, then went out on arrival", lamp.size() >= 2 && lamp.contains(1f)
-                && lamp.get(lamp.size() - 1) == 0f, lamp.toString());
-            ctx.check("elevator disk: no alarms", !terminal.contains("ALARM"), terminal);
-        }
-    }
-
-    /**
      * Two computers on one bus talk in data packets (Baughn, for the BBS): A, with the Applications floppy, opens its
      * menu at boot; B waits for a packet, and A broadcasts one with 40 bytes. B gets it, bytes and all.
      */
@@ -268,6 +191,7 @@ public final class ComputerCases {
         BlockPos pa, pb;
         String ta = "", tb = "";
         int tick, upAt = -1;
+        boolean spun;
         mods.eln.sim.IProcess watch;
 
         public String id() {
@@ -326,6 +250,7 @@ public final class ComputerCases {
                 // (then B listens in, and hears A write to a device that isn't there)
                 if (upAt > 0 && tick == upAt + 20) submit(ctx, b, 2, "(do (var p nil) (while (not p) (set p (find |(= 99 ($ :target)) ((bus/tap) 0))) (sleep 0.1)) [(p :source) (p :target)])");
                 if (upAt > 0 && tick == upAt + 28) submit(ctx, a, 2, "(for i 0 6 (bus/send 99 :write 1 2.5) (sleep 0.5))");
+                if ((a.spinning() & 1) != 0) spun = true;   // (drive sounds: the client's whir follows this)
                 ta = terminal(a);
                 tb = terminal(b);
             });
@@ -337,6 +262,7 @@ public final class ComputerCases {
             ctx.line("data: A " + ta.replace("\n", "|") + " B " + tb.replace("\n", "|"));
             ctx.check("applications floppy: its menu opened at boot", ta.contains("Running A:/startup.janet")
                 && a.screen.scene.windows.values().stream().anyMatch(t -> t.elements.size() > 5), ta);
+            ctx.check("applications floppy: drive A spun while the computer read it", spun, "");
             ctx.check("data packets: B got A's 40 bytes", tb.contains("\"" + "bus!".repeat(10) + "\""), tb);
             ctx.check("listening in: B heard A write to 99", tb.contains("(40 99)"), tb);
             long world = a.node.coordonate.world().getOverworldClockTime(), its = a.worldTimeSeen();

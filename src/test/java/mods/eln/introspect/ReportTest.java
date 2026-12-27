@@ -38,7 +38,7 @@ class ReportTest {
     @Test
     void jsonShape() {
         Report r = new Report(Report.Half.SERVER);
-        r.id().text(Keys.KIND, "eln:linear_servo_drive");
+        r.id().text(Keys.KIND, "eln:some_drive");
         r.spec().num(Keys.NOMINAL_VOLTAGE, 200, Unit.V);
         r.state().choice(Keys.STATUS, Status.IN_POSITION);
         r.sync().num(Keys.POSITION, 3.25, Unit.M).tol(0.05);

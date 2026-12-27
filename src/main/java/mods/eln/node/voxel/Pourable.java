@@ -3,8 +3,8 @@ package mods.eln.node.voxel;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * An item whose one-item stack holds an amount of something that pours into another of its kind: cable, pipe and
- * track kits (KitItem: voxels) and overhead cable (blocks). Wherever two of a kind meet they merge (Baughn 2026-11-28:
+ * An item whose one-item stack holds an amount of something that pours into another of its kind: cable and
+ * pipe kits (KitItem: voxels) and overhead cable (blocks). Wherever two of a kind meet they merge (Baughn 2026-11-28:
  * kits in all circumstances, overhead cable as kits), through KitItem.pour and what is built on it.
  */
 public interface Pourable {

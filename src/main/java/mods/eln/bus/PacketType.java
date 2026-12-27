@@ -20,7 +20,7 @@ public enum PacketType {
     REPLY(6, true, true),
     /** A device reports a fault: its code, broadcast. */
     FAULT(7, true, false),
-    /** A floor sensor saw the car arrive: its index, broadcast. */
+    /** Reserved: nothing sends it now (the removed Floor Sensor did, as an elevator car arrived). Its number is never reused. */
     ARRIVE(8, true, false),
     /**
      * Bytes between computers: an index (the program's own message kind) and up to Packet.MAX_DATA bytes, to one

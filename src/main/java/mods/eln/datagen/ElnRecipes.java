@@ -2378,29 +2378,6 @@ public final class ElnRecipes extends ElnRecipesBase {
             'F', findItemStack("48V Fuel Generator"),
             'c', stack(Items.IRON_CHAIN),
             'S', stack(Items.OAK_SLAB));
-        // the servo layer (Baughn 2026-11-02: 200 V only): the Linear Servo Drive is an electrical motor in a machine block,
-        // fed by a 200 V cable, with its signal wiring; rails are iron posts (station markers: no longer made, 2026-11-05)
-        addRecipe(findItemStack("Linear Servo Drive", 1),
-            "pmp",
-            "SBS",
-            "pVp",
-            'p', "plateIron",
-            'm', findItemStack("Electrical Motor"),
-            'S', findItemStack("Signal Cable"),
-            'B', findItemStack("Machine Block"),
-            'V', findItemStack("Copper Cable"));
-        addRecipe(stack(mods.eln.robotics.Robotics.SERVO_RAIL_ITEM.get(), 8),
-            "IpI",
-            "IpI",
-            "IpI",
-            'I', stack(Items.IRON_INGOT),
-            'p', "plateIron");
-        // a Track Kit (track B, Baughn 2026-11-27): one block of track per Servo Rail; more rails go in by clicking them onto it
-        {
-            net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
-            t.putInt(mods.eln.node.voxel.KitItem.LEN_KEY, 16);
-            addShapelessRecipe(new RStack(mods.eln.robotics.Robotics.TRACK_KIT.get(), 1, t), stack(mods.eln.robotics.Robotics.SERVO_RAIL_ITEM.get()));
-        }
         // the terrain bike (Baughn 2026-10-29: much dearer): an electric bike rebuilt round a 200 V motor in an advanced
         // machine block, alloy plates for its frame, more rubber for its tyres
         addRecipe(stack(mods.eln.registry.ElnRegistry.TERRAIN_BIKE.get()),
@@ -2665,12 +2642,10 @@ public final class ElnRecipes extends ElnRecipesBase {
             findItemStack("Signal Button"), dictCheapChip, stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get()));
         addShapelessRecipe(findItemStack("Addressable Light", 1),
             findItemStack("LED vuMeter"), dictCheapChip, stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get()));
-        addShapelessRecipe(findItemStack("Floor Sensor", 1),
-            findItemStack("Electrical Entity Sensor"), dictCheapChip, stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get()));
 
         // the computer (robotics phase 3, Baughn 2026-11-05): two advanced chips in an advanced machine block, its bus
         // and 50 V; chips from silicon and EA's chips (Janet's ROM: a book's worth of language); floppies from paper
-        // in an iron sleeve; the Elevator floppy: a floppy and a servo rail
+        // in an iron sleeve
         addRecipe(findItemStack("Computer", 1),
             "pAp",
             "bBL",
@@ -2688,8 +2663,6 @@ public final class ElnRecipes extends ElnRecipesBase {
             dictCheapChip, findItemStack("Silicon Ingot"), stack(Items.PAPER));
         addShapelessRecipe(stack(mods.eln.robotics.Robotics.FLOPPY_DISK.get(), 1),
             stack(Items.PAPER), stack(Items.IRON_NUGGET), stack(Items.IRON_NUGGET), "itemRubber");
-        addShapelessRecipe(stack(mods.eln.robotics.Robotics.ELEVATOR_DISK.get(), 1),
-            stack(mods.eln.robotics.Robotics.FLOPPY_DISK.get()), stack(mods.eln.robotics.Robotics.SERVO_RAIL_ITEM.get()));
         addShapelessRecipe(stack(mods.eln.robotics.Robotics.APPLICATIONS_DISK.get(), 1),
             stack(mods.eln.robotics.Robotics.FLOPPY_DISK.get()), stack(Items.BOOK));
     }

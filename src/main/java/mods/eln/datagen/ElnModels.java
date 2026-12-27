@@ -112,20 +112,6 @@ public class ElnModels implements DataProvider {
                 continue;   // oil: hand-written in src/main/resources (fluids)
             } else if (id.getPath().startsWith("rubber_")) {
                 continue;   // rubber trees: hand-written in src/main/resources
-            } else if (b instanceof mods.eln.robotics.servo.ServoRailBlock || b instanceof mods.eln.robotics.servo.StationMarkerBlock) {
-                // robotics: the checked library's models (src/cadmodels ServoParts), turned to FACING; the rail's points up,
-                // the marker's north
-                boolean rail = b instanceof mods.eln.robotics.servo.ServoRailBlock;
-                JsonObject variants = new JsonObject();
-                for (var f : net.minecraft.core.Direction.values()) {
-                    JsonObject v = obj("model", "eln:block/" + name);
-                    int[] r = rail ? ROD_ROT[f.get3DDataValue()] : NORTH_ROT[f.get3DDataValue()];
-                    if (r[0] != 0) v.addProperty("x", r[0]);
-                    if (r[1] != 0) v.addProperty("y", r[1]);
-                    variants.add("facing=" + f.getSerializedName(), v);
-                }
-                out.add(DataProvider.saveStable(cache, obj("variants", variants), assets.resolve("blockstates/" + name + ".json")));
-                continue;
             } else if (b instanceof mods.eln.oil.TankStationBlock) {
                 // the checked library's model (src/cadmodels TankCartParts), along north-south; its lamp lit while powered
                 // (the cart released); slopes take the flat model
@@ -275,9 +261,7 @@ public class ElnModels implements DataProvider {
         return "EA models";
     }
 
-    /** Vanilla direction (3D data value: down, up, north, south, west, east) -> {x, y} turning a model that points up. */
-    static final int[][] ROD_ROT = {{180, 0}, {0, 0}, {90, 0}, {90, 180}, {90, 270}, {90, 90}};
-    /** The same for a model that points north. */
+    /** Vanilla direction (3D data value: down, up, north, south, west, east) -> {x, y} turning a model that points north. */
     static final int[][] NORTH_ROT = {{90, 0}, {270, 0}, {0, 0}, {0, 180}, {0, 270}, {0, 90}};
 
     /** FRONT (vanilla direction index, 6 = unknown) -> {x, y} rotation of the north-facing converter model. */
