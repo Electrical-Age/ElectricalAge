@@ -90,6 +90,16 @@ Over half the lakes (a fixed roll on the lake's key) a small surface pond, its o
 with tar sand, is dug once the chunks over the lake's middle are loaded, in new and old worlds alike (`oil/OilPonds`,
 Baughn 2026-10-28; none where the ground isn't flat, dry and natural). Tests: `gametest/cases/OilCases`.
 
+Robotics v2 (`robotics/rail`, `robotics/motion`, `robotics/bogie`; Baughn 2026-12-27). The Robot Rail (`eln:robot_rail`,
+`RobotRailBlock`): a track bolted to a floor, wall or ceiling (`mount`) with an arm in each direction it runs, or, off any
+mount, an open cage. Two rails are joined where both have the arm; placing adds arms and never takes one, a wrench toggles
+the arm pointed at. Its block state is a multipart of the parts in cadmodels `RobotParts` (`ElnModels.robotRail`, checked by
+`RobotRailModelTest`). `RailGraph` is the network in unloaded chunks too. The Rail Feeder (`eln:transparent_node@5569`,
+400 V, 10 kW, trips on an overvoltage) stands with its front against a rail and feeds its whole network with power and the
+RS485 bus on its right flank; feeders on one network share the load by what each has. Recipes: 8 rails from 4 iron plates,
+2 copper cables and a field bus cable; a feeder from a machine block, a high voltage cable, 5 iron plates, a field bus
+cable and a rail. Tests: `gametest/cases/RobotRailCases`.
+
 Poured out (Baughn 2026-12-25): crude, gasoline, diesel, heavy oil, residue and latex are liquid blocks (`eln:crude_oil`,
 `gasoline`, `diesel`, `heavyoil`, `residue`, `latex`: the fluids' ids), each with its numbers in `oil/Pour`: how far and
 fast it flows (gasoline 7 blocks at 5 ticks each, diesel 3 at 10, crude and latex 3 at 30, heavy oil 2 at 40, residue 1

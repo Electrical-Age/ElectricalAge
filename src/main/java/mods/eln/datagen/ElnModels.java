@@ -75,6 +75,72 @@ public class ElnModels implements DataProvider {
         return o;
     }
 
+    /** A direction after a block state's turns: about x by quarters (north goes down), then about y (north goes east). */
+    static net.minecraft.core.Direction turned(net.minecraft.core.Direction d, int x, int y) {
+        for (int i = 0; i < x; i++) d = switch (d) {
+            case NORTH -> net.minecraft.core.Direction.DOWN;
+            case DOWN -> net.minecraft.core.Direction.SOUTH;
+            case SOUTH -> net.minecraft.core.Direction.UP;
+            case UP -> net.minecraft.core.Direction.NORTH;
+            default -> d;
+        };
+        for (int i = 0; i < y; i++) if (d.getAxis().isHorizontal()) d = d.getClockWise();
+        return d;
+    }
+
+    /** The Robot Rail's part `name`, drawn on the floor with its arm north (NAME) or east (NAME_east), on mount toward arm. */
+    static JsonObject railPart(String name, net.minecraft.core.Direction mount, net.minecraft.core.Direction arm) {
+        for (var from : arm == null ? new net.minecraft.core.Direction[]{null} : new net.minecraft.core.Direction[]{net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.EAST})
+            for (int x = 0; x < 4; x++)
+                for (int y = 0; y < 4; y++) {
+                    if (mount != null && turned(net.minecraft.core.Direction.DOWN, x, y) != mount) continue;
+                    if (from != null && turned(from, x, y) != arm) continue;
+                    if (from == net.minecraft.core.Direction.EAST && mount == null) continue;
+                    JsonObject v = obj("model", "eln:block/robot_rail_" + name + (from == net.minecraft.core.Direction.EAST ? "_east" : ""));
+                    if (x != 0) v.addProperty("x", 90 * x);
+                    if (y != 0) v.addProperty("y", 90 * y);
+                    return v;
+                }
+        throw new IllegalStateException(name + " can't be turned to " + mount + ", " + arm);
+    }
+
+    /** The Robot Rail (RobotRailBlock) from its parts (src/cadmodels RobotParts): a track on each mount, a cage off it. */
+    static JsonObject robotRail() {
+        JsonArray parts = new JsonArray();
+        var all = net.minecraft.core.Direction.values();
+        for (var m : all) {
+            String on = m.getSerializedName();
+            parts.add(obj("when", obj("mount", on), "apply", railPart("hub", m, null)));
+            List<net.minecraft.core.Direction> level = new ArrayList<>();
+            for (var d : all) if (d.getAxis() != m.getAxis()) level.add(d);
+            JsonArray turns = new JsonArray();   // (where the turning plate goes: an end, a corner, a branch, a lone hub)
+            for (var d : level) {
+                String arm = d.getSerializedName(), back = d.getOpposite().getSerializedName();
+                parts.add(obj("when", obj("mount", on, arm, "true"), "apply", railPart("arm", m, d)));
+                parts.add(obj("when", obj("mount", on, arm, "false"), "apply", railPart("side", m, d)));
+                turns.add(obj("mount", on, arm, "true", back, "false"));
+                for (var e : level) if (e.getAxis() != d.getAxis() && d.getAxisDirection() == net.minecraft.core.Direction.AxisDirection.POSITIVE && d.getAxis().ordinal() < e.getAxis().ordinal())
+                    for (var f : new net.minecraft.core.Direction[]{d, d.getOpposite()}) turns.add(obj("mount", on, f.getSerializedName(), "true", e.getSerializedName(), "true"));
+            }
+            JsonObject none = obj("mount", on);
+            for (var d : level) none.addProperty(d.getSerializedName(), "false");
+            turns.add(none);
+            parts.add(obj("when", obj("OR", turns), "apply", railPart("plate", m, null)));
+            for (var d : level) {
+                if (d.getAxisDirection() != net.minecraft.core.Direction.AxisDirection.POSITIVE) continue;
+                JsonObject straight = obj("mount", on);
+                for (var e : level) straight.addProperty(e.getSerializedName(), e.getAxis() == d.getAxis() ? "true" : "false");
+                parts.add(obj("when", straight, "apply", railPart("through", m, d)));
+            }
+        }
+        parts.add(obj("when", obj("mount", "none"), "apply", obj("model", "eln:block/robot_rail_cage")));
+        for (var d : all) {
+            parts.add(obj("when", obj("mount", "none", d.getSerializedName(), "true"), "apply", railPart("cage_arm", null, d)));
+            parts.add(obj("when", obj("mount", d.getOpposite().getSerializedName(), d.getSerializedName(), "true"), "apply", railPart("rise", null, d)));
+        }
+        return obj("multipart", parts);
+    }
+
     @Override
     public CompletableFuture<?> run(CachedOutput cache) {
         Path assets = output.getOutputFolder(PackOutput.Target.RESOURCE_PACK).resolve(Eln.MODID);
@@ -137,6 +203,9 @@ public class ElnModels implements DataProvider {
                 // a chimney's stack: the checked library's models (src/cadmodels Chimney), its top one crowned
                 out.add(DataProvider.saveStable(cache, obj("variants", obj("crown=false", obj("model", "eln:block/" + name),
                     "crown=true", obj("model", "eln:block/" + name + "_crown"))), assets.resolve("blockstates/" + name + ".json")));
+                continue;
+            } else if (b instanceof mods.eln.robotics.rail.RobotRailBlock) {
+                out.add(DataProvider.saveStable(cache, robotRail(), assets.resolve("blockstates/" + name + ".json")));
                 continue;
             } else if (b instanceof mods.eln.apitest.ApiTestMachineBlock) {
                 // the GameTests' hidden fixture: a furnace's look (it is furnace-like: FACING and LIT), turned to FACING

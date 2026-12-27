@@ -8,6 +8,7 @@
     "eln:tank_loading_station",
     "eln:well_casing",
     "eln:brick_chimney_section",
-    "eln:steel_chimney_section"
+    "eln:steel_chimney_section",
+    "eln:robot_rail"
   ]
 }

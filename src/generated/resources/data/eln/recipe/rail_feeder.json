@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:machine_block",
+    "H": "eln:high_voltage_cable",
+    "b": "eln:field_bus_cable",
+    "p": "#eln:high_quality_plates/iron",
+    "r": "eln:robot_rail"
+  },
+  "pattern": [
+    "pHp",
+    "bBr",
+    "ppp"
+  ],
+  "result": {
+    "id": "eln:rail_feeder"
+  }
+}

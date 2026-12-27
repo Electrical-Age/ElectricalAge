@@ -1,0 +1,1200 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_hub"
+      },
+      "when": {
+        "mount": "down"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm"
+      },
+      "when": {
+        "mount": "down",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side"
+      },
+      "when": {
+        "mount": "down",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "y": 180
+      },
+      "when": {
+        "mount": "down",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "y": 180
+      },
+      "when": {
+        "mount": "down",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "y": 270
+      },
+      "when": {
+        "mount": "down",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "y": 270
+      },
+      "when": {
+        "mount": "down",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "mount": "down"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "y": 90
+      },
+      "when": {
+        "east": "false",
+        "mount": "down"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_plate"
+      },
+      "when": {
+        "OR": [
+          {
+            "mount": "down",
+            "north": "true",
+            "south": "false"
+          },
+          {
+            "mount": "down",
+            "north": "false",
+            "south": "true"
+          },
+          {
+            "east": "false",
+            "mount": "down",
+            "west": "true"
+          },
+          {
+            "east": "true",
+            "mount": "down",
+            "west": "false"
+          },
+          {
+            "east": "true",
+            "mount": "down",
+            "north": "true"
+          },
+          {
+            "mount": "down",
+            "north": "true",
+            "west": "true"
+          },
+          {
+            "east": "true",
+            "mount": "down",
+            "south": "true"
+          },
+          {
+            "mount": "down",
+            "south": "true",
+            "west": "true"
+          },
+          {
+            "east": "false",
+            "mount": "down",
+            "north": "false",
+            "south": "false",
+            "west": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through",
+        "y": 180
+      },
+      "when": {
+        "east": "false",
+        "mount": "down",
+        "north": "true",
+        "south": "true",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through",
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "mount": "down",
+        "north": "false",
+        "south": "false",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_hub",
+        "x": 180
+      },
+      "when": {
+        "mount": "up"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 180,
+        "y": 180
+      },
+      "when": {
+        "mount": "up",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 180,
+        "y": 180
+      },
+      "when": {
+        "mount": "up",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 180
+      },
+      "when": {
+        "mount": "up",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 180
+      },
+      "when": {
+        "mount": "up",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 180,
+        "y": 90
+      },
+      "when": {
+        "mount": "up",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 180,
+        "y": 90
+      },
+      "when": {
+        "mount": "up",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 180,
+        "y": 270
+      },
+      "when": {
+        "east": "true",
+        "mount": "up"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 180,
+        "y": 270
+      },
+      "when": {
+        "east": "false",
+        "mount": "up"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_plate",
+        "x": 180
+      },
+      "when": {
+        "OR": [
+          {
+            "mount": "up",
+            "north": "true",
+            "south": "false"
+          },
+          {
+            "mount": "up",
+            "north": "false",
+            "south": "true"
+          },
+          {
+            "east": "false",
+            "mount": "up",
+            "west": "true"
+          },
+          {
+            "east": "true",
+            "mount": "up",
+            "west": "false"
+          },
+          {
+            "east": "true",
+            "mount": "up",
+            "north": "true"
+          },
+          {
+            "mount": "up",
+            "north": "true",
+            "west": "true"
+          },
+          {
+            "east": "true",
+            "mount": "up",
+            "south": "true"
+          },
+          {
+            "mount": "up",
+            "south": "true",
+            "west": "true"
+          },
+          {
+            "east": "false",
+            "mount": "up",
+            "north": "false",
+            "south": "false",
+            "west": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through",
+        "x": 180
+      },
+      "when": {
+        "east": "false",
+        "mount": "up",
+        "north": "true",
+        "south": "true",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through",
+        "x": 180,
+        "y": 270
+      },
+      "when": {
+        "east": "true",
+        "mount": "up",
+        "north": "false",
+        "south": "false",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_hub",
+        "x": 90,
+        "y": 180
+      },
+      "when": {
+        "mount": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 90,
+        "y": 180
+      },
+      "when": {
+        "down": "true",
+        "mount": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 90,
+        "y": 180
+      },
+      "when": {
+        "down": "false",
+        "mount": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 270
+      },
+      "when": {
+        "mount": "north",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 270
+      },
+      "when": {
+        "mount": "north",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm_east",
+        "x": 90,
+        "y": 180
+      },
+      "when": {
+        "mount": "north",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side_east",
+        "x": 90,
+        "y": 180
+      },
+      "when": {
+        "mount": "north",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm_east",
+        "x": 270
+      },
+      "when": {
+        "east": "true",
+        "mount": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side_east",
+        "x": 270
+      },
+      "when": {
+        "east": "false",
+        "mount": "north"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_plate",
+        "x": 90,
+        "y": 180
+      },
+      "when": {
+        "OR": [
+          {
+            "down": "true",
+            "mount": "north",
+            "up": "false"
+          },
+          {
+            "down": "false",
+            "mount": "north",
+            "up": "true"
+          },
+          {
+            "east": "false",
+            "mount": "north",
+            "west": "true"
+          },
+          {
+            "east": "true",
+            "mount": "north",
+            "west": "false"
+          },
+          {
+            "down": "true",
+            "east": "true",
+            "mount": "north"
+          },
+          {
+            "down": "true",
+            "mount": "north",
+            "west": "true"
+          },
+          {
+            "east": "true",
+            "mount": "north",
+            "up": "true"
+          },
+          {
+            "mount": "north",
+            "up": "true",
+            "west": "true"
+          },
+          {
+            "down": "false",
+            "east": "false",
+            "mount": "north",
+            "up": "false",
+            "west": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through",
+        "x": 270
+      },
+      "when": {
+        "down": "true",
+        "east": "false",
+        "mount": "north",
+        "up": "true",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through_east",
+        "x": 270
+      },
+      "when": {
+        "down": "false",
+        "east": "true",
+        "mount": "north",
+        "up": "false",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_hub",
+        "x": 90
+      },
+      "when": {
+        "mount": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 90
+      },
+      "when": {
+        "down": "true",
+        "mount": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 90
+      },
+      "when": {
+        "down": "false",
+        "mount": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 270,
+        "y": 180
+      },
+      "when": {
+        "mount": "south",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 270,
+        "y": 180
+      },
+      "when": {
+        "mount": "south",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm_east",
+        "x": 270,
+        "y": 180
+      },
+      "when": {
+        "mount": "south",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side_east",
+        "x": 270,
+        "y": 180
+      },
+      "when": {
+        "mount": "south",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm_east",
+        "x": 90
+      },
+      "when": {
+        "east": "true",
+        "mount": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side_east",
+        "x": 90
+      },
+      "when": {
+        "east": "false",
+        "mount": "south"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_plate",
+        "x": 90
+      },
+      "when": {
+        "OR": [
+          {
+            "down": "true",
+            "mount": "south",
+            "up": "false"
+          },
+          {
+            "down": "false",
+            "mount": "south",
+            "up": "true"
+          },
+          {
+            "east": "false",
+            "mount": "south",
+            "west": "true"
+          },
+          {
+            "east": "true",
+            "mount": "south",
+            "west": "false"
+          },
+          {
+            "down": "true",
+            "east": "true",
+            "mount": "south"
+          },
+          {
+            "down": "true",
+            "mount": "south",
+            "west": "true"
+          },
+          {
+            "east": "true",
+            "mount": "south",
+            "up": "true"
+          },
+          {
+            "mount": "south",
+            "up": "true",
+            "west": "true"
+          },
+          {
+            "down": "false",
+            "east": "false",
+            "mount": "south",
+            "up": "false",
+            "west": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through",
+        "x": 270,
+        "y": 180
+      },
+      "when": {
+        "down": "true",
+        "east": "false",
+        "mount": "south",
+        "up": "true",
+        "west": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through_east",
+        "x": 90
+      },
+      "when": {
+        "down": "false",
+        "east": "true",
+        "mount": "south",
+        "up": "false",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_hub",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "mount": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "down": "true",
+        "mount": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "down": "false",
+        "mount": "west"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 270,
+        "y": 270
+      },
+      "when": {
+        "mount": "west",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 270,
+        "y": 270
+      },
+      "when": {
+        "mount": "west",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm_east",
+        "x": 270,
+        "y": 270
+      },
+      "when": {
+        "mount": "west",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side_east",
+        "x": 270,
+        "y": 270
+      },
+      "when": {
+        "mount": "west",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm_east",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "mount": "west",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side_east",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "mount": "west",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_plate",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "OR": [
+          {
+            "down": "true",
+            "mount": "west",
+            "up": "false"
+          },
+          {
+            "down": "false",
+            "mount": "west",
+            "up": "true"
+          },
+          {
+            "mount": "west",
+            "north": "true",
+            "up": "true"
+          },
+          {
+            "down": "true",
+            "mount": "west",
+            "north": "true"
+          },
+          {
+            "mount": "west",
+            "south": "true",
+            "up": "true"
+          },
+          {
+            "down": "true",
+            "mount": "west",
+            "south": "true"
+          },
+          {
+            "mount": "west",
+            "north": "true",
+            "south": "false"
+          },
+          {
+            "mount": "west",
+            "north": "false",
+            "south": "true"
+          },
+          {
+            "down": "false",
+            "mount": "west",
+            "north": "false",
+            "south": "false",
+            "up": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through",
+        "x": 270,
+        "y": 270
+      },
+      "when": {
+        "down": "true",
+        "mount": "west",
+        "north": "false",
+        "south": "false",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through_east",
+        "x": 90,
+        "y": 90
+      },
+      "when": {
+        "down": "false",
+        "mount": "west",
+        "north": "true",
+        "south": "true",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_hub",
+        "x": 90,
+        "y": 270
+      },
+      "when": {
+        "mount": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 90,
+        "y": 270
+      },
+      "when": {
+        "down": "true",
+        "mount": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 90,
+        "y": 270
+      },
+      "when": {
+        "down": "false",
+        "mount": "east"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm",
+        "x": 270,
+        "y": 90
+      },
+      "when": {
+        "mount": "east",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side",
+        "x": 270,
+        "y": 90
+      },
+      "when": {
+        "mount": "east",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm_east",
+        "x": 90,
+        "y": 270
+      },
+      "when": {
+        "mount": "east",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side_east",
+        "x": 90,
+        "y": 270
+      },
+      "when": {
+        "mount": "east",
+        "north": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_arm_east",
+        "x": 270,
+        "y": 90
+      },
+      "when": {
+        "mount": "east",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_side_east",
+        "x": 270,
+        "y": 90
+      },
+      "when": {
+        "mount": "east",
+        "south": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_plate",
+        "x": 90,
+        "y": 270
+      },
+      "when": {
+        "OR": [
+          {
+            "down": "true",
+            "mount": "east",
+            "up": "false"
+          },
+          {
+            "down": "false",
+            "mount": "east",
+            "up": "true"
+          },
+          {
+            "mount": "east",
+            "north": "true",
+            "up": "true"
+          },
+          {
+            "down": "true",
+            "mount": "east",
+            "north": "true"
+          },
+          {
+            "mount": "east",
+            "south": "true",
+            "up": "true"
+          },
+          {
+            "down": "true",
+            "mount": "east",
+            "south": "true"
+          },
+          {
+            "mount": "east",
+            "north": "true",
+            "south": "false"
+          },
+          {
+            "mount": "east",
+            "north": "false",
+            "south": "true"
+          },
+          {
+            "down": "false",
+            "mount": "east",
+            "north": "false",
+            "south": "false",
+            "up": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through",
+        "x": 270,
+        "y": 90
+      },
+      "when": {
+        "down": "true",
+        "mount": "east",
+        "north": "false",
+        "south": "false",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_through_east",
+        "x": 270,
+        "y": 90
+      },
+      "when": {
+        "down": "false",
+        "mount": "east",
+        "north": "true",
+        "south": "true",
+        "up": "false"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_cage"
+      },
+      "when": {
+        "mount": "none"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_cage_arm",
+        "x": 90
+      },
+      "when": {
+        "down": "true",
+        "mount": "none"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_rise",
+        "x": 90
+      },
+      "when": {
+        "down": "true",
+        "mount": "up"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_cage_arm",
+        "x": 270
+      },
+      "when": {
+        "mount": "none",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_rise",
+        "x": 270
+      },
+      "when": {
+        "mount": "down",
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_cage_arm"
+      },
+      "when": {
+        "mount": "none",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_rise"
+      },
+      "when": {
+        "mount": "south",
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_cage_arm",
+        "y": 180
+      },
+      "when": {
+        "mount": "none",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_rise",
+        "y": 180
+      },
+      "when": {
+        "mount": "north",
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_cage_arm",
+        "y": 270
+      },
+      "when": {
+        "mount": "none",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_rise",
+        "y": 270
+      },
+      "when": {
+        "mount": "east",
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_cage_arm",
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "mount": "none"
+      }
+    },
+    {
+      "apply": {
+        "model": "eln:block/robot_rail_rise",
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "mount": "west"
+      }
+    }
+  ]
+}

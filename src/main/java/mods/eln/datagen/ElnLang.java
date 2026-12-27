@@ -27,6 +27,7 @@ public class ElnLang extends LanguageProvider {
         Map.entry("ram_chip", "RAM Chip (1 MB)"), Map.entry("janet_rom_chip", "ROM Chip: Janet"), Map.entry("boot_rom_chip", "ROM Chip: Floppy Boot"), Map.entry("floppy_disk", "Floppy Disk"), Map.entry("applications_disk", "Floppy Disk: Applications"),
         Map.entry("iron_tank_minecart", "Iron Tank Minecart"), Map.entry("alloy_tank_minecart", "Alloy Tank Minecart"),
         Map.entry("brick_chimney_section", "Brick Chimney Section"), Map.entry("steel_chimney_section", "Steel Chimney Section"),
+        Map.entry("robot_rail", "Robot Rail"),
         Map.entry("tank_loading_station", "Tank Loading Station"),
         Map.entry("signal_cable_switch", "Signal Cable Switch"), Map.entry("signal_switch", "Signal Toggle Switch"),
         Map.entry("item_creative_tab", "Electrical Age"));

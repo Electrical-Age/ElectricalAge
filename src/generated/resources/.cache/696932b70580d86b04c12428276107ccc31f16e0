@@ -1,4 +1,4 @@
-// 26.3	2026-12-27T16:21:15.935671423	eln-global/EA models
+// 26.3	2026-12-27T18:41:26.785772269	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -89,7 +89,9 @@ f0ed42296ed8f581741e53ea14400c53a04c1ba2 assets/eln/blockstates/light_block.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/polymeriser.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/power_capacitor_block.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/power_inductor_block.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/rail_feeder.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/reservoir_water.json
+538db2f6757d006d9e031394bacb86e85e54de8e assets/eln/blockstates/robot_rail.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/single_use_battery.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/six_node.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/small_active_thermal_dissipator.json
@@ -429,6 +431,7 @@ bf068de505375f5f9ec04a78ee5c2a83a7a011cf assets/eln/items/power_resistor.json
 3a1476cc2dba50c9b42511ef68a4cf4aaecd7df6 assets/eln/items/purple_brush.json
 dfc5eea30ff4480b8cadb1a3d9e22d631aa46bfd assets/eln/items/quadcopter.json
 59fe60395a8c73cbcc8079f53f2d7df56df1bf72 assets/eln/items/radar_goggles.json
+85cf55136da216288ebfad58044469d3d1a10fe1 assets/eln/items/rail_feeder.json
 3fd274036114b0913031bb0ec940b2bf225da10b assets/eln/items/ram_chip.json
 b55edeb01df76c93f21f29619f8d26165b99d00c assets/eln/items/raw_lead.json
 833104cbf12eadc39f4b3b369128ecd77419aa53 assets/eln/items/raw_rubber.json
@@ -438,6 +441,7 @@ b876ffedc606f386d6683a01dc43e69e36cf2d15 assets/eln/items/redstone_to_voltage_co
 d87898d7bbdcfad341b6d5f784911e5010f589e1 assets/eln/items/removed_from_mod_copper_thermal_cable.json
 1251fc7d3385b2104e01f577015f535f110ffc31 assets/eln/items/replicator_spawn_egg.json
 af05a08ab588d849947d2f0c32b416ed49a5de6f assets/eln/items/rheostat.json
+7e85ebe4924eaadb92c45e9c12e60d01dfa98e52 assets/eln/items/robot_rail.json
 36f44c0bd96336662be2c046b5d4ffa960e7ea08 assets/eln/items/robust_lamp_socket.json
 bf27dade280a10d80ba2d244cd6621c759d5c30c assets/eln/items/rubber.json
 104ca7767cd81b2f137b12cbbce56b52c2905d35 assets/eln/items/rubber_compound.json
@@ -972,6 +976,8 @@ ab73c04b31e34c1972906b95e3757e8d30d947d1 assets/eln/models/item/power_resistor_3
 abf755dac3070db29b726f36643ea6abf1b54a77 assets/eln/models/item/purple_brush.json
 c7d03563b1327cfb2436eb6de15ed599f64c0571 assets/eln/models/item/quadcopter.json
 5e82048625ebc087cd9dc0ce84fde3e1fd214052 assets/eln/models/item/radar_goggles.json
+019c9deff65f93261fca21dee477bb8e72d1a649 assets/eln/models/item/rail_feeder.json
+0dc854f113464cafff34b3fc3c3ea1ba6c04225b assets/eln/models/item/rail_feeder_3d.json
 5c08a990f48ce47bd5e661b77c4e56a3bed0a6dc assets/eln/models/item/ram_chip.json
 9ff7a48979d0ffbb4cf0c12db3760518b492c528 assets/eln/models/item/raw_lead.json
 490451b068175c40c8905e17ea9f06a2709855bf assets/eln/models/item/raw_rubber.json
@@ -983,6 +989,7 @@ b0100b52061090269ab1d500aba102ea33c25f58 assets/eln/models/item/removed_from_mod
 561484327a6852277b0463d28b1f1e55274f4dfc assets/eln/models/item/replicator_spawn_egg.json
 0db103849461fcb63edfedae8db0333ae6402e70 assets/eln/models/item/rheostat.json
 23e71f7cf6713c2b0383910fe749c25995fb7498 assets/eln/models/item/rheostat_3d.json
+2a42db9146ada2fa7403fd75d992838055bb6ea7 assets/eln/models/item/robot_rail.json
 d3ee8ce838735cce8057c966ce31d8edc1eb95e6 assets/eln/models/item/robust_lamp_socket.json
 18bf4b2ab09204b4d351987163694986fef8f038 assets/eln/models/item/robust_lamp_socket_3d.json
 2b90e6aae3c65e153da2278afdff289848686ab3 assets/eln/models/item/rubber.json

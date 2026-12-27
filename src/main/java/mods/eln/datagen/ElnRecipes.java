@@ -2655,6 +2655,23 @@ public final class ElnRecipes extends ElnRecipesBase {
             'b', stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get()),
             'B', findItemStack("Advanced Machine Block"),
             'L', findItemStack("Copper Cable"));
+        // the robots' rails (robotics v2): iron track with a copper conductor and the bus pair; their 400 V feeder
+        addRecipe(stack(mods.eln.robotics.Robotics.ROBOT_RAIL_ITEM.get(), 8),
+            "p p",
+            "cbc",
+            "p p",
+            'p', "plateIron",
+            'c', findItemStack("Copper Cable"),
+            'b', stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get()));
+        addRecipe(findItemStack("Rail Feeder", 1),
+            "pHp",
+            "bBr",
+            "ppp",
+            'p', "plateIron",
+            'H', findItemStack("High Voltage Cable"),
+            'b', stack(mods.eln.registry.ElnRegistry.FIELD_BUS_CABLE.get()),
+            'B', findItemStack("Machine Block"),
+            'r', stack(mods.eln.robotics.Robotics.ROBOT_RAIL_ITEM.get()));
         addShapelessRecipe(stack(mods.eln.robotics.Robotics.RAM_CHIP.get(), 1),
             dictCheapChip, dictCheapChip, dictCheapChip, findItemStack("Silicon Ingot"), stack(Items.GOLD_NUGGET));
         addShapelessRecipe(stack(mods.eln.robotics.Robotics.JANET_ROM.get(), 1),
