@@ -85,8 +85,10 @@ public final class Wp10bCases {
         cases.add(new FurnaceFlueChoke());
         cases.add(new LargeRheostatCase(true));
         cases.add(new LargeRheostatCase(false));
-        cases.add(new RemovedHeatTurbine(1 + (4 << 6), "50v_turbine"));   // (eln-ids: transparent_node@257)
-        cases.add(new RemovedHeatTurbine(8 + (4 << 6), "200v_turbine"));  // (@264)
+        cases.add(new RemovedMachine("heat turbine", 1 + (4 << 6), "50v_turbine", "warmLoadTc"));   // (eln-ids: transparent_node@257)
+        cases.add(new RemovedMachine("heat turbine", 8 + (4 << 6), "200v_turbine", "warmLoadTc"));  // (@264)
+        cases.add(new RemovedMachine("servo drive", 86 << 6, "linear_servo_drive", "speedLimit"));   // (@5504)
+        cases.add(new RemovedFace("floor sensor", 6 + (117 << 6), "floor_sensor"));   // (six_node@7494)
         cases.add(new FuelGeneratorCase());
         cases.add(new SolarCase());
         cases.add(new WindWaterCase());
@@ -269,24 +271,29 @@ public final class Wp10bCases {
     }
 
     /**
-     * The 48V/230V heat turbines are removed (Baughn 2026-11-23): an old save's turbine (eid 257 or 264) loads as a kept
-     * orphan (no node, its tag written back unchanged by the next save), no device or item takes its id or registry name,
+     * Removed machines: the 48V/230V heat turbines (Baughn 2026-11-23; eid 257 and 264), the Linear Servo Drive (Baughn
+     * 2026-12-27; 5504). An old save's machine loads as a kept orphan (no node, its tag written back unchanged by the next save), no device or item takes its id or registry name,
      * and the orphan is dropped at the end so it does not outlive the case.
      */
-    static final class RemovedHeatTurbine implements TestCase {
+    static final class RemovedMachine implements TestCase {
+        final String what;
         final int eid;
         final String registryName;
+        /** A number the machine saved. */
+        final String key;
         BlockPos pos;
         int dim;
         net.minecraft.nbt.CompoundTag old;
 
-        RemovedHeatTurbine(int eid, String registryName) {
+        RemovedMachine(String what, int eid, String registryName, String key) {
+            this.what = what;
             this.eid = eid;
             this.registryName = registryName;
+            this.key = key;
         }
 
         public String name() {
-            return "wp10b removed heat turbine " + registryName;
+            return "wp10b removed " + what + " " + registryName;
         }
 
         public int width() {
@@ -309,7 +316,7 @@ public final class Wp10bCases {
             node.putByte("NBWrap", (byte) 0);
             net.minecraft.nbt.CompoundTag element = new net.minecraft.nbt.CompoundTag();
             element.putByte("others", (byte) Direction.XN.getInt());
-            element.putDouble("warmLoadTc", 150);
+            element.putDouble(key, 1.5);
             old = new net.minecraft.nbt.CompoundTag();
             old.putString("tag", "t");
             old.put("node", node);
@@ -322,20 +329,93 @@ public final class Wp10bCases {
 
         public void measure(TestContext ctx) {
             mods.eln.misc.Coordonate at = new mods.eln.misc.Coordonate(pos, ctx.world());
-            ctx.check("removed heat turbine: no device registered under its id", !Eln.transparentNodeItem.all().containsKey(eid),
+            ctx.check("removed " + what + ": no device registered under its id", !Eln.transparentNodeItem.all().containsKey(eid),
                 String.valueOf(Eln.transparentNodeItem.all().get(eid)));
-            ctx.check("removed heat turbine: no item or block named " + registryName,
-                !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.parse("eln:" + registryName))
-                    && !net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(net.minecraft.resources.Identifier.parse("eln:" + registryName)), registryName);
-            ctx.check("removed heat turbine: no node built from the old save", NodeManager.instance.getNodeFromCoordonate(at) == null,
+            ctx.check("removed " + what + ": no item or block named " + registryName,
+                unregistered(registryName), registryName);
+            ctx.check("removed " + what + ": no node built from the old save", NodeManager.instance.getNodeFromCoordonate(at) == null,
                 String.valueOf(NodeManager.instance.getNodeFromCoordonate(at)));
-            ctx.check("removed heat turbine: kept as an orphan", NodeManager.instance.hasOrphanAt(at), at.toString());
+            ctx.check("removed " + what + ": kept as an orphan", NodeManager.instance.hasOrphanAt(at), at.toString());
             net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
             NodeManager.instance.saveToNbt(saved, dim);
             boolean kept = false;
             for (String k : saved.keySet()) if (old.equals(saved.get(k))) kept = true;
-            ctx.check("removed heat turbine: the next save writes its tag back unchanged", kept, old.toString());
-            ctx.check("removed heat turbine: orphan dropped after the case", NodeManager.instance.dropOrphans(at, "test done") == 1, at.toString());
+            ctx.check("removed " + what + ": the next save writes its tag back unchanged", kept, old.toString());
+            ctx.check("removed " + what + ": orphan dropped after the case", NodeManager.instance.dropOrphans(at, "test done") == 1, at.toString());
+        }
+    }
+
+    /** Is no item and no block called eln:name? */
+    static boolean unregistered(String name) {
+        var id = net.minecraft.resources.Identifier.parse("eln:" + name);
+        return !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id) && !net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(id);
+    }
+
+    /**
+     * A removed six-node device: the Floor Sensor (Baughn 2026-12-27; EID 7494). Its block still loads; its face is kept
+     * (taken, its saved data written back unchanged), and no device or item takes its id or registry name.
+     */
+    static final class RemovedFace implements TestCase {
+        final String what;
+        final int eid;
+        final String registryName;
+        BlockPos pos;
+        net.minecraft.nbt.CompoundTag data;
+
+        RemovedFace(String what, int eid, String registryName) {
+            this.what = what;
+            this.eid = eid;
+            this.registryName = registryName;
+        }
+
+        public String name() {
+            return "wp10b removed " + what + " " + registryName;
+        }
+
+        public int width() {
+            return 3;
+        }
+
+        public int ticks() {
+            return 1;
+        }
+
+        public void build(TestContext ctx) {
+            pos = ctx.at(1, 1, 1);
+            int dim = mods.eln.misc.Dimensions.id(ctx.world()), side = Direction.YN.getInt();
+            net.minecraft.nbt.CompoundTag at = new net.minecraft.nbt.CompoundTag();
+            at.putInt("cx", pos.getX());
+            at.putInt("cy", pos.getY());
+            at.putInt("cz", pos.getZ());
+            at.putInt("cd", dim);
+            data = new net.minecraft.nbt.CompoundTag();
+            data.putByte("sixFront", (byte) 1);
+            data.putInt("addr", 30);
+            net.minecraft.nbt.CompoundTag node = new net.minecraft.nbt.CompoundTag();
+            node.putString("tag", mods.eln.node.voxel.VoxelNode.UUID);
+            node.put("node", at);
+            for (int i = 0; i < 6; i++) node.putShort("EID" + i, (short) 0);
+            node.putShort("EID" + side, (short) eid);
+            node.put("ED" + side, data.copy());
+            net.minecraft.nbt.CompoundTag file = new net.minecraft.nbt.CompoundTag();
+            file.put("n0", node);
+            NodeManager.instance.loadFromNbt(file, dim);
+            ctx.level().setBlock(pos, mods.eln.registry.ElnRegistry.VOXEL_NODE_BLOCK.get().defaultBlockState(), 3);
+        }
+
+        public void measure(TestContext ctx) {
+            int side = Direction.YN.getInt();
+            ctx.check("removed " + what + ": no device registered under its id", !Eln.sixNodeItem.all().containsKey(eid),
+                String.valueOf(Eln.sixNodeItem.all().get(eid)));
+            ctx.check("removed " + what + ": no item or block named " + registryName, unregistered(registryName), registryName);
+            var v = ctx.voxelByEntity(pos);
+            ctx.check("removed " + what + ": its block loads, its face kept and taken", v != null && v.isSideKept(side) && v.getSideEnable(Direction.YN)
+                && v.getElement(Direction.YN) == null, String.valueOf(v));
+            if (v == null) return;
+            net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+            v.writeToNBT(saved);
+            ctx.check("removed " + what + ": the next save writes its face back unchanged", saved.getShortOr("EID" + side, (short) 0) == eid
+                && data.equals(saved.getCompoundOrEmpty("ED" + side)), saved.toString());
         }
     }
 
