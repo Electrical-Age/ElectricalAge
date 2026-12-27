@@ -2,7 +2,7 @@
  "column": [
   {
    "text": "title",
-   "sample": "Robot station"
+   "sample": "Station Name"
   },
   {
    "field": "name",
@@ -11,7 +11,7 @@
   },
   {
    "text": "hint",
-   "sample": "Plain letters, digits and signs only"
+   "sample": "Letters, digits and punctuation only"
   },
   {
    "row": [

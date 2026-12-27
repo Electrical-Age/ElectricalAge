@@ -22,7 +22,7 @@ public class StationScreen extends Screen {
     private int left, top;
 
     public StationScreen(StationPayload was) {
-        super(Component.literal(tr("Robot station")));
+        super(Component.literal(tr("Station Name")));
         this.was = was;
     }
 
@@ -76,7 +76,7 @@ public class StationScreen extends Screen {
         super.extractBackground(g, mouseX, mouseY, a);
         g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, left, top, layout.width(), layout.height());
         line(g, "title", title.getString());
-        line(g, "hint", valid() ? tr("Empty: not a station") : tr("Plain letters, digits and signs only"));
+        line(g, "hint", valid() ? tr("Leave blank to clear station") : tr("Letters, digits and punctuation only"));
     }
 
     private void line(GuiGraphicsExtractor g, String id, String text) {

@@ -29,11 +29,11 @@ public final class RobotText {
             case LOW_POWER -> tr("Not enough power");
             case OVERHEAT -> tr("Overheated");
             case CLAIM_DENIED -> tr("Not allowed here");
-            case UNLOADED_EDGE -> tr("The area ahead isn't loaded");
+            case UNLOADED_EDGE -> tr("Area ahead isn't loaded");
             case STASIS -> tr("Time stands still ahead");
             case INVALID -> tr("No such station");
             case BUSY -> tr("Still busy");
-            case STOPPED -> tr("Stopped");
+            case STOPPED -> tr("Stopped by order");
         };
     }
 }

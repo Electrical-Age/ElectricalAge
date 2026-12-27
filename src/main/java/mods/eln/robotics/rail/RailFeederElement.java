@@ -117,7 +117,7 @@ public class RailFeederElement extends TransparentNodeElement implements Machine
         var info = mods.eln.compat.jade.ProbeLines.of();
         RailNet n = net();
         var g = node.coordonate.world() instanceof ServerLevel l ? RailGraphData.get(l).graph.network(rail()) : null;
-        if (g == null) info.headline(I18N.tr("State"), I18N.tr("No rail at its front"));
+        if (g == null) info.headline(I18N.tr("State"), I18N.tr("No rail in front"));
         else {
             info.headline(I18N.tr("Rails"), String.valueOf(g.size()));
             int[] f = n.feeders(rail());

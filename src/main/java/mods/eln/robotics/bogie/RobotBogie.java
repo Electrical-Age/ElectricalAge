@@ -317,7 +317,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         if (player instanceof ServerPlayer p) {
             if (player.isSecondaryUseActive()) {
                 RobotPendantItem.bind(held, this);
-                p.sendOverlayMessage(Component.literal(I18N.tr("Pendant bound to %1$", getDisplayName().getString())));
+                p.sendOverlayMessage(Component.literal(I18N.tr("Bound to %1$", getDisplayName().getString())));
             } else RobotMenu.open(p, this, false);
         }
         return InteractionResult.SUCCESS;
@@ -326,7 +326,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     /** What a probe reads (Jade). */
     public Map<String, String> waila() {
         ProbeLines l = ProbeLines.of().headline(I18N.tr("State"), RobotText.of(commands.state()));
-        if (commands.fault() != Result.OK) l.headline(I18N.tr("Because"), RobotText.of(commands.fault()));
+        if (commands.fault() != Result.OK) l.headline(I18N.tr("Reason"), RobotText.of(commands.fault()));
         l.headline(I18N.tr("Supply"), Utils.plotPercent(supply(rail())));
         int a = commands.port.address();
         return l.headline(I18N.tr("Address"), a == 0 ? I18N.tr("None") : String.valueOf(a)).detail(I18N.tr("Position"), rail().toShortString())

@@ -54,7 +54,7 @@ public record StationPayload(BlockPos rail, String name) implements CustomPacket
         RailGraphData data = RailGraphData.get(l);
         if (data.look(l, s.rail) == null) return false;
         if (data.setStation(s.rail, s.name.isEmpty() ? null : s.name))
-            p.sendOverlayMessage(Component.literal(s.name.isEmpty() ? I18N.tr("No longer a station") : I18N.tr("Station: %1$", s.name)));
+            p.sendOverlayMessage(Component.literal(s.name.isEmpty() ? I18N.tr("Station cleared") : I18N.tr("Station: %1$", s.name)));
         return true;
     }
 }

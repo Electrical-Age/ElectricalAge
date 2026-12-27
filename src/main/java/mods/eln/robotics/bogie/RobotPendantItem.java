@@ -65,7 +65,7 @@ public class RobotPendantItem extends Item {
         ItemStack s = p.getItemInHand(hand);
         UUID id = robot(s);
         String no = null;
-        if (id == null) no = I18N.tr("Sneak-right-click a robot to bind this to it");
+        if (id == null) no = I18N.tr("Sneak-right-click a robot to bind");
         else if (!(p.level().getEntity(id) instanceof RobotBogie r)) no = I18N.tr("No signal: last at %1$", place(s));
         else if (p.distanceToSqr(r) >= RobotMenu.PENDANT_RANGE * RobotMenu.PENDANT_RANGE) no = I18N.tr("Out of range: at %1$", r.rail().toShortString());
         else {
@@ -84,6 +84,6 @@ public class RobotPendantItem extends Item {
     public void appendHoverText(ItemStack s, TooltipContext context, TooltipDisplay display, Consumer<Component> out, TooltipFlag flag) {
         out.accept(Component.literal(robot(s) == null ? I18N.tr("Not bound to a robot") : I18N.tr("%1$, last at %2$", data(s).getStringOr(NAME, ""), place(s)))
             .withStyle(ChatFormatting.GRAY));
-        out.accept(mods.eln.client.ItemTooltips.hintLine(I18N.tr("Sneak-right-click a robot: bind | Right-click: its controls | Right-click a rail: name a station")));
+        out.accept(mods.eln.client.ItemTooltips.hintLine(I18N.tr("Sneak-right-click robot: bind | Right-click: controls | Right-click rail: name station")));
     }
 }

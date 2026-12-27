@@ -78,7 +78,7 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
     protected void init() {
         super.init();
         ARROWS.forEach((o, id) -> button(id, label(o), null, () -> press(RobotMenu.order(o, step))));
-        steps = button("step", steps(), tr("How far one press of a direction goes"), () -> {
+        steps = button("step", steps(), tr("Blocks moved per click"), () -> {
             step = (step + 1) % RobotMenu.STEPS.length;
             steps.setMessage(Component.literal(steps()));
         });
@@ -90,7 +90,7 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
             press(Float.isNaN(a) ? 0 : Math.clamp(Math.round(a), 0, mods.eln.bus.Packet.MAX_ADDRESS));
         }));
         address.setTooltip(Tooltip.create(Component.literal(tr("RS485 address (17–255)"))));
-        free = button("free", "", tr("Take an address nothing else on this bus has"), () -> press(menu.status.free()));
+        free = button("free", "", tr("Use a free address on this bus"), () -> press(menu.status.free()));
         addRenderableWidget(new EaGauge(leftPos + s.x(), topPos + s.y(), s.w(), s.h(), () -> menu.status == null ? 0 : menu.status.supply(),
             () -> Component.literal(menu.status == null ? "" : tr("Rail supply %1$", Utils.plotPercent(menu.status.supply()))), 2, 2));
         containerTick();
@@ -129,7 +129,7 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
         line(g, "state", RobotText.of(s.state()), s.state() == Protocol.State.FAULT ? ElnScreen.ERROR_TEXT : s.state() == Protocol.State.IDLE ? ElnScreen.LABEL : ElnScreen.OK_TEXT);
         line(g, "where", tr("%1$, facing %2$", s.at().toShortString(), s.facing().getSerializedName()), ElnScreen.LABEL);
         if (refused || fault) line(g, "fault", RobotText.of(refused ? s.refused() : s.fault()), ElnScreen.ERROR_TEXT);
-        line(g, "stationsl", s.stations().isEmpty() ? tr("No stations: name one with a pendant") : tr("Send it to a station:"), ElnScreen.LABEL);
+        line(g, "stationsl", s.stations().isEmpty() ? tr("No stations: name one with a pendant") : tr("Send to station:"), ElnScreen.LABEL);
         if (s.others() > 0) line(g, "bus", tr("Address taken"), ElnScreen.ERROR_TEXT);
         else if (!s.onBus()) line(g, "bus", tr("Not on a bus"), ElnScreen.LABEL);
     }

@@ -30,7 +30,7 @@ public class RobotBogieItem extends Item {
         BlockPos rail = ctx.getClickedPos();
         Player player = ctx.getPlayer();
         if (!(ctx.getLevel().getBlockState(rail).getBlock() instanceof RobotRailBlock)) {
-            if (ctx.getLevel().isClientSide() && player != null) player.sendOverlayMessage(Component.literal(I18N.tr("A robot goes on a Robot Rail")));
+            if (ctx.getLevel().isClientSide() && player != null) player.sendOverlayMessage(Component.literal(I18N.tr("Place on a Robot Rail")));
             return InteractionResult.FAIL;
         }
         if (!(ctx.getLevel() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
@@ -38,7 +38,7 @@ public class RobotBogieItem extends Item {
         RobotBogie r = Robotics.ROBOT_BOGIE.get().create(level, EntitySpawnReason.SPAWN_ITEM_USE);
         if (r == null) return InteractionResult.FAIL;
         if (RailGraphData.get(level).blocker(level, r.getUUID(), List.of(rail)) != null) {
-            if (player != null) player.sendOverlayMessage(Component.literal(I18N.tr("Another robot is there")));
+            if (player != null) player.sendOverlayMessage(Component.literal(I18N.tr("A robot is already there")));
             return InteractionResult.FAIL;
         }
         r.standOn(rail, ctx.getHorizontalDirection());

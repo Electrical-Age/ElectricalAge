@@ -25,7 +25,7 @@
    "text": "fault",
    "sample": [
     "Something is in the way",
-    "The area ahead isn't loaded"
+    "Area ahead isn't loaded"
    ]
   },
   {
@@ -175,7 +175,7 @@
   },
   {
    "text": "stationsl",
-   "sample": "Send it to a station:"
+   "sample": "Send to station:"
   },
   {
    "canvas": "stations",
