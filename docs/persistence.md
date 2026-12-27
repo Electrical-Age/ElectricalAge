@@ -13,6 +13,8 @@ ids that old worlds depend on. All of it is server side; clients get state only 
 | Save-wide config (`heatFurnaceFuel`, `electricalLampAging`, `batteryAging`, `infinitPortableBattery`, `reGenOre`, `cableRsFactor_lastUsed`) | same file, key `config`, dim 0 only | `server/SaveConfig` |
 | Wind (`windHit`, `windTarget`, `windVariation`, `windTargetFiltred`) | same file, key `wind`, dim 0 only | `misc/WindProcess` |
 | Robot Rails | vanilla SavedData `eln:robot_rails` (codec keys `rails`: each `pos`, `mount` (a direction's 3D data value, -1 none), `arms` (six bits by the same), `station`; `robots`: the cells each robot claims, by its entity's UUID). A copy of the blocks: a loaded chunk's blocks win over it | `robotics/rail/RailGraphData` |
+| Robots | the entity `eln:robot_bogie`: `driver` (`RobotDriver.CODEC`: its motion, what it still has to do), `clock`, `owner`, `commands` (`address`, `last_seq`, `last_result`, `fault`; `from`, `seq`, `op` of the request under way). Results and commands are saved by `Protocol`'s numbers | `robotics/bogie/RobotBogie` |
+| Robot Pendant | the stack's `minecraft:custom_data`: `robot` (UUID), `name`, `place` | `robotics/bogie/RobotPendantItem` |
 | Oil & water reservoirs | vanilla SavedData `eln:reservoirs` (codec keys `next_id`, `reservoirs`, `keys`); `eln:oil_reservoirs` (`oil/OilReservoirs.OLD_TYPE`) is migration-only | `reservoir/ReservoirData` |
 | Oil recovery | vanilla SavedData `eln:oil_recovery` (codec keys `boost`, `seep_time`) | `oil/OilRecovery` |
 | Oil ponds done | vanilla SavedData `eln:oil_ponds` (codec key `lakes`: the oil lakes whose pond was placed or skipped) | `oil/OilPonds` |

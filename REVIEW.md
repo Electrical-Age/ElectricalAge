@@ -82,6 +82,8 @@ here.
 | Does a fluid catch fire by itself, or from a flame | `Species.catchesAlone`, `catchesFromFlame`, `CATCH_SHARE` | an autoignition or flash point comparison of its own |
 | Jade lines of a steam valve's control, engine fouling, fuel quality | `SteamValveControl.putControl`, `FuelQuality.putFouling`, `FuelQuality.qualityLine` | the line spelled per engine |
 | A model part scaled as a level | `anim/Fill.draw`, `drawAbout` | push, translate, scale, draw, pop by hand |
+| Tell a robot what to do; what a robot says | `robotics/bogie/RobotCommands.accept(Command)`, whoever asks (bus, screen, tests); numbers and bytes in `Protocol`, words in `RobotText` | driving `RobotDriver` from elsewhere, a second list of states or results |
+| A screen for something that is no node | a slotless menu whose buttons are `clickMenuButton` ids and whose state is one payload sent on change (`RobotMenu`, `RobotScreen` with `ElnLayouts.named`) | a payload per button |
 | A ridden vehicle | `vehicle/RiddenVehicle`, `PaintPick`, `VehicleCrash`; on the client `client/entity/VehicleRenderer`, `VehicleRenderState`, `VehicleMesh`, `VehicleSound`, `client/VehicleHud` | the bike's classes copied, or shared code named after one vehicle |
 | A GameTest's table of rows (what, got, wanted) | `gametest/cases/Rows` (`add`, `check`; one "..." stands for any text) | `List<String[]>` with its own check loop and match rule |
 | A furnace on fuel, a room for a spill, a hitbox's text in a GameTest | `CombustionCases.furnace(ctx, p, front, fuel, mB, on)`, `PourCases.Room` / `at`, `PipeAimCases.Aim.text(boxes)` | a second fixture |

@@ -62,6 +62,8 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
 | `item/xray/XRayRayMarchTest` | X-ray ray march. |
 | `gametest/StructureFileTest` | The generated floor `.nbt` parses (3x3 stone floor). |
 | `robotics/motion/SegmentPropertyTest` (jqwik), `DriveTest` (jqwik) | Motion segments are continuous, within limits, arrive; retargets are seamless. Top speed follows the line; the energy rule: a step goes no further than its energy pays for, a cut move starts where the paid step ended at the speed the supply keeps paying for. |
+| `robotics/bogie/RobotDriverTest` (jqwik) | A robot's moves over random rails, supplies and stops: it never leaves its claims or passes its goal, and always ends with a result. |
+| `cad/RobotRailModelTest` | The Robot Rail's multipart put together as the game does for every state: track where its arms are, on its mount (`-PcadPreviews=DIR` draws rails, robots and a feeder). |
 
 ## GameTest harness (`src/main/java/mods/eln/gametest`, server)
 

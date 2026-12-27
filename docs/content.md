@@ -100,6 +100,15 @@ RS485 bus on its right flank; feeders on one network share the load by what each
 2 copper cables and a field bus cable; a feeder from a machine block, a copper cable, 5 iron plates, a field bus
 cable and a rail. Tests: `gametest/cases/RobotRailCases`.
 
+The Robot Bogie (`eln:robot_bogie`, entity and item; `RobotBogie`) runs on them: 200 kg, up to 3 m/s, always upright, a
+quarter turn at a time, paid for from the rail (`RobotDriver`, `Drive`). It is saved and keeps its place in an unloaded
+chunk, stops at the edge of what ticks and before stopped time (`RobotBogie.timeStops`, set by Stasis), and only a player
+can break it. It takes commands (`RobotCommands.accept`) from its screen, the Robot Pendant (`eln:robot_pendant`, which also
+names stations on rails: up to 24 ASCII characters, kept in `RailGraphData`) and the RS485 bus (`Protocol`: data packets for
+commands, registers for reading; `Retries` answers a repeated request without doing it again). Programs use `bot/describe`,
+`bot/move`, `bot/turn`, `bot/goto` and `bot/stop` (`rom/janet/ea.janet`). Tests: `gametest/cases/RobotBogieCases`,
+`RobotDriverTest`, `StdlibTest`.
+
 Poured out (Baughn 2026-12-25): crude, gasoline, diesel, heavy oil, residue and latex are liquid blocks (`eln:crude_oil`,
 `gasoline`, `diesel`, `heavyoil`, `residue`, `latex`: the fluids' ids), each with its numbers in `oil/Pour`: how far and
 fast it flows (gasoline 7 blocks at 5 ticks each, diesel 3 at 10, crude and latex 3 at 30, heavy oil 2 at 40, residue 1

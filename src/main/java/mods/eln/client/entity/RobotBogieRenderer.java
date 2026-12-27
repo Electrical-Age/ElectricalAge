@@ -11,7 +11,6 @@ import mods.eln.misc.Obj3D;
 import mods.eln.misc.UtilsClient;
 import mods.eln.robotics.bogie.Protocol;
 import mods.eln.robotics.bogie.RobotBogie;
-import mods.eln.robotics.motion.Pose;
 import mods.eln.robotics.rail.RobotRailBlock;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -26,13 +25,12 @@ import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A robot (model robot, cadmodels RobotParts) where its motion has it at this frame: the truck on the rail it is nearest,
+ * A robot (model robot, cadmodels RobotParts): the truck on the rail it is nearest,
  * turned to that rail's mount (in a cage: the carriage), and the body, always upright, turned as it faces.
  */
 public class RobotBogieRenderer extends EntityRenderer<RobotBogie, RobotBogieRenderer.State> {
     public static class State extends EntityRenderState {
-        /** Clockwise from above, degrees; 0 faces north. */
-        float turn;
+        float yRot;
         @Nullable Direction mount;
         Protocol.State lamp = Protocol.State.IDLE;
         float hurtTime, damageTime;
@@ -53,12 +51,8 @@ public class RobotBogieRenderer extends EntityRenderer<RobotBogie, RobotBogieRen
     @Override
     public void extractRenderState(RobotBogie r, State s, float partial) {
         super.extractRenderState(r, s, partial);
-        Pose p = r.pose(partial);
-        s.x = p.x();
-        s.y = p.y() - RobotBogie.SIZE / 2;
-        s.z = p.z();
-        s.turn = (float) Math.toDegrees(p.turn());
-        BlockState rail = r.level().getBlockState(BlockPos.containing(p.x(), p.y(), p.z()));
+        s.yRot = r.getYRot(partial);
+        BlockState rail = r.level().getBlockState(BlockPos.containing(s.x, s.y + RobotBogie.SIZE / 2, s.z));
         s.mount = rail.getBlock() instanceof RobotRailBlock ? RobotRailBlock.mount(rail) : null;
         s.lamp = r.shownState();
         s.hurtTime = r.getHurtTime() - partial;
@@ -124,7 +118,7 @@ public class RobotBogieRenderer extends EntityRenderer<RobotBogie, RobotBogieRen
             if (s.mount != null) toMount(pose, s.mount);
             draw(s, pose, out, s.mount == null ? "carriage" : "truck");
             pose.popPose();
-            pose.rotateDegrees(Axis.YP, -s.turn);
+            pose.rotateDegrees(Axis.YP, 180 - s.yRot);
             if (s.hurtTime > 0) pose.rotateDegrees(Axis.XP, Mth.sin(s.hurtTime) * s.hurtTime * s.damageTime / 10f * s.hurtDir);
             draw(s, pose, out, "body", "lamp");
             pose.popPose();

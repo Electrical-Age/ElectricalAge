@@ -49,6 +49,7 @@ public final class RobotBogieCases {
         cases.add(new TickingEdge());
         cases.add(new ScreenAndPendant());
         cases.add(new DrivenByAProgram());
+        cases.add(new InSlowTime());
     }
 
     /** A feeder on its own 400 V, its front against rail from `side`. */
@@ -517,6 +518,60 @@ public final class RobotBogieCases {
             String log = ComputerCases.terminal(ComputerCases.at(c, pc));
             c.check("the program saw it all", log.contains("(:east :ok :ok :no-rail)"), log);
             c.check("it is at the station, facing north", r.rail().equals(a.east(3)) && r.facing() == Direction.NORTH, at(c, r));
+            r.discard();
+            done();
+        }
+    }
+
+    /** Not every tick is its own (as in a Stasis field of slow time): it still hears the bus. Stopped for long, it forgets what came. */
+    static final class InSlowTime extends Room {
+        RobotBogie r;
+        BlockPos a;
+        final BusPort pc = new BusPort();
+        boolean stopped;
+        final java.util.function.Consumer<net.neoforged.neoforge.event.tick.EntityTickEvent.Pre> skips = e -> {
+            if (e.getEntity() == r && stopped) e.setCanceled(true);
+        };
+
+        public String id() {
+            return "robot_in_slow_time";
+        }
+
+        public int ticks() {
+            return 90;
+        }
+
+        void turn(int seq) {
+            pc.send(Packet.data(70, 20, Op.TURN.id, new byte[]{(byte) seq, 1}));
+        }
+
+        public void build(TestContext c) {
+            a = c.at(2, 1, 3);
+            RobotRailCases.row(c, a, Direction.EAST, 2);
+            source = feeder(c, a, Direction.WEST);
+            r = robot(c, a, Direction.EAST);
+            r.commands.port.setAddress(70);
+            pc.setAddress(20);
+            pc.listen(true);
+            BusNet.link(pc, ((RailFeederElement) ((mods.eln.node.transparent.TransparentNode) c.nodeAt(a.west())).element).port());
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.EntityTickEvent.Pre.class, skips);
+            c.after(5, () -> stopped = true);
+            c.after(7, () -> turn(1));
+            c.after(12, () -> {
+                c.check("it stands still", r.driver().idle(), "");
+                stopped = false;
+            });
+            c.after(16, () -> {
+                c.check("it heard, five ticks late", r.commands.state() == Protocol.State.TURNING && pc.poll() != null, r.commands.state() + "");
+                stopped = true;
+            });
+            c.after(30, () -> turn(2));
+            c.after(60, () -> stopped = false);
+        }
+
+        public void measure(TestContext c) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(skips);
+            c.check("it turned on where it had stopped, and only once", r.driver().idle() && r.facing() == Direction.SOUTH, at(c, r));
             r.discard();
             done();
         }

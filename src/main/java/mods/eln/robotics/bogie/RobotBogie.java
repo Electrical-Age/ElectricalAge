@@ -62,10 +62,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     public static final float SIZE = 0.9f;
     /** The core's mass, kg. */
     public static final double CORE_KG = 200;
-    /**
-     * Has time stopped here (Stasis sets it)? A robot won't go in, and a client doesn't run its motion on there: the
-     * server's robot isn't ticked, so nobody could tell the client.
-     */
+    /** Has time stopped here (Stasis sets it)? A robot won't go in. One it stops around isn't ticked, there or on a client. */
     public static volatile BiPredicate<Level, BlockPos> timeStops = (l, p) -> false;
 
     /** Its state (Protocol.State's ordinal), for its lamp. */
@@ -77,6 +74,8 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     public final RobotCommands commands = new RobotCommands(this);
     private long clock;
     private long lastGameTime = Long.MIN_VALUE;
+    /** After so many ticks without one of its own, what came on the bus meanwhile is old (in slowed time a few are normal). */
+    private static final int OLD = 20;
     private @Nullable UUID owner;
     /** Client: the motion and the ticks into it. */
     private @Nullable RobotMotion shown;
@@ -104,6 +103,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         driver = RobotDriver.at(rail, facing);
         clock = 0;
         place(driver.motion().pose(0));
+        setOldPosAndRot();
     }
 
     public RobotDriver driver() {
@@ -126,19 +126,9 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         owner = u;
     }
 
-    /** Where it is and how it is turned; a client's between two ticks. */
-    public Pose pose(float partial) {
-        if (!level().isClientSide()) return driver.motion().pose(clock);
-        return shown == null ? new Pose(getX(), getY() + SIZE / 2, getZ(), Math.toRadians(getYRot() - 180)) : shown.pose(shownTicks - 1 + partial);
-    }
-
     private void place(Pose p) {
         setPos(p.x(), p.y() - SIZE / 2, p.z());
         setYRot(p.yaw());
-        xo = xOld = getX();
-        yo = yOld = getY();
-        zo = zOld = getZ();
-        yRotO = getYRot();
     }
 
     // ---- what it is on
@@ -228,17 +218,14 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         if (getHurtTime() > 0) setHurtTime(getHurtTime() - 1);
         if (getDamage() > 0) setDamage(getDamage() - 1);
         if (level() instanceof ServerLevel l) serverTick(l);
-        else if (shown != null) {
-            place(shown.pose(shownTicks));
-            if (!timeStops.test(level(), blockPosition())) shownTicks++;
-        }
+        else if (shown != null) place(shown.pose(shownTicks++));   // (drawn between here and where the last tick had it, as any entity)
     }
 
     private void serverTick(ServerLevel l) {
         // (a field of faster time ticks entities several times in a game tick; its feeder pays by the game tick)
         long now = l.getGameTime();
         if (now == lastGameTime) return;
-        if (now != lastGameTime + 1) commands.flush();   // (it stood still: what came meanwhile is old)
+        if (now > lastGameTime + OLD) commands.flush();
         lastGameTime = now;
         commands.serve();
         boolean changed = driver.tick(clock, this);
@@ -252,8 +239,13 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** Client: a motion from the server. */
     void follow(RobotMotionPayload p) {
+        boolean first = shown == null;
         shown = p.motion();
         shownTicks = p.elapsed();
+        if (first) {
+            place(shown.pose(shownTicks));
+            setOldPosAndRot();
+        }
     }
 
     @Override
@@ -306,6 +298,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
         commands.load(in.childOrEmpty("commands"));
         place(driver.motion().pose(clock));
+        setOldPosAndRot();
     }
 
     // ---- looking at it, using it, hitting it

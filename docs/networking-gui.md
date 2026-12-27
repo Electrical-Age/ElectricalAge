@@ -11,6 +11,9 @@ device menus (`eln:node`), screens and the JSON layout engine. Node internals: a
 | `src/main/java/mods/eln/vehicle/VehicleCrash.java` | both | `eln:bike_crash`, client -> server on the same channel: the rider's client says it crashed the vehicle it rides (`docs/bike.md`). |
 | `src/main/java/mods/eln/bike/BikeLamp.java` | both | `eln:bike_lamp`, client -> server on the same channel: the rider toggles the bike's front lamp (`docs/bike.md`). |
 | `src/main/java/mods/eln/robotics/computer/ScreenEventPayload.java` | both | `eln:screen_event`, client -> server on a separate `HandlerThread.NETWORK` registrar (`ElnNet`): computer screen input events. |
+| `src/main/java/mods/eln/robotics/bogie/RobotMotionPayload.java` | both | `eln:robot_motion`, server -> client: how a robot moves (a pure function of ticks) and how far into it it is; sent when that changes and to a player who starts tracking it. There is no vanilla position sync for robots. |
+| `src/main/java/mods/eln/robotics/bogie/RobotStatusPayload.java` | both | `eln:robot_status`, server -> client: what an open robot screen shows (below), when it changes. |
+| `src/main/java/mods/eln/robotics/bogie/StationPayload.java` | both | `eln:robot_station`, both ways: a rail's station name, to ask the player for it and with the answer (a pendant in hand, within reach, the right to build there). |
 | `src/main/java/mods/eln/network/ServerPacketHandler.java` | server | Sets `ElnNet.serverHandler`; runs inline when already on the server thread (or hops via `server.execute` if off-thread), then `handle()`. |
 | `src/main/java/mods/eln/client/ClientPacketHandler.java` | client | `packetRx`, set as `ElnNet.clientHandler` by `client/ElnClient`; runs on the client thread. |
 
@@ -215,6 +218,16 @@ shades of the picked kind's hue, and a cable's colours are its jacket dye, muted
 filter slots, 1 item each, stored in the scanner stack's `DataComponents.CONTAINER` on every change. `stillValid`
 needs the stack in that slot to still be a scanner. Screen: `client/gui/XRayScannerScreen`; the picture is
 `client/XRayScan` (client only).
+
+## Robots: a screen without a node
+
+`robotics/bogie/RobotMenu` (`Robotics.ROBOT_MENU`, `eln:robot`; no slots) is opened by using a robot (`RobotBogie.interact`,
+valid within 8 blocks) or its pendant (`RobotPendantItem`, within 128 blocks, while the pendant bound to it is in hand).
+What the player presses are vanilla menu buttons (`clickMenuButton`): below 0x100 the bus address, from 0x100 an `Order`
+and the index of its step, from 0x1000 a station by its place in the list last sent. Orders go through
+`RobotCommands.accept`, as the bus's do. The server looks at the robot every 4 ticks and sends a `RobotStatusPayload` when
+it differs. Screen: `client/gui/RobotScreen` (layout `gui/robot.json`, no ElnNodeMenu, so not an ElnScreen; it shares
+`ElnScreen.typed`/`scrolled`). A station's name is asked for by `client/gui/StationScreen` (layout `gui/robot_station.json`).
 
 ## Tests
 
