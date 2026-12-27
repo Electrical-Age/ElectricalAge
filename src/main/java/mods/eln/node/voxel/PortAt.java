@@ -142,7 +142,7 @@ public final class PortAt {
         if (n instanceof TransparentNode t && t.element != null) {
             if (load == null && leftward == 0) load = t.element.getElectricalLoad(side, lrdu);
             label = t.element.portLabel(side, lrdu, leftward);
-        }
+        } else if (n instanceof mods.eln.api.impl.MachineNode m) label = m.portLabel(side, lrdu, leftward);
         if (label == null) label = PortLabels.generic(mask, load);
         return new Named(label, e.x() / 16.0, e.y() / 16.0, e.z() / 16.0);
     }

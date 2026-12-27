@@ -1,5 +1,6 @@
 package mods.eln.gametest.cases;
 
+import mods.eln.Eln;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
@@ -1265,7 +1266,9 @@ public final class LinksCases {
      * EA's edge rule toward a machine takes only a cable lying on the block's face: a machine placed beside a floor
      * cable's end links it (TERM_NEIGHBOUR), but beside an air run's end, 4 voxels up on the same face's side, it
      * doesn't: the rule checks no height, and a raised cable that only points at the machine's face was wired to it. The
-     * same for a machine's face pins (flankPins: TERM_PIN).
+     * same for a machine's face pins (flankPins: TERM_PIN), three to an edge, each its own signal: "enable" reads the volts
+     * on the cable at its pin (and, with the cable raised, that nothing is connected), each output drives the cable at its
+     * own, and pointing at a pin names it (PortAt).
      */
     static final class EdgeHeight implements TestCase {
         static final String[] ROWS = {"floor_links", "air_no_link", "face_pin_floor_links", "face_pin_air_no_link"};
@@ -1273,6 +1276,10 @@ public final class LinksCases {
         String err = "", joints = "";
         final int[] implied = {0};
         int mask;
+        /** The face pins' levels: "enable"'s, held on its cable, and the outputs' (0..1). */
+        static final double ENABLE = 0.4;
+        static final java.util.Map<String, Double> OUT = new java.util.TreeMap<>(java.util.Map.of("left_a", 0.2, "left_b", 0.3, "right_a", 0.6, "right_b", 0.8));
+        mods.eln.sim.mna.component.VoltageSource held;
 
         EdgeHeight(String row) {
             this.row = row;
@@ -1309,11 +1316,17 @@ public final class LinksCases {
             int y = row.contains("floor") ? 0 : 4;
             BlockPos at = c.at(3, 1, 1);
             int sig = CablePart.tierOf("Signal Cable");
-            CableCases.voxel(c, at.west(), List.of(new CablePart(sig, CableCases.DOWN, new int[]{8, y, 4, 16, y, 4}),
-                new CablePart(sig, CableCases.DOWN, new int[]{8, y, 12, 16, y, 12})));
-            CableCases.voxel(c, at.east(), List.of(new CablePart(sig, CableCases.DOWN, new int[]{0, y, 4, 8, y, 4}),
-                new CablePart(sig, CableCases.DOWN, new int[]{0, y, 12, 8, y, 12})));
+            List<CablePart> west = new ArrayList<>(), east = new ArrayList<>();
+            for (int z : new int[]{4, 8, 12}) {
+                west.add(new CablePart(sig, CableCases.DOWN, new int[]{8, y, z, 16, y, z}));
+                east.add(new CablePart(sig, CableCases.DOWN, new int[]{0, y, z, 8, y, z}));
+            }
+            CableCases.voxel(c, at.west(), west);
+            CableCases.voxel(c, at.east(), east);
             flankPins(c, at);
+            held = TestContext.hold(cable(c, "enable"), ENABLE * Eln.SVU);
+            var m = mods.eln.api.ElnApi.machines().of(HostedMachineCases.entity(c, at));
+            OUT.forEach(m::setSignal);
             for (BlockPos b : new BlockPos[]{at.west(), at.east()}) {
                 VoxelNode v = c.voxelByEntity(b);
                 for (var part : v.parts)
@@ -1332,6 +1345,48 @@ public final class LinksCases {
             c.check(id() + (want ? ": the placing wrote the machine's edge joint" : ": no edge joint for the raised cable"),
                 want == (!joints.isEmpty() || implied[0] > 0), joints + " (" + implied[0] + " implied)");
             c.check(id() + (want ? ": linked toward the machine" : ": not linked toward the machine"), want == (mask != 0), "mask " + mask);
+            if (row.startsWith("face_pin") && err.isEmpty()) pins(c, want);
+        }
+
+        /** Where the test machine's pins are, facing north: its left flank is LEFT, and seen facing a flank from outside a
+         *  pin at its edge's left (_a) is to the north on the west flank, to the south on the east one. */
+        static final net.minecraft.core.Direction LEFT = net.minecraft.core.Direction.EAST;
+
+        /** The flank the pin of that name is on, and (z) its place along it, in block voxels. */
+        static net.minecraft.core.Direction flank(String pin) {
+            return pin.startsWith("right") ? LEFT.getOpposite() : LEFT;
+        }
+
+        static int z(String pin) {
+            if (pin.equals("enable")) return 8;
+            return pin.endsWith("_a") == (flank(pin) == net.minecraft.core.Direction.WEST) ? 4 : 12;
+        }
+
+        /** The load of the cable that ends before that pin. */
+        mods.eln.sim.ElectricalLoad cable(TestContext c, String pin) {
+            BlockPos b = c.at(3, 1, 1).relative(flank(pin));
+            return (mods.eln.sim.ElectricalLoad) c.voxelByEntity(b).cableAt(flank(pin) == net.minecraft.core.Direction.WEST ? 12 : 4,
+                row.contains("floor") ? 0 : 4, z(pin))[0];
+        }
+
+        void pins(TestContext c, boolean wired) {
+            BlockPos at = c.at(3, 1, 1);
+            var m = mods.eln.api.ElnApi.machines().of(HostedMachineCases.entity(c, at));
+            c.check(id() + ": enable is " + (wired ? "" : "not ") + "connected", m.signalConnected("enable") == wired, "");
+            double level = m.signal("enable"), want = wired ? ENABLE : 1;   // (unwired: the spec's default)
+            c.check(id() + ": enable reads " + (wired ? "its cable's level" : "its default"), Math.abs(level - want) < 0.01, level + " (want " + want + ")");
+            for (var o : OUT.entrySet()) {
+                double u = cable(c, o.getKey()).getU(), v = wired ? o.getValue() * Eln.SVU : 0;
+                c.check(id() + ": " + o.getKey() + (wired ? " drives" : " doesn't drive") + " the cable at its pin", Math.abs(u - v) < 0.05, u + " V (want " + v + ")");
+            }
+            for (String[] p : new String[][]{{"enable", "Enable (signal input)"}, {"left_a", "Left a (signal output)"}, {"left_b", "Left b (signal output)"}}) {
+                // (aimed at from outside, low on the flank at the pin)
+                var face = flank(p[0]);
+                var hit = new net.minecraft.world.phys.Vec3(at.getX() + (face.getStepX() > 0 ? 1 : 0), at.getY() + 0.1, at.getZ() + z(p[0]) / 16.0);
+                String got = mods.eln.node.voxel.PortAt.label(c.level(), at, face, hit, hit.add(face.getStepX() * 1.5, 0, 0));
+                c.check(id() + ": pointing at the pin " + p[0] + " names it", p[1].equals(got), got + " (want " + p[1] + ")");
+            }
+            Eln.simulator.removeElectricalComponent(held);
         }
     }
 

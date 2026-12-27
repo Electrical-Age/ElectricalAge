@@ -46,6 +46,21 @@ public class RouteSyncStepsTest {
         for (List<CableRouter.Step> b : bad) assertThrows(IOException.class, () -> back(b), b.toString());
     }
 
+    /** The wire's kinds are 0 cable and 1 pipe; 2 (the removed servo track) and any other are none, not a pipe. */
+    @Test
+    void aPlanOfNoKnownKindIsRefused() throws IOException {
+        assertSame(CablePlacer.ROUTE, RouteSync.kindOf(0));
+        assertSame(PipePlacer.ROUTE, RouteSync.kindOf(1));
+        CableRouter.End end = new CableRouter.End(8, 16, 8, 0, -1);
+        for (int kind : new int[]{0, 1})
+            assertEquals(kind, RouteSync.wireForTests(new RouteSync.PlanState(7, 5, kind, 0, null, end, null, List.of(), true)).kind());
+        for (int kind : new int[]{2, 3, -1}) {
+            assertNull(RouteSync.kindOf(kind), "kind " + kind);
+            assertThrows(IOException.class,
+                () -> RouteSync.wireForTests(new RouteSync.PlanState(7, 5, kind, 0, null, end, null, List.of(), true)), "kind " + kind);
+        }
+    }
+
     static List<long[]> pipe(long[]... pts) {
         return List.of(pts);
     }

@@ -205,6 +205,11 @@ public final class MachineNode extends GhostNode implements BusPeer, mods.eln.no
         return host.facePins(side);
     }
 
+    /** The signal its port on side at lrdu, leftward along it, is for (node.voxel.PortAt), or null. */
+    public String portLabel(Direction side, LRDU lrdu, int leftward) {
+        return host.portLabel(side, lrdu, leftward);
+    }
+
     @Override
     public void connectJob() {
         if (isDestructing()) return;

@@ -308,8 +308,9 @@ the preset. The breaker saves `tripAmps` and the fuse holder `rating` (0: the ca
   linear_servo_drive` and `wp10b removed floor sensor floor_sensor`.
 - Removed with the servo layer, never in `eln-ids.json`, and not to be used again either: the blocks `eln:servo_rail` and
   `eln:station_marker`, the items `eln:track_kit` and `eln:elevator_disk`, and the entity `eln:elevator_car` (never
-  saved). Vanilla drops them as unknown registry entries. A stopped car's floor ghost (UUID 0x5E7A) was an ordinary
-  saved ghost.
+  saved). Vanilla drops them as unknown registry entries. A stopped car's floor ghosts (UUID 0x5E7A,
+  observer the drive) were ordinary saved ghosts: they load, and stay as invisible thin plates one can stand on, as no
+  machine is left to take them away. A click on one does nothing; breaking it removes it.
 - Block-entity alias: `eln:energy_converter_eln_to_other_entity` -> `eln:transparent_node` (`ElnRegistry`), for
   chunks saved while the exporter had its own BE type.
 

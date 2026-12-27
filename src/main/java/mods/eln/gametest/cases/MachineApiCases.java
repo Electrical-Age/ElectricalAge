@@ -48,8 +48,8 @@ public final class MachineApiCases {
     }
 
     /**
-     * Every EA device on the Machine API passes ElnTestKit.verifySpec with the spec it really builds: the eight
-     * electrical machines (from their descriptors) and the exporters. In game, so the specs come
+     * The eight electrical machines (from their descriptors) and the exporters pass ElnTestKit.verifySpec with the specs
+     * they really build (EA's other devices on the Machine API aren't covered here). In game, so the specs come
      * from the registered descriptors; the bench runs a simulator of its own (off the world's field buses).
      */
     static final class SpecsVerifyCase implements TestCase {

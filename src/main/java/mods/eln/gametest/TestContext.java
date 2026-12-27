@@ -128,7 +128,7 @@ public interface TestContext {
     }
 
     /**
-     * A click with a kit (cable, pipe or track: RoutePlacer picks the kind's spec from the kit) as player p, standing
+     * A click with a kit (cable or pipe: RoutePlacer picks the kind's spec from the kit) as player p, standing
      * over the point clicked (a click must be within reach: CablePlacer.reachable), then put back where it was. Sneak:
      * the click takes back a waypoint or cancels. Returns whether the click was taken.
      */

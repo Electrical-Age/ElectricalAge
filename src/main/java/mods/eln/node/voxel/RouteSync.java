@@ -40,8 +40,9 @@ public final class RouteSync {
         return k == CablePlacer.ROUTE ? 0 : 1;
     }
 
+    /** The kind of that number, or null for a number that is no kind (readPlan refuses a plan of one, receiveClick a click). */
     static RoutePlacer.Spec<?> kindOf(int id) {
-        return id == 0 ? CablePlacer.ROUTE : PipePlacer.ROUTE;
+        return id == 0 ? CablePlacer.ROUTE : id == 1 ? PipePlacer.ROUTE : null;
     }
 
     // ---- ends ----
@@ -153,11 +154,12 @@ public final class RouteSync {
         };
     }
 
-    /** packetRoutePlan's body (after its type byte). */
+    /** packetRoutePlan's body (after its type byte); a plan of no known kind is refused. */
     public static PlanState readPlan(DataInputStream in) throws IOException {
         int id = in.readInt();
         if (id == 0) return PlanState.NONE;
         int revision = in.readInt(), kind = in.readByte(), tier = in.readInt();
+        if (kindOf(kind) == null) throw new IOException("a route plan of kind " + kind);
         KitSpec spec = readSpec(in);
         CableRouter.End start = readEnd(in);
         long[] sj = readPoint(in);

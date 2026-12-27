@@ -220,6 +220,7 @@ class RunnerTest {
             r.tick(true);
             r.awaitIdle();
         }
+        assertFalse(r.machine.runnable(), "asleep at the prompt within 10 ticks of it showing");
         r.tick(true);
         r.awaitIdle();
         // no tick() from here: the kick alone runs the computer, on what is left of this tick's budget
