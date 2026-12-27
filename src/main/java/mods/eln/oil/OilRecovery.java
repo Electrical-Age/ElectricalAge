@@ -276,7 +276,7 @@ public final class OilRecovery extends SavedData {
         catchUpHeat(level, k);
         Double j = pool.get(k);
         if (j == null || j <= 0) return 0;
-        double w = water.getOrDefault(k, 0.0) > 0 ? crudeMb * waterPerCrude() : 0;
+        double w = Math.min(water.getOrDefault(k, 0.0), crudeMb * waterPerCrude());   // (as produced() gives it)
         double want = Math.max(0, topK(k) - ambientK) * mcp(crudeMb, w);
         double t = Math.min(j, want);
         pool.put(k, j - t);

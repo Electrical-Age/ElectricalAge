@@ -22,6 +22,7 @@ public final class OilLakeCases {
         cases.add(new Recovery(Recovery.Mode.WEAK_STEAM));
         cases.add(new Recovery(Recovery.Mode.FLOODED));
         cases.add(new Recovery(Recovery.Mode.COLD_WATER));
+        cases.add(new Recovery(Recovery.Mode.WET));
         cases.add(new Recovery(Recovery.Mode.TWO_PUMPS));
         cases.add(new FloodPiped(false));
         cases.add(new FloodPiped(true));
@@ -85,11 +86,13 @@ public final class OilLakeCases {
      * <li>WEAK_STEAM: steam under the well's head doesn't go down: nothing injected, seepage as before;</li>
      * <li>FLOODED: as STEAM, but the wellhead's inlet starts full of water, as steam condensing in its line left Baughn's
      * (1586877836311138335): the water goes down first, then the steam;</li>
-     * <li>COLD_WATER: cold water at 3 bar in place of steam: it goes down, and pays for next to nothing.</li>
+     * <li>COLD_WATER: cold water at 3 bar in place of steam: it goes down, and pays for next to nothing;</li>
+     * <li>WET: as STEAM, with WET_KG of water a tick at the steam's temperature: a film on the inlet's floor, booked as the
+     * water it is and not as most of the stream.</li>
      * </ul>
      */
     static final class Recovery implements TestCase {
-        enum Mode { SEEPAGE, STEAM, WEAK_STEAM, TWO_PUMPS, FLOODED, COLD_WATER }
+        enum Mode { SEEPAGE, STEAM, WEAK_STEAM, TWO_PUMPS, FLOODED, COLD_WATER, WET }
 
         final Mode mode;
         mods.eln.oil.OilPumpElement pump, pump2;
@@ -99,6 +102,7 @@ public final class OilLakeCases {
         mods.eln.sim.IProcess watch;
         long amount0;
         int tick, tank0, tank20;
+        static final double WET_KG = 1e-4;
         double window, steam0, water0;
 
         Recovery(Mode mode) {
@@ -161,7 +165,9 @@ public final class OilLakeCases {
                 }
             }
             mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+                if (mode == Mode.WET) mods.eln.sim.fluid.EaUnits.addWater(well.inlet, WET_KG, mods.eln.sim.fluid.Water.tsat(3e5), false);
                 if (++tick == 200) {
+                    water0 = well == null ? 0 : field(well, "totalWaterKg");
                     tank0 = (int) pump.producedMb;
                     tank20 = pump2 == null ? 0 : (int) pump2.producedMb;
                     steam0 = well == null ? 0 : field(well, "totalKg");
@@ -191,7 +197,7 @@ public final class OilLakeCases {
             var info = pump.getWaila();
             ctx.line(String.format("%s: water %.4f kg; pump %.2f mB/s (nominal %.2f, %.0f%%); lake %d -> %d mB of %d; steam %.4f kg; pump %s%s", mode, water, rate, nominal,
                 100 * rate / nominal, amount0, r.amount(), r.capacity(), steam, info, well == null ? "" : "; wellhead " + well.getWaila()));
-            boolean boosted = mode == Mode.STEAM || mode == Mode.FLOODED;
+            boolean boosted = mode == Mode.STEAM || mode == Mode.FLOODED || mode == Mode.WET;
             if (boosted)   // (steam raises the seepage to a 4 kW (400V) pump's rate, 4x what this 230V pump takes)
                 ctx.check("steam: the lake fills with what its pump doesn't take", r.amount() > 200, r.amount() + " mB");
             else ctx.check(mode + ": the lake stays near empty (its pumps drain what seeps in)", r.amount() < 2 * mods.eln.oil.OilRecovery.seepRate() + 50,
@@ -200,6 +206,16 @@ public final class OilLakeCases {
             if (mode == Mode.FLOODED)
                 ctx.check("flooded: the water in the inlet went down first, then the steam", water > 0.3 && well.inlet.mLiquid() < 0.1 && steam > 0.1,
                     String.format("%.4f kg of water down, %.4f kg left, then %.4f kg of steam", water, well.inlet.mLiquid(), steam));
+            if (mode == Mode.WET) {
+                double in = WET_KG * (tick - 200), down = water - water0;
+                ctx.check("wet steam: the water put in is booked as water, the rest as steam (+-15 %)", Math.abs(down - in) < 0.15 * in && steam > 3 * in,
+                    String.format("%.4f kg of water down of %.4f put in, with %.4f kg of steam", down, in, steam));
+                var rec = mods.eln.oil.OilRecovery.get(ctx.level());
+                double b0 = rec.boost(r);
+                rec.inject(ctx.level(), r, 0, 0.1, 444, 285);
+                double paid = (rec.boost(r) - b0) / (0.1 / mods.eln.oil.OilRecovery.steamKgPerBucket * 1000);
+                ctx.check("wet steam: water at 171 C pays about a quarter of steam's", paid > 0.2 && paid < 0.3, String.format("%.3f", paid));
+            }
             if (boosted) {
                 // (Baughn 2026-12-21: it wore the 48V oil pump's model, terminals and all; its own has the steam inlet on top)
                 var obj = mods.eln.Eln.obj.getObj("steaminjection");
@@ -231,7 +247,7 @@ public final class OilLakeCases {
                 if (mode == Mode.WEAK_STEAM) ctx.check("weak steam: under the well's head nothing goes down", steam == 0, String.format("%.4f kg", steam));
                 if (mode == Mode.COLD_WATER) {
                     double credit = field(well, "totalWaterKg") / mods.eln.oil.OilRecovery.steamKgPerBucket * 1000, paid = mods.eln.oil.OilRecovery.get(ctx.level()).boost(r);
-                    ctx.check("cold water: it goes down", water > 0.1 && steam == 0, String.format("%.4f kg", water));
+                    ctx.check("cold water: it goes down, booked as water", water > 0.1 && steam < 1e-3 * water, String.format("%.4f kg", water));
                     ctx.check("cold water: and pays for next to nothing (under 2 % of what as much steam would)", paid < 0.02 * credit,
                         String.format("%.2f mB of %.0f", paid, credit));
                     ctx.check("cold water: Jade says water goes down", String.valueOf(well.getWaila().get("Steam in")).contains("water"), "" + well.getWaila());

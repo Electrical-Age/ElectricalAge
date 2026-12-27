@@ -29,12 +29,13 @@ import java.util.Map;
  * while the lake under its well is an oil lake that isn't full, with room for more credit, it takes what its inlet holds
  * at INJECT_KG_PER_S_PA over the pressure the well needs, up to MAX_KG_S: the atmosphere plus the column of crude in the
  * casing. Otherwise it takes nothing, and the pressure in its line builds up. The water that condensed in its line and
- * the air in it go down as in a real well, from the inlet's floor, so the water first (Baughn 1586877836311138335: taking
+ * the air in it go down as in a real well, from the inlet's floor, so the water first, and so does anything else let into
+ * the line, for nothing (Baughn 1586877836311138335: taking
  * steam alone, the inlet filled with water once and for good); the lake pays for what heat comes down (OilRecovery.inject).
  */
 public class SteamInjectionElement extends TransparentNodeElement implements FluidDevice {
     public static final double INLET_VOLUME = 0.0005, PORT_K = BoilerElement.PORT_K;
-    /** Steam it takes per Pa over what the well needs (kg/s/Pa: 10 g/s at 1 bar over), and the most (kg/s). */
+    /** What it takes (steam, water, air) per Pa over what the well needs (kg/s/Pa: 10 g/s at 1 bar over), and the most (kg/s). */
     public static final double INJECT_KG_PER_S_PA = 1e-7, MAX_KG_S = 0.02;
 
     public FluidNode inlet;
@@ -96,8 +97,12 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
         if (down == null || down.edge == null || down.delivered <= 0 || !(node.coordonate.world() instanceof ServerLevel level)) return;
         Reservoir r = source > 0 ? ReservoirData.get(level).byId(source) : null;
         if (r == null) return;
-        kgPerS = down.edge.fVapour;
-        waterPerS = down.edge.fLiquid;
+        // (how much of the water came as steam, by the enthalpy that went down: the edge's own fLiquid and fVapour go by the
+        // port as the step began, and booked a film of water on the inlet's floor as most of the stream)
+        double T = inlet.T(), hL = Water.hLiquid(T), hV = inlet.hVapour(T), wet = down.edge.fLiquid + down.edge.fVapour;
+        double steam = (down.deliveredW - down.edge.fAir * mods.eln.fluidcore.WaterAir.hAir(T) - wet * hL) / (hV - hL);
+        kgPerS = Math.max(0, Math.min(wet, steam));
+        waterPerS = wet - kgPerS;
         OilRecovery.get(level).inject(level, r, kgPerS * dt, waterPerS * dt, inlet.T(), mods.eln.sim.Ambient.kelvin(node.coordonate));
         totalKg += kgPerS * dt;
         totalWaterKg += waterPerS * dt;

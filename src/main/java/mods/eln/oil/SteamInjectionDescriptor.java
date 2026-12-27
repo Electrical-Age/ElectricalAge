@@ -10,8 +10,8 @@ import java.util.List;
 /**
  * The Steam Injection Wellhead (todo #138; Baughn 2026-10-30, after Argon's a3: enhanced recovery): sits on a second
  * column of well casing down to an oil lake and pushes steam from an EA pipe on its top down into it, against the
- * casing's head of crude. Steam it puts into a lake in its seepage tail pays for crude (OilRecovery), and the lake's
- * pumps run at their full rate on it. Model mods.eln.cad.models.SteamInjection: no electrical terminals (it has no
+ * casing's head of crude, with the water and air in its line. What it puts into a lake pays for crude by its heat
+ * (OilRecovery), which raises the lake's seepage. Model mods.eln.cad.models.SteamInjection: no electrical terminals (it has no
  * electrical connection), the steam inlet flange at the centre of its top face.
  */
 public class SteamInjectionDescriptor extends TransparentNodeDescriptor implements mods.eln.node.transparent.FrontDrawnRender.Drawn {
