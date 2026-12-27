@@ -130,7 +130,7 @@ public final class ChimneyCases {
      * crowns the one under it and shortens the stack.
      */
     static final class Stacks extends Tall {
-        ChimneyElement steel, bricks, cut;
+        ChimneyElement steel, bricks, cut, clicked;
         int cutBefore, cutAfter;
         String gap = "";
 
@@ -147,6 +147,7 @@ public final class ChimneyCases {
             ctx.level().setBlockAndUpdate(ctx.at(2, 5, 4), Oil.BRICK_CHIMNEY_SECTION.get().defaultBlockState());
             bricks = chimney(ctx, ctx.at(5, 1, 4), BRICK, net.minecraft.world.level.block.Blocks.BRICKS, 3);
             cut = chimney(ctx, ctx.at(8, 1, 4), 5);
+            clicked = chimney(ctx, ctx.at(5, 1, 7), STEEL, Oil.STEEL_CHIMNEY_SECTION.get(), 0);
             watch(dt -> {
                 if (++tick == 30) {
                     cutBefore = cut.height;
@@ -157,6 +158,9 @@ public final class ChimneyCases {
                     BlockPos under = ctx.at(8, 3, 4);
                     ctx.holding(new net.minecraft.world.item.ItemStack(Oil.BRICK_CHIMNEY_SECTION_ITEM.get()),
                         p -> ctx.useOn(p, under, net.minecraft.core.Direction.UP, TestContext.top(under)));
+                    BlockPos foot = ctx.at(5, 1, 7);   // (a plain right-click, which the device sees first)
+                    ctx.holding(new net.minecraft.world.item.ItemStack(Oil.STEEL_CHIMNEY_SECTION_ITEM.get()),
+                        p -> ctx.rightClick(p, foot, net.minecraft.core.Direction.UP, TestContext.top(foot)));
                 }
             });
         }
@@ -178,6 +182,7 @@ public final class ChimneyCases {
             ctx.check("chimney stacks: a section taken out shortens it", cutBefore == 6 && cutAfter == 3, cutBefore + " -> " + cutAfter);
             ctx.check("chimney stacks: the section under the gap is crowned", gap.equals("sC.sC"), gap);
             ctx.check("chimney stacks: a section put back by hand joins both ways", crowns(ctx, 8, 2, 6).equals("ssssC"), crowns(ctx, 8, 2, 6));
+            ctx.check("chimney stacks: a plain click on a foot puts the first section on it", clicked.height == 2, "" + clicked.height);
             ctx.check("chimney stacks: and the stack is whole again", cut.height == 6, "" + cut.height);
         }
     }

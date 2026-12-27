@@ -25,7 +25,7 @@ public class TransparentNodeBlock extends NodeBlock implements net.minecraft.wor
     }
 
     /**
-     * A device in hand goes beside this one, as against any block, when this one doesn't use the click (Lashtear
+     * A device in hand (or a chimney section, for its foot: AdventurAgent 2026-12-27) goes beside this one, as against any block, when this one doesn't use the click (Lashtear
      * 2026-11-28, todo #662: a tank clicked on a tank's top placed nothing and took a helper block). What the device
      * uses still comes first: a wrench turn (and a wrench click never places), a meter, a repair, a bucket, its screen
      * (TransparentNode.onBlockActivated);
@@ -34,7 +34,8 @@ public class TransparentNodeBlock extends NodeBlock implements net.minecraft.wor
     @Override
     protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, net.minecraft.world.level.Level level,
             BlockPos pos, net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
-        if (hand == net.minecraft.world.InteractionHand.MAIN_HAND && stack.getItem() instanceof TransparentNodeItem)
+        if (hand == net.minecraft.world.InteractionHand.MAIN_HAND && (stack.getItem() instanceof TransparentNodeItem
+            || net.minecraft.world.level.block.Block.byItem(stack.getItem()) instanceof mods.eln.oil.ChimneySectionBlock))
             return activate(level, pos, player, hit, true);
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
