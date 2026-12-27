@@ -40,7 +40,7 @@ public final class RouteSync {
         return k == CablePlacer.ROUTE ? 0 : 1;
     }
 
-    /** The kind of that number, or null for a number that is no kind (readPlan refuses a plan of one, receiveClick a click). */
+    /** The kind of that number, or null for a number that is no kind (readPlan refuses a plan of one; receiveClick refuses a click of another kind than its player's plan). */
     static RoutePlacer.Spec<?> kindOf(int id) {
         return id == 0 ? CablePlacer.ROUTE : id == 1 ? PipePlacer.ROUTE : null;
     }

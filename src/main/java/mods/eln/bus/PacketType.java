@@ -18,7 +18,7 @@ public enum PacketType {
     READ(5, true, false),
     /** The answer to READ: register, value. */
     REPLY(6, true, true),
-    /** A device reports a fault: its code, broadcast. */
+    /** A device reports a fault: its code, broadcast. No device sends it now (the removed servo drive did); programs may. */
     FAULT(7, true, false),
     /** Reserved: nothing sends it now (the removed Floor Sensor did, as an elevator car arrived). Its number is never reused. */
     ARRIVE(8, true, false),
