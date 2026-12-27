@@ -926,7 +926,7 @@ public final class CoreStep {
             // condenser asleep booked no heat)
             remWall[i] += c.wallJ + mods.eln.fluid.FluidWorld.takeWallCarry(n);
             n.guardFinite(() -> mods.eln.fluid.FluidWorld.whereIs(n));   // (what a device put in during a background step)
-            n.update();
+            n.takeSolved(c, ids);
         }
         // what each edge carried: added to what is still owed, and handed out over the ticks the step stood for
         int size = SpeciesRegistry.get().size();

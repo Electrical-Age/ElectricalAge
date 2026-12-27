@@ -85,6 +85,20 @@ public final class Network {
             fluid.update(m, U);
         }
 
+        /** Its species (one array for all nodes of a network), null for water and air. */
+        public Species[] species() {
+            return species;
+        }
+
+        /** o's contents and solved state, with no solve: o is a node of the same species (the same array), volume and height. */
+        public void copyState(Node o) {
+            if (species != o.species || V != o.V || H != o.H)
+                throw new IllegalArgumentException("not the same species, volume and height");
+            System.arraycopy(o.m, 0, m, 0, m.length);
+            U = o.U;
+            fluid.restoreState(o.fluid.saveState());
+        }
+
         /** Its water/air state (tests, a water/air node). */
         WaterAirFluid waterAir() {
             return (WaterAirFluid) fluid;

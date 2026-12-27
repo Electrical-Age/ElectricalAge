@@ -119,6 +119,14 @@ public final class FluidNode {
     /** The fluid core's node for this one (CoreStep.ON): its thermodynamics behind every read; and its species' ids (null: water and air). */
     private mods.eln.fluidcore.Network.Node core;
     private int[] coreIds;
+    /** A core node of its network's species, for a state taken from the network's core (takeSolved) where core has others. */
+    private mods.eln.fluidcore.Network.Node taken;
+    /** The one of the two whose state is this node's (level, pressureAt); null: none yet, or not worked out yet (readLater). */
+    private mods.eln.fluidcore.Network.Node read;
+    /** Its state came from the run it is a piece of (takeShareOf): read is solved on first use, which few pieces see. */
+    private boolean readLater;
+    /** The energy state was solved for (its masses: state.m), so solved() can tell a write since. */
+    private double solvedU = Double.NaN;
 
     /** The core node, (re)built for the species this one holds, its masses and energy set from this one's (no solve). */
     private mods.eln.fluidcore.Network.Node loadCore() {
@@ -150,9 +158,79 @@ public final class FluidNode {
         return core;
     }
 
+    /** Tests: how many times nodes solved a state of their own, instead of taking the core's or their run's. */
+    static long SOLVES;
+
     private void coreUpdate() {
+        SOLVES++;
         loadCore().update();
-        state.fromCore(core, coreIds, volume);
+        show(core, coreIds);
+    }
+
+    private void show(mods.eln.fluidcore.Network.Node c, int[] ids) {
+        state.fromCore(c, ids, volume);
+        solvedU = c.U;
+        read = c;
+        readLater = false;
+    }
+
+    /** The core node its level and port pressures come from, or null before its first update. */
+    private mods.eln.fluidcore.Network.Node read() {
+        if (readLater) {
+            SOLVES++;
+            read = loadCore();
+            read.update();
+            readLater = false;
+        }
+        return read;
+    }
+
+    /** Is its state the one of the contents it holds now (nothing was written into it since it was solved)? */
+    private boolean solved() {
+        if (energy != solvedU) return false;
+        for (int i = Math.max(state.n, speciesBound()) - 1; i >= 0; i--) if (mass(i) != (i < state.n ? state.m[i] : 0)) return false;
+        return true;
+    }
+
+    /**
+     * update(), taking the state from c, this node in its network's core (its species' registry ids; null: water and air),
+     * where c holds exactly these contents: c has just been solved for them. Else (a device wrote into it during a
+     * background step, a rounding trace was cut) it is solved here.
+     */
+    void takeSolved(mods.eln.fluidcore.Network.Node c, int[] ids) {
+        boolean same = energy == c.U && Double.isFinite(energy);
+        for (int i = speciesBound() - 1; i >= 0 && same; i--) {
+            int j = ids == null ? (i < 2 ? i : -1) : java.util.Arrays.binarySearch(ids, i);
+            same = mass(i) == (j < 0 ? 0 : c.m[j]);
+        }
+        if (!same) {
+            update();
+            return;
+        }
+        c.update();   // (nothing to do, unless its state isn't the one of its contents)
+        // (into a core node of this one's own: c goes on to the next step, in the background on another thread. core where
+        // the species are the same, so its next solve starts from here)
+        boolean own = core != null && java.util.Arrays.equals(ids, coreIds);
+        mods.eln.fluidcore.Network.Node to = own ? core : taken;
+        if (to == null || to.species() != c.species()) to = new mods.eln.fluidcore.Network.Node(volume, z, height, fixed, c.species());
+        if (own) core = to;
+        else taken = to;
+        to.copyState(c);
+        show(to, ids);
+    }
+
+    /**
+     * Set this one's contents to share of src's, its state included: a piece of a run is at the run's temperature and
+     * pressure, with its share of every phase, so it needs no solve of its own (each piece's was a third of the fluids'
+     * time on the server thread; board #118). src is solved first if something was written into it since.
+     */
+    public void takeShareOf(FluidNode src, double share) {
+        if (!src.solved()) src.update();
+        setShareOf(src, share);
+        state.shareOf(src.state, share);
+        solvedU = energy;
+        read = null;
+        readLater = true;
     }
 
     /** Below this (kg) a negative mass is corrupt, not a rounding trace. */
@@ -332,7 +410,7 @@ public final class FluidNode {
 
     /** The top of all its liquid, as a fraction of its height. */
     public double level() {
-        if (CoreStep.ON && core != null) return core.level();
+        if (CoreStep.ON && read() != null) return read.level();
         return state.level(volume);
     }
 
@@ -344,7 +422,7 @@ public final class FluidNode {
 
     /** Pressure at a port at height fraction f: the gas pressure plus the liquid layers' columns above the port. */
     public double pressureAt(double f) {
-        if (CoreStep.ON && core != null) return core.portP(f);
+        if (CoreStep.ON && read() != null) return read.portP(f);
         if (state.layers <= 1) {
             double depth = Math.max(0, level() - f) * height;
             return state.P + (state.layers == 1 ? state.layerRho[0] : Water.RHO_L) * FluidNetwork.G * depth;
@@ -366,7 +444,7 @@ public final class FluidNode {
         if (span <= 0) return pressureAt(f);
         double lo = Math.max(0, f - span / 2), hi = Math.min(1, f + span / 2);
         if (hi <= lo) return pressureAt(f);
-        if (state.layers <= 1 && !(CoreStep.ON && core != null)) {
+        if (state.layers <= 1 && !(CoreStep.ON && read() != null)) {
             double rho = state.layers == 1 ? state.layerRho[0] : Water.RHO_L, L = level();
             double mean;   // (the mean depth under the level over lo..hi, in shares of the height)
             if (L <= lo) mean = 0;

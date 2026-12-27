@@ -79,7 +79,7 @@ public final class FluidWorld implements IProcess {
         INSTANCE.heavyAt.clear();
         INSTANCE.heavyNote.clear();
         INSTANCE.overBudgetLogged.clear();
-        INSTANCE.wallNanos = INSTANCE.wallTicks = INSTANCE.pooledTicks = INSTANCE.beginNanos = INSTANCE.solveNanos = 0;
+        INSTANCE.wallNanos = INSTANCE.wallTicks = INSTANCE.pooledTicks = INSTANCE.beginNanos = INSTANCE.solveNanos = INSTANCE.piecesNanos = INSTANCE.devicesNanos = 0;
         java.util.Arrays.fill(INSTANCE.recent, 0);
         return INSTANCE;
     }
@@ -129,8 +129,7 @@ public final class FluidWorld implements IProcess {
         FluidNode lump = INSTANCE.lumpOf.get(piece);
         if (lump == null || INSTANCE.handedBack.contains(lump)) return;
         for (FluidNode m : INSTANCE.lumps.get(lump)) {
-            m.setShareOf(lump, m.volume / lump.volume);
-            m.update();
+            m.takeShareOf(lump, m.volume / lump.volume);
         }
     }
 
@@ -198,11 +197,11 @@ public final class FluidWorld implements IProcess {
             ? String.format("; spike capture: %d written, %d dropped", mods.eln.sim.fluid.SpikeCapture.SHARED.written(), mods.eln.sim.fluid.SpikeCapture.SHARED.dropped())
             : "";
         out.add(String.format("%d networks; the server thread spends %.3f ms/tick on them since the server started (preparing %.3f, solving %.3f, applying %.3f; last %d ticks: %.3f, "
-                + "worst %.3f), solving on %d threads "
+                + "worst %.3f), and besides %.3f sharing the runs out to their pieces and %.3f in the devices' own steps; solving on %d threads "
                 + "(%.0f%% of ticks; else alone); their own time since they were built %.3f ms/tick in all; %.3f ms/tick on the background workers (%d networks there now)%s",
             ns.size(), INSTANCE.wallNanos / wt, INSTANCE.beginNanos / wt, INSTANCE.solveNanos / wt,
             (INSTANCE.wallNanos - INSTANCE.beginNanos - INSTANCE.solveNanos) / wt, counted, counted == 0 ? 0 : sum / 1e6 / counted, max / 1e6,
-            mods.eln.sim.fluid.CoreStep.threads(), INSTANCE.wallTicks == 0 ? 0 : 100.0 * INSTANCE.pooledTicks / INSTANCE.wallTicks,
+            INSTANCE.piecesNanos / wt, INSTANCE.devicesNanos / wt, mods.eln.sim.fluid.CoreStep.threads(), INSTANCE.wallTicks == 0 ? 0 : 100.0 * INSTANCE.pooledTicks / INSTANCE.wallTicks,
             steps == 0 ? 0 : total / 1e6 / steps, workers / 1e6, bg, spike));
         for (FluidNetwork n : ns) {
             String where = "?";
@@ -226,6 +225,8 @@ public final class FluidWorld implements IProcess {
     private long wallNanos, wallTicks, pooledTicks;
     /** Of wallNanos: preparing the networks (one by one) and waiting for their solves (together); the rest applies them. */
     private long beginNanos, solveNanos;
+    /** Beside wallNanos: writing the runs back into their pieces, and the devices' beforeFluidStep and afterFluidStep. */
+    private long piecesNanos, devicesNanos;
     private final long[] recent = new long[200];
 
     /** A network stalled this long (s: its steps covering under half the tick) is called out in Jade. */
@@ -274,16 +275,21 @@ public final class FluidWorld implements IProcess {
     /** When running out of step time was last logged near each place (ms), so a stiff network says so once a minute
      *  (by place: a stiff network is often rebuilt every few seconds). */
     private final Map<String, Long> overBudgetLogged = new HashMap<>();
+    private final Map<FluidNetwork, Long> overBudgetAsked = new java.util.WeakHashMap<>();
 
     /** A network's step ran out of its time (Network.MAX_STEP_NANOS): log where, once a minute. */
     private void overBudget(FluidNetwork n) {
+        if (n.background() && n.span() <= 1) return;   // (keeping up a tick at a time: nothing to warn of)
+        // (once a second a network: finding where walks the devices, and a background network comes here every tick)
         long now = System.currentTimeMillis();
+        Long asked = overBudgetAsked.get(n);
+        if (asked != null && now - asked < 1_000) return;
+        overBudgetAsked.put(n, now);
         String where = where(n, now, false);
         Long last = overBudgetLogged.get(where);
         if (last != null && now - last < 60_000) return;
         if (overBudgetLogged.size() > 256) overBudgetLogged.clear();
         overBudgetLogged.put(where, now);
-        if (n.background() && n.span() <= 1) return;   // (keeping up a tick at a time: nothing to warn of)
         if (n.background())
             mods.eln.Eln.LOG.warn("[fluidcore] a network of {} nodes is too heavy for the server thread ({} ms a step): it runs in the background, near {}",
                 n.nodes.size(), Math.round(n.lastStepMs()), where);
@@ -403,7 +409,9 @@ public final class FluidWorld implements IProcess {
         // (over a copy: a device may fail in its step, and its explosion take others out of the set: a lab server
         // crashed on a ConcurrentModificationException when a steam turbine's casing burst; the ones gone are skipped)
         List<FluidDevice> stepping = new ArrayList<>(devices);
+        long before = System.nanoTime();
         for (FluidDevice d : stepping) if (devices.contains(d)) d.beforeFluidStep(time);
+        devicesNanos += System.nanoTime() - before;
         rebuildIfDirty();   // (what a device changed in its own step joins now, before the networks step)
         // a run's wall: its pieces' heat links summed, at their mean wall temperature
         for (var e : lumps.entrySet()) {
@@ -481,10 +489,14 @@ public final class FluidWorld implements IProcess {
             if (traceSteps > 0 && traceNode != null) trace();
             if (scanSteps > 0) scan();
             if (watchAll) watch();
+            long pieces = System.nanoTime();
             writeBack(false);
+            long after = System.nanoTime();
+            piecesNanos += after - pieces;
             handedBack.clear();
             burstThisStep.clear();
             for (FluidDevice d : stepping) if (devices.contains(d)) d.afterFluidStep(time);
+            devicesNanos += System.nanoTime() - after;
         } finally {
             inStep = false;
         }
@@ -685,8 +697,7 @@ public final class FluidWorld implements IProcess {
             FluidNode lump = e.getKey();
             if (skipHanded && handedBack.contains(lump)) continue;
             for (FluidNode m : e.getValue()) {
-                m.setShareOf(lump, m.volume / lump.volume);
-                m.update();
+                m.takeShareOf(lump, m.volume / lump.volume);
                 // (the heat through the run's walls, back to each piece's wall by its share of the link)
                 m.wallJ = lump.wallUA > 0 ? lump.wallJ * m.wallUA / lump.wallUA : 0;
             }

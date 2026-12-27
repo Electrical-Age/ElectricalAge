@@ -353,6 +353,34 @@ public final class Flash {
         buildLayers(SpeciesRegistry.get(), V);
     }
 
+    /** This state as share of src's: the same temperature, pressures and layers, share of every mass and volume. */
+    void shareOf(Flash src, double share) {
+        size(src.n);
+        for (int i = 0; i < n; i++) {
+            m[i] = src.m[i] * share;
+            liq[i] = src.liq[i] * share;
+            vap[i] = src.vap[i] * share;
+        }
+        T = src.T;
+        P = src.P;
+        pVapour = src.pVapour;
+        pAir = src.pAir;
+        pFull = src.pFull;
+        mLiquid = src.mLiquid * share;
+        mVapour = src.mVapour * share;
+        vLiquid = src.vLiquid * share;
+        vGas = src.vGas * share;
+        layers = src.layers;
+        for (int l = 0; l < layers; l++) {
+            layerGroup[l] = src.layerGroup[l];
+            layerSpecies[l] = src.layerSpecies[l];
+            layerVolume[l] = src.layerVolume[l] * share;
+            layerMass[l] = src.layerMass[l] * share;
+            layerTop[l] = src.layerTop[l];
+            layerRho[l] = src.layerRho[l];
+        }
+    }
+
     /** Is species id in layer l (its group's). */
     boolean inLayer(int id, int l) {
         return groupOf(SpeciesRegistry.get(), id) == layerGroup[l];
