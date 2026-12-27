@@ -78,6 +78,20 @@ class MotionFollowerTest {
         assertTrue(s.off < 1.2, "not far off: " + s);
     }
 
+    /** After a pause in which no word came, it starts when the server's word comes. */
+    @ParameterizedTest
+    @CsvSource({"5", "20", "30", "45", "54", "200"})
+    void startsAtOnceAfterAPause(int pause) {
+        BlockPos o = new BlockPos(0, 64, 0);
+        var f = new MotionFollower(RobotMotion.rest(0, o, Direction.NORTH), 0);
+        RobotMotion run = RobotMotion.run(pause, o, Direction.NORTH, Direction.EAST, 5, SPEED, SPEED / 40);
+        for (int t = 1; t < pause + 150; t++) {
+            if (t > pause && (t - pause - 1) % MotionFollower.WORD == 0) f.hear(run, t - 1);
+            f.tick();
+            assertEquals(run.pose(t).x(), f.pose().x(), 0.1, "at " + (t - pause) + " after a pause of " + pause);
+        }
+    }
+
     /** The server stands still for 2 s, and then goes on as before, or hurries to make up for it. */
     @Test
     void waitsForAServerThatStandsStill() {

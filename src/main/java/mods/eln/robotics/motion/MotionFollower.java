@@ -52,10 +52,11 @@ public final class MotionFollower {
             heard = now;
             since = 0;
         }
+        boolean stood = motion.kind() == RobotMotion.Kind.REST;   // (no word came while it did: its clock says nothing)
         motion = m;
         said = now;
         double off = now - clock;
-        clock += Math.abs(off) > LOST_TICKS ? off : off * TRUST;
+        clock += stood || Math.abs(off) > LOST_TICKS ? off : off * TRUST;
         Pose p = m.pose(clock);
         dx = was.x() - p.x();
         dy = was.y() - p.y();

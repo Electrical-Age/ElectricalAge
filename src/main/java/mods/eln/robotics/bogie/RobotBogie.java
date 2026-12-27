@@ -80,7 +80,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private static final int OLD = 20;
     /** Who put it there. */
     private @Nullable UUID owner;
-    /** What a hit does at least: three break it, at any pace (vanilla heals a bare hand's in half a second). */
+    /** What a hit does at least: three break it, unhurried too (vanilla heals a bare hand's in half a second). */
     private static final float FIST = 2.5f;
     /** Client: its motion as the server tells it. */
     private @Nullable MotionFollower shown;
