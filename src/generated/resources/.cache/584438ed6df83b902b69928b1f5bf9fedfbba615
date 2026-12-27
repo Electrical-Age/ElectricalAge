@@ -1,4 +1,4 @@
-// 26.3	2026-12-20T15:21:39.824957806	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-27T04:10:05.206278937	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 075402a965d76cf272f941159afba5604151a0c6 data/eln/advancement/recipes/misc/1kv_defence_turret.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
@@ -123,6 +123,7 @@ c1c02f926058e1a5bf383be49d8fad52eb0c9dff data/eln/advancement/recipes/misc/charc
 2c691f10bb24f194337257bb610a228ff40c59ec data/eln/advancement/recipes/misc/cheap_chip.json
 f996e81fb80e515548a6e7a7c20e6807ff52a339 data/eln/advancement/recipes/misc/cheap_electrical_drill.json
 20786f52964ac84ab2f8e645c40b6af3e0d499dd data/eln/advancement/recipes/misc/cheap_ferromagnetic_core.json
+144233975552cbdba8c9234f8bdf8635486b84e9 data/eln/advancement/recipes/misc/chimney.json
 495dad7ca040158c03dae28e27b0da45f191dc33 data/eln/advancement/recipes/misc/combustion_chamber.json
 d4c81ae7f5e3497a7a7df59ab504d6bf97689420 data/eln/advancement/recipes/misc/computer.json
 f3d550ab21bc57e43c5e943ceec6d7aff7f10e52 data/eln/advancement/recipes/misc/condenser_coil.json
@@ -521,6 +522,7 @@ a0f7ef8f0e0befaccc272349a2c0c20cc3640b1e data/eln/recipe/carbon_black_burner.jso
 622bc1964dde3ca540d6499d7117580000bad27d data/eln/recipe/cheap_chip.json
 afa583372447fddaf5707f783a659b8429a6b5d5 data/eln/recipe/cheap_electrical_drill.json
 ab676e2387186148a3df59b088cf2d1f4c3a15f4 data/eln/recipe/cheap_ferromagnetic_core.json
+ffd07d2dfb456a18542eb9077bae780c18b227a7 data/eln/recipe/chimney.json
 10859b043b2f46648ba82294d9dd0461b0bd7cc2 data/eln/recipe/combustion_chamber.json
 81d16accfbdaa70b2add90905cf05acadc836c9d data/eln/recipe/computer.json
 02d72ce08660eccaad8a0ef8f6cb772b25f12925 data/eln/recipe/condenser_coil.json

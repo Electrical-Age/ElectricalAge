@@ -26,6 +26,7 @@ public final class ChimneyCases {
         cases.add(new DraughtByHeight());
         cases.add(new LiquidStays());
         cases.add(new OnAFurnace());
+        cases.add(new BigFire());
     }
 
     static ChimneyElement chimney(TestContext ctx, BlockPos p, int bricks) {
@@ -73,7 +74,7 @@ public final class ChimneyCases {
      */
     static final class DraughtByHeight extends Tall {
         ChimneyElement low, tall, cold;
-        double dLow = Double.NaN, dTall = Double.NaN, dCold = Double.NaN, pTall = Double.NaN, outTall = Double.NaN;
+        double dLow = Double.NaN, dTall = Double.NaN, dCold = Double.NaN, pTall = Double.NaN, outTall = Double.NaN, pLow30 = Double.POSITIVE_INFINITY;
 
         public String id() {
             return "chimney_draught_by_height";
@@ -91,6 +92,7 @@ public final class ChimneyCases {
                 tick++;
                 for (var c : new ChimneyElement[]{low, tall})   // (hot gas once: its brick walls cool it over a minute or so)
                     if (c.vessel != null && tick == 2) c.vessel.fill(0, Water.P_ATM, 600);
+                if (tick > 3 && tick <= 30) pLow30 = Math.min(pLow30, tall.pressure());
                 if (tick == 30) {
                     dLow = low.draughtPa;
                     dTall = tall.draughtPa;
@@ -112,6 +114,7 @@ public final class ChimneyCases {
             ctx.check("chimney: air at the ambient pulls nothing", dCold < 0.5, "" + dCold);
             ctx.check("chimney: the tall stack holds its foot down at its pull", pTall < outTall + 10 && pTall < Water.P_ATM - 0.5 * dTall,
                 pTall + " vs outlet " + outTall);
+            ctx.check("chimney: air comes down it before its foot falls far under the pull", pLow30 > outTall - 40, pLow30 + " vs outlet " + outTall);
         }
     }
 
@@ -200,6 +203,44 @@ public final class ChimneyCases {
             ctx.check("chimney: the tall stack pulls the furnace's firebox lower", ft < fl - 0.3 * draught, fl + " vs " + ft);
             ctx.check("chimney: the furnace burns as well under it as under its own stack", b > 0.98 * o, b + " vs " + o);
             ctx.check("chimney: under 10 blocks it draws more air than under one", b > 1.05 * a, a + " vs " + b);
+        }
+    }
+
+    /** The smoke of a Big burner's forced fire (15 g/s at 1100 K) up a 10-block stack: most of the draught is left at its foot. */
+    static final class BigFire extends Tall {
+        ChimneyElement c;
+        double under, draught;
+        int n;
+
+        public String id() {
+            return "chimney_big_fire";
+        }
+
+        public int ticks() {
+            return 160;
+        }
+
+        public void build(TestContext ctx) {
+            c = chimney(ctx, ctx.at(4, 1, 4), 9);
+            int smoke = mods.eln.sim.fluid.SpeciesRegistry.get().id("eln:flue_gas");
+            watch(dt -> {
+                tick++;
+                if (c.vessel == null) return;
+                if (tick > 100) {
+                    under += Water.P_ATM - c.pressure();
+                    draught += c.draughtPa;
+                    n++;
+                }
+                EaUnits.add(c.vessel, smoke, 0.015 * dt, 1100, true);
+            });
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            double u = under / Math.max(1, n), d = draught / Math.max(1, n);
+            ctx.line("chimney big fire: draught " + d + " Pa, its foot " + u + " Pa under the air (" + n + " ticks)");
+            ctx.check("chimney: hot smoke draws", d > 60, "" + d);
+            ctx.check("chimney: a big fire's smoke leaves most of the draught at the foot", u > 0.6 * d, u + " of " + d);
         }
     }
 }

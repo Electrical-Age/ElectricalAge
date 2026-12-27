@@ -317,12 +317,13 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   `oil_flare_live_gas`, `oil_flare_flue`, `oil_flare_legacy_tank`, `oil_flare_full`.
 - New in 26.x: the Chimney (`oil/ChimneyElement`, Baughn 2026-11-27: "pipe it to a flare stack" was a silly way to get
   rid of flue gas). Flue gas piped to its front flange, or rising from a furnace's flue under it, leaves up its stack in
-  the fluid step: a gas-only vent to the air as wide as a furnace's own stack, and the stack draught, a gas pump to the
-  air whose shut-off rise is g H (rho_air - rho_gas) (H its height with the bricks of `eln:chimney_bricks` on it, the gas
-  its vessel's), so a tall stack over hot flue gas pulls the flue below the air's pressure (10 blocks over a furnace: about 80 Pa
-  of draught, its firebox 50 Pa lower, 15 % more natural-draught air) and a cold one pulls nothing. Liquid never goes up it: the purge valve's float
+  the fluid step: a gas-only vent to the air as wide as a furnace's own stack, helped along by
+  the stack draught (`Vent.boost`), g H (rho_air - rho_gas): H its height with the bricks of `eln:chimney_bricks` on it,
+  the gas its vessel's. So a tall stack over hot flue gas pulls the flue below the air's pressure (10 blocks over a
+  furnace: about 80 Pa of draught, 20 % more natural-draught air) and a cold one pulls nothing. Air comes down it, by a
+  check valve in the same step, once its foot is 15 Pa under the pull. Liquid never goes up it: the purge valve's float
   (Baughn: oil just doesn't escape). Smoke from the top brick. GameTests `chimney_draught_by_height`,
-  `chimney_liquid_stays`, `chimney_on_a_furnace`.
+  `chimney_liquid_stays`, `chimney_on_a_furnace`, `chimney_big_fire`.
 - Fuel heat furnace on a fluid node (Baughn 2026-11-10: "mixed on the machines"; real numbers): its 2-bucket tank is a
   fluid node (flange 4 px up on its front; buckets put any species' liquid in). Its breather on top is two vents: gas
   out (gas only, its float shut once the liquid nears the top) and air in (a vacuum breaker), each opening only past

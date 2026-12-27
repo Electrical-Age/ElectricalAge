@@ -418,6 +418,7 @@ public final class FluidWorld implements IProcess {
         refreshAir();
         for (FluidDevice.Vent v : vents) {
             v.edge.open = v.open;
+            v.edge.boost = v.boost;
             if (v.edge.kind == FluidEdge.Kind.REGULATOR) v.edge.setPa = v.setPa;   // (a safety valve's slider)
         }
         for (FluidDevice.Link l : links) {
@@ -1082,6 +1083,7 @@ public final class FluidWorld implements IProcess {
                 v.edge.burnTick = was.burnTick;
             }
             v.edge.open = v.open;
+            v.edge.boost = v.boost;
             if (v.setPa > 0 && !v.inward) {
                 // (a relief vent: the core's relief regulator; gas only, it carries its node's gas alone, a flare's tip)
                 v.edge.kind(FluidEdge.Kind.REGULATOR);

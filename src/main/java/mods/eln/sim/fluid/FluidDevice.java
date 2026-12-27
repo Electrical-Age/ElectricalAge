@@ -269,6 +269,11 @@ public interface FluidDevice {
          * that holds its node at this pressure (Pa) inside the core's solve, its conductance k wide open. Set before each step.
          */
         public double setPa;
+        /**
+         * A pull on what goes through it, the way it opens (Pa; below 0: held back until the pressure passes that), set
+         * before each step: a chimney's draught.
+         */
+        public double boost;
         /** This step's edge (set by the world when it builds the network). */
         public FluidEdge edge;
 

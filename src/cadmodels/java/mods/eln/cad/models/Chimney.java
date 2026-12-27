@@ -7,7 +7,6 @@ import java.util.List;
 
 import static mods.eln.cad.models.Mc.box;
 import static mods.eln.cad.models.Mc.prism;
-import static mods.eln.cad.models.OilKit.boltRing;
 
 /**
  * The Chimney's foot (Baughn 2026-11-27): a brick block, the stack's first, with a steel flange on its front (x 0) half
@@ -20,10 +19,8 @@ public final class Chimney {
     static List<Solid> main() {
         List<Solid> m = new ArrayList<>();
         m.add(box(1.0, 0, 0, 16, 16, 16, "brick"));
-        // the flue's flange on the front face, a short collar into the brickwork
+        // the flue's flange on the front face
         m.add(prism('x', 8, 8, 2.75, 0.0, 1.0, "steel", 12));
-        m.add(prism('x', 8, 8, 2.0, 1.0, 1.4, "steel", 12));
-        m.addAll(boltRing('x', 8, 8, 2.35, 1.0, 1.2, 6, "brass", 0.2, 0));
         return m;
     }
 

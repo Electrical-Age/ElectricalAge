@@ -26,14 +26,13 @@ import java.util.Map;
  * The Chimney (ChimneyDescriptor; Baughn 2026-11-27, option C): a small vessel behind the flange on its front (and an
  * opening in its floor, so it can stand right on a furnace's flue), and a stack over it of the bricks stacked on its top (CHIMNEY_BRICKS, up to MAX_STACK blocks counting its own).
  * <p>
- * Gas leaves up the stack inside each fluid step: a gas-only vent to the air as wide as a furnace's own open stack, and
- * the stack's pull, a gas pump to the air whose shut-off rise is the stack draught (as a furnace's own natural
- * draught is modelled). The draught is
+ * Gas leaves up the stack inside each fluid step: a gas-only vent to the air as wide as a furnace's own open stack,
+ * helped along by the stack draught (Vent.boost). The draught is
  * g H (rho_air - rho_gas): a column of gas lighter (hotter) than the air outside pulls, so a tall stack over hot flue
  * gas holds its foot, and the flue piped to it, below the air's pressure, and a natural-draught furnace on it gets more
  * air. Cold air in a stack pulls nothing. Liquid never goes up it: as the liquid nears the top the vent's float shuts
- * (Baughn: piped oil just doesn't escape), and the vessel and its pipe fill. A vacuum breaker lets air in only when the
- * vessel falls well below the outlet's pressure. Its floor opening lets anything down, liquid too: on a furnace's
+ * (Baughn: piped oil just doesn't escape), and the vessel and its pipe fill. Air comes down it only when the
+ * vessel falls below the outlet's pressure. Its floor opening lets anything down, liquid too: on a furnace's
  * flue or a pipe, oil piped into it runs down that way (it still never goes up).
  */
 public class ChimneyElement extends TransparentNodeElement implements FluidDevice {
@@ -52,10 +51,6 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
 
     public FluidNode vessel;
     private FluidDevice.Vent stack, airIn;
-    /** The stack's pull: a gas pump from the vessel's top to the air outside (fixed, 1 atm). */
-    private FluidDevice.Link pull;
-    /** The pull's free flow (m^3/s): a stack's throat, far more than any furnace's flue gas, so the draught decides. */
-    static final double PULL_Q = 0.05;
     private double[] loaded;
     /** Its stack's height (blocks, its own counted), read every second. */
     public int height = 1;
@@ -124,11 +119,6 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         return List.of(stack, airIn);
     }
 
-    @Override
-    public List<FluidDevice.Link> fluidLinks() {
-        return pull == null ? List.of() : List.of(pull);
-    }
-
     /**
      * The stack draught (Pa): g H (rho_air - rho_gas) with rho_air the outside air's at the ambient and rho_gas the gas in
      * its vessel (the stack is taken to be full of it); none if the gas is no lighter than the air.
@@ -155,7 +145,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
 
     /** The stack's brick walls' loss to the air (W/K): a stack left hot by a fire that went out cools over a minute or two. */
     static final double WALL_UA = 0.3;
-    /** The band under the pull's hold over which air starts to come down the stack (Pa). */
+    /** How far the foot falls under the pull's hold before air comes down the stack (Pa). */
     static final double BREAKER_BAND = 15;
 
     @Override
@@ -167,21 +157,20 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         draughtPa = draught(vessel, height, amb);
         outletPa = Water.P_ATM - draughtPa;
         double fl = floatOpen(vessel);
-        stack.open = fl;   // (up the stack to the air, as a furnace's own open stack)
-        pull.h0 = draughtPa;
-        pull.speed = draughtPa > 0.01 ? fl : 0;   // (cold: no pull, and its network may sleep)
-        // (air down the stack only below the pull's hold, over a narrow band: wide, it would slam the vessel back to the
-        // air's pressure each step; review)
-        airIn.open = mods.eln.misc.Utils.limit((outletPa - BREAKER_BAND - vessel.P()) / BREAKER_BAND, 0, 1);
+        stack.open = fl;
+        stack.boost = draughtPa;   // (the stack's gas is lighter than the air by this much, foot to top)
+        // (air down the stack once the foot is BREAKER_BAND under the pull's hold: a check valve inside the step; an
+        // opening set from the last step's pressure let too much in, and out again, every third step)
+        airIn.open = 1;
+        airIn.boost = -draughtPa - BREAKER_BAND;
     }
 
     @Override
     public void afterFluidStep(double dt) {
         if (vessel == null) return;
-        // what went up it this step (both ways out), and what most of it was (the vessel's main gas)
+        // what went up it this step, and what most of it was (the vessel's main gas)
         double kgS = 0;
         if (stack.edge != null) kgS += Math.max(0, stack.edge.flow);
-        if (pull.edge != null) kgS += Math.max(0, pull.edge.flow);
         int most = -1;
         double mostKg = 0;
         for (int id = 0; id < vessel.speciesBound(); id++)
@@ -266,12 +255,6 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         stack.gasOnly = true;
         airIn = new FluidDevice.Vent(v, 1.0, STACK_K);   // (the stack is open: air comes down it as freely as gas goes up)
         airIn.inward = true;
-        FluidNode air = new FluidNode(1.0, v.z, v.height, true);
-        air.fill(0, Water.P_ATM, amb);
-        // (from the vessel's top, as the furnace's draught from its air node's middle: a tall stack holds the foot at its pull)
-        pull = new FluidDevice.Link(v, 1.0, air, 0.5, PORT_K).gasPump(PULL_Q, 0);
-        pull.speed = 0;
-        pull.eta = 1.0;
         connect();
     }
 
