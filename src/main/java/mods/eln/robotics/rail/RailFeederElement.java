@@ -34,11 +34,6 @@ public class RailFeederElement extends TransparentNodeElement implements Machine
         machine = Machines.forElement(this, RailFeederDescriptor.spec());
     }
 
-    /** The wrench turns it any level way; it has no fluid ports. */
-    @Override
-    public void remakePorts() {
-    }
-
     private @Nullable RailNet net() {
         return node.coordonate.world() instanceof ServerLevel l ? RailNet.of(l) : null;
     }

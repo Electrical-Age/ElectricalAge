@@ -221,8 +221,8 @@ needs the stack in that slot to still be a scanner. Screen: `client/gui/XRayScan
 
 ## Robots: a screen without a node
 
-`robotics/bogie/RobotMenu` (`Robotics.ROBOT_MENU`, `eln:robot`; no slots) is opened by using a robot (`RobotBogie.interact`,
-valid within 8 blocks) or its pendant (`RobotPendantItem`, within 128 blocks, while the pendant bound to it is in hand).
+`robotics/bogie/RobotMenu` (`Robotics.ROBOT_MENU`, `eln:robot`; no slots) is opened by using a robot (`RobotBogie.interact`)
+or its pendant (`RobotPendantItem`), and stays open within 128 blocks (the pendant's while the pendant bound to it is in hand).
 What the player presses are vanilla menu buttons (`clickMenuButton`): below 0x100 the bus address, from 0x100 an `Order`
 and the index of its step, from 0x1000 a station by its place in the list last sent. Orders go through
 `RobotCommands.accept`, as the bus's do. The server looks at the robot every 4 ticks and sends a `RobotStatusPayload` when

@@ -141,7 +141,8 @@ public class TransparentNodeDescriptor extends GenericItemBlockUsingDamageDescri
     }
 
 
-    /** The front it takes at this place, given the one the player's look gives: a device that faces what is beside it turns. */
+    /** The front it takes at this place, given the one the player's look gives: a device that faces what is beside it
+     *  turns. Only the one being placed: those beside it stay as the player set them (Baughn 2026-10-31, FluidPlacement). */
     public Direction frontAt(Direction front, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos at) {
         return front;
     }

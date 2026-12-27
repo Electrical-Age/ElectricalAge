@@ -78,8 +78,6 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private long lastGameTime = Long.MIN_VALUE;
     /** After so many ticks without one of its own, what came on the bus meanwhile is old (in slowed time a few are normal). */
     private static final int OLD = 20;
-    /** So often (ticks) clients are told of the motion again while it moves: they go by its pace (MotionFollower), which lag changes. */
-    private static final int RESEND = 10;
     /** Who put it there. */
     private @Nullable UUID owner;
     /** Client: its motion as the server tells it. */
@@ -241,7 +239,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         clock++;
         place(driver.motion().pose(clock));
         entityData.set(STATE, commands.state().ordinal());
-        if (changed || !driver.idle() && clock % RESEND == 0) PacketDistributor.sendToPlayersTrackingEntity(this, RobotMotionPayload.of(getId(), driver.motion(), clock));
+        if (changed || !driver.idle() && clock % MotionFollower.WORD == 0) PacketDistributor.sendToPlayersTrackingEntity(this, RobotMotionPayload.of(getId(), driver.motion(), clock));
     }
 
     /** Client: a motion from the server. */

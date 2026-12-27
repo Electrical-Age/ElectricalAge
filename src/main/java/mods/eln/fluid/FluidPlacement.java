@@ -23,7 +23,9 @@ public final class FluidPlacement {
             return horizontal();
         }
 
-        void remakePorts();
+        /** Its fluid ports, for the front it has now (a device without any has nothing to do). */
+        default void remakePorts() {
+        }
     }
 
     /** The four horizontal fronts: a lone device may take any. */
