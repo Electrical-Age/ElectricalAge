@@ -2277,7 +2277,7 @@ public final class PipeCases {
 
     /**
      * Viscosity in Jade (design-398 6 A, thick liquid crawling through a pipe read as a bug): three separate runs, cold
-     * heavy oil (thick: the line third, in the headline, with the fix), diesel (thin: after the contents) and steam (no
+     * heavy oil (thick: the line fourth, in the headline, with the fix), diesel (thin: after the liquid) and steam (no
      * line: gas); an iron tank of cold heavy oil (third too, before its liquid line); a pipe sensor on a wall, piped to a
      * run of diesel (under its three lines).
      */
@@ -2366,11 +2366,19 @@ public final class PipeCases {
             ctx.line("pipe viscosity: heavy oil " + o + "; diesel " + d + "; steam " + s);
             var ok = new java.util.ArrayList<>(o.keySet());
             var dk = new java.util.ArrayList<>(d.keySet());
-            ctx.check("pipe viscosity: cold heavy oil is thick, third in Jade (its headline), with the fix", ok.indexOf(visc) == 2
+            ctx.check("pipe viscosity: cold heavy oil is thick, fourth in Jade (its headline), with the fix", ok.indexOf(visc) == 3
                 && o.get(visc).startsWith("thick heavy oil, ") && o.get(visc).endsWith("heat or dilute"), "" + o);
-            ctx.check("pipe viscosity: diesel is thin, in details after the contents", dk.indexOf(visc) == dk.indexOf("Contents") + 1
+            ctx.check("pipe viscosity: diesel is thin, in details after the liquid", dk.indexOf(visc) == dk.indexOf(mods.eln.i18n.I18N.tr("Liquid")) + 1
                 && d.get(visc).startsWith("thin diesel, ") && d.get(visc).contains(" mPa s, "), "" + d);
             ctx.check("pipe viscosity: none for steam", !s.containsKey(visc), "" + s);
+            // (how full: a tank's Liquid line, without the details key; Baughn 2026-12-27)
+            String liquid = mods.eln.i18n.I18N.tr("Liquid");
+            double share = mods.eln.fluid.FluidWorld.nodeFor(((PipePart) ctx.voxelByEntity(oil).parts.get(0)).fluid).liquidVolume()
+                / mods.eln.fluid.FluidWorld.nodeFor(((PipePart) ctx.voxelByEntity(oil).parts.get(0)).fluid).volume;
+            ctx.check("pipe fill: 60 % of heavy oil reads so, third in Jade's headline", ok.indexOf(liquid) == 2 && Math.abs(share - 0.6) < 0.02
+                && o.get(liquid).endsWith(" mB, " + mods.eln.misc.Utils.plotPercent(share)), share + " " + o);
+            ctx.check("pipe fill: no line for steam, but in its details", !s.containsKey(liquid)
+                && ctx.voxelByEntity(steam).getWaila(true, 0).containsKey(liquid), "" + s);
         }
     }
 
