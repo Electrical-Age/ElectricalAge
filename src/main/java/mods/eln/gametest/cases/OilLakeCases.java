@@ -87,7 +87,7 @@ public final class OilLakeCases {
      * <li>FLOODED: as STEAM, but the wellhead's inlet starts full of water, as steam condensing in its line left Baughn's
      * (1586877836311138335): the water goes down first, then the steam;</li>
      * <li>COLD_WATER: cold water at 3 bar in place of steam: it goes down, and pays for next to nothing;</li>
-     * <li>WET: as STEAM, with WET_KG of water a tick at the steam's temperature: a film on the inlet's floor, booked as the
+     * <li>WET: as STEAM, with WET_KG of water a tick, and air, at the steam's temperature: a film on the inlet's floor, booked as the
      * water it is and not as most of the stream.</li>
      * </ul>
      */
@@ -165,7 +165,12 @@ public final class OilLakeCases {
                 }
             }
             mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
-                if (mode == Mode.WET) mods.eln.sim.fluid.EaUnits.addWater(well.inlet, WET_KG, mods.eln.sim.fluid.Water.tsat(3e5), false);
+                if (mode == Mode.WET) {   // (with twice as much air: its heat, read as steam's, would book a quarter less water)
+                    double T = mods.eln.sim.fluid.Water.tsat(3e5);
+                    well.inlet.mAir += 2 * WET_KG;
+                    well.inlet.energy += 2 * WET_KG * mods.eln.fluidcore.WaterAir.hAir(T);
+                    mods.eln.sim.fluid.EaUnits.addWater(well.inlet, WET_KG, T, false);
+                }
                 if (++tick == 200) {
                     water0 = well == null ? 0 : field(well, "totalWaterKg");
                     tank0 = (int) pump.producedMb;

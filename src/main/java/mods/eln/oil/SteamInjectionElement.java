@@ -100,7 +100,14 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
         // (how much of the water came as steam, by the enthalpy that went down: the edge's own fLiquid and fVapour go by the
         // port as the step began, and booked a film of water on the inlet's floor as most of the stream)
         double T = inlet.T(), hL = Water.hLiquid(T), hV = inlet.hVapour(T), wet = down.edge.fLiquid + down.edge.fVapour;
-        double steam = (down.deliveredW - down.edge.fAir * mods.eln.fluidcore.WaterAir.hAir(T) - wet * hL) / (hV - hL);
+        double waterW = down.deliveredW - down.edge.fAir * mods.eln.fluidcore.WaterAir.hAir(T);
+        double[] other = down.deliveredSpecies;
+        if (other != null) for (int i = 2; i < other.length; i++)
+            if (other[i] != 0) {
+                var s = mods.eln.sim.fluid.SpeciesRegistry.get().byId(i);
+                waterW -= other[i] * (s.gas() ? s.hVapour(T) : s.hLiquid(T));
+            }
+        double steam = (waterW - wet * hL) / (hV - hL);
         kgPerS = Math.max(0, Math.min(wet, steam));
         waterPerS = wet - kgPerS;
         OilRecovery.get(level).inject(level, r, kgPerS * dt, waterPerS * dt, inlet.T(), mods.eln.sim.Ambient.kelvin(node.coordonate));
