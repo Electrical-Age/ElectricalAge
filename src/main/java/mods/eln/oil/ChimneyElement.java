@@ -68,7 +68,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
             int h = readHeight();
             if (h != height) {
                 height = h;
-                needPublish();
+                needPublish();   // (its foot, drawn far off from a snapshot, is drawn again: ChimneyRender.stack)
             }
         });
     }
@@ -217,7 +217,6 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         super.networkSerialize(stream);
         try {
             stream.writeUTF(venting);
-            stream.writeByte(height);
         } catch (IOException e) {
             e.printStackTrace();
         }

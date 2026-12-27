@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A node that fills up in the middle of a step under a wide gas-only edge (a chimney's stack; a purge valve): the liquid
+ * A node that fills up in the middle of a step under a wide gas-only edge (a chimney's stack): the liquid
  * stays. The edge took its float's opening at the step's start, and boiled liquid off to carry once the gas had gone.
  */
 class GasOnlyFillTest {
@@ -129,6 +129,35 @@ class GasOnlyFillTest {
             }
     }
 
+    /** A chimney whose float has all but shut as the fill starts (its g far under WIDE_G) is as wide as ever: still held. */
+    @Test
+    void aFloatAlmostShutIsStillWide() {
+        for (double openG : new double[]{0.2, Double.NaN}) {
+            double worst = 0;
+            for (double g : new double[]{5e-4, 9e-4})
+                for (int c = 0; c < 20; c++) {
+                    Network net = new Network();
+                    double V = 0.05, R = 287.05, T = 350, atm = 1.01325e5, share = 0.9 + 0.005 * c;
+                    net.add(new Network.Node(V, 0, 1, false).fill(share * V * 958, atm * (1 - share) * V / (R * T), T));
+                    net.add(new Network.Node(1000, 1, 1, true).fill(0, atm * 1000 / (R * 293.15), 293.15));
+                    net.add(new Network.Node(4, 0, 1, false).fill(3600, 1e6 * 0.4 / (R * T), T));
+                    Network.Edge up = net.connect(net.nodes.get(0), 1.0, net.nodes.get(1), 0.0, g);
+                    up.kind = Network.Kind.CHECK;
+                    up.gasOnly = true;
+                    up.openG = openG;
+                    net.connect(net.nodes.get(2), 0.5, net.nodes.get(0), 0.5, 6e-5);
+                    double out = 0;
+                    for (int i = 0; i < 100; i++) {
+                        net.step(0.05);
+                        out += up.moved == null ? 0 : up.moved[0];
+                    }
+                    worst = Math.max(worst, out);
+                }
+            if (Double.isNaN(openG)) assertTrue(worst > 0.05, "judged by its g it lost only " + worst + " kg: the test doesn't bite");
+            else assertTrue(worst < 0.03, worst + " kg of water went out");
+        }
+    }
+
     /** A full line that boils under a purge valve blows its own steam: a narrow valve is never held. */
     @Test
     void aBoilingLineBlowsItsSteam() {
@@ -149,7 +178,8 @@ class GasOnlyFillTest {
                 worst = Math.max(worst, net.nodes.get(0).P());
                 out += up.moved == null ? 0 : up.moved[0];
             }
-            assertTrue(out > 1, dt + " s: it never boiled, " + out + " kg out");
+            // (held to the gas it had, it let out 0.06 kg at 1 s)
+            assertTrue(out > 1, dt + " s: " + out + " kg of steam out, worst " + worst + " Pa");
             assertEquals(0, net.stats.bleedRedos, dt + " s, worst " + worst + " Pa");
         }
     }

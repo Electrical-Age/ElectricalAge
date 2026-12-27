@@ -730,6 +730,7 @@ public final class CoreStep {
             FluidNetwork.Packet pq = e.gasOnly ? FluidNetwork.packet(e.a, 1.0, 0) : pa;
             c.gasOnly = e.gasOnly;
             c.g = conductance(e, pq, dp + pa.rhoHead * Network.G * dz, open);
+            c.openG = e.gasOnly ? conductance(e, pq, dp + pa.rhoHead * Network.G * dz, 1) : Double.NaN;
             c.gBack = e.oneWay() ? Double.NaN : conductance(e, pb, dp + pb.rhoHead * Network.G * dz, open);
             // (a regulator: its set point and mode, the rest of its law in the core's solve)
             c.setPa = e.setPa;

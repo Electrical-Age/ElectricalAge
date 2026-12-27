@@ -131,14 +131,15 @@ public final class ChimneyCases {
      */
     static final class Stacks extends Tall {
         ChimneyElement steel, bricks, cut;
-        int cutBefore;
+        int cutBefore, cutAfter;
+        String gap = "";
 
         public String id() {
             return "chimney_stacks";
         }
 
         public int ticks() {
-            return 70;
+            return 100;
         }
 
         public void build(TestContext ctx) {
@@ -147,9 +148,16 @@ public final class ChimneyCases {
             bricks = chimney(ctx, ctx.at(5, 1, 4), BRICK, net.minecraft.world.level.block.Blocks.BRICKS, 3);
             cut = chimney(ctx, ctx.at(8, 1, 4), 5);
             watch(dt -> {
-                if (++tick != 30) return;
-                cutBefore = cut.height;
-                ctx.level().removeBlock(ctx.at(8, 4, 4), false);
+                if (++tick == 30) {
+                    cutBefore = cut.height;
+                    ctx.level().removeBlock(ctx.at(8, 4, 4), false);
+                } else if (tick == 60) {
+                    cutAfter = cut.height;
+                    gap = crowns(ctx, 8, 2, 6);
+                    BlockPos under = ctx.at(8, 3, 4);
+                    ctx.holding(new net.minecraft.world.item.ItemStack(Oil.BRICK_CHIMNEY_SECTION_ITEM.get()),
+                        p -> ctx.useOn(p, under, net.minecraft.core.Direction.UP, TestContext.top(under)));
+                }
             });
         }
 
@@ -167,8 +175,10 @@ public final class ChimneyCases {
             ctx.check("chimney stacks: steel counts its 3 steel sections, not the brick one", steel.height == 4, "" + steel.height);
             ctx.check("chimney stacks: the top steel section and the brick one are crowned", crowns(ctx, 2, 2, 5).equals("ssCC"), crowns(ctx, 2, 2, 5));
             ctx.check("chimney stacks: plain bricks make no stack", bricks.height == 1, "" + bricks.height);
-            ctx.check("chimney stacks: a section taken out shortens it", cutBefore == 6 && cut.height == 3, cutBefore + " -> " + cut.height);
-            ctx.check("chimney stacks: the section under the gap is crowned", crowns(ctx, 8, 2, 6).equals("sC.sC"), crowns(ctx, 8, 2, 6));
+            ctx.check("chimney stacks: a section taken out shortens it", cutBefore == 6 && cutAfter == 3, cutBefore + " -> " + cutAfter);
+            ctx.check("chimney stacks: the section under the gap is crowned", gap.equals("sC.sC"), gap);
+            ctx.check("chimney stacks: a section put back by hand joins both ways", crowns(ctx, 8, 2, 6).equals("ssssC"), crowns(ctx, 8, 2, 6));
+            ctx.check("chimney stacks: and the stack is whole again", cut.height == 6, "" + cut.height);
         }
     }
 

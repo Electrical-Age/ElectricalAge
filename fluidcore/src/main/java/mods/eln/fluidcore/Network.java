@@ -214,12 +214,14 @@ public final class Network {
          * Gas only (a purge valve, Baughn 2026-11-10: "lets out only gas, never liquid ... it goes by phase"): the
          * stream from a carries a's gas alone (gasDraw), and only as far as its port is above the liquid (a float valve):
          * gasShare = 1 - a's liquid window at the port, taken at the step's start, unless a filled up in the
-         * step (drained). A gas-only REGULATOR (a Flare Stack's
+         * step under a wide one (drained). A gas-only REGULATOR (a Flare Stack's
          * tip, a relief vent) carries a's gas alone too, but at its regulator's flow, not cut by gasShare: its device's
          * float (open) shuts it near full.
          */
         public boolean gasOnly;
         double gasShare = 1;
+        /** Its conductance with its float fully open (NaN: g): how wide it is, however far the float has shut (drained). */
+        public double openG = Double.NaN;
         /** The vapour (not permanent gas) in a (kg) at the step's start (drained). */
         double vapourStart;
         /** Held to the gas a began the step with (drained): the flow (kg/s) and what a kg of it carries. 0: not held. */
@@ -965,9 +967,10 @@ public final class Network {
      */
     static final double BOILED_KG = 0.01;
     /**
-     * The least conductance (kg/(s Pa)) of a gas-only edge that is held (drained). A chimney's stack has 0.03 to 0.3 and
-     * empties its node's gas well inside a step; a purge valve (1e-6, under 1e-3 at 350 bar) can't, and holding it kept
-     * the steam in a line that boils: 100 kW in 50 L went to 4.2 bar instead of 2.8, then burst out.
+     * The least conductance (kg/(s Pa), its float fully open: openG) of a gas-only edge that is held (drained). A chimney's
+     * stack has 0.03 to 0.3 and empties its node's gas well inside a step; a purge valve (1e-6; under 5e-4 for air, steam
+     * and flue gas at 300 bar) can't, and holding it kept the steam in a line that boils (GasOnlyFillTest
+     * aBoilingLineBlowsItsSteam).
      */
     static final double WIDE_G = 1e-3;
     /** The share of its node's gas a held edge bleeds off in the step, and of permanent gas passed that vapour may be. */
@@ -984,7 +987,7 @@ public final class Network {
     private boolean drained() {
         boolean any = false;
         for (Edge e : edges) {
-            if (!e.gasOnly || e.g < WIDE_G || e.kind == Kind.REGULATOR || e.bleed != 0 || e.gasShare <= 0 || e.moved == null || e.a.fixed) continue;
+            if (!e.gasOnly || (Double.isNaN(e.openG) ? e.g : e.openG) < WIDE_G || e.kind == Kind.REGULATOR || e.bleed != 0 || e.gasShare <= 0 || e.moved == null || e.a.fixed) continue;
             double vapour = 0, permanent = 0;
             for (int i = 0; i < e.moved.length - 1; i++)
                 if (permanent(e.a, i)) permanent += e.moved[i];
