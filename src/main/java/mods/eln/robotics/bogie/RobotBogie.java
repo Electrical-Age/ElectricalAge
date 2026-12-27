@@ -8,6 +8,7 @@ import mods.eln.robotics.Robotics;
 import mods.eln.robotics.bogie.Protocol.Result;
 import mods.eln.robotics.motion.Drive;
 import mods.eln.robotics.motion.Footprint;
+import mods.eln.robotics.motion.MotionFollower;
 import mods.eln.robotics.motion.Pose;
 import mods.eln.robotics.motion.RobotMotion;
 import mods.eln.robotics.rail.RailGraph;
@@ -52,8 +53,8 @@ import java.util.function.Consumer;
 
 /**
  * A robot on its rails: an entity that is saved, always upright, and moved only by its RobotDriver. The server's word is
- * the motion (RobotMotion), a pure function of the robot's own clock; each client runs the last one it was sent by a clock
- * of its own. Vanilla's position sync is off both ways: no update interval, and the client swallows any position packet.
+ * the motion (RobotMotion), a pure function of the robot's own clock; each client runs the last one it was sent at the pace
+ * the server's clock has (MotionFollower). Vanilla's position sync is off both ways: no update interval, and the client swallows any position packet.
  * <p>
  * Out of a loaded chunk, or where nothing ticks, it stands still in time: it keeps its places (RailGraphData) and leaves
  * the bus. Only a player can break it.
@@ -77,13 +78,12 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private long lastGameTime = Long.MIN_VALUE;
     /** After so many ticks without one of its own, what came on the bus meanwhile is old (in slowed time a few are normal). */
     private static final int OLD = 20;
-    /** So often (ticks) clients are told of the motion again while it moves: a server that lags falls behind their clocks. */
-    private static final int RESEND = 40;
+    /** So often (ticks) clients are told of the motion again while it moves: they go by its pace (MotionFollower), which lag changes. */
+    private static final int RESEND = 10;
     /** Who put it there. */
     private @Nullable UUID owner;
-    /** Client: the motion and the ticks into it. */
-    private @Nullable RobotMotion shown;
-    private long shownTicks;
+    /** Client: its motion as the server tells it. */
+    private @Nullable MotionFollower shown;
 
     public RobotBogie(EntityType<? extends RobotBogie> type, Level level) {
         super(type, level);
@@ -222,7 +222,10 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         if (getHurtTime() > 0) setHurtTime(getHurtTime() - 1);
         if (getDamage() > 0) setDamage(getDamage() - 1);
         if (level() instanceof ServerLevel l) serverTick(l);
-        else if (shown != null) place(shown.pose(shownTicks++));   // (drawn between here and where the last tick had it, as any entity)
+        else if (shown != null) {
+            shown.tick();
+            place(shown.pose());   // (drawn between here and where the last tick had it, as any entity)
+        }
     }
 
     private void serverTick(ServerLevel l) {
@@ -243,13 +246,13 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** Client: a motion from the server. */
     void follow(RobotMotionPayload p) {
-        boolean first = shown == null;
-        shown = p.motion();
-        shownTicks = p.elapsed();
-        if (first) {
-            place(shown.pose(shownTicks));
-            setOldPosAndRot();
+        if (shown != null) {
+            shown.hear(p.motion(), p.now());
+            return;
         }
+        shown = new MotionFollower(p.motion(), p.now());
+        place(shown.pose());
+        setOldPosAndRot();
     }
 
     @Override

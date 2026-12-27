@@ -11,17 +11,16 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Server -> client: how a robot moves. Sent to everyone tracking it when that changes, and to a player who starts tracking
- * it. The motion starts at tick 0 here, with the ticks of it already gone: the client counts on from there by its own
- * clock (there is no vanilla position sync).
+ * it, and every few ticks while it moves: the motion, and what its clock says now (MotionFollower; there is no vanilla
+ * position sync).
  */
-public record RobotMotionPayload(int entityId, RobotMotion motion, long elapsed) implements CustomPacketPayload {
+public record RobotMotionPayload(int entityId, RobotMotion motion, long now) implements CustomPacketPayload {
     public static final Type<RobotMotionPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Eln.MODID, "robot_motion"));
     public static final StreamCodec<FriendlyByteBuf, RobotMotionPayload> CODEC = StreamCodec.ofMember(RobotMotionPayload::write, RobotMotionPayload::read);
 
     /** Robot entityId's, at tick now of its clock. */
     public static RobotMotionPayload of(int entityId, RobotMotion m, long now) {
-        Segment s = m.segment();
-        return new RobotMotionPayload(entityId, m.with(new Segment(0, s.from(), s.v0(), s.to(), s.vmax(), s.accel())), Math.max(0, now - s.startTick()));
+        return new RobotMotionPayload(entityId, m, now);
     }
 
     void write(FriendlyByteBuf b) {
@@ -32,7 +31,8 @@ public record RobotMotionPayload(int entityId, RobotMotion motion, long elapsed)
         b.writeByte(motion.kind().ordinal());
         b.writeByte(motion.quarters());
         for (double d : new double[]{s.from(), s.v0(), s.to(), s.vmax(), s.accel()}) b.writeDouble(d);
-        b.writeVarLong(elapsed);
+        b.writeVarLong(s.startTick());
+        b.writeVarLong(now);
     }
 
     static RobotMotionPayload read(FriendlyByteBuf b) {
@@ -41,7 +41,8 @@ public record RobotMotionPayload(int entityId, RobotMotion motion, long elapsed)
         int ways = b.readByte();
         var kind = RobotMotion.Kind.values()[Math.floorMod(b.readByte(), 3)];
         int quarters = b.readByte();
-        Segment s = new Segment(0, b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble());
+        double from0 = b.readDouble(), v0 = b.readDouble(), to = b.readDouble(), vmax = b.readDouble(), accel = b.readDouble();
+        Segment s = new Segment(b.readVarLong(), from0, v0, to, vmax, accel);
         return new RobotMotionPayload(id, new RobotMotion(from, Direction.from3DDataValue(ways & 7), kind, Direction.from3DDataValue(ways >> 4 & 7), quarters, s), b.readVarLong());
     }
 
