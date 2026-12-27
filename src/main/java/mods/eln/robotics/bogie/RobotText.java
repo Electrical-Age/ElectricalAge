@@ -1,5 +1,6 @@
 package mods.eln.robotics.bogie;
 
+import mods.eln.robotics.motion.Drive;
 import mods.eln.robotics.bogie.Protocol.Result;
 import mods.eln.robotics.bogie.Protocol.State;
 
@@ -19,6 +20,11 @@ public final class RobotText {
             case WORKING -> tr("Working");
             case FAULT -> tr("Stopped");
         };
+    }
+
+    /** A robot's fault, with its rails' supply: once the power is back, that its order went with it. */
+    public static String fault(Result r, double supply) {
+        return r == Result.LOW_POWER && supply >= Drive.RESUME_SHARE ? tr("Lost power: send it again") : of(r);
     }
 
     public static String of(Result r) {

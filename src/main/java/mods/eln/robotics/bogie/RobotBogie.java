@@ -80,6 +80,8 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private static final int OLD = 20;
     /** Who put it there. */
     private @Nullable UUID owner;
+    /** What a hit does at least: three break it, at any pace (vanilla heals a bare hand's in half a second). */
+    private static final float FIST = 2.5f;
     /** Client: its motion as the server tells it. */
     private @Nullable MotionFollower shown;
 
@@ -331,7 +333,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     /** What a probe reads (Jade). */
     public Map<String, String> waila() {
         ProbeLines l = ProbeLines.of().headline(I18N.tr("State"), RobotText.of(commands.state()));
-        if (commands.fault() != Result.OK) l.headline(I18N.tr("Reason"), RobotText.of(commands.fault()));
+        if (commands.fault() != Result.OK) l.headline(I18N.tr("Reason"), RobotText.fault(commands.fault(), supply(rail())));
         l.headline(I18N.tr("Supply"), Utils.plotPercent(supply(rail())));
         int a = commands.port.address();
         return l.headline(I18N.tr("Address"), a == 0 ? I18N.tr("None") : String.valueOf(a)).detail(I18N.tr("Position"), rail().toShortString())
@@ -340,7 +342,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
-        return source.getEntity() instanceof Player && super.hurtServer(level, source, damage);
+        return source.getEntity() instanceof Player && super.hurtServer(level, source, Math.max(damage, FIST));
     }
 
     @Override

@@ -34,6 +34,8 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
     private int step;
     private Button steps, free;
     private EaField address;
+    /** What was typed there last is no address. */
+    private boolean badAddress;
 
     public RobotScreen(RobotMenu menu, Inventory inventory, Component title) {
         this(menu, inventory, title, ElnLayouts.named("robot"));
@@ -87,10 +89,15 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
         addRenderableWidget(new EaList(leftPos + l.x(), topPos + l.y(), l.w(), l.h(), this::stations, () -> -1, k -> press(RobotMenu.station(k))));
         address = addRenderableWidget(new EaField(leftPos + f.x(), topPos + f.y(), f.w(), address(), v -> {
             float a = EaField.parse(v);
-            press(Float.isNaN(a) ? 0 : Math.clamp(Math.round(a), 0, mods.eln.bus.Packet.MAX_ADDRESS));
+            int n = v.isBlank() || a == 0 ? 0 : Math.round(a);   // (none; no number is 0 here, and so refused)
+            badAddress = !v.isBlank() && a != 0 && (n != a || !mods.eln.bus.Packet.deviceAddress(n));
+            if (!badAddress) press(n);
         }));
         address.setTooltip(Tooltip.create(Component.literal(tr("RS485 address (17–255)"))));
-        free = button("free", "", tr("Use a free address on this bus"), () -> press(menu.status.free()));
+        free = button("free", "", tr("Use a free address on this bus"), () -> {
+            badAddress = false;
+            press(menu.status.free());
+        });
         addRenderableWidget(new EaGauge(leftPos + s.x(), topPos + s.y(), s.w(), s.h(), () -> menu.status == null ? 0 : menu.status.supply(),
             () -> Component.literal(menu.status == null ? "" : tr("Rail supply %1$", Utils.plotPercent(menu.status.supply()))), 2, 2));
         containerTick();
@@ -128,9 +135,10 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
         boolean fault = s.fault() != Protocol.Result.OK, refused = s.refused() != Protocol.Result.OK;
         line(g, "state", RobotText.of(s.state()), s.state() == Protocol.State.FAULT ? ElnScreen.ERROR_TEXT : s.state() == Protocol.State.IDLE ? ElnScreen.LABEL : ElnScreen.OK_TEXT);
         line(g, "where", tr("%1$, facing %2$", s.at().toShortString(), s.facing().getSerializedName()), ElnScreen.LABEL);
-        if (refused || fault) line(g, "fault", RobotText.of(refused ? s.refused() : s.fault()), ElnScreen.ERROR_TEXT);
+        if (refused || fault) line(g, "fault", refused ? RobotText.of(s.refused()) : RobotText.fault(s.fault(), s.supply()), ElnScreen.ERROR_TEXT);
         line(g, "stationsl", s.stations().isEmpty() ? tr("No stations: name one with a pendant") : tr("Send to station:"), ElnScreen.LABEL);
-        if (s.others() > 0) line(g, "bus", tr("Address taken"), ElnScreen.ERROR_TEXT);
+        if (badAddress) line(g, "bus", tr("Only 17 to 255"), ElnScreen.ERROR_TEXT);
+        else if (s.others() > 0) line(g, "bus", tr("Address taken"), ElnScreen.ERROR_TEXT);
         else if (!s.onBus()) line(g, "bus", tr("Not on a bus"), ElnScreen.LABEL);
     }
 

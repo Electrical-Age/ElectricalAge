@@ -201,7 +201,8 @@
      "text": "bus",
      "sample": [
       "Not on a bus",
-      "Address taken"
+      "Address taken",
+      "Only 17 to 255"
      ]
     }
    ],
