@@ -147,6 +147,11 @@ public class ElnModels implements DataProvider {
                 out.add(DataProvider.saveStable(cache, obj("variants", obj("alloy=false", obj("model", "eln:block/tank_cart_load_iron", "y", new com.google.gson.JsonPrimitive(90)),
                     "alloy=true", obj("model", "eln:block/tank_cart_load_alloy", "y", new com.google.gson.JsonPrimitive(90)))), assets.resolve("blockstates/" + name + ".json")));
                 continue;
+            } else if (b instanceof mods.eln.oil.ChimneySectionBlock) {
+                // a chimney's stack: the checked library's models (src/cadmodels Chimney), its top one crowned
+                out.add(DataProvider.saveStable(cache, obj("variants", obj("crown=false", obj("model", "eln:block/" + name),
+                    "crown=true", obj("model", "eln:block/" + name + "_crown"))), assets.resolve("blockstates/" + name + ".json")));
+                continue;
             } else if (b instanceof mods.eln.apitest.ApiTestMachineBlock) {
                 // the GameTests' hidden fixture: a furnace's look (it is furnace-like: FACING and LIT), turned to FACING
                 for (boolean lit : new boolean[]{false, true})

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "crown=false": {
+      "model": "eln:block/steel_chimney_section"
+    },
+    "crown=true": {
+      "model": "eln:block/steel_chimney_section_crown"
+    }
+  }
+}

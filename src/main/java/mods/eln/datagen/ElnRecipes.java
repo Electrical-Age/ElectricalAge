@@ -2496,12 +2496,28 @@ public final class ElnRecipes extends ElnRecipesBase {
             't', findItemStack("Copper Thermal Cable"),
             'P', findItemStack("Copper Plate"));
 
-        // the Chimney (Baughn 2026-11-27): a brick foot with an iron flange for the flue pipe; more bricks stack on it
-        addRecipe(findItemStack("Chimney", 1),
+        // the Chimneys (Baughn 2026-11-27, 2026-12-27): a brick or sheet-iron foot with an iron flange for the flue pipe, and
+        // the sections their stacks are built of
+        addRecipe(findItemStack("Brick Chimney", 1),
             "BBB",
             "PBP",
             "BBB",
             'B', stack(Items.BRICK),
+            'P', findItemStack("Iron Plate"));
+        addRecipe(stack(mods.eln.oil.Oil.BRICK_CHIMNEY_SECTION_ITEM.get(), 2),
+            "B B",
+            "B B",
+            "B B",
+            'B', stack(Items.BRICK));
+        addRecipe(findItemStack("Steel Chimney", 1),
+            "P P",
+            "P P",
+            "PPP",
+            'P', findItemStack("Iron Plate"));
+        addRecipe(stack(mods.eln.oil.Oil.STEEL_CHIMNEY_SECTION_ITEM.get(), 2),
+            "P P",
+            "P P",
+            "P P",
             'P', findItemStack("Iron Plate"));
 
         // the Condenser Coil: a copper coil (copper cable) in an iron drum, a bucket for its sump

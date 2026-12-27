@@ -4,13 +4,14 @@ import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Direction;
 import mods.eln.oil.ChimneyElement;
+import mods.eln.oil.ChimneySectionBlock;
 import mods.eln.oil.Oil;
 import mods.eln.sim.IProcess;
 import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.Water;
 import mods.eln.transparentnode.FuelHeatFurnaceElement;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 
 import java.util.List;
 
@@ -19,20 +20,26 @@ public final class ChimneyCases {
     private ChimneyCases() {
     }
 
-    public static final int CHIMNEY = Ids.transparent("Chimney");
+    public static final int BRICK = Ids.transparent("Brick Chimney"), STEEL = Ids.transparent("Steel Chimney");
 
     public static void addTo(List<TestCase> cases) {
         cases.add(new DraughtByHeight());
+        cases.add(new Stacks());
         cases.add(new LiquidStays());
         cases.add(new OnAFurnace());
         cases.add(new BigFire());
     }
 
-    static ChimneyElement chimney(TestContext ctx, BlockPos p, int bricks) {
-        var c = (ChimneyElement) ctx.placeTransparent(CHIMNEY, p);
+    /** A Brick Chimney with sections of its kind on it. */
+    static ChimneyElement chimney(TestContext ctx, BlockPos p, int sections) {
+        return chimney(ctx, p, BRICK, Oil.BRICK_CHIMNEY_SECTION.get(), sections);
+    }
+
+    static ChimneyElement chimney(TestContext ctx, BlockPos p, int kind, Block section, int sections) {
+        var c = (ChimneyElement) ctx.placeTransparent(kind, p);
         c.front = Direction.XN;
         c.reconnect();
-        for (int i = 1; i <= bricks; i++) ctx.level().setBlockAndUpdate(p.above(i), Blocks.BRICKS.defaultBlockState());
+        for (int i = 1; i <= sections; i++) ctx.level().setBlockAndUpdate(p.above(i), section.defaultBlockState());
         return c;
     }
 
@@ -66,8 +73,8 @@ public final class ChimneyCases {
     }
 
     /**
-     * Hot air (600 K) put once in two chimneys, one brick high and one with 7 bricks on it (8 blocks): the draught is g H
-     * (rho_air - rho_gas), far more in the tall one (the brick scan reads 8), which holds its vessel down at its pull;
+     * Hot air (600 K) put once in two chimneys, one block high and one with 7 sections on it (8 blocks): the draught is g H
+     * (rho_air - rho_gas), far more in the tall one (the scan of its stack reads 8), which holds its vessel down at its pull;
      * ambient air in a third pulls nothing. (What
      * the pull does to a flue is chimney_on_a_furnace's.)
      */
@@ -89,7 +96,7 @@ public final class ChimneyCases {
             cold = chimney(ctx, ctx.at(8, 1, 4), 3);
             watch(dt -> {
                 tick++;
-                for (var c : new ChimneyElement[]{low, tall})   // (hot gas once: its brick walls cool it over a minute or so)
+                for (var c : new ChimneyElement[]{low, tall})   // (hot gas once: its walls cool it over a minute or so)
                     if (c.vessel != null && tick == 2) c.vessel.fill(0, Water.P_ATM, 600);
                 if (tick > 3 && tick <= 30) pLow30 = Math.min(pLow30, tall.pressure());
                 if (tick == 30) {
@@ -114,6 +121,54 @@ public final class ChimneyCases {
             ctx.check("chimney: the tall stack holds its foot down at its pull", pTall < outTall + 10 && pTall < Water.P_ATM - 0.5 * dTall,
                 pTall + " vs outlet " + outTall);
             ctx.check("chimney: air comes down it before its foot falls far under the pull", pLow30 > outTall - 40, pLow30 + " vs outlet " + outTall);
+        }
+    }
+
+    /**
+     * Each kind counts its own sections alone, and only the top one is crowned: a Steel Chimney with 3 steel sections and a
+     * brick one on them is 4 high; plain bricks on a Brick Chimney make no stack; taking a section out of the middle
+     * crowns the one under it and shortens the stack.
+     */
+    static final class Stacks extends Tall {
+        ChimneyElement steel, bricks, cut;
+        int cutBefore;
+
+        public String id() {
+            return "chimney_stacks";
+        }
+
+        public int ticks() {
+            return 70;
+        }
+
+        public void build(TestContext ctx) {
+            steel = chimney(ctx, ctx.at(2, 1, 4), STEEL, Oil.STEEL_CHIMNEY_SECTION.get(), 3);
+            ctx.level().setBlockAndUpdate(ctx.at(2, 5, 4), Oil.BRICK_CHIMNEY_SECTION.get().defaultBlockState());
+            bricks = chimney(ctx, ctx.at(5, 1, 4), BRICK, net.minecraft.world.level.block.Blocks.BRICKS, 3);
+            cut = chimney(ctx, ctx.at(8, 1, 4), 5);
+            watch(dt -> {
+                if (++tick != 30) return;
+                cutBefore = cut.height;
+                ctx.level().removeBlock(ctx.at(8, 4, 4), false);
+            });
+        }
+
+        String crowns(TestContext ctx, int x, int from, int to) {
+            var s = new StringBuilder();
+            for (int y = from; y <= to; y++) {
+                var b = ctx.level().getBlockState(ctx.at(x, y, 4));
+                s.append(!b.hasProperty(ChimneySectionBlock.CROWN) ? '.' : b.getValue(ChimneySectionBlock.CROWN) ? 'C' : 's');
+            }
+            return s.toString();
+        }
+
+        public void measure(TestContext ctx) {
+            unwatch();
+            ctx.check("chimney stacks: steel counts its 3 steel sections, not the brick one", steel.height == 4, "" + steel.height);
+            ctx.check("chimney stacks: the top steel section and the brick one are crowned", crowns(ctx, 2, 2, 5).equals("ssCC"), crowns(ctx, 2, 2, 5));
+            ctx.check("chimney stacks: plain bricks make no stack", bricks.height == 1, "" + bricks.height);
+            ctx.check("chimney stacks: a section taken out shortens it", cutBefore == 6 && cut.height == 3, cutBefore + " -> " + cut.height);
+            ctx.check("chimney stacks: the section under the gap is crowned", crowns(ctx, 8, 2, 6).equals("sC.sC"), crowns(ctx, 8, 2, 6));
         }
     }
 
@@ -153,7 +208,7 @@ public final class ChimneyCases {
     }
 
     /**
-     * A natural-draught Fuel Heat Furnace with a Chimney set straight on its flue: with 9 bricks on it (10 blocks) the
+     * A natural-draught Fuel Heat Furnace with a Chimney set straight on its flue: with 9 sections on it (10 blocks) the
      * furnace draws more air than with the chimney's own block alone, its flue held under the air's pressure.
      */
     static final class OnAFurnace extends Tall {

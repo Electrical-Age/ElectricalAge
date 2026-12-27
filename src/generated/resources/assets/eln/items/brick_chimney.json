@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "eln:item/chimney"
+    "model": "eln:item/brick_chimney"
   }
 }

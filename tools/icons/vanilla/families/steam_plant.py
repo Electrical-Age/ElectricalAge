@@ -274,3 +274,111 @@ def florentine_flask():
     cv.hline(12, 13, 4, FLASK_OIL[1])                                  # the oil arm, out right
     cv.vline(15, 3, 5, STEEL[2])                                       # its flange
     return cv
+
+
+# ---- the chimneys (cadmodels Chimney) ---------------------------------------------------------
+STACK_BRICK = (h('5a2a22'), h('7c3c30'), h('9c5140'), h('b56a55'))     # dark edge, shade, brick, lit
+STACK_MORTAR = h('b09086')
+STACK_STONE = (h('5c5a56'), h('86847e'), h('a3a19a'), h('bdbbb3'))
+STACK_BORE = h('242020')
+
+
+def _shaft(cv, x0, x1, y0, y1, brick):
+    """The round stack between columns x0 and x1: brick courses under light mortar, or a steel pipe."""
+    n = x1 - x0
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            t = (x - x0) / n
+            if brick:
+                c = STACK_BRICK[0] if x in (x0, x1) else STACK_BRICK[3] if t < 0.35 else STACK_BRICK[2] if t < 0.7 else STACK_BRICK[1]
+                if x not in (x0, x1) and (y - y0) % 3 == 2:
+                    c = STACK_MORTAR
+            else:
+                c = STEEL[0] if x in (x0, x1) else STEEL[3] if t < 0.35 else STEEL[2] if t < 0.7 else STEEL[1]
+            cv.set(x, y, c)
+
+
+def _course(cv, x0, x1, y, ramp):
+    cv.hline(x0, x1, y, ramp[2])
+    cv.set(x0, y, ramp[1])
+    cv.set(x1, y, ramp[1])
+
+
+def _flange(cv, y0, y1):
+    """The flue flange on the left, its neck to the body."""
+    cv.vline(1, y0, y1, STEEL[3])
+    cv.vline(2, y0 + 1, y1 - 1, STEEL[1])
+
+
+def brick_chimney():
+    """Brick Chimney: the square brick foot on its stone plinth, soot door in front, flange left, short round mouth on top."""
+    cv = Canvas(16)
+    cv.hline(5, 11, 1, STACK_STONE[3])                                 # the mouth: a stone ring, its bore
+    cv.hline(6, 10, 2, STACK_BORE)
+    cv.set(5, 2, STACK_STONE[2])
+    cv.set(11, 2, STACK_STONE[1])
+    _course(cv, 5, 11, 3, STACK_STONE)
+    _shaft(cv, 4, 12, 4, 4, True)
+    _course(cv, 2, 14, 5, STACK_STONE)
+    _shaft(cv, 3, 13, 6, 12, True)
+    cv.hline(2, 14, 13, STACK_STONE[2])                                # the plinth
+    cv.hline(2, 14, 14, STACK_STONE[1])
+    for y in range(8, 12):                                             # the soot door
+        cv.hline(7, 10, y, IRON_D[1])
+    cv.hline(7, 10, 8, IRON_D[2])
+    cv.set(10, 10, h('c9a24a'))
+    _flange(cv, 7, 11)
+    return cv
+
+
+def steel_chimney():
+    """Steel Chimney: the riveted drum on its bolted plate, soot door in front, flange left, short mouth on top."""
+    cv = Canvas(16)
+    cv.hline(5, 10, 1, IRON_D[2])                                      # the mouth
+    cv.hline(6, 9, 2, STACK_BORE)
+    cv.set(5, 2, IRON_D[1])
+    cv.set(10, 2, IRON_D[1])
+    _shaft(cv, 5, 10, 3, 3, False)
+    _shaft(cv, 4, 11, 4, 4, False)
+    cv.hline(3, 12, 5, IRON_D[2])
+    _shaft(cv, 3, 12, 6, 11, False)
+    cv.hline(3, 12, 12, IRON_D[2])
+    cv.hline(2, 13, 13, IRON_D[2])                                     # the plate
+    cv.hline(2, 13, 14, IRON_D[1])
+    for y in range(7, 11):
+        cv.hline(6, 9, y, IRON_D[1])
+    cv.hline(6, 9, 7, IRON_D[2])
+    cv.set(9, 9, h('c9a24a'))
+    _flange(cv, 6, 10)
+    return cv
+
+
+def brick_chimney_section():
+    """Brick Chimney Section, as its top one: the round, iron-banded shaft and its corbelled stone crown."""
+    cv = Canvas(16)
+    cv.hline(3, 12, 1, STACK_STONE[3])
+    cv.hline(5, 10, 2, STACK_BORE)
+    for x, c in ((3, 2), (4, 3), (11, 2), (12, 1)):
+        cv.set(x, 2, STACK_STONE[c])
+    _course(cv, 3, 12, 3, STACK_STONE)
+    _shaft(cv, 4, 11, 4, 14, True)
+    cv.hline(3, 12, 9, IRON_D[2])
+    cv.set(3, 9, IRON_D[1])
+    cv.set(12, 9, IRON_D[1])
+    return cv
+
+
+def steel_chimney_section():
+    """Steel Chimney Section, as its top one: the flanged pipe under its rain cap."""
+    cv = Canvas(16)
+    cv.hline(6, 9, 1, STEEL[3])                                        # the rain cap
+    cv.hline(4, 11, 2, STEEL[3])
+    cv.hline(3, 12, 3, STEEL[1])
+    cv.set(5, 4, IRON_D[1])                                            # its struts over the dark mouth
+    cv.set(10, 4, IRON_D[1])
+    cv.hline(6, 9, 4, STACK_BORE)
+    cv.hline(4, 11, 5, IRON_D[2])
+    _shaft(cv, 5, 10, 6, 12, False)
+    cv.hline(4, 11, 13, IRON_D[2])                                     # its flange
+    cv.hline(4, 11, 14, IRON_D[1])
+    return cv

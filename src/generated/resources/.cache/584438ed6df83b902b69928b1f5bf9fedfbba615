@@ -1,4 +1,4 @@
-// 26.3	2026-12-27T04:10:05.206278937	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-27T11:50:38.919628698	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 075402a965d76cf272f941159afba5604151a0c6 data/eln/advancement/recipes/misc/1kv_defence_turret.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
@@ -103,6 +103,8 @@ b9d6302b02f7322426a980a05795cf6591194c00 data/eln/advancement/recipes/misc/black
 0422be25ff77f9d9a6e621f5f9e381118a147066 data/eln/advancement/recipes/misc/blue_brush.json
 b85823dd74834547255b7d60faa1cc1280c8c423 data/eln/advancement/recipes/misc/boiler.json
 6d0037aa2ea261dda2553b2391cd33c35592d0fe data/eln/advancement/recipes/misc/boot_rom_chip.json
+5a4fb87b26b0c544d489d04d4fd5920c24656fc4 data/eln/advancement/recipes/misc/brick_chimney.json
+12f370a6ef87cfd96e09c44afec98cb4da2b9f42 data/eln/advancement/recipes/misc/brick_chimney_section.json
 7d99ddf6a770f2d9a3e99f992901d073c6e2cebf data/eln/advancement/recipes/misc/brown_brush.json
 730b64258aa7daeaa776dc6c257d90b8799ceaf8 data/eln/advancement/recipes/misc/bus_i_o_module.json
 e632c9044ec958d3fffa26dfb20675265e3ecf6e data/eln/advancement/recipes/misc/cable_kit_1kv.json
@@ -123,7 +125,6 @@ c1c02f926058e1a5bf383be49d8fad52eb0c9dff data/eln/advancement/recipes/misc/charc
 2c691f10bb24f194337257bb610a228ff40c59ec data/eln/advancement/recipes/misc/cheap_chip.json
 f996e81fb80e515548a6e7a7c20e6807ff52a339 data/eln/advancement/recipes/misc/cheap_electrical_drill.json
 20786f52964ac84ab2f8e645c40b6af3e0d499dd data/eln/advancement/recipes/misc/cheap_ferromagnetic_core.json
-144233975552cbdba8c9234f8bdf8635486b84e9 data/eln/advancement/recipes/misc/chimney.json
 495dad7ca040158c03dae28e27b0da45f191dc33 data/eln/advancement/recipes/misc/combustion_chamber.json
 d4c81ae7f5e3497a7a7df59ab504d6bf97689420 data/eln/advancement/recipes/misc/computer.json
 f3d550ab21bc57e43c5e943ceec6d7aff7f10e52 data/eln/advancement/recipes/misc/condenser_coil.json
@@ -334,6 +335,8 @@ d802b3c38c25ca1e6ec2abe10377f3666a47b3a1 data/eln/advancement/recipes/misc/steam
 febda46518aac7a1a3b44f912d4bf97add471642 data/eln/advancement/recipes/misc/steam_injection_wellhead.json
 3b3894bb499e10bccea06d0524264277edaa9371 data/eln/advancement/recipes/misc/steam_oven.json
 4df6f35aac16de5096e80041b1e8b48ab6a3b553 data/eln/advancement/recipes/misc/steam_turbine.json
+d8922b79dad0da86a44d317c72a98dcab4516dcc data/eln/advancement/recipes/misc/steel_chimney.json
+e01886ae1d39ee02a5691d6057214a064b927c1e data/eln/advancement/recipes/misc/steel_chimney_section.json
 58ed4cec16eb783daddce30bb01edf1e32a58708 data/eln/advancement/recipes/misc/still_pot.json
 64db41bd58f33e20ba7b082b4a155fa8b5980d4a data/eln/advancement/recipes/misc/stone_heat_furnace.json
 6eb149d68fe73de4c46fa56fc4ad01e8303f8d49 data/eln/advancement/recipes/misc/street_light.json
@@ -502,6 +505,8 @@ bd83f8e28296e360fafeb22cf8cab8536161a42c data/eln/recipe/blasting_raw_tungsten_2
 351b690d7cf1b517859cc5b1d42e1e8a944e9634 data/eln/recipe/blue_brush.json
 21f310666ea330b0b32639f49e4acdeb5f6c1be0 data/eln/recipe/boiler.json
 0d0e0b950dc93a99158171a5d2814bea63346253 data/eln/recipe/boot_rom_chip.json
+8c0079fbb90ddb3a77f5575457233bfcbb312354 data/eln/recipe/brick_chimney.json
+eeb0a609e5c2be580410ad7514674954e050ae18 data/eln/recipe/brick_chimney_section.json
 9bf14159b70a5eb86642c34c15c2aca5cd1233c6 data/eln/recipe/brown_brush.json
 7847343d5a748f096ece13561b48c9c3e772a286 data/eln/recipe/bus_i_o_module.json
 2b93f075b343ce6abc763de10699bede268e6670 data/eln/recipe/cable_kit_1kv.json
@@ -522,7 +527,6 @@ a0f7ef8f0e0befaccc272349a2c0c20cc3640b1e data/eln/recipe/carbon_black_burner.jso
 622bc1964dde3ca540d6499d7117580000bad27d data/eln/recipe/cheap_chip.json
 afa583372447fddaf5707f783a659b8429a6b5d5 data/eln/recipe/cheap_electrical_drill.json
 ab676e2387186148a3df59b088cf2d1f4c3a15f4 data/eln/recipe/cheap_ferromagnetic_core.json
-ffd07d2dfb456a18542eb9077bae780c18b227a7 data/eln/recipe/chimney.json
 10859b043b2f46648ba82294d9dd0461b0bd7cc2 data/eln/recipe/combustion_chamber.json
 81d16accfbdaa70b2add90905cf05acadc836c9d data/eln/recipe/computer.json
 02d72ce08660eccaad8a0ef8f6cb772b25f12925 data/eln/recipe/condenser_coil.json
@@ -733,6 +737,8 @@ c4a92d71ecc73f59ecdd4e92dba9ace4eaf4260b data/eln/recipe/steam_condenser.json
 de6b0d86f1b6a83a630f6f99c80a28f8adcf17e5 data/eln/recipe/steam_injection_wellhead.json
 ad38d8978faeb5e64094fb9e2d5f61f950b2a9c1 data/eln/recipe/steam_oven.json
 df4376d994f9e3513bbc771e3a99de8fe92cb599 data/eln/recipe/steam_turbine.json
+11f77d2cbda40c49911ea3ae2b59d45bc06710d1 data/eln/recipe/steel_chimney.json
+836a677df0ad9b101bdf49fc69f64748279dbf7a data/eln/recipe/steel_chimney_section.json
 c71851d4cc0ce5f27eace47575664cb1f3ac2650 data/eln/recipe/still_pot.json
 3f4a24c3fb4412d21f208ff458e45f74a002f7ed data/eln/recipe/stone_heat_furnace.json
 f4f9406ede6ea92137dd5caf98a20da982804e2e data/eln/recipe/street_light.json

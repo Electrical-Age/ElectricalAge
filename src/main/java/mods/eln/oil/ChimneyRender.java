@@ -7,7 +7,7 @@ import mods.eln.node.transparent.TransparentNodeEntity;
 import java.io.DataInputStream;
 import java.io.IOException;
 
-/** The chimney's foot, and smoke out of the top of its stack (anim.Plume, as the flare's) while gas goes up it. */
+/** A chimney's foot, and smoke out of the top of its stack (anim.Plume, as the flare's) while gas goes up it. */
 public class ChimneyRender extends TransparentNodeElementRender {
     final ChimneyDescriptor desc;
     String venting = "";
@@ -22,7 +22,7 @@ public class ChimneyRender extends TransparentNodeElementRender {
     @Override
     public void draw() {
         front.glRotateXnRef();
-        desc.draw();
+        desc.draw(height == 1);
     }
 
     @Override
@@ -45,6 +45,10 @@ public class ChimneyRender extends TransparentNodeElementRender {
         int n = puffs.step(deltaT, plume == mods.eln.anim.Plume.NONE ? 0 : 12);
         if (level == null || n == 0) return;
         var p = tileEntity.getBlockPos();
-        for (int i = 0; i < n; i++) plume.puff(level, p.getX() + 0.5, p.getY() + height + 0.05, p.getZ() + 0.5, 0.2);   // (out of the top brick)
+        for (int i = 0; i < n; i++)
+            if (desc.capped && height > 1) {   // (out all round, between the mouth and the rain cap)
+                double a = level.getRandom().nextDouble() * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
+                plume.puff(level, p.getX() + 0.5 + 0.4 * c, p.getY() + height - 0.2, p.getZ() + 0.5 + 0.4 * s, 0.02, 0.015 * c, 0.015 * s);
+            } else plume.puff(level, p.getX() + 0.5, p.getY() + height + 0.02, p.getZ() + 0.5, 0.18);
     }
 }

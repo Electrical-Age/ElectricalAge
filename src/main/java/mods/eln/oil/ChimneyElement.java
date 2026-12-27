@@ -24,7 +24,8 @@ import java.util.Map;
 
 /**
  * The Chimney (ChimneyDescriptor; Baughn 2026-11-27, option C): a small vessel behind the flange on its front (and an
- * opening in its floor, so it can stand right on a furnace's flue), and a stack over it of the bricks stacked on its top (CHIMNEY_BRICKS, up to MAX_STACK blocks counting its own).
+ * opening in its floor, so it can stand right on a furnace's flue), and a stack over it of the sections of its kind stacked
+ * on its top (ChimneyDescriptor.section, up to MAX_STACK blocks counting its own).
  * <p>
  * Gas leaves up the stack inside each fluid step: a gas-only vent to the air as wide as a furnace's own open stack,
  * helped along by the stack draught (Vent.boost). The draught is
@@ -45,10 +46,6 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
     /** The tallest stack it reads (blocks, its own counted). */
     public static final int MAX_STACK = 32;
     static final double G = 9.81;
-    /** The bricks a stack is built of (a block tag: bricks, stone, deepslate, nether and mud bricks, and more by datapack). */
-    public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> CHIMNEY_BRICKS =
-        net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "chimney_bricks"));
-
     public FluidNode vessel;
     private FluidDevice.Vent stack, airIn;
     private double[] loaded;
@@ -79,7 +76,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
     double stackTimer = 1;
 
     /**
-     * Its stack's height: itself and the chimney bricks straight above it (blocks). Read only while its column is loaded:
+     * Its stack's height: itself and the sections of its kind straight above it (blocks). Read only while its column is loaded:
      * unloaded, or at start-up before the chunk is, it keeps the height it had (saved), so the draught doesn't collapse
      * when nobody is near (review: the simulation runs in unloaded chunks too).
      */
@@ -87,11 +84,12 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         var level = node.coordonate.world();
         BlockPos p = node.coordonate.pos();
         if (!level.isLoaded(p.above())) return height;
+        var section = ((ChimneyDescriptor) transparentNodeDescriptor).section.get();
         int h = 1;
         while (h < MAX_STACK) {
             BlockPos q = p.above(h);
             if (!level.isLoaded(q)) return Math.max(h, height);   // (over the build limit)
-            if (!level.getBlockState(q).is(CHIMNEY_BRICKS)) break;
+            if (!level.getBlockState(q).is(section)) break;
             h++;
         }
         return h;
@@ -151,7 +149,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         return mods.eln.sim.Ambient.kelvin(node.coordonate.world(), node.coordonate.pos().above(height));
     }
 
-    /** The stack's brick walls' loss to the air (W/K): a stack left hot by a fire that went out cools over a minute or two. */
+    /** The stack's walls' loss to the air (W/K): a stack left hot by a fire that went out cools over a minute or two. */
     static final double WALL_UA = 0.3;
     /** How far the foot falls under the pull's hold before air comes down the stack (Pa). */
     static final double BREAKER_BAND = 15;

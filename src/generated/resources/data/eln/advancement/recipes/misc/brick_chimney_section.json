@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipes": "eln:chimney"
+        "recipes": "eln:brick_chimney_section"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "eln:chimney"
+      "eln:brick_chimney_section"
     ]
   }
 }

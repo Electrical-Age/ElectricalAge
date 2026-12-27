@@ -11,6 +11,7 @@ batterybig/batterybighv.obj
 batterychargera/batterychargera.obj
 batterychargerb/batterychargerb.obj
 boiler/boiler.obj
+brickchimney/brickchimney.obj
 capacitorbank/capacitorbank.obj
 carbonblackburner/carbonblackburner.obj
 classiclampsocket/classiclampsocket.obj
@@ -23,7 +24,6 @@ computer/computer.obj
 condenser200v/condenser200v.obj
 condenser50v/condenser50v.obj
 condensercoil/condensercoil.obj
-chimney/chimney.obj
 florentineflask/florentineflask.obj
 dataloggercrtfloor/dataloggercrtfloor.obj
 daylightsensor/daylightsensor.obj
@@ -140,6 +140,7 @@ steaminjection/steaminjection.obj
 steamoven/steamoven.obj
 steamturbine200v/steamturbine200v.obj
 steamturbine50v/steamturbine50v.obj
+steelchimney/steelchimney.obj
 stillpot/stillpot.obj
 stonecache/stonecache.obj
 stonefurnace/stonefurnace.obj

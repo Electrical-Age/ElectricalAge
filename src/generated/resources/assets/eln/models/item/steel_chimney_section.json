@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "eln:item/chimney"
+    "layer0": "eln:item/steel_chimney_section"
   }
 }

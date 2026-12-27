@@ -126,6 +126,8 @@ public final class Palette {
         put("bulb", 255, 236, 170, 4, null);    // the lamp's bulb (the Python's "glow")
         // (Smelter)
         put("brick", 150, 72, 52, 10, (x, y) -> y % 4 == 3 || (x + ((y / 4) % 2 == 1 ? 4 : 0)) % 8 == 7 ? new int[]{-55, -55, -55} : null);
+        put("stackbrick", 152, 78, 60, 12, (x, y) -> y % 4 == 3 || (x + ((y / 4) % 2 == 1 ? 4 : 0)) % 8 == 7 ? new int[]{18, 58, 58} : null);   // a chimney's, light mortar as vanilla's bricks
+        put("stackstone", 142, 140, 134, 8, null);   // a chimney's plinth, course and crown
         // (Smelter)
         put("glow", 255, 255, 255, 0, null);
         // (SteamOven)

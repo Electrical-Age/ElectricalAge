@@ -2197,9 +2197,15 @@
  },
  "eln:transparent_node@5344": {
   "descriptor": "ChimneyDescriptor",
-  "display": "Chimney",
+  "display": "Brick Chimney",
   "kind": "transparent_node",
-  "name": "chimney"
+  "name": "brick_chimney"
+ },
+ "eln:transparent_node@5348": {
+  "descriptor": "ChimneyDescriptor",
+  "display": "Steel Chimney",
+  "kind": "transparent_node",
+  "name": "steel_chimney"
  },
  "eln:transparent_node@5376": {
   "descriptor": "EnergyConverterElnToOtherDescriptor",

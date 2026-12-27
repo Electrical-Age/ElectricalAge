@@ -1,4 +1,4 @@
-// 26.3	2026-12-27T04:10:05.202303322	eln-global/EA models
+// 26.3	2026-12-27T11:50:38.915016015	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -35,10 +35,11 @@
 520b0b2c6c9962d6459b9e0a4797499f5d22a421 assets/eln/blockstates/api_test_machine.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/auto_miner.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/boiler.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/brick_chimney.json
+3b0090c4b76555059873083b831fa906c0283cba assets/eln/blockstates/brick_chimney_section.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/capacitor_bank.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/capacity_oriented_battery.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/carbon_black_burner.json
-6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/chimney.json
 f129897addd25f967e19a97a4f915b341261ab7a assets/eln/blockstates/cinnabar_ore.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/computer.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/condenser_coil.json
@@ -105,6 +106,8 @@ d1ded4e12a77c8c2a0166508f6ac2db69ab99c80 assets/eln/blockstates/servo_rail.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/steam_injection_wellhead.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/steam_oven.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/steam_turbine.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/steel_chimney.json
+4a5bae179a328dfab3565e9ac6e6e6c71a9feae0 assets/eln/blockstates/steel_chimney_section.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/still_pot.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/stone_heat_furnace.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/tachometer.json
@@ -210,6 +213,8 @@ ee011fe699481f3e2f4f72b8ef1dce937f3dff6d assets/eln/items/black_brush.json
 455bb8c075ef804a67f6c3def780a8e7e147209f assets/eln/items/blue_brush.json
 11d8e05d7d4c49afc10498780c82c071c42ab4fa assets/eln/items/boiler.json
 8da720730443b154c9f0150d9a82a6abf862012b assets/eln/items/boot_rom_chip.json
+ee94c35a493f041287159c997481515a0e39d16c assets/eln/items/brick_chimney.json
+aa2713ce8083d22ca359bafad60c2e226b8497ea assets/eln/items/brick_chimney_section.json
 4e6ec02f2a448b5dc61acd4cb001db2bf89175ab assets/eln/items/brown_brush.json
 1590ef9c11774d7b50f1bdd1b9e3c57b16951db8 assets/eln/items/bus_io_module.json
 428fd7f68626aad51e46092583e772a65491f935 assets/eln/items/cable_kit_1kv.json
@@ -231,7 +236,6 @@ a915ec2cfca7a70816ec77e554864bfaf06e22dc assets/eln/items/casing.json
 54c73cdeae61d72e7dfca65d5655d763c6a23b82 assets/eln/items/cheap_chip.json
 76b341a7ed092dde68fc920f40b4daf9645cea82 assets/eln/items/cheap_electrical_drill.json
 75599ffe285eb46bc0a5ed45a7da5ed746cc6cac assets/eln/items/cheap_ferromagnetic_core.json
-3835661a5dfc38146692a19ec50ccf6bbaa5673e assets/eln/items/chimney.json
 ba615ac186a982885f7bfd849b6a46919ccc56c1 assets/eln/items/chisel.json
 f560f5eda8ce5d031e9132c276204bb60b71dcd0 assets/eln/items/cinnabar_dust.json
 25bc81a2d15fd985d4ded7d263222fc97ed6408c assets/eln/items/cinnabar_ore.json
@@ -493,6 +497,8 @@ d24ffb983231782ab81f445b6600749d145b89a6 assets/eln/items/station_marker.json
 9419d74e29c682a6d664170f063dd973a0898acd assets/eln/items/steam_injection_wellhead.json
 0a5420dad554eca037ba807beb9837751b42e535 assets/eln/items/steam_oven.json
 f5be8cbae972b0a222f2b97523926ae36187a761 assets/eln/items/steam_turbine.json
+525d6ab927c345e8a94a5cfd5869fd6935cc40d8 assets/eln/items/steel_chimney.json
+d370b78bad7bc0c87a99897fec4d296071f4c018 assets/eln/items/steel_chimney_section.json
 741d61494f9a1237357f2220950bab08558b865c assets/eln/items/still_pot.json
 7673b321165d9e22db59d2bf13173c3dfa78066e assets/eln/items/stone_heat_furnace.json
 4f821cb69637a405c1e173be16701f19b1b9fdca assets/eln/items/streetlight.json
@@ -681,6 +687,8 @@ a156b4526875a4a67867cba5f6306a8bfde04fb7 assets/eln/models/item/blown_lead_fuse.
 0b32ee436dbf7cfb34aef91f60ec27be6269e26e assets/eln/models/item/blue_brush.json
 5eca7634d5089f96ad0bb4b99e1c4544f5ec94ab assets/eln/models/item/boiler.json
 f6a7b3158fb7d2cd9519bbb3505b0ce2b8abdf82 assets/eln/models/item/boot_rom_chip.json
+4a845d0b8366eb829a41104106306c5c2ba503d6 assets/eln/models/item/brick_chimney.json
+5aad1240121fdda2098bfe790b1dd7f08cf789ac assets/eln/models/item/brick_chimney_section.json
 3692a38ccb89b9e11066bb03b638e63ed63d39c3 assets/eln/models/item/brown_brush.json
 6a6bc5f4771d1508f439772f0bb5221a95b9f699 assets/eln/models/item/bus_io_module.json
 2455775bc80773a47711382cd52ea8514840bac1 assets/eln/models/item/bus_io_module_3d.json
@@ -706,7 +714,6 @@ ccab4471b309e90a6f273d50e50f9ad1052fb4ff assets/eln/models/item/casing.json
 bf73432e1181339472b745af9693c30e46be8c6d assets/eln/models/item/cheap_chip.json
 826d5304e14e80c2632d1bb8f9b89c816d1450fe assets/eln/models/item/cheap_electrical_drill.json
 232731e48152ff4ac53adf38b3996ec6cf194cae assets/eln/models/item/cheap_ferromagnetic_core.json
-6e00810780304e981cf4791163ceef9021cc6e6a assets/eln/models/item/chimney.json
 37a5be76f1064db47696ffa1f69f48bec24a1b7b assets/eln/models/item/chisel.json
 1e993688c3c963644d34a0e55dc75de19cb99daf assets/eln/models/item/cinnabar_dust.json
 a9953e6a49c74c057dac9d99d58d72189660a69d assets/eln/models/item/coal_dust.json
@@ -1068,6 +1075,8 @@ e71b9d2de98ff0b2c7973a222308685b11ae6690 assets/eln/models/item/steam_cracker.js
 5e84f459a170388d992107a67a11427a8505a577 assets/eln/models/item/steam_oven_3d.json
 1ad10bb23f5a1ed79129d5cedc9760acd3a70ab7 assets/eln/models/item/steam_turbine.json
 8e835b5350ed3fe674a792114b186e8fb3906a03 assets/eln/models/item/steam_turbine_3d.json
+c31433e463bd7f6ad098991c82690881574c9f18 assets/eln/models/item/steel_chimney.json
+f659988af155a7dd9ace6f09bc41645630bfe299 assets/eln/models/item/steel_chimney_section.json
 48d55dac32ee646e984d9149d19bf563a665bcdc assets/eln/models/item/still_pot.json
 215449c06675518ad1f5a2b5af777d6ae2514cc3 assets/eln/models/item/stone_heat_furnace.json
 0adeb700d126d3b2a069b69bcbb150612ee445c6 assets/eln/models/item/stone_heat_furnace_3d.json

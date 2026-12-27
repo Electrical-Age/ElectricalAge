@@ -6,6 +6,8 @@
     "eln:cinnabar_ore",
     "eln:deepslate_lead_ore",
     "eln:tank_loading_station",
-    "eln:well_casing"
+    "eln:well_casing",
+    "eln:brick_chimney_section",
+    "eln:steel_chimney_section"
   ]
 }
