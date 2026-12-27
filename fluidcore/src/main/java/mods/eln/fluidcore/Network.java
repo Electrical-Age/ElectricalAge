@@ -220,8 +220,8 @@ public final class Network {
          */
         public boolean gasOnly;
         double gasShare = 1;
-        /** The gas in a (kg) at the step's start (drained). */
-        double gasStart;
+        /** The vapour (not permanent gas) in a (kg) at the step's start (drained). */
+        double vapourStart;
         /** Held to the gas a began the step with (drained): the flow (kg/s) and what a kg of it carries. 0: not held. */
         double bleed;
         double[] bleedDraw;
@@ -960,34 +960,48 @@ public final class Network {
         }
     }
 
-    /** What a gas-only edge may carry out over the gas its node began the step with before it is held to that gas (kg). */
-    static final double BLEED_KG = 1e-4;
-    /** The share of its node's gas a held edge bleeds off in the step. */
-    static final double BLEED_SHARE = 0.98;
+    /**
+     * The liquid a gas-only edge may boil off in a step before it is held to its node's gas (kg). Only a wide vent on a
+     * node that filled up in the step (a chimney's stack) comes near it: a purge valve boils off a gram at most, and goes
+     * on as it is.
+     */
+    static final double BOILED_KG = 0.01;
+    /** The share of its node's gas a held edge bleeds off in the step, and of permanent gas passed that vapour may be. */
+    static final double BLEED_SHARE = 0.98, VAPOUR_SHARE = 0.1;
 
     /**
-     * Mark (bleed -1) each gas-only edge whose node ended the step full to its port, and that carried out more than the gas
-     * the node began with: the liquid came up in mid-step, and with no gas left the edge boiled liquid off to carry (a
-     * chimney's wide stack, filled at 10 bar, let 1.4 kg of water out in one tick). True if it marked any. Shutting such an
-     * edge for the step instead left a line's last air in it for good: a purge valve never bled it. Gas blown through a
-     * node that stays part empty isn't touched. (A gas-only REGULATOR, a flare's tip, isn't held.)
+     * Mark (bleed -1) each gas-only edge whose node ended the step full to its port, and that boiled liquid off to carry:
+     * more vapour out than the node began with, over BOILED_KG and what the permanent gas passed takes along. The liquid
+     * came up in mid-step and left no gas (a chimney's wide stack, filled at 10 bar, let 1.4 kg of water out in one tick).
+     * True if it marked any. Not all it carries counts: air pumped through a nearly full line goes in and out within the
+     * step, and held to the gas it began with, the line rose to the pump's pressure. (A gas-only REGULATOR, a flare's tip,
+     * isn't held.)
      */
     private boolean drained() {
         boolean any = false;
         for (Edge e : edges) {
             if (!e.gasOnly || e.kind == Kind.REGULATOR || e.bleed != 0 || e.gasShare <= 0 || e.moved == null || e.a.fixed) continue;
-            double out = 0;
-            for (int i = 0; i < e.moved.length - 1; i++) out += e.moved[i];
-            if (out <= e.gasStart + BLEED_KG || e.a.fluid.liquidWindow(e.fa) < 0.5) continue;
+            double vapour = 0, permanent = 0;
+            for (int i = 0; i < e.moved.length - 1; i++)
+                if (permanent(e.a, i)) permanent += e.moved[i];
+                else vapour += e.moved[i];
+            if (vapour <= e.vapourStart + BOILED_KG + VAPOUR_SHARE * permanent || e.a.fluid.liquidWindow(e.fa) < 0.5) continue;
             e.bleed = -1;
             any = true;
         }
         return any;
     }
 
-    /** Hold a gas-only edge to the gas its node has now, at the step's start: that much over dt, of that make-up. */
-    private static void setBleed(Edge e, double dt) {
-        e.bleed = Math.max(BLEED_SHARE * e.gasStart / dt, Double.MIN_NORMAL);
+    /**
+     * Hold a gas-only edge to the gas its node has now, at the step's start: that much over dt, of that make-up, shared
+     * with the other held edges on the node.
+     */
+    private void setBleed(Edge e, double dt) {
+        int held = 0;
+        for (Edge o : edges) if (o.bleed != 0 && o.a == e.a) held++;
+        double gas = 0;
+        for (int i = 0; i < C() - 1; i++) gas += e.a.fluid.vapourMass(i);
+        e.bleed = Math.max(BLEED_SHARE * gas / dt / held, Double.MIN_NORMAL);
         e.bleedDraw = e.a.fluid.gasDraw().clone();
     }
 
@@ -1029,11 +1043,11 @@ public final class Network {
             e.rhoA = !f ? Double.NaN : e.kind == Kind.TURBINE ? e.a.fluid.rhoGas() : e.gas ? gasDraw(e) : rhoDraw(e.a, e.fa);
             e.rhoB = f ? rhoDraw(e.b, e.fb) : Double.NaN;
             e.rhoG = f && e.kind == Kind.PUMP && e.gas ? e.a.fluid.rhoGas() : Double.NaN;
+            e.bleed = 0;
             if (e.gasOnly) {
                 e.gasShare = Math.max(0, 1 - e.a.fluid.liquidWindow(e.fa));
-                e.bleed = 0;
-                e.gasStart = 0;
-                for (int i = 0; i < C() - 1; i++) e.gasStart += e.a.fluid.vapourMass(i);
+                e.vapourStart = 0;
+                for (int i = 0; i < C() - 1; i++) if (!permanent(e.a, i)) e.vapourStart += e.a.fluid.vapourMass(i);
             }
             // (once a step, never mid-step: an exchange switching between iterations would stall Newton. Liquid that
             // reaches a dry port during the step starts it at the next)
@@ -1059,16 +1073,17 @@ public final class Network {
         overBudget = false;
         boolean aborted = false;
         try {
-            long failures = stats.failures;
+            long failures = stats.failures, cut = stats.cut;
             advance(free, y0, dt);
             // (a node filled up under a gas-only edge in this step: again from its start, that edge bleeding off the gas it
             // had; the liquid may then reach another such edge. Out of time, the step stays as it came out)
-            for (int pass = 0; pass < edges.size() && !overBudget && drained(); pass++) {
+            for (int pass = 0; pass < edges.size() && !overBudget && System.nanoTime() < deadline && drained(); pass++) {
                 stats.bleedRedos++;
                 stats.failures = failures;
+                stats.cut = cut;
                 restore(free, y0);
                 clearMoves(free);
-                for (Edge e : edges) if (e.bleed < 0) setBleed(e, dt);
+                for (Edge e : edges) if (e.bleed != 0) setBleed(e, dt);
                 done = 0;
                 progressed = false;
                 stepSubsteps = 0;

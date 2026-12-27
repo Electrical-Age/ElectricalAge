@@ -14,7 +14,7 @@ class GasOnlyFillTest {
     static double[] fill(double share, double bar, double gIn, double dt, double seconds) {
         Network net = new Network();
         double V = 0.05, R = 287.05, T = 293.15, atm = 1.01325e5;
-        net.add(new Network.Node(V, 0, 1, false).fill(share * V * 998, atm * (1 - share) * V / (R * T), T));
+        net.add(new Network.Node(V, 0, 1, false).fill(share * V * 958, atm * (1 - share) * V / (R * T), T));
         net.add(new Network.Node(1000, 1, 1, true).fill(0, atm * 1000 / (R * T), T));
         net.add(new Network.Node(4, 0, 1, false).fill(3600, bar * 1e5 * 0.4 / (R * T), T));
         Network.Edge up = net.connect(net.nodes.get(0), 1.0, net.nodes.get(1), 0.0, 0.2);
@@ -57,7 +57,7 @@ class GasOnlyFillTest {
                 for (double dt : new double[]{0.05, 1}) {
                     Network net = new Network();
                     double V = 0.003, R = 287.05, T = 293.15, atm = 1.01325e5;
-                    net.add(new Network.Node(V, 0, 1, false).fill(0.5 * V * 998, atm * 0.5 * V / (R * T), T));
+                    net.add(new Network.Node(V, 0, 1, false).fill(0.5 * V * 958, atm * 0.5 * V / (R * T), T));
                     net.add(new Network.Node(1000, 1, 1, true).fill(0, atm * 1000 / (R * T), T));
                     net.add(new Network.Node(4, 0, 1, false).fill(3600, bar * 1e5 * 0.4 / (R * T), T));
                     Network.Edge up = net.connect(net.nodes.get(0), 1.0, net.nodes.get(1), 0.0, 1e-6);
@@ -82,8 +82,8 @@ class GasOnlyFillTest {
                 for (int c = 0; c < 5; c++) {
                     Network net = new Network();
                     double V = 0.05, R = 287.05, T = 293.15, atm = 1.01325e5, share = 0.8 + 0.03 * c;
-                    net.add(new Network.Node(V, 0, 1, false).fill(share * V * 998, atm * (1 - share) * V / (R * T), T));
-                    net.add(new Network.Node(V, 0, 1, false).fill((share - 0.05) * V * 998, atm * (1.05 - share) * V / (R * T), T));
+                    net.add(new Network.Node(V, 0, 1, false).fill(share * V * 958, atm * (1 - share) * V / (R * T), T));
+                    net.add(new Network.Node(V, 0, 1, false).fill((share - 0.05) * V * 958, atm * (1.05 - share) * V / (R * T), T));
                     net.add(new Network.Node(1000, 1, 1, true).fill(0, atm * 1000 / (R * T), T));
                     net.add(new Network.Node(4, 0, 1, false).fill(3600, 1e6 * 0.4 / (R * T), T));
                     Network.Edge[] up = new Network.Edge[2];
@@ -101,5 +101,31 @@ class GasOnlyFillTest {
                     }
                     assertTrue(out < 0.02, String.format("%.2f s, g %.0e, from %.2f: %.3f kg of water went out", dt, gIn, share, out));
                 }
+    }
+
+    /** Air pumped through a nearly full line goes out at its purge valve: no step run twice, no pressure built up. */
+    @Test
+    void airThroughANearlyFullLineGoesOut() {
+        for (double kgS : new double[]{0.001, 0.005})
+            for (double dt : new double[]{0.05, 1}) {
+                Network net = new Network();
+                double V = 0.003, R = 287.05, T = 293.15, atm = 1.01325e5;
+                net.add(new Network.Node(V, 0, 1, false).fill(0.995 * V * 958, atm * 0.005 * V / (R * T), T));
+                net.add(new Network.Node(1000, 1, 1, true).fill(0, atm * 1000 / (R * T), T));
+                net.add(new Network.Node(1000, 1, 1, true).fill(0, 10 * atm * 1000 / (R * T), T));
+                Network.Edge up = net.connect(net.nodes.get(0), 1.0, net.nodes.get(1), 0.0, 1e-6);
+                up.kind = Network.Kind.CHECK;
+                up.gasOnly = true;
+                net.connect(net.nodes.get(2), 1.0, net.nodes.get(0), 1.0, kgS / 9e5);
+                double worst = 0;
+                for (int i = 0; i < 60 / dt; i++) {
+                    net.step(dt);
+                    worst = Math.max(worst, net.nodes.get(0).P());
+                }
+                String at = String.format("%.0f g/s, %.2f s", 1000 * kgS, dt);
+                assertEquals(0, net.stats.bleedRedos, at);
+                // (the narrow valve, most of its port under water, needs a third of a bar for 5 g/s; the pump has 10)
+                assertTrue(worst < 2 * atm, at + ": " + worst + " Pa");
+            }
     }
 }
