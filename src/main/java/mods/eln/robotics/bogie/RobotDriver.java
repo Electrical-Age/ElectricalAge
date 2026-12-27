@@ -216,6 +216,11 @@ public final class RobotDriver {
         ended = ending = r;
     }
 
+    /** How the last command came out, if ended() hasn't told it yet. */
+    public @Nullable Result untold() {
+        return ended;
+    }
+
     /** How the last command came out, once: null: nothing new. */
     public @Nullable Result ended() {
         Result r = ended;

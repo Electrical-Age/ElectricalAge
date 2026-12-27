@@ -127,12 +127,22 @@ public final class RobotBogieCases {
             c.after(120, () -> {
                 c.check("facing east", r.facing() == Direction.EAST && r.getDirection() == Direction.EAST, r.facing() + ", " + r.getDirection());
                 c.check("no such station", r.commands.accept(new Command.Goto("attic")) == Result.INVALID, "");
+                c.check("one search a tick", r.commands.accept(new Command.Goto("top")) == Result.BUSY, "");
+            });
+            c.after(121, () -> {
                 c.check("off to one", r.commands.accept(new Command.Goto("top")) == Result.OK, "");
             });
             c.after(260, () -> {
                 c.check("up there", r.rail().equals(a.east(4).above(3)) && r.driver().idle(), at(c, r));
                 c.check("no rail further up", r.commands.accept(new Command.Move(Direction.UP, 1)) == Result.NO_RAIL, "");
                 c.check("down, as far as there are rails", r.commands.accept(new Command.Move(Direction.DOWN, 9)) == Result.OK, "");
+                c.check("not to another dimension", r.teleport(new net.minecraft.world.level.portal.TeleportTransition(l.getServer().getLevel(net.minecraft.world.level.Level.NETHER),
+                    r.position(), Vec3.ZERO, 0, 0, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING)) == null && !r.isRemoved(), "");
+            });
+            boolean[] was = {false};
+            for (int t = 261; t < 328; t++) c.after(t, () -> {
+                if (was[0] && r.driver().idle()) c.check("its lamp goes from amber to red, not green between", r.shownState() == Protocol.State.FAULT, r.shownState() + "");
+                was[0] = !r.driver().idle();
             });
         }
 
@@ -364,7 +374,8 @@ public final class RobotBogieCases {
                 l.addFreshEntity(b);
                 r = b;
             });
-            c.after(44, () -> read(Protocol.REG_SEQ));
+            c.after(43, () -> mods.eln.robotics.rail.RailNet.of(l).leave(r));   // (as when its chunk is hidden, and shown again without a word)
+            c.after(46, () -> read(Protocol.REG_SEQ));
             c.after(120, () -> {
                 read(Protocol.REG_SEQ);
                 read(Protocol.REG_LAST_SEQ);

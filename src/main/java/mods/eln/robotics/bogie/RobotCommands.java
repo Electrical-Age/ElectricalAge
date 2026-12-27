@@ -34,6 +34,8 @@ public final class RobotCommands {
     private final Retries retries = new Retries();
     private @Nullable Request running;
     private int lastSeq;
+    /** The robot's tick of its last search for a way. */
+    private long searched = -1;
     private Result lastResult = Result.OK, fault = Result.OK;
 
     RobotCommands(RobotBogie robot) {
@@ -44,8 +46,14 @@ public final class RobotCommands {
     /** Why it stands still: how the last move went wrong, or what is wrong right now; OK: nothing. */
     public Result fault() {
         if (robot.driver().stalled()) return Result.LOW_POWER;
-        if (fault != Result.OK) return fault;
+        Result r = robot.driver().untold() == null ? fault : faultOf(robot.driver().untold());
+        if (r != Result.OK) return r;
         return robot.onRail() ? Result.OK : Result.NO_RAIL;
+    }
+
+    /** An end's fault: being told to stop is none. */
+    private static Result faultOf(Result end) {
+        return end == Result.STOPPED ? Result.OK : end;
     }
 
     public Protocol.State state() {
@@ -69,6 +77,10 @@ public final class RobotCommands {
         if (!robot.driver().idle()) return Result.BUSY;
         if (!robot.onRail()) return Result.NO_RAIL;
         if (robot.supply(robot.rail()) < Drive.STALL_SHARE) return Result.LOW_POWER;
+        if (c instanceof Command.Goto) {   // (one search a tick, whoever asks)
+            if (searched == robot.clock()) return Result.BUSY;
+            searched = robot.clock();
+        }
         List<RobotDriver.Step> todo = switch (c) {
             case Command.Describe d -> null;
             case Command.Stop s -> null;
@@ -99,7 +111,7 @@ public final class RobotCommands {
     void settle() {
         Result r = robot.driver().ended();
         if (r == null) return;
-        fault = r == Result.STOPPED ? Result.OK : r;
+        fault = faultOf(r);
         lastResult = r;
         Request q = running;
         running = null;
@@ -115,7 +127,7 @@ public final class RobotCommands {
 
     // ---- the bus
 
-    /** Every packet that came since the last tick; one order to a station a tick (it may look all over the rails). */
+    /** Every packet that came since the last tick. */
     void serve() {
         for (Packet p; (p = port.poll()) != null; ) {
             if (port.address() == 0 || p.target() != port.address() || !Packet.deviceAddress(p.source())) continue;
@@ -123,7 +135,6 @@ public final class RobotCommands {
             else if (p.type() == PacketType.DATA && Op.byId(p.index()) instanceof Op op && p.dataLength() > 0) {
                 byte[] d = p.data();
                 request(p.source(), d[0] & 0xFF, op, Arrays.copyOfRange(d, 1, d.length));
-                if (op == Op.GOTO_STATION) return;
             }
         }
     }

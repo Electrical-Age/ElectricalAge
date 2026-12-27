@@ -37,6 +37,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -368,7 +369,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** Its rails are in this level. */
     @Override
-    public boolean canTeleport(Level from, Level to) {
-        return from == to;
+    public @Nullable Entity teleport(TeleportTransition to) {
+        return to.newLevel() == level() ? super.teleport(to) : null;
     }
 }
