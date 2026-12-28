@@ -84,6 +84,12 @@ public final class RobotPart extends PartEntity<RobotBogie> {
         return getParent().hurtServer(level, source, damage);
     }
 
+    /** (It hits the robot itself too: once is enough.) */
+    @Override
+    public boolean ignoreExplosion(net.minecraft.world.level.Explosion explosion) {
+        return true;
+    }
+
     @Override
     public ItemStack getPickResult() {
         return new ItemStack(module.type.item());

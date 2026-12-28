@@ -102,6 +102,9 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     /** What is bolted onto it. Change them only through attach, takeOff and follow. */
     public RobotModules modules = new RobotModules();
     private RobotPart[] parts = {};
+    /** Where the parts were last put; null: anew. */
+    private @Nullable Pose placed;
+    private double placedMast;
     /** The tree it is felling, and how the last one came out, till that is told. */
     private @Nullable SawJob job;
     private @Nullable Result jobEnded;
@@ -113,8 +116,9 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private static final int OLD = 20;
     /** Who put it there. */
     private @Nullable UUID owner;
-    /** What a hit does at least: three break it, unhurried too (vanilla heals a bare hand's in half a second). */
-    private static final float FIST = 2.5f;
+    /** What a hit does at least, and the ticks one point of it takes to heal: three break it, unhurried too, and never two of a bare hand's. */
+    private static final float FIST = 1.9f;
+    private static final int HEAL = 4;
     /** Client: its motion as the server tells it. */
     private @Nullable MotionFollower shown;
     /** ... and how far its mast was out a tick ago. */
@@ -168,8 +172,10 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private void place(Pose p) {
         setPos(p.x(), p.y() - SIZE / 2, p.z());
         setYRot(p.yaw());
-        if (parts.length == 0) return;
         double mast = mast();
+        if (parts.length == 0 || p.equals(placed) && mast == placedMast) return;
+        placed = p;
+        placedMast = mast;
         for (RobotPart q : parts) q.place(p, mast);
     }
 
@@ -215,7 +221,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
             if (m.type != ModuleType.SAW) continue;
             any = true;
             BlockPos at = cell(m).relative(RobotModules.toWorld(m.facing(), facing()));
-            if (!level().isLoaded(at)) no = Result.UNLOADED_EDGE;
+            if (!ticks(server(), at)) no = Result.UNLOADED_EDGE;
             else if (timeStops.test(level(), at)) no = Result.STASIS;
             else if (level().getBlockState(at).is(net.minecraft.tags.BlockTags.LOGS)) {
                 job = SawJob.at(at, who);
@@ -261,11 +267,13 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     /** Its modules are others now: so are its parts, here and in the level (which asks for them itself only as it adds or drops the robot). */
     private void setParts() {
         RobotPart[] was = parts;
+        placed = null;
         parts = modules.all().stream().map(m -> Arrays.stream(was).filter(q -> q.module == m).findFirst().orElseGet(() -> {
-            if (m.crate() != null) m.crate().near = p -> !isRemoved() && modules.get(m.at) == m && p.distanceToSqr(position()) < REACH * REACH;
-            return new RobotPart(this, m);
+            RobotPart q = new RobotPart(this, m);
+            if (m.crate() != null) m.crate().near = p -> !isRemoved() && p.level() == level() && modules.get(m.at) == m && q.distanceToSqr(p) < REACH * REACH;
+            return q;
         })).toArray(RobotPart[]::new);
-        if (!isAddedToLevel()) return;
+        if (level().getEntity(getId()) != this) return;   // (not isAddedToLevel: that stays false after its chunk was hidden and shown again)
         if (level() instanceof ServerLevel l) {
             var all = ((ServerLevelParts) l).eln$parts();
             for (RobotPart q : was) all.remove(q.getId());
@@ -437,11 +445,16 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         return clear(footprint(driver.motion().mast()).turning(at, facing, clockwise));
     }
 
+    /** Is this loaded, and do things tick there? */
+    public static boolean ticks(ServerLevel l, BlockPos p) {
+        return l.isLoaded(p) && l.isPositionEntityTicking(p);
+    }
+
     /** May it be in these blocks: each where things tick and time runs, with nothing solid but rails in it? */
     private Result clear(Collection<BlockPos> cells) {
         ServerLevel l = server();
         for (BlockPos p : cells) {
-            if (!l.isLoaded(p) || !l.isPositionEntityTicking(p)) return Result.UNLOADED_EDGE;
+            if (!ticks(l, p)) return Result.UNLOADED_EDGE;
             if (timeStops.test(l, p)) return Result.STASIS;
             BlockState s = l.getBlockState(p);
             if (!(s.getBlock() instanceof RobotRailBlock) && !s.getCollisionShape(l, p).isEmpty()) return Result.BLOCKED;
@@ -455,7 +468,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     public void tick() {
         // no physics, no vanilla motion: only its motion moves it
         if (getHurtTime() > 0) setHurtTime(getHurtTime() - 1);
-        if (getDamage() > 0) setDamage(getDamage() - 1);
+        if (getDamage() > 0 && tickCount % HEAL == 0) setDamage(getDamage() - 1);
         if (level() instanceof ServerLevel l) serverTick(l);
         else if (shown != null) {
             mastWas = shown.mast();
@@ -557,7 +570,9 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         modules.load(in.childrenListOrEmpty("modules"));
         job = in.read("job", SawJob.CODEC).orElse(null);
         jobEnded = in.getInt("job_ended").map(Result::byId).orElse(null);
-        setParts();
+        if (modules.mast() == null && driver.motion().mast() > 0) driver = RobotDriver.at(rail(), facing());   // (a mast this version doesn't know)
+        if (level() instanceof ServerLevel l && l.getEntity(getId()) == this) changedModules();   // (/data on one that is there)
+        else setParts();
         place(driver.motion().pose(clock));
         setOldPosAndRot();
     }
@@ -580,7 +595,8 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
      */
     public InteractionResult use(Player player, InteractionHand hand, @Nullable RobotPart on, Direction side) {
         ItemStack held = player.getItemInHand(hand);
-        if (held.getItem() instanceof RobotModuleItem item) {
+        boolean build = player.mayBuild();
+        if (build && held.getItem() instanceof RobotModuleItem item) {
             if (player instanceof ServerPlayer p) {
                 String no = attach(p, held, item.type, on == null ? Vec3i.ZERO : on.module.at, side);
                 if (no == null) {
@@ -590,7 +606,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
             }
             return InteractionResult.SUCCESS;
         }
-        if (on != null && PlayerKeys.usingWrench(player)) {
+        if (build && on != null && PlayerKeys.usingWrench(player)) {
             if (player instanceof ServerPlayer p) {
                 String no = null;
                 if (player.isSecondaryUseActive()) no = takeOff(on.module);

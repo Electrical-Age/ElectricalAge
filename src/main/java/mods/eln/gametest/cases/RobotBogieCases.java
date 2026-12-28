@@ -166,7 +166,7 @@ public final class RobotBogieCases {
             for (int i = 0; i < 3; i++) {
                 c.check("not yet broken", !r.isRemoved(), "");
                 r.hurtServer(c.level(), c.level().damageSources().playerAttack(p), 1);
-                if (i < 2) r.setDamage(Math.max(0, r.getDamage() - 12));   // (0.6 s between hits)
+                if (i < 2) r.setDamage(Math.max(0, r.getDamage() - 6));   // (over a second between hits)
             }
             c.check("hit by a player: an item again, its place free", r.isRemoved() && c.drops(r.rail(), 2).stream().anyMatch(s -> s.is(Robotics.ROBOT_BOGIE_ITEM.get()))
                 && RailGraphData.get(c.level()).claimOf(r.getUUID()).isEmpty(), "");

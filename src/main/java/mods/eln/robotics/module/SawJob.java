@@ -80,8 +80,11 @@ public final class SawJob {
         waited = 0;
         joules += r.take(r.rail(), WATTS / 20);
         for (int i = 0; i < LOOK; i++) {
-            if (at == null && (at = tree.next(l)) == null) return trouble;
-            BlockState s = l.isLoaded(at) ? l.getBlockState(at) : null;
+            if (at == null && (at = tree.next(l)) == null) {
+                if (tree.cutShort()) trouble(Result.UNLOADED_EDGE);
+                return trouble;
+            }
+            BlockState s = RobotBogie.ticks(l, at) ? l.getBlockState(at) : null;
             if (s == null) trouble(Result.UNLOADED_EDGE);
             else if (TreeWalk.isTree(s)) {
                 if (RobotBogie.timeStops.test(l, at)) trouble(Result.STASIS);

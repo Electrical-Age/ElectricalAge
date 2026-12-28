@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Comparator;
@@ -30,6 +30,7 @@ public final class TreeWalk {
     private final Set<BlockPos> done = new HashSet<>();
     /** Nothing below this is the tree's. */
     private final int floor;
+    private boolean cutShort;
 
     /** Saved, it keeps what is left to do (what was cut is gone by then). */
     public static final Codec<TreeWalk> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -50,17 +51,26 @@ public final class TreeWalk {
         return w;
     }
 
+    /** It came to where nothing is loaded, and went no further there. */
+    public boolean cutShort() {
+        return cutShort;
+    }
+
     public static boolean isTree(BlockState s) {
         return s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES);
     }
 
-    /** The next block (the first: where it is cut, whatever is there now); null: that was all. */
-    public @org.jspecify.annotations.Nullable BlockPos next(BlockGetter level) {
+    /** The next block (the first: where it is cut, whatever is there now); null: that was all. It loads no chunk (cutShort). */
+    public @org.jspecify.annotations.Nullable BlockPos next(Level level) {
         for (Step s; (s = todo.poll()) != null; ) {
             if (s.range <= 0 || !done.add(s.at)) continue;
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
                 BlockPos p = s.at.offset(dx, dy, dz);
                 if (p.getY() < floor || done.contains(p)) continue;
+                if (!level.isLoaded(p)) {
+                    cutShort = true;
+                    continue;
+                }
                 BlockState b = level.getBlockState(p);
                 if (isTree(b)) todo.add(new Step(p, b.is(BlockTags.LOGS) ? s.range - 1 : Math.min(LEAF_RANGE, s.range - 1)));
             }

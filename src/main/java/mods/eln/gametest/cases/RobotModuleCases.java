@@ -152,6 +152,14 @@ public final class RobotModuleCases {
                 l.addFreshEntity(b);
                 r = b;
                 RobotPart crate = part(r, new Vec3i(-1, 0, 0));
+                var odd = c.saved(r);
+                odd.getListOrEmpty("modules").getCompoundOrEmpty(1).putString("type", "from_the_future");
+                c.load(r, odd);
+                c.check("a module it doesn't know is no module", r.modules.all().size() == 1 && l.dragonParts().stream().filter(q -> q.getParent() == r).count() == 1, "");
+                var kept = c.saved(r);
+                c.check("... but is kept", kept.getListOrEmpty("modules").toString().contains("from_the_future"), kept.getListOrEmpty("modules") + "");
+                c.load(r, tag);
+                crate = part(r, new Vec3i(-1, 0, 0));
                 c.check("loaded: as it was", r.modules.all().size() == 2 && crate.module.crate().getItem(3).getCount() == 32 && l.getEntityOrPart(crate.getId()) == crate, "");
             });
         }
@@ -522,6 +530,9 @@ public final class RobotModuleCases {
                 c.check("the mast's box has its tubes", part(r, new Vec3i(0, -1, 0)).getBoundingBox().minY < a.getY() - 3.4, "");
                 c.check("no taking it off like that", r.takeOff(r.modules.tip()) == null && r.takeOff(r.modules.mast()) != null, "");
                 click(c, new ItemStack(Robotics.CRATE_BAY.get()), part(r, new Vec3i(0, -1, 0)), Direction.DOWN, false);
+                RobotPart end = part(r, r.modules.tip().at);
+                c.withPlayerAt(c.player(), end.position().add(2, 0, 0), 90, 0, () -> c.check("it opens for whoever stands by it, down there", end.module.crate().stillValid(c.player()), ""));
+                c.withPlayerAt(c.player(), end.position().add(12, 0, 0), 90, 0, () -> c.check("not from afar", !end.module.crate().stillValid(c.player()), ""));
                 c.check("another on its end, down there", r.modules.tip() != null && part(r, r.modules.tip().at).getY() < a.getY() - 4.5, "");
                 l.setBlock(a.east().below(3), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
                 c.check("not sideways into a stone", r.commands.accept(new Command.Move(Direction.EAST, 1)) == Result.BLOCKED, "");

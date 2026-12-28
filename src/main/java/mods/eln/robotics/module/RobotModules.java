@@ -1,9 +1,11 @@
 package mods.eln.robotics.module;
 
+import com.mojang.serialization.MapCodec;
 import mods.eln.robotics.motion.Drive;
 import mods.eln.robotics.motion.Footprint;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
@@ -34,7 +36,10 @@ public final class RobotModules {
         FULL, TOO_FAR, TAKEN, ONE_MAST, MAST_WAY, SAW_WAY, MAST_END, HOLDS
     }
 
+    private static final MapCodec<CompoundTag> RAW = MapCodec.assumeMapUnsafe(CompoundTag.CODEC);
     private final Map<Vec3i, RobotModule> all = new LinkedHashMap<>();
+    /** Saved modules of kinds this version doesn't know: kept, and saved again as they were. */
+    private final List<CompoundTag> unknown = new ArrayList<>();
     /** By how far the mast is out; made when asked for, until something changes. */
     private final Footprint[] footprints = new Footprint[MAST_REACH + 1];
 
@@ -214,11 +219,17 @@ public final class RobotModules {
 
     public void save(ValueOutput.ValueOutputList out) {
         for (RobotModule m : all.values()) m.save(out.addChild());
+        for (CompoundTag t : unknown) out.addChild().store(RAW, t);
     }
 
     public void load(ValueInput.ValueInputList in) {
         all.clear();
-        in.stream().map(RobotModule::load).filter(java.util.Objects::nonNull).forEach(this::add);
+        unknown.clear();
+        in.stream().forEach(c -> {
+            RobotModule m = RobotModule.load(c);
+            if (m != null) add(m);
+            else c.read(RAW).ifPresent(unknown::add);
+        });
         changed();
     }
 }

@@ -52,7 +52,7 @@ public final class RobotText {
             case CLAIM_DENIED -> tr("Not allowed here");
             case UNLOADED_EDGE -> tr("Area ahead isn't loaded");
             case STASIS -> tr("Time stands still ahead");
-            case INVALID -> tr("No such station");
+            case INVALID -> tr("No such station or module");
             case BUSY -> tr("Still busy");
             case STOPPED -> tr("Stopped by order");
             case FULL -> tr("Its crates are full");
