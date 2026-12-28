@@ -84,6 +84,9 @@ here.
 | Jade lines of a steam valve's control, engine fouling, fuel quality | `SteamValveControl.putControl`, `FuelQuality.putFouling`, `FuelQuality.qualityLine` | the line spelled per engine |
 | A model part scaled as a level | `anim/Fill.draw`, `drawAbout` | push, translate, scale, draw, pop by hand |
 | Tell a robot what to do; what a robot says | `robotics/bogie/RobotCommands.accept(Command)`, whoever asks (bus, screen, tests); numbers and bytes in `Protocol`, words in `RobotText` | driving `RobotDriver` from elsewhere, a second list of states or results |
+| Break a block for a player who isn't doing it by hand (a machine's owner) | `node/OwnerActs.breakBlock(level, who, pos, tool)`: the caller gets the drops, null if they may not | a FakePlayer of your own, a break without the event |
+| Which blocks are one tree | `misc/TreeWalk` (the Electrical Axe, a robot's Saw) | another search over logs and leaves |
+| Something on a robot (a module, its place, mass, clicks) | `robotics/module/RobotModules` (pure), `RobotPart`; through `RobotBogie.attach`/`takeOff` | a second list of modules or cells |
 | A screen for something that is no node | a slotless menu whose buttons are `clickMenuButton` ids and whose state is one payload sent on change (`RobotMenu`, `RobotScreen` with `ElnLayouts.named`) | a payload per button |
 | A ridden vehicle | `vehicle/RiddenVehicle`, `PaintPick`, `VehicleCrash`; on the client `client/entity/VehicleRenderer`, `VehicleRenderState`, `VehicleMesh`, `VehicleSound`, `client/VehicleHud` | the bike's classes copied, or shared code named after one vehicle |
 | A GameTest's table of rows (what, got, wanted) | `gametest/cases/Rows` (`add`, `check`; one "..." stands for any text) | `List<String[]>` with its own check loop and match rule |

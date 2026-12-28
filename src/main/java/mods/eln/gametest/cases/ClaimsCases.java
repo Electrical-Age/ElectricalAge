@@ -24,6 +24,7 @@ public final class ClaimsCases {
     public static void addTo(List<TestCase> cases) {
         if (!net.neoforged.fml.ModList.get().isLoaded("openpartiesandclaims")) return;
         for (var l : PourCases.Liquid.values()) if (l.burns > 0) cases.add(new Border(l));
+        cases.add(new OwnersAct());
     }
 
     /** The chunk of p claimed for a player who isn't there. */
@@ -36,6 +37,51 @@ public final class ClaimsCases {
                 .invoke(claims, c.level().dimension().identifier(), new UUID(1, 2), -1, p.getX() >> 4, p.getZ() >> 4, false);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /** What a machine does for a player (OwnerActs), who isn't there: in their own claim it may, in another's not; outside anybody's may. */
+    static final class OwnersAct implements TestCase {
+        static final UUID OWNER = new UUID(1, 2), STRANGER = new UUID(3, 4);
+
+        public String id() {
+            return "claims_owner_acts";
+        }
+
+        public int width() {
+            return 58;
+        }
+
+        public int height() {
+            return 4;
+        }
+
+        public int depth() {
+            return 42;
+        }
+
+        public int floorDepth() {
+            return 42;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        private static boolean breaks(TestContext c, UUID who, BlockPos at) {
+            c.level().setBlockAndUpdate(at, Blocks.OAK_LOG.defaultBlockState());
+            var drops = mods.eln.node.OwnerActs.breakBlock(c.level(), who, at, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_AXE));
+            boolean gone = c.level().getBlockState(at).isAir();
+            c.check("it drops its log, or stays", gone ? drops != null && drops.size() == 1 : drops == null, drops + "");
+            return gone;
+        }
+
+        public void measure(TestContext c) {
+            int border = (c.at(10, 0, 0).getX() + 15) & ~15;
+            BlockPos in = new BlockPos(border + 8, c.at(0, 1, 0).getY(), c.at(0, 0, 8).getZ()), out = in.west(12);
+            claim(c, in);
+            c.check("the owner's machine in the claim", breaks(c, OWNER, in), "");
+            c.check("a stranger's isn't let", !breaks(c, STRANGER, in), "");
+            c.check("outside both are", breaks(c, OWNER, out) && breaks(c, STRANGER, out), "");
         }
     }
 

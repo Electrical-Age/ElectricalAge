@@ -89,7 +89,8 @@ bank, the converters, etc.: over 50 models, listed in `Models`) are Java classes
 Python code-CAD (tools/models, retired 2026-10-30) with their z-fights and loose pieces fixed. `Catalog` lists them
 (`Models`); `./gradlew generateCadModels` (run by processResources, cached on the models' and the library's code)
 runs the checker over them, fails the build on any issue, and writes them into `build/generated/cad`: nothing of it is
-committed. `assets/eln/model/index.txt` (`script/gen_model_index.py`) still lists every OBJ by name.
+committed. `assets/eln/model/index.txt` (`script/gen_model_index.py`) still lists every OBJ by name, the
+generated ones too: run it after `generateCadModels` when a model is new (`ModelIndexTest`).
 
 - **Kit**: `Mc` (mcmodel's primitives, corner for corner, but always closed: `box(...)`,
   `prism(axis, c1, c2, r, a0, a1, mat, n, rEnd, phase)`, `tube(...)` annulus (tapered: `rInEnd, rOutEnd`), `volute(...)`), `OilKit`

@@ -106,8 +106,24 @@ chunk, stops at the edge of what ticks and before stopped time (`RobotBogie.time
 can break it. It takes commands (`RobotCommands.accept`) from its screen, the Robot Pendant (`eln:robot_pendant`, which also
 names stations on rails: up to 24 ASCII characters, kept in `RailGraphData`) and the RS485 bus (`Protocol`: data packets for
 commands, registers for reading; `Retries` answers a repeated request without doing it again). Programs use `bot/describe`,
-`bot/move`, `bot/turn`, `bot/goto` and `bot/stop` (`rom/janet/ea.janet`). Tests: `gametest/cases/RobotBogieCases`,
+`bot/move`, `bot/turn`, `bot/goto`, `bot/mast`, `bot/use`, `bot/inventory` and `bot/stop` (`rom/janet/ea.janet`). Tests: `gametest/cases/RobotBogieCases`,
 `RobotDriverTest`, `StdlibTest`.
+
+Modules (`robotics/module`, Baughn 2026-12-28) bolt onto a parked robot: `eln:chassis_frame`, `eln:crate_bay` (27 slots),
+`eln:telescopic_mast` (0 to 16 blocks out, one per robot, one module on its end) and `eln:robot_saw`. `RobotModules` is
+the pure arrangement, in the robot's own frame: at most 12, within one block of the body (the module on the mast's end may
+be further), nothing in the mast's way or before a saw; it gives the robot's `Footprint` for each length of the mast, its
+mass and what the mast lifts. Each module is a `RobotPart` (a NeoForge `PartEntity`) in the level's own table of parts for
+as long as it is on (`RobotBogie.setParts`, `ServerLevelParts`): it can be clicked, hit and looked at, and keeps blocks out
+of its place. Clients get them, with the parts' ids, in `RobotModulesPayload`. A broken robot drops all of it.
+A saw's use (`SawJob`) fells the tree in front of it from the cut up: `misc/TreeWalk` says which blocks (the Electrical Axe
+fells by it too), each is paid for from the rail before it goes, and broken through `node/OwnerActs` as the act of the
+player at the controls, or over the bus of the robot's owner, so claims hold. Models: cadmodels `RobotModules`.
+
+The Rail Dock (`eln:rail_dock`, `RailDockBlock`, `RailDockEntity`) is the block a rail is bolted to: it moves a stack every
+8 ticks between the crates of the robot at rest there and the item stores on its other sides (block state `loads`: into the
+robot), and gives hoppers and pipes one item handler that always is those crates. It is not beside the rail because a
+robot with modules on its sides passes there. Tests: `gametest/cases/RobotModuleCases`, `RobotModulesTest`.
 
 Poured out (Baughn 2026-12-25): crude, gasoline, diesel, heavy oil, residue and latex are liquid blocks (`eln:crude_oil`,
 `gasoline`, `diesel`, `heavyoil`, `residue`, `latex`: the fluids' ids), each with its numbers in `oil/Pour`: how far and
