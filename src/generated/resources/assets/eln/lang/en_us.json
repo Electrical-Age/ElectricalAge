@@ -136,6 +136,7 @@
   "block.eln.polymeriser": "230 V Polymeriser",
   "block.eln.power_capacitor_block": "Power Capacitor Block",
   "block.eln.power_inductor_block": "Power Inductor Block",
+  "block.eln.rail_dock": "Rail Dock",
   "block.eln.rail_feeder": "Rail Feeder",
   "block.eln.reservoir_oil": "Crude Oil",
   "block.eln.residue": "Residue",

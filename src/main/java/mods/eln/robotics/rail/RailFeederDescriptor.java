@@ -41,12 +41,14 @@ public class RailFeederDescriptor extends TransparentNodeDescriptor implements F
             .build();
     }
 
-    /** Its front to a rail beside it, one towards the player first. */
+    /** Its front to a rail beside it, one towards the player first; then to one above or below (under the rail it is in no wide robot's way). */
     @Override
     public Direction frontAt(Direction front, Level level, BlockPos at) {
         Direction f = front;
         for (int i = 0; i < 4; i++, f = f.right())
             if (level.getBlockState(at.relative(f.toEnumFacing())).getBlock() instanceof RobotRailBlock) return f;
+        for (Direction v : new Direction[]{Direction.YP, Direction.YN})
+            if (level.getBlockState(at.relative(v.toEnumFacing())).getBlock() instanceof RobotRailBlock) return v;
         return front;
     }
 
@@ -72,7 +74,7 @@ public class RailFeederDescriptor extends TransparentNodeDescriptor implements F
     public void addInformation(ItemStack stack, Player player, List list, boolean par4) {
         super.addInformation(stack, player, list, par4);
         list.add(tr("Powers the robots on a Robot Rail and joins the rail to an RS485 bus."));
-        list.add(tr("Placed beside a rail it faces it; a wrench turns it."));
+        list.add(tr("Placed at a rail it faces it, also from above or below; a wrench turns it."));
         mods.eln.client.ItemTooltips.detail(list, tr("Several feeders on one rail share the load."));
     }
 }

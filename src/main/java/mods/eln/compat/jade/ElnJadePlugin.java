@@ -46,6 +46,7 @@ public class ElnJadePlugin implements IWailaPlugin {
         registration.registerEntityDataProvider(CartServer.INSTANCE, mods.eln.oil.TankCart.class);
         registration.registerEntityDataProvider(CartServer.INSTANCE, mods.eln.robotics.bogie.RobotBogie.class);
         registration.registerBlockDataProvider(Server.INSTANCE, mods.eln.robotics.rail.RobotRailBlock.class);
+        registration.registerBlockDataProvider(Server.INSTANCE, mods.eln.robotics.rail.RailDockBlock.class);
         // (a pressure tank car: trainmod's railcar class, the provider filtering on the registration; only with trainmod)
         Class<? extends net.minecraft.world.entity.Entity> car = trainCarClass();
         if (car != null) registration.registerEntityDataProvider(CartServer.INSTANCE, car);
@@ -75,6 +76,7 @@ public class ElnJadePlugin implements IWailaPlugin {
         registration.registerEntityComponent(CartClient.INSTANCE, mods.eln.oil.TankCart.class);
         registration.registerEntityComponent(CartClient.INSTANCE, mods.eln.robotics.bogie.RobotBogie.class);
         registration.registerBlockComponent(Client.INSTANCE, mods.eln.robotics.rail.RobotRailBlock.class);
+        registration.registerBlockComponent(Client.INSTANCE, mods.eln.robotics.rail.RailDockBlock.class);
         Class<? extends net.minecraft.world.entity.Entity> car = trainCarClass();
         if (car != null) registration.registerEntityComponent(CartClient.INSTANCE, car);
     }
@@ -84,6 +86,8 @@ public class ElnJadePlugin implements IWailaPlugin {
         if (acc.getBlockEntity() instanceof mods.eln.oil.TankStationEntity station) return station.waila();
         if (acc.getBlock() instanceof mods.eln.robotics.rail.RobotRailBlock && acc.getLevel() instanceof net.minecraft.server.level.ServerLevel l)
             return mods.eln.robotics.rail.RobotRailBlock.waila(l, acc.getPosition());
+        if (acc.getBlock() instanceof mods.eln.robotics.rail.RailDockBlock && acc.getLevel() instanceof net.minecraft.server.level.ServerLevel l)
+            return mods.eln.robotics.rail.RailDockBlock.waila(l, acc.getPosition());
         if (!(acc.getBlockEntity() instanceof NodeBlockEntity be) || !(be.getNode() instanceof mods.eln.node.NodeBase node)) return Map.of();
         if (node instanceof mods.eln.node.transparent.TransparentNode t && t.element != null) return t.element.getWaila();
         if (node instanceof mods.eln.node.six.SixNode s && be instanceof mods.eln.node.six.SixNodeEntity se) {

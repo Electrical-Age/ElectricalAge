@@ -41,6 +41,8 @@ public final class RobotModuleCases {
     public static void addTo(List<TestCase> cases) {
         cases.add(new ByHand());
         cases.add(new MastDown());
+        cases.add(new AtTheDock());
+        cases.add(new DockOnTheCeiling());
     }
 
     static final Vec3i CORE = Vec3i.ZERO;
@@ -160,6 +162,124 @@ public final class RobotModuleCases {
                 && fell.stream().filter(s -> s.is(Items.COBBLESTONE)).mapToInt(ItemStack::getCount).sum() == 32, fell + "");
             c.check("no part left", c.level().dragonParts().stream().noneMatch(q -> q.getParent() == r), "");
             done();
+        }
+    }
+
+    static void bolt(RobotBogie r, ModuleType t, Vec3i on, Direction side) {
+        String no = r.attach(null, ItemStack.EMPTY, t, on, side);
+        if (no != null) throw new IllegalStateException(t + ": " + no);
+    }
+
+    static int count(net.minecraft.world.Container c, net.minecraft.world.item.Item i) {
+        return c == null ? -1 : c.countItem(i);
+    }
+
+    /** On a floor, its dock and its feeder under the rail: a robot with two crates comes, is emptied, filled by hoppers and from a chest, and what is on its way keeps its goods. */
+    static final class AtTheDock extends RobotBogieCases.Room {
+        RobotBogie r;
+        BlockPos a, dock;
+
+        public String id() {
+            return "robot_dock_loads_and_unloads";
+        }
+
+        public int ticks() {
+            return 330;
+        }
+
+        net.minecraft.world.Container chest(TestContext c, BlockPos p) {
+            return (net.minecraft.world.Container) c.level().getBlockEntity(p);
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            a = c.at(2, 3, 3);
+            RobotRailCases.row(c, a, Direction.EAST, 4);
+            l.setBlock(a.below(2), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            source = RobotBogieCases.feeder(c, a, Direction.DOWN);
+            dock = a.east(2).below();
+            var p = c.player();
+            Vec3 hit = Vec3.atCenterOf(dock.below()).add(0, 0.5, 0);
+            l.setBlock(dock.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            l.setBlock(dock, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            c.holding(new ItemStack(Robotics.RAIL_DOCK_ITEM.get()), q -> c.withPlayerAt(p, hit.add(0, 0, 2), 180, 30, () -> c.useOn(p, dock.below(), Direction.UP, hit)));
+            c.check("a dock under a rail faces it, and unloads", l.getBlockState(dock).equals(Robotics.RAIL_DOCK.get().defaultBlockState()), l.getBlockState(dock) + "");
+            l.setBlock(dock.south(), Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+            r = RobotBogieCases.robot(c, a, Direction.EAST);
+            c.after(12, () -> {
+                bolt(r, ModuleType.CRATE, CORE, Direction.NORTH);
+                bolt(r, ModuleType.CRATE, CORE, Direction.SOUTH);
+                r.crates().get(0).setItem(5, new ItemStack(Items.OAK_LOG, 64));
+                r.crates().get(0).setItem(6, new ItemStack(Items.OAK_LOG, 10));
+                r.crates().get(1).setItem(26, new ItemStack(Items.APPLE, 3));
+                c.check("its feeder feeds from below", r.commands.accept(new Command.MoveRel(Protocol.Way.FORWARD, 3)) == Result.OK, r.commands.fault() + "");
+            });
+            c.after(80, () -> {
+                c.check("by the dock, not into it", r.rail().equals(a.east(3)) && count(chest(c, dock.south()), Items.OAK_LOG) == 0, RobotBogieCases.at(c, r));
+                c.check("back", r.commands.accept(new Command.MoveRel(Protocol.Way.BACK, 1)) == Result.OK, "");
+            });
+            c.after(150, () -> {
+                c.check("emptied into the chest, both crates", count(chest(c, dock.south()), Items.OAK_LOG) == 74 && count(chest(c, dock.south()), Items.APPLE) == 3
+                    && r.crates().stream().allMatch(net.minecraft.world.SimpleContainer::isEmpty), RobotBogieCases.at(c, r));
+                c.check("a probe says who is there", mods.eln.robotics.rail.RailDockBlock.waila(l, dock).get("Robot").equals(r.getDisplayName().getString()), "");
+                c.withPlayerAt(p, Vec3.atCenterOf(dock).add(0, 0, 2), 180, 0, () -> l.getBlockState(dock).useWithoutItem(l, p,
+                    new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(dock), Direction.EAST, dock, false)));
+                c.check("an empty hand turns the goods round", l.getBlockState(dock).getValue(mods.eln.robotics.rail.RailDockBlock.LOADS), "");
+                l.setBlock(dock.east(), Blocks.HOPPER.defaultBlockState().setValue(net.minecraft.world.level.block.HopperBlock.FACING, Direction.WEST), Block.UPDATE_ALL);
+                chest(c, dock.east()).setItem(0, new ItemStack(Items.WHEAT, 2));
+            });
+            c.after(230, () -> {
+                int logs = r.crates().stream().mapToInt(k -> k.countItem(Items.OAK_LOG)).sum(), wheat = r.crates().stream().mapToInt(k -> k.countItem(Items.WHEAT)).sum();
+                c.check("filled again, a hopper's goods too", logs == 74 && wheat == 2 && chest(c, dock.south()).isEmpty(), logs + " logs, " + wheat + " wheat");
+                l.setBlock(dock, l.getBlockState(dock).cycle(mods.eln.robotics.rail.RailDockBlock.LOADS), Block.UPDATE_ALL);
+                l.setBlock(dock.east(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                l.setBlock(dock.south(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                l.setBlock(dock.below(), Blocks.HOPPER.defaultBlockState(), Block.UPDATE_ALL);
+            });
+        }
+
+        public void measure(TestContext c) {
+            var h = chest(c, dock.below());
+            c.check("a hopper below takes them", count(h, Items.OAK_LOG) >= 64, count(h, Items.OAK_LOG) + "");
+            for (var k : r.crates()) k.clearContent();
+            h.clearContent();
+            done(r);
+        }
+    }
+
+    /** Under a ceiling, where no hopper reaches, the dock over the rail empties a robot into a barrel beside it. */
+    static final class DockOnTheCeiling extends RobotBogieCases.Room {
+        RobotBogie r;
+        BlockPos a;
+
+        public String id() {
+            return "robot_dock_on_the_ceiling";
+        }
+
+        public int ticks() {
+            return 40;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            a = c.at(3, 4, 3);
+            l.setBlock(a.above(), Robotics.RAIL_DOCK.get().defaultBlockState().setValue(mods.eln.robotics.rail.RailDockBlock.FACING, Direction.DOWN), Block.UPDATE_ALL);
+            l.setBlock(a.above().north(), Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+            RobotBogieCases.rail(c, a, Direction.UP, Direction.WEST, Direction.EAST);
+            l.setBlock(a.west().below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            source = RobotBogieCases.feeder(c, a, Direction.WEST);
+            r = RobotBogieCases.robot(c, a, Direction.NORTH);
+            c.after(5, () -> {
+                bolt(r, ModuleType.CRATE, CORE, Direction.DOWN);
+                r.crates().get(0).setItem(0, new ItemStack(Items.OAK_LOG, 64));
+                r.crates().get(0).setItem(1, new ItemStack(Items.ENDER_PEARL, 16));
+            });
+        }
+
+        public void measure(TestContext c) {
+            var b = (net.minecraft.world.Container) c.level().getBlockEntity(a.above().north());
+            c.check("emptied", count(b, Items.OAK_LOG) == 64 && count(b, Items.ENDER_PEARL) == 16 && r.crates().get(0).isEmpty(), count(b, Items.OAK_LOG) + "");
+            done(r);
         }
     }
 

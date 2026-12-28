@@ -16,6 +16,8 @@ import mods.eln.robotics.computer.ProgramDiskItem;
 import mods.eln.robotics.computer.hw.ComputerPool;
 import mods.eln.robotics.module.ModuleType;
 import mods.eln.robotics.module.RobotModuleItem;
+import mods.eln.robotics.rail.RailDockBlock;
+import mods.eln.robotics.rail.RailDockEntity;
 import mods.eln.robotics.rail.RailFeederDescriptor;
 import mods.eln.robotics.rail.RailGraphData;
 import mods.eln.robotics.rail.RailNet;
@@ -29,6 +31,7 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -55,6 +58,13 @@ public final class Robotics implements ElnContent {
     public static final DeferredBlock<RobotRailBlock> ROBOT_RAIL = BLOCKS.registerBlock("robot_rail", RobotRailBlock::new,
         p -> p.mapColor(MapColor.METAL).strength(1.5f, 6f).sound(SoundType.METAL).noOcclusion());
     public static final DeferredItem<RobotRailItem> ROBOT_RAIL_ITEM = ITEMS.registerItem("robot_rail", p -> new RobotRailItem(ROBOT_RAIL.get(), p.useBlockDescriptionPrefix()));
+
+    /** Where robots load and unload. */
+    public static final DeferredBlock<RailDockBlock> RAIL_DOCK = BLOCKS.registerBlock("rail_dock", RailDockBlock::new,
+        p -> p.mapColor(MapColor.METAL).strength(3f, 6f).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> RAIL_DOCK_ITEM = ITEMS.registerSimpleBlockItem(RAIL_DOCK);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RailDockEntity>> RAIL_DOCK_ENTITY =
+        ElnRegistry.BLOCK_ENTITIES.register("rail_dock", () -> new BlockEntityType<>(RailDockEntity::new, RAIL_DOCK.get()));
 
     /** A robot. Its motion is its own packet, so no vanilla position sync (no update interval, no deltas). */
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, Eln.MODID);
@@ -105,7 +115,10 @@ public final class Robotics implements ElnContent {
         MENUS.register(modBus);
         RailGraphData.register();
         RailNet.register();
+        modBus.addListener(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent.class, e ->
+            e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, RAIL_DOCK_ENTITY.get(), (dock, side) -> dock.items));
         ElnRegistry.ALL_ITEMS.add(ROBOT_RAIL_ITEM);
+        ElnRegistry.ALL_ITEMS.add(RAIL_DOCK_ITEM);
         ElnRegistry.ALL_ITEMS.add(ROBOT_BOGIE_ITEM);
         ElnRegistry.ALL_ITEMS.add(ROBOT_PENDANT);
         ElnRegistry.ALL_ITEMS.add(CHASSIS_FRAME);

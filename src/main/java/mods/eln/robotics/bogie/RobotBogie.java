@@ -300,6 +300,16 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         return driver.motion().facing();
     }
 
+    /** Does it stand on this rail, with nothing left to do? */
+    public boolean restsOn(BlockPos rail) {
+        return !isRemoved() && driver.idle() && rail().equals(rail);
+    }
+
+    /** What its crates hold. */
+    public List<RobotModule.Crate> crates() {
+        return modules.all().stream().map(RobotModule::crate).filter(java.util.Objects::nonNull).toList();
+    }
+
     public boolean onRail() {
         return RailGraphData.get(server()).graph.get(rail()) != null;
     }

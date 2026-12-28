@@ -9,6 +9,7 @@
     "eln:well_casing",
     "eln:brick_chimney_section",
     "eln:steel_chimney_section",
-    "eln:robot_rail"
+    "eln:robot_rail",
+    "eln:rail_dock"
   ]
 }

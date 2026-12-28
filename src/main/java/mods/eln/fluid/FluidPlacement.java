@@ -33,13 +33,20 @@ public final class FluidPlacement {
         return new Direction[]{Direction.XN, Direction.ZN, Direction.XP, Direction.ZP};
     }
 
-    /** A quarter turn to the next front it may take (going round by right()); false when it may take no other. */
+    /** ... and up and down, which a turn comes to after a round of those. */
+    public static Direction[] all() {
+        return new Direction[]{Direction.XN, Direction.ZN, Direction.XP, Direction.ZP, Direction.YP, Direction.YN};
+    }
+
+    /** The next front it may take: a quarter turn going round by right(), up and down after XN's round; false when it may take no other. */
     public static boolean turn(TransparentNodeElement e) {
         if (!(e instanceof Turnable t)) return false;
         var allowed = java.util.List.of(t.fronts());
         Direction f = e.front;
-        for (int i = 0; i < 3; i++) {
-            f = f.right();
+        boolean upright = allowed.contains(Direction.YP);
+        for (int i = 0; i < (upright ? 5 : 3); i++) {
+            if (!upright) f = f.right();
+            else f = f == Direction.YP ? Direction.YN : f == Direction.YN ? Direction.XN : f.right() == Direction.XN ? Direction.YP : f.right();
             if (allowed.contains(f)) {
                 settle(e, t, e.front, f);
                 return true;

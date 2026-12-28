@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:machine_block",
+    "h": "minecraft:hopper",
+    "p": "#eln:high_quality_plates/iron",
+    "r": "eln:robot_rail"
+  },
+  "pattern": [
+    "prp",
+    "hBh",
+    "ppp"
+  ],
+  "result": {
+    "id": "eln:rail_dock"
+  }
+}

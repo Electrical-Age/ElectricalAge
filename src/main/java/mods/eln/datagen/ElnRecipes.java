@@ -2689,6 +2689,15 @@ public final class ElnRecipes extends ElnRecipesBase {
             'p', "plateIron",
             'C', findItemStack("Advanced Chip"),
             'b', stack(Items.STONE_BUTTON));
+        // where robots load and unload
+        addRecipe(stack(mods.eln.robotics.Robotics.RAIL_DOCK_ITEM.get()),
+            "prp",
+            "hBh",
+            "ppp",
+            'r', stack(mods.eln.robotics.Robotics.ROBOT_RAIL_ITEM.get()),
+            'h', stack(Items.HOPPER),
+            'B', findItemStack("Machine Block"),
+            'p', "plateIron");
         // what bolts onto a robot
         addRecipe(stack(mods.eln.robotics.Robotics.CHASSIS_FRAME.get(), 2),
             "bpb",

@@ -3,6 +3,7 @@ package mods.eln.robotics.rail;
 import mods.eln.api.MachineState;
 import mods.eln.bus.BusNet;
 import mods.eln.bus.BusPort;
+import mods.eln.robotics.bogie.RobotBogie;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.EventPriority;
@@ -178,6 +179,12 @@ public final class RailNet {
                 v += f.machine.spec().ratedWatts() * f.machine.voltageRatio();
             }
         return w > 0 ? v / w : 0;
+    }
+
+    /** The robot at rest on this rail, or null. */
+    public @Nullable RobotBogie robotAt(BlockPos rail) {
+        for (Member m : members) if (m instanceof RobotBogie r && r.restsOn(rail)) return r;
+        return null;
     }
 
     /** How many feeders, and how many run, on this rail's network. */

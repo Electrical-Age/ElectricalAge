@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "eln:block/rail_dock",
+      "x": 180
+    },
+    "facing=east": {
+      "model": "eln:block/rail_dock",
+      "x": 90,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "eln:block/rail_dock",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "eln:block/rail_dock",
+      "x": 90,
+      "y": 180
+    },
+    "facing=up": {
+      "model": "eln:block/rail_dock"
+    },
+    "facing=west": {
+      "model": "eln:block/rail_dock",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

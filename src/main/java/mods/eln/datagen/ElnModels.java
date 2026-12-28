@@ -207,6 +207,18 @@ public class ElnModels implements DataProvider {
             } else if (b instanceof mods.eln.robotics.rail.RobotRailBlock) {
                 out.add(DataProvider.saveStable(cache, robotRail(), assets.resolve("blockstates/" + name + ".json")));
                 continue;
+            } else if (b instanceof mods.eln.robotics.rail.RailDockBlock) {
+                // (src/cadmodels RobotModules: drawn with its rail on top)
+                JsonObject variants = new JsonObject();
+                for (var f : net.minecraft.core.Direction.values()) {
+                    JsonObject v = obj("model", "eln:block/" + name);
+                    if (f != net.minecraft.core.Direction.UP) v.addProperty("x", f == net.minecraft.core.Direction.DOWN ? 180 : 90);
+                    int y = NORTH_ROT[f.get3DDataValue()][1];
+                    if (y != 0) v.addProperty("y", y);
+                    variants.add("facing=" + f.getSerializedName(), v);
+                }
+                out.add(DataProvider.saveStable(cache, obj("variants", variants), assets.resolve("blockstates/" + name + ".json")));
+                continue;
             } else if (b instanceof mods.eln.apitest.ApiTestMachineBlock) {
                 // the GameTests' hidden fixture: a furnace's look (it is furnace-like: FACING and LIT), turned to FACING
                 for (boolean lit : new boolean[]{false, true})
@@ -250,7 +262,7 @@ public class ElnModels implements DataProvider {
             } else if (name.equals("replicator_spawn_egg")) {
                 out.add(DataProvider.saveStable(cache, obj("parent", "minecraft:item/generated", "textures",
                     obj("layer0", "minecraft:item/egg")), assets.resolve("models/item/" + name + ".json")));
-            } else if (item instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof mods.eln.ore.OreBlock) {
+            } else if (item instanceof net.minecraft.world.item.BlockItem bi && (bi.getBlock() instanceof mods.eln.ore.OreBlock || bi.getBlock() instanceof mods.eln.robotics.rail.RailDockBlock)) {
                 model = "eln:block/" + name;
             } else {
                 String tex = itemTexture(name, item);

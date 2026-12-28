@@ -38,6 +38,12 @@ public class RailFeederElement extends TransparentNodeElement implements Machine
         return node.coordonate.world() instanceof ServerLevel l ? RailNet.of(l) : null;
     }
 
+    /** Up and down too. */
+    @Override
+    public Direction[] fronts() {
+        return FluidPlacement.all();
+    }
+
     /** The block its front is against. */
     @Override
     public BlockPos rail() {

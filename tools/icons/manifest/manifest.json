@@ -6857,6 +6857,26 @@
   "tier_cue": null
  },
  {
+  "item_id": "rail_dock",
+  "display_name": "Rail Dock",
+  "family": "robots",
+  "placeable": true,
+  "tier": null,
+  "vanilla_size": 16,
+  "schematic_scope": false,
+  "model": "cad rail_dock",
+  "parts": [],
+  "appearance": "",
+  "function": "",
+  "current_texture": "",
+  "shares_texture_with": [],
+  "notes": "added 2026-12-28: robotics v2; its item is drawn as its block, no icon",
+  "redraw": false,
+  "node_kind": "block",
+  "model_texture_notes": "",
+  "tier_cue": null
+ },
+ {
   "item_id": "robot_bogie",
   "display_name": "Robot Bogie",
   "family": "robots",

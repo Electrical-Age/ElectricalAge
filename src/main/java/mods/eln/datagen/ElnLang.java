@@ -28,6 +28,7 @@ public class ElnLang extends LanguageProvider {
         Map.entry("iron_tank_minecart", "Iron Tank Minecart"), Map.entry("alloy_tank_minecart", "Alloy Tank Minecart"),
         Map.entry("brick_chimney_section", "Brick Chimney Section"), Map.entry("steel_chimney_section", "Steel Chimney Section"),
         Map.entry("robot_rail", "Robot Rail"),
+        Map.entry("rail_dock", "Rail Dock"),
         Map.entry("robot_bogie", "Robot Bogie"),
         Map.entry("robot_pendant", "Robot Pendant"),
         Map.entry("chassis_frame", "Chassis Frame"), Map.entry("crate_bay", "Crate Bay"), Map.entry("telescopic_mast", "Telescopic Mast"), Map.entry("robot_saw", "Robot Saw"),
