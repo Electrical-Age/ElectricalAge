@@ -15,19 +15,22 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 /**
  * One use of a saw (Baughn 2026-12-28: the whole tree): it looks over the tree in front of it from the cut up (TreeWalk),
  * then takes it down, each block paid for from the rail before it goes, and asked for in the name of who told it to. The
- * leaves go first: without their logs they would be gone by themselves before their turn, their saplings on the ground.
+ * leaves go first, the farthest from a log before the others: cut off from their logs they would be gone by themselves
+ * before their turn, their saplings on the ground.
  * What falls goes into the robot's crates, else to the ground.
  */
 public final class SawJob {
@@ -40,8 +43,13 @@ public final class SawJob {
     private final UUID who;
     /** While it looks: saved then, it looks again from the start. */
     private @Nullable TreeWalk tree;
-    /** What it found, in the order it goes; the first is not paid for yet. */
-    private final ArrayDeque<BlockPos> leaves = new ArrayDeque<>(), logs = new ArrayDeque<>();
+    /** What it found so far; `far`: how many leaves from a log, as the game counts it (0: a log). */
+    private record Found(BlockPos at, int far) {
+    }
+
+    private final List<Found> found = new ArrayList<>();
+    /** What is left to take down, in the order it goes; the first is not paid for yet. */
+    private final ArrayDeque<BlockPos> todo = new ArrayDeque<>();
     private double joules;
     /** What went wrong on the way, the first of it (OK: nothing). */
     private Result trouble;
@@ -50,14 +58,13 @@ public final class SawJob {
     public static final Codec<SawJob> CODEC = RecordCodecBuilder.create(i -> i.group(
         BlockPos.CODEC.fieldOf("cut").forGetter(j -> j.cut),
         UUIDUtil.CODEC.fieldOf("who").forGetter(j -> j.who),
-        BlockPos.CODEC.listOf().optionalFieldOf("todo").forGetter(j -> j.tree != null ? Optional.empty()
-            : Optional.of(Stream.concat(j.leaves.stream(), j.logs.stream()).toList())),
+        BlockPos.CODEC.listOf().optionalFieldOf("todo").forGetter(j -> j.tree != null ? Optional.empty() : Optional.of(List.copyOf(j.todo))),
         Codec.INT.xmap(Result::byId, r -> r.id).optionalFieldOf("trouble", Result.OK).forGetter(j -> j.trouble)
     ).apply(i, (cut, who, todo, trouble) -> {
         SawJob j = new SawJob(cut, who);
         todo.ifPresent(all -> {
             j.tree = null;
-            j.logs.addAll(all);
+            j.todo.addAll(all);
         });
         j.trouble = trouble;
         return j;
@@ -95,7 +102,6 @@ public final class SawJob {
                 look(l);
                 continue;
             }
-            var todo = leaves.isEmpty() ? logs : leaves;
             BlockPos at = todo.peek();
             if (at == null) return trouble;
             BlockState s = RobotBogie.ticks(l, at) ? l.getBlockState(at) : null;
@@ -122,10 +128,16 @@ public final class SawJob {
     private void look(ServerLevel l) {
         BlockPos p = tree.next(l);
         if (p != null && !l.isLoaded(p)) trouble(Result.UNLOADED_EDGE);   // (gone since the walk saw it)
-        else if (p != null) (l.getBlockState(p).is(BlockTags.LOGS) ? logs : leaves).add(p);
+        else if (p != null) {
+            BlockState s = l.getBlockState(p);
+            found.add(new Found(p, s.is(BlockTags.LOGS) ? 0 : s.getValueOrElse(LeavesBlock.DISTANCE, 1)));
+        }
         else {
             if (tree.cutShort()) trouble(Result.UNLOADED_EDGE);
             tree = null;
+            found.sort(Comparator.comparingInt(Found::far).reversed());   // (stable: the logs stay in the walk's order)
+            for (Found f : found) todo.add(f.at);
+            found.clear();
         }
     }
 

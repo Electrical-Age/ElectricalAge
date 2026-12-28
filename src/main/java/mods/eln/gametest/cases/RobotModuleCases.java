@@ -44,6 +44,7 @@ public final class RobotModuleCases {
         cases.add(new AtTheDock());
         cases.add(new DockOnTheCeiling());
         cases.add(new Fells());
+        cases.add(new LeavesInOrder());
         cases.add(new FellsForWhom());
         cases.add(new FarmedByAProgram());
     }
@@ -280,6 +281,53 @@ public final class RobotModuleCases {
 
         public void measure(TestContext c) {
             c.check("told to stop, it does", treeLeft(c, foot) > 20 && r.commands.state() == Protocol.State.IDLE, treeLeft(c, foot) + "");
+            r.crates().get(0).clearContent();
+            done(r);
+        }
+    }
+
+    /** While a tree with real leaves comes down, none is ever cut off from its log (it would decay, its drops on the ground); all of it is in the crate. */
+    static final class LeavesInOrder extends RobotBogieCases.Room {
+        RobotBogie r;
+        BlockPos foot;
+        int orphans;
+
+        public String id() {
+            return "robot_saw_leaves_no_leaf_to_decay";
+        }
+
+        public int ticks() {
+            return 130;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            BlockPos a = c.at(2, 1, 5);
+            RobotRailCases.row(c, a, Direction.EAST, 4);
+            source = RobotBogieCases.feeder(c, a, Direction.WEST);
+            r = RobotBogieCases.robot(c, a.east(), Direction.NORTH);
+            r.setOwner(new java.util.UUID(5, 6));
+            foot = a.east().north(2);
+            for (int y = 0; y < 4; y++) l.setBlock(foot.above(y), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int y = 2; y <= 4; y++) if (dx != 0 || dz != 0 || y == 4)
+                l.setBlock(foot.offset(dx, y, dz), Blocks.OAK_LEAVES.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, Math.abs(dx) + Math.abs(dz) + (y == 4 ? 1 : 0)), Block.UPDATE_ALL);
+            c.after(12, () -> {
+                bolt(r, ModuleType.SAW, CORE, Direction.NORTH);
+                bolt(r, ModuleType.CRATE, CORE, Direction.EAST);
+                c.check("off", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.OK, "");
+            });
+            for (int t = 13; t < 120; t++) c.after(t, () -> {
+                for (BlockPos p : BlockPos.betweenClosed(foot.offset(-2, 0, -2), foot.offset(2, 4, 2)))
+                    if (l.getBlockState(p).getValueOrElse(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 0) >= 7) orphans++;
+            });
+        }
+
+        public void measure(TestContext c) {
+            c.check("no leaf was ever cut off", orphans == 0, orphans + " seen");
+            c.check("all of it", treeLeft(c, foot) == 0 && r.commands.fault() == Result.OK, treeLeft(c, foot) + " left, " + r.commands.fault());
+            c.check("nothing on the ground", c.drops(foot, 5).isEmpty(), c.drops(foot, 5) + "");
+            c.check("the logs in the crate", r.crates().get(0).countItem(Items.OAK_LOG) == 4, "");
             r.crates().get(0).clearContent();
             done(r);
         }

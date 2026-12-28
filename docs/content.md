@@ -117,7 +117,7 @@ mass and what the mast lifts. Each module is a `RobotPart` (a NeoForge `PartEnti
 as long as it is on (`RobotBogie.setParts`, `ServerLevelParts`): it can be clicked, hit and looked at, and keeps blocks out
 of its place. Clients get them, with the parts' ids, in `RobotModulesPayload`. A broken robot drops all of it.
 A saw's use (`SawJob`) fells the tree in front of it from the cut up: `misc/TreeWalk` says which blocks (the Electrical Axe
-fells by it too), the leaves go first (else they decay and drop their saplings on the ground), each is paid for from the rail before it goes, and broken through `node/OwnerActs` as the act of the
+fells by it too), the leaves go first, the farthest from a log before the others (else they decay and drop their saplings on the ground), each is paid for from the rail before it goes, and broken through `node/OwnerActs` as the act of the
 player at the controls, or over the bus of the robot's owner, so claims hold. Models: cadmodels `RobotModules`.
 
 The Rail Dock (`eln:rail_dock`, `RailDockBlock`, `RailDockEntity`) is the block a rail is bolted to: it moves a stack every
