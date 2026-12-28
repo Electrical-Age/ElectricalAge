@@ -121,7 +121,8 @@ public final class SawJob {
     /** One block further through the tree; at its end, what is found is all there is to do. */
     private void look(ServerLevel l) {
         BlockPos p = tree.next(l);
-        if (p != null) (l.getBlockState(p).is(BlockTags.LOGS) ? logs : leaves).add(p);
+        if (p != null && !l.isLoaded(p)) trouble(Result.UNLOADED_EDGE);   // (gone since the walk saw it)
+        else if (p != null) (l.getBlockState(p).is(BlockTags.LOGS) ? logs : leaves).add(p);
         else {
             if (tree.cutShort()) trouble(Result.UNLOADED_EDGE);
             tree = null;
